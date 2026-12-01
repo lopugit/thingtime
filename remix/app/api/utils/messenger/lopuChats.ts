@@ -444,6 +444,14 @@ const turnRows = async (things: any, chatId: string, requestId: string, role: 'u
 export const stableLopuChatId = (viewerId: string, key: string) =>
 	`${LOPU_CHAT_SHARE_ID_PREFIX}${createHash('sha256').update(`${viewerId}:${key}`).digest('hex')}`;
 
+// The viewer's fixed 1:1 conversation with Lopu: what "New message → Lopu"
+// and incoming shares open, found-or-created the way a DM with a person is.
+// Its id is stable per account, so concurrent opens converge on one chat.
+// Other creation keys are namespaced (`device-turn:`, `transcript:`,
+// `voice-capture:`), so this bare key cannot collide with them.
+export const LOPU_DIRECT_CREATION_KEY = 'direct';
+export const lopuDirectChatId = (viewerId: string): string => stableLopuChatId(viewerId, LOPU_DIRECT_CREATION_KEY);
+
 export const createLopuChat = async (
 	viewerId: string,
 	input: LopuChatSettingsInput & { title?: unknown } = {},
@@ -479,7 +487,7 @@ export const createLopuChat = async (
 			sectionId: null,
 			channelVisibility: null,
 			dmKey: null,
-			externalSource: { ...LOPU_CHAT_SOURCE },
+			externalSource: { ...LOPU_CHAT_SOURCE, ...(identity?.creationKey === LOPU_DIRECT_CREATION_KEY ? { direct: true } : {}) },
 			lopu: { ...normalized.settings, turns: 0, lastModel: null }
 		}
 	});
@@ -495,6 +503,33 @@ export const createLopuChat = async (
 	const entry = await chatListEntryFor(viewerId, chat.shareId);
 	if (entry.ok === false) return entry;
 	return { ok: true, chat: withLopuState(entry.chat, chat.crystal.lopu) };
+};
+
+export type OpenLopuDirectChatResult = Fail | { ok: true; chat: LopuChatEntry; existing: boolean };
+
+// Reads the direct chat without creating one (null = none yet). An archived
+// direct chat is restored first: the reply route refuses turns into archived
+// chats, and opening Lopu like a person must always land somewhere sendable.
+export const findLopuDirectChat = async (viewerId: string): Promise<OpenLopuDirectChatResult | null> => {
+	const found = await getLopuChat(viewerId, lopuDirectChatId(viewerId));
+	if (found.ok === false) return found.status === 404 ? null : found;
+	if (!found.settings.archived) return { ok: true, chat: found.chat, existing: true };
+	const restored = await updateLopuChat(viewerId, found.chat.id, { archived: false });
+	return restored.ok === false ? restored : { ok: true, chat: restored.chat, existing: true };
+};
+
+// Find-or-create. Settings in `input` apply only when the chat is created;
+// a fresh direct chat is always named "Lopu" (renaming it later is fine).
+export const openLopuDirectChat = async (
+	viewerId: string,
+	input: LopuChatSettingsInput = {},
+	ownedPlan?: OwnedPlanAdmission | null
+): Promise<OpenLopuDirectChatResult> => {
+	const found = await findLopuDirectChat(viewerId);
+	if (found) return found;
+	const { accessMode, management, model, effort, speed, providerId } = input;
+	const created = await createLopuChat(viewerId, { accessMode, management, model, effort, speed, providerId }, { creationKey: LOPU_DIRECT_CREATION_KEY }, ownedPlan);
+	return created.ok === false ? created : { ok: true, chat: created.chat, existing: false };
 };
 
 // Lopu chats are always owned by their one member, so the list is an owner

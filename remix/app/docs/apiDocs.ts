@@ -5038,11 +5038,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // temporary session is 403 { code: LOPU_GUEST } like every other Lopu write (additive
     // refusals; GET is never gated). contractVersion feeds /api/v1/capabilities, featureVersion
     // the well-known Thingtime manifest.
-    contractVersion: '1.7.0',
-    featureVersion: '1.7.0',
+    contractVersion: '1.8.0',
+    featureVersion: '1.8.0',
     // 1.4.0: entries expose lopu.archived; list includes active and archived chats.
+    // 1.8.0: POST { direct: true } finds-or-creates the fixed 1:1 Lopu chat (additive).
     summary: 'Lists the caller’s conversations with Lopu, or starts a new one. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
     detail:
+      'Version 1.8.0 adds POST { direct: true }: it finds or creates the caller’s fixed 1:1 conversation with Lopu — the chat that Messenger’s “New message → Lopu” and incoming shares open, the way a DM with a person is found or created. Its id is stable per account, so concurrent opens converge on one chat; its chat row carries externalSource.direct: true. Reopening an existing direct chat returns { chat, existing: true }, creates nothing, restores it when archived and, like listing, is not credit-gated. A first creation returns existing: false, runs the same verified-access gate as any new conversation, applies the optional settings fields, and is always named "Lopu" (title is ignored; rename it later through /update). direct must be a boolean (400 otherwise). ' +
       'Version 1.7.0 admits and pins a live owner/origin-bound ChatGPT plan from a full account session without admin verification. Scoped credentials and Character override headers cannot use this exception; ordinary BYO, catalog and voice policy is unchanged. Chat accessMode: "ask" (default) requires a Confirm card for every Action run and tool that changes things; "full" runs them without prompts. The setting is owner-only, first-party-only, stored per chat, and rechecked during execution. Full access never bypasses account ACLs, quotas, Action limits or scheduled read-only restrictions. Browser Actions use the canonical Thingtime data APIs without exposing credentials; identity, admin, credentials and chat permission routes are not delegable. On reply, accessMode is accepted only for new chats; update existing chats through the settings endpoint so stale replies cannot re-grant access. ' +
       'Optional management: "client" | "server" is stored in lopu settings and applies to subsequent sends; changing it does not interrupt existing work. ' +
       'A Lopu conversation is an ordinary messenger chat (a one-member group owned by the caller) whose ' +
@@ -5065,6 +5067,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: [
       'GET with credentials to list Lopu conversations (limit caps the page, default 100, max 300).',
       'POST { title?, model?, effort?, speed?, providerId? } with Content-Type: application/json to start a conversation.',
+      'POST { direct: true } to open (or create once) the fixed 1:1 Lopu chat; check existing before treating it as new.',
       'Use chat.id from the response as chatId for /api/v1/lopu/chats/reply, /update and /delete.',
       'Read the transcript through /api/v1/chats/messages?chatId= like any other chat.',
       'Handle 400 for an unknown model, an effort/speed the model does not offer, or a providerId that is not one of your vault connections, and 415 for a non-JSON body.'
@@ -5081,6 +5084,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: { title: 'Landing page ideas', model: 'claude-opus-5', effort: 'high', speed: 'normal' }
+      },
+      {
+        name: 'Open the direct Lopu chat',
+        description: 'Find or create the fixed 1:1 conversation with Lopu, like opening a DM with a person.',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { direct: true }
       }
     ],
     responseExamples: [
@@ -5095,6 +5105,25 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
             name: 'Landing page ideas',
             topic: 'Lopu, the Thingtime assistant',
             externalSource: { access: 'lopu', provider: 'lopu', sourceId: 'lopu', label: 'Lopu', connector: 'thingtime', readOnly: false },
+            myMember: { role: 'owner', state: 'active', muted: false },
+            memberCount: 1,
+            unreadCount: 0,
+            lastMessage: null
+          }
+        }
+      },
+      {
+        status: 200,
+        description: 'The existing direct Lopu chat was reopened.',
+        body: {
+          ok: true,
+          existing: true,
+          chat: {
+            id: 'lopu-chat-0f4c2b7e9a1d3c5b7e9f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f',
+            chatType: 'group',
+            name: 'Lopu',
+            topic: 'Lopu, the Thingtime assistant',
+            externalSource: { access: 'lopu', provider: 'lopu', sourceId: 'lopu', label: 'Lopu', connector: 'thingtime', readOnly: false, direct: true },
             myMember: { role: 'owner', state: 'active', muted: false },
             memberCount: 1,
             unreadCount: 0,
@@ -7215,14 +7244,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats',
-    contractVersion: '1.2.0',
-    featureVersion: '1.2.0',
+    // 1.3.0: a Lopu chat row may carry externalSource.direct: true (the fixed 1:1 Lopu chat; additive).
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'messenger',
     title: 'Chats',
     endpoint: '/api/v1/chats',
     summary: 'Lists every conversation the caller is in, or creates a channel, group, or DM.',
     detail:
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
+      'Version 1.3.0: the caller’s fixed 1:1 Lopu chat (opened with POST /api/v1/lopu/chats { direct: true }) carries externalSource.direct: true on its chat row, so clients can list it like a DM even when other Lopu conversations are hidden. ' +
       'Subspace general channels are reconciled for active subspace members on Messenger entry. All linked chat previews and unread counters are filtered by current subspace membership and live parent existence. ' +
       'GET returns every conversation the caller belongs to — community channels, groups, and DMs — each with an ' +
       'unread count, a lastMessage preview, and the caller membership entry (role, nickname, state, muted, read ' +
@@ -7302,14 +7333,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats-get',
-    contractVersion: '1.2.0',
-    featureVersion: '1.2.0',
+    // 1.3.0: a Lopu chat may carry externalSource.direct: true (additive).
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'messenger',
     title: 'Chat detail',
     endpoint: '/api/v1/chats/get',
     summary: 'Reads one chat with its full member list.',
     detail:
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
+      'Version 1.3.0: the caller’s fixed 1:1 Lopu chat carries externalSource.direct: true. ' +
       'Subspace-linked spaces require current active subspace membership on every read and write; removed, pending, banned and left memberships or deleted parents grant no access. Membership administration uses the subspace controls. ' +
       'Returns a single chat by id along with every member — profile, role, nickname, and per-member read ' +
       'receipt — plus communityName for channels. Read receipts follow the privacy parity rule: a member who ' +

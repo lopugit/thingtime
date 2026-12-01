@@ -153,6 +153,17 @@ export const MessengerPage = () => {
     }
   };
 
+  // Lopu is messaged like a person: its fixed 1:1 chat is found or created
+  const startLopu = async () => {
+    try {
+      const payload = await api.openLopuChat();
+      await refresh();
+      selectChat(payload.chat.id);
+    } catch (err: any) {
+      lopu({ title: err?.error || err?.message || 'Could not open your chat with Lopu 😞', status: 'error' });
+    }
+  };
+
   const modeToggle = (
 		<Flex background="var(--tt-surface-alt, #f2f2f5)" borderRadius="var(--tt-radius-pill, 999px)" padding="3px" gap={0} flexShrink={0}>
       {(
@@ -259,6 +270,7 @@ export const MessengerPage = () => {
       }}
       onNewGroup={() => setModal({ kind: 'new-group' })}
       onStartDm={startDm}
+      onStartLopu={startLopu}
     />
   );
 

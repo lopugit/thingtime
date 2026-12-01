@@ -1123,12 +1123,15 @@ const appendMessages = (chatId: string, rows: ChatMessage[]) => {
 	});
 };
 
+// The persisted user turn, as the server's `meta` frame reported it.
+export type LopuTurnAccepted = { chatId: string; requestId: string; userMessageId: string };
+
 export type SendLopuOptions = {
  continuation?: { previousRequestId: string; automatic?: boolean };
  chatId?: string;
  requestId?: string;
 	// Fired once the server has persisted the user message, before reply completion.
-	onAccepted?: () => void;
+	onAccepted?: (accepted: LopuTurnAccepted) => void;
 	attachmentIds?: string[];
 	// Display-only public metadata; only the IDs go to the reply endpoint.
 	attachments?: ChatMessage['attachments'];
@@ -1268,7 +1271,7 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 			case 'meta': {
 				const id = next.chatId;
 				if (!id) break;
-				if (!before.meta) options.onAccepted?.();
+				if (!before.meta) options.onAccepted?.({ chatId: id, requestId, userMessageId: next.userMessageId });
 				if (!continuation && !options.chatId && state.activeChatId !== id && (state.activeChatId === chatId || state.activeChatId === null)) {
 					setState({ activeChatId: id });
 				}
