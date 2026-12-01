@@ -4447,10 +4447,13 @@ attachment ACL checks apply; a form value never grants public access.
 
 Lopu forwards actual supported image, PDF and UTF-8 text contents to the selected
 AI provider, including recent chat attachments and explicitly selected attachment
-Things. It rechecks access before disclosure. Limits: ten files, 5 MiB per binary
-file, 128 KiB total text, and 12 MiB total per turn. Linked media, unsupported
-formats (including audio/video), oversized and unavailable files are explicitly
-reported as unread. The selected provider/model must support the supplied media;
+Things. It rechecks access before disclosure. A message to Lopu can carry any
+number of files and Things; every one stays attached and is listed to the model.
+File contents are sent within the AI provider's per-request constraints: up to
+20 images/PDFs (Claude applies a stricter per-image size rule beyond 20), 5 MiB
+per binary file, 128 KiB total text, and 12 MiB total per turn. Linked media,
+unsupported formats (including audio/video), files past those constraints,
+oversized and unavailable files are explicitly reported as unread. The selected provider/model must support the supplied media;
 Lopu does not silently switch providers or put signed storage URLs into history.
 
 First-party browser code can import the capability-negotiated SDK:

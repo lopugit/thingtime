@@ -19,6 +19,7 @@ import {
 	AI_TASK_LEASE_MS,
  AI_TASK_ADMISSION_LEASE_MS,
 	AI_TASK_MAX_BYTES,
+	AI_TASK_MAX_REQUEST_BYTES,
 	AI_TASK_OPERATIONS,
 	validAiTaskRequestId,
 	taskNeedsAttention,
@@ -258,7 +259,7 @@ export const startBackgroundTask = async (request: Request, execute: (request: R
 	if (!user) return fail('Sign in with a full account to run background tasks.', 401);
 	if (request.method !== 'GET' && request.headers.get('Content-Type')?.split(';')[0] !== 'application/json')
 		return fail('Use application/json.', 415);
-	const input = request.method === 'GET' ? undefined : await readJsonBody(request, 256 * 1024);
+	const input = request.method === 'GET' ? undefined : await readJsonBody(request, AI_TASK_MAX_REQUEST_BYTES);
 	const body = input === undefined ? undefined : JSON.stringify(input);
 	const scope = internal?.scope ?? await scopeFor(request);
 	const id = taskIdFor(user.id, scope, requestId);
