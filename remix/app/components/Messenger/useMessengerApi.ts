@@ -78,6 +78,8 @@ export const useMessengerApi = () => {
       uploadEmoji: post('/api/v1/emojis'),
       deleteEmoji: post('/api/v1/emojis/delete'),
       searchUsers: (q: string) => getJson(`/api/v1/users/search${toQuery({ q, limit: 8 })}`),
+      // Lopu as a contact: find-or-create the viewer's fixed 1:1 Lopu chat.
+      openLopuChat: () => post('/api/v1/lopu/chats', 'api.lopu-chats', '1.8.0')({ direct: true }),
       followStatus: (args: { username?: string; userId?: string }) => getJson(`/api/v1/users/follow${toQuery(args)}`),
       follow: post('/api/v1/users/follow')
     }),

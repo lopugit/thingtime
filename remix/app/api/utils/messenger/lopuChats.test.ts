@@ -140,6 +140,12 @@ test('the chat and assistant sources project through publicExternalAiSource as t
 	const chat = publicExternalAiSource(LOPU_CHAT_SOURCE);
 	assert.deepEqual(chat, { provider: 'lopu', sourceId: 'lopu', label: 'Lopu', access: 'lopu', connector: 'thingtime', readOnly: false });
 
+	// the fixed 1:1 chat keeps its marker; only an exact `true` survives and
+	// imported/live sources never carry it
+	assert.deepEqual(publicExternalAiSource({ ...LOPU_CHAT_SOURCE, direct: true }), { ...chat, direct: true });
+	for (const direct of ['true', 1, {}, false]) assert.deepEqual(publicExternalAiSource({ ...LOPU_CHAT_SOURCE, direct }), chat);
+	assert.equal('direct' in (publicExternalAiSource({ provider: 'claude', sourceId: 'desk', label: 'Claude', connector: 'claude-desktop', direct: true }) || {}), false);
+
 	const assistant = publicExternalAiSource(lopuAssistantSource('req-1', 1, 2));
 	assert.deepEqual(assistant, {
 		provider: 'lopu',

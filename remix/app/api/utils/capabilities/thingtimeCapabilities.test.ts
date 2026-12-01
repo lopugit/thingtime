@@ -354,7 +354,8 @@ test('the Lopu catalog family publishes its verified-provider-key minor updates'
   // 1.1.1 = the write buckets fail closed, 1.2.0 = server-verified confirmations;
   // then the verified-access gate + accounting fields (create 1.2.0, reply 1.3.0),
   // and reply 1.4.0 = the in-flight cap (429 LOPU_TURN_IN_FLIGHT past three billed turns at once)
-  assert.equal(manifest.features['api.lopu-chats']?.version, '1.7.0');
+  // 1.8.0: POST { direct: true } opens the fixed 1:1 Lopu chat
+  assert.equal(manifest.features['api.lopu-chats']?.version, '1.8.0');
   assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.6.1');
   assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.23.2');
   // verified access + credits (design note "Lopu verified access, usage accounting and credits")
