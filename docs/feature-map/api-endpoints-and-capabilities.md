@@ -95,6 +95,17 @@ search match, `isDirectLopuChat`/`shareableChats` for visibility, and
 `test:messenger`, `test:lopu-ui`, `test:api-capabilities` and
 `/scripts/share-lopu.browser.html`.
 
+`api.lopu-chats-reply` 1.24.0 removes the ten-item ceiling on `attachmentIds`
+and `thingIds` (`lopuReferenceIds` in `api/utils/lopu/chatAttachments.ts`);
+`api.lopu-background-tasks` 1.4.0 raises the shared request-body bound to
+`AI_TASK_MAX_REQUEST_BYTES` (1 MiB). `resolveLopuMedia`
+(`api/utils/lopu/chatMedia.server.ts`) lists every file and sends contents
+within `LOPU_MEDIA_MAX_ITEMS` (Claude's 20-block many-image rule) and the byte
+budgets; `lopuReferenceContext` inlines whole Things and names the rest for
+`get_thing`. Clients negotiate only when a turn exceeds ten files/Things
+(`lopuReplyNeedsUncappedReferences`) or 256 KiB (`aiTaskFetch`). Run
+`test:lopu`, `test:lopu-ui` and `test:api-capabilities`.
+
 `api.lopu-chats-reply` 1.23.2 provides fixed safe Console failure diagnostics
 for recognized structured billing, spend-limit, model-access and unsupported
 parameter responses. `ai/anthropicApiKey.ts` classifies complete known templates;

@@ -9,6 +9,7 @@ import { lopuPageReference, lopuPageReferences, LOPU_MAX_PAGE_REFERENCES } from 
 import { resolveLopuMedia } from '~/api/utils/lopu/chatMedia.server';
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 import { lopuReferenceIds, resolveLopuThingReferences, lopuReferenceContext } from '~/api/utils/lopu/chatAttachments';
+import { AI_TASK_MAX_REQUEST_BYTES } from '~/api/utils/lopu/backgroundTaskCore';
 import { listAiModels, resolveLopuModelChoice } from '~/api/utils/ai/models';
 import { isAiModelEffort } from '~/api/utils/ai/modelsCore';
 import { LOPU_TEST_MODEL_ID } from '~/api/utils/ai/pricing';
@@ -49,7 +50,10 @@ import type { AiWorkflowModelChoice } from '~/api/utils/settings/prConflictResol
 // it names; an invalid one is a 400 and nothing is persisted. The body is
 // JSON-only (415 otherwise — the CSRF fence, before the rate limit is spent).
 
-const MAX_BODY_BYTES = 256 * 1024;
+// Transport bound only (shared with the background-task wrapper): room for the
+// 8k-character prompt, a 48 KB draft snapshot and tens of thousands of
+// attachment/Thing ids. There is no attachment or Thing count ceiling.
+const MAX_BODY_BYTES = AI_TASK_MAX_REQUEST_BYTES;
 const MAX_TEXT_CHARS = 8000;
 const MAX_REQUEST_ID_CHARS = 128;
 const MAX_ROUTE_CHARS = 300;
@@ -267,9 +271,9 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
   let references: Awaited<ReturnType<typeof resolveLopuThingReferences>>;
   try { references = await resolveLopuThingReferences(user.id, input.thingIds); }
   catch { return json({ ok: false, error: 'One or more attached Things are unavailable.' }, { status: 400 }); }
-  const thingLinkedText = input.thingIds.length ? `${input.text}\n\nAttached Things:\n${input.thingIds.map(id => `/thing/${id}`).join('\n')}` : input.text;
-
-  const linkedText = input.context?.pages?.length ? `${thingLinkedText}\n\nAttached pages:\n${input.context.pages.map(page => `${page.title}: ${page.url}`).join('\n')}` : thingLinkedText;
+  // Persisted after the prompt without counting against its character cap.
+  const thingLinks = input.thingIds.length ? `\n\nAttached Things:\n${input.thingIds.map(id => `/thing/${id}`).join('\n')}` : '';
+  const linkedReferences = thingLinks + (input.context?.pages?.length ? `\n\nAttached pages:\n${input.context.pages.map(page => `${page.title}: ${page.url}`).join('\n')}` : '');
 
   // --- conversation -----------------------------------------------------
   let chatId = input.chatId;
@@ -424,7 +428,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
     };
     let userTurn: Awaited<ReturnType<typeof persistLopuUserTurn>>;
     try {
-      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: linkedText, attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId });
+      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: input.text, ...(linkedReferences ? { references: linkedReferences } : {}), attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId });
     } catch (error) {
       await discardCreated();
       throw error;

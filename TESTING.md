@@ -283,6 +283,29 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
       fail-closed missing executables, and device plus both simulator Rust targets
       before the pre-credential native test stage.
 
+### Lopu files and Things without a count limit (2026-12-01)
+
+`api.lopu-chats-reply` 1.24.0 and `api.lopu-background-tasks` 1.4.0 remove the
+ten-file/ten-Thing ceiling and raise the request body bound to 1 MiB.
+
+- [ ] Run `test:lopu` (includes `chatMediaLoading.test.ts`,
+      `chatAttachments.test.ts`, `lopuUserTurn.test.mts`), `test:lopu-ui` and
+      `test:api-capabilities`. Open `/scripts/share-lopu.browser.html?many=1`
+      on desktop and an iPhone viewport: all 25 shared files reach the turn.
+- [ ] In /lopu and the share sheet, attach 30+ files (mix photos, PDFs, text,
+      a video) and 15+ Things in one message at desktop and 390px widths. The
+      uploader and **Your Things** accept them all (no "/10"), Send stays
+      disabled until uploads finish, and reload shows every file on the message.
+- [ ] Lopu's answer only claims to have looked at files whose contents were sent:
+      up to 20 images/PDFs within 12 MiB; the rest are named as listed-only, and
+      a follow-up question about one of them works. Large phone photos (over
+      3000 px) in a 25-photo share must not produce a provider "many-image" error.
+- [ ] With Thing references past the context budget, Lopu names the remaining
+      Things and can open them with get_thing; nothing is cut mid-entry.
+- [ ] Against an origin that only advertises reply 1.23.x, a turn with ten files
+      still sends; an eleventh file reports the capability as incompatible
+      instead of a server 400.
+
 ### Message Lopu like a person — share → Lopu (2026-12-01)
 
 Lopu is offered in people search and is opened as the account's fixed 1:1 Lopu
