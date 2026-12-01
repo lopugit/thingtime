@@ -283,6 +283,38 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
       fail-closed missing executables, and device plus both simulator Rust targets
       before the pre-credential native test stage.
 
+### Message Lopu like a person — share → Lopu (2026-12-01)
+
+Lopu is offered in people search and is opened as the account's fixed 1:1 Lopu
+chat (`POST /api/v1/lopu/chats { direct: true }`, `api.lopu-chats` 1.8.0).
+
+- [ ] Run `test:lopu` (includes `directChat.test.mts`), `test:messenger`,
+      `test:lopu-ui` and `test:api-capabilities`. Open
+      `/scripts/share-lopu.browser.html` and `?recover=1` in the Vite dev server
+      and press Run on desktop and an iPhone viewport: Lopu appears in the inbox
+      search and in **New message** (picking Lopu hides people; people hide
+      Lopu), Start chat opens the direct chat, the shared text and files are
+      seeded, the journaled operation id is the turn's requestId, completion
+      reports Lopu's persisted user row, and a recovered share whose row already
+      persisted completes without resending. These are synthetic-HTTP checks.
+- [ ] In Messenger, type `lo`, `Lopu`, `@lopu` and `assist`: Lopu (🦄,
+      "Thingtime assistant") is listed above people; `lopu2` and other handles
+      never match. A human account named `lopu` stays a separate person result.
+      Start chat twice and from two tabs at once: one direct chat, no duplicate.
+- [ ] With **Show Lopu chats** off, the direct Lopu chat stays in the inbox;
+      other Lopu notebooks stay hidden. Archive the direct chat from /lopu, then
+      message Lopu again: it is restored and sendable, with history kept.
+- [ ] From the installed iOS share extension, share a link, a photo and a
+      mixed batch to **Message → Lopu** on a phone and iPad. The share sheet
+      never offers the share page itself as Lopu page context; Send stays
+      disabled until uploads finish; the sheet closes once Lopu has saved the
+      message, and Lopu's reply appears in Messenger and /lopu afterwards.
+- [ ] Kill the extension between Send and Lopu's acknowledgement, then reopen
+      the share. It completes without a second message when the row persisted;
+      otherwise Send retries the same operation unchanged.
+- [ ] Unverified/out-of-credit accounts: reopening an existing direct chat is
+      not gated; creating it shows the access-gate message and sends nothing.
+
 ## Native desktop UI zoom — 2026-10-27
 
 - [ ] Run `node --test electron/test/window-zoom.test.cjs` and `corepack pnpm@10.12.1 --dir electron verify:window-zoom`. The latter requires a graphical macOS desktop and uses a separate task process, disposable local document/profile, real `sendInputEvent` and native menu dispatch. Normal networking and Chromium's standard sandbox remain enabled; the runner bounds execution and cleans its process group/profile. No sign-in or account writes occur.

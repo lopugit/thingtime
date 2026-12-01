@@ -65,7 +65,8 @@ import {
 	type LopuChatSummary,
 	type LopuVaultInfo,
 	type LopuVaultProvider,
-	type SendLopuResult
+	type SendLopuResult,
+	type LopuTurnAccepted
 } from './lopuChatStore';
 import type { LopuReplyContext } from './lopuChatStream';
 import { buildLopuTimeline, type LopuTimelineItem, type LopuTurnState } from './lopuTurnCore';
@@ -130,6 +131,14 @@ export type UseLopuChatOptions = {
 	applyPatches?: boolean;
 };
 
+export type LopuSendMedia = {
+	attachmentIds?: string[];
+	attachments?: ChatMessage['attachments'];
+	thingIds?: string[];
+	requestId?: string;
+	onAccepted?: (accepted: LopuTurnAccepted) => void;
+};
+
 export type LopuViewer = { id: string | null; signedIn: boolean; temporary: boolean; admin: boolean };
 
 export type UseLopuChat = {
@@ -146,7 +155,9 @@ export type UseLopuChat = {
 	timeline: LopuTimelineItem[];
 	streaming: LopuTurnState | null;
 	sending: boolean;
-	send: (text: string, overrides?: Partial<LopuChatSettings>, attachments?: { attachmentIds?: string[]; attachments?: ChatMessage['attachments']; thingIds?: string[]; onAccepted?: () => void }) => Promise<SendLopuResult>;
+	// `requestId` pins the operation id (an incoming share's deterministic id,
+	// reused by every retry of that exact submission).
+	send: (text: string, overrides?: Partial<LopuChatSettings>, attachments?: LopuSendMedia) => Promise<SendLopuResult>;
 	resume: (requestId: string) => Promise<SendLopuResult>;
 	abort: () => void;
 	selectChat: (chatId: string | null) => void;
@@ -285,7 +296,7 @@ export const useLopuChat = (options: UseLopuChatOptions = {}): UseLopuChat => {
 
 	const applyPatches = options.applyPatches ?? prefs.applyPatches;
 	const send = React.useCallback(
-		(text: string, overrides?: Partial<LopuChatSettings>, attachments?: { attachmentIds?: string[]; attachments?: ChatMessage['attachments']; thingIds?: string[]; onAccepted?: () => void }) =>
+		(text: string, overrides?: Partial<LopuChatSettings>, attachments?: LopuSendMedia) =>
 			sendLopuMessage(text, {
 				...attachments,
 				...(overrides ? { settings: overrides } : {}),

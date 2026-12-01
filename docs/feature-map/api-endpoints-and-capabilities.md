@@ -81,6 +81,20 @@ run, and retries short-`Retry-After` 429s boundedly. Rate bucket `ai.models.chec
 Run `test:ai-models`, `test:lopu-ui` and `test:api-capabilities`, then the Lopu
 picker checklist in `TESTING.md`.
 
+`api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
+or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
+a person (people search, **New message**, incoming shares). The stable id is
+`lopuDirectChatId` in `api/utils/messenger/lopuChats.ts`
+(`findLopuDirectChat` / `openLopuDirectChat`); reopening is ungated and restores
+an archived chat, a first creation runs the normal Lopu access gate. The chat
+row's `externalSource.direct: true` is projected by `publicExternalAiSource`
+(`api.chats` and `api.chats-get` 1.3.0). Clients use
+`useMessengerApi().openLopuChat`, `components/Messenger/lopuContact.ts` for the
+search match, `isDirectLopuChat`/`shareableChats` for visibility, and
+`LopuChatView`'s `share` prop for share delivery. Run `test:lopu`,
+`test:messenger`, `test:lopu-ui`, `test:api-capabilities` and
+`/scripts/share-lopu.browser.html`.
+
 `api.lopu-chats-reply` 1.23.2 provides fixed safe Console failure diagnostics
 for recognized structured billing, spend-limit, model-access and unsupported
 parameter responses. `ai/anthropicApiKey.ts` classifies complete known templates;
