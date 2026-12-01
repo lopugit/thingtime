@@ -13,6 +13,8 @@ Object.defineProperty(window, 'SharedWorker', { value: undefined });
 const VIEWER = 'synthetic-share-lopu';
 const DIRECT_ID = 'lopu-chat-synthetic-direct';
 const recover = new URLSearchParams(location.search).has('recover');
+// ?many=1 shares 25 files: more than the old ten-file ceiling.
+const many = new URLSearchParams(location.search).has('many');
 const lopuSource = { access: 'lopu', provider: 'lopu', sourceId: 'lopu', label: 'Lopu', connector: 'thingtime', readOnly: false };
 const directChat = {
 	id: DIRECT_ID, chatType: 'group', name: 'Lopu', topic: 'Lopu, the Thingtime assistant', communityId: null, sectionId: null, channelVisibility: null,
@@ -34,7 +36,7 @@ const tasks = new Map<string, any>();
 const files = new Map<string, any>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const features = Object.fromEntries(['api.lopu-chats:1.8.0', 'api.chats-messages:1.8.0', 'api.chats-react:1.0.3', 'api.chats-messages-edit:1.2.0', 'api.attachment-uploads:1.12.0',
-	'api.attachment-upload-complete:1.9.0', 'api.lopu-chats-reply:1.23.2', 'api.lopu-background-tasks:1.3.0', 'api.ai-models:1.10.0', 'api.lopu-account:1.0.0']
+	'api.attachment-upload-complete:1.9.0', 'api.lopu-chats-reply:1.24.0', 'api.lopu-background-tasks:1.3.0', 'api.ai-models:1.10.0', 'api.lopu-account:1.0.0']
 	.map(entry => entry.split(':')).map(([feature, version]) => [feature, { version }]));
 window.fetch = async (input, init) => {
 	const url = new URL(String(input), location.origin);
@@ -100,11 +102,12 @@ const byPlaceholder = (text: string) => document.querySelector<HTMLInputElement>
 const lopuField = () => document.querySelector<HTMLTextAreaElement>('[aria-label="Message Lopu"]');
 const sendButton = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Send"]');
 const shareFile = new File(['Synthetic shared bytes'], 'shared-photo.txt', { type: 'text/plain' });
+const manyFiles = Array.from({ length: 25 }, (_, index) => new File([`Synthetic shared bytes ${index}`], `shared-${index}.txt`, { type: 'text/plain' }));
 const SHARE_ID = 'synthetic-share-1';
 
 function App() {
 	const [result, setResult] = React.useState('Ready');
-	const files = React.useMemo(() => [shareFile], []);
+	const files = React.useMemo(() => (many ? manyFiles : [shareFile]), []);
 	const run = async () => {
 		try {
 			if (recover) {
@@ -131,7 +134,7 @@ function App() {
 			await until(() => !!document.querySelector('[data-testid="share-lopu-chat"]') && (document.querySelector('[data-testid="share-lopu-chat"]') as HTMLElement).checkVisibility(), 'direct Lopu chat');
 			assert(log.opens.length === 1 && log.opens[0].direct === true, 'Start chat did not open the direct Lopu chat');
 			await until(() => lopuField()?.value === 'Look at this https://example.invalid/shared', 'shared text in the Lopu composer');
-			await until(() => document.body.textContent!.includes('shared-photo.txt'), 'shared file in the Lopu uploader');
+			await until(() => (many ? manyFiles : [shareFile]).every(file => document.body.textContent!.includes(file.name)), 'every shared file in the Lopu uploader');
 			assert(!document.body.textContent!.includes('Build me a landing page hero'), 'Suggestion chips would send the share under unrelated text');
 			assert(!document.querySelector('[aria-label="Attach current page"]'), 'The share sheet offered itself as Lopu page context');
 			await until(() => !!sendButton() && !sendButton()!.disabled, 'Send enabled after upload');
@@ -141,7 +144,8 @@ function App() {
 			const [targetId, operationId, payload] = log.journal[0];
 			assert(targetId === DIRECT_ID, 'Journal recorded the wrong destination');
 			assert(operationId.startsWith('share-message:') && reply!.body.requestId === operationId, 'Reply did not reuse the journaled operation id');
-			assert(payload.attachmentIds.length === 1 && reply!.body.attachmentIds?.[0] === payload.attachmentIds[0], 'Shared file did not ride with the turn');
+			const expected = many ? manyFiles.length : 1;
+			assert(payload.attachmentIds.length === expected && reply!.body.attachmentIds?.length === expected, `Expected ${expected} shared files on the turn, got ${reply!.body.attachmentIds?.length}`);
 			assert(reply!.body.chatId === DIRECT_ID && reply!.body.text === 'Look at this https://example.invalid/shared', 'Reply went to the wrong chat or text');
 			assert(!reply!.body.context?.route, 'Share sheet route leaked into Lopu page context');
 			assert(log.sent.length === 0, 'Share completed before Lopu persisted it');
@@ -152,7 +156,7 @@ function App() {
 			pending.resolve(new Response(JSON.stringify({ task }), { status: 202, headers: { 'Content-Type': 'application/json' } }));
 			await until(() => log.sent.length === 1, 'share completion');
 			assert(log.sent[0].messageId === 'msg_persisted_share' && log.sent[0].chatId === DIRECT_ID && log.sent[0].requestId === operationId, 'Completion reported the wrong row');
-			setResult('PASS: Lopu offered in search and New message (exclusive pick); direct chat opened; shared text and file seeded; journaled operation id reused by the turn; completion reported on Lopu’s persisted row.');
+			setResult((many ? `PASS (${manyFiles.length} files): ` : 'PASS: ') + 'Lopu offered in search and New message (exclusive pick); direct chat opened; shared text and file seeded; journaled operation id reused by the turn; completion reported on Lopu’s persisted row.');
 		} catch (error) {
 			setResult('FAIL: ' + String(error));
 		}

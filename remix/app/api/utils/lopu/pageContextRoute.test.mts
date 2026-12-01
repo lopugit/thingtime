@@ -21,7 +21,7 @@ mock.module('../messenger/lopuChats', { namedExports: {
  createLopuNoteReader: () => async () => [],
  createLopuChat: async () => ({ok:true,chat:{id:'test-chat'}}), deleteLopuChat:ok,
  getLopuChat:async()=>({ok:true,settings:{}}), loadLopuHistory:async()=>({ok:true,history:[]}), updateLopuChat:ok,
- persistLopuUserTurn:async (_owner: string, input: any)=>{ writes++; savedText=input.text; savedContinuation=input.continuation; return {ok:true,message:{id:'user-message'}}; },
+ persistLopuUserTurn:async (_owner: string, input: any)=>{ writes++; savedText=input.text+(input.references??'') /* persisted exactly like lopuChats */; savedContinuation=input.continuation; return {ok:true,message:{id:'user-message'}}; },
  persistLopuAssistantTurn:async(_owner: string, input: any)=>{ savedMeta=input.lopu; return {ok:true,messages:[{id:'assistant-message'}]}; }
 } });
 const { replyAsUser } = await import('../../../routes/api/v1/lopu/chats/reply/_reply.tsx');

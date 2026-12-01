@@ -55,6 +55,12 @@ export type LopuReplyBody = {
 	confirmations?: LopuReplyConfirmation[];
 };
 
+// api.lopu-chats-reply 1.24.0 removed the ten-item ceiling on files/Things.
+// Only a turn that relies on that negotiates it, so older origins keep working.
+export const LOPU_UNCAPPED_REFERENCES_VERSION = '1.24.0';
+export const lopuReplyNeedsUncappedReferences = (body: Pick<LopuReplyBody, 'attachmentIds' | 'thingIds'>): boolean =>
+	(body.attachmentIds?.length ?? 0) > 10 || (body.thingIds?.length ?? 0) > 10;
+
 // A non-OK reply response (401/409/429/5xx) — carries the API's `{ ok:false,
 // error }` payload so callers can `catch (err) { err?.error }` like every other
 // useApi failure.
@@ -89,6 +95,8 @@ export const postLopuReply = async (body: LopuReplyBody, options?: { signal?: Ab
 	{ // Includes Astra's Responses transport and the checkpoint-capable contract.
 		const { requireThingtimeCapability, requireActiveThingtimeCapability } = await import('~/api/utils/capabilities/requireCapability.client');
 		await requireThingtimeCapability('api.lopu-chats-reply', !device && body.providerId !== null && !body.providerId?.startsWith('chatgpt-plan-') ? '1.23.2' : device ? '1.22.0' : body.providerId?.startsWith('chatgpt-plan-') ? '1.21.1' : '1.23.0');
+		// More than ten files or Things per turn needs the uncapped contract.
+		if (lopuReplyNeedsUncappedReferences(body)) await requireThingtimeCapability('api.lopu-chats-reply', LOPU_UNCAPPED_REFERENCES_VERSION);
 		// The frontend may be newer than its selected environment API gateway.
 		if (!device && body.providerId !== null && !body.providerId?.startsWith('chatgpt-plan-'))
 			await requireActiveThingtimeCapability('api.lopu-chats-reply', '1.23.2');
