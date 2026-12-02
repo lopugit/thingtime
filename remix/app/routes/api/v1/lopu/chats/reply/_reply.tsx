@@ -5,7 +5,9 @@ import { isLopuAccessActor, lopuAccessMode } from '~/api/utils/lopu/accessMode';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import type { ResolveActionActor } from '~/api/utils/actions/firstPartyActionHost';
 import { LOPU_CONTINUE_PROMPT, continuationRequestId, lopuProviderManagement, LOPU_RECOVERABLE_STOPS, lopuRecoveryFailures } from '~/api/utils/lopu/continuationCore';
-import { lopuPageReference, lopuPageReferences, LOPU_MAX_PAGE_REFERENCES } from '~/utils/lopuPageContext';
+import { lopuPageReference, lopuPageReferences } from '~/utils/lopuPageContext';
+import { accountTierAllowances } from '~/api/utils/subscriptions/tierAllowances';
+import { checkTierAllowances, TIER_ALLOWANCE_CODE } from '~/api/utils/subscriptions/tierCatalog';
 import { resolveLopuMedia } from '~/api/utils/lopu/chatMedia.server';
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 import { lopuReferenceIds, resolveLopuThingReferences, lopuReferenceContext } from '~/api/utils/lopu/chatAttachments';
@@ -99,7 +101,9 @@ const parseContext = (raw: unknown): { ok: true; context: LopuChatContext | null
   if (!isRecord(raw)) return { ok: false, error: 'context must be an object' };
   const context: LopuChatContext = {};
   if (raw.pages !== undefined) {
-    if (!Array.isArray(raw.pages) || raw.pages.length > LOPU_MAX_PAGE_REFERENCES || raw.pages.some(page => !lopuPageReference(page))) return { ok: false, error: 'context.pages must contain up to ten Thingtime page links' };
+    // No count ceiling here: the account's tier allowance is checked once the
+    // caller is known (lopuPagesPerMessage, Unlimited by default).
+    if (!Array.isArray(raw.pages) || raw.pages.some(page => !lopuPageReference(page))) return { ok: false, error: 'context.pages must contain Thingtime page links' };
     context.pages = lopuPageReferences(raw.pages);
   }
   if (raw.route !== undefined && raw.route !== null) {
@@ -266,6 +270,17 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
     if (input.requestId !== expectedRequestId) return json({ ok: false, error: 'Use the continuation request id for this saved checkpoint.' }, { status: 400 });
   }
 
+  // The account's tier allowances (every built-in tier is Unlimited; admins can
+  // set numbers per tier or account). Checked before any reference read,
+  // conversation creation or billed turn.
+  const allowances = await accountTierAllowances(user);
+  const overAllowance = checkTierAllowances(allowances, {
+    lopuFilesPerMessage: input.attachmentIds.length,
+    lopuThingsPerMessage: input.thingIds.length,
+    lopuPagesPerMessage: input.context?.pages?.length ?? 0
+  });
+  if (overAllowance) return json({ ok: false, error: overAllowance.error, code: TIER_ALLOWANCE_CODE, allowance: overAllowance.field }, { status: 403 });
+
   // Reject inaccessible references before creating a conversation or reserving
   // a billed turn. Store stable links alongside the user's original prompt.
   let references: Awaited<ReturnType<typeof resolveLopuThingReferences>>;
@@ -418,7 +433,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
     }
 
     // --- history + the user turn ------------------------------------------
-    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS });
+    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS, recalledFiles: allowances.lopuRecalledFiles });
     const history = loaded.ok === false ? [] : loaded.history;
 
     // a conversation created by THIS request must not outlive a first turn

@@ -95,6 +95,21 @@ search match, `isDirectLopuChat`/`shareableChats` for visibility, and
 `test:messenger`, `test:lopu-ui`, `test:api-capabilities` and
 `/scripts/share-lopu.browser.html`.
 
+**Tier item-count allowances (2026-12-02).** `TierQuotas` gains five optional
+allowances (`TIER_ALLOWANCE_FIELDS` in `api/utils/subscriptions/tierCatalog.ts`,
+`null` = Unlimited, every built-in tier Unlimited): `lopuFilesPerMessage`,
+`lopuThingsPerMessage`, `lopuPagesPerMessage`, `lopuRecalledFiles`,
+`reminderRelatedThings`. Historical revisions inherit the built-in value
+(`optionalTierQuota`, `withResolvedOptionalQuotas`); admins set them per
+revision (TierManager, `api.admin-tiers` 1.2.0) or per account
+(SubscriptionEditorModal, `api.admin-subscriptions` 1.2.0). `toPublicUser`
+projects the resolved `tierAllowances` (`api.auth-me` 1.4.0) for the UI;
+servers enforce through `accountTierAllowances` + `checkTierAllowances`
+(403 `TIER_ALLOWANCE`) in the Lopu reply route (`api.lopu-chats-reply` 1.25.0,
+which also drops the ten-page ceiling) and reminders (`api.lopu-reminders`
+1.2.0, body bound 256 KiB). Run `test:subscriptions`, `test:lopu`,
+`test:api-capabilities` and `/scripts/tier-allowances.browser.html`.
+
 `api.lopu-chats-reply` 1.24.0 removes the ten-item ceiling on `attachmentIds`
 and `thingIds` (`lopuReferenceIds` in `api/utils/lopu/chatAttachments.ts`);
 `api.lopu-background-tasks` 1.4.0 raises the shared request-body bound to
