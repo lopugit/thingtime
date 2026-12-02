@@ -47,13 +47,25 @@ private actor DeviceCapabilityCache {
     private var batteryDetails = false
     private var fileSyncIdentity = false
     private var menuBar = false
+    private var resources = false
     private var scripts = false
     func isFresh() -> Bool { checkedAt.map { Date().timeIntervalSince($0) < 300 } ?? false }
     func supportsBatteryDetails() -> Bool { batteryDetails }
     func supportsFileSyncIdentity() -> Bool { fileSyncIdentity }
     func supportsMenuBar() -> Bool { menuBar }
+    func supportsResources() -> Bool { resources }
     func supportsScripts() -> Bool { scripts }
-    func accept(supportsBatteryDetails: Bool, supportsFileSyncIdentity: Bool, supportsMenuBar: Bool, supportsScripts: Bool) { batteryDetails = supportsBatteryDetails; fileSyncIdentity = supportsFileSyncIdentity; menuBar = supportsMenuBar; scripts = supportsScripts; checkedAt = Date() }
+    func accept(
+        supportsBatteryDetails: Bool, supportsFileSyncIdentity: Bool, supportsMenuBar: Bool,
+        supportsResources: Bool, supportsScripts: Bool
+    ) {
+        batteryDetails = supportsBatteryDetails
+        fileSyncIdentity = supportsFileSyncIdentity
+        menuBar = supportsMenuBar
+        resources = supportsResources
+        scripts = supportsScripts
+        checkedAt = Date()
+    }
 }
 
 public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
@@ -95,6 +107,14 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
         let parts = version.split(separator: ".").compactMap { Int($0) }
         return parts.count == 3 && parts[0] == 1 && parts[1] >= 13
     }
+    static func supportsResources(_ data: Data, origin: URL) -> Bool {
+        guard compatibleManifest(data, origin: origin),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let features = json["features"] as? [String: [String: Any]],
+              let version = features["api.devices-node-state"]?["version"] as? String else { return false }
+        let parts = version.split(separator: ".").compactMap { Int($0) }
+        return parts.count == 3 && parts[0] == 1 && parts[1] >= 14
+    }
     static func supportsScripts(_ data: Data, origin: URL) -> Bool {
         guard compatibleManifest(data, origin: origin),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -112,10 +132,38 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
     }
 
     /// Select the exact native credential; never infer the owner from renderer input.
+    // Closed scalar diagnostics only. Fast successful checks stay quiet; no
+    // owner/device/session IDs, headers, URLs, body text or throwable messages.
+    static func fileSyncIdentityDiagnostic(status: Int, elapsedMilliseconds: Int, attempt: Int, cooldownSeconds: Int?, admissionMilliseconds: Int = 0) -> String? {
+        guard (100...599).contains(status), (0...120_000).contains(elapsedMilliseconds), (0...300_000).contains(admissionMilliseconds), (0...1).contains(attempt),
+              cooldownSeconds == nil || (status == 429 && attempt == 0 && (1...60).contains(cooldownSeconds!)),
+              status != 200 || elapsedMilliseconds > 1000 || admissionMilliseconds > 1000 || attempt > 0 else { return nil }
+        let retry = cooldownSeconds != nil ? "cooldown" : attempt == 1 ? "after-cooldown" : "none"
+        return "File-sync identity: status=\(status) elapsedMilliseconds=\(elapsedMilliseconds) attempt=\(attempt) retry=\(retry) cooldownSeconds=\(cooldownSeconds ?? 0) admissionMs=\(admissionMilliseconds)"
+    }
+
+    // The canonical limiter emits only integer Retry-After (no limit/remaining
+    // pacing headers). Longer custom windows still fence other queued callers;
+    // this individual RPC retains its existing single <=60-second retry bound.
+    static func identityCooldown(_ response: HTTPURLResponse) -> Int? {
+        guard response.statusCode == 429,
+              let text = response.value(forHTTPHeaderField: "Retry-After"),
+              text.range(of: "^[1-9][0-9]{0,4}$", options: .regularExpression) != nil,
+              let seconds = Int(text), seconds <= 86_400 else { return nil }
+        return seconds
+    }
+
+    // A malformed injected clock disables only diagnostics, never identity checks.
+    static func fileSyncDiagnosticMilliseconds(from start: Double, to end: Double) -> Int? {
+        let elapsed = (end - start) * 1000
+        guard start.isFinite, end.isFinite, start >= 0, elapsed.isFinite, (0...300_000).contains(elapsed) else { return nil }
+        return Int(elapsed)
+    }
+
     /// Identity is uncached, and local unpairing during the request also fails closed.
     public func verifyFileSyncIdentity(ownerID: String, deviceID: String) async throws {
         try Task.checkCancellation()
-        try await requireCapabilities(force: !(await capabilityCache.supportsFileSyncIdentity()))
+        try await requireCapabilities(force: !(await capabilityCache.supportsFileSyncIdentity()), preserveTransientHTTPFailures: true)
         guard await capabilityCache.supportsFileSyncIdentity() else { throw ThingtimeAPIClientError.incompatibleCapabilities }
         let matching = try await credentialStore.loadAll().filter { $0.deviceID == deviceID }
         guard matching.count == 1, let credential = matching.first else { throw ThingtimeAPIClientError.notPaired }
@@ -124,44 +172,79 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(credential.refreshToken)", forHTTPHeaderField: "Authorization")
+        let admissionScope = FileSyncIdentityAdmission.scope(origin: baseURL, credential: credential)
         for attempt in 0...1 {
-            try Task.checkCancellation()
-            if attempt > 0 {
+            let admissionBegan = fileSyncNow()
+            let permit = try await identityAdmission.acquire(admissionScope)
+            let admission = Self.fileSyncDiagnosticMilliseconds(from: admissionBegan, to: fileSyncNow())
+            let data: Data, response: HTTPURLResponse, elapsed: Int?
+            do {
+                try Task.checkCancellation()
+                // Admission can wait behind another lane or a shared cooldown.
+                // Never send a credential that was revoked/rotated while queued.
                 let current = try await credentialStore.loadAll().filter { $0.deviceID == deviceID }
                 guard current == [credential] else { throw ThingtimeAPIClientError.notPaired }
+                try Task.checkCancellation()
+                try await identityAdmission.willSend(permit)
+                try Task.checkCancellation()
+                let began = fileSyncNow()
+                let received = try await session.data(for: request)
+                guard let http = received.1 as? HTTPURLResponse, http.url == url else {
+                    throw ThingtimeAPIClientError.invalidResponse
+                }
+                response = http; data = received.0
+                elapsed = Self.fileSyncDiagnosticMilliseconds(from: began, to: fileSyncNow())
+                // Publish the response's cooldown before another queued lane runs,
+                // even if this caller was cancelled as the response arrived.
+                await identityAdmission.finish(permit, cooldownSeconds: Self.identityCooldown(response))
+                try Task.checkCancellation()
+            } catch {
+                await identityAdmission.finish(permit)
+                throw error
             }
-            let (data, raw) = try await session.data(for: request)
-            try Task.checkCancellation()
-            guard data.count <= 16_384, let response = raw as? HTTPURLResponse,
-                  response.url == url else { throw ThingtimeAPIClientError.invalidResponse }
+            let cooldown = attempt == 0 ? Self.identityCooldown(response).flatMap { $0 <= 60 ? $0 : nil } : nil
+            if let elapsed, let admission,
+               let diagnostic = Self.fileSyncIdentityDiagnostic(status: response.statusCode, elapsedMilliseconds: elapsed,
+                                                                attempt: attempt, cooldownSeconds: cooldown, admissionMilliseconds: admission) {
+                fileSyncIdentityLog(diagnostic)
+            }
             // A single server-directed cooldown stays within the folder request
             // deadline. Never shorten a longer delay, retry auth failures, cache
             // identity, or use a replacement credential after local unpairing.
-            if response.statusCode == 429, attempt == 0,
-               let text = response.value(forHTTPHeaderField: "Retry-After"),
-               text.range(of: "^[1-9][0-9]?$", options: .regularExpression) != nil,
-               let seconds = UInt64(text), seconds <= 60 {
-                try await fileSyncRetrySleep(seconds)
+            if let cooldown {
+                try await fileSyncRetrySleep(UInt64(cooldown))
                 continue
             }
             guard response.statusCode == 200 else { throw ThingtimeAPIClientError.rejected(status: response.statusCode) }
+            guard data.count <= 16_384 else { throw ThingtimeAPIClientError.invalidResponse }
             let identity = try decoder.decode(Identity.self, from: data)
             guard identity.ok, identity.ownerId == ownerID, identity.deviceId == deviceID,
-                  try await credentialStore.loadAll().contains(credential) else { throw ThingtimeAPIClientError.notPaired }
+                  try await credentialStore.loadAll().filter({ $0.deviceID == deviceID }) == [credential] else { throw ThingtimeAPIClientError.notPaired }
             return
         }
     }
 
-    private func requireCapabilities(force: Bool = false) async throws {
+    private func requireCapabilities(force: Bool = false, preserveTransientHTTPFailures: Bool = false) async throws {
         if !force, await capabilityCache.isFresh() { return }
         guard let url = URL(string: "/.well-known/thingtime-capabilities.json", relativeTo: baseURL)?.absoluteURL else { throw ThingtimeAPIClientError.invalidBaseURL }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, raw) = try await session.data(for: request)
+        if preserveTransientHTTPFailures, let response = raw as? HTTPURLResponse,
+           response.url?.scheme == baseURL.scheme, response.url?.host == baseURL.host, response.url?.port == baseURL.port,
+           response.statusCode == 408 || response.statusCode == 429 || (500...599).contains(response.statusCode) {
+            throw ThingtimeAPIClientError.rejected(status: response.statusCode)
+        }
         guard let response = raw as? HTTPURLResponse, response.statusCode == 200,
               response.url?.scheme == baseURL.scheme, response.url?.host == baseURL.host, response.url?.port == baseURL.port,
               data.count <= 2_097_152, Self.compatibleManifest(data, origin: baseURL) else { throw ThingtimeAPIClientError.incompatibleCapabilities }
-        await capabilityCache.accept(supportsBatteryDetails: Self.supportsBatteryDetails(data, origin: baseURL), supportsFileSyncIdentity: Self.supportsFileSyncIdentity(data, origin: baseURL), supportsMenuBar: Self.supportsMenuBar(data, origin: baseURL), supportsScripts: Self.supportsScripts(data, origin: baseURL))
+        await capabilityCache.accept(
+            supportsBatteryDetails: Self.supportsBatteryDetails(data, origin: baseURL),
+            supportsFileSyncIdentity: Self.supportsFileSyncIdentity(data, origin: baseURL),
+            supportsMenuBar: Self.supportsMenuBar(data, origin: baseURL),
+            supportsResources: Self.supportsResources(data, origin: baseURL),
+            supportsScripts: Self.supportsScripts(data, origin: baseURL)
+        )
     }
 
 
@@ -292,6 +375,7 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             let soundEffectsMuted: Bool?
             let brightness: Double?
             let menuBar: MenuBarTelemetry?
+            let resources: DeviceResourceTelemetry?
             let openApps: [App]
             let audioDevices: [AudioDevice]
             let wifi: WiFi
@@ -347,12 +431,15 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
 
     private let baseURL: URL
     private let credentialStore: any DeviceCredentialStore
+    private let identityAdmission: FileSyncIdentityAdmission
     private let fileSyncRetrySleep: @Sendable (UInt64) async throws -> Void
+    private let fileSyncNow: @Sendable () -> Double
+    private let fileSyncIdentityLog: @Sendable (String) -> Void
     private let session: URLSession
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
-    public init(
+    public convenience init(
         baseURL: URL,
         credentialStore: any DeviceCredentialStore,
         session: URLSession? = nil,
@@ -360,7 +447,21 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             try await Task.sleep(nanoseconds: seconds * 1_000_000_000)
         }
     ) throws {
+        try self.init(baseURL: baseURL, credentialStore: credentialStore, session: session,
+                      identityAdmission: .shared, fileSyncRetrySleep: fileSyncRetrySleep)
+    }
+
+    init(baseURL: URL, credentialStore: any DeviceCredentialStore, session: URLSession? = nil,
+         identityAdmission: FileSyncIdentityAdmission,
+         fileSyncNow: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime },
+         fileSyncIdentityLog: @escaping @Sendable (String) -> Void = { diagnostic in ThingtimeNodeLog.actions.notice("\(diagnostic, privacy: .public)") },
+         fileSyncRetrySleep: @escaping @Sendable (UInt64) async throws -> Void = { seconds in
+             try await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+         }) throws {
         guard Self.allowed(baseURL) else { throw ThingtimeAPIClientError.invalidBaseURL }
+        self.identityAdmission = identityAdmission
+        self.fileSyncNow = fileSyncNow
+        self.fileSyncIdentityLog = fileSyncIdentityLog
         self.baseURL = baseURL
         self.credentialStore = credentialStore
         self.fileSyncRetrySleep = fileSyncRetrySleep
@@ -448,6 +549,7 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
         try await requireCapabilities()
         let detailedBattery = await capabilityCache.supportsBatteryDetails()
         let menuBarSupported = await capabilityCache.supportsMenuBar()
+        let resourcesSupported = await capabilityCache.supportsResources()
         let telemetry = heartbeat.telemetry
         let brightness = telemetry.displays.first(where: { $0.isMain })?.brightness
         var connectors = [StateBody.Connector(
@@ -480,6 +582,7 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
                 soundEffectsMuted: telemetry.soundEffectsOutputMuted,
                 brightness: brightness,
                 menuBar: menuBarSupported ? telemetry.menuBar : nil,
+                resources: resourcesSupported ? telemetry.resources : nil,
                 openApps: Array(telemetry.runningApplications.compactMap { application in
                     guard let identifier = application.bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
                           !identifier.isEmpty else { return nil }
@@ -569,7 +672,8 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             method: command.kind,
             parameters: command.input,
             leaseExpiresAt: expiresAt,
-            approvedForExecution: !command.requiresApproval || command.approvalState == "approved"
+            approvedForExecution: !command.requiresApproval || command.approvalState == "approved",
+            deviceID: credential.deviceID
         )])
     }
 
@@ -639,10 +743,12 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
     }
 
     private func requireCredential(deviceID: String? = nil) async throws -> DeviceCredential {
-        guard let credential = try await credentialStore.load(),
-              deviceID == nil || credential.deviceID == deviceID else {
-            throw ThingtimeAPIClientError.notPaired
+        if let deviceID {
+            let matching = try await credentialStore.loadAll().filter { $0.deviceID == deviceID }
+            guard matching.count == 1, let credential = matching.first else { throw ThingtimeAPIClientError.notPaired }
+            return credential
         }
+        guard let credential = try await credentialStore.load() else { throw ThingtimeAPIClientError.notPaired }
         return credential
     }
 
@@ -674,6 +780,80 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             throw ThingtimeAPIClientError.rejected(status: response.statusCode)
         }
         return try decoder.decode(Response.self, from: data)
+    }
+
+    public func verifyAlertLease(_ command: LeasedCommand) async throws {
+        guard let deviceID = command.deviceID else { throw ThingtimeAPIClientError.notPaired }
+        let credential = try await requireCredential(deviceID: deviceID)
+        let response: LeaseHeartbeatResponse = try await send(path: "api/v1/devices/node/commands",
+            body: ["op": "heartbeat", "commandId": command.commandID, "leaseId": command.leaseID], credential: credential.refreshToken)
+        guard response.ok, let expiry = Self.isoDate(response.leaseExpiresAt), expiry > Date() else { throw ThingtimeAPIClientError.invalidResponse }
+        try Task.checkCancellation()
+    }
+
+    public func verifyAlertsCapabilities() async throws {
+        try await requireObservationCapability("api.devices-alerts")
+    }
+
+    public struct AlertMedia: Decodable, Sendable {
+        public let url: URL
+        public let attachmentId: String
+        public let versionId: String
+        public let size: Int64
+        public let contentType: String
+    }
+    public func alertMedia(command: LeasedCommand) async throws -> AlertMedia {
+        guard let deviceID = command.deviceID else { throw ThingtimeAPIClientError.notPaired }
+        try await requireObservationCapability("api.devices-node-media")
+        let credential = try await requireCredential(deviceID: deviceID)
+        return try await send(path: "api/v1/devices/node/media", body: ["commandId": command.commandID, "leaseId": command.leaseID], credential: credential.refreshToken)
+    }
+    public func registerAlertSound(command: LeasedCommand, soundID: String, duration: Double, cacheGeneration: String) async throws {
+        guard let deviceID = command.deviceID else { throw ThingtimeAPIClientError.notPaired }
+        try await requireObservationCapability("api.devices-node-alert-sounds")
+        let credential = try await requireCredential(deviceID: deviceID)
+        let registration: OKResponse = try await send(path: "api/v1/devices/node/alert-sounds",
+            body: ["op": "cache", "cacheGeneration": cacheGeneration], credential: credential.refreshToken)
+        guard registration.ok else { throw ThingtimeAPIClientError.invalidResponse }
+        let body: [String: JSONValue] = ["commandId": .string(command.commandID), "leaseId": .string(command.leaseID),
+            "cacheGeneration": .string(cacheGeneration), "soundId": .string(soundID),
+            "durationSeconds": .number(duration), "format": .string("caf"), "status": .string("ready")]
+        let response: OKResponse = try await send(path: "api/v1/devices/node/alert-sounds", body: body, credential: credential.refreshToken)
+        guard response.ok else { throw ThingtimeAPIClientError.invalidResponse }
+    }
+
+    private func requireObservationCapability(_ feature: String = "api.devices-node-observations") async throws {
+        let url = baseURL.appendingPathComponent(".well-known/thingtime-capabilities.json")
+        let (data, raw) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20))
+        guard let response = raw as? HTTPURLResponse, response.statusCode == 200,
+              response.url?.host == baseURL.host, response.url?.scheme == baseURL.scheme, response.url?.port == baseURL.port, data.count <= 2_097_152,
+              Self.compatibleManifest(data, origin: baseURL),
+              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let features = json["features"] as? [String: [String: Any]],
+              let version = features[feature]?["version"] as? String,
+              version.range(of: "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", options: .regularExpression) != nil else {
+            throw ThingtimeAPIClientError.incompatibleCapabilities
+        }
+    }
+
+    public func observationPolicy(deviceID: String) async throws -> DeviceObservationPolicy {
+        try await requireObservationCapability()
+        let credential = try await requireCredential(deviceID: deviceID)
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/v1/devices/node/observations"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("Bearer \(credential.refreshToken)", forHTTPHeaderField: "Authorization")
+        let (data, raw) = try await session.data(for: request)
+        guard let response = raw as? HTTPURLResponse, response.url?.host == baseURL.host,
+              response.url?.scheme == baseURL.scheme, response.url?.port == baseURL.port, data.count <= 65_536 else { throw ThingtimeAPIClientError.invalidResponse }
+        guard response.statusCode == 200 else { throw ThingtimeAPIClientError.rejected(status: response.statusCode) }
+        struct Envelope: Decodable { let settings: DeviceObservationPolicy }
+        return try decoder.decode(Envelope.self, from: data).settings
+    }
+
+    public func sendObservation(_ observation: DeviceLocationObservation, deviceID: String) async throws {
+        try await requireObservationCapability()
+        let credential = try await requireCredential(deviceID: deviceID)
+        let response: OKResponse = try await send(path: "api/v1/devices/node/observations", body: observation, credential: credential.refreshToken)
+        guard response.ok else { throw ThingtimeAPIClientError.invalidResponse }
     }
 
     private static func allowed(_ url: URL) -> Bool {

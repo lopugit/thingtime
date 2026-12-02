@@ -2,6 +2,8 @@ import React from 'react';
 
 import { useThingtime } from '../../Thingtime/useThingtime';
 import { drawerItemClosesOnClick } from './drawerMenu';
+import { normalizeCustomDrawerItems, commitCustomDrawerItems, type CustomDrawerItem } from './drawerCustomItems';
+import { DRAWER_TOP_LEVEL_UNLIMITED, clampDrawerWidth, normalizeDrawerTopLevelLimit, type DrawerDirection, type DrawerTopLevelLimit } from './drawerPreferences';
 
 // z-index ladder for the app chrome, above the web nav (9999) and below
 // DevKit (99999+). Floating editor windows layer AROUND the drawer (bands
@@ -29,16 +31,24 @@ export const DRAWER_POPUP_Z = 10220;
 export const DRAWER_TRIGGER_Z = 10230;
 export const DRAWER_MODAL_OVERLAY_Z = 10240;
 export const DRAWER_MODAL_Z = 10250;
+// a dialog opened from inside a modal (e.g. the vault password prompt in
+// Settings, whose content sits at DRAWER_MODAL_Z + 1) — still below toasts
+export const DRAWER_NESTED_MODAL_OVERLAY_Z = DRAWER_MODAL_Z + 2;
+export const DRAWER_NESTED_MODAL_Z = DRAWER_MODAL_Z + 3;
 // while the pointer is over the drawer it outranks floating editor windows
 // (which default to layering above it — see EditorSplit's layer system)
 export const DRAWER_HOVER_Z = 10120;
 
-export const DRAWER_MIN_WIDTH = 220;
-export const DRAWER_MAX_WIDTH = 520;
-export const DRAWER_DEFAULT_WIDTH = 300;
-export const DRAWER_TOP_LEVEL_DEFAULT_LIMIT = 5;
-export const DRAWER_TOP_LEVEL_UNLIMITED = 'unlimited' as const;
-export type DrawerTopLevelLimit = number | typeof DRAWER_TOP_LEVEL_UNLIMITED;
+export {
+	DRAWER_MIN_WIDTH,
+	DRAWER_MAX_WIDTH,
+	DRAWER_DEFAULT_WIDTH,
+	DRAWER_TOP_LEVEL_DEFAULT_LIMIT,
+	DRAWER_TOP_LEVEL_UNLIMITED,
+	clampDrawerWidth,
+	normalizeDrawerTopLevelLimit
+} from './drawerPreferences';
+export type { DrawerDirection, DrawerTopLevelLimit } from './drawerPreferences';
 
 // keep the trigger button and a scrim strip reachable when the persisted
 // width exceeds the viewport (e.g. resized wide on desktop, reopened on a phone)
@@ -48,30 +58,6 @@ export const DRAWER_VIEWPORT_GUTTER = 56;
 // the persisted settings.drawer.width stays untouched so desktop restores fully
 export const drawerWidthCss = (width: number): string => {
 	return `min(${width}px, calc(100vw - ${DRAWER_VIEWPORT_GUTTER}px))`;
-};
-
-export const clampDrawerWidth = (width: any): number => {
-	const numeric = Number(width);
-
-	if (!Number.isFinite(numeric) || numeric <= 0) {
-		return DRAWER_DEFAULT_WIDTH;
-	}
-
-	return Math.min(DRAWER_MAX_WIDTH, Math.max(DRAWER_MIN_WIDTH, Math.round(numeric)));
-};
-
-export const normalizeDrawerTopLevelLimit = (limit: any): DrawerTopLevelLimit => {
-	if (limit === DRAWER_TOP_LEVEL_UNLIMITED || limit === null || typeof limit === 'undefined' || limit === '') {
-		return DRAWER_TOP_LEVEL_UNLIMITED;
-	}
-
-	const numeric = Number(limit);
-
-	if (!Number.isFinite(numeric) || numeric <= 0) {
-		return DRAWER_TOP_LEVEL_UNLIMITED;
-	}
-
-	return Math.max(1, Math.round(numeric));
 };
 
 // Matches Chakra's default md breakpoint (48em) — below it we treat the
@@ -161,13 +147,12 @@ export const AccountModalProvider = (props: { children: React.ReactNode }) => {
 	return <AccountModalContext.Provider value={value}>{props.children}</AccountModalContext.Provider>;
 };
 
-export type DrawerDirection = 'left' | 'right';
-
 export const useDrawer = () => {
-	const { thingtime, setThingtime, loading } = useThingtime();
+	const { thingtime, setThingtime, thingtimeRef, flushThingtimePersistence, canPersistThingtime, loading } = useThingtime();
 	const accountModal = React.useContext(AccountModalContext);
 
 	const drawerSettings = thingtime?.settings?.drawer;
+	const customItems = React.useMemo(() => normalizeCustomDrawerItems(drawerSettings?.customItems), [drawerSettings?.customItems]);
 
 	const open = !!drawerSettings?.open;
 	const direction: DrawerDirection = drawerSettings?.opens?.direction === 'right' ? 'right' : 'left';
@@ -195,6 +180,16 @@ export const useDrawer = () => {
 		},
 		[setThingtime]
 	);
+
+	const setCustomItems = React.useCallback(async (items: CustomDrawerItem[], signal?: AbortSignal) => {
+  if (loading || !canPersistThingtime) throw new Error('Local preferences are not ready to save.');
+  if (!flushThingtimePersistence) throw new Error('Local preferences cannot be saved in this workspace.');
+  await commitCustomDrawerItems(items, {
+   read: () => thingtimeRef.current?.settings?.drawer?.customItems,
+   write: value => setDrawerSetting('customItems', value),
+   flush: flushThingtimePersistence, signal
+  });
+ }, [thingtimeRef, flushThingtimePersistence, canPersistThingtime, loading, setDrawerSetting]);
 
 	const setOpen = React.useCallback(
 		(value: boolean) => {
@@ -320,6 +315,8 @@ export const useDrawer = () => {
 
 	return {
 		loading,
+		customItems,
+		setCustomItems,
 		open,
 		setOpen,
 		toggleOpen,

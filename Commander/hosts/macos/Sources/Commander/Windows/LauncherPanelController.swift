@@ -2,23 +2,28 @@ import AppKit
 import ApplicationServices
 
 private final class CommanderPanel: NSPanel {
-  var resizeSurfaceInset = CommanderWebView.launcherSurfaceInset
   var usesCustomWindowResizeHandling = true {
     didSet {
-      if !usesCustomWindowResizeHandling { cancelResizeSession() }
+      if !usesCustomWindowResizeHandling {
+        cancelResizeSession()
+        releaseHoverResizeCursor()
+      }
     }
   }
+  private var hoverResizeCursor: NSCursor?
   private var resizeSession: (
     edges: CommanderResizeEdges,
     frame: NSRect,
     mouseLocation: NSPoint
   )?
 
-  override var canBecomeKey: Bool { true }
+  // Another launcher's dismissal must not hand key status to this panel on a
+  // different display; see CommanderKeyWindowHandoff.
+  override var canBecomeKey: Bool { CommanderKeyWindowHandoff.allowsAutomaticKey(self) }
   // WKWebView only renders an active insertion caret when its window may be
   // main. This still behaves as a floating panel; it simply gives focused text
   // fields the normal macOS editing presentation.
-  override var canBecomeMain: Bool { true }
+  override var canBecomeMain: Bool { CommanderKeyWindowHandoff.allowsAutomaticKey(self) }
 
   var hasResizeSession: Bool { resizeSession != nil }
 
@@ -29,28 +34,51 @@ private final class CommanderPanel: NSPanel {
   }
 
   override func sendEvent(_ event: NSEvent) {
-    // A resize gesture is valid only while Commander is receiving its drag
-    // stream. Keyboard actions such as selecting an emoji with Return can
-    // arrive after a matching mouse-up was missed, so never let a stale resize
-    // session survive any non-drag input.
-    if resizeSession != nil, event.type != .leftMouseDragged {
-      let consumedMouseUp = event.type == .leftMouseUp
-      cancelResizeSession()
-      if consumedMouseUp { return }
+    // Resolve the current point after AppKit dispatches overlapping tracking
+    // areas. Entry/exit order is not guaranteed, and continued motion must also
+    // select the border cursor when a pinned panel is not the key window.
+    defer {
+      switch event.type {
+      case .mouseMoved, .mouseEntered, .mouseExited, .cursorUpdate:
+        updateHoverResizeCursor(at: event.locationInWindow)
+      default: break
+      }
+    }
+    if !isVisible {
+      switch event.type {
+      case .mouseMoved, .mouseEntered, .mouseExited, .cursorUpdate:
+        // Queued tracking callbacks must not change another window's cursor
+        // after this panel has been hidden or closed.
+        return
+      default: break
+      }
+    }
+    if resizeSession != nil {
+      switch event.type {
+      case .leftMouseDragged, .mouseMoved, .cursorUpdate, .mouseEntered, .mouseExited,
+           .appKitDefined, .systemDefined, .applicationDefined, .periodic, .flagsChanged:
+        // Tracking and framework notifications can arrive between drag steps,
+        // including after setFrame moves a tracking boundary. A modifier change
+        // also leaves the held mouse gesture intact. Forward these normally.
+        break
+      default:
+        // A release or new input ends the gesture. Keep this stale-session
+        // guard for missed mouse-ups (for example, before Return selects an
+        // emoji), alongside the explicit window lifecycle cancellation hooks.
+        let consumedMouseUp = event.type == .leftMouseUp
+        cancelResizeSession()
+        if consumedMouseUp { return }
+      }
     }
 
     switch event.type {
     case .leftMouseDown:
       cancelResizeSession()
-      guard usesCustomWindowResizeHandling, styleMask.contains(.resizable) else { break }
+      guard usesCustomWindowResizeHandling, styleMask.contains(.resizable),
+            let contentView = contentView as? CommanderLauncherContentView else { break }
       let mouseLocation = convertPoint(toScreen: event.locationInWindow)
-      let edges = CommanderWebView.resizeEdges(
-        at: mouseLocation,
-        frame: frame.insetBy(
-          dx: resizeSurfaceInset,
-          dy: resizeSurfaceInset
-        ),
-        handleWidth: CommanderWebView.resizeHandleWidth
+      let edges = contentView.resizeEdges(
+        at: contentView.convert(event.locationInWindow, from: nil)
       )
       if !edges.isEmpty {
         resizeSession = (edges, frame, mouseLocation)
@@ -77,6 +105,31 @@ private final class CommanderPanel: NSPanel {
     super.sendEvent(event)
   }
 
+  private func updateHoverResizeCursor(at point: NSPoint) {
+    guard isVisible, usesCustomWindowResizeHandling, styleMask.contains(.resizable),
+          let content = contentView as? CommanderLauncherContentView else {
+      releaseHoverResizeCursor()
+      return
+    }
+    let localPoint = content.convert(point, from: nil)
+    let handle = content.resizeHandles.first { handle in
+      guard !handle.isHidden else { return false }
+      if let resizeSession { return handle.edges == resizeSession.edges }
+      return handle.frame.contains(localPoint)
+    }
+    guard let handle else {
+      releaseHoverResizeCursor()
+      return
+    }
+    hoverResizeCursor = handle.resizeCursor
+    handle.resizeCursor.set()
+  }
+
+  private func releaseHoverResizeCursor() {
+    if let hoverResizeCursor, NSCursor.current === hoverResizeCursor { NSCursor.arrow.set() }
+    hoverResizeCursor = nil
+  }
+
   override func performDrag(with event: NSEvent) {
     // The web UI's draggable regions use AppKit's drag loop. It must never
     // inherit an earlier edge-resize session.
@@ -86,6 +139,7 @@ private final class CommanderPanel: NSPanel {
 
   override func resignKey() {
     cancelResizeSession()
+    releaseHoverResizeCursor()
     super.resignKey()
   }
 
@@ -96,11 +150,13 @@ private final class CommanderPanel: NSPanel {
 
   override func orderOut(_ sender: Any?) {
     cancelResizeSession()
+    releaseHoverResizeCursor()
     super.orderOut(sender)
   }
 
   override func close() {
     cancelResizeSession()
+    releaseHoverResizeCursor()
     super.close()
   }
 }
@@ -130,6 +186,7 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     "window.dispatchEvent(new CustomEvent('commander:launcher-opened'))"
   private let panel: CommanderPanel
   private let webView: CommanderWebView
+  private let launcherContentView: CommanderLauncherContentView
   let id: UUID
   var didBecomeKey: ((UUID) -> Void)?
   private var contentReady = false
@@ -145,6 +202,10 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
   private var commandPresentationItemID: String?
   private var commandPresentationFallback: Task<Void, Never>?
   private var requestedScreen: NSScreen?
+  /// The Commander window (for example a pinned launcher on another display)
+  /// that was key when this launcher was presented. Explicit dismissal returns
+  /// there instead of activating an older application.
+  private weak var returnWindow: NSWindow?
   private(set) var isPinned: Bool
   private var pinningEnabled: Bool
 
@@ -164,7 +225,11 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     )
     self.id = id
     self.panel = panel
-    self.webView = CommanderWebView(ready: ready, surface: "launcher", bridge: bridge)
+    let webView = CommanderWebView(ready: ready, surface: "launcher", bridge: bridge)
+    self.webView = webView
+    self.launcherContentView = CommanderLauncherContentView(
+      webView: webView, frame: NSRect(origin: .zero, size: LauncherWindowMode.standard.size)
+    )
     self.isPinned = pinningEnabled && pinned
     self.pinningEnabled = pinningEnabled
     self.isAccessibilityTrusted = isAccessibilityTrusted
@@ -179,9 +244,10 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     // A nonactivating panel can be automatically hidden while AppKit still reports
     // it as visible. Commander owns dismissal through windowDidResignKey instead.
     panel.hidesOnDeactivate = false
+    panel.acceptsMouseMovedEvents = true
     panel.animationBehavior = .utilityWindow
     panel.minSize = LauncherWindowMode.standard.minimumSize
-    panel.contentView = webView
+    panel.contentView = launcherContentView
     panel.contentView?.wantsLayer = true
     panel.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
     panel.contentView?.superview?.wantsLayer = true
@@ -252,6 +318,11 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
   }
 
   private func present(reposition: Bool) {
+    if NSApp.isActive, let keyWindow = NSApp.keyWindow {
+      if keyWindow !== panel { returnWindow = keyWindow }
+    } else {
+      returnWindow = nil
+    }
     isPresented = true
     if reposition { center(on: requestedScreen) }
     requestedScreen = nil
@@ -268,6 +339,8 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
       applicationIsActive: NSApp.isActive,
       hasOtherKeyWindow: NSApp.keyWindow.map { $0 !== panel } ?? false
     )
+    let returnWindow = returnWindow.flatMap { $0 !== panel && $0.isVisible ? $0 : nil }
+    self.returnWindow = nil
     pendingShow = false
     pendingCommandItemID = nil
     showPending = false
@@ -275,8 +348,11 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     isPresented = false
     cancelCommandHotKeyPresentation()
     panel.cancelResizeSession()
-    panel.orderOut(nil)
-    if restoreTarget, let pasteTarget, !pasteTarget.isTerminated {
+    CommanderKeyWindowHandoff.orderOut(panel)
+    guard restoreTarget else { return }
+    if let returnWindow {
+      returnWindow.makeKeyAndOrderFront(nil)
+    } else if let pasteTarget, !pasteTarget.isTerminated {
       _ = pasteTarget.activate(options: [.activateAllWindows])
     }
   }
@@ -387,20 +463,14 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
 
   var isVisible: Bool { panel.isVisible && isPresented }
 
-  var screenNumber: NSNumber? {
-    let screen = panel.screen ?? NSScreen.screens.max { left, right in
-      NSIntersectionRect(left.frame, panel.frame).width * NSIntersectionRect(left.frame, panel.frame).height
-        < NSIntersectionRect(right.frame, panel.frame).width * NSIntersectionRect(right.frame, panel.frame).height
-    }
-    return screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-  }
+  var screenNumber: Int? { panel.commanderScreenNumber }
 
   func setWindowMode(_ mode: LauncherWindowMode) {
     guard mode != windowMode else { return }
     windowMode = mode
     panel.minSize = mode.minimumSize
     let surfaceInset: CGFloat = mode == .compact ? 12 : CommanderWebView.launcherSurfaceInset
-    panel.resizeSurfaceInset = surfaceInset
+    launcherContentView.surfaceInset = surfaceInset
     webView.maskToSurface(inset: surfaceInset, cornerRadius: 19)
     let size = mode.size
     guard panel.isVisible else {
@@ -421,7 +491,7 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
 
   func setCustomWindowResizeHandling(_ enabled: Bool) {
     panel.usesCustomWindowResizeHandling = enabled
-    webView.usesCustomWindowResizeHandling = enabled
+    launcherContentView.usesCustomWindowResizeHandling = enabled
   }
 
   func shutdown() {
@@ -502,7 +572,7 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
 
   var panelForTesting: NSPanel { panel }
   var customWindowResizeHandlingEnabledForTesting: Bool {
-    panel.usesCustomWindowResizeHandling && webView.usesCustomWindowResizeHandling
+    panel.usesCustomWindowResizeHandling && launcherContentView.usesCustomWindowResizeHandling
   }
   var resizeSessionActiveForTesting: Bool { panel.hasResizeSession }
   static var launcherOpenedScriptForTesting: String { launcherOpenedScript }

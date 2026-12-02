@@ -52,6 +52,9 @@ export type PublicLopuExternalAiSource = PublicExternalAiSourceBase & {
 	access: 'lopu';
 	connector: string;
 	readOnly: boolean;
+	// Only on the chat row of the viewer's fixed 1:1 Lopu conversation (the
+	// one "New message → Lopu" and incoming shares open), never on turn rows.
+	direct?: true;
 };
 
 export type PublicExternalAiSource = PublicImportedExternalAiSource | PublicLiveExternalAiSource | PublicLopuExternalAiSource;
@@ -93,7 +96,7 @@ export const publicExternalAiSource = (value: unknown): PublicExternalAiSource |
 		if (access !== 'lopu') return null;
 		const connector = text(raw.connector, 80);
 		if (!connector) return null;
-		return { ...details, provider, access, connector, readOnly: raw.readOnly === true };
+		return { ...details, provider, access, connector, readOnly: raw.readOnly === true, ...(raw.direct === true ? { direct: true as const } : {}) };
 	}
 	if (access === 'lopu') return null;
 
@@ -187,6 +190,7 @@ export type PublicLopuMessageMeta = {
 	segmentIndex: number;
 	segmentCount: number;
 	// assistant rows only
+	deviceTranscript?: true;
 	model?: string | null;
 	effort?: string | null;
 	speed?: string | null;
@@ -221,6 +225,7 @@ export const publicLopuMessageMeta = (value: unknown): PublicLopuMessageMeta | n
 	if (raw.continuation === true) meta.continuation = true;
 	if (typeof raw.continuationSafe === 'boolean') meta.continuationSafe = raw.continuationSafe;
 	if (role !== 'assistant') return meta;
+	if (raw.deviceTranscript === true) return { ...meta, deviceTranscript: true };
 	if (nonNegativeInt(raw.recoveryFailures) !== undefined) meta.recoveryFailures = Number(raw.recoveryFailures);
 	meta.model = text(raw.model, 128) || null;
 	meta.effort = text(raw.effort, 32) || null;

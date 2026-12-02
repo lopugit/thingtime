@@ -107,6 +107,11 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
   };
   const indexing = new IndexingService({
     binaryPath: options.indexerBinary,
+    ...(process.env.COMMANDER_APPLICATION_ROOTS
+      ? {
+          applicationRoots: JSON.parse(process.env.COMMANDER_APPLICATION_ROOTS) as string[],
+        }
+      : {}),
     platform,
     settings: store.snapshot().settings,
     callbacks: {
@@ -116,7 +121,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
       },
       commands() {
         refreshCatalog();
-        return search.items().filter((item) => item.kind !== 'application').length;
+        return new Set(search.items().filter((item) => item.kind !== 'application').map((item) => item.id)).size;
       },
     },
   });
@@ -447,7 +452,7 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
       });
       const extension = prepared.report.extension;
       await store.upsertExtension(extension);
-      refreshCatalog();
+      indexing.reindexCommands();
       return json(response, 200, {
         extension,
         preparation: {
@@ -676,7 +681,11 @@ export async function createCommanderServer(options: RuntimeOptions): Promise<Co
       const credential = active ? credentials.get(active) : undefined;
       if (!credential)
         return json(response, 401, { error: 'Unlock or sign in to the active Thingtime account first' });
-      const settings = await thingtime.sync(credential, state.settings);
+      const settings = await thingtime.syncAccount(
+        credential,
+        state.settings,
+        state.accounts.find((account) => account.id === active),
+      );
       await store.setSettings(settings, { markCloudChanges: false });
       return json(response, 200, { settings, syncedAt: new Date().toISOString() });
     }

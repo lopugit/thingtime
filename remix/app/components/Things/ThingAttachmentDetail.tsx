@@ -1,4 +1,8 @@
+import { PdfViewer } from '../Attachments/PdfDocument';
+import { isPdfAttachment } from '../Attachments/pdfPresentation';
 import { PostAttachments } from '../Attachments/PostAttachments';
+import { EncodedFilePreview } from '../Attachments/EncodedFilePreview';
+import { useFilePreviewPreferences } from '../Attachments/filePreviewPreferences';
 import { ProgressiveImage } from '~/components/Attachments/ProgressiveImage';
 import React from 'react';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
@@ -72,6 +76,7 @@ const ReferenceRow = ({ reference }: { reference: PublicPost }) => {
 
 export const ThingAttachmentDetail = ({ attachment, references }: { attachment: PublicAttachment; references: PublicPost[] }) => {
 	const mediaUrl = useSharedMediaUrl();
+	const filePreviews = useFilePreviewPreferences();
 	const [referencesOpen, setReferencesOpen] = React.useState(false);
 	const [showSensitiveImage, setShowSensitiveImage] = React.useState(false);
 	const [imageFailed, setImageFailed] = React.useState(false);
@@ -145,6 +150,12 @@ export const ThingAttachmentDetail = ({ attachment, references }: { attachment: 
 					</Box>
 				) : null}
 				{attachment.mediaKind === 'video' ? <Box mt={5}><PostAttachments attachments={[attachment]} /></Box> : null}
+				{isPdfAttachment(attachment) ? <Box mt={5}><PdfViewer attachment={attachment} /></Box> : null}
+				{attachment.mediaKind === 'file' && !isPdfAttachment(attachment) && !attachment.url && filePreviews.enabled ? (
+					<Box mt={5}>
+						<EncodedFilePreview attachment={attachment} maxHeight="72vh" />
+					</Box>
+				) : null}
 				{isAudio ? (
 					<Box mt={5}>
 						<AudioAttachmentPlayer attachments={[attachment]} />
@@ -156,7 +167,7 @@ export const ThingAttachmentDetail = ({ attachment, references }: { attachment: 
 				<Flex align="center" justify="space-between" gap={3} wrap="wrap">
 					<Box>
 						<Heading as="h2" fontSize="md">
-							Referenced by {references.length}
+							Direct post references · {references.length}
 						</Heading>
 						<Text color={MUTED} fontSize="sm" mt={1}>
 							{references.length

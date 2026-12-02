@@ -5,6 +5,7 @@ import { findUserByUsername, toPublicProfile, updateUserProfile } from '~/api/ut
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
 import { getSharedTheme } from '~/api/utils/themes/themes';
 import { countPublicPosts } from '~/api/utils/things/things';
+import { foldIdentifiedViews } from '~/api/utils/things/views';
 
 // GET /api/v1/users/profile?username= — a user's public profile (safe
 // projection: never email, verification, or storage) + their public post count +
@@ -68,17 +69,26 @@ export const loader = createProfileLoader();
 const MAX_BODY_BYTES = 256 * 1024;
 
 // POST /api/v1/users/profile — { displayName?, bio?, avatarUrl?, bannerUrl?,
-// avatarAttachmentId?, bannerAttachmentId?, hideEmailOnProfile? }
-// — update the caller's own profile fields.
+// avatarAttachmentId?, bannerAttachmentId?, avatarPresentation?, bannerPresentation?,
+// avatarPresentationSource?, bannerPresentationSource?, hideEmailOnProfile?,
+// viewReporting? } — update the caller's own profile fields.
+//
+// viewReporting 'anonymous' | 'none' also anonymises the views this account
+// already reported (keeping their counts), so authors stop seeing its name on
+// past views as well as new ones. The preference is saved first; a failed
+// rewrite is reported as viewHistory: 'pending' and authors still never see
+// the name, because the viewer list re-checks each viewer's current choice.
 type ProfileActionDependencies = {
 	getUser: typeof getCurrentUser;
 	updateProfile: typeof updateUserProfile;
+	foldViews: typeof foldIdentifiedViews;
 };
 
 export const createProfileAction = (overrides: Partial<ProfileActionDependencies> = {}) => {
 	const dependencies: ProfileActionDependencies = {
 		getUser: getCurrentUser,
 		updateProfile: updateUserProfile,
+		foldViews: foldIdentifiedViews,
 		...overrides
 	};
 
@@ -101,6 +111,15 @@ export const createProfileAction = (overrides: Partial<ProfileActionDependencies
 
 		if (result.ok === false) {
 			return json({ ok: false, error: result.error }, { status: result.status });
+		}
+		if (body?.viewReporting === 'anonymous' || body?.viewReporting === 'none') {
+			try {
+				const anonymised = await dependencies.foldViews(user.id);
+				return json({ ok: true, user: result.user, viewHistory: { status: 'anonymised', rows: anonymised } });
+			} catch (err) {
+				console.error('[profile] view history anonymisation failed — the viewer list still hides this account', err);
+				return json({ ok: true, user: result.user, viewHistory: { status: 'pending', rows: 0 } });
+			}
 		}
 		return json({ ok: true, user: result.user });
 	};

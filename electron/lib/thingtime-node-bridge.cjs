@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { FolderStream, stageRangeMetadata, encodeStageInput } = require('./folder-stream.cjs');
+const { FolderBatchStream, encodeBatchInput } = require('./folder-batch-stream.cjs');
 
 const NODE_LABEL = 'com.thingtime.desktop.node';
 const NODE_BUNDLE_ID = 'com.thingtime.desktop.node';
@@ -151,7 +152,7 @@ function nodeRequest(method, parameters = {}, suppliedCommandId) {
 function nodeRequestTimeoutMs(method) {
 	if (method === 'folder-sync.request') return 305_000;
 	if (method === 'pairing.claim' || method === 'pairing.resume') return PAIRING_BRIDGE_TIMEOUT_MS;
-	if (method === 'pairing.unpair' || method === 'permissions.request') return PRESENCE_BRIDGE_TIMEOUT_MS;
+	if (method === 'pairing.unpair' || method === 'permissions.request' || method === 'location.set-enabled' || method === 'location.request-permission' || method === 'location.request-notification-permission' || method === 'location.open-settings') return PRESENCE_BRIDGE_TIMEOUT_MS;
 	return BRIDGE_TIMEOUT_MS;
 }
 
@@ -466,7 +467,7 @@ function runProcess(command, args, options = {}) {
 	const input = options.input === undefined ? null : Buffer.from(options.input);
 	const maximumOutputBytes = options.maximumOutputBytes || MAX_FRAME_BYTES;
 	const maximumErrorBytes = options.maximumErrorBytes || MAX_ERROR_BYTES;
-	const timeoutMs = options.timeoutMs || BRIDGE_TIMEOUT_MS;
+	const timeoutMs = options.timeoutMs === null ? null : (options.timeoutMs || BRIDGE_TIMEOUT_MS);
 
 	return new Promise((resolve, reject) => {
 		let settled = false;
@@ -494,8 +495,8 @@ function runProcess(command, args, options = {}) {
 		};
 
 		const abort = () => fail('cancelled', 'Folder access was cancelled.');
-		const timer = setTimeout(() => fail('node_timeout', 'Thingtime Node did not respond in time.'), timeoutMs);
-		timer.unref?.();
+		const timer = timeoutMs === null ? null : setTimeout(() => fail('node_timeout', 'Thingtime Node did not respond in time.'), timeoutMs);
+		timer?.unref?.();
 		options.signal?.addEventListener('abort', abort, { once: true });
 		if (options.signal?.aborted) abort();
 		child.stdin.on('error', () => fail('node_unavailable', 'Thingtime Node input closed.'));
@@ -524,7 +525,10 @@ function runProcess(command, args, options = {}) {
 			});
 		});
 
-		if (input) child.stdin.end(input);
+		if (options.onInput) {
+			options.onInput(bytes => { if (!settled) child.stdin.write(bytes); });
+			if (input) child.stdin.write(input);
+		} else if (input) child.stdin.end(input);
 		else child.stdin.end();
 	});
 }
@@ -538,19 +542,24 @@ function parseCodeSignatureDetails(output) {
 	return { authorities, hardenedRuntime: Boolean(runtimeVersion), identifier, runtimeVersion, teamIdentifier, timestamp };
 }
 
-function parseEntitlementKeys(output) {
-	const keys = new Set();
-	for (const match of output.matchAll(/<key>([^<]+)<\/key>/gu)) keys.add(match[1].trim());
-	for (const match of output.matchAll(/^\s*\[Key\]\s+(.+)$/gmu)) keys.add(match[1].trim());
-	return [...keys].sort();
+const NODE_LOCATION_ENTITLEMENT = 'com.apple.security.personal-information.location';
+
+function assertNodeEntitlements(details, required = false) {
+    const hasLocation = Object.hasOwn(details.entitlements, NODE_LOCATION_ENTITLEMENT);
+    if ((required || hasLocation) && details.entitlements[NODE_LOCATION_ENTITLEMENT] !== true) {
+        throw new ThingtimeNodeBridgeError('invalid_entitlements', 'Thingtime Node is missing its enabled location entitlement.');
+    }
+    assertExpectedEntitlements(details, hasLocation ? [NODE_LOCATION_ENTITLEMENT] : [], 'Thingtime Node');
 }
 
-async function signatureDetails(targetPath, runner = runProcess) {
-	const verification = await runner('/usr/bin/codesign', ['--verify', '--deep', '--strict', targetPath], {
-		maximumOutputBytes: MAX_ERROR_BYTES
-	});
-	if (verification.status !== 0) {
-		throw new ThingtimeNodeBridgeError('invalid_signature', 'Thingtime Node has an invalid code signature.');
+async function signatureDetails(targetPath, runner = runProcess, verifyResources = true) {
+	if (verifyResources) {
+		const verification = await runner('/usr/bin/codesign', ['--verify', '--deep', '--strict', targetPath], {
+			maximumOutputBytes: MAX_ERROR_BYTES
+		});
+		if (verification.status !== 0) {
+			throw new ThingtimeNodeBridgeError('invalid_signature', 'Thingtime Node has an invalid code signature.');
+		}
 	}
 	const display = await runner('/usr/bin/codesign', ['--display', '--verbose=4', targetPath], {
 		maximumOutputBytes: MAX_ERROR_BYTES
@@ -558,16 +567,29 @@ async function signatureDetails(targetPath, runner = runProcess) {
 	if (display.status !== 0) {
 		throw new ThingtimeNodeBridgeError('invalid_signature', 'Thingtime Node signing details are unavailable.');
 	}
-	const entitlements = await runner('/usr/bin/codesign', ['--display', '--entitlements', ':-', targetPath], {
+	const entitlements = await runner('/usr/bin/codesign', ['--display', '--entitlements', '-', '--xml', targetPath], {
 		maximumOutputBytes: MAX_ERROR_BYTES
 	});
 	if (entitlements.status !== 0) {
 		throw new ThingtimeNodeBridgeError('invalid_signature', 'Thingtime Node entitlements are unavailable.');
 	}
-	return {
-		...parseCodeSignatureDetails(`${display.stdout}\n${display.stderr}`),
-		entitlementKeys: parseEntitlementKeys(`${entitlements.stdout}\n${entitlements.stderr}`)
-	};
+    // codesign emits no plist when a binary has no entitlement blob. That is
+    // valid for the IPC bridge; strict Node build checks below still reject it.
+    let values = {};
+    if (entitlements.stdout.trim()) {
+        const parsed = await runner('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
+            input: entitlements.stdout, maximumOutputBytes: MAX_ERROR_BYTES
+        });
+        try { values = JSON.parse(parsed.stdout); } catch { values = null; }
+        if (parsed.status !== 0 || !values || typeof values !== 'object' || Array.isArray(values)) {
+            throw new ThingtimeNodeBridgeError('invalid_entitlements', 'Thingtime Node entitlements could not be parsed as an XML dictionary.');
+        }
+    }
+    return {
+        ...parseCodeSignatureDetails(`${display.stdout}\n${display.stderr}`),
+        entitlements: values,
+        entitlementKeys: Object.keys(values).sort()
+    };
 }
 
 async function leafCertificateFingerprint(targetPath, runner = runProcess) {
@@ -610,11 +632,15 @@ function assertExpectedEntitlements(details, expectedKeys, label) {
 
 async function verifySignedArtifacts(paths, runner = runProcess, options = {}) {
 	const mode = options.mode || 'runtime';
+	const runningHost = options.runningHost;
 	if (!ALLOWED_SIGNATURE_MODES.has(mode)) {
 		throw new ThingtimeNodeBridgeError('invalid_request', 'Thingtime signature verification mode is invalid.');
 	}
 	if (mode === 'production' && !paths.outerApp) {
 		throw new ThingtimeNodeBridgeError('invalid_installation', 'Production verification requires the outer Thingtime application.');
+	}
+	if (runningHost && (mode !== 'runtime' || !paths.outerApp || runningHost.outerApp !== await fsPromises.realpath(paths.outerApp))) {
+		throw new ThingtimeNodeBridgeError('invalid_installation', 'The running Thingtime installation changed.');
 	}
 	for (const requiredPath of [paths.helperApp, paths.helperExecutable, paths.bridgeExecutable, paths.runtimePath]) {
 		let stat;
@@ -636,7 +662,7 @@ async function verifySignedArtifacts(paths, runner = runProcess, options = {}) {
 	];
 	if (paths.outerApp) {
 		signed.push({
-			details: await signatureDetails(paths.outerApp, runner),
+			details: await signatureDetails(paths.outerApp, runner, !runningHost),
 			expectedIdentifier: DESKTOP_BUNDLE_ID,
 			label: 'Thingtime',
 			targetPath: paths.outerApp
@@ -668,6 +694,9 @@ async function verifySignedArtifacts(paths, runner = runProcess, options = {}) {
 	if (teams.size !== 1 || identityClasses.size !== 1) {
 		throw new ThingtimeNodeBridgeError('invalid_signature', 'Thingtime and Thingtime Node are signed by different teams.');
 	}
+	if (runningHost && (runningHost.teamIdentifier !== [...teams][0] || runningHost.identityClass !== [...identityClasses][0])) {
+		throw new ThingtimeNodeBridgeError('invalid_signature', 'The running Thingtime signing identity changed.');
+	}
 	const requireExactLeafCertificate = options.requireExactLeafCertificate ?? mode !== 'runtime';
 	if (requireExactLeafCertificate) {
 		const fingerprints = new Set();
@@ -681,7 +710,7 @@ async function verifySignedArtifacts(paths, runner = runProcess, options = {}) {
 			);
 		}
 	}
-	assertExpectedEntitlements(helper, [], 'Thingtime Node');
+	assertNodeEntitlements(helper, options.requireNodeLocationEntitlement ?? mode !== 'runtime');
 	assertExpectedEntitlements(bridge, [], 'Thingtime Node bridge');
 	if (paths.outerApp) {
 		const desktop = signed.at(-1).details;
@@ -699,7 +728,7 @@ async function verifySignedArtifacts(paths, runner = runProcess, options = {}) {
  * This validates only structure and identifiers; callers must never present it
  * as an Apple-verified update.
  */
-async function verifyUnsignedArtifacts(paths, runner = runProcess) {
+async function verifyUnsignedArtifacts(paths, runner = runProcess, options = {}) {
 	const requiredPaths = [paths.helperApp, paths.helperExecutable, paths.bridgeExecutable, paths.runtimePath];
 	if (paths.outerApp) requiredPaths.push(paths.outerApp);
 	for (const requiredPath of requiredPaths) {
@@ -732,7 +761,7 @@ async function verifyUnsignedArtifacts(paths, runner = runProcess) {
 			throw new ThingtimeNodeBridgeError('invalid_signature', `${label} is Apple-signed and must not be published as unsigned.`);
 		}
 	}
-	assertExpectedEntitlements(unsigned[0].details, [], 'Thingtime Node');
+	assertNodeEntitlements(unsigned[0].details, options.requireNodeLocationEntitlement === true);
 	assertExpectedEntitlements(unsigned[1].details, [], 'Thingtime Node bridge');
 	if (paths.outerApp) {
 		const desktop = unsigned.at(-1).details;
@@ -927,6 +956,7 @@ class ThingtimeNodeIntegration {
 		this.environment = environment;
 		this.runner = runner;
 		this.serviceOperation = Promise.resolve();
+		this.runningHostVerification = null;
 	}
 
 	paths() {
@@ -948,30 +978,72 @@ class ThingtimeNodeIntegration {
 	}
 
 	async verify(paths = this.paths()) {
-		// Do not cache this result. The helper and bridge are executable trust
-		// boundaries, so every execution and service registration must verify the
-		// artifacts that are about to be used.
-		return this.isUnsignedDistribution()
-			? verifyUnsignedArtifacts(paths, this.runner)
-			: verifySignedArtifacts(paths, this.runner);
+		// Explicit verification, status and service registration always validate
+		// the complete installation. No executable verification result is cached.
+		try {
+			return await (this.isUnsignedDistribution()
+				? verifyUnsignedArtifacts(paths, this.runner)
+				: verifySignedArtifacts(paths, this.runner));
+		} catch (error) {
+			this.runningHostVerification = null;
+			throw error;
+		}
+	}
+
+	async verifyForRequest(paths) {
+		if (this.isUnsignedDistribution() || !paths.outerApp) return this.verify(paths);
+		try {
+			const locations = await Promise.all([paths.outerApp, paths.helperApp, paths.bridgeExecutable, paths.runtimePath].map(value => fsPromises.realpath(value)));
+			const locationKey = JSON.stringify([paths.outerApp, ...locations]);
+			if (!this.runningHostVerification || this.runningHostVerification.locationKey !== locationKey) {
+				this.runningHostVerification = null;
+				const identity = await this.verify(paths);
+				this.runningHostVerification = { ...identity, outerApp: locations[0], locationKey };
+				return identity;
+			}
+			// Children about to execute still receive fresh full verification. The
+			// bridge authenticates this already-running process with strict dynamic
+			// SecCode validity and a kernel-derived, twice-sampled parent PID before
+			// decoding any request. Re-read outer signed identity/entitlements; do
+			// not rescan its unrelated web/database resources for every RPC.
+			return await verifySignedArtifacts(paths, this.runner, { runningHost: this.runningHostVerification });
+		} catch (error) {
+			this.runningHostVerification = null;
+			throw error;
+		}
 	}
 
 	async request(method, parameters = {}, suppliedCommandId, options = {}) {
 		const paths = this.paths();
-		await this.verify(paths);
+		await this.verifyForRequest(paths);
 		const staging = method === 'folder-sync.request' && parameters.action === 'stage-range';
+		const batching = method === 'folder-sync.request' && ['upload-batch', 'upload-single'].includes(parameters.action);
+        const policy = parameters.resourceLimits;
+        const governedPayload = method === 'folder-sync.request' && policy &&
+            ((batching && (policy.uploadBytesPerSecond || policy.cpuPercent)) ||
+             (['stage-finish', 'publish'].includes(parameters.action) && policy.cpuPercent));
 		const request = nodeRequest(method, staging ? stageRangeMetadata(parameters) : parameters, suppliedCommandId);
-		const encoded = staging ? encodeStageInput(request, parameters.bytes) : `${boundedJson(request, 'node request')}\n`;
-		const stream = method === 'folder-sync.request' && parameters.action === 'read-range' ? new FolderStream(request) : null;
+		if (batching && typeof options.onBatchFrame !== 'function') throw new ThingtimeNodeBridgeError('invalid_request', 'Missing batch callback.');
+		const encoded = staging ? encodeStageInput(request, parameters.bytes) : batching ? encodeBatchInput(request) : `${boundedJson(request, 'node request')}\n`;
+		const batchAbort = new AbortController();
+		const batchSignal = AbortSignal.any([...(options.signal ? [options.signal] : []), batchAbort.signal]);
+		const stream = batching ? new FolderBatchStream(request, frame => options.onBatchFrame(frame, batchSignal), error => batchAbort.abort(error)) :
+			method === 'folder-sync.request' && parameters.action === 'read-range' ? new FolderStream(request) : null;
+		try {
 		options.signal?.throwIfAborted();
-		const response = await this.runner(paths.bridgeExecutable, staging ? ['--folder-stage-stream'] : [], {
+		let response;
+		try { response = await this.runner(paths.bridgeExecutable, batching ? ['--folder-batch-stream'] : staging ? ['--folder-stage-stream'] : [], {
 			env: this.bridgeEnvironment(),
 			input: encoded,
 			maximumOutputBytes: MAX_FRAME_BYTES,
-			timeoutMs: nodeRequestTimeoutMs(method),
-			signal: options.signal,
+			timeoutMs: governedPayload ? null : batching ? 185_000 : nodeRequestTimeoutMs(method),
+			signal: batching ? batchSignal : options.signal,
+			...(batching ? { onInput: write => stream.connect(write) } : {}),
 			...(stream ? { onStdout: chunk => stream.write(chunk) } : {})
-		});
+		}); } catch (error) {
+			if (batching) { stream.close(); batchAbort.abort(); if (stream.error) throw stream.error; }
+			throw error;
+		}
 		if (response.status !== 0) {
 			throw new ThingtimeNodeBridgeError('node_unavailable', 'Thingtime Node bridge exited unexpectedly.');
 		}
@@ -979,6 +1051,7 @@ class ThingtimeNodeIntegration {
 		let decoded;
 		try {
 			decoded = stream ? stream.finish() : JSON.parse(response.stdout);
+			if (batching) { stream.close(); batchAbort.abort(); }
 		} catch {
 			throw new ThingtimeNodeBridgeError('node_protocol_error', 'Thingtime Node returned an invalid response.');
 		}
@@ -991,6 +1064,9 @@ class ThingtimeNodeIntegration {
 			throw new ThingtimeNodeBridgeError(code, message);
 		}
 		return decoded.result ?? {};
+		} finally {
+			if (batching) { stream.close(); batchAbort.abort(); }
+		}
 	}
 
 	async registrationStatus() {
@@ -1114,7 +1190,7 @@ class ThingtimeNodeIntegration {
 	}
 
 	controlService(action, options = {}) {
-		if (!['start', 'stop', 'restart'].includes(action)) {
+		if (!['start', 'stop', 'restart', 'disable'].includes(action)) {
 			return Promise.reject(new ThingtimeNodeBridgeError('invalid_request', 'Unsupported node control.'));
 		}
 		return this.withServiceLock(async () => {
@@ -1125,6 +1201,10 @@ class ThingtimeNodeIntegration {
 			const registration = await this.registrationStatus();
 			if (registration.registered && existing === null) {
 				throw new ThingtimeNodeBridgeError('login_item_conflict', 'The running node has no Desktop-owned registration.');
+			}
+			if (action === 'disable') {
+				const disabled = await this.runner('/bin/launchctl', ['disable', `gui/${process.getuid()}/${NODE_LABEL}`], { maximumOutputBytes: MAX_ERROR_BYTES, timeoutMs: 10_000 });
+				requireLaunchctlSuccess(disabled, 'disable login launch for');
 			}
 			const stopped = await this.runner('/bin/launchctl', ['bootout', `gui/${process.getuid()}/${NODE_LABEL}`], {
 				maximumOutputBytes: MAX_ERROR_BYTES, timeoutMs: 10_000

@@ -1,3 +1,5 @@
+import { Cron } from 'croner';
+
 export const LOPU_REMINDER_KIND = 'lopu-reminder';
 export const REMINDER_MIN_INTERVAL_MINUTES = 5;
 export const NOTIFICATION_DELIVERIES = ['quiet', 'normal', 'urgent'] as const;
@@ -36,7 +38,9 @@ export function parseReminderInput(raw: any, now = new Date()): ReminderInput {
 	if (raw.newChatEachRun !== undefined && typeof raw.newChatEachRun !== 'boolean') throw new TypeError('newChatEachRun must be boolean.');
 	if (raw.newChatEachRun && raw.chatId) throw new TypeError('Choose an existing chat or a new chat each run.');
 	const relatedThingIds = raw.relatedThingIds ?? [];
-	if (!Array.isArray(relatedThingIds) || relatedThingIds.length > 10 || relatedThingIds.some(id => typeof id !== 'string' || !/^[\w-]{1,128}$/.test(id))) throw new TypeError('Attach up to ten Thing IDs.');
+	// No count ceiling here: the account's reminderRelatedThings tier allowance
+	// (Unlimited by default) is checked where the owner is known.
+	if (!Array.isArray(relatedThingIds) || relatedThingIds.some(id => typeof id !== 'string' || !/^[\w-]{1,128}$/.test(id))) throw new TypeError('Linked Things must be valid Thing IDs.');
 	return { title, description, at: at.toISOString(), everyMinutes, timeZone, delivery,
 		...(cron ? { cron } : {}), ...(raw.mode ? { mode } : {}), ...(raw.chatId ? { chatId: raw.chatId } : {}),
 		...(raw.newChatEachRun ? { newChatEachRun: true } : {}), ...(relatedThingIds.length ? { relatedThingIds: [...new Set<string>(relatedThingIds)] } : {}) };
@@ -49,4 +53,3 @@ export function nextReminderTime(due: Date, everyMinutes: number | null, now: Da
 	const interval = everyMinutes * 60_000;
 	return new Date(due.getTime() + Math.max(1, Math.floor((now.getTime() - due.getTime()) / interval) + 1) * interval);
 }
-import { Cron } from 'croner';

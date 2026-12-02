@@ -11,12 +11,21 @@ import {
 	type SyncScope,
 	type SyncSide
 } from './reconcile';
+import type { CloudFileNoEffectFence } from './cloudFile';
 
+export class SyncTerminalOperationError extends Error {
+	constructor(readonly fence: CloudFileNoEffectFence) { super('Original file publication was terminally fenced.'); }
+}
+
+/** Raised only after receipt lookup proved no published or pending effect. */
+export class SyncObservationChangedError extends Error {
+	constructor(readonly sourceChanged: boolean, readonly targetChanged: boolean) { super('Sync file changed; preserve this run and reconcile before retrying.'); }
+}
 export type SyncMutation = Extract<SyncDecision, { kind: 'copy' | 'trash' }>;
 export type SyncOperation = { id: string; mutation: SyncMutation; confirmed: boolean };
 export type SyncRun = { version: 1 | 2; intent?: 'retain-conflicts'; id: string; scope: SyncScope; operations: SyncOperation[] };
 export type SyncReceipt = { operationId: string; scope: SyncScope; entry: SyncEntry | null };
-export type SyncReceiptLookup = { status: 'missing' } | { status: 'pending' } | { status: 'complete'; receipt: SyncReceipt };
+export type SyncReceiptLookup = { status: 'missing' } | { status: 'pending' } | { status: 'complete'; receipt: SyncReceipt } | { status: 'terminal'; fence: CloudFileNoEffectFence };
 
 /** Native adapters must durably deduplicate IDs, enforce destination CAS and
  * source version/hash checks, stage verified bytes before publication, and
@@ -27,7 +36,14 @@ export type SyncReceiptLookup = { status: 'missing' } | { status: 'pending' } | 
 export type SyncExecutionPort = {
 	currentScope(): SyncScope;
 	read(side: SyncSide, path: string): Promise<SyncEntry | null>;
+	/** Captured local file source may use native exact-stamp preflight. Never use
+	 * this for a destination, deletion or conflict equality. */
+	readLocalUploadSource?(expected: SyncEntry): Promise<SyncEntry | null>;
 	lookup(operationId: string, scope: SyncScope): Promise<SyncReceiptLookup>;
+	/** Only a canonical server receipt can terminally fence an original file upload. */
+	fence?(operationId: string, scope: SyncScope): Promise<SyncReceiptLookup>;
+	/** Admission runs only after receipt lookup proved no existing effect. */
+	admit?(operation: SyncOperation): Promise<void>;
 	apply(operation: SyncOperation, scope: SyncScope): Promise<SyncReceipt>;
 	/** Resolve changed folder stamps only from native-verified child receipts. */
 	trashExpected?(operation: SyncOperation, scope: SyncScope): Promise<SyncEntry>;
@@ -170,15 +186,19 @@ export async function executeSyncOperation(saved: SyncOperation, savedScope: Syn
 	const previous = await port.lookup(operation.id, scope);
 	check();
 	if (previous.status === 'pending') throw new Error('Sync operation is still pending; resume this run later.');
+	if (previous.status === 'terminal') throw new SyncTerminalOperationError(previous.fence);
 	let receipt: SyncReceipt;
 	if (previous.status === 'complete') receipt = previous.receipt;
 	else {
+		await port.admit?.(operation);
+		check();
 		const mutation = operation.mutation;
 		const expected =
 			mutation.kind === 'trash' ? (port.trashExpected ? await port.trashExpected(structuredClone(operation), scope) : mutation.expected) : null;
 		check();
 		if (expected) validateTrashExpected(operation, expected);
-		const local = await port.read('local', mutation.path);
+		const local = mutation.kind === 'copy' && mutation.from === 'local' && mutation.source.kind === 'file' && port.readLocalUploadSource
+			? await port.readLocalUploadSource(mutation.source) : await port.read('local', mutation.path);
 		check();
 		const remote = await port.read('remote', mutation.path);
 		check();
@@ -187,7 +207,7 @@ export async function executeSyncOperation(saved: SyncOperation, savedScope: Syn
 				!sameSyncStamp(mutation.source, mutation.from === 'local' ? local : remote) ||
 				!sameSyncStamp(mutation.expectedTarget, mutation.from === 'local' ? remote : local)
 			)
-				throw new Error('Sync file changed; preserve this run and reconcile before retrying.');
+				throw new SyncObservationChangedError(!sameSyncStamp(mutation.source, mutation.from === 'local' ? local : remote), !sameSyncStamp(mutation.expectedTarget, mutation.from === 'local' ? remote : local));
 		} else if (!sameSyncStamp(expected, mutation.side === 'local' ? local : remote) || (mutation.side === 'local' ? remote : local) !== null)
 			throw new Error('Sync deletion changed; preserve the file and reconcile before retrying.');
 		receipt = await port.apply(structuredClone(operation), scope);

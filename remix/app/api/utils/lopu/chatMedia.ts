@@ -3,6 +3,15 @@ export type LopuMedia = { name: string; contentType: string; data: string };
 export const LOPU_MEDIA_MAX_BYTES = 5 * 1024 * 1024;
 export const LOPU_MEDIA_TOTAL_BYTES = 12 * 1024 * 1024;
 export const LOPU_TEXT_MAX_BYTES = 128 * 1024;
+// Provider constraint, not a Thingtime file limit: Claude applies a stricter
+// per-image size rule (3000 px a side) to every image once a request carries
+// more than 20 image/document blocks, and Thingtime does not resize originals.
+// Up to this many images/PDFs per turn are sent as content; the rest are still
+// attached and listed by name. https://platform.claude.com/docs/en/build-with-claude/vision
+export const LOPU_MEDIA_MAX_ITEMS = 20;
+// Model-context budget for the per-file reference list (current turn first,
+// then earlier turns); files past it stay attached and are counted.
+export const LOPU_ATTACHMENT_LIST_MAX_CHARS = 32_000;
 export const isLopuImage = (type: string) => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(type);
 export const isLopuText = (type: string) =>
 	type.startsWith('text/') || ['application/json', 'application/xml', 'application/javascript'].includes(type);

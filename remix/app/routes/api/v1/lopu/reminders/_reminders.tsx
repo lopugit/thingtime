@@ -26,11 +26,13 @@ export const action = async ({ request }: { request: Request }) => {
 	if (!user || user.temporary || user.accountKind !== 'user') return reply({ ok: false, error: 'Sign in to manage reminders.' }, 401);
 	const limit = await enforceSubscriptionRateLimit(request, 'lopu.recordings', user.id);
 	if (!limit.allowed) return reply({ ok: false, error: 'Please wait and retry.' }, limit.unavailable ? 503 : 429);
-	const body = await readJsonBody(request, 8192);
+	// Transport bound only (about 5,000 linked Things); how many may be linked
+	// is the account's reminderRelatedThings tier allowance.
+	const body = await readJsonBody(request, 256 * 1024);
 	return runWithMongoEndpoint(null, async () => {
 		try {
 			let result;
-			if (body?.op === 'create') result = await createLopuReminder(user.id, body);
+			if (body?.op === 'create') result = await createLopuReminder(user.id, body, { tierAllowances: user.tierAllowances });
 			else if (body?.op === 'set-enabled' && typeof body.id === 'string' && body.id.length <= 160 && typeof body.enabled === 'boolean') result = await setLopuReminderEnabled(user.id, body.id, body.enabled);
 			else return reply({ ok: false, error: 'Choose create or set-enabled.' }, 400);
 			return reply(result, result.ok ? 200 : result.status);

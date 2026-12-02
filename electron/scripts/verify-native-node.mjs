@@ -29,7 +29,7 @@ async function assertSelfContained(root) {
 	}
 }
 
-for (const required of [helperExecutable, bridgeExecutable, path.join(helperApp, 'Contents', 'MacOS', 'ThingtimeSpeech'), helperIcon, helperInfoPlist, runtimePath, manifestPath]) {
+for (const required of [helperExecutable, bridgeExecutable, path.join(helperApp, 'Contents', 'MacOS', 'commander-indexer'), path.join(helperApp, 'Contents', 'MacOS', 'ThingtimeSpeech'), helperIcon, helperInfoPlist, runtimePath, manifestPath]) {
 	await access(required);
 }
 await assertSelfContained(nativeRoot);
@@ -63,8 +63,8 @@ const signaturePaths =
 		runtimePath
 	};
 const signature = signingMode === 'unsigned'
-	? await verifyUnsignedArtifacts(signaturePaths)
-	: await verifySignedArtifacts(signaturePaths, undefined, { requireExactLeafCertificate: true });
+	? await verifyUnsignedArtifacts(signaturePaths, undefined, { requireNodeLocationEntitlement: true })
+	: await verifySignedArtifacts(signaturePaths, undefined, { requireExactLeafCertificate: true, requireNodeLocationEntitlement: true });
 
 console.log(signingMode === 'unsigned'
 	? 'Thingtime Node unsigned resources verified.'

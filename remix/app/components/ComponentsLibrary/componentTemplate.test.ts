@@ -1,3 +1,4 @@
+import { elapsedClockActive } from './elapsedTime';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -206,8 +207,7 @@ test('a long node key cannot expand through ttActionInputs', () => {
 // The same amplifier once more, through the last unmetered path: { ttArg }.
 // It is the wrapper form of a '{arg}' token, but it returned the scope value
 // straight out without charging it, so the char budget metered the token form
-// and not this one. A saved version stores up to MAX_COMPONENT_SAVED_ARGS
-// values of MAX_COMPONENT_SAVED_ARG_CHARS (2000) chars each, and `component` is
+// and not this one. A saved version stores scalar values, and `component` is
 // not in PROTECTED_THINGTIME, so any signed-in user can publish this. Uncharged,
 // the 139-byte template below (14 raw nodes, depth 8 — inside every server cap)
 // resolved to 7,658,014 chars, 29x over the 256KB budget, while the identical
@@ -526,4 +526,41 @@ test('deferred templates consume the same expansion budget as other saved values
 	const output = resolveTemplate({ ttRepeat: { count: 24, node: { ttTemplate: { tag: 'div', children: ['x'.repeat(MAX_RESOLVED_CHARS)] } } } });
 	assert.ok(countChars(output) <= MAX_RESOLVED_CHARS);
 	assert.ok(countValues(output) <= MAX_RESOLVED_VALUES + 10);
+});
+
+test('elapsed formatter uses reported start/end values and the scoped live clock', () => {
+ const format = { ttFormat: { kind: 'elapsed', arg: 'item.startedAt', endArg: 'item.endedAt' } };
+ const start = Date.parse('2026-10-19T00:00:00Z');
+ const live = (offset: number, item = { startedAt: start, endedAt: null as number | null }) => resolveTemplate(format, { item, clock: { now: start + offset } });
+ assert.equal(live(0), '00:00:00');
+ assert.equal(live(1_000), '00:00:01');
+ assert.equal(live(90_061_000), '1d 01:01:01');
+ assert.equal(live(9_000, { startedAt: start, endedAt: start + 2_000 }), '00:00:02');
+ assert.equal(live(10_000, { startedAt: start, endedAt: start + 2_000 }), '00:00:02');
+ assert.equal(live(-1_000), 'Not reported');
+ assert.equal(resolveTemplate(format, { item: { startedAt: null, endedAt: null } }), 'Not reported');
+ assert.equal(resolveTemplate(format, { item: { startedAt: 'invalid', endedAt: null } }), 'Not reported');
+ assert.equal(resolveTemplate(format, { item: { startedAt: start, endedAt: 'invalid' } }), 'Not reported');
+ assert.equal(resolveTemplate(format, { item: { startedAt: 0, endedAt: 0 } }), '00:00:00');
+});
+
+
+test('only a valid running measurement activates the authored block clock', () => {
+ for (const start of [null, undefined, '', 'invalid', NaN, Infinity, false, {}]) assert.equal(elapsedClockActive(start, null), false);
+ assert.equal(elapsedClockActive(0, null), true);
+ assert.equal(elapsedClockActive('2026-10-19T00:00:00Z', undefined), true);
+ for (const end of [0, '2026-10-19T00:00:01Z', 'invalid', false]) assert.equal(elapsedClockActive(0, end), false);
+});
+
+test('a keyed repeat reads only the chosen own list and conditions can use bound operands', () => {
+	const repeat = { ttEach: { arg: 'page.collections.details', keyArg: 'item.id', node: '{item.label}', empty: 'Empty' } };
+	const details = { first: [{ label: 'One' }, { label: 'Two' }], second: [{ label: 'Three' }], constructor: [{ label: 'Hidden' }] };
+	const scope = { page: { collections: { details }, selection: { picked: { items: ['first'] } } }, item: { id: 'first' } };
+	assert.deepEqual(resolveTemplate(repeat, scope), ['One', 'Two']);
+	assert.deepEqual(resolveTemplate({ ttEach: { ...repeat.ttEach, max: 1, node: '{item.label}/{total}/{remaining}' } }, scope), ['One/2/1']);
+	assert.equal(resolveTemplate(repeat, { ...scope, item: { id: 'constructor' } }), 'Empty');
+	const condition = { ttIf: { arg: 'page.selection.picked.items', op: 'includes', valueArg: 'item.id', then: 'Selected', else: 'Unselected' } };
+	assert.equal(resolveTemplate(condition, scope), 'Selected');
+	assert.equal(resolveTemplate(condition, { ...scope, item: { id: 'second' } }), 'Unselected');
+	assert.equal(resolveTemplate(condition, { ...scope, item: {} }), 'Unselected');
 });

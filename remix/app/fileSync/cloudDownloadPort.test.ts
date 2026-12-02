@@ -1,24 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
-import { fingerprintSource } from './contentFingerprint';
+import { EMPTY_CONTENT_SHA256, fingerprintSource } from './contentFingerprint';
 import { createSyncRun, executeSyncRun } from './execute';
 import { planFileSync, sameSyncStamp } from './reconcile';
 import { inventorySyncEntry } from './cloudInventory';
 import { prepareCloudInventoryRun } from './cloudWrite';
+import type { CloudTransportRuntime } from './cloudTransport';
+import { AutomaticStoragePlacementExcluded } from '../utils/thingStoragePolicy';
 import { createCloudSyncPort } from './cloudSyncPort.client';
 import { openSyncJournal } from './journal.client';
 const scope = { origin: 'https://sync.test', ownerId: 'owner', dataPlane: 'home', deviceId: 'device', rootId: 'config' };
-async function fixture() {
-	const bytes = new Uint8Array([1, 2, 3]),
-		fingerprint = await fingerprintSource({ size: 3, read: async (o, n) => bytes.slice(o, o + n), check: () => {} });
+async function fixture(bytes = new Uint8Array([1, 2, 3])) {
+	const fingerprint = await fingerprintSource({ size: bytes.length, read: async (o, n) => bytes.slice(o, o + n), check: () => {} });
 	const file = {
 		id: 'file',
 		revision: 'cloud-v1',
 		name: 'file.bin',
 		folderId: 'cloud-subfolder',
 		trashed: false,
-		content: { attachmentId: 'attachment', version: 'a'.repeat(64), size: 3, fingerprint }
+		content: { attachmentId: 'attachment', version: 'a'.repeat(64), size: bytes.length, fingerprint }
 	};
 	const folder = { id: 'cloud-subfolder', revision: 'folder-v1', folderId: 'cloud-root', name: 'nested' };
 	const inventory = {
@@ -54,7 +55,7 @@ async function fixture() {
 		activeOrigin = scope.origin;
 	const local = new Map<string, any>(),
 		receipts = new Map<string, any>();
-	const runtime = {
+	const runtime: CloudTransportRuntime = {
 		currentScope: () => scope,
 		origin: () => activeOrigin,
 		requireCapability: async () => {},
@@ -70,13 +71,14 @@ async function fixture() {
 					entry: node && folder.name === 'nested' ? inventorySyncEntry(node) : null } });
 			}
 			if (u.pathname === '/api/v1/files') return Response.json({ ok: true, ...(u.searchParams.has('folderId') ? { folder } : { file }) });
+			assert.ok(bytes.length, 'Empty restores must not request content ranges');
 			const offset = Number(u.searchParams.get('offset')),
 				length = Number(u.searchParams.get('length'));
 			return new Response(bytes.slice(offset, offset + length), {
 				status: 206,
 				headers: {
 					ETag: '"' + file.content.version + '"',
-					'Content-Range': `bytes ${offset}-${offset + length - 1}/3`,
+					'Content-Range': `bytes ${offset}-${offset + length - 1}/${bytes.length}`,
 					'Content-Length': String(length)
 				}
 			});
@@ -88,7 +90,7 @@ async function fixture() {
 			stages++;
 			const m = op.mutation;
 			if (source) {
-				assert.deepEqual(await source.read(0, 3), bytes);
+				assert.deepEqual(await source.read(0, bytes.length), bytes);
 				assert.deepEqual(await fingerprintSource(source), fingerprint);
 			} else assert.equal(m.source.kind, 'folder');
 			if (changeAncestor && source) folder.name = 'moved';
@@ -126,7 +128,7 @@ async function fixture() {
 			journal.close();
 			journal = await openSyncJournal(factory);
 		},
-		port: (cloudRootId?: string) =>
+		port: (cloudRootId?: string, beforeLocalPublication?: (operationId: string) => Promise<void>) =>
 			createCloudSyncPort(
 				run,
 				{
@@ -137,6 +139,7 @@ async function fixture() {
 						throw Error('Downloads do not open an upload source');
 					},
 					localTarget: target,
+					beforeLocalPublication,
 					cloudRootId
 				},
 				runtime
@@ -163,6 +166,29 @@ test('nested downloads use the same durable run and recover lost native publicat
 	assert.deepEqual(f.counts(), before);
 	f.journal().close();
 });
+test('a download records the publication fence only after staging and source checks, then recovers the original receipt', async () => {
+	const f = await fixture();
+	const marked: string[] = [];
+	const mark = async (id: string) => { marked.push(id); };
+	f.set('remote');
+	await assert.rejects(executeSyncRun(f.run, f.port(undefined, mark)), /Cloud source changed/);
+	assert.deepEqual(marked, [f.run.operations[0].id], 'failed file staging never claims an uncertain publication');
+	assert.equal(f.local.has('nested/file.bin'), false);
+	f.journal().close();
+
+	const lost = await fixture();
+	const published: string[] = [];
+	const publish = async (id: string) => { published.push(id); };
+	await assert.rejects(executeSyncRun(lost.run, lost.port(undefined, publish)), /lost local publication reply/);
+	const original = lost.run.operations.at(-1)!.id;
+	assert.equal(published.filter(id => id === original).length, 1);
+	await lost.reopen();
+	const before = lost.counts();
+	await executeSyncRun((await lost.journal().read(scope))!, lost.port(undefined, publish));
+	assert.equal(lost.counts().publishes, before.publishes, 'receipt lookup prevents a second native publication');
+	assert.equal(published.filter(id => id === original).length, 1, 'the recovered receipt does not mint a new dispatch');
+	lost.journal().close();
+});
 test('staged downloads reject altered source, invalid stage proof and native destination races', async () => {
 	for (const kind of ['remote', 'local', 'stage', 'origin']) {
 		const f = await fixture();
@@ -172,6 +198,25 @@ test('staged downloads reject altered source, invalid stage proof and native des
 			kind === 'remote' ? /Cloud source changed/ : kind === 'local' ? /destination CAS/ : kind === 'origin' ? /context changed/ : /Native stage/
 		);
 		assert.equal(f.counts().publishes, 1);
+		f.journal().close();
+	}
+});
+test('automatic storage exclusions refuse downloads before staging and after staged bytes are verified', async () => {
+	for (const stageFile of [false, true]) {
+		const f = await fixture();
+		f.set('none');
+		let checks = 0;
+		f.runtime.automaticStoragePlacement = {
+			rules: async () => new Map(),
+			admit: async (mutation, fresh) => {
+				if (fresh && mutation.kind === 'copy' && mutation.source.kind === 'file' && ++checks === (stageFile ? 2 : 1))
+					throw new AutomaticStoragePlacementExcluded();
+			}
+		};
+		await assert.rejects(executeSyncRun(f.run, f.port()), AutomaticStoragePlacementExcluded);
+		assert.equal(f.counts().stages, stageFile ? 2 : 1);
+		assert.equal(f.counts().publishes, 1);
+		assert.equal(f.local.has('nested/file.bin'), false);
 		f.journal().close();
 	}
 });
@@ -209,4 +254,18 @@ test('legacy runs retain receipt recovery but cannot publish without their origi
  for (const write of f.run.cloudWrites) delete write.cloudRootId;
  await assert.rejects(executeSyncRun(f.run, f.port()), /no pinned cloud root/);
  assert.equal(f.counts().publishes, 0); f.journal().close();
+});
+
+
+test('empty cloud files restore with the native empty digest and recover a lost publication reply', async () => {
+ const f = await fixture(new Uint8Array());
+ await assert.rejects(executeSyncRun(f.run, f.port()), /lost local publication reply/);
+ assert.equal(f.local.get('nested/file.bin').size, 0);
+ assert.equal(f.local.get('nested/file.bin').sha256, EMPTY_CONTENT_SHA256);
+ assert.equal(f.local.get('nested/file.bin').fingerprint, undefined);
+ const before = f.counts(); await f.reopen();
+ const restored = (await f.journal().read(scope))!;
+ assert.ok((await executeSyncRun(restored, f.port())).operations.every(op => op.confirmed));
+ assert.equal(f.counts().stages, before.stages); assert.equal(f.counts().publishes, before.publishes);
+ f.journal().close();
 });

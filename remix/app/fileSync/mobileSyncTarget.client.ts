@@ -1,3 +1,5 @@
+import { isSyncConnectionFailure } from './syncConnectionWait';
+import { SyncConditionsWait } from './foregroundSyncContext';
 import type { LocalTrashContext } from './localTrash';
 import { getNativeBridge } from '../utils/nativeBridge';
 import type { SavedFileSyncConfiguration } from './configuredPlan';
@@ -10,6 +12,7 @@ import {
 	supportsMobileTrash,
 	supportsMobileTrashTransitions,
 	supportsNativeWriteApprovalCheck,
+	supportsNativeIgnoreRules,
 	type FolderCapabilities,
 	type MobileWriteApproval
 } from './mobileFolders.client';
@@ -30,6 +33,7 @@ export async function approveMobileSyncTarget(
 		throw Error('Update the app to resume with saved folder approval without a dialog.');
 	const configuration = parseFileSyncConfiguration(saved.configuration),
 		rootId = configuration.localRootId;
+	if (configuration.ignoreRules && !supportsNativeIgnoreRules(bridge)) throw Error('Update Thingtime Mac to apply Gitignore rules before syncing.');
 	if (saved.id !== scope.rootId || configuration.deviceId !== scope.deviceId) throw Error('Sync approval scope changed.');
 	const roots = (await request(scope.ownerId, { action: 'list' }, signal)).roots;
 	if (
@@ -56,7 +60,12 @@ export async function approveMobileSyncTarget(
 		if (!approved.writeApproval || JSON.stringify(approved.writeApproval) !== JSON.stringify(approval))
 			throw Error('Native folder write approval is unavailable.');
 	};
-	await checkApproval(consent === 'existing' ? 'write-check' : 'write-approve');
+	try { await checkApproval(consent === 'existing' ? 'write-check' : 'write-approve'); }
+	catch (cause) {
+		signal.throwIfAborted();
+		if (consent !== 'existing' || isSyncConnectionFailure(cause) || cause instanceof SyncConditionsWait) throw cause;
+		throw Error('Native folder write approval is unavailable.');
+	}
 	const recheckApproval = async () => {
 		if (supportsNativeWriteApprovalCheck(bridge)) await checkApproval('write-check');
 	};

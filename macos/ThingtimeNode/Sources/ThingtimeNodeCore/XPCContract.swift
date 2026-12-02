@@ -4,6 +4,13 @@ import Foundation
     func request(_ data: Data, withReply reply: @escaping (Data) -> Void)
     func stream(_ data: Data, sink: ThingtimeNodeByteSink, withReply reply: @escaping (Data) -> Void)
     func stage(_ data: Data, source: ThingtimeNodeByteSource, withReply reply: @escaping (Data) -> Void)
+    func bulk(_ data: Data, callback: ThingtimeNodeBatchCallback, withReply reply: @escaping (Data) -> Void)
+}
+
+@objc public protocol ThingtimeNodeBatchCallback {
+    /// Fixed indexed upload callbacks only. Cookies and signed URLs never cross
+    /// this boundary; each reply is bounded and owned by this one operation.
+    func exchange(_ frame: Data, withReply reply: @escaping (Data) -> Void)
 }
 
 @objc public protocol ThingtimeNodeByteSink {
@@ -23,6 +30,8 @@ public enum ThingtimeNodeXPC {
             for: #selector(ThingtimeNodeXPCProtocol.stream(_:sink:withReply:)), argumentIndex: 1, ofReply: false)
         interface.setInterface(NSXPCInterface(with: ThingtimeNodeByteSource.self),
             for: #selector(ThingtimeNodeXPCProtocol.stage(_:source:withReply:)), argumentIndex: 1, ofReply: false)
+        interface.setInterface(NSXPCInterface(with: ThingtimeNodeBatchCallback.self),
+            for: #selector(ThingtimeNodeXPCProtocol.bulk(_:callback:withReply:)), argumentIndex: 1, ofReply: false)
         return interface
     }
     public static let machServiceName = "com.thingtime.desktop.node.xpc"
@@ -44,6 +53,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
 
     private static let onboardingReads: Set<String> = [
         "node.status",
+        "location.status",
         "telemetry.battery",
         "permissions.preflight",
         "pairing.status",
@@ -54,7 +64,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
         "pairing.resume",
         "pairing.unpair"
     ]
-    private static let permissionMutations: Set<String> = ["permissions.request"]
+    private static let permissionMutations: Set<String> = ["permissions.request", "location.set-enabled", "location.request-permission", "location.request-notification-permission", "location.open-settings"]
 
     public static func access(for method: String) -> ThingtimeNodeXPCRequestAccess {
         if method == "folder-sync.request" { return .folderSync }
@@ -68,7 +78,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
 		switch method {
 		case "pairing.claim", "pairing.resume":
 			return pairingConfirmationTimeoutSeconds
-		case "pairing.unpair", "permissions.request":
+		case "pairing.unpair", "permissions.request", "location.set-enabled", "location.request-permission", "location.request-notification-permission", "location.open-settings":
 			return presenceConfirmationTimeoutSeconds
 		default:
 			return 0
