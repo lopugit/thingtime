@@ -162,10 +162,34 @@ export const decodeBase64 = (text: string): Uint8Array | null => {
 	}
 };
 
+// Linear prolog scan (no backtracking regex over file text): an XML
+// declaration, then comments and at most one plist DOCTYPE, then <plist.
+const isXmlPlist = (text: string): boolean => {
+	if (!text.startsWith('<?xml')) return false;
+	let at = text.indexOf('>');
+	if (at < 0) return false;
+	at += 1;
+	let doctype = false;
+	for (;;) {
+		while (at < text.length && /\s/.test(text[at])) at += 1;
+		if (text.startsWith('<!--', at)) {
+			const end = text.indexOf('-->', at + 4);
+			if (end < 0) return false;
+			at = end + 3;
+		} else if (!doctype && text.slice(at, at + 9).toUpperCase() === '<!DOCTYPE') {
+			const end = text.indexOf('>', at);
+			if (end < 0 || !/^<!DOCTYPE\s+plist(\s|$)/i.test(text.slice(at, end))) return false;
+			doctype = true;
+			at = end + 1;
+		} else break;
+	}
+	return /^<plist[\s>]/i.test(text.slice(at, at + 7));
+};
+
 const textFormat = (text: string): 'plain' | 'json' | 'xml-plist' | 'rtf' => {
 	const trimmed = text.replace(/^\s+/, '');
 	if (trimmed.startsWith('{\\rtf')) return 'rtf';
-	if (/^<\?xml[^>]*>\s*(<!--[\s\S]*?-->\s*)*(<!DOCTYPE\s+plist[^>]*>\s*)?<plist[\s>]/i.test(trimmed)) return 'xml-plist';
+	if (isXmlPlist(trimmed)) return 'xml-plist';
 	if (trimmed.startsWith('{') || trimmed.startsWith('[')) return 'json';
 	return 'plain';
 };
@@ -343,29 +367,55 @@ const decodeXmlText = (text: string) =>
 		return XML_ENTITIES[entity.toLowerCase()] ?? whole;
 	});
 
-// A deliberately small, iterative reader for the plist DTD: elements, text,
-// entities, CDATA, comments and processing instructions. No DTD expansion.
+// A deliberately small reader for the plist DTD: elements, text, entities,
+// CDATA, comments, processing instructions and a skipped DOCTYPE. It walks the
+// source once with indexOf (no backtracking patterns over file text) and fails
+// at the first malformed token. No DTD expansion; attributes are ignored.
+const XML_NAME = /^[A-Za-z_][\w.:-]*$/;
 const readXml = (source: string): XmlElement => {
 	const root: XmlElement = { name: '#document', children: [], text: '' };
 	const stack = [root];
-	const pattern = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<![^>]*>|<\?[\s\S]*?\?>|<\/([A-Za-z_][\w.:-]*)\s*>|<([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
-	let match: RegExpExecArray | null;
-	let consumed = 0;
-	while ((match = pattern.exec(source))) {
-		if (match.index !== consumed) throw new PlistError('Malformed XML');
-		consumed = pattern.lastIndex;
+	const until = (marker: string, from: number) => {
+		const end = source.indexOf(marker, from);
+		if (end < 0) throw new PlistError('Unterminated XML');
+		return end;
+	};
+	let at = 0;
+	while (at < source.length) {
 		const current = stack[stack.length - 1];
-		if (match[1] !== undefined) current.text += match[1];
-		else if (match[2]) {
-			const closed = stack.pop();
-			if (!closed || closed.name !== match[2] || !stack.length) throw new PlistError('Mismatched XML element');
-		} else if (match[3]) {
-			const element: XmlElement = { name: match[3], children: [], text: '' };
+		if (source[at] !== '<') {
+			const next = source.indexOf('<', at);
+			const end = next < 0 ? source.length : next;
+			current.text += decodeXmlText(source.slice(at, end));
+			at = end;
+		} else if (source.startsWith('<!--', at)) at = until('-->', at + 4) + 3;
+		else if (source.startsWith('<![CDATA[', at)) {
+			const end = until(']]>', at + 9);
+			current.text += source.slice(at + 9, end);
+			at = end + 3;
+		} else if (source.startsWith('<?', at)) at = until('?>', at + 2) + 2;
+		else {
+			const close = until('>', at + 1);
+			const inner = source.slice(at + 1, close);
+			at = close + 1;
+			if (inner.includes('<')) throw new PlistError('Malformed XML');
+			if (inner.startsWith('!')) continue; // DOCTYPE
+			if (inner.startsWith('/')) {
+				const closed = stack.pop();
+				if (!closed || closed.name !== inner.slice(1).trim() || !stack.length) throw new PlistError('Mismatched XML element');
+				continue;
+			}
+			const selfClosing = inner.endsWith('/');
+			const body = selfClosing ? inner.slice(0, -1) : inner;
+			const space = body.search(/\s/);
+			const name = space < 0 ? body : body.slice(0, space);
+			if (!XML_NAME.test(name)) throw new PlistError('Malformed XML element');
+			const element: XmlElement = { name, children: [], text: '' };
 			current.children.push(element);
-			if (!match[5]) stack.push(element);
-		} else if (match[6] !== undefined) current.text += decodeXmlText(match[6]);
+			if (!selfClosing) stack.push(element);
+		}
 	}
-	if (consumed !== source.length || stack.length !== 1) throw new PlistError('Unterminated XML');
+	if (stack.length !== 1) throw new PlistError('Unterminated XML');
 	return root;
 };
 

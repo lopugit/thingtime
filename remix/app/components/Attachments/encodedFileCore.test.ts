@@ -197,6 +197,20 @@ test('XML plist reader handles entities, CDATA and refuses malformed input', () 
 	assert.throws(() => parseXmlPlist('<plist><dict><key>a</key></plist>'));
 });
 
+test('XML detection and parsing stay linear on hostile prologs and tokens', () => {
+	// CodeQL js/redos: '<?xml>' + '<!--' followed by many '--><!--' repetitions.
+	const started = performance.now();
+	const comments = `<?xml><!--${'--><!--'.repeat(50_000)}x`;
+	assert.equal(sniffEncodedBytes(utf8(comments), true).kind === 'text' && (sniffEncodedBytes(utf8(comments), true) as { format: string }).format, 'plain');
+	const withPlist = `<?xml version="1.0"?>\n<!-- a -->\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "x">\n<!-- b --><plist version="1.0"><true/></plist>`;
+	assert.equal((sniffEncodedBytes(utf8(withPlist), true) as { format: string }).format, 'xml-plist');
+	assert.deepEqual(parseXmlPlist(withPlist), { kind: 'boolean', value: true });
+	assert.throws(() => parseXmlPlist(`<plist>${'<!-->'.repeat(100_000)}`));
+	assert.throws(() => parseXmlPlist(`<plist><${'a'.repeat(200_000)}`));
+	assert.throws(() => parseXmlPlist(`<plist>${'<a '.repeat(100_000)}`));
+	assert.ok(performance.now() - started < 2000, `hostile XML took ${Math.round(performance.now() - started)} ms`);
+});
+
 test('analysis reads only what it needs and decodes whole files on request', async () => {
 	const archive = fixture('attributed-string.bplist');
 	const reads: Array<[number, number]> = [];
