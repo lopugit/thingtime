@@ -3403,6 +3403,28 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'links-preview', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    group: 'social', title: 'Preview a link',
+    endpoint: '/api/v1/links/preview', methods: ['POST'],
+    summary: 'Unfurl one public link into a preview card — title, description, image, site, favicon and media kind — for the Editor.js link-preview block.',
+    detail: 'Body: exactly { url } — an absolute http(s) link on a standard port, without credentials (16 KiB body, 8 KiB url; a trailing #fragment is dropped). ' +
+      'Known media providers (YouTube, Vimeo, Dailymotion, Loom, TikTok, X, Spotify, SoundCloud, Streamable) answer through their public credential-free oEmbed endpoints; every other page is fetched once and its Open Graph, Twitter-card and HTML head metadata is read, with oEmbed discovery when the page lacks a title or image. Direct image, video and audio links answer from their response type alone. ' +
+      'Every outbound request is guarded: DNS must resolve only to public unicast addresses and the socket is pinned to the vetted address; redirects (at most five) are re-validated hop by hop; no cookies, authorization or referrer are sent; a ten-second deadline applies and only the document head is read. ' +
+      'Answers 200 { ok: true, preview: { url, canonicalUrl?, kind (link | video | audio | image | post), provider?, title?, description?, siteName, author?, image?, imageAlt?, imageWidth?, imageHeight?, favicon?, mediaType? } }. Images and favicons are absolute https URLs. Text is third-party metadata shortened for display (title 300, description 600 characters); provider HTML is never returned — clients rebuild inline players from the link itself. ' +
+      'Failures: 400 INVALID_URL, 422 NOT_PUBLIC (private or reserved destination) or UNSUPPORTED (not a web page), 502 UNREACHABLE, 504 TIMEOUT, 429 RATE_LIMITED. Results depend only on the public link and are memoised briefly per server process.',
+    auth: { mode: 'session', description: 'Signed-in session; same-origin JSON only. Rate limited per user by links.preview (default 300 per ten minutes), enforced fail-closed. Responses are private/no-store.' },
+    steps: [
+      'Negotiate api.links-preview >=1.0.0 on the selected origin.',
+      'POST { url } when a link is pasted or typed into a link-preview block.',
+      'Store the returned preview fields in the block; render players from the link through the shared media registry.'
+    ],
+    requestExamples: [{ name: 'Preview a link', description: 'Unfurl one page.', method: 'POST', body: { url: 'https://vimeo.com/76979871' } }],
+    responseExamples: [
+      { status: 200, description: 'A video page.', body: { ok: true, preview: { url: 'https://vimeo.com/76979871', kind: 'video', provider: 'vimeo', title: 'The New Vimeo Player (You Know, For Videos)', siteName: 'Vimeo', author: 'Vimeo', image: 'https://i.vimeocdn.com/video/452001751-640.jpg' } } },
+      { status: 422, description: 'A private destination.', body: { ok: false, code: 'NOT_PUBLIC', error: 'Private network links cannot be previewed.' } }
+    ]
+  }),
+  endpoint({
     id: 'ai-chatgpt-plan', contractVersion: '1.2.0', featureVersion: '1.2.0',
     group: 'lopu', title: 'ChatGPT plan connections', endpoint: '/api/v1/ai/chatgpt-plan',
     summary: 'Connects the current account to ChatGPT plan usage on Thingtime desktop or a configured local or self-hosted runtime.',

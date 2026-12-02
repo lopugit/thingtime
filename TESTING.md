@@ -1,3 +1,40 @@
+## Link previews and inline players (Editor.js `linkPreview`, 2026-12-02)
+
+- [ ] In the post composer, type text, a YouTube Shorts link and a space: a
+  Link preview block appears under the paragraph within a second, the caret
+  stays where you were typing and the link text is unchanged. Enter or Tab
+  after a link, pasting text containing a link, and leaving the block also add
+  it. Each link is previewed once; delete the preview and it does not return.
+- [ ] Paste a bare Instagram, Vimeo, Spotify or website link on its own line:
+  it becomes a preview (Editor.js paste pattern) with title, image and site.
+  The stored link keeps `&` (never `&amp;`). Refresh preview and Show as plain
+  link work from the block's ⋯ menu; Convert to → Link preview works on a
+  paragraph containing a link.
+- [ ] Opening an existing post or page for editing never adds previews for
+  links already in it.
+- [ ] Feed, permalink, comments and Thing views: video links show a
+  click-to-play facade; nothing third-party loads until play. Play loads the
+  real player (YouTube via youtube-nocookie, vertical Shorts/TikTok capped to
+  phone width) with no CSP `frame-src` violation in the console. Instagram and
+  X "Show post here" grow to the reported height; audio players use their fixed
+  height. Plain links show a card (wide image on top, otherwise a side
+  thumbnail); an expired/broken image falls back to the text card.
+- [ ] Older posts: a YouTube/Vimeo link written in text gets a player under the
+  paragraph (once per link, never next to an explicit preview of the same
+  link); bare URLs in text render as links. A legacy `embed` block renders the
+  same preview, and its `&amp;` link opens correctly.
+- [ ] Builder: a link typed into a text block (inline canvas or Rich editor
+  modal) adds a preview; Save renders it on the canvas as `tt-link-preview`, and
+  reopening the editor restores the block with its metadata (no refetch).
+- [ ] Settings → Appearance → Link previews: Auto-add, inline players and
+  players-for-text-links switches apply immediately across open tabs. With
+  players off, media links render as link cards.
+- [ ] Phone width (375 px): previews never cause horizontal scroll; check the
+  composer, feed and Builder at desktop and mobile, scrolled to the bottom.
+- [ ] `POST /api/v1/links/preview` refuses anonymous callers (401), private,
+  loopback, link-local/metadata and non-standard-port targets, including via a
+  redirect (`test:editorjs` covers the guarded fetcher with stubbed DNS).
+
 ## Cloudflare router and API Worker (`cloudflare/`, 2026-11-27)
 
 - [ ] `npm --prefix cloudflare/router test`, `npm --prefix cloudflare/api test`

@@ -7,6 +7,9 @@ import { safeCssUrl, safeUrl } from './safeUrl';
 import { getEditorJsHeadingFontSize, isEditorJsDoc, normalizeEditorJsHeadingLevel } from '~/components/Editor/editorJsValue';
 import { inlineHtmlToText, sanitizeEditorJsInlineHtml } from '~/components/Editor/inlineHtmlText';
 import { MENTION_LINK_SX, MentionLinkClicks } from '~/components/Mentions/MentionText';
+import { LinkPreviewCard } from '~/components/LinkPreview/LinkPreviewCard';
+import { useLinkPreviewPreferences } from '~/components/LinkPreview/linkPreviewPreferences';
+import { findUrlsInText, normalizePreviewUrl, parseMediaEmbed, previewUrlKey } from '~/utils/linkPreview/mediaProviders';
 import { sanitizeStyleTokens, styleTokensToCss } from '~/components/Editor/styleTokens';
 import {
 	Avatar,
@@ -479,10 +482,40 @@ const inlineText = (html: unknown, limits?: RichTextRenderLimits): string => inl
 
 // The sanitizer is deliberately shared with the plain-text conversion so
 // server rendering and browser hydration use the exact same parser policy.
-// Render path only: @mentions become profile links (MentionLinkClicks keeps
-// those clicks in-app); stored drafts never go through this.
+// Read views also turn bare http(s) URLs into safe new-tab links and @mentions
+// into profile links (MentionLinkClicks keeps those clicks in-app). Stored html
+// is never rewritten; drafts sanitise without either.
 export const sanitizeInlineHtml = (html: unknown, limits?: RichTextRenderLimits): string =>
-	sanitizeEditorJsInlineHtml(boundedRenderValue(html, limits), { linkMentions: true });
+	sanitizeEditorJsInlineHtml(boundedRenderValue(html, limits), { linkify: true, linkMentions: true });
+
+// ————— link previews inside rich text —————
+
+const PREVIEW_BLOCK_TYPES = new Set(['linkPreview', 'embed']);
+const previewBlockUrl = (block: RichTextBlock): string | null =>
+	block.type === 'linkPreview'
+		? normalizePreviewUrl(block.data.link)
+		: block.type === 'embed'
+		? normalizePreviewUrl(toStringOr(block.data.source, toStringOr(block.data.embed)))
+		: null;
+
+// Links written in a block's text (bare URLs and <a href>), for players.
+const textBlockLinks = (block: RichTextBlock): string[] => {
+	if (PREVIEW_BLOCK_TYPES.has(block.type) || block.type === 'code' || block.type === 'image') return [];
+	const sources: string[] = [];
+	const collect = (value: unknown, depth = 0) => {
+		if (depth > 4) return;
+		if (typeof value === 'string') sources.push(value);
+		else if (Array.isArray(value)) value.forEach((item) => collect(item, depth + 1));
+		else if (value && typeof value === 'object') for (const key of ['text', 'content', 'caption', 'items']) collect((value as Record<string, unknown>)[key], depth + 1);
+	};
+	collect(block.data);
+	const links: string[] = [];
+	for (const source of sources) {
+		for (const match of source.matchAll(/href\s*=\s*"([^"]+)"/gi)) links.push(match[1]);
+		for (const match of findUrlsInText(inlineHtmlToText(source))) links.push(match.url);
+	}
+	return links;
+};
 
 // theme styling for the sanitised inline tags
 const inlineMarkupSx = {
@@ -594,6 +627,25 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 		truncated: blocks.length > MAX_RENDER_BLOCKS
 	};
 	const visibleBlocks = blocks.slice(0, MAX_RENDER_BLOCKS);
+	const linkPreferences = useLinkPreviewPreferences();
+	// Players for video links typed into text, once per link, unless the doc
+	// already has an explicit preview block for that link.
+	const shownLinks = new Set<string>();
+	for (const block of visibleBlocks) {
+		const key = previewUrlKey(previewBlockUrl(block));
+		if (key) shownLinks.add(key);
+	}
+	const textPlayers = (block: RichTextBlock, idx: number) => {
+		if (!linkPreferences.inlinePlayers || !linkPreferences.playersForTextLinks) return null;
+		const players: React.ReactNode[] = [];
+		for (const link of textBlockLinks(block)) {
+			const key = previewUrlKey(link);
+			if (!key || shownLinks.has(key) || !parseMediaEmbed(link)) continue;
+			shownLinks.add(key);
+			players.push(<LinkPreviewCard key={`${idx}:${key}`} url={link} />);
+		}
+		return players.length ? players : null;
+	};
 
 	return (
 		<MentionLinkClicks>
@@ -604,6 +656,23 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 					return null;
 				}
 				limits.remaining -= 1;
+				const players = textPlayers(block, idx);
+				const content = renderRichTextBlock(block, idx);
+				return players ? (
+					<React.Fragment key={idx}>
+						{content}
+						{players}
+					</React.Fragment>
+				) : (
+					content
+				);
+			})}
+			{limits.truncated ? <MutedMono>Rich text preview truncated for performance.</MutedMono> : null}
+		</Flex>
+		</MentionLinkClicks>
+	);
+
+	function renderRichTextBlock(block: RichTextBlock, idx: number): React.ReactNode {
 			// 🎨 Style tune data: re-validated here, so a hostile stored doc can
 			// only ever contribute clean colour/size/font/align tokens
 			const tuneStyle = styleTokensToCss(sanitizeStyleTokens((block.tunes as Record<string, unknown> | undefined)?.style));
@@ -738,27 +807,24 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 					</Box>
 				);
 			}
-			if (block.type === 'embed') {
-				const source = toStringOr(boundedRenderValue(toStringOr(block.data.source, toStringOr(block.data.embed)), limits));
-				const caption = inlineText(block.data.caption, limits);
-				const safeUrl = /^https?:\/\//i.test(source.trim());
-				if (!safeUrl) return null;
-				// link-out card, never an iframe — embeds stay sandboxed to a click
+			if (block.type === 'linkPreview') {
+				const link = normalizePreviewUrl(boundedRenderValue(block.data.link, limits));
+				if (!link) return null;
 				return (
-					<Box key={idx} as="a" href={source} target="_blank" rel="noopener noreferrer" display="block" _hover={{ textDecoration: 'none' }}>
-						<Flex alignItems="center" background="var(--tt-surface, #fafafb)" border="1px solid var(--tt-border-light, #f0f0f2)" borderRadius="var(--tt-radius-md, 12px)" columnGap={2.5} padding={3}>
-							<Text fontSize="md" aria-hidden>
-								▶️
-							</Text>
-							<Box minWidth={0}>
-								<Text color="var(--tt-link, #2f8fd6)" fontSize="sm" fontWeight={700} noOfLines={1}>
-									{toStringOr(boundedRenderValue(toStringOr(block.data.service, 'Embedded media'), limits))} ↗
-								</Text>
-								<Text color="var(--tt-muted, #9a9aa6)" fontSize="xs" noOfLines={1}>
-									{caption ? <span style={tuneStyle} dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(block.data.caption, limits).replace(/<\/?a\b[^>]*>/g, '') }} /> : source}
-								</Text>
-							</Box>
-						</Flex>
+					<Box key={idx} minWidth={0}>
+						<LinkPreviewCard url={link} meta={block.data.meta} />
+					</Box>
+				);
+			}
+			if (block.type === 'embed') {
+				// Legacy @editorjs/embed blocks: the same preview/player as linkPreview,
+				// rebuilt from the original link (its stored embed URL is never used).
+				const source = normalizePreviewUrl(boundedRenderValue(toStringOr(block.data.source, toStringOr(block.data.embed)), limits));
+				if (!source) return null;
+				const caption = inlineText(block.data.caption, limits);
+				return (
+					<Box key={idx} minWidth={0}>
+						<LinkPreviewCard url={source} meta={caption ? { title: caption } : undefined} />
 					</Box>
 				);
 			}
@@ -775,11 +841,7 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 					dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(block.data.text, limits) }}
 				/>
 			);
-			})}
-			{limits.truncated ? <MutedMono>Rich text preview truncated for performance.</MutedMono> : null}
-		</Flex>
-		</MentionLinkClicks>
-	);
+	}
 };
 
 const RichTextRenderer = ({ value }: { value: RichTextValue; context: KindRenderContext }) => (

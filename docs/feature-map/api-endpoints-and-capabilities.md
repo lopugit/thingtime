@@ -70,6 +70,18 @@ execution. Run `test:chatgpt`, `test:api-capabilities` and `test:mcp-demo`, then
 complete the connected-host and desktop/mobile checklist in `TESTING.md`.
 
 
+`api.links-preview` 1.0.0 (`POST /api/v1/links/preview { url }`) unfurls one
+public link for the Editor.js link-preview block. The route
+(`routes/api/v1/links/preview/_preview.tsx`) is signed-in, same-origin JSON and
+fail-closed rate limited (`links.preview`). `api/utils/linkPreview/linkPreview.server.ts`
+is the only preview fetcher: public-unicast DNS with a pinned socket
+(`api/utils/network/publicAddress.ts`, shared with archive avatars),
+re-validated redirects, no credentials, head-only bounded reads, a 10 s
+deadline and a short per-process memo. `linkPreviewCore.ts` parses Open Graph /
+Twitter / oEmbed and never returns provider HTML. Clients negotiate the feature
+in `components/LinkPreview/linkPreviewClient.ts`. Run `test:editorjs` and
+`test:api-capabilities`.
+
 `api.ai-models-check` 1.0.0 (`POST /api/v1/ai/models/check`) backs the Lopu model
 picker's **Check Models** button. The route (`routes/api/v1/ai/models/check/_check.tsx`)
 checks one `{ model }` or `{ providerId }` per request; `api/utils/ai/modelCheck.ts`

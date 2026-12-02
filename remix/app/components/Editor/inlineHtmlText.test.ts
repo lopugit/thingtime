@@ -89,3 +89,34 @@ test('mention linking follows the shared word-start grammar across tags, links a
 	// a sentence-ending dot is not part of the name
 	assert.equal(link('ask @bob.'), 'ask <a href="/profile/bob" data-tt-mention="bob">@bob</a>.');
 });
+
+test('read views can linkify bare URLs without touching existing links or stored html', () => {
+	const source = 'Watch https://youtube.com/shorts/Ce5s_kfZWzc?si=a&amp;b=1. <a href="https://a.example">https://b.example</a> <b>x</b>';
+	assert.equal(
+		sanitizeEditorJsInlineHtml(source, { linkify: true }),
+		'Watch <a href="https://youtube.com/shorts/Ce5s_kfZWzc?si=a&amp;b=1" target="_blank" rel="noopener noreferrer nofollow ugc">https://youtube.com/shorts/Ce5s_kfZWzc?si=a&amp;b=1</a>. <a href="https://a.example" target="_blank" rel="noopener noreferrer">https://b.example</a> <b>x</b>'
+	);
+	// Default (draft/storage) sanitising never adds markup.
+	assert.equal(sanitizeEditorJsInlineHtml('see https://a.example'), 'see https://a.example');
+	assert.equal(sanitizeEditorJsInlineHtml('https://a.example/"><script>', { linkify: true }), '<a href="https://a.example/" target="_blank" rel="noopener noreferrer nofollow ugc">https://a.example/</a>&quot;&gt;'.replace('&quot;', '"'));
+});
+
+test('read views link URLs and mentions together without nesting or stealing a URL’s @', () => {
+	const both = (html: string) => sanitizeEditorJsInlineHtml(html, { linkify: true, linkMentions: true });
+	assert.equal(
+		both('cc @bob see https://x.example/@carol and @dana'),
+		'cc <a href="/profile/bob" data-tt-mention="bob">@bob</a> see ' +
+			'<a href="https://x.example/@carol" target="_blank" rel="noopener noreferrer nofollow ugc">https://x.example/@carol</a> and ' +
+			'<a href="/profile/dana" data-tt-mention="dana">@dana</a>'
+	);
+	// an @ glued to word text is never a mention (the URL finder also refuses
+	// userinfo-style `host@name` URLs), so this stays plain text
+	assert.equal(both('https://x.example@bob'), 'https://x.example@bob');
+	// inside an author link neither pass adds markup
+	assert.equal(
+		both('<a href="https://a.example">@bob https://b.example</a>'),
+		'<a href="https://a.example" target="_blank" rel="noopener noreferrer">@bob https://b.example</a>'
+	);
+	// drafts/storage still never gain either kind of link
+	assert.equal(sanitizeEditorJsInlineHtml('@bob https://a.example'), '@bob https://a.example');
+});
