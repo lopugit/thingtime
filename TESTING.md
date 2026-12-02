@@ -17101,3 +17101,31 @@ claim to protect irreversible work; inspect run logs before manual recovery.
   [the gateway runbook](docs/environment-api-gateway.md). Check a wrong project,
   disabled profile, custom database selection and cross-site write remain
   refused. Confirm zero user-configured Vercel env vars and zero pilot crons.
+
+## Synced drawer layouts — 2 December 2026
+
+Bug class: drawer order, custom items and drawer settings lived only in one
+device's local tree, so two devices on one account showed different menus.
+Use two separate browser profiles (or a browser and the iOS app) signed into
+the same disposable account; separate tabs in one profile share local storage
+and do not prove cross-device sync.
+
+- [ ] First signed-in load creates one private `settings-config` Thing
+      (surface `drawer`, acl `tt:user`); the second device follows the same
+      layout ID. A second device that had its own customised drawer keeps it as
+      "<Device> layout (saved …)" and shows the one-time notice exactly once.
+- [ ] Reorder the drawer, add a custom item and change Opens from on device A;
+      the layout Thing updates within ~1 s. With device B's page already open,
+      confirm B makes no layout requests until its drawer opens (or, with the
+      drawer pinned, until the pointer enters it after leaving the window);
+      then B shows A's changes. Repeat in the other direction.
+- [ ] Edit different settings on both devices before either syncs; both
+      edits survive (409 → re-read → per-setting merge).
+- [ ] Settings → Appearance → Drawer layouts (collapsed by default): Save as
+      new layout switches this device only; edits then leave other layouts
+      untouched; Use on this device, Rename and Delete (confirm step; the
+      layout in use cannot be deleted) work at desktop and 390px widths. After
+      deleting the account default, a fresh device joins the most recently
+      changed layout instead of creating a new default.
+- [ ] Admin → Automation `web.pageData` off: returning to a window makes no
+      layout request; on: it re-reads once on return.
