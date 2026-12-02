@@ -4244,11 +4244,15 @@ email whose link points at the attacker.
 
 ## Current-page Builder mode
 
-- [ ] On desktop and mobile, verify Settings, Connections, Subspaces and
-      focused layout surfaces default to view mode with no layout editing
-      controls. Toggle **Builder on current page** and check editing, draft
-      recovery, and save/reload. Switch routes and accounts to verify the
-      mode resets while content and permissions remain correct.
+- [ ] On desktop and mobile, verify the blocks icon is absent from the drawer,
+      Settings popup and focused layout surfaces by default. Enable **Builder
+      mode** in **Settings → Things → Builder** and confirm the icon appears.
+      Toggle **Builder on current page** and check editing, draft recovery,
+      and save/reload. Navigate and reload to verify page editing resets while
+      the global opt-in persists. Check a second tab and a different account.
+      Turn global mode off while page editing is active and verify the icons
+      and layout editing controls disappear. Re-enable it and verify the page
+      stays in view mode until explicitly toggled again.
 
 ## Subspaces (`remix/app/components/Subspaces/`, `remix/app/api/utils/subspaces/`, `/api/v1/subspaces*`)
 
@@ -4268,7 +4272,8 @@ email whose link points at the attacker.
       text block in Builder independently, save/reload and verify both placements.
 - [ ] Select nested view/embed control labels independently in Builder, edit/save/reload, and confirm the real controls still act on the correct subspace.
 - [ ] On desktop and mobile, open a subspace and verify Posts/Messages plus both
-      embed regions render without **Edit layout**. In the drawer, toggle
+      embed regions render without **Edit layout**. Enable global Builder mode,
+      then in the drawer toggle
       **Builder on current page** on and off, including while editing. Check
       that view mode shows the saved layout while unsaved changes remain
       available on reentry. Reload into view mode and verify that moderation
