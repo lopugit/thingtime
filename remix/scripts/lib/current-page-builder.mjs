@@ -9,9 +9,10 @@ export async function enableGlobalBuilderMode(page) {
 
   const settings = await page.context().newPage();
   try {
-    await settings.goto(new URL('/settings/things', page.url()).href);
-    await settings.locator('summary').filter({ hasText: /^Builder/ }).click();
-    const preference = settings.getByLabel('Builder mode', { exact: true });
+    await settings.goto(new URL('/?settings=things', page.url()).href);
+    const dialog = settings.getByRole('dialog');
+    await dialog.locator('summary').filter({ hasText: /^Builder/ }).click();
+    const preference = dialog.getByLabel('Builder mode', { exact: true });
     if (!await preference.isChecked()) await preference.press('Space');
   } finally {
     await settings.close();
