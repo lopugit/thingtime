@@ -36,6 +36,7 @@ import { ConfettiCanvas } from './components/Landing/ConfettiCanvas';
 import { EasterEggs } from './components/EasterEggs/EasterEggs';
 import { LopuPositionSync } from './components/Lopu/useLopuPosition';
 import { MessengerNotifications } from './components/Messenger/MessengerNotifications';
+import { MentionAutocompleteHost } from './components/Mentions/MentionAutocompleteHost';
 import { AutoLoginPopup } from './components/Account/AutoLoginPopup';
 import { WatchPendingApprovals } from './components/Watch/WatchPendingApprovals';
 import { SiteBlocksHost } from './components/Builder/SiteBlocksHost';
@@ -203,6 +204,8 @@ export default function App() {
         {/* ⌘K quick switcher — global palette; renders nothing until opened. */}
         {/* Messenger: global new-message watcher (Lopu toasts + unread badge). */}
         {mounted && !isAuthorizePopup ? <MessengerNotifications /> : null}
+        {/* @mention people suggestions for every prose field in the app. */}
+        {mounted && !isAuthorizePopup && !isPasswordSurface ? <MentionAutocompleteHost /> : null}
         {mounted && !isAuthorizePopup ? <WatchPendingApprovals /> : null}
         {/* Signed out here but signed in on another Thingtime deployment →
             "continue as" suggestions (cross-deployment auto-login). */}

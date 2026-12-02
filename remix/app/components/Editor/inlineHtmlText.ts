@@ -1,3 +1,4 @@
+import { profileMentionHref, splitMentionSegments } from '../../utils/mentions';
 import { sanitizeInlineStyle } from './styleTokens';
 // @ts-ignore Node 24 runs the *.test.ts suite directly and needs the extension.
 import { findUrlsInText } from '../../utils/linkPreview/mediaProviders.ts';
@@ -99,23 +100,60 @@ const safeHref = (rawHref: string): string => {
 
 type OpenInlineTag = { name: string; closingHtml: string };
 
-type InlineHtmlOptions = { linkify?: boolean };
+export type InlineHtmlRenderOptions = {
+	// Render-only: wrap bare http(s) URLs in safe new-tab links.
+	linkify?: boolean;
+	// Render-only: wrap @mentions in plain text as profile links
+	// (<a href="/profile/<name>" data-tt-mention="<name>">).
+	// Never enable either when the output is STORED (editorDraftSnapshot) — the
+	// literal text stays the source of truth and is re-linked on every render.
+	linkMentions?: boolean;
+};
 
-/** Escaped text with bare http(s) URLs wrapped in safe new-tab links. */
-const linkifyText = (decoded: string): string => {
+// The characters after which an `@` starts a word (the shared grammar's
+// boundary set in ~/utils/mentions).
+const MENTION_BOUNDARY = /[\s([{'"“”‘’]/;
+
+const escapeTextWithMentionLinks = (decoded: string, previousCharacter: string): string => {
+	if (!decoded.includes('@')) return escapeHtmlText(decoded);
+	// A chunk that starts right after a non-boundary character (text that
+	// ended inside a <b>, a URL, a literal `<`, …) continues a word: `^@` is
+	// mid-word there, exactly as the server's raw-text pass sees it.
+	const continuesWord = previousCharacter !== '' && !MENTION_BOUNDARY.test(previousCharacter);
+	const segments = splitMentionSegments(decoded, continuesWord);
+	if (!segments.some((segment) => segment.kind === 'mention')) return escapeHtmlText(decoded);
+	return segments
+		.map((segment) =>
+			segment.kind === 'mention'
+				? `<a href="${escapeAttribute(profileMentionHref(segment.username))}" data-tt-mention="${escapeAttribute(segment.username)}">${escapeHtmlText(segment.text)}</a>`
+				: escapeHtmlText(segment.text)
+		)
+		.join('');
+};
+
+// Escaped text with the requested render-only links: bare http(s) URLs first
+// (a URL's own `@` never becomes a mention), then @mentions in the text
+// between them. Neither is ever nested inside an author's link; mentions also
+// stay out of inline code.
+const renderInlineText = (decoded: string, previousCharacter: string, options: InlineHtmlRenderOptions, openTags: readonly OpenInlineTag[]): string => {
+	const inLink = openTags.some((tag) => tag.name === 'a');
+	const mentions = !!options.linkMentions && !inLink && !openTags.some((tag) => tag.name === 'code');
+	const escapeChunk = (chunk: string, before: string) => (mentions ? escapeTextWithMentionLinks(chunk, before) : escapeHtmlText(chunk));
+	if (!options.linkify || inLink) return escapeChunk(decoded, previousCharacter);
+	const before = (index: number) => (index > 0 ? decoded[index - 1] : previousCharacter);
 	let html = '';
 	let cursor = 0;
 	for (const match of findUrlsInText(decoded)) {
 		const href = safeHref(match.url);
 		if (!href) continue;
-		html += escapeHtmlText(decoded.slice(cursor, match.start));
+		html += escapeChunk(decoded.slice(cursor, match.start), before(cursor));
 		html += `<a href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer nofollow ugc">${escapeHtmlText(match.url)}</a>`;
 		cursor = match.end;
 	}
-	return html + escapeHtmlText(decoded.slice(cursor));
+	return html + escapeChunk(decoded.slice(cursor), before(cursor));
 };
 
-const parseInlineHtml = (value: unknown, options: InlineHtmlOptions = {}): { html: string; text: string } => {
+const parseInlineHtml = (value: unknown, options: InlineHtmlRenderOptions = {}): { html: string; text: string } => {
 	const source =
 		typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint' ? String(value) : '';
 	let html = '';
@@ -129,8 +167,9 @@ const parseInlineHtml = (value: unknown, options: InlineHtmlOptions = {}): { htm
 	const appendText = (segment: string) => {
 		if (!segment || suppressedTags.length) return;
 		const decoded = decodeEntitiesOnce(segment);
+		const previousCharacter = text.slice(-1);
 		text += decoded;
-		html += options.linkify && !openTags.some((tag) => tag.name === 'a') ? linkifyText(decoded) : escapeHtmlText(decoded);
+		html += renderInlineText(decoded, previousCharacter, options, openTags);
 	};
 
 	while (cursor < source.length) {
@@ -234,4 +273,4 @@ const parseInlineHtml = (value: unknown, options: InlineHtmlOptions = {}): { htm
 // removes script/style/template content, and never relies on DOMParser repair
 // rules that could make server and client hydration disagree.
 export const inlineHtmlToText = (value: unknown): string => parseInlineHtml(value).text;
-export const sanitizeEditorJsInlineHtml = (value: unknown, options?: InlineHtmlOptions): string => parseInlineHtml(value, options).html;
+export const sanitizeEditorJsInlineHtml = (value: unknown, options?: InlineHtmlRenderOptions): string => parseInlineHtml(value, options).html;

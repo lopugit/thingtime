@@ -123,7 +123,7 @@ test('Messenger custom-emoji parsing and projections publish a compatible correc
   const source = createApiCapabilitiesManifest();
   const origin = thingtimeCapabilityManifest('https://emoji.test');
   for (const feature of ['api.chats-messages', 'api.chats-messages-edit', 'api.chats-react']) {
-    const expected = feature === 'api.chats-messages' ? '1.8.0' : feature === 'api.chats-messages-edit' ? '1.3.0' : feature === 'api.chats-react' ? '1.0.3' : '1.0.2';
+    const expected = feature === 'api.chats-messages' ? '1.9.0' : feature === 'api.chats-messages-edit' ? '1.4.0' : feature === 'api.chats-react' ? '1.0.3' : '1.0.2';
     assert.equal(source.features[feature], expected); assert.equal(origin.features[feature].version, expected);
     assert.equal(capabilitySatisfies('1.0.0', '1.0.1'), false);
     assert.equal(capabilitySatisfies('1.0.2', '1.0.1'), true);
@@ -760,7 +760,7 @@ test('shared content input and projection contracts agree on both origin manifes
 
 
 test('authenticated shared-content body contracts publish deliberate minors in both manifests', () => {
- const expected = {'api.things':'1.70.0','api.things-update':'1.30.1','api.things-comment':'1.14.0','api.chats-messages':'1.8.0','api.chats-messages-edit':'1.3.0','api.attachment-uploads':'1.12.0','api.attachment-annotate':'1.4.0','api.attachment-link':'1.2.0','api.files':'1.13.1'};
+ const expected = {'api.things':'1.70.0','api.things-update':'1.30.1','api.things-comment':'1.14.0','api.chats-messages':'1.9.0','api.chats-messages-edit':'1.4.0','api.attachment-uploads':'1.12.0','api.attachment-annotate':'1.4.0','api.attachment-link':'1.2.0','api.files':'1.13.1'};
 
  const source=createApiCapabilitiesManifest(), runtime=thingtimeCapabilityManifest('https://shared-content.test');
  for (const [feature,version] of Object.entries(expected)) {
@@ -911,7 +911,7 @@ test('private message notification contracts publish and negotiate on both manif
   const docs = createApiCapabilitiesManifest();
   const origin = thingtimeCapabilityManifest('https://messages.example');
   for (const [feature, minimum, previous] of [
-    ['api.chats-messages', '1.8.0', '1.6.0'],
+    ['api.chats-messages', '1.9.0', '1.8.0'],
     ['api.notifications-list', '1.9.0', '1.8.0'],
     ['api.notifications-settings', '1.9.0', '1.8.0']
   ]) {

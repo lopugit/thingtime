@@ -145,7 +145,7 @@ const NOTIFICATION_EMAIL_COPY: Record<string, { subject: (actor: string) => stri
   },
   mention: {
     subject: (actor) => `${actor} mentioned you on Thingtime 📣`,
-    line: (actor) => `${actor} mentioned you in a post.`
+    line: (actor) => `${actor} mentioned you on Thingtime.`
   },
   groups: {
     subject: (actor) => `${actor} — group activity on Thingtime 👥`,
