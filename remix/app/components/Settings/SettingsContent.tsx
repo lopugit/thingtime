@@ -7,6 +7,7 @@ import { InvitePanel } from '~/components/Invites/InvitePanel';
 import { SavedAiWaterfallsSettings } from './SavedAiWaterfallsSettings';
 import { MediaCacheSettings } from './MediaCacheSettings';
 import { FilePreviewSettings } from './FilePreviewSettings';
+import { MentionSettings } from './MentionSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
 import { Badge, Box, Button, Flex, Input, Progress, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -654,6 +655,8 @@ export const SettingsContent = ({
 				{tab === 'things' && (
 					<Flex direction="column" gap={4} minW={0}>
 						<ThingsSettings />
+						{/* @mention suggestions in every text field (per-browser preferences) */}
+						{user && <MentionSettings />}
 						{/* subspaces — vote pills + default sort (per-browser preferences) */}
 						<SubspacePreferencesSection />
 						{/* 3 · feed algorithms (auth only) */}

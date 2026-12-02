@@ -62,3 +62,30 @@ test('rejects object and array fields before string coercion', () => {
 	assert.equal(inlineHtmlToText({ text: '<b>x</b>' }), '');
 	assert.equal(inlineHtmlToText(42), '42');
 });
+
+test('render-only mention linking wraps @names in profile links and leaves stored output untouched', () => {
+	const source = 'hi @Bob and <b>@carol</b>, mail me@example.com';
+	// default (stored drafts, plain sanitizing): no anchors are ever minted
+	assert.equal(sanitizeEditorJsInlineHtml(source), 'hi @Bob and <b>@carol</b>, mail me@example.com');
+	assert.equal(
+		sanitizeEditorJsInlineHtml(source, { linkMentions: true }),
+		'hi <a href="/profile/bob" data-tt-mention="bob">@Bob</a> and <b><a href="/profile/carol" data-tt-mention="carol">@carol</a></b>, mail me@example.com'
+	);
+	// the plain-text projection is identical with or without linking
+	assert.equal(inlineHtmlToText(source), 'hi @Bob and @carol, mail me@example.com');
+});
+
+test('mention linking follows the shared word-start grammar across tags, links and code', () => {
+	const link = (html: string) => sanitizeEditorJsInlineHtml(html, { linkMentions: true });
+	// an @ right after formatted word text is mid-word, as in the raw text
+	assert.equal(link('<b>word</b>@bob'), '<b>word</b>@bob');
+	// after a line break it starts a word
+	assert.equal(link('one<br>@bob'), 'one<br/><a href="/profile/bob" data-tt-mention="bob">@bob</a>');
+	// never nested inside an author's link or inline code
+	assert.equal(link('<a href="https://x.test">@bob</a>'), '<a href="https://x.test" target="_blank" rel="noopener noreferrer">@bob</a>');
+	assert.equal(link('<code>@bob</code>'), '<code>@bob</code>');
+	// escaped markup inside the name position stays inert text
+	assert.equal(link('@bob&lt;script&gt;'), '<a href="/profile/bob" data-tt-mention="bob">@bob</a>&lt;script&gt;');
+	// a sentence-ending dot is not part of the name
+	assert.equal(link('ask @bob.'), 'ask <a href="/profile/bob" data-tt-mention="bob">@bob</a>.');
+});

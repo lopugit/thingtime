@@ -41,7 +41,6 @@ import { useThingtime } from '~/components/Thingtime/useThingtime';
 import { apiErrorMessage, hasUnknownMutationOutcome } from '~/hooks/apiFailure';
 import { RAINBOW } from '~/theme/rainbow';
 import { extractInlineHashtags } from './hashtags';
-import { MentionAutocomplete } from './MentionAutocomplete';
 import { CIRCLE_META, MARKETPLACE_CATEGORY_META, POST_TYPE_META } from './feedTypes';
 import { CustomAudienceModal } from './CustomAudienceModal';
 import type { MarketplaceCategory, PostType, PostVisibility, PublicPost } from './feedTypes';
@@ -261,9 +260,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
   // host a full editor inline, and mobile needs the room)
   const [thingModalOpen, setThingModalOpen] = React.useState(false);
   const editorApiRef = React.useRef<{ popOutDuplicate: () => void } | null>(null);
-	// the Box around the body editor — MentionAutocomplete watches typing inside
-	// it and inserts `@username ` at the caret (posts and comments both)
-	const editorBoxRef = React.useRef<HTMLDivElement | null>(null);
 	const attachmentComposerRef = React.useRef<AttachmentComposerHandle | null>(null);
 	const pendingMediaFilesRef = React.useRef<File[]>([]);
 	const postTextEditorRef = React.useRef<LongTextEditorHandle | null>(null);
@@ -1095,7 +1091,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
       )}
       <Flex columnGap={3}>
         <UserAvatarCircle size="36px" fontSize="sm" />
-        <Box flex="1" minWidth={0} ref={editorBoxRef}>
+        {/* @mention suggestions come from the app-wide MentionAutocompleteHost */}
+        <Box flex="1" minWidth={0}>
           <LongTextEditor
             ref={postTextEditorRef}
             // Editor.js reads its placeholder once at init, so entering/leaving
@@ -1110,7 +1107,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
             placeholder={TEXTAREA_PLACEHOLDERS[type]}
             minHeight="72px"
           />
-          <MentionAutocomplete containerRef={editorBoxRef} />
         </Box>
       </Flex>
 

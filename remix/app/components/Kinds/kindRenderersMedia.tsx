@@ -6,6 +6,7 @@ import type { KindRenderContext } from './kindRegistry';
 import { safeCssUrl, safeUrl } from './safeUrl';
 import { getEditorJsHeadingFontSize, isEditorJsDoc, normalizeEditorJsHeadingLevel } from '~/components/Editor/editorJsValue';
 import { inlineHtmlToText, sanitizeEditorJsInlineHtml } from '~/components/Editor/inlineHtmlText';
+import { MENTION_LINK_SX, MentionLinkClicks } from '~/components/Mentions/MentionText';
 import { sanitizeStyleTokens, styleTokensToCss } from '~/components/Editor/styleTokens';
 import {
 	Avatar,
@@ -478,8 +479,10 @@ const inlineText = (html: unknown, limits?: RichTextRenderLimits): string => inl
 
 // The sanitizer is deliberately shared with the plain-text conversion so
 // server rendering and browser hydration use the exact same parser policy.
+// Render path only: @mentions become profile links (MentionLinkClicks keeps
+// those clicks in-app); stored drafts never go through this.
 export const sanitizeInlineHtml = (html: unknown, limits?: RichTextRenderLimits): string =>
-	sanitizeEditorJsInlineHtml(boundedRenderValue(html, limits));
+	sanitizeEditorJsInlineHtml(boundedRenderValue(html, limits), { linkMentions: true });
 
 // theme styling for the sanitised inline tags
 const inlineMarkupSx = {
@@ -490,6 +493,7 @@ const inlineMarkupSx = {
 	u: { textDecoration: 'underline' },
 	s: { textDecoration: 'line-through' },
 	a: { color: 'var(--tt-link, #2f8fd6)', textDecoration: 'underline' },
+	...MENTION_LINK_SX,
 	mark: { background: 'var(--tt-accent-tint, #fff5fa)', color: 'var(--tt-accent, hotpink)', borderRadius: '4px', padding: '0 3px' },
 	code: { fontFamily: 'var(--tt-font-mono, monospace)', fontSize: '0.9em', background: 'var(--tt-surface-alt, #f5f5f7)', borderRadius: '4px', padding: '0 4px' }
 } as const;
@@ -592,6 +596,7 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 	const visibleBlocks = blocks.slice(0, MAX_RENDER_BLOCKS);
 
 	return (
+		<MentionLinkClicks>
 		<Flex flexDirection="column" rowGap={2}>
 			{visibleBlocks.map((block, idx) => {
 				if (limits.remaining <= 0) {
@@ -773,6 +778,7 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 			})}
 			{limits.truncated ? <MutedMono>Rich text preview truncated for performance.</MutedMono> : null}
 		</Flex>
+		</MentionLinkClicks>
 	);
 };
 

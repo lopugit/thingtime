@@ -1200,7 +1200,7 @@ test('provider icons negotiate their own public route without changing OAuth con
 
 
 test('incoming share message contracts advertise uncapped content consistently', () => {
- const required = { 'api.chats-messages': '1.8.0', 'api.chats-messages-edit': '1.3.0' };
+ const required = { 'api.chats-messages': '1.9.0', 'api.chats-messages-edit': '1.4.0' };
  const route = createApiCapabilitiesManifest(Object.keys(routeModules));
  const runtime = thingtimeCapabilityManifest('https://incoming-share.test');
  for (const [feature, version] of Object.entries(required)) {

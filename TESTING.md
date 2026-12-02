@@ -5763,7 +5763,7 @@ halves.
       (`#42`) — those render as plain text — and Unicode tags (`#日本語`)
       linkify correctly (unit-tested in `hashtags.test.ts`; spot-check one).
 
-## @Mentions (`remix/app/utils/mentions.ts`, `MentionAutocomplete.tsx`, `api/utils/notifications/mentions.ts`)
+## @Mentions (`remix/app/utils/mentions.ts`, `utils/mentionInput.ts`, `components/Mentions/*`, `api/utils/notifications/mentions.ts`, `api/utils/messenger/messageNotifications.ts`)
 
 - [ ] Posting `hey @<user> 👋` (or commenting it) mints a `mention` bell
       notification for that user — "mentioned you" + preview text, click
@@ -5785,17 +5785,56 @@ halves.
       (same visibility gate); names already present in the pre-edit text and
       the direct target owner never re-ring, and an edit that only removes
       or keeps mentions emits nothing.
-- [ ] Typing `@` + ≥1 char in the composer body (post AND comment composers)
-      pops the people dropdown under the caret (debounced users/search);
-      ArrowUp/Down move, Enter/Tab/click insert `@username ` at the caret
-      with no cursor jump, Escape closes. Emails (`bob@example.com`) never
-      trigger it.
+- [ ] One app-wide `MentionAutocompleteHost` (root.tsx) serves EVERY prose
+      field: typing `@` + ≥1 char pops the people list in the post and
+      comment composers (Editor.js blocks and the one-line comment input),
+      the messenger textarea, Builder/Thing rich text, bios and other
+      textareas/inputs. ArrowUp/Down move, Enter/Tab/click pick — Enter must
+      NOT send the chat message, submit the comment or split the Editor.js
+      block — and Escape dismisses that mention until a new `@` starts.
+      React-controlled fields pick up the insert (counters/Send enable
+      update); the caret lands after `@username ` (or before following
+      punctuation: `@al|, hi` → `@alice, hi`). Emails (`bob@example.com`) and
+      mid-word `@` never trigger it.
+- [ ] Excluded fields never open the list: search/filter boxes (e.g. the
+      messenger "Search people…" box, ⌘K), email/password/url/number inputs,
+      `autocomplete=username|email|…`, comboboxes/datalists, monospaced code
+      fields (Monaco, CodeMirror, code textareas) and anything inside
+      `[data-tt-mentions="off"]`.
+- [ ] Placement: the list sits under the caret and flips ABOVE a composer
+      docked at the bottom (messenger), clamps inside a 375px mobile
+      viewport with no horizontal scroll, follows the caret when the field
+      moves (composer toolbar expanding, drawer sliding) and sits above
+      drawers/modals (`MENTION_POPUP_Z`). People the viewer follows/friends/
+      recently engaged with list first; the viewer is never offered.
+- [ ] Settings → Things → Mentions: turning "Suggest people when I type @"
+      off stops the list immediately (also in other tabs); "Also in one-line
+      fields" off keeps textareas/rich text/messages but not inputs; "People
+      to show" caps the list. A typed `@name` still links and notifies.
 - [ ] PostCard linkifies `@username` tokens in post/comment text to
       `/profile/<username>`, composing with `#hashtag` links in one pass —
       no nested/double links, `#tag@name` seams stay plain, and the literal
       `@Casing` text is preserved (grammar unit-tested in
       `mentions.test.ts`). Mentions in Settings → Notifications has its own
       push/email switch row.
+- [ ] Rich-text (Editor.js) posts, comments and rich-text Things link
+      mentions through the render-only sanitizer pass
+      (`sanitizeEditorJsInlineHtml(…, { linkMentions: true })`): not inside an
+      author link or inline code, not after formatted word text
+      (`<b>word</b>@bob`), and never stored — draft snapshots keep plain
+      `@name`. A plain click navigates in-app (no reload); cmd/ctrl-click
+      opens a new tab.
+- [ ] Messenger rows and profile bios link mentions too; in your own accent
+      chat bubble the link inherits the bubble text colour (bold +
+      underline) and the message stays on one line (no per-link rows).
+- [ ] Chat mentions (`api.chats-messages` 1.9.0): an ACTIVE member whose
+      `@username` is in a sent message gets one `mention` notification
+      instead of `chat-message` — actor-only copy, no preview, click/push
+      opens `/messages?chat=<id>` — and it rings even when they muted the
+      chat. A pending member keeps only their message request; non-members
+      are never notified. An edit (`api.chats-messages-edit` 1.4.0) that
+      adds a mention notifies only the newly mentioned active member, once
+      per message however many times it is edited.
 
 ## Account storage queue and autonomous recovery
 

@@ -1,3 +1,4 @@
+import { profileMentionHref, splitMentionSegments } from '../../utils/mentions';
 import { sanitizeInlineStyle } from './styleTokens';
 const ENTITY_PATTERN = /&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);/gi;
 const UNKNOWN_ENTITY_PATTERN = /&(?:#|[a-z][a-z\d]+;)/i;
@@ -97,7 +98,36 @@ const safeHref = (rawHref: string): string => {
 
 type OpenInlineTag = { name: string; closingHtml: string };
 
-const parseInlineHtml = (value: unknown): { html: string; text: string } => {
+export type InlineHtmlRenderOptions = {
+	// Render-only: wrap @mentions in plain text as profile links
+	// (<a href="/profile/<name>" data-tt-mention="<name>">). Never enable this
+	// when the output is STORED (editorDraftSnapshot) — the literal @name text
+	// stays the source of truth and is re-linked on every render.
+	linkMentions?: boolean;
+};
+
+// The characters after which an `@` starts a word (the shared grammar's
+// boundary set in ~/utils/mentions).
+const MENTION_BOUNDARY = /[\s([{'"“”‘’]/;
+
+const escapeTextWithMentionLinks = (decoded: string, previousCharacter: string): string => {
+	if (!decoded.includes('@')) return escapeHtmlText(decoded);
+	// A chunk that starts right after a non-boundary character (text that
+	// ended inside a <b>, a literal `<`, …) continues a word: `^@` is mid-word
+	// there, exactly as the server's raw-text pass sees it.
+	const continuesWord = previousCharacter !== '' && !MENTION_BOUNDARY.test(previousCharacter);
+	const segments = splitMentionSegments(decoded, continuesWord);
+	if (!segments.some((segment) => segment.kind === 'mention')) return escapeHtmlText(decoded);
+	return segments
+		.map((segment) =>
+			segment.kind === 'mention'
+				? `<a href="${escapeAttribute(profileMentionHref(segment.username))}" data-tt-mention="${escapeAttribute(segment.username)}">${escapeHtmlText(segment.text)}</a>`
+				: escapeHtmlText(segment.text)
+		)
+		.join('');
+};
+
+const parseInlineHtml = (value: unknown, options: InlineHtmlRenderOptions = {}): { html: string; text: string } => {
 	const source =
 		typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint' ? String(value) : '';
 	let html = '';
@@ -111,8 +141,13 @@ const parseInlineHtml = (value: unknown): { html: string; text: string } => {
 	const appendText = (segment: string) => {
 		if (!segment || suppressedTags.length) return;
 		const decoded = decodeEntitiesOnce(segment);
+		const previousCharacter = text.slice(-1);
 		text += decoded;
-		html += escapeHtmlText(decoded);
+		// never nest a mention link inside an author link or inline code
+		html +=
+			options.linkMentions && !openTags.some((tag) => tag.name === 'a' || tag.name === 'code')
+				? escapeTextWithMentionLinks(decoded, previousCharacter)
+				: escapeHtmlText(decoded);
 	};
 
 	while (cursor < source.length) {
@@ -216,4 +251,4 @@ const parseInlineHtml = (value: unknown): { html: string; text: string } => {
 // removes script/style/template content, and never relies on DOMParser repair
 // rules that could make server and client hydration disagree.
 export const inlineHtmlToText = (value: unknown): string => parseInlineHtml(value).text;
-export const sanitizeEditorJsInlineHtml = (value: unknown): string => parseInlineHtml(value).html;
+export const sanitizeEditorJsInlineHtml = (value: unknown, options?: InlineHtmlRenderOptions): string => parseInlineHtml(value, options).html;

@@ -35,6 +35,10 @@ export const DRAWER_MODAL_Z = 10250;
 // Settings, whose content sits at DRAWER_MODAL_Z + 1) — still below toasts
 export const DRAWER_NESTED_MODAL_OVERLAY_Z = DRAWER_MODAL_Z + 2;
 export const DRAWER_NESTED_MODAL_Z = DRAWER_MODAL_Z + 3;
+// the @mention people dropdown belongs to whichever field has focus — a feed
+// composer, a chat in the drawer, or a nested modal's text field — so it sits
+// just above the highest field layer, still below Lopu toasts
+export const MENTION_POPUP_Z = DRAWER_NESTED_MODAL_Z + 1;
 // while the pointer is over the drawer it outranks floating editor windows
 // (which default to layering above it — see EditorSplit's layer system)
 export const DRAWER_HOVER_Z = 10120;
