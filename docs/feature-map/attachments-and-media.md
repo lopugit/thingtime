@@ -981,6 +981,34 @@ and editing. `api.things` 1.66 / update 1.30 negotiate the additive saved gramma
 PDF documents load on viewport approach; ComponentMedia no longer rejects a
 valid attachment list merely because it exceeds 50 items.
 
+### Decoded previews for untyped and encoded files — 2026-12-02
+
+The server keeps every non-media upload opaque (`application/octet-stream`;
+`file-type` cannot name text or Apple archives), so files such as the rich-text
+"Document" an iPhone shares only downloaded. `EncodedFilePreview` now decodes
+them in the browser, as text-only data:
+
+- `encodedFileCore.ts` — sniffing and decoders: Unicode/legacy text, JSON, RTF,
+  binary and XML property lists, NSKeyedArchiver graphs (attributed strings,
+  Foundation collections, cycles/shared objects bounded), Base64 and gzip/zlib
+  layers, hex dumps and tree summaries. Pure; covered by `encodedFileCore.test.ts`
+  with Apple-generated synthetic fixtures in `Attachments/fixtures/encoded/`.
+- `encodedFileSources.ts` — byte layers: prefix cache, forward-only
+  decompression, whole-file decode budget (8 MiB work-on-open, never a limit).
+- `attachmentByteReader.client.ts` — the shared exact-version range reader
+  (`api.attachment-content` 1.14 fingerprint + ranges), also used by `PdfDocument`.
+- `EncodedFilePreview.tsx` — Readable / Structure / Source / Hex views, Show
+  more batches, wrap and copy. `FilePreviewModeContext` (`OpenFilePreviews`)
+  opens previews on single-file surfaces: `ThingFilePreview`, the `/things`
+  quick look (which now renders attachment Things instead of their fields),
+  `ThingAttachmentDetail` on `/thing/:id` and `/media/:id`. `PostAttachments`
+  rows elsewhere start collapsed with separate Preview and Download controls.
+- `filePreviewPreferences.ts` + Settings → Appearance → File previews
+  (`FilePreviewSettings.tsx`): enable, expand in posts, wrap, start view; per browser.
+
+No API or capability change. Tests: `encodedFileCore.test.ts` (in
+`test:attachments` and `test:file-media`) and `scripts/encoded-file.browser.mjs`.
+
 ### Production PDF worker initialization — 2026-11-14
 
 `pdfRuntime.client.getPdfRuntime()` sets the self-hosted worker on the executed loading path. Keep this inside the called initializer: the app’s `sideEffects: false` package contract allows production bundlers to drop setup beside re-exports. `build:client` verifies emitted worker initialization; `test:file-media:production-build` renders a synthetic PDF from the emitted Vite chunks under production CSP with a real worker. The reusable synthetic bytes live in `scripts/pdf-fixture.mjs`; existing desktop/mobile media fixtures use the same document.

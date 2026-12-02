@@ -56,6 +56,7 @@ test('browser activity ids and refresh keys map to their owning switch', () => {
 	assert.equal(automationSwitchFor('timer:components/Watch/WatchPendingApprovals:1'), 'web.devices');
 	assert.equal(automationSwitchFor('timer:components/Admin/CIControl/CIControlDashboard:2'), 'web.admin');
 	assert.equal(automationSwitchFor('root-data'), 'web.pageData');
+	assert.equal(automationSwitchFor('settings-sync:drawer:user-1'), 'web.pageData');
 	assert.equal(automationSwitchFor('sync.remote-control'), 'desktop.fileSync');
 	assert.equal(automationSwitchFor('sync.resources.local'), 'desktop.fileSync');
 	assert.equal(automationSwitchFor('timer:components/Somewhere/New:1'), 'web.other');

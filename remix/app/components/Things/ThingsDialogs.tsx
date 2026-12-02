@@ -1,5 +1,8 @@
 import { ThingFilePreview } from './ThingFilePreview';
 import { fileMediaReference } from './fileMediaPresentation';
+import { attachmentFromThing } from './thingAttachmentDetailCore';
+import { PostAttachments } from '../Attachments/PostAttachments';
+import { OpenFilePreviews } from '../Attachments/EncodedFilePreview';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -455,6 +458,7 @@ export const PreviewModal = ({
   // check lives inside the modal rather than at the call site so a future
   // caller cannot forget it.
   const untrusted = !!thing && (!viewer?.id || thing.author?.id !== viewer.id);
+  const previewAttachment = thing ? attachmentFromThing(thing as unknown as Record<string, unknown>) : null;
   return (
   <Modal isOpen={!!thing} onClose={onClose} size="lg" scrollBehavior="inside">
     <ModalOverlay zIndex={TRANSFER_DIALOG_Z - 1} />
@@ -478,7 +482,13 @@ export const PreviewModal = ({
               ))}
             </Flex>
             <Box border="1px solid var(--tt-border, #ececef)" borderRadius="12px" overflow="hidden" padding={3}>
-              {fileMediaReference(thing) ? <ThingFilePreview thing={thing} /> : thing.thingtime.includes('component') ? (
+              {fileMediaReference(thing) ? <ThingFilePreview thing={thing} /> : previewAttachment ? (
+                // Post/comment attachments are Things too: quick look shows
+                // the file itself (decoded text, media or PDF), not its fields.
+                <OpenFilePreviews>
+                  <PostAttachments attachments={[previewAttachment]} />
+                </OpenFilePreviews>
+              ) : thing.thingtime.includes('component') ? (
                 // the interactive surface for component instances: the kind
                 // renderer resolves the template AND its ttAction wrapper
                 // handles clicks (grid previews stay pointerEvents:none)

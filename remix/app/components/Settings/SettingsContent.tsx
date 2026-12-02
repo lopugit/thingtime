@@ -6,6 +6,7 @@ import { LopuPromptSettings } from './LopuPromptSettings';
 import { InvitePanel } from '~/components/Invites/InvitePanel';
 import { SavedAiWaterfallsSettings } from './SavedAiWaterfallsSettings';
 import { MediaCacheSettings } from './MediaCacheSettings';
+import { FilePreviewSettings } from './FilePreviewSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
 import { Badge, Box, Button, Flex, Input, Progress, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -38,6 +39,7 @@ import { SETTINGS_TABS, settingsTabHref, type SettingsTab } from './settingsTabs
 import { DesktopSettings } from './DesktopSettings';
 import { CustomDrawerItems } from '~/components/Nav/Drawer/CustomDrawerItems';
 import { DrawerItemSettings } from './DrawerItemSettings';
+import { DrawerLayoutSettings } from './DrawerLayoutSettings';
 import { ThingsSettings } from './ThingsSettings';
 import { ProfileMediaField, type ProfileMediaFieldHandle } from '~/components/Profile/ProfileMediaField';
 import {
@@ -669,6 +671,7 @@ export const SettingsContent = ({
 				{tab === 'appearance' && (
 					<Flex direction="column" gap={4} minW={0}>
 						<MediaCacheSettings />
+						<FilePreviewSettings />
 						{/* 4 · appearance — mirrors UserSettingsModal's theming section */}
 						<SettingsSection eyebrow="Appearance" description="Colours, type, shadows, and the look of Thingtime." summary={theme.name || preset}>
 							<Flex flexDirection="column">
@@ -732,6 +735,7 @@ export const SettingsContent = ({
 								)}
 							</Flex>
 						</SettingsSection>
+						<DrawerLayoutsSection />
 						{/* 5 · drawer — mirrors UserSettingsModal's drawer section */}
 						<SettingsSection eyebrow="Drawer" description="Choose how the navigation menu looks and behaves.">
 							<Flex flexDirection="column">
@@ -941,3 +945,14 @@ export const SettingsContent = ({
 		</Flex>
 	);
 };
+
+// Collapsed by default; opening it lists the account's layouts (a user action,
+// not a background refresh).
+function DrawerLayoutsSection() {
+	const [open, setOpen] = React.useState(false);
+	return (
+		<SettingsSection eyebrow="Drawer layouts" description="Sync your drawer across devices, or switch between saved layouts." onToggle={setOpen}>
+			<DrawerLayoutSettings open={open} />
+		</SettingsSection>
+	);
+}

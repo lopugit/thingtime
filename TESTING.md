@@ -1730,6 +1730,16 @@ persisted; every check is client-side.
   **positioner wrapper** must use the shared popup layer; content-only z-index
   leaves a visible-in-DOM menu trapped beneath the window.
 
+- [ ] In a signed-in test account, open the Lopu model picker and run **Check
+  Models**. Confirm a responding model and a provider failure show their usual
+  status icons and a local **Checked** date/time. Reopen the picker and reload
+  in the same browser. Switch to another account or sign out and confirm the
+  first account's results disappear. Return to the original account, run a new
+  check, and verify only completed results get a new timestamp. A refused or
+  interrupted request should leave the previous result available after reload.
+  Inspect both desktop and mobile with the picker open and scrolled to the end.
+  Run `test:lopu-ui` for history and scope regression coverage.
+
 - [ ] With a musing, AI completion, or chat request without a chat ID running, open a fresh Lopu chat on the page, floating window, and Messenger. It must show Send and accept a first message; Stop must not cancel unrelated tasks. An existing chat with a running reply or workflow must still prevent duplicate sends and stop its own task. Regression: `lopuRecoveryReload.test.mts`.
 
 
@@ -4244,11 +4254,15 @@ email whose link points at the attacker.
 
 ## Current-page Builder mode
 
-- [ ] On desktop and mobile, verify Settings, Connections, Subspaces and
-      focused layout surfaces default to view mode with no layout editing
-      controls. Toggle **Builder on current page** and check editing, draft
-      recovery, and save/reload. Switch routes and accounts to verify the
-      mode resets while content and permissions remain correct.
+- [ ] On desktop and mobile, verify the blocks icon is absent from the drawer,
+      Settings popup and focused layout surfaces by default. Enable **Builder
+      mode** in **Settings → Things → Builder** and confirm the icon appears.
+      Toggle **Builder on current page** and check editing, draft recovery,
+      and save/reload. Navigate and reload to verify page editing resets while
+      the global opt-in persists. Check a second tab and a different account.
+      Turn global mode off while page editing is active and verify the icons
+      and layout editing controls disappear. Re-enable it and verify the page
+      stays in view mode until explicitly toggled again.
 
 ## Subspaces (`remix/app/components/Subspaces/`, `remix/app/api/utils/subspaces/`, `/api/v1/subspaces*`)
 
@@ -4268,7 +4282,8 @@ email whose link points at the attacker.
       text block in Builder independently, save/reload and verify both placements.
 - [ ] Select nested view/embed control labels independently in Builder, edit/save/reload, and confirm the real controls still act on the correct subspace.
 - [ ] On desktop and mobile, open a subspace and verify Posts/Messages plus both
-      embed regions render without **Edit layout**. In the drawer, toggle
+      embed regions render without **Edit layout**. Enable global Builder mode,
+      then in the drawer toggle
       **Builder on current page** on and off, including while editing. Check
       that view mode shows the saved layout while unsaved changes remain
       available on reentry. Reload into view mode and verify that moderation
@@ -16921,6 +16936,33 @@ including loading/retry, selection preservation and bottom-of-page controls.
 - A PDF larger than the initial 256 KiB chunk must request later pinned ranges;
   verify Character headers/query selectors, exact ETags and refusal/retry.
 
+### Decoded previews for untyped and encoded files — 2026-12-02
+
+The server stores every non-media upload (text, iOS "Document" archives, JSON,
+gzip …) as opaque `application/octet-stream`; previews decode client-side.
+
+- Run `node --import tsx --test app/components/Attachments/encodedFileCore.test.ts`
+  and `node scripts/encoded-file.browser.mjs` (actual React + Chromium,
+  synthetic exact-range transport, desktop and mobile).
+- Upload a shared iOS rich-text "Document" (NSKeyedArchiver binary plist). The
+  `/thing/<attachment>` page, `/media/<attachment>`, the `/things?preview=` quick
+  look and a Files Thing must show its text under Readable, the archive under
+  Structure (expand nested objects; "Decode bytes" on embedded data) and the
+  original bytes under Hex. Posts, comments and chats start collapsed with a
+  Preview control and a separate Download control.
+- Cover plain text (UTF-8, UTF-16 with/without BOM, Windows-1252), JSON (pretty
+  Readable + Source), RTF, XML plist, Base64-wrapped plist, gzip/zlib layers,
+  unknown binary (hex only) and an empty file. Large text and hex views read
+  further only through Show more; a whole-file format past the 8 MiB
+  work-on-open budget offers "Decode whole file" instead of reading silently.
+- A small file costs one fingerprint plus one exact range read for every view;
+  refused bytes or a changed version show one inline error with Retry.
+- Settings → Appearance → File previews: turning previews off restores plain
+  download rows; expand-in-posts, wrap and start view persist per browser.
+- Decoded content is text only: no markup, links or scripts from a file may
+  render or execute. Check long unbroken lines with wrap on/off at 390 px: the
+  preview scrolls inside its own box with no page-level overflow.
+
 ### Commander Rust stdin pipe recovery — 2026-11-13
 
 - Run Commander daemon search and filesystem-indexer regressions. Close a real worker's stdin while it remains
@@ -17059,3 +17101,31 @@ claim to protect irreversible work; inspect run logs before manual recovery.
   [the gateway runbook](docs/environment-api-gateway.md). Check a wrong project,
   disabled profile, custom database selection and cross-site write remain
   refused. Confirm zero user-configured Vercel env vars and zero pilot crons.
+
+## Synced drawer layouts — 2 December 2026
+
+Bug class: drawer order, custom items and drawer settings lived only in one
+device's local tree, so two devices on one account showed different menus.
+Use two separate browser profiles (or a browser and the iOS app) signed into
+the same disposable account; separate tabs in one profile share local storage
+and do not prove cross-device sync.
+
+- [ ] First signed-in load creates one private `settings-config` Thing
+      (surface `drawer`, acl `tt:user`); the second device follows the same
+      layout ID. A second device that had its own customised drawer keeps it as
+      "<Device> layout (saved …)" and shows the one-time notice exactly once.
+- [ ] Reorder the drawer, add a custom item and change Opens from on device A;
+      the layout Thing updates within ~1 s. With device B's page already open,
+      confirm B makes no layout requests until its drawer opens (or, with the
+      drawer pinned, until the pointer enters it after leaving the window);
+      then B shows A's changes. Repeat in the other direction.
+- [ ] Edit different settings on both devices before either syncs; both
+      edits survive (409 → re-read → per-setting merge).
+- [ ] Settings → Appearance → Drawer layouts (collapsed by default): Save as
+      new layout switches this device only; edits then leave other layouts
+      untouched; Use on this device, Rename and Delete (confirm step; the
+      layout in use cannot be deleted) work at desktop and 390px widths. After
+      deleting the account default, a fresh device joins the most recently
+      changed layout instead of creating a new default.
+- [ ] Admin → Automation `web.pageData` off: returning to a window makes no
+      layout request; on: it re-reads once on return.

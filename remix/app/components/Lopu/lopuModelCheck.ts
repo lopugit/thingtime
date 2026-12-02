@@ -3,7 +3,8 @@
 // POST /api/v1/ai/models/check, two at a time, and each row paints a green
 // tick or a red cross as its answer lands. Module-level on purpose: the
 // picker's popover unmounts on close, and a run keeps going (and its results
-// stay visible) when it is reopened. No React, no fetch — the caller hands in
+// stay visible) when it is reopened. Finished checks also survive a reload.
+// No React, no fetch — the caller hands in
 // the check function; unit-tested in node (lopuModelCheck.test.ts).
 //
 // Fencing: results belong to one viewer scope (account + origin). A new scope
@@ -11,7 +12,9 @@
 // answers are dropped), and nothing here ever writes the previous run's or
 // previous account's answers into the current state.
 
+import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { isDeviceAiProvider } from '~/utils/deviceAiProvider';
+import { rootIdentity } from '~/utils/rootIdentity';
 import type { LopuProviderGroup } from './lopuProviderCore';
 
 export type LopuModelCheckTarget = { model: string } | { providerId: string };
@@ -28,7 +31,7 @@ export type LopuModelCheckItem = {
 // is busy (three billed turns already running) and the call should be retried
 export type LopuModelCheckAnswer =
 	| { live: true; reply?: string | null; latencyMs?: number | null }
-	| { live: false; error: string; latencyMs?: number | null }
+	| { live: false; error: string; latencyMs?: number | null; checked?: false }
 	| { busy: true; retryAfterMs?: number | null; error?: string };
 
 export type LopuModelCheckFn = (target: LopuModelCheckTarget, signal: AbortSignal) => Promise<LopuModelCheckAnswer>;
@@ -40,7 +43,10 @@ export type LopuModelCheckEntry = {
 	// the error / skip reason, or the model's reply on success
 	message: string | null;
 	latencyMs: number | null;
+	checkedAt?: number;
 };
+
+type LastModelCheck = LopuModelCheckEntry & { status: 'live' | 'error'; checkedAt: number };
 
 export type LopuModelCheckState = {
 	scope: string | null;
@@ -50,6 +56,7 @@ export type LopuModelCheckState = {
 	total: number;
 	done: number;
 	results: Readonly<Record<string, LopuModelCheckEntry>>;
+	history: Readonly<Record<string, LastModelCheck>>;
 };
 
 // Two lanes: with one chat streaming the account still fits within Lopu's
@@ -63,7 +70,19 @@ export const LOPU_MODEL_CHECK_DEVICE_SKIP = 'Runs on your Thingtime desktop app 
 const BUSY_GAVE_UP = 'Lopu stayed busy with other replies — try Check Models again once they finish.';
 const CHECK_FAILED = 'The check could not be completed.';
 
-const EMPTY: LopuModelCheckState = Object.freeze({ scope: null, runId: 0, running: false, total: 0, done: 0, results: Object.freeze({}) });
+const EMPTY: LopuModelCheckState = Object.freeze({
+	scope: null, runId: 0, running: false, total: 0, done: 0, results: Object.freeze({}), history: Object.freeze({})
+});
+const historyKey = (scope: string) => `tt-lopu-model-check-v1:${scope}`;
+
+const readHistory = (scope: string): Record<string, LastModelCheck> => {
+	const stored = readLocalCache<Record<string, LastModelCheck>>(historyKey(scope));
+	return Object.fromEntries(Object.entries(stored ?? {}).filter(([, entry]) =>
+		(entry?.status === 'live' || entry?.status === 'error') &&
+		typeof entry.checkedAt === 'number' && Number.isFinite(new Date(entry.checkedAt).getTime()) &&
+		(entry.message === null || typeof entry.message === 'string')
+	));
+};
 
 let state: LopuModelCheckState = EMPTY;
 let controller: AbortController | null = null;
@@ -86,7 +105,7 @@ export const getLopuModelCheckServerSnapshot = (): LopuModelCheckState => EMPTY;
 export const lopuModelCheckResultsFor = (snapshot: LopuModelCheckState, scope: string | null): LopuModelCheckState =>
 	scope && snapshot.scope === scope ? snapshot : EMPTY;
 
-/** Stop the current run (if any) and forget every result. */
+/** Stop the current run and drop its in-memory state. */
 export const resetLopuModelCheck = (): void => {
 	controller?.abort();
 	controller = null;
@@ -95,9 +114,15 @@ export const resetLopuModelCheck = (): void => {
 	emit();
 };
 
-/** Drop results that belong to another viewer (an account or origin switch). */
+/** Load only the current viewer's saved checks and fence any old run. */
 export const ensureLopuModelCheckScope = (scope: string | null): void => {
-	if (state.scope !== null && state.scope !== scope) resetLopuModelCheck();
+	if (state.scope === scope) return;
+	resetLopuModelCheck();
+	if (!scope) return;
+	const history = readHistory(scope);
+	if (!Object.keys(history).length) return;
+	state = { ...state, scope, history };
+	emit();
 };
 
 /**
@@ -160,9 +185,14 @@ export type StartLopuModelCheckInput = {
  * error; skipped rows are final at once.
  */
 export const startLopuModelCheck = async (input: StartLopuModelCheckInput): Promise<void> => {
+	const identity = rootIdentity.read();
+	if (identity.pending) return;
 	controller?.abort();
 	const abort = new AbortController();
 	controller = abort;
+	const unsubscribeIdentity = rootIdentity.subscribe(() => {
+		if (controller === abort && rootIdentity.read().generation !== identity.generation) resetLopuModelCheck();
+	});
 	const runId = state.runId + 1;
 	const wait = input.wait ?? waitFor;
 	const now = input.now ?? (() => Date.now());
@@ -175,13 +205,24 @@ export const startLopuModelCheck = async (input: StartLopuModelCheckInput): Prom
 			queue.push({ key: item.key, target: item.target });
 		} else results[item.key] = { status: 'skipped', message: item.skipReason ?? null, latencyMs: null };
 	}
-	state = { scope: input.scope, runId, running: queue.length > 0, total: queue.length, done: 0, results };
+	const history = state.scope === input.scope ? { ...state.history, ...readHistory(input.scope) } : readHistory(input.scope);
+	state = { scope: input.scope, runId, running: queue.length > 0, total: queue.length, done: 0, results, history };
 	emit();
 
 	const current = () => !abort.signal.aborted && state.runId === runId && state.scope === input.scope;
 	const write = (key: string, entry: LopuModelCheckEntry, finished: boolean) => {
 		if (!current()) return;
-		state = { ...state, done: state.done + (finished ? 1 : 0), results: { ...state.results, [key]: entry } };
+		let history = state.history;
+		if ((entry.status === 'live' || entry.status === 'error') && entry.checkedAt !== undefined) {
+			// Read again before saving so other tabs' completed rows are retained.
+			history = {
+				...history,
+				...readHistory(input.scope),
+				[key]: { status: entry.status, checkedAt: entry.checkedAt, message: entry.status === 'error' ? entry.message : null, latencyMs: entry.latencyMs }
+			};
+			writeLocalCache(historyKey(input.scope), history);
+		}
+		state = { ...state, history, done: state.done + (finished ? 1 : 0), results: { ...state.results, [key]: entry } };
 		emit();
 	};
 
@@ -200,9 +241,10 @@ export const startLopuModelCheck = async (input: StartLopuModelCheckInput): Prom
 				await wait(Math.min(requested, LOPU_MODEL_CHECK_BUSY_MAX_WAIT_MS), abort.signal);
 				continue;
 			}
-			const latencyMs = typeof answer.latencyMs === 'number' ? answer.latencyMs : Math.max(0, Math.round(now() - startedAt));
-			if (answer.live === true) return { status: 'live', message: answer.reply ?? null, latencyMs };
-			return { status: 'error', message: answer.error || CHECK_FAILED, latencyMs };
+			const checkedAt = now();
+			const latencyMs = typeof answer.latencyMs === 'number' ? answer.latencyMs : Math.max(0, Math.round(checkedAt - startedAt));
+			if (answer.live === true) return { status: 'live', message: answer.reply ?? null, latencyMs, checkedAt };
+			return { status: 'error', message: answer.error || CHECK_FAILED, latencyMs, checkedAt: answer.checked === false ? undefined : checkedAt };
 		}
 	};
 
@@ -218,12 +260,16 @@ export const startLopuModelCheck = async (input: StartLopuModelCheckInput): Prom
 	};
 
 	const lanes = Math.max(1, Math.min(input.concurrency ?? LOPU_MODEL_CHECK_CONCURRENCY, queue.length));
-	await Promise.all(Array.from({ length: queue.length ? lanes : 0 }, worker));
-	if (current()) {
-		state = { ...state, running: false };
-		emit();
+	try {
+		await Promise.all(Array.from({ length: queue.length ? lanes : 0 }, worker));
+		if (current()) {
+			state = { ...state, running: false };
+			emit();
+		}
+	} finally {
+		unsubscribeIdentity();
+		if (controller === abort) controller = null;
 	}
-	if (controller === abort) controller = null;
 };
 
 // ——— the HTTP call → an answer ———————————————————————————————————————————————
@@ -238,6 +284,7 @@ export const lopuModelCheckAnswerFromOutcome = (outcome: unknown): LopuModelChec
 	const body = (outcome && typeof outcome === 'object' ? outcome : {}) as { live?: unknown; reply?: unknown; error?: unknown; latencyMs?: unknown };
 	const latencyMs = typeof body.latencyMs === 'number' && Number.isFinite(body.latencyMs) ? body.latencyMs : null;
 	if (body.live === true) return { live: true, reply: typeof body.reply === 'string' ? body.reply : null, latencyMs };
+	if (body.live !== false) return { live: false, error: CHECK_FAILED, checked: false };
 	return { live: false, error: typeof body.error === 'string' && body.error.trim() ? body.error.trim().slice(0, 300) : CHECK_FAILED, latencyMs };
 };
 
@@ -247,7 +294,7 @@ export const lopuModelCheckAnswerFromError = (error: unknown): LopuModelCheckAns
 	const retryAfter = typeof failure.retryAfterSeconds === 'number' ? failure.retryAfterSeconds : null;
 	if (failure.status === 429 && retryAfter !== null && retryAfter > 0 && retryAfter <= LOPU_MODEL_CHECK_RETRYABLE_SECONDS)
 		return { busy: true, retryAfterMs: retryAfter * 1000, error: errorMessage(error) };
-	return { live: false, error: errorMessage(error) };
+	return { live: false, error: errorMessage(error), checked: false };
 };
 
 /** Wrap the API client's call (resolves the 200 body, throws on a refusal) as a LopuModelCheckFn. */

@@ -6,3 +6,5 @@ build/
 .cache/
 coverage/
 public/vendor/mapbox-gl/
+# Self-hosted PDF.js runtime copied by scripts/ensure-pdf-assets.mjs (git-ignored).
+public/pdfjs/

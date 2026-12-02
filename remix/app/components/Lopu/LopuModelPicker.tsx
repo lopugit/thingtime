@@ -6,6 +6,7 @@ import { Check, ChevronDown, CircleCheck, CircleDashed, CircleMinus, CircleX } f
 
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { rootIdentity } from '~/utils/rootIdentity';
 
 import { getLopuStoreServerSnapshot, getLopuStoreSnapshot, subscribeLopuStore, type LopuChatDefaults, type LopuChatSettings } from './lopuChatStore';
 import {
@@ -175,20 +176,25 @@ const CheckStatusIcon = ({ entry }: { entry: LopuModelCheckEntry | undefined }) 
 	);
 };
 
+const checkDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
 const OptionRow = ({
 	option,
 	selected,
 	compact,
 	onPick,
-	check
+	check,
+	checkedAt
 }: {
 	option: LopuProviderOption;
 	selected: boolean;
 	compact: boolean;
 	onPick: (option: LopuProviderOption) => void;
 	check?: LopuModelCheckEntry;
+	checkedAt?: number;
 }) => {
 	const checkText = describeLopuModelCheckEntry(check);
+	const checkedLabel = checkedAt === undefined ? null : `Checked: ${checkDateFormat.format(checkedAt)}`;
 	const detail = option.reason || option.hint || option.model || null;
 	const rowRef = React.useRef<HTMLButtonElement | null>(null);
 	// the list is long (two families + the vault): open on the current choice
@@ -204,7 +210,7 @@ const OptionRow = ({
 		aria-selected={selected}
 		aria-disabled={option.disabled || undefined}
 		disabled={option.disabled}
-		title={[checkText, detail].filter(Boolean).join(' — ') || undefined}
+		title={[checkText, checkedLabel, detail].filter(Boolean).join(' — ') || undefined}
 		display="flex"
 		alignItems="center"
 		gap={2}
@@ -245,6 +251,11 @@ const OptionRow = ({
 					{check.message}
 				</Text>
 			) : null}
+			{checkedLabel && checkedAt !== undefined ? (
+				<Text as="time" dateTime={new Date(checkedAt).toISOString()} display="block" fontSize="11px" color={LOPU_UI.muted} lineHeight="1.3">
+					{checkedLabel}
+				</Text>
+			) : null}
 			{checkText ? <VisuallyHidden>{`, ${checkText}`}</VisuallyHidden> : null}
 		</Box>
 		<CheckStatusIcon entry={check} />
@@ -280,20 +291,25 @@ export const LopuModelPicker = ({ models, vaultProviders, vault, value, defaults
 
 	// ——— Check Models ———
 	// Results belong to this viewer on this origin; another account's (or a
-	// previous origin's) results are never drawn, and are dropped on switch.
+	// previous origin's) saved results are never drawn.
 	const api = useApi();
 	const user = useCurrentUser();
-	const canCheck = !!user?.id && !user.temporary;
-	const checkScope = canCheck ? `${typeof window === 'undefined' ? '' : window.location.origin}|${user!.id}` : null;
+	const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);
+	const checkAccountId = identity.pending || user?.temporary ? null : user?.id;
+	const checkScope = checkAccountId ? `${typeof window === 'undefined' ? '' : window.location.origin}|${checkAccountId}` : null;
 	const checkSnapshot = React.useSyncExternalStore(subscribeLopuModelCheck, getLopuModelCheckSnapshot, getLopuModelCheckServerSnapshot);
 	const checks = lopuModelCheckResultsFor(checkSnapshot, checkScope);
 	React.useEffect(() => ensureLopuModelCheckScope(checkScope), [checkScope]);
 	const checkItems = React.useMemo(() => lopuModelCheckItems(groups), [groups]);
 	const checkModel = api.v1.ai.checkModel;
 	const runCheck = React.useCallback(() => {
-		if (!checkScope || checks.running || !checkItems.length) return;
-		void startLopuModelCheck({ scope: checkScope, items: checkItems, check: createLopuModelCheckFn(checkModel) });
-	}, [checkScope, checks.running, checkItems, checkModel]);
+		if (!checkScope || !checkAccountId || checks.running || !checkItems.length) return;
+		void startLopuModelCheck({
+			scope: checkScope,
+			items: checkItems,
+			check: createLopuModelCheckFn((target, options) => checkModel(target, { ...options, expectedActor: checkAccountId }))
+		});
+	}, [checkScope, checkAccountId, checks.running, checkItems, checkModel]);
 	const checkSummary = checks.running ? null : describeLopuModelCheck(checks);
 
 	const pick = (option: LopuProviderOption) => {
@@ -352,7 +368,7 @@ export const LopuModelPicker = ({ models, vaultProviders, vault, value, defaults
 								<Text as="span" sx={lopuEyebrowSx}>
 									Model
 								</Text>
-								{canCheck && checkItems.length ? (
+								{checkScope && checkItems.length ? (
 									<Flex align="center" gap={2} minW={0}>
 										<Text as="span" role="status" fontSize="11px" color={LOPU_UI.muted} lineHeight="1.2" isTruncated minW={0}>
 											{checkSummary}
@@ -401,9 +417,15 @@ export const LopuModelPicker = ({ models, vaultProviders, vault, value, defaults
 										<Text as="span" display="block" sx={lopuEyebrowSx} px={2.5} pt={1.5} pb={1}>
 											{group.label}
 										</Text>
-										{group.options.map((option) => (
-											<OptionRow key={option.key} option={option} selected={option.key === selectedKey} compact={compact} onPick={pick} check={checks.results[option.key]} />
-										))}
+										{group.options.map((option) => {
+											const currentCheck = checks.results[option.key];
+											const lastCheck = checks.history[option.key];
+											const check = currentCheck?.status === 'queued' ? lastCheck ?? currentCheck : currentCheck ?? lastCheck;
+											const checkedAt = check?.status === 'checking' ? lastCheck?.checkedAt : check?.checkedAt;
+											return (
+												<OptionRow key={option.key} option={option} selected={option.key === selectedKey} compact={compact} onPick={pick} check={check} checkedAt={checkedAt} />
+											);
+										})}
 									</Box>
 								))}
 							</Box>
