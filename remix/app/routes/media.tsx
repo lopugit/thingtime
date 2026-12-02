@@ -1,3 +1,4 @@
+import { OpenFilePreviews } from '~/components/Attachments/EncodedFilePreview';
 import { sharePathForThing } from '~/components/Sharing/audienceCore';
 import { sharedThingPath } from '~/components/Sharing/sharedMediaCore';
 import { SharedMediaProvider } from '~/components/Sharing/SharedMedia';
@@ -337,7 +338,9 @@ export const MediaPage = () => {
 
 				{!loading && displayPost && (
 					<Box ref={(element: HTMLDivElement | null) => observeView(element, displayPost.id)}>
-						<PostCard post={displayPost} onChanged={handleChanged} defaultCommentsOpen mediaThing gallery={gallery ? { id: gallery.id, fileCount: gallery.fileCount } : null} />
+						<OpenFilePreviews>
+							<PostCard post={displayPost} onChanged={handleChanged} defaultCommentsOpen mediaThing gallery={gallery ? { id: gallery.id, fileCount: gallery.fileCount } : null} />
+						</OpenFilePreviews>
 					</Box>
 				)}
 			</Flex>

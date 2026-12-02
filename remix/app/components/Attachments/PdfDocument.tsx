@@ -3,17 +3,13 @@ import { useRouteLoaderData } from 'react-router';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from 'pdfjs-dist';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
-import { CHARACTER_HEADER } from '../Characters/CharacterScope';
 import { useCharacterScope } from '../Characters/CharacterScope';
-import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { attachmentContentUrl, normalizePublicAttachment } from './attachmentUiCore';
 import { isPdfAttachment, PDF_VIEWER_TEMPLATE, bindPdfPresentation, type PdfPresentationState, pdfAttachmentFromSource } from './pdfPresentation';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
-import { EXPECTED_DATA_PLANE_HEADER } from '~/utils/dataPlane';
 import { rootIdentity } from '~/utils/rootIdentity';
-import { MAX_ATTACHMENT_RANGE_BYTES, readExactRange } from '~/api/utils/attachments/attachmentRanges';
+import { openPinnedAttachmentBytes } from './attachmentByteReader.client';
 
 const PAGE_CHUNK = 256 * 1024;
 type PageContext = { document: PDFDocumentProxy | null; page: number; zoom: number; busy: (value: boolean) => void; success: () => void; failure: () => void; presentation: PdfPresentationState };
@@ -50,32 +46,12 @@ function PdfDocumentSession({ attachment, url, actorId, characterId, plane, expe
   React.useEffect(() => {
     const controller = new AbortController(); let disposed = false; let loading: PDFDocumentLoadingTask | undefined;
     setBusy(true); setError('');
-    const headers: Record<string, string> = { ...(characterId ? { [CHARACTER_HEADER]: characterId } : {}), ...(actorId ? { [EXPECTED_ACTOR_HEADER]: actorId } : {}), ...(plane ? { [EXPECTED_DATA_PLANE_HEADER]: plane } : {}) };
     const fail = () => { if (!disposed) { setError('This PDF could not be opened. Retry, or download the original.'); setBusy(false); setDocument(null); } };
-    const request = async (params: Record<string, string>) => {
-      const endpoint = new URL(url, window.location.origin);
-      if (endpoint.origin !== window.location.origin || endpoint.pathname !== '/api/v1/attachments/content') throw Error('Untrusted PDF source');
-      for (const [key, value] of Object.entries(params)) endpoint.searchParams.set(key, value);
-      const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) });
-      if (!response.ok) { await response.body?.cancel(); throw Error('PDF bytes unavailable'); }
-      return response;
-    };
     void (async () => {
-      await requireThingtimeCapability('api.attachment-content', '1.14.0');
-      const [{ getPdfRuntime }, metadata] = await Promise.all([import('./pdfRuntime.client'), request({ fingerprint: '1' }).then(r => r.json())]);
+      const [{ getPdfRuntime }, pinned] = await Promise.all([import('./pdfRuntime.client'),
+        openPinnedAttachmentBytes({ url, expectedSize: attachment.size, expectedVersion, actorId, characterId, plane, signal: controller.signal })]);
       const pdfjs = getPdfRuntime();
-      const version = metadata.version, size = metadata.size;
-      if (!/^[a-f0-9]{64}$/.test(version) || !Number.isSafeInteger(size) || size !== attachment.size || (expectedVersion && version !== expectedVersion)) throw Error('PDF version changed');
-      const read = async (begin: number, end: number) => {
-        const bytes = new Uint8Array(end - begin);
-        for (let offset = begin; offset < end; offset += MAX_ATTACHMENT_RANGE_BYTES) {
-          const range = { version, offset, length: Math.min(MAX_ATTACHMENT_RANGE_BYTES, end - offset) };
-          const response = await request({ range: '1', version, offset: String(offset), length: String(range.length) });
-          if (response.headers.get('ETag') !== `"${version}"`) { await response.body?.cancel(); throw Error('PDF version changed'); }
-          bytes.set(await readExactRange(response, range, size, () => controller.signal.throwIfAborted()), offset - begin);
-        }
-        return bytes;
-      };
+      const { size, read } = pinned;
       const initial = size ? await read(0, Math.min(size, PAGE_CHUNK)) : new Uint8Array();
       controller.signal.throwIfAborted();
       class Transport extends pdfjs.PDFDataRangeTransport {
