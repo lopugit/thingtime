@@ -1206,10 +1206,10 @@
     "semantic_hash": "0f88d3f207b726eb866fdaea143e1cb6"
   },
   "Commander/script/build_and_run.sh": {
-    "mtime": 1796191020.7314706,
-    "seen": 1796192027.660525,
-    "ast_hash": "ec620052e7bab4e99165b8400c6ec9ed",
-    "semantic_hash": "ec620052e7bab4e99165b8400c6ec9ed"
+    "mtime": 1796193871.0925486,
+    "seen": 1796193917.6295922,
+    "ast_hash": "a81aaf707390d747ba164fc74be95194",
+    "semantic_hash": "a81aaf707390d747ba164fc74be95194"
   },
   "Commander/script/dev-parallel.sh": {
     "mtime": 1796191020.731622,
@@ -1218,10 +1218,10 @@
     "semantic_hash": "3a3c5d8f51e337197922f422713497e2"
   },
   "Commander/script/release-packaging.test.mjs": {
-    "mtime": 1796191020.731731,
-    "seen": 1796192027.6605282,
-    "ast_hash": "cfc5deef1c60bb74f98e334f8bea4f39",
-    "semantic_hash": "cfc5deef1c60bb74f98e334f8bea4f39"
+    "mtime": 1796193871.0930097,
+    "seen": 1796193917.629631,
+    "ast_hash": "b94ff32a8500c7deb5e3fe4fd0d4a091",
+    "semantic_hash": "b94ff32a8500c7deb5e3fe4fd0d4a091"
   },
   "Commander/script/release-version.mjs": {
     "mtime": 1796191020.7318394,
@@ -1236,10 +1236,10 @@
     "semantic_hash": "03d9f076e58c6eff9fd7644b3cec9e1b"
   },
   "Commander/script/verify-production-bundle.sh": {
-    "mtime": 1796191020.7320502,
-    "seen": 1796192027.660532,
-    "ast_hash": "882e3699912c30431cab850aa281cba0",
-    "semantic_hash": "882e3699912c30431cab850aa281cba0"
+    "mtime": 1796193871.0931933,
+    "seen": 1796193917.629707,
+    "ast_hash": "05dc97a3577267652355ebff19f783f4",
+    "semantic_hash": "05dc97a3577267652355ebff19f783f4"
   },
   "Commander/script/window-preview.sh": {
     "mtime": 1796191020.7321413,

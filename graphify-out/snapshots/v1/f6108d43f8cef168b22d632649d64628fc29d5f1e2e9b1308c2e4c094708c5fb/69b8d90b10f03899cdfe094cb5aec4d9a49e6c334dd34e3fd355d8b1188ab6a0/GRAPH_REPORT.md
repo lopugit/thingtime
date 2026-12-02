@@ -9,7 +9,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fd9a7f58`
+- Built from commit: `bd90d5fd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -9207,7 +9207,7 @@ Nodes (3): Account Switcher, Roster Ownership Gate, Mongo Roster Model
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **3347 isolated node(s):** `+loadImageFromProvidertypeIdentifiercompletion`, `+loadTextFromProvidertypeIdentifiercompletion`, `+loadLivePhotoFromProvidercompletion`, `RFC-9111`, `RFC-3339` (+3342 more)
+- **3347 isolated node(s):** `+loadImageFromProvidertypeIdentifiercompletion`, `+loadTextFromProvidertypeIdentifiercompletion`, `+loadLivePhotoFromProvidercompletion`, `RFC-3339`, `RFC-9111` (+3342 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 26597 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **729 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -9215,7 +9215,7 @@ Nodes (3): Account Switcher, Roster Ownership Gate, Mongo Roster Model
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `displayName()` connect `Community 253` to `Community 1421`, `Community 236`, `Community 237`, `Community 238`, `Community 239`, `Community 240`, `Community 241`, `Community 1266`, `Community 242`, `Community 243`, `Community 244`, `Community 245`, `Community 246`, `Community 217`, `Community 247`?**
-  _High betweenness centrality (0.191) - this node is a cross-community bridge._
+  _High betweenness centrality (0.198) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Testing` (e.g. with `Opaque Runtime Security and Execution Limits` and `Suite, Build, and Bundled API Verification`) actually correct?**
   _`Testing` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `+loadImageFromProvidertypeIdentifiercompletion`, `+loadTextFromProvidertypeIdentifiercompletion`, `+loadLivePhotoFromProvidercompletion` to the rest of the system?**
@@ -9223,7 +9223,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.006021834671927797 - nodes in this community are weakly interconnected._
 - **Why does `Icon()` connect `Community 7` to `Community 8`, `Community 3`, `Community 421`, `Community 119`?**
-  _High betweenness centrality (0.128) - this node is a cross-community bridge._
+  _High betweenness centrality (0.124) - this node is a cross-community bridge._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
