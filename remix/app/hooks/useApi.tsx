@@ -567,9 +567,9 @@ export function useApi() {
       // connection "Live? Y/N" ({ model } | { providerId }); throws a
       // ThingtimeApiError on a refusal (403/402 access gate, 429 busy or rate
       // limited with Retry-After) — lopuModelCheck.ts maps both into answers
-      checkModel: useCallback(async (target: AiModelCheckTarget, options?: { signal?: AbortSignal }): Promise<AiModelCheckOutcome> => {
+      checkModel: useCallback(async (target: AiModelCheckTarget, options?: { signal?: AbortSignal; expectedActor?: string }): Promise<AiModelCheckOutcome> => {
         for (const [feature, minimum] of Object.entries(AI_MODEL_CHECK_REQUIREMENTS)) await requireThingtimeCapability(feature, minimum);
-        return asyncFetcher.submit(target, { action: '/api/v1/ai/models/check', signal: options?.signal, errorContext: 'check that model' });
+        return asyncFetcher.submit(target, { action: '/api/v1/ai/models/check', signal: options?.signal, expectedActor: options?.expectedActor, errorContext: 'check that model' });
       }, [asyncFetcher])
     },
     admin: {
