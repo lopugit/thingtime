@@ -30,6 +30,10 @@ export const DRAWER_POPUP_Z = 10220;
 export const DRAWER_TRIGGER_Z = 10230;
 export const DRAWER_MODAL_OVERLAY_Z = 10240;
 export const DRAWER_MODAL_Z = 10250;
+// a dialog opened from inside a modal (e.g. the vault password prompt in
+// Settings, whose content sits at DRAWER_MODAL_Z + 1) — still below toasts
+export const DRAWER_NESTED_MODAL_OVERLAY_Z = DRAWER_MODAL_Z + 2;
+export const DRAWER_NESTED_MODAL_Z = DRAWER_MODAL_Z + 3;
 // while the pointer is over the drawer it outranks floating editor windows
 // (which default to layering above it — see EditorSplit's layer system)
 export const DRAWER_HOVER_Z = 10120;
