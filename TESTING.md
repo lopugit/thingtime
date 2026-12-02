@@ -1730,6 +1730,16 @@ persisted; every check is client-side.
   **positioner wrapper** must use the shared popup layer; content-only z-index
   leaves a visible-in-DOM menu trapped beneath the window.
 
+- [ ] In a signed-in test account, open the Lopu model picker and run **Check
+  Models**. Confirm a responding model and a provider failure show their usual
+  status icons and a local **Checked** date/time. Reopen the picker and reload
+  in the same browser. Switch to another account or sign out and confirm the
+  first account's results disappear. Return to the original account, run a new
+  check, and verify only completed results get a new timestamp. A refused or
+  interrupted request should leave the previous result available after reload.
+  Inspect both desktop and mobile with the picker open and scrolled to the end.
+  Run `test:lopu-ui` for history and scope regression coverage.
+
 - [ ] With a musing, AI completion, or chat request without a chat ID running, open a fresh Lopu chat on the page, floating window, and Messenger. It must show Send and accept a first message; Stop must not cancel unrelated tasks. An existing chat with a running reply or workflow must still prevent duplicate sends and stop its own task. Regression: `lopuRecoveryReload.test.mts`.
 
 
