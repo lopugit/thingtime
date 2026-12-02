@@ -277,6 +277,10 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // roomy enough for a few full checks of a large catalogue in ten minutes;
   // enforced fail-closed at the route, per user
   'ai.models.check': { limit: 200, windowMs: 600_000, enabled: true },
+  // link previews (POST /api/v1/links/preview): each call may make a few
+  // guarded outbound requests, so bound it per user; clients memo per link and
+  // auto-detection only previews newly typed/pasted links. Fail-closed route.
+  'links.preview': { limit: 300, windowMs: 600_000, enabled: true },
   // admin catalog toggles, on-demand re-seed and provider-key re-check
   // (POST /api/v1/admin/ai/models { id, enabled } | { seed } | { probe }) —
   // the seed is a batch write and the probe dials the providers (5 s cap

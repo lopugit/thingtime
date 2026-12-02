@@ -1,4 +1,6 @@
 import { sanitizeInlineStyle } from './styleTokens';
+// @ts-ignore Node 24 runs the *.test.ts suite directly and needs the extension.
+import { findUrlsInText } from '../../utils/linkPreview/mediaProviders.ts';
 const ENTITY_PATTERN = /&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);/gi;
 const UNKNOWN_ENTITY_PATTERN = /&(?:#|[a-z][a-z\d]+;)/i;
 const TAG_NAME_PATTERN = /^\s*(\/?)\s*([a-z][\w:-]*)/i;
@@ -97,7 +99,23 @@ const safeHref = (rawHref: string): string => {
 
 type OpenInlineTag = { name: string; closingHtml: string };
 
-const parseInlineHtml = (value: unknown): { html: string; text: string } => {
+type InlineHtmlOptions = { linkify?: boolean };
+
+/** Escaped text with bare http(s) URLs wrapped in safe new-tab links. */
+const linkifyText = (decoded: string): string => {
+	let html = '';
+	let cursor = 0;
+	for (const match of findUrlsInText(decoded)) {
+		const href = safeHref(match.url);
+		if (!href) continue;
+		html += escapeHtmlText(decoded.slice(cursor, match.start));
+		html += `<a href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer nofollow ugc">${escapeHtmlText(match.url)}</a>`;
+		cursor = match.end;
+	}
+	return html + escapeHtmlText(decoded.slice(cursor));
+};
+
+const parseInlineHtml = (value: unknown, options: InlineHtmlOptions = {}): { html: string; text: string } => {
 	const source =
 		typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint' ? String(value) : '';
 	let html = '';
@@ -112,7 +130,7 @@ const parseInlineHtml = (value: unknown): { html: string; text: string } => {
 		if (!segment || suppressedTags.length) return;
 		const decoded = decodeEntitiesOnce(segment);
 		text += decoded;
-		html += escapeHtmlText(decoded);
+		html += options.linkify && !openTags.some((tag) => tag.name === 'a') ? linkifyText(decoded) : escapeHtmlText(decoded);
 	};
 
 	while (cursor < source.length) {
@@ -216,4 +234,4 @@ const parseInlineHtml = (value: unknown): { html: string; text: string } => {
 // removes script/style/template content, and never relies on DOMParser repair
 // rules that could make server and client hydration disagree.
 export const inlineHtmlToText = (value: unknown): string => parseInlineHtml(value).text;
-export const sanitizeEditorJsInlineHtml = (value: unknown): string => parseInlineHtml(value).html;
+export const sanitizeEditorJsInlineHtml = (value: unknown, options?: InlineHtmlOptions): string => parseInlineHtml(value, options).html;

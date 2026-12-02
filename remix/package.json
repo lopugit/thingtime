@@ -120,7 +120,7 @@
     "test:hooks": "node --import tsx --test app/hooks/*.test.ts",
     "test:device-sync:control": "node scripts/test-device-sync-control.mjs",
     "test:devices": "node --import tsx --test app/components/Devices/*.test.ts app/components/Watch/*.test.ts app/api/utils/devices/*.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/devices/pairingRoute.test.mts app/api/utils/devices/filesystemCommandRoute.test.mts app/api/utils/devices/deviceIdentityRoute.test.mts app/api/utils/devices/disconnectDevice.test.mts app/api/utils/devices/deviceSyncControlAuth.test.mts app/api/utils/devices/deviceObservationRoutes.test.mts app/api/utils/devices/deviceAlerts.test.mts app/api/utils/devices/deviceAlertMedia.test.mts app/api/utils/devices/deviceAlertRoutes.test.mts app/api/utils/devices/deviceAlertApproval.test.mts app/api/utils/devices/deviceFolders.test.mts app/api/utils/devices/deviceEventsPolling.test.mts app/api/utils/devices/deviceStateRetry.test.mts app/api/utils/devices/deviceDispatcherCancellation.test.mts",
-    "test:editorjs": "node --import tsx --test app/components/Editor/*.test.ts app/components/Kinds/*.test.ts",
+    "test:editorjs": "node --import tsx --test app/components/Editor/*.test.ts app/components/Kinds/*.test.ts app/utils/linkPreview/*.test.ts app/api/utils/linkPreview/*.test.ts",
     "test:embed": "node --import tsx --test app/embed/*.test.ts",
     "test:embed-bundle": "node --test scripts/embed-bundle-source-map.test.mjs",
     "test:feed": "node --import tsx --test app/components/Feed/*.test.ts app/components/Feed/feedTypes.test.ts app/api/utils/algorithms/*.test.ts",

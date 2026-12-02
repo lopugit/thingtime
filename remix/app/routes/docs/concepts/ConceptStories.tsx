@@ -399,6 +399,7 @@ const BLOCK_TYPE_META: Record<LongTextBlockType, { label: string; emoji: string 
 	code: { label: 'Code', emoji: '⌨️' },
 	warning: { label: 'Callouts', emoji: '⚠️' },
 	embed: { label: 'Embeds', emoji: '▶️' },
+	linkPreview: { label: 'Link previews', emoji: '🔗' },
 	image: { label: 'Images', emoji: '🖼️' },
 	marker: { label: 'Highlight', emoji: '🖍️' },
 	inlineCode: { label: 'Inline code', emoji: '🔤' },

@@ -62,3 +62,14 @@ test('rejects object and array fields before string coercion', () => {
 	assert.equal(inlineHtmlToText({ text: '<b>x</b>' }), '');
 	assert.equal(inlineHtmlToText(42), '42');
 });
+
+test('read views can linkify bare URLs without touching existing links or stored html', () => {
+	const source = 'Watch https://youtube.com/shorts/Ce5s_kfZWzc?si=a&amp;b=1. <a href="https://a.example">https://b.example</a> <b>x</b>';
+	assert.equal(
+		sanitizeEditorJsInlineHtml(source, { linkify: true }),
+		'Watch <a href="https://youtube.com/shorts/Ce5s_kfZWzc?si=a&amp;b=1" target="_blank" rel="noopener noreferrer nofollow ugc">https://youtube.com/shorts/Ce5s_kfZWzc?si=a&amp;b=1</a>. <a href="https://a.example" target="_blank" rel="noopener noreferrer">https://b.example</a> <b>x</b>'
+	);
+	// Default (draft/storage) sanitising never adds markup.
+	assert.equal(sanitizeEditorJsInlineHtml('see https://a.example'), 'see https://a.example');
+	assert.equal(sanitizeEditorJsInlineHtml('https://a.example/"><script>', { linkify: true }), '<a href="https://a.example/" target="_blank" rel="noopener noreferrer nofollow ugc">https://a.example/</a>&quot;&gt;'.replace('&quot;', '"'));
+});
