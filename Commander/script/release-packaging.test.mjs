@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -74,10 +74,19 @@ test('the real architecture verification commands accept a native Mach-O bundle 
 });
 
 
-test('UI resource checks match the launcher and settings documents Vite actually builds', () => {
+test('UI resource checks cover every document the host loads and Vite actually builds', () => {
   const vite = readFileSync(new URL('../apps/desktop-ui/vite.config.ts', import.meta.url), 'utf8');
   const surfaces = [...vite.matchAll(/new URL\('\.\/(\w+\.html)'/g)].map(match => match[1]).sort();
-  assert.deepEqual(surfaces, ['launcher.html', 'settings.html']);
+  // Derive the required documents from the Swift host instead of a fixed list,
+  // so adding a window surface cannot silently break the release check.
+  const hostSources = new URL('../hosts/macos/Sources/', import.meta.url);
+  const hostSurfaces = new Set();
+  for (const file of readdirSync(hostSources, { recursive: true }).filter(name => name.endsWith('.swift'))) {
+    const source = readFileSync(new URL(file, hostSources), 'utf8');
+    for (const match of source.matchAll(/\bsurface(?:: String)?\s*[:=]\s*"(\w+)"/g)) hostSurfaces.add(`${match[1]}.html`);
+  }
+  assert.ok(hostSurfaces.has('launcher.html') && hostSurfaces.has('settings.html'), [...hostSurfaces].join(', '));
+  for (const document of hostSurfaces) assert.ok(surfaces.includes(document), `Vite does not build ${document}`);
   const verification = readFileSync(new URL('./verify-production-bundle.sh', import.meta.url), 'utf8');
   const checks = verification.split('\n').filter(line => line.startsWith('test -s "$app/Contents/Resources/ui/'));
   assert.deepEqual(checks.map(line => line.match(/ui\/([^"/]+)"/)[1]).sort(), surfaces);
