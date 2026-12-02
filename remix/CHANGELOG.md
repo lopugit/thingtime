@@ -181,6 +181,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-02: **Who viewed your post, and private views.** Clicking the 👁
+  count on your own post opens "Who viewed this 👀": each signed-in viewer
+  and how many times they viewed it (Recent / Most views, paged), plus one
+  total for anonymous viewers. Only the author can read it
+  (`GET /api/v1/things/views`, `api.things-views` 1.1.0). Settings → Profile →
+  Privacy gains **Private views** (off by default): report views
+  anonymously, or not at all (`api.users-profile` 1.3.0, `api.auth-me`
+  1.5.0). Choosing anonymous/don't-report also anonymises the views you
+  already reported, using a new partial `postViews { userId }` index. Also
+  fixes a duplicate-key retry that re-applied a whole view batch and so
+  double-counted its successful rows. Real-API acceptance:
+  `scripts/post-viewers-acceptance.mjs`. **Claude (AI)**
+
 - 2026-11-27: **API endpoints can run on Cloudflare too, from the same code.**
   - **Marking an endpoint:** add `cloudflare: { featureVersion, methods }` to its
     `apiDocs.ts` entry. Its docs gain a "Cloudflare deployment" note, and

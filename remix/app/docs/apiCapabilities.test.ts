@@ -22,6 +22,7 @@ import { routeModules } from '../../server/routes/api/[...]';
 import { MAPS_FEATURE, MAPS_FEATURE_VERSION } from '../schemas/maps';
 import { thingtimeCapabilityManifest } from '../api/utils/capabilities/thingtimeCapabilities';
 import { capabilitySatisfies } from '../api/utils/capabilities/capabilityContract';
+import { VIEW_STATS_REQUIREMENTS } from '../utils/viewReporting';
 
 test('Thing storage placement registers its exact policy and attachment manifest contract', () => {
   const feature = 'api.things-storage-policy';
@@ -1340,6 +1341,25 @@ test('private path pins register both manifests and reject missing or incompatib
   for (const version of ['1.0.0', '1.0.1', '1.1.0']) assert.equal(capabilitySatisfies(version, minimum), true);
 });
 
+
+test('post view stats: the author viewer list and view-reporting preference negotiate both manifests', () => {
+  const source = createApiCapabilitiesManifest(Object.keys(routeModules));
+  const runtime = thingtimeCapabilityManifest('https://views.test');
+  assert.equal(typeof routeModules['v1/things/views'], 'function');
+  for (const [feature, minimum] of Object.entries(VIEW_STATS_REQUIREMENTS)) {
+    assert.equal(source.features[feature], minimum);
+    assert.equal(runtime.features[feature]?.version, minimum);
+    for (const version of [undefined, '1.0.0', '2.0.0']) assert.equal(capabilitySatisfies(version, minimum), false);
+    assert.equal(capabilitySatisfies(minimum.replace(/\.0$/, '.1'), minimum), true);
+  }
+  assert.deepEqual(runtime.operations.find((operation) => operation.path === '/api/v1/things/views'), {
+    feature: 'api.things-views',
+    path: '/api/v1/things/views',
+    methods: ['GET', 'POST']
+  });
+  // the owner-only projection advertises the private preference
+  assert.equal(source.features['api.auth-me'], '1.5.0');
+});
 
 test('health protection diagnostics use compatible corrective versions on both manifests', () => {
   const docs = createApiCapabilitiesManifest(Object.keys(routeModules));

@@ -7523,6 +7523,32 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       matches a home post: its card shows zero home view stats, view reports
       count zero, and create/comment/reaction/share activity emits no home bell
       notification or email. Resetting to home restores normal telemetry/emits.
+- [ ] Who viewed (author only, `GET /api/v1/things/views`, `api.things-views`
+      1.1.0): on your own post the 👁 count is a button ("see who viewed");
+      it opens "Who viewed this 👀" with the totals, Recent / Most views sort,
+      one row per signed-in viewer (name, @handle, last viewed, **N views**;
+      the tooltip has first/last viewed and time on screen) and one
+      "N anonymous viewers" total. Someone else's post keeps the plain
+      tooltip; GET for it answers 404, logged out 401. Reopening paints the
+      last list instantly with one inline spinner; a failed load shows one
+      inline error + Retry and keeps the rows; Show more pages via the
+      cursor. Check desktop and 375px mobile.
+- [ ] Private views (Settings → Profile → Privacy, `#view-reporting`,
+      `api.users-profile` 1.3.0): the dropdown defaults to **Off — show my
+      name**. **Report anonymously**: your views still count but the author
+      only sees the anonymous total, and your earlier views on their posts
+      move into it (unique counts unchanged). **Don't report my views**: the
+      client sends no view batches and the server stores nothing. Switching
+      back to Off never re-names views made anonymously. The choice survives
+      reload and shows in the section summary.
+- [ ] Run `node scripts/post-viewers-acceptance.mjs --origin <disposable local
+      API origin>` from `remix/` against an isolated stack (a disposable
+      `mongod --replSet` on a scratch dbpath, then `npm --prefix remix run dev`
+      with `JWT_SECRET` and `MONGODB_CONNECTION_STRING` pointing at it):
+      13 real-API checks covering defaults, counting, privacy modes, history
+      rewrite, paging and author-only access. Use `127.0.0.1` rather than
+      `localhost` in the browser pane when other Thingtime stacks share the
+      `localhost` cookie jar.
 
 ## Thingtime desktop mesh packaging (`electron/`, `MCP/`, `macos/ThingtimeNode/`)
 

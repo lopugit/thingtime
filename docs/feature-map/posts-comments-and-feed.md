@@ -99,6 +99,29 @@ description and collection-controls preference, stays inert in previews, and
 refreshes page sources after a comment. It never accepts an authored post
 projection or changes target permissions.
 
+## Post view stats and private views
+
+`postViews` (home satellite) holds one row per (post, viewer key). The public
+👁 count is unique viewer keys. `GET /api/v1/things/views` (`api.things-views`
+1.1.0, `listPostViewers` in `app/api/utils/things/views.ts`) gives the post's
+author — and nobody else — who viewed it and how many times (impressions),
+paged by keyset cursor; anonymous viewers are one total. The UI is
+`app/components/Feed/PostViewersModal.tsx`, opened from the 👁 button in
+`PostCard.tsx` when `isOwner`.
+
+Each account's **Private views** choice (`meta.viewReporting` in the secure
+blob; `app/utils/viewReporting.ts`: `standard` default, `anonymous`, `none`)
+is written through `POST /api/v1/users/profile` (`api.users-profile` 1.3.0)
+and projected on `auth/me` (`api.auth-me` 1.5.0). `recordPostViews` stores
+`none` as nothing and `anonymous` under a per-post `anon:` hash with
+`userId: null`. Choosing anonymous/none runs `foldIdentifiedViews`, which uses
+the partial `postViews { userId }` index to rewrite that account's identified
+rows into anonymous ones without losing counts (claim → upsert → delete, so
+concurrent folds never double-add). The author list also re-checks each
+viewer's current choice. Run `test:feed`, the profile tests in
+`test:attachments`, `test:api-capabilities` and
+`scripts/post-viewers-acceptance.mjs`; see "Post views" in `TESTING.md`.
+
 ## Tests
 
 - `npm --prefix remix run test:feed` (card change contracts, hidden-link
