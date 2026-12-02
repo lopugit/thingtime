@@ -26,7 +26,9 @@ reimplemented here.
 2. **Generate the route list.** Run `npm run generate`. It writes
    `src/routes.generated.ts`, taking each handler's path from Nitro's route map
    (`remix/server/routes/api/[...].ts`). `npm run check` and `npm test` fail if
-   the generated file is out of date.
+   the generated file is out of date. Remix's `test:api-capabilities` runs the
+   same test in CI, so changing a marked endpoint's version without
+   regenerating fails the PR.
 3. **Check it runs on Workers.** Run `npm run dev` with a local `.dev.vars`, or
    deploy and use the router test path. A handler that pulls in a native module
    (`bcrypt`, `sharp`, `@napi-rs/canvas`, `@resvg/resvg-js`) cannot run here;
@@ -50,16 +52,18 @@ What runs on both runtimes, shared rather than copied:
   `wrangler.toml`. In any other mode the shared auth code falls back to a public
   development signing secret, and sessions could be forged.
 - **A database:** `MONGODB_CONNECTION_STRING` must be present.
-- **Signing keys, unless `sessionFree`:** the same `JWT_PUBLIC_KEY`,
-  `JWT_PRIVATE_KEY`, `JWT_KEY_ID`, `JWT_ISSUER` and legacy `JWT_SECRET` as Vercel
-  production. Vercel stores these as *sensitive*, so they cannot be read back
-  and copied automatically; the owner adds them with `wrangler secret put`.
+- **A sign-in verification key, unless `sessionFree`:** `JWT_PUBLIC_KEY`, the
+  public half of Vercel production's ES256 signing key. It is public (Thingtime
+  serves it as JWKS), so it is not a secret. The Worker only verifies sessions
+  and never signs one, so it needs no private key. Sessions signed with the
+  legacy HS256 `JWT_SECRET` would also need that secret; none were live when
+  the Worker was switched on (2 December 2026).
 
 A route that isn't ready answers 421 with
 `x-thingtime-fallback-reason: runtime-not-configured`, and the router replays a
-GET on Vercel. Today `automation/switches` is served. `auth/me`,
-`auth/account-hints` and `marketing/publications` are marked, but go to Vercel
-until the JWT secrets are added.
+GET on Vercel. All four marked endpoints are served: `automation/switches`,
+`auth/me`, `auth/account-hints` and `marketing/publications`. A signed-in
+comparison through `/__cf/via/…` returned the same bodies as Vercel.
 
 ## Not on Cloudflare yet
 
@@ -67,7 +71,7 @@ until the JWT secrets are added.
 `webpages/resolve` all build for Workers, but are not marked yet:
 
 - **Signed-in check first.** Each needs a parity check with a real signed-in
-  session through `/__cf/via/…` once the JWT secrets are set.
+  session through `/__cf/via/…`.
 - **Attachment links.** Anything that signs S3 links needs AWS credentials for
   Cloudflare. Vercel gets them through its OIDC identity, which Workers don't
   have.
@@ -112,4 +116,5 @@ CLOUDFLARE_API_TOKEN=... npx wrangler deploy   # unset CF_API_KEY / CF_API_EMAIL
 
 Secrets are `MONGODB_CONNECTION_STRING` and `MONGO_PASS`, set with
 `wrangler secret put`. They are the same values as the Vercel production
-variables. Never pass them as arguments.
+variables. Never pass them as arguments. `JWT_PUBLIC_KEY` is set the same way
+for convenience, although it is public.
