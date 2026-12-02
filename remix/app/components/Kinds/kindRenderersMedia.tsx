@@ -6,6 +6,7 @@ import type { KindRenderContext } from './kindRegistry';
 import { safeCssUrl, safeUrl } from './safeUrl';
 import { getEditorJsHeadingFontSize, isEditorJsDoc, normalizeEditorJsHeadingLevel } from '~/components/Editor/editorJsValue';
 import { inlineHtmlToText, sanitizeEditorJsInlineHtml } from '~/components/Editor/inlineHtmlText';
+import { MENTION_LINK_SX, MentionLinkClicks } from '~/components/Mentions/MentionText';
 import { LinkPreviewCard } from '~/components/LinkPreview/LinkPreviewCard';
 import { useLinkPreviewPreferences } from '~/components/LinkPreview/linkPreviewPreferences';
 import { findUrlsInText, normalizePreviewUrl, parseMediaEmbed, previewUrlKey } from '~/utils/linkPreview/mediaProviders';
@@ -481,10 +482,11 @@ const inlineText = (html: unknown, limits?: RichTextRenderLimits): string => inl
 
 // The sanitizer is deliberately shared with the plain-text conversion so
 // server rendering and browser hydration use the exact same parser policy.
-// Read views also turn bare http(s) URLs into safe new-tab links (stored html
-// is never rewritten; drafts sanitise without linkify).
+// Read views also turn bare http(s) URLs into safe new-tab links and @mentions
+// into profile links (MentionLinkClicks keeps those clicks in-app). Stored html
+// is never rewritten; drafts sanitise without either.
 export const sanitizeInlineHtml = (html: unknown, limits?: RichTextRenderLimits): string =>
-	sanitizeEditorJsInlineHtml(boundedRenderValue(html, limits), { linkify: true });
+	sanitizeEditorJsInlineHtml(boundedRenderValue(html, limits), { linkify: true, linkMentions: true });
 
 // ————— link previews inside rich text —————
 
@@ -524,6 +526,7 @@ const inlineMarkupSx = {
 	u: { textDecoration: 'underline' },
 	s: { textDecoration: 'line-through' },
 	a: { color: 'var(--tt-link, #2f8fd6)', textDecoration: 'underline' },
+	...MENTION_LINK_SX,
 	mark: { background: 'var(--tt-accent-tint, #fff5fa)', color: 'var(--tt-accent, hotpink)', borderRadius: '4px', padding: '0 3px' },
 	code: { fontFamily: 'var(--tt-font-mono, monospace)', fontSize: '0.9em', background: 'var(--tt-surface-alt, #f5f5f7)', borderRadius: '4px', padding: '0 4px' }
 } as const;
@@ -645,6 +648,7 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 	};
 
 	return (
+		<MentionLinkClicks>
 		<Flex flexDirection="column" rowGap={2}>
 			{visibleBlocks.map((block, idx) => {
 				if (limits.remaining <= 0) {
@@ -665,6 +669,7 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 			})}
 			{limits.truncated ? <MutedMono>Rich text preview truncated for performance.</MutedMono> : null}
 		</Flex>
+		</MentionLinkClicks>
 	);
 
 	function renderRichTextBlock(block: RichTextBlock, idx: number): React.ReactNode {

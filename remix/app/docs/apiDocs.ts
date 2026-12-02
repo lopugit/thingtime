@@ -7597,13 +7597,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats-messages',
-    featureVersion: '1.8.0',
-    contractVersion: '1.8.0',
+    featureVersion: '1.9.0',
+    contractVersion: '1.9.0',
     group: 'messenger',
     title: 'Chat messages',
     endpoint: '/api/v1/chats/messages',
     summary: 'Reads a page of messages or sends a new one, including Slack-style thread replies.',
     detail:
+      'Version 1.9 adds @mention notifications: an active chat member whose @username appears in the sent text gets one private mention notification (actor-only copy, opens the chat) instead of the chat-message one, and it is delivered even when that member muted the chat. Pending requests and non-members are never notified by a mention. ' +
       'Version 1.8 adds verified Live Photo pairing to authorized message attachment projections. ' +
       'Version 1.7.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Existing avatar projections may include optional avatarPresentation for a styled source. ' +
       'Version 1.5 adds lopu.deviceTranscript:true for an unverified device-reported assistant transcript, without hosted provider, model, billing or tool metadata. ' +
@@ -7696,9 +7697,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats-messages-edit',
-    featureVersion: '1.3.0',
-    contractVersion: '1.3.0',
-    notes: ['Version 1.2.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', 'Version 1.0.1 preserves canonical stored-upload custom emoji IDs when projecting the edited message. Editing rights and emoji ownership checks are unchanged.'],
+    featureVersion: '1.4.0',
+    contractVersion: '1.4.0',
+    notes: ['Version 1.4.0 notifies active chat members newly @mentioned by the edit (names already in the previous text never re-ring); each member is notified at most once per message.', 'Version 1.2.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', 'Version 1.0.1 preserves canonical stored-upload custom emoji IDs when projecting the edited message. Editing rights and emoji ownership checks are unchanged.'],
     group: 'messenger',
     title: 'Edit message',
     endpoint: '/api/v1/chats/messages/edit',

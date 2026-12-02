@@ -70,7 +70,8 @@ import { isUnknownReactionFailure, reactionFailureMessage, shouldReconcileReacti
 import { mergeReactionOverlay, mergeReactionOverlays, noteLocalReactions } from './reactionOverlay';
 import { fetchThreadInto, getCachedThread, prefetchNextDepth, setCachedThread, warmAvatars } from './threadCache';
 import { canonicalPostTags } from '~/components/Attachments/attachmentUiCore';
-import { profileMentionHref, splitMentionSegments, type MentionSegment } from '~/utils/mentions';
+import { splitMentionSegments, type MentionSegment } from '~/utils/mentions';
+import { MentionLink } from '~/components/Mentions/MentionText';
 import { extractInlineHashtags, searchTagHref, splitHashtagSegments, type HashtagSegment } from './hashtags';
 import { CIRCLE_META, COMMENT_SORTS, COMMENT_SORT_META, MARKETPLACE_CATEGORY_META, REACTION_EMOJIS, applyUpdownVote, authorLinkTarget, isCommentSort, isPendingComment, mergeCommentPage, sortCommentPage, timeAgo, windowCommentPage } from './feedTypes';
 import type { CommentSort, EngagementEvent, FeedAuthor, PostChange, PostComment, PostVisibility, PublicAuthorFlair, PublicPost, UpdownDirection } from './feedTypes';
@@ -511,11 +512,9 @@ const HashtagText = ({ text }: { text: string }) => {
 						</Text>
 					</Link>
 				) : segment.kind === 'mention' ? (
-					<Link key={`${segment.username}-${index}`} to={profileMentionHref(segment.username)}>
-						<Text as="span" color={ACCENT} fontWeight={600} _hover={{ textDecoration: 'underline' }}>
-							{segment.text}
-						</Text>
-					</Link>
+					<MentionLink key={`${segment.username}-${index}`} username={segment.username}>
+						{segment.text}
+					</MentionLink>
 				) : (
 					<React.Fragment key={index}>{segment.text}</React.Fragment>
 				)

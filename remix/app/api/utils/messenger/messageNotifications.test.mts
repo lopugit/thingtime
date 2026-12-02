@@ -33,12 +33,13 @@ mock.module(new URL('../mongodb/collections.ts', import.meta.url).href, { namedE
 } });
 mock.module(new URL('../auth/users.ts', import.meta.url).href, { namedExports: {
   findUsersByIds: async (ids: string[]) => { userReads++; return ids.map(id => ({ _id: id, username: id === sender ? 'watchdog' : id === receiver ? 'lopu' : id, displayName: id === sender ? 'Watchdog' : id })); },
+  findUsersByUsernames: async (names: string[]) => names.map(name => name === 'lopu' ? { _id: receiver, username: 'lopu' } : name === 'watchdog' ? { _id: sender, username: 'watchdog' } : name === 'stranger' ? { _id: 'stranger', username: 'stranger' } : null).filter(Boolean),
   getUserNotificationPrefs: async () => ({ masters: { push: enabled, email: false } })
 } });
 mock.module(new URL('../auth/characterSession.ts', import.meta.url).href, { namedExports: { characterAccountLive: async () => actorLive } });
 mock.module(new URL('../notifications/emails.ts', import.meta.url).href, { namedExports: { maybeEmailNotification: async (input: any) => { email.push(input); }, emailNotificationsBulk: async () => {} } });
 mock.module(new URL('../notifications/apns.ts', import.meta.url).href, { namedExports: { sendNotificationPush: async (input: any) => { push.push(input); activePushes++; peakPushes = Math.max(peakPushes, activePushes); await new Promise(resolve => setImmediate(resolve)); activePushes--; } } });
-const { notifyChatMessage } = await import('./messageNotifications.ts');
+const { notifyChatMessage, notifyChatMessageMentionEdit } = await import('./messageNotifications.ts');
 const access = async (id: string) => {
   if (acceptOnResolve && id === receiver) { members.get(receiver).crystal.state = 'active'; acceptOnResolve = false; }
   return deny ? { ok: false } : { chat: { shareId: 'chat' }, member: members.get(id) };
@@ -119,4 +120,57 @@ test('a fresh membership identity has an independent request notification lifecy
   members.get(receiver).shareId = 'replacement-membership';
   messages.set('message-2', { ...messages.get('message-1'), shareId: 'message-2' });
   await send('message-2'); assert.equal(stored.size, 2);
+});
+
+
+test('an @mentioned active member gets one mention notification instead of chat-message, even when muted', async () => {
+  messages.get('message-1').crystal.text = 'PRIVATE ping @Lopu please';
+  members.get(receiver).crystal.muted = true;
+  await Promise.all([send(), send()]);
+  assert.equal(stored.size, 1); assert.equal(push.length, 1);
+  const row = [...stored.values()][0];
+  assert.equal(row.crystal.type, 'mention'); assert.equal(row.crystal.href, '/messages?chat=chat');
+  assert.equal(row.historyOnly, undefined);
+  assert.equal(JSON.stringify(row).includes('PRIVATE'), false);
+});
+test('mentions never upgrade a pending request or reach a non-member', async () => {
+  messages.get('message-1').crystal.text = 'hey @lopu and @stranger';
+  members.get(receiver).crystal.state = 'pending';
+  await send();
+  assert.equal(stored.size, 1);
+  assert.equal([...stored.values()][0].crystal.type, 'chat-request');
+  assert.equal([...stored.values()].some(row => row.ownerId === 'stranger'), false);
+});
+test('a mention edited away before delivery falls back to the ordinary chat-message notification', async () => {
+  messages.get('message-1').crystal.text = 'hi @lopu';
+  const original = collection.findOne; let reads = 0;
+  collection.findOne = async (filter: any) => { reads++; const row = messages.get(filter.shareId); return reads === 1 ? row : { ...row, crystal: { ...row.crystal, text: 'hi there' } }; };
+  try { await send(); } finally { collection.findOne = original; }
+  assert.equal([...stored.values()][0].crystal.type, 'chat-message');
+});
+test('an edit that adds a mention notifies only the newly mentioned active member, once', async () => {
+  messages.get('message-1').crystal.text = 'thanks @lopu';
+  await notifyChatMessageMentionEdit(sender, 'message-1', 'thanks', access);
+  await notifyChatMessageMentionEdit(sender, 'message-1', 'thanks', access);
+  assert.equal(stored.size, 1); assert.equal(push.length, 1);
+  const row = [...stored.values()][0];
+  assert.equal(row.ownerId, receiver); assert.equal(row.crystal.type, 'mention'); assert.equal(row.crystal.href, '/messages?chat=chat');
+  // names already present before the edit never re-ring; self-mentions and non-members never ring
+  stored.clear(); coalesced.clear(); push = [];
+  messages.get('message-1').crystal.text = 'thanks @lopu @watchdog @stranger';
+  await notifyChatMessageMentionEdit(sender, 'message-1', 'thanks @lopu', access);
+  assert.equal(stored.size, 0);
+  // a pending member is not reachable by an edit mention either
+  members.get(receiver).crystal.state = 'pending';
+  await notifyChatMessageMentionEdit(sender, 'message-1', 'thanks', access);
+  assert.equal(stored.size, 0);
+});
+test('edit mentions respect deletion and revoked access', async () => {
+  messages.get('message-1').crystal.text = 'cc @lopu';
+  messages.get('message-1').crystal.deletedAt = 'gone';
+  await notifyChatMessageMentionEdit(sender, 'message-1', '', access);
+  assert.equal(stored.size, 0);
+  messages.get('message-1').crystal.deletedAt = null; deny = true;
+  await notifyChatMessageMentionEdit(sender, 'message-1', '', access);
+  assert.equal(stored.size, 0);
 });

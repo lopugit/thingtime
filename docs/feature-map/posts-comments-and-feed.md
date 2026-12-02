@@ -72,6 +72,7 @@ checklist.
 | Emoji picker, retained input and personal quick reactions | `app/components/Emoji/EmojiPicker.tsx`, `useRecentReactions.tsx`, `reactionPickerState.ts`; `PostCard.tsx` shares them across posts/comments |
 | Messenger reaction chips and retained emoji input | `app/components/Messenger/MessageRow.tsx`, `MessengerEmojiPicker.tsx`, `Composer.tsx`; shared `Emoji/useEmojiPickerDraft.ts` scopes drafts to identity and message/chat/thread |
 | Subspaces (communities) moderation on posts | `app/api/utils/subspaces/*`, `app/components/Subspaces/*` |
+| @mentions — one grammar, one autocomplete for every field, shared renderers | grammar `app/utils/mentions.ts`; field rules/insertion maths `app/utils/mentionInput.ts`; app-wide autocomplete `app/components/Mentions/MentionAutocompleteHost.tsx` (mounted once in `root.tsx`); links `app/components/Mentions/MentionText.tsx` + render-only `linkMentions` in `app/components/Editor/inlineHtmlText.ts`; per-browser prefs `app/components/Mentions/mentionPreferences.ts` (Settings → Things → Mentions); notifications `app/api/utils/notifications/mentions.ts` (posts/comments) and `app/api/utils/messenger/messageNotifications.ts` (chat send + edit) |
 
 ## Authorization helper
 
@@ -79,6 +80,17 @@ Reads go through `findViewableThing` / `canViewInherited`; engagement on
 `tt:custom` Things needs the comment capability. Attachments on a post are
 authorized per file (see [attachments-and-media.md](attachments-and-media.md)).
 Moderation actions require subspace moderator roles (`canModerateSubspace`).
+
+## @mentions everywhere
+
+`MentionAutocompleteHost` watches the focused field of the whole document, so a
+new text input gets @-suggestions with no wiring. Opt a field (or a subtree) out
+with `data-tt-mentions="off"`; search/filter boxes, credential/identifier
+inputs, comboboxes, datalists and monospaced code fields are excluded by
+`classifyMentionField`. Never store the sanitizer's mention anchors — the
+literal `@name` text is the source of truth and is re-linked on render. Chat
+mentions upgrade an active member's `chat-message` notification to `mention`
+(rings through mute, no preview); never notify non-members or pending requests.
 
 ## Rules that bite
 
@@ -141,7 +153,11 @@ viewer's current choice. Run `test:feed`, the profile tests in
   contract, reactions, algorithms), `test:things`, `test:editorjs`,
   `test:hooks` (payload shaping).
 - `TESTING.md`: "Post interactions & inherit chains", "Post views", poll and
-  up/down sections, "Post and comment attachments".
+  up/down sections, "Post and comment attachments", "@Mentions".
+- Mentions: `test:inline-tokens` (grammar, field eligibility, insertion,
+  ranking, dropdown placement), `test:editorjs` (render-only mention links in
+  the inline sanitizer), `test:messenger` (chat mention notifications on send
+  and edit), `test:notifications` (push click-through).
 - `test:feed` includes reaction token/schema, recent ordering and identity-scope
   regressions. `test:emoji-picker-acceptance` exercises long combinations,
   dismissal/reopening, nine quick recents and real post/comment reaction readback
