@@ -48,6 +48,7 @@ import { createBrowserActionHost, finishBrowserAction } from '~/components/Actio
 import { withPostRequestDeadline } from './postRequest';
 import { isDefaultAlgorithm } from '~/components/Feed/defaultAlgorithms';
 import { THEME_CAPABILITY_REQUIREMENTS } from '~/theme/capabilities';
+import { VIEW_STATS_REQUIREMENTS } from '~/utils/viewReporting';
 import { PREVIEW_RETENTION_REQUIREMENTS } from '~/api/utils/ciControl/previewRetentionCore';
 import { requireActiveThingtimeCapability, requireThingtimeCapability, type CapabilityTransport } from '~/api/utils/capabilities/requireCapability.client';
 import { TIER_ALLOWANCE_FIELDS } from '~/api/utils/subscriptions/tierCatalog';
@@ -1682,6 +1683,11 @@ export function useApi() {
       }, [asyncFetcher]),
       // the viewer's Saved library — posts they bookmarked, newest-saved-first
       saved: useCallback(async (args?: { cursor?: string; limit?: number }) => getJson(`/api/v1/things/saved${toQuery(args)}`), []),
+      // author-only: who viewed one of my posts and how many times (paged)
+      viewers: useCallback(async (args: { postId: string; sort?: 'recent' | 'views'; cursor?: string | null; limit?: number }) => {
+        await requireThingtimeCapability('api.things-views', VIEW_STATS_REQUIREMENTS['api.things-views']);
+        return getJson(`/api/v1/things/views${toQuery({ postId: args.postId, sort: args.sort, cursor: args.cursor || undefined, limit: args.limit })}`);
+      }, [getJson]),
       // cast/move/remove the caller's vote on a visible poll thing
       vote: useCallback(
         async (args: { id: string; optionIndex: number }) => {
@@ -2043,11 +2049,13 @@ export function useApi() {
 						'avatarPresentationSource',
 						'bannerPresentationSource',
 						'birthday',
-						'hideEmailOnProfile'
+						'hideEmailOnProfile',
+						'viewReporting'
 					] as const) {
 						if (Object.prototype.hasOwnProperty.call(args || {}, key)) body[key] = args?.[key];
 					}
-					if ('avatarPresentation' in body || 'bannerPresentation' in body) await requireThingtimeCapability('api.users-profile', '1.2.0');
+					if ('viewReporting' in body) await requireThingtimeCapability('api.users-profile', VIEW_STATS_REQUIREMENTS['api.users-profile']);
+					else if ('avatarPresentation' in body || 'bannerPresentation' in body) await requireThingtimeCapability('api.users-profile', '1.2.0');
 					const ret = asyncFetcher.submit(body, { action: '/api/v1/users/profile' });
           ret.then(refreshRootData).catch(() => {});
           return ret;
