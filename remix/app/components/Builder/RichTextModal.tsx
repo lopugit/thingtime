@@ -6,7 +6,7 @@ import { LongTextEditor, type LongTextEditorHandle, type LongTextValue } from '.
 import { makeEditorPanelResizable } from '../Editor/floatingEditorPanel';
 import { EditorHistory } from '../Editor/editorHistory';
 import { isEditorJsDoc } from '../Editor/editorJsValue';
-import { editorJsToHtml, htmlToEditorJs, htmlToPlainText } from './editorJsHtml';
+import { builderTextToEditorJs, editorJsToHtml, htmlToPlainText } from './editorJsHtml';
 import type { WebpageBlock } from './webpageBlocks';
 import { useLopu } from '../Lopu/useLopu';
 
@@ -56,7 +56,9 @@ export const RichTextModal = ({
 		const seedKey = `${block.id}:${block.html || ''}:${block.text || ''}`;
 		if (seededForRef.current === seedKey) return;
 		seededForRef.current = seedKey;
-		setValue(block.html ? htmlToEditorJs(block.html) : block.text || '');
+		// Always a document (like the inline canvas editor), so plain-text
+		// blocks get the full block vocabulary, link previews included.
+		setValue(builderTextToEditorJs(block.html, block.text));
 	}, [isOpen, block.id, block.html, block.text]);
 
 	const apply = async () => {

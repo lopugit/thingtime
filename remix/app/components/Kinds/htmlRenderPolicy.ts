@@ -18,6 +18,8 @@ export const HTML_ALLOWED_TAGS = new Set([
 	'tt-map',
 	'tt-mapbox',
 	'tt-media',
+	// link preview card / click-to-play player (Editor.js linkPreview in html)
+	'tt-link-preview',
 	'tt-pdf',
 	'tt-pdf-page',
 	'tt-attachments',

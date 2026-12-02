@@ -193,7 +193,23 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   fixes a duplicate-key retry that re-applied a whole view batch and so
   double-counted its successful rows. Real-API acceptance:
   `scripts/post-viewers-acceptance.mjs`. **Claude (AI)**
-
+- 2026-12-02: Link previews in every Editor.js field. A new `linkPreview`
+  block shows a rich card for any link (title, description, image, site,
+  favicon) and a click-to-play player for YouTube (incl. Shorts), Vimeo,
+  Dailymotion, Loom, Twitch, Streamable, TikTok, Instagram, X, Spotify,
+  SoundCloud and Facebook videos. Typing or pasting a link into a post,
+  comment, Builder text or rich-text field adds the preview automatically
+  (once per link; deleting it is respected). Read views linkify bare URLs, add
+  players for video links already written in older posts, and upgrade legacy
+  `embed` blocks (fixing their `&amp;` links). Metadata comes from the new
+  guarded `POST /api/v1/links/preview` (`api.links-preview` 1.0.0: public DNS
+  only with a pinned socket, re-validated redirects, no credentials, head-only
+  bounded reads, per-user fail-closed rate limit). Player URLs are always
+  rebuilt from the link; CSP `frame-src` now lists exactly those player
+  origins (`app/utils/linkPreview/embedOrigins.mjs`). Settings → Appearance →
+  Link previews controls auto-add and inline players per browser. The Builder
+  Rich editor modal now always edits a document, like the inline editor.
+  **Claude (AI)**
 - 2026-11-27: **API endpoints can run on Cloudflare too, from the same code.**
   - **Marking an endpoint:** add `cloudflare: { featureVersion, methods }` to its
     `apiDocs.ts` entry. Its docs gain a "Cloudflare deployment" note, and

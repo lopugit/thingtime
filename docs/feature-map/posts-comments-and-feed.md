@@ -30,6 +30,31 @@ Posts are `post` Things; comments share the post schema
 reactable and has a `/post/:id` permalink. Reactions, saves, votes and views are
 relational children aggregated on read (`FUNDAMENTALS.md` §3).
 
+## Link previews and inline players
+
+Every Editor.js field (posts, comments, Things, Builder rich text and text
+blocks) has a `linkPreview` block: `{ link, meta? }`, where `meta` is
+display-only unfurled metadata. Never store or render a player URL: the shared
+registry `app/utils/linkPreview/mediaProviders.ts` rebuilds it from the link,
+and its tests prove every player origin is in `embedOrigins.mjs`, which also
+feeds CSP `frame-src` (`scripts/csp.mjs`).
+
+| Concern | Path |
+| --- | --- |
+| Editor tool (paste pattern, conversion, refresh, plain-link) | `app/components/Editor/LinkPreviewTool.ts` |
+| Auto-add for typed/pasted links | `app/components/Editor/editorLinkPreviewAutoDetect.ts` (wired in `LongTextEditor.tsx`) |
+| Read view card / click-to-play player | `app/components/LinkPreview/LinkPreviewCard.tsx`, used by `RichTextBlocks` and the `tt-link-preview` html element |
+| Text linkify + players for links in text, legacy `embed` upgrade | `app/components/Kinds/kindRenderersMedia.tsx`, `Editor/inlineHtmlText.ts` (`linkify` option, read views only) |
+| Builder html round trip | `app/components/Builder/editorJsHtml.ts` (`tt-link-preview`), `Kinds/HtmlThingRenderer.tsx` |
+| Unfurl API + guarded fetcher | `routes/api/v1/links/preview/_preview.tsx`, `api/utils/linkPreview/` (`api.links-preview`) |
+| Per-browser preferences | `app/components/LinkPreview/linkPreviewPreferences.ts`, `Settings/LinkPreviewSettings.tsx` |
+
+Adding a provider: extend `mediaProviders.ts` (strict id patterns), add its
+player origin to `embedOrigins.mjs`, add cases to `mediaProviders.test.ts`, and
+an oEmbed endpoint in `linkPreviewCore.ts` only if it is public and
+credential-free. Run `test:editorjs` and the TESTING.md "Link previews"
+checklist.
+
 ## Where the code lives
 
 | Concern | Path |
