@@ -3,6 +3,7 @@ import { Box, Center } from '@chakra-ui/react';
 import { PanelLeft } from 'lucide-react';
 
 import { DrawerContent } from './DrawerContent';
+import { noteDrawerInteraction } from './DrawerLayoutSyncHost';
 import { DRAWER_POPUP_Z, DRAWER_TRIGGER_Z, useDrawer, useIsMobileViewport } from './useDrawer';
 
 // The single drawer trigger button, fixed to the top left of the screen on
@@ -68,6 +69,7 @@ export const DrawerTrigger = () => {
 
 	const onPopupMouseEnter = React.useCallback(() => {
 		clearTimeout(closeTimerRef.current);
+		noteDrawerInteraction();
 	}, []);
 
 	const onClick = React.useCallback(() => {

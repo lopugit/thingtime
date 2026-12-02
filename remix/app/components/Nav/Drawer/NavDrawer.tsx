@@ -2,6 +2,7 @@ import React from 'react';
 import { Box } from '@chakra-ui/react';
 
 import { DrawerContent } from './DrawerContent';
+import { noteDrawerInteraction } from './DrawerLayoutSyncHost';
 import { DRAWER_HOVER_Z, DRAWER_VIEWPORT_GUTTER, DRAWER_Z, clampDrawerWidth, dispatchDrawerLiveWidth, drawerWidthCss, useDrawer } from './useDrawer';
 
 // The pinned drawer panel: flush with the top/bottom/opening edge of the
@@ -147,8 +148,12 @@ export const NavDrawer = (props: NavDrawerProps) => {
 			className="navDrawer"
 			position="fixed"
 			zIndex={hovered ? DRAWER_HOVER_Z : DRAWER_Z}
-			onMouseEnter={() => setHovered(true)}
+			onMouseEnter={() => {
+				setHovered(true);
+				noteDrawerInteraction();
+			}}
 			onMouseLeave={() => setHovered(false)}
+			onFocus={noteDrawerInteraction}
 			top={0}
 			bottom={0}
 			left={direction === 'left' ? 0 : undefined}
