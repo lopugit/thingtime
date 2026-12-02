@@ -1070,6 +1070,10 @@ jobs:
           key: lopu-pr-files-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: lopu-pr-files-v1-
 
+      # Read and deleted only by lopu-update-outdated.mjs in the scan below.
+      - env: {T: "${{ secrets.CONFLICT_RESOLVER_PAT }}"}
+        run: umask 077; printf %s "$T" > "$RUNNER_TEMP/lopu-update-pat"
+
       - name: Scan open PRs and assign deterministic resolver ownership
         id: scan
         env:
@@ -2208,6 +2212,10 @@ jobs:
                     }
                   })
           ' <<<"$conflicting")"
+          # Behind-only PRs skip the serialized lane: GitHub merges the live base now.
+          if fast="$(node .github/scripts/lopu-update-outdated.mjs "$RUNNER_TEMP/lopu-update-pat" <<<"$conflicting")"; then
+            conflicting="$fast"
+          fi
           candidate_numbers="$(jq -c '[.[].number]' <<<"$conflicting")"
           if lane_owners="$(read_lopu_lane_owners)"; then
             sync_lopu_lane_labels "$classification_file" "$lane_owners" "$candidate_numbers" \
@@ -7455,6 +7463,10 @@ jobs:
                           phase_label='The resolver branch work is complete'
                           event='The resolver worker completed successfully and the PR is no longer open.'
                           fact_transition='closed'
+                        elif [ "$(jq -r '.mergeable_state // ""' <<<"$pr_json")" = behind ]; then
+                          status_label='↪️ The branch is still behind its target'
+                          phase_label='The next detection updates it from the live target'
+                          event='The target moved after this snapshot was taken, so the branch is still behind; the next detection updates it.'
                         elif [ "$pr_mergeable" = true ]; then
                           status_label='✅ Lopu finished — this PR is mergeable'
                           phase_label='GitHub verified the published branch result'
