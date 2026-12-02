@@ -90,6 +90,20 @@ browser ──► Cloudflare (thingtime.com)
 | P4 | Long-polls → Durable Objects with WebSocket hibernation; crons → Cron Triggers; CI webhooks → tiny Worker or off | No long-held requests on Node | ~1 week |
 | P5 | Node-only routes → a Sydney container (Fly.io `syd`, or Cloudflare Containers once priced and tested); drop Vercel Pro or keep it only for previews | Vercel usage ≈ 0 | 2–3 days |
 
+### Progress (2 December 2026)
+
+- **Deployed, test path only:** the P2 API Worker (`cloudflare/api`, 1.1.0) and
+  the router's `auth` and `api` groups set to `worker`. The router runs only on
+  `thingtime.com/__cf/*`, so real traffic still goes to Vercel.
+- **Same responses:** in a signed-in browser, `auth/me`, `auth/account-hints`,
+  `marketing/publications` and `automation/switches` returned the same bodies
+  through `/__cf/via/…` as from Vercel.
+- **Slower so far:** warm Worker calls took 120–900 ms, against about 85 ms on
+  Vercel. That is past the latency stop condition below. Before
+  `thingtime.com/*` moves to the router, find where the time goes (Durable
+  Object placement, connection reuse inside the shard, the router hop) and
+  bring it within ~100 ms of Vercel.
+
 ## Cost estimate (USD per month, list prices)
 
 | Setup | Today's traffic | ~2,000 users | ~20,000 users |
