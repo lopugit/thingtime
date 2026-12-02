@@ -6,6 +6,7 @@ import { Check, ChevronDown, CircleCheck, CircleDashed, CircleMinus, CircleX } f
 
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { rootIdentity } from '~/utils/rootIdentity';
 
 import { getLopuStoreServerSnapshot, getLopuStoreSnapshot, subscribeLopuStore, type LopuChatDefaults, type LopuChatSettings } from './lopuChatStore';
 import {
@@ -293,17 +294,22 @@ export const LopuModelPicker = ({ models, vaultProviders, vault, value, defaults
 	// previous origin's) saved results are never drawn.
 	const api = useApi();
 	const user = useCurrentUser();
-	const canCheck = !!user?.id && !user.temporary;
-	const checkScope = canCheck ? `${typeof window === 'undefined' ? '' : window.location.origin}|${user!.id}` : null;
+	const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);
+	const checkAccountId = identity.pending || user?.temporary ? null : user?.id;
+	const checkScope = checkAccountId ? `${typeof window === 'undefined' ? '' : window.location.origin}|${checkAccountId}` : null;
 	const checkSnapshot = React.useSyncExternalStore(subscribeLopuModelCheck, getLopuModelCheckSnapshot, getLopuModelCheckServerSnapshot);
 	const checks = lopuModelCheckResultsFor(checkSnapshot, checkScope);
 	React.useEffect(() => ensureLopuModelCheckScope(checkScope), [checkScope]);
 	const checkItems = React.useMemo(() => lopuModelCheckItems(groups), [groups]);
 	const checkModel = api.v1.ai.checkModel;
 	const runCheck = React.useCallback(() => {
-		if (!checkScope || checks.running || !checkItems.length) return;
-		void startLopuModelCheck({ scope: checkScope, items: checkItems, check: createLopuModelCheckFn(checkModel) });
-	}, [checkScope, checks.running, checkItems, checkModel]);
+		if (!checkScope || !checkAccountId || checks.running || !checkItems.length) return;
+		void startLopuModelCheck({
+			scope: checkScope,
+			items: checkItems,
+			check: createLopuModelCheckFn((target, options) => checkModel(target, { ...options, expectedActor: checkAccountId }))
+		});
+	}, [checkScope, checkAccountId, checks.running, checkItems, checkModel]);
 	const checkSummary = checks.running ? null : describeLopuModelCheck(checks);
 
 	const pick = (option: LopuProviderOption) => {
@@ -362,7 +368,7 @@ export const LopuModelPicker = ({ models, vaultProviders, vault, value, defaults
 								<Text as="span" sx={lopuEyebrowSx}>
 									Model
 								</Text>
-								{canCheck && checkItems.length ? (
+								{checkScope && checkItems.length ? (
 									<Flex align="center" gap={2} minW={0}>
 										<Text as="span" role="status" fontSize="11px" color={LOPU_UI.muted} lineHeight="1.2" isTruncated minW={0}>
 											{checkSummary}

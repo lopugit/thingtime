@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { rootIdentity } from '~/utils/rootIdentity';
+
 import {
 	LOPU_MODEL_CHECK_BUSY_RETRIES,
 	LOPU_MODEL_CHECK_DEVICE_SKIP,
@@ -262,4 +264,28 @@ test('completed check history survives a reload and stays scoped to the account 
 	ensureLopuModelCheckScope(scope);
 	assert.equal(getLopuModelCheckSnapshot().history['model:a'].status, 'live');
 	assert.equal(getLopuModelCheckSnapshot().history['model:a'].checkedAt, checkedAt);
+});
+
+test('a session change aborts a check run even when the picker is unmounted', async (t) => {
+	resetLopuModelCheck();
+	t.after(() => rootIdentity.confirm(rootIdentity.read().generation));
+	const answer = deferred<LopuModelCheckAnswer>();
+	const items = ['a', 'b'].map((model) => ({ key: `model:${model}`, label: model, target: { model } }));
+	let calls = 0;
+	let signal: AbortSignal | undefined;
+	const run = startLopuModelCheck({
+		scope: 'origin|old-user', items, concurrency: 1,
+		check: (_target, activeSignal) => {
+			calls += 1;
+			signal = activeSignal;
+			return answer.promise;
+		}
+	});
+	assert.equal(calls, 1);
+	rootIdentity.changed();
+	assert.equal(signal?.aborted, true);
+	answer.resolve({ live: true });
+	await run;
+	assert.equal(calls, 1);
+	assert.deepEqual(getLopuModelCheckSnapshot().history, {});
 });
