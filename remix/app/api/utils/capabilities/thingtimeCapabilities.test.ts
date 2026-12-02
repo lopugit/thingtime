@@ -186,7 +186,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(capabilitySatisfies('1.4.0', '1.3.0'), true);
   assert.equal(capabilitySatisfies('2.0.0', '1.3.0'), false);
   assert.equal(manifest.features['api.admin-migrations-run']?.version, '1.7.0');
-  assert.equal(manifest.features['api.admin-subscriptions']?.version, '1.1.1');
+  assert.equal(manifest.features['api.admin-subscriptions']?.version, '1.2.0');
 	assert.equal(manifest.features['api.admin-ci-dispatch']?.version, '2.2.0');
   assert.equal(manifest.features['api.admin-ci-control']?.version, '1.0.2');
   assert.equal(manifest.features['api.admin-ci-credentials']?.version, '3.1.0');
@@ -224,7 +224,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.things']?.version, '1.69.1');
 
 
-  assert.equal(manifest.features['api.lopu-reminders']?.version, '1.1.0');
+  assert.equal(manifest.features['api.lopu-reminders']?.version, '1.2.0'); // 1.2.0: relatedThingIds follow the reminderRelatedThings tier allowance
   assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.5.0');
   assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.8.0');
   assert.equal(manifest.features['api.lopu-recordings-personal']?.version, '1.1.0');
@@ -357,7 +357,7 @@ test('the Lopu catalog family publishes its verified-provider-key minor updates'
   // 1.8.0: POST { direct: true } opens the fixed 1:1 Lopu chat
   assert.equal(manifest.features['api.lopu-chats']?.version, '1.8.0');
   assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.6.1');
-  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.24.0');
+  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.25.0');
   // verified access + credits (design note "Lopu verified access, usage accounting and credits")
   for (const feature of ['api.admin-users-lopu-access', 'api.settings-lopu-access', 'api.lopu-account', 'api.lopu-account-history', 'api.lopu-account-topup-request', 'api.admin-lopu-accounts', 'api.admin-lopu-credits']) {
     // history 1.1.0: usage rows may carry surface model-check (additive)
@@ -370,7 +370,7 @@ test('historical Lopu receipts advertise a compatible reply patch on both manife
     thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version,
     createApiCapabilitiesManifest().features['api.lopu-chats-reply']
   ]) {
-    assert.equal(version, '1.24.0');
+    assert.equal(version, '1.25.0');
     assert.equal(capabilitySatisfies(version, '1.6.0'), true);
     assert.equal(capabilitySatisfies(version, '1.6.1'), true);
     assert.equal(capabilitySatisfies('1.6.0', '1.6.1'), false);
@@ -879,7 +879,7 @@ test('auth sessions and public profiles advertise optional saved image presentat
   const source = createApiCapabilitiesManifest();
   const runtime = thingtimeCapabilityManifest('https://profile.test');
   for (const [feature, version] of Object.entries({
-    'api.auth-me': '1.3.0',
+    'api.auth-me': '1.4.0',
     'api.login': '1.3.1',
     'api.auth-passkeys-login': '1.3.1',
     'api.auth-sso-session': '1.2.0',

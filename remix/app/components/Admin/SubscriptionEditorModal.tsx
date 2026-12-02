@@ -20,7 +20,10 @@ import {
 import {
   QUOTA_OVERRIDE_FIELDS,
   SUBSCRIPTION_TIER_CATALOG,
+  TIER_ALLOWANCE_FIELDS,
+  TIER_ALLOWANCE_META,
   type SubscriptionTierDescriptor,
+  type TierAllowanceField,
   type TierQuotas
 } from '~/api/utils/subscriptions/tierCatalog';
 import { formatBytes } from '~/components/Apps/ConnectedAppsSection';
@@ -38,7 +41,8 @@ const FIELD_LABELS: Record<keyof TierQuotas, { label: string; unit: 'bytes' | 'c
 	userStorageBytes: { label: 'Whole-account storage allowance', unit: 'bytes' },
   maxApps: { label: 'Max registered apps', unit: 'count' },
   maxPats: { label: 'Max personal access tokens', unit: 'count' },
-  speedTestsPerHour: { label: 'Speed tests per hour', unit: 'count' }
+  speedTestsPerHour: { label: 'Speed tests per hour', unit: 'count' },
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { label: TIER_ALLOWANCE_META[field].label, unit: 'count' as const }])) as Record<TierAllowanceField, { label: string; unit: 'count' }>)
 };
 
 const MB = 1024 * 1024;
@@ -51,7 +55,8 @@ const emptyOverrides = (): OverrideState => ({
   userStorageBytes: { mode: 'inherit', value: '' },
   maxApps: { mode: 'inherit', value: '' },
   maxPats: { mode: 'inherit', value: '' },
-  speedTestsPerHour: { mode: 'inherit', value: '' }
+  speedTestsPerHour: { mode: 'inherit', value: '' },
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { mode: 'inherit' as OverrideMode, value: '' }])) as Record<TierAllowanceField, { mode: OverrideMode; value: string }>)
 });
 
 export const tierLabel = (id: string, catalog = SUBSCRIPTION_TIER_CATALOG): string => {
@@ -140,7 +145,7 @@ export const SubscriptionEditorModal = ({
     catalog.find((entry) => entry.id === tier) ??
     catalog[0] ??
     SUBSCRIPTION_TIER_CATALOG[0];
-  const visibleFields: Array<keyof TierQuotas> = subjectType === 'app' ? ['appStorageBytes'] : ['userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour'];
+  const visibleFields: Array<keyof TierQuotas> = subjectType === 'app' ? ['appStorageBytes'] : ['userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS];
 
   const save = async () => {
     if (loadError) return;

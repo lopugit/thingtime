@@ -2,7 +2,7 @@ import { userStoragePendingStateIsTrusted, userStoragePendingMongoExpression, US
 import { createHash } from 'node:crypto';
 
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, USER_STORAGE_LEDGER_ENVELOPE_VERSION } from '../../../schemas/registry.ts';
-import { QUOTA_OVERRIDE_BOUNDS, QUOTA_OVERRIDE_FIELDS, REQUIRED_TIER_QUOTA_FIELDS } from './tierCatalog.ts';
+import { OPTIONAL_TIER_QUOTA_FIELDS, QUOTA_OVERRIDE_BOUNDS, QUOTA_OVERRIDE_FIELDS, REQUIRED_TIER_QUOTA_FIELDS } from './tierCatalog.ts';
 
 export type SubscriptionIdentitySubject = 'user' | 'app';
 
@@ -62,7 +62,7 @@ const storedQuotaFieldsAreTrusted = (value: unknown): value is Record<string, un
 	hasOnlyKeys(value, QUOTA_OVERRIDE_FIELDS) &&
 	Object.entries(value).every(([key, quota]) =>
 		validNullableQuota(quota) &&
-		(key !== 'speedTestsPerHour' || quota === null || Number(quota) <= QUOTA_OVERRIDE_BOUNDS.speedTestsPerHour.max)
+		(!(OPTIONAL_TIER_QUOTA_FIELDS as readonly string[]).includes(key) || quota === null || Number(quota) <= QUOTA_OVERRIDE_BOUNDS[key as keyof typeof QUOTA_OVERRIDE_BOUNDS].max)
 	);
 const storedTierQuotasAreTrusted = (value: unknown): boolean =>
 	storedQuotaFieldsAreTrusted(value) && REQUIRED_TIER_QUOTA_FIELDS.every((key) => Object.prototype.hasOwnProperty.call(value, key));
