@@ -4084,14 +4084,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-me',
-    contractVersion: '1.4.0',
-    featureVersion: '1.4.0',
+    // 1.5.0: owner-only viewReporting privacy preference (standard | anonymous | none).
+    contractVersion: '1.5.0',
+    featureVersion: '1.5.0',
     group: 'auth',
     title: 'Current user',
     endpoint: '/api/v1/auth/me', cloudflare: { methods: ['GET'] },
     summary: 'Returns the authenticated public user or null.',
     detail:
-      'Version 1.4.0 adds the owner-only tierAllowances object: the account\'s resolved item-count allowances from its tier revision and admin overrides (lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles, reminderRelatedThings; null means Unlimited). Clients mirror these; servers enforce them. Version1.3 lazily provisions the private hidden Debug default folder for full owners in the home data plane. Provisioning failures never fail authentication; diagnostics reports its own availability. An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. Use this route for lightweight auth checks. It supports the same httpOnly cookie and bearer token model as the rest of the API. Returns the selected session Character when present; full sessions may choose an owned identity with X-Thingtime-Character after negotiating api.auth-characters 1.0.0.',
+      'Version 1.5.0 adds the owner-only viewReporting preference: standard (default — views count and post authors can list you), anonymous (views count, authors only see an anonymous viewer) or none (views are not reported). Version 1.4.0 adds the owner-only tierAllowances object: the account\'s resolved item-count allowances from its tier revision and admin overrides (lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles, reminderRelatedThings; null means Unlimited). Clients mirror these; servers enforce them. Version1.3 lazily provisions the private hidden Debug default folder for full owners in the home data plane. Provisioning failures never fail authentication; diagnostics reports its own availability. An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. Use this route for lightweight auth checks. It supports the same httpOnly cookie and bearer token model as the rest of the API. Returns the selected session Character when present; full sessions may choose an owned identity with X-Thingtime-Character after negotiating api.auth-characters 1.0.0.',
     auth: {
       mode: 'optional',
       description: 'Cookie or Authorization: Bearer token optional. Anonymous callers receive user: null.'
@@ -12472,8 +12473,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'users-profile',
 		// 1.1.0: private hideEmailOnProfile preference for the owner's own profile UI.
-		contractVersion: '1.2.0',
-		featureVersion: '1.2.0',
+		// 1.3.0: private viewReporting preference; anonymous/none also anonymise past views.
+		contractVersion: '1.3.0',
+		featureVersion: '1.3.0',
     group: 'profile',
     title: 'User profile',
     endpoint: '/api/v1/users/profile',
@@ -12495,6 +12497,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: [
       'GET with username to read a public profile and post count.',
 			'POST displayName, bio, birthday, or hideEmailOnProfile independently of profile media. hideEmailOnProfile defaults to true for existing and new accounts; it controls whether the owner sees their email on their own profile page and never changes public email privacy.',
+			'POST viewReporting ("standard" | "anonymous" | "none", default standard) to choose how your post views are reported (requires 1.3.0). anonymous and none also rewrite the views you already reported as anonymous rows (counts are kept); the response adds viewHistory { status: "anonymised" | "pending", rows }. pending means the rewrite will be retried on your next change while authors already cannot see your name.',
 			'Use avatarAttachmentId or bannerAttachmentId to bind a ready owner-matched profile upload. Use avatarUrl or bannerUrl for the quota-saving external-link alternative; sending a URL clears that slot’s managed attachment.',
 			'Never send a non-null attachment id with a URL. Send both fields as null to clear a slot, or send only attachmentId:null to remove managed media while preserving its stored external fallback.',
 			'External writes accept structurally valid credential-free http(s) URLs; legacy data:image values remain read-compatible.',
@@ -13271,10 +13274,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'things-views',
+    // 1.1.0: owner-only GET viewer list; viewer View reporting preference honoured on POST.
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
     group: 'things',
-    title: 'Record post views',
+    title: 'Post views',
     endpoint: '/api/v1/things/views',
-    summary: 'Batched post view/impression telemetry — unique-viewer deduped, anti-bot filtered, beacon-safe.',
+    summary: 'Batched post view telemetry (POST) and the author-only list of who viewed a post and how many times (GET).',
     detail:
       'The client reports posts that were ≥50% visible for ≥1s: { events: [{ id, dwellMs, ratio, pos }] } ' +
       '(dwellMs = on-screen time, ratio = max visible fraction, pos = viewport position 0..1). One doc ' +
@@ -13282,17 +13288,25 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'impressions, which the rate limit bounds. Anonymous viewers dedup on a salted hash of IP+UA ' +
       '(no raw IP stored); UA-less requests are dropped. Owner self-views never count. Views are only ' +
       'accepted for posts the caller could read. Stats surface publicly on every post payload as ' +
-      'viewCount + viewStats { impressions, avgDwellMs }.',
+      'viewCount + viewStats { impressions, avgDwellMs }. ' +
+      'A signed-in caller\'s own viewReporting preference (POST /api/v1/users/profile) decides storage: ' +
+      'standard keeps an account-linked row the author can list; anonymous stores a per-post hash with no ' +
+      'account id (and folds an earlier identified row for that post into it); none stores nothing. ' +
+      'GET (1.1.0, session or PAT with things.read) is author-only: ?postId=&sort=recent|views&cursor=&limit= ' +
+      'pages the signed-in viewers who report normally — user, impressions (how many times), dwellMs, first/last ' +
+      'viewed — re-checking each viewer\'s current choice. Everyone anonymous is only a total in summary ' +
+      '(first page only). Another user\'s post and a missing post both answer 404. Responses are private, no-store.',
     auth: {
       mode: 'optional',
-      description: 'Works logged out (anonymous identities dedup per salted IP+UA hash).'
+      description: 'POST works logged out (anonymous identities dedup per salted IP+UA hash). GET requires a session or a PAT with things.read and only answers for the caller\'s own posts.'
     },
-    methods: ['POST'],
+    methods: ['GET', 'POST'],
     steps: [
       'Batch events client-side (the app flushes every ~10s and on page hide via sendBeacon).',
       'POST { events: [{ id, dwellMs?, ratio?, pos? }] } — up to 50 per call.',
       'The response { counted } is informational; failures are safe to ignore.',
-      'Handle 429 rate-limited by dropping the batch (never retry-loop telemetry).'
+      'Handle 429 rate-limited by dropping the batch (never retry-loop telemetry).',
+      'Authors: GET ?postId=<id>&sort=recent (or views) to list who viewed and how many times; follow nextCursor for more (limit defaults to 25, at most 100 per page).'
     ],
     requestExamples: [
       {
@@ -13312,7 +13326,34 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         status: 200,
         description: 'Batch accepted (counted = events that passed validation).',
         body: { ok: true, counted: 2 }
-      }
+      },
+      {
+        status: 200,
+        description: 'GET — first page of who viewed the author\'s post.',
+        body: {
+          ok: true,
+          postId: 'd75cc723-2b63-424f-a7cf-b0d6420e4294',
+          sort: 'recent',
+          summary: {
+            viewCount: 7,
+            impressions: 12,
+            totalDwellMs: 48200,
+            identified: { viewers: 4, impressions: 8 },
+            anonymous: { viewers: 3, impressions: 4 }
+          },
+          viewers: [
+            {
+              user: { id: '64f000000000000000000002', username: 'ada', displayName: 'Ada', avatarUrl: null, temporary: false },
+              impressions: 3,
+              dwellMs: 9100,
+              firstViewedAt: '2026-12-01T09:12:00.000Z',
+              lastViewedAt: '2026-12-02T08:40:00.000Z'
+            }
+          ],
+          nextCursor: null
+        }
+      },
+      { status: 404, description: 'GET for a missing post or someone else\'s post.', body: { ok: false, error: 'Post not found' } }
     ]
   }),
   endpoint({
