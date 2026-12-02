@@ -4448,7 +4448,11 @@ attachment ACL checks apply; a form value never grants public access.
 Lopu forwards actual supported image, PDF and UTF-8 text contents to the selected
 AI provider, including recent chat attachments and explicitly selected attachment
 Things. It rechecks access before disclosure. A message to Lopu can carry any
-number of files and Things; every one stays attached and is listed to the model.
+number of files, Things and page links; every one stays attached and is listed
+to the model. How many one message may carry is a subscription-tier allowance
+(`lopuFilesPerMessage`, `lopuThingsPerMessage`, `lopuPagesPerMessage`; also
+`lopuRecalledFiles` and `reminderRelatedThings`), configured per tier revision
+or per account in Admin and Unlimited on every built-in tier.
 File contents are sent within the AI provider's per-request constraints: up to
 20 images/PDFs (Claude applies a stricter per-image size rule beyond 20), 5 MiB
 per binary file, 128 KiB total text, and 12 MiB total per turn. Linked media,

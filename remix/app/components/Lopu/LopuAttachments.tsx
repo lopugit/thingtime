@@ -7,6 +7,7 @@ import type { AttachmentComposerSnapshot } from '~/components/Attachments/attach
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useApi } from '~/hooks/useApi';
+import { tierAllowanceLabel } from '~/api/utils/subscriptions/tierCatalog';
 
 export const EMPTY_LOPU_ATTACHMENTS: AttachmentComposerSnapshot = { attachmentIds: [], attachments: [], blocking: false, hasSelection: false };
 export type LopuSelectedThing = { id: string; name: string };
@@ -20,6 +21,9 @@ export function LopuAttachments({ uploadsRef, onUploads, selected, onSelect, dis
 	expanded: boolean; onExpandedChange: (expanded: boolean) => void;
 }) {
 	const user = useCurrentUser();
+	// The account's tier allowances (null = Unlimited); the server enforces them.
+	const fileAllowance = user?.tierAllowances?.lopuFilesPerMessage ?? null;
+	const thingAllowance = user?.tierAllowances?.lopuThingsPerMessage ?? null;
 	const viewport = useLopuVisualViewport();
 	const api = useApi();
 	const [open, setOpen] = React.useState(false);
@@ -50,15 +54,15 @@ export function LopuAttachments({ uploadsRef, onUploads, selected, onSelect, dis
 			{selected.map(thing => <Button key={thing.id} size="sm" maxW="100%" rightIcon={<X size={14} />} onClick={() => onSelect(selected.filter(item => item.id !== thing.id))} isDisabled={disabled} aria-label={`Remove ${thing.name}`}><Text isTruncated>{thing.name}</Text></Button>)}
 		</Flex>
 		<Box display={expanded ? 'block' : 'none'} p={2}>
-			<AttachmentComposer ref={uploadsRef} ownerId={user.id} purpose="message" disabled={disabled} onChange={onUploads} helperText={LOPU_ATTACHMENT_HELP} />
+			<AttachmentComposer ref={uploadsRef} ownerId={user.id} purpose="message" {...(fileAllowance === null ? {} : { maxFiles: fileAllowance })} disabled={disabled || fileAllowance === 0} onChange={onUploads} helperText={fileAllowance === null ? LOPU_ATTACHMENT_HELP : `${LOPU_ATTACHMENT_HELP} Your plan allows ${tierAllowanceLabel('lopuFilesPerMessage', fileAllowance)} per message.`} />
 		</Box>
 		<Modal isOpen={open} onClose={() => setOpen(false)} size="lg" scrollBehavior="inside">
 			<ModalOverlay zIndex={DRAWER_MODAL_OVERLAY_Z} /><ModalContent containerProps={{ zIndex: DRAWER_MODAL_Z }} mx={3} my={4} maxW="min(32rem, calc(100vw - 24px))" maxH="calc(100dvh - 32px)"><ModalHeader>Attach your Things</ModalHeader><ModalCloseButton />
 				<ModalBody minW={0} overflowX="hidden"><Input autoFocus aria-label="Search your Things" placeholder="Search notes, todos, transcripts…" value={query} onChange={event => setQuery(event.target.value)} />
-					<Text role="status" fontSize="sm" py={2}>{error || (busy ? 'Searching…' : `${results.length} results · ${selected.length} selected`)}</Text>
+					<Text role="status" fontSize="sm" py={2}>{error || (busy ? 'Searching…' : `${results.length} results · ${selected.length} selected${thingAllowance === null ? '' : ` of ${tierAllowanceLabel('lopuThingsPerMessage', thingAllowance)} on your plan`}`)}</Text>
 					<Flex direction="column" gap={1} minW={0}>{results.map(thing => {
 						const checked = selected.some(item => item.id === thing.id);
-						return <Button key={thing.id} variant={checked ? 'solid' : 'ghost'} aria-pressed={checked} textAlign="left" justifyContent="flex-start" whiteSpace="normal" minW={0} maxW="100%" h="auto" minH="44px" flexShrink={0} py={2} onClick={() => onSelect(checked ? selected.filter(item => item.id !== thing.id) : [...selected, thing])}><Text minW={0} overflowWrap="anywhere">{thing.name}</Text></Button>;
+						return <Button key={thing.id} variant={checked ? 'solid' : 'ghost'} aria-pressed={checked} textAlign="left" justifyContent="flex-start" whiteSpace="normal" minW={0} maxW="100%" h="auto" minH="44px" flexShrink={0} py={2} isDisabled={!checked && thingAllowance !== null && selected.length >= thingAllowance} onClick={() => onSelect(checked ? selected.filter(item => item.id !== thing.id) : [...selected, thing])}><Text minW={0} overflowWrap="anywhere">{thing.name}</Text></Button>;
 					})}</Flex>
 				</ModalBody><ModalFooter><Button onClick={() => setOpen(false)}>Done</Button></ModalFooter>
 			</ModalContent>

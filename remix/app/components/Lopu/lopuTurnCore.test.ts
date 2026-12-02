@@ -711,3 +711,9 @@ test('recovered turns only yield to a visible saved assistant with their exact i
   assert.equal(buildLopuTimeline([saved, second], [{ ...recovered, messages: [saved, second] }], 'owner')
     .filter(item => item.kind === 'turn').length, 0, 'all persisted segments remain visible before recovery yields');
 });
+
+test('a tier allowance refusal is an ordinary refusal, not an access gate', () => {
+	assert.equal(lopuGateFromResponse(403, 'TIER_ALLOWANCE', 'Your plan allows 2 files here'), null);
+	assert.equal(lopuGateFromResponse(403, 'LOPU_UNVERIFIED')?.code, 'LOPU_UNVERIFIED');
+	assert.equal(lopuGateFromResponse(403, undefined)?.code, 'LOPU_FORBIDDEN');
+});

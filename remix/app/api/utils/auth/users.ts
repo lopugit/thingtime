@@ -34,6 +34,7 @@ import { AttachmentBindingError, reconcileReadyProfileAttachmentsToUser, type Pr
 import { effectiveProfileMediaUrl, linkedProfileMediaUrl, profileAttachmentIdFromRecord } from '~/utils/profileMediaUrl';
 import { isAdminDoc, isEnvAdmin } from './admin';
 import { getSubscription, type SubscriptionInfo } from '../subscriptions/subscriptions';
+import { resolveTierAllowances, type TierAllowances } from '../subscriptions/tierCatalog';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
 import { sanitizeBirthday } from './birthday';
 import { toBin, fromBin } from './binary';
@@ -137,6 +138,11 @@ export type PublicUser = {
 	// verified) — the client renders the locked state from this, the server
 	// gates every turn (api/utils/lopu/access.ts). Self projection only.
 	lopuVerified: boolean;
+	// The account's resolved item-count allowances from its subscription tier
+	// and admin overrides (null field = Unlimited; null object = subscription
+	// unavailable in this projection — servers then resolve it themselves).
+	// Self projection only; the server enforces, the UI mirrors.
+	tierAllowances?: TierAllowances | null;
 	// true when meta.admin OR the ADMIN_USERNAMES env allowlist — the client uses
 	// it to reveal the admin panel; the server always re-checks server-side.
 	isAdmin: boolean;
@@ -228,6 +234,7 @@ export const toPublicUser = (user: any, subscription?: SubscriptionInfo | null):
 		publicUploadsEnabled: userPublicUploadsEnabled(user),
 		privateUploadsEnabled: userPrivateUploadsEnabled(user),
 		lopuVerified: userLopuVerified(user),
+		tierAllowances: subscription?.subjectType === 'user' ? resolveTierAllowances(subscription.tier, subscription.effective) : null,
 		isAdmin: isAdminDoc(user)
 	};
 };

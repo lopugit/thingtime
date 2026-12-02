@@ -50,6 +50,7 @@ import { isDefaultAlgorithm } from '~/components/Feed/defaultAlgorithms';
 import { THEME_CAPABILITY_REQUIREMENTS } from '~/theme/capabilities';
 import { PREVIEW_RETENTION_REQUIREMENTS } from '~/api/utils/ciControl/previewRetentionCore';
 import { requireActiveThingtimeCapability, requireThingtimeCapability, type CapabilityTransport } from '~/api/utils/capabilities/requireCapability.client';
+import { TIER_ALLOWANCE_FIELDS } from '~/api/utils/subscriptions/tierCatalog';
 import { requireSubspaceImagePresentation } from '~/utils/subspaceMediaCapabilities';
 import { AI_COMPLETION_REQUIREMENTS, type AiCompletionInput } from '~/api/utils/ai/completionCore';
 import { AI_MODEL_CHECK_REQUIREMENTS, type AiModelCheckOutcome, type AiModelCheckTarget } from '~/api/utils/ai/modelCheckCore';
@@ -777,7 +778,11 @@ export function useApi() {
           overrides?: Record<string, number | null> | null;
           note?: string;
           clear?: boolean;
-        }) => asyncFetcher.submit(args, { action: '/api/v1/admin/subscriptions' }),
+        }) => {
+          // Per-account item-count allowance overrides arrived in 1.2.0.
+          if (args.overrides && TIER_ALLOWANCE_FIELDS.some((field) => field in args.overrides!)) await requireThingtimeCapability('api.admin-subscriptions', '1.2.0');
+          return asyncFetcher.submit(args, { action: '/api/v1/admin/subscriptions' });
+        },
         [asyncFetcher]
       ),
       tiers: useCallback(async () => getJson('/api/v1/admin/tiers'), []),
@@ -786,7 +791,12 @@ export function useApi() {
           action: 'create' | 'update-draft' | 'create-version' | 'publish' | 'archive';
           versionId?: string;
           tier?: Record<string, unknown>;
-        }) => asyncFetcher.submit(args, { action: '/api/v1/admin/tiers' }),
+        }) => {
+          // Tier revisions carrying item-count allowances need 1.2.0.
+          const quotas = args.tier?.quotas;
+          if (quotas && typeof quotas === 'object' && TIER_ALLOWANCE_FIELDS.some((field) => field in quotas)) await requireThingtimeCapability('api.admin-tiers', '1.2.0');
+          return asyncFetcher.submit(args, { action: '/api/v1/admin/tiers' });
+        },
         [asyncFetcher]
       ),
       links: useCallback(

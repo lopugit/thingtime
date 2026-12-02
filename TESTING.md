@@ -283,6 +283,34 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
       fail-closed missing executables, and device plus both simulator Rust targets
       before the pre-credential native test stage.
 
+### Tier allowances for item counts (2026-12-02)
+
+Five optional `TierQuotas` allowances (`null` = Unlimited, every built-in tier
+Unlimited): `lopuFilesPerMessage`, `lopuThingsPerMessage`,
+`lopuPagesPerMessage`, `lopuRecalledFiles`, `reminderRelatedThings`. Contracts:
+`tiers`/`admin-tiers`/`admin-subscriptions` 1.2.0, `auth-me` 1.4.0,
+`lopu-chats-reply` 1.25.0, `lopu-reminders` 1.2.0.
+
+- [ ] Run `test:subscriptions` (includes `tierAllowances.test.ts`), `test:lopu`,
+      `test:lopu-ui`, `test:rate-limit` and `test:api-capabilities`. Open
+      `/scripts/tier-allowances.browser.html` on desktop and an iPhone viewport
+      and press Run (plan comparison, per-account override editor and save).
+- [ ] In Admin → Tiers, open a tier draft: the five allowances appear with
+      Limited/Unlimited controls, default Unlimited; metered tiers force
+      Unlimited. Publish a revision with `lopuFilesPerMessage: 2` on a test tier,
+      assign a disposable account, and confirm /api/v1/auth/me reports it.
+- [ ] As that account: the Lopu uploader stops at two files and says why; the
+      Things/pages pickers follow their allowances; a forged third file is
+      refused with 403 `TIER_ALLOWANCE`, nothing is written, and the draft and
+      files return to the composer (not a locked/gated bubble).
+- [ ] Set a per-account override back to Unlimited in the subscription editor;
+      it wins over the tier and the UI follows after reload.
+- [ ] `lopuRecalledFiles: 0` stops earlier-message files being re-read; a
+      reminder with more linked Things than `reminderRelatedThings` is refused
+      (route and Lopu's create_reminder tool) before any read or write.
+- [ ] Existing assignments pinned to older tier revisions (no allowance fields)
+      resolve as Unlimited; the storage-ledger validator still accepts them.
+
 ### Lopu files and Things without a count limit (2026-12-01)
 
 `api.lopu-chats-reply` 1.24.0 and `api.lopu-background-tasks` 1.4.0 remove the

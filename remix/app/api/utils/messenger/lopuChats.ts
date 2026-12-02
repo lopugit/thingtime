@@ -830,7 +830,7 @@ export function decodeLopuReadReferences(row: any, now = Date.now()): LopuReadRe
 // The transcript the model sees: the newest `limit` turns, oldest first,
 // capped at LOPU_HISTORY_MAX_CHARS. Reads the main list only (threads and
 // system rows never reach the model).
-export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown } = {}): Promise<LoadLopuHistoryResult> => {
+export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown; recalledFiles?: number | null } = {}): Promise<LoadLopuHistoryResult> => {
 	const access = await resolveLopuChat(viewerId, chatId);
 	if ('ok' in access && access.ok === false) return access;
 	const { chat } = access as ChatAccess;
@@ -848,14 +848,17 @@ export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: {
 		.toArray();
 	const folded = buildLopuHistory([...(rows as LopuHistoryRow[])].reverse(), { limit, maxChars: LOPU_HISTORY_MAX_CHARS });
 	// Read relational attachments only from this already-authorized conversation:
-	// every file on the user turns in this history window, newest first. Each is
-	// reauthorized again immediately before provider disclosure, and
-	// resolveLopuMedia applies the provider/context budgets (never a file count).
+	// every file on the user turns in this history window, newest first, up to
+	// the account's lopuRecalledFiles tier allowance (null/undefined = Unlimited).
+	// Each is reauthorized again immediately before provider disclosure, and
+	// resolveLopuMedia applies the provider/context budgets.
+	const recalled = opts.recalledFiles;
 	const messageIds = rows.filter(row => historyRole(row as LopuHistoryRow) === 'user').map(row => row.shareId);
-	const attachments = messageIds.length ? await things.find(
+	const attachmentQuery = messageIds.length && recalled !== 0 ? things.find(
 		{ thingtime: 'attachment', targetId: { $in: messageIds }, attachmentPurpose: 'message', attachmentState: 'ready' } as any,
 		{ projection: { shareId: 1 } }
-	).sort({ createdAt: -1, shareId: 1 }).toArray() : [];
+	).sort({ createdAt: -1, shareId: 1 }) : null;
+	const attachments = attachmentQuery ? await (typeof recalled === 'number' ? attachmentQuery.limit(recalled) : attachmentQuery).toArray() : [];
   // Only the newest first-party assistant's private locators, scoped to this
   // owner/chat. No imported messages, old results, grants or caller payloads.
   const latest = rows.find(row => row.ownerId === viewerId && historyRole(row as LopuHistoryRow) === 'assistant' && row.crystal?.externalSource?.access === 'lopu' && row.crystal?.externalSource?.provider === 'lopu' && row.crystal?.lopu?.segmentIndex === 0);

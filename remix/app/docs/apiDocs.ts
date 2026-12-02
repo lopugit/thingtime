@@ -1023,10 +1023,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		responseExamples: [{ status: 200, description: 'Bounded processing counts.', body: { ok: true, reminders: { sent: 0 }, recordings: { queued: 1, processed: 1, outcomes: ['done'], providerConfigured: true } } }]
 	}),
 	endpoint({
-		id: 'lopu-reminders', contractVersion: '1.1.0', featureVersion: '1.1.0', group: 'lopu', title: 'Lopu scheduled tasks',
+		id: 'lopu-reminders', contractVersion: '1.2.0', featureVersion: '1.2.0', group: 'lopu', title: 'Lopu scheduled tasks',
 		endpoint: '/api/v1/lopu/reminders', methods: ['GET', 'POST'],
 		summary: 'Create, list, pause and resume your own durable one-time or repeating notifications.',
-		detail: 'GET returns ownerId and up to 100 reminders; optional thingId returns that owned scheduled-task Thing’s control receipt, up to 30 recent runs, and readable relatedThings. POST op=create accepts title (140), description (2000), at (ISO with UTC offset, now to one year), timeZone (IANA), optional everyMinutes (integer 5–525600), or five-field cron instead of at/everyMinutes. mode notification preserves the old behavior; message posts saved text; assistant produces a fresh read-only AI update using normal provider/account billing. Optional chatId selects an owned Lopu conversation; newChatEachRun starts a separate chat each occurrence; otherwise a stable destination is reused. relatedThingIds holds up to ten readable references, checked again at execution. Creates a quota-billed private data Thing and linked protected schedule transactionally; run history is separate quota-billed scheduled-task-run Things linked through targetId. POST op=set-enabled accepts id and enabled. Completed one-time schedules cannot resume. Pausing/deleting/completing stops future starts, not a run already started. The home scheduler checks every five minutes and skips missed backlogs. Ambiguous interrupted AI runs stop for owner attention rather than replay. New chat messages persist independently of notification preferences, with best-effort lopu-message alerts. Protected control state is canonical; editing the displayed Thing does not reprogram its schedule. No arbitrary executable payload is accepted.',
+		detail: 'Version 1.2.0 removes the ten-Thing ceiling on relatedThingIds; the account reminderRelatedThings tier allowance (Unlimited on every built-in tier) applies instead, refusing with 403 { code: "TIER_ALLOWANCE" }. Requests are bounded at 256 KiB (about 5,000 linked Things); linked Things are checked eight at a time. GET returns ownerId and up to 100 reminders; optional thingId returns that owned scheduled-task Thing’s control receipt, up to 30 recent runs, and readable relatedThings. POST op=create accepts title (140), description (2000), at (ISO with UTC offset, now to one year), timeZone (IANA), optional everyMinutes (integer 5–525600), or five-field cron instead of at/everyMinutes. mode notification preserves the old behavior; message posts saved text; assistant produces a fresh read-only AI update using normal provider/account billing. Optional chatId selects an owned Lopu conversation; newChatEachRun starts a separate chat each occurrence; otherwise a stable destination is reused. relatedThingIds holds readable references (count set by the reminderRelatedThings tier allowance), checked again at execution. Creates a quota-billed private data Thing and linked protected schedule transactionally; run history is separate quota-billed scheduled-task-run Things linked through targetId. POST op=set-enabled accepts id and enabled. Completed one-time schedules cannot resume. Pausing/deleting/completing stops future starts, not a run already started. The home scheduler checks every five minutes and skips missed backlogs. Ambiguous interrupted AI runs stop for owner attention rather than replay. New chat messages persist independently of notification preferences, with best-effort lopu-message alerts. Protected control state is canonical; editing the displayed Thing does not reprogram its schedule. No arbitrary executable payload is accepted.',
 		auth: { mode: 'session-or-bearer', description: 'Full live first-party user session; same-origin JSON mutations. Subscription-tier account limits; Pro/PAYG unlimited, service/security limits remain.' },
 		steps: ['Negotiate api.lopu-reminders 1.1.0 on this origin.', 'Ask Lopu to create a reminder or POST a schedule.', 'Use the returned ID and nextRunAt receipt; manage it in Settings → Notifications.'],
 		requestExamples: [{ name: 'Pause', description: 'Pause your own reminder.', method: 'POST', body: { op: 'set-enabled', id: 'your-reminder-id', enabled: false } }],
@@ -2166,14 +2166,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-subscriptions',
-    contractVersion: '1.1.1',
-    featureVersion: '1.1.1',
+    contractVersion: '1.2.0',
+    featureVersion: '1.2.0',
     group: 'admin',
     title: 'Subscription tiers & quota overrides',
     endpoint: '/api/v1/admin/subscriptions',
     summary: 'Assign an exact live tier revision or custom quota overrides to a user or app (admin only).',
     detail:
-      'Every assignment stores the stable tier id, immutable versionId/version, name, metering flag, and quota ' +
+      'Version 1.2.0 accepts per-account overrides for lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited); omitted fields inherit the assigned tier revision. Every assignment stores the stable tier id, immutable versionId/version, name, metering flag, and quota ' +
       'snapshot. Publishing a replacement can therefore archive the old revision without changing existing ' +
       'users or apps. Per-field admin overrides win over the snapshot (explicit null = unlimited). GET without ' +
       "params returns live revisions; with ?subjectType=user|app&subjectId= it also returns that subject's " +
@@ -2246,14 +2246,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-tiers',
-    contractVersion: '1.1.0',
-    featureVersion: '1.1.0',
+    contractVersion: '1.2.0',
+    featureVersion: '1.2.0',
     group: 'admin',
     title: 'Manage subscription tiers',
     endpoint: '/api/v1/admin/tiers',
     summary: 'Create, edit, publish, and archive versioned subscription-tier revisions (admin only).',
     detail:
-      'GET returns every protected subscription-tier Thing grouped into live, drafts, and archived. New tiers ' +
+      'Version 1.2.0 accepts the optional allowance quotas lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited) on tier revisions; metered tiers keep every allowance Unlimited. GET returns every protected subscription-tier Thing grouped into live, drafts, and archived. New tiers ' +
       'start as draft v1. Only drafts can be edited; create-version clones a live or archived revision into the ' +
       'next draft. Publish uses a per-tier lease and durable recovery journal to archive the previous live ' +
       'revision and promote the draft; readers keep the prior revision available during that cross-document ' +
@@ -2330,14 +2330,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'tiers',
-    contractVersion: '1.1.0',
-    featureVersion: '1.1.0',
+    contractVersion: '1.2.0',
+    featureVersion: '1.2.0',
     group: 'subscriptions',
     title: 'Live subscription tiers',
     endpoint: '/api/v1/tiers',
     summary: 'List the live, selectable tier-card revisions with pricing and inclusions.',
     detail:
-      'Public read-only catalog. Each item includes a stable id, immutable versionId/version, name, tagline, ' +
+      'Version 1.2.0 adds optional item-count allowances to quotas: lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (null means Unlimited). Every built-in tier is Unlimited; revisions without a field inherit the built-in value. Public read-only catalog. Each item includes a stable id, immutable versionId/version, name, tagline, ' +
       'optional banner image, daily/weekly/monthly/yearly minor-unit prices, six computed-or-custom discounts, ' +
       'Editor.js inclusions, and quota defaults including speedTestsPerHour (null means unlimited). Defaults: Free 4/hour, Plus 20/hour, Pro and Pay as you go unlimited. Historical revisions without the field inherit the built-in tier allowance; custom tiers inherit Free unless configured. Draft and archived revisions are excluded.',
     auth: { mode: 'none', description: 'Public catalog; no credentials required.' },
@@ -4084,14 +4084,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-me',
-    contractVersion: '1.3.0',
-    featureVersion: '1.3.0',
+    contractVersion: '1.4.0',
+    featureVersion: '1.4.0',
     group: 'auth',
     title: 'Current user',
     endpoint: '/api/v1/auth/me', cloudflare: { methods: ['GET'] },
     summary: 'Returns the authenticated public user or null.',
     detail:
-      'Version1.3 lazily provisions the private hidden Debug default folder for full owners in the home data plane. Provisioning failures never fail authentication; diagnostics reports its own availability. An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. Use this route for lightweight auth checks. It supports the same httpOnly cookie and bearer token model as the rest of the API. Returns the selected session Character when present; full sessions may choose an owned identity with X-Thingtime-Character after negotiating api.auth-characters 1.0.0.',
+      'Version 1.4.0 adds the owner-only tierAllowances object: the account\'s resolved item-count allowances from its tier revision and admin overrides (lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles, reminderRelatedThings; null means Unlimited). Clients mirror these; servers enforce them. Version1.3 lazily provisions the private hidden Debug default folder for full owners in the home data plane. Provisioning failures never fail authentication; diagnostics reports its own availability. An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. Use this route for lightweight auth checks. It supports the same httpOnly cookie and bearer token model as the rest of the API. Returns the selected session Character when present; full sessions may choose an owned identity with X-Thingtime-Character after negotiating api.auth-characters 1.0.0.',
     auth: {
       mode: 'optional',
       description: 'Cookie or Authorization: Bearer token optional. Anonymous callers receive user: null.'
@@ -5291,10 +5291,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // LOPU_TURN_IN_FLIGHT (+ Retry-After) before anything is persisted (additive). contractVersion
     // feeds /api/v1/capabilities, featureVersion the well-known Thingtime manifest.
     // 1.24.0: no item-count ceiling on attachmentIds/thingIds (additive relaxation).
-    contractVersion: '1.24.0',
-    featureVersion: '1.24.0',
+    contractVersion: '1.25.0',
+    featureVersion: '1.25.0',
     summary: 'Sends one message to Lopu and streams its reply — text, tool calls and live builder patches — as newline-delimited JSON. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
-    detail: 'Version 1.24.0 removes the ten-item ceiling on attachmentIds and thingIds: a turn may name any number of files and Things (ids are validated and deduplicated; the request body is bounded at 1 MiB). Every file stays bound to the persisted user message and is listed to the model with a durable reference — this turn first, then attached Things, then earlier turns in the history window. File contents are sent within the AI provider constraints: at most 20 images/PDFs per request (Claude applies a stricter per-image size rule above 20), 5 MiB per image/PDF, 128 KiB of text and 12 MiB in total; every other file is labelled with the exact reason, and files past the model-context listing budget are counted, never silently dropped. Attached Things are inlined whole while they fit; the rest are named for get_thing. Attached Thing/page links are persisted after the prompt and no longer count against its character cap. Clients negotiate 1.24.0 only for turns with more than ten files or Things. ' +
+    detail: 'Version 1.25.0 removes the ten-page ceiling on context.pages and enforces the account tier allowances instead: lopuFilesPerMessage, lopuThingsPerMessage and lopuPagesPerMessage refuse an over-allowance turn with 403 { code: "TIER_ALLOWANCE", allowance } before any read or write, and lopuRecalledFiles bounds earlier-message files re-read per reply. Every built-in tier is Unlimited. Page links past the model-context listing budget are counted, never dropped silently. Version 1.24.0 removes the ten-item ceiling on attachmentIds and thingIds: a turn may name any number of files and Things (ids are validated and deduplicated; the request body is bounded at 1 MiB). Every file stays bound to the persisted user message and is listed to the model with a durable reference — this turn first, then attached Things, then earlier turns in the history window. File contents are sent within the AI provider constraints: at most 20 images/PDFs per request (Claude applies a stricter per-image size rule above 20), 5 MiB per image/PDF, 128 KiB of text and 12 MiB in total; every other file is labelled with the exact reason, and files past the model-context listing budget are counted, never silently dropped. Attached Things are inlined whole while they fit; the rest are named for get_thing. Attached Thing/page links are persisted after the prompt and no longer count against its character cap. Clients negotiate 1.24.0 only for turns with more than ten files or Things. ' +
       'Version 1.23.2 classifies recognized structured Console billing, spend-limit, model-access and unsupported-parameter failures into fixed safe diagnostics; unknown errors retain status-only messages, and credentials, upstream text, retry and billing policies are unchanged. ' +
       'Version 1.23.1 normalizes personal-provider effort against the actual resolved saved model: known models omit unsupported effort, unknown custom models retain explicit tuning, and supported effort, credentials and billing remain unchanged. ' +
       'Version 1.23.0 supports the explicit anthropic-api-key saved-provider kind for Console-billed native Anthropic Messages requests; existing anthropic connections retain their Claude Code OAuth mode. No implicit mode or billing fallback. ' +
@@ -5311,7 +5311,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Version 1.14.1 routes native-tool gpt-5.6-sol replies through the Responses transport, preserving selected reasoning effort and fast priority instead of sending an unsupported Chat Completions combination. Provider conversation storage is disabled; encrypted reasoning is retained only within the active tool loop. The public event shape, tool permissions, confirmation checks and continuation boundaries remain compatible. Other models and text-tool providers retain their existing transport. ' +
       'Version 1.14 adds management (client or server) and explicit continueFromRequestId with automaticContinuation. The server supplies the continuation prompt, checks the latest saved assistant boundary and uses a deterministic resume request ID. Continuations cannot resubmit attachments, confirmation grants or old draft snapshots. Persisted user metadata and meta events mark continuation=true so the transcript omits synthetic user bubbles. done and persisted assistant metadata include continuationSafe and recoveryFailures; automatic recovery requires true and fewer than five consecutive saved errors. The server derives this streak from the preceding checkpoint, so polling, reloads and account switches cannot reset it. Successful checkpoints reset the streak; explicit manual Continue starts a fresh bounded streak. Manual Stop, archived conversations, newer messages, incomplete tools and pending confirmations block automatic continuation. create_thing now accepts type folder plus optional owned folderId and stores the canonical folder kind. ' +
       'Version 1.13 consumes persisted user notes at provider boundaries without aborting an in-flight request or tool. Notes do not grant tool approval. ' +
-      'Version 1.12 adds optional context.pages (up to ten { url, title } Thingtime relative page links, URL up to 300 characters, title up to 120). The user input remains capped at 8,000 characters; the persisted turn allows 16,000 including bounded attached Thing/page references. Validated URLs exclude authentication routes, fragments and non-navigation query keys. References are included as untrusted model context and persisted with the user message; references grant no extra read or write permissions. Omitting route/page/selectedBlockId excludes current-page context. ' +
+      'Version 1.12 adds optional context.pages ({ url, title } Thingtime relative page links — up to ten until 1.25.0, URL up to 300 characters, title up to 120). The user input remains capped at 8,000 characters; the persisted turn allows 16,000 including bounded attached Thing/page references. Validated URLs exclude authentication routes, fragments and non-navigation query keys. References are included as untrusted model context and persisted with the user message; references grant no extra read or write permissions. Omitting route/page/selectedBlockId excludes current-page context. ' +
       'Version 1.11 removes task-wide tool, hop and elapsed-time limits. Completed tool batches may emit done.stopReason=checkpoint to rotate a hosting or stream-storage window; clients continue from persisted receipts with a fresh request ID, without a continuation count limit. Confirmation, Stop and uncertain in-flight writes are never automatically replayed. ' +
       'Version 1.10 delivers authorized image/PDF bytes and bounded UTF-8 text to the selected provider, explicitly labels unsupported content, and adds fetch_url/http_request tools (external mutations require an exact-request confirmation). ' +
       'Version 1.9 adds optional background transport: negotiate api.lopu-background-tasks 1.0.0 and send X-Thingtime-Background-Id plus X-Thingtime-Task-Owner; HTTP 202 returns an idempotent task for polling its original response. ' +
