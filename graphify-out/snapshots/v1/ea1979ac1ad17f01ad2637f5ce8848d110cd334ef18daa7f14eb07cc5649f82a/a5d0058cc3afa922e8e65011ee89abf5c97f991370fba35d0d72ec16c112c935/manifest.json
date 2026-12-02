@@ -14724,10 +14724,10 @@
     "semantic_hash": "9e39070e65fd09237ade51e738f92d46"
   },
   "remix/app/components/Lopu/LopuModelPicker.tsx": {
-    "mtime": 1796191023.4256191,
-    "seen": 1796192027.6646788,
-    "ast_hash": "5a8017e23d79ac1232fb963facb9f884",
-    "semantic_hash": "5a8017e23d79ac1232fb963facb9f884"
+    "mtime": 1796192608.3583462,
+    "seen": 1796192693.069173,
+    "ast_hash": "e0f6071a56c79bed8e04ba98d809af1a",
+    "semantic_hash": "e0f6071a56c79bed8e04ba98d809af1a"
   },
   "remix/app/components/Lopu/LopuNavButton.test.ts": {
     "mtime": 1796191023.4257445,
@@ -45480,16 +45480,16 @@
     "semantic_hash": "d86bf0e90cb1a4f863d03e910f497de2"
   },
   "remix/app/components/Lopu/lopuModelCheck.test.ts": {
-    "mtime": 1796191023.433879,
-    "seen": 1796192027.66473,
-    "ast_hash": "bc8dbafc49ab31b1067cc0787891881a",
-    "semantic_hash": "bc8dbafc49ab31b1067cc0787891881a"
+    "mtime": 1796192608.359058,
+    "seen": 1796192693.074802,
+    "ast_hash": "f901b306e738a99c9ad413a4660d804b",
+    "semantic_hash": "f901b306e738a99c9ad413a4660d804b"
   },
   "remix/app/components/Lopu/lopuModelCheck.ts": {
-    "mtime": 1796191023.434165,
-    "seen": 1796192027.664732,
-    "ast_hash": "047a272a073b59b96c63aff2665889aa",
-    "semantic_hash": "047a272a073b59b96c63aff2665889aa"
+    "mtime": 1796192608.3597503,
+    "seen": 1796192693.074805,
+    "ast_hash": "3aa6f2cf316e3f7c018d2c784c06be0a",
+    "semantic_hash": "3aa6f2cf316e3f7c018d2c784c06be0a"
   },
   "remix/app/routes/api/v1/ai/models/check/_check.tsx": {
     "mtime": 1796191023.6568449,
