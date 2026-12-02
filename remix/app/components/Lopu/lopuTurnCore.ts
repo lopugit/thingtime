@@ -90,6 +90,9 @@ export const LOPU_GATE_COPY: Record<LopuGateCode, string> = {
 /** Map a refused reply (status + the API's `code`) onto a gate; null for anything that is not a gate. */
 export const lopuGateFromResponse = (status: number | null | undefined, code: unknown, message?: string | null): LopuTurnGate | null => {
 	if (status !== 402 && status !== 403) return null;
+	// A tier allowance refusal is not an access gate: nothing was sent, so the
+	// draft and its files go back to the composer with the server's reason.
+	if (code === 'TIER_ALLOWANCE') return null;
 	const known = code === 'LOPU_UNVERIFIED' || code === 'LOPU_NO_CREDITS' || code === 'LOPU_GUEST' ? code : status === 402 ? 'LOPU_NO_CREDITS' : 'LOPU_FORBIDDEN';
 	const text = typeof message === 'string' && message.trim() ? message.trim() : LOPU_GATE_COPY[known];
 	return { code: known, message: text, status };

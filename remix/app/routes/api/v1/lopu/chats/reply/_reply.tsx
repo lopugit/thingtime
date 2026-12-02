@@ -5,10 +5,13 @@ import { isLopuAccessActor, lopuAccessMode } from '~/api/utils/lopu/accessMode';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import type { ResolveActionActor } from '~/api/utils/actions/firstPartyActionHost';
 import { LOPU_CONTINUE_PROMPT, continuationRequestId, lopuProviderManagement, LOPU_RECOVERABLE_STOPS, lopuRecoveryFailures } from '~/api/utils/lopu/continuationCore';
-import { lopuPageReference, lopuPageReferences, LOPU_MAX_PAGE_REFERENCES } from '~/utils/lopuPageContext';
+import { lopuPageReference, lopuPageReferences } from '~/utils/lopuPageContext';
+import { accountTierAllowances } from '~/api/utils/subscriptions/tierAllowances';
+import { checkTierAllowances, TIER_ALLOWANCE_CODE } from '~/api/utils/subscriptions/tierCatalog';
 import { resolveLopuMedia } from '~/api/utils/lopu/chatMedia.server';
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 import { lopuReferenceIds, resolveLopuThingReferences, lopuReferenceContext } from '~/api/utils/lopu/chatAttachments';
+import { AI_TASK_MAX_REQUEST_BYTES } from '~/api/utils/lopu/backgroundTaskCore';
 import { listAiModels, resolveLopuModelChoice } from '~/api/utils/ai/models';
 import { isAiModelEffort } from '~/api/utils/ai/modelsCore';
 import { LOPU_TEST_MODEL_ID } from '~/api/utils/ai/pricing';
@@ -49,7 +52,10 @@ import type { AiWorkflowModelChoice } from '~/api/utils/settings/prConflictResol
 // it names; an invalid one is a 400 and nothing is persisted. The body is
 // JSON-only (415 otherwise — the CSRF fence, before the rate limit is spent).
 
-const MAX_BODY_BYTES = 256 * 1024;
+// Transport bound only (shared with the background-task wrapper): room for the
+// 8k-character prompt, a 48 KB draft snapshot and tens of thousands of
+// attachment/Thing ids. There is no attachment or Thing count ceiling.
+const MAX_BODY_BYTES = AI_TASK_MAX_REQUEST_BYTES;
 const MAX_TEXT_CHARS = 8000;
 const MAX_REQUEST_ID_CHARS = 128;
 const MAX_ROUTE_CHARS = 300;
@@ -95,7 +101,9 @@ const parseContext = (raw: unknown): { ok: true; context: LopuChatContext | null
   if (!isRecord(raw)) return { ok: false, error: 'context must be an object' };
   const context: LopuChatContext = {};
   if (raw.pages !== undefined) {
-    if (!Array.isArray(raw.pages) || raw.pages.length > LOPU_MAX_PAGE_REFERENCES || raw.pages.some(page => !lopuPageReference(page))) return { ok: false, error: 'context.pages must contain up to ten Thingtime page links' };
+    // No count ceiling here: the account's tier allowance is checked once the
+    // caller is known (lopuPagesPerMessage, Unlimited by default).
+    if (!Array.isArray(raw.pages) || raw.pages.some(page => !lopuPageReference(page))) return { ok: false, error: 'context.pages must contain Thingtime page links' };
     context.pages = lopuPageReferences(raw.pages);
   }
   if (raw.route !== undefined && raw.route !== null) {
@@ -262,14 +270,25 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
     if (input.requestId !== expectedRequestId) return json({ ok: false, error: 'Use the continuation request id for this saved checkpoint.' }, { status: 400 });
   }
 
+  // The account's tier allowances (every built-in tier is Unlimited; admins can
+  // set numbers per tier or account). Checked before any reference read,
+  // conversation creation or billed turn.
+  const allowances = await accountTierAllowances(user);
+  const overAllowance = checkTierAllowances(allowances, {
+    lopuFilesPerMessage: input.attachmentIds.length,
+    lopuThingsPerMessage: input.thingIds.length,
+    lopuPagesPerMessage: input.context?.pages?.length ?? 0
+  });
+  if (overAllowance) return json({ ok: false, error: overAllowance.error, code: TIER_ALLOWANCE_CODE, allowance: overAllowance.field }, { status: 403 });
+
   // Reject inaccessible references before creating a conversation or reserving
   // a billed turn. Store stable links alongside the user's original prompt.
   let references: Awaited<ReturnType<typeof resolveLopuThingReferences>>;
   try { references = await resolveLopuThingReferences(user.id, input.thingIds); }
   catch { return json({ ok: false, error: 'One or more attached Things are unavailable.' }, { status: 400 }); }
-  const thingLinkedText = input.thingIds.length ? `${input.text}\n\nAttached Things:\n${input.thingIds.map(id => `/thing/${id}`).join('\n')}` : input.text;
-
-  const linkedText = input.context?.pages?.length ? `${thingLinkedText}\n\nAttached pages:\n${input.context.pages.map(page => `${page.title}: ${page.url}`).join('\n')}` : thingLinkedText;
+  // Persisted after the prompt without counting against its character cap.
+  const thingLinks = input.thingIds.length ? `\n\nAttached Things:\n${input.thingIds.map(id => `/thing/${id}`).join('\n')}` : '';
+  const linkedReferences = thingLinks + (input.context?.pages?.length ? `\n\nAttached pages:\n${input.context.pages.map(page => `${page.title}: ${page.url}`).join('\n')}` : '');
 
   // --- conversation -----------------------------------------------------
   let chatId = input.chatId;
@@ -414,7 +433,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
     }
 
     // --- history + the user turn ------------------------------------------
-    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS });
+    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS, recalledFiles: allowances.lopuRecalledFiles });
     const history = loaded.ok === false ? [] : loaded.history;
 
     // a conversation created by THIS request must not outlive a first turn
@@ -424,7 +443,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
     };
     let userTurn: Awaited<ReturnType<typeof persistLopuUserTurn>>;
     try {
-      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: linkedText, attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId });
+      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: input.text, ...(linkedReferences ? { references: linkedReferences } : {}), attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId });
     } catch (error) {
       await discardCreated();
       throw error;

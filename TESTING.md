@@ -1,3 +1,129 @@
+## Cloudflare router and API Worker (`cloudflare/`, 2026-11-27)
+
+- [ ] `npm --prefix cloudflare/router test`, `npm --prefix cloudflare/api test`
+  and `npm --prefix cloudflare/api run check` pass. The check fails when
+  `routes.generated.ts` no longer matches the `cloudflare` entries in `apiDocs.ts`.
+- [ ] `https://thingtime.com/__cf/health` lists the API Worker's operations and
+  the active route table. With a group set to `worker`,
+  `/__cf/via/<marked endpoint>` answers with `x-thingtime-route: <group>; worker`.
+  An unmarked endpoint answers `vercel (not on worker)`. A refused or failed
+  Worker GET answers `vercel (worker refused)` or `vercel (worker failed)` with
+  the Vercel body.
+- [ ] Repeated database calls through the Worker stay fast after the first. A
+  second call that hangs for ~30 s means a request reused another context's
+  socket: check that `runtimeState.ts` scoping wraps the Durable Object's
+  `fetch`.
+- [ ] Vercel-only behaviour is unchanged: Nitro's dispatcher and
+  `executeApiRoute` produce the same responses (`test:api-capabilities`, MongoDB
+  unit tests).
+
+## Automation switches (Admin → Automation, 2026-11-25)
+
+- [ ] With every switch off (the default), open a signed-in page, keep using it
+  for 30 s and confirm the Network panel shows no repeating `/api/` requests;
+  each view still loads its data once when opened. Return to the tab and
+  confirm it does not refresh on its own.
+- [ ] Turn one web switch on (for example Notification badge) and confirm only
+  its requests resume, at once and then on their interval; turn it off and
+  confirm they stop without a reload.
+- [ ] Toggle a switch, reload Admin → Automation and confirm it read back from
+  the server. "Turn everything off" sets all 26 off. Sections start collapsed;
+  clicking a checkbox must not expand its section. Check 375 px width to the
+  bottom of the page.
+- [ ] `GET /api/v1/automation/switches` returns every switch, no `updatedBy`, and
+  `Cache-Control: public, max-age=60, s-maxage=300`. Unknown switch ids or
+  non-boolean values are refused by the admin POST.
+- [ ] A scheduled job whose switch is off returns 204 from a signed scheduler
+  request and does not claim its day.
+- [ ] Mac Thingtime Node: with `mac.node` off the log says remote commands and
+  status reports are off and no `devices/node/commands` requests are made;
+  turning it on applies after the Mac wakes or the node restarts.
+- [ ] iPhone: with `iphone.notifications` off, returning to the app does not call
+  the notifications refresh; with `iphone.location` off, background location
+  history stays stopped. Watch: with `watch.pairing` off, a pending code is
+  checked once and the message points to Check approval.
+- [ ] CI webhooks: with `ci.webhookDetail` off (the default), a signed
+  `workflow_job`, `deployment_status` or PR `labeled` delivery to
+  `/api/v1/integrations/github/webhook` returns 200 `accepted:false` and adds no
+  `ci-event` row; a PR `synchronize`, `push` or Feature Stack `workflow_run` is
+  still recorded (202). In Vercel Observability the webhook's P75 duration
+  drops to tens of milliseconds. Reconcile on Admin → CI Control still fills the
+  dashboard from GitHub.
+
+## Builder cleared-field save regression
+
+- [ ] Edit nested Builder text (which clears its optional rich HTML), clear optional styling, then immediately Save. Verify the Timeline draft and server page retain the text, media references and remaining styling after reload. Repeat edits and Save; undefined optional object properties must not block history capture. Save empty text and HTML blocks, null/cleared optional fields, and text longer than 2,000 characters; exact-ID readback and reload must retain every block and the complete text. Invalid values, getters and undefined array entries must still be rejected without claiming a saved draft.
+
+## Private device diagnostics
+
+- [ ] Full-owner sign-in provisions one hidden private Debug folder across concurrent retries; accounting/storage failure preserves successful auth and is explicit through diagnostics. Normal root/sidebar lists omit it; exact owner Things/MCP reads work. Anonymous, another owner, device bearer history reads, generic share/edit and spoofed device/owner fields must fail. Parent ACL changes must never expose event children.
+- [ ] Real paired append preserves closed phase/reason/operation/retry/background/system-error facts, rejects raw text/paths/URLs/userInfo, survives immutable replay with no duplicate charge, and refuses revoked credentials or another device's config. Opt-out stops capture/clears pending diagnostic spool without affecting sync; re-enable works at normal foreground entry. Verify the installed app separately.
+- [ ] Append more than 100 events; clear with one confirmed requestId+server throughSequence across batches and uncertain replies. Insert new events between chunks and after a later independent clear; replay the old pair and verify new arrivals survive, all eligible rows drain and canonical storage refunds. Filter before paging; concurrent appends must not starve retained cursor traversal. Check normal event deletion and explicitly scoped export.
+
+- [ ] Native diagnostic replay preserves exact IDs and bytes across offline restart; old owner/origin/device callbacks and acknowledgments cannot affect a replacement pairing. Confirm capture opt-out persists, foreground can re-enable, a rejected event does not block later events, and 429 Retry-After survives foreground, network recovery and relaunch. Logging failure must never fail sync or request its own background lease.
+- [ ] Discard only the metadata index of a fully acknowledged Photos backup, then reopen normally. The same run must detect discard, rotate only metadata, rebuild resource/publication proofs after its saved retry, and preserve every file ID, revision, full hash, byte epoch and consumed payload budget. No new owner discard or Retry tap is allowed during recovery.
+## Relational access and growing authorization collections
+
+- Prepare more than 64 task Characters against the same private workspace,
+  including overlapping preparation requests. Read all bindings back; no
+  earlier grant may disappear and no replacement Character may be created.
+- Interrupt preparation and resume the same task/workspace. Remove a completed
+  grant and verify resume refuses to restore it. Distinguish incomplete setup
+  from deliberately revoked access.
+- Race concurrent task preparation with a reference read while another grant
+  updates the ACL revision. A transient snapshot conflict must retry the read
+  against the same task; stable denial must stay denied.
+- Create a large custom ACL with grants, exclusions and read/comment/write
+  capabilities. Check direct reads, search/feed pagination and attachments as
+  owner, each permitted viewer, an excluded viewer, stranger and anonymous.
+  Concurrently replace/revoke while reading; stale generations must fail closed.
+- Page ACL entries while changing the ACL in another session; stale cursors
+  and expected revisions must conflict. Confirm ordinary content edits preserve
+  every grant and old clients still receive complete ACL arrays.
+- Round-trip large ACLs through Timeline, version restoration, copies and
+  backups. Protected authorization rows cannot be forged or independently
+  restored through generic Things CRUD.
+- Read a migrated public/custom Thing through an older runtime: nonowners must
+  be denied by its legacy audience fence, while the new runtime evaluates the
+  original grants and exclusions. Confirm old ordinary content edits retain
+  the fence; old explicit ACL replacements and stale sandbox writes must be
+  rejected by the database without changing any grant.
+- Hold an old runtime's write after its read, migrate through the new runtime,
+  then release it. Cover same-millisecond writes, a lagging clock and old
+  full-document conversion. Migration must strictly advance the timestamp;
+  no writer may restore the captured version or remove the relational fence.
+- Start with no installed validator, then exercise a saved Action that creates
+  a relational audience. Verify strict/error collection validation, preservation
+  of any existing validator and idempotent readiness. Denied `collMod` or failed
+  readback must refuse migration before content changes. An outer transaction
+  must preflight protection, never issue DDL inside that transaction.
+- Inside a request-budgeted transaction, read more than 101 matching documents
+  through a cursor (for example a device with many stale connectors posting
+  `devices/node/state`). The read must succeed on a real replica set, never fail
+  with `cannot set maxTimeMS on getMore command for a non-awaitData cursor`.
+- Verify the timestamp floor cannot be authored through generic writes or
+  restored through backups, copies or Timeline. It must not appear in public
+  content; a same-name field inside the user's crystal remains ordinary data.
+- Create a relational root with the earlier pre-floor preview runtime. After
+  protection is installed, its content edits and dedicated touches must remain
+  usable; current ordinary edits add the floor atomically without losing grants
+  or changing logical-byte accounting. Absent legacy floors are accepted, but
+  null/invalid floors and raw ACL overwrites remain refused before and after
+  the upgrade.
+- Exceed former group/member, social and subspace-membership ceilings. Confirm
+  late memberships and bans participate in authorization and no list is silently
+  truncated. Preserve duplicate prevention and friend-request approval.
+- Exceed former owned-subspace and custom flair counts through create, transfer,
+  moderator editing and member selection. Reload the complete collections and
+  preserve authorization, ownership and storage accounting.
+- Issue an app session with more than 100 explicitly selected Things. Page the
+  consent picker and granted list, revoke/delete resources and revoke/expire
+  the session. Exact-resource reads and stranger sessions must remain fenced.
+
+Automated entry points and isolated HTTP acceptance are documented in
+[relational access](docs/relational-access.md). Production acceptance uses the
+same previously failed reporting task identity after the compatible deployment.
+
 ## Unified folder sync configs and deduplication
 
 - [ ] Retain an attention version-1 Two-way setup with pending folder validation and no executed work; save only its direction as deletion-disabled Backup. On natural reload with idle and occupied native lanes, confirm fresh private approval, the same job ID/cadence, and atomic non-executable history of the full old job. No Retry or cloud save may be replayed. Refuse changed destination/source/owner, stale revision, Pause and any current/archived/orphaned run, capture, review, receipt or activity. Race Pause/revision changes and force an IDB history constraint failure; both admission and history must abort together. Run `folderSetupRecovery.test.ts`, `syncEnrollmentRecoveryBusy.test.ts` and `syncJobJournal.test.ts`; verify the retained installed configuration separately.
@@ -87,6 +213,19 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 - [ ] Exercise iconized Thing links and shared persisted-Thing menus outside the library. Confirm the authenticated viewer, rather than cached ownership or a Builder marker alone, determines the default editor link.
 - [ ] At desktop and narrow mobile widths, open menus near viewport edges, use keyboard focus/Enter/Escape and touch overflow controls, scroll top to bottom, and verify no clipping, horizontal overflow or obstructed menu actions. Edit, save and reload one representative Builder Thing through the opened editor.
 
+## Thing browser pins (2026-11-13)
+
+- [ ] Pin and unpin Things from both right-click and touch overflow menus. Verify private personal placement leaves the underlying Thing, its ACL and other users unchanged; include apps, folders, data, files and paired device cards.
+- [ ] Pin the same Thing in Things and Builder and under distinct parent paths. Reorder each independently and reload. Switching grid/list/columns, kind, search, group and sort must not create a new pin scope or reset saved order.
+- [ ] With an empty browser cache, load a path whose pins were saved independently through the API. The first mount must read and render them without a UI write, including React effect restart/cancellation; a cancelled read must not suppress its replacement.
+- [ ] Enter **Reorder pins** from an item and the background menu. Drag with mouse and touch, including moving the first pin to the end; use arrow keys/Home/End and Move earlier/later controls. Finish with **Done** and verify ordinary opening, selection and folder moves still work.
+- [ ] Verify each visible column reads and edits its own parent path. Filtered reorders preserve a hidden middle pin's slot; an older pinned item outside the first content page still appears after reload. Navigate to an otherwise empty parent with a pin already cached from another parent, then reload: the pin must appear both times. Pins remain ahead of ordinary sorted content without duplicates.
+- [ ] Select all and Shift-select across pinned and ordinary entries, including a filter where every visible entry is pinned. Compact columns retain readable labels and usable reorder controls.
+- [ ] Pin an owned archived protected item. Its safe metadata card survives pagination and reload without revealing source bodies, participants or media. Active protected items and another owner's archive are refused; restoring the item removes an ineligible protected pin from reads.
+- [ ] In two sessions, make conflicting pin changes. Verify revision fencing, refresh/retry, no lost pins and no duplicate records. Switch account/origin/data plane during delayed reads and saves; no prior identity's pin state may appear or be written.
+- [ ] Refuse anonymous or wrong-account pin reads/writes and private/deleted targets. Verify paginated reads and capability negotiation, including missing/breaking feature versions, without changing the target Thing's access.
+- [ ] At desktop and narrow mobile widths, open edge menus and reorder controls, scroll top to bottom, and verify no clipping, horizontal overflow, accidental navigation or scrolling blocked outside the drag handle. Preserve usable content during refresh and show one inline failure/retry state.
+
 ## Builder app browser (2026-10-28)
 
 - [ ] At `/builder`, verify All apps is the default and app folders can be created and edited with name, description, upload-first icon and structured metadata. Reload and compare with exact Thing reads.
@@ -96,6 +235,23 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 - [ ] From a Component in each Builder type/app view, open its item menu and Edit definition. Edit and save a field, reload, and confirm exact Thing readback. Verify another owner's Component has no edit command. Open app metadata in two tabs; save in one, then confirm the stale tab is refused rather than overwriting it.
 
 ## iOS incoming share sheet
+
+- [ ] Share a mixed batch containing a provider that advertises a Live Photo but
+      refuses its typed representation. Verify supported fallbacks, exact retained
+      bytes and an explicit still-only/missing-item warning; never silently mark
+      incomplete content as a complete Live Photo. Cancel must remove staging.
+- [ ] Import a complete Live Photo and publish through the real attachment API.
+      Compare pair IDs and roles in exact readback. Press/hold and release in feed
+      and lightbox at desktop/mobile widths; short tap opens the viewer, scrolling
+      cancels playback, keyboard works, and no delayed playback starts after release.
+      Missing, duplicate or inaccessible partners must stay independent files.
+- [ ] Check native video posters, browser video first frames, sharp images after
+      lazy scrolling, a stalled image variant, original failure/retry and changed
+      image identity. Run `share-media-previews.browser.mjs` and the Live Photo
+      browser regression. Scroll the whole page and inspect opened lightboxes.
+- [ ] Simulate a navigation that finishes with an empty document and a terminated
+      web process. The native share sheet must offer recovery and preserve its
+      durable source instead of leaving a blank white screen.
 
 - [ ] Build the complete XcodeGen `Thingtime` scheme. Verify that the installed
       phone app embeds `ThingtimeShare.appex`, its principal class and production
@@ -126,6 +282,89 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
       changing release toolchain setup. Check Homebrew/custom Cargo locations,
       fail-closed missing executables, and device plus both simulator Rust targets
       before the pre-credential native test stage.
+
+### Tier allowances for item counts (2026-12-02)
+
+Five optional `TierQuotas` allowances (`null` = Unlimited, every built-in tier
+Unlimited): `lopuFilesPerMessage`, `lopuThingsPerMessage`,
+`lopuPagesPerMessage`, `lopuRecalledFiles`, `reminderRelatedThings`. Contracts:
+`tiers`/`admin-tiers`/`admin-subscriptions` 1.2.0, `auth-me` 1.4.0,
+`lopu-chats-reply` 1.25.0, `lopu-reminders` 1.2.0.
+
+- [ ] Run `test:subscriptions` (includes `tierAllowances.test.ts`), `test:lopu`,
+      `test:lopu-ui`, `test:rate-limit` and `test:api-capabilities`. Open
+      `/scripts/tier-allowances.browser.html` on desktop and an iPhone viewport
+      and press Run (plan comparison, per-account override editor and save).
+- [ ] In Admin → Tiers, open a tier draft: the five allowances appear with
+      Limited/Unlimited controls, default Unlimited; metered tiers force
+      Unlimited. Publish a revision with `lopuFilesPerMessage: 2` on a test tier,
+      assign a disposable account, and confirm /api/v1/auth/me reports it.
+- [ ] As that account: the Lopu uploader stops at two files and says why; the
+      Things/pages pickers follow their allowances; a forged third file is
+      refused with 403 `TIER_ALLOWANCE`, nothing is written, and the draft and
+      files return to the composer (not a locked/gated bubble).
+- [ ] Set a per-account override back to Unlimited in the subscription editor;
+      it wins over the tier and the UI follows after reload.
+- [ ] `lopuRecalledFiles: 0` stops earlier-message files being re-read; a
+      reminder with more linked Things than `reminderRelatedThings` is refused
+      (route and Lopu's create_reminder tool) before any read or write.
+- [ ] Existing assignments pinned to older tier revisions (no allowance fields)
+      resolve as Unlimited; the storage-ledger validator still accepts them.
+
+### Lopu files and Things without a count limit (2026-12-01)
+
+`api.lopu-chats-reply` 1.24.0 and `api.lopu-background-tasks` 1.4.0 remove the
+ten-file/ten-Thing ceiling and raise the request body bound to 1 MiB.
+
+- [ ] Run `test:lopu` (includes `chatMediaLoading.test.ts`,
+      `chatAttachments.test.ts`, `lopuUserTurn.test.mts`), `test:lopu-ui` and
+      `test:api-capabilities`. Open `/scripts/share-lopu.browser.html?many=1`
+      on desktop and an iPhone viewport: all 25 shared files reach the turn.
+- [ ] In /lopu and the share sheet, attach 30+ files (mix photos, PDFs, text,
+      a video) and 15+ Things in one message at desktop and 390px widths. The
+      uploader and **Your Things** accept them all (no "/10"), Send stays
+      disabled until uploads finish, and reload shows every file on the message.
+- [ ] Lopu's answer only claims to have looked at files whose contents were sent:
+      up to 20 images/PDFs within 12 MiB; the rest are named as listed-only, and
+      a follow-up question about one of them works. Large phone photos (over
+      3000 px) in a 25-photo share must not produce a provider "many-image" error.
+- [ ] With Thing references past the context budget, Lopu names the remaining
+      Things and can open them with get_thing; nothing is cut mid-entry.
+- [ ] Against an origin that only advertises reply 1.23.x, a turn with ten files
+      still sends; an eleventh file reports the capability as incompatible
+      instead of a server 400.
+
+### Message Lopu like a person — share → Lopu (2026-12-01)
+
+Lopu is offered in people search and is opened as the account's fixed 1:1 Lopu
+chat (`POST /api/v1/lopu/chats { direct: true }`, `api.lopu-chats` 1.8.0).
+
+- [ ] Run `test:lopu` (includes `directChat.test.mts`), `test:messenger`,
+      `test:lopu-ui` and `test:api-capabilities`. Open
+      `/scripts/share-lopu.browser.html` and `?recover=1` in the Vite dev server
+      and press Run on desktop and an iPhone viewport: Lopu appears in the inbox
+      search and in **New message** (picking Lopu hides people; people hide
+      Lopu), Start chat opens the direct chat, the shared text and files are
+      seeded, the journaled operation id is the turn's requestId, completion
+      reports Lopu's persisted user row, and a recovered share whose row already
+      persisted completes without resending. These are synthetic-HTTP checks.
+- [ ] In Messenger, type `lo`, `Lopu`, `@lopu` and `assist`: Lopu (🦄,
+      "Thingtime assistant") is listed above people; `lopu2` and other handles
+      never match. A human account named `lopu` stays a separate person result.
+      Start chat twice and from two tabs at once: one direct chat, no duplicate.
+- [ ] With **Show Lopu chats** off, the direct Lopu chat stays in the inbox;
+      other Lopu notebooks stay hidden. Archive the direct chat from /lopu, then
+      message Lopu again: it is restored and sendable, with history kept.
+- [ ] From the installed iOS share extension, share a link, a photo and a
+      mixed batch to **Message → Lopu** on a phone and iPad. The share sheet
+      never offers the share page itself as Lopu page context; Send stays
+      disabled until uploads finish; the sheet closes once Lopu has saved the
+      message, and Lopu's reply appears in Messenger and /lopu afterwards.
+- [ ] Kill the extension between Send and Lopu's acknowledgement, then reopen
+      the share. It completes without a second message when the row persisted;
+      otherwise Send retries the same operation unchanged.
+- [ ] Unverified/out-of-credit accounts: reopening an existing direct chat is
+      not gated; creating it shows the access-gate message and sends nothing.
 
 ## Native desktop UI zoom — 2026-10-27
 
@@ -176,6 +415,7 @@ checks apply to the current head; dated passing counts below are history.
 - [x] Type immediately into a newly mounted editor after changing Character. Post must become enabled without another keystroke; initial editor setup must reconcile input made before listeners attach.
 
 - [ ] Create switch-only, inherited-password and separate-password Characters through Settings. Reload and verify their generated IDs, names and modes against the owner-only API roster.
+- [ ] Create a Character with an optional chosen username (for example `thingtime-platform`); verify lowercase normalization, separate label/help and inline invalid/collision errors on desktop/mobile, then reload and compare the exact public handle with the owner-only roster. Repeat the same creation request and race it with a different handle: only one Character may exist. Existing users and reserved admin usernames must fail through canonical registration. Leaving the field blank must retain generated IDs.
 - [ ] Inherited login follows the owner's current password and email second factor. Separate login rejects the owner's password; switch-only rejects password login.
 - [ ] Post, comment and reply as each identity. Public profiles/posts never reveal the private owner ID; direct Character sessions cannot list siblings, select the owner or become admins.
 - [ ] Lock one session to a Character; another session remains unchanged. The account roster continues to represent the authenticated principal. Return to the owner and verify its session still works.
@@ -275,9 +515,18 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
 - [ ] Author the dashboard page, components, schema references and write
       Actions as saved Things in Thingtime. Confirm no account-specific Thing
       definitions or credentials are committed with the reusable adapter.
+- [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
+      (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
+      At desktop and mobile widths, verify same-page URL filters preserve the
+      input and focus, Enter applies the query, permitted refreshes retain
+      content, stale responses cannot win, and cached results survive reload.
+      Changing the selected target or viewer must clear the old result and
+      local draft before the replacement can render.
 - [ ] Use an external `AGENT_OVERVIEW_AUTHORED_THINGS` JSON fixture to identify
       disposable local saved Things. Keep it outside Git and verify selected
-      origin, IDs and `api.agent-overview` 2.0.0 before the run.
+      origin, IDs and `api.agent-overview` 2.2.0 before the run. A saved source
+      using `retainOnInputChange` also requires Things 1.65.0, Things update
+      1.29.0 and Webpages resolve 1.20.0 at that origin.
 - [ ] Compare project/task/agent records and relational todo, question and
       progress Things with ordinary API readback under the same authorized
       viewer. Verify ACL, Character, app namespace and scoped-token boundaries.
@@ -287,10 +536,26 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
 - [ ] Change classifications or another cursor-bound filter and confirm the
       old cursor is rejected. Confirm raw statuses, numeric depth and absent
       titles are left for saved-page presentation; no indent, label or fallback
-      title is expected from the API.
+      title is expected from the API. Check the semantic statusGroup on task,
+      project and agent rows and Kanban columns against the configured groups;
+      the saved page chooses colour and labels.
+- [ ] Compare a task card's `lastActivityAt` against the newest actual task,
+      directly linked progress, question, todo and agent source timestamp.
+      Verify malformed/missing dates stay null and child task updates belong
+      to the child card. Show every authorized question, open first, with
+      answered Q/answer available on the same card; verify the per-question
+      answered flag and open counts agree with status and answer text.
+- [ ] Archive a task with a saved Action and confirm active board views hide it
+      and its descendants through task and agent parents without changing
+      status, audience or child records. Switch to Archived and All, follow
+      an archived ancestor link, restore the owning task and verify the board
+      returns. Exact task detail and its `selectedChildren` must stay readable.
+      Reject invalid or repeated archive filters and stale cursors.
 - [ ] Confirm complete versus partial coverage and lower-bound partial counts.
       Include detached parents and cycles; preserve rows and identify unresolved
-      parents until their scan completes.
+      parents until their scan completes. When relatedRecordsComplete or
+      archiveTreeComplete is false, do not present latest-seen activity,
+      question counts or inherited archive state as final.
 - [ ] Leave measurements unknown and verify null/unavailable display, never
       fabricated zero or inferred runtime. Record only measured values and
       compare them against source Things.
@@ -1307,6 +1572,19 @@ persisted; every check is client-side.
 
 ## Session read recovery
 
+- [ ] Leave the session error screen open after failed root reads (including a
+  generic route error). Restore `/api/root-data`: a credentialed, uncached GET
+  with the current query must return real session JSON before the browser
+  reloads the same full URL, including its fragment. No POST/action is replayed.
+  A redirect, HTML shell, health JSON, malformed JSON or HTTP error must keep
+  the screen and manual controls usable. Check focus/reconnect, hidden-tab
+  recovery, timeout, unmount cleanup and no overlapping probes.
+- [ ] Keep bootstrap failing after a healthy probe: repeated automatic reloads
+  slow from 30 seconds to five minutes across reloads, then permit eventual
+  recovery. Thirty seconds of stable successful app rendering clears the guard.
+  With session storage blocked, automatic reload stays off and Try again/Reload
+  page still work.
+
 - [ ] Keep an unsaved draft and an expanded panel open, fail both background
   `/api/root-data` reads, and return to the tab: the same page and component
   instances remain mounted. Restore connectivity: data refreshes without reload.
@@ -1451,6 +1729,16 @@ persisted; every check is client-side.
   HTTP/preferences only; assert hit testing, not just DOM presence. Chakra's
   **positioner wrapper** must use the shared popup layer; content-only z-index
   leaves a visible-in-DOM menu trapped beneath the window.
+
+- [ ] In a signed-in test account, open the Lopu model picker and run **Check
+  Models**. Confirm a responding model and a provider failure show their usual
+  status icons and a local **Checked** date/time. Reopen the picker and reload
+  in the same browser. Switch to another account or sign out and confirm the
+  first account's results disappear. Return to the original account, run a new
+  check, and verify only completed results get a new timestamp. A refused or
+  interrupted request should leave the previous result available after reload.
+  Inspect both desktop and mobile with the picker open and scrolled to the end.
+  Run `test:lopu-ui` for history and scope regression coverage.
 
 - [ ] With a musing, AI completion, or chat request without a chat ID running, open a fresh Lopu chat on the page, floating window, and Messenger. It must show Send and accept a first message; Stop must not cancel unrelated tasks. An existing chat with a running reply or workflow must still prevent duplicate sends and stop its own task. Regression: `lopuRecoveryReload.test.mts`.
 
@@ -1790,6 +2078,18 @@ is fixed, and cite the checklist you ran in the PR description.
       inspect Result, Diff, and Raw tabs at desktop and 390px mobile widths,
       select multiple rows, expand details, and verify Apply stays disabled
       until the explicit confirmation checkbox is checked.
+- [ ] Open a real batch-read result card in the connected ChatGPT/Codex host.
+      Verify the versioned resource initializes with `ui/initialize`, sends
+      `ui/notifications/initialized` only after its correlated compatible reply,
+      and renders results received before or after initialization. Review-page
+      and Apply buttons use host `tools/call` without requiring `window.openai`.
+      Initialization/tool failures show one inline error and preserve results.
+      Wrong-source/wrong-ID/late replies cannot complete requests; a timed-out
+      Apply remains locked for that receipt until history is reconciled in chat,
+      with no automatic retry or switch to the legacy bridge. A newer result
+      cannot be overwritten or locked by the older request. Verify explicit
+      confirmation escalation still works when returned as an MCP tool error.
+      `test:chatgpt` executes the shipped module for these bridge regressions.
 - [ ] Preview a create/update/delete plan with least-privilege scopes. Change
       one target after preview and verify apply returns 409 without performing
       any operation; with fresh preconditions, verify serial apply, honest
@@ -1816,7 +2116,9 @@ is fixed, and cite the checklist you ran in the PR description.
 - [ ] In the embedded shipped MCP App, inspect Result, Diff, and Raw; select a
       row, expand Full details, and scroll to the bottom. The read-only morning
       mission must not show an Apply control. Write-composing missions must keep
-      Apply disabled until the confirmation checkbox is selected, then fail
+      Apply disabled until the confirmation checkbox is selected; each demo
+      preview includes its page identity, cursor, end marker and total, so no
+      NaN range or phantom Next page appears. Then fail
       closed with the host-only message rather than mutating data.
 - [ ] Load the page with MCP discovery unavailable. The release contract and
       workflow cards remain immediately usable, the page shows the quiet
@@ -2822,30 +3124,87 @@ email whose link points at the attacker.
       (≥1280px) and mobile (375px); no horizontal scrollbar at either size and
       no borders/cards/checkerboard grids anywhere — previews sit on soft
       panels only.
-- [ ] Every variant section (wordmark, icon, both pink cuts) shows its live
-      SVG preview; the light/dark panel dots swap the preview surface.
+- [ ] Six full-width sections (wordmark, square, icon and their three pink
+      cuts) and the ten-card "Fun cuts" gallery each show their preview. Every
+      cut comes from the `logoVariants.ts` registry; the square is the
+      two-line lock-up centred on a 24×24 voxel canvas. Wordmark and square
+      both match the owner's artwork (`public/branding/thingtime-horizontal.svg`):
+      the first i is red over cyan, the second cyan over red, and the n is
+      `#ffa9dd`. The palette section lists that pink, not `#ffa3b1`.
+- [ ] The Transparent / Light / Dark switch on every cut swaps the preview,
+      "Download SVG", "PNG · 1024px", "Copy SVG code" and the size ladder to
+      that background. Light/dark files carry two voxels of padding around a
+      trimmed cut and none around a square; transparent cuts stay trimmed.
 - [ ] "Download SVG" and "PNG · 1024px" point at real committed files under
-      `/branding/generated/<slug>/…` (200s, not client blobs); the ready-made
-      grid lazy-loads (`loading="lazy"`) one `<img>` per size up to 10000px,
-      wordmark sizes keep the 27:5 trimmed aspect (e.g. 1024×190).
-- [ ] Ready-made sizes render as two lines — the SVG line
-      (`SVG · scalable · <size>`) above the PNG line — and every PNG chip is
-      labelled `PNG · <W>×<H> · <KB/MB>`; chips wrap without horizontal
-      scroll at 375px.
-- [ ] Custom export: format PNG/SVG, any width, padding all-sides and
-      per-side, background transparent/white/ink — downloads a file named
-      `thingtime-<slug>-<W>x<H>.<ext>` where W/H include padding, and fires a
-      Lopu success toast (errors also route through Lopu, never `alert`).
-- [ ] Exports and previews are whitespace-trimmed: `npm --prefix remix run
-    test:branding` passes (trim + padding + pixel-size unit tests).
-- [ ] Press kit grid renders all generated marketing images; the portrait
-      phone wallpaper previews as a centre crop and must not stretch its grid
-      row (no giant empty gap beside it).
+      `/branding/generated/<slug>/thingtime-<slug>[-light|-dark]…` (200s, not
+      client blobs); wordmark sizes keep the 27:5 trimmed aspect
+      (e.g. 1024×190) and squares stay 1:1.
+- [ ] "All sizes" is collapsed on first render and mounts its chips only when
+      opened. It shows the SVG line (`SVG · scalable · <size>`) above the PNG
+      line, every chip labelled `PNG · <W>×<H> · <KB/MB>` and linking to its
+      own file; chips above 128px reuse the 128px thumbnail (the Network tab
+      shows no 8192px/10000px image request on open) and wrap without
+      horizontal scroll at 375px.
+- [ ] Custom export (collapsed by default): format PNG/SVG, any width, padding
+      all-sides and per-side, background transparent/light/dark — downloads a
+      file named `thingtime-<slug>-<W>x<H>.<ext>` where W/H include padding,
+      and fires a Lopu success toast (errors also route through Lopu, never
+      `alert`). Square cuts add a Canvas control: Square keeps the frame,
+      Trimmed exports the tight 14:8 lock-up.
+- [ ] In the two-column gallery (≥992px) the cards in a row share one panel
+      height and each button row stays on one line at 1280px.
+- [ ] `npm --prefix remix run test:branding` passes: artwork (wordmark
+      compared voxel for voxel with the horizontal SVG), registry, transforms,
+      backgrounds, trim/padding, the scene engine, the curated imagery set,
+      and the checks that the committed manifests match the registries and
+      every promised file exists on disk.
+- [ ] Ready-to-post imagery (`#press-kit`): the gallery lists the curated
+      scenes first, then the classic press kit, and opens on a mix of
+      wordmark, square, tree and fun cuts. Logo (All / Wordmark / Square /
+      Tree / Ways to play), Format and Background chips narrow it and the
+      count line follows (`Showing 12 of N`); a combination with nothing in
+      it shows the one-line empty message, not a blank grid. "Show more" adds
+      a page below without moving pictures already on screen; changing a
+      filter starts again from the first page. Three columns at ≥1280px, two
+      at ≥768px, one on a phone; chips wrap and nothing scrolls sideways at
+      375px. File names published earlier (for example
+      `thingtime-og-card-1200x630.png`) still resolve.
+- [ ] Every curated picture has "Remix": it scrolls to the studio and the
+      studio shows that exact picture (same size, logo, background, pattern
+      and seed in the summary line). Classic press-kit pictures have Download
+      only.
+- [ ] Studio (`#studio`): Size and Logo selects, Background and Pattern chips
+      each redraw the preview at once. Shuffle changes only the seed;
+      Surprise me changes logo, background, pattern and seed but keeps the
+      size. "Fine-tune" is collapsed on first render; opened, the logo-size,
+      density and voxel-detail sliders, the plate control and the seed field
+      all redraw the preview. "Custom size…" reveals width/height fields that
+      commit on blur or Enter. On a phone the preview panel sits above the
+      controls and fully contains the canvas (no picture poking out of the
+      panel).
+- [ ] Studio downloads: "Download PNG" saves a PNG at exactly the chosen
+      width × height and "SVG" a file whose `width`/`height`/`viewBox` match;
+      both are named `thingtime-<format|custom>-<logo>-<backdrop>-<pattern>-<seed>-<W>x<H>`
+      and raise a Lopu success toast. A size the browser canvas cannot draw
+      raises one Lopu error that names the size and points at the SVG.
+- [ ] A studio picture and its committed twin are the same pixels: Remix any
+      gallery picture, download the PNG without changing anything, and
+      compare it with the gallery file.
 - [ ] Palette swatches copy their hex via clipboard with a Lopu toast.
-- [ ] After changing `logoMatrix.ts` matrices/colours, re-run
-      `npm --prefix remix run branding-assets` and commit the refreshed
-      `remix/public/branding/` + `brandingAssets.generated.json` (byte-stable
-      when nothing changed).
+- [ ] After changing `logoMatrix.ts`, `logoVariants.ts`, `brandScenes.ts` or
+      `brandImagery.ts`, re-run `npm --prefix remix run branding-assets` and
+      commit the refreshed `remix/public/branding/`,
+      `brandingAssets.generated.json`, `brandingSurfaces.generated.json` and
+      `brandingImagery.generated.json` (byte-stable when nothing changed;
+      about 20 s). If the encoder itself changes, decode old and new files and
+      compare pixels before committing. Adding, removing or reordering scene
+      recipes in `brandImagery.ts` must leave every other picture's bytes
+      untouched (each seed comes from the recipe's own name).
+- [ ] A plain local dev stack without a signing secret answers
+      `503 LOCAL_API_NOT_CONFIGURED` and never paints `/branding`. Check the
+      page against an isolated stack (disposable replica set, random
+      `JWT_SECRET`, `THINGTIME_DATA_ENV=development`), never by pointing local
+      dev at a shared database.
 
 ## Brand logo SEO — robots.txt, sitemap, Organization JSON-LD (`remix/app/api/utils/seo/`, `remix/app/api/utils/meta/brandIdentity.ts`)
 
@@ -2862,8 +3221,9 @@ email whose link points at the attacker.
       `public, max-age=300, s-maxage=3600, stale-while-revalidate=86400`.
 - [ ] `?section=static` lists only paths the shell also marks `index, follow`
       (`indexablePaths.ts`) and carries `<image:image>` entries for
-      `/branding/generated/<slug>/…-1024x….png` + `.svg` for all four variants,
-      every press-kit image, and the icon + wordmark on `/`. Each image URL
+      `/branding/generated/<slug>/…-1024x….png` + `.svg` for every cut in
+      the branding manifest (transparent files), every press-kit image, and
+      the icon + wordmark on `/`. Each image URL
       returns `200 image/*`.
 - [ ] `?section=posts&page=1` contains only `/post/<id>` permalinks that an
       anonymous `GET /api/v1/things?id=<id>` can read; create a friends-only or
@@ -2893,10 +3253,10 @@ email whose link points at the attacker.
       (200, square ≥112px), a wordmark `image`, `sameAs` links, and
       `@graph[0].publisher` pointing at it. Validate with Google's Rich Results
       Test / Schema.org validator — no warnings on the Organization node.
-- [ ] `/branding` in a browser: the four hero previews are `<img>` elements
-      whose `src` is a committed `/branding/generated/<slug>/…-1024x….png`
-      (not a `data:` URI) with descriptive `alt`; the light/dark panel toggle
-      still swaps the surface; the custom exporter still works.
+- [ ] `/branding` in a browser: every preview is an `<img>` whose `src` is a
+      committed `/branding/generated/<slug>/…-1024x….png` (not a `data:` URI)
+      with descriptive `alt`; the background switch points it at the matching
+      light/dark file; the custom exporter still works.
 - [ ] Landing page (`/`, `/welcome`) and any `<Logo icon theme="nature" />`
       spot: DevTools shows a real `<img src="/branding/generated/icon/…png">`
       exactly underneath the voxel grid with identical bounds (no visible
@@ -3894,11 +4254,15 @@ email whose link points at the attacker.
 
 ## Current-page Builder mode
 
-- [ ] On desktop and mobile, verify Settings, Connections, Subspaces and
-      focused layout surfaces default to view mode with no layout editing
-      controls. Toggle **Builder on current page** and check editing, draft
-      recovery, and save/reload. Switch routes and accounts to verify the
-      mode resets while content and permissions remain correct.
+- [ ] On desktop and mobile, verify the blocks icon is absent from the drawer,
+      Settings popup and focused layout surfaces by default. Enable **Builder
+      mode** in **Settings → Things → Builder** and confirm the icon appears.
+      Toggle **Builder on current page** and check editing, draft recovery,
+      and save/reload. Navigate and reload to verify page editing resets while
+      the global opt-in persists. Check a second tab and a different account.
+      Turn global mode off while page editing is active and verify the icons
+      and layout editing controls disappear. Re-enable it and verify the page
+      stays in view mode until explicitly toggled again.
 
 ## Subspaces (`remix/app/components/Subspaces/`, `remix/app/api/utils/subspaces/`, `/api/v1/subspaces*`)
 
@@ -3918,7 +4282,8 @@ email whose link points at the attacker.
       text block in Builder independently, save/reload and verify both placements.
 - [ ] Select nested view/embed control labels independently in Builder, edit/save/reload, and confirm the real controls still act on the correct subspace.
 - [ ] On desktop and mobile, open a subspace and verify Posts/Messages plus both
-      embed regions render without **Edit layout**. In the drawer, toggle
+      embed regions render without **Edit layout**. Enable global Builder mode,
+      then in the drawer toggle
       **Builder on current page** on and off, including while editing. Check
       that view mode shows the saved layout while unsaved changes remain
       available on reentry. Reload into view mode and verify that moderation
@@ -4109,7 +4474,7 @@ email whose link points at the attacker.
 - [ ] User flairs 🏷️: Mod page → Flairs → **User flairs** card (templates
       with emoji/label/color/mods-only, ids minted on save, ≤50; switches
       "Members pick their own flair" (default on) and "Members may type their
-      own text" (default off; ≤40 chars)); any moderator may save it. On
+      own text" (default off; no product text-length cap)); any moderator may save it. On
       `/s/<slug>` an active member sees the sidebar **Your flair** card:
       template pills (mod-only ones 🎩 only for mods; the active one shows ✓
       and clicking it again takes it off), a custom-text input when allowed,
@@ -4126,7 +4491,12 @@ email whose link points at the attacker.
       `member.ban` / `member.role` mod-log detail reads
       `userFlairCleared: true`). Renaming a template updates every wearer's
       chip — on the post page AND on a comment's own `/post/<commentId>`
-      drill-down; deleting one keeps their snapshot. Mod page → Members →
+      drill-down; deleting one keeps their snapshot.
+      A custom flair longer than 700 characters saves and reloads in both the
+      member and moderator controls. On desktop and mobile, Feed, comments and
+      sidebar chips retain their full accessible text while showing one line
+      with an ellipsis; the page's pre-wrap descendants must not override the
+      chip's nowrap rule or make it taller than one line. Mod page → Members →
       **Set flair** opens a Chakra modal (template select incl. 🎩 mod-only
       ones / Custom text… + emoji / No flair; a worn template the mods
       deleted since opens as editable custom text with a "removed" hint;
@@ -4137,7 +4507,7 @@ email whose link points at the attacker.
       someone ELSE writes a `member.userFlair` mod-log entry. API walls:
       anonymous 401, a non-member setting their own 403, someone else's
       without a mod hat 403, unknown template 400, mod-only template as a
-      member 403, custom text while it is off 403 / over 40 chars 400,
+      member 403, custom text while it is off 403,
       self-assign off → a member's pick 403 but clearing still 200, a mod
       dressing a non-member 404 / a banned user 400. The fresh comment
       `POST /api/v1/things/comment` answers with already carries
@@ -5439,6 +5809,12 @@ halves.
 
 ## Admin migrations & collection generations (`remix/app/components/Schemas/MigrationsPanel.tsx`)
 
+- [ ] For `provision-relational-acl-validator`, confirm admin Dry run shows only
+      `granted`/`absent`/`unknown` effective home Things `collMod` authority, does
+      no DDL and discloses no principal, role, resource, command or raw error.
+      An authenticated root fixture grants, a read-only fixture lacks authority,
+      and unauthenticated/malformed/denied responses stay unknown. Installed
+      validator readiness must remain ready even when authority is absent.
 - [ ] Before and after deploying any `USER_STORAGE_ACCOUNTING_VERSION` bump,
       call `/api/v1/health/nitro`: it reports `degraded` with
       `storageAccounting.state: "migration-required"` while any current user
@@ -5853,7 +6229,73 @@ halves.
       `opens.direction` in Tab A and confirm Tab B follows without a reload.
       (This is the pair that distinguishes the fix from over-blocking.)
 
+## Request cost controls (13 November 2026)
+
+- [ ] A preview must return its local `robots.txt` exclusion with GET and a
+  body-free HEAD even when its configured gateway is older or unavailable.
+  The middleware must make no gateway request for crawler policy; production
+  keeps `Allow: /`, while data-backed sitemap and API routes remain admitted.
+- [ ] Run `test:marketing`, `test:api-capabilities`, `test:devices`,
+  `test:collections` and `test:environment-gateway` from `remix`; retain the
+  tested source revision. Unit/mocked checks do not establish live protection.
+- [ ] On desktop and narrow mobile, open the drawer and Admin → Marketing with
+  real publication data. Compare published/hidden entries with an independent
+  authorized API read. Exercise cold load, cached refresh, HTTP 503 with stale
+  data, unavailable cold data, Retry and a stalled response body. Keep usable
+  links/content visible with one inline status; stale data must not appear live
+  or become an empty success. Scroll both surfaces to the bottom and check
+  wrapping, focus, clipping and the opened drawer. Verify the read's underlying
+  driver deadline and the client's body-inclusive timeout, rather than merely
+  racing a still-running operation.
+- [ ] Change account/Character during a pending publication read and write;
+  audit data clears immediately and old completions cannot restore it. An
+  acknowledged write whose readback fails keeps useful optimistic content,
+  reports degraded verification and reconciles without replaying the write.
+- [ ] Read the exact-origin capability manifest, then send its ETag using
+  `If-None-Match`: expect bodyless 304, working HEAD/OPTIONS and no CDN/browser
+  ownership cache. Repeated client checks within the freshness window share a
+  request; expiry revalidates. Change alias ownership, origin, transport and
+  feature versions independently: tags/cache must not cross those boundaries.
+  Cancel during body consumption and verify a fresh retry; missing/breaking or
+  malformed manifests still refuse dependent actions, including active-API
+  checks behind a newer frontend.
+- [ ] With an isolated paired device, disconnect real HTTP event/command waits
+  and verify the server stops polling and issues no late command claim or
+  state write. Exercise deadline expiry, repeated snapshot collisions and
+  cancellation during state/accounting work; retries terminate, ownership and
+  transaction fences hold, and an independent caller remains usable. Retain
+  existing event cursors, lease semantics and authorization refusals.
+- [ ] Before enabling Vercel deployment protection, verify server-only automation
+  bootstrap against the intended protected gateway: manifest plus signed relay
+  work, forged incoming bypass headers are stripped, secrets never reach
+  responses/client bundles, and redirects cannot forward them elsewhere.
+  Then verify unauthenticated preview blocking, authorized access, production
+  public routes, and required cron/webhook automation on the live selected
+  scope. Record actual activation separately from source support. Restore the
+  previous protection scope on refusal and verify rollback without data reset.
+
 ## Environment gateway and index lifecycle
+
+- [ ] Keep static and follower responses open during promotion; verify old
+  owner pools drain when the last admitted database stream/job finishes.
+  Expired async scopes cannot admit new work, and rollback waits for close.
+- [ ] Abort the sole budgeted HTTP waiter during shared connection and index
+  initialization, then demote. The initializer must retain independent gateway
+  admission until it settles; only then may clients/cache drain and rollback
+  admit a fresh connection. Keep ETag revalidation and platform-header origin
+  fencing covered alongside this lifetime regression.
+- [ ] Verify the installed Vercel pool adapter registers `waitUntil` through
+  the configured idle timeout; distinguish this local adapter test from actual
+  Fluid suspension and Atlas monitoring-socket observations.
+- [ ] Manifest edge cache (2026-11-26): on the live alias, a plain GET of
+  `/.well-known/thingtime-capabilities.json` returns `Cache-Control: private,
+  no-store` with no `Vercel-CDN-Cache-Control` or `CDN-Cache-Control` visible,
+  and a repeat shows `x-vercel-cache: HIT`. A conditional repeat with the
+  ETag must not invoke the function. After the next production deploy the
+  manifest names the new deployment at once (per-deployment cache key), and
+  the Observability `/__server` count stays far below the `/api/[...]` count.
+  `X-Forwarded-Host`/`X-Forwarded-Proto` overrides never change the returned
+  origin. Unit coverage: `server/handlers/thingtime-capabilities.test.ts`.
 
 - [ ] Run `npm --prefix remix run test:environment-gateway`, `test:collections`
   and `test:api-capabilities`; build Nitro and run
@@ -6303,6 +6745,9 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       clause); hidden baseline mints a linkKey (key = read only). Groups are
       protected kinds managed solely via /api/v1/groups (+ audience-sources).
       Covered by section I of `node scripts/verify-pat-tokens.mjs`.
+- [ ] Audience groups with large membership: create an empty group, add members through successive `/api/v1/groups` delta PATCH batches until the combined IDs exceed one former 64 KiB request, replay a batch, remove a batch, and verify exact member count and complete GET readback. Check that an independently signed-in account cannot edit or read the group, mixed replacement/delta is rejected, and concurrent add/remove/delete operations leave no duplicate or orphan membership. The custom audience picker must save a large selected group without truncation; reload and verify its grant and revocation on a referenced Thing.
+- [ ] Check owner storage usage through `/api/v1/auth/me` before group create, after member batches, after removals, after delete, and after a finite-quota 507 refusal. A refused add must roll back the root timestamp, membership and ledger. Create an older unstamped group through the prior built API in a disposable replica set; verify finite-quota growth fails closed, run `backfill-user-storage-accounting` through the admin API, then verify growth and exact refund. Production must complete and verify that migration before existing-group edits are accepted.
+- [ ] Interrupt one group batch after the server commits but before the client receives the response; the picker must read the original group's membership and confirm when it matches. If it differs, do not auto-replay: another tab may have made an opposing change. Show the preserved group ID and an explicit retry control inside the modal. Switch accounts or data planes during a pending batch; no later request or readback may run under the new identity. If readback is unavailable, preserve the partial group. Never delete an uncertain newly created group automatically.
 - [ ] Unified Thing sharing: `/things` Share, Builder page settings,
       component-card Save version, and component-detail Save version all offer
       Public / Friends / Family / Private / Anyone with the link / Custom from
@@ -7039,9 +7484,46 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       matches a home post: its card shows zero home view stats, view reports
       count zero, and create/comment/reaction/share activity emits no home bell
       notification or email. Resetting to home restores normal telemetry/emits.
+- [ ] Who viewed (author only, `GET /api/v1/things/views`, `api.things-views`
+      1.1.0): on your own post the 👁 count is a button ("see who viewed");
+      it opens "Who viewed this 👀" with the totals, Recent / Most views sort,
+      one row per signed-in viewer (name, @handle, last viewed, **N views**;
+      the tooltip has first/last viewed and time on screen) and one
+      "N anonymous viewers" total. Someone else's post keeps the plain
+      tooltip; GET for it answers 404, logged out 401. Reopening paints the
+      last list instantly with one inline spinner; a failed load shows one
+      inline error + Retry and keeps the rows; Show more pages via the
+      cursor. Check desktop and 375px mobile.
+- [ ] Private views (Settings → Profile → Privacy, `#view-reporting`,
+      `api.users-profile` 1.3.0): the dropdown defaults to **Off — show my
+      name**. **Report anonymously**: your views still count but the author
+      only sees the anonymous total, and your earlier views on their posts
+      move into it (unique counts unchanged). **Don't report my views**: the
+      client sends no view batches and the server stores nothing. Switching
+      back to Off never re-names views made anonymously. The choice survives
+      reload and shows in the section summary.
+- [ ] Run `node scripts/post-viewers-acceptance.mjs --origin <disposable local
+      API origin>` from `remix/` against an isolated stack (a disposable
+      `mongod --replSet` on a scratch dbpath, then `npm --prefix remix run dev`
+      with `JWT_SECRET` and `MONGODB_CONNECTION_STRING` pointing at it):
+      13 real-API checks covering defaults, counting, privacy modes, history
+      rewrite, paging and author-only access. Use `127.0.0.1` rather than
+      `localhost` in the browser pane when other Thingtime stacks share the
+      `localhost` cookie jar.
 
 ## Thingtime desktop mesh packaging (`electron/`, `MCP/`, `macos/ThingtimeNode/`)
 
+- [ ] Idle Mac node cost: leave the installed app paired and unused for 5
+      minutes. Vercel Observability for `devices/node/commands` shows short
+      claims (no 20 s long-poll) about every 30 s, and the device still reads
+      as online. Send a device command: it is claimed within about 30 s, and
+      the node returns to long-polling while commands flow.
+      `devices/node/observations` uploads at most once every 5 minutes.
+- [ ] Run the lease-heartbeat failure regression on the release runner. Dispatch
+      waits for cancellation from the failed renewal, and exactly one failed
+      renewal produces exactly one `uncertain` / `command_outcome_uncertain`
+      report even when dispatch returns success. A missed cancellation fails
+      within the watchdog timeout instead of relying on a 35 ms scheduling race.
 - [ ] Mac Lopu voice input: in the installed signed app, press the microphone,
       allow Speech Recognition and Microphone, and speak a synthetic test phrase.
       The live transcript fills the message field without Chromium's `network`
@@ -7405,6 +7887,25 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 
 ## Messenger (chats, communities, custom emojis) (`remix/app/components/Messenger/`, `/api/v1/chats*`, `api/utils/messenger/`)
 
+- [ ] With a distinct Character sender and an independently signed-in recipient,
+      send an ordinary DM and an unknown-sender request. Verify actor-attributed
+      bell/history entries, request acceptance without replay, and conversation
+      links on desktop/mobile. Keep message text and attachment metadata out of
+      notifications and native/email payloads. Retry the exact send request ID;
+      history and native delivery must not duplicate. Muting retains history
+      only; disabling push retains history but hides bell/delivery. Revoke chat
+      or subspace membership before fanout and verify no new disclosure. Test
+      groups beyond one recipient batch without missing members or unbounded
+      concurrent delivery. Physical device display remains a separate check.
+
+Run `node remix/scripts/verify-message-notifications.mjs` from the repository
+root after the canonical Remix build, with `mongod` on PATH. It owns a unique
+loopback replica and synthetic accounts and exercises the compiled Vercel
+handler through HTTP. Add `--ui` with Playwright available (or
+`PLAYWRIGHT_MODULE` pointing to its module) for desktop/390px receiver checks;
+`CHROMIUM_EXECUTABLE` may select an installed Chrome for Testing binary.
+The harness removes its browser, server and disposable database on exit.
+
 Automated first: `node scripts/verify-messenger.mjs` from `remix/` against the
 running dev stack (86 live-API checks: permissions, requests, receipts,
 reactions, custom emojis, generic-things escape hatches). Then in a browser:
@@ -7644,6 +8145,12 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       menu do not navigate or expand. The Move dialog remains a folder picker
       without browse controls. Column folder clicks retain the parent column
       and show children in the next column.
+- [ ] With nested folders and a long name in the browsing sidebar and Move
+      picker, check that the caret sits beside the icon/name and rows are compact
+      without clipping. On desktop, hover and keyboard-focus the name to read
+      its full label; on mobile, press and hold the name. A hold must not open
+      the folder, while a tap, caret click, selection, menu and drag/drop keep
+      their usual behavior. Check the bottom of the tree at narrow and wide sizes.
 
 - Real-app isolated acceptance: after `npm run worktree-setup`, build the
   local server with `NITRO_PRESET=node-server pnpm --dir remix run build:server`,
@@ -7835,6 +8342,12 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       silently changed. Selecting folders reveals the "Also apply to
       everything inside" checkbox (off by default) — applying with it on
       updates deep descendants' acls and toasts the applied/skipped counts.
+- [ ] Relational ACL candidate lists: an owned Thing with a signed-negative
+      logical `-tt:all` marker remains discoverable to its authorized owner
+      through a private-visibility PAT and eligible circle query. Anonymous
+      and public-visibility PAT reads remain denied; the negative marker must
+      never become a positive public grant. Verify exact reads and lists after
+      a grant revision changes, including the legacy-reader fence.
 - [ ] Right-click context menus (the design-system Thing Context Menu):
       right-clicking a thing selects it (Finder semantics) and opens
       Open/Copy link · Rename/Move/Share · Copy/Cut/Paste-into-folder ·
@@ -9116,6 +9629,24 @@ Design note: `PRs/592-claude-lopu-ai-chatbot-358029--lopu-ai-assistant.md`. Auto
   persists. With `THINGTIME_USER_VAULT_KEY` unset locally the vault shows
   "Encryption not configured", the list is empty and `verify-lopu.mjs` §K
   asserts that path (the BYO turn is skipped).
+- Check Models (model picker header, `POST /api/v1/ai/models/check`): signed
+  in, open the composer's model chip and press **Check Models**. Every
+  selectable row (catalog models and your providers; disabled "needs key"
+  rows are skipped) gets one spinner, then a green tick when the model
+  answered "Live? Y/N" or a red cross with a one-line reason (401 key
+  rejected, 404 model not found, 429, timeout) under its label; the button
+  reads "Checking n/total" and the header ends with "n live · m errors".
+  Close the popover mid-run and reopen it: the run continued and its results
+  are still drawn. Switch account: the previous account's ticks disappear
+  before the new account renders. No message appears in any conversation;
+  Credits & usage lists one "Model check · <model>" row per successful
+  Thingtime-key check. An unverified / out-of-credit account shows the gate's
+  reason as each row's cross; three chats streaming at once make checks wait
+  (429 LOPU_TURN_IN_FLIGHT, Retry-After 5) instead of failing. A
+  desktop-device ChatGPT plan row shows a grey "not checked" mark. Check the
+  header and long error lines at 320px popover width on desktop and a 375px
+  phone, keyboard-focus the button, and verify reduced motion slows the
+  spinner. Signed out, the button is absent.
 - Navbar 🦄 (`LopuNavButton`): the 28px ring beside ⌘K on desktop and
   mobile toggles the floating window (also with the launcher bubble turned
   off in settings); it pulses while a turn streams and renders nothing on
@@ -9777,7 +10308,12 @@ storage only; do not describe it as a production upload or provider acceptance.
 
 - [ ] With `navigator.onLine === false` but the isolated same-origin API reachable, open and reload a subspace: both embed regions load without synthetic refresh events. Foreground return revalidates once; offline background polls remain paused, and reconnect resumes ordinary polling. Keep the enforced browser/backend network boundary unchanged.
 - [ ] Open an existing Lopu conversation in two clients. Create another conversation and append a message in the other client: the first client's list and selected timeline update without reload or changing the selected conversation. Repeat in the floating Lopu window and Messenger.
-- [ ] Leave the tab hidden, update from the other client, then return. Verify an immediate refresh on visibility/focus, reconnect and browser history restoration; hidden tabs poll at most once per minute per resource. Cached content remains during failures.
+- [ ] Leave the tab hidden, update from the other client, then return. Verify an immediate refresh on visibility/focus, reconnect and browser history restoration; hidden tabs make no polling requests at all. Cached content remains during failures.
+- [ ] Leave a visible tab untouched for over two minutes with the Network panel open: notifications, timeline, Messenger, Lopu and device polling stop completely. The first click, key press, scroll or touch refreshes at once and polling resumes. Password verification codes, running clocks and transfer speeds keep updating while you read without touching anything. Settings → Background activities shows paused network polls as "Paused until you use Thingtime again".
+- [ ] With no Lopu task running, Lopu checks for background tasks at most once a minute; start a reply and confirm task progress updates every few seconds until it finishes.
+- [ ] Load a long page and watch the Network panel: no `/api/v1/health/*` request is made until you scroll the footer into view, then each status row checks once. On a short page where the footer is already visible, the rows check straight away.
+- [ ] iOS: with the app open and untouched, no notification refresh happens every 30 seconds. Background the app, send yourself a notification, then return: the app refreshes on return, and a push received while open refreshes at once.
+- [ ] Load several pages in a browser and confirm the response has no `X-TT-Shell: social-meta` header (static shell, no function call). Request the same pages with a crawler or unfurler user-agent (for example `curl -A Twitterbot`) and confirm `X-TT-Shell: social-meta` with page-specific Open Graph tags. `/social-card`, `/robots.txt`, `/sitemap.xml` and `/.well-known/*` still reach the server for every client.
 - [ ] Keep a draft, scroll into history, open conversation/chat settings drawers, and let several polls run at desktop and phone widths. No draft loss, loading flash, pagination rewind, overlap or clipping. Rename/delete while an earlier read is delayed; an old result cannot undo the edit. Switch accounts away and back during a delayed read; old private data cannot reappear.
 - [ ] Run the hooks, Lopu UI, Lopu store, Messenger and root-data suites. Use the live browser as well: native browser timers require correctly bound callbacks, which Node timers alone do not prove.
 
@@ -13701,6 +14237,16 @@ separate from deterministic discovery/lease tests.
 
 ### Claude public catalogue and workflow save regression — 2026-10-18
 
+- Open **Choose AI waterfall** from two sections with different current orders.
+  Each dialog must select the saved waterfall matching its own ordered endpoints,
+  models, effort and speed, including when the saved library arrives after open.
+  Preserve an explicit saved-template selection and edits made before refresh;
+  unmatched and inherited configurations must not select an unrelated template.
+  Cancel/reopen must use the latest section value. Saving a matched template
+  updates its existing ID and revision instead of creating a duplicate.
+- Claude Opus 5.5 must offer low, medium, high, xhigh and max effort; default
+  effort leaves Anthropic's medium default intact. Future unverified models
+  must remain default-only until their capabilities are verified.
 - With no Anthropic API key and no inference credentials, run admin sync or the
   authenticated cron. Compare new Claude IDs and lifecycle states with Anthropic's
   public model status table. Verify public provenance, unknown account access,
@@ -13770,6 +14316,7 @@ separate from deterministic discovery/lease tests.
 - Commander daemon trust-boundary integration: complete every HTTP/security assertion and cleanup within the 30-second suite allowance under concurrent native builds; do not treat the default five-second unit-test timeout as a server latency contract.
 - Commander Settings titlebar: repeat maximize/restore on the real screen, including native and web double-click deliveries; verify the previous frame is restored and process headers remain aligned with values after resizing.
 - Incident account cleanup: use real signup and logout notification constructors; accept only system history tied to the exact revoked fixture session. Reject unrelated content, actors and timestamps before writes.
+- Commander account restart recovery: retain all saved account metadata across rebuilds and restarts; restore the exact issuing origin/client (including legacy IDs), switch between environments and back, and retry a temporarily locked Keychain on focus without removing the account. Cloud sync must use the saved issuer and refuse redirects; a changed next-login profile must never receive another account's token. Confirm the production desktop callback registration separately before claiming live sign-in acceptance.
 
 
 ## Editable private settings documents
@@ -13880,6 +14427,17 @@ separate from deterministic discovery/lease tests.
 - [ ] Verify idle application sockets retire after the configured idle timeout
       and subsequent requests reconnect successfully. Record production recovery as
       pending until the affected production path is independently verified.
+- [ ] Billing guard (2026-11-27): the home pool's `maxIdleTimeMS` stays at
+      `HOME_POOL_MAX_IDLE_MS` (5 s). `attachDatabasePool` keeps the Fluid
+      instance billed at full 2 GB for idle timeout + 100 ms after every
+      checkout, so a longer value turns sparse traffic into an always-on
+      instance. After a change, compare a day's Fluid Provisioned Memory
+      GB-hr in the FOCUS billing export, not only request latency.
+- [ ] Hot-path cost (2026-11-27): `GET /api/v1/health/nitro` answers a second
+      call within 15 minutes from cache when storage is `ready` (no second full
+      `things` scan); a `recovering` or `migration-required` result is re-read
+      after 30 s. A signed-in `GET /api/v1/auth/me` opens no MongoDB transaction
+      once the hidden Debug folder exists (`deviceDiagnosticsEnsure.test.ts`).
 ### Transfer speed windows (2026-10-19)
 
 - Check each decimal bit unit and logical file/folder/inode unit independently
@@ -14851,6 +15409,25 @@ separate from deterministic discovery/lease tests.
   controller reads require the exact repository/ref and a fresh timestamp,
   return only the policy and no revision/audit data. Wrong signatures, stale
   requests and DB failure must refuse cleanup. Check both manifest generators.
+- Run `node remix/scripts/workflow-caller-contract.mjs` after changing preview
+  dispatch inputs. Confirm selected retirement IDs default to empty, dry-run
+  remains boolean/false, and the listener only forwards to `github-actions`.
+  After controller rollout, dry-run a reviewed exact-ID batch with PR 0 and
+  inspect the private policy/decision artifact before any deletion. Ordinary
+  scheduled/PR events must preserve existing behavior. Confirm the obsolete
+  standalone product promotion workflow stays absent while the protected Lopu
+  manager retains its promotion component.
+- Retained-preview maintenance: run the caller contract and protected controller
+  maintenance tests. Require all three optional inputs empty for ordinary events;
+  reject partial inputs, unmerged artifact provenance, changed manifest/patch,
+  stale PR head/ref, replaced incumbent and a mismatched reconstructed tree.
+  Reconstruct the frozen patch with an isolated Git index and compare its tree
+  independently. Before alias mutation, verify the immutable candidate's shell,
+  origin-scoped manifest, root data and signed relay. Verify maintenance metadata
+  distinguishes the authorization head from retained source/tree, scheduled
+  reconcile preserves the accepted incumbent, and a healthy ordinary replacement
+  still passes atomic promotion. Finally exercise protected browser bootstrap
+  at desktop/mobile widths; passing transport alone is insufficient.
 - Protected controller tests cover no-open-PR grace, opt-in superseded cleanup,
   active current-head protection, opt-in inactive open-PR expiry, failed policy
   reads and stable/production/gateway/alias protection. Real Vercel deletion is
@@ -16317,6 +16894,18 @@ never print the file-download JSON, encryption metadata or signed URL.
   fixture. Simulator/build evidence does not establish physical background work.
 
 
+### Relational collection scale acceptance — 2026-11-12
+
+Save more than 100 selected app Things,
+20 database endpoints, 10 deployment links and 50 path rules through the real
+API with isolated identities. Check secret redaction, duplicate refusal,
+authoritative empty migration, unavailable vault key, revocation and rollback.
+Create subspace definitions above the old limits, edit individual fields,
+reload all four families and verify byte accounting/ownership/deletion. Pin
+more than five posts and exhaust feed cursors without duplicates or omissions.
+Inspect consent paging and subspace moderator forms at desktop/mobile widths,
+including loading/retry, selection preservation and bottom-of-page controls.
+
 ### Compact devices and explicit scan library saves — 2026-11-12
 
 - At desktop/mobile widths, confirm Things breadcrumbs have no LiDAR panel,
@@ -16346,3 +16935,223 @@ never print the file-download JSON, encryption metadata or signed URL.
   and `node scripts/lidar-scan.browser.mjs`. These use isolated Chromium with
   synthetic HTTP/native data; keep their evidence separate from deployed data
   and physical LiDAR acceptance.
+
+## File media and in-app PDF regression — 2026-11-13
+
+- After `pnpm --dir remix run build:client`, run `pnpm --dir remix run test:file-media:production-build`: the actual Vite chunks must retain the called PDF worker initializer and render a synthetic PDF using the real self-hosted module worker under production CSP. Source/esbuild-only fixtures cannot establish bundler initialization.
+
+- Run `pnpm --dir remix run test:file-media` and the shared-media unit tests.
+- In Names and Previews grid modes, open a synced PNG/JPEG and video: thumbnails
+  must use the bound original bytes; detail and quick look must show media, with
+  no duplicate raw data preview. Explicit custom render Components still win.
+- Open a canonical PDF and an older octet-stream attachment detected as PDF.
+  At desktop and iPhone widths, navigate next/previous, enter a page number,
+  zoom, Fit width, open page text, Download and scroll to the bottom. Controls
+  remain reachable with visible keyboard focus and no page-level overflow.
+- Refused/missing bytes, stale versions and malformed PDFs show one inline
+  error with Retry/Download. Account, Character, origin and file-version changes
+  must destroy old render/read tasks; no prior private canvas may survive.
+- Verify the actual deployed user file against its canonical attachment page.
+  Synthetic browser fixtures prove component/PDF behavior, not live ACL/storage
+  access. Verify self-hosted worker/CMap/font/WASM assets in the build output.
+
+- Select a PDF toolbar button and page field independently in the Builder,
+  edit the label/style, save/reload and verify page navigation still works.
+  The isolated fixture exercises the actual element renderer and selection
+  callbacks with browser-local saved blocks, distinct from real API persistence.
+- A PDF larger than the initial 256 KiB chunk must request later pinned ranges;
+  verify Character headers/query selectors, exact ETags and refusal/retry.
+
+### Decoded previews for untyped and encoded files — 2026-12-02
+
+The server stores every non-media upload (text, iOS "Document" archives, JSON,
+gzip …) as opaque `application/octet-stream`; previews decode client-side.
+
+- Run `node --import tsx --test app/components/Attachments/encodedFileCore.test.ts`
+  and `node scripts/encoded-file.browser.mjs` (actual React + Chromium,
+  synthetic exact-range transport, desktop and mobile).
+- Upload a shared iOS rich-text "Document" (NSKeyedArchiver binary plist). The
+  `/thing/<attachment>` page, `/media/<attachment>`, the `/things?preview=` quick
+  look and a Files Thing must show its text under Readable, the archive under
+  Structure (expand nested objects; "Decode bytes" on embedded data) and the
+  original bytes under Hex. Posts, comments and chats start collapsed with a
+  Preview control and a separate Download control.
+- Cover plain text (UTF-8, UTF-16 with/without BOM, Windows-1252), JSON (pretty
+  Readable + Source), RTF, XML plist, Base64-wrapped plist, gzip/zlib layers,
+  unknown binary (hex only) and an empty file. Large text and hex views read
+  further only through Show more; a whole-file format past the 8 MiB
+  work-on-open budget offers "Decode whole file" instead of reading silently.
+- A small file costs one fingerprint plus one exact range read for every view;
+  refused bytes or a changed version show one inline error with Retry.
+- Settings → Appearance → File previews: turning previews off restores plain
+  download rows; expand-in-posts, wrap and start view persist per browser.
+- Decoded content is text only: no markup, links or scripts from a file may
+  render or execute. Check long unbroken lines with wrap on/off at 390 px: the
+  preview scrolls inside its own box with no page-level overflow.
+
+### Commander Rust stdin pipe recovery — 2026-11-13
+
+- Run Commander daemon search and filesystem-indexer regressions. Close a real worker's stdin while it remains
+  alive: EPIPE must reject every pending request, remain handled after retirement, and allow a replacement worker.
+  Buffered old stdout/exit/error events must not settle or fail replacement requests; Rust search failures must
+  preserve deterministic local search. Verify the installed signed daemon stays healthy and serves real searches
+  after recovery, with bounded worker restarts and preserved settings. See `Commander/docs/TESTING.md`.
+
+
+## Protected Branch health diagnostics — 13 November 2026
+
+- [ ] On public production, select Branch in the Status footer; confirm its actual branch target is retained and normally reachable while protection is off.
+- [ ] With a controlled exact-platform branch 401/403, verify Frontend, Nitro, MongoDB and Vercel show authentication required without cookies or an automation credential crossing the proxy; unrelated targets remain unavailable.
+- [ ] Reject redirect responses, never follow a login redirect, and stop stalled response bodies plus legacy fallback within one 3.5-second deadline. Run `test:api-capabilities`.
+- [ ] Inspect status labels and refresh controls at desktop/mobile widths, scroll top to bottom, and confirm no clipping or overflow.
+
+
+## Built gateway harness compatibility — 13 November 2026
+
+- [ ] Build both client and server before `test:environment-gateway:acceptance`. Confirm instrumentation resolves the MongoClient exported by the actual Nitro driver bundle (factory, default or namespace), with a callable connect method; never substitute a separate driver copy for command evidence.
+- [ ] The manifest check must accept compatible `api.environment-gateway` updates from1.2.1 while rejecting older or breaking-major versions. Preserve actual API registration/cookie/write/promotion/rollback checks and the zero follower Mongo dial assertion.
+
+- [ ] ACL validator provisioning: on an isolated replica with an API-created
+      administrator, run `agent-reporting-acceptance.mjs --acl-provisioning`.
+      Anonymous/non-admin calls fail, repeated Dry run leaves missing protection
+      pending, Run provisions and repeated Run is idempotent. A custom data plane
+      fails before lease/provisioning. Grant/read/revoke works through the real
+      API afterward. Run authenticated DDL lifecycle acceptance separately to
+      verify independent validators survive and denied metadata/DDL access returns
+      only closed stage/category diagnostics, with no false readiness or secrets.
+
+- [ ] ACL provisioning diagnostics: authenticated DDL refusal retains numeric
+      MongoDB code 13 and only server/Unauthorized labels. Unknown server codes
+      stay unclassified; arbitrary names, string/negative/non-integer/out-of-range
+      codes, messages, nested causes and command bodies must never reach public
+      migration failures or saved diagnostics. Preserve actual origin/account and
+      inspect readiness before retrying any uncertain provisioning attempt.
+
+
+### Protected frontend SSO diagnostics (2026-11-14)
+
+- [ ] With status-origin overrides absent, check current custom preview aliases and remote selected targets: a bound Vercel SSO 302 must show authentication required while remaining not ready; do not forward cookies or bypass credentials.
+- [ ] Compare with a public frontend shell (ready), an outage (unavailable), and actual Nitro storage readiness (preserve its independent degraded state).
+- [ ] Refuse foreign/duplicate/unbound SSO locations and all other redirects without following or consuming them. Preserve the 3.5-second header/body/fallback deadline.
+
+
+### Private platform scheduled reporting
+
+- Create a root account and a named Character through the normal account APIs;
+  retry the same Character request and confirm one identity. Conflicting handles
+  or a changed handle on the same request must refuse without another account.
+- As an administrator, link the platform root, select its active Character and
+  an owned private audience group in Admin settings, then save and reload.
+  Check separately selectable nested labels, controls and fields in Builder,
+  desktop/mobile layout, scrolling and focus, conflicts, errors and retry.
+- Keep a dirty same-account draft during refresh; switch account or origin while
+  a request is pending and confirm protected content and stale writes are cleared.
+- Observe a real automatic scheduled invocation. Read started and terminal posts
+  by exact ID as the Character and an audience member (including implicit group
+  owner); refuse anonymous and unrelated viewers. Verify the renderer after reload.
+- Verify the saved delivery receipt and scheduler timestamp independently. Manual
+  administrator requests must not masquerade as automatic executions; do not
+  infer a queued worker or email delivery completion from HTTP success.
+- Retry an identical event without a duplicate post. Disable reporting or revoke
+  Character/account/group authority and verify subsequent publication stops.
+- Run the built-server disposable fixture `node remix/scripts/platform-reporting-acceptance.mjs`
+  and the editable UI fixture `node remix/scripts/test-platform-reporting-ui.mjs`.
+
+### Platform reporting administration
+
+- [ ] In Settings → Admin, configure scheduled invocation reporting with the owner and Character usernames and a private audience group. Verify exact profile resolution, required expected-actor checks, saved revision and independent reload. Disabled/unconfigured status must remain explicit.
+- [ ] At desktop/mobile widths, edit owner/Character fields, reload without losing a dirty draft, simulate a concurrent saved change and use the explicit saved-configuration reset. Select labels, inputs and group options separately in Builder. Scroll top to bottom with no overflow.
+- [ ] Create a private audience group, including an uncertain response after a committed create. Reload exact-name groups and select the existing group; retry must not create a duplicate. Change account/origin during profile resolution or saving and verify protected draft state clears and old operations cannot commit.
+- [ ] Run `node remix/scripts/test-platform-reporting-ui.mjs <evidence-dir>` with the project's supported isolated Playwright runtime. This fixture uses synthetic transport and does not establish real-account or deployed acceptance.
+
+## macOS incoming Share extension
+
+- Run `pnpm --dir electron run test:share-native` and the Electron suite. Verify
+  text/URL/file imports, zero-byte files, Unicode names, path/symlink rejection,
+  account/endpoint changes, competing leases and immutable submission retries.
+- Verify the final installed signed app and its nested Share extension; confirm
+  Thingtime appears in System Settings → Login Items & Extensions → Sharing.
+- Run `node --test electron/test/share-signing.test.cjs`. The unprovisioned
+  team-prefixed App Group build must omit restricted application/team identity
+  entitlements; also launch through the real OS service, since signature
+  verification alone does not detect taskgated provisioning refusals.
+- Share known text, a URL, an image and multiple files through the real macOS
+  sharing service. Compare composer contents and file bytes to the originals.
+  Repeat with Thingtime running and closed; repeated delivery of the same UUID
+  must focus the existing dialog and must not duplicate a submission.
+- Verify actual `NSItemProvider(contentsOf:)` text and image selections remain
+  files with their original names and exact bytes, rather than inline text or
+  converted previews. Prepare and upload a shared Post attachment on the home
+  data plane through the native transport; a custom data plane must retain its
+  existing upload destination and must never silently switch to home storage.
+- Keep unsaved work in the main window while sharing. Open all three destination
+  views, scroll to the bottom, resize narrow/wide, and verify focus, clipping and
+  attachment previews. Closing preserves content; File → Resume shared content
+  and Saved shares reopen it after relaunch. Switch account/API endpoint while
+  open and verify protected content closes before another identity can read it.
+- Confirm the normal macOS close button dismisses the share window, the main
+  window stays usable, and File → Resume shared content restores it. Share
+  multiline plain text with literal markup; Post must preserve line breaks and
+  display markup as text rather than interpreting it as HTML or Markdown.
+- For publishing/saving acceptance, use a disposable test account and isolated
+  backend; read the exact result back through the real API. Failed/uncertain
+  submission retries retain the original operation identity and payload.
+
+### Administrator job schedules
+
+In Admin → Scheduled jobs, edit a job’s enabled state and UTC hour, save, reload,
+and confirm the stored value. Repeat in a narrow viewport and check an edit from
+a stale administrator tab is refused. With synthetic credentials and data, send
+two overlapping authenticated scheduled requests after the selected hour. Expect
+one execution and one HTTP 204. Check disabled, before-hour and already-claimed
+jobs return 204. The weekly digest must remain restricted to Sunday. Verify
+unsigned requests never claim a job. A failure after admission keeps the UTC-day
+claim to protect irreversible work; inspect run logs before manual recovery.
+
+### Parallel Vercel deployment profiles
+
+- Open Admin → Deployment profiles on Home as an administrator. Add a disabled
+  parallel profile using the intended Vercel team ID, project ID and exact test
+  alias. Save, reload, edit its name, then enable and disable publication.
+  Compare each readback with the protected controller's signed policy read.
+- Edit the same profile in two sessions. A stale save must preserve the newer
+  revision. Reject duplicate project identities, invalid test aliases,
+  impersonated admin headers and signed reads for a different repository or
+  purpose. Disabled profiles remain visible after reload.
+- Check narrow and wide layouts, editing individual label, field, list and
+  button blocks. Switch accounts during a save and check that scoped data
+  clears. A disabled test publisher must leave existing domains in place.
+
+- [ ] With the parallel project configured, verify the pilot URL, workload
+  identity and preview database using the checks in
+  [the gateway runbook](docs/environment-api-gateway.md). Check a wrong project,
+  disabled profile, custom database selection and cross-site write remain
+  refused. Confirm zero user-configured Vercel env vars and zero pilot crons.
+
+## Synced drawer layouts — 2 December 2026
+
+Bug class: drawer order, custom items and drawer settings lived only in one
+device's local tree, so two devices on one account showed different menus.
+Use two separate browser profiles (or a browser and the iOS app) signed into
+the same disposable account; separate tabs in one profile share local storage
+and do not prove cross-device sync.
+
+- [ ] First signed-in load creates one private `settings-config` Thing
+      (surface `drawer`, acl `tt:user`); the second device follows the same
+      layout ID. A second device that had its own customised drawer keeps it as
+      "<Device> layout (saved …)" and shows the one-time notice exactly once.
+- [ ] Reorder the drawer, add a custom item and change Opens from on device A;
+      the layout Thing updates within ~1 s. With device B's page already open,
+      confirm B makes no layout requests until its drawer opens (or, with the
+      drawer pinned, until the pointer enters it after leaving the window);
+      then B shows A's changes. Repeat in the other direction.
+- [ ] Edit different settings on both devices before either syncs; both
+      edits survive (409 → re-read → per-setting merge).
+- [ ] Settings → Appearance → Drawer layouts (collapsed by default): Save as
+      new layout switches this device only; edits then leave other layouts
+      untouched; Use on this device, Rename and Delete (confirm step; the
+      layout in use cannot be deleted) work at desktop and 390px widths. After
+      deleting the account default, a fresh device joins the most recently
+      changed layout instead of creating a new default.
+- [ ] Admin → Automation `web.pageData` off: returning to a window makes no
+      layout request; on: it re-reads once on return.

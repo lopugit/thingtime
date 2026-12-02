@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { awaitMongoSharedWork, budgetMongoArguments, mongoRequestOptions, mongoTransactionBudget, startMongoSharedWork } from './requestBudget';
 import { randomUUID } from 'node:crypto';
-import { requireGatewayDatabaseAccess, registerGatewayDrain } from '../deployment/environmentGateway';
+import { requireGatewayDatabaseAccess, registerGatewayDrain, withGatewayWork } from '../deployment/environmentGateway';
 import { INDEX_LIFECYCLE_ID, indexExecutionPolicy, type IndexExecutionOptions, budgetIndexCommands, indexPlanFingerprint, recordIndexPlan, runDurableIndexPlan, invalidateDurableIndexPlan } from './indexLifecycle';
 import { getMongoUri } from './config';
 import { mongoConnectionTracker } from './connectionTracker';
@@ -11,6 +12,11 @@ import { EPHEMERAL_CONTROL_THINGTIMES } from '../../../schemas/registry';
 import { CI_DASHBOARD_UPDATED_INDEX } from '../ciControl/dashboardQueryCore';
 import { thingUniqueKey } from './uniqueKeys';
 import { THINGS_KIND_CREATED_INDEX } from './thingIndexContracts';
+import { AclWriteFenceError, aclWriteFenceError, installThingAclWriteFence, isThingAclWriteFenceReady } from './aclWriteFence';
+import { classifyThingCollModAuthority, type CollModAuthority } from './aclWriteFenceAuthority';
+import { StorageMutationError } from '../storage/storageCore';
+import { monotonicThingMutationParameters, withMonotonicThingTimestamps } from './thingMutationTimestamp';
+import { mongoRuntimeState } from './runtimeState';
 
 export { COLLECTIONS, physicalCollectionName, versionedCollectionName, collectionVersion } from './collectionNames';
 
@@ -20,16 +26,17 @@ export { COLLECTIONS, physicalCollectionName, versionedCollectionName, collectio
 // pinned; custom endpoint clients (the request-scoped override — see
 // endpoint.ts) are kept LRU-bounded so an API client cycling many URLs can't
 // accumulate unbounded open connections.
-const clientCache = new Map<string, Promise<any>>();
 const MAX_CUSTOM_CLIENTS = 6;
+/** Idle socket lifetime for the home pool; also how long Fluid stays billed after a DB call. */
+export const HOME_POOL_MAX_IDLE_MS = 5_000;
 
 const getClientCachedFor = async (uri: string, isHome: boolean) => {
   await requireGatewayDatabaseAccess();
-  const cached = clientCache.get(uri);
+  const cached = mongoRuntimeState().clientCache.get(uri);
   if (cached) {
     // LRU touch — Map iteration order is insertion order
-    clientCache.delete(uri);
-    clientCache.set(uri, cached);
+    mongoRuntimeState().clientCache.delete(uri);
+    mongoRuntimeState().clientCache.set(uri, cached);
     const client = await cached;
     mongoConnectionTracker.recordAccess(client);
     return client;
@@ -53,7 +60,13 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
             minPoolSize: 0,
             // Driver 6.21 retires idle sockets even with minPoolSize zero.
             // Warm serverless workers must not retain their peak pool forever.
-            maxIdleTimeMS: 60_000,
+            // Keep this short: attachDatabasePool (mongodb.ts) holds the Fluid
+            // instance open via waitUntil for this long + 100 ms after EVERY
+            // connection checkout, and Vercel bills the full 2 GB for it. At
+            // 60 s, a database call more often than once a minute kept a
+            // 2 GB instance billed around the clock. Vercel's pooling guide
+            // suggests ~5 s; a warm reconnect in syd1 costs ~0.1–0.3 s.
+            maxIdleTimeMS: HOME_POOL_MAX_IDLE_MS,
             serverSelectionTimeoutMS: 5000,
             connectTimeoutMS: 5000,
             socketTimeoutMS: 30000,
@@ -67,10 +80,10 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
     return client;
   })().catch((err) => {
     // don't cache a failed connection — let the next call retry
-    clientCache.delete(uri);
+    mongoRuntimeState().clientCache.delete(uri);
     throw err;
   });
-  clientCache.set(uri, entry);
+  mongoRuntimeState().clientCache.set(uri, entry);
 
   // Evict the oldest custom clients beyond the cap (never the home client).
   let homeUri: string | null = null;
@@ -79,11 +92,11 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
   } catch {
     // home unconfigured — everything counts as custom for eviction purposes
   }
-  const customUris = [...clientCache.keys()].filter((key) => key !== homeUri);
+  const customUris = [...mongoRuntimeState().clientCache.keys()].filter((key) => key !== homeUri);
   for (const staleUri of customUris.slice(0, Math.max(0, customUris.length - MAX_CUSTOM_CLIENTS))) {
-    const stale = clientCache.get(staleUri);
-    clientCache.delete(staleUri);
-    customIndexesEnsured.delete(staleUri);
+    const stale = mongoRuntimeState().clientCache.get(staleUri);
+    mongoRuntimeState().clientCache.delete(staleUri);
+    mongoRuntimeState().customIndexesEnsured.delete(staleUri);
     stale?.then((client: any) => client.close()).catch(() => {});
   }
 
@@ -95,7 +108,7 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
 // Observability may reuse a home client, but must never create or warm one.
 export const getExistingHomeMongoDb = async () => {
   let cached: Promise<any> | undefined;
-  try { cached = clientCache.get(getMongoUri()); } catch { return null; }
+  try { cached = mongoRuntimeState().clientCache.get(getMongoUri()); } catch { return null; }
   if (!cached) return null;
   await requireGatewayDatabaseAccess();
   return (await cached).db('thingtime');
@@ -142,9 +155,12 @@ const runMongoTransaction = async <T>(client: any, work: (session: any) => Promi
 	try {
 		await session.withTransaction(
 			async () => {
+				mongoRequestOptions();
 				result = await work(session);
+				mongoRequestOptions();
 			},
 			{
+				...mongoTransactionBudget(),
 				readConcern: { level: 'snapshot' },
 				writeConcern: { w: 'majority' },
 				readPreference: 'primary'
@@ -156,14 +172,74 @@ const runMongoTransaction = async <T>(client: any, work: (session: any) => Promi
 	}
 };
 
-export const withMongoTransaction = async <T>(work: (session: any) => Promise<T>): Promise<T> =>
-	runMongoTransaction(
-		await (isCustomMongoEndpointActive() ? getClientCachedFor(getActiveMongoUri(), false) : getClientCachedFor(getMongoUri(), true)),
-		work
-	);
+export const withMongoTransaction = async <T>(work: (session: any) => Promise<T>, options: { requiresAclWriteFence?: boolean } = {}): Promise<T> => {
+  // Composed callers declare relational writes at their outermost boundary;
+  // installation must precede any snapshot read or write in the transaction.
+  if (options.requiresAclWriteFence) await ensureThingAclWriteFence();
+  return runMongoTransaction(
+    await (isCustomMongoEndpointActive() ? getClientCachedFor(getActiveMongoUri(), false) : getClientCachedFor(getMongoUri(), true)), work
+  );
+};
 
-export const withHomeMongoTransaction = async <T>(work: (session: any) => Promise<T>): Promise<T> =>
-	runMongoTransaction(await getClientCachedFor(getMongoUri(), true), work);
+// Collection DDL is deliberately outside content transactions. Provision only
+// when relational grant writes need it, leaving unrelated reads/legacy writes
+// available to installations whose database role cannot install the fence.
+// Read-only inspection intentionally avoids adoption, indexes and readiness caches.
+// It is safe for the admin dry run even when no collection exists yet.
+export const inspectHomeThingAclWriteFence = async (): Promise<boolean> => {
+  try {
+    const client = await getClientCachedFor(getMongoUri(), true);
+    return await isThingAclWriteFenceReady(client.db('thingtime'), physicalCollectionName('things'));
+  } catch (error) { throw aclWriteFenceError(error, 'connect'); }
+};
+export const inspectHomeThingCollModAuthority = async (): Promise<CollModAuthority> => {
+  try {
+    const client = await getClientCachedFor(getMongoUri(), true);
+    const response = await client.db('thingtime').command({ connectionStatus: 1, showPrivileges: true }, { timeoutMS: 5000 });
+    return classifyThingCollModAuthority(response, 'thingtime', physicalCollectionName('things'));
+  } catch { return 'unknown'; }
+};
+export const provisionHomeThingAclWriteFence = async (): Promise<void> => {
+  try {
+    const client = await getClientCachedFor(getMongoUri(), true);
+    await installThingAclWriteFence(client.db('thingtime'), physicalCollectionName('things'));
+  } catch (error) { throw aclWriteFenceError(error, 'connect'); }
+};
+const aclWriteFenceReady = new WeakMap<object, Map<string, Promise<void>>>();
+export const ensureThingAclWriteFence = async (transactionActive = false, plane: 'active' | 'home' = 'active'): Promise<void> => {
+  const custom = plane === 'active' && isCustomMongoEndpointActive();
+  let client: any, dbName: string;
+  try {
+    client = await getClientCachedFor(custom ? getActiveMongoUri() : getMongoUri(), !custom);
+    dbName = custom ? getActiveMongoDbName() : 'thingtime';
+  } catch (error) { throw new StorageMutationError(503, 'storage_invariant', aclWriteFenceError(error, 'connect').message); }
+  let databases = aclWriteFenceReady.get(client);
+  if (!databases) aclWriteFenceReady.set(client, databases = new Map());
+  let ready = databases.get(dbName);
+  if (!ready) {
+    ready = (async () => {
+      try {
+        if (!custom) {
+          try { await getRawHomeThingtimeDb(); } catch (error) { throw aclWriteFenceError(error, 'adoption'); }
+        }
+        const db = client.db(dbName), name = physicalCollectionName('things');
+        if (transactionActive) {
+          if (!await isThingAclWriteFenceReady(db, name)) throw new AclWriteFenceError('verify', 'not-ready');
+        } else await installThingAclWriteFence(db, name);
+      } catch (error) {
+        databases!.delete(dbName);
+        throw new StorageMutationError(503, 'storage_invariant', aclWriteFenceError(error, 'connect').message);
+      }
+    })();
+    databases.set(dbName, ready);
+  }
+  await ready;
+};
+
+export const withHomeMongoTransaction = async <T>(work: (session: any) => Promise<T>, options: { requiresAclWriteFence?: boolean } = {}): Promise<T> => {
+  if (options.requiresAclWriteFence) await ensureThingAclWriteFence(false, 'home');
+  return runMongoTransaction(await getClientCachedFor(getMongoUri(), true), work);
+};
 
 /** Read-only worker boundary. Snapshot sessions pin every paged read to the
  * first server-selected cluster timestamp without holding a write transaction.
@@ -194,9 +270,12 @@ export const getAdoptionIssues = () => [...adoptionIssues];
 // migration folds the residue forward instead. Rename failures are recorded,
 // never thrown — a degraded adoption must not take the whole API down.
 const adoptVersionedCollections = async (db: any) => {
-  const names = new Set<string>((await db.listCollections({}, { nameOnly: true }).toArray()).map((entry: any) => entry.name));
+  const deadline = Date.now() + 5000;
+  const signal = AbortSignal.timeout(5000);
+  const names = new Set<string>((await db.listCollections({}, { nameOnly: true, timeoutMS: 5000, signal }).toArray()).map((entry: any) => entry.name));
   const issues: string[] = [];
   for (const logical of COLLECTIONS) {
+    signal.throwIfAborted();
     const physical = physicalCollectionName(logical);
     if (!names.has(logical)) continue;
     if (names.has(physical)) {
@@ -204,8 +283,9 @@ const adoptVersionedCollections = async (db: any) => {
       continue;
     }
     try {
-      await db.renameCollection(logical, physical);
+      await db.renameCollection(logical, physical, { timeoutMS: Math.max(1, deadline - Date.now()), signal });
     } catch (err: any) {
+      signal.throwIfAborted();
       // 48 NamespaceExists / 26 NamespaceNotFound: another instance won the
       // rename race — either way the destination is in place
       if (err?.code === 48 || err?.code === 26) continue;
@@ -222,29 +302,36 @@ const adoptVersionedCollections = async (db: any) => {
 // `thingtime` database (see FUNDAMENTALS.md §3). The memoised promise
 // includes the adoption pass, so no caller can reach a collection handle
 // before legacy names have been (re)checked.
-let homeDbPromise: Promise<any> | null = null;
-let homeDbClient: any = null;
+
+// A cancelled waiter may leave shared initialization running. Acquire its own
+// gateway lease synchronously while the initiating request is still admitted;
+// only the request budget is removed, not the initializer's drain lifetime.
+const startSharedGatewayWork = <T>(work: () => Promise<T>): Promise<T> =>
+  startMongoSharedWork(() => withGatewayWork(work));
 
 const getRawHomeThingtimeDb = async () => {
-  await requireGatewayDatabaseAccess();
-  if (!homeDbPromise) {
-    homeDbPromise = (async () => {
+  mongoRequestOptions();
+  await awaitMongoSharedWork(requireGatewayDatabaseAccess());
+  mongoRequestOptions();
+  if (!mongoRuntimeState().homeDbPromise) {
+    mongoRuntimeState().homeDbPromise = startSharedGatewayWork(async () => {
       const client = await getClientCachedFor(getMongoUri(), true);
       const db = client.db('thingtime');
-      homeDbClient = client;
+      mongoRuntimeState().homeDbClient = client;
       await adoptVersionedCollections(db);
       return db;
-    })().catch((err) => {
+    }).catch((err) => {
       // don't cache a failed connection/adoption — let the next call retry
-      homeDbPromise = null;
-      homeDbClient = null;
+      mongoRuntimeState().homeDbPromise = null;
+      mongoRuntimeState().homeDbClient = null;
       throw err;
     });
   }
-  const db = await homeDbPromise;
+  const db = await awaitMongoSharedWork(mongoRuntimeState().homeDbPromise);
+  mongoRequestOptions();
   // A warm database handle bypasses getClientCachedFor. Attribute its use at
   // this canonical access boundary too; the request context deduplicates it.
-  if (homeDbClient) mongoConnectionTracker.recordAccess(homeDbClient);
+  if (mongoRuntimeState().homeDbClient) mongoConnectionTracker.recordAccess(mongoRuntimeState().homeDbClient);
   return db;
 };
 
@@ -279,10 +366,13 @@ export const getHomeThingtimeDb = async () => {
       return new Proxy(collection, { get(col, method) {
         const value = col[method];
         if (GUARDED_MUTATIONS.has(String(method))) return async (...parameters: any[]) => {
-          await requireHomeIndexWriteReadiness();
-          return value.apply(col, parameters);
+          mongoRequestOptions();
+          await awaitMongoSharedWork(requireHomeIndexWriteReadiness());
+          const mutation = args[0] === physicalCollectionName('things') ? monotonicThingMutationParameters(String(method), parameters) : parameters;
+          return value.apply(col, budgetMongoArguments(String(method), mutation));
+
         };
-        return typeof value === 'function' ? value.bind(col) : value;
+        return typeof value === 'function' ? (...parameters: any[]) => value.apply(col, budgetMongoArguments(String(method), parameters)) : value;
       } });
     };
     const value = target[property];
@@ -326,10 +416,9 @@ export const getThingtimeDb = async () => {
 // accounts, storage-accounted writes) then 500s. Probe once at boot and say
 // so loudly with the exact fix, instead of letting the first registration
 // surface a bare IllegalOperation.
-let transactionSupportProbed = false;
 export const warnIfTransactionsUnsupported = async (): Promise<void> => {
-  if (transactionSupportProbed) return;
-  transactionSupportProbed = true;
+  if (mongoRuntimeState().transactionSupportProbed) return;
+  mongoRuntimeState().transactionSupportProbed = true;
   try {
     const db = await getHomeThingtimeDb();
     const hello = await db.admin().command({ hello: 1 });
@@ -363,7 +452,10 @@ export const warnIfTransactionsUnsupported = async (): Promise<void> => {
 // by accident. getCollection follows the request's ACTIVE endpoint (the open
 // data plane); getHomeCollection is pinned to the home deployment and is what
 // every identity / auth / control-plane getter uses.
-export const getCollection = async (logical: string) => (await getThingtimeDb()).collection(physicalCollectionName(logical));
+export const getCollection = async (logical: string) => {
+  const collection = (await getThingtimeDb()).collection(physicalCollectionName(logical));
+  return logical === 'things' && isCustomMongoEndpointActive() ? withMonotonicThingTimestamps(collection) : collection;
+};
 export const getHomeCollection = async (logical: string) => (await getHomeThingtimeDb()).collection(physicalCollectionName(logical));
 
 export const getUsersCollection = async () => getHomeCollection('users');
@@ -377,21 +469,20 @@ export const getRostersCollection = async () => getHomeCollection('rosters');
 export const getThingsCollection = async () => getCollection('things');
 export const getHomeThingsCollection = async () => getHomeCollection('things');
 
-let homeRelationshipKeys: { promise: Promise<boolean>; expires: number } | null = null;
 export const ensureHomeRelationshipKeys = async () => {
-	if (!homeRelationshipKeys || homeRelationshipKeys.expires <= Date.now()) {
+	if (!mongoRuntimeState().homeRelationshipKeys || mongoRuntimeState().homeRelationshipKeys.expires <= Date.now()) {
 		const promise = (async () => {
 			const { relationshipIndexLayoutReady } = await import('./relationshipIndexLayout');
 			return relationshipIndexLayoutReady(await getSettingsCollection());
 		})().catch((error) => {
-			homeRelationshipKeys = null;
+			mongoRuntimeState().homeRelationshipKeys = null;
 			throw error;
 		});
-		homeRelationshipKeys = { promise, expires: Date.now() + 30_000 };
+		mongoRuntimeState().homeRelationshipKeys = { promise, expires: Date.now() + 30_000 };
 	}
-	return homeRelationshipKeys.promise;
+	return mongoRuntimeState().homeRelationshipKeys.promise;
 };
-export const invalidateHomeRelationshipKeys = () => { homeRelationshipKeys = null; };
+export const invalidateHomeRelationshipKeys = () => { mongoRuntimeState().homeRelationshipKeys = null; };
 export const getEmailVerificationsCollection = async () => getHomeCollection('emailVerifications');
 export const getLopuMusingRateLimitsCollection = async () => getHomeCollection('lopuMusingRateLimits');
 export const getThemesCollection = async () => getHomeCollection('themes');
@@ -444,8 +535,6 @@ export const getCiControlCollection = async () => getHomeCollection('ciControl')
 // renewable cross-process lease. Normal collection access awaits readiness,
 // including a fresh database's first unique-constrained insert. Failed work
 // is not cached; the next caller can retry after recovery.
-let indexesEnsured: Promise<void> | null = null;
-let ensuredFingerprint: string | null = null;
 
 // MongoDB's hard per-collection index ceiling, `_id_` included. A collection
 // sitting on it fails every createIndex with CannotCreateIndex (67), which is
@@ -1535,10 +1624,9 @@ export const thingsIndexPlanNames = async (): Promise<Set<string>> =>
 // Custom endpoints are foreign data planes: never create home settings or
 // adoption records there. Await constraints and serialize each DB's DDL; only
 // successful/in-flight runs are memoised, keyed by BOTH URI and database.
-const customIndexesEnsured = new Map<string, Map<string, Promise<void>>>();
 const ensureCustomDataIndexes = (uri: string, db: any): Promise<void> => {
-  let databases = customIndexesEnsured.get(uri);
-  if (!databases) customIndexesEnsured.set(uri, databases = new Map());
+  let databases = mongoRuntimeState().customIndexesEnsured.get(uri);
+  if (!databases) mongoRuntimeState().customIndexesEnsured.set(uri, databases = new Map());
   const dbName = db.databaseName;
   let run = databases.get(dbName);
   if (!run) {
@@ -1691,7 +1779,14 @@ const createHomeDatabaseIndexes = (db: any, { relationshipLookups, legacyLookups
         // unique index IS the dedup that keeps unique-viewer counts honest
         // under racing writes; its postId prefix serves the per-post stats
         // aggregation on feed reads
-        col('postViews').createIndex({ postId: 1, viewerKey: 1 }, { unique: true })
+        col('postViews').createIndex({ postId: 1, viewerKey: 1 }, { unique: true }),
+        // a signed-in viewer's identified rows, for the View reporting
+        // privacy fold (views.ts foldIdentifiedViews): switching to
+        // anonymous/don't-report rewrites that viewer's history, which the
+        // postId-prefixed index above cannot locate without a full scan.
+        // Partial on string userId, so logged-out and anonymous rows (null)
+        // add no index entries or write cost.
+        col('postViews').createIndex({ userId: 1 }, { partialFilterExpression: { userId: { $type: 'string' } } })
   ];
 };
 
@@ -1704,38 +1799,38 @@ export const withHomeIndexMaintenance = async <T>(work: (db: any, assertLease: (
     commandSafetyMs: policy.commandMaxTimeMS + 10_000, run: async assertLease => {
     await runBudgetedIndexWork(db, async limited => { result = await work(limited, assertLease); }, assertLease, policy.commandMaxTimeMS);
   } });
-  indexesEnsured = null;
+  mongoRuntimeState().indexesEnsured = null;
   return result;
 };
 
 // Explicit index migrations and operator recovery revoke readiness before DDL.
 // A generation fence prevents a concurrent older run from publishing ready.
 export const invalidateHomeIndexReadiness = async () => {
-  indexesEnsured = null;
+  mongoRuntimeState().indexesEnsured = null;
   const db = await getRawHomeThingtimeDb();
   await invalidateDurableIndexPlan(db.collection(physicalCollectionName('settings')));
 };
 
-export const ensureIndexes = async ({ force = false, ...execution }: IndexExecutionOptions & { force?: boolean } = {}) => {
+const ensureIndexesShared = async ({ force = false, ...execution }: IndexExecutionOptions & { force?: boolean } = {}) => {
   const policy = indexExecutionPolicy(execution);
   if (isHomeIndexRecoveryActive() && !force) return;
   if (force) {
     // Finish existing work before invalidating, so an older completion cannot
     // overwrite the explicit rebuild request.
-    await indexesEnsured?.catch(() => {});
-    indexesEnsured = null;
+    await mongoRuntimeState().indexesEnsured?.catch(() => {});
+    mongoRuntimeState().indexesEnsured = null;
     const raw = await getRawHomeThingtimeDb();
     await invalidateDurableIndexPlan(raw.collection(physicalCollectionName('settings')));
   }
-  if (indexesEnsured) {
-    const previous = indexesEnsured;
+  if (mongoRuntimeState().indexesEnsured) {
+    const previous = mongoRuntimeState().indexesEnsured;
     await previous;
     const db = await getRawHomeThingtimeDb();
     const marker = await db.collection(physicalCollectionName('settings')).findOne({ _id: INDEX_LIFECYCLE_ID });
-    if (ensuredFingerprint && marker?.readyFingerprint === ensuredFingerprint && !marker?.owner) return;
-    if (indexesEnsured === previous) indexesEnsured = null;
+    if (mongoRuntimeState().ensuredFingerprint && marker?.readyFingerprint === mongoRuntimeState().ensuredFingerprint && !marker?.owner) return;
+    if (mongoRuntimeState().indexesEnsured === previous) mongoRuntimeState().indexesEnsured = null;
   }
-  if (!indexesEnsured) {
+  if (!mongoRuntimeState().indexesEnsured) {
     const run = (async () => {
       const db = await getRawHomeThingtimeDb();
       const settings = db.collection(physicalCollectionName('settings'));
@@ -1760,9 +1855,9 @@ export const ensureIndexes = async ({ force = false, ...execution }: IndexExecut
           await Promise.all(plan(limited));
         }, assertLease, policy.commandMaxTimeMS);
       } });
-      ensuredFingerprint = fingerprint;
+      mongoRuntimeState().ensuredFingerprint = fingerprint;
     })().catch((err: any) => {
-      if (indexesEnsured === run) indexesEnsured = null;
+      if (mongoRuntimeState().indexesEnsured === run) mongoRuntimeState().indexesEnsured = null;
       console.error(
         `[mongodb] ensureIndexes failed${err?.indexBeingBuilt ? ` building ${err.indexBeingBuilt}` : ''} — next bootstrap call will retry:`,
         /^[A-Za-z0-9_.:-]{1,80}$/.test(String(err?.codeName || err?.code || err?.name || 'Error'))
@@ -1770,20 +1865,27 @@ export const ensureIndexes = async ({ force = false, ...execution }: IndexExecut
       );
       throw err;
     });
-    indexesEnsured = run;
+    mongoRuntimeState().indexesEnsured = run;
   }
-  return indexesEnsured;
+  return mongoRuntimeState().indexesEnsured;
+};
+
+// Each caller owns only its wait. The cached index initializer must not
+// inherit the deadline/cancellation of the request that happened to start it.
+export const ensureIndexes = (options: IndexExecutionOptions & { force?: boolean } = {}) => {
+  mongoRequestOptions();
+  return awaitMongoSharedWork(startSharedGatewayWork(() => ensureIndexesShared(options)));
 };
 
 // Ownership can return to this warm worker after a drain. Closed clients and
 // previous readiness must never survive that role change.
 registerGatewayDrain(async () => {
-  clientCache.clear();
-  customIndexesEnsured.clear();
-  homeDbPromise = null;
-  homeDbClient = null;
-  indexesEnsured = null;
-  ensuredFingerprint = null;
-  homeRelationshipKeys = null;
-  transactionSupportProbed = false;
+  mongoRuntimeState().clientCache.clear();
+  mongoRuntimeState().customIndexesEnsured.clear();
+  mongoRuntimeState().homeDbPromise = null;
+  mongoRuntimeState().homeDbClient = null;
+  mongoRuntimeState().indexesEnsured = null;
+  mongoRuntimeState().ensuredFingerprint = null;
+  mongoRuntimeState().homeRelationshipKeys = null;
+  mongoRuntimeState().transactionSupportProbed = false;
 });

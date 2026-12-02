@@ -1,6 +1,8 @@
 import type { ImagePresentation } from '~/components/Media/imagePresentation';
 import { useCharacterScope } from '~/components/Characters/CharacterScope';
 import { useRouteLoaderData } from 'react-router';
+import type { TierAllowances } from '~/api/utils/subscriptions/tierCatalog';
+import type { ViewReportingMode } from '~/utils/viewReporting';
 
 export type CurrentUser = {
   id: string;
@@ -52,6 +54,14 @@ export type CurrentUser = {
 	// Owner-only privacy setting. Missing values from an older server are safe:
 	// the settings UI treats them as hidden until the next refresh.
 	hideEmailOnProfile?: boolean;
+	// Owner-only View reporting privacy (utils/viewReporting). Absent from older
+	// servers: treat as 'standard', the server default.
+	viewReporting?: ViewReportingMode;
+	// Owner-only item-count allowances from the subscription tier and admin
+	// overrides (null field = Unlimited). Absent from older servers and from
+	// projections without a subscription: treat as Unlimited in the UI — the
+	// server still enforces the real value.
+	tierAllowances?: TierAllowances | null;
 } | null;
 
 // Reads the authenticated user resolved by the root loader (getCurrentUser).

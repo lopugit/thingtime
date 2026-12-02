@@ -528,9 +528,12 @@ export const setLopuSettings = (patch: Partial<LopuChatSettings>) => {
  * previous account's conversations and any in-flight turn.
  */
 let accountGeneration = 0;
+// When background tasks were last fetched; reset so a new account loads at once.
+let lastTaskRefreshAt = -Infinity;
 export const hydrateLopuStore = (userId: string | null): LopuStoreState => {
 	if (state.hydrated && state.userId === userId) return state;
 	accountGeneration++;
+	lastTaskRefreshAt = -Infinity;
   providerWrites.clear();
   accessWrites.clear(); accessRevisions.clear();
 	for (const controller of controllers.values()) controller.abort();
@@ -1120,12 +1123,15 @@ const appendMessages = (chatId: string, rows: ChatMessage[]) => {
 	});
 };
 
+// The persisted user turn, as the server's `meta` frame reported it.
+export type LopuTurnAccepted = { chatId: string; requestId: string; userMessageId: string };
+
 export type SendLopuOptions = {
  continuation?: { previousRequestId: string; automatic?: boolean };
  chatId?: string;
  requestId?: string;
 	// Fired once the server has persisted the user message, before reply completion.
-	onAccepted?: () => void;
+	onAccepted?: (accepted: LopuTurnAccepted) => void;
 	attachmentIds?: string[];
 	// Display-only public metadata; only the IDs go to the reply endpoint.
 	attachments?: ChatMessage['attachments'];
@@ -1265,7 +1271,7 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 			case 'meta': {
 				const id = next.chatId;
 				if (!id) break;
-				if (!before.meta) options.onAccepted?.();
+				if (!before.meta) options.onAccepted?.({ chatId: id, requestId, userMessageId: next.userMessageId });
 				if (!continuation && !options.chatId && state.activeChatId !== id && (state.activeChatId === chatId || state.activeChatId === null)) {
 					setState({ activeChatId: id });
 				}
@@ -1527,8 +1533,14 @@ export const resetLopuStoreForTests = () => {
 
 let recoveringTasks = false;
 const recoveredTaskVersions = new Map<string, string>();
+// Without a running task there is nothing to watch: check at most once a
+// minute (and on return to the window) instead of every poll tick.
+const IDLE_TASK_REFRESH_MS = 60_000;
+const hasRunningTask = () => getAiTasks().some(task => task.status === 'running' || task.workflowStatus === 'running');
 export const recoverLopuBackgroundTasks = async () => {
  if (recoveringTasks || !state.userId) return;
+ if (!hasRunningTask() && Date.now() - lastTaskRefreshAt < IDLE_TASK_REFRESH_MS) return;
+ lastTaskRefreshAt = Date.now();
  recoveringTasks = true;
  const owner = state.userId, generation = accountGeneration;
  try {

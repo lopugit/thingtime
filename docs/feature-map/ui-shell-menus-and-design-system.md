@@ -1,5 +1,35 @@
 # UI shell, menus and design system
 
+## Contextual AI waterfall selection
+
+`AI/AiWaterfallSelector.tsx` matches its opening configuration to the saved
+library using `AI/savedWaterfallSelection.ts`. Compare ordered endpoint, model,
+effort and speed fields; preserve explicit template selection and fence delayed
+library reconciliation after user edits. The existing library save retains the
+matched ID and revision. Run `test:ai-models` and
+`node remix/scripts/ai-waterfall-selector-browser.mjs` (installed Playwright,
+optionally selected by `TT_PLAYWRIGHT_MODULE`) for desktop/mobile synthetic
+component coverage; follow TESTING.md for authenticated deployed acceptance.
+
+`Admin/PlatformReportingSettings.tsx` uses individually editable settings blocks
+for private scheduled-run reporting. Its selected-origin administrator transport
+requires home storage, exact identity and `api.admin-platform-reporting` 1.0.0.
+`PRConflictResolverModelWaterfallEditor.tsx` uses the published catalogue through
+`api.settings-pr-conflict-auto-resolver-model-waterfall` 1.2.0 for editing and
+persisting newly discovered effort choices. Run `test:platform-reporting` and
+`scripts/test-platform-reporting-ui.mjs` for reporting isolation and UI checks.
+
+## Publication visibility status
+
+`Marketing/marketingPublicationsStore.tsx` preserves origin-local public
+publication data during failed refreshes, clears session audit on identity
+changes and fences old completions. `MarketingPublicationStatus.tsx` supplies
+one inline refresh/degraded indicator with Retry in `Nav/Drawer/DrawerContent`
+and `Admin/MarketingPublishingTab`; cached links and controls remain usable.
+A committed publish with unavailable readback retains optimistic state while
+reconciling. Run `test:marketing` and the desktop/mobile drawer/admin checklist
+in [request cost controls](../../TESTING.md#request-cost-controls-13-november-2026).
+
 ## Shared persisted Thing actions
 
 `schemas/thingActions.ts` and `thingEntityMenu.ts` define common Archive/Restore
@@ -200,6 +230,7 @@ Mobile native presence is owned by `Devices/MobileDevicePresenceBootstrap` in th
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
 | Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell; `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
 | Custom drawer links and Thing attachments | `app/components/Nav/Drawer/drawerCustomItems.ts`, `customDrawerBlocks.ts`, `CustomDrawerItems.tsx`, and `useDrawer.tsx`; account-scoped device entries use parent IDs for arbitrary-depth menus, shared Commander search, individually editable Builder blocks. Add finishes both the root list and active submenu and creates in that parent. Submenu controls bind to each row’s available direct children (including migrated authored templates); leaf links and Add + stay available. Submenus stay below the root list with Back and ancestor navigation. Settings exposes parent selection, sibling ordering and the actual menu template, saved as a private webpage Thing through `SettingsDocumentHost`, with scoped legacy device-layout recovery and editable template migrations. `scripts/custom-drawer-acceptance.mjs` checks matched row styling, real API/browser persistence and nested Builder edits; its `nested` scope covers deeper menu navigation |
+| Synced drawer layouts | `app/components/Nav/Drawer/drawerLayoutConfig.ts` (model, per-setting three-way merge), `drawerLayoutSync.ts` (engine), `drawerLayoutTransport.ts` (generic Things API, `api.things` 1.70.0 `settings-config` kind), `DrawerLayoutSyncHost.tsx` (mounted in `DrawerSystem`), `Settings/DrawerLayoutSettings.tsx` + `drawerLayoutBlocks.ts`. Each device follows one layout ID (`settings.drawer.layoutSync`); pulls on load, drawer open, drawer touch after leaving the window and Settings open; pushes after edits. Return-to-window refresh is gated by Admin → Automation `web.pageData`. Tests: `test:nav`. |
 | Device menu and full page | `app/components/Things/ThingsPage.tsx`, `ThingsViews.tsx`, `app/components/Devices/deviceNavigation.ts`, `DeviceDetailsDrawer.tsx` (one shared details tree for drawer and page) |
 | Device dashboard | `app/components/Devices/DeviceDashboard.tsx` binds the paired device’s optional observations into the private, editable `deviceDashboardBlocks.ts` layout in both views. `deviceResourceMetrics.ts` keeps unknowns separate from measured zero and derives the network arc from the download/upload split. |
 | Desktop footer build identity | `app/components/Nav/Footer.tsx` reads `thingtimeDesktop.getInfo().buildIdentity` from the packaged `electron/dist/web/metadata.json`; remote-origin status remains separate |

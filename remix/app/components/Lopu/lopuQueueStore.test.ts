@@ -94,7 +94,7 @@ test('accepted messages leave the queue immediately; interrupted replies cannot 
 	add('first');
 	let reject!: (error: Error) => void;
 	const pending = drainLopuQueue('chat', async (_text, options) => {
-		options.onAccepted?.();
+		options.onAccepted?.({ chatId: 'chat', requestId: options.requestId!, userMessageId: 'msg-first' });
 		return new Promise((_resolve, fail) => {
 			reject = fail;
 		});
@@ -125,7 +125,7 @@ test('old-account acceptance cannot clear or unlock the new account queue', asyn
 	let accept!: () => void;
 	let release!: (result: any) => void;
 	const pending = drainLopuQueue('chat', async (_text, options) => {
-		accept = options.onAccepted!;
+		accept = () => options.onAccepted!({ chatId: 'chat', requestId: options.requestId!, userMessageId: 'msg-old' });
 		return new Promise((resolve) => {
 			release = resolve;
 		});

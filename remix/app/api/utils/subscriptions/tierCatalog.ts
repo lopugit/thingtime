@@ -17,6 +17,35 @@ export type TierQuotas = {
   maxPats: number | null;
   // Absent only on immutable revisions predating network-test entitlements.
   speedTestsPerHour?: number | null;
+  // Per-message/feature allowances (null = Unlimited). Absent on revisions
+  // that predate them; those inherit the built-in tier value (Unlimited).
+  lopuFilesPerMessage?: number | null;
+  lopuThingsPerMessage?: number | null;
+  lopuPagesPerMessage?: number | null;
+  lopuRecalledFiles?: number | null;
+  reminderRelatedThings?: number | null;
+};
+
+// Item-count allowances a tier (or a per-account override) can set. Every
+// built-in tier is Unlimited; admins can configure numbers per tier revision or
+// per account without a code change. Provider/transport constraints (for
+// example the AI provider's image count per request) are not tier settings.
+export const TIER_ALLOWANCE_FIELDS = ['lopuFilesPerMessage', 'lopuThingsPerMessage', 'lopuPagesPerMessage', 'lopuRecalledFiles', 'reminderRelatedThings'] as const;
+export type TierAllowanceField = (typeof TIER_ALLOWANCE_FIELDS)[number];
+export type TierAllowances = Record<TierAllowanceField, number | null>;
+export const TIER_ALLOWANCE_META: Record<TierAllowanceField, { label: string; short: string; noun: string; description: string }> = {
+  lopuFilesPerMessage: { label: 'Lopu files per message', short: 'Lopu files / message', noun: 'files', description: 'Files that can be attached to one message to Lopu (including shares).' },
+  lopuThingsPerMessage: { label: 'Lopu Things per message', short: 'Lopu Things / message', noun: 'Things', description: 'Things that can be attached to one message to Lopu.' },
+  lopuPagesPerMessage: { label: 'Lopu pages per message', short: 'Lopu pages / message', noun: 'pages', description: 'Thingtime page links that can be attached to one message to Lopu.' },
+  lopuRecalledFiles: { label: 'Earlier files Lopu re-reads', short: 'Earlier files re-read', noun: 'files', description: 'Files from earlier messages in a conversation that Lopu looks at again on each reply.' },
+  reminderRelatedThings: { label: 'Things linked to a reminder', short: 'Reminder linked Things', noun: 'Things', description: 'Things that can be linked to one scheduled reminder.' }
+};
+const UNLIMITED_ALLOWANCES: TierAllowances = {
+  lopuFilesPerMessage: null,
+  lopuThingsPerMessage: null,
+  lopuPagesPerMessage: null,
+  lopuRecalledFiles: null,
+  reminderRelatedThings: null
 };
 
 export type TierPricePeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -188,28 +217,32 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     userStorageBytes: 500 * MB,
     maxApps: MAX_APPS_PER_USER,
     maxPats: 200,
-    speedTestsPerHour: 4
+    speedTestsPerHour: 4,
+    ...UNLIMITED_ALLOWANCES
   }),
   builtIn('plus', 'Plus', 'Roomier budgets for active builders.', '🌿', 10, false, {
     appStorageBytes: 25 * GB,
     userStorageBytes: 5 * GB,
     maxApps: 50,
     maxPats: 500,
-    speedTestsPerHour: 20
+    speedTestsPerHour: 20,
+    ...UNLIMITED_ALLOWANCES
   }),
   builtIn('pro', 'Pro', 'High ceilings for heavy apps and fleets of tokens.', '🌳', 20, false, {
     appStorageBytes: 100 * GB,
     userStorageBytes: 20 * GB,
     maxApps: 100,
     maxPats: 1000,
-    speedTestsPerHour: null
+    speedTestsPerHour: null,
+    ...UNLIMITED_ALLOWANCES
   }),
   builtIn('payg', 'Pay as you go', 'No hard caps — usage is metered by the byte ledgers and billed.', '⚡️', 30, true, {
     appStorageBytes: null,
     userStorageBytes: null,
     maxApps: null,
     maxPats: null,
-    speedTestsPerHour: null
+    speedTestsPerHour: null,
+    ...UNLIMITED_ALLOWANCES
   })
 ];
 
@@ -226,14 +259,21 @@ export const subscriptionTierById = (id: SubscriptionTierId): SubscriptionTierDe
 export type QuotaOverrides = Partial<TierQuotas>;
 
 export const REQUIRED_TIER_QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats'] as const;
-export const QUOTA_OVERRIDE_FIELDS = [...REQUIRED_TIER_QUOTA_FIELDS, 'speedTestsPerHour'] as const;
+// Optional entitlements added after the first catalog revisions.
+export const OPTIONAL_TIER_QUOTA_FIELDS = ['speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS] as const;
+export const QUOTA_OVERRIDE_FIELDS = [...REQUIRED_TIER_QUOTA_FIELDS, ...OPTIONAL_TIER_QUOTA_FIELDS] as const;
 
 export const QUOTA_OVERRIDE_BOUNDS: Record<keyof TierQuotas, { min: number; max: number }> = {
   appStorageBytes: { min: 0, max: 1024 * GB },
   userStorageBytes: { min: 0, max: 1024 * GB },
   maxApps: { min: 0, max: 100000 },
   maxPats: { min: 0, max: 1000000 },
-  speedTestsPerHour: { min: 0, max: 1000 }
+  speedTestsPerHour: { min: 0, max: 1000 },
+  lopuFilesPerMessage: { min: 0, max: 1_000_000 },
+  lopuThingsPerMessage: { min: 0, max: 1_000_000 },
+  lopuPagesPerMessage: { min: 0, max: 1_000_000 },
+  lopuRecalledFiles: { min: 0, max: 1_000_000 },
+  reminderRelatedThings: { min: 0, max: 1_000_000 }
 };
 
 export const sanitizeQuotaOverrides = (input: unknown): { ok: true; overrides: QuotaOverrides | null } | { ok: false; error: string } => {
@@ -290,12 +330,55 @@ export const resolveTierQuotas = (tierId: SubscriptionTierId, overrides?: QuotaO
 
 // New entitlements must also work for historical, pinned assignments without
 // rewriting their pricing/storage history. Explicit revision/admin values win.
-export const speedTestsPerHour = (tierId: string, quotas: Pick<TierQuotas, 'speedTestsPerHour'>): number | null => {
-  const value = quotas.speedTestsPerHour;
+export type OptionalTierQuotaField = (typeof OPTIONAL_TIER_QUOTA_FIELDS)[number];
+export const optionalTierQuota = (tierId: string, quotas: Partial<Pick<TierQuotas, OptionalTierQuotaField>>, field: OptionalTierQuotaField): number | null => {
+  const value = quotas[field];
   if (value === null) return null;
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 1000) return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= QUOTA_OVERRIDE_BOUNDS[field].max) return value;
   if (value !== undefined) return 0; // malformed entitlement never grants access
-  return subscriptionTierById(tierId).quotas.speedTestsPerHour ?? null;
+  return subscriptionTierById(tierId).quotas[field] ?? null;
 };
+
+export const speedTestsPerHour = (tierId: string, quotas: Pick<TierQuotas, 'speedTestsPerHour'>): number | null =>
+  optionalTierQuota(tierId, quotas, 'speedTestsPerHour');
+
+// The account's resolved item-count allowances (null = Unlimited).
+export const resolveTierAllowances = (tierId: string, quotas: Partial<TierQuotas>): TierAllowances =>
+  Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, optionalTierQuota(tierId, quotas, field)])) as TierAllowances;
+
+// Fills every optional entitlement a historical revision omits.
+export const withResolvedOptionalQuotas = (tierId: string, quotas: TierQuotas): TierQuotas => ({
+  ...quotas,
+  ...Object.fromEntries(OPTIONAL_TIER_QUOTA_FIELDS.map((field) => [field, optionalTierQuota(tierId, quotas, field)]))
+});
+
+export const allowanceExceeded = (allowance: number | null | undefined, count: number): boolean =>
+  typeof allowance === 'number' && count > allowance;
+
+export const tierAllowanceLabel = (field: TierAllowanceField, allowance: number | null): string =>
+  allowance === null ? 'Unlimited' : `${allowance.toLocaleString('en')} ${TIER_ALLOWANCE_META[field].noun}`;
+
+// Plan cards: one line when every allowance is Unlimited, else one per field.
+export const tierAllowanceSummary = (tierId: string, quotas: Partial<TierQuotas>): string[] => {
+  const allowances = resolveTierAllowances(tierId, quotas);
+  if (TIER_ALLOWANCE_FIELDS.every((field) => allowances[field] === null)) return ['Lopu files, Things and pages per message, and reminder links: Unlimited'];
+  return TIER_ALLOWANCE_FIELDS.map((field) => `${TIER_ALLOWANCE_META[field].short}: ${tierAllowanceLabel(field, allowances[field])}`);
+};
+
+export const TIER_ALLOWANCE_CODE = 'TIER_ALLOWANCE';
+export type AllowanceCheck = Partial<Record<TierAllowanceField, number>>;
+
+// First exceeded allowance as a refusal, or null when every count fits.
+export const checkTierAllowances = (allowances: TierAllowances, counts: AllowanceCheck): { field: TierAllowanceField; error: string } | null => {
+  for (const [field, count] of Object.entries(counts) as Array<[TierAllowanceField, number]>) {
+    const allowance = allowances[field];
+    if (allowanceExceeded(allowance, count)) return { field, error: tierAllowanceRefusal(field, allowance as number, count) };
+  }
+  return null;
+};
+
+// One refusal message for every surface that enforces an allowance.
+export const tierAllowanceRefusal = (field: TierAllowanceField, allowance: number, requested: number): string =>
+  `Your plan allows ${allowance.toLocaleString('en')} ${TIER_ALLOWANCE_META[field].noun} here (${TIER_ALLOWANCE_META[field].label.toLowerCase()}); this has ${requested.toLocaleString('en')}.`;
 
 export const speedTestAllowanceLabel = (allowance: number | null): string => (allowance === null ? 'Unlimited' : `${allowance} tests / hour`);

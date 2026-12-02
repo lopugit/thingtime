@@ -1,4 +1,4 @@
-import { AI_TASK_OPERATIONS, AI_TASK_OWNER_HEADER, AI_TASK_PATH, type AiBackgroundTask } from '~/api/utils/lopu/backgroundTaskCore';
+import { AI_TASK_LEGACY_REQUEST_BYTES, AI_TASK_OPERATIONS, AI_TASK_OWNER_HEADER, AI_TASK_PATH, type AiBackgroundTask } from '~/api/utils/lopu/backgroundTaskCore';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { observeAiTask, type AiTaskFrame, type AiTaskRequest } from './aiTaskTransport';
 let ownerId: string | null = null;
@@ -149,6 +149,9 @@ export const aiTaskFetch = async (url: string, init: RequestInit = {}): Promise<
 		generation = ownerGeneration;
 	if (!operation || !owner || (init.method || 'GET') !== operation.method || (init.body && typeof init.body !== 'string')) return fetch(url, init);
 	await requireThingtimeCapability('api.lopu-background-tasks', '1.3.0');
+	// A body above the old 256 KiB bound needs an origin that accepts it.
+	if (typeof init.body === 'string' && new TextEncoder().encode(init.body).byteLength > AI_TASK_LEGACY_REQUEST_BYTES)
+		await requireThingtimeCapability('api.lopu-background-tasks', '1.4.0');
 	const versions: Record<string, string> = {
 		'api.lopu-chats-reply': '1.20.0',
 		'api.lopu-voice-reply': '1.4.0',

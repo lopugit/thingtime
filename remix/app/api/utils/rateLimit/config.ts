@@ -164,6 +164,8 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // batched beacons; one flush covers a whole scroll session, so this window
   // is generous for humans and a wall for replay scripts (anon keys by IP)
   'things.views': { limit: 60, windowMs: 60_000, enabled: true },
+  // owner-only viewer list (GET /api/v1/things/views): paging + sort flips
+  'things.views.read': { limit: 120, windowMs: 60_000, enabled: true },
   // Managed replica workflows fence source/policy before and after local effects.
   'things.storagePolicy.read': { limit: 240, windowMs: 60_000, enabled: true },
   // The worker validates the sparse generation before transfer and publication.
@@ -272,6 +274,11 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'ai.chatgpt-plan': { limit: 120, windowMs: 60_000, enabled: true },
   'ai.models': { limit: 120, windowMs: 60_000, enabled: true },
   'ai.complete': { limit: 20, windowMs: 600_000, enabled: true },
+  // the model picker's Check Models (POST /api/v1/ai/models/check): one tiny
+  // provider call per selectable model, so one click spends one hit per row —
+  // roomy enough for a few full checks of a large catalogue in ten minutes;
+  // enforced fail-closed at the route, per user
+  'ai.models.check': { limit: 200, windowMs: 600_000, enabled: true },
   // admin catalog toggles, on-demand re-seed and provider-key re-check
   // (POST /api/v1/admin/ai/models { id, enabled } | { seed } | { probe }) —
   // the seed is a batch write and the probe dials the providers (5 s cap

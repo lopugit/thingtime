@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Flex } from '@chakra-ui/react';
+import { Box, Button, Flex } from '@chakra-ui/react';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '../Lopu/useLopu';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
@@ -12,7 +12,14 @@ import { ChatDetailsDrawer } from './ChatDetailsDrawer';
 import { InboxSidebar } from './InboxSidebar';
 import { NewChatModal } from './MessengerModals';
 import { useMessengerApi } from './useMessengerApi';
-import type { ChatSummary } from './messengerTypes';
+import { chatDisplayName, isDirectLopuChat, type ChatSummary } from './messengerTypes';
+import { shareableChats } from './conversationVisibility';
+import { LopuChatView } from '../Lopu/LopuChatView';
+import type { LopuContextProvider } from '../Lopu/useLopuChat';
+
+// A share sent to Lopu carries only what the viewer shared and chose: never
+// the share sheet's own route or an unrelated builder draft as page context.
+const SHARE_LOPU_CONTEXT: LopuContextProvider = () => ({});
 
 export type ShareMessageDestinationProps = {
   shareId: string;
@@ -66,8 +73,9 @@ function ShareMessageSession({ shareId, text, files, active = true, onSent, befo
       const payload = await api.listChats();
       if (!mounted.current || sequence !== loadSequence.current) return;
       // Imported/agent sessions have a separate destination contract. Sharing
-      // here offers ordinary account conversations, never a silent provider send.
-      setChats((payload.chats || []).filter((chat: ChatSummary) => !chat.externalSource));
+      // here offers ordinary account conversations plus the direct Lopu chat
+      // (messaged like a person), never a silent provider send.
+      setChats(shareableChats(payload.chats || []));
       setStatus('');
     } catch {
       if (mounted.current && sequence === loadSequence.current) setStatus('Conversations could not load. Refresh to try again.');
@@ -82,7 +90,7 @@ function ShareMessageSession({ shareId, text, files, active = true, onSent, befo
   const selectId = async (id: string) => {
     try {
       const result = await api.getChat(id);
-      if (mounted.current && result.chat && !result.chat.externalSource) select(result.chat);
+      if (mounted.current && result.chat && shareableChats([result.chat]).length) select(result.chat);
     } catch { lopu({ title: 'That conversation could not open. Your shared content is still here.', status: 'error' }); }
   };
   React.useEffect(() => {
@@ -104,13 +112,47 @@ function ShareMessageSession({ shareId, text, files, active = true, onSent, befo
             const result = await api.createChat({ chatType: 'dm', memberIds: [person.id] });
             if (mounted.current) select(result.chat);
           } catch { lopu({ title: 'That conversation could not start. Your shared content is still here.', status: 'error' }); }
+        }}
+        onStartLopu={async () => {
+          try {
+            const result = await api.openLopuChat();
+            if (mounted.current) { select(result.chat); void refresh(); }
+          } catch (err: any) { lopu({ title: err?.error || 'Your chat with Lopu could not open. Your shared content is still here.', status: 'error' }); }
         }} />
     </Box>
     {opened.map(chat => <Box key={chat.id} display={selectedId === chat.id ? 'flex' : 'none'} flex={1} minHeight={0} minWidth={0}>
-      <ChatView api={api} chatSummary={chat} mode="messenger" active={active && selectedId === chat.id}
-        initialDraft={draft} initialSubmission={recovered} beforeSubmit={beforeSubmit} onSent={onSent} onBack={() => setSelectedId(null)} onOpenDetails={() => setDetailsOpen(true)} onChatsChanged={() => { void refresh(); }} />
+      {isDirectLopuChat(chat)
+        ? <ShareLopuChat chat={chat} viewerId={viewerId} active={active && selectedId === chat.id} draft={draft} initialSubmission={recovered} beforeSubmit={beforeSubmit} onSent={onSent} onBack={() => setSelectedId(null)} />
+        : <ChatView api={api} chatSummary={chat} mode="messenger" active={active && selectedId === chat.id}
+          initialDraft={draft} initialSubmission={recovered} beforeSubmit={beforeSubmit} onSent={onSent} onBack={() => setSelectedId(null)} onOpenDetails={() => setDetailsOpen(true)} onChatsChanged={() => { void refresh(); }} />}
     </Box>)}
     <NewChatModal isOpen={newOpen} onClose={() => setNewOpen(false)} api={api} onCreated={id => { void selectId(id); }} />
-    {selectedId ? <ChatDetailsDrawer isOpen={detailsOpen} onClose={() => setDetailsOpen(false)} api={api} chat={opened.find(chat => chat.id === selectedId)!} onChanged={() => { void refresh(); }} onLeft={() => { setDetailsOpen(false); setSelectedId(null); }} /> : null}
+    {selectedId && !isDirectLopuChat(opened.find(chat => chat.id === selectedId)) ? <ChatDetailsDrawer isOpen={detailsOpen} onClose={() => setDetailsOpen(false)} api={api} chat={opened.find(chat => chat.id === selectedId)!} onChanged={() => { void refresh(); }} onLeft={() => { setDetailsOpen(false); setSelectedId(null); }} /> : null}
+  </Flex>;
+}
+
+// Lopu, messaged like a person: the same streamed Lopu view as Messenger's
+// Lopu pane, carrying the shared draft and the host's submission journal.
+function ShareLopuChat({ chat, viewerId, active, draft, initialSubmission, beforeSubmit, onSent, onBack }: {
+  chat: ChatSummary;
+  viewerId: string;
+  active: boolean;
+  draft: { id: string; text: string; files: readonly File[] };
+  initialSubmission?: MessageSubmission;
+  beforeSubmit?: ShareMessageDestinationProps['beforeSubmit'];
+  onSent?: ShareMessageDestinationProps['onSent'];
+  onBack: () => void;
+}) {
+  const share = React.useMemo(() => ({ draft, active, beforeSubmit, initialSubmission, onSent }), [draft, active, beforeSubmit, initialSubmission, onSent]);
+  return <Flex direction="column" flex={1} minHeight={0} minWidth={0} data-testid="share-lopu-chat">
+    <Flex align="center" gap={2} paddingX={3} paddingY={2} borderBottom="1px solid var(--tt-border-light, #f3f3f5)" flexShrink={0}>
+      <Button size="sm" variant="ghost" onClick={onBack} aria-label="Back to conversations">←</Button>
+      <Box minWidth={0} flex={1} fontWeight={700} fontSize="15px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+        🦄 {chatDisplayName(chat, viewerId)}
+      </Box>
+    </Flex>
+    <Box flex={1} minHeight={0}>
+      <LopuChatView chatId={chat.id} showConversations={false} context={SHARE_LOPU_CONTEXT} applyPatches={false} share={share} />
+    </Box>
   </Flex>;
 }

@@ -45,6 +45,7 @@ import { rememberAuthReturnTo } from './utils/authReturn';
 import { bindTransferIdentity } from './utils/thingTransfer/intent';
 import { rootIdentity } from './utils/rootIdentity';
 import { RootRecovery } from './components/Layout/RootRecovery';
+import { scheduleSessionRecoveryReset } from './utils/sessionRecovery';
 
 const setThingtime = (glob: any) => {
   try {
@@ -76,6 +77,9 @@ export default function App() {
   const rootData = useLoaderData() as RootLoaderData & { clientIdentityGeneration: number };
   const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);
   React.useLayoutEffect(() => { rootIdentity.confirm(rootData.clientIdentityGeneration); }, [rootData.clientIdentityGeneration]);
+  React.useEffect(() => {
+    if (!identity.pending) return scheduleSessionRecoveryReset();
+  }, [identity.pending]);
   const { envFromCookie, titlePrefix } = rootData;
   const { pathname, search, hash } = useLocation();
   const isStandalonePage = pathname.startsWith('/t/');
@@ -149,7 +153,7 @@ export default function App() {
         html[data-lopu-sheet="open"] [data-testid="site-edit-pill"] { z-index: ${LOPU_WINDOW_Z - 1} !important; }
       `}</style>
       <ThingtimeProvider key={rootData.user?.id || 'guest'} accountId={rootData.user?.id} storageKey={rootData.user?.id ? `thingtime:account:${rootData.user.id}` : 'thingtime'}>
-        <CurrentPageBuilderProvider>
+        <CurrentPageBuilderProvider accountId={rootData.user?.id}>
         <ThingDraftsProvider>
          <TimelineProvider>
          <LidarScanProvider ownerId={nativeOwner} generation={identity.generation}>
@@ -177,7 +181,7 @@ export default function App() {
         {isAuthorizePopup ? (
           <>
             {pathname === '/passwords/provider' && nativeOwner ? (
-              <Box display="flex" justifyContent="flex-end" px={4} pt={2}>
+              <Box display="flex" justifyContent="flex-end" px={4} pt={2} _empty={{ display: 'none' }}>
                 <CurrentPageBuilderToggle />
               </Box>
             ) : null}

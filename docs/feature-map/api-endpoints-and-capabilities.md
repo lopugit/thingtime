@@ -1,4 +1,125 @@
+Admin migration status 1.5.0 and run 1.7.0 register
+`provision-relational-acl-validator`. `migrations/aclWriteFence.ts` composes the
+canonical MongoDB validator installer; `requireAdmin` remains the auth boundary.
+Dry run inspects home collection metadata and closed effective collMod authority
+without DDL; real run preserves independent
+constraints and verifies strict/error readback. Custom plane requests fail before
+the lease. Version 1.6.1 adds only safe numeric error codes and closed
+driver/code-name labels; raw driver messages and causes are discarded. No
+privilege or business-data changes. Test `test:migrations`,
+`test:api-capabilities`, ACL fence tests and
+`agent-reporting-acceptance.mjs --acl-provisioning` against the built server.
+
 # API endpoints and capabilities
+
+**Cloudflare runtime (2026-11-27).** An endpoint can also run on the Cloudflare
+API Worker (`cloudflare/api`) behind the thingtime.com router
+(`cloudflare/router`). To enable one:
+
+1. Add `cloudflare: { methods }` to its doc in `apiDocs.ts`, plus
+   `sessionFree: true` only if the handler never reads a session.
+   `endpoint()` adds the "Cloudflare deployment" docs note.
+2. Run `npm --prefix cloudflare/api run generate`, then commit
+   `src/routes.generated.ts`.
+
+The same handler and the shared pipeline
+(`app/api/utils/http/routeExecution.ts`, also used by Nitro's dispatcher) run on
+both runtimes. Never fork a handler for Cloudflare. A handler whose imports
+include a native module stays Vercel-only. The Worker serves a route only in production mode, and with the JWT keys unless it is `sessionFree`. MongoDB state for each runtime lives
+in `mongodb/runtimeState.ts`; Cloudflare runs it in a fixed pool of Durable
+Object shards. Run `npm --prefix cloudflare/api test`,
+`npm --prefix cloudflare/router test` and `test:api-capabilities`. See
+`cloudflare/api/README.md`.
+
+Private diagnostics use `api.devices-diagnostics` and
+`api.devices-node-diagnostics` 1.0.0: home-only, private owner management and
+narrow paired safe-event append. The service owns live-session/pairing fences,
+default provisioning, immutable IDs, accounting and watermarked clear. Both
+manifests derive registered routes. `api.auth-me` 1.3 adds non-failing provisioning;
+Things 1.68/Things-update 1.30 retain private managed-folder boundaries. See
+[the contract](../private-device-diagnostics.md); run diagnostic, schema, owner
+query, capability suites and the built API diagnostics fixture.
+Relational access uses `api.things-acl` 1.0.0 at
+`/api/v1/things/acl` (owner GET pages; POST add/remove). `api.things` 1.65.0
+and `api.things-update` 1.29.0 add ACL revision metadata and optional
+replacement fencing while preserving complete legacy ACL projections.
+Search 1.8.0 and bulk 1.10.0 preserve relational access across list/copy paths.
+Private reporting 1.2.0 resumes incomplete preparation with atomic grants and
+the same Character; it never restores explicitly revoked access. Group
+contracts 1.1.0 remove total group/member ceilings. Follow/friend 1.1.0,
+subspaces 1.8.0 and join 1.5.0 remove relational membership admission ceilings.
+Run `test:acl:relational`, `test:agent-reporting`, `test:api-capabilities` and
+the built HTTP acceptance described in [relational access](../relational-access.md).
+
+`api.things-pins` 1.0.0 registers the private session-only GET/POST
+`/api/v1/things/pins` contract. Pins use owner/origin/data-plane/parent-path
+identity, bounded cursor reads and revision-fenced writes. Generic Things
+reads/writes exclude its protected relational kinds. The shared browser client
+negotiates the feature before pin work. See [parent-path pins](../thing-browser-pins.md)
+and run `test:things` plus the disposable real API/browser pin acceptance.
+
+`api.chatgpt-mcp` 2.2.1 and `chatgpt.ui` 1.1.1 fix the shared result card's
+MCP Apps bridge. `pluginLimitlessCore.ts` initializes the parent host before
+standard `tools/call`, bounds and correlates requests, and retains displayed
+results on failure. `plugin.ts` advertises the versioned review resource while
+serving the historical URI alias. `apiDocs.ts` supplies both API manifests;
+`pluginCore.ts` supplies the connector manifest. Legacy `window.openai` is
+selected only after initialization is unsupported or times out, never after a
+tool dispatch. The read-only MCP Lab hosts the same handshake and refuses tool
+execution. Run `test:chatgpt`, `test:api-capabilities` and `test:mcp-demo`, then
+complete the connected-host and desktop/mobile checklist in `TESTING.md`.
+
+
+`api.ai-models-check` 1.0.0 (`POST /api/v1/ai/models/check`) backs the Lopu model
+picker's **Check Models** button. The route (`routes/api/v1/ai/models/check/_check.tsx`)
+checks one `{ model }` or `{ providerId }` per request; `api/utils/ai/modelCheck.ts`
+sends that choice only "Live? Y/N" on the same client a chat turn uses (no tools,
+history or provider fallback), runs the Lopu access gate first and records a
+`model-check` usage row (`api.lopu-account-history` 1.1.0). The client store
+`components/Lopu/lopuModelCheck.ts` runs rows two at a time, fenced per viewer and
+run, and retries short-`Retry-After` 429s boundedly. Rate bucket `ai.models.check`.
+Run `test:ai-models`, `test:lopu-ui` and `test:api-capabilities`, then the Lopu
+picker checklist in `TESTING.md`.
+
+`api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
+or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
+a person (people search, **New message**, incoming shares). The stable id is
+`lopuDirectChatId` in `api/utils/messenger/lopuChats.ts`
+(`findLopuDirectChat` / `openLopuDirectChat`); reopening is ungated and restores
+an archived chat, a first creation runs the normal Lopu access gate. The chat
+row's `externalSource.direct: true` is projected by `publicExternalAiSource`
+(`api.chats` and `api.chats-get` 1.3.0). Clients use
+`useMessengerApi().openLopuChat`, `components/Messenger/lopuContact.ts` for the
+search match, `isDirectLopuChat`/`shareableChats` for visibility, and
+`LopuChatView`'s `share` prop for share delivery. Run `test:lopu`,
+`test:messenger`, `test:lopu-ui`, `test:api-capabilities` and
+`/scripts/share-lopu.browser.html`.
+
+**Tier item-count allowances (2026-12-02).** `TierQuotas` gains five optional
+allowances (`TIER_ALLOWANCE_FIELDS` in `api/utils/subscriptions/tierCatalog.ts`,
+`null` = Unlimited, every built-in tier Unlimited): `lopuFilesPerMessage`,
+`lopuThingsPerMessage`, `lopuPagesPerMessage`, `lopuRecalledFiles`,
+`reminderRelatedThings`. Historical revisions inherit the built-in value
+(`optionalTierQuota`, `withResolvedOptionalQuotas`); admins set them per
+revision (TierManager, `api.admin-tiers` 1.2.0) or per account
+(SubscriptionEditorModal, `api.admin-subscriptions` 1.2.0). `toPublicUser`
+projects the resolved `tierAllowances` (`api.auth-me` 1.4.0) for the UI;
+servers enforce through `accountTierAllowances` + `checkTierAllowances`
+(403 `TIER_ALLOWANCE`) in the Lopu reply route (`api.lopu-chats-reply` 1.25.0,
+which also drops the ten-page ceiling) and reminders (`api.lopu-reminders`
+1.2.0, body bound 256 KiB). Run `test:subscriptions`, `test:lopu`,
+`test:api-capabilities` and `/scripts/tier-allowances.browser.html`.
+
+`api.lopu-chats-reply` 1.24.0 removes the ten-item ceiling on `attachmentIds`
+and `thingIds` (`lopuReferenceIds` in `api/utils/lopu/chatAttachments.ts`);
+`api.lopu-background-tasks` 1.4.0 raises the shared request-body bound to
+`AI_TASK_MAX_REQUEST_BYTES` (1 MiB). `resolveLopuMedia`
+(`api/utils/lopu/chatMedia.server.ts`) lists every file and sends contents
+within `LOPU_MEDIA_MAX_ITEMS` (Claude's 20-block many-image rule) and the byte
+budgets; `lopuReferenceContext` inlines whole Things and names the rest for
+`get_thing`. Clients negotiate only when a turn exceeds ten files/Things
+(`lopuReplyNeedsUncappedReferences`) or 256 KiB (`aiTaskFetch`). Run
+`test:lopu`, `test:lopu-ui` and `test:api-capabilities`.
 
 `api.lopu-chats-reply` 1.23.2 provides fixed safe Console failure diagnostics
 for recognized structured billing, spend-limit, model-access and unsupported
@@ -44,6 +165,21 @@ to the authorized hierarchy before pagination. The response includes effective
 selections and unfiltered authorized choices. Saved pages negotiate 2.1.0 to use
 the new filters. See [the overview adapter](../agent-overview.md) and run
 `test:agent-overview` and `test:api-capabilities`.
+
+`api.agent-overview` 2.2.0 adds optional `archive` task filtering and
+allowlisted per-task `lastActivityAt`, `statusGroup` and `openQuestions` fields.
+Archive remains saved task data updated through authorized saved Actions; this
+read adapter does not mutate it or use owner-home library Archive. The cursor
+includes archive selection. See [the overview adapter](../agent-overview.md).
+
+Saved source `retainOnInputChange` is an additive Builder composition contract:
+`api.things` 1.65.0, `api.things-update` 1.29.0 and
+`api.webpages-resolve` 1.20.0 validate and preserve unique non-ID source
+input names. Runtime retention remains scoped to the same authorized page,
+source and identity. See [the overview adapter](../agent-overview.md).
+Run `node scripts/live-source-navigation.browser.mjs` from `remix/` for the
+synthetic desktop/mobile query, cache, focus and target-identity regression;
+the Agent overview checklist in `TESTING.md` covers saved-page acceptance.
 
 Owner Things archive uses additive `api.things` 1.59.0,
 `api.things-search` 1.5.0 and `api.things-bulk` 1.8.0. Explicit home-owner
@@ -210,12 +346,16 @@ Run `test:schemas`, `test:feed`, `test:api-capabilities` and the isolated
 `subspace-messages-acceptance.mjs` typed-post/comment persistence checks.
 
 Environment API gateway ingress is negotiated through `api.environment-gateway`
-1.1.0 and `/.well-known/thingtime-capabilities.json`. Server deployments use
+1.2.2 and `/.well-known/thingtime-capabilities.json`. Server deployments use
 the build-bundled `mongoConnectionPolicy` (`proxy` by default, `dedicated` by
 opt-in) with the `THINGTIME_MONGODB_CONNECTION_MODE` runtime override. Dedicated
 mode executes its own backend, advertises `gateway: null`, and refuses relay
 traffic; it does not imply an isolated database. See [the gateway runbook](../environment-api-gateway.md)
-for the audited environment mapping and pending activation evidence.
+for the audited environment mapping and observed activation evidence. Admitted
+work leases in `deployment/environmentGateway.ts` fence demotion and preserve
+inflight streams/background saves; static and follower traffic cannot delay
+pool drain. `mongodb/mongodb.ts` attaches idle-enabled clients to Vercel's
+suspension helper. Run gateway, collections and built transport acceptance.
 
 Mobile device descriptors use `app/devices/platform.ts` across validation,
 projection, schemas and client types. `api.devices` 1.10.0 and
@@ -755,6 +895,40 @@ manifests. The existing `useApi` connection methods negotiate these requirements
 There is no new endpoint. Owner-private encrypted grants replace shared tokens;
 OAuth app configuration is exact-origin/environment scoped. Read the auth map,
 README social OAuth setup and TESTING before provider acceptance.
+### Branch health diagnostics
+
+Health frontend 1.0.2, MongoDB 1.0.4, Nitro 1.3.2 and Vercel 1.0.2 preserve
+the selected Branch target. `health/statusTarget.ts` checks anonymously, rejects
+redirects and bounds headers, bodies and legacy fallback by one 3.5s deadline.
+An observed 401/403 from the exact platform-generated branch/deployment
+origin gets the redacted authentication-required label. An HTTP 302 to the literal
+`https://vercel.com/sso-api` with exactly one full matching `url` and one nonempty
+`nonce` also qualifies on a resolver-allowed first-party or configured target.
+This covers custom preview aliases without status-origin overrides. Unconfigured
+arbitrary vercel.app targets, foreign endpoints, extra/duplicate parameters and
+unbound URLs remain unavailable. The challenge is never followed or returned. No bypass credential is
+sent, so public diagnostics cannot grant access to protected previews.
+Run `test:api-capabilities` and verify the footer at desktop/mobile widths.
+
+## Request cost controls
+
+`server/handlers/thingtime-capabilities.ts` hashes the complete exact-origin
+manifest for ETag/304 and supports HEAD/OPTIONS without caching alias ownership.
+`requireCapability.client.ts` deduplicates checks, revalidates after its freshness
+window and scopes retained manifests to origin/transport; active-API checks keep
+their independent authority. Both public and active manifests remain registered.
+`seo-robots` 1.1.1 serves each deployment's crawler policy locally, outside
+gateway data ingress; an older or unavailable gateway cannot turn its exclusion
+into a 409. API and data-backed sitemap requests retain normal admission.
+`marketingPublications.ts` and its public/admin routes return explicit stale or
+unavailable read results; a committed write is distinct from failed readback.
+`mongodb/requestBudget.ts` carries opt-in driver/transaction deadlines through
+existing collection access. Device event/command/state routes reuse it alongside
+`devicePolling.ts` cancellation and bounded collision retries. Authentication,
+rate limits, accounting and private projections stay on their existing paths.
+Run the capability, marketing, devices and collections suites; see the
+[manual cost-control checks](../../TESTING.md#request-cost-controls-13-november-2026).
+
 ## Environment gateway and index readiness
 
 The negotiated ingress contract and connection-mode policy are summarized at the
@@ -767,6 +941,10 @@ handler retain local discovery/static serving while routing data operations.
 readiness without blocking read-only authentication. Existing admin migration
 status/run contracts and Lopu background-task contracts carry their deliberate
 compatible patch versions in both generated manifests.
+`collections.ts` gives shared connection/index initialization its own admitted
+gateway lifetime while `requestBudget.ts` cancels only each caller's wait.
+The crossed cancellation/demotion regressions live in
+`mongodb/indexCollectionsLifecycle.test.mts`.
 
 Run `test:environment-gateway`, `test:collections`, `test:api-capabilities` and
 the built `test:environment-gateway:acceptance` runner. See
@@ -1036,3 +1214,56 @@ Photos source discovery extends the existing sync-transfer-admissions route at
 1.8.0; both manifest generators consume its canonical docs entry. Scoped native
 writes, owner reads/discard and watermark pagination share that route; no generic
 Things permission is delegated. See [source index](../sync-source-index.md).
+
+### Editable PDF media controls — 2026-11-13
+
+`api.things` 1.67.0 and `api.things-update` 1.30.0 add compatible optional
+`tt-pdf` / `tt-pdf-page` element blocks to canonical Webpage validation. The
+client gates only writes containing these blocks through
+`PDF_BUILDER_REQUIREMENTS`. Both manifest generators derive these versions
+from `apiDocs.ts`; capability tests assert the published versions and refusal
+of missing/breaking features. `src` remains an ordinary canonical attachment
+media dependency, with existing sharing, copy and ACL traversal.
+
+The relational collection release updates app/OAuth/FedCM, algorithm transfer
+and training, saved database/deployment settings, community invites and
+subspace definitions/feed contracts. Use the current explicit feature versions
+in `apiDocs.ts`; client requirements stay limited to the operations they use.
+New local tests are grouped under `test:acl:relational`. Real five-family
+acceptance uses `agent-reporting-acceptance.mjs` with scale flags described in
+[relational access](../relational-access.md).
+
+
+Platform scheduled reporting uses `api.admin-platform-reporting` 1.0.0 at
+`/api/v1/admin/platform-reporting`, registered in the docs and Nitro import map.
+`automation/scheduledRunReporting.ts` admits only configured cron GET requests;
+`automation/platformReporting.ts` validates the administrator, owned root,
+active Character and private group on each event. The editable Admin settings
+surface negotiates this contract before configuration. Chosen Character handles
+require `api.auth-characters` 1.3.0. Group 1.2.1 restores implicit owner membership
+for shared audience reads. Run `test:platform-reporting`, `test:characters`,
+`test:api-capabilities`, and `scripts/platform-reporting-acceptance.mjs` against
+a built Node server and disposable replica set; use
+`scripts/test-platform-reporting-ui.mjs` for the actual editable UI fixture.
+
+
+`api.ai-models` 1.10.0 and model sync 1.3.0 project validated provider effort
+capabilities saved by authenticated catalogue discovery. `modelDiscovery.ts`
+uses an independent Anthropic Models API version, `modelSync.ts` persists
+verified effort snapshots atomically, and `modelsCore.ts` resolves current
+choices against those snapshots. Incomplete metadata/public-doc fallback retains
+the prior options; enabled policy and stored user defaults are preserved.
+Run `test:ai-models` and `test:api-capabilities`.
+
+The Admin scheduled jobs document uses `api.admin-job-schedules` 1.0.0 to
+read or update one registered policy on the home database. In the API
+dispatcher, `automation/scheduledDispatch.ts` verifies signed controller GETs
+or the existing cron bearer before `jobSchedules.ts` reserves the UTC day.
+The same claim covers both wakeup sources. Unauthenticated requests retain the
+route’s ordinary authorization checks. Run the automation tests and the
+desktop/mobile platform reporting UI fixture for changes to this flow.
+
+The environment gateway 1.3.0 adds an optional enrolled Vercel workload relay.
+Its build inputs, preview-only data boundary and production cutover dependency
+are documented in [the environment gateway runbook](../environment-api-gateway.md).
+Run `test:environment-gateway` and `test:api-capabilities` from Remix.

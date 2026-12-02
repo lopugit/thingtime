@@ -32,6 +32,9 @@ import {
   EMPTY_TIER_PRICES,
   DEFAULT_SUBSCRIPTION_TIER,
   QUOTA_OVERRIDE_FIELDS,
+  TIER_ALLOWANCE_FIELDS,
+  TIER_ALLOWANCE_META,
+  type TierAllowanceField,
   SUBSCRIPTION_TIER_CATALOG,
   TIER_DISCOUNT_COMPARISONS,
   computeTierDiscounts,
@@ -127,7 +130,8 @@ const QUOTA_LABELS: Record<keyof TierQuotas, { label: string; unit: 'MiB' | 'ite
 	userStorageBytes: { label: 'Whole-account storage', unit: 'MiB' },
   maxApps: { label: 'Max registered apps', unit: 'items' },
   maxPats: { label: 'Max access tokens', unit: 'items' },
-  speedTestsPerHour: { label: 'Account speed tests per hour', unit: 'items' }
+  speedTestsPerHour: { label: 'Account speed tests per hour', unit: 'items' },
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { label: TIER_ALLOWANCE_META[field].label, unit: 'items' as const }])) as Record<TierAllowanceField, { label: string; unit: 'items' }>)
 };
 
 const tierInclusionText = (value: unknown): string => {
@@ -206,6 +210,7 @@ const TIER_QUERY_FIELDS: readonly AdminRowField<SubscriptionTierDescriptor>[] = 
   { id: 'quotas.maxApps', label: 'Max registered apps', kind: 'number' },
   { id: 'quotas.maxPats', label: 'Max access tokens', kind: 'number' },
   { id: 'quotas.speedTestsPerHour', label: 'Speed tests per hour', kind: 'number' },
+  ...TIER_ALLOWANCE_FIELDS.map((field) => ({ id: `quotas.${field}`, label: TIER_ALLOWANCE_META[field].label, kind: 'number' as const })),
   { id: 'createdAt', label: 'Created time', kind: 'date' },
   { id: 'updatedAt', label: 'Updated time', kind: 'date' },
   { id: 'publishedAt', label: 'Published time', kind: 'date' },

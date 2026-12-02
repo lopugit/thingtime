@@ -26,6 +26,7 @@ import {
 } from '@chakra-ui/react';
 
 import { MongoConnectionInventory } from './MongoConnectionInventory';
+import { DeploymentProfileSettings } from './DeploymentProfileSettings';
 import { PreviewRetentionSettings } from './PreviewRetentionSettings';
 import { SystemVault } from './SystemVault';
 import { AdminPanel } from '~/components/Admin/AdminPanel';
@@ -46,11 +47,13 @@ import {
 	type AdminStorageProjection
 } from '~/components/Admin/adminStorageProjection';
 import { formatBytes } from '~/components/Apps/ConnectedAppsSection';
+import { TIER_ALLOWANCE_FIELDS, TIER_ALLOWANCE_META } from '~/api/utils/subscriptions/tierCatalog';
 import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { CARD_STYLES } from '~/theme/card';
+import { AutomationSwitchesSettings } from './AutomationSwitchesSettings';
 // The marketing publishing panel imports the 1,600-page marketing catalog;
 // keep it out of the admin chunk until the tab is actually opened.
 const MarketingPublishingTab = React.lazy(() =>
@@ -229,13 +232,14 @@ const StorageUsage = ({ storage }: { storage: AdminStorageProjection | null | un
 	);
 };
 
-const QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour'] as const;
+const QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS] as const;
 const QUOTA_QUERY_LABELS: Record<(typeof QUOTA_FIELDS)[number], string> = {
   appStorageBytes: 'app storage',
   userStorageBytes: 'user storage',
   maxApps: 'max apps',
   maxPats: 'max access tokens',
-  speedTestsPerHour: 'speed tests per hour'
+  speedTestsPerHour: 'speed tests per hour',
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, TIER_ALLOWANCE_META[field].label.toLowerCase()])) as Record<(typeof TIER_ALLOWANCE_FIELDS)[number], string>)
 };
 
 const subscriptionQueryFields = <T,>(prefix = 'subscription'): AdminRowField<T>[] => [
@@ -1034,6 +1038,9 @@ export const AdminDashboard = () => {
             <PreviewRetentionSettings key={user.id} />
           </TabPanel>
           <TabPanel px={0}>
+            <DeploymentProfileSettings key={user.id} />
+          </TabPanel>
+          <TabPanel px={0}>
             <IntegrationManager />
           </TabPanel>
           <TabPanel px={0}>
@@ -1054,6 +1061,9 @@ export const AdminDashboard = () => {
 					</TabPanel>
 					<TabPanel px={0}>
 						<AdminPanel category="access" />
+          </TabPanel>
+          <TabPanel px={0}>
+            <AutomationSwitchesSettings key={user.id} />
           </TabPanel>
         </TabPanels>
       </Tabs>

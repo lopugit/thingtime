@@ -60,6 +60,7 @@ import { PostComposer } from './PostComposer';
 import { PostThingMenu } from './PostThingMenu';
 import { PersistedThingMenu } from '../Thingtime/ContextMenu/PersistedThingMenu';
 import { CustomAudienceModal } from './CustomAudienceModal';
+import { PostViewersModal } from './PostViewersModal';
 import { ReactionControl } from './ReactionControl';
 import { UpdownControl } from './UpdownControl';
 import { useSubspacePrefs } from '~/components/Subspaces/useSubspacePrefs';
@@ -278,7 +279,11 @@ export const AuthorFlairChip = ({ flair, size = 'sm' }: { flair: PublicAuthorFla
       border={`1px solid ${flair.color || 'var(--tt-border, #ececef)'}`}
       color={flair.color || TEXT}
       maxWidth="160px"
+      minWidth={0}
       whiteSpace="nowrap"
+      // The app shell's descendant rule otherwise overrides this chip's
+      // whitespace and turns long labels into tall, clipped pills.
+      sx={{ '&&': { whiteSpace: 'nowrap' } }}
       overflow="hidden"
       textOverflow="ellipsis"
       title={label}
@@ -1611,6 +1616,9 @@ function PostCardImpl(props: PostCardProps) {
   // a guest gets the same menu entry and a login nudge instead of the modal
   const guestReport = !user && !!post.subspace && !mediaThing && !post.subspaceMod?.removed;
   const [reportOpen, setReportOpen] = React.useState(false);
+  // author-only "who viewed this" breakdown behind the eye count
+  const [viewersOpen, setViewersOpen] = React.useState(false);
+  const canSeeViewers = isOwner && !mediaThing;
   const handleReport = async (choice: ReportChoice) => {
     lopu(REPORTED_TOAST);
     try {
@@ -2689,16 +2697,19 @@ function PostCardImpl(props: PostCardProps) {
           )}
 
           {/* public view stats (X-style, right edge): count = unique viewers;
-          the tooltip carries impressions + average time on screen */}
+          the tooltip carries impressions + average time on screen. The
+          author can click through to WHO viewed and how many times. */}
           {(!commentCollection || typeof post.viewCount === 'number') && <Tooltip
             label={`${post.viewCount || 0} unique ${(post.viewCount || 0) === 1 ? 'viewer' : 'viewers'} · ${
               post.viewStats?.impressions || 0
-            } impressions · avg ${formatDwell(post.viewStats?.avgDwellMs || 0)} on screen`}
+            } impressions · avg ${formatDwell(post.viewStats?.avgDwellMs || 0)} on screen${canSeeViewers ? ' · click to see who viewed' : ''}`}
             fontSize="xs"
             borderRadius="8px"
             hasArrow
           >
             <Flex
+              as={canSeeViewers ? 'button' : undefined}
+              type={canSeeViewers ? 'button' : undefined}
               alignItems="center"
               columnGap={1.5}
               paddingX={2}
@@ -2708,13 +2719,20 @@ function PostCardImpl(props: PostCardProps) {
               fontSize="sm"
               fontWeight={600}
               color={MUTED}
-              cursor="default"
-              aria-label={`${post.viewCount || 0} views`}
+              cursor={canSeeViewers ? 'pointer' : 'default'}
+              _hover={canSeeViewers ? { background: 'var(--tt-surface-hover, #ececee)', color: INK } : undefined}
+              onClick={canSeeViewers ? () => setViewersOpen(true) : undefined}
+              aria-haspopup={canSeeViewers ? 'dialog' : undefined}
+              aria-label={`${post.viewCount || 0} ${(post.viewCount || 0) === 1 ? 'view' : 'views'}${canSeeViewers ? ' — see who viewed' : ''}`}
+              data-testid="post-view-count"
             >
               <Eye size={18} strokeWidth={2.2} />
               <Text as="span">{formatCompactCount(post.viewCount || 0)}</Text>
             </Flex>
           </Tooltip>}
+          {canSeeViewers && user && viewersOpen && (
+            <PostViewersModal isOpen={viewersOpen} onClose={() => setViewersOpen(false)} postId={post.id} accountId={user.id} />
+          )}
         </Flex>
 
         {/* comments — the post's conversation, or a FOCUSED thread panel:

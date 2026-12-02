@@ -15,7 +15,8 @@ import {
   TIER_DISCOUNT_COMPARISONS,
   computeTierDiscounts,
   sanitizeTierQuotas,
-  speedTestsPerHour,
+  OPTIONAL_TIER_QUOTA_FIELDS,
+  withResolvedOptionalQuotas,
   type SubscriptionTierDescriptor,
   type SubscriptionTierStatus,
   type TierDiscountKey,
@@ -206,10 +207,10 @@ export const sanitizeTierContent = (input: TierMutationInput): { ok: true; conte
     return fail(400, 'sortOrder must be an integer between -10000 and 10000');
   }
   if (typeof input.metered !== 'boolean') return fail(400, 'metered must be true or false');
-  if (input.metered && quotas.quotas.speedTestsPerHour === undefined) {
-    // Immutable PAYG revisions predate this optional allowance. Resolve the
-    // missing field without rejecting or rewriting their published history.
-    quotas.quotas.speedTestsPerHour = null;
+  if (input.metered) {
+    // Immutable PAYG revisions predate these optional allowances. Resolve the
+    // missing fields without rejecting or rewriting their published history.
+    for (const field of OPTIONAL_TIER_QUOTA_FIELDS) if (quotas.quotas[field] === undefined) quotas.quotas[field] = null;
   }
   if (input.metered && QUOTA_OVERRIDE_FIELDS.some((field) => quotas.quotas[field] !== null)) {
     return fail(400, 'Metered tiers must use unlimited quota defaults for every allowance');
@@ -315,7 +316,7 @@ const descriptorFromDoc = (doc: any): SubscriptionTierDescriptor | null => {
     version,
     status,
     ...sanitized.content,
-    quotas: { ...sanitized.content.quotas, speedTestsPerHour: speedTestsPerHour(tierId, sanitized.content.quotas) },
+    quotas: withResolvedOptionalQuotas(tierId, sanitized.content.quotas),
     // Published history must not drift when a future formula changes. New and
     // updated revisions persist the resolved matrix; only legacy docs compute.
     discounts: savedDiscounts ?? computeTierDiscounts(sanitized.content.prices, sanitized.content.discountOverrides),

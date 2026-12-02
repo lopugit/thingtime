@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // @ts-ignore Node executes this TypeScript test directly and requires the .ts extension.
-import { isAbortError, LopuStreamError, readNdjson, postLopuReply } from './lopuChatStream.ts';
+import { isAbortError, LopuStreamError, readNdjson, postLopuReply, lopuReplyNeedsUncappedReferences, LOPU_UNCAPPED_REFERENCES_VERSION, lopuReplyNeedsUncappedPages, LOPU_UNCAPPED_PAGES_VERSION } from './lopuChatStream.ts';
 // @ts-ignore same
 import type { LopuChatEvent } from './lopuTurnCore.ts';
 
@@ -156,4 +156,21 @@ test('personal replies negotiate the active API before submitting the selected p
   if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
   else delete (globalThis as any).window;
  }
+});
+
+test('only turns with more than ten files or Things negotiate the uncapped reply contract', () => {
+	const ids = (count: number) => Array.from({ length: count }, (_, index) => `id-${index}`);
+	assert.equal(LOPU_UNCAPPED_REFERENCES_VERSION, '1.24.0');
+	assert.equal(lopuReplyNeedsUncappedReferences({}), false);
+	assert.equal(lopuReplyNeedsUncappedReferences({ attachmentIds: ids(10), thingIds: ids(10) }), false);
+	assert.equal(lopuReplyNeedsUncappedReferences({ attachmentIds: ids(11) }), true);
+	assert.equal(lopuReplyNeedsUncappedReferences({ thingIds: ids(11) }), true);
+});
+
+test('only turns with more than ten pages negotiate the uncapped pages contract', () => {
+	const pages = (count: number) => Array.from({ length: count }, (_, index) => ({ url: `/p/${index}`, title: `P${index}` }));
+	assert.equal(LOPU_UNCAPPED_PAGES_VERSION, '1.25.0');
+	assert.equal(lopuReplyNeedsUncappedPages({}), false);
+	assert.equal(lopuReplyNeedsUncappedPages({ context: { pages: pages(10) } }), false);
+	assert.equal(lopuReplyNeedsUncappedPages({ context: { pages: pages(11) } }), true);
 });

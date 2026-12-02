@@ -16,7 +16,7 @@ test('notification controls require compatible origin-scoped semantic capabiliti
   }
 });
 test('new operations are deliberately registered in both manifests', () => {
-  for (const [id, version] of [['notifications-test', '1.2.0'], ['lopu-reminders', '1.1.0'], ['watch-recordings', '1.0.0']]) {
+  for (const [id, version] of [['notifications-test', '1.2.0'], ['lopu-reminders', '1.2.0'], ['watch-recordings', '1.0.0']]) {
     assert.equal(createApiCapabilitiesManifest().features[`api.${id}`], version);
     assert.equal(thingtimeCapabilityManifest(origin).features[`api.${id}`].version, version);
     assert.ok(apiEndpointDocs.find((doc) => doc.id === id)?.methods.includes('POST'));
