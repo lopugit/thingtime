@@ -1779,7 +1779,14 @@ const createHomeDatabaseIndexes = (db: any, { relationshipLookups, legacyLookups
         // unique index IS the dedup that keeps unique-viewer counts honest
         // under racing writes; its postId prefix serves the per-post stats
         // aggregation on feed reads
-        col('postViews').createIndex({ postId: 1, viewerKey: 1 }, { unique: true })
+        col('postViews').createIndex({ postId: 1, viewerKey: 1 }, { unique: true }),
+        // a signed-in viewer's identified rows, for the View reporting
+        // privacy fold (views.ts foldIdentifiedViews): switching to
+        // anonymous/don't-report rewrites that viewer's history, which the
+        // postId-prefixed index above cannot locate without a full scan.
+        // Partial on string userId, so logged-out and anonymous rows (null)
+        // add no index entries or write cost.
+        col('postViews').createIndex({ userId: 1 }, { partialFilterExpression: { userId: { $type: 'string' } } })
   ];
 };
 
