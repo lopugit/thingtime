@@ -30,6 +30,10 @@ import { watchEditorBlockChrome } from './editorBlockChrome';
 import { useLopu } from '../Lopu/useLopu';
 import { captureEditorDraft } from './editorDraftSnapshot';
 import { loadEditorJsRuntime } from './editorJsRuntime';
+import { LinkPreviewTool } from './LinkPreviewTool';
+import { watchEditorLinkPreviewAutoDetect } from './editorLinkPreviewAutoDetect';
+import { fetchLinkPreviewData } from '../LinkPreview/linkPreviewClient';
+import { readLinkPreviewPreferences } from '../LinkPreview/linkPreviewPreferences';
 
 export { getEditorJsDoc, isEditorJsDoc, parseEditorJsDocString } from './editorJsValue';
 export type { EditorJsBlock, EditorJsDoc } from './editorJsValue';
@@ -71,6 +75,8 @@ export type LongTextBlockType =
 	| 'code'
 	| 'warning'
 	| 'embed'
+	// rich link cards + click-to-play players (block-mode documents only)
+	| 'linkPreview'
 	| 'image'
 	| 'marker'
 	| 'inlineCode'
@@ -91,6 +97,7 @@ export const LONG_TEXT_BLOCK_TYPES: LongTextBlockType[] = [
 	'code',
 	'warning',
 	'embed',
+	'linkPreview',
 	'image',
 	'marker',
 	'inlineCode',
@@ -369,6 +376,7 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 		let carryCleanup: (() => void) | undefined;
 		let chromeCleanup: (() => void) | undefined;
 		let mutationCleanup: (() => void) | undefined;
+		let linkAutoDetectCleanup: (() => void) | undefined;
 		let epoch = 0,
 			restoring = false,
 			ready = false;
@@ -417,6 +425,17 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 								class: Warning as any,
 								inlineToolbar: true,
 								config: { titlePlaceholder: 'Heads up', messagePlaceholder: 'What should people know?' }
+							}
+					  }
+					: {}),
+				// Registered before `embed`: Editor.js gives a pasted bare link to the
+				// first tool whose paste pattern matches, and previews cover every link.
+				// Block-mode documents only — string fields store plain text.
+				...(enabled('linkPreview') && blockModeRef.current
+					? {
+							linkPreview: {
+								class: LinkPreviewTool as any,
+								config: { ownerDocument, fetchPreview: fetchLinkPreviewData, preferences: readLinkPreviewPreferences }
 							}
 					  }
 					: {}),
@@ -602,6 +621,13 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 				onMoved: () => saveEditorValue?.()
 			});
 
+			// Newly typed/pasted links get a preview block after their paragraph
+			// (Settings → Appearance → Link previews → Auto-add).
+			if (blockModeRef.current && enabled('linkPreview'))
+				linkAutoDetectCleanup = watchEditorLinkPreviewAutoDetect(holderRef.current, () => editorRef.current, {
+					enabled: () => !readonlyRef.current && readLinkPreviewPreferences().autoAdd
+				});
+
 			// register in the window.meta debug db (same convention as
 			// Thingtime.tsx) so devtools/tests can drive editor.js's own API
 			try {
@@ -645,6 +671,7 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 			destroyedRef.current = true;
 			textFieldKeyboardCleanup?.();
 			blockReorderCleanup?.();
+			linkAutoDetectCleanup?.();
 			rawInputCleanupRef.current?.();
 			rawInputCleanupRef.current = null;
 			const editor = editorRef.current;
