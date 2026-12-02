@@ -4,12 +4,12 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 86201 nodes · 237370 edges · 2346 communities (1617 shown, 729 thin omitted)
+- 86201 nodes · 237376 edges · 2346 communities (1617 shown, 729 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 11523 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bd90d5fd`
+- Built from commit: `0f0941ec`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -2285,7 +2285,7 @@
 7. `getHomeThingsCollection()` - 445 edges
 8. `enforceRateLimit()` - 428 edges
 9. `readJsonBody()` - 420 edges
-10. `useApi()` - 413 edges
+10. `useApi()` - 412 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Android offline folders in Files (2026-10-17)` --references--> `OfflineDocumentsProvider`  [INFERRED]

@@ -14724,10 +14724,10 @@
     "semantic_hash": "9e39070e65fd09237ade51e738f92d46"
   },
   "remix/app/components/Lopu/LopuModelPicker.tsx": {
-    "mtime": 1796192608.3583462,
-    "seen": 1796192693.069173,
-    "ast_hash": "e0f6071a56c79bed8e04ba98d809af1a",
-    "semantic_hash": "e0f6071a56c79bed8e04ba98d809af1a"
+    "mtime": 1796195161.636096,
+    "seen": 1796195217.6875331,
+    "ast_hash": "9b84feea6ed2db7072e7f4485dec46ee",
+    "semantic_hash": "9b84feea6ed2db7072e7f4485dec46ee"
   },
   "remix/app/components/Lopu/LopuNavButton.test.ts": {
     "mtime": 1796191023.4257445,
@@ -19020,10 +19020,10 @@
     "semantic_hash": "565f43a4a24c4cd194e159dcdde97df7"
   },
   "remix/app/hooks/useApi.tsx": {
-    "mtime": 1796191023.619324,
-    "seen": 1796192027.665812,
-    "ast_hash": "778478f3484b574e0e63feb1a9a75c1e",
-    "semantic_hash": "778478f3484b574e0e63feb1a9a75c1e"
+    "mtime": 1796195161.6371617,
+    "seen": 1796195217.729401,
+    "ast_hash": "99029950e576b240b4f2af4e644d4ae9",
+    "semantic_hash": "99029950e576b240b4f2af4e644d4ae9"
   },
   "remix/app/hooks/useAsyncFetcher.tsx": {
     "mtime": 1796191023.6195135,
@@ -45480,16 +45480,16 @@
     "semantic_hash": "d86bf0e90cb1a4f863d03e910f497de2"
   },
   "remix/app/components/Lopu/lopuModelCheck.test.ts": {
-    "mtime": 1796192608.359058,
-    "seen": 1796192693.074802,
-    "ast_hash": "f901b306e738a99c9ad413a4660d804b",
-    "semantic_hash": "f901b306e738a99c9ad413a4660d804b"
+    "mtime": 1796195161.636468,
+    "seen": 1796195217.689429,
+    "ast_hash": "216904e30ca1bc283a96affb97130787",
+    "semantic_hash": "216904e30ca1bc283a96affb97130787"
   },
   "remix/app/components/Lopu/lopuModelCheck.ts": {
-    "mtime": 1796192608.3597503,
-    "seen": 1796192693.074805,
-    "ast_hash": "3aa6f2cf316e3f7c018d2c784c06be0a",
-    "semantic_hash": "3aa6f2cf316e3f7c018d2c784c06be0a"
+    "mtime": 1796195161.6367533,
+    "seen": 1796195217.6894321,
+    "ast_hash": "d31198830bd3062f506ac493dfcc8005",
+    "semantic_hash": "d31198830bd3062f506ac493dfcc8005"
   },
   "remix/app/routes/api/v1/ai/models/check/_check.tsx": {
     "mtime": 1796191023.6568449,
