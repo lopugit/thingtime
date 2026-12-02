@@ -132,6 +132,9 @@ compile_all() {
   corepack pnpm --dir "$ROOT_DIR" install --frozen-lockfile
   corepack pnpm --dir "$ROOT_DIR" typecheck
   corepack pnpm --dir "$ROOT_DIR" test
+  # The release controller also runs this; running it here catches a stale
+  # bundle check before merge instead of only on the next main release.
+  node --test "$ROOT_DIR/script/release-packaging.test.mjs"
   corepack pnpm --dir "$ROOT_DIR" build
 
   if ! command -v cargo >/dev/null 2>&1; then

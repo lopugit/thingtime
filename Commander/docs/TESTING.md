@@ -313,6 +313,9 @@
 - [ ] Follow the root TESTING.md Commander release checklist. Verify the downloaded
       archive with `script/verify-production-bundle.sh`, then check the installed
       copy's signature, bundled executable, daemon health, and launcher search.
+- [ ] After adding or renaming a UI window surface, run `node --test script/release-packaging.test.mjs`
+      (also run by `script/build_and_run.sh`): every document the Swift host loads must be built by Vite
+      and checked by `script/verify-production-bundle.sh`, or the main release fails before signing.
 - [ ] Confirm Recovery lists the GitHub build and commit in Commander and Recovery
       caches, preserves the previous app, and leaves Electron's cache unchanged.
 

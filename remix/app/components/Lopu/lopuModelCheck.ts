@@ -14,6 +14,7 @@
 
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { isDeviceAiProvider } from '~/utils/deviceAiProvider';
+import { rootIdentity } from '~/utils/rootIdentity';
 import type { LopuProviderGroup } from './lopuProviderCore';
 
 export type LopuModelCheckTarget = { model: string } | { providerId: string };
@@ -184,9 +185,14 @@ export type StartLopuModelCheckInput = {
  * error; skipped rows are final at once.
  */
 export const startLopuModelCheck = async (input: StartLopuModelCheckInput): Promise<void> => {
+	const identity = rootIdentity.read();
+	if (identity.pending) return;
 	controller?.abort();
 	const abort = new AbortController();
 	controller = abort;
+	const unsubscribeIdentity = rootIdentity.subscribe(() => {
+		if (controller === abort && rootIdentity.read().generation !== identity.generation) resetLopuModelCheck();
+	});
 	const runId = state.runId + 1;
 	const wait = input.wait ?? waitFor;
 	const now = input.now ?? (() => Date.now());
@@ -254,12 +260,16 @@ export const startLopuModelCheck = async (input: StartLopuModelCheckInput): Prom
 	};
 
 	const lanes = Math.max(1, Math.min(input.concurrency ?? LOPU_MODEL_CHECK_CONCURRENCY, queue.length));
-	await Promise.all(Array.from({ length: queue.length ? lanes : 0 }, worker));
-	if (current()) {
-		state = { ...state, running: false };
-		emit();
+	try {
+		await Promise.all(Array.from({ length: queue.length ? lanes : 0 }, worker));
+		if (current()) {
+			state = { ...state, running: false };
+			emit();
+		}
+	} finally {
+		unsubscribeIdentity();
+		if (controller === abort) controller = null;
 	}
-	if (controller === abort) controller = null;
 };
 
 // ——— the HTTP call → an answer ———————————————————————————————————————————————
