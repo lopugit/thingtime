@@ -1,3 +1,8 @@
+## 2026-12-02 — Behind-only PRs update through GitHub
+
+- The detector sends a PR that is only behind its root target (no conflict, no open stack) straight to GitHub's update-branch with the exact head SHA, using `CONFLICT_RESOLVER_PAT` so required checks start. Previously it waited ~20 minutes for a resolver worker; on a busy `main` the base moved first, the worker skipped as `base-moved`, and PR #1576 was queued six times without an update.
+- A finished worker whose PR is still behind now reports that, instead of "finished — mergeable".
+
 ## 2026-11-25 — All-branch rebuild leaves Lopu's agent fleet
 
 - Split the all-branch workflow into a deterministic `build` job (rebuild and first union check, own `lopu-all-branch` lane) and a `doctor` job that alone joins `lopu-agent-fleet` and only runs for a repairable failure with a model credential. Reviews and resolutions no longer wait ~20–40 minutes behind every rebuild.

@@ -176,6 +176,26 @@
   Local fixture success is not live deletion or rollout evidence.
 
 
+## Behind-only PRs update through GitHub (2026-12-02)
+
+- Run `node --test .github/scripts/lopu-update-outdated.test.mjs`.
+- The detector sends a PR that is only behind (no conflict, root target, no
+  open stack, not the main-to-develop sync PR) straight to GitHub's
+  update-branch with `expected_head_sha`, using `CONFLICT_RESOLVER_PAT` so the
+  required checks start. It is not queued for a resolver worker and gets no
+  "entering queue" comment.
+- Regression: PR #1576 was queued six times. Each time `main` moved during the
+  ~20-minute queue wait, the worker skipped as `base-moved`, and the status
+  comment still said "finished — mergeable". After rollout, merge any PR into
+  `main` while another auto-merge PR is behind: the detector run's summary
+  lists that PR under "Behind-only PRs updated through GitHub", and its branch
+  gains a merge of the live `main` within minutes.
+- Pause labels, a moved head, a refusal (422), a missing token or a network
+  error leave the PR with the normal resolver. A rate-limit refusal stops
+  further fast-path calls for that scan.
+- A finished worker whose PR is still behind now reports "The branch is still
+  behind its target" instead of "mergeable".
+
 ## PR lifecycle settlement (2026-09-16)
 
 - Run `node --test .github/scripts/lopu-pr-lifecycle.test.mjs`.
