@@ -30,6 +30,7 @@ import type { WornTheme } from './themeTryOnCore';
 import { appendPostsDeduped } from '~/components/Feed/feedTypes';
 import type { PostChange, PublicPost, PublicProfile } from '~/components/Feed/feedTypes';
 import { LOGIN_TO_CLAIM_LABEL, getUserDisplayName, getUserIdentityDetail, getUserMention } from '~/utils/userIdentity';
+import { MentionText } from '~/components/Mentions/MentionText';
 
 // Full profile page. SELF mode (no username param, or the param is the logged-in
 // user) shows email/verification + edit/logout controls; PUBLIC mode fetches the
@@ -583,7 +584,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
 
         {profile.bio ? (
           <Text mt={3} fontSize="sm" color="var(--tt-text, #5a5a66)" whiteSpace="pre-wrap">
-            {profile.bio}
+            <MentionText text={profile.bio} />
           </Text>
         ) : isSelf && !temporaryProfile ? (
           <Text mt={3} fontSize="sm" color="var(--tt-muted, #9a9aa6)">
