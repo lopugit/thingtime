@@ -1,4 +1,110 @@
+## 2026-12-02 — Behind-only PRs update through GitHub
+
+- The detector sends a PR that is only behind its root target (no conflict, no open stack) straight to GitHub's update-branch with the exact head SHA, using `CONFLICT_RESOLVER_PAT` so required checks start. Previously it waited ~20 minutes for a resolver worker; on a busy `main` the base moved first, the worker skipped as `base-moved`, and PR #1576 was queued six times without an update.
+- A finished worker whose PR is still behind now reports that, instead of "finished — mergeable".
+
+## 2026-11-25 — All-branch rebuild leaves Lopu's agent fleet
+
+- Split the all-branch workflow into a deterministic `build` job (rebuild and first union check, own `lopu-all-branch` lane) and a `doctor` job that alone joins `lopu-agent-fleet` and only runs for a repairable failure with a model credential. Reviews and resolutions no longer wait ~20–40 minutes behind every rebuild.
+- Hand the exact failing tree across as a pack of locally created objects plus the recorded input tips. The doctor stands down without model spend when develop, main, a merged PR head or `all` moved while it waited, verifies the restored working tree, and pushes with a lease so it never overwrites a newer union.
+
+## 2026-11-25 — Parallel environment publishing
+
+- Publish opt-in main, develop and eligible PR builds to separate aliases. Recheck the saved lane, trusted PR author and actor, source workflow run, GitHub SHA and Vercel destination before promotion. PR builds run separately from publishing credentials, and nonproduction acceptance never sends a project bypass to PR code.
+
+## 2026-11-21 — Database-managed deployment targets and daily job dispatch
+
+- Add a parallel prebuilt publisher for dedicated Vercel test projects and a protected dispatcher for Thingtime job schedules. The existing production publisher can honor a saved deployment profile.
+
+## 2026-11-14 — Align retained artifact download authority
+
+- Use the existing protected-controller credential, with the existing built-in
+  token fallback, for both cross-run refresh artifact downloads and metadata
+  verification. Keep exact artifact, receipt, current-source and alias fences.
+- Cover the pinned download action, credential scope and unchanged same-run path.
+
+## 2026-11-14 — Bound refresh receipt compatibility and retention work
+
+- Accept pre-maintenance ordinary receipts only when the absent authorization
+  head is independently equal to the exact source; preserve explicit and
+  maintenance head requirements.
+- Avoid a redundant retention sweep only for a freshly verified open refresh
+  whose complete current policy preserves all open versions. Changed or
+  uncertain policy, head, draft/fork or liveness uses the full cleanup path.
+
+## 2026-11-14 — Fresh preview runtime environment publication
+
+- Add an explicit incumbent-bound manual refresh that reuses an exact successful
+  GitHub bundle and protected receipt, or rebuilds the same pinned source.
+- Deliver the current project automation default only through protected runtime
+  environment injection; retain current-head, alias rollback and source gates.
+
 # Control-plane changelog
+
+## 2026-11-14 — Avoid unrelated PR preview detail reads
+
+- PR-scoped retention skips only valid explicitly different PR summaries, keeping
+  unknown metadata, complete pagination, keeper discovery and fresh mutation
+  fences. Global reconciliation is unchanged; live timing remains to be measured.
+
+## 2026-11-14 — Accept optional CodeQL upload quota metadata
+
+- Keep core quota mandatory while accepting a rate-limit response that omits
+  the optional upload family, following GitHub's published contract. Real job
+  diagnostics exposed the earlier unsupported assumption about this family.
+- Continue enforcing valid advertised upload counters and authoritative reset
+  headers. Missing metadata is not invented capacity; the official action still
+  enforces upload authorization and quota, and processing must complete.
+
+## 2026-11-14 — Retain CodeQL results through SARIF quota exhaustion
+
+- Separate query execution from the pinned official SARIF upload, retaining
+  exact-source raw/processed results and hashes before bounded quota waiting.
+- Wait for live core/upload quota with the built-in token, then require the
+  accepted upload receipt to complete processing before Analyze can pass.
+- Keep official ref, SHA, category, fork and native transport behavior. Failed
+  or ambiguous uploads remain failed with retained evidence; no blind replay.
+
+## 2026-11-13 — Preserve native-provider guards during preview admission
+
+- Accept the existing native-home provider assertions around the required
+  gateway database fence. The controller previously rejected this valid source
+  shape as `database-fence-missing`, preventing protected-preview backports from
+  publishing. Missing, commented, reordered and unrecognized guards still fail.
+
+## 2026-11-13 — Authenticate protected checks and review exact preview retirements
+
+- Share project-verified, expiring automation authentication across protected
+  publishers and health checks, refusing redirects and redacting credentials.
+- Add manual exact-ID retirement dry-runs and sanitized policy/decision artifacts;
+  preserve active builds, all aliases/current targets, stable/gateway owners,
+  open/unknown PRs and saved grace. Default automatic retention is unchanged.
+- Align the admin preparation credential contract with its existing signed-policy
+  read while retaining strict secret-free builds and negative credential checks.
+- Stage the protected-fetch dependency in every storage-gate sparse checkout and
+  initialize runner-local report paths inside a runner step, with regressions.
+- This source change enables neither project protection nor preview deletion;
+  the thin listener input rollout and live acceptance remain separate.
+
+## 2026-11-02 — Pass the existing team slug into prebuilt prepare
+
+- Map the protected environment’s `VERCEL_TEAM_SLUG` into authorization before
+  preview configuration reads it. Add a prepare-step regression so publication
+  job mappings cannot conceal a missing prepare input. No credentials or release
+  protection changed.
+
+## 2026-10-30 — Remove orphan preview deployments
+
+- Extend protected scheduled and PR-close cleanup to legacy and ordinary branch
+  deployments with complete inventories and fresh ownership/PR/alias fences.
+- Preserve production, stable branches, gateway owners and current aliases;
+  require open PRs for ordinary prebuilt feature previews and remove exact late
+  uploads after closure. Add required regression coverage and rollout checks.
+- Consume saved admin retention policy through capability-negotiated signed CI
+  reads; honor disabled/grace/superseded/inactivity settings and fresh mutation
+  fences. Add trusted zero-PR manual reconciliation; roll out the product policy
+  endpoint before activating this controller.
+
 
 ## 2026-10-27 — Verify Darwin kernel groups after numeric drop
 

@@ -1,6 +1,16 @@
 #!/usr/bin/env node
+import { legacyEnabled } from './deployment-profiles.mjs';
+import { refreshRequest, validateRefreshIncumbent, validateRefreshArtifacts, validateRefreshReceipt, refreshAutomationCredential, executeRefreshPublisher, reconcilePublicationRetention } from './preview-environment-refresh.mjs';
+import { timePublicationStage } from './preview-publication-timing.mjs';
+import { fetchProtectedDeployment } from './protected-deployment-fetch.mjs';
+import { maintenanceRequest, loadMaintenance, assertMaintenanceHead, assertMaintenanceIncumbent, maintenanceBindingState, maintenanceGithubDeploymentMatches, getOrCreateMaintenanceDeployment, maintenanceMetadata, maintenanceMetadataIssue, maintenancePinFromDeployment, preserveMaintenanceAlias, assertMaintenanceReceipt } from './preview-maintenance.mjs';
+import { promotePreviewAlias } from './preview-alias-promotion.mjs';
+import { readPreviewRetentionPolicy, pullRequestIsLive } from './preview-retention-policy.mjs';
+import { previewRetirementRequest, redactedProviderEndpoint } from './preview-retirement-request.mjs';
+import { assertPreviewGatewaySource } from './preview-gateway-source.mjs';
 
 import assert from 'node:assert/strict';
+import { completeInventory, reconcileOrphanPreviews } from './orphan-preview-cleanup.mjs';
 import { deploymentIssue as stablePublisherDeploymentIssue, marker as stablePublisherMarker, policyVersion as stablePublisherPolicyVersion, verifyAlias, verifyCanonicalGateway, compatibilityAliasCandidates } from './deploy-vercel-prebuilt.mjs';
 import { gatewayPolicy, gatewayMetadata, gatewayDeploymentIssue, gatewayRuntimeArgs, gatewayPublisherEnvironment, restoreGatewayAliases } from './environment-gateway-policy.mjs';
 import { isManagedPreviewComment as isManagedComment, upsertPreviewComment, publishPreviewNotifications } from './preview-comments.mjs';
@@ -37,10 +47,8 @@ const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
 const CLEANUP_ACTIONS = new Set(['closed', 'converted_to_draft', 'edited']);
 const MAX_DEPLOYMENT_PAGES = 20;
 const MAX_WORKFLOW_DEPLOYMENTS = 500;
-const MAX_RECONCILE_PULL_REQUESTS = 100;
 const MAX_GITHUB_PAGES = 10;
 const REQUEST_TIMEOUT_MS = 30_000;
-const CANCEL_TIMEOUT_MS = 2 * 60 * 1000;
 const STABLE_DEVELOP_TIMEOUT_MS = 10 * 60 * 1000;
 const STABLE_DEVELOP_POLL_MS = 5_000;
 const MAX_STABLE_DEPLOYMENTS = 50;
@@ -376,6 +384,7 @@ const workflowDeploymentCommitSha = (deployment) => deployment?.meta?.githubComm
 const workflowDeploymentCommitRef = (deployment) => deployment?.meta?.githubCommitRef ?? deployment?.gitSource?.ref ?? null;
 
 const prGatewayPolicy = (branch) => gatewayPolicy({ branch, target: PR_PREVIEW_TARGET, follower: true });
+const sourceSha = (config, pullRequest) => config.maintenance?.retainedSourceSha ?? pullRequest.head.sha;
 const deploymentMetadata = ({ pullRequest, config }) => {
 	const [githubCommitOrg, githubCommitRepo] = config.repository.split('/');
 	return {
@@ -383,7 +392,9 @@ const deploymentMetadata = ({ pullRequest, config }) => {
 		githubCommitOrg,
 		githubCommitRepo,
 		githubCommitRef: pullRequest.head.ref,
-		githubCommitSha: pullRequest.head.sha,
+		githubCommitSha: sourceSha(config, pullRequest),
+		...(config.maintenance ? maintenanceMetadata(config.maintenance) : {}),
+		...(config.refresh ? { thingtimeRuntimeEnvRefresh: '1', thingtimeRuntimeEnvRefreshFrom: config.refresh.deploymentId } : {}),
 		githubPrId: String(pullRequest.number),
 		githubRepoId: String(config.gitRepoId),
 		githubRepositoryId: String(config.repositoryId),
@@ -445,7 +456,9 @@ const deploymentIdentityIssue = (deployment, config, { prNumber, expectedSha, ex
 		if (deployment.meta.githubCommitRef !== deployment.gitSource.ref) return 'metadata-ref-mismatch';
 	}
 	if (!legacyAlias && gatewayDeploymentIssue(deployment, prGatewayPolicy(deployment.meta.githubCommitRef))) return 'gateway-policy';
-	if (expectedSha && workflowDeploymentCommitSha(deployment) !== expectedSha) return 'wrong-git-sha';
+	if (expectedSha && deployment.meta?.thingtimePreviewRole === 'maintenance') {
+		if (expectedSha !== config.maintenance?.expectedHeadSha || maintenanceMetadataIssue(deployment, config.maintenance)) return 'maintenance-identity';
+	} else if (expectedSha && workflowDeploymentCommitSha(deployment) !== expectedSha) return 'wrong-git-sha';
 	if (expectedRef && workflowDeploymentCommitRef(deployment) !== expectedRef) return 'wrong-git-ref';
 	return null;
 };
@@ -454,7 +467,7 @@ const choosePreferredDeployment = (deployments, config, expectedSha) =>
 	deployments
 		.filter(
 			(deployment) =>
-				workflowDeploymentCommitSha(deployment) === expectedSha &&
+				deployment.meta?.thingtimePreviewRole !== 'maintenance' && workflowDeploymentCommitSha(deployment) === expectedSha &&
 				deployment.meta?.thingtimePrPreviewPolicy === PR_PREVIEW_POLICY_VERSION &&
 				deployment.meta?.thingtimeBuildTarget === PR_VERCEL_TARGET &&
 				deployment.meta?.thingtimeCustomEnvironmentId === config.customEnvironmentId &&
@@ -828,7 +841,6 @@ const runSelfTest = async () => {
 		readDeployment: async () => legacyDeployment
 	});
 	equal(legacyBinding.legacy, true);
-	equal(await removeAliasForPr(config, 201, { readBinding: async () => legacyBinding, request: async () => { throw new Error('Legacy alias must not be deleted'); } }), false);
 	await assert.rejects(getAliasBinding(config, 202, {
 		readAlias: async () => ({ deploymentId: legacyDeployment.id }), readDeployment: async () => legacyDeployment
 	}), /wrong-pull-request/);
@@ -1216,32 +1228,7 @@ const runSelfTest = async () => {
 		cleanup: async () => { laterMutations += 1; }
 	}), /still owns protected alias dev\.thingtime\.com/);
 	equal(laterMutations, 0); checks += 1;
-	await assert.rejects(cancelAndDeleteDeployment(prebuiltDeployment, config, base.number, {
-		refresh: async () => prebuiltDeployment, guard: protectedGuard,
-		request: async () => { laterMutations += 1; }
-	}), /still owns protected alias dev\.thingtime\.com/);
-	equal(laterMutations, 0); checks += 1;
 	heldAlias.set('dev.thingtime.com', { deploymentId: 'dpl_operator' });
-	const activeCandidate = { ...prebuiltDeployment, readyState: 'BUILDING' };
-	let activeGuardChecks = 0;
-	let candidateDeleteRequests = 0;
-	await assert.rejects(cancelAndDeleteDeployment(activeCandidate, config, base.number, {
-		refresh: async () => activeCandidate,
-		guard: async () => {
-			activeGuardChecks += 1;
-			if (activeGuardChecks === 1) return;
-			heldAlias.set('master.previews.thingtime.com', { deploymentId: activeCandidate.id });
-			return protectedGuard(config, activeCandidate);
-		},
-		request: async (path) => {
-			if (path.endsWith('/cancel')) { activeCandidate.readyState = 'CANCELED'; return {}; }
-			candidateDeleteRequests += 1;
-			return {};
-		}
-	}), /still owns protected alias master\.previews\.thingtime\.com/);
-	equal(activeGuardChecks, 2);
-	equal(candidateDeleteRequests, 0);
-	checks += 1;
 	heldAlias.set('master.previews.thingtime.com', { deploymentId: 'dpl_operator' });
 	await protectedGuard(config, prebuiltDeployment); checks += 1;
 	let cleanCandidateCleanup = null;
@@ -1284,10 +1271,34 @@ const runSelfTest = async () => {
 	// and custom-develop rows cannot satisfy it. No secret values enter argv.
 	const source = await readFile(new URL(import.meta.url), 'utf8');
 	const upload = source.slice(source.lastIndexOf('const deployPrebuiltOutput = async')).split('const createVercelDeployment')[0];
-	truthy(upload.indexOf('readPreviewGatewaySecret(') < upload.indexOf('await execute('));
+	truthy(upload.indexOf('readPreviewGatewaySecret(') < upload.indexOf("timePublicationStage('vercel-cli-upload'"));
 	truthy(!source.slice(source.lastIndexOf('const main = async')).includes('reconcileStableDevelopAlias('));
 	const deployHandler = source.slice(source.lastIndexOf('const deploy = async')).split('const writePrepareOutputs')[0];
-	truthy(deployHandler.includes('if (!error.preservePreviewAttempt) await Promise.allSettled([cleanupPrResources('));
+	truthy(deployHandler.includes('if (!config.maintenance && !error.preservePreviewAttempt) await Promise.allSettled([cleanupPrResources('));
+	let inactiveClosed = 0;
+	const closedCleanup = { cleanup: async () => ({ disabled: false, removedIds: ['dpl_removed'], retainedIds: [] }), read: async () => ({ ...base, state: 'closed' }), inactive: async () => { inactiveClosed++; } };
+	equal(await cleanupClosedPrResources(config, base.number, base.head.ref, closedCleanup), { aliasRemoved: false, deleted: 1 });
+	equal(inactiveClosed, 1);
+	await cleanupClosedPrResources(config, base.number, base.head.ref, { ...closedCleanup, read: async () => base });
+	equal(inactiveClosed, 1);
+	equal(await cleanupClosedPrResources(config, base.number, base.head.ref, { ...closedCleanup, cleanup: async () => ({ disabled: true, removedIds: [], retainedIds: null }) }), { aliasRemoved: false, deleted: 0, retained: true });
+	equal(inactiveClosed, 1);
+	const intent = { retainedSourceSha: 'b'.repeat(40), expectedHeadSha: base.head.sha, sourceTree: 'c'.repeat(40), patchSha256: 'd'.repeat(64), retainedDeploymentId: 'dpl_retained', artifact: { commit: 'e'.repeat(40), path: 'ops/preview-maintenance/example/manifest.json', digest: 'f'.repeat(64) } };
+	const maintainedConfig = { ...config, maintenance: intent };
+	const maintained = { ...prebuiltDeployment, meta: deploymentMetadata({ pullRequest: base, config: maintainedConfig }) };
+	equal(maintained.meta.githubCommitSha, intent.retainedSourceSha);
+	equal(maintained.meta.thingtimeMaintenanceAuthorizedHead, base.head.sha);
+	equal(sourceSha(config, base), base.head.sha);
+	equal(prPreviewRuntimeEnvironment(maintainedConfig, base).THINGTIME_GIT_COMMIT_SHA, intent.retainedSourceSha);
+	equal(deploymentIdentityIssue(maintained, maintainedConfig, { prNumber: base.number, expectedSha: base.head.sha, expectedRef: base.head.ref }), null);
+	equal(deploymentIdentityIssue(maintained, config, { expectedSha: base.head.sha }), 'maintenance-identity');
+	equal(deploymentIdentityIssue({ ...maintained, meta: { ...maintained.meta, thingtimeMaintenanceTree: '0'.repeat(40) } }, maintainedConfig, { expectedSha: base.head.sha }), 'maintenance-identity');
+	equal(choosePreferredDeployment([maintained], config, intent.retainedSourceSha), null);
+	let maintenanceCleanup = false;
+	equal(await prepareDeployment(maintainedConfig, base, { list: async () => [maintained], cleanup: async () => { maintenanceCleanup = true; } }), null);
+	equal(maintenanceCleanup, false);
+	equal(await prepareDeployment({ ...maintainedConfig, maintenanceCandidate: maintained }, base, { list: async () => [maintained], cleanup: async () => { maintenanceCleanup = true; } }), maintained);
+	equal(maintenanceCleanup, false);
 	console.log(`develop PR preview self-test: ${checks}/${checks} passed`);
 };
 
@@ -1386,20 +1397,26 @@ const githubRequest = async (path, options = {}) => {
 		});
 	} catch (error) {
 		if (error instanceof HttpError) {
-			const pathname = String(path).split('?')[0];
-			error.message = `GitHub ${String(options.method ?? 'GET').toUpperCase()} ${pathname} failed with HTTP ${error.status} (${error.code})`;
+			error.endpoint = redactedProviderEndpoint(githubUrl(path));
+			error.message = `${error.endpoint} ${String(options.method ?? 'GET').toUpperCase()} failed with HTTP ${error.status} (${error.code})`;
 		}
 		throw error;
 	}
 };
 
-const vercelRequest = (path, options = {}) => {
+const vercelRequest = async (path, options = {}) => {
 	const separator = path.includes('?') ? '&' : '?';
 	const teamId = encodeURIComponent(requiredEnv('VERCEL_TEAM_ID'));
-	return requestJson(`https://api.vercel.com${path}${separator}teamId=${teamId}`, {
-		...options,
-		token: requiredEnv('VERCEL_API_TOKEN')
-	});
+	const url = `https://api.vercel.com${path}${separator}teamId=${teamId}`;
+	try {
+		return await requestJson(url, { ...options, token: requiredEnv('VERCEL_API_TOKEN') });
+	} catch (error) {
+		if (error instanceof HttpError) {
+			error.endpoint = redactedProviderEndpoint(url);
+			error.message = `${error.endpoint} ${String(options.method ?? 'GET').toUpperCase()} failed with HTTP ${error.status} (${error.code})`;
+		}
+		throw error;
+	}
 };
 
 const getPullRequest = async (repository, number) => githubRequest(`/repos/${repository}/pulls/${boundedInteger(number, 'PR number')}`);
@@ -1527,8 +1544,10 @@ const assertPreviewBundle = async (config, pullRequest, { hasPreviewBundle = hea
 };
 
 const assertCurrentPullRequest = async (config, snapshot, actor) => {
+	if (config.refreshRetentionPolicy) config.retentionPolicy = await config.refreshRetentionPolicy();
 	const current = await getPullRequest(config.repository, snapshot.number);
 	await assertTrustedPullRequestStack(config, current, { actor });
+	if (config.retentionPolicy && !pullRequestIsLive(current, config.retentionPolicy)) throw new EligibilityError('inactive');
 	if (!pullRequestMatchesSnapshot(current, snapshot)) throw new EligibilityError('stale-head');
 	return current;
 };
@@ -1540,14 +1559,14 @@ const upsertComment = (repository, number, body) => upsertPreviewComment({
 });
 
 const publishDevelopStatus = (config, pullRequest, fields, { bestEffort = false } = {}) =>
-	publishPreviewNotifications([
+	timePublicationStage('github-comment', () => config.maintenance ? upsertComment(config.repository, pullRequest.number, `### Retained-source preview maintenance: ${fields.state}\n\n- Authorization head (not deployed): \`${pullRequest.head.sha}\`\n- Source baseline: \`${config.maintenance.retainedSourceSha}\`\n- Patched tree: \`${config.maintenance.sourceTree}\`\n- Reviewed manifest: \`${config.maintenance.artifact.commit}:${config.maintenance.artifact.path}\`\n- Preview: https://${fields.alias}\n\n${fields.note || ''}`) : publishPreviewNotifications([
 		() => publishPreviewSummary({ request: githubRequest, repository: config.repository, number: pullRequest.number,
 			sha: pullRequest.head.sha, summary: deploymentComment({ pullRequest, ...fields }) }),
 		() => upsertComment(config.repository, pullRequest.number, deploymentComment({ pullRequest, ...fields })),
 		() => syncPreviewLabels({ request: githubRequest, repository: config.repository, number: pullRequest.number,
 			sha: pullRequest.head.sha, status: fields.state === 'deploying' ? 'building' : fields.state,
 			...(fields.builtAt ? { builtAt: fields.builtAt } : {}) })
-	], { bestEffort });
+	], { bestEffort }));
 
 const findGithubDeployment = async (repository, pullRequest) => {
 	const environment = `develop-pr-${pullRequest.number}`;
@@ -1565,10 +1584,17 @@ const findGithubDeployment = async (repository, pullRequest) => {
 	);
 };
 
-const createGithubDeployment = async (repository, pullRequest) => {
+const findGithubMaintenanceDeployment = async (repository, intent) => {
+	const params = new URLSearchParams({ environment: `develop-pr-${intent.prNumber}-maintenance`, ref: intent.retainedSourceSha });
+	const deployments = await completeInventory(githubRequest, `/repos/${repository}/deployments?${params}`, null, { github: true });
+	if (!Array.isArray(deployments)) throw new Error('Invalid maintenance deployment inventory');
+	return deployments.find(deployment => maintenanceGithubDeploymentMatches(deployment, intent)) ?? null;
+};
+
+const createGithubDeployment = async (repository, pullRequest, config = {}) => timePublicationStage('github-deployment-record', async () => {
 	const body = {
-		ref: pullRequest.head.sha,
-		environment: `develop-pr-${pullRequest.number}`,
+		ref: sourceSha(config, pullRequest),
+		environment: `develop-pr-${pullRequest.number}${config.maintenance ? '-maintenance' : ''}`,
 		description: 'Thingtime custom-develop PR deployment with Preview gateway',
 		auto_merge: false,
 		required_contexts: [],
@@ -1577,9 +1603,14 @@ const createGithubDeployment = async (repository, pullRequest) => {
 		payload: {
 			kind: WORKFLOW_DEPLOYMENT_MARKER,
 			pullRequest: pullRequest.number,
-			sha: pullRequest.head.sha
+			sha: sourceSha(config, pullRequest),
+			...(config.maintenance ? { role: 'maintenance', authorizationHead: pullRequest.head.sha, ...maintenanceMetadata(config.maintenance) } : {})
 		}
 	};
+	if (config.maintenance) return getOrCreateMaintenanceDeployment(config.maintenance, {
+		read: () => findGithubMaintenanceDeployment(repository, config.maintenance),
+		create: () => githubRequest(`/repos/${repository}/deployments`, { method: 'POST', accept: [201], retries: 0, body })
+	});
 	try {
 		return await githubRequest(`/repos/${repository}/deployments`, {
 			method: 'POST',
@@ -1592,10 +1623,10 @@ const createGithubDeployment = async (repository, pullRequest) => {
 		if (reconciled) return reconciled;
 		throw error;
 	}
-};
+});
 
 const setGithubDeploymentStatus = async (repository, deploymentId, state, { environmentUrl, logUrl, description } = {}) =>
-	githubRequest(`/repos/${repository}/deployments/${deploymentId}/statuses`, {
+	timePublicationStage('github-status', () => githubRequest(`/repos/${repository}/deployments/${deploymentId}/statuses`, {
 		method: 'POST',
 		accept: [201],
 		retries: 0,
@@ -1606,7 +1637,7 @@ const setGithubDeploymentStatus = async (repository, deploymentId, state, { envi
 			...(logUrl ? { log_url: logUrl } : {}),
 			...(description ? { description: description.slice(0, 140) } : {})
 		}
-	});
+	}));
 
 const markGithubEnvironmentInactive = async (repository, prNumber, keepId = null) => {
 	const environment = `develop-pr-${boundedInteger(prNumber, 'PR number')}`;
@@ -1643,7 +1674,7 @@ const deploymentComment = ({ state, pullRequest, alias, deploymentUrl, dashboard
 	}\n\nThis PR deployment uses master.previews.thingtime.com and development data. The URL namespace is retained for compatibility; cleanup owns only current-policy PR deployments.`;
 };
 
-const verifyCors = async (origin, probeUrl) => {
+const verifyCors = async (origin, probeUrl) => timePublicationStage('cors-smoke', async () => {
 	const response = await fetch(probeUrl, {
 		method: 'OPTIONS',
 		redirect: 'manual',
@@ -1660,19 +1691,19 @@ const verifyCors = async (origin, probeUrl) => {
 	if (!response.ok || allowedOrigin !== origin || !allowedMethods.includes('PUT') || !allowedHeaders.includes('x-amz-checksum-sha256')) {
 		throw new Error('Develop S3 CORS preflight did not authorize the PR origin');
 	}
-};
+});
 
 // Only the protected stable publisher owns the preview master. This controller
 // reads its main-source/preview-target provenance and live runtime; it never
 // promotes develop or points arbitrary PR code at a stable gateway hostname.
-const verifyPreviewMasterRuntime = async (name, policy, deploymentId, { verifyManifest = verifyCanonicalGateway, fetcher = fetch, retry = verifyAlias } = {}) => retry(async ({ signal }) => {
+const verifyPreviewMasterRuntime = async (name, policy, deploymentId, { verifyManifest = verifyCanonicalGateway, fetcher = fetchProtectedDeployment, retry = verifyAlias } = {}) => retry(async ({ signal }) => {
 	await verifyManifest(name, policy, deploymentId, signal);
 	const response = await fetcher(`https://${name}/api/root-data`, { signal, cache: 'no-store', redirect: 'error' });
 	if (!response.ok || !(response.headers.get('content-type') || '').includes('json')) throw new Error('Preview master API is not ready');
 	await response.json();
 });
 
-const assertPreviewMaster = async (config, { readGithub = githubRequest, readVercel = vercelRequest, verify = verifyPreviewMasterRuntime } = {}) => {
+const assertPreviewMaster = async (config, { readGithub = githubRequest, readVercel = vercelRequest, verify = verifyPreviewMasterRuntime } = {}) => timePublicationStage('master-readiness', async () => {
 	const reference = await readGithub(`/repos/${config.repository}/git/ref/heads/main`);
 	if (reference?.ref !== 'refs/heads/main' || reference.object?.type !== 'commit' || !/^[0-9a-f]{40}$/.test(reference.object?.sha || '')) throw new Error('Preview master main source ref was invalid');
 	const policy = gatewayPolicy({ branch: 'main', target: PR_PREVIEW_TARGET, owner: true });
@@ -1683,7 +1714,7 @@ const assertPreviewMaster = async (config, { readGithub = githubRequest, readVer
 	const issue = stablePublisherDeploymentIssue(deployment, { sha: reference.object.sha, branch: 'main', target: PR_PREVIEW_TARGET, projectId: config.projectId });
 	if (issue || deployment.id !== alias.deploymentId || deployment.readyState !== 'READY') throw new Error(`Controlled preview master is not ready (${issue || 'deployment-state'})`);
 	await verify(name, policy, deployment.id);
-};
+});
 
 const assertCustomDevelopEnvironment = async (config, request = vercelRequest) => {
 	const customEnvironment = await request(
@@ -1702,7 +1733,7 @@ const assertCustomDevelopEnvironment = async (config, request = vercelRequest) =
 	}
 };
 
-const assertVercelConfiguration = async (config) => {
+const assertVercelConfiguration = async (config) => timePublicationStage('configuration', async () => {
 	const project = await vercelRequest(`/v9/projects/${encodeURIComponent(config.projectId)}`);
 	if (project?.id !== config.projectId || project?.name !== config.projectName) {
 		throw new Error('Vercel project identity did not match the configured exact project');
@@ -1752,14 +1783,14 @@ const assertVercelConfiguration = async (config) => {
 			throw new Error(`${policy.label} wildcard DNS failed live CNAME verification (${wildcardDnsIssue})`);
 		}
 	}
-};
+});
 
 const verifyWildcardFallbackRuntime = async ({ suffix, expectedBranch, missingBuildPage = false }) => {
 	const hostname = `controller-fallback-probe.${suffix}`;
 	let lastError = null;
 	for (let attempt = 0; attempt < 5; attempt += 1) {
 		try {
-			const response = await fetch(`https://${hostname}/${missingBuildPage ? '' : 'api/root-data'}`, {
+			const response = await fetchProtectedDeployment(`https://${hostname}/${missingBuildPage ? '' : 'api/root-data'}`, {
 				headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
 				redirect: 'manual',
 				signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -1791,7 +1822,7 @@ const assertWildcardFallbackRuntimes = async (config) => {
 	await verifyWildcardFallbackRuntime({ suffix: config.productionPreviewAliasSuffix, expectedBranch: 'main', missingBuildPage: config.missingBuildPage });
 };
 
-const verifyPublishedAlias = (aliasUrl) => verifyPublishedPreview(aliasUrl, { verifyApi: true });
+const verifyPublishedAlias = (aliasUrl) => verifyPublishedPreview(aliasUrl, { verifyApi: true, fetcher: fetchProtectedDeployment });
 
 const deploymentDetail = async (deploymentId) => vercelRequest(`/v13/deployments/${encodeURIComponent(deploymentId)}?withGitRepoInfo=true`);
 
@@ -1884,48 +1915,11 @@ const refreshOwnedDeployment = async (deploymentId, config, prNumber) => {
 	return detail;
 };
 
-const cancelAndDeleteDeployment = async (deployment, config, prNumber, {
-	refresh = refreshOwnedDeployment, guard = assertNoProtectedAlias, request = vercelRequest
-} = {}) => {
-	let current = await refresh(deployment.id, config, prNumber);
-	if (!current) return false;
-	await guard(config, current);
-	if (ACTIVE_STATES.has(current.readyState)) {
-		try {
-			await request(`/v12/deployments/${encodeURIComponent(current.id)}/cancel`, {
-				method: 'PATCH',
-				retries: 0,
-				accept: [200]
-			});
-		} catch (error) {
-			if (!(error instanceof HttpError && [400, 404, 409].includes(error.status))) throw error;
-		}
-		const timeoutAt = Date.now() + CANCEL_TIMEOUT_MS;
-		do {
-			await delay(5000);
-			current = await refresh(deployment.id, config, prNumber);
-			if (!current) return false;
-		} while (ACTIVE_STATES.has(current.readyState) && Date.now() < timeoutAt);
-		if (ACTIVE_STATES.has(current.readyState)) {
-			throw new Error('Canceled Vercel deployment did not become terminal within two minutes');
-		}
-	}
-	await guard(config, current);
-	await request(`/v13/deployments/${encodeURIComponent(current.id)}`, {
-		method: 'DELETE',
-		accept: [200, 204, 404]
-	});
-	return true;
-};
 
-const cleanupDeployments = async (deployments, config, prNumber, keepIds = new Set()) => {
-	let deleted = 0;
-	for (const deployment of deployments) {
-		if (keepIds.has(deployment.id)) continue;
-		if (await cancelAndDeleteDeployment(deployment, config, prNumber)) deleted += 1;
-	}
-	return deleted;
-};
+const cleanupDeployments = async (_deployments, config, prNumber, _keepIds = new Set()) => timePublicationStage('retention', async () => {
+	const report = await reconcileOrphanPreviews(config, { github: githubRequest, vercel: vercelRequest, prNumber });
+	return report.removedIds.length;
+});
 
 const getOwnedAlias = async (config, alias) => {
 	const params = new URLSearchParams({ projectId: config.projectId });
@@ -1976,45 +1970,41 @@ const getAliasBinding = async (config, prNumber, { readAlias = getOwnedAlias, re
 	return { alias, record: found, deployment, legacy };
 };
 
-const removeAliasForPr = async (config, prNumber, { readBinding = getAliasBinding, request = vercelRequest } = {}) => {
-	const binding = await readBinding(config, prNumber);
-	// Legacy custom-develop resources age out separately; this sweep owns v2 only.
-	if (!binding || binding.legacy) return false;
-	await request(`/v2/aliases/${encodeURIComponent(binding.record.uid)}`, {
-		method: 'DELETE',
-		accept: [200, 204, 404]
-	});
-	return true;
-};
 
-const assignAliasVerified = async (config, deployment, prNumber) => {
+const assignAliasVerified = async (config, deployment, prNumber, { assertCurrent } = {}) => timePublicationStage('alias-and-smoke', async () => {
+	if (typeof assertCurrent !== 'function') throw new Error('Preview publication requires a current-head guard');
 	const alias = previewAlias(prNumber, config.previewAliasSuffix);
 	const issue = deploymentIdentityIssue(deployment, config, { prNumber });
 	if (issue || deployment.readyState !== 'READY') {
 		throw new Error(`Refusing to alias an unverified deployment (${issue ?? deployment.readyState})`);
 	}
 	await assertNoProtectedAlias(config, deployment);
-	const existing = await getAliasBinding(config, prNumber);
-	if (existing?.deployment.id === deployment.id) return { alias, oldDeploymentId: null };
-
-	let assignment = null;
-	try {
-		assignment = await vercelRequest(`/v2/deployments/${encodeURIComponent(deployment.id)}/aliases`, {
-			method: 'POST',
-			accept: [200],
-			retries: 0,
-			body: { alias }
-		});
-	} catch (error) {
-		const reconciled = await getAliasBinding(config, prNumber);
-		if (reconciled?.deployment.id !== deployment.id) throw error;
-		return { alias, oldDeploymentId: reconciled.record.deploymentId ?? null };
-	}
-	if (assignment?.alias !== alias) throw new Error('Vercel assigned an unexpected alias');
-	const verified = await getAliasBinding(config, prNumber);
-	if (verified?.deployment.id !== deployment.id) throw new Error('Alias did not resolve to the expected deployment');
-	return { alias, oldDeploymentId: assignment.oldDeploymentId ?? null };
-};
+	return promotePreviewAlias({
+		alias, deploymentId: deployment.id, assertCurrent,
+		verifyCandidate: () => verifyPublishedAlias(deploymentUrl(deployment)),
+		verifyAlias: name => verifyPublishedAlias(`https://${name}`),
+		read: async () => (await getAliasBinding(config, prNumber))?.record || null,
+		assign: async (name, id) => {
+			// Revalidate a retained predecessor before restoring it. Older policy
+			// generations remain eligible only as the already-owned incumbent.
+			if (id !== deployment.id) {
+				const previous = await deploymentDetail(id);
+				const previousIssue = deploymentIdentityIssue(previous, config, { prNumber,
+					legacyAlias: previous.meta?.thingtimePrPreviewPolicy == null, allowPreviousPolicy: true });
+				if (previousIssue || previous.readyState !== 'READY') throw new Error('Previous preview deployment is no longer restorable');
+			}
+			const result = await vercelRequest(`/v2/deployments/${encodeURIComponent(id)}/aliases`, {
+				method: 'POST', accept: [200], retries: 0, body: { alias: name }
+			});
+			if (result?.alias !== name) throw new Error('Vercel assigned an unexpected alias');
+		},
+		remove: async name => {
+			const current = await getOwnedAlias(config, name);
+			if (!current || current.deploymentId !== deployment.id) throw new Error('Preview alias rollback ownership changed');
+			await vercelRequest(`/v2/aliases/${encodeURIComponent(current.uid)}`, { method: 'DELETE', retries: 0, accept: [200, 204, 404] });
+		}
+	});
+});
 
 const reconcileStableDevelopAlias = async (config, { waitForReady = false } = {}) => {
 	await assertVercelConfiguration(config);
@@ -2042,24 +2032,36 @@ const reconcileStableDevelopAlias = async (config, { waitForReady = false } = {}
 	}
 };
 
+const admitMaintenanceRecovery = async (config, pullRequest) => {
+	const intent = config.maintenance;
+	const binding = await getAliasBinding(config, pullRequest.number);
+	const state = maintenanceBindingState(intent, binding);
+	const candidates = state === 'published' ? [binding.deployment] : await listWorkflowDeployments(config, { prNumber: pullRequest.number, sha: intent.retainedSourceSha });
+	const matching = candidates.filter(candidate => !maintenanceMetadataIssue(candidate, intent));
+	if (matching.some(candidate => ACTIVE_STATES.has(candidate.readyState))) throw new Error('Matching maintenance upload is still active; preserve it before retrying');
+	const candidate = matching.filter(candidate => candidate.readyState === 'READY').sort((left,right) => Number(right.createdAt ?? 0) - Number(left.createdAt ?? 0))[0] ?? null;
+	if (candidate) {
+		const issue = deploymentIdentityIssue(candidate, config, { prNumber: pullRequest.number, expectedSha: intent.expectedHeadSha, expectedRef: intent.headRef });
+		if (issue) throw new Error(`Maintenance recovery candidate refused (${issue})`);
+		await assertNoProtectedAlias(config, candidate);
+		await verifyPublishedAlias(deploymentUrl(candidate));
+		if (state === 'published') await verifyPublishedAlias(`https://${binding.alias}`);
+	}
+	return { ...config, maintenanceCandidate: candidate };
+};
+
 const prepareDeployment = async (config, pullRequest, {
-	list = listWorkflowDeployments, remove = removeAliasForPr,
-	cleanup = cleanupDeployments, guard = assertNoProtectedAlias
-} = {}) => {
+	list = listWorkflowDeployments, cleanup = cleanupDeployments, guard = assertNoProtectedAlias
+} = {}) => timePublicationStage('deployment-preparation', async () => {
+	if (config.refresh) return null;
+	if (config.maintenance) return config.maintenanceCandidate ?? null;
 	const deployments = await list(config, { prNumber: pullRequest.number });
 	const reusable = choosePreferredDeployment(deployments, config, pullRequest.head.sha);
 	if (reusable) await guard(config, reusable);
-	let aliasFailure = null;
-	try {
-		await remove(config, pullRequest.number);
-	} catch (error) {
-		aliasFailure = error;
-	}
 	const keepIds = reusable ? new Set([reusable.id]) : new Set();
 	await cleanup(deployments, config, pullRequest.number, keepIds);
-	if (aliasFailure) throw aliasFailure;
 	return reusable;
-};
+});
 
 const assertPrebuiltOutput = async (directory) => {
 	const outputDirectory = resolve(directory, '.vercel/output');
@@ -2098,7 +2100,7 @@ const prebuiltDeploymentArgs = ({ config, prebuiltDirectory, metadata, runtimeEn
 
 const prPreviewRuntimeEnvironment = (config, pullRequest) => ({
 	THINGTIME_BRANCH_NAME: pullRequest.head.ref,
-	THINGTIME_GIT_COMMIT_SHA: pullRequest.head.sha,
+	THINGTIME_GIT_COMMIT_SHA: sourceSha(config, pullRequest),
 	// The runtime accepts the one alias this publisher assigns. The direct
 	// Vercel URL is admitted independently through VERCEL_URL.
 	THINGTIME_GATEWAY_SOURCE_ORIGINS: `https://${previewAlias(pullRequest.number, config.previewAliasSuffix)}`
@@ -2218,12 +2220,12 @@ const guardPreviewUpload = async (config, pullRequest, upload, {
 	names = protectedPreviewAliasNames, read = (name) => getOwnedAlias(config, name),
 	assign = (name, id) => vercelRequest(`/v2/deployments/${id}/aliases`, { method: 'POST', retries: 0, body: { alias: name } }),
 	remove = async (name) => { const alias = await getOwnedAlias(config, name); if (alias) await vercelRequest(`/v2/aliases/${encodeURIComponent(alias.uid)}`, { method: 'DELETE', accept: [200, 204, 404] }); },
-	inventory = () => listWorkflowDeployments(config, { prNumber: pullRequest.number, sha: pullRequest.head.sha }),
+	inventory = () => listWorkflowDeployments(config, { prNumber: pullRequest.number, sha: sourceSha(config, pullRequest) }),
 	receipt = savePreviewUploadReceipt
-} = {}) => {
+} = {}) => timePublicationStage('upload-guard', async () => {
 	const expected = { prNumber: pullRequest.number, expectedSha: pullRequest.head.sha, expectedRef: pullRequest.head.ref, expectedAttempt: config.deploymentAttempt };
 	const before = new Map(await Promise.all((await names(config, pullRequest)).map(async (name) => [name, await read(name)])));
-	const record = { attempt: config.deploymentAttempt, prNumber: pullRequest.number, sha: pullRequest.head.sha, ref: pullRequest.head.ref,
+	const record = { attempt: config.deploymentAttempt, prNumber: pullRequest.number, sha: sourceSha(config, pullRequest), authorizationHead: pullRequest.head.sha, ...(config.maintenance ? { maintenance: maintenanceMetadata(config.maintenance) } : {}), ref: pullRequest.head.ref,
 		aliases: [...before].map(([name, binding]) => ({ name, deploymentId: binding?.deploymentId || null })), state: 'uploading', deploymentId: null };
 	await receipt(record);
 	try {
@@ -2234,7 +2236,7 @@ const guardPreviewUpload = async (config, pullRequest, upload, {
 		if (issue) throw new Error(`Uploaded Preview attempt identity mismatch (${issue})`);
 	} catch (error) {
 		let candidates;
-		try { candidates = (await inventory()).filter((candidate) => candidate.meta?.thingtimePrPreviewAttempt === config.deploymentAttempt); }
+		try { candidates = (await timePublicationStage('upload-reconciliation', inventory)).filter((candidate) => candidate.meta?.thingtimePrPreviewAttempt === config.deploymentAttempt); }
 		catch (recoveryError) { await receipt({ ...record, state: 'upload-uncertain' }); throw recoveryError; }
 		if (candidates.length !== 1 || deploymentIdentityIssue(candidates[0], config, expected)) {
 			await receipt({ ...record, state: 'upload-uncertain' });
@@ -2260,25 +2262,27 @@ const guardPreviewUpload = async (config, pullRequest, upload, {
 		error.preservePreviewAttempt = true;
 		throw error;
 	}
-};
+});
 
 const deployPrebuiltOutput = async (config, pullRequest, {
 	directory = requiredEnv('VERCEL_PREBUILT_DIR'), prepare = preparePrebuiltDirectory,
 	readVariables = vercelRequest, execute = execFileAsync
-} = {}) => {
+} = {}) => timePublicationStage('prebuilt-upload', async () => {
 	const prebuiltDirectory = resolve(directory);
 	await prepare(config, prebuiltDirectory);
 	const gatewaySecret = await readPreviewGatewaySecret(config, readVariables);
+	const automationCredential = config.refresh ? refreshAutomationCredential(await readVariables(`/v9/projects/${config.projectId}`), config.projectId) : null;
 	const metadata = deploymentMetadata({ pullRequest, config });
 	const runtimeEnvironment = prPreviewRuntimeEnvironment(config, pullRequest);
 	const args = prebuiltDeploymentArgs({ config, prebuiltDirectory, metadata, runtimeEnvironment });
 
 	return guardPreviewUpload(config, pullRequest, async () => {
-	const { stdout } = await execute(resolve(requiredEnv('VERCEL_CLI_PATH')), args, {
-		env: prebuiltUploadEnvironment(config, pullRequest.head.ref, gatewaySecret, requiredEnv('VERCEL_API_TOKEN')),
-		maxBuffer: 4 * 1024 * 1024,
-		timeout: 10 * 60 * 1000
-	});
+	const command = resolve(requiredEnv('VERCEL_CLI_PATH'));
+	const options = { env: prebuiltUploadEnvironment(config, pullRequest.head.ref, gatewaySecret, requiredEnv('VERCEL_API_TOKEN')),
+		maxBuffer: 4 * 1024 * 1024, timeout: 10 * 60 * 1000 };
+	const { stdout } = await timePublicationStage('vercel-cli-upload', () => config.refresh
+		? executeRefreshPublisher({ execute, command, args, options, credential: automationCredential })
+		: execute(command, args, options));
 	const candidateUrl = stdout
 		.trim()
 		.split(/\r?\n/)
@@ -2296,7 +2300,7 @@ const deployPrebuiltOutput = async (config, pullRequest, {
 	if (!deploymentHostname.endsWith('.vercel.app')) throw new Error('Prebuilt deployment URL was outside vercel.app');
 	return deploymentDetail(deploymentHostname);
 	});
-};
+});
 
 const createVercelDeployment = async (config, pullRequest, reusable = null) => {
 	if (reusable) {
@@ -2313,7 +2317,7 @@ const createVercelDeployment = async (config, pullRequest, reusable = null) => {
 	return created;
 };
 
-const waitForDeployment = async (config, pullRequest, deployment) => {
+const waitForDeployment = async (config, pullRequest, deployment) => timePublicationStage('deployment-readiness', async () => {
 	const timeoutAt = Date.now() + 30 * 60 * 1000;
 	let current = deployment;
 	while (ACTIVE_STATES.has(current.readyState) && Date.now() < timeoutAt) {
@@ -2331,37 +2335,29 @@ const waitForDeployment = async (config, pullRequest, deployment) => {
 		throw new Error(`Vercel deployment ended in ${current.readyState}`);
 	}
 	throw new Error('Vercel deployment did not become ready within 30 minutes');
+});
+
+const cleanupPrResources = async (config, prNumber) => {
+	const current = await getPullRequest(config.repository, prNumber);
+	return cleanupClosedPrResources(config, prNumber, current.head.ref);
 };
 
-const cleanupPrResources = async (config, prNumber, deployments = null) => {
-	let aliasRemoved = false;
-	let deleted = 0;
-	const failures = [];
-	try {
-		aliasRemoved = await removeAliasForPr(config, prNumber);
-	} catch (error) {
-		failures.push(error);
+const cleanupClosedPrResources = async (config, prNumber, prBranch, {
+	cleanup = reconcileOrphanPreviews, read = getPullRequest, inactive = markGithubEnvironmentInactive
+} = {}) => {
+	const report = await cleanup(config, { github: githubRequest, vercel: vercelRequest, prNumber, prBranch });
+	if (report.disabled || report.retainedIds?.length) return { aliasRemoved: false, deleted: report.removedIds.length, retained: true };
+	const current = await read(config.repository, prNumber);
+	if ((current.state === 'closed' || config.retentionPolicy && !pullRequestIsLive(current, config.retentionPolicy)) && current.head?.ref === prBranch &&
+		current.head.repo?.full_name === config.repository && Number(current.head.repo.id) === config.repositoryId) {
+		await inactive(config.repository, prNumber);
 	}
-	try {
-		const owned = deployments ?? (await listWorkflowDeployments(config, { prNumber }));
-		deleted = await cleanupDeployments(owned, config, prNumber);
-	} catch (error) {
-		failures.push(error);
-	}
-	try {
-		await markGithubEnvironmentInactive(config.repository, prNumber);
-	} catch (error) {
-		failures.push(error);
-	}
-	if (failures.length > 0) {
-		throw new AggregateError(failures, 'Develop PR preview cleanup was incomplete');
-	}
-	return { aliasRemoved, deleted };
+	return { aliasRemoved: false, deleted: report.removedIds.length };
 };
 
 const cleanupComment = (reason) => {
 	if (reason === 'closed') {
-		return '### 🧹 PR preview removed\n\nThe PR-specific alias and current-policy custom-develop PR deployments were removed when this PR closed.';
+		return '### 🧹 PR preview removed\n\nVerified orphan PR deployments and their aliases were removed when this PR closed. Production, gateway owners and protected aliases are preserved.';
 	}
 	if (reason === 'draft') {
 		return '### ⏭️ PR preview paused\n\nDraft PRs do not keep current-policy Preview resources. The preview will be rebuilt after an allowlisted maintainer marks the PR ready.';
@@ -2374,14 +2370,18 @@ const cleanupComment = (reason) => {
 
 const handleIneligible = async (config, pullRequest, reason, { comment = true } = {}) => {
 	const prNumber = boundedInteger(pullRequest.number, 'PR number');
-	const cleaned = await cleanupPrResources(config, prNumber);
+	const cleaned = ['closed', 'inactive'].includes(reason) ? await cleanupClosedPrResources(config, prNumber, pullRequest.head.ref) : await cleanupPrResources(config, prNumber);
+	if (cleaned.retained || reason === 'inactive') {
+		console.log(`PR preview retained or expired without activity mutation for PR #${prNumber}; retained=${!!cleaned.retained}; removed=${cleaned.deleted}`);
+		return;
+	}
 	await syncPreviewLabels({ request: githubRequest, repository: config.repository,
 		number: prNumber, sha: pullRequest.head.sha, status: 'removed' });
 	if (comment && (cleaned.aliasRemoved || cleaned.deleted > 0)) {
 		await upsertComment(
 			config.repository,
 			prNumber,
-			`${cleanupComment(reason)}\n\nThe ordinary generated Vercel Preview remains available on the shared development runtime.`
+			reason === 'closed' ? cleanupComment(reason) : `${cleanupComment(reason)}\n\nThe ordinary generated Vercel Preview remains available on the shared development runtime.`
 		);
 	}
 	console.log(`PR preview ineligible for PR #${prNumber}: ${reason}; alias=${cleaned.aliasRemoved}; deployments=${cleaned.deleted}`);
@@ -2398,17 +2398,24 @@ const reconcile = async (config) => {
 	}
 	// The old sweep only visited PRs with Vercel objects. A failed authorization
 	// or missed event creates no such object, so those PRs were never repaired.
-	const open = await githubRequest(`/repos/${config.repository}/pulls?state=open&per_page=100`);
-	if (!Array.isArray(open) || open.length >= 100) throw new Error('Open preview PR inventory exceeds its safety bound');
+	const open = await completeInventory(githubRequest, `/repos/${config.repository}/pulls?state=open`, null, { github: true });
 	for (const pr of open) if (!byPullRequest.has(pr.number)) byPullRequest.set(pr.number, []);
-	if (byPullRequest.size > MAX_RECONCILE_PULL_REQUESTS) {
-		throw new Error('Scheduled reconciliation exceeded its pull-request safety bound');
-	}
 
 	let removedAliases = 0;
 	let removedDeployments = 0;
 	await reconcilePreviewInventory({ numbers: [...byPullRequest.keys()], inspect: async (prNumber) => {
 		const owned = byPullRequest.get(prNumber);
+		const activeBinding = await getAliasBinding(config, prNumber);
+		if (activeBinding?.deployment.meta?.thingtimePreviewRole === 'maintenance') {
+			const current = await getPullRequest(config.repository, prNumber);
+			if (current.state === 'open' && pullRequestIsLive(current, config.retentionPolicy)) {
+				const intent = await loadMaintenance(maintenancePinFromDeployment(activeBinding.deployment), { github: githubRequest, repository: config.repository, prNumber });
+				if (!preserveMaintenanceAlias(activeBinding, current, intent)) throw new Error('Maintenance alias provenance changed; preserving for review');
+				await assertTrustedPullRequestStack(config, current);
+				console.log(`Preserving reviewed retained-source maintenance for PR #${prNumber}; normal healthy publication owns replacement`);
+				return;
+			}
+		}
 		if (await previewWorkActive(githubRequest, config.repository, prNumber)) return;
 		let pullRequest = null;
 		let candidate = null;
@@ -2416,16 +2423,17 @@ const reconcile = async (config) => {
 			candidate = await getPullRequest(config.repository, prNumber);
 			await assertTrustedPullRequestStack(config, candidate);
 			await assertPreviewBundle(config, candidate);
+			if (!pullRequestIsLive(candidate, config.retentionPolicy)) throw new EligibilityError('inactive');
 			pullRequest = candidate;
 		} catch (error) {
 			if (!(error instanceof EligibilityError) && !(error instanceof HttpError && error.status === 404)) throw error;
 		}
 
 		if (!pullRequest) {
-			const cleaned = await cleanupPrResources(config, prNumber, owned);
+			const cleaned = candidate && (candidate.state === 'closed' || !pullRequestIsLive(candidate, config.retentionPolicy)) ? await cleanupClosedPrResources(config, prNumber, candidate.head.ref) : await cleanupPrResources(config, prNumber, owned);
 			if (cleaned.aliasRemoved) removedAliases += 1;
 			removedDeployments += cleaned.deleted;
-			if (candidate) await syncPreviewLabels({ request: githubRequest, repository: config.repository,
+			if (candidate?.state === 'closed' && !cleaned.retained) await syncPreviewLabels({ request: githubRequest, repository: config.repository,
 				number: prNumber, sha: candidate.head.sha, status: 'removed' });
 			return;
 		}
@@ -2442,12 +2450,6 @@ const reconcile = async (config) => {
 			workflowDeploymentCommitRef(binding.deployment) === pullRequest.head.ref
 		) {
 			keeper = binding.deployment;
-		} else if (binding && !binding.legacy && !retainPreviousPolicyAliasDuringRecovery(binding, pullRequest)) {
-			await vercelRequest(`/v2/aliases/${encodeURIComponent(binding.record.uid)}`, {
-				method: 'DELETE',
-				accept: [200, 204, 404]
-			});
-			removedAliases += 1;
 		}
 		keeper ??= choosePreferredDeployment(owned.filter((deployment) => workflowDeploymentCommitRef(deployment) === pullRequest.head.ref), config, pullRequest.head.sha);
 		if (keeper) {
@@ -2458,10 +2460,10 @@ const reconcile = async (config) => {
 			const alias = previewAlias(prNumber, config.previewAliasSuffix);
 			await verifyCors(`https://${alias}`, safeCorsProbeUrl(requiredEnv('DEVELOP_S3_CORS_PROBE_URL')));
 			await assertCurrentPullRequest(config, snapshot, null);
-			if (binding?.deployment.id !== keeper.id) await assignAliasVerified(config, keeper, prNumber);
-			await verifyPublishedAlias(`https://${alias}`);
-			await assertCurrentPullRequest(config, snapshot, null);
-			const githubDeployment = await createGithubDeployment(config.repository, pullRequest);
+			await assignAliasVerified(config, keeper, prNumber, {
+				assertCurrent: () => assertCurrentPullRequest(config, snapshot, null)
+			});
+			const githubDeployment = await createGithubDeployment(config.repository, pullRequest, config);
 			const statuses = await githubRequest(`/repos/${config.repository}/deployments/${githubDeployment.id}/statuses?per_page=100`);
 			if (!Array.isArray(statuses)) throw new Error('Invalid deployment status inventory');
 			if (statuses[0]?.state !== 'success' || statuses[0]?.environment_url !== `https://${alias}`) {
@@ -2486,7 +2488,7 @@ const requestRecoveryBuild = async (config, pullRequest) => {
 	const snapshot = pullRequestSnapshot(pullRequest);
 	await assertCurrentPullRequest(config, snapshot, null);
 	if (await previewWorkActive(githubRequest, config.repository, pullRequest.number)) return;
-	const deployment = await createGithubDeployment(config.repository, pullRequest);
+	const deployment = await createGithubDeployment(config.repository, pullRequest, config);
 	const statuses = await githubRequest(`/repos/${config.repository}/deployments/${deployment.id}/statuses?per_page=100`);
 	const decision = recoveryAttempt(statuses);
 	if (!decision.allowed) {
@@ -2525,6 +2527,10 @@ const reportFailure = async (config, pullRequest, githubDeployment, vercelDeploy
 	} catch {
 		immutableUrl = null;
 	}
+	if (config.maintenance) {
+		if (githubDeployment?.id) await setGithubDeploymentStatus(config.repository, githubDeployment.id, 'failure', { description: 'Retained-source maintenance failed; current PR head was not deployed' });
+		return;
+	}
 	const reporting = [];
 	reporting.push(syncPreviewLabels({ request: githubRequest, repository: config.repository,
 		number: pullRequest.number, sha: pullRequest.head.sha, status: 'failed' }));
@@ -2555,6 +2561,17 @@ const reportFailure = async (config, pullRequest, githubDeployment, vercelDeploy
 };
 
 const deploy = async (config, pullRequest) => {
+	config = { ...config, retentionPolicy: await readPreviewRetentionPolicy(config), refreshRetentionPolicy: () => readPreviewRetentionPolicy(config) };
+	if (!pullRequestIsLive(pullRequest, config.retentionPolicy)) { console.log('Inactive PR preview publication skipped'); return; }
+	if (config.refresh) {
+		validateRefreshIncumbent(config.refresh, await getAliasBinding(config, pullRequest.number), pullRequest, config);
+		if (config.refresh.runId) validateRefreshReceipt(config.refresh, JSON.parse(await readFile(requiredEnv('PREVIEW_REFRESH_RECEIPT_PATH'), 'utf8')));
+	}
+	if (config.maintenance) {
+		assertMaintenanceHead(config.maintenance, pullRequest);
+		maintenanceBindingState(config.maintenance, await getAliasBinding(config, pullRequest.number));
+		if (!config.maintenanceCandidate) assertMaintenanceReceipt(JSON.parse(await readFile(requiredEnv('PREVIEW_MAINTENANCE_RECEIPT_PATH'), 'utf8')), config.maintenance);
+	} else await assertPreviewGatewaySource(config.repository, pullRequest.head.sha, githubRequest);
 	await assertTrustedPullRequestStack(config, pullRequest, { actor: config.actor });
 	const corsProbeUrl = safeCorsProbeUrl(requiredEnv('DEVELOP_S3_CORS_PROBE_URL'));
 	const snapshot = pullRequestSnapshot(pullRequest);
@@ -2567,8 +2584,8 @@ const deploy = async (config, pullRequest) => {
 	let published = false;
 	const estimatedReady = expectedReadyForRun();
 	try {
-		githubDeployment = await createGithubDeployment(config.repository, pullRequest);
-		await publishDevelopStatus(config, pullRequest, {
+		githubDeployment = await createGithubDeployment(config.repository, pullRequest, config);
+		if (!config.maintenanceCandidate) await publishDevelopStatus(config, pullRequest, {
 				state: 'deploying',
 				alias: previewAlias(pullRequest.number, config.previewAliasSuffix),
 				expectedReady: estimatedReady
@@ -2576,12 +2593,12 @@ const deploy = async (config, pullRequest) => {
 		vercelDeployment = await createVercelDeployment(config, pullRequest, reusable);
 		const immutableUrl = deploymentUrl(vercelDeployment);
 		const dashboard = dashboardUrl(vercelDeployment.id, config);
-		await setGithubDeploymentStatus(config.repository, githubDeployment.id, 'in_progress', {
+		if (!config.maintenanceCandidate) await setGithubDeploymentStatus(config.repository, githubDeployment.id, 'in_progress', {
 			environmentUrl: immutableUrl,
 			logUrl: dashboard,
-				description: 'Deploying exact SHA with custom-develop credentials and Preview gateway'
+				description: config.maintenance ? 'Deploying reviewed retained baseline plus protection patch; not current PR head' : 'Deploying exact SHA with custom-develop credentials and Preview gateway'
 		});
-		await publishDevelopStatus(config, pullRequest, {
+		if (!config.maintenanceCandidate) await publishDevelopStatus(config, pullRequest, {
 				state: 'deploying',
 				alias: previewAlias(pullRequest.number, config.previewAliasSuffix),
 				deploymentUrl: immutableUrl,
@@ -2596,15 +2613,27 @@ const deploy = async (config, pullRequest) => {
 		const aliasUrl = `https://${alias}`;
 		await verifyCors(aliasUrl, corsProbeUrl);
 		await assertCurrentPullRequest(config, snapshot, config.actor);
-		await assignAliasVerified(config, ready, pullRequest.number);
-		await verifyPublishedAlias(aliasUrl);
-		await assertCurrentPullRequest(config, snapshot, config.actor);
+		await assignAliasVerified(config, ready, pullRequest.number, {
+			assertCurrent: async () => {
+				await assertCurrentPullRequest(config, snapshot, config.actor);
+				if (config.refresh) {
+					const binding = await getAliasBinding(config, pullRequest.number);
+					if (binding?.deployment.id !== ready.id) validateRefreshIncumbent(config.refresh, binding, pullRequest, config);
+				}
+				if (config.maintenance) {
+					const binding = await getAliasBinding(config, pullRequest.number);
+					if (binding?.deployment.id !== ready.id) maintenanceBindingState(config.maintenance, binding);
+				}
+			}
+		});
 		published = true;
 
-		await setGithubDeploymentStatus(config.repository, githubDeployment.id, 'success', {
+		const priorStatuses = config.maintenanceCandidate ? await githubRequest(`/repos/${config.repository}/deployments/${githubDeployment.id}/statuses?per_page=100`) : null;
+		if (priorStatuses && !Array.isArray(priorStatuses)) throw new Error('Invalid maintenance deployment status inventory');
+		if (!priorStatuses || priorStatuses[0]?.state !== 'success' || priorStatuses[0]?.environment_url !== aliasUrl) await setGithubDeploymentStatus(config.repository, githubDeployment.id, 'success', {
 			environmentUrl: aliasUrl,
 			logUrl: dashboard,
-			description: 'PR preview is ready at the exact current SHA'
+			description: config.maintenance ? 'Reviewed retained-source maintenance ready; current PR head was not deployed' : 'PR preview is ready at the exact current SHA'
 		});
 		await publishDevelopStatus(config, pullRequest, {
 				state: 'ready',
@@ -2614,25 +2643,34 @@ const deploy = async (config, pullRequest) => {
 				dashboard,
 				note: 'The alias passed the develop bucket CORS preflight and a final live PR/SHA fence.'
 			});
-		const owned = await listWorkflowDeployments(config, { prNumber: pullRequest.number });
-		await cleanupDeployments(owned, config, pullRequest.number, new Set([ready.id]));
-		await markGithubEnvironmentInactive(config.repository, pullRequest.number, githubDeployment.id);
+		const retention = await reconcilePublicationRetention({
+			refresh: config.refresh, repository: config.repository,
+			readCurrent: async () => ({ pullRequest: await assertCurrentPullRequest(config, snapshot, config.actor),
+				policy: config.retentionPolicy, currentHeadVerified: true }),
+			cleanup: async () => {
+				const owned = await listWorkflowDeployments(config, { prNumber: pullRequest.number });
+				await cleanupDeployments(owned, config, pullRequest.number, new Set([ready.id]));
+			}
+		});
+		if (retention.skipped) console.log('Retention sweep not needed: verified current open refresh and policy preserves open versions.');
+		if (!config.maintenance) await markGithubEnvironmentInactive(config.repository, pullRequest.number, githubDeployment.id);
 		console.log(`PR preview ready for PR #${pullRequest.number}: ${aliasUrl}`);
 	} catch (error) {
 		if (!published) {
-			if (!error.preservePreviewAttempt) await Promise.allSettled([cleanupPrResources(config, pullRequest.number)]);
+			if (!config.maintenance && !error.preservePreviewAttempt) await Promise.allSettled([cleanupPrResources(config, pullRequest.number)]);
 			await reportFailure(config, pullRequest, githubDeployment, vercelDeployment);
 		}
 		throw error;
 	}
 };
 
-const writePrepareOutputs = async ({ shouldBuild, pullRequest = null, expectedReady = null }) => {
+const writePrepareOutputs = async ({ shouldBuild, pullRequest = null, expectedReady = null, maintenance = null, refresh = null }) => {
 	const outputPath = requiredEnv('GITHUB_OUTPUT');
-	const lines = [`should_build=${shouldBuild ? 'true' : 'false'}`];
+	const lines = [`should_build=${shouldBuild ? 'true' : 'false'}`, `should_refresh=${refresh?.runId ? 'true' : 'false'}`, `refresh_run_attempt=${refresh?.runAttempt ?? ''}`];
 	if (pullRequest) {
 		lines.push(`pr_number=${boundedInteger(pullRequest.number, 'PR number')}`);
 		lines.push(`head_sha=${pullRequest.head.sha}`);
+		lines.push(`source_sha=${maintenance?.retainedSourceSha ?? pullRequest.head.sha}`);
 		lines.push(`head_ref=${pullRequest.head.ref}`);
 		if (expectedReady) lines.push(`expected_ready_at=${expectedReady}`);
 	}
@@ -2649,6 +2687,14 @@ const prepareBuildPlan = async () => {
 	}
 
 	const event = JSON.parse(await readFile(requiredEnv('GITHUB_EVENT_PATH'), 'utf8'));
+	maintenanceRequest(process.env, { eventName, ref: process.env.GITHUB_REF, prNumber: event.inputs?.pr_number });
+	previewRetirementRequest({ eventName, prNumber: event.inputs?.pr_number,
+		deploymentIds: process.env.PREVIEW_RETIREMENT_DEPLOYMENT_IDS || '', dryRun: process.env.PREVIEW_RETIREMENT_DRY_RUN || 'false' });
+	if (eventName === 'workflow_dispatch' && String(event.inputs?.pr_number) === '0') {
+		await writePrepareOutputs({ shouldBuild: false });
+		console.log('Manual retention reconciliation needs no build');
+		return;
+	}
 	let dispatch = null;
 	try {
 		dispatch = eventName === 'repository_dispatch' ? await assertRepositoryDispatchSource(config, event) : null;
@@ -2667,6 +2713,24 @@ const prepareBuildPlan = async () => {
 			? boundedInteger(event.inputs?.pr_number, 'PR number')
 			: dispatch?.prNumber ?? boundedInteger(event.pull_request?.number, 'PR number');
 	const pullRequest = await getPullRequest(config.repository, prNumber);
+	const maintenancePin = maintenanceRequest(process.env, { eventName, ref: process.env.GITHUB_REF, prNumber });
+	if (maintenancePin) {
+		await assertTrustedPrincipal(config, config.actor, 'maintenance-actor');
+		config = { ...config, maintenance: await loadMaintenance(maintenancePin, { github: githubRequest, repository: config.repository, prNumber }) };
+		assertMaintenanceHead(config.maintenance, pullRequest);
+		config = await admitMaintenanceRecovery(config, pullRequest);
+	}
+	const refresh = refreshRequest(process.env, { eventName, ref: process.env.GITHUB_REF, prNumber, maintenance: !!config.maintenance });
+	if (refresh) {
+		await assertTrustedPrincipal(config, config.actor, 'environment-refresh-actor');
+		const intent = validateRefreshIncumbent(refresh, await getAliasBinding(config, prNumber), pullRequest, config);
+		if (intent.runId) {
+			const run = await githubRequest(`/repos/${config.repository}/actions/runs/${intent.runId}`);
+			const artifacts = await githubRequest(`/repos/${config.repository}/actions/runs/${intent.runId}/artifacts?per_page=100`);
+			validateRefreshArtifacts(intent, run, artifacts.artifacts || [], config.repository);
+		}
+		config = { ...config, refresh: intent, maintenanceCandidate: null };
+	}
 	const dispatchIssue = dispatchPullRequestIssue(pullRequest, dispatch);
 	if (dispatchIssue) {
 		await writePrepareOutputs({ shouldBuild: false });
@@ -2682,13 +2746,16 @@ const prepareBuildPlan = async () => {
 		console.log(`GitHub prebuild not required for PR #${prNumber}: ${error.reason}`);
 		return;
 	}
+	config = { ...config, retentionPolicy: await readPreviewRetentionPolicy(config), refreshRetentionPolicy: () => readPreviewRetentionPolicy(config) };
+	if (!pullRequestIsLive(pullRequest, config.retentionPolicy)) { await writePrepareOutputs({ shouldBuild: false }); return; }
+	if (!config.maintenance) await assertPreviewGatewaySource(config.repository, pullRequest.head.sha, githubRequest);
 	const expectedReady = expectedReadyAt();
-	await publishDevelopStatus(config, pullRequest, {
+	if (!config.maintenanceCandidate) await publishDevelopStatus(config, pullRequest, {
 			state: 'deploying',
 			alias: previewAlias(pullRequest.number, config.previewAliasSuffix),
 			expectedReady
 		}, { bestEffort: true });
-	await writePrepareOutputs({ shouldBuild: true, pullRequest, expectedReady });
+	await writePrepareOutputs({ shouldBuild: !config.maintenanceCandidate && !config.refresh?.runId, pullRequest, expectedReady, maintenance: config.maintenance, refresh: config.refresh });
 	console.log(`GitHub prebuild authorized for PR #${prNumber} at ${pullRequest.head.sha}`);
 };
 
@@ -2697,6 +2764,7 @@ const main = async () => {
 		await runSelfTest();
 		return;
 	}
+	if (!await legacyEnabled()) return;
 	if (process.argv.includes('--prepare')) {
 		await prepareBuildPlan();
 		return;
@@ -2705,7 +2773,9 @@ const main = async () => {
 	let config = runtimeConfig();
 	const eventName = requiredEnv('GITHUB_EVENT_NAME');
 	if (eventName === 'schedule') {
-		const results = await Promise.allSettled([reconcile(config)]);
+		config = { ...config, retentionPolicy: await readPreviewRetentionPolicy(config), refreshRetentionPolicy: () => readPreviewRetentionPolicy(config) };
+		const orphanResults = await Promise.allSettled([reconcileOrphanPreviews(config, { github: githubRequest, vercel: vercelRequest })]);
+		const results = [...orphanResults, ...await Promise.allSettled([reconcile(config)])];
 		const failures = results.filter((result) => result.status === 'rejected');
 		if (failures.length) throw new AggregateError(failures.map((result) => result.reason),
 			`Scheduled preview reconciliation failed: ${failures.map((result) => result.reason.message).join('; ')}`);
@@ -2713,6 +2783,26 @@ const main = async () => {
 	}
 
 	const event = JSON.parse(await readFile(requiredEnv('GITHUB_EVENT_PATH'), 'utf8'));
+	maintenanceRequest(process.env, { eventName, ref: process.env.GITHUB_REF, prNumber: event.inputs?.pr_number });
+	const retirement = previewRetirementRequest({ eventName, prNumber: event.inputs?.pr_number,
+		deploymentIds: process.env.PREVIEW_RETIREMENT_DEPLOYMENT_IDS || '', dryRun: process.env.PREVIEW_RETIREMENT_DRY_RUN || 'false' });
+	if (eventName === 'workflow_dispatch' && String(event.inputs?.pr_number) === '0') {
+		await assertTrustedPrincipal(config, normalizeLogin(process.env.GITHUB_TRIGGERING_ACTOR || requiredEnv('GITHUB_ACTOR')), 'retention-actor');
+		let report = null;
+		try {
+			config = { ...config, retentionPolicy: await readPreviewRetentionPolicy(config), refreshRetentionPolicy: () => readPreviewRetentionPolicy(config) };
+			report = await reconcileOrphanPreviews(config, { github: githubRequest, vercel: vercelRequest, ...retirement });
+		} catch (error) {
+			report = error.retirementReport || { error: 'verification-unavailable', policy: config.retentionPolicy || null };
+			throw error;
+		} finally {
+			if (retirement.reviewedRetirement) await writeFile(requiredEnv('PREVIEW_RETIREMENT_REPORT_PATH'), JSON.stringify({
+				schemaVersion: 1, checkedAt: new Date().toISOString(), repository: config.repository, projectId: config.projectId,
+				requestedDeploymentIds: retirement.deploymentIds, dryRun: retirement.dryRun, ...report
+			}, null, 2), { mode: 0o600 });
+		}
+		return;
+	}
 	const dispatch = eventName === 'repository_dispatch' ? await assertRepositoryDispatchSource(config, event) : null;
 	config = {
 		...config,
@@ -2723,12 +2813,31 @@ const main = async () => {
 			? boundedInteger(event.inputs?.pr_number, 'PR number')
 			: dispatch?.prNumber ?? boundedInteger(event.pull_request?.number, 'PR number');
 	const pullRequest = await getPullRequest(config.repository, prNumber);
+	const maintenancePin = maintenanceRequest(process.env, { eventName, ref: process.env.GITHUB_REF, prNumber });
+	if (maintenancePin) {
+		await assertTrustedPrincipal(config, config.actor, 'maintenance-actor');
+		config = { ...config, maintenance: await loadMaintenance(maintenancePin, { github: githubRequest, repository: config.repository, prNumber }) };
+		assertMaintenanceHead(config.maintenance, pullRequest);
+		config = await admitMaintenanceRecovery(config, pullRequest);
+	}
+	const refresh = refreshRequest(process.env, { eventName, ref: process.env.GITHUB_REF, prNumber, maintenance: !!config.maintenance });
+	if (refresh) {
+		await assertTrustedPrincipal(config, config.actor, 'environment-refresh-actor');
+		const intent = validateRefreshIncumbent(refresh, await getAliasBinding(config, prNumber), pullRequest, config);
+		if (intent.runId) {
+			const run = await githubRequest(`/repos/${config.repository}/actions/runs/${intent.runId}`);
+			const artifacts = await githubRequest(`/repos/${config.repository}/actions/runs/${intent.runId}/artifacts?per_page=100`);
+			validateRefreshArtifacts(intent, run, artifacts.artifacts || [], config.repository);
+		}
+		config = { ...config, refresh: intent, maintenanceCandidate: null };
+	}
 	const dispatchIssue = dispatchPullRequestIssue(pullRequest, dispatch);
 	if (dispatchIssue) {
 		console.log(`Skipped stale controller dispatch for PR #${prNumber}: ${dispatchIssue}`);
 		return;
 	}
 	const action = dispatch?.action ?? String(event.action ?? 'workflow_dispatch');
+	config = { ...config, retentionPolicy: await readPreviewRetentionPolicy(config), refreshRetentionPolicy: () => readPreviewRetentionPolicy(config) };
 
 	let stackEligibilityError = null;
 	try {

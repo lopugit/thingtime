@@ -20,6 +20,8 @@ const REBASE_ACTION_URL = new URL("../actions/rebase-conflict-round/action.yml",
 const LOPU_ACTION_URL = new URL("../actions/lopu-agent/action.yml", import.meta.url);
 const LOPU_STATUS_URL = new URL("./lopu-pr-status.mjs", import.meta.url);
 const LOPU_STATUS_TEST_URL = new URL("./lopu-pr-status.test.mjs", import.meta.url);
+// The detector sources its changed-file hydration (and cache) from here.
+const PR_FILES_HELPER_URL = new URL("./pr-files-inventory.sh", import.meta.url);
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 const positiveDecimal = (value) => /^[1-9][0-9]*$/.test(value);
@@ -356,6 +358,7 @@ function assertWorkflowSource() {
   const lopuActionSource = readFileSync(LOPU_ACTION_URL, "utf8");
   const lopuStatusSource = readFileSync(LOPU_STATUS_URL, "utf8");
   const lopuStatusTestSource = readFileSync(LOPU_STATUS_TEST_URL, "utf8");
+  const prFilesHelperSource = readFileSync(PR_FILES_HELPER_URL, "utf8");
   // Every shell surface of this control plane, enumerated rather than listed.
   // The hazard is a helper that becomes captured, or a captured helper added to
   // a file nobody remembered to add here -- so a hand-kept list is the one shape
@@ -627,7 +630,36 @@ function assertWorkflowSource() {
   assert.match(handoffBlock, /case "\$live_status" in[\s\S]*?queued\)/u);
   assert.match(handoffBlock, /actions\/runs\/\$queued_run_id\/cancel/);
   assert.match(handoffBlock, /changed state before cancellation; preserving it/);
-  assert.match(handoffBlock, /did not release queue capacity within 60 seconds/);
+  assert.match(
+    handoffBlock,
+    /::notice::\$remaining_pending obsolete Lopu worker run\(s\) did not release queue capacity within 60 seconds; deferring dispatch to a later scan[\s\S]*?exit 0/u,
+    "an undrained cancellation defers with a notice; it dispatched and mutated nothing, so it must not publish a red check on every open PR",
+  );
+  assert.doesNotMatch(
+    handoffBlock,
+    /did not release queue capacity[\s\S]{0,200}?exit 1/u,
+    "GitHub retires cancelled runs asynchronously, so a slow drain is a transient race and never a job failure",
+  );
+  // GitHub acknowledges the cancel POST immediately but retires the run
+  // asynchronously. Observed on run 36254853747: cancel accepted 17:10:52Z,
+  // run reached `cancelled` 17:12:05Z -- 73s, past the old 60s budget, so the
+  // handoff failed 15s before the capacity it was waiting for came back.
+  // Bound the wait on wall clock, not on a round count: the per-round cost
+  // scales with the number of cancelled runs, so a fixed round count could
+  // overrun this job's 5-minute timeout and re-introduce the red check.
+  // A slow drain now defers to the next scan instead of failing, so the
+  // window stays at 60s: a longer wait only adds status reads (every 5s per
+  // cancelled run) and runner time, and the next scan runs anyway.
+  assert.match(
+    handoffBlock,
+    /SECONDS=0; while \[ "\$SECONDS" -lt 60 \]; do/u,
+    "the cancellation drain wait is bounded by wall clock so it cannot overrun the handoff job timeout",
+  );
+  assert.doesNotMatch(
+    handoffBlock,
+    /for wait_round in \$\(seq/u,
+    "a round-counted drain wait scales with the cancelled-run count and can exceed the job timeout",
+  );
   assert.match(
     handoffBlock,
     /actions\/concurrency_groups\/\$fleet_group_encoded[\s\S]*?\.group_members\[\]\?[\s\S]*?Resolve\|Rebase[\s\S]*?owned_numbers/u,
@@ -753,6 +785,46 @@ function assertWorkflowSource() {
     source.match(/grep -Eq 'HTTP 422\(\[\^0-9\]\|\$\)' "\$errors"/gu)?.length,
     readRetryCopies,
     "every gh_read_retry copy scopes that retry to a 422 carrying that exact message",
+  );
+  // That replay horizon is minutes; this backoff spans 2-8s, and for a
+  // persistently oversize PR GitHub repeats the refusal indefinitely. Job
+  // 124090191975 spent 867s of the detector's 900s timeout replaying 28 such
+  // PRs inside `complete_large_pr_files`, was cancelled before publishing any
+  // `prs`/`any`, and reddened the unrelated PR that started it. So the retry
+  // stays the default and exactly one caller -- the optional enrichment whose
+  // failure path is an already-supported "inventory incomplete" degradation --
+  // declines it. Pin the opt-out per copy for the same reason the branch
+  // itself is pinned: a copy that drops the test silently restores the cost
+  // for every caller, and a copy that hardcodes `false` silently removes the
+  // recovery from the load-bearing reads.
+  assert.equal(
+    source.match(/&& \[ "\$\{LOPU_SLOW_DIFF_RETRY:-true\}" = true \]/gu)?.length,
+    readRetryCopies,
+    "every gh_read_retry copy honours the caller-scoped slow-diff retry opt-out",
+  );
+  assert.equal(
+    (source.match(/^\s*local LOPU_SLOW_DIFF_RETRY=false$/gmu) ?? []).length
+      + (prFilesHelperSource.match(/^\s*local LOPU_SLOW_DIFF_RETRY=false$/gmu) ?? []).length,
+    1,
+    "exactly one caller declines the slow-diff retry, and it does so by dynamic scope",
+  );
+  assert.match(
+    prFilesHelperSource,
+    /complete_large_pr_files\(\) \{[\s\S]*local LOPU_SLOW_DIFF_RETRY=false[\s\S]*if \[ "\$SECONDS" -ge "\$deadline" \]; then[\s\S]*deferred="\$\(\( deferred \+ 1 \)\)"/u,
+    "the advisory changed-file inventory is the caller that declines it, under a step-clock deadline",
+  );
+  // An advisory enrichment may never spend the authoritative detector's
+  // timeout, and a bounded inventory may never read as a complete one: an
+  // un-hydrated PR is indistinguishable from a PR that changed no files.
+  assert.match(
+    source,
+    /FILES_INVENTORY_DEADLINE_SECONDS: "600"/u,
+    "the detector publishes a changed-file hydration budget below its job timeout",
+  );
+  assert.match(
+    prFilesHelperSource,
+    /The changed-file inventory reached its \$\{deadline\}s budget with \$deferred PR\(s\) un-hydrated;[\s\S]*inventory incomplete\): \$deferred_numbers" >&2/u,
+    "a deferred changed-file inventory names every PR it dropped, on stderr",
   );
   assert.match(
     source,
@@ -1078,7 +1150,7 @@ function assertWorkflowSource() {
   );
   assert.match(
     detectBlock,
-    /Check out the trusted Lopu PR-status helper[\s\S]*ref: github-actions[\s\S]*sparse-checkout: \.github\/scripts\/lopu-pr-status\.mjs/u,
+    /Check out the trusted Lopu PR-status helper[\s\S]*ref: github-actions[\s\S]*sparse-checkout: \.github\/scripts\n/u,
     "detector classification executes only the fixed controller helper",
   );
   assert.match(
@@ -1088,6 +1160,11 @@ function assertWorkflowSource() {
   );
   assert.match(
     detectBlock,
+    /\n {10}\. \.github\/scripts\/pr-files-inventory\.sh\n[\s\S]*all_open="\$\(complete_large_pr_files "\$all_open"\)"/u,
+    "the detector sources its changed-file hydration from the trusted controller checkout",
+  );
+  assert.match(
+    prFilesHelperSource,
     /complete_large_pr_files[\s\S]*pulls\/\$number\/files\?per_page=100[\s\S]*--slurpfile response "\$pages"/u,
     "large PRs receive an exact file-backed paginated changed-file inventory",
   );
@@ -1769,7 +1846,58 @@ function aiRuntimeSourceFiles(directory) {
 }
 
 function assertAdminLoader(block, label) {
+  // The inline `jq` loader both controllers used to carry is gone: each one now
+  // calls the shared, unit-tested `lopu-model-waterfall.mjs` adapter. So the
+  // step body is pinned to that single delegation, and the grammar and
+  // fail-closed guarantees are pinned against the adapter itself — dropping
+  // them with the inline loader would have retired the contract, not moved it.
   assert.match(block, /lopu-model-waterfall\.mjs" metadata/, `${label}: shares the validated DB loader`);
+  const loader = readFileSync(join(REPO_ROOT, ".github/scripts/lopu-model-waterfall.mjs"), "utf8");
+  assert.ok(
+    loader.includes("/api/v1/settings/pr-conflict-auto-resolver-model-waterfall"),
+    `${label}: endpoint`,
+  );
+  assert.ok(loader.includes("Thingtime.PRConflictAutoResolverModelWaterfall"), `${label}: singleton key`);
+  // Composed option ids (`<model>[:<effort>][:fast]`): the loader keeps a
+  // closed grammar — id charset and effort segment set — instead of a closed
+  // id list. The Claude base pattern the old inline chain was rebuilt from has
+  // no successor to pin: the adapter maps a configured model onto a pinned
+  // provider action by catalog `provider`, which `assertWorkflowSource`
+  // already pins by action SHA.
+  assert.ok(loader.includes("[a-z0-9][a-z0-9.-]{0,100}(?::[a-z]+){0,2}"), `${label}: closed composed-id charset`);
+  assert.ok(
+    loader.includes("'none','minimal','low','medium','high','xhigh','max','ultra'"),
+    `${label}: closed effort segments`,
+  );
+  // The loader deliberately fails closed rather than inventing an attempt:
+  // "Use only the configured model order; never invent a default attempt." An
+  // unavailable, malformed or unmappable waterfall must run no model at all —
+  // here that is a throw out of `parseWaterfall`, not a synthesized entry.
+  //
+  // The inline-loader form of this check once asserted the opposite — that the
+  // removed `. + ["default"]` hard fallback was still present — so it threw on
+  // every run, on the FIRST of the two loader calls (`merge resolver`).
+  // `assertAdminModelRouting` is the last call in `assertWorkflowSource`, which
+  // is in turn the last call in `selfTest`, so the throw silently skipped every
+  // later assertion: the remaining `merge resolver` loader checks, the entire
+  // `rebase resolver` loader call, and the 59-check remainder of
+  // `assertAdminModelRouting` — 72 in total.
+  //
+  // The failure itself was NOT invisible: `run_contract` in
+  // `control-plane-ci.yml` reports a non-zero contract as `- ⚠️ <label> (exit
+  // N)` with a sanitized 30-line tail and sets `warnings=true`. What the
+  // advisory ⚠️ hid was the coverage cliff behind it, because a first-assertion
+  // throw and a fully passing run are both just one line in that report. Treat
+  // a ⚠️ here as "most of this contract did not run", not as one soft finding.
+  assert.match(loader, /it never invents a model/u, `${label}: fails closed with no invented default`);
+  assert.ok(
+    !loader.includes('. + ["default"]'),
+    `${label}: never appends an unconfigured default attempt`,
+  );
+  // The configured effort still has to reach the attempt it was configured
+  // for; only the carrier changed from `--effort $claude_effort` in the inline
+  // chain to the compiled per-attempt provider input.
+  assert.match(loader, /effort: attempt\.effort/u, `${label}: configured effort reaches each attempt`);
 }
 
 function assertAdminModelRouting(

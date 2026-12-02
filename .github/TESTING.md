@@ -1,5 +1,201 @@
 # Control-plane regression checklist
 
+## Durable CodeQL SARIF upload (2026-11-14)
+
+- Before each official Analyze action, require a fresh same-job core quota read
+  with at least 100 remaining units. Reproduce run 43464295504's core-zero
+  snapshot before fingerprinting, a reset inside the 20-minute admission
+  window, missing/malformed core, an optional missing or malformed upload
+  family, authoritative zero-remaining headers, deadline expiry and cancelled
+  waiting. Admission failure must leave the required Analyze job red without
+  running either official Analyze action. Other jobs can still deplete the
+  shared capacity after admission; this is no reservation.
+- Run `node --test .github/scripts/codeql-upload-recovery.test.mjs` alongside
+  the existing CodeQL polling and quota tests. Exercise core and upload reset,
+  unknown counters, deadline exhaustion, Retry-After, transient GET failures,
+  missing/failed/pending receipts, wrong repository and exact source hashes.
+- Analyze uses the pinned official action with `upload: never` and database
+  upload disabled. The same job retains raw and postprocessed SARIF with a
+  source/ref/category/hash manifest before waiting for quota. Recovery code is
+  inline trusted workflow code, never imported from the analyzed checkout.
+- The 65-minute shared quota/processing window fits inside a 120-minute job.
+  Quota reads are safe to retry and wait for the actual reset; 100 core units
+  and one advertised upload unit are admission thresholds, not reservations.
+  Core counters are required. An omitted optional `code_scanning_upload` family
+  is explicitly unadvertised; the official action enforces its applicable quota.
+  An advertised null/malformed bucket still fails closed. Cover the actual
+  compatibility fixture using run 43444483944 attempt 2 core values: 5000/4187,
+  reset 1794586145, and the documented optional-family omission. The run's
+  projected null upload counters alone cannot prove raw omission versus malformed
+  data. Verify the helper's explicit unadvertised notice during hosted acceptance.
+  Also cover exhausted core without that optional family and authoritative
+  zero-remaining response headers. Other jobs can still consume shared capacity.
+  GitHub's [rate-limit response example](https://docs.github.com/en/rest/rate-limit/rate-limit#get-rate-limit-status-for-the-authenticated-user)
+  omits this family; request-specific response headers remain authoritative.
+- Exactly one official `upload-sarif` invocation preserves the action's built-in
+  token, ref/SHA, category, fork and native transient transport behavior. Do not
+  replay an ambiguous upload, clear its uniqueness sentinel or change credentials
+  to evade quota. A failed one-shot upload stays failed with seven-day evidence;
+  further artifact-based upload recovery is not implemented in this increment.
+- An accepted ID is polled separately: only `processing_status: complete`
+  succeeds. Pending, missing, malformed, failed, unauthorized or expired reads
+  fail the check; safe read retries never submit another SARIF. The receipt
+  artifact records accepted versus completed independently of retained results.
+- After reviewed controller rollout, run the next already-authorized analysis
+  against its exact source. Verify both matrix evidence artifacts and immutable
+  source hashes, official upload IDs, successful strict processing steps and
+  actual code-scanning analyses for the same SHA/category. Local fixtures and
+  retained artifacts do not establish hosted upload acceptance. When the product listener calls `@github-actions`, rerunning all jobs
+  resolves its current reusable-workflow ref while preserving the original PR
+  event/source and check prefix. A failed-job or individual-job rerun reuses the
+  original controller SHA. After rollout, use the authorized all-job rerun for
+  that exact source; never substitute a different-head check or bypass a gate.
+
+## CodeQL quota diagnostics (2026-11-14)
+
+- Run `node --test .github/scripts/codeql-polling.test.mjs .github/scripts/codeql-quota-diagnostics.test.mjs`.
+  Invalid events, refs, repositories and scan selections must fail before a probe;
+  diagnostic-mode skipped checks must never use required product Analyze names.
+- After reviewed rollout, an explicitly owned quota-only dispatch must make one
+  bounded read using its built-in token. Verify allowlisted core/upload counters
+  and UTC observation, unknown missing fields, and no raw responses or credentials.
+  A new diagnostic job does not identify a historical failed token or the upload
+  request's authoritative quota headers. Check normal before/always-after snapshots
+  separately during the next authorized analysis; do not dispatch scans just for QA.
+
+## Resolver and stack-rebase API budget deferral (2026-11-25)
+
+- Run `node --test .github/scripts/gh-budget-deferral.test.mjs`. It executes the
+  real resolver batch handoff, stack-rebase scan and stack handoff shell against
+  a synthetic `gh`. An exhausted installation budget (HTTP 403/429 plus `API
+  rate limit exceeded`) must end green with one notice, make no further request
+  and never replay a refused dispatch. The scan must publish only `targets=[]`/`any=false`.
+- A bare 403, a non-budget dispatch refusal, and a genuine failure after a
+  tolerated budget refusal must stay red. Every `gh` call in those steps goes
+  through the shared `.github/scripts/gh-budget.sh`, checked out from
+  `github-actions`; a raw call fails the contract test.
+- `resolve-pr-conflicts.yml` must stay at or below 510,000 bytes, so put new
+  shell in a checked-out helper rather than inline in that workflow.
+
+## Conflict-detector changed-file cache (2026-11-25)
+
+- Run `node --test .github/scripts/pr-files-inventory-cache.test.mjs`. It
+  executes the real detect scan step and `.github/scripts/pr-files-inventory.sh`
+  against a synthetic `gh`. A PR at an unchanged number, `headRefOid` and
+  `baseRefName` inside the one-day TTL must make no `pulls/N/files` request and
+  still feed the overlap labels. A moved head, a retarget or an expired entry
+  must re-read only that PR.
+- A missing, corrupt, off-shape, future-dated, duplicated, symlinked or
+  directory cache must warn once and read every PR, exactly as before the cache.
+- An HTTP 422 "diff is taking too long to generate" is one attempt, keeps the PR
+  explicitly incomplete, and is not retried at the same head for six hours. Any
+  other 422 is not cached. A budget refusal stops further reads and names the
+  skipped PRs. `FILES_INVENTORY_DEADLINE_SECONDS` still bounds reads; cache hits
+  need no budget.
+- `pull_request_target` runs may use the cache but never ask to save it (they
+  get read-only cache tokens). The detect job keeps its permissions, pins
+  `actions/cache/restore` and `actions/cache/save` by commit, and saves under a
+  run-unique key. The save runs on `always()` but only when the helper wrote the
+  `.lopu-pr-files-cache.save` marker, so a scan cancelled by `timeout-minutes`
+  after hydrating still saves its paths, while an unchanged inventory is not
+  saved again. After a change, confirm on a real run that the log's
+  `Changed-file inventory:` line reports cache reuse and few REST requests.
+
+## Protected checks and reviewed preview retirement (2026-11-13)
+
+- Run the protected-deployment-fetch, preview-retirement-request, orphan-preview-
+  cleanup and saved-policy tests, both publisher self-tests, and the workflow
+  control-plane contract. A provider/project mismatch, changed alias, expired
+  lookup, redirect, missing automation credential or transport failure must not
+  disclose a bypass value. Verify actual fetch transport, not only mock headers.
+- Dry-run an explicit reviewed ID batch only after both protected workflow and
+  thin listener inputs are available. Require manual PR 0 and reject duplicate,
+  malformed, empty or oversized selections. Verify zero cancel/delete calls,
+  current saved policy and sanitized decisions in the private artifact.
+- Cover active builds, any alias/current target, stable/gateway identities,
+  open/unknown/reopened PRs, PR-close grace and disabled policy. Execution must
+  recheck those boundaries, delete only selected verified objects, and verify
+  exact provider absence. Preserve recent legitimate use and ambiguous objects.
+- Expected provider 403s must identify only the provider, redacted endpoint and
+  status. Policy admission may receive the existing repository PAT and exact
+  CI-router HMAC; unrelated/Vercel secrets and all untrusted-build secrets fail.
+- Import the storage gate from each actual workflow sparse tree to catch missing
+  transitive modules. Run the receipt/report initializer with spaced runner paths;
+  keep runner context out of job-level environment expressions.
+- Local fixtures do not establish hosted authentication or retirement acceptance.
+  Do not enable protection, move aliases or dispatch deletion solely to run tests.
+
+## Gateway admission leases (2026-11-13)
+
+- Run `node --test .github/scripts/preview-gateway-source.test.mjs`. Both legacy
+  admission and scoped leases must pass; missing admission, scoped response
+  consumption, terminal release or database authority must fail closed. Keep
+  the database fence before MongoDB connect and preserve dedicated opt-in.
+- Validate the exact reviewed product SHA through the protected preview prepare
+  path after controller rollout. Passing source admission does not prove build,
+  publication, alias selection or database health; verify those independently.
+
+## Prebuilt prepare environment (2026-11-02)
+
+- Run `node --test .github/scripts/deploy-vercel-prebuilt.test.mjs`; the prepare
+  authorization step must map both team identifiers and both project identifiers
+  from its existing protected environment. Later publish mappings cannot satisfy
+  this regression. Keep the product build job secret-free.
+- After reviewed controller rollout, rerun the existing protected deployment and
+  verify prepare passes before claiming publication. No credentials, environment
+  values or protection settings need changing.
+
+## Orphan Vercel deployment cleanup (2026-10-30)
+
+- Run `node --test .github/scripts/preview-gateway-source.test.mjs .github/scripts/orphan-preview-cleanup.test.mjs .github/scripts/deploy-vercel-prebuilt.test.mjs`
+  and both PR publisher self-tests. Cover complete multi-page inventories,
+  repeats/missing cursors, provider failures, source mismatch, deleted/reopened
+  PRs, same-branch replacement PRs, legacy previews and active-build cancellation.
+- Verify stable branches, production, gateway owners, stale production/custom target
+  pointers, fresh canonical/custom domain bindings and foreign PR aliases survive.
+  Test races at cancellation/deletion fences; a failed read is never absence.
+- Run `node --test .github/scripts/preview-retention-policy.test.mjs`; verify
+  origin/operation capability negotiation, exact signed repository/ref/time,
+  invalid/missing/disabled policy, closed grace, superseded replacement grace,
+  newest READY/lane/PR protection, unaliased READY versus published alias owners,
+  activity expiry/resumption and disabling mid-run. Paused admin lanes must
+  never bypass policy through alias-only or direct backend deletion.
+  Retained closed previews must not acquire removed labels/inactive statuses.
+  Failed late-upload cleanup must preserve the original publication error,
+  report the secondary failure without credentials and leave retry to the sweep.
+  Inactive-open expiry must not post activity that immediately recreates it.
+- Deploy the product policy endpoint first, then activate the controller. Exercise
+  signed read and immediate reconcile with the existing trusted listener:
+  `gh workflow run develop-pr-preview.yml --repo lopugit/thingtime --ref main -f pr_number=0`.
+  Zero-PR mode must require current allowlisted actor write/admin permission,
+  bypass builds and never expose the CI HMAC secret to product source.
+- After authorized rollout on `github-actions`, run the existing preview sweep,
+  verify each deleted ID returns 404, immutable URLs stop serving, repeat with
+  no remaining orphan mutations, and confirm production/develop/staging/master
+  aliases retain their original IDs. Exercise a real PR close during upload.
+  Local fixture success is not live deletion or rollout evidence.
+
+
+## Behind-only PRs update through GitHub (2026-12-02)
+
+- Run `node --test .github/scripts/lopu-update-outdated.test.mjs`.
+- The detector sends a PR that is only behind (no conflict, root target, no
+  open stack, not the main-to-develop sync PR) straight to GitHub's
+  update-branch with `expected_head_sha`, using `CONFLICT_RESOLVER_PAT` so the
+  required checks start. It is not queued for a resolver worker and gets no
+  "entering queue" comment.
+- Regression: PR #1576 was queued six times. Each time `main` moved during the
+  ~20-minute queue wait, the worker skipped as `base-moved`, and the status
+  comment still said "finished — mergeable". After rollout, merge any PR into
+  `main` while another auto-merge PR is behind: the detector run's summary
+  lists that PR under "Behind-only PRs updated through GitHub", and its branch
+  gains a merge of the live `main` within minutes.
+- Pause labels, a moved head, a refusal (422), a missing token or a network
+  error leave the PR with the normal resolver. A rate-limit refusal stops
+  further fast-path calls for that scan.
+- A finished worker whose PR is still behind now reports "The branch is still
+  behind its target" instead of "mergeable".
+
 ## PR lifecycle settlement (2026-09-16)
 
 - Run `node --test .github/scripts/lopu-pr-lifecycle.test.mjs`.
@@ -203,6 +399,22 @@ pre-queued with no jobs, logs, or cancellable run graph.
 - Run `node --test .github/scripts/admin-model-order.test.mjs .github/scripts/lopu-credential-vault.test.mjs`.
 # Prebuilt-only deployments (2026-10-23)
 
+## Storage release protection (2026-10-29)
+
+- Run `node --test .github/scripts/storage-release-gate.test.mjs .github/scripts/deploy-vercel-prebuilt.test.mjs .github/scripts/environment-gateway-policy.test.mjs`.
+- The existing required `control-plane / Build + typecheck ratchet + unit tests` context checks public production Nitro storage readiness in both full and lightweight paths. An HTTP-200 degraded body, unavailable endpoint, wrong origin, incompatible capability or missing storage status must fail the check. No new ruleset exemption or credential grant is needed.
+- Publication uses two phases because an immutable candidate remains a proxy follower until the canonical alias elects it. Before any alias changes, verify its platform project/source/target/policy identity, local manifest origin/gateway deployment identity, `api.health-nitro >= 1.3.0` with its GET operation, shared `api.storage-accounting >= 1.0.0` (matching major 1), candidate-scoped runtime logs, and the **current canonical owner's** honest storage readiness bound to the snapshotted deployment ID. Do not call the candidate's health API or claim its storage census passed in this phase: it would proxy to the older owner, and local health getters can perform collection adoption and error-log writes. No pre-promotion database admission exception is allowed.
+- Promote the canonical alias first, immediately verify its newly selected gateway identity and full storage readiness at health 1.3/storage 1.0, then move and verify secondary aliases. Only this post-promotion check exercises the candidate's own census. Existing bounded alias verification allows ownership/cache convergence and recovering queues to drain; they must reach exact `ready`. Failure rolls back only bindings still owned by this attempted deployment, using the pre-upload snapshot; concurrent operators' bindings remain untouched. This has a bounded post-promotion acceptance window rather than a guarantee that a candidate census ran before traffic moved. No success status is written until all aliases pass.
+- A changed canonical owner aborts pre-promotion verification. Reuse an exact READY deployment/artifact on recovery, preserving all metadata and log gates. Premerge/current-owner checks accept repaired health 1.2.0 without the new shared feature so the first stronger contract can roll out. Unprivileged controller PRs test their exact candidate gate; product PRs always load protected controller code.
+- The protected runtime monitor is called by the product default-branch thin listener `storage-release-monitor.yml`, every 15 minutes and after deployment completion. Activate the controller PR before that product listener. It reuses `vercel-prebuilt-control`'s existing `VERCEL_DEPLOY_TOKEN` and project/team vars; it does not create an admin token or run production migrations.
+- Verify one live manual monitor run, not only fixtures: resolve `thingtime.com` to its current project-owned production deployment, negotiate health on that origin, then query that exact deployment's last 30 minutes through pinned Vercel CLI 59.10.0 `logs --project ... --deployment ... --environment production --since ... --until ... --level error --level fatal --limit 500 --json --no-follow`. Pass the token only in `VERCEL_TOKEN`. Current [CLI docs](https://vercel.com/docs/cli/logs) describe newer flags; use the pinned package's `logs --help` for this implementation. Query all error/fatal rows before local storage classification so an allowlisted structured code cannot be hidden by a prose-only provider search.
+- Capture CLI output only in memory; report aggregate counts or fixed failure codes, never raw provider stdout/stderr, messages, URLs, account identifiers or credentials. Access failure, invalid JSON, message truncation and a saturated result window fail closed. Classify legacy migration prose plus the authored `STORAGE_MIGRATION_REQUIRED`, `STORAGE_RECOVERY_BUSY`, `STORAGE_ACCOUNTING_UNAVAILABLE` and `STORAGE_INVARIANT` codes (and fixed recovery message) emitted by the dispatcher/storage boundary. Generic unrelated HTTP 503 prose alone is not a storage classifier. Provider retention and best-effort application log capture bound detection; healthy sampled logs alone do not prove a real account write succeeded.
+- The monitor publishes a source-specific `Production storage runtime` commit status and a failing workflow run. Deduplicate unchanged status state/description and stop stale observations when the production alias moves. A success requires both current readiness and no matching errors in the complete bounded query. Review the workflow failure before any recovery; no automatic migration or destructive repair is granted by this gate.
+- Provider failures identify only the fixed provider name, HTTP status and an exhausted-rate-limit flag from the response header. No response body, URL, credential or arbitrary provider message is emitted. Establish this layer before changing credential selection; a generic provider failure alone does not prove missing permission or quota exhaustion.
+- Required Web CI's API-suite job runs `pnpm run test:storage-recovery:integration` whenever the product script exists. On Linux it explicitly selects Docker: an owned unique `mongo:7` container, loopback-only random port with host networking, tmpfs data and scrubbed child environment. It must not borrow the suite's existing MongoDB service or any host data directory. Script/package failures fail the required job; only historical script absence skips. Locally the same script resolves `mongod` from PATH or the explicit test-only binary override. Verify concurrent 100MiB admission, rollback, exact independent census and repeated drain through the real integration, plus exact container/process/temp-directory cleanup.
+
+## Prebuilt artifact acceptance
+
 - Prebuilt publication must write the immutable source cron list into Build Output API `config.json` for Production only, and set each function region from that source. Verify the live deployment reports Sydney only and the active project cron list contains all seven expected schedules. A changed output-policy marker must replace older READY artifacts.
 
 - If publication stops after Vercel becomes READY, a fresh run skips compilation
@@ -351,3 +563,45 @@ pre-queued with no jobs, logs, or cancellable run graph.
   privileged identity drop. Verify failure diagnostics reject arbitrary output,
   command arguments/messages, environment values and unregistered labels;
   malformed prefixed JSON and non-string stage/error-type fields are ignored.
+
+### Retained-source protection maintenance
+
+Run `node --test .github/scripts/preview-maintenance.test.mjs` alongside the
+publisher self-test and workflow control-plane contract. Verify ordinary empty
+inputs still build only the current PR head. For maintenance, reject non-manual
+or non-main dispatch, stale/forked PR identity, changed incumbent, wrong project,
+non-main artifact ancestry, tampered Git blob/manifest/patch/tree and mismatched
+prebuilt receipt. Reconstruct a synthetic retained repository through real Git
+apply/index/tree verification; preserve the gateway database/ingress fences.
+Verify no deployment secret reaches build, metadata distinguishes authorization
+head from retained baseline/overlay tree, and no ordinary current-head status is
+greened. Reconciliation must preserve a maintained alias and leave replacement
+to the same immutable candidate checks/conditional rollback as normal publishing.
+
+Simulate committed promotion followed by failed/uncertain GitHub status reporting:
+retry must recognize the same verified source/artifact/authorization tuple, reuse
+the existing READY deployment and exact GitHub maintenance record, skip rebuild
+and upload, and retain a concurrent successor or conflicting intent unchanged.
+
+### Maintenance provenance HTTP reads
+
+Run `node --test .github/scripts/github-maintenance-read.test.mjs`. Use synthetic
+read-only tokens and a local HTTP fixture to verify explicit quota403/429 waits
+respect Retry-After/reset, ordinary permission403 fails once, network/5xx retries
+are finite, redirects are refused, and cancellation plus headers-fast/body-stall
+remain inside one absolute budget across all provenance reads. Diagnostics must
+contain only fixed endpoint labels/status/classification and numeric rate fields;
+never reflect provider messages, response bodies, Location, request paths or tokens.
+A bare403 is not proof of quota or a reason to broaden the build token.
+
+### Passive preview publication stage timing
+
+Run `node --test .github/scripts/preview-publication-timing.test.mjs` and the
+publisher `--self-test`. Verify successful and failed operations retain their
+exact return/throw values, including non-Error rejections. Nested stage records
+must contain only an allowlisted stage, fixed status and finite elapsed
+milliseconds; arguments, URLs, provider output, messages and credentials must
+never enter timing records. A failed logger or clock must not change the action.
+During the next normally scheduled publication, inspect existing logs for paired
+`[preview-publication]` start/result records to locate slow stages. Do not trigger
+another deployment solely to collect timing, or infer a cause from a timeout value.
