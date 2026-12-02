@@ -55,8 +55,9 @@ test('replacing the typed query inserts @username and one separating space', () 
 });
 
 test('replacement keeps the text after the caret and never fuses names', () => {
-	// caret inside a longer name: the rest of the name is replaced too
-	const value = 'ping @bo|bxyz now'.replace('|', '');
+	// caret inside a longer name (`ping @bo|bxyz now`, caret at index 8):
+	// the rest of the name is replaced too
+	const value = 'ping @bobxyz now';
 	const result = replaceActiveMention(value, 5, 8, 'bob')!;
 	assert.equal(result.value, 'ping @bob now');
 	assert.equal(result.caret, 'ping @bob '.length);
