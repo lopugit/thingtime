@@ -7,7 +7,9 @@ import { presentVisualMedia, type PresentedMedia } from './livePhotoPresentation
 import React from 'react';
 import { SharedMediaProvider, useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
-import { Download, File as FileIcon, FolderDown, Play } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download, File as FileIcon, FolderDown, Play } from 'lucide-react';
+import { EncodedFilePreview, FilePreviewModeContext } from './EncodedFilePreview';
+import { useFilePreviewPreferences } from './filePreviewPreferences';
 
 import {
 	archiveDownloadLabel,
@@ -212,6 +214,87 @@ const AttachmentFileRow = ({ attachment, compact }: { attachment: PublicAttachme
 		<Download size={15} color="var(--tt-link, #2f8fd6)" aria-label={`Download ${attachmentDisplayName(attachment)}`} />
 	</Flex>
 );
+};
+
+// Stored files open an in-place, text-only decoded preview (plain text in any
+// encoding, Apple archives and property lists, JSON, RTF, compressed data or
+// hex). Feeds and chats start collapsed unless the viewer chose otherwise in
+// Settings; single-file surfaces (Things quick look, Thing and media pages)
+// provide FilePreviewModeContext "open". Linked files keep their external row.
+const AttachmentFileItem = ({ attachment, compact, contentVersion }: { attachment: PublicAttachment; compact?: boolean; contentVersion?: string }) => {
+	const mediaUrl = useSharedMediaUrl();
+	const preferences = useFilePreviewPreferences();
+	const mode = React.useContext(FilePreviewModeContext);
+	const [choice, setChoice] = React.useState<boolean | null>(null);
+	const previewId = React.useId();
+	if (attachment.url || !preferences.enabled) return <AttachmentFileRow attachment={attachment} compact={compact} />;
+	// Flagged files never decode on their own; the viewer opens them explicitly.
+	const open = choice ?? (!attachment.nsfw && (mode === 'open' || preferences.expandInPosts));
+	const name = attachment.title || attachmentDisplayName(attachment);
+	return (
+		<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" minWidth={0} overflow="hidden">
+			<Flex alignItems="center" minHeight="48px" minWidth={0}>
+				<Flex
+					as="button"
+					type="button"
+					aria-expanded={open}
+					aria-controls={previewId}
+					onClick={(event: React.MouseEvent) => {
+						event.stopPropagation();
+						setChoice(!open);
+					}}
+					flex="1"
+					alignItems="center"
+					columnGap={2.5}
+					minWidth={0}
+					minHeight="48px"
+					paddingLeft={3}
+					paddingRight={1}
+					paddingY={2}
+					textAlign="left"
+					_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
+					aria-label={`${open ? 'Hide' : 'Show'} preview of ${name}`}
+				>
+					<Flex alignItems="center" justifyContent="center" boxSize="32px" borderRadius="8px" background="var(--tt-card, #ffffff)" color={MUTED} flexShrink={0}>
+						<FileIcon size={15} aria-hidden />
+					</Flex>
+					<Box flex="1" minWidth={0}>
+						<Text fontSize={compact ? 'xs' : 'sm'} fontWeight={650} color="var(--tt-ink, #16161a)" noOfLines={1} title={name}>
+							{name}
+						</Text>
+						<Text fontSize="10px" color={MUTED} noOfLines={1}>
+							{formatAttachmentBytes(attachment.size)} · {attachmentTypeLabel(attachment)} · {open ? 'Hide preview' : 'Preview'}
+						</Text>
+					</Box>
+					{attachment.pending ? <PendingBadge /> : null}
+					<Box color={MUTED} flexShrink={0} aria-hidden>
+						{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+					</Box>
+				</Flex>
+				<Flex
+					as="a"
+					href={mediaUrl(attachmentContentUrl(attachment.id, true))}
+					download={attachment.name}
+					alignItems="center"
+					justifyContent="center"
+					boxSize="44px"
+					marginRight={1}
+					flexShrink={0}
+					borderRadius="10px"
+					color="var(--tt-link, #2f8fd6)"
+					_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
+					aria-label={`Download ${attachmentDisplayName(attachment)}`}
+					title={`Download ${attachmentDisplayName(attachment)}`}
+					onClick={(event: React.MouseEvent) => event.stopPropagation()}
+				>
+					<Download size={15} aria-hidden />
+				</Flex>
+			</Flex>
+			<Box id={previewId} hidden={!open} paddingX={2} paddingBottom={2}>
+				{open ? <EncodedFilePreview attachment={attachment} version={contentVersion} maxHeight={compact ? '320px' : mode === 'open' ? '70vh' : '480px'} /> : null}
+			</Box>
+		</Box>
+	);
 };
 
 type PostAttachmentsProps = {
@@ -432,7 +515,7 @@ const PostAttachmentsGallery = ({
 			{files.length > 0 && (
 				<Flex flexDirection="column" rowGap={1.5}>
 					{files.map((attachment) => (
-						isPdfAttachment(attachment) ? <PdfViewer key={attachment.id} attachment={attachment} version={contentVersion} /> : <AttachmentFileRow key={attachment.id} attachment={attachment} compact={compact} />
+						isPdfAttachment(attachment) ? <PdfViewer key={attachment.id} attachment={attachment} version={contentVersion} /> : <AttachmentFileItem key={attachment.id} attachment={attachment} compact={compact} contentVersion={contentVersion} />
 					))}
 				</Flex>
 			)}
