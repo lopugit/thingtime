@@ -202,13 +202,64 @@ test('the API call maps to answers: 200 bodies, refusals and short 429s', async 
 	const refused = createLopuModelCheckFn(async () => {
 		throw Object.assign(new Error('You are out of credits'), { status: 402, retryAfterSeconds: null });
 	});
-	assert.deepEqual(await refused({ model: 'a' }, new AbortController().signal), { live: false, error: 'You are out of credits' });
+	assert.deepEqual(await refused({ model: 'a' }, new AbortController().signal), { live: false, error: 'You are out of credits', checked: false });
 	assert.deepEqual(lopuModelCheckAnswerFromError(Object.assign(new Error('busy'), { status: 429, retryAfterSeconds: 5 })), { busy: true, retryAfterMs: 5_000, error: 'busy' });
-	assert.deepEqual(lopuModelCheckAnswerFromError(Object.assign(new Error('slow down'), { status: 429, retryAfterSeconds: 400 })), { live: false, error: 'slow down' });
+	assert.deepEqual(lopuModelCheckAnswerFromError(Object.assign(new Error('slow down'), { status: 429, retryAfterSeconds: 400 })), { live: false, error: 'slow down', checked: false });
 	const abort = new AbortController();
 	abort.abort();
 	const cancelled = createLopuModelCheckFn(async () => {
 		throw Object.assign(new Error('aborted'), { name: 'AbortError' });
 	});
 	await assert.rejects(cancelled({ model: 'a' }, abort.signal), /aborted/);
+});
+
+test('completed check history survives a reload and stays scoped to the account and origin', async (t) => {
+	const storage = new Map<string, string>();
+	const browser = Object.getOwnPropertyDescriptor(globalThis, 'window');
+	Object.defineProperty(globalThis, 'window', {
+		configurable: true,
+		value: {
+			localStorage: {
+				getItem: (key: string) => storage.get(key) ?? null,
+				setItem: (key: string, value: string) => storage.set(key, value)
+			}
+		}
+	});
+	t.after(() => {
+		resetLopuModelCheck();
+		if (browser) Object.defineProperty(globalThis, 'window', browser);
+		else Reflect.deleteProperty(globalThis, 'window');
+	});
+
+	resetLopuModelCheck();
+	const scope = 'https://example.test|alice';
+	const items = ['a', 'b'].map((model) => ({ key: `model:${model}`, label: model, target: { model } }));
+	const checkedAt = Date.parse('2026-12-02T01:30:00Z');
+	await startLopuModelCheck({
+		scope, items, now: () => checkedAt,
+		check: async (target) => keyOf(target) === 'model:a'
+			? { live: true, reply: 'provider reply' }
+			: { live: false, error: 'Model b did not answer the check.' }
+	});
+
+	resetLopuModelCheck();
+	ensureLopuModelCheckScope('https://example.test|bob');
+	assert.deepEqual(getLopuModelCheckSnapshot().history, {});
+	ensureLopuModelCheckScope('https://other.test|alice');
+	assert.deepEqual(getLopuModelCheckSnapshot().history, {});
+	ensureLopuModelCheckScope(scope);
+	assert.deepEqual(getLopuModelCheckSnapshot().history, {
+		'model:a': { status: 'live', checkedAt, message: null, latencyMs: 0 },
+		'model:b': { status: 'error', checkedAt, message: 'Model b did not answer the check.', latencyMs: 0 }
+	});
+
+	await startLopuModelCheck({
+		scope, items: [items[0]], now: () => checkedAt + 1000,
+		check: createLopuModelCheckFn(async () => { throw new Error('Network unavailable'); })
+	});
+	assert.equal(getLopuModelCheckSnapshot().results['model:a'].message, 'Network unavailable');
+	resetLopuModelCheck();
+	ensureLopuModelCheckScope(scope);
+	assert.equal(getLopuModelCheckSnapshot().history['model:a'].status, 'live');
+	assert.equal(getLopuModelCheckSnapshot().history['model:a'].checkedAt, checkedAt);
 });
