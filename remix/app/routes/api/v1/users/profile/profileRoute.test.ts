@@ -218,6 +218,56 @@ test('profile action forwards the email-visibility preference without accepting 
 	assert.deepEqual(received, { userId: 'user-1', body: { hideEmailOnProfile: true } });
 });
 
+test('profile action anonymises past views only when the viewer chooses anonymous or none', async () => {
+	const folds: string[] = [];
+	const build = (fold: (userId: string) => Promise<number>) =>
+		createProfileAction({
+			getUser: async () => ({ id: 'user-1' } as any),
+			updateProfile: async (userId: string, body: any) => ({ ok: true, user: { id: userId, viewReporting: body.viewReporting } as any }),
+			foldViews: fold as any
+		});
+	const action = build(async (userId) => {
+		folds.push(userId);
+		return 3;
+	});
+
+	const anonymous = await action({ request: request({ viewReporting: 'anonymous' }) });
+	assert.equal(anonymous.status, 200);
+	assert.deepEqual(await anonymous.json(), { ok: true, user: { id: 'user-1', viewReporting: 'anonymous' }, viewHistory: { status: 'anonymised', rows: 3 } });
+	const none = await action({ request: request({ viewReporting: 'none' }) });
+	assert.equal((await none.json()).viewHistory.status, 'anonymised');
+	const standard = await action({ request: request({ viewReporting: 'standard' }) });
+	assert.deepEqual(await standard.json(), { ok: true, user: { id: 'user-1', viewReporting: 'standard' } });
+	assert.deepEqual(folds, ['user-1', 'user-1']);
+
+	// the preference is already saved: a failed rewrite is reported, not an error
+	const originalError = console.error;
+	console.error = () => {};
+	try {
+		const failing = build(async () => {
+			throw new Error('mongo unavailable');
+		});
+		const pending = await failing({ request: request({ viewReporting: 'anonymous' }) });
+		assert.equal(pending.status, 200);
+		assert.deepEqual((await pending.json()).viewHistory, { status: 'pending', rows: 0 });
+	} finally {
+		console.error = originalError;
+	}
+
+	// a rejected preference never rewrites anything
+	let rejectedFolds = 0;
+	const rejected = createProfileAction({
+		getUser: async () => ({ id: 'user-1' } as any),
+		updateProfile: async () => ({ ok: false, status: 400, error: 'View reporting must be standard, anonymous or none' }),
+		foldViews: (async () => {
+			rejectedFolds += 1;
+			return 0;
+		}) as any
+	});
+	assert.equal((await rejected({ request: request({ viewReporting: 'anonymous' }) })).status, 400);
+	assert.equal(rejectedFolds, 0);
+});
+
 test('profile action preserves authored failures and enforces the streaming body cap', async () => {
 	const action = createProfileAction({
 		getUser: async () => ({ id: 'user-1' } as any),
