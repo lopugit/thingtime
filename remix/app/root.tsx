@@ -153,7 +153,7 @@ export default function App() {
         html[data-lopu-sheet="open"] [data-testid="site-edit-pill"] { z-index: ${LOPU_WINDOW_Z - 1} !important; }
       `}</style>
       <ThingtimeProvider key={rootData.user?.id || 'guest'} accountId={rootData.user?.id} storageKey={rootData.user?.id ? `thingtime:account:${rootData.user.id}` : 'thingtime'}>
-        <CurrentPageBuilderProvider>
+        <CurrentPageBuilderProvider accountId={rootData.user?.id}>
         <ThingDraftsProvider>
          <TimelineProvider>
          <LidarScanProvider ownerId={nativeOwner} generation={identity.generation}>
@@ -181,7 +181,7 @@ export default function App() {
         {isAuthorizePopup ? (
           <>
             {pathname === '/passwords/provider' && nativeOwner ? (
-              <Box display="flex" justifyContent="flex-end" px={4} pt={2}>
+              <Box display="flex" justifyContent="flex-end" px={4} pt={2} _empty={{ display: 'none' }}>
                 <CurrentPageBuilderToggle />
               </Box>
             ) : null}

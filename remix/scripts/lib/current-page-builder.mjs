@@ -1,7 +1,29 @@
+/** Opt in through Settings, or through the equivalent isolated fixture control. */
+export async function enableGlobalBuilderMode(page) {
+  await page.locator('[data-builder-mode-fixture], #lopuPageViewport').first().waitFor({ state: 'attached', timeout: 60000 });
+  const fixture = page.locator('[data-builder-mode-fixture]');
+  if (await fixture.isVisible()) {
+    if (!await fixture.isChecked()) await fixture.press('Space');
+    return;
+  }
+
+  const settings = await page.context().newPage();
+  try {
+    await settings.goto(new URL('/?settings=things', page.url()).href);
+    const dialog = settings.getByRole('dialog');
+    await dialog.locator('summary').filter({ hasText: /^Builder/ }).click();
+    const preference = dialog.getByLabel('Builder mode', { exact: true });
+    if (!await preference.isChecked()) await preference.press('Space');
+  } finally {
+    await settings.close();
+  }
+}
+
 /** Enter Builder through the same control available to the user. */
 export async function enableCurrentPageBuilder(page) {
   const toggle = page.getByRole('button', { name: 'Builder on current page', exact: true });
   const openMenu = page.getByRole('button', { name: 'Open menu', exact: true });
+  if (!await toggle.isVisible()) await enableGlobalBuilderMode(page);
   await toggle.or(openMenu).first().waitFor({ timeout: 60000 });
   const openedMenu = !await toggle.isVisible();
   if (openedMenu) await openMenu.click();
