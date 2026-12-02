@@ -16936,6 +16936,33 @@ including loading/retry, selection preservation and bottom-of-page controls.
 - A PDF larger than the initial 256 KiB chunk must request later pinned ranges;
   verify Character headers/query selectors, exact ETags and refusal/retry.
 
+### Decoded previews for untyped and encoded files — 2026-12-02
+
+The server stores every non-media upload (text, iOS "Document" archives, JSON,
+gzip …) as opaque `application/octet-stream`; previews decode client-side.
+
+- Run `node --import tsx --test app/components/Attachments/encodedFileCore.test.ts`
+  and `node scripts/encoded-file.browser.mjs` (actual React + Chromium,
+  synthetic exact-range transport, desktop and mobile).
+- Upload a shared iOS rich-text "Document" (NSKeyedArchiver binary plist). The
+  `/thing/<attachment>` page, `/media/<attachment>`, the `/things?preview=` quick
+  look and a Files Thing must show its text under Readable, the archive under
+  Structure (expand nested objects; "Decode bytes" on embedded data) and the
+  original bytes under Hex. Posts, comments and chats start collapsed with a
+  Preview control and a separate Download control.
+- Cover plain text (UTF-8, UTF-16 with/without BOM, Windows-1252), JSON (pretty
+  Readable + Source), RTF, XML plist, Base64-wrapped plist, gzip/zlib layers,
+  unknown binary (hex only) and an empty file. Large text and hex views read
+  further only through Show more; a whole-file format past the 8 MiB
+  work-on-open budget offers "Decode whole file" instead of reading silently.
+- A small file costs one fingerprint plus one exact range read for every view;
+  refused bytes or a changed version show one inline error with Retry.
+- Settings → Appearance → File previews: turning previews off restores plain
+  download rows; expand-in-posts, wrap and start view persist per browser.
+- Decoded content is text only: no markup, links or scripts from a file may
+  render or execute. Check long unbroken lines with wrap on/off at 390 px: the
+  preview scrolls inside its own box with no page-level overflow.
+
 ### Commander Rust stdin pipe recovery — 2026-11-13
 
 - Run Commander daemon search and filesystem-indexer regressions. Close a real worker's stdin while it remains
