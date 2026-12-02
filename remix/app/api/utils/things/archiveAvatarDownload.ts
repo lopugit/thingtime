@@ -1,26 +1,16 @@
 import { lookup } from 'node:dns/promises';
 import { get, type RequestOptions } from 'node:https';
-import { BlockList, isIP } from 'node:net';
+import { isIP } from 'node:net';
 import { fileTypeFromBuffer } from 'file-type';
 import sharp from 'sharp';
 import { isBlockedLopuProviderHostname } from '../lopu/userVaultCore';
+import { isPublicUnicastAddress } from '../network/publicAddress';
 import { withExportDeadline } from '../../../utils/thingTransfer/exportDeadline';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_PIXELS = 4 * 1024 * 1024;
-const globalV6 = new BlockList();
-globalV6.addSubnet('2000::', 3, 'ipv6');
-const special = new BlockList();
-special.addSubnet('240.0.0.0', 4, 'ipv4');
-special.addSubnet('2001::', 23, 'ipv6');
-special.addSubnet('2002::', 16, 'ipv6');
-
-export const isPublicArchiveAvatarAddress = (address: string): boolean => {
-  const family = isIP(address);
-  return !!family && !isBlockedLopuProviderHostname(address) &&
-    !special.check(address, family === 4 ? 'ipv4' : 'ipv6') &&
-    (family === 4 || globalV6.check(address, 'ipv6'));
-};
+// One shared public-unicast policy (also used by link previews).
+export const isPublicArchiveAvatarAddress = isPublicUnicastAddress;
 
 const unavailable = () => new Error('The historical avatar could not be safely downloaded');
 const defaults = { lookup, get };

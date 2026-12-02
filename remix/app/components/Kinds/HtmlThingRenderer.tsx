@@ -34,6 +34,7 @@ import {
 
 import { applyNoOpener, isEventHandlerProp, isSafeCssText, isSafeUrl } from './safeUrl';
 import { allowsAuthoredHtmlAttribute, authoredHtmlPropValue } from './htmlRenderPolicy';
+import { LinkPreviewCard } from '../LinkPreview/LinkPreviewCard';
 
 
 
@@ -245,6 +246,14 @@ const renderNode = (node: HtmlThingNode, key: number, depth: number, state: Rend
 	if (tag === 'tt-pdf') return <PdfDocument key={key} {...node.props}>{node.children}</PdfDocument>;
 	if (tag === 'tt-pdf-page') return <PdfPageCanvas key={key} />;
 	if (tag === 'tt-media') return <ComponentMedia key={key} {...node.props} />;
+	if (tag === 'tt-link-preview')
+		return (
+			<LinkPreviewCard
+				key={key}
+				url={node.props?.href}
+				meta={{ title: node.props?.title, image: node.props?.src, description: textContentOf(node.children) || undefined }}
+			/>
+		);
 	if (tag === 'tt-select') return <ComponentSelect key={key} {...node.props} />;
 	if (tag === 'tt-rich-text') return <ComponentRichText key={key} {...node.props} />;
 	if (tag === 'tt-map') return <ComponentMap key={key} {...node.props} />;
@@ -319,6 +328,16 @@ const renderNode = (node: HtmlThingNode, key: number, depth: number, state: Rend
 	}
 
 	return React.createElement(tag, { ...props, key }, renderChildren(node.children, depth + 1, state));
+};
+
+// Plain text of authored children (a tt-link-preview's description).
+const textContentOf = (children: HtmlThingNode[] | HtmlThingNode | undefined, depth = 0): string => {
+	if (children === undefined || children === null || depth > 8) return '';
+	const list = Array.isArray(children) ? children : [children];
+	return list
+		.map((child) => (typeof child === 'string' || typeof child === 'number' ? String(child) : child && typeof child === 'object' && !Array.isArray(child) ? textContentOf(child.children, depth + 1) : ''))
+		.join('')
+		.trim();
 };
 
 const renderChildren = (children: HtmlThingNode[] | HtmlThingNode | undefined, depth: number, state: RenderState): React.ReactNode => {
