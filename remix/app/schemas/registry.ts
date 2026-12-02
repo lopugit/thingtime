@@ -2970,6 +2970,35 @@ const folderSchema: ThingtimeSchema = {
   example: { name: 'Recipes', icon: '🍜', description: 'Everything I want to cook someday.' }
 };
 
+// Settings configurations: a named, private set of preferences for one
+// surface (`surface: 'drawer'` today), stored as an ordinary Thing so every
+// device that follows the same configuration ID converges on it through the
+// generic Things API and its revision fence. One kind serves every surface;
+// a surface owns the shape of its own `settings` JSON.
+export const SETTINGS_CONFIG_KIND = 'settings-config';
+
+const settingsConfigSchema: ThingtimeSchema = {
+  id: SETTINGS_CONFIG_KIND,
+  version: 1,
+  kind: 'crystal',
+  collection: null,
+  title: 'Settings configuration',
+  summary: 'A named, private set of preferences for one surface, shared by every device that follows it.',
+  detail:
+    'Devices remember which configuration they follow and write their changes to it with expectedUpdatedAt, ' +
+    'so each device using the same configuration ID picks up the others’ changes. Owners keep any number of ' +
+    'configurations per surface and switch between them. Configurations default private (acl ["tt:user"]). ' +
+    'settings is ordinary JSON validated by the data codec; maps whose keys are not plain identifiers are ' +
+    'stored as {key, value} entry lists.',
+  fields: [
+    { name: 'name', type: 'string', required: true, description: 'Display name, for example "Work" or "Phone".' },
+    { name: 'surface', type: 'string', required: true, description: 'Which preferences this configuration holds, for example drawer.' },
+    { name: 'schemaVersion', type: 'number', required: false, description: 'Version of the surface’s settings shape.' },
+    { name: 'settings', type: 'object', required: true, description: 'The surface’s preferences as JSON.' }
+  ],
+  example: { name: 'Default layout', surface: 'drawer', schemaVersion: 1, settings: { direction: 'left', width: 300, ordering: [{ key: 'toplevel', value: ['home', 'feed'] }] } }
+};
+
 const sessionSchema: ThingtimeSchema = {
   id: 'session',
   version: COLLECTION_SCHEMA_VERSIONS.sessions,
@@ -4650,6 +4679,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   subspaceReportSchema,
   subspaceEmbedSchema,
   folderSchema,
+  settingsConfigSchema,
   fileSyncSchema,
   appSchema,
   appDataSchema,
@@ -7117,6 +7147,27 @@ const sanitizeFolderCrystal = (input: Record<string, unknown>): { ok: true; crys
   return { ok: true, crystal };
 };
 
+const sanitizeSettingsConfigCrystal = (input: Record<string, unknown>, ids: string[]): { ok: true; crystal: Record<string, unknown> } | Fail => {
+  if (ids.length !== 1) return fail(400, 'Settings configurations stand alone');
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (!name) return fail(400, 'A settings configuration needs a name');
+  if (typeof input.surface !== 'string' || !KEY_SEGMENT_PATTERN.test(input.surface)) {
+    return fail(400, 'surface names the preferences this configuration holds (letters, numbers, _ and -)');
+  }
+  const crystal: Record<string, unknown> = { name, surface: input.surface };
+  if (input.schemaVersion !== undefined && input.schemaVersion !== null) {
+    if (typeof input.schemaVersion !== 'number' || !Number.isInteger(input.schemaVersion) || input.schemaVersion < 1) {
+      return fail(400, 'schemaVersion must be a positive whole number');
+    }
+    crystal.schemaVersion = input.schemaVersion;
+  }
+  if (!input.settings || typeof input.settings !== 'object' || Array.isArray(input.settings)) return fail(400, 'settings must be an object');
+  const settings = sanitizeDataValue(input.settings, { path: 'settings', depth: 2, unboundedContent: true });
+  if (settings.ok === false) return settings;
+  crystal.settings = settings.value;
+  return { ok: true, crystal };
+};
+
 const crystalSanitizers: Record<
   string,
 	(
@@ -7128,6 +7179,7 @@ const crystalSanitizers: Record<
 	attachment: sanitizeAttachmentCrystal,
   post: sanitizePostCrystal,
   folder: sanitizeFolderCrystal,
+  [SETTINGS_CONFIG_KIND]: sanitizeSettingsConfigCrystal,
   [FILE_SYNC_KIND]: (input, ids) => {
     if (ids.length !== 1) return fail(400, 'File sync configurations stand alone');
     try { return { ok: true, crystal: { ...parseFileSyncConfiguration(input) } }; }

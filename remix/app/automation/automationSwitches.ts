@@ -53,8 +53,8 @@ const CLIENT_SWITCHES: readonly AutomationSwitch[] = [
 		covers: ['CI control dashboard', 'Stack run chat'] },
 	{ id: 'web.statusChecks', surface: 'web', title: 'Service status checks', summary: 'Re-checks the footer health and deployment status.',
 		covers: ['Footer service status', 'Deployment status'] },
-	{ id: 'web.pageData', surface: 'web', title: 'Page data refresh', summary: 'Re-reads shared page data and embedded Things.',
-		covers: ['Signed-in page data', 'Embedded subspace Things'] },
+	{ id: 'web.pageData', surface: 'web', title: 'Page data refresh', summary: 'Re-reads shared page data, embedded Things and synced settings.',
+		covers: ['Signed-in page data', 'Embedded subspace Things', 'Synced drawer layouts when returning to a window'] },
 	{ id: 'web.other', surface: 'web', title: 'Other background refreshes', summary: 'Any other repeating browser refresh not listed above.',
 		covers: ['New or unlisted browser polling'] },
 	{ id: 'desktop.fileSync', surface: 'desktop', title: 'Folder sync', summary: 'Runs folder sync on this computer and shows other devices’ sync status.',
@@ -144,6 +144,7 @@ const ACTIVITY_PREFIXES: readonly [string, AutomationSwitchId][] = [
 	['timer:components/Footer/', 'web.statusChecks'],
 	['root-data', 'web.pageData'],
 	['subspace-embeds:', 'web.pageData'],
+	['settings-sync:', 'web.pageData'],
 	['sync.remote-control', 'desktop.fileSync'],
 	['remote-device-status', 'desktop.fileSync'],
 	['sync.resources', 'desktop.fileSync']
