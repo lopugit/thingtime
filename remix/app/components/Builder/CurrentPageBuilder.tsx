@@ -20,9 +20,9 @@ export function CurrentPageBuilderProvider({ accountId, children }: { accountId?
   const [page, setPage] = React.useState({ pathname, active: false });
   if (page.pathname !== pathname) setPage({ pathname, active: false });
 
-  const applyEnabled = React.useCallback((next: boolean) => {
+  const applyEnabled = React.useCallback((next: boolean, resetPage = false) => {
     setEnabledState(next);
-    if (!next) setPage(current => ({ ...current, active: false }));
+    if (!next || resetPage) setPage(current => ({ ...current, active: false }));
   }, []);
   const setEnabled = React.useCallback((next: boolean) => {
     if (!preferenceKey) return;
@@ -34,7 +34,7 @@ export function CurrentPageBuilderProvider({ accountId, children }: { accountId?
     if (!preferenceKey) return;
     const sync = (event: StorageEvent) => {
       if (event.storageArea === window.localStorage && (event.key === preferenceKey || event.key === null)) {
-        applyEnabled(readLocalCache(preferenceKey) === true);
+        applyEnabled(readLocalCache(preferenceKey) === true, event.newValue !== 'true');
       }
     };
     window.addEventListener('storage', sync);

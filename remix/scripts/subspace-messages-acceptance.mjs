@@ -13,6 +13,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
+import { enableGlobalBuilderMode } from './lib/current-page-builder.mjs';
 
 if (process.argv.includes('--browser-worker')) await browserAcceptance();
 else await apiAcceptance();
@@ -421,6 +422,7 @@ async function browserAcceptance() {
   const pageBuilder = page.getByRole('button', { name: 'Builder on current page', exact: true });
   const togglePageBuilder = async active => {
     await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    if (!await pageBuilder.isVisible()) await enableGlobalBuilderMode(page);
     await pageBuilder.waitFor();
     assert.equal(await pageBuilder.getAttribute('aria-pressed'), String(!active));
     await pageBuilder.press('Enter');

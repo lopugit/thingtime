@@ -1,3 +1,4 @@
+import { enableCurrentPageBuilder } from './lib/current-page-builder.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -45,7 +46,7 @@ try {
 	await page.getByLabel('Severity', { exact: true }).selectOption('warning'); await page.getByText('No events match these filters.', { exact: false }).waitFor();
 	passed.push('Offline failure retains events; explicit retry and empty filter recover.');
 	await page.getByLabel('Severity', { exact: true }).selectOption(''); await page.getByText('6 saved events shown', { exact: true }).waitFor();
-	await page.getByRole('button', { name: 'Builder on current page' }).click();
+	await enableCurrentPageBuilder(page);
 	await page.getByRole('button', { name: 'Edit layout', exact: true }).click();
 	await page.screenshot({ path: join(evidence, 'builder-open.png'), fullPage: true });
 	await page.locator('[data-block-id="debug-title"]').click();
