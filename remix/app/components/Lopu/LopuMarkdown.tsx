@@ -17,7 +17,7 @@ import { describeLopuCodeBlock, parseLopuMarkdown, type LopuInline, type LopuMdB
 const COPIED_FOR_MS = 1600;
 
 // Clipboard write with a textarea fallback for browsers without the async API.
-const writeClipboard = async (text: string): Promise<boolean> => {
+export const writeClipboard = async (text: string): Promise<boolean> => {
 	try {
 		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
 			await navigator.clipboard.writeText(text);
