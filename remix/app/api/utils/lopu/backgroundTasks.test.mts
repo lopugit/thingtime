@@ -147,6 +147,32 @@ test('a done frame does not turn an interrupted or token-limited reply into succ
 	assert.equal(result.task.status, 'needs-attention');
 	assert.match(result.output, /partial/);
 });
+test('an early accepted line binds the chat and stays readable while the model is quiet', async () => {
+	let stream!: ReadableStreamDefaultController<Uint8Array>;
+	const encoder = new TextEncoder();
+	await startBackgroundTask(request('quiet'), async () => new Response(new ReadableStream({
+		start(controller) {
+			stream = controller;
+			controller.enqueue(encoder.encode('{"type":"accepted","chatId":"early-chat","userMessageId":"u","requestId":"quiet"}\n'));
+		}
+	}), { headers: { 'Content-Type': 'application/x-ndjson' } }));
+	await new Promise(resolve => setTimeout(resolve, 50));
+	// a second line inside the read loop's one-second save window
+	stream.enqueue(encoder.encode('{"type":"thinking","text":"Weighing options"}\n'));
+	// no further chunks arrive (a long think): the heartbeat flushes it
+	await new Promise(resolve => setTimeout(resolve, 1700));
+	const running = await (await read(rows[0].shareId)).json();
+	// finish the stream before asserting so a failure cannot leave it open
+	stream.enqueue(encoder.encode('{"type":"delta","text":"Done"}\n{"type":"done","stopReason":"end_turn"}\n'));
+	stream.close();
+	await Promise.all(pending);
+	assert.equal(running.task.status, 'running');
+	assert.equal(running.task.chatId, 'early-chat');
+	assert.match(running.output, /Weighing options/);
+	const finished = await (await read(rows[0].shareId)).json();
+	assert.equal(finished.task.status, 'completed');
+	assert.equal(finished.task.chatId, 'early-chat');
+});
 test('server stop reaches only its accepted task, and stale execution never restarts', async () => {
 	let calls = 0;
 	const accepted = await startBackgroundTask(request(), async (req) => {

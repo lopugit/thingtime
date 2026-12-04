@@ -112,12 +112,15 @@ assert.match(chat, /resolveAiPreferredAnthropicChoice\(waterfall, getDefaultLopu
 assert.match(chat, /resolveAiPreferredOpenAiChoice\(waterfall\)/);
 assert.doesNotMatch(chat, /model:\s*process\.env\./);
 
-// A chat turn streams tool inputs and reasoning against one named output
-// ceiling on both providers — Anthropic bills thinking inside `max_tokens`,
-// OpenAI bills reasoning inside `max_completion_tokens` (never the deprecated
-// `max_tokens`, which reasoning models reject outright).
+// A chat turn streams tool inputs and reasoning against a named output
+// ceiling per provider — OpenAI bills reasoning inside `max_completion_tokens`
+// (never the deprecated `max_tokens`, which reasoning models reject outright);
+// Anthropic bills thinking inside `max_tokens`, so Claude has its own larger
+// streaming ceiling (16k let high-effort thinking exhaust the reply before any
+// text) resolved per model, never an inline number.
 assert.match(chat, /const LOPU_CHAT_MAX_OUTPUT_TOKENS = 16000/);
-assert.match(chat, /max_tokens: LOPU_CHAT_MAX_OUTPUT_TOKENS/);
+assert.match(chat, /const LOPU_ANTHROPIC_MAX_OUTPUT_TOKENS = 64000/);
+assert.match(chat, /max_tokens: lopuAnthropicMaxOutputTokens\(choice\.model\)/);
 assert.match(chat, /max_completion_tokens: LOPU_CHAT_MAX_OUTPUT_TOKENS/);
 assert.doesNotMatch(chat, /max_tokens:\s*\d/);
 
