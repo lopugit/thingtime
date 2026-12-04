@@ -39,7 +39,11 @@ import {
 	resolveLopuToolConfirm,
 	describeTurnCredits,
 	lopuGateFromResponse,
-	markLopuTurnGated
+	markLopuTurnGated,
+	isLopuTurnAccepted,
+	describeLopuWaitingProgress,
+	formatLopuElapsed,
+	latestLopuThinkingLine
 } from './lopuTurnCore.ts';
 
 const fold = (events: LopuChatEvent[], start?: LopuTurnState): LopuTurnState =>
@@ -82,6 +86,41 @@ test('meta adopts the chat id and the persisted user message id', () => {
 	assert.equal(turn.meta?.provider, 'claude');
 	assert.equal(turn.meta?.model, 'claude-opus-5');
 	assert.equal(turn.sequence, 1);
+});
+
+test('accepted (reply 1.26.0) binds the chat and saved message before meta; meta alone still accepts on an older server', () => {
+	const early = fold([{ type: 'accepted', chatId: 'chat-9', userMessageId: 'msg-9', requestId: 'req-1' }]);
+	assert.equal(early.chatId, 'chat-9');
+	assert.equal(early.userMessageId, 'msg-9');
+	assert.equal(early.accepted, true);
+	assert.equal(early.meta, null);
+	assert.equal(isLopuTurnAccepted(early), true);
+	const both = fold([META], early);
+	assert.equal(both.meta?.model, 'claude-opus-5');
+	assert.equal(isLopuTurnAccepted(both), true);
+	assert.equal(isLopuTurnAccepted(fold([META])), true);
+	assert.equal(isLopuTurnAccepted(initialLopuTurn({ requestId: 'r', chatId: 'chat-1', userText: 'x' })), false);
+	// a malformed accepted line changes nothing
+	const ignored = fold([{ type: 'accepted', chatId: '', userMessageId: 'x', requestId: 'req-1' } as LopuChatEvent]);
+	assert.equal(ignored.accepted, false);
+	assert.equal(ignored.sequence, 0);
+	// a continuation keeps its flag whichever frame says so
+	const continued = fold([{ type: 'accepted', chatId: 'chat-9', userMessageId: 'm', requestId: 'req-1', continuation: true }, { ...META, continuation: undefined } as LopuChatEvent]);
+	assert.equal(continued.continuation, true);
+});
+
+test('the waiting bubble says Sending until saved, then Thinking, with time waited and the latest summary line', () => {
+	const start = initialLopuTurn({ requestId: 'r', chatId: null, userText: 'x', startedAt: 10_000 });
+	assert.deepEqual(describeLopuWaitingProgress(start, 12_000), { label: 'Sending', elapsed: null, detail: null });
+	const saved = fold([{ type: 'accepted', chatId: 'c', userMessageId: 'm', requestId: 'r' }], start);
+	assert.equal(describeLopuWaitingProgress(saved, 16_500).label, 'Thinking');
+	assert.equal(describeLopuWaitingProgress(saved, 16_500).elapsed, '6s');
+	const thinking = fold([{ type: 'thinking', text: '**Planning the page**\n\nI am weighing ' }, { type: 'thinking', text: 'the *layout* first.' }], saved);
+	assert.equal(describeLopuWaitingProgress(thinking, 85_000).detail, 'I am weighing the layout first.');
+	assert.equal(describeLopuWaitingProgress(thinking, 85_000).elapsed, '1m 15s');
+	assert.equal(formatLopuElapsed(3_599_000), '59m 59s');
+	assert.equal(latestLopuThinkingLine(''), null);
+	assert.equal(latestLopuThinkingLine('x'.repeat(200))?.length, 140);
 });
 
 test('live and settled user rows retain a snapshot of uploaded attachment metadata', () => {

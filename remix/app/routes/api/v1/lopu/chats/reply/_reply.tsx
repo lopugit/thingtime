@@ -472,7 +472,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
         const pendingTools = new Set<string>();
         let awaitingConfirmation = false;
         const send = (event: LopuChatEvent) => {
-          if (event.type === 'meta' && input.continueFromRequestId) event = { ...event, continuation: true };
+          if ((event.type === 'meta' || event.type === 'accepted') && input.continueFromRequestId) event = { ...event, continuation: true };
           if (event.type === 'tool_use' || event.type === 'tool_use_start') pendingTools.add(event.id);
           if (event.type === 'tool_result') { pendingTools.delete(event.id); awaitingConfirmation ||= event.needsConfirmation === true; }
           if (event.type === 'confirm') awaitingConfirmation = true;
@@ -493,6 +493,10 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
           finally { renewing = false; }
         }, 30_000) : null;
         let outcome: LopuChatTurnOutcome | null = null;
+        // The user turn is saved: say so before attachments load or a model
+        // starts thinking (a high-effort model can be silent for minutes), so
+        // the client binds the conversation and the background task its chat.
+        send({ type: 'accepted', chatId: persistedChatId, userMessageId, requestId: input.requestId });
         try {
           const attachedContent = await resolveLopuMedia(user.id, [...input.attachmentIds, ...references.filter(ref => typeof ref.crystal === "object" && ref.crystal && "contentType" in ref.crystal).map(ref => ref.id), ...(loaded.ok ? loaded.attachmentIds ?? [] : [])], abort.signal);
           const generator = streamLopuChatTurn({

@@ -1016,7 +1016,7 @@ export const apiTests: ApiTestDefinition[] = [
     id: 'lopu-chats-reply-stream',
     name: 'Lopu reply stream',
     description:
-      'POST /api/v1/lopu/chats/reply with a verified session (and credits) starts a conversation and streams NDJSON events (meta first, done last — done carrying billing / costMicros / balanceMicros) — from the scripted test provider, a real provider, or the canned fallback when no key is configured. An unverified account is refused 403 LOPU_UNVERIFIED, an empty balance 402 LOPU_NO_CREDITS, before anything is persisted.',
+      'POST /api/v1/lopu/chats/reply with a verified session (and credits) starts a conversation and streams NDJSON events (accepted first once the user turn is saved, then meta, done last — done carrying billing / costMicros / balanceMicros) — from the scripted test provider, a real provider, or the canned fallback when no key is configured. An unverified account is refused 403 LOPU_UNVERIFIED, an empty balance 402 LOPU_NO_CREDITS, before anything is persisted.',
     group: 'lopu',
     method: 'POST',
     path: '/api/v1/lopu/chats/reply',
@@ -1048,15 +1048,17 @@ export const apiTests: ApiTestDefinition[] = [
       const pass =
         response.status === 200 &&
         contentType.includes('application/x-ndjson') &&
-        lines[0]?.type === 'meta' &&
+        lines[0]?.type === 'accepted' &&
         typeof lines[0]?.chatId === 'string' &&
-        ['thingtime', 'byo', 'free'].includes(lines[0]?.billing) &&
+        typeof lines[0]?.userMessageId === 'string' &&
+        lines.find((line) => line?.type === 'meta')?.chatId === lines[0]?.chatId &&
+        ['thingtime', 'byo', 'free'].includes(lines.find((line) => line?.type === 'meta')?.billing) &&
         lines.some((line) => line?.type === 'delta') &&
         lines[lines.length - 1]?.type === 'done' &&
         ['thingtime', 'byo', 'free'].includes(lines[lines.length - 1]?.billing) &&
         typeof lines[lines.length - 1]?.costMicros === 'number' &&
         (lines[lines.length - 1]?.balanceMicros === null || typeof lines[lines.length - 1]?.balanceMicros === 'number');
-      return { pass, details: pass ? 'Lopu streamed meta → delta → done as NDJSON, with billing on meta and billing / costMicros / balanceMicros on done.' : 'Expected a 200 NDJSON stream starting with meta (billing) and ending with done (billing, costMicros, balanceMicros).' };
+      return { pass, details: pass ? 'Lopu streamed accepted → meta → delta → done as NDJSON, with billing on meta and billing / costMicros / balanceMicros on done.' : 'Expected a 200 NDJSON stream starting with accepted (chatId, userMessageId), then meta (billing), ending with done (billing, costMicros, balanceMicros).' };
     }
   },
   {

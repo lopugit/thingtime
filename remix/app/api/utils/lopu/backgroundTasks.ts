@@ -379,9 +379,11 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
    finalSaveAcknowledged = false,
    outputTruncated = false,
 			lastSave = 0,
+			savedOutputLength = 0,
 			saving = Promise.resolve();
 		const save = () => {
 			const terminal = status !== 'running';
+			savedOutputLength = output.length;
 			const update = {
     ...(terminal && executionSettled ? {workerFinishedAt:new Date()} : {}),
 				secure: new Binary(Buffer.from(output)),
@@ -415,6 +417,13 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
 				} else {
      const renewed = await things.updateOne({ ...filter, 'crystal.status': 'running' }, { $set: { deadlineAt: new Date(Date.now() + AI_TASK_LEASE_MS) } });
      if (!renewed.matchedCount) abort.abort();
+     // The read loop saves only when a new chunk arrives. While a model is
+     // quiet (thinking for minutes) whatever already arrived must still reach
+     // the readers polling this task.
+     else if (status === 'running' && output.length !== savedOutputLength) {
+      await save();
+      lastSave = Date.now();
+     }
     }
 			} catch {
 				abort.abort();
@@ -469,7 +478,10 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
 							} catch {
 								continue;
 							}
-							if (event.type === 'meta' && typeof event.chatId === 'string') chatId = event.chatId;
+							// `accepted` (1.26.0) binds the chat before the model's first token;
+							// `meta` still does for a handler that predates it.
+							if ((event.type === 'accepted' || event.type === 'meta') && typeof event.chatId === 'string') chatId = event.chatId;
+							if (event.type === 'thinking') stage = 'Thinking';
 							if (event.type === 'delta') stage = 'Writing';
 							if (event.type === 'tool_use' || event.type === 'tool_use_start') stage = 'Using tools';
 							if (event.type === 'tool_result') stage = 'Thinking';

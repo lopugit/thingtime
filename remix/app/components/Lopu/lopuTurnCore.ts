@@ -55,7 +55,7 @@ export const microsOrNull = (value: unknown): number | null => (typeof value ===
 export type LopuConfirmSubject = { id?: string; kind?: string; name?: string };
 
 export type LopuTurnMeta = {
- continuation?: boolean;
+	continuation?: boolean;
 	chatId: string;
 	userMessageId: string;
 	requestId: string;
@@ -99,6 +99,8 @@ export const lopuGateFromResponse = (status: number | null | undefined, code: un
 };
 
 export type LopuChatEvent =
+	// reply 1.26.0: the user turn is saved (sent before any model output)
+	| { type: 'accepted'; chatId: string; userMessageId: string; requestId: string; continuation?: boolean }
 	| ({ type: 'meta' } & LopuTurnMeta)
 	| { type: 'delta'; text: string }
 	| { type: 'thinking'; text: string }
@@ -128,6 +130,7 @@ export type LopuChatEvent =
 	  };
 
 export const LOPU_EVENT_TYPES: ReadonlyArray<LopuChatEvent['type']> = [
+	'accepted',
 	'meta',
 	'delta',
 	'thinking',
@@ -207,6 +210,9 @@ export type LopuTurnState = {
 	continuationSafe?: boolean; recoveryFailures?: number;
 	userAttachments: ChatMessage['attachments'];
 	startedAt: number;
+	// the server saved the user turn (`accepted`, or `meta` from a server
+	// that predates it): the chat exists and the message is not lost
+	accepted: boolean;
 	meta: LopuTurnMeta | null;
 	text: string;
 	thinking: string;
@@ -243,6 +249,7 @@ export const initialLopuTurn = (input: {
 	userText: string;
 	userAttachments?: ChatMessage['attachments'];
 	startedAt?: number;
+	accepted?: boolean;
 }): LopuTurnState => ({
 	requestId: input.requestId,
 	chatId: input.chatId ?? null,
@@ -250,6 +257,7 @@ export const initialLopuTurn = (input: {
 	userText: input.userText,
 	userAttachments: (input.userAttachments ?? []).map(attachment => ({ ...attachment })),
 	startedAt: input.startedAt ?? Date.now(),
+	accepted: input.accepted === true,
 	meta: null,
 	text: '',
 	thinking: '',
@@ -344,12 +352,22 @@ const attachToTool = (
  */
 export const reduceLopuTurn = (state: LopuTurnState, event: LopuChatEvent): LopuTurnState => {
 	switch (event.type) {
+		case 'accepted': {
+			if (typeof event.chatId !== 'string' || !event.chatId) return state;
+			return bump(state, {
+				accepted: true,
+				continuation: state.continuation || event.continuation === true,
+				chatId: event.chatId,
+				userMessageId: typeof event.userMessageId === 'string' && event.userMessageId ? event.userMessageId : state.userMessageId
+			});
+		}
 		case 'meta': {
 			const { type: _type, ...meta } = event;
 			const billing = normalizeLopuBilling(meta.billing);
 			return bump(state, {
+				accepted: state.accepted || !!(meta.chatId || state.chatId),
 				meta: { ...meta, billing },
-    continuation: meta.continuation === true,
+				continuation: state.continuation || meta.continuation === true,
 				chatId: meta.chatId || state.chatId,
 				userMessageId: meta.userMessageId || state.userMessageId,
 				billing
@@ -535,6 +553,41 @@ export const markLopuTurnAborted = (state: LopuTurnState): LopuTurnState => {
 };
 
 export const isLopuTurnActive = (state: LopuTurnState | null | undefined): boolean => !!state && state.status === 'streaming';
+
+/** The server saved this turn's user message (and the chat it belongs to). */
+export const isLopuTurnAccepted = (state: LopuTurnState | null | undefined): boolean => !!state && !!state.chatId && (state.accepted === true || !!state.meta);
+
+// What the bubble says while nothing of the reply is readable yet: whether
+// the server has saved the message, how long it has been working (once that
+// is worth showing), and the latest line of the model's thinking summary.
+export type LopuWaitingProgress = { label: 'Sending' | 'Thinking'; elapsed: string | null; detail: string | null };
+
+const LOPU_ELAPSED_AFTER_MS = 5000;
+
+export const formatLopuElapsed = (ms: number): string => {
+	const seconds = Math.max(0, Math.floor(ms / 1000));
+	if (seconds < 60) return `${seconds}s`;
+	const minutes = Math.floor(seconds / 60);
+	return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+};
+
+/** The latest non-empty line of a thinking summary, plain text, at most 140 characters. */
+export const latestLopuThinkingLine = (thinking: string): string | null => {
+	const lines = thinking.split('\n').map(line => line.replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+	const line = lines[lines.length - 1];
+	if (!line) return null;
+	return line.length > 140 ? `${line.slice(0, 139).trimEnd()}…` : line;
+};
+
+export const describeLopuWaitingProgress = (turn: LopuTurnState, now: number): LopuWaitingProgress => {
+	const waited = now - turn.startedAt;
+	return {
+		label: isLopuTurnAccepted(turn) ? 'Thinking' : 'Sending',
+		elapsed: waited >= LOPU_ELAPSED_AFTER_MS ? formatLopuElapsed(waited) : null,
+		detail: latestLopuThinkingLine(turn.thinking)
+	};
+};
+
 
 // ——— confirmations ————————————————————————————————————————————————————————
 

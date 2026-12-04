@@ -30,6 +30,7 @@ import {
 	decorateLopuTimeline,
 	describeLopuStatusLine,
 	describeLopuTurnMeta,
+	describeLopuWaitingProgress,
 	lopuMessageMeta,
 	type LopuTimelineRow,
 	type LopuTurnGate,
@@ -182,19 +183,44 @@ export const LopuUserRow = ({ text, compact }: { text: string; compact: boolean 
 	</Flex>
 );
 
-// "Thinking…" with the reply's ⓘ beside it: what has been sent and what has
-// come back so far, while there is nothing to read yet.
-const Thinking = ({ compact, requestId }: { compact: boolean; requestId: string }) => (
-	<Flex align="center" gap={1.5} minW={0}>
-		<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
-			Thinking
-			<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
-				…
-			</Box>
-		</Text>
-		<LopuNetworkInspectorButton requestId={requestId} compact={compact} />
-	</Flex>
-);
+// "Sending…" until the server has saved the message, then "Thinking…", with
+// the time waited (after a few seconds) and the latest line of the model's
+// thinking summary — a long, quiet think never looks like a stuck reply. The
+// reply's ⓘ sits beside it: what has been sent and what has come back so far.
+// The ticking clock and summary are hidden from screen readers so the live
+// row is not re-announced every second.
+const Thinking = ({ compact, turn }: { compact: boolean; turn: LopuTurnState }) => {
+	const [now, setNow] = React.useState(() => Date.now());
+	React.useEffect(() => {
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, []);
+	const progress = describeLopuWaitingProgress(turn, now);
+	const size = compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody;
+	return (
+		<Box minW={0}>
+			<Flex align="center" gap={1.5} minW={0}>
+				<Text fontSize={size} color={LOPU_UI.muted}>
+					{progress.label}
+					<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
+						…
+					</Box>
+					{progress.elapsed ? (
+						<Box as="span" aria-hidden="true" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+							{` · ${progress.elapsed}`}
+						</Box>
+					) : null}
+				</Text>
+				<LopuNetworkInspectorButton requestId={turn.requestId} compact={compact} />
+			</Flex>
+			{progress.detail ? (
+				<Text aria-hidden="true" fontSize={LOPU_UI.fontSmall} color={LOPU_UI.muted} fontStyle="italic" noOfLines={2} overflowWrap="anywhere" mt={0.5}>
+					{progress.detail}
+				</Text>
+			) : null}
+		</Box>
+	);
+};
 
 const ErrorLine = ({ message }: { message: string }) => (
 	<Text role="alert" fontSize={LOPU_UI.fontSmall} color={LOPU_UI.danger} lineHeight="1.5" overflowWrap="anywhere">
@@ -344,7 +370,7 @@ export const TurnBubble = ({
 			busy={streaming}
 			accessory={thinking ? null : inspector}
 		>
-			{thinking ? <Thinking compact={compact} requestId={turn.requestId} /> : null}
+			{thinking ? <Thinking compact={compact} turn={turn} /> : null}
 			{segments.map((segment, index) => {
 				if (segment.kind === 'text') {
 					return <LopuMarkdown key={index} text={segment.text} caret={streaming && index === segments.length - 1} compact={compact} />;
