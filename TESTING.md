@@ -8947,8 +8947,8 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
 - [ ] Visit saves the active edit before navigating; a failed save preserves the
       draft. `/p/<id>?mode=visit` (and legacy `mode=run`) has Thingtime navigation/footer but no builder
       controls. Plain `/p/` View has no Transfer or Edit in builder buttons.
-      `/t/<id>` has full-width content and only the tiny Made with Thingtime
-      bar; clicking it returns to `/p/<id>`. Private/link-key access follows the
+      `/t/<id>` has full-width content and a bottom bar: Made with Thingtime
+      returns to `/p/<id>`, and Create your own opens `/start`. Private/link-key access follows the
       same permissions on both routes. Dedicated thing/component live output
       has no imposed card, padding or width cap.
 
@@ -10744,6 +10744,23 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Open the homepage funding FAQ with keyboard and pointer. Donation terms remain separate
       from paid services and Lopu credits; no payment-success claim is shown
       merely from clicking an outbound link or returning to the page.
+
+## Try a starter, pricing, partners and roadmap (4 December 2026)
+
+- [ ] Signed out, open `/start`, pick each starter, edit a field, add and remove
+      an entry, and reset the sample. Reload and confirm the draft is still in
+      that tab. Open in Thingtime lands on that starter’s tree path.
+- [ ] At desktop and 375px, scroll `/start`, `/pricing`, `/partners` and
+      `/roadmap` from top to bottom. Cards, inputs and the page links stay
+      inside the viewport without horizontal overflow.
+- [ ] `/pricing` and `/partners` repeat that contributions do not purchase AI
+      credits or paid services. Traction slots still read `[fill in]`. No
+      dollar price, total, testimonial or valuation appears.
+- [ ] `/support?inquiry=partner` opens the partner email draft. Switching
+      inquiries still keeps each draft. Nothing is sent by the page.
+- [ ] A standalone `/t/<id>` share shows Made with Thingtime (back to `/p/<id>`)
+      and Create your own (to `/start`). A signed-out `/p/<id>` visit shows the
+      same create-your-own line in the page. The owner’s editor does not.
 
 ## Sign-in hint clearance
 

@@ -24,6 +24,7 @@ import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
 import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
+import { PublicShareCredit, VisitorShareCredit } from '~/components/Growth/PublicShareCredit';
 
 const SeamlessPageEditor = React.lazy(() => import('./SeamlessPageEditor'));
 
@@ -309,7 +310,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				minHeight="100vh"
 				background={previewBg}
 				paddingTop={standalone ? 0 : 'calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))'}
-				paddingBottom={standalone ? '22px' : editorMode ? 'var(--tt-builder-toolbar-clearance, 160px)' : 0}
+				paddingBottom={standalone ? 'calc(52px + var(--thingtime-safe-area-bottom, 0px))' : editorMode ? 'var(--tt-builder-toolbar-clearance, 160px)' : 0}
 				whiteSpace="normal"
 			>
 				<Box width="100%" minWidth={0} boxSizing="border-box" flex="1">
@@ -354,7 +355,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							onUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
 							background={previewBg}
 							width="100%"
-							minHeight={standalone ? 'calc(100dvh - 22px)' : 'calc(100dvh - var(--tt-nav-clearance, 54px))'}
+							minHeight={standalone ? 'calc(100dvh - 52px)' : 'calc(100dvh - var(--tt-nav-clearance, 54px))'}
 							marginX="auto"
 							minWidth={0}
 							data-testid="seamless-page"
@@ -388,28 +389,11 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 						</React.Suspense>
 					)}
 				</Box>
-				{standalone && (
-					<Box
-						as="a"
-						href={`/p/${encodeURIComponent(id || '')}${linkKey ? `?key=${encodeURIComponent(linkKey)}` : ''}`}
-						position="fixed"
-						bottom={0}
-						left={0}
-						right={0}
-						height="22px"
-						display="flex"
-						alignItems="center"
-						justifyContent="center"
-						background="white"
-						color="#777"
-						fontSize="10px"
-						lineHeight="1"
-						zIndex={10000}
-						data-testid="thingtime-credit"
-					>
-						Made with Thingtime
-					</Box>
-				)}
+				{standalone ? (
+					<PublicShareCredit pageHref={`/p/${encodeURIComponent(id || '')}${linkKey ? `?key=${encodeURIComponent(linkKey)}` : ''}`} />
+				) : page && !editorMode && !builderPageId && !isOwner ? (
+					<VisitorShareCredit />
+				) : null}
 			</SharedPageSurface>
 		</WebpageRuntimeProvider>
 	);
