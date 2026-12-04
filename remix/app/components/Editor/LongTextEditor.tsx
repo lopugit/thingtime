@@ -371,7 +371,6 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 		let cancelled = false;
 		let textFieldKeyboardCleanup: (() => void) | undefined;
 		let blockReorderCleanup: (() => void) | undefined;
-		let inlinePositionCleanup: (() => void) | undefined;
 		let popoverViewportCleanup: (() => void) | undefined;
 		let carryCleanup: (() => void) | undefined;
 		let chromeCleanup: (() => void) | undefined;
@@ -621,13 +620,6 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 				onMoved: () => saveEditorValue?.()
 			});
 
-			// Newly typed/pasted links get a preview block after their paragraph
-			// (Settings → Appearance → Link previews → Auto-add).
-			if (blockModeRef.current && enabled('linkPreview'))
-				linkAutoDetectCleanup = watchEditorLinkPreviewAutoDetect(holderRef.current, () => editorRef.current, {
-					enabled: () => !readonlyRef.current && readLinkPreviewPreferences().autoAdd
-				});
-
 			// register in the window.meta debug db (same convention as
 			// Thingtime.tsx) so devtools/tests can drive editor.js's own API
 			try {
@@ -671,7 +663,6 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 			destroyedRef.current = true;
 			textFieldKeyboardCleanup?.();
 			blockReorderCleanup?.();
-			linkAutoDetectCleanup?.();
 			rawInputCleanupRef.current?.();
 			rawInputCleanupRef.current = null;
 			const editor = editorRef.current;
@@ -699,12 +690,6 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 			ref={holderRef}
 			// anchor for the block-reorder drop indicator (absolute child)
 			position="relative"
-			onPointerUp={(event) => {
-				if (readonlyRef.current) return;
-				const holder = event.currentTarget;
-				const editable = getEditorJsTouchFocusTarget(holder, event.target, event.pointerType, holder.ownerDocument.activeElement);
-				editable?.focus({ preventScroll: true });
-			}}
 			width="100%"
 			maxWidth="100%"
 			boxSizing="border-box"
