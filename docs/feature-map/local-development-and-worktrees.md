@@ -1,15 +1,21 @@
 # Local development and worktrees
 
-## Protected preview gateway bootstrap
+## Offline native VM testing
 
-`api/utils/deployment/environmentGateway.ts` adds the server-only
-`VERCEL_AUTOMATION_BYPASS_SECRET` to discovery for the validated configured
-origin; `server/utils/environmentGateway.ts` strips caller bypass headers and
-adds the server value to signed relays. Keep platform protection separate from
-application authentication. Source support does not enable the Vercel setting.
-Follow [fork-safe bootstrap and rollback](../../README.md#preview-protection-and-request-cost-controls),
-run `test:environment-gateway`, and verify live cron/webhook and protected-access
-acceptance before activation. No VPS migration is required.
+`apple/OfflineNativeVM` owns the host CLI, exact local manifest, fresh task-owned
+RAW disk/auxiliary/identity preparation, separate progress-cancel installer and bounded lifecycle scaffold. See
+[offline-native-vm.md](../offline-native-vm.md) and the root `TESTING.md` checklist.
+`apple/OfflineNativeVM/scripts/build_media.py` exports exact committed native source
+and hash-bound credential-free toolchain bytes into fresh RAW UDF media without
+mounting or starting a guest. Its fixed guest recipe checks vendor/toolchain and
+license prerequisites before unsigned Mac/iOS test-target compilation. Run
+`test_build_media.py` inert fixtures; actual attachment/setup/build/output
+acceptance remains separate. Feature `native.offline-vm` 1.1 adds explicit `attach-media` registration under
+the latest stopped checkpoint and exclusive lease, binding a fourth read-only
+USB image without changing the installed five-file pair or persistent format1.0.
+Viewer attempts/worker readback/checkpoints freeze and verify that binding;
+candidate admission remains closed. Its SwiftPM tests do not boot a guest. Real installer acceptance and guest setup/toolchain admission are
+an explicit remaining gate; there is no network/shared-directory enable option.
 
 ## Agent browser runtime
 
@@ -166,77 +172,6 @@ return `503 LOCAL_API_NOT_CONFIGURED`; neither server selects production implici
 `remix/scripts/local-api-isolation-smoke.mjs` exercises built Nitro and Vite under
 a macOS OS network sandbox, including direct-IP and redirect denial. Fixture
 requests accept only a literal loopback HTTP origin and same-origin uploads.
-Keep dedicated test credentials in place. Backend/browser network isolation is
-optional and is not required for AI-agent work.
+Keep backend/browser network isolation and dedicated test credentials in place.
 
-
-## Commander native background indexing
-
-`Commander/apps/daemon/src/services/indexing.ts` schedules coalesced subtree updates and periodic full reconciliation;
-`filesystem-indexer/crates/indexer` owns transactional SQLite/WAL snapshots, ignore traversal and unique counters.
-`Commander/script/dev-parallel.sh` runs an isolated native development bundle beside the installed app;
-`Commander/script/verify-background-index.mjs` verifies its real bundled daemon against disposable filesystem events.
-Run Commander typecheck/tests, both Rust crates and the native checks in `Commander/docs/TESTING.md`. Index status
-changes negotiate the daemon's `commander.index-status` capability; no Thingtime data API is added by this lane.
-
-## Shared Rust filesystem workspace
-
-`filesystem-indexer/Cargo.toml` owns the local `core`, `indexer` and `ffi` crates
-and one lockfile. Native build scripts reference these paths directly; no
-registry release is required. `filesystem-indexer/README.md` documents consumers,
-iOS toolchains and isolated build outputs. Run workspace Cargo tests, the linked
-Swift/Rust fixture (`apple/FileSync/test-embedded-rust.sh`) and affected native
-host suites before signing and installing. Release listeners include changes in
-this directory for every consuming app.
-
-The iOS TestFlight workflow resolves the stable Cargo executable through rustup,
-preserves custom toolchain homes and installs device plus arm64/x86_64 simulator
-targets before its pre-credential native tests. Its executable setup regression
-is `node --test iOS/scripts/tests/rust-release-toolchain.test.mjs`; the fixture
-runs the actual workflow step without downloading a toolchain or using secrets.
-
-The early Mac sync fixture uses `scripts/mac-fixture-tls.mjs` and the test-only
-`mac-fixture-worker-trust.cjs` preload for ephemeral HTTPS byte storage on 28313.
-API/native identity remain on 28311; only the exact canonical transfer-worker
-child receives the public test CA. `mac-fixture-tls.test.mjs` covers correct,
-wrong and missing CA trust plus unrelated-child isolation. No OS trust changes.
-
-Native Release packaging uses the explicit shipping-product set in
-`macos/ThingtimeNode/scripts/build-bundle.sh`, shared by build, executable checks
-and copying. Test-only Swift fixtures remain in the debug lane. Run
-`electron/test/native-bundle-build.test.cjs` for required-product failure/missing
-executable refusal before staging, then the canonical signed bundle verification.
-
-Fixture phase evidence uses `FixtureReceiptObservations` and request timing in
-`mac-fixture-transport.mjs`; native clock provenance lives only in the
-`Tests/MacFolderSyncFixture` executable (`--self-test-timing`). Proof observers
-must drain before success/resume while leaving the consumer unblocked. Shipping
-Swift sources, authorization, rates and native active-slot policy are unchanged.
-
-## Encrypted attachment download CORS regression
-
-`remix/scripts/test-password-file-download.mjs` exercises the real password
-attachment UI against a separate synthetic storage origin. It rejects missing
-GET CORS, then verifies an exact-origin response downloads decrypted bytes at
-desktop and mobile widths. See TESTING.md for invocation and production checks.
-
-## Protected preview retirement listener
-
-`.github/workflows/develop-pr-preview.yml` forwards optional exact deployment
-selection and a boolean dry-run flag to the separately deployed `github-actions`
-controller. Run `node remix/scripts/workflow-caller-contract.mjs` for the thin
-listener contract. See [the rollout](../../README.md#reviewed-preview-retirement)
-and the preview-retention checklist in [TESTING.md](../../TESTING.md). Policy,
-authorization and execution remain protected controller work; the caller adds no
-runner, secret handling or deletion implementation.
-
-## Reviewed retained-preview maintenance
-
-`.github/workflows/develop-pr-preview.yml` forwards the optional pinned main
-artifact commit, manifest path and SHA-256 only to the protected controller.
-Frozen manifests and protection overlays live under `ops/preview-maintenance/`;
-the [artifact runbook](../../ops/preview-maintenance/README.md) describes exact
-source reconstruction, provenance and honest maintenance metadata. Run
-`node remix/scripts/workflow-caller-contract.mjs`; protected controller tests
-cover trust, source fences, atomic promotion and retention. Live candidate and
-protected-browser acceptance remain required before a protection rollout.
+- Offline native VM first boot: `apple/OfflineNativeVM` `view` admits only the own installed final identity pair, with bounded AppKit framebuffer/input and stopped/reaped host checkpoints. Candidate run remains closed. See [runbook](../offline-native-vm.md) and `ViewerTests.swift`; real viewer acceptance requires separate authorization.
