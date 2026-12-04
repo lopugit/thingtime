@@ -1,5 +1,3 @@
-import { scheduledJobSecret } from '~/api/utils/automation/scheduledJobSecret';
-import { recordScheduledPassResult } from '~/api/utils/automation/scheduledRunContext';
 import { json, readJsonBody } from '~/api/http';
 
 import { requireAdmin } from '~/api/utils/auth/requireAdmin';
@@ -13,7 +11,7 @@ import { sendWeeklySummaryEmails } from '~/api/utils/notifications/weeklySummary
 // a retried cron or an admin run after the cron never double-sends.
 
 const hasCronSecret = (request: Request) => {
-  const secret = scheduledJobSecret()?.trim();
+  const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
   const header = request.headers.get('authorization') || '';
   return header === `Bearer ${secret}`;
@@ -31,7 +29,7 @@ export const loader = async ({ request }: { request: Request }) => {
   if (!auth.ok) return json({ ok: false, error: auth.error }, { status: auth.status });
   const url = new URL(request.url);
   const dryRun = url.searchParams.get('dryRun') === '1' || url.searchParams.get('dryRun') === 'true';
-  const result=await sendWeeklySummaryEmails({dryRun});recordScheduledPassResult('/api/v1/notifications/email/weekly-summary',result);return json(result);
+  return json(await sendWeeklySummaryEmails({ dryRun }));
 };
 
 export const action = async ({ request }: { request: Request }) => {
