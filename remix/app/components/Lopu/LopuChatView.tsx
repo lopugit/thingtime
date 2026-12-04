@@ -30,7 +30,9 @@ import {
 	decorateLopuTimeline,
 	describeLopuStatusLine,
 	describeLopuTurnMeta,
+	formatLopuElapsed,
 	lopuMessageMeta,
+	lopuThinkingPreview,
 	type LopuTimelineRow,
 	type LopuTurnGate,
 	type LopuTurnState
@@ -182,19 +184,60 @@ export const LopuUserRow = ({ text, compact }: { text: string; compact: boolean 
 	</Flex>
 );
 
-// "Thinking…" with the reply's ⓘ beside it: what has been sent and what has
-// come back so far, while there is nothing to read yet.
-const Thinking = ({ compact, requestId }: { compact: boolean; requestId: string }) => (
-	<Flex align="center" gap={1.5} minW={0}>
-		<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
-			Thinking
-			<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
-				…
-			</Box>
-		</Text>
-		<LopuNetworkInspectorButton requestId={requestId} compact={compact} />
-	</Flex>
-);
+// Ticks once a second while mounted, so a long think shows it is alive.
+const useLopuElapsed = (startedAt: number): number => {
+	const [now, setNow] = React.useState(() => Date.now());
+	React.useEffect(() => {
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, []);
+	return now - startedAt;
+};
+
+// "Thinking…" before Lopu has written anything: how long it has been working,
+// the reply's ⓘ (what has been sent and what has come back so far) and the
+// newest tail of its streamed reasoning, so a long think never looks frozen.
+const Thinking = ({ compact, requestId, thinking, startedAt }: { compact: boolean; requestId: string; thinking: string; startedAt: number }) => {
+	const elapsed = formatLopuElapsed(useLopuElapsed(startedAt));
+	const preview = lopuThinkingPreview(thinking);
+	return (
+		<Box className="lopuThinking" minW={0}>
+			<Flex align="center" gap={1.5} minW={0}>
+				<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
+					Thinking
+					<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
+						…
+					</Box>
+					{elapsed ? (
+						<Box as="span" ml={2} fontSize={LOPU_UI.fontSmall} color={LOPU_UI.faint} sx={{ fontVariantNumeric: 'tabular-nums' }} aria-hidden="true">
+							{elapsed}
+						</Box>
+					) : null}
+				</Text>
+				<LopuNetworkInspectorButton requestId={requestId} compact={compact} />
+			</Flex>
+			{preview ? (
+				// Bottom-anchored window: the newest words stay visible and older
+				// ones scroll out of the top (a line clamp would hide the newest).
+				<Box
+					className="lopuThinkingPreview"
+					mt={1}
+					maxH={`calc(${compact ? 2 : 3} * 1.45em)`}
+					overflow="hidden"
+					display="flex"
+					flexDirection="column"
+					justifyContent="flex-end"
+					fontSize={LOPU_UI.fontSmall}
+					lineHeight="1.45"
+				>
+					<Text as="span" display="block" color={LOPU_UI.faint} fontStyle="italic" overflowWrap="anywhere">
+						{preview}
+					</Text>
+				</Box>
+			) : null}
+		</Box>
+	);
+};
 
 const ErrorLine = ({ message }: { message: string }) => (
 	<Text role="alert" fontSize={LOPU_UI.fontSmall} color={LOPU_UI.danger} lineHeight="1.5" overflowWrap="anywhere">
@@ -344,7 +387,7 @@ export const TurnBubble = ({
 			busy={streaming}
 			accessory={thinking ? null : inspector}
 		>
-			{thinking ? <Thinking compact={compact} requestId={turn.requestId} /> : null}
+			{thinking ? <Thinking compact={compact} requestId={turn.requestId} thinking={turn.thinking} startedAt={turn.startedAt} /> : null}
 			{segments.map((segment, index) => {
 				if (segment.kind === 'text') {
 					return <LopuMarkdown key={index} text={segment.text} caret={streaming && index === segments.length - 1} compact={compact} />;

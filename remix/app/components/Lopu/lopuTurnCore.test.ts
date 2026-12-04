@@ -39,7 +39,10 @@ import {
 	resolveLopuToolConfirm,
 	describeTurnCredits,
 	lopuGateFromResponse,
-	markLopuTurnGated
+	markLopuTurnGated,
+	formatLopuElapsed,
+	lopuThinkingPreview,
+	LOPU_THINKING_PREVIEW_CHARS
 } from './lopuTurnCore.ts';
 
 const fold = (events: LopuChatEvent[], start?: LopuTurnState): LopuTurnState =>
@@ -716,4 +719,35 @@ test('a tier allowance refusal is an ordinary refusal, not an access gate', () =
 	assert.equal(lopuGateFromResponse(403, 'TIER_ALLOWANCE', 'Your plan allows 2 files here'), null);
 	assert.equal(lopuGateFromResponse(403, 'LOPU_UNVERIFIED')?.code, 'LOPU_UNVERIFIED');
 	assert.equal(lopuGateFromResponse(403, undefined)?.code, 'LOPU_FORBIDDEN');
+});
+
+test('streamed reasoning accumulates on the turn and previews its newest tail on one line', () => {
+	const state = fold([
+		{ type: 'thinking', text: 'Planning the couch\n\nscene ' },
+		{ type: 'thinking', text: 'and the slider.' }
+	]);
+	// reasoning is progress only: no reply segment, text or tool appears
+	assert.equal(state.thinking, 'Planning the couch\n\nscene and the slider.');
+	assert.equal(state.segments.length, 0);
+	assert.equal(state.text, '');
+	assert.equal(lopuThinkingPreview(state.thinking), 'Planning the couch scene and the slider.');
+	assert.equal(lopuThinkingPreview(''), '');
+	const long = `${'early words '.repeat(60)}newest idea`;
+	const preview = lopuThinkingPreview(long);
+	assert.ok(preview.startsWith('…'));
+	assert.ok(preview.endsWith('newest idea'));
+	assert.ok(preview.length <= LOPU_THINKING_PREVIEW_CHARS + 1);
+	// a clipped tail never starts with half of a surrogate pair
+	const emoji = lopuThinkingPreview('🦄'.repeat(200), 9);
+	assert.doesNotMatch(emoji, /^…[\uDC00-\uDFFF]/);
+});
+
+test('waiting replies show compact elapsed time', () => {
+	assert.equal(formatLopuElapsed(0), '');
+	assert.equal(formatLopuElapsed(-5), '');
+	assert.equal(formatLopuElapsed(Number.NaN), '');
+	assert.equal(formatLopuElapsed(999), '');
+	assert.equal(formatLopuElapsed(12_400), '12s');
+	assert.equal(formatLopuElapsed(65_000), '1m 05s');
+	assert.equal(formatLopuElapsed(3_725_000), '1h 02m');
 });

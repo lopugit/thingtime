@@ -5,7 +5,11 @@ export function claudeOAuthPrompt(messages: Array<{ role?: string; content?: unk
 	const transcript = messages.map((message) => ({
 		role: message.role,
 		content: Array.isArray(message.content)
-			? message.content.map((block) => {
+			? message.content
+					// Streamed reasoning was progress for the viewer; the next hop
+					// gets the conversation and tool results, never earlier thinking.
+					.filter((block) => block?.type !== 'thinking' && block?.type !== 'redacted_thinking')
+					.map((block) => {
 					if (block?.type === 'image' || block?.type === 'document') {
 						media.push(block);
 						return {

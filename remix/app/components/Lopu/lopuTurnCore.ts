@@ -1163,6 +1163,32 @@ export const describeLopuStatusLine = (input: LopuStatusInput): string => {
 	return bits.join(' · ');
 };
 
+// How much of the streamed reasoning the waiting bubble shows: its newest
+// tail, on one flowing line. A display window only — the full reasoning stays
+// on the turn state.
+export const LOPU_THINKING_PREVIEW_CHARS = 280;
+
+/** The newest reasoning, whitespace-collapsed, as one line ("" when none). */
+export const lopuThinkingPreview = (thinking: string, max = LOPU_THINKING_PREVIEW_CHARS): string => {
+	const flat = (thinking || '').replace(/\s+/g, ' ').trim();
+	if (flat.length <= max) return flat;
+	const tail = flat.slice(flat.length - max);
+	// start on a word boundary when one is close, never mid-surrogate
+	const space = tail.indexOf(' ');
+	const clipped = space > 0 && space < 24 ? tail.slice(space + 1) : tail.replace(/^[\uDC00-\uDFFF]/, '');
+	return `…${clipped}`;
+};
+
+/** Elapsed time for a waiting reply: "", "12s", "1m 05s", "1h 02m". */
+export const formatLopuElapsed = (ms: number): string => {
+	const seconds = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+	if (seconds < 1) return '';
+	if (seconds < 60) return `${seconds}s`;
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+};
+
 /**
  * The plain text of a markdown-ish message (conversation previews): inline
  * markers dropped, blocks joined by spaces, code kept verbatim.
