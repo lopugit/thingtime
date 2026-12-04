@@ -93,6 +93,15 @@ run, and retries short-`Retry-After` 429s boundedly. Rate bucket `ai.models.chec
 Run `test:ai-models`, `test:lopu-ui` and `test:api-capabilities`, then the Lopu
 picker checklist in `TESTING.md`.
 
+`api.lopu-chats-reply` 1.27.0 streams `{ type: 'accepted', chatId,
+userMessageId, requestId }` first, as soon as `routes/api/v1/lopu/chats/reply/_reply.tsx`
+has persisted the user turn; `meta` (provider/model/billing) follows when a
+provider starts answering. Clients treat whichever arrives first as acceptance
+(`isLopuTurnAccepted` in `components/Lopu/lopuTurnCore.ts`, consumed by
+`sendLopuMessagePart` in `lopuChatStore.ts`), and `api/utils/lopu/backgroundTasks.ts`
+binds the task's chat from either. Run `test:lopu`, `test:lopu-ui`,
+`test:lopu-chat-streaming` and `test:api-capabilities` (Node 24).
+
 `api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
 or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
 a person (people search, **New message**, incoming shares). The stable id is
