@@ -1,91 +1,162 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CAPABILITY_MANIFEST_EDGE_CACHE, capabilityManifestResponse } from './thingtime-capabilities';
+import { H3 } from 'nitro/h3';
+import handler from './thingtime-capabilities';
+import middleware from '../middleware/environment-gateway';
+import { effectiveThingtimeCapabilityManifest, thingtimeCapabilityManifest } from '../../app/api/utils/capabilities/thingtimeCapabilities';
+import { createGatewayAuthority, gatewayAuthority, getGatewaySettings, GATEWAY_OWNERSHIP_TTL_MS } from '../../app/api/utils/deployment/environmentGateway';
+import { gatewaySupportsOperation, isGatewayDataPath } from '../../app/api/utils/deployment/gatewayOperations';
+import { THINGTIME_CAPABILITY_MANIFEST_PATH } from '../../app/api/utils/capabilities/capabilityContract';
 
-const origin = 'https://manifest.test';
-const path = '/.well-known/thingtime-capabilities.json';
+const owner = 'https://gateway.test';
+const follower = 'https://follower.test';
+const keys = ['THINGTIME_GATEWAY_ENVIRONMENT', 'THINGTIME_GATEWAY_ORIGIN', 'THINGTIME_GATEWAY_SECRET',
+  'THINGTIME_GATEWAY_DEPLOYMENT_ID', 'THINGTIME_GATEWAY_SOURCE_ORIGINS', 'THINGTIME_MONGODB_CONNECTION_MODE',
+  'VERCEL', 'VERCEL_ENV', 'THINGTIME_DESKTOP', 'THINGTIME_AGENT_TEST_MODE'] as const;
 const fixture = async (run: () => Promise<void>) => {
-  const values = { THINGTIME_GATEWAY_ENVIRONMENT: 'preview', THINGTIME_GATEWAY_ORIGIN: origin,
-    THINGTIME_GATEWAY_SECRET: 'synthetic'.repeat(8), THINGTIME_GATEWAY_DEPLOYMENT_ID: 'owner-first',
-    THINGTIME_MONGODB_CONNECTION_MODE: 'proxy' };
-  const previous = Object.keys(values).map(key => process.env[key]);
-  Object.assign(process.env, values);
-  try { await run(); } finally {
-    Object.keys(values).forEach((key, i) => {
-      if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i];
-    });
-  }
+  const before = keys.map(key => process.env[key]);
+  keys.forEach(key => { delete process.env[key]; });
+  Object.assign(process.env, { THINGTIME_GATEWAY_ENVIRONMENT: 'preview', THINGTIME_GATEWAY_ORIGIN: owner,
+    THINGTIME_GATEWAY_SECRET: 'synthetic'.repeat(8), THINGTIME_GATEWAY_DEPLOYMENT_ID: 'follower', THINGTIME_GATEWAY_SOURCE_ORIGINS: follower, THINGTIME_MONGODB_CONNECTION_MODE: 'proxy' });
+  try { await run(); } finally { keys.forEach((key, index) => {
+    if (before[index] === undefined) delete process.env[key]; else process.env[key] = before[index];
+  }); }
 };
-
-test('manifest validators revalidate exact-origin complete metadata without browser or proxy freshness', async () => fixture(async () => {
-  const first = capabilityManifestResponse(new Request(origin + path));
-  assert.equal(first.status, 200);
-  assert.equal(first.headers.get('Cache-Control'), 'private, no-store');
-  const etag = first.headers.get('ETag')!;
-  assert.match(etag, /^"[a-f0-9]{64}"$/);
-  const manifest = await first.json();
-  assert.equal(manifest.origin, origin);
-  assert.equal(manifest.gateway.deploymentId, 'owner-first');
-  assert.equal(JSON.stringify(manifest).includes(process.env.THINGTIME_GATEWAY_SECRET!), false);
-  // Where the edge may not store the manifest (here a HEAD), a matching
-  // validator still gets 304.
-  const unchanged = capabilityManifestResponse(new Request(origin + path, { method: 'HEAD', headers: { 'If-None-Match': `"other", W/${etag}` } }));
-  assert.equal(unchanged.status, 304);
-  assert.equal(await unchanged.text(), '');
-  assert.equal(unchanged.headers.get('ETag'), etag);
-  assert.equal(unchanged.headers.get('Cache-Control'), 'private, no-store');
-  const foreign = capabilityManifestResponse(new Request('https://other.test' + path, { headers: { 'If-None-Match': etag } }));
-  assert.equal(foreign.status, 200);
-  assert.notEqual(foreign.headers.get('ETag'), etag);
-  process.env.THINGTIME_GATEWAY_DEPLOYMENT_ID = 'owner-promoted';
-  const promoted = capabilityManifestResponse(new Request(origin + path, { headers: { 'If-None-Match': etag } }));
-  assert.equal(promoted.status, 200);
-  assert.notEqual(promoted.headers.get('ETag'), etag);
-  assert.equal((await promoted.json()).gateway.deploymentId, 'owner-promoted');
-}));
-
-test('only an exact-host GET may be kept by Vercel\'s per-deployment edge cache', async () => fixture(async () => {
-  const stored = capabilityManifestResponse(new Request(origin + path));
-  assert.equal(stored.headers.get('Vercel-CDN-Cache-Control'), CAPABILITY_MANIFEST_EDGE_CACHE);
-  // Browsers and proxies in front of Vercel never get freshness.
-  assert.equal(stored.headers.get('Cache-Control'), 'private, no-store');
-  assert.equal(stored.headers.has('CDN-Cache-Control'), false);
-  const etag = stored.headers.get('ETag')!;
-  // The gateway's ownership check is conditional; a storable request still
-  // gets the full body so the edge can keep it.
-  const conditional = capabilityManifestResponse(new Request(origin + path, { headers: { 'If-None-Match': etag } }));
-  assert.equal(conditional.status, 200);
-  assert.equal(conditional.headers.get('Vercel-CDN-Cache-Control'), CAPABILITY_MANIFEST_EDGE_CACHE);
-  assert.equal((await conditional.json()).gateway.deploymentId, 'owner-first');
-  // A forwarded host or scheme that differs from the routed request would put
-  // another origin's manifest under this host's cache key: never stored.
-  for (const headers of [{ 'x-forwarded-host': 'evil.test' }, { 'x-forwarded-proto': 'http' }]) {
-    const forged = capabilityManifestResponse(new Request(origin + path, { headers }));
-    assert.equal(forged.status, 200);
-    assert.equal(forged.headers.has('Vercel-CDN-Cache-Control'), false);
-    assert.notEqual((await forged.json()).origin, origin);
+const ownerManifest = () => {
+  const manifest = thingtimeCapabilityManifest(owner);
+  manifest.gateway!.deploymentId = 'owner';
+  return manifest;
+};
+const olderOwner = () => {
+  const manifest = ownerManifest();
+  manifest.features['api.environment-gateway'] = { version: '1.1.0' };
+  for (const key of Object.keys(manifest.features).filter(key => key.startsWith('api.connections'))) {
+    manifest.features[key] = { version: '1.0.0' };
   }
-  // Plain HTTP (local development) and non-GET methods are never stored.
-  assert.equal(capabilityManifestResponse(new Request('http://manifest.test' + path)).headers.has('Vercel-CDN-Cache-Control'), false);
-  assert.equal(capabilityManifestResponse(new Request(origin + path, { method: 'HEAD' })).headers.has('Vercel-CDN-Cache-Control'), false);
-  assert.equal(capabilityManifestResponse(new Request(origin + path, { method: 'OPTIONS' })).headers.has('Vercel-CDN-Cache-Control'), false);
+  delete manifest.features['api.connections-request'];
+  manifest.operations = manifest.operations.filter(operation => operation.feature !== 'api.connections-request');
+  return manifest;
+};
+const authority = (manifest: ReturnType<typeof ownerManifest>) => createGatewayAuthority({
+  settings: getGatewaySettings, fetch: async () => Response.json(manifest)
+});
+const app = () => new H3().use(middleware).all(THINGTIME_CAPABILITY_MANIFEST_PATH, handler);
+
+test('follower omits incompatible whole contracts without downgrading or inventing operations', async () => fixture(async () => {
+  const remote = olderOwner();
+  const effective = await effectiveThingtimeCapabilityManifest(follower, authority(remote).current);
+  for (const feature of ['api.connections', 'api.connections-providers', 'api.connections-feed', 'api.connections-oauth-begin',
+    'api.connections-oauth-callback', 'api.connections-request', 'api.connections-filters']) {
+    assert.equal(effective.features[feature], undefined);
+    assert.equal(effective.operations.some(operation => operation.feature === feature), false);
+  }
+  assert.equal(effective.origin, follower);
+  assert.deepEqual(effective.gateway, thingtimeCapabilityManifest(follower).gateway);
+  assert.equal(effective.features['api.passwords'].version, '1.3.0');
+  assert.equal(effective.features['api.environment-gateway'].version, '1.2.1');
+  for (const operation of effective.operations.filter(operation => isGatewayDataPath(operation.path))) {
+    assert.ok(operation.methods.every(method => gatewaySupportsOperation(remote, operation.feature,
+      effective.features[operation.feature].version, operation.path, method)));
+  }
 }));
 
-test('conditional public discovery supports HEAD and bounded CORS preflight without cookies', async () => fixture(async () => {
-  const get = capabilityManifestResponse(new Request(origin + path));
-  const head = capabilityManifestResponse(new Request(origin + path, { method: 'HEAD' }));
-  assert.equal(head.headers.get('ETag'), get.headers.get('ETag'));
-  assert.equal(await head.text(), '');
-  const options = capabilityManifestResponse(new Request(origin + path, { method: 'OPTIONS', headers: {
-    origin: 'https://native-ui.test', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'If-None-Match'
-  } }));
-  assert.equal(options.status, 204);
-  assert.equal(options.headers.get('Access-Control-Allow-Origin'), '*');
-  assert.equal(options.headers.get('Access-Control-Allow-Headers'), 'If-None-Match');
-  assert.equal(options.headers.get('Access-Control-Max-Age'), '600');
-  assert.equal(options.headers.get('Access-Control-Expose-Headers'), 'ETag');
-  assert.equal(options.headers.has('Access-Control-Allow-Credentials'), false);
-  const denied = capabilityManifestResponse(new Request(origin + path, { method: 'POST' }));
-  assert.equal(denied.status, 405);
-  assert.equal(denied.headers.get('Allow'), 'GET, HEAD, OPTIONS');
+test('missing path, missing method, missing feature and incompatible version each remove the full feature', async () => fixture(async () => {
+  const mutations = [
+    (m: ReturnType<typeof ownerManifest>) => { m.operations = m.operations.filter(op => op.path !== '/api/v1/passwords-docs'); },
+    (m: ReturnType<typeof ownerManifest>) => { m.operations = m.operations.map(op => op.path === '/api/v1/passwords' ? { ...op, methods: ['GET'] } : op); },
+    (m: ReturnType<typeof ownerManifest>) => { delete m.features['api.passwords']; },
+    (m: ReturnType<typeof ownerManifest>) => { m.features['api.passwords'] = { version: '2.0.0' }; },
+    (m: ReturnType<typeof ownerManifest>) => { m.features['api.passwords'] = { version: 'broken' }; }
+  ];
+  for (const mutate of mutations) {
+    const remote = ownerManifest(); mutate(remote);
+    const effective = await effectiveThingtimeCapabilityManifest(follower, authority(remote).current);
+    assert.equal(effective.features['api.passwords'], undefined);
+    assert.equal(effective.operations.some(op => op.feature === 'api.passwords'), false);
+  }
+}));
+
+test('compatible owner supports the local promise without copying extra remote contracts or configuration', async () => fixture(async () => {
+  const remote = ownerManifest(); remote.features['api.passwords'] = { version: '1.4.0' };
+  remote.features['api.remote-only'] = { version: '1.0.0' };
+  Object.assign(remote, { secret: 'must-not-publish', internalPath: '/private/fixture', deploymentConfig: 'must-not-publish' });
+  const effective = await effectiveThingtimeCapabilityManifest(follower, authority(remote).current);
+  assert.equal(effective.features['api.passwords'].version, '1.3.0');
+  assert.equal(effective.features['api.remote-only'], undefined);
+  assert.deepEqual(effective, thingtimeCapabilityManifest(follower));
+  assert.doesNotMatch(JSON.stringify(effective), /must-not-publish|private\/fixture|synthetic/);
+}));
+
+test('standalone, dedicated, canonical alias and verified immutable owner retain their local registry', async () => fixture(async () => {
+  const never = async () => { throw new Error('must not resolve canonical/standalone/dedicated discovery'); };
+  assert.deepEqual(await effectiveThingtimeCapabilityManifest(owner, never), thingtimeCapabilityManifest(owner));
+  process.env.THINGTIME_MONGODB_CONNECTION_MODE = 'dedicated';
+  assert.deepEqual(await effectiveThingtimeCapabilityManifest(follower, never), thingtimeCapabilityManifest(follower));
+  process.env.THINGTIME_MONGODB_CONNECTION_MODE = 'proxy';
+  process.env.THINGTIME_GATEWAY_DEPLOYMENT_ID = 'owner';
+  assert.deepEqual(await effectiveThingtimeCapabilityManifest('https://immutable-owner.test', authority(ownerManifest()).current),
+    thingtimeCapabilityManifest('https://immutable-owner.test'));
+  keys.forEach(key => { delete process.env[key]; });
+  assert.deepEqual(await effectiveThingtimeCapabilityManifest(follower, never), thingtimeCapabilityManifest(follower));
+}));
+
+test('unavailable, malformed, wrong-origin and wrong-environment gateway discovery cannot advertise local contracts', async () => fixture(async () => {
+  const invalid = [null, { ...ownerManifest(), origin: 'https://wrong.test' },
+    { ...ownerManifest(), gateway: { ...ownerManifest().gateway!, origin: 'https://wrong.test' } },
+    { ...ownerManifest(), gateway: { ...ownerManifest().gateway!, environment: 'production' } }];
+  for (const value of invalid) {
+    const resolver = createGatewayAuthority({ settings: getGatewaySettings, fetch: async (_url, init) => {
+      assert.equal(init?.redirect, 'error'); assert.equal(init?.cache, 'no-store');
+      return Response.json(value);
+    } });
+    await assert.rejects(effectiveThingtimeCapabilityManifest(follower, resolver.current));
+  }
+  const unavailable = createGatewayAuthority({ settings: getGatewaySettings, fetch: async () => { throw new Error('private failure'); } });
+  await assert.rejects(effectiveThingtimeCapabilityManifest(follower, unavailable.current));
+  await assert.rejects(effectiveThingtimeCapabilityManifest(follower, async () => null));
+}));
+
+test('new discovery follows owner replacement after the bounded ownership cache, without stale-on-error', async () => fixture(async () => {
+  let now = 0; let manifest = ownerManifest(); let failed = false;
+  const resolver = createGatewayAuthority({ settings: getGatewaySettings, now: () => now, fetch: async () => {
+    if (failed) throw new Error('private failure'); return Response.json(manifest);
+  } });
+  assert.equal((await effectiveThingtimeCapabilityManifest(follower, resolver.current)).features['api.connections'].version, '2.0.0');
+  manifest = olderOwner(); manifest.gateway!.deploymentId = 'replacement'; now += GATEWAY_OWNERSHIP_TTL_MS + 1;
+  assert.equal((await effectiveThingtimeCapabilityManifest(follower, resolver.current)).features['api.connections'], undefined);
+  failed = true; now += GATEWAY_OWNERSHIP_TTL_MS + 1;
+  await assert.rejects(effectiveThingtimeCapabilityManifest(follower, resolver.current));
+}));
+
+test('a configuration selection change during discovery cannot publish the old authority', async () => fixture(async () => {
+  const resolver = createGatewayAuthority({ settings: getGatewaySettings, fetch: async () => {
+    const manifest = ownerManifest(); process.env.THINGTIME_GATEWAY_DEPLOYMENT_ID = 'changed'; return Response.json(manifest);
+  } });
+  await assert.rejects(effectiveThingtimeCapabilityManifest(follower, resolver.current));
+}));
+
+test('real discovery handler and request gate agree for an older owner; no forwarding or credentials', async t => fixture(async () => {
+  const resolver = authority(olderOwner());
+  t.mock.method(gatewayAuthority, 'current', resolver.current);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('must not forward'); });
+  const server = app();
+  const response = await server.fetch(new Request(follower + THINGTIME_CAPABILITY_MANIFEST_PATH));
+  assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const manifest = await response.json(); assert.equal(manifest.origin, follower);
+  assert.equal(manifest.features['api.connections'], undefined);
+  assert.equal((await server.fetch(new Request(follower + '/api/v1/connections-docs'))).status, 409);
+  assert.equal(fetch.mock.callCount(), 0);
+}));
+
+test('handler returns fixed no-store 503 for GET/HEAD failures without private error or configuration', async t => fixture(async () => {
+  t.mock.method(gatewayAuthority, 'current', async () => { throw new Error('private /fixture synthetic-secret'); });
+  const server = app();
+  const response = await server.fetch(new Request(follower + THINGTIME_CAPABILITY_MANIFEST_PATH));
+  assert.equal(response.status, 503); assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const body = await response.json(); assert.equal(body.code, 'ENVIRONMENT_GATEWAY_UNAVAILABLE');
+  assert.doesNotMatch(JSON.stringify(body), /fixture|synthetic-secret|deploymentId|secret/);
+  const head = await server.fetch(new Request(follower + THINGTIME_CAPABILITY_MANIFEST_PATH, { method: 'HEAD' }));
+  assert.equal(head.status, 503); assert.equal(await head.text(), '');
+  assert.equal((await server.fetch(new Request(follower + THINGTIME_CAPABILITY_MANIFEST_PATH, { method: 'POST' }))).status, 405);
+  assert.equal((await server.fetch(new Request(owner + THINGTIME_CAPABILITY_MANIFEST_PATH))).status, 200);
 }));

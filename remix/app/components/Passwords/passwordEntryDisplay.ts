@@ -14,7 +14,7 @@ export function passwordEntryDisplay(entry: PasswordEntry | undefined, revealed:
       const secret = passwordFieldIsSecret(field) || Boolean(properties?.some(property => property.secret)) || Boolean(field.structured && (!properties || rawFields[field.id]));
       const structured = Boolean(properties && !rawFields[field.id]);
       const multiline = Boolean((field.multiline || ['notes', 'address', 'structured', 'ssh-key'].includes(field.type)) && (!secret || revealed[field.id]));
-      return { id: field.id, type: field.type, label: field.label, section: field.section !== fields[index - 1]?.section ? field.section || '' : '',
+      return { id: field.id, label: field.label, section: field.section !== fields[index - 1]?.section ? field.section || '' : '',
         structured, canStructure: Boolean(properties), modeLabel: structured ? 'Edit JSON' : 'Edit individual properties',
         properties: structured ? properties!.map(property => {
           const masked = property.secret && !revealed[field.id];

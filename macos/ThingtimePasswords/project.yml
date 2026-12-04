@@ -22,13 +22,9 @@ targets:
     type: application
     platform: macOS
     sources:
-      - PasswordApp.swift
-      - PasswordSetupEditor.swift
+      - path: PasswordApp.swift
+      - path: PasswordSetupEditor.swift
       - path: ../../apple/Passwords/Host/AuthenticatorSetupBridge.swift
-      - path: ../../apple/Passwords/Host/PasswordApplicationMenu.swift
-      - path: Resources
-        excludes: ["*.plist", "*.entitlements", "Thingtime.icns"]
-        buildPhase: resources
     dependencies:
       - package: ThingtimePasswordCore
       - target: ThingtimePasswordProvider

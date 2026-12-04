@@ -1,11 +1,11 @@
-import { FACEBOOK_NEW_PAGES_UNSUPPORTED_ERROR, safeProviderError } from './providerErrors';
 import { oauthClientConfig } from './oauthConfig';
+import { chatgptIdentityProvider } from './chatgptIdentity';
 import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 import { fail, type Fail } from './shared';
-import { GOOGLE_SERVICES, NAMED_PROVIDER_PERMISSIONS, serviceGroupFor } from '../../../connections/catalog';
+import { GOOGLE_SERVICES, serviceGroupFor } from '../../../connections/catalog';
 import { ownerVaultConfigured } from '../auth/vaultCipher';
 
 // Third-party feed providers — the adapter registry behind
@@ -144,7 +144,7 @@ export type ConnectionProvider = {
     // X requires PKCE on its authorization-code flow; the begin/callback core
     // mints an S256 verifier and threads it through the signed state JWT
     pkce?: boolean;
-    buildAuthorizeUrl: (input: { clientId: string; redirectUri: string; state: string; codeChallenge?: string; nonce?: string; requestedScopes?: readonly string[] }) => string;
+    buildAuthorizeUrl: (input: { clientId: string; redirectUri: string; state: string; codeChallenge?: string; nonce?: string }) => string;
     exchangeCode: (input: {
       code: string;
       clientId: string;
@@ -488,9 +488,9 @@ const CREDENTIAL_HEADERS = ['authorization', 'cookie', 'proxy-authorization'];
 
 // One guarded fetch for every outbound provider call: validates the target,
 // then walks redirects by hand re-validating each hop.
-const guardedFetch = async (url: string, init: RequestInit & { method?: string }): Promise<Response> => {
+const guardedFetch = async (url: string, init: RequestInit & { method?: string }, sameOriginOnly = false): Promise<Response> => {
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-  const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   const method = init.method || 'GET';
   let target = url;
   let headers = new Headers(init.headers);
@@ -514,6 +514,7 @@ const guardedFetch = async (url: string, init: RequestInit & { method?: string }
     // credentials dropped on an earlier hop are never reinstated by a later
     // redirect back to the starting origin.
     if (next.origin !== new URL(target).origin) {
+      if (sameOriginOnly) throw new BlockedTargetError('the provider redirected outside its API origin');
       headers = new Headers(headers);
       for (const name of CREDENTIAL_HEADERS) headers.delete(name);
     }
@@ -523,9 +524,12 @@ const guardedFetch = async (url: string, init: RequestInit & { method?: string }
 };
 
 // Response-size caps. FEED covers feed/data bodies, TOKEN the much smaller
-// OAuth token responses.
+// OAuth token responses, COMPLETE the registered API operations that must
+// return every record they fetched — a ceiling that no real result reaches,
+// not a product page size.
 const MAX_FEED_RESPONSE_BYTES = 3_000_000;
 const MAX_TOKEN_RESPONSE_BYTES = 1_000_000;
+const MAX_COMPLETE_RESPONSE_BYTES = 25_000_000;
 
 // Read at most `max` bytes of a body; null means "over the cap, give up".
 //
@@ -637,6 +641,13 @@ export const authedJson = async (
   url: string,
   opts: {
     token?: string; method?: 'GET' | 'POST'; body?: unknown; headers?: Record<string, string>;
+    // Only fixed, server-registered API operations opt in. User-supplied feed
+    // targets retain their transport budget; complete results cannot redirect
+    // to an arbitrary public host. Pagination bounds the list operations, but a
+    // single-resource read (a Docs document) has no page size to clamp, so this
+    // keeps a ceiling far above any real result rather than no ceiling at all:
+    // the caller re-encodes and re-parses the payload for redaction, so an
+    // unbounded read costs several times the response in resident memory.
     completeResponse?: boolean; signal?: AbortSignal;
   } = {}
 ): Promise<{ ok: true; data: any } | Fail> => {
@@ -652,22 +663,15 @@ export const authedJson = async (
         // provider-specific extras (Twitch helix requires a Client-Id header)
         ...(opts.headers || {})
       },
-      ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {})
-    });
+      ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+      signal: opts.signal
+    }, opts.completeResponse);
     if (!resp.ok) {
-      let detail: string | null = null;
-      try {
-        // Error-parser resource bound only; never a user-content limit.
-        const text = await readBoundedBody(resp, 16 * 1024);
-        if (text !== null) detail = safeProviderError(url, resp.status, JSON.parse(text));
-      } catch {
-        // Malformed, interrupted and oversized errors retain generic copy.
-      }
+      await resp.body?.cancel().catch(() => {});
       const status = resp.status === 401 || resp.status === 403 ? 401 : 502;
-      return fail(status, detail || (status === 401 ? 'The provider needs a reconnect or additional permission.' : `The provider answered ${resp.status}.`));
+      return fail(status, status === 401 ? 'The provider needs a reconnect or additional permission.' : `The provider answered ${resp.status}.`);
     }
-    // Only fixed service actions opt in; user-supplied feed URLs retain the bounded reader.
-    const text = opts.completeResponse ? await resp.text() : await readBoundedBody(resp, MAX_FEED_RESPONSE_BYTES);
+    const text = await readBoundedBody(resp, opts.completeResponse ? MAX_COMPLETE_RESPONSE_BYTES : MAX_FEED_RESPONSE_BYTES);
     if (text === null) return fail(502, 'The provider response was too large to process');
     try {
       return { ok: true, data: JSON.parse(text) };
@@ -727,9 +731,7 @@ const formOAuthGrant = (config: {
       refreshToken: data.refresh_token ? String(data.refresh_token) : previous?.refreshToken || null,
       expiresAt: expiresAtFrom(data.expires_in),
       tokenType: typeof data.token_type === 'string' ? data.token_type : previous?.tokenType || 'Bearer',
-      scopes: typeof data.scope === 'string' ? data.scope.split(/[ ,]+/).filter(Boolean) : previous?.scopes || config.scopes,
-      confirmedScopes: typeof data.scope === 'string' ? data.scope.split(/[ ,]+/).filter(Boolean)
-        : Object.prototype.hasOwnProperty.call(data, 'scope') ? [] : previous?.confirmedScopes
+      scopes: typeof data.scope === 'string' ? data.scope.split(/[ ,]+/).filter(Boolean) : previous?.scopes || config.scopes
     };
     return config.mapExtra ? config.mapExtra(data, tokens) : tokens;
   };
@@ -1737,7 +1739,6 @@ const diagnoseFacebook = async (tokens: OAuthTokens, access: { allowContentProbe
 const facebookProvider: ConnectionProvider = {
   id: 'facebook',
   name: 'Facebook posts',
-  diagnose: diagnoseFacebook,
   icon: '📘',
   auth: 'oauth2',
   contentVisibility: 'personal',
@@ -1814,19 +1815,18 @@ const facebookAccountProvider: ConnectionProvider = {
   ...facebookProvider,
   id: 'facebook-account',
   name: 'Facebook account',
-  diagnose: (tokens) => diagnoseFacebook(tokens, { allowContentProbe: false }),
   accountOnly: true,
   about: 'Save your Facebook identity for later actions. Requests your public profile; no posts permission.',
   oauth: {
     ...facebookProvider.oauth!,
-    buildAuthorizeUrl: ({ clientId, redirectUri, state, requestedScopes }) => {
+    buildAuthorizeUrl: ({ clientId, redirectUri, state }) => {
       const url = new URL('https://www.facebook.com/v23.0/dialog/oauth');
-      url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, state, response_type: 'code', scope: requestedScopes?.join(',') || 'public_profile' }).toString();
+      url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, state, response_type: 'code', scope: 'public_profile' }).toString();
       return url.href;
     },
     exchangeCode: async (input) => {
       const result = await facebookProvider.oauth!.exchangeCode(input);
-      return result.ok === false ? result : { ok: true, tokens: { ...result.tokens, requestedScopes: ['public_profile'] } };
+      return result.ok === false ? result : { ok: true, tokens: { ...result.tokens, scopes: ['public_profile'] } };
     }
   },
   fetchFeed: async () => ({ ok: true, items: [] })
@@ -2014,24 +2014,21 @@ const tiktokProvider: ConnectionProvider = {
 };
 
 // Google services share one app registration and choose permissions per card.
-export const readConnectionGoogleUserInfo = (tokens: OAuthTokens) =>
-  authedJson('https://openidconnect.googleapis.com/v1/userinfo', { token: tokens.accessToken });
-
 const googleOAuth = (serviceScopes: readonly string[]): NonNullable<ConnectionProvider['oauth']> => {
   const scopes = ['openid', 'profile', 'email', ...serviceScopes];
   return {
     clientIdEnv: 'GOOGLE_CLIENT_ID', clientSecretEnv: 'GOOGLE_CLIENT_SECRET', pkce: true,
-    buildAuthorizeUrl: ({ clientId, redirectUri, state, codeChallenge, requestedScopes }) => {
+    buildAuthorizeUrl: ({ clientId, redirectUri, state, codeChallenge }) => {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code',
-        scope: (requestedScopes || scopes).join(' '), access_type: 'offline', prompt: 'select_account consent',
+        scope: scopes.join(' '), access_type: 'offline', prompt: 'select_account consent',
         state, code_challenge: codeChallenge || '', code_challenge_method: 'S256' }).toString();
       return url.href;
     },
     ...formOAuthGrant({ tokenUrl: 'https://oauth2.googleapis.com/token', authStyle: 'body', scopes,
       extraExchangeParams: ({ codeVerifier }) => ({ code_verifier: codeVerifier || '' }) }),
     resolveAccountFromTokens: async (tokens) => {
-      const me = await readConnectionGoogleUserInfo(tokens);
+      const me = await authedJson('https://openidconnect.googleapis.com/v1/userinfo', { token: tokens.accessToken });
       if (me.ok === false) return me;
       if (typeof me.data?.sub !== 'string' || !me.data.sub) return fail(502, 'Google did not return an account identity');
       return { ok: true, account: { providerAccountId: me.data.sub,
@@ -2824,6 +2821,7 @@ const spotifyProvider: ConnectionProvider = {
 // --- registry ---------------------------------------------------------------
 
 export const CONNECTION_PROVIDERS: ConnectionProvider[] = [
+  chatgptIdentityProvider,
   ...googleProviders,
   redditAccountProvider,
   blueskyAccountProvider,

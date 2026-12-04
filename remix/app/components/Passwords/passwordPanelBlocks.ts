@@ -19,7 +19,7 @@ export const passwordAttachmentBlocks: WebpageBlock[] = [el('password-attachment
   when('attachment-upload-visible', 'files.writable', [el('attachment-picker-label', 'label', '', {}, [
     text('attachment-picker-text', 'Add attachment', 'span'), el('attachment-picker', 'input', '', { type: 'file', name: 'attachment', disabled: '{files.busy}', 'aria-label': 'Add password attachment', ...action('files.choose') }, undefined, { ...control, width: '100%' })
   ], stack)]),
-  when('attachment-busy-visible', 'files.busy', [el('attachment-progress', 'progress', '', { 'aria-label': 'Working with encrypted attachment' }, undefined, { width: '60px', height: '4px' })]),
+  when('attachment-busy-visible', 'files.busy', [text('attachment-progress', 'Working with encrypted attachment…')]),
   repeat('attachment-list', 'files.items', [el('attachment-card', 'div', '', {}, [
     text('attachment-name', '{item.name}', 'span'), text('attachment-size', '{item.size} bytes', 'span'),
     button('attachment-download', 'Download', 'files.download', { id: '{item.id}' }, { disabled: '{files.busy}' }),

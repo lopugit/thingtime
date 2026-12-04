@@ -17,374 +17,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-11-25: Add explicit per-profile Hobby production, development and PR
-  pilot lanes with authority-local data enrollment, exact alias and Vercel
-  environment checks, and same-origin protected Admin manifest access. The
-  public domain remains on the existing publisher. See the
-  [gateway runbook](../docs/environment-api-gateway.md). **Codex (AI)**
+- 2026-11-13: Keep PR preview environment-gateway discovery and signed relay working under Vercel deployment protection; reject spoofed or reflected bypass headers. Bump `api.environment-gateway` to 1.2.1. **Codex (AI)**
 
-- 2026-11-21: Added admin controls for scheduled jobs and Vercel deployment profiles. Eight jobs default to daily and the Sunday summary keeps its weekly cadence. A parallel profile can serve a test alias through the preview gateway without project environment variables. — Codex (AI)
+- 2026-10-27: Add opt-in canonical Password AutoFill preparation under unchanged network denial and a separate manifest-bound Developer ID signing stage; preserve the default build, require fixed artifacts/manual profiles/secure timestamps, and reject mutation or extension-signing failure before host signing. Reviewed source preparation and staged Developer ID/secure-timestamp verification passed; the new requirements are stable across two rebuilds and satisfy the installed old requirements despite different text. Verified standalone installation/launch and updated-extension AutoFill registration passed; authenticated fill/passkey and main-app bridge acceptance remain pending. [PR #1240 notes](../PRs/1240-codex-oauth-production-integration-integrate-multi-account-oauth-and-editable-password-tools.md). **Codex (AI)**
 
-- 2026-11-16: Fix Builder saves after clearing optional fields: local history
-  omits undefined object properties, empty text/HTML blocks remain saveable,
-  and text is no longer truncated at 2,000 characters. Preserve strict wire
-  validation, access checks and safe rendering. **Codex (AI)**
+- 2026-10-27: Restore macOS-only Git-oracle guards and the explicit iOS skip in shared FileSync tests, preserving three portable cases; declare the test target's direct AppleFileSync package dependency. The real macOS suite passes 4/4 and the full unsigned iOS snapshot-adapter build-for-testing passes; signed installed-provider acceptance remains separate. [Details](../PRs/1240-codex-oauth-production-integration-integrate-multi-account-oauth-and-editable-password-tools.md). **Codex (AI)**
 
-- 2026-11-15: Bundle a macOS Sharing extension and scoped desktop handoff to the
-  existing iOS share composer, with durable pending shares, account/endpoint
-  fencing, native window dismissal and signed-package verification. Preserve
-  literal incoming text and line breaks in the Post editor without changing
-  normal Markdown editing. Route home-data-plane media uploads through the
-  existing native transport while preserving custom data plane destinations.
-  See [macOS sharing](../docs/macos-sharing.md). **Codex (AI)**
+- 2026-10-27: Correct proxy-preview capability discovery to advertise only whole contracts executable through the current gateway; unavailable ownership fails closed, while local/owner discovery remains intact. Share the feature/path/method gate with request admission and advertise `api.environment-gateway`1.2. Connections2 backend rollout and live feature acceptance remain separate. [PR1240](../PRs/1240-codex-oauth-production-integration-integrate-multi-account-oauth-and-editable-password-tools.md). **Codex (AI)**
 
-- 2026-11-15: Restore Opus 5.5 reasoning controls and preselect the saved AI
-  waterfall matching its current context. Add optional Character usernames and
-  private scheduled-run reporting with administrator audience controls and
-  delivery readback. See [PR 1533](../PRs/1533-ai-waterfall-catalogue-platform-logs.md). **Codex (AI)**
+- 2026-10-27: Distinguish native Password AutoFill account linkage from OS suggestion-index synchronization, retain disabled-provider links with explicit retry feedback, and fence stale account/index completion. Installed-device acceptance remains pending. [Contract](../docs/password-manager.md#connection-and-suggestion-index-status). **Codex (AI)**
 
-- 2026-11-15: Check the current session in the background while its error screen
-  is shown, then reload the same full URL after a valid session response.
-  Preserve manual recovery, reject redirects/HTML/health-only responses and
-  slow repeated reloads across bootstrap failures. **Codex (AI)**
-
-- 2026-11-15: Repair iOS Photos share fallback and blank-composer recovery;
-  retain Live Photo image/motion pairing for hold-to-play, show native video
-  posters and recover stalled image previews. — Codex (AI)
-
-- 2026-11-13: Save private Messenger message/request notifications in canonical
-  bell/history with Character attribution, content-free previews, muted-history
-  handling, retry deduplication and bounded post-commit delivery. **Codex (AI)**
-
-- 2026-11-14: Forward explicit incumbent and original-artifact inputs to the protected preview controller for safe runtime credential refreshes.
-
-- 2026-11-14: Initialize the PDF worker on the executed loading path so production tree shaking retains it. Build verification and a real-worker browser regression now cover emitted Vite chunks under production CSP. **Codex (AI)**
-
-- 2026-11-14: Integrate private diagnostics with current production relational ACLs and gateway lifecycle/cache fixes; publish combined Things 1.68.0 above the production ACL/PDF contracts. **Codex (AI)**
-- 2026-11-14: Integrate relational ACL changes with the media/PDF viewer; publish Things 1.67.0 for PDF blocks above the ACL contract and verify desktop/mobile rendering and compiled discovery. See [PR 1496](../PRs/1496-file-media-pdf-viewer-render-synced-file-media-and-open-pdfs.md). **Codex (AI)**
-- 2026-11-14: Classify exact URL-bound Vercel SSO challenges in frontend and
-  remote service health as authentication required, including custom preview
-  aliases, without following redirects or forwarding credentials. **Codex (AI)**
-
-
-- 2026-11-14: Show a closed, read-only effective `collMod` authority result in
-  the ACL-validator admin Dry run, separate from installed readiness; incomplete
-  or unauthenticated privilege data remains unknown. See
-  [PR 1524 release notes](../PRs/1524-codex-acl-validator-privilege-diagnostic.md). — Codex (AI)
-
-- 2026-11-14: Preserve bounded numeric MongoDB error codes and enumerated driver
-  labels for ACL-validator provisioning failures; keep raw messages, causes,
-  command contents and arbitrary names discarded. Combine incremental group
-  membership add/remove, client batching and exact storage accounting; existing
-  groups require accounting backfill before production writes. See
-  [PR 1520 release notes](../PRs/1520-codex-acl-validator-command-diagnostics-and-group-membership-batches.md). — Codex (AI)
-
-- 2026-11-14: Add authenticated home-only ACL-validator provisioning through the
-  existing migration API, read-only inspection and safe stage/category failures;
-  retain canonical strict/error validation and independent constraints. — Codex (AI)
-
-- 2026-11-13: Preserve independent gateway leases for shared MongoDB connect/index
-  initialization after its HTTP waiter cancels. Combine handover drains with
-  request budgets, conditional discovery and origin-fenced platform protection;
-  publish gateway contract 1.2.3 after main used 1.2.2 for protection handling. See [PR1462 validation](../PRs/1462-codex-mongodb-leader-handover-drain-retired-gateway-connections.md). **Codex (AI)**
-- 2026-11-13: Enforce migrated ACL compatibility in MongoDB before relational
-  writes. Preserve existing validators and reject stale legacy ACL overwrites;
-  protect the migration timestamp against clock regression and old conversion
-  races. See the provisioning and verification requirements in
-  [PR #1497](../PRs/1497-codex-relational-acl-no-limits-store-growing-acls-and-collection-settings-relationally.md).
-- 2026-11-13: Keep protected environment gateway discovery and relays on the configured origin with a server-only Vercel automation bypass; strip caller bypass headers and retain same-origin browser capability cookies. **Codex (AI)**
-
-
-- 2026-11-12: Move selected app grants, registered origins/callbacks, encrypted
-  endpoint/deployment settings, subspace definitions and learned algorithm
-  weights into protected child Things. Remove associated total count caps and
-  silent truncation; preserve transactional accounting, authorization, existing
-  vault configuration and legacy read/migration contracts. Store audience and
-  token grants as relational Things with paged management and resumable private
-  reporting. Remove count ceilings for relational groups, social edges,
-  memberships, reactions, and authored schemas/Components. See
-  [relational access](../docs/relational-access.md) and
-  [PR #1497](../PRs/1497-codex-relational-acl-no-limits-store-growing-acls-and-collection-settings-relationally.md).
-
-- 2026-11-14: Verify the media/PDF viewer after integrating parent-path pins, gateway protection and bounded capability revalidation. Preserve both contracts and regression suites; see [PR 1496](../PRs/1496-file-media-pdf-viewer-render-synced-file-media-and-open-pdfs.md). **Codex (AI)**
-
-- 2026-11-13: Keep protected environment gateway discovery and relays on the configured origin with a server-only Vercel automation bypass; strip caller bypass headers and retain same-origin browser capability cookies. **Codex (AI)**
-
-- 2026-11-13: Restore synced-file thumbnails in Names/Previews and real media in detail/quick look. Add an in-app PDF reader with page, zoom, text and download controls using authorized exact-version ranges and self-hosted PDF.js assets. See [PR 1496 validation and boundaries](../PRs/1496-file-media-pdf-viewer-render-synced-file-media-and-open-pdfs.md). **Codex (AI)**
-- 2026-11-13: Forward pinned, reviewed main release artifacts for retained-preview
-  protection maintenance through the trusted manual controller path. Preserve
-  exact-current-head ordinary builds and distinguish retained source/tree from
-  the authorizing PR head. [Artifact runbook](../ops/preview-maintenance/README.md). **Codex (AI)**
-
-
-- 2026-11-13: Add standard Pin/Unpin and Reorder pins controls to the Thing browser, with private parent-path placement and independent Things/Builder ordering. Preserve filtered pins and provide touch, keyboard and move-button reordering. See [PR 1494 validation and remaining acceptance](../PRs/1494-thing-browser-path-pins-add-parent-path-scoped-pins.md). **Codex (AI)**
-
-- 2026-11-13: Keep protected environment gateway discovery and relays on the configured origin with a server-only Vercel automation bypass; strip caller bypass headers and retain same-origin browser capability cookies. **Codex (AI)**
-
-
-- 2026-11-13: Initialize the shared Thingtime MCP result card with the standard
-  MCP Apps bridge, advertise a fresh versioned UI resource, and preserve results
-  with one inline error on host failures. Correlate bounded requests and prevent
-  uncertain or stale Apply responses from retrying or changing a newer card.
-  Keep historical resource callers and legacy hosts compatible, and supply
-  complete demo review-page metadata so its confirmation controls render.
-  **Codex (AI)**
-
-
-- 2026-11-13: Extend the agent overview read adapter with task activity, open
-  questions and reversible archive filtering. Preserve Builder controls and
-  cached results during explicitly permitted filter changes while clearing
-  them when the selected task or access context changes. Board layouts remain
-  private saved Things; deployed page acceptance is a separate delivery check.
-
-  **Codex (AI)**
-
-- 2026-11-12: Move LiDAR to its own Things library with explicit device-only and
-  cloud saves; collapse device sections by default, page location history ten
-  at a time, and move secondary navigation into context menus. Device setup
-  sits with its device and disappears after pairing. **Codex (AI)**
-
-- 2026-11-12: Add the private, normally hidden `/things/debug` folder and editable
-  device-event view, with safe native diagnostics, offline delivery, capture
-  controls and snapshot-based history clearing. Restore discarded Photos
-  metadata from acknowledged queues without re-uploading backed-up originals.
-  See [PR #1498](../PRs/1498-codex-private-device-debug-20261112-add-private-device-diagnostics-and-recover-photos-metadata-checkpoints.md) and [private diagnostics](../docs/private-device-diagnostics.md). **Codex (AI)**
-
-- 2026-11-12: Reuse prepared Photos originals across concurrent uploads to avoid repeated full-original export and hashing between parts; retain source validation and large-file support. See [PR #1491](../PRs/1491-codex-device-sync-app-start-start-saved-device-sync-across-app-routes.md).
-
-- 2026-11-12: Start eligible device file-sync configs from the shared app
-  lifecycle, show immediate sync-page feedback, and report acknowledged startup
-  through Lopu without a Retry tap. Preserve explicit Pause, transfer settings,
-  scoped authority and in-flight work across repeated navigation.
-  [PR1491 validation](../PRs/1491-codex-device-sync-app-start-start-saved-device-sync-across-app-routes.md). **Codex (AI)**
-
-- 2026-11-12: Keep measured Photos background progress monotonic across concurrent
-  originals and real iCloud preparation, refresh stale active status on native
-  foreground reentry, retain historical indexing/discovery feedback, and show a
-  closed session-ending cause/time without changing automatic backup or Pause.
-  Physical-device scheduling remains an independent acceptance gate. **Codex (AI)**
-
-- 2026-11-12: Persist pending Photos discovery incrementally through the approved
-  sync-run authority, with durable native metadata retries, private owner reads,
-  explicit partial counts and verified publication reconciliation. See
-  [source-index contract](../docs/sync-source-index.md) and
-  [PR1489 validation](../PRs/1489-codex-ios-photos-cloud-index-persist-incremental-photos-source-index.md). — **Codex (AI)**
-- **2026-11-12 — iOS automatic setup:** Native device pairing 1.2.0 queues
-  same-scope status checks behind startup connection work, revalidates authority
-  for each caller, and preserves scoped cancellation. Removed the ineffective
-  client delay retry; added native race and durable automatic-enrollment tests.
-  Recover only an unexecuted legacy setup whose saved version-1 policy changed
-  solely to deletion-disabled Backup, preserving job identity, Pause, cadence
-  and atomic previous-job evidence. [PR1488 details](../PRs/1488-codex-ios-enrollment-claim-diagnostics-recover-saved-ios-folder-backup-setup-safely.md).
-
-- 2026-11-12: Label current sync attempt bytes separately from the most recent
-  measured saved attempt in loaded activity history. Keep unknown bytes unknown,
-  preserve zero and per-attempt receipts, and clear old history synchronously
-  across account, device, origin or config changes. **Codex (AI)**
-
-- 2026-11-12: When an exact saved automatic sync setup is already pending behind
-  another device transfer, show its prior unknown failure and Recovery details
-  without a redundant Retry control. Actionable access and approval failures,
-  Pause, and unproven or idle recovery retain their normal controls. **Codex (AI)**
-
-- 2026-11-12: Preserve a verified newer signed standalone macOS Passwords
-  companion when installing an older nested companion, without stopping or
-  rolling back the standalone app. Equal or older verified companions retain
-  the quit-and-replace path. Unknown version or incompatible signing evidence
-  stops installation before staging, so an unverified newer provider cannot be
-  downgraded. Runtime native capability acceptance remains separate.
-  **Codex (AI)**, reviewed by **Lopu (AI)** and corrected by **Codex (AI)**
-
-- 2026-11-12: Expose Photos upload speed and hourly limits on device, folder
-  and saved sync cards, with native aggregate enforcement and active policy-only
-  saves. Queue concurrent cloud path checks instead of rejecting a five-item
-  Photos batch when two checks are active. Clear stale authority holds after
-  fresh authorization, wake saved work after late foreground identity verification,
-  preserve short pacing deadlines, queue paced background
-  tasks within signed URL lifetimes, checkpoint expected upload-limit waits,
-  and report closed failure reasons and operations. Physical background
-  acceptance remains a separate release gate. See [PR1481 evidence](../PRs/1481-codex-ios-photos-recovery-limits-fix-ios-sync-recovery-and-expose-scoped-upload-limits.md). **Codex (AI)**
-
-- 2026-11-12: Give the macOS Passwords companion standard responder-chain Edit
-  shortcuts so Command-V reaches focused web inputs. Keep credential delivery
-  native, preserve identity/entitlements, and advance companion host/extension
-  to 1.0.10/build 11. Menu contract tests pass; signed keyboard acceptance is
-  separate. Keep the native destination header neutral after verified readiness
-  while retaining initialization errors. **Codex (AI)**
-
-- 2026-11-12: Reconcile native TOTP setup-link intake with the current password
-  editor and account lifecycle. Keep one-use seeds transient, require editable
-  review plus explicit Save, preserve current drafts and passkey behavior, and
-  add native/browser security coverage. Signed-app and live-provider acceptance
-  remain separate checks. [Review and acceptance notes](../PRs/PR-1479-native-authenticator-intake.md). **Codex (AI)**
-
-- 2026-11-12: Retire only exact native source-changed file-batch members
-  proven never canonically dispatched, preserving all marked or ambiguous
-  original receipts. A lost journal reply is idempotent, and fresh sealed
-  backup reconciliation must publish any replacement identity. A saved terminal
-  local feed now drains its pending original receipts before completion even
-  when a batch admission misses. A sealed local feed recovers superseded parent
-  dependents through their original receipts, retiring only proven unpublished
-  children before a fresh full scan; ambiguous publication stays retained.
-  The native identity diagnostic remains value-free. See [PR 1478](../PRs/1478-codex-sync-source-identity-and-batch-recovery.md). **Codex (AI)**
-
-- 2026-11-12: Show the current indexed-entry count during a resumed folder scan
-  even when an older saved hierarchy remains visible; label its total as still
-  being discovered and retain the saved tree separately. **Codex (AI)**
-
-- 2026-11-11: Correct AppID compatibility to WebAuthn's documented same-site
-  browser rule using one private-PSL-aware validator in the hook and provider;
-  accept parent paths and same-host ports while preserving RP-bound signing,
-  allowlists, verification and appid:false. Add closed rejection diagnostics.
-  Adapter 0.5.1 / passwords 1.9.1; live AWS acceptance remains separate. **Codex (AI)**
-
-- 2026-11-11: Recover an exact saved automatic folder intent after an idle
-  strict scanner using the original job identity and a separately advertised
-  worker contract (`api.devices-sync-control` 1.6.0). Defer one-way child hints
-  whose parent has not arrived until a complete sealed inventory can order
-  creation safely. Retain earlier receipts and strict refusal on incomplete
-  or conflicting inventories. See [PR 1476](../PRs/1476-codex-sync-capability-refresh-saved-folder-recovery.md). **Codex (AI)**
-
-- 2026-11-11: Continue an original file-batch recovery after a proven unpublished
-  parent revision, retaining member order and receipt guards until a replacement
-  parent is confirmed. See [PR 1476](../PRs/1476-codex-sync-capability-refresh-saved-folder-recovery.md). **Codex (AI)**
-
-- 2026-11-11: Add private fixed-category native upload source guard and failure-code
-  counts after a closed batch refusal, keeping file paths, content and raw errors
-  out of diagnostics and preserving upload validation. See [PR 1476](../PRs/1476-codex-sync-capability-refresh-saved-folder-recovery.md). **Codex (AI)**
-
-- 2026-11-11: Refresh a Mac folder-sync context's selected-origin capability
-  manifest once when a saved operation encounters an incompatible cached
-  version after deployment. Keep exact account/window fences and SemVer refusal;
-  the refresh hint stays inside Electron and does not change the native or HTTP
-  contract. **Codex (AI)**
-
-- 2026-11-11: Keep the shared authenticated menu controller outside the single-file
-  embed dependency graph, preserving the unchanged bundle budget and first-open
-  menu focus through lazy permission loading. See [PR 1463](../PRs/1463-things-app-archive-menu-20261111-shared-archive-actions.md). **Codex (AI)**
-
-- 2026-11-11: Make Archive/Restore shared persisted Thing actions across Builder
-  apps, posts, comments, messages and library menus. Preserve public audiences
-  and provide protected metadata-only restoration; verify exact app-card paths
-  and stale-menu races through isolated real API/Chrome checks. See
-  [PR 1463](../PRs/1463-things-app-archive-menu-20261111-shared-archive-actions.md). **Codex (AI)**
-- 2026-11-11: Recover saved folder-sync work after a legacy uncertain file
-  publication or cancelled native scan. Fence the original upload identity
-  through the accounted Files Timeline transaction (`api.files` 1.13.0), then
-  require fresh sealed reconciliation before advancing. Release the native
-  scanner lane on one-way failures, retain exact job enrollment, and remove
-  the 256-sync-config account ceiling while paging remains bounded. Load the
-  read-only root list during an active native task, defer expired early path
-  observations to sealed indexing, and use Mac 1.22 exact source stamps to
-  avoid hashing a captured upload twice while retaining byte-digest proof.
-  [PR 1471 details](../PRs/1471-codex-sync-receipt-recovery.md). **Codex (AI)**
-- 2026-11-11: Classify recognized Console billing, spend-limit, model-access and
-  unsupported-parameter responses into fixed safe chat diagnostics. Unknown
-  responses retain status-only messages; upstream text and credential/request
-  echoes remain private. Reply capability 1.23.2; live rejection cause remains
-  unverified until the authorized real-account retry. **Codex (AI)**
-- 2026-11-11: Explain Facebook's exact New Pages Experience endpoint/account
-  restriction with fixed safe copy while preserving confirmed grants and
-  permission-denied diagnostics. Feed 2.0.2 / diagnostics 1.0.1. **Codex (AI)**
-
-- 2026-11-11: Correct private S3 setup examples to permit exact-origin signed GET/HEAD downloads alongside PUT uploads, and add a browser regression for encrypted attachment CORS failure and successful byte-verified download. — Codex (AI)
-
-- 2026-11-11: Consolidate the reviewed Connections, password editor, Facebook
-  grant diagnostics and Claude effort corrections into one release; negotiate
-  personal replies against the active same-origin API before sending. **Codex (AI)**
-
-- 2026-11-11: Bind saved Component instance arguments explicitly to parent rows,
-  preserve bindings through editable expansion, and keep nested Component
-  Actions and field submissions on their own live surface. See [PR 1465 evidence](../PRs/1465-codex-component-row-argument-bindings-reusable-component-arguments.md). **Codex (AI)**
-
-- 2026-11-11: Require both frontend and same-origin active API capabilities for
-  named Google actions; keep newer previews unavailable against older shared
-  handlers, and distinguish service projection 2.3 from Facebook metadata 2.2.
-  **Codex (AI)**
-
-- 2026-11-11: Add explicitly scoped Google service reads to named connections,
-  with document IDs, opaque pagination, complete redacted JSON, editable action
-  controls and compatible older-client projections. Real provider acceptance
-  remains separate; see [PR 1464 evidence](../PRs/1464-codex-google-service-actions-current-add-scoped-google-service-actions-to-saved-authorizations.md). **Codex (AI)**
-- 2026-11-11: Make password workspace controls, structured imported fields, source
-  history and attachments individually editable with private transient values.
-  Preserve current verification, branding, generator and passkey flows. See
-  [PR 1468 evidence](../PRs/1468-codex-password-editor-current-editable-password-workspace.md). **Codex (AI)**
-- 2026-11-11: Verify actual Facebook grants for default and named OAuth; expose
-  requested/confirmed permissions separately and add exact-owner, read-only
-  Connections access diagnostics for basic posts and optional engagement fields.
-  Saved content and credentials remain untouched by inspection. **Codex (AI)**
-- 2026-11-11: Normalize personal-provider chat effort against the resolved saved
-  model catalog, preventing unsupported High effort on Claude Haiku 4.5 while
-  preserving supported tuning, the selected key and BYO billing. Advertise reply
-  PATCH 1.23.1 and require it for personal-provider chat clients. **Codex (AI)**
-
-- 2026-11-11: Drain retired gateway MongoDB pools after admitted requests and
-  background jobs finish, independently of static/follower traffic; expire
-  request admission scopes and fence rollback until close completes. Attach
-  idle-enabled MongoDB clients to Vercel's supported suspension helper and
-  publish gateway contract 1.1.1. See [PR1462 validation](../PRs/1462-codex-mongodb-leader-handover-drain-retired-gateway-connections.md). **Codex (AI)**
-
-- 2026-11-11: Stabilize editable Photos progress and expose upload speed/data
-  settings. Add the explicit canonical background-file transfer contract,
-  preserve automatic recovery after system interruption and saved-settings
-  authority holds, retain Pause and authorization boundaries, and distinguish
-  deferred work from a failed continued task. Simulator logic and physical
-  background execution remain separate acceptance gates. See [PR 1466 evidence](../PRs/1466-codex-ios-photos-background-hardening-keep-photos-transfers-running.md). **Codex (AI)**
-
-- 2026-11-11: Inspect exact TestFlight upload state and diagnostic codes when
-  the build is still missing from Apple's normal build list. **Codex (AI)**
-
-- 2026-11-11: Continue date-ordered iPhone Photos backup while an iCloud
-  original downloads. Retain deferred originals across interruptions and show
-  measured iCloud retrieval alongside the active upload stage.
-  [Verification](../PRs/1451-codex-ios-photos-automatic-retry-resume-interrupted-iphone-photos-backups-and-stream-newest-first-batches.md). **Codex (AI)**
-
-- 2026-11-11: Keep scoped file-sync reservations out of browser-session draft
-  cleanup. A separate browser sign-out no longer interrupts a still-authorized
-  native upload. Explicit cancellation and expiry still apply.
-  [Verification](../PRs/1451-codex-ios-photos-automatic-retry-resume-interrupted-iphone-photos-backups-and-stream-newest-first-batches.md). **Codex (AI)**
-
-- 2026-11-11: Keep unsaved profile image edits and uploads when Edit profile
-  switches between the desktop dialog and mobile sheet. **Codex (AI)**
-
-- 2026-11-10: Edit profile and subspace images in the shared picker with
-  reversible framing, CSS and image attributes. Builder and image editing use
-  the same standards-based property and attribute inspector. [Verification](../PRs/1447-codex-shared-image-editor-add-shared-image-presentation-and-standards-inspector.md). **Codex (AI)**
-
-- 2026-11-10: Add task-level, status and project multi-selection to the Agent
-  overview read adapter, with pagination-safe filtering and reusable editable
-  Builder multiple-select controls. **Codex (AI)**
-
-- 2026-11-10: Add authored page selection, cursor-backed keyed collections
-  and bounded Action batches. Check exact owner-folder placement in opted-in
-  Action reads. **Codex (AI)**
-
-- 2026-10-28: Add Recovery's native AI Apps manager with local client discovery,
-  targeted Thingtime MCP/skill installation, version pins, rollback and automatic
-  maintenance through verified Recovery bundles. Add an isolated native debug
-  workflow and installed helper. **Codex (AI)**
-
-- 2026-10-28: Restore saved Action buttons and row form submissions in expanded editable Builder collections. The live page uses the canonical delegated Action handler once per gesture; Builder edit mode remains inert. **Codex (AI)**
-
-- 2026-10-28: Restore saved Action data in live collections after expanding Components into editable Builder blocks; collection controls remain inert while editing. **Codex (AI)**
-
-- 2026-10-28: Resize saved Mapbox maps when their containing Builder layout changes, including the Thingtime drawer opening and closing. The canvas now follows the map region without reloading tiles or persisting route results. **Codex (AI)**
-
-- 2026-10-28: Serve the saved Builder map's official Mapbox GL JS npm distribution and CSS as same-origin assets, and permit only Mapbox service and events connections in the strict application CSP. Add production CSP regression checks after live SDK loading was blocked. Provider-backed map rendering still needs deployed-origin acceptance. **Codex (AI)**
-
-- 2026-10-28: Add owner-scoped Mapbox address lookup and route optimization plus an editable map viewport for saved Builder apps. Credentials stay in Vault; navigation results remain transient under provider terms. Live app acceptance pending. [Details](../PRs/1260-codex-thingtime-route-planner-support-editable-mapbox-route-planner-apps.md). **Codex (AI)**
-
-- 2026-10-27: Add explicit leased registration of task-owned supplemental read-only VM media, preserving the original installed pair and format while advertising native.offline-vm1.1. Viewer attempts bind media provenance and require read-only stop/checkpoint evidence. Focused21/full68 tests and actual host-only stopped-task registration passed with original pair/manifest unchanged; fourth-device/guest acceptance remains open and no candidate execution is admitted. [Runbook](../docs/offline-native-vm.md). **Codex (AI)**
-
-- 2026-10-27: Add exact-commit native build-media staging with hash-bound vendor/toolchain inputs, archive and relocatability audits, and a fixed guest-only unsigned Mac/iOS compile recipe. No guest setup, license acceptance, VM launch, readiness or output acceptance is implied. [Runbook](../docs/offline-native-vm.md). **Codex (AI)**
-
-- 2026-10-27: Add exclusive task-cache `.app` packaging and inert validation for the reviewed offline VM viewer, with distinct stable task identity and no autostart or host environment/preferences copying. Signed CUA discovery remains a separate check. [Runbook](../docs/offline-native-vm.md); [bounded evidence](../PRs/1249-codex-oauth-offline-native-vm-add-offline-native-vm-harness.md). **Codex (AI)**
-
-- 2026-10-27: Add the source-tested offline VM first-boot viewer: final installed-pair admission, bounded native framebuffer/input and stopped/reaped checkpoint fencing. Real viewer/Setup Assistant and candidate readiness remain gated. [Runbook](../docs/offline-native-vm.md); [bounded evidence](../PRs/1249-codex-oauth-offline-native-vm-add-offline-native-vm-harness.md). **Codex (AI)**
-
-- 2026-10-27: Add the offline native VM host harness preparation milestone: private task manifests, fresh Apple VM identity/disks, fixed no-NIC configuration, read-only restore diagnostics, a distinct bounded progress-cancel installer and mocked deadline/cleanup tests. Real installation, toolchain readiness and native acceptance remain gated. [Runbook](../docs/offline-native-vm.md). **Codex (AI)**
-
+- 2026-10-27: Integrate Connections2 service accounts and editable password-manager
+  fields onto current main while retaining password 1.3 icons/generation/passkey
+  tools, explicit render components, drawer customization and the zero-error
+  TypeScript gate. Preserve private transient controls, exact-origin vault binding
+  and all six Connections2 gateway requirements. Provider, scanner and installed
+  device acceptance remain separate release gates. [Integration and verification](../PRs/1240-codex-oauth-production-integration-integrate-multi-account-oauth-and-editable-password-tools.md). **Codex (AI)**
 - 2026-10-27: Admit the reviewed Darwin kernel-group verification fix and bounded trusted failure diagnostics for the native compile runner. Preserve default inert preflight, immutable pinning, network denial, and separate hosted/native acceptance gates. **Codex (AI)**
 
 - 2026-10-27: Pin the native compile listener to the independently reviewed process-lifecycle repair: verified numeric identity drops, bounded watchdog readiness, separate denial-probe deadlines, and readable failure evidence. Hosted preflight and full native acceptance remain open. **Codex (AI)**
@@ -404,6 +52,60 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   from main for subspace embeds. Verify dedicated branch reads and rejection of
   incoming gateway relays; identify the exact-origin allowlist correction needed
   for ordinary PR aliases. [Rollout and verification](../PRs/1223-codex-gateway-dedicated-connections-route-dedicated-branches-through-the-environment-gateway.md). **Codex (AI)**
+
+- 2026-10-26: Reconcile PR996 with develop `cd6f8b8abc94270980bac216da2412ffef8578b1`: preserve gateway 1.1.0 fail-closed deployment policy, password 1.2.1 compatibility, deterministic lease renewal and isolated proxy/dedicated acceptance. [PR996 evidence](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md). **Codex (AI)**
+
+- 2026-10-26: Integrate the canonical environment gateway into PR996: signed per-operation forwarding, fail-closed Mongo admission, promotion/rollback draining, guarded warmup and durable index readiness/recovery. Preserve password contract 1.2.1 and reject incompatible gateway operations. [Runbook](../docs/environment-api-gateway.md). Deployed/native acceptance remains separate. — Codex (AI)
+
+- 2026-10-26: Add independently editable nested properties for imported
+  structured password fields, transient private labels and preserved custom
+  Builder layouts. Keep unsupported or unsafe JSON intact and reject stale
+  property bindings. [PR #996 details](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+  **Codex (AI)**
+
+- 2026-10-26: Recover exact-head PR #996 and #992 develop previews by adding an
+  encrypted bootstrap scoped only to custom develop; preserve all 74 existing
+  environment-variable metadata records and production settings. Verify live
+  page/root-data/manifests without a shared gateway rollout or real-account
+  credential creation. [Audit](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md#develop-preview-publication-recovery--26-october-2026).
+  **Codex (AI)**
+
+- 2026-10-26: Make native passkey interoperability a network-denied macOS gate
+  for password tests and provider builds, with private temporary cleanup and real
+  verifier tamper regressions. OS/provider ceremonies remain separate.
+  [PR #996 details](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+  **Codex (AI)**
+
+- 2026-10-26: Remove QR upload byte/pixel rejection caps; scan large images in
+  cancellable overlapping sections and stop screen sharing before decoding.
+  See [PR #996](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+  **Codex (AI)**
+
+- 2026-10-26: Add native TOTP setup intake and a separate authenticated,
+  memory-only editor handoff. The macOS password companion uses normal sign-in
+  in an ephemeral web view; editable create/attach/cancel controls preserve
+  drafts and require Save. The signed macOS companion appears in Set Up Codes
+  In; live setup, fill and physical iPhone acceptance remain pending.
+  [PR #996 details](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md). **Codex (AI)**
+
+- 2026-10-26 — **Codex (AI)**: Add individually editable password-field Copy
+  controls with masked copying, current-code TOTP handling, fixed feedback and
+  scope cancellation. Passkey signing fields exclude Copy. Password suite:
+  56 passes, zero skips; all 11 isolated browser groups passed at desktop/mobile
+  sizes. Real clipboard, native and production acceptance remain open. [PR #996 evidence](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+
+- 2026-10-25 — **Codex (AI)**: Restore iOS test-target compilation by gating the
+  shared live Git oracle to macOS. Verify native password-core checks,
+  destination-failure regression logic and the full simulator test build;
+  signed-device acceptance remains open. [PR #996 evidence](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+
+- 2026-10-23 — **Codex (AI)**: Make password-manager controls, repeated fields, transfer dialogs, attachments and imported source/history individually editable through saved block templates. Keep decrypted values in transient controls, cancel operations on Builder mode changes, and provide native unlock/retry feedback for failed destination changes. Cloud checks use synthetic data; installed Apple credential acceptance remains pending. [PR #996](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+
+- 2026-10-18: Restore installed desktop password/mail requests by preserving Nitro request interfaces during the selected-origin handoff; add Passwords to sidebar and Commander navigation. See [PR #996 notes](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+
+- **2026-10-18 · Native password provider:** repair Developer ID archive/export, verify the exact signer and bundle-specific AutoFill profiles, and wrap the setup instructions. Signed macOS installation now succeeds; the provider is enabled and connected; OS credential ceremonies require user verification. [PR #996 evidence](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md). — **Codex (AI)**
+- 2026-10-26: Integrate the reviewed environment gateway and dedicated connection policy into develop while preserving newer develop changes. Built sandboxed API acceptance and contract tests pass; canonical-owner activation remains pending. [PR #1224 details](../PRs/1224-codex-gateway-develop-integration-environment-gateways-and-dedicated-policy.md). **Codex (AI)**
+
 - 2026-10-26: Replace the legacy UUID hook's insecure random source with Web Crypto while preserving its mount-time lifecycle. The main delivery includes only the owned zero-baseline changes from PR 1228. **Codex (AI)**
 - 2026-10-26: Render data Things through an explicit saved Component pointer or
   embedded Component definition, with an opt-in data inspector and independent
@@ -424,6 +126,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-10-26: Add the server-only `THINGTIME_MONGODB_CONNECTION_MODE` override for `proxy` or opt-in `dedicated` MongoDB connections, with a branch-bundled default. Document the audited preview/develop database relationship, proposed gateway mapping and gradual pool draining; publisher implementation, gateway activation and live acceptance remain pending. [PR 1223 details](../PRs/1223-codex-gateway-dedicated-connections-route-dedicated-branches-through-the-environment-gateway.md). **Codex (AI)**
 - 2026-10-26: Eliminate existing TypeScript and ESLint errors, enforce a zero-error TypeScript baseline, and reject invalid compiler runs or baseline increases. Repair shared helper typing and behavior, complete unavailable MongoDB health responses, and emit parser-safe generated font data. [Static analysis audit](../docs/static-analysis-baselines.md); [validation and review boundary](../PRs/1228-codex-typescript-zero-baseline-fix-remaining-typescript-errors.md). **Codex (AI)**
 - 2026-10-26: Open Things, files and devices with one click; retain modifier/checkbox selection and add hover/focus action controls across browsing layouts and the folder tree. Added isolated real-API browser acceptance with file-byte verification. [Details](../PRs/1230-codex-things-single-click-open-things-and-files-with-one-click.md). — Codex (AI)
+
+- 2026-10-26: Reconcile PR992 with develop `cd6f8b8ab`: retain Connections2, gateway1.1's proxy default, explicit dedicated policy and Vercel fail-closed admission. Preserve signed OAuth fixtures and a bounded ten-port compiled acceptance runner. Canonical gateway/Connections rollout remains separate. [PR992](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md). — Codex (AI)
+
+- 2026-10-26: Integrate canonical gateway ownership, signed origin-preserving relays, Mongo admission/draining and durable index readiness into PR992. Keep all six Connections contracts at major2; test restored frontend callbacks, exact data-environment vault selection and rotating refresh isolation. Roll out a compatible canonical backend before follower-dependent actions; current major1 refusal is expected. [Details](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md#environment-gateway-integration--26-october-2026). — Codex (AI)
+
+- 2026-10-26: Resolve Connections OAuth clients and callbacks from the encrypted server vault by exact origin and explicit data environment, bind pending/saved grants, and reject ambiguous configuration and refresh races. Old unbound grants require reconnect; real provider acceptance remains pending. [PR 992 details](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md). **Codex (AI)**
+
+- 2026-10-23: Make service/account cards, credential forms and Connections tools individually editable in Builder; keep secrets in transient form state and out of request logs. Reconcile current develop, assign distinct capability versions for uncapped writes, and preserve saved-service pagination. Current provider configuration and validation evidence are recorded in [PR 992](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md); real-account acceptance remains open. **Codex (AI)**
+
 
 - 2026-10-26: Forward public social cards and generated docs through the local Vite proxy; verify root docs GET/POST through the actual Vite server as well as built Nitro. [Details](../PRs/1221-codex-environment-api-gateway-centralize-environment-api-gateways-and-index-readiness.md). **Codex (AI)**
 
@@ -687,6 +398,67 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   cannot publish checkpoints. Added isolated real-handler and browser checks;
   installed acceptance and the live 10,000-path cap remain open. Details:
   [PR #1002](../PRs/1002-codex-mobile-file-sync-add-native-mobile-pairing-and-recoverable-file-sync-core.md).
+
+- 2026-10-18 — **Codex (AI)**: Reconcile the OAuth library with develop's
+  create-only admin OpenAI import. Correct its mismatched capability manifests
+  to 3.1.1 and require that version before import; add a regression for both
+  discovery endpoints and compatibility boundaries. Keep the floating Lopu
+  launcher clear of open credential forms while retaining navbar access. Focused
+  tests and builds pass.
+  [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-18 — **Codex (AI)**: Remove arbitrary saved-credential field,
+  envelope, request-body and shared data-string caps; wrap long Secure Vault
+  metadata on mobile and keep credential verification above navigation/floating
+  controls. All 24 isolated browser/API checks pass. Negotiate `api.lopu-vault`
+  1.4.0 and the affected data
+  contracts before writes. Physical hosting/database capacity still applies.
+  [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-18 — **Codex (AI)**: Reject invalid provider-token replacements
+  before any metadata or credential changes, preserving intentional blank-field
+  retention. Publish and negotiate `api.lopu-vault` 1.3.1. All 253 focused tests
+  and 20 isolated browser/API check records pass; remaining storage-size limits
+  and real-provider acceptance stay open.
+  [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-18 — **Codex (AI)**: Keep saved AI account names full-width on
+  mobile, with account controls on the next row. Validate independent account
+  removal, logout and owner isolation with disposable vault-backed browser
+  fixtures. Meta profile/logo and production callback validation are verified;
+  real multi-provider acceptance remains separate.
+  [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-18 — **Codex (AI)**: Fix saved-account response redaction so opaque
+  credentials cannot corrupt JSON syntax or leave suffixes of overlapping
+  tokens visible. Preserve typed data; publish `api.connections-request` 1.1.1
+  on both manifests. Regression coverage and acceptance boundaries:
+  [PR #992](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-18 — **Codex (AI)**: Preserve complete saved-account API results and
+  support opaque Google pagination cursors. Separate credential redaction from
+  bounded log summaries, retain ordinary key/value data, and reject cross-origin
+  redirects for complete responses. Publish `api.connections-request` 1.1.0
+  with cancellation and regression coverage.
+  [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-18 — **Codex (AI)**: Integrate the OAuth account library with the
+  released 1PUX importer and encrypted attachments. Revalidate shared vault
+  recovery, local callback persistence and real Google profile reuse; retain
+  explicit second-account, Meta and hosted OpenAI acceptance gates.
+  Document persistent private QA database storage and the dev-worker readiness
+  gate after rebuilding a disposable replica with missing data files.
+  [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-16 — **Codex (AI)**: Reject malformed successful provider JSON instead
+  of reporting an empty connection result; retain safe reconnect errors for
+  non-JSON authorization refusals. [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
+
+- 2026-10-16 — **Codex (AI)**: Reconcile the OAuth account library with the
+  released password vault and preserve shared encryption/session boundaries.
+  Verify refresh of a genuinely expired Google grant and successful subsequent
+  profile API reuse. Keep the existing local callback while adopting isolated
+  worktree PM2 names. [PR #992 evidence](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md).
 
 - 2026-10-18 — **Codex (AI)**: Mac/iOS foreground sync imports sealed native
   folder observations in bounded pages, retaining source/device/grant checks
@@ -1200,8 +972,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   account with draft requests blocked; no production account data changed.
   Details: [PR #999](../PRs/999-codex-independent-post-draft-saving--fix-posting-blocked-by-draft-saving-failures.md).
 
+- 2026-10-15 — **Codex (AI)**: Native Password AutoFill explicitly uses the
+  data-protection Keychain so macOS enforces the shared access group and
+  device-only accessibility. Missing signing-group configuration fails closed.
+  See [PR #996](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
+
 - 2026-10-15 — **Codex (AI)**: Add isolated no-login native draft previews and the stdio MCP `thingtime_render_and_export` tool, reusing canonical transfers, schema validation and native renderers. Return bounded JSON/PNG artifacts with diagnostics, rejecting transparent CSS Color 4 text and zero-size fonts; keep Actions, account data, assets and publishing unavailable. Local clean-browser and disposable importer verification: [PR #998 evidence](../PRs/998-codex-anonymous-render-export--no-login-native-draft-rendering.md).
 
+- 2026-10-15 — **Codex (AI)**: Deliver the web password vault separately from native Apple provisioning; reject internal Action principals at the vault boundary even with a bearer header. [Web release #997](../PRs/997-codex-password-manager-web--encrypted-web-password-manager.md); native providers remain in #996.
+
+- 2026-10-15 — **Codex (AI)**: Password-manager preview QA confirms encrypted HTTPS/native persistence and responsive layout; cancel pending QR scans on editor closure and refresh native credential catalogs after edits. Native identity updates are ordered through logout; iOS background sync preserves active connections for the same owner. Native signing remains gated by the Apple agreement/profiles. [PR #996 details](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
 
 - 2026-10-15 — **Codex (AI)**: Add a private password library using reusable
   Thing field mods, account/session encryption and server-assisted recovery,
@@ -1212,6 +992,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   block the web vault or existing native packaging. Correct managed worktree
   port identity and prune non-target image binaries from Vercel functions.
   [Setup and security model](../docs/password-manager.md); [PR #997 validation](../PRs/997-codex-password-manager-web--encrypted-web-password-manager.md).
+
+- **Account credential encryption**: integrated stable per-user keys, exact-password and live-session wrappers, server-assisted background/recovery access, guarded legacy migration and password-reset preservation. Local API acceptance verifies two saved accounts survive recovery while old sessions and reset replay fail. Google client creation and a real account API request are verified; remaining provider acceptance is tracked in [PR #992](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md). — Codex (AI), 2026-10-14
+
+- **Third-party account library**: grouped service/subservice cards, multiple owner-private encrypted OAuth accounts, Google readonly subservices, new-tab sign-in with env-pinned callbacks, one-use session-bound state, safe server-side reuse, refresh serialization, and owner-scoped caches. Facebook identity and posts have separate grants; ChatGPT hosted identity is gated by an approved OpenAI client. OpenAI API and Claude Code OAuth cards reuse Secure Vault. Fork setup and manual QA are documented in README/TESTING. Password/session encryption and real-provider acceptance remain pending; see [draft PR #992](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md). — Codex (AI), 2026-10-13
+
+- **Credential encryption preparation**: tested password/session key-wrapping primitives now preserve a stable data key across rotations and reject altered owner, record, purpose, session and expiry metadata. Runtime credentials still use the existing server-key vault; login/recovery and migration remain open in [PR #992](../PRs/992-service-account-library-add-multi-account-third-party-service-library.md). — Codex (AI), 2026-10-13
+
+- 2026-10-15 — **Codex (AI)**: Add a private password library using Thing field
+  mods, account/session encryption with approved server-assisted recovery,
+  TOTP QR imports, 1Password/Chrome/Apple transfer and shared Apple credential
+  provider targets. Restrict desktop credential forwarding to the selected
+  HTTPS account endpoint; distinguish managed worktree names to prevent PM2
+  collisions. Prune non-target image binaries from server packages so local
+  cross-platform installs fit Vercel function limits. Setup: [password manager](../docs/password-manager.md).
+  Validation and remaining native gates: [PR #996](../PRs/996-codex-password-manager--encrypted-password-manager-and-apple-credential-providers.md).
 
 - 2026-10-13 — **Claude (AI)**: Unified Timeline named versions, undo this
   change, compare with now and version export (`api.timeline` 1.18.0): new

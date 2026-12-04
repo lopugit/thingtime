@@ -1,6 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPasswordProvider, requirePasswordSender } = require('../lib/password-provider.cjs');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const providerSource = fs.readFileSync(path.join(__dirname, '../lib/password-provider.cjs'), 'utf8');
+// Exercise the real bridge on every CI host with synthetic helpers only. The
+// process stand-in is confined to this module's VM; product platform checks and
+// the host process remain unchanged. This does not exercise macOS AutoFill.
+function loadPasswordProvider(platform = 'darwin', childProcess) {
+ const context = {module: {exports: {}}, process: {platform, resourcesPath: '/fixture'}, URL, setTimeout, clearTimeout,
+  require: name => name === 'node:child_process' && childProcess ? childProcess : require(name)};
+ vm.runInNewContext(providerSource, context, {filename: 'password-provider.cjs'});
+ return context.module.exports;
+}
+const { createPasswordProvider, requirePasswordSender } = loadPasswordProvider();
 test('password bridge only accepts the active main frame at the configured HTTPS origin', () => {
  const mainFrame = { url: 'https://thingtime.example/passwords' }, event = { senderFrame: mainFrame, sender: { mainFrame } };
  assert.doesNotThrow(() => requirePasswordSender(event, 'https://thingtime.example'));
@@ -10,21 +23,19 @@ test('password bridge only accepts the active main frame at the configured HTTPS
  mainFrame.url = 'http://thingtime.example/passwords'; assert.throws(() => requirePasswordSender(event, 'http://thingtime.example'));
 });
 
-test('endpoint disconnect runs after an outstanding native connect', {skip: process.platform !== 'darwin'}, async () => {
+test('endpoint disconnect runs after an outstanding native connect', async () => {
  const calls = []; let finish;
  const mainFrame = {url:'https://thingtime.example/passwords'};
  const sender = {mainFrame, session:{cookies:{get:async()=>[{httpOnly:true, secure:true,path:'/',value:'synthetic'}]}}};
- const provider = createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example',helper:async (_exe,action)=>{calls.push(action); if(action==='connect') await new Promise(resolve=>{finish=resolve;});}});
+ const provider = createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example',helper:async (_exe,action)=>{calls.push(action); if(action==='connect') await new Promise(resolve=>{finish=resolve;}); return 'index-synchronized';}});
  const connected = provider({sender,senderFrame:mainFrame},{action:'connect',ownerId:'fixture'});
  await new Promise(resolve=>setImmediate(resolve)); const cleared = provider.disconnect();
- assert.deepEqual(calls,['connect']); finish(); await connected; await cleared;
+ assert.deepEqual(calls,['connect']); finish(); await assert.rejects(connected, /request was replaced/); await cleared;
  assert.deepEqual(calls,['connect','disconnect']);
 });
 
 
-test('local runtime cannot send a local session to native HTTPS AutoFill', {skip: process.platform !== 'darwin'}, async t => {
- const previousResourcesPath = process.resourcesPath; process.resourcesPath = '/fixture';
- t.after(() => { if (previousResourcesPath === undefined) delete process.resourcesPath; else process.resourcesPath = previousResourcesPath; });
+test('local runtime cannot send a local session to native HTTPS AutoFill', async () => {
  const mainFrame = {url:'http://127.0.0.1:28631/passwords'};
  let cookies = 0, helpers = 0;
  const sender = {mainFrame, session:{cookies:{get:async()=>{cookies++; return [];}}}};
@@ -33,7 +44,7 @@ test('local runtime cannot send a local session to native HTTPS AutoFill', {skip
  assert.equal(cookies,0); assert.equal(helpers,0);
 });
 
-test('runtime restart disconnect prevents later native connections', {skip: process.platform !== 'darwin'}, async () => {
+test('runtime restart disconnect prevents later native connections', async () => {
  const mainFrame = {url:'https://thingtime.example/passwords'};
  const calls = [];
  const sender = {mainFrame, session:{cookies:{get:async()=>{throw new Error('must not read cookies');}}}};
@@ -64,7 +75,7 @@ test('native provider uses the running authority and restarts await disconnect',
 });
 
 
-test('failed native credential clearing blocks authority change while allowing disconnect retry', {skip: process.platform !== 'darwin'}, async () => {
+test('failed native credential clearing blocks authority change while allowing disconnect retry', async () => {
  const mainFrame = {url:'https://thingtime.example/passwords'};
  let cookies = 0; const calls = [];
  const sender = {mainFrame,session:{cookies:{get:async()=>{cookies++;throw new Error('must not read cookies');}}}};
@@ -78,7 +89,7 @@ test('failed native credential clearing blocks authority change while allowing d
  assert.deepEqual(calls,['disconnect','disconnect']);
 });
 
-test('a user disconnect never returns success after native failure and the same action is retryable', {skip: process.platform !== 'darwin'}, async () => {
+test('a user disconnect never returns success after native failure and the same action is retryable', async () => {
  const mainFrame = {url:'https://thingtime.example/passwords'}, sender = {mainFrame};
  let attempts = 0;
  const provider = createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example',helper:async()=>{
@@ -90,13 +101,12 @@ test('a user disconnect never returns success after native failure and the same 
  assert.equal(attempts,2);
 });
 
-test('native helper nonzero exit rejects disconnect and a later successful exit can retry', {skip: process.platform !== 'darwin'}, async () => {
- const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path'), {EventEmitter} = require('node:events');
- const source = fs.readFileSync(path.join(__dirname,'../lib/password-provider.cjs'),'utf8');
+test('native helper nonzero exit rejects disconnect and a later successful exit can retry', async () => {
+ const {EventEmitter} = require('node:events');
  let attempts = 0;
- const context = {module:{exports:{}},process,URL,setTimeout,clearTimeout,require: name => name === 'node:child_process' ? {
+ const fakeChildProcess = {
   spawn: (_executable, args, options) => {
-   assert.deepEqual(Array.from(args),['--disconnect']);
+   assert.deepEqual(Array.from(args),['--disconnect','--connection-status-v1']);
    assert.deepEqual(Array.from(options.stdio),['pipe','ignore','ignore']);
    const child = new EventEmitter(); child.kill = () => {};
    child.stdin = new EventEmitter(); child.stdin.end = value => {
@@ -105,73 +115,88 @@ test('native helper nonzero exit rejects disconnect and a later successful exit 
    };
    return child;
   }
- } : require(name)};
- vm.runInNewContext(source,context);
+ };
+ const isolated = loadPasswordProvider('darwin', fakeChildProcess);
  const mainFrame = {url:'https://thingtime.example/passwords'},sender = {mainFrame};
- const provider = context.module.exports.createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example'});
+ const provider = isolated.createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example'});
  const event = {sender,senderFrame:mainFrame};
  await assert.rejects(provider(event,{action:'disconnect'}), /Could not check or update Password AutoFill/);
  assert.equal((await provider(event,{action:'disconnect'})).ok,true);
  assert.equal(attempts,2);
 });
 
-test('status is read-only, account-scoped, closed and re-read on every request', {skip: process.platform !== 'darwin'}, async () => {
- const mainFrame = {url:'https://thingtime.example/passwords'};
- const sender = {mainFrame,session:{cookies:{get:async()=>[{httpOnly:true,secure:true,path:'/',value:'synthetic'}]}}};
- const calls=[]; let state='connected';
- const provider=createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://service.example',helper:async(_exe,action,value)=>{calls.push(action);assert.equal(value.ownerId,'fixture');assert.equal(value.origin,'https://service.example');return state;}});
- const event={sender,senderFrame:mainFrame};
- for (state of ['connected','disconnected','differentSession','unavailable','unrecognized']) {
-  assert.deepEqual(await provider(event,{action:'status',ownerId:'fixture'}),{ok:true,connection:state==='unrecognized'?'unavailable':state});
- }
- assert.deepEqual(calls,Array(5).fill('status'));
- const result=await provider(event,{action:'status'});
- assert.deepEqual(result,{ok:true,connection:'unavailable'});
- assert.equal(calls.length,5,'Missing identity must never trigger disconnect');
-});
 
-test('status rejects a reply after an origin change and safely handles helper failure', {skip: process.platform !== 'darwin'}, async () => {
- const mainFrame={url:'https://thingtime.example/passwords'},sender={mainFrame,session:{cookies:{get:async()=>[{httpOnly:true,secure:true,path:'/',value:'synthetic'}]}}};
- let origin='https://thingtime.example',release;
- const provider=createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=>origin,endpoint:()=>origin,helper:async()=>new Promise(resolve=>{release=resolve;})});
- const pending=provider({sender,senderFrame:mainFrame},{action:'status',ownerId:'fixture'});
- await new Promise(resolve=>setImmediate(resolve)); origin='https://other.example'; release('connected');
- await assert.rejects(pending,/endpoint changed/);
- origin='https://thingtime.example';
- const failed=createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=>origin,endpoint:()=>origin,helper:async()=>{throw new Error('private detail must never escape');}});
- assert.deepEqual(await failed({sender,senderFrame:mainFrame},{action:'status',ownerId:'fixture'}),{ok:true,connection:'unavailable'});
-});
-
-test('status helper stdout accepts only closed JSON state and never returns additional data', async () => {
- const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),{EventEmitter}=require('node:events');
- let output='"connected"';
- const context={module:{exports:{}},process,URL,setTimeout,clearTimeout,require:name=>name==='node:child_process'?{spawn:(_exe,args,options)=>{
-  assert.deepEqual(Array.from(args),['--status']);assert.deepEqual(Array.from(options.stdio),['pipe','pipe','ignore']);
-  const child=new EventEmitter();child.stdout=new EventEmitter();child.stdin=new EventEmitter();child.kill=()=>{};
-  child.stdin.end=()=>setImmediate(()=>{child.stdout.emit('data',Buffer.from(output));child.emit('close',0);});return child;
- }}:require(name)};
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../lib/password-provider.cjs'),'utf8')+';module.exports.runHelper=runHelper;',context);
- const run=context.module.exports.runHelper;
- assert.equal(await run('/fixture','status',{}),'connected');
- for(output of ['{"connection":"connected","unexpected":"synthetic-private"}','not JSON','"invalid"',' '.repeat(4097)]) {
-  await assert.rejects(run('/fixture','status',{}),/Password AutoFill/);
- }
-});
-
-
-test('local endpoint status and automatic sync explain the origin without touching an existing native link', {skip: process.platform !== 'darwin'}, async t => {
- const previous=process.resourcesPath; process.resourcesPath='/fixture'; t.after(()=>{if(previous===undefined) delete process.resourcesPath; else process.resourcesPath=previous;});
- const mainFrame={url:'http://127.0.0.1:28630/passwords'}, sender={mainFrame,session:{cookies:{get:async()=>{throw new Error('must not read local credentials');}}}};
- const provider=createPasswordProvider({app:{isPackaged:true},root:'/fixture',origin:()=> 'http://127.0.0.1:28630',endpoint:()=> 'http://127.0.0.1:28630',helper:async()=>{throw new Error('must preserve existing provider');}});
- for(const action of ['status','sync']) assert.deepEqual(await provider({sender,senderFrame:mainFrame},{action,ownerId:'fixture'}),{ok:true,connection:'unsupportedOrigin'});
-});
-
-test('automatic logout and runtime retirement are distinguished from explicit user disconnect', {skip: process.platform !== 'darwin'}, async () => {
- const mainFrame={url:'https://thingtime.example/passwords'},sender={mainFrame};
- const calls=[];
- const provider=createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example',helper:async(_exe,action,value)=>{calls.push([action,value]);}});
- await provider({sender,senderFrame:mainFrame},{action:'sync'});
- await provider({sender,senderFrame:mainFrame},{action:'disconnect'});
+test('unsupported platforms refuse native connections without reading credentials', async () => {
+ const {createPasswordProvider: createUnsupportedProvider} = loadPasswordProvider('linux');
+ const mainFrame = {url: 'https://thingtime.example/passwords'};
+ const sender = {mainFrame, session: {cookies: {get: async () => assert.fail('must not read cookies')}}};
+ const provider = createUnsupportedProvider({app: {isPackaged: false}, root: '/fixture', origin: () => 'https://thingtime.example', endpoint: () => 'https://thingtime.example', helper: async () => assert.fail('must not launch a helper')});
+ await assert.rejects(provider({sender, senderFrame: mainFrame}, {action: 'connect', ownerId: 'fixture'}), /Unsupported Password AutoFill/);
  await provider.disconnect();
- assert.deepEqual(calls,[['disconnect',{automatic:true,origin:'https://thingtime.example'}],['disconnect',undefined],['disconnect',{automatic:true,origin:'https://thingtime.example'}]]);
+});
+
+function helperFixture(codes) {
+ const {EventEmitter} = require('node:events'); let calls = 0;
+ const isolated = loadPasswordProvider('darwin', {spawn: (_executable, args, options) => {
+  assert.equal(args[1], '--connection-status-v1');
+  assert.deepEqual(Array.from(options.stdio), ['pipe','ignore','ignore']);
+  const child = new EventEmitter(); child.kill = () => {}; child.stdin = new EventEmitter();
+  child.stdin.end = () => setImmediate(() => child.emit('exit', codes[calls++])); return child;
+ }});
+ const frame = {url:'https://thingtime.example/passwords'};
+ const sender = {mainFrame:frame,session:{cookies:{get:async()=>[{httpOnly:true,secure:true,path:'/',value:'synthetic'}]}}};
+ return {provider:isolated.createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example'}),event:{sender,senderFrame:frame}};
+}
+test('disabled indexing reports linked pending; only explicit helper protocol reports synchronized', async () => {
+ const {provider,event} = helperFixture([21,20,22,0]);
+ const pending = await provider(event,{action:'connect',ownerId:'fixture'});
+ assert.equal(pending.linked,true); assert.equal(pending.indexSynchronized,false); assert.match(pending.message,/not synchronized/);
+ const synchronized = await provider(event,{action:'connect',ownerId:'fixture'});
+ assert.equal(synchronized.state,'index-synchronized'); assert.equal(synchronized.indexSynchronized,true);
+ const disconnected = await provider(event,{action:'sync',ownerId:'fixture'});
+ assert.equal(disconnected.linked,false); assert.equal(disconnected.state,'disconnected');
+ const legacy = await provider(event,{action:'connect',ownerId:'fixture'});
+ assert.equal(legacy.state,'unknown'); assert.equal(legacy.indexSynchronized,null);
+});
+test('authority changes while helper runs cannot return an old connection success', async () => {
+ let origin = 'https://thingtime.example', finish; const calls=[];
+ const frame = {url:origin+'/passwords'},sender={mainFrame:frame,session:{cookies:{get:async()=>[{httpOnly:true,secure:true,path:'/',value:'synthetic'}]}}};
+ const provider = createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=>origin,endpoint:()=>origin,helper:async(_exe,action)=>{calls.push(action);if(action==='connect') await new Promise(resolve=>{finish=resolve;});return 'index-synchronized';}});
+ const request=provider({sender,senderFrame:frame},{action:'connect',ownerId:'fixture'});
+ await new Promise(resolve=>setImmediate(resolve)); origin='https://different.example'; finish();
+ await assert.rejects(request,/request was replaced/); assert.deepEqual(calls,['connect','disconnect']);
+});
+
+test('account session changes during linking clear stale native authority before returning', async () => {
+ let reads = 0; const calls = [];
+ const frame = {url:'https://thingtime.example/passwords'};
+ const sender = {mainFrame:frame,session:{cookies:{get:async()=>[{httpOnly:true,secure:true,path:'/',value:++reads===1?'synthetic-before':'synthetic-after'}]}}};
+ const provider=createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example',helper:async(_exe,action)=>{calls.push(action);return 'index-synchronized';}});
+ await assert.rejects(provider({sender,senderFrame:frame},{action:'connect',ownerId:'fixture'}), /request was replaced/);
+ assert.deepEqual(calls,['connect','disconnect']);
+});
+
+test('disconnect during post-helper session verification still fences old success', async () => {
+ let reads = 0, release; const calls=[];
+ const frame={url:'https://thingtime.example/passwords'};
+ const cookies=[{httpOnly:true,secure:true,path:'/',value:'synthetic'}];
+ const sender={mainFrame:frame,session:{cookies:{get:async()=>{if(++reads===2)return await new Promise(resolve=>{release=()=>resolve(cookies);});return cookies;}}}};
+ const provider=createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example',helper:async(_exe,action)=>{calls.push(action);return 'index-synchronized';}});
+ const request=provider({sender,senderFrame:frame},{action:'connect',ownerId:'fixture'});
+ await new Promise(resolve=>setImmediate(resolve)); const clear=provider.disconnect(); release();
+ await assert.rejects(request,/request was replaced/);await clear;
+ assert.deepEqual(calls,['connect','disconnect']);
+});
+
+test('navigation or endpoint change during cookie reread clears linked authority before returning', async () => {
+ for (const change of ['navigation','endpoint']) {
+  let origin='https://thingtime.example',reads=0,release;const calls=[];
+  const frame={url:origin+'/passwords'},cookies=[{httpOnly:true,secure:true,path:'/',value:'synthetic'}];
+  const sender={mainFrame:frame,session:{cookies:{get:async()=>{if(++reads===2)return await new Promise(resolve=>{release=()=>resolve(cookies);});return cookies;}}}};
+  const provider=createPasswordProvider({app:{isPackaged:false},root:'/fixture',origin:()=>origin,endpoint:()=>origin,helper:async(_exe,action)=>{calls.push(action);return 'index-synchronized';}});
+  const request=provider({sender,senderFrame:frame},{action:'connect',ownerId:'fixture'});
+  await new Promise(resolve=>setImmediate(resolve));
+  if(change==='navigation')frame.url='https://unrelated.example/';else origin='https://different.example';
+  release();await assert.rejects(request,/request was replaced/);assert.deepEqual(calls,['connect','disconnect']);
+ }
 });

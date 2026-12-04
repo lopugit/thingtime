@@ -12,20 +12,14 @@ import ThingtimePasswordCore
     @MainActor static func main() {
         if CommandLine.arguments.contains("--connect") || CommandLine.arguments.contains("--disconnect") || CommandLine.arguments.contains("--sync") || CommandLine.arguments.contains("--status") {
             let disconnect = CommandLine.arguments.contains("--disconnect")
+            let detailedStatus = CommandLine.arguments.contains("--connection-status-v1")
             Task { @MainActor in
                 do {
-                    let automatic = CommandLine.arguments.contains("--automatic")
-                    let baseline = try PasswordSessionStore.loadIfPresent()
-                    if disconnect {
-                        if automatic {
-                            guard let data = try FileHandle.standardInput.read(upToCount: 65537), data.count <= 65536 else { throw PasswordProviderError.invalidSession }
-                            let retirement = try JSONDecoder().decode(Retirement.self, from: data)
-                            guard PasswordHostConnectionAuthority.canDisconnect(baseline, expectedOrigin: retirement.origin) else { exit(0) }
-                        }
-                        if !automatic, let baseline { UserDefaults.standard.set(true, forKey: optOutKey(baseline)) }
-                        try PasswordSessionStore.clear(); await PasswordIdentityIndex.clearAndWait()
-                    } else {
-                        // Only this app's first-party session travels through stdin.
+                    var status = PasswordConnectionStatus.disconnected
+                    if disconnect { try PasswordSessionStore.clear(); await PasswordIdentityIndex.clearAndWait() }
+                    else {
+                        // The Electron parent writes only its current first-party
+                        // session through stdin. No tokens in argv, files or logs.
                         guard let data = try FileHandle.standardInput.read(upToCount: 65537), data.count <= 65536 else { throw PasswordProviderError.invalidSession }
                         let decoded = try JSONDecoder().decode(ProviderSession.self, from: data)
                         let session = try ProviderSession(origin: decoded.origin, ownerId: decoded.ownerId, cookie: decoded.cookie)
@@ -34,8 +28,12 @@ import ThingtimePasswordCore
                             exit(0)
                         }
                         if CommandLine.arguments.contains("--sync") {
-                            let enabled = await PasswordIdentityIndex.isEnabled()
-                            guard PasswordHostConnectionAuthority.canSynchronize(baseline, incoming: session, providerEnabled: enabled, optedOut: UserDefaults.standard.bool(forKey: optOutKey(session))) else { exit(0) }
+                            guard let prior = try? PasswordSessionStore.load() else { exit(PasswordConnectionStatus.disconnected.exitCode(detailed: detailedStatus)) }
+                            guard prior.origin == session.origin, prior.ownerId == session.ownerId else {
+                                try PasswordSessionStore.clear(); await PasswordIdentityIndex.clearAndWait()
+                                DistributedNotificationCenter.default().postNotificationName(.init("com.thingtime.passwords.destination-changed"), object: nil, userInfo: nil, deliverImmediately: true)
+                                exit(PasswordConnectionStatus.disconnected.exitCode(detailed: detailedStatus))
+                            }
                         }
                         let catalog = try await PasswordClient(account: session).catalog()
                         // A companion link may have changed while the network ran.
@@ -43,10 +41,12 @@ import ThingtimePasswordCore
                         try PasswordSessionStore.save(session)
                         UserDefaults.standard.removeObject(forKey: optOutKey(session))
                         LSRegisterURL(Bundle.main.bundleURL as CFURL, true)
-                        try? await PasswordIdentityIndex.synchronize(catalog)
+                        status = try await PasswordIdentityIndex.synchronizeConnection(catalog) {
+                            guard try PasswordSessionStore.load() == session else { throw PasswordProviderError.invalidSession }
+                        }
                     }
                     DistributedNotificationCenter.default().postNotificationName(.init("com.thingtime.passwords.destination-changed"), object: nil, userInfo: nil, deliverImmediately: true)
-                    exit(0)
+                    exit(status.exitCode(detailed: detailedStatus))
                 } catch { exit(1) }
             }
             RunLoop.main.run()
@@ -69,11 +69,7 @@ import ThingtimePasswordCore
         self.editor = editor; self.window = window; NSApp.activate(ignoringOtherApps: true)
         return editor
     }
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = PasswordApplicationMenu.make()
-        LSRegisterURL(Bundle.main.bundleURL as CFURL, true)
-        _ = showEditor()
-    }
+    func applicationDidFinishLaunching(_ notification: Notification) { LSRegisterURL(Bundle.main.bundleURL as CFURL, true); _ = showEditor() }
     func application(_ application: NSApplication, open urls: [URL]) {
         let editor = showEditor()
         for url in urls { editor.receive(url) }

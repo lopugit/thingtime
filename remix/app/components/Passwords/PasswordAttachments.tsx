@@ -33,7 +33,7 @@ function PasswordAttachmentsScope({ ownerId, entryId, readOnly = false, sourceIt
     const active = AbortSignal.any([lifetime, signal]);
     running.current = true; setBusy(true); setError('');
     try { await work(active); }
-    catch (cause) { if (!active.aborted) setError('File unavailable. Please retry.'); }
+    catch (cause) { if (!active.aborted) setError(cause instanceof Error ? cause.message : 'File unavailable.'); }
     finally { running.current = false; if (!lifetime.aborted) setBusy(false); }
   };
   const upload = (signal: AbortSignal) => run(signal, async active => {

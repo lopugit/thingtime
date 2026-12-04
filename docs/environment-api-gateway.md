@@ -75,27 +75,10 @@ stays separate, and gateway settings are rejected in the desktop shell. HTTPS is
 mandatory; HTTP loopback is permitted only in the explicit Node test fixture.
 
 `/.well-known/thingtime-capabilities.json` publishes `api.environment-gateway`
-1.3.1 and an optional `gateway` descriptor containing only environment, stable
-origin and deployment identity. Browsers and any proxy in front of Vercel
-(Cloudflare fronts `thingtime.com`) receive `private, no-store`, so none of
-them can pin the previous alias owner. Discovery itself neither authenticates
-an agent nor grants access to private Things.
-
-Vercel's own CDN may keep a successful GET for one hour through
-`Vercel-CDN-Cache-Control: max-age=3600`, which Vercel consumes and never
-forwards. Vercel keys every cached response by the unique deployment URL (as
-well as method, scheme, host and path), and a manifest never changes during a
-deployment's life: feature versions are built in and gateway settings are fixed
-deployment configuration. After an alias moves, requests to the alias reach the
-new owner's cache and return the new owner's identity; a rollback reaches the
-earlier deployment's own cache, which names that deployment. Only a GET whose
-computed origin is exactly the routed HTTPS host is stored, so a forged
-forwarded host or scheme cannot place another origin's manifest under the
-alias's cache key; parallel pilot builds are never stored. A storable
-conditional GET returns the full body so the edge can keep it. Without this,
-each ownership check, and every client capability check, invoked a function on
-the alias: under light traffic, nearly one extra invocation per API call
-(about 630 an hour on 26 November 2026).
+1.2.0 and an optional `gateway` descriptor containing only environment, stable
+origin and deployment identity. This metadata is private/no-store to prevent a
+CDN pinning the previous alias owner. Discovery itself neither authenticates an
+agent nor grants access to private Things.
 
 ## Requests, promotion and rollback
 
@@ -115,6 +98,28 @@ then closes clients and evicts readiness before rollback can admit new work.
 A branch with a newer or incompatible API must wait for its environment gateway
 to support that API; a preview therefore runs its own frontend against the
 canonical environment backend, not its branch-specific backend implementation.
+
+Follower discovery now resolves the same bounded gateway authority as request
+admission. It advertises a semantic feature only when every forwarded path and
+method in that local feature can execute at the owner's compatible version.
+Missing/incompatible features or operations remove the whole feature and its
+operations; discovery never substitutes an older owner version that the local
+request gate would reject. Remaining versions are local guarantees, not a copy
+of a newer owner's extra features. The frontend origin and public gateway
+identity remain unchanged; no relay secret or runtime configuration is copied.
+
+The configured canonical alias bootstraps its local registry without fetching
+itself. Standalone, dedicated, and verified immutable-owner origins retain their
+local registry. Other proxy origins return fixed, no-store503 on unavailable or
+invalid ownership, including wrong-origin discovery; no stale-on-error manifest
+is served. Ownership still uses the existing at-most-five-second cache. The
+handler resolves this contract for HEAD as well as GET. Browser clients keep
+same-origin manifest negotiation and receive no new authority to use another
+origin. Public `/api/v1/capabilities` continues to describe the executing API
+runtime; the frontend's well-known discovery must never promise more executable
+forwarded contracts than that runtime. A public docs409 is not successful feature
+acceptance, even if a local registry lists the newer feature.
+
 
 Relays preserve method, query, body stream, authentication/cookie, Character,
 selected-data-plane and expected-actor headers. A short-lived, environment-bound
@@ -143,19 +148,28 @@ before reopening a pool if a rollback promotes it again. Multiple warm gateway
 instances still have separate pools and monitoring sockets. This selects one
 deployment, **not one process or socket**, and does not change the Atlas tier.
 
-Drain accounting covers only admitted database work and its explicitly leased
-background jobs. Static responses and follower relays cannot keep a retired
-owner's pools open. An ended request's async context no longer grants database
-admission; a detached job must acquire its own lease before its parent ends.
-Demotion fences concurrent admission, and rollback waits for pool closure and
-cache eviction. Clients with a positive `maxIdleTimeMS` attach to Vercel's
-supported pool helper so Fluid can keep the invocation alive through the idle
-timeout. This retires idle application sockets; it does not claim to close all
-monitoring sockets or turn a frozen legacy deployment into a cooperative peer.
-The helper extends the invocation by the idle timeout + 100 ms after every
-connection checkout, and Fluid bills the instance's full memory for that time,
-so the home pool keeps it at 5 s (`HOME_POOL_MAX_IDLE_MS`). At 60 s, traffic
-more often than once a minute kept a 2 GB instance billed all day.
+## Connections major2 rollout
+
+PR992 deliberately requires major version 2 for `api.connections`,
+`api.connections-providers`, `api.connections-feed`, `api.connections-oauth-begin`,
+`api.connections-oauth-callback` and `api.connections-request`. Missing or major1
+backend contracts fail closed before forwarding credentials or consuming the
+request body; matching major2 still requires the advertised path and method.
+Never downgrade these requirements or select dedicated mode merely to make a
+preview appear accepted; this branch retains its intended proxy policy. The current preview master advertises Connections 1.0.0; that
+refusal is an expected compatibility gate and is not end-to-end completion.
+
+Deploy and verify a canonical environment backend implementing Connections 2
+before promoting it to the stable environment gateway and enabling dependent
+follower actions. Preserve the previous immutable gateway for assessed rollback.
+The frontend callback remains the exact frontend origin, never the gateway
+origin. Each gateway-owned `connections-*-oauth` vault bundle must contain that
+exact frontend origin under `environments[getDeploymentDataEnvironment().id]`.
+The gateway environment label (for example `preview`) is not a substitute for
+the actual data-environment ID (which may be `development` or a custom ID).
+Register each exact callback with the provider. Old env-only clients and
+unbound saved grants must reconnect through the major2 flow; never copy secrets
+between origins/environments or widen a network boundary as recovery.
 
 ## Rollout and environment mapping
 
@@ -178,13 +192,15 @@ select the backend; the explicit gateway configuration does. Dedicated PRs
 retain that same credential target and run their own handlers against its
 configured development database.
 
-The configuration audit confirmed that custom develop and previews use the
-same development cluster, separate from production. On 11 November 2026,
-credential-free manifests on all three stable origins returned their matching
-environment and gateway identity. Vercel metadata independently matched the
-production and preview-master deployments to source `1f5c09c08` on `main`.
-This confirms gateway configuration and deployment identity, not an exact Atlas
-connection total or proof that every historical deployment has drained.
+The latest configuration audit confirmed that custom develop and previews use
+the same development cluster, separate from production. The
+`master.previews.thingtime.com` alias has not yet been created or verified, and
+gateway activation across these origins is pending. Do not treat the intended
+mapping as proof of live gateway operation.
+
+Connections clients require all six major-2 contracts. Public discovery alone
+does not prove authenticated provider, vault, origin-allowlist or installed-client
+acceptance; verify the selected backend after deployment.
 Preserve existing data/authentication assignments unless an explicit data
 migration is authorized.
 
@@ -229,19 +245,30 @@ npm --prefix remix run build:client
 npm --prefix remix run sync:nitro-template
 NITRO_PRESET=node-server npm --prefix remix run build:server
 node remix/scripts/environment-gateway-acceptance.mjs
+# Optional synthetic Connections2 provider with real API sessions and storage:
+THINGTIME_GATEWAY_ACCEPTANCE_CONNECTIONS=1 node remix/scripts/environment-gateway-acceptance.mjs
 ```
 
 The built transport runner requires macOS sandbox-exec and local mongod. It
-creates disposable API identities and a temporary replica set on 19771–19776,
+creates disposable API identities and two temporary replica sets on 19771–19780,
 proves direct-IP outbound denial, uses separate synthetic signing credentials
 on the follower, verifies cookie-authenticated writes and promotion/rollback,
 and counts any forbidden follower MongoDB dial. It fails on occupied ports and
 removes its own processes and temporary data. It does not use production data
 or credentials and does not expose a public dev server.
 
+The runner accepts `THINGTIME_GATEWAY_ACCEPTANCE_PORT_BASE` for an independent
+ten-port range. It validates all ten ports before creating temporary state and
+never takes over listeners. The first eight serve the proxy/gateway fixture;
+the last two serve an explicitly dedicated worker and its independent test
+replica set. `THINGTIME_GATEWAY_ACCEPTANCE_CONNECTIONS=1` retains the generated
+synthetic provider/vault adapters while exercising real HTTP sessions, one-use
+state, encrypted storage and refresh leases. Product routes and authentication
+are unchanged.
+
 ## Promotion procedure
 
-Use the intended mapping and observed activation status above. Do not select an
+Verify the selected origin and required contracts against the mapping above. Do not select an
 arbitrary PR deployment as the shared preview backend or treat staging/wildcard
 aliases as acceptance evidence. Build the gateway from the intended integration
 branch, run contract and real API acceptance, then promote that immutable
@@ -313,97 +340,48 @@ Fencing and bounded commands reduce overlap risk but are not an absolute
 distributed cancellation guarantee. Preserve failed/unknown readiness and
 reconcile server state before retrying.
 
-## Parallel Hobby frontend with database-backed enrollment
+## PR992 integration verification — 26 October 2026
 
-A protected GitHub build may set `THINGTIME_PILOT_PROFILE_ID` and
-`THINGTIME_PILOT_ORIGIN`. These two **nonsecret build inputs** compile the
-profile identifier and exact HTTPS `.vercel.app` test alias into the server.
-Keep both unset for ordinary builds. The pilot needs zero user-configured
-Vercel project or deployment environment variables. Its application handlers
-and configuration remain on the preview data authority. Its local server
-cannot open a MongoDB connection. It has no cron schedules.
+Network-denied gateway/capability/Mongo/admin-integration checks passed 272/272.
+The Connections/workflow/migration/readiness batch passed 238 pre-existing checks;
+all four new signed-relay OAuth cases passed after completing their synthetic
+live-session fixture. The fixed cases verify exact frontend callback and actual
+data-environment selection, one-use state, wrong/revoked sessions and concurrent
+refresh/account independence. Targeted lint passed 26 `.ts`/`.tsx` files with two
+pre-existing `apiDocs.ts` warnings. Existing ESLint does not parse `.mts`; those
+checks ran through Node. Raw TypeScript reported 92 diagnostics, none on added
+or modified lines; this is not a clean repository typecheck.
 
-Use a dedicated Vercel project whose production deployments only the approved
-publisher can create. Disable Git source builds. Verify the project’s immutable
-team and project IDs, enrolled alias, OIDC team issuer, and deploy permissions
-before enabling its parallel profile. An OIDC identity authenticates a
-**project and environment**. It does not attest an individual Git commit or
-deployment ID. Restricted publisher access and the controller’s independent
-source/deployment verification remain necessary.
+A sanitized `node-server` build and both generic and synthetic Connections2
+built transport acceptance passed. The latter used the free range 19971–19978,
+a temporary replica set and real synthetic registration/cookies. It verified
+frontend callback preservation, callback replay refusal, exactly one provider
+exchange and one rotating refresh across two concurrent requests (200/401),
+credential-free responses, Vite root docs and promotion/rollback. Followers made
+zero MongoDB dials; initial DDL recorded 138 creates/51 drops with peak2, while
+an unchanged cold owner issued zero commands. Processes and disposable state
+were cleaned up. These local tests do not establish actual provider consent,
+current preview Connections2 support or installed native acceptance.
 
-On the preview gateway, enable the same profile in its own database. The
-gateway requires its fixed preview origin, current gateway ownership, a
-development data environment with the development authority and a
-nonproduction federation ID. Independently verify its actual database and
-credentials are distinct from production. A profile saved in a separate
-production database cannot grant access on this gateway.
 
-For Vercel-protected preview ingress, configure a Trusted Sources external
-service restricted to the exact Hobby team issuer, audience, project subject,
-immutable owner/project IDs and intended preview target. See
-[Vercel Trusted Sources](https://vercel.com/changelog/trusted-sources-for-deployment-protection)
-and [OIDC claims](https://vercel.com/docs/oidc/reference). The frontend sends
-the short-lived provider identity only to the fixed preview gateway over TLS.
-The server verifies the signature, claims and the enabled database record
-before normal user authorization. The pilot cannot select another MongoDB URL.
+## PR992 develop integration verification — 26 October 2026
 
-Verify the exact public test alias manifest reports its own origin and a null
-gateway. An anonymous GET of `/api/v1/health/mongodb` must report a connected
-non-custom database whose identity matches the independently checked preview
-authority. Disable the profile and verify that same probe is refused. Compare
-only redacted outcomes. Platform SSO redirects on the preflight indicate the
-edge does not accept the configured caller.
+Fresh develop `cd6f8b8abc94270980bac216da2412ffef8578b1` was merged locally into
+PR992's existing branch. All 15 conflicts were resolved without changing its
+proxy default, Connections2 contracts or frontend/session/data-environment fences.
+Incoming gateway1.1 policy and explicit dedicated mode remain intact; the mode
+helper uses explicit validated return branches to avoid an incoming TS2322.
+The final 54 gateway/OAuth checks passed after that correction, alongside 517
+focused checks across gateway, capability, index, admin, Connections and workflow
+paths. Lint passed eight changed TS/TSX files with two existing docs warnings;
+raw TypeScript has 92 diagnostics and none on merge-added/modified lines.
 
-This setup depends on an independently running preview owner. Retiring the
-old project also requires an independently bootstrapped replacement for each
-data authority, including its database authentication and vault key. A pilot
-deployment alone cannot take ownership of production.
-
-### Explicit parallel build lanes
-
-The protected controller may publish one enrolled parallel profile's source to
-three separate lanes. `production` serves the profile's base `.vercel.app`
-alias and relays documented API operations to `https://thingtime.com`.
-`development` serves the base tag plus `-dev.vercel.app`; `preview` serves
-`-pr-<number>.vercel.app`. Both nonproduction lanes relay to the existing
-`https://master.previews.thingtime.com` data authority. Long base tags are
-truncated with an eight-character SHA-256 tag digest before the suffix; the
-same canonical derivation is used by the build and ingress. The public
-`thingtime.com` domain is **not** moved by this change.
-
-The nonsecret build inputs are `THINGTIME_PILOT_PROFILE_ID`,
-`THINGTIME_PILOT_ALIAS` (the base alias), `THINGTIME_PILOT_ORIGIN` (the selected
-lane alias), and `THINGTIME_PILOT_LANE`. PR builds also set
-`THINGTIME_PILOT_PR_NUMBER`. A mismatched alias, PR number, Vercel target
-environment or partial configuration fails the build. Omitting the lane and
-alias preserves the original preview-only pilot. The frontend still has no
-database credentials or direct MongoDB connection.
-
-Each data authority has its own administrator-saved deployment profile in its
-own settings collection. Its optional `pilotLanes` array is an explicit
-per-profile enrollment; an absent array grants no new lane. On the production
-authority, verify the immutable Vercel team/project IDs and base alias, then
-enable only `production` for the exact intended profile through Admin →
-Deployment profiles or the revision-checked admin API. On the preview
-authority, independently enroll `development` and `preview` for that same
-project and alias. The gateway verifies its own data environment, current
-gateway ownership, enrolled lane and source alias before restoring the
-original request; normal user authentication and cross-site write checks still
-apply. A profile record on one authority cannot enroll a lane on another.
-
-Production deployments must carry the project's `environment:production`
-Vercel OIDC identity; development and PR deployments must carry
-`environment:preview`. The provider identity proves project and Vercel
-environment, not Git commit or deployment ID. The controller must verify
-immutable source and deployment metadata before aliasing, and only authorized
-publishers may create production deployments in this dedicated project.
-Trusted Sources on the protected preview gateway must permit the intended
-preview-environment project identity as well as any retained legacy pilot
-identity. Never infer data access from an alias assignment alone.
-
-The lane changes which **frontend source** is published. The current pilot
-relays documented API requests to the selected shared authority: a PR or
-development lane executes that authority's API handlers, not the branch's
-server handlers, and shares its preview database. The production lane executes
-the current production authority's API handlers and uses production data.
-This does not provide a per-PR database or branch-specific backend execution.
+Final sanitized Nitro build and ten-port compiled acceptance passed on
+19971–19980. The runner verified an explicitly dedicated worker's independent
+replica and public shell metadata, proxy and signed Connections2 synthetic OAuth,
+callback replay refusal, concurrent rotating refresh, promotion/rollback and zero
+follower Mongo dials. Both initial index plans peaked at two commands; unchanged
+cold owner DDL remained zero. Processes and temporary data were cleaned up.
+This is local test evidence, not live canonical gateway1.1 / Connections2 or real
+provider/native acceptance. Graph refresh, merge completion and publication are
+handled separately by the coordinating task.
