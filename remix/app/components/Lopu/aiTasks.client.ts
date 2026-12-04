@@ -1,6 +1,7 @@
 import { AI_TASK_LEGACY_REQUEST_BYTES, AI_TASK_OPERATIONS, AI_TASK_OWNER_HEADER, AI_TASK_PATH, type AiBackgroundTask } from '~/api/utils/lopu/backgroundTaskCore';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { observeAiTask, type AiTaskFrame, type AiTaskRequest } from './aiTaskTransport';
+import { isLopuHttpTraceActive, recordLopuHttpExchange, traceLopuDirectFetch } from './lopuHttpTrace';
 let ownerId: string | null = null;
 let ownerGeneration = 0;
 let contextKey = 'unresolved';
@@ -142,12 +143,14 @@ export const readAiTaskOutput = async (task: AiBackgroundTask) => {
 
 export const aiTaskFetch = async (url: string, init: RequestInit = {}): Promise<Response> => {
 	const target = typeof location === 'undefined' ? null : new URL(url, location.href);
- if (target && target.origin !== location.origin) return fetch(url, init);
+ // Requests the task gateway does not take still reach the network inspector
+ // when they belong to a traced Lopu reply (plain fetch otherwise).
+ if (target && target.origin !== location.origin) return traceLopuDirectFetch(url, init);
  const pathname = target?.pathname ?? url.split('?')[0];
 	const operation = AI_TASK_OPERATIONS[pathname];
 	const owner = ownerId,
 		generation = ownerGeneration;
-	if (!operation || !owner || (init.method || 'GET') !== operation.method || (init.body && typeof init.body !== 'string')) return fetch(url, init);
+	if (!operation || !owner || (init.method || 'GET') !== operation.method || (init.body && typeof init.body !== 'string')) return traceLopuDirectFetch(url, init);
 	await requireThingtimeCapability('api.lopu-background-tasks', '1.3.0');
 	// A body above the old 256 KiB bound needs an origin that accepts it.
 	if (typeof init.body === 'string' && new TextEncoder().encode(init.body).byteLength > AI_TASK_LEGACY_REQUEST_BYTES)
@@ -173,7 +176,8 @@ export const aiTaskFetch = async (url: string, init: RequestInit = {}): Promise<
 		headers: Object.fromEntries(new Headers(init.headers)),
 		body: init.body as string | undefined,
 		ownerId: owner,
-		requestId: id
+		requestId: id,
+		...(isLopuHttpTraceActive(id) ? { trace: true } : {})
 	};
 	connect();
 	return new Promise<Response>((resolve, reject) => {
@@ -203,6 +207,10 @@ export const aiTaskFetch = async (url: string, init: RequestInit = {}): Promise<
 				detach();
 				return;
 			}
+			if (frame.type === 'http') {
+				recordLopuHttpExchange(id, frame.exchange);
+				return;
+			}
 			if (frame.type === 'head') {
 				if (receivedHead) return;
 				receivedHead = true;
@@ -223,7 +231,7 @@ export const aiTaskFetch = async (url: string, init: RequestInit = {}): Promise<
 				streamController?.close();
 				dispose();
 				void refreshAiTasks().catch(() => {});
-			} else {
+			} else if (frame.type === 'error') {
 				const error = new Error(frame.message);
 				if (receivedHead) streamController?.error(error);
 				else reject(error);

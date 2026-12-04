@@ -352,7 +352,7 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 // so the same controls land in both surfaces without duplicating the logic.
 export const LopuSettingsRows = (props: { renderRow: (label: string, control: React.ReactNode, hint?: string) => React.ReactNode }) => {
 	const { renderRow } = props;
-	const { settings, setLauncher, setDock, setApplyPatches, setConfirmDeletes, setEnterSends, setSpokenReplies, setTranscribe, setDirectVoice, setDockMode, setAttachCurrentPage, setManagement } =
+	const { settings, setLauncher, setDock, setApplyPatches, setConfirmDeletes, setEnterSends, setSpokenReplies, setTranscribe, setDirectVoice, setDockMode, setAttachCurrentPage, setManagement, setNetworkInspector, setNetworkInspectorView } =
 		useLopuSettings();
 	return (
 		<>
@@ -390,6 +390,21 @@ export const LopuSettingsRows = (props: { renderRow: (label: string, control: Re
 				<Switch isChecked={settings.enterSends} onChange={(event) => setEnterSends(event.target.checked)} aria-label="Enter sends the message" />,
 				'Enter sends your message and Shift+Enter adds a line'
 			)}
+			{renderRow(
+				'Network inspector',
+				<Switch isChecked={settings.networkInspector} onChange={(event) => setNetworkInspector(event.target.checked)} aria-label="Show the network inspector on replies" />,
+				'Show an ⓘ beside “Thinking…” and under each reply that opens the HTTP requests, status codes, responses and streamed events this tab saw for it. Credentials are masked and nothing is saved.'
+			)}
+			{settings.networkInspector
+				? renderRow(
+						'Inspector detail',
+						<Select size="sm" aria-label="Network inspector detail" value={settings.networkInspectorView} onChange={(event) => setNetworkInspectorView(event.target.value === 'full' ? 'full' : 'short')}>
+							<option value="short">Short</option>
+							<option value="full">Full</option>
+						</Select>,
+						'Short: one line per request with its status code, and the stream folded into readable rows. Full: every raw request and response with headers and bodies, then every NDJSON line. The inspector remembers whichever you pick there.'
+					)
+				: null}
 			<Text fontSize="sm" fontWeight={600} pt={4}>Voice transcription</Text>
 			<LopuDictationSettings renderRow={renderRow} />
 			{renderRow(

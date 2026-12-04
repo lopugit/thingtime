@@ -97,11 +97,15 @@ describe('normalizeLopuSettings', () => {
 			providerId: ' vault-provider-1 ',
 			directVoice: true,
 			directVoiceModel: ' grok-voice-latest ',
+			networkInspector: false,
+			networkInspectorView: 'full',
 			open: true
 		});
 		assert.deepEqual(settings, {
 			management: 'server', dockMode: 'overlay', attachCurrentPage: true, minimised: false,
 			dictationSilenceSeconds: 5, hearMeOut: false,
+			networkInspector: false,
+			networkInspectorView: 'full',
 			launcher: false,
 			dock: 'right',
 			applyPatches: false,
@@ -120,6 +124,14 @@ describe('normalizeLopuSettings', () => {
 		});
 		assert.equal(normalizeLopuSettings({ model: 'x'.repeat(500) }).model?.length, 80);
 		assert.equal(normalizeLopuSettings({ model: '   ' }).model, null);
+	});
+
+	test('the network inspector is on, in the short view, unless the viewer chose otherwise', () => {
+		assert.equal(LOPU_SETTINGS_DEFAULTS.networkInspector, true);
+		assert.equal(LOPU_SETTINGS_DEFAULTS.networkInspectorView, 'short');
+		const junk = normalizeLopuSettings({ networkInspector: 'off', networkInspectorView: 'verbose' });
+		assert.equal(junk.networkInspector, true);
+		assert.equal(junk.networkInspectorView, 'short');
 	});
 
 	test('voice keys normalise like the rest: junk falls back, ids are bounded', () => {
