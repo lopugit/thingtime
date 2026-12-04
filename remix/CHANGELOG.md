@@ -19,6 +19,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-11-13: Keep PR preview environment-gateway discovery and signed relay working under Vercel deployment protection; reject spoofed or reflected bypass headers. Bump `api.environment-gateway` to 1.1.1. **Codex (AI)**
 
+- 2026-10-28: Add owner-scoped Mapbox address lookup and route optimization plus an editable map viewport for saved Builder apps. Credentials stay in Vault; navigation results remain transient under provider terms. Live app acceptance pending. [Details](../PRs/1260-codex-thingtime-route-planner-support-editable-mapbox-route-planner-apps.md). **Codex (AI)**
+
 - 2026-10-27: Add explicit leased registration of task-owned supplemental read-only VM media, preserving the original installed pair and format while advertising native.offline-vm1.1. Viewer attempts bind media provenance and require read-only stop/checkpoint evidence. Focused21/full68 tests and actual host-only stopped-task registration passed with original pair/manifest unchanged; fourth-device/guest acceptance remains open and no candidate execution is admitted. [Runbook](../docs/offline-native-vm.md). **Codex (AI)**
 
 - 2026-10-27: Add exact-commit native build-media staging with hash-bound vendor/toolchain inputs, archive and relocatability audits, and a fixed guest-only unsigned Mac/iOS compile recipe. No guest setup, license acceptance, VM launch, readiness or output acceptance is implied. [Runbook](../docs/offline-native-vm.md). **Codex (AI)**
