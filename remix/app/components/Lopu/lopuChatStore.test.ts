@@ -17,6 +17,7 @@ import {
 	reconcileLopuSettings,
 	resetLopuStoreForTests,
 	selectLopuChat,
+	selectLopuTurnsForChat,
 	sendLopuMessage,
 	setLopuSettings,
   setLopuAiDefaults,
@@ -556,6 +557,49 @@ test('message acceptance releases the composer before the reply stream finishes'
 	stream.close();
 	await sending;
 	assert.equal(accepted, 1);
+});
+
+test('an early accepted event binds a new chat before any model output, and a stop before the reply keeps the saved turn', async () => {
+	resetLopuStoreForTests(); hydrateLopuStore('owner');
+	let stream!: ReadableStreamDefaultController<Uint8Array>;
+	const encoder = new TextEncoder();
+	const { client } = fakeClient({ reply: body => new Response(new ReadableStream({
+		start(controller) {
+			stream = controller;
+			controller.enqueue(encoder.encode(JSON.stringify({ type: 'accepted', chatId: 'chat-early', userMessageId: 'u-early', requestId: body.requestId }) + '\n'));
+		}
+	})) });
+	bindLopuApi(client);
+	const accepted: string[] = [];
+	const sending = sendLopuMessage('Think hard', { onAccepted: ({ chatId }) => { accepted.push(chatId); } });
+	await flush();
+	// bound and saved while the model is still silent
+	assert.deepEqual(accepted, ['chat-early']);
+	assert.equal(getLopuStoreSnapshot().activeChatId, 'chat-early');
+	assert.ok(getLopuStoreSnapshot().messages['chat-early']?.some(message => message.id === 'u-early' && message.text === 'Think hard'));
+	// a late meta does not accept the turn a second time
+	stream.enqueue(encoder.encode(JSON.stringify({ type: 'meta', chatId: 'chat-early', userMessageId: 'u-early', requestId: 'r', model: 'gpt-5', effort: 'high', speed: 'normal', provider: 'openai', label: 'GPT-5' }) + '\n'));
+	await flush();
+	assert.deepEqual(accepted, ['chat-early']);
+	// the stream ends with no reply: the saved message stays in its chat
+	stream.close();
+	const result = await sending;
+	assert.equal(result.ok, true);
+	const turns = Object.values(getLopuStoreSnapshot().turns);
+	assert.equal(turns.length, 1);
+	assert.equal(turns[0].chatId, 'chat-early');
+	assert.equal(turns[0].status, 'error');
+});
+
+test('a new conversation only shows its own in-flight or gated turns, never an unbound reply', async () => {
+	resetLopuStoreForTests(); hydrateLopuStore('owner');
+	const { client } = fakeClient({ reply: () => new Response('Unavailable', { status: 503 }) });
+	bindLopuApi(client);
+	const result = await sendLopuMessage('Never saved');
+	assert.equal(result.ok, false);
+	// nothing was persisted: the turn is gone and the text goes back to the composer
+	assert.equal(Object.keys(getLopuStoreSnapshot().turns).length, 0);
+	assert.deepEqual(selectLopuTurnsForChat(getLopuStoreSnapshot(), null), []);
 });
 
 test('rejected sends do not release draft attachments', async () => {

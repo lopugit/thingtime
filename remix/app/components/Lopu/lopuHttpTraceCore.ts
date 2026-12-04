@@ -280,6 +280,8 @@ const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 const describeEvent = (type: string, event: Record<string, unknown>): string => {
 	switch (type) {
+		case 'accepted':
+			return [event.chatId ? `chat ${str(event.chatId).slice(0, 8)}` : '', event.continuation ? 'continuation' : 'saved'].filter(Boolean).join(' · ');
 		case 'meta':
 			return [str(event.label) || str(event.model), str(event.provider), event.chatId ? `chat ${str(event.chatId).slice(0, 8)}` : ''].filter(Boolean).join(' · ');
 		case 'delta':

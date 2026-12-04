@@ -348,6 +348,43 @@ Unlimited): `lopuFilesPerMessage`, `lopuThingsPerMessage`,
 - [ ] Existing assignments pinned to older tier revisions (no allowance fields)
       resolve as Unlimited; the storage-ledger validator still accepts them.
 
+### Lopu reply reliability — early acceptance and long thinking (2026-12-04)
+
+The reply stream now opens with `accepted` (chatId, userMessageId, requestId)
+as soon as the user turn is saved (`api.lopu-chats-reply` 1.27.0), before
+attachments load or a model thinks. The client binds a new chat, keeps the
+saved message and releases the composer on whichever of `accepted`/`meta`
+arrives first (`isLopuTurnAccepted`). Claude gets a 64k output budget (Opus
+4/4.1 and the Claude Code subscription path: 32k) and models that think by default (Fable, Mythos, Opus/Sonnet/Haiku
+5+) stream a thinking summary (the Claude Code subscription path streams its
+own reasoning, 1.26.0 below). The waiting bubble says **Sending…** until the
+turn is saved, then **Thinking…** with its elapsed time and reasoning preview.
+Background tasks flush already-received output on their heartbeat, so a
+polling reader sees it during a quiet think.
+
+- [ ] Run `test:lopu`, `test:lopu-ui`, `test:lopu-chat-streaming` and
+      `test:api-capabilities` on Node 24 (the repo's engine; Node 22's module
+      mocks break `chat.streaming.test.mts` before any assertion runs).
+- [ ] New chat on /lopu with Claude Opus at Extra high/Max: the URL switches to
+      the new chat within a second of Send, the bubble reads "Sending…" only
+      until then and "Thinking…" with elapsed time and reasoning after, and the ⓘ shows `accepted` as the first stream
+      row. Reload mid-think: the conversation and your message are still there
+      and the reply continues; nothing is left in the empty new-chat view.
+- [ ] Stop a reply while it is still thinking: your message stays in its chat,
+      the bubble offers Retry / Continue, and /lopu (new chat) shows no empty
+      Lopu bubble or orphan Retry / Continue.
+- [ ] A turn refused before saving (503, network drop before `accepted`) hands
+      the text back to the composer and leaves nothing in the timeline; a 402/403
+      still shows the gate bubble.
+- [ ] Server-managed replies (Settings → Lopu management: server): the polled
+      `GET /api/v1/lopu/tasks` rows show the `accepted` line within seconds,
+      not "Nothing yet" for the whole think.
+- [ ] Claude spending its whole budget thinking says "used its whole output
+      budget thinking" (not "The provider could not process the request").
+- [ ] Opus 4.x / Sonnet 4.6 / Haiku 4.5 requests carry no `thinking` field;
+      Opus 5 / 5.5 / Fable carry `thinking: { type: 'adaptive', display:
+      'summarized' }`.
+
 ### Live streaming for Claude subscription replies (2026-12-04)
 
 `api.lopu-chats-reply` 1.26.0. Claude models on the subscription credential run
