@@ -348,6 +348,40 @@ Unlimited): `lopuFilesPerMessage`, `lopuThingsPerMessage`,
 - [ ] Existing assignments pinned to older tier revisions (no allowance fields)
       resolve as Unlimited; the storage-ledger validator still accepts them.
 
+### Lopu network inspector — the ⓘ beside "Thinking…" (2026-12-03)
+
+Each reply gets a tiny ⓘ (beside "Thinking…" until text arrives, then on the
+reply's meta line) that opens the HTTP traffic this tab saw for it: **Short**
+(method, path, status code, timing, what each response said, and the streamed
+events folded into rows) or **Full** (every raw request and response with
+headers and bodies, then every NDJSON line). The SharedWorker task transport
+emits masked `http` frames only when the page opts in (`trace`); device turns
+tee their direct stream. Traces live in memory for as long as the chat store
+keeps the turn. Settings → Lopu: **Network inspector** (on) and **Inspector
+detail** (Short).
+
+- [ ] Run `test:lopu-ui` (includes `lopuHttpTrace.test.ts`) and
+      `test:lopu-network-inspector:browser` (installed Playwright via
+      `TT_PLAYWRIGHT_MODULE`, Chrome via `TT_CHROMIUM_EXECUTABLE`). The browser
+      check drives the real TurnBubble, SharedWorker transport and NDJSON reader
+      against a fake task gateway at desktop and 390px.
+- [ ] On /lopu, the floating window and Messenger's Lopu pane at desktop and
+      390px: send a message, tap the ⓘ beside "Thinking…" and keep the panel
+      open as text arrives — it stays open, moves under the reply and keeps
+      updating (POST `202 Accepted`, then `GET /api/v1/lopu/tasks?…` `200 OK`
+      rows with `+N chars`). Switch to Full, scroll to the bottom, reload Settings
+      → Lopu and confirm Inspector detail remembered Full.
+- [ ] Trigger a Confirm card (ask Lopu to delete a Thing): neither view nor
+      **Copy** contains the grant `token`; the confirmations you send on Confirm
+      are masked in the request body too. Turn on a 402/403 gate: the gate
+      bubble's ⓘ shows the refused POST with its JSON error.
+- [ ] Close the panel immediately after opening it (Escape or tap outside,
+      repeatedly): nothing invisible is left over the chat — the composer, links
+      and bubbles beneath respond at once (Chakra popovers otherwise leave an
+      opacity-0, `visibility: visible` dialog when closed mid-animation).
+- [ ] Turn **Network inspector** off: no ⓘ anywhere; on again: it returns for
+      replies sent in this tab. Switching accounts removes every trace.
+
 ### Lopu files and Things without a count limit (2026-12-01)
 
 `api.lopu-chats-reply` 1.24.0 and `api.lopu-background-tasks` 1.4.0 remove the

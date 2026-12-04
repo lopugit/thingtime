@@ -44,6 +44,7 @@ import {
 	type LopuDraftHandle
 } from './lopuBuildBridge';
 import { isAbortError, readNdjson, type LopuReplyBody, type LopuReplyConfirmation, type LopuReplyContext } from './lopuChatStream';
+import { beginLopuHttpTrace, clearLopuHttpTraces, dropLopuHttpTrace, endLopuHttpTrace, recordLopuStreamLine, retainLopuHttpTraces } from './lopuHttpTrace';
 import {
 	findLopuVaultProvider,
 	normalizeLopuVaultInfo,
@@ -540,6 +541,8 @@ export const hydrateLopuStore = (userId: string | null): LopuStoreState => {
 	controllers.clear();
 	deviceTurns.clear();
  stoppedRequests.clear();
+	// the network inspector's traces belong to the previous account's turns
+	clearLopuHttpTraces();
 	bindAiTaskOwner(userId);
  bindLopuQueue(userId);
 	const chatsCache = userId ? readLocalCache<ChatsCache>(lopuChatsCacheKey(userId)) : null;
@@ -1050,6 +1053,8 @@ const rememberTurn = (turn: LopuTurnState) => {
 		}
 		return { turns, turnOrder };
 	});
+	// an evicted turn takes its network-inspector trace with it
+	retainLopuHttpTraces(Object.keys(state.turns));
 };
 
 const forgetTurn = (requestId: string) => {
@@ -1058,6 +1063,7 @@ const forgetTurn = (requestId: string) => {
 		delete turns[requestId];
 		return { turns, turnOrder: current.turnOrder.filter((id) => id !== requestId), streamingId: current.streamingId === requestId ? null : current.streamingId };
 	});
+	dropLopuHttpTrace(requestId);
 };
 
 const upsertChatSummary = (chatId: string, turn: LopuTurnState, assistantRows: ChatMessage[], initialAccessMode?: LopuAccessMode) => {
@@ -1360,9 +1366,13 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 
 	let failure: string | null = null;
 	let cleanEnd = false;
+	// the ⓘ network inspector: this turn's HTTP exchanges and raw stream lines
+	beginLopuHttpTrace(requestId);
 	try {
 		const response = await client.reply(body, { signal: abort.signal });
-		await readNdjson(response, onEvent, abort.signal);
+		await readNdjson(response, onEvent, abort.signal, (line) => {
+			if (state.userId === userId && generation === accountGeneration) recordLopuStreamLine(requestId, line);
+		});
 		cleanEnd = true;
 		if (turn.status === 'streaming') commit(markLopuTurnFailed(turn, 'Lopu got cut off before finishing', true));
 	} catch (error) {
@@ -1381,6 +1391,7 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 			}
 		}
 	} finally {
+		endLopuHttpTrace(requestId);
 		if (controllers.get(requestId) === abort) {
 			controllers.delete(requestId);
 			deviceTurns.delete(requestId);

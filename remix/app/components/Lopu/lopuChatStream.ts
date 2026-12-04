@@ -5,6 +5,7 @@ import type { LopuPageReference } from '~/utils/lopuPageContext';
 // parses the stream identically. Pure fetch/Response code, no React.
 
 import { aiTaskFetch } from './aiTasks.client';
+import { traceLopuDirectFetch } from './lopuHttpTrace';
 import { recordApiCall } from '~/hooks/apiRequestLog';
 import { isDeviceAiProvider } from '~/utils/deviceAiProvider';
 import { isLopuChatEvent, type LopuChatEvent } from './lopuTurnCore';
@@ -111,7 +112,8 @@ export const postLopuReply = async (body: LopuReplyBody, options?: { signal?: Ab
 		const owner = device ? options?.ownerId : null;
 		if (device && !owner) throw new LopuStreamError(401, 'Sign in to send a desktop ChatGPT message.');
 		if (device && options?.dataPlane !== 'home') throw new LopuStreamError(409, 'Use your home Thingtime storage for desktop chat.');
-		const transport = device ? fetch : aiTaskFetch;
+		// a device turn streams straight back; the inspector tees that stream
+		const transport = device ? traceLopuDirectFetch : aiTaskFetch;
 		response = await transport(LOPU_REPLY_PATH, {
 			method: 'POST',
 			credentials: 'include',
@@ -174,7 +176,9 @@ const errorFromResponse = async (response: Response): Promise<LopuStreamError> =
 export const readNdjson = async (
 	response: Response,
 	onEvent: (event: LopuChatEvent) => void,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	// every non-blank raw line, valid or not, before it is parsed (the network inspector)
+	onLine?: (line: string) => void
 ): Promise<{ events: number }> => {
 	if (!response.ok) throw await errorFromResponse(response);
 	if (!response.body) throw new LopuStreamError(response.status, 'Lopu sent an empty reply');
@@ -197,6 +201,13 @@ export const readNdjson = async (
 
 	const deliver = (line: string) => {
 		if (!line.trim()) return;
+		if (onLine) {
+			try {
+				onLine(line);
+			} catch {
+				// an observer must never drop a frame of the reply
+			}
+		}
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(line);
