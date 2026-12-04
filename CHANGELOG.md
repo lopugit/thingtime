@@ -1,3 +1,8 @@
+## 2026-12-04 — Storage monitor names the state and retries a cold census once
+
+- A not-ready production health body now fails as `storage-not-ready-unavailable`, `storage-not-ready-migration-required` or `storage-not-ready`, so a red run says whether the census could not finish or real migration work exists.
+- The runtime monitor re-reads once, 30 seconds later, when production reports `unavailable` or the health request itself fails. Both red runs in two days (2026-12-03 13:36, 2026-12-04 00:27 UTC) were the first check after hours idle; every other run passed. Migration-required, recovering and all other refusals still fail at once, and deployment gates are unchanged.
+
 ## 2026-12-02 — Behind-only PRs update through GitHub
 
 - The detector sends a PR that is only behind its root target (no conflict, no open stack) straight to GitHub's update-branch with the exact head SHA, using `CONFLICT_RESOLVER_PAT` so required checks start. Previously it waited ~20 minutes for a resolver worker; on a busy `main` the base moved first, the worker skipped as `base-moved`, and PR #1576 was queued six times without an update.
