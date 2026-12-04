@@ -348,6 +348,33 @@ Unlimited): `lopuFilesPerMessage`, `lopuThingsPerMessage`,
 - [ ] Existing assignments pinned to older tier revisions (no allowance fields)
       resolve as Unlimited; the storage-ledger validator still accepts them.
 
+### Live streaming for Claude subscription replies (2026-12-04)
+
+`api.lopu-chats-reply` 1.26.0. Claude models on the subscription credential run
+through Claude Code; before this, a reply sent nothing (not even `meta`) until
+Claude Code wrote plain text, so a long Extra high think or a large tool call sat
+on a frozen "Thinking…" for minutes. Bug class: a provider adapter that buffers
+progress until a run ends.
+
+- [ ] Run `test:ai-models` (includes `claudeOAuth.test.ts`),
+      `test:lopu-chat-streaming` (includes `chat.oauthStreaming.test.mts`),
+      `test:lopu-ui` and `test:api-capabilities`.
+- [ ] Open `/scripts/lopu-thinking.browser.html?auto=1` in the Vite dev server
+      at 390px and desktop widths (`&compact=0` for the full page, `&hold=1` to
+      stop in the waiting state). The bubble shows "Thinking…" with a ticking
+      elapsed time and the newest streamed reasoning anchored to the bottom (the
+      newest words stay visible), then the tool card replaces it as soon as a
+      tool starts. No horizontal overflow.
+- [ ] On a live origin with the subscription credential, ask Lopu on Claude
+      Opus (Extra high) to build a page. Reasoning appears within seconds; the
+      tool card opens while Claude is still writing the tool call and the page
+      preview paints from its input; the final reply text follows. Reload
+      afterwards: the saved reply has no reasoning text.
+- [ ] Stream partials stay exact: a text-protocol tool's `tool_input_delta`
+      partials concatenate to exactly its input JSON (never the `{"name", "input"}`
+      envelope), a half-written tool name never opens a card, and a call cut off
+      by the token limit never runs (its card ends as failed).
+
 ### Lopu network inspector — the ⓘ beside "Thinking…" (2026-12-03)
 
 Each reply gets a tiny ⓘ (beside "Thinking…" until text arrives, then on the
