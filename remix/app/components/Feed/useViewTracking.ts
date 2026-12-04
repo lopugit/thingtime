@@ -1,5 +1,3 @@
-import { activityInterval, clearActivityInterval, activityEvents } from '~/activity/activityManager';
-import { useCurrentUser } from '~/hooks/useCurrentUser';
 import React from 'react';
 
 // Public view-count telemetry (separate from useFeedEngagement, which trains
@@ -13,10 +11,6 @@ import React from 'react';
 // Honesty layers on this side: the 1s qualify timer (glide-by scrolling
 // doesn't count), navigator.webdriver skip (headless browsers don't count),
 // and per-pageview dedup (re-scrolling doesn't spam impressions).
-//
-// A signed-in viewer who chose "Don't report my views" (Settings → Profile →
-// Privacy) sends nothing at all; the server enforces the same choice for
-// older tabs, and handles the anonymous mode itself.
 
 const FLUSH_INTERVAL_MS = 10_000;
 const QUALIFY_MS = 1000;
@@ -30,9 +24,6 @@ export type UseViewTrackingResult = {
 };
 
 export const useViewTracking = (): UseViewTrackingResult => {
-  const user = useCurrentUser();
-  const reportingOffRef = React.useRef(false);
-  reportingOffRef.current = user?.viewReporting === 'none';
   // posts already reported this pageview
   const sentRef = React.useRef<Set<string>>(new Set());
   // thingId -> qualify timer (visible, waiting out QUALIFY_MS)
@@ -61,10 +52,6 @@ export const useViewTracking = (): UseViewTrackingResult => {
   }, [finishView]);
 
   const flush = React.useCallback((options?: { beacon?: boolean }) => {
-    if (reportingOffRef.current) {
-      queueRef.current = [];
-      return;
-    }
     if (!queueRef.current.length) return;
     const batch = queueRef.current.slice(0, BATCH_LIMIT);
     queueRef.current = queueRef.current.slice(BATCH_LIMIT);
@@ -79,7 +66,7 @@ export const useViewTracking = (): UseViewTrackingResult => {
         // fall through to fetch
       }
     }
-    return fetch('/api/v1/things/views', {
+    fetch('/api/v1/things/views', {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },
@@ -90,8 +77,6 @@ export const useViewTracking = (): UseViewTrackingResult => {
 
   const observeView = React.useCallback((element: Element | null, thingId: string) => {
     if (!element || !thingId) return;
-    // the viewer opted out of view reporting entirely
-    if (reportingOffRef.current) return;
     // headless/automated browsers never count views
     if (typeof navigator !== 'undefined' && (navigator as any).webdriver) return;
     // sweep nodes that left the DOM so the observer doesn't pin them all session
@@ -150,14 +135,14 @@ export const useViewTracking = (): UseViewTrackingResult => {
   }, [finishView]);
 
   React.useEffect(() => {
-    const interval = activityInterval('timer:components/Feed/useViewTracking:1', 'use View Tracking', () => {
+    const interval = window.setInterval(() => {
       // long-dwell cards flush mid-view so a wall-staring session still counts
       // (their dwell keeps accumulating server-side via later batches — no:
       // one event per pageview — so just close out anything past the cap)
       activeRef.current.forEach((active, thingId) => {
         if (Date.now() - active.startedAt >= DWELL_CAP_MS) finishView(thingId);
       });
-      return flush();
+      flush();
     }, FLUSH_INTERVAL_MS);
 
     const onVisibilityChange = () => {
@@ -170,12 +155,12 @@ export const useViewTracking = (): UseViewTrackingResult => {
       flush({ beacon: true });
     };
 
-    activityEvents(document, 'events:components/Feed/useViewTracking', 'useViewTracking').addEventListener('visibilitychange', onVisibilityChange);
-    activityEvents(window, 'events:components/Feed/useViewTracking', 'useViewTracking').addEventListener('pagehide', onPageHide);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
-      clearActivityInterval(interval);
-      activityEvents(document, 'events:components/Feed/useViewTracking', 'useViewTracking').removeEventListener('visibilitychange', onVisibilityChange);
-      activityEvents(window, 'events:components/Feed/useViewTracking', 'useViewTracking').removeEventListener('pagehide', onPageHide);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
       finishAll();
       flush();
     };
