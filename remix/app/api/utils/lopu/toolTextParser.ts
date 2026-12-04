@@ -29,6 +29,31 @@ export function looksLikeUnexecutedToolCall(text: string): boolean {
   return /```[^\n]{0,64}\r?\n\s*\{\s*"(?:name|tool|tool_name)"\s*:\s*"[^"\n]{1,80}"\s*,\s*"(?:input|arguments|args|parameters)"\s*:/.test(text);
 }
 
+// Live progress follows only the documented envelope, { "name": …, "input": { … } }.
+// The name must be a closed JSON string before a tool starts (a half-written
+// name is never announced), and streamed input partials are exact prefixes of
+// the input object's own JSON text — never the envelope around it — so an SDK
+// that accumulates them reconstructs exactly the arguments that will execute.
+const ENVELOPE_NAME = /^\s*\{\s*"name"\s*:\s*"((?:[^"\\]|\\.)*)"/;
+const ENVELOPE_INPUT = /^\s*\{\s*"name"\s*:\s*"(?:[^"\\]|\\.)*"\s*,\s*"input"\s*:\s*/;
+// Text after the closed name that can still grow into `, "input":`.
+const INPUT_KEY_PREFIX = /^\s*(?:,\s*(?:"(?:i(?:n(?:p(?:u(?:t(?:"\s*(?::\s*)?)?)?)?)?)?)?)?)?$/;
+
+type FenceCall = {
+	id: string;
+	name: string | null;
+	started: boolean;
+	// index in the fence body where the input object starts; -1 while unknown,
+	// -2 once the envelope is known not to stream (another shape or a non-object)
+	inputStart: number;
+	inputEnd: number;
+	scanned: number;
+	depth: number;
+	inString: boolean;
+	escaped: boolean;
+	inputEmitted: number;
+};
+
 export const createTtToolTextParser = (options: { nextId: () => string; mode: 'execute' | 'drop'; strict?: boolean }): TtToolTextParser => {
 	let buffer = '';
 	let raw = '';
@@ -36,33 +61,81 @@ export const createTtToolTextParser = (options: { nextId: () => string; mode: 'e
 	let body = '';
   let inString = false;
   let escaped = false;
-	let current: { id: string; name: string | null; started: boolean; inputEmitted: number } | null = null;
+	let current: FenceCall | null = null;
 	const calls: Array<{ id: string; name: string; input: unknown }> = [];
 
-	const inputSlice = (text: string): string => {
-		const key = text.indexOf('"input"');
-		if (key === -1) return '';
-		const colon = text.indexOf(':', key + 7);
-		return colon === -1 ? '' : text.slice(colon + 1);
+	const closedName = (): string | null => {
+		const match = ENVELOPE_NAME.exec(body);
+		if (!match) return null;
+		try {
+			const name = JSON.parse(`"${match[1]}"`);
+			return typeof name === 'string' && name.trim() ? name.trim() : null;
+		} catch {
+			return null;
+		}
+	};
+
+	// Incremental, string-aware scan of the input object: O(new text) per chunk.
+	const scanInput = (call: FenceCall) => {
+		if (call.inputStart === -1) {
+			const match = ENVELOPE_INPUT.exec(body);
+			if (match) {
+				if (match[0].length >= body.length) return;
+				if (body[match[0].length] !== '{') {
+					call.inputStart = -2;
+					return;
+				}
+				call.inputStart = match[0].length;
+				call.scanned = call.inputStart;
+			} else {
+				// Called only once the name has closed: wait while what follows it
+				// can still become `, "input":`, otherwise this envelope never streams.
+				const name = ENVELOPE_NAME.exec(body);
+				const rest = name ? body.slice(name[0].length) : '';
+				if (!name || !INPUT_KEY_PREFIX.test(rest)) call.inputStart = -2;
+				return;
+			}
+		}
+		if (call.inputStart < 0 || call.inputEnd >= 0) return;
+		for (let index = call.scanned; index < body.length; index++) {
+			const char = body[index];
+			if (call.inString) {
+				if (call.escaped) call.escaped = false;
+				else if (char === '\\') call.escaped = true;
+				else if (char === '"') call.inString = false;
+			} else if (char === '"') call.inString = true;
+			else if (char === '{' || char === '[') call.depth++;
+			else if (char === '}' || char === ']') {
+				call.depth--;
+				if (call.depth === 0) {
+					call.inputEnd = index + 1;
+					break;
+				}
+			}
+		}
+		call.scanned = call.inputEnd >= 0 ? call.inputEnd : body.length;
 	};
 
 	const progress = (): LopuProviderEvent[] => {
 		if (!current || options.mode === 'drop') return [];
 		const out: LopuProviderEvent[] = [];
 		if (!current.started) {
-			const parsed = parsePartialJson(body);
-			const name = parsed.value && typeof parsed.value === 'object' ? (parsed.value as any).name : null;
-			if (typeof name === 'string' && name.trim()) {
-				current.name = name.trim();
+			const name = closedName();
+			if (name) {
+				current.name = name;
 				current.started = true;
-				out.push({ type: 'tool_use_start', id: current.id, name: current.name });
+				out.push({ type: 'tool_use_start', id: current.id, name });
 			}
 		}
 		if (current.started) {
-			const input = inputSlice(body);
-			if (input.length > current.inputEmitted) {
-				out.push({ type: 'tool_input_delta', id: current.id, name: current.name!, partial: input.slice(current.inputEmitted) });
-				current.inputEmitted = input.length;
+			scanInput(current);
+			if (current.inputStart >= 0) {
+				const end = current.inputEnd >= 0 ? current.inputEnd : body.length;
+				const length = end - current.inputStart;
+				if (length > current.inputEmitted) {
+					out.push({ type: 'tool_input_delta', id: current.id, name: current.name!, partial: body.slice(current.inputStart + current.inputEmitted, end) });
+					current.inputEmitted = length;
+				}
 			}
 		}
 		return out;
@@ -140,7 +213,7 @@ export const createTtToolTextParser = (options: { nextId: () => string; mode: 'e
 					body = '';
           inString = false;
           escaped = false;
-					current = { id: options.nextId(), name: null, started: false, inputEmitted: 0 };
+					current = { id: options.nextId(), name: null, started: false, inputStart: -1, inputEnd: -1, scanned: 0, depth: 0, inString: false, escaped: false, inputEmitted: 0 };
 					continue;
 				}
 				const hold = partialMarkerSuffix(buffer);
