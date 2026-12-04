@@ -101,6 +101,21 @@ import { friendlyVaultProviderError, resolveVaultTurnModel, vaultProviderTranspo
 // canned line — never a blank reply.
 
 export const LOPU_CHAT_MAX_OUTPUT_TOKENS = 16000;
+// Claude streams, so a large budget costs nothing unless used. Thinking draws
+// from max_tokens: at high effort 16k can be spent on reasoning before a
+// single word of reply (the turn then ended as "could not complete"). Every
+// catalog Claude model accepts 64k; Opus 4 / 4.1 stop at 32k.
+export const LOPU_ANTHROPIC_MAX_OUTPUT_TOKENS = 64000;
+export const LOPU_BUDGET_SPENT_ERROR = 'The selected model used its whole output budget thinking and stopped before writing a reply.';
+export const lopuAnthropicMaxOutputTokens = (model: string): number =>
+  /^claude-opus-4(?:-[01])?(?:-\d{8})?$/.test(model) ? 32000 : LOPU_ANTHROPIC_MAX_OUTPUT_TOKENS;
+// Models that think by default (adaptive, display "omitted") are silent until
+// their first word — minutes at high effort. Ask them for the readable summary
+// so the reply shows progress; thinking itself (and its cost) is unchanged.
+// Models where thinking is opt-in (Opus 4.x, Sonnet 4.6, Haiku 4.5) keep
+// running without it.
+export const lopuAnthropicThinksByDefault = (model: string): boolean =>
+  /^claude-(?:fable|mythos)-\d/.test(model) || /^claude-(?:opus|sonnet|haiku)-(?:[5-9]|\d{2,})(?:-|$)/.test(model);
 // A serverless request is an execution window, never a deadline for the task.
 // Yield only BETWEEN completed tool batches so no in-flight mutation is cut off.
 // The client resumes saved checkpoints without a continuation-count limit.
@@ -336,7 +351,8 @@ async function* anthropicProvider(options: AnthropicProviderOptions): LopuProvid
   for (;;) {
     const base = {
       model: choice.model,
-      max_tokens: LOPU_CHAT_MAX_OUTPUT_TOKENS,
+      max_tokens: lopuAnthropicMaxOutputTokens(choice.model),
+      ...(lopuAnthropicThinksByDefault(choice.model) ? { thinking: { type: 'adaptive' as const, display: 'summarized' as const } } : {}),
       system,
       messages,
       tools,
@@ -1302,7 +1318,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
       }
       return yield* vaultFailure(config.model, error);
     }
-    if (first.done === true) return yield* vaultFailure(config.model, new Error('The provider returned an empty reply.'));
+    if (first.done === true) return yield* vaultFailure(config.model, new Error(state.stopReason === 'max_tokens' ? LOPU_BUDGET_SPENT_ERROR : 'The provider returned an empty reply.'));
     yield first.value;
     try {
       for (;;) {
@@ -1365,6 +1381,9 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   }
 
   let lastError: unknown = null;
+  // an attempt that ran out of output budget before any visible output (all
+  // of it spent thinking) — said plainly instead of "could not process"
+  let budgetSpent = false;
   for (const attempt of attempts) {
     const ctx = makeContext();
     const state = newState();
@@ -1395,7 +1414,10 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
     }
     // a provider that ends without producing anything is a failed attempt,
     // not an empty reply — try the next one
-    if (first.done === true) continue;
+    if (first.done === true) {
+      if (state.stopReason === 'max_tokens') budgetSpent = true;
+      continue;
+    }
 
     yield meta(attempt.provider, attempt.choice);
     yield first.value;
@@ -1422,7 +1444,9 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   const state = newState();
   yield meta('fallback', null);
   if (explicit) {
-    state.text = 'The selected model could not complete this reply. The provider could not process the request; please try again. Your model selection has been kept.';
+    state.text = budgetSpent && !lastError
+      ? `${LOPU_BUDGET_SPENT_ERROR} Try again, or choose a lower effort. Your model selection has been kept.`
+      : 'The selected model could not complete this reply. The provider could not process the request; please try again. Your model selection has been kept.';
     yield { type: 'delta', text: state.text };
   } else state.text = yield* streamFallbackReply('failed', deps.fallbackPaceMs);
   state.stopReason = 'fallback';

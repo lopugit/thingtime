@@ -31,6 +31,7 @@ import {
 	describeLopuStatusLine,
 	describeLopuTurnMeta,
 	formatLopuElapsed,
+	isLopuTurnAccepted,
 	lopuMessageMeta,
 	lopuThinkingPreview,
 	type LopuTimelineRow,
@@ -197,14 +198,16 @@ const useLopuElapsed = (startedAt: number): number => {
 // "Thinking…" before Lopu has written anything: how long it has been working,
 // the reply's ⓘ (what has been sent and what has come back so far) and the
 // newest tail of its streamed reasoning, so a long think never looks frozen.
-const Thinking = ({ compact, requestId, thinking, startedAt }: { compact: boolean; requestId: string; thinking: string; startedAt: number }) => {
+// Until the server has saved the message (reply 1.27.0 `accepted`) it reads
+// "Sending…": a slow admission is not the model thinking.
+const Thinking = ({ compact, requestId, thinking, startedAt, accepted }: { compact: boolean; requestId: string; thinking: string; startedAt: number; accepted: boolean }) => {
 	const elapsed = formatLopuElapsed(useLopuElapsed(startedAt));
 	const preview = lopuThinkingPreview(thinking);
 	return (
 		<Box className="lopuThinking" minW={0}>
 			<Flex align="center" gap={1.5} minW={0}>
 				<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
-					Thinking
+					{accepted ? 'Thinking' : 'Sending'}
 					<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
 						…
 					</Box>
@@ -387,7 +390,7 @@ export const TurnBubble = ({
 			busy={streaming}
 			accessory={thinking ? null : inspector}
 		>
-			{thinking ? <Thinking compact={compact} requestId={turn.requestId} thinking={turn.thinking} startedAt={turn.startedAt} /> : null}
+			{thinking ? <Thinking compact={compact} requestId={turn.requestId} thinking={turn.thinking} startedAt={turn.startedAt} accepted={isLopuTurnAccepted(turn)} /> : null}
 			{segments.map((segment, index) => {
 				if (segment.kind === 'text') {
 					return <LopuMarkdown key={index} text={segment.text} caret={streaming && index === segments.length - 1} compact={compact} />;
