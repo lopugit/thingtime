@@ -23,6 +23,7 @@ import { LopuLivePreview } from './LopuLivePreview';
 import { LOPU_ADMIN_ACCOUNTS_PATH, LopuActionLink, LopuLockedState } from './LopuLockedState';
 import { LopuMarkdown, StreamingCaret } from './LopuMarkdown';
 import { LopuToolCallRow, LopuToolCard } from './LopuToolCard';
+import { LopuNetworkInspectorButton } from './LopuNetworkInspector';
 import { LOPU_UI, lopuChipSx, lopuEyebrowSx, lopuFocusRingSx, lopuRainbowRing, lopuReducedMotionSx } from './lopuTheme';
 import {
 	LIVE_PREVIEW_TOOLS,
@@ -103,7 +104,8 @@ export const LopuAssistantRow = ({
 	meta,
 	compact,
 	live,
-	busy
+	busy,
+	accessory
 }: {
 	children: React.ReactNode;
 	first: boolean;
@@ -112,6 +114,8 @@ export const LopuAssistantRow = ({
 	compact: boolean;
 	live?: boolean;
 	busy?: boolean;
+	// drawn on the meta line (the network inspector's ⓘ); may render nothing
+	accessory?: React.ReactNode;
 }) => {
 	const avatar = compact ? AVATAR_COMPACT : AVATAR;
 	return (
@@ -139,9 +143,17 @@ export const LopuAssistantRow = ({
 					</Box>
 				</Box>
 				{last && meta ? (
-					<Text fontSize="11px" color={LOPU_UI.faint} mt={1} pl={1} isTruncated>
-						{meta}
-					</Text>
+					<Flex align="center" gap={1.5} mt={1} pl={1} minW={0}>
+						<Text fontSize="11px" color={LOPU_UI.faint} isTruncated minW={0}>
+							{meta}
+						</Text>
+						{accessory}
+					</Flex>
+				) : accessory ? (
+					// collapses when the accessory renders nothing
+					<Flex align="center" mt={1} pl={1} minW={0} sx={{ '&:empty': { display: 'none' } }}>
+						{accessory}
+					</Flex>
 				) : null}
 			</Box>
 		</Flex>
@@ -170,13 +182,18 @@ export const LopuUserRow = ({ text, compact }: { text: string; compact: boolean 
 	</Flex>
 );
 
-const Thinking = ({ compact }: { compact: boolean }) => (
-	<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
-		Thinking
-		<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
-			…
-		</Box>
-	</Text>
+// "Thinking…" with the reply's ⓘ beside it: what has been sent and what has
+// come back so far, while there is nothing to read yet.
+const Thinking = ({ compact, requestId }: { compact: boolean; requestId: string }) => (
+	<Flex align="center" gap={1.5} minW={0}>
+		<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
+			Thinking
+			<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
+				…
+			</Box>
+		</Text>
+		<LopuNetworkInspectorButton requestId={requestId} compact={compact} />
+	</Flex>
 );
 
 const ErrorLine = ({ message }: { message: string }) => (
@@ -269,7 +286,8 @@ const componentsFromTurn = (turn: LopuTurnState): ComponentsByRef => {
 	return out;
 };
 
-const TurnBubble = ({
+// exported for the synthetic network-inspector browser check (scripts/lopu-network-inspector-browser.mjs)
+export const TurnBubble = ({
 	turn,
 	first,
 	last,
@@ -306,17 +324,27 @@ const TurnBubble = ({
 	const componentsByRef = React.useMemo(() => componentsFromTurn(turn), [turn]);
 	const segments = turn.segments;
 	const lastSegment = segments[segments.length - 1];
+	const thinking = segments.length === 0 && streaming;
 	const waitingAfterTool = streaming && !!lastSegment && lastSegment.kind === 'tool' && turn.tools.every((tool) => tool.status === 'ok' || tool.status === 'error' || tool.status === 'confirm');
+	const inspector = <LopuNetworkInspectorButton requestId={turn.requestId} compact={compact} />;
 	if (turn.gate) {
 		return (
-			<LopuAssistantRow first={first} last={last} compact={compact}>
+			<LopuAssistantRow first={first} last={last} compact={compact} accessory={inspector}>
 				<GateBubble gate={turn.gate} account={account} admin={admin} compact={compact} onRetry={turn.gate.code === 'LOPU_NO_CREDITS' && !confirmBusy ? () => onRetry(turn.userText) : undefined} />
 			</LopuAssistantRow>
 		);
 	}
 	return (
-		<LopuAssistantRow first={first} last={last} meta={describeLopuTurnMeta(turn.meta, { billing: turn.billing, costMicros: turn.costMicros })} compact={compact} live busy={streaming}>
-			{segments.length === 0 && streaming ? <Thinking compact={compact} /> : null}
+		<LopuAssistantRow
+			first={first}
+			last={last}
+			meta={describeLopuTurnMeta(turn.meta, { billing: turn.billing, costMicros: turn.costMicros })}
+			compact={compact}
+			live
+			busy={streaming}
+			accessory={thinking ? null : inspector}
+		>
+			{thinking ? <Thinking compact={compact} requestId={turn.requestId} /> : null}
 			{segments.map((segment, index) => {
 				if (segment.kind === 'text') {
 					return <LopuMarkdown key={index} text={segment.text} caret={streaming && index === segments.length - 1} compact={compact} />;
@@ -397,7 +425,7 @@ const MessageBubble = React.memo(function MessageBubble({
 				)
 			: null;
 	return (
-		<LopuAssistantRow first={first} last={last} meta={metaLine} compact={compact}>
+		<LopuAssistantRow first={first} last={last} meta={metaLine} compact={compact} accessory={meta?.requestId ? <LopuNetworkInspectorButton requestId={meta.requestId} compact={compact} /> : null}>
 			{meta?.toolCalls.length ? (
 				<Box display="flex" flexDirection="column" rowGap={1.5} minW={0}>
 					{meta.toolCalls.map((call, index) => (

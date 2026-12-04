@@ -354,6 +354,15 @@ browser acceptance also checks reload and repeated search through the renderer.
   positioner, using `DRAWER_POPUP_Z`; child content alone cannot escape a lower
   stacking context.
 
+- Lopu network inspector: `Lopu/lopuHttpTraceCore.ts` (pure capture, masking,
+  Short/Full text), `lopuHttpTrace.ts` (per-turn page store, direct-stream tee)
+  and `LopuNetworkInspector.tsx` (the ⓘ and its popover). `aiTaskTransport.ts`
+  emits `http` frames only for an `AiTaskRequest` with `trace`; `lopuChatStore`
+  begins/ends/drops traces with the turn. The open panel lives in a module store
+  so it survives the ⓘ moving from "Thinking…" to the meta line; closed panels
+  ignore pointers (Chakra's mid-animation close leaves `visibility: visible`).
+  Coverage: `lopuHttpTrace.test.ts` and
+  `npm --prefix remix run test:lopu-network-inspector:browser`.
 - `scripts/lopu-dictation.browser.html` exercises the real Lopu voice surface
   with synthetic speech/HTTP: live composer revisions, stop/resume, edits,
   mode switches, stale callbacks, recognition failure and rejected-send recovery.
