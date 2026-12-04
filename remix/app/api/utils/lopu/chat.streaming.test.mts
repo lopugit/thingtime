@@ -12,7 +12,7 @@ import { after, beforeEach, mock, test } from 'node:test';
 // Tools are executed by a fake runner injected through deps — the loop, the
 // streaming parsers, the request shapes and the fall-through are real.
 
-type AnthropicBlock = { type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; inputChunks: string[] };
+type AnthropicBlock = { type: 'text'; text: string } | { type: 'thinking'; thinking: string } | { type: 'tool_use'; id: string; name: string; inputChunks: string[] };
 type AnthropicPlan = { blocks?: AnthropicBlock[]; stopReason?: 'end_turn' | 'tool_use' | 'max_tokens' | 'pause_turn'; status?: number; errorMessage?: string; streamError?: boolean };
 type OpenAiToolCall = { id: string; name: string; argumentChunks: string[] };
 // `plain` answers a NON-streaming request with a whole chat.completion (an
@@ -64,6 +64,11 @@ const sendAnthropic = (response: ServerResponse, plan: AnthropicPlan) => {
         { type: 'content_block_delta', index, delta: { type: 'text_delta', text: block.text } },
         { type: 'content_block_stop', index }
       );
+    } else if (block.type === 'thinking') {
+      // display "omitted" streams the block with no thinking text at all
+      events.push({ type: 'content_block_start', index, content_block: { type: 'thinking', thinking: '', signature: '' } });
+      if (block.thinking) events.push({ type: 'content_block_delta', index, delta: { type: 'thinking_delta', thinking: block.thinking } });
+      events.push({ type: 'content_block_delta', index, delta: { type: 'signature_delta', signature: 'sig' } }, { type: 'content_block_stop', index });
     } else {
       events.push({ type: 'content_block_start', index, content_block: { type: 'tool_use', id: block.id, name: block.name, input: {} } });
       for (const chunk of block.inputChunks) events.push({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: chunk } });
@@ -336,7 +341,10 @@ test('Claude: streams tool input, executes as the viewer, feeds tool_result back
   assert.equal(anthropicRequests.length, 2);
   const first = anthropicRequests[0].body;
   assert.equal(first.model, 'claude-opus-5');
-  assert.equal(first.max_tokens, 16000);
+  // Claude's own budget: thinking cannot starve the reply at high effort
+  assert.equal(first.max_tokens, 64000);
+  // Opus 5 thinks by default; the readable summary streams as progress
+  assert.deepEqual(first.thinking, { type: 'adaptive', display: 'summarized' });
   assert.deepEqual(first.output_config, { effort: 'high' });
   assert.deepEqual(first.tool_choice, { type: 'auto' });
   assert.equal(Array.isArray(first.system), true);
@@ -369,6 +377,34 @@ test('Claude preserves the selected effort and speed without a bare retry', asyn
   assert.equal(outcome.speed, 'fast'); assert.equal(anthropicRequests.length, 1);
   assert.equal(anthropicRequests[0].body.speed, 'fast');
   assert.deepEqual(anthropicRequests[0].body.output_config, { effort: 'max' });
+});
+
+test('Claude thinking summaries stream as progress before the reply', async () => {
+  anthropicPlans.push({ blocks: [{ type: 'thinking', thinking: 'Weighing the layout.' }, { type: 'text', text: 'Here it is.' }], stopReason: 'end_turn' });
+  const { events, outcome } = await collect(turn('hi', 'claude-opus-5-5:xhigh'));
+  assert.deepEqual(types(events).slice(0, 3), ['meta', 'thinking', 'delta']);
+  assert.equal(events[1].text, 'Weighing the layout.');
+  assert.equal(outcome.text, 'Here it is.');
+  assert.deepEqual(anthropicRequests[0].body.thinking, { type: 'adaptive', display: 'summarized' });
+  assert.deepEqual(anthropicRequests[0].body.output_config, { effort: 'xhigh' });
+});
+
+test('Claude models where thinking is opt-in keep running without it', async () => {
+  anthropicPlans.push({ blocks: [{ type: 'text', text: 'ok' }], stopReason: 'end_turn' }, { blocks: [{ type: 'text', text: 'ok' }], stopReason: 'end_turn' });
+  await collect(turn('hi', 'claude-opus-4-8:high'));
+  await collect(turn('hi', 'claude-sonnet-4-6:high'));
+  assert.equal(anthropicRequests[0].body.thinking, undefined);
+  assert.equal(anthropicRequests[1].body.thinking, undefined);
+  assert.equal(anthropicRequests[0].body.max_tokens, 64000);
+});
+
+test('a Claude reply whose whole budget went to thinking says so instead of "could not process"', async () => {
+  anthropicPlans.push({ blocks: [{ type: 'thinking', thinking: '' }], stopReason: 'max_tokens' });
+  const { events, outcome } = await collect(turn('hi', 'claude-opus-5:max'));
+  assert.equal(outcome.provider, 'fallback');
+  assert.match(text(events), /used its whole output budget thinking/);
+  assert.doesNotMatch(text(events), /could not process the request/);
+  assert.equal(openAiRequests.length, 0);
 });
 
 test('an explicit Claude selection never silently falls back to OpenAI', async () => {
@@ -819,7 +855,8 @@ test('a vault turn on an Anthropic connection sends the vault key to the Message
   assert.equal(anthropicRequests[0].surface, 'stable');
   assert.equal(anthropicRequests[0].body.model, 'claude-own');
   assert.equal(anthropicRequests[0].body.output_config, undefined);
-  assert.equal(anthropicRequests[0].body.max_tokens, 16000);
+  assert.equal(anthropicRequests[0].body.max_tokens, 64000);
+  assert.equal(anthropicRequests[0].body.thinking, undefined);
   assert.ok(anthropicRequests[0].body.tools.some((tool: any) => tool.name === 'create_page'), 'native tools ride along');
   assert.equal(anthropicRequests[0].body.system[0].cache_control.type, 'ephemeral');
   assert.equal(openAiRequests.length, 0);
@@ -1632,7 +1669,7 @@ test('Console Haiku omits unsupported inherited effort without changing key, mod
  assert.equal(anthropicRequests.length, 1);
  const request = anthropicRequests[0];
  assert.equal(request.headers['x-api-key'], 'vault-token-xyz'); assert.equal(request.headers.authorization, undefined);
- assert.equal(request.body.model, 'claude-haiku-4-5'); assert.equal(request.body.max_tokens, 16000);
+ assert.equal(request.body.model, 'claude-haiku-4-5'); assert.equal(request.body.max_tokens, 64000);
  assert.equal(request.body.output_config, undefined); assert.equal(request.body.thinking, undefined);
  assert.equal(request.body.budget_tokens, undefined);
  assert.equal(openAiRequests.length, 0); assert.equal(waterfallReads, 0);

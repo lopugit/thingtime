@@ -6,7 +6,12 @@ import type { LopuToolLink } from '~/utils/lopuLinks';
 // type modules), so the client reducer imports this file directly and the
 // server generator and the browser agree on one union.
 //
-// Ordering guarantees: `meta` is always first; for one tool call the events
+// Ordering guarantees: `accepted` is always first (1.27.0) — the route sends
+// it the moment the user turn is persisted, before any provider work, so a
+// client learns the conversation id even when the model thinks for minutes or
+// the turn is stopped before replying. `meta` follows once a provider starts
+// answering (a client that predates `accepted` treats `meta` as acceptance,
+// so every acceptance consumer must accept either); for one tool call the events
 // arrive as tool_use_start → tool_input_delta* → tool_use → (patch | thing |
 // navigate | confirm)* → tool_result; `done` is always last (it is emitted by
 // the route after the assistant turn is persisted, never by the provider
@@ -93,6 +98,9 @@ export type LopuConfirmSubject = { id?: string; kind?: string; name?: string };
 export type LopuConfirmRequest = { key: string; token: string; expiresAt: string; summary: string; subject?: LopuConfirmSubject };
 
 export type LopuChatEvent =
+  // The user turn is persisted: the conversation (created by this request
+  // when the body had no chatId) and the saved user message's id.
+  | { type: 'accepted'; continuation?: boolean; chatId: string; userMessageId: string; requestId: string }
   | {
       type: 'meta'; continuation?: boolean;
       chatId: string;
@@ -137,8 +145,8 @@ export type LopuChatEvent =
       stopReason: LopuChatStopReason;
     };
 
-// Everything the provider/tool loop streams; `done` is the route's.
-export type LopuChatStreamEvent = Exclude<LopuChatEvent, { type: 'done' }>;
+// Everything the provider/tool loop streams; `accepted` and `done` are the route's.
+export type LopuChatStreamEvent = Exclude<LopuChatEvent, { type: 'done' } | { type: 'accepted' }>;
 
 // The generator's return value: what the route persists as the assistant turn.
 export type LopuChatTurnOutcome = {
