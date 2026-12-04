@@ -478,7 +478,7 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
 							} catch {
 								continue;
 							}
-							// `accepted` (1.26.0) binds the chat before the model's first token;
+							// `accepted` (1.27.0) binds the chat before the model's first token;
 							// `meta` still does for a handler that predates it.
 							if ((event.type === 'accepted' || event.type === 'meta') && typeof event.chatId === 'string') chatId = event.chatId;
 							if (event.type === 'thinking') stage = 'Thinking';

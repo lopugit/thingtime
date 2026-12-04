@@ -93,7 +93,7 @@ run, and retries short-`Retry-After` 429s boundedly. Rate bucket `ai.models.chec
 Run `test:ai-models`, `test:lopu-ui` and `test:api-capabilities`, then the Lopu
 picker checklist in `TESTING.md`.
 
-`api.lopu-chats-reply` 1.26.0 streams `{ type: 'accepted', chatId,
+`api.lopu-chats-reply` 1.27.0 streams `{ type: 'accepted', chatId,
 userMessageId, requestId }` first, as soon as `routes/api/v1/lopu/chats/reply/_reply.tsx`
 has persisted the user turn; `meta` (provider/model/billing) follows when a
 provider starts answering. Clients treat whichever arrives first as acceptance
@@ -130,6 +130,19 @@ servers enforce through `accountTierAllowances` + `checkTierAllowances`
 which also drops the ten-page ceiling) and reminders (`api.lopu-reminders`
 1.2.0, body bound 256 KiB). Run `test:subscriptions`, `test:lopu`,
 `test:api-capabilities` and `/scripts/tier-allowances.browser.html`.
+
+**Live Claude subscription streaming (2026-12-04).** `api.lopu-chats-reply`
+1.26.0: the Claude Code adapter (`createClaudeOAuthClient` in
+`api/utils/ai/claudeOAuth.ts`) forwards Claude Code's stream-json reasoning as
+`thinking` events and opens SSE blocks in arrival order — a tool starts once
+`createTtToolTextParser` (`api/utils/lopu/toolTextParser.ts`) has a closed name,
+streams exact input-JSON prefixes and closes when its fence closes; a mismatch
+between streamed and parsed arguments fails the reply. `claudeOAuthPrompt`
+drops reasoning from later hops. The waiting bubble (`Thinking` in
+`components/Lopu/LopuChatView.tsx`, helpers `lopuThinkingPreview` /
+`formatLopuElapsed`) shows elapsed time and the newest reasoning. Run
+`test:ai-models`, `test:lopu-chat-streaming`, `test:lopu-ui`,
+`test:api-capabilities` and `/scripts/lopu-thinking.browser.html`.
 
 `api.lopu-chats-reply` 1.24.0 removes the ten-item ceiling on `attachmentIds`
 and `thingIds` (`lopuReferenceIds` in `api/utils/lopu/chatAttachments.ts`);

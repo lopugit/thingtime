@@ -507,6 +507,27 @@ test('the tt-tool text parser holds partial markers and refuses cut-off argument
   assert.deepEqual(parser.calls(), []);
 });
 
+test('the tt-tool text parser announces only complete names and streams the exact input JSON', () => {
+  const input = { name: 'Couch', blocks: [{ id: 'a', type: 'text', text: 'braces } ] and "quotes"' }] };
+  const fence = '```tt-tool\n' + JSON.stringify({ name: 'create_page', input }) + '\n```';
+  let count = 0;
+  const parser = createTtToolTextParser({ nextId: () => `call_${++count}`, mode: 'execute' });
+  const events = [...fence].flatMap((character) => parser.push(character));
+  const starts = events.filter((event) => event.type === 'tool_use_start');
+  assert.deepEqual(starts.map((event: any) => event.name), ['create_page']);
+  const partial = events.filter((event) => event.type === 'tool_input_delta').map((event: any) => event.partial).join('');
+  // never the envelope's closing brace, and the same arguments that execute
+  assert.equal(partial, JSON.stringify(input));
+  assert.deepEqual((events.find((event) => event.type === 'tool_use') as any).input, input);
+
+  // another envelope shape never streams partial arguments, but still runs whole
+  const other = createTtToolTextParser({ nextId: () => 'call_other', mode: 'execute' });
+  const shuffled = [...'```tt-tool\n{"input":{"path":"/lopu"},"name":"navigate"}\n```'].flatMap((character) => other.push(character));
+  assert.equal(shuffled.some((event) => event.type === 'tool_input_delta'), false);
+  assert.deepEqual(shuffled.filter((event) => event.type !== 'text').map((event) => event.type), ['tool_use_start', 'tool_use']);
+  assert.deepEqual((shuffled.find((event) => event.type === 'tool_use') as any).input, { path: '/lopu' });
+});
+
 test('unwrapEnvelopeContent peels the envelopes some OpenAI-compatible bridges leave around the reply', () => {
   const fence = '```tt-tool\n{"name":"navigate","input":{"path":"/lopu"}}\n```';
   assert.equal(unwrapEnvelopeContent(JSON.stringify({ choices: [{ message: { role: 'assistant', content: `Hello ${fence}` } }] })), `Hello ${fence}`);

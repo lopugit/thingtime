@@ -30,8 +30,10 @@ import {
 	decorateLopuTimeline,
 	describeLopuStatusLine,
 	describeLopuTurnMeta,
-	describeLopuWaitingProgress,
+	formatLopuElapsed,
+	isLopuTurnAccepted,
 	lopuMessageMeta,
+	lopuThinkingPreview,
 	type LopuTimelineRow,
 	type LopuTurnGate,
 	type LopuTurnState
@@ -183,40 +185,58 @@ export const LopuUserRow = ({ text, compact }: { text: string; compact: boolean 
 	</Flex>
 );
 
-// "Sending…" until the server has saved the message, then "Thinking…", with
-// the time waited (after a few seconds) and the latest line of the model's
-// thinking summary — a long, quiet think never looks like a stuck reply. The
-// reply's ⓘ sits beside it: what has been sent and what has come back so far.
-// The ticking clock and summary are hidden from screen readers so the live
-// row is not re-announced every second.
-const Thinking = ({ compact, turn }: { compact: boolean; turn: LopuTurnState }) => {
+// Ticks once a second while mounted, so a long think shows it is alive.
+const useLopuElapsed = (startedAt: number): number => {
 	const [now, setNow] = React.useState(() => Date.now());
 	React.useEffect(() => {
 		const timer = setInterval(() => setNow(Date.now()), 1000);
 		return () => clearInterval(timer);
 	}, []);
-	const progress = describeLopuWaitingProgress(turn, now);
-	const size = compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody;
+	return now - startedAt;
+};
+
+// "Thinking…" before Lopu has written anything: how long it has been working,
+// the reply's ⓘ (what has been sent and what has come back so far) and the
+// newest tail of its streamed reasoning, so a long think never looks frozen.
+// Until the server has saved the message (reply 1.27.0 `accepted`) it reads
+// "Sending…": a slow admission is not the model thinking.
+const Thinking = ({ compact, requestId, thinking, startedAt, accepted }: { compact: boolean; requestId: string; thinking: string; startedAt: number; accepted: boolean }) => {
+	const elapsed = formatLopuElapsed(useLopuElapsed(startedAt));
+	const preview = lopuThinkingPreview(thinking);
 	return (
-		<Box minW={0}>
+		<Box className="lopuThinking" minW={0}>
 			<Flex align="center" gap={1.5} minW={0}>
-				<Text fontSize={size} color={LOPU_UI.muted}>
-					{progress.label}
+				<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
+					{accepted ? 'Thinking' : 'Sending'}
 					<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
 						…
 					</Box>
-					{progress.elapsed ? (
-						<Box as="span" aria-hidden="true" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-							{` · ${progress.elapsed}`}
+					{elapsed ? (
+						<Box as="span" ml={2} fontSize={LOPU_UI.fontSmall} color={LOPU_UI.faint} sx={{ fontVariantNumeric: 'tabular-nums' }} aria-hidden="true">
+							{elapsed}
 						</Box>
 					) : null}
 				</Text>
-				<LopuNetworkInspectorButton requestId={turn.requestId} compact={compact} />
+				<LopuNetworkInspectorButton requestId={requestId} compact={compact} />
 			</Flex>
-			{progress.detail ? (
-				<Text aria-hidden="true" fontSize={LOPU_UI.fontSmall} color={LOPU_UI.muted} fontStyle="italic" noOfLines={2} overflowWrap="anywhere" mt={0.5}>
-					{progress.detail}
-				</Text>
+			{preview ? (
+				// Bottom-anchored window: the newest words stay visible and older
+				// ones scroll out of the top (a line clamp would hide the newest).
+				<Box
+					className="lopuThinkingPreview"
+					mt={1}
+					maxH={`calc(${compact ? 2 : 3} * 1.45em)`}
+					overflow="hidden"
+					display="flex"
+					flexDirection="column"
+					justifyContent="flex-end"
+					fontSize={LOPU_UI.fontSmall}
+					lineHeight="1.45"
+				>
+					<Text as="span" display="block" color={LOPU_UI.faint} fontStyle="italic" overflowWrap="anywhere">
+						{preview}
+					</Text>
+				</Box>
 			) : null}
 		</Box>
 	);
@@ -370,7 +390,7 @@ export const TurnBubble = ({
 			busy={streaming}
 			accessory={thinking ? null : inspector}
 		>
-			{thinking ? <Thinking compact={compact} turn={turn} /> : null}
+			{thinking ? <Thinking compact={compact} requestId={turn.requestId} thinking={turn.thinking} startedAt={turn.startedAt} accepted={isLopuTurnAccepted(turn)} /> : null}
 			{segments.map((segment, index) => {
 				if (segment.kind === 'text') {
 					return <LopuMarkdown key={index} text={segment.text} caret={streaming && index === segments.length - 1} compact={compact} />;

@@ -6,7 +6,7 @@ import type { LopuToolLink } from '~/utils/lopuLinks';
 // type modules), so the client reducer imports this file directly and the
 // server generator and the browser agree on one union.
 //
-// Ordering guarantees: `accepted` is always first (1.26.0) — the route sends
+// Ordering guarantees: `accepted` is always first (1.27.0) — the route sends
 // it the moment the user turn is persisted, before any provider work, so a
 // client learns the conversation id even when the model thinks for minutes or
 // the turn is stopped before replying. `meta` follows once a provider starts

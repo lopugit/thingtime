@@ -40,10 +40,10 @@ import {
 	describeTurnCredits,
 	lopuGateFromResponse,
 	markLopuTurnGated,
-	isLopuTurnAccepted,
-	describeLopuWaitingProgress,
 	formatLopuElapsed,
-	latestLopuThinkingLine
+	lopuThinkingPreview,
+	LOPU_THINKING_PREVIEW_CHARS,
+	isLopuTurnAccepted
 } from './lopuTurnCore.ts';
 
 const fold = (events: LopuChatEvent[], start?: LopuTurnState): LopuTurnState =>
@@ -88,7 +88,7 @@ test('meta adopts the chat id and the persisted user message id', () => {
 	assert.equal(turn.sequence, 1);
 });
 
-test('accepted (reply 1.26.0) binds the chat and saved message before meta; meta alone still accepts on an older server', () => {
+test('accepted (reply 1.27.0) binds the chat and saved message before meta; meta alone still accepts on an older server', () => {
 	const early = fold([{ type: 'accepted', chatId: 'chat-9', userMessageId: 'msg-9', requestId: 'req-1' }]);
 	assert.equal(early.chatId, 'chat-9');
 	assert.equal(early.userMessageId, 'msg-9');
@@ -107,20 +107,6 @@ test('accepted (reply 1.26.0) binds the chat and saved message before meta; meta
 	// a continuation keeps its flag whichever frame says so
 	const continued = fold([{ type: 'accepted', chatId: 'chat-9', userMessageId: 'm', requestId: 'req-1', continuation: true }, { ...META, continuation: undefined } as LopuChatEvent]);
 	assert.equal(continued.continuation, true);
-});
-
-test('the waiting bubble says Sending until saved, then Thinking, with time waited and the latest summary line', () => {
-	const start = initialLopuTurn({ requestId: 'r', chatId: null, userText: 'x', startedAt: 10_000 });
-	assert.deepEqual(describeLopuWaitingProgress(start, 12_000), { label: 'Sending', elapsed: null, detail: null });
-	const saved = fold([{ type: 'accepted', chatId: 'c', userMessageId: 'm', requestId: 'r' }], start);
-	assert.equal(describeLopuWaitingProgress(saved, 16_500).label, 'Thinking');
-	assert.equal(describeLopuWaitingProgress(saved, 16_500).elapsed, '6s');
-	const thinking = fold([{ type: 'thinking', text: '**Planning the page**\n\nI am weighing ' }, { type: 'thinking', text: 'the *layout* first.' }], saved);
-	assert.equal(describeLopuWaitingProgress(thinking, 85_000).detail, 'I am weighing the layout first.');
-	assert.equal(describeLopuWaitingProgress(thinking, 85_000).elapsed, '1m 15s');
-	assert.equal(formatLopuElapsed(3_599_000), '59m 59s');
-	assert.equal(latestLopuThinkingLine(''), null);
-	assert.equal(latestLopuThinkingLine('x'.repeat(200))?.length, 140);
 });
 
 test('live and settled user rows retain a snapshot of uploaded attachment metadata', () => {
@@ -755,4 +741,35 @@ test('a tier allowance refusal is an ordinary refusal, not an access gate', () =
 	assert.equal(lopuGateFromResponse(403, 'TIER_ALLOWANCE', 'Your plan allows 2 files here'), null);
 	assert.equal(lopuGateFromResponse(403, 'LOPU_UNVERIFIED')?.code, 'LOPU_UNVERIFIED');
 	assert.equal(lopuGateFromResponse(403, undefined)?.code, 'LOPU_FORBIDDEN');
+});
+
+test('streamed reasoning accumulates on the turn and previews its newest tail on one line', () => {
+	const state = fold([
+		{ type: 'thinking', text: 'Planning the couch\n\nscene ' },
+		{ type: 'thinking', text: 'and the slider.' }
+	]);
+	// reasoning is progress only: no reply segment, text or tool appears
+	assert.equal(state.thinking, 'Planning the couch\n\nscene and the slider.');
+	assert.equal(state.segments.length, 0);
+	assert.equal(state.text, '');
+	assert.equal(lopuThinkingPreview(state.thinking), 'Planning the couch scene and the slider.');
+	assert.equal(lopuThinkingPreview(''), '');
+	const long = `${'early words '.repeat(60)}newest idea`;
+	const preview = lopuThinkingPreview(long);
+	assert.ok(preview.startsWith('…'));
+	assert.ok(preview.endsWith('newest idea'));
+	assert.ok(preview.length <= LOPU_THINKING_PREVIEW_CHARS + 1);
+	// a clipped tail never starts with half of a surrogate pair
+	const emoji = lopuThinkingPreview('🦄'.repeat(200), 9);
+	assert.doesNotMatch(emoji, /^…[\uDC00-\uDFFF]/);
+});
+
+test('waiting replies show compact elapsed time', () => {
+	assert.equal(formatLopuElapsed(0), '');
+	assert.equal(formatLopuElapsed(-5), '');
+	assert.equal(formatLopuElapsed(Number.NaN), '');
+	assert.equal(formatLopuElapsed(999), '');
+	assert.equal(formatLopuElapsed(12_400), '12s');
+	assert.equal(formatLopuElapsed(65_000), '1m 05s');
+	assert.equal(formatLopuElapsed(3_725_000), '1h 02m');
 });

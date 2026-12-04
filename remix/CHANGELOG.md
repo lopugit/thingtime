@@ -183,16 +183,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-12-04: **Lopu replies no longer get lost or look stuck.** The reply
   stream opens with an `accepted` event the moment your message is saved
-  (`api.lopu-chats-reply` 1.26.0), so a new chat is bound, your message kept
+  (`api.lopu-chats-reply` 1.27.0), so a new chat is bound, your message kept
   and the composer released even while a high-effort model thinks for minutes
   or the reply is stopped before it starts. Previously that only happened on
   the model's first token, leaving new chats unbound, an empty Lopu bubble
   with a dead Retry / Continue in the new-chat view, and background task polls
   saying "Nothing yet". Recovered tasks that never named a chat are skipped.
-  Claude replies get a 64k output budget (thinking had been exhausting 16k
-  before any text, ending as "could not complete this reply") and models that
-  think by default stream a thinking summary; the waiting bubble shows
-  Sending… / Thinking…, time waited and the latest summary line. Background
+  Claude replies get a larger output budget (64k on Console keys, 32k through
+  Claude Code; thinking had been exhausting 16k before any text, ending as
+  "could not complete this reply") and Console models that think by default
+  stream a thinking summary; the waiting bubble reads Sending… until the
+  message is saved. Background
   tasks also flush already-received output on their heartbeat. **Claude (AI)**
 - 2026-12-02: **Who viewed your post, and private views.** Clicking the 👁
   count on your own post opens "Who viewed this 👀": each signed-in viewer

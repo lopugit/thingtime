@@ -99,7 +99,7 @@ export const lopuGateFromResponse = (status: number | null | undefined, code: un
 };
 
 export type LopuChatEvent =
-	// reply 1.26.0: the user turn is saved (sent before any model output)
+	// reply 1.27.0: the user turn is saved (sent before any model output)
 	| { type: 'accepted'; chatId: string; userMessageId: string; requestId: string; continuation?: boolean }
 	| ({ type: 'meta' } & LopuTurnMeta)
 	| { type: 'delta'; text: string }
@@ -556,38 +556,6 @@ export const isLopuTurnActive = (state: LopuTurnState | null | undefined): boole
 
 /** The server saved this turn's user message (and the chat it belongs to). */
 export const isLopuTurnAccepted = (state: LopuTurnState | null | undefined): boolean => !!state && !!state.chatId && (state.accepted === true || !!state.meta);
-
-// What the bubble says while nothing of the reply is readable yet: whether
-// the server has saved the message, how long it has been working (once that
-// is worth showing), and the latest line of the model's thinking summary.
-export type LopuWaitingProgress = { label: 'Sending' | 'Thinking'; elapsed: string | null; detail: string | null };
-
-const LOPU_ELAPSED_AFTER_MS = 5000;
-
-export const formatLopuElapsed = (ms: number): string => {
-	const seconds = Math.max(0, Math.floor(ms / 1000));
-	if (seconds < 60) return `${seconds}s`;
-	const minutes = Math.floor(seconds / 60);
-	return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
-};
-
-/** The latest non-empty line of a thinking summary, plain text, at most 140 characters. */
-export const latestLopuThinkingLine = (thinking: string): string | null => {
-	const lines = thinking.split('\n').map(line => line.replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-	const line = lines[lines.length - 1];
-	if (!line) return null;
-	return line.length > 140 ? `${line.slice(0, 139).trimEnd()}…` : line;
-};
-
-export const describeLopuWaitingProgress = (turn: LopuTurnState, now: number): LopuWaitingProgress => {
-	const waited = now - turn.startedAt;
-	return {
-		label: isLopuTurnAccepted(turn) ? 'Thinking' : 'Sending',
-		elapsed: waited >= LOPU_ELAPSED_AFTER_MS ? formatLopuElapsed(waited) : null,
-		detail: latestLopuThinkingLine(turn.thinking)
-	};
-};
-
 
 // ——— confirmations ————————————————————————————————————————————————————————
 
@@ -1214,6 +1182,32 @@ export const describeLopuStatusLine = (input: LopuStatusInput): string => {
 	if (effort) bits.push(effort);
 	if (input.speed === 'fast') bits.push('Fast');
 	return bits.join(' · ');
+};
+
+// How much of the streamed reasoning the waiting bubble shows: its newest
+// tail, on one flowing line. A display window only — the full reasoning stays
+// on the turn state.
+export const LOPU_THINKING_PREVIEW_CHARS = 280;
+
+/** The newest reasoning, whitespace-collapsed, as one line ("" when none). */
+export const lopuThinkingPreview = (thinking: string, max = LOPU_THINKING_PREVIEW_CHARS): string => {
+	const flat = (thinking || '').replace(/\s+/g, ' ').trim();
+	if (flat.length <= max) return flat;
+	const tail = flat.slice(flat.length - max);
+	// start on a word boundary when one is close, never mid-surrogate
+	const space = tail.indexOf(' ');
+	const clipped = space > 0 && space < 24 ? tail.slice(space + 1) : tail.replace(/^[\uDC00-\uDFFF]/, '');
+	return `…${clipped}`;
+};
+
+/** Elapsed time for a waiting reply: "", "12s", "1m 05s", "1h 02m". */
+export const formatLopuElapsed = (ms: number): string => {
+	const seconds = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+	if (seconds < 1) return '';
+	if (seconds < 60) return `${seconds}s`;
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 };
 
 /**

@@ -351,22 +351,23 @@ Unlimited): `lopuFilesPerMessage`, `lopuThingsPerMessage`,
 ### Lopu reply reliability — early acceptance and long thinking (2026-12-04)
 
 The reply stream now opens with `accepted` (chatId, userMessageId, requestId)
-as soon as the user turn is saved (`api.lopu-chats-reply` 1.26.0), before
+as soon as the user turn is saved (`api.lopu-chats-reply` 1.27.0), before
 attachments load or a model thinks. The client binds a new chat, keeps the
 saved message and releases the composer on whichever of `accepted`/`meta`
 arrives first (`isLopuTurnAccepted`). Claude gets a 64k output budget (Opus
-4/4.1: 32k) and models that think by default (Fable, Mythos, Opus/Sonnet/Haiku
-5+) stream a thinking summary. The waiting bubble says **Sending…** until the
-turn is saved, then **Thinking…**, the time waited after 5s, and the latest
-summary line. Background tasks flush already-received output on their
-heartbeat, so a polling reader sees it during a quiet think.
+4/4.1 and the Claude Code subscription path: 32k) and models that think by default (Fable, Mythos, Opus/Sonnet/Haiku
+5+) stream a thinking summary (the Claude Code subscription path streams its
+own reasoning, 1.26.0 below). The waiting bubble says **Sending…** until the
+turn is saved, then **Thinking…** with its elapsed time and reasoning preview.
+Background tasks flush already-received output on their heartbeat, so a
+polling reader sees it during a quiet think.
 
 - [ ] Run `test:lopu`, `test:lopu-ui`, `test:lopu-chat-streaming` and
       `test:api-capabilities` on Node 24 (the repo's engine; Node 22's module
       mocks break `chat.streaming.test.mts` before any assertion runs).
 - [ ] New chat on /lopu with Claude Opus at Extra high/Max: the URL switches to
-      the new chat within a second of Send, the bubble reads "Thinking… · 6s"
-      and then summary lines, and the ⓘ shows `accepted` as the first stream
+      the new chat within a second of Send, the bubble reads "Sending…" only
+      until then and "Thinking…" with elapsed time and reasoning after, and the ⓘ shows `accepted` as the first stream
       row. Reload mid-think: the conversation and your message are still there
       and the reply continues; nothing is left in the empty new-chat view.
 - [ ] Stop a reply while it is still thinking: your message stays in its chat,
@@ -383,6 +384,33 @@ heartbeat, so a polling reader sees it during a quiet think.
 - [ ] Opus 4.x / Sonnet 4.6 / Haiku 4.5 requests carry no `thinking` field;
       Opus 5 / 5.5 / Fable carry `thinking: { type: 'adaptive', display:
       'summarized' }`.
+
+### Live streaming for Claude subscription replies (2026-12-04)
+
+`api.lopu-chats-reply` 1.26.0. Claude models on the subscription credential run
+through Claude Code; before this, a reply sent nothing (not even `meta`) until
+Claude Code wrote plain text, so a long Extra high think or a large tool call sat
+on a frozen "Thinking…" for minutes. Bug class: a provider adapter that buffers
+progress until a run ends.
+
+- [ ] Run `test:ai-models` (includes `claudeOAuth.test.ts`),
+      `test:lopu-chat-streaming` (includes `chat.oauthStreaming.test.mts`),
+      `test:lopu-ui` and `test:api-capabilities`.
+- [ ] Open `/scripts/lopu-thinking.browser.html?auto=1` in the Vite dev server
+      at 390px and desktop widths (`&compact=0` for the full page, `&hold=1` to
+      stop in the waiting state). The bubble shows "Thinking…" with a ticking
+      elapsed time and the newest streamed reasoning anchored to the bottom (the
+      newest words stay visible), then the tool card replaces it as soon as a
+      tool starts. No horizontal overflow.
+- [ ] On a live origin with the subscription credential, ask Lopu on Claude
+      Opus (Extra high) to build a page. Reasoning appears within seconds; the
+      tool card opens while Claude is still writing the tool call and the page
+      preview paints from its input; the final reply text follows. Reload
+      afterwards: the saved reply has no reasoning text.
+- [ ] Stream partials stay exact: a text-protocol tool's `tool_input_delta`
+      partials concatenate to exactly its input JSON (never the `{"name", "input"}`
+      envelope), a half-written tool name never opens a card, and a call cut off
+      by the token limit never runs (its card ends as failed).
 
 ### Lopu network inspector — the ⓘ beside "Thinking…" (2026-12-03)
 

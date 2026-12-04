@@ -1275,7 +1275,7 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 		if (next === before) return;
 		commit(next);
 		switch (event.type) {
-			// One acceptance path: `accepted` (reply 1.26.0) arrives as soon as
+			// One acceptance path: `accepted` (reply 1.27.0) arrives as soon as
 			// the user turn is saved; `meta` stands in for it on an older server.
 			// Whichever lands first binds the chat, keeps the saved message and
 			// releases the composer — never both.
