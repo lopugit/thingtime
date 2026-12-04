@@ -3335,6 +3335,10 @@ email whose link points at the attacker.
       compare pixels before committing. Adding, removing or reordering scene
       recipes in `brandImagery.ts` must leave every other picture's bytes
       untouched (each seed comes from the recipe's own name).
+- [ ] For official icon changes, commit the generated macOS password-provider
+      tree and app-icon catalog PNGs alongside the branding assets. Run
+      `node --test electron/test/password-provider-metadata.test.cjs` to check
+      the PNGs match the official files and all picker sizes are declared.
 - [ ] A plain local dev stack without a signing secret answers
       `503 LOCAL_API_NOT_CONFIGURED` and never paints `/branding`. Check the
       page against an isolated stack (disposable replica set, random
