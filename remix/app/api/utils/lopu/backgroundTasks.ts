@@ -470,6 +470,7 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
 								continue;
 							}
 							if (event.type === 'meta' && typeof event.chatId === 'string') chatId = event.chatId;
+							if (event.type === 'thinking') stage = 'Thinking';
 							if (event.type === 'delta') stage = 'Writing';
 							if (event.type === 'tool_use' || event.type === 'tool_use_start') stage = 'Using tools';
 							if (event.type === 'tool_result') stage = 'Thinking';
