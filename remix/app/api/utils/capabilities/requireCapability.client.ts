@@ -56,11 +56,9 @@ export const createThingtimeCapabilityChecker = (options: { source?: 'origin' | 
       manifestOrigin = expectedOrigin;
       manifestFetcher = transport?.fetch;
     }
-    // Native/scoped discovery reaches the selected API without account cookies.
-    // Same-origin web requests retain the browser's platform-protection cookie;
-    // the manifest itself contains no account data. Active API discovery still
-    // uses its fixed endpoint and refuses redirects in either case.
-
+    // Native UI and selected API origins can differ. Public discovery must
+    // reach the selected API, with no account cookies or redirect authority.
+    // The existing scoped transport retains its identity/generation fences.
     const omitCredentials = Boolean(transport) || expectedOrigin !== window.location.origin;
     const scoped = activeApi || omitCredentials;
     const load = () => {
@@ -74,8 +72,7 @@ export const createThingtimeCapabilityChecker = (options: { source?: 'origin' | 
         throw new ThingtimeApiError(failure instanceof Error ? failure.message : 'Thingtime capability discovery failed', { status: null, method: 'GET', action: 'check server capabilities' });
       };
       return (transport?.fetch ?? fetch)(scoped ? new URL(manifestPath, origin).href : manifestPath, {
-        headers: { Accept: 'application/json', ...(!activeApi && previousManifest && previousEtag ? { 'If-None-Match': previousEtag } : {}) },
-
+        headers: { Accept: 'application/json' },
         credentials: omitCredentials ? 'omit' : 'same-origin',
         ...(scoped ? { redirect: 'error' as const } : {}),
         // A retry after deployment must not replay the browser's older manifest.
