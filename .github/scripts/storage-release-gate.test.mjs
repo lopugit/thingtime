@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
-import { checkRuntimeLogs, checkStorageManifest, checkStorageReadiness, logLimit, monitor, productionOrigin as origin, requireStorageManifest, requireStorageReady, runtimeLogArgs, shouldPublishStatus, summarizeRuntimeLogs, waitForStorageReadiness } from './storage-release-gate.mjs';
+import { checkRuntimeLogs, checkStorageManifest, checkStorageReadiness, logLimit, monitor, MONITOR_RETRY_DELAY_MS, notReadyCode, productionOrigin as origin, readinessWithOneRetry, requireStorageManifest, requireStorageReady, runtimeLogArgs, shouldPublishStatus, summarizeRuntimeLogs, waitForStorageReadiness } from './storage-release-gate.mjs';
 
 const manifest = { schemaVersion: 1, origin, features: { 'api.health-nitro': { version: '1.3.0' }, 'api.storage-accounting': { version: '1.0.0' } }, operations: [{ feature: 'api.health-nitro', path: '/api/v1/health/nitro', methods: ['GET'] }] };
 const health = { origin, targetOrigin: origin, service: 'nitro', ok: true, state: 'ready', storageAccounting: { state: 'ready', expectedVersion: 1 } };
@@ -14,6 +14,32 @@ test('only negotiated origin-specific healthy storage passes, including HTTP-200
   for (const patch of [{ ok: false }, { state: 'degraded' }, { storageAccounting: { state: 'migration-required', expectedVersion: 1 } }, { storageAccounting: { state: 'recovering', expectedVersion: 1, pending: true } }, { storageAccounting: null }, { origin: 'https://other.example' }, { targetOrigin: 'https://other.example' }]) assert.throws(() => requireStorageReady(manifest, { ...health, ...patch }, origin));
   for (const version of ['1.1.0', '2.0.0', '1.2.1-preview', null]) assert.throws(() => requireStorageReady({ ...manifest, features: { 'api.health-nitro': { version } } }, health, origin));
   assert.throws(() => requireStorageReady({ ...manifest, origin: 'https://other.example' }, health, origin));
+});
+test('not-ready failures name the reported state from an allowlist only', () => {
+  const unavailable = { ...health, ok: false, state: 'unavailable', error: 'private server text', storageAccounting: { state: 'unavailable', expectedVersion: 2 } };
+  assert.throws(() => requireStorageReady(manifest, unavailable, origin), { message: 'Storage release gate: storage-not-ready-unavailable' });
+  const migration = { ...health, ok: false, state: 'degraded', storageAccounting: { state: 'migration-required', expectedVersion: 2 } };
+  assert.throws(() => requireStorageReady(manifest, migration, origin), { message: 'Storage release gate: storage-not-ready-migration-required' });
+  assert.throws(() => requireStorageReady(manifest, { ...health, ok: false }, origin), { message: 'Storage release gate: storage-not-ready' });
+  assert.equal(notReadyCode({ state: 'something-new', storageAccounting: { state: '<script>' } }), 'storage-not-ready');
+});
+test('the monitor retries one transient readiness failure; real refusals fail at once', async () => {
+  const waits = [];
+  const wait = async (ms) => { waits.push(ms); };
+  for (const code of ['storage-not-ready-unavailable', 'health-request-unavailable']) {
+    let reads = 0;
+    assert.deepEqual(await readinessWithOneRetry(async () => { if (++reads === 1) throw new Error(`Storage release gate: ${code}`); return { state: 'ready' }; }, { wait }), { state: 'ready' });
+    assert.equal(reads, 2);
+    reads = 0;
+    await assert.rejects(readinessWithOneRetry(async () => { reads++; throw new Error(`Storage release gate: ${code}`); }, { wait }), new RegExp(code));
+    assert.equal(reads, 2, 'exactly one retry');
+  }
+  assert.deepEqual(waits, Array(4).fill(MONITOR_RETRY_DELAY_MS));
+  for (const code of ['storage-not-ready-migration-required', 'storage-not-ready', 'storage-recovering', 'health-response-invalid', 'health-origin-mismatch']) {
+    let reads = 0;
+    await assert.rejects(readinessWithOneRetry(async () => { reads++; throw new Error(`Storage release gate: ${code}`); }, { wait }), new RegExp(code));
+    assert.equal(reads, 1, `${code} is not retried`);
+  }
 });
 test('recovering gets one bounded drain observer; stuck recovery and source migration never pass', async () => {
   let elapsed = 0, reads = 0;
@@ -107,7 +133,7 @@ test('monitor binds current production source, deduplicates failure and recovery
   const previous = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
   Object.assign(process.env, environment);
   const statuses = [];
-  let healthy = true, race = false, aliasReads = 0, logReads = 0, providerFailure = null;
+  let healthy = true, race = false, aliasReads = 0, logReads = 0, providerFailure = null, coldReads = 0;
   const fetcher = async (input, init = {}) => {
     const url = new URL(input);
     if (providerFailure === 'github' && url.hostname === 'api.github.com') return new Response('private provider response', { status: 403, headers: { 'x-ratelimit-remaining': '0' } });
@@ -115,16 +141,32 @@ test('monitor binds current production source, deduplicates failure and recovery
     if (url.pathname === '/v4/aliases/thingtime.com') return Response.json({ deploymentId: race && ++aliasReads > 1 ? 'dpl_new' : 'dpl_test' });
     if (url.pathname === '/v13/deployments/dpl_test') return Response.json({ id: 'dpl_test', projectId: 'prj_test', target: 'production', meta: { githubCommitRef: 'main', githubCommitSha: 'a'.repeat(40) } });
     if (url.pathname === '/.well-known/thingtime-capabilities.json') return Response.json(manifest);
-    if (url.pathname === '/api/v1/health/nitro') return Response.json({ ...health, ok: healthy });
+    if (url.pathname === '/api/v1/health/nitro') {
+      if (coldReads > 0) { coldReads--; return Response.json({ ...health, ok: false, state: 'unavailable', storageAccounting: { state: 'unavailable', expectedVersion: 2 } }); }
+      return Response.json({ ...health, ok: healthy });
+    }
     if (url.pathname.endsWith('/status')) return Response.json({ statuses: [...statuses].reverse() });
     if (url.pathname.includes('/statuses/') && init.method === 'POST') { statuses.push(JSON.parse(init.body)); return Response.json({}); }
     throw new Error('Unexpected fixture path');
   };
   const runtimeLogs = async (scope) => { logReads++; assert.equal(scope.deploymentId, 'dpl_test'); };
+  const waits = [];
+  const wait = async (ms) => { waits.push(ms); };
   try {
     await monitor({ fetcher, runtimeLogs });
     await monitor({ fetcher, runtimeLogs });
     assert.equal(statuses.length, 1);
+    // a cold census once: the retry reads ready, nothing new is published
+    coldReads = 1;
+    await monitor({ fetcher, runtimeLogs, wait });
+    assert.deepEqual(waits, [MONITOR_RETRY_DELAY_MS]); assert.equal(statuses.length, 1);
+    // unavailable twice: fails, naming the reported state
+    coldReads = 2;
+    await assert.rejects(monitor({ fetcher, runtimeLogs, wait }), { message: 'Storage release gate: storage-not-ready-unavailable' });
+    assert.equal(statuses.length, 2); assert.equal(statuses.at(-1).description, 'Storage readiness + runtime logs: storage-not-ready-unavailable');
+    await monitor({ fetcher, runtimeLogs, wait });
+    assert.equal(statuses.length, 3); assert.equal(statuses.at(-1).state, 'success');
+    statuses.length = 1; logReads -= 2;
     healthy = false;
     await assert.rejects(monitor({ fetcher, runtimeLogs }), /storage-not-ready/);
     await assert.rejects(monitor({ fetcher, runtimeLogs }), /storage-not-ready/);
