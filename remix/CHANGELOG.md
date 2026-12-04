@@ -3744,256 +3744,368 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ### Fixed
 
-- **Consolidated uniqueness lookups no longer collection-scan `things`.** The
-  post-consolidation helpers queried `$or: [{uniqueKeys}, {crystal.<field>}]`,
-  but the five `crystal.*Key` indexes had just been dropped and MongoDB only
-  unions an `$or` when *every* branch is indexed — so each lookup degraded to a
-  full scan (measured on a live MongoDB 8 replica set: 50,001 docs examined vs
-  1), once per synced live event, message segment, command and approval. The
-  fallback arm could never match anyway: all five key families are introduced
-  by this branch, so no row predates the root stamp. Lookups are now a single
-  indexed `uniqueKeys` predicate, and the key rides `$setOnInsert` rather than
-  `$addToSet`, which an equality filter makes illegal on upsert.
-  — Lopu, 2026-08-28
-- **The device bootstrap stopped resurrecting `crystal.deviceUniqueKeys`.**
-  `newDeviceThing` deliberately no longer writes that mirror, so every device
-  row created since the last cold start re-matched the legacy backfill and had
-  it written back — an unaccounted `raw` write that bypasses the storage ledger,
-  on a filter that never converged. The backfill is now scoped to rows that
-  predate the root `uniqueKeys` stamp. — Lopu, 2026-08-28
+- **One merged PR can promote to several branches**: the promoter had exactly
+  one target, so a source PR owing changes to two branches — #211 converts
+  `main` to thin listeners *and* carries the implementation those listeners
+  call, which may only live on `github-actions` — could never be expressed; the
+  half that didn't belong on `main` just conflicted and the promotion died.
+  Each configured target now gets its own pass, branch (`…-to-<target>`),
+  promotion record, and PR, and a pass whose replay doesn't apply cleanly goes
+  to the trusted AI worker exactly as a single-target conflict does. Nothing
+  path-routes the split — the same file legitimately contributes different
+  content to different bases, so the per-base replay and the worker decide.
+  Off by default; set the `PROMOTION_TARGET_BRANCHES` repository variable to
+  enable. — Claude (AI), 2026-08-10
+- **A promotion is never cancelled for an unverifiable lineage**: a source
+  patch that can't be proven present at the current `develop` tip used to drop
+  the promotion entirely — no branch, no worker, no PR — so the change simply
+  vanished. The plan is now kept and quarantined instead: the non-verified
+  status routes it through the trusted AI worker, and the PR it opens carries
+  `source-lineage-unverified` plus the exact reason it could not be proven.
+  Nothing merges without a human either way; the failure mode changes from
+  "silently nothing" to "a PR you can reject". Operational inspection failures
+  are still errors — there the patch state is genuinely unknown — but they now
+  surface on the source PR and retry next run. — Claude (AI), 2026-08-10
+- **A declined promotion now says so on the source PR**: the promoter's
+  stand-aside verdicts existed only as lines in a run summary, so a decline was
+  invisible unless someone opened the run — which is why #211, the PR that
+  converts `main` from a 2167-line resolver copy to a thin listener, was
+  declined on 2026-08-09 and sat unnoticed. Declines now upsert one
+  hidden-marker comment on the merged source PR, edited in place on later runs
+  so repeat scans never stack, naming the reason and how many stacked PRs are
+  held behind it. Dry runs stay side-effect free and a failed comment is a
+  warning, never a reason to abandon promotion work. — Claude (AI), 2026-08-10
 
-### 2026-08-25 — Action Thing v1 security review: private minting, trust boundary, delegated resolution
-
-- Multi-agent defensive security review of the Action Thing surface (report:
-  SECURITY-REPORTS/2026-08-25-action-thing-v1-security-review.md). Three
-  findings, all fixed: action-created things now mint PRIVATE
-  (`acl: [ACL_OWNER]`) instead of inheriting createThing's public standalone
-  default; the /things PreviewModal passes `untrusted` for components the
-  viewer does not own, so foreign markup renders inert; and a ttAction click
-  (`source: 'component'`) resolves only actions the invoker owns, closing an
-  id-path hijack the actionKey branch was already hardened against. The
-  inspector also stopped asserting absolute negatives for composing actions.
-  Battery 73/73 (+8 security regressions), test:actions 27/27,
-  test:schemas 82/82. Verified live: a foreign component renders but does not
-  fire, an owned one still does, and onboard-customer's invoice is private.
-
-### 2026-08-25 — Action Thing v1: builder, ttAction closure, Used-by, v2 design
-
-- "⚡ New action" builder on /actions with LIVE-DERIVED capabilities
-  (declaration always covers behavior — one unscoped step unscopes the
-  capability), ttAction component-render bindings (data-tt-action /
-  data-tt-action-inputs, the only allowlisted data-* attributes; /things
-  PreviewModal is the interactive surface), the Used-by back-reference
-  panel on the inspector, seven Lopu-review fixes across review rounds, unit
-  suites test:actions (23) + actionGrammar (15), and the v2
-  external-capabilities design (PRs/action-thing-v2-external-capabilities.md).
-  Details: PRs/387-*.md. CI green; batteries 65/65 + 30/30. A functional
-  multi-review pass (correctness / UX-consistency / docs-accuracy) then
-  landed: optimistic cached paint on /actions/:key, ActionChip overflow
-  guards at 375px, family-consistent pink CTAs, design-doc reconciliation
-  with the shipped grammar/executor, input-default/type congruence
-  (save-time refusal + type-aware builder coercion), the ⚡ kind renderer
-  wired into /things tiles, inspector state reset on cross-action
-  navigation, and latest-revision resolution for duplicate actionKeys
-  (executor + inspector agree; test:actions 25, test:schemas 82).
-
-### 2026-08-24 — Action Thing v1 (declarative, capability-bounded programs)
-
-- New `action` + protected `action-run` kinds, executor
-  (`api/utils/actions/execute.ts`), `POST /api/v1/actions/run` +
-  `GET /api/v1/actions/runs`, /actions browse + inspector UI, ⚡ kind renderer
-  and Actions filter on /things, drawer entry, and the Customer/Invoice demo
-  seed (`scripts/seed-demo-app.mjs`). Verified by
-  `scripts/verify-actions.mjs` (52 live checks) + browser click-through.
-  Details: `PRs/action-thing-v1-design.md` and PR #387 (stacked on the
-  Components runtime split, PR #382).
-
-### Changed
-
-- **PR previews now show their exact source identity in the footer.** Protected
-  prebuilt deployments carry the PR branch and complete 40-character head SHA
-  into the runtime, where the footer links both values to the matching GitHub
-  tree and commit. — Codex (AI), 2026-09-05
-
-- **Saved Feature Stacks now have Pause, Stop, and Restart controls.** Pause
-  and Stop cancel only the exact linked GitHub Actions run while retaining the
-  stack definition and historical run links; Restart safely cancels active
-  compute before creating a fresh immutable run. Late webhook and progress
-  receipts cannot overwrite a deliberate paused or stopped state.
-- **Feature Stack progress no longer disappears under a busy CI event feed.**
-  The saved-stack endpoint returns a bounded per-dispatch event stream, so
-  immediate, phase-change, and 10-minute Lopu heartbeats remain chronological
-  and visible while unrelated repository automation is active.
-  Details: [PR #550](../PRs/550-codex-feature-stack-lifecycle-main-feature-stack-run-controls.md).
-  — Codex (AI), 2026-09-01
-
-- **Reusable Feature Stacks no longer fail because an older selected PR has
-  already completed.** Each run now omits merged, closed, and draft entries at
-  admission time, keeps every remaining live source in the saved order, and
-  rejects only when no compatible live source remains. The protected target
-  worker now stays active through branch protection until its generated stack
-  PR has actually merged. — Codex (AI), 2026-09-01
-
-- **Feature pushes no longer spend Vercel Build CPU.** Root Vercel Git policy
-  now disables automatic deployments with the recursive `**` branch glob for
-  every branch except exact `main` and `develop`; eligible PR previews are
-  compiled on GitHub and uploaded as validated prebuilt bundles targeting the
-  `develop` Custom Environment without the production-only `--skip-domain`
-  flag, while native production and stable-development builds remain intact.
-  — Codex (AI), 2026-09-01
-
-- **Editor.js block controls now stay at the active line's right edge on
-  mobile.** The + and settings buttons no longer drop underneath post text,
-  and the editor reserves enough inline space to prevent overlap with long or
-  right-aligned blocks. — Codex (AI), 2026-09-01
-
-- **Running Feature Stacks now report durable Lopu progress into their own CI
-  console.** The protected controller sends an immediate signed snapshot,
-  phase transitions, ten-minute heartbeats, and a terminal update. Thingtime
-  binds each event to the exact stored stack/run, renders it chronologically,
-  links back to the precise Actions run, and refreshes progress plus the
-  viewer-local finish estimate without exposing workflow credentials.
-  — Codex (AI), 2026-09-01
-
-- **Feature Stack runs now expose their exact GitHub Actions history and stop
-  reporting a finished controller as live.** Every new dispatch carries a
-  durable run identity, signed workflow events attach the exact run URL, the
-  activity stream is sorted chronologically, and a controller that exits before
-  publishing a target PR is labelled Needs attention instead of receiving an
-  ever-moving ETA. The protected Lopu worker also tolerates its expected skipped
-  sibling dependencies, so admitted target merges actually start.
-  — Codex (AI), 2026-09-01
-
-- **Published posts and rich comments now retain their native Editor.js
-  document across the browser API boundary.** The request allowlist includes
-  `richText` alongside the canonical plain-text fallback, so headings no
-  longer reappear as literal Markdown such as `## Posts` after posting or
-  reloading. — Codex (AI), 2026-09-01
-
-- **Posting now flushes the live Editor.js document before freezing a post
-  payload.** Tapping Post immediately after changing a heading, colour,
-  alignment, size, whitespace, or line break can no longer publish the older
-  plain-text snapshot while the composer still shows the newer rich styling.
-  — Codex (AI), 2026-08-31
-
-- **Post media editing now has one visual source of truth.** Auto and Rows show
-  final-view previews, Rows uses add/remove and per-row image-count controls,
-  Grid previews expose the clickable 1×1 span badge, and the single Media &
-  files panel owns reorder, metadata, and delete actions in create and edit.
-  Attachments are now default searchable level-one Things (including display
-  filename/title/description), while Reaction schema searches resolve human
-  emoji names such as “heart” to stored emoji and render the matching parent
-  posts. — Codex (AI), 2026-08-31
-
-- **[Admin CI refreshes now fail softly and recover without a request
-  storm.](../PRs/513-codex-fix-admin-ci-sort-memory-admin-ci-refresh-resilience.md)**
-  The protected snapshot route turns MongoDB blocking-sort memory failures into
-  a retryable, private 503 with stable route/error-code telemetry, while the UI
-  keeps its cached state, deduplicates overlapping pollers, and exponentially
-  backs off automatic retries up to five minutes. — Codex (AI), 2026-08-31
-
-- **Passkeys and the Admin CI snapshot now recover from the two mobile failure
-  modes seen in production.** Registration and login options require the same
-  on-device user verification enforced by the WebAuthn verifier, so a valid
-  iCloud Keychain or 1Password ceremony is no longer rejected after the
-  authenticator returns. CI entities are read per repository through a stable
-  compound sort index instead of a growing in-memory sort, and a saved Feature
-  Stack keeps its PR-number placeholders visible until a temporarily missing
-  live snapshot can rehydrate them. Unlimited Feature Stack selection no longer
-  makes the same request fetch unlimited run, deployment, preview, and dispatch
-  history; activity stays bounded while the dashboard totals remain exact.
-  Running Feature Stacks now also respect an
-  admin's collapsed-card choice instead of immediately forcing themselves open.
-  — Codex (AI), 2026-08-31
-
-- **[Admins can now opt a trusted PR into Develop and Production/Main previews
-  independently.](../PRs/505-codex-feature-stack-merge-status-filters-admin-ci-feature-stacks-and-pr-previews.md)**
-  Each switch builds the exact live same-repository SHA with
-  its selected Vercel environment, production access requires an explicit
-  warning acknowledgement, signed PR/Vercel events refresh later commits and
-  status, and immutable preview URLs never take over a stable custom domain.
-  Marker-scoped cleanup cannot delete ordinary develop or production
-  deployments. — Codex (AI), 2026-08-31
-
-- **Feature Stack selection and monitoring now stay focused during large merge
-  batches.** Exact clean, conflicting, draft, merged, closed, and unknown PR
-  filters replace the broad status buckets; independently scrolling selected
-  and available-PR panes stop row additions from moving the page; compatible
-  sources and targets are safely retained when another selected branch family
-  has no match; and the active stack shows a live progress feed with workflow,
-  target, and local-time ETA updates. Every Admin tab now has a bookmarkable
-  subroute, CI Control's long cards remember their collapsed state, and its
-  compute settings identify the one Lopu repository manager separately from
-  supporting build pipelines. — Codex (AI), 2026-08-31
-- **Post text now keeps its real rich-text presentation after saving.** Feed,
-  profile, repost, comment, and permalink cards render the bounded native
-  Editor.js document—including inline marks, block style tunes, repeated
-  whitespace, and hard line breaks—while retaining a canonical plain-text
-  fallback for search, moderation, notifications, and older clients. — Codex
-  (AI), 2026-08-31
-
-- **Moving preview and production aliases now self-heal stale client chunks.**
-  Vite preload failures and React Router lazy imports share a one-reload
-  session guard, recognise Chromium, Safari, and Firefox dynamic-import errors,
-  and clear the guard only after ten healthy seconds so a broken network or
-  deployment cannot create a reload loop. — Codex (AI), 2026-08-31
-
-- **Vercel now serves Thingtime's origin-scoped API capability manifest from
-  Nitro instead of the SPA shell.** The generic
-  `/.well-known/thingtime-capabilities.json` route joins OAuth and ChatGPT
-  discovery ahead of the filesystem and `index.html` fallbacks, and the built
-  output verifier locks in that ordering. — Codex (AI), 2026-08-31
-- **The new Limitless MCP Lab turns the live connector contract into an
-  interactive use-case gallery.** `/docs/mcp` discovers the public MCP methods
-  in parallel, keeps the current release contract on first paint, demonstrates
-  five composable workflows, and drives the exact shipped review App with
-  synthetic non-mutating previews so confirmation and recovery behavior can be
-  explored safely. Its production route grants that sandboxed App only the
-  exact SHA-256 script hash it needs, preserving the strict global CSP without
-  `unsafe-inline` or `unsafe-eval`. — Codex (AI), 2026-08-30
-- **[Thingtime’s ChatGPT/Codex MCP surface is now composable and preview-first.](../PRs/482-codex-limitless-mcp-make-thingtime-mcp-limitless-composable-and-safe.md)**
-  Thirty-one bounded tools add exact batch reads, schema intelligence,
-  relationship/thread traversal, change polling, signed multi-Thing previews,
-  optimistic concurrency, encrypted history/undo, durable Capability workflow
-  runs, MCP prompts/resources, and an interactive result/diff review UI while
-  continuing to reject arbitrary routes, queries, and code. — Codex (AI),
-  2026-08-30
-- **Desktop AI and device idempotency now share Thingtime's protected
-  uniqueness namespace.** Five one-off crystal-path unique indexes were
-  consolidated into the existing Binary root `uniqueKeys` index, restoring
-  five MongoDB slots (57/64 in the complete home plan), keeping domain hashes
-  out of the wildcard text index's uniqueness mechanism, and preserving
-  compatibility through a home-only backfill. The migration no longer rewrites
-  or drops indexes in user-owned custom data endpoints. — Codex (AI), 2026-08-28
-- **Lopu's model-waterfall streaming retries now have behavioral SSE coverage.**
-  A dedicated provider-double suite proves that a reasoning-starved decorated
-  Claude or OpenAI stream retries bare on the same model, never retries after
-  visible text, reads the durable waterfall once, emits no blank provider
-  metadata, and reaches the canned library only after both providers genuinely
-  starve. — Codex (AI), 2026-08-27
-- **Web search now exposes its real relevance signal and keeps post context
-  inline.** Ranked Thing results carry the query-relative Mongo text score and
-  show it as subdued metadata in both Standard and Data views; unselected
-  Commander Enter defaults to the full-search row without stealing setter
-  commands, and `/thing/:id` renders a post-shaped Thing with its interactive
-  post card above the raw data. — Codex (AI), 2026-08-27
-- **Thingtime’s ChatGPT deployment runbook now follows the supported workspace
-  app path.** It documents Admin/Owner Developer Mode, Apps → Create, OAuth
-  tool scanning, draft testing from the tools menu/@mentions, publication,
-  frozen tool snapshots, Enterprise/Edu refresh controls, Business
-  recreate-and-republish release requirements, role/action controls, and the
-  current web-only plus plan-level write limits. — Codex (AI), 2026-08-26
-
-- **Explicit data-authority identity for clients and peer federation**:
-  deployments now publish a safe `production`, `development`, or named
-  `custom` database/authentication environment through root data and
-  `api.capabilities` `1.1.0`. Electron rejects selected endpoints that cannot
-  prove this identity, account recovery uses its configured authority rather
-  than Vercel tier/branch inference, and signed peer gossip is scoped to the
-  matching federation id. No MongoDB host, database name, connection string,
-  account, or secret is exposed. — Codex (AI), 2026-08-24
+- **The thin product-branch listeners can reach the conflict resolver**: every
+  secret-bearing gate tested `github.ref_name == 'github-actions'`, but under
+  `workflow_call` that is the *caller's* ref, so `develop`'s listener was
+  rejected in `detect` on every push, schedule and handoff it forwarded —
+  including the worker handoffs older branch copies still aim at that ref.
+  The gates now also accept a run started by this workflow's own listener on
+  `develop`/`main`, which the caller contract already constrains to a single
+  pinned `@github-actions` call with no executable behavior of its own.
+  — Claude (AI), 2026-08-10
+- **Required Web CI checks no longer strand non-Remix pull requests**: the
+  protected implementation now classifies the complete changed-file list and
+  assigns both stable context names to either the real build/API jobs or
+  lightweight no-op companions. Incomplete or temporarily unavailable file
+  listings safely run the full suite instead of stranding the required names.
+  — Codex (AI), 2026-08-10
+- **AI conflict resolution runs again (every worker was silently skipped)**:
+  adding the promotion validator to `model_config`'s `needs` made GitHub apply
+  that job's ordinary-mode skip to the whole downstream chain, so both the
+  `resolve` matrix job and `resolve_promotion` never started — detection,
+  routing, and model selection all reported success while nothing resolved
+  (PR #220 and every handoff after the promotion worker landed). Both workers
+  now opt out of inherited skips with `!cancelled()` plus exhaustive per-need
+  result checks. — Claude (AI), 2026-08-10
+- **Admin-selected conflict model now covers every protected AI runtime**: the
+  `github-actions` control plane passes its validated Thingtime Admin primary
+  model into merge- and rebase-side Graphify semantic refreshes as well as the
+  Claude conflict edit. Clean rebases now load the setting before Graphify,
+  and the control-plane contract inventories all active AI workflow/action
+  YAML while rejecting legacy or hardcoded model selections. — Codex (AI),
+  2026-08-10
+- **Promotion self-test and empty-pick handling are runner-safe**: the
+  per-feature promoter's orphaned-history fixture now configures its own Git
+  author identity instead of depending on runner account defaults. Failed
+  cherry-picks are classified from sequencer and index state rather than broad
+  error-message words, so an operational failure such as `empty ident name`
+  is aborted and reported instead of being mistaken for an empty patch and
+  silently skipped. A genuine already-applied cherry-pick still advances the
+  sequencer safely. See the
+  [PR #207 engineering note](../PRs/207-codex-fix-promoter-empty-pick-detection-distinguish-empty-promotion-cherry-picks-safely.md).
+  — Codex (AI), 2026-08-09
+- **Automatic rebasing is now restricted to genuine PR stacks**: the stack
+  detector still identifies a member only when its base targets another open
+  PR head or another open PR targets its head, but automatic scans no longer
+  override that topology for standalone PRs whose combined diff merges cleanly
+  while individual commits are not replayable. Those standalone branches are
+  left untouched instead of being force-rebased or ping-ponging after a merge
+  resolver update. Shared topology and ownership expressions are rechecked at
+  detection, worker validation, post-replay validation, pre-push validation,
+  and failure cleanup; an inline truth-table regression guard covers
+  standalone, stack, opt-out, and explicit exact-PR retry cases. — Codex (AI),
+  2026-08-09
+- **Per-feature promotion survives rewritten historical merge commits and
+  isolated failures**: the `develop` → `main` promoter now verifies every
+  source merge object, fetches unreachable historical merges by exact SHA,
+  distinguishes a normal non-ancestor result from a Git inspection error, and
+  requires original ancestry or both patch-equivalent history and current-tip
+  effect verification before an old change may be promoted. Later reverts and
+  removed aggregate ranges fail closed instead of being resurrected. It
+  records structured per-PR blocks instead of aborting the batch. A failed
+  standalone feature no longer prevents later independent promotions; a
+  failed stack member still defers only its dependent members. Group-local
+  exceptions are contained through the remaining groups before failing the
+  run, the partial summary is always published, reused promotion branches are
+  freshly fetched and checked against an exactly reconstructed source tree and
+  expected PR base before stacking, every external OPEN link is validated back
+  to `main`, every genuinely earlier CLOSED predecessor is checked, and
+  `MAX_NEW_PRS` applies to branch reuse too. A local-Git regression test
+  reproduces the force-rewritten-history failure before proving full-parent
+  recovery. Promotion-marker lookup also scans up to 1,000 PRs so older records
+  remain idempotent as the repository grows. See the
+  [PR #206 engineering note](../PRs/206-codex-harden-feature-promoter-keep-feature-promotion-running-across-historical-git-failures.md).
+  — Codex (AI), 2026-08-09
+- **Conflict resolution now uses a fixed `develop` control plane**: every
+  external event and human manual run is detector-only, then dispatches each
+  selected PR number to the resolver workflow revision on `develop`; only a
+  validated bot-originated internal handoff on that ref may load the model or
+  resolve. Manual selection now accepts an exact PR number or a PR base/head,
+  fails visibly when nothing open matches, reports when no merge worker is
+  needed, and carries explicit retry intent through the trusted hop. Direct
+  stack cascades use the same per-PR Actions dispatch instead of loading
+  secret-bearing resolver YAML from the repository default branch. This closes
+  the recurring `develop`-target/default-`main` workflow split once promoted;
+  the older workflow already on `main` remains a one-time bootstrap limitation
+  until this revision reaches it. See the
+  [PR #190 repair note](../PRs/190-claude-github-action-pr-promotion-c65173-per-feature-develop-main-promotion-prs-with-stacks.md).
+  — Codex (AI), 2026-08-09
+- **Conflict resolver no longer mistakes promotion PRs for giant stacks**:
+  `no-ai-rebase` PRs now break stack-topology edges, so the standing
+  `develop` → `main` promotion PR cannot divert every feature PR targeting
+  `develop` away from merge-based conflict resolution. The rebase detector's
+  bottom-up ordering also loads repository-wide JSON from `RUNNER_TEMP`
+  instead of command-line `--argjson` values, preventing the observed
+  `jq: Argument list too long` detector crash as the open-PR graph grows. —
+  Codex (AI), 2026-08-09
+- **Password-confirmed reveal for protected Thing diagnostics**: new migration
+  diagnostics use a backward-compatible v2 secure envelope that keeps a bounded
+  set of MongoDB ObjectIds supplied by explicitly authored server-side error
+  context behind numbered redaction
+  references. The ordinary diagnostic response exposes descriptors only;
+  credentials, tokens, URLs, private keys, query identifiers, and ambiguous
+  24-hex values remain irreversible. `/thing/:id` now offers a reusable Reveal
+  modal that verifies the current password on every lookup, keeps only one value
+  transiently in memory, and clears it on hide, account/Thing change, navigation,
+  or tab backgrounding. The closed-codec reveal endpoint rejects arbitrary
+  secure fields and cross-origin/non-JSON browser posts, returns private no-store
+  responses, and has a non-configurable fail-closed five-request/15-minute
+  confirmation ceiling. Existing v1 diagnostics remain readable without reveal values. — Codex
+  (AI), 2026-08-09
+- **Builtin schemas no longer block whole-account storage accounting**:
+  reserved system-owned `schema-*` Things are now seeded with the server-owned
+  `storageClass: "control"` stamp, existing genuine seeds missing that stamp
+  surface as pending and self-repair, and the account-storage orchestrator runs
+  the schema seed prerequisite before scanning billable content. Community and
+  user-authored schemas remain billable. — Codex (AI), 2026-08-09
+- **Conflict detection waits out GitHub and says so when it stands aside**:
+  the merge resolver's detector polled mergeability for only ~80 seconds
+  after a base push, but GitHub's verdicts can take ~6 minutes to settle —
+  observed on PR #190, where the develop push that created the conflict ran
+  detection while the PR still read UNKNOWN, so nothing was handed off, no
+  comment appeared, and the conflict sat silent until the scheduled sweep.
+  Detection now re-queries until every scanned PR has a verdict or a time
+  budget runs out (`MERGEABLE_POLL_SECONDS`, default 500s, with
+  `MERGEABLE_POLL_INTERVAL` between re-queries; detect timeout raised to 15
+  minutes), and the detect job now upserts a status comment on any PR it must
+  leave alone — conflicting fork PRs it cannot push to, and PRs whose
+  mergeability never settled — so detector silence always means "nothing
+  needed doing", never "nobody looked". Conflicts that are handed off keep
+  announcing themselves through the existing "Auto-resolve running" comment;
+  the rebase workflow already polls its verdicts round-robin and is
+  unchanged. Also restored the "AI PR and stack rebase conflict resolution"
+  changelog bullet's opening line, dropped by the AI resolution of a previous
+  merge. — Claude (AI), 2026-08-08
+- **Contextual reaction/migration errors + storage migration upsert repair**:
+  Lopu can no longer render a lone 🌧️ when Nitro replaces an unhandled server
+  exception with boolean `error: true`; fetch failures now become typed,
+  action-aware errors, one-shot toasts reject non-string runtime values, and
+  failed reaction writes distinguish known rejection from an ambiguous
+  network/5xx outcome (refetching server truth instead of blindly reversing a
+  possibly committed toggle). Reaction and migration routes preserve authored
+  failures and turn unknown exceptions into safe class/code summaries without
+  leaking stacks or database details publicly. Failed real admin migrations now
+  capture a bounded, secret-scrubbed diagnostic after releasing their lease,
+  store it as an expiring owner-only, non-billable control Thing, and link the
+  Lopu toast to its readable `/thing/:id` view; failed dry runs never create a
+  diagnostic Thing and show the full redacted detail in a long-lived scrollable
+  toast. If diagnostic persistence is unavailable, real runs use that same
+  private inline fallback without masking the original status or outcome.
+  Structured login/account-switcher failure
+  fields remain intact, malformed successful mutation responses are reconciled
+  as commit-unknown, server-marked reaction rejections roll back without a
+  redundant read, and late reaction truth merges only reaction fields so it
+  cannot overwrite newer comments or shares. Migration invariants now use a
+  closed operator-safe message catalogue with private record ids confined to
+  server logs. The three storage backfills are unblocked:
+  their shared app-counter ensure path no longer puts `$expr` in an upsert
+  predicate (MongoDB code 224); it upserts by the deterministic reserved
+  `shareId` and still validates the complete protected envelope before trusting
+  either a new or existing ledger. — Codex (AI), 2026-08-08
+- **`withMongoTransaction` ReferenceError + Web CI transaction support**: the
+  AI-resolved merge that landed on main via PR #158 left `withMongoTransaction`
+  calling the removed `getClientCached()`, 500-ing every transactional write
+  (registration's subscription-ledger seed, service-account creation,
+  verification emails — Web CI's API suite red on main). The transaction client
+  now mirrors the collection getters: `withMongoTransaction` follows the ACTIVE
+  data plane (like `getCollection`) and the new `withHomeMongoTransaction` is
+  pinned home (like `getHomeCollection`) for the protected home-plane callers
+  (themes, algorithms, apps, registration). Web CI's `mongo:7` service is
+  replaced by a docker-run **single-node replica set** (standalone mongod
+  rejects transactions with IllegalOperation, and there is deliberately no
+  non-transactional fallback), so the transactional paths are now genuinely
+  exercised in CI — local runbook note: transactional flows need an
+  RS-enabled local mongod too (`mongod --replSet …` + one-time
+  `rs.initiate(...)` with an explicit `127.0.0.1` member host). The two strict
+  `[401]` auth-guard API tests now send truly anonymous requests (new
+  `anonymous` test flag honored by both the /tests page and the headless
+  runner) instead of inheriting the suite's shared session cookie. Full suite:
+  307/307 against a local single-node RS. Both auto-resolver workflows also
+  now post an upserted "resolution/rebase running, expected finish ~time"
+  PR comment before starting, so reviewers who catch the conflict window
+  aren't left guessing. — Claude (AI), 2026-08-08
+- **Mixed-plane transactions resolved — ledgers have one true plane**: user
+  subscription/billing objects (`subscriptions.ts`, `userStorage.ts`,
+  `tierCatalogStore.ts`) are now HOME-pinned like users/sessions, and account
+  storage meters HOME-hosted bytes only — active-plane writers (`things.ts`
+  create/update/delete, `appData.ts` set/delete) skip account accounting and
+  content stamps when a data-plane endpoint override is live (bytes on a
+  user's own MongoDB are not Thingtime storage; app ledgers still
+  self-account on the active plane). Registration/service-account creation
+  now succeed with an override active: identity + ledger land home, verified
+  live (register + posts with/without `x-tt-mongo-url` against two dbs on
+  one RS mongod — home ledger read exactly the home post's bytes; the
+  override post carried no stamps and moved no ledger). Local runbook:
+  boot now probes transaction support and prints the exact single-node-RS
+  conversion + `rs.initiate` commands when the connected mongod is
+  standalone (`warnIfTransactionsUnsupported`), `/api/v1/mongodb/status`
+  reports `replicaSet`, and the brew `mongod.conf` replica-set stanza is
+  staged locally (takes effect on the next sudo mongod restart +
+  one-time initiate). — Claude (AI), 2026-08-08
 
 ### Added
+
+- **Control-plane pushes sweep every open PR, plus a `no-ai-merge` opt-out**:
+  pushing the `github-actions` branch now runs a repository-wide conflict
+  sweep instead of matching only PRs based on that branch, so landing a
+  resolver change retries every conflicting PR immediately rather than waiting
+  for the twice-hourly schedule. PRs labelled `no-ai-merge` (the new
+  never-auto-resolve opt-out, narrower `no-ai-rebase`'s counterpart) are
+  dropped by the detector before any comment, dispatch, or AI spend. — Claude
+  (AI), 2026-08-10
+- **Promotion PR rebase protection (`no-ai-rebase`)**: the promotion workflow
+  now creates the standing develop → main PR with — and re-applies on every
+  develop push — the `no-ai-rebase` label (env `PROMOTION_PR_LABELS`, creating
+  the repo label if missing; the AI workflows honored it but nothing had ever
+  created it). The AI rebase workflow skips labeled PRs, so develop — an
+  integration branch whose history IS its merge commits — is never flattened
+  again (the 2026-08-08 develop rebase destroyed merge-subject and SHA↔PR
+  attribution, the changelog's primary signals). The merge-based conflict
+  resolver explicitly keeps ownership of `no-ai-rebase` PRs and levels
+  develop with main via history-preserving merge commits, the repo's house
+  style. Label state is read via REST (search-backed listings lag) and stray
+  removals self-heal on the next develop push. — Claude (AI), 2026-08-08
+- **Promotion PR changelog**: the **Promote develop to main** workflow now
+  maintains an at-a-glance changelog on the standing promotion PR. A new
+  `.github/scripts/promotion-pr-changelog.mjs` resolves the first-parent spine
+  of `main..develop` to the merged develop-based PRs it carries (merge/squash
+  subjects, then content matching against recently merged PRs — merge SHA, PR
+  title, and the PRs' own commit subjects, which survives AI rebases of
+  develop — then the commit-association API), rewrites a marker-delimited
+  section of the PR description with a PR table (title, author, source branch,
+  merge date), `no-promote` label warnings re-verified via REST, and collapsed
+  direct commits, and posts short delta comments when PRs enter or leave the
+  promotion window. State is derived from the PR body itself; re-runs on the
+  same develop SHA are byte-identical no-ops. Supports `DRY_RUN=1` and
+  `--self-test`. — Claude (AI), 2026-08-08
+
+- **Per-feature develop → main promotion PRs (with stacks)**: a new **Promote
+  features to main** workflow (`promote-features-to-main.yml`) joins the
+  standing all-or-nothing **Promote develop to main** omnibus PR (#186) as a
+  granular release train. It scans PRs merged into `develop`, cherry-picks
+  each unshipped one onto its own `promote/pr-<n>-<slug>` branch cut from
+  `main`, and opens a per-feature promotion PR for release review; PRs sharing
+  a feature group (`Promotion-Group:` body line, `stack:`/`group:`/`feature:`
+  label, `feature/<key>/...` branch, or `feat(<key>):` title scope) become a
+  stacked chain in merge order, with automatic retargeting as earlier members
+  merge. The two trains coexist: merge individual promotion PRs for granular
+  review, or merge the omnibus PR when everything on develop is mergeable —
+  promotion PRs whose diff becomes empty afterwards are closed automatically
+  as redundant (branches deleted once nothing stacks on them). `no-promote`
+  skips a source PR; closing a promotion PR rejects that change for `main`
+  permanently; cherry-pick conflicts stop the affected group and the job
+  summary prints exact manual-promotion commands. Runs on pushes to `develop`,
+  a 6-hourly schedule, and manual dispatch with a dry-run mode.
+  — Claude (AI), 2026-08-08
+
+- **AI PR and stack rebase conflict resolution**: a separate **Rebase PRs and
+  stacks (AI)** workflow evaluates every same-repository PR regardless of base
+  branch. Standalone PRs that merge cleanly but cannot rebase and stack members
+  needing a history update are rebase-owned, while standalone merge conflicts
+  remain disjointly owned by **Resolve PR conflicts (AI)**. It replays standalone heads onto
+  their bases and stacks root-to-leaf with bounded, file-only Claude conflict
+  rounds and trusted Git verification. Push/open/reopen triggers plus a
+  scheduled all-PR backstop feed the trusted dispatch path, while manual
+  dispatch can target one PR or scan the repository. The merge resolver now
+  has its own staggered all-PR backstop and exact live-ref snapshot, pre-push
+  revalidation, lease, publication classification, and `ai-merge-paused`
+  retry-loop guard. Global merge scans use true GraphQL pagination, while
+  rebase verdicts poll round-robin and stack traversal supports 64 levels.
+  Both pause labels are bound to strict bot-authored owner/ref/SHA/topology
+  snapshots; queued retries re-prove ownership before deleting a specific stale
+  hold, publication requires pauses to be absent, and post-push cleanup
+  preserves newer-snapshot holds. `ai-rebase-in-progress` is the only hard
+  mutex.
+  Claude sees only regular conflict-file copies in a
+  repo-less scratch directory; the real checkout, Git state, exact trusted
+  action, and credentials remain outside its workspace. Exact force-with-lease
+  prevents concurrent work from being overwritten; fork, default, and
+  protected branches are refused; `no-ai-rebase` opts out; and failures add
+  `ai-rebase-paused` instead of retrying forever. Parent barriers preserve
+  root-to-leaf ordering, orphaned run locks recover after 90 minutes, and web
+  rewrites explicitly dispatch Web CI for the new SHA. The existing merge
+  resolver now routes stack members deterministically, pins its runner actions,
+  and avoids checkout's spurious `/dev/null` Git-config annotation. See the
+  [PR #183 implementation notes](../PRs/183-codex-ai-rebase-stack-resolver--add-automatic-ai-rebase-support-for-pr-stacks.md).
+  — Codex (AI), 2026-08-08
+
+- **Stable Vercel domain for the `develop` branch**: the Thingtime project now
+  assigns `dev.thingtime.com` to `develop` as a branch-specific Preview
+  domain, matching the existing staging pattern while preserving the
+  branch-scoped Preview secrets already used by develop deployments. The
+  deployment runbook now records the required Cloudflare DNS-only CNAME and
+  ownership-verification flow. — Codex (AI), 2026-08-07
+
+- **Typed queries across every admin workspace**: Users, Apps, Tiers, rate
+  limits, and the administrator roster now share an all-field free-text,
+  filter, and deterministic-sort interface. It handles nested/list fields,
+  created-day ranges, tiers and immutable versions, quotas/usage/counts,
+  lifecycle state, pricing/discounts/inclusion text, and booleans. User/app
+  APIs use private, no-store 200-row keyset pages, and the UI drains the full
+  directory before applying computed/nested filters instead of silently
+  filtering only the newest page. User/app rows now expose created time, while
+  hidden rate-limit edits remain intact. — Codex (AI),
+  2026-08-05
+
+- **Versioned subscription-tier admin + customer cards**: `/admin` now has a
+  Tiers workspace with separate Live, Draft / not live, and Archived sections.
+  Admins can create tiers and immutable revisions; edit names, taglines,
+  banners, four renewal prices, six annualized computed-or-custom savings,
+  Editor.js inclusions, metering, and quota defaults; then publish/archive with
+  confirmation while preserving every historical revision. The public
+  `/api/v1/tiers`, admin `/api/v1/admin/tiers`, subscription editor, and app
+  storage manager all use exact tier version ids. Each revision freezes its
+  pricing/discounts, and assignments freeze the tier name, version, metering,
+  and quota snapshot so later catalog changes cannot move existing customers.
+  Includes standalone-Mongo-safe
+  publish recovery, protected `subscription-*` ids, default-tier safeguards,
+  dynamic customer cards, schemas/indexes/docs/tests, and legacy v1 pinning. —
+  Codex (AI), 2026-08-05
+
+- **App-owner storage subscriptions + app-user sub-tiers**: `/apps/manage`
+  lets a registering owner or linked co-manager inspect measured whole-app
+  usage, switch the aggregate plan (Free 5 GiB, Plus 25 GiB, Pro 100 GiB,
+  metered PAYG), change the inherited per-user cap (50 MiB by default), and
+  assign/reset one or up to 200 selected app users to custom caps. App tier +
+  aggregate allowance/usage now live atomically on the app Thing; protected
+  relational `app-storage` Things hold user usage and optional overrides, with
+  guarded writes enforcing both ceilings and clamping every user cap to the
+  whole-app total. Includes owner/co-manager API, privacy-gated usernames,
+  responsive manager UI, schema/index/migration updates, API/embed docs, and a
+  30-check local-only live suite. This supersedes the earlier app→end-user-tier
+  fallback from the stacked admin-manager change. — Codex (AI), 2026-08-05
 
 - **Per-channel notification toggles + SES notification emails**: Settings →
   Notifications is now a per-type × per-channel switch matrix — Push (the
