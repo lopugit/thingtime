@@ -21,11 +21,23 @@ export function requireStorageManifest(manifest, origin, minimumVersion = '1.2.0
   if (gateway && ['origin', 'environment', 'deploymentId'].some((key) => manifest.gateway?.[key] !== gateway[key])) throw failure('gateway-identity-mismatch');
 }
 
+// Every not-ready body keeps the `storage-not-ready` prefix; the suffix records
+// which state the endpoint reported, so a failed run says whether production
+// could not finish its readiness check (`-unavailable`: the census threw, e.g.
+// its bounded collection scan timed out) or found work that needs migration.
+// Only the allowlisted state names are echoed, never arbitrary response text.
+export function notReadyCode(health) {
+  const accounting = health?.storageAccounting?.state;
+  if (health?.state === 'unavailable' || accounting === 'unavailable') return 'storage-not-ready-unavailable';
+  if (accounting === 'migration-required') return 'storage-not-ready-migration-required';
+  return 'storage-not-ready';
+}
+
 export function requireStorageReady(manifest, health, origin, minimumVersion = '1.2.0', gateway) {
   requireStorageManifest(manifest, origin, minimumVersion, gateway);
   if (health?.origin !== origin || health?.targetOrigin !== origin || health?.service !== 'nitro') throw failure('health-origin-mismatch');
   if (health?.storageAccounting?.state === 'recovering') throw failure('storage-recovering');
-  if (health?.ok !== true || health?.state !== 'ready' || health?.storageAccounting?.state !== 'ready' || !Number.isSafeInteger(health.storageAccounting.expectedVersion) || health.storageAccounting.expectedVersion < 1) throw failure('storage-not-ready');
+  if (health?.ok !== true || health?.state !== 'ready' || health?.storageAccounting?.state !== 'ready' || !Number.isSafeInteger(health.storageAccounting.expectedVersion) || health.storageAccounting.expectedVersion < 1) throw failure(notReadyCode(health));
   return { state: 'ready', accountingVersion: health.storageAccounting.expectedVersion };
 }
 
@@ -103,9 +115,25 @@ export async function checkRuntimeLogs(options, { runner = exec, environment = p
   return summary;
 }
 
+// The monitor's first read after a quiet spell meets a cold census: production
+// reports `unavailable` when its bounded scan times out (2026-12-03 13:36 and
+// 2026-12-04 00:27, each after hours without a check; every other run in two
+// days passed). One later read decides. Migration-required, recovering and
+// every other refusal still fail on the first observation.
+export const transientMonitorCodes = new Set(['storage-not-ready-unavailable', 'health-request-unavailable']);
+export const MONITOR_RETRY_DELAY_MS = 30_000;
+export async function readinessWithOneRetry(check, { wait = (ms) => new Promise((done) => setTimeout(done, ms)), delayMs = MONITOR_RETRY_DELAY_MS } = {}) {
+  try { return await check(); }
+  catch (error) {
+    if (!transientMonitorCodes.has(String(error?.message).replace('Storage release gate: ', ''))) throw error;
+    await wait(delayMs);
+    return check();
+  }
+}
+
 export const shouldPublishStatus = (latest, next) => !latest || latest.state !== next.state || latest.description !== next.description || latest.target_url !== next.target_url;
 
-export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = checkRuntimeLogs } = {}) {
+export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = checkRuntimeLogs, wait } = {}) {
   const required = (key) => { if (!process.env[key]) throw failure(`missing-${key}`); return process.env[key]; };
   const provider = async (base, path, token, init = {}) => {
     const response = await fetcher(base + path, { ...init, redirect: 'error', signal: AbortSignal.timeout(30_000), headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
@@ -124,7 +152,7 @@ export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = c
   const sha = deployment.meta.githubCommitSha;
   let code = 'ready', state = 'success';
   try {
-    await checkStorageReadiness(productionOrigin, { fetcher });
+    await readinessWithOneRetry(() => checkStorageReadiness(productionOrigin, { fetcher }), { wait });
     const end = now();
     await runtimeLogs({ cli: required('VERCEL_CLI_PATH'), projectId: project, deploymentId: deployment.id, scope: required('VERCEL_TEAM_SLUG'), since: new Date(end - 30 * 60_000).toISOString(), until: new Date(end).toISOString() });
   } catch (error) {
