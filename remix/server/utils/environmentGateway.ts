@@ -8,7 +8,7 @@ import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_HEADERS } from '../../app
 import { apiEndpointDocs } from '../../app/docs/apiDocs';
 import { ROBOTS_PATH } from '../../app/api/utils/seo/sitemapCore';
 import { capabilitySatisfies, THINGTIME_CAPABILITY_MANIFEST_PATH } from '../../app/api/utils/capabilities/capabilityContract';
-import { gatewayAuthority, readGatewayManifest, gatewayOrigin, getGatewaySettings, getMongoConnectionMode, withGatewayWork, gatewayProtectionHeaders, VERCEL_PROTECTION_BYPASS_HEADER, type GatewaySettings } from '../../app/api/utils/deployment/environmentGateway';
+import { gatewayAuthority, gatewayOrigin, getGatewaySettings, getMongoConnectionMode, gatewayProtectionHeaders, VERCEL_PROTECTION_BYPASS_HEADER, type GatewaySettings } from '../../app/api/utils/deployment/environmentGateway';
 
 export const GATEWAY_RELAY_HEADER = 'x-thingtime-gateway-relay';
 const SIGNATURE_HEADER = 'x-thingtime-gateway-signature';
@@ -58,7 +58,7 @@ const cleanHeaders = (source: Headers) => {
   const headers = new Headers(source);
   // RFC 9110 Connection can nominate additional hop-by-hop fields.
   for (const name of (headers.get('connection') || '').split(',').map(value => value.trim()).filter(Boolean)) headers.delete(name);
-  for (const name of [...headers.keys()]) if (name.startsWith('x-forwarded-') || name.startsWith('x-thingtime-gateway-') || name === 'forwarded' || name === VERCEL_PROTECTION_BYPASS_HEADER || name === 'x-vercel-set-bypass-cookie' || name === 'x-vercel-oidc-token' || name === TRUSTED_SOURCE_HEADER) headers.delete(name);
+  for (const name of [...headers.keys()]) if (name.startsWith('x-forwarded-') || name.startsWith('x-thingtime-gateway-') || name === 'forwarded' || name === VERCEL_PROTECTION_BYPASS_HEADER || name === 'x-vercel-set-bypass-cookie') headers.delete(name);
   for (const name of HOP_HEADERS) headers.delete(name);
   return headers;
 };
@@ -129,7 +129,7 @@ export const proxyEnvironmentRequest = async (request: Request, authority: NonNu
   if (!supportsOperation(request, manifest)) return gatewayFailure(409, 'ENVIRONMENT_GATEWAY_CAPABILITY');
   const headers = cleanHeaders(request.headers);
   const payload = Buffer.from(JSON.stringify({ version: 1, hop: 1, environment: settings.environment, target: settings.origin,
-    origin: url.origin, path: url.pathname + url.search, method: request.method, at: Date.now(), headers: digestHeaders(headers, url.pathname) })).toString('base64url');
+    origin: url.origin, path: url.pathname + url.search, method: request.method, at: Date.now(), headers: digestHeaders(headers) })).toString('base64url');
   for (const [name, value] of Object.entries(gatewayProtectionHeaders(settings))) headers.set(name, value);
   headers.set(GATEWAY_RELAY_HEADER, payload);
   headers.set(SIGNATURE_HEADER, sign(payload, settings));
