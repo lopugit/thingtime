@@ -77,6 +77,34 @@
 - `resolve-pr-conflicts.yml` must stay at or below 510,000 bytes, so put new
   shell in a checked-out helper rather than inline in that workflow.
 
+## Lopu keeps every PR's Graphify snapshot current (2026-12-04)
+
+- Run `node --test .github/scripts/lopu-graphify-freshness.test.mjs`. It
+  covers PR eligibility (same-repository, open, not a protected head, not a
+  `github-actions` base, no branch-write pause label), the `Lopu Graphify`
+  status as the durable marker (success/error settle a head; pending or none
+  is still to do), newest-first sweeps of six heads per run, one refresh per
+  head branch, stale `workflow_run` heads, and API-budget exhaustion.
+- The same file drives the real `lopu-graphify-refresh.sh` and
+  `lopu-graphify-publish.sh` against local Git repositories: a stale head is
+  rebuilt and pushed as one single-parent `graphify-out/`-only child with a
+  lease; a moved branch, a missing `CONFLICT_RESOLVER_PAT`, a forged
+  multi-commit bundle and a commit whose claimed path list hides a source edit
+  are never pushed; current, absent and failed results record one status each.
+- Trust boundary: `refresh` reads the PR head with no push credential and runs
+  the default branch's `scripts/graphify-cas.mjs` with Graphify pinned to the
+  v0.9.89 tag commit (structural update only, no model spend). `select` and
+  `publish` never check out a PR head; `publish` re-derives the changed paths
+  from the bundle instead of trusting the refresh job's list.
+- Live check after activation: push a source change to a test PR without
+  refreshing `graphify-out`. Within one Web CI start the PR shows
+  `Lopu Graphify` pending, then a `chore: refresh Graphify snapshot for this
+  head` commit by Lopu sync resolver touching only `graphify-out/`, the PR's
+  required checks restarting, and `Lopu Graphify` success on the new head.
+  Pushing again during the rebuild must leave the newer head untouched.
+- Activate this controller PR before the product listener
+  `.github/workflows/lopu-graphify-freshness.yml` on `main`.
+
 ## Conflict-detector changed-file cache (2026-11-25)
 
 - Run `node --test .github/scripts/pr-files-inventory-cache.test.mjs`. It

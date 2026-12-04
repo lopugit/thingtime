@@ -1,3 +1,8 @@
+## 2026-12-04 — Lopu keeps every PR's Graphify snapshot current
+
+- New protected lane `lopu-graphify-freshness.yml`: on each Web CI start (via the product listener's `workflow_run`) and an hourly sweep, every open same-repository PR head without a snapshot for its source tree gets a structural Graphify rebuild, pushed back as one `graphify-out/`-only commit with a lease through `CONFLICT_RESOLVER_PAT`. A `Lopu Graphify` commit status shows pending/success/error on each head.
+- Previously only the conflict resolver refreshed Graphify, after merging a base in; a PR that was never behind (#1588) left `main` without a snapshot for its merged tree.
+
 ## 2026-12-02 — Behind-only PRs update through GitHub
 
 - The detector sends a PR that is only behind its root target (no conflict, no open stack) straight to GitHub's update-branch with the exact head SHA, using `CONFLICT_RESOLVER_PAT` so required checks start. Previously it waited ~20 minutes for a resolver worker; on a busy `main` the base moved first, the worker skipped as `base-moved`, and PR #1576 was queued six times without an update.
