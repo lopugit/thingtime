@@ -19,6 +19,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-11-13: Keep PR preview environment-gateway discovery and signed relay working under Vercel deployment protection; reject spoofed or reflected bypass headers. Bump `api.environment-gateway` to 1.1.1. **Codex (AI)**
 
+- 2026-10-28: Add Recovery's native AI Apps manager with local client discovery,
+  targeted Thingtime MCP/skill installation, version pins, rollback and automatic
+  maintenance through verified Recovery bundles. Add an isolated native debug
+  workflow and installed helper. **Codex (AI)**
+
+- 2026-10-28: Restore saved Action buttons and row form submissions in expanded editable Builder collections. The live page uses the canonical delegated Action handler once per gesture; Builder edit mode remains inert. **Codex (AI)**
+
+- 2026-10-28: Restore saved Action data in live collections after expanding Components into editable Builder blocks; collection controls remain inert while editing. **Codex (AI)**
+
+- 2026-10-28: Resize saved Mapbox maps when their containing Builder layout changes, including the Thingtime drawer opening and closing. The canvas now follows the map region without reloading tiles or persisting route results. **Codex (AI)**
+
+- 2026-10-28: Serve the saved Builder map's official Mapbox GL JS npm distribution and CSS as same-origin assets, and permit only Mapbox service and events connections in the strict application CSP. Add production CSP regression checks after live SDK loading was blocked. Provider-backed map rendering still needs deployed-origin acceptance. **Codex (AI)**
+
 - 2026-10-28: Add owner-scoped Mapbox address lookup and route optimization plus an editable map viewport for saved Builder apps. Credentials stay in Vault; navigation results remain transient under provider terms. Live app acceptance pending. [Details](../PRs/1260-codex-thingtime-route-planner-support-editable-mapbox-route-planner-apps.md). **Codex (AI)**
 
 - 2026-10-27: Add explicit leased registration of task-owned supplemental read-only VM media, preserving the original installed pair and format while advertising native.offline-vm1.1. Viewer attempts bind media provenance and require read-only stop/checkpoint evidence. Focused21/full68 tests and actual host-only stopped-task registration passed with original pair/manifest unchanged; fourth-device/guest acceptance remains open and no candidate execution is admitted. [Runbook](../docs/offline-native-vm.md). **Codex (AI)**
