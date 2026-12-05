@@ -33,6 +33,7 @@ import { parseTimelineBranchLookup, parseTimelineBranchLookupResult, type Timeli
 import type { TimelineNote, TimelineNoteCommand } from '../timeline/notes';
 import { parseTimelineVersionName, type TimelineVersionName, type TimelineVersionNameCommand } from '../timeline/versionNames';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
+import { namedOperationMinimumVersion } from '~/connections/namedAccess';
 import { parseTimelineEntry, type TimelineEvent, type TimelineReceipt, type TimelineSnapshot } from '~/timeline/contract';
 import { retainActionOutcomeRecovery, type ActionOutcomeRecovery } from '~/timeline/actionRecovery';
 import { enqueueActionOutcomeRecovery } from '~/timeline/localBackend.client';
@@ -1773,8 +1774,8 @@ export function useApi() {
           { action: '/api/v1/connections/unlink', expectedApiOrigin: args?.expectedApiOrigin });
       }, [asyncFetcher]),
       useNamed: useCallback(async (args) => {
-        // YouTube operations were added in 1.2.0; earlier operations keep their original minimum.
-        const namedVersion = String(args.operation).startsWith('youtube.') ? '1.2.0' : '1.1.0';
+        // Each operation negotiates the version that introduced it (YouTube 1.2.0, Gemini 1.3.0).
+        const namedVersion = namedOperationMinimumVersion(String(args.operation));
         await requireThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
         await requireActiveThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
         return asyncFetcher.submit({ id: args.id, operation: args.operation, resourceId: args.resourceId, pageToken: args.pageToken, expectedOwnerId: args.expectedOwnerId },

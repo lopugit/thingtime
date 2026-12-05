@@ -181,6 +181,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-06: **Grok and Gemini join the Connections library.** The AI accounts
+  section now saves any number of Grok (xAI API key) and Gemini (AI Studio key)
+  accounts beside Claude, through one provider-configurable Secure Vault
+  implementation (`aiVaultAccounts.ts`) that replaces the Claude-only one. Each
+  provider is its own collapsed group with a count summary, and all groups share
+  one vault read. Named auth connections add **Gemini API** grants on the shared
+  Google client with selectable `generative-language.retriever` /
+  `cloud-platform` scopes and a read-only model list (`api.connections-named`
+  1.3.0). xAI has no public third-party OAuth, so Grok uses API keys. See the
+  README “AI accounts in Connections” section.
+
 - 2026-12-06: **Connections now holds ChatGPT, Claude, Google and YouTube
   accounts.** Named auth connections add the ChatGPT account identity provider
   (approved Sign in with ChatGPT client, verified ID token, profile/email

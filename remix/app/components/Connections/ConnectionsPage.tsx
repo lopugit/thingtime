@@ -522,7 +522,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
         </Box>
       ) : null}
 
-      {ownerId && !signedOut ? <AIAccountsSection scopeKey={scopeKey} isCurrent={isCurrent} /> : null}
+      {ownerId && !signedOut ? <AIAccountsSection scopeKey={scopeKey} isCurrent={isCurrent} iconsEnabled={providerIconsEnabled} /> : null}
 
       {ownerId && !signedOut && namedAvailable ? (
         <NamedConnectionPanel scopeKey={scopeKey} providers={providers} connections={connections} busy={busy || !!oauthProvider}
