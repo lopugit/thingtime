@@ -39,11 +39,13 @@ const brands = new Map<string, PublicBrand>(Object.entries({
   linkedin: { site: 'https://www.linkedin.com/' },
   chatgpt: { site: 'https://chatgpt.com/' },
   claude: { site: 'https://claude.ai/' },
+  grok: { site: 'https://grok.com/' },
+  gemini: { site: 'https://gemini.google.com/' },
 }));
 
 // Only built-in public sites participate. Never use a configured server,
 // an OAuth URL, a connected account field, or a user-entered feed URL.
-const sharedAccountBrands = new Set(['facebook-account', 'youtube-account', 'reddit-account', 'bluesky-account', 'mastodon-account']);
+const sharedAccountBrands = new Set(['facebook-account', 'youtube-account', 'gemini-account', 'reddit-account', 'bluesky-account', 'mastodon-account']);
 
 export const connectionBrand = (provider: string) => {
   const id = sharedAccountBrands.has(provider) ? provider.slice(0, -'-account'.length) : provider;

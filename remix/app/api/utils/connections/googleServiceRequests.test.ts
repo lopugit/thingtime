@@ -66,3 +66,45 @@ test('YouTube named grants request only the selected YouTube scopes and use fixe
   const next = googleServiceRequest('youtube.list-playlists', { pageToken: 'opaque+/=' });
   assert.ok(next.ok); assert.equal(new URL(next.url).searchParams.get('pageToken'), 'opaque+/=');
 });
+test('Gemini API named grants use the shared Google client, chosen Gemini scopes and one fixed read-only listing', async () => {
+  const { namedAuthorizeScopes, namedProviderPermissions, namedGoogleProvider, namedOperationMinimumVersion } = await import('../../../connections/namedAccess');
+  const { serviceGroupFor } = await import('../../../connections/catalog');
+  const { connectionProviderById } = await import('./providers');
+  const retriever = 'https://www.googleapis.com/auth/generative-language.retriever';
+  const cloud = 'https://www.googleapis.com/auth/cloud-platform';
+  const provider = connectionProviderById('gemini-account')!;
+  assert.equal(provider.oauth?.clientIdEnv, 'GOOGLE_CLIENT_ID', 'Gemini reuses the shared Google app registration');
+  assert.equal(provider.accountOnly, true);
+  assert.equal(serviceGroupFor(provider).id, 'google');
+  assert.ok(namedGoogleProvider('gemini-account'));
+  assert.deepEqual(namedProviderPermissions('gemini-account').map(permission => permission.scope), [retriever, cloud]);
+  assert.deepEqual(namedOperationsFor('gemini-account'), ['account.identity', 'gemini.list-models']);
+  // Separate grants for the same account can choose different scopes.
+  const reader = parseNamedConnectionInput('gemini-account', { requestId, name: 'Model reader', allowedOperations: ['account.identity', 'gemini.list-models'] });
+  assert.deepEqual(reader?.requestedScopes, [retriever]);
+  assert.deepEqual(namedAuthorizeScopes('gemini-account', reader!.requestedScopes!), ['openid', retriever]);
+  const broad = parseNamedConnectionInput('gemini-account', { requestId, name: 'Cloud', allowedOperations: ['account.identity'], requestedScopes: [cloud] });
+  assert.deepEqual(namedAuthorizeScopes('gemini-account', broad!.requestedScopes!), ['openid', cloud]);
+  // An operation needs its exact scope; Google service cards need a permission; no foreign scopes.
+  assert.equal(parseNamedConnectionInput('gemini-account', { requestId, name: 'Bad', allowedOperations: ['gemini.list-models'], requestedScopes: [cloud] }), null);
+  assert.equal(parseNamedConnectionInput('gemini-account', { requestId, name: 'Nothing', allowedOperations: ['account.identity'], requestedScopes: [] }), null);
+  assert.equal(parseNamedConnectionInput('gemini-account', { requestId, name: 'Drive', allowedOperations: ['account.identity'], requestedScopes: ['https://www.googleapis.com/auth/drive'] }), null);
+  assert.equal(parseNamedConnectionInput('gemini-account', { requestId, name: 'YouTube', allowedOperations: ['youtube.my-channel'] }), null);
+  // The default sign-in requests identity plus the narrow Gemini scope only.
+  const authorize = new URL(provider.oauth!.buildAuthorizeUrl({ clientId: 'synthetic-client', redirectUri: 'https://thingtime.test/api/v1/connections/oauth/callback', state: 'state', codeChallenge: 'challenge' }));
+  assert.equal(authorize.origin, 'https://accounts.google.com');
+  assert.deepEqual(authorize.searchParams.get('scope')!.split(' '), ['openid', 'profile', 'email', retriever]);
+  const request = googleServiceRequest('gemini.list-models', {});
+  assert.ok(request.ok);
+  const url = new URL(request.url);
+  assert.equal(url.origin + url.pathname, 'https://generativelanguage.googleapis.com/v1beta/models');
+  assert.equal(googleServiceAccess['gemini.list-models'].scope, retriever);
+  assert.equal(googleServiceRequest('gemini.list-models', { resourceId: 'gemini-pro' }).ok, false);
+  const next = googleServiceRequest('gemini.list-models', { pageToken: 'opaque+/=' });
+  assert.ok(next.ok); assert.equal(new URL(next.url).searchParams.get('pageToken'), 'opaque+/=');
+  // Clients negotiate the version that introduced each operation.
+  assert.equal(namedOperationMinimumVersion('gemini.list-models'), '1.3.0');
+  assert.equal(namedOperationMinimumVersion('youtube.my-channel'), '1.2.0');
+  assert.equal(namedOperationMinimumVersion('drive.list-files'), '1.1.0');
+  assert.equal(namedOperationMinimumVersion('account.identity'), '1.1.0');
+});

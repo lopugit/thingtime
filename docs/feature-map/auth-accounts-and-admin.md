@@ -499,12 +499,20 @@ OpenAI's JWKS). Confirmed scopes come from the token response or verified
 claims only; the ID token is evidence, never a bearer. `catalog.ts` adds
 YouTube and ChatGPT named permission catalogs; `googleServiceActions.ts` and
 `googleServiceRequests.ts` add fixed YouTube reads (`api.connections-named`
-1.2.0). `AIAccountsSection.tsx` is a collapsed Connections section that lazily
-mounts `ClaudeAccounts.tsx` (Secure Vault `anthropic` / `anthropic-api-key`
-entries through `/api/v1/lopu/vault`, editable `claudeAccountBlocks.ts`, pure
-checks in `connections/claudeAccounts.ts`) and the existing
-`ChatGPTPlanSettings`. Run `test:connections`, `test:api-capabilities`,
-`test:connections:oauth-tab` and `test:connections:ai-accounts`.
+1.2.0). Version 1.3.0 adds the `gemini-account` provider (`providers.ts`, shared
+Google client, `GEMINI_ACCOUNT_PROVIDER` scopes in `catalog.ts`) and the fixed
+`gemini.list-models` read; `namedOperationMinimumVersion` in `namedAccess.ts` is
+the per-operation client negotiation. `providerErrors.ts` maps Gemini API
+failures to fixed copy. `AIAccountsSection.tsx` is a collapsed Connections
+section holding collapsed provider groups: `AIVaultAccounts.tsx` renders the
+Claude, Grok and Gemini groups from one vault read (Secure Vault `anthropic`,
+`anthropic-api-key`, `xai` and `google` entries through `/api/v1/lopu/vault`),
+using editable `aiVaultAccountBlocks.ts` documents per group and the pure
+catalog, draft checks and scope in `connections/aiVaultAccounts.ts`. Add a new
+vault-backed AI provider there, not as another component. The existing
+`ChatGPTPlanSettings` is its own lazily mounted group. Run `test:connections`,
+`test:api-capabilities`, `test:connections:oauth-tab` and
+`test:connections:ai-accounts`.
 
 ## Agent provider credential import
 

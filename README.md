@@ -7212,7 +7212,10 @@ profile and email reads. Google Workspace service cards additionally expose
 explicitly allowed Drive file lists, Gmail message-ID lists, calendar lists,
 Contacts lists, Docs reads and Sheets reads. YouTube account offers selectable
 YouTube scopes (view, manage, upload, force-SSL edit, Analytics) and allowed reads
-of your channel, subscriptions and playlists. ChatGPT account saves a verified
+of your channel, subscriptions and playlists. Gemini API offers the Gemini API
+OAuth scopes `generative-language.retriever` and (opt-in, broad)
+`cloud-platform`, plus an allowed read-only Gemini model list; each grant on the
+same Google account can choose different scopes. ChatGPT account saves a verified
 Sign in with ChatGPT identity with selectable profile/email claims; it never
 grants API or plan usage. Facebook supports saved account
 identity here; feed permissions remain separate. Providers with no
@@ -7228,8 +7231,8 @@ can affect other grants in the same project. These are provider behaviors and
 do not limit how many named connections Thingtime saves.
 
 The **Use a saved connection** picker calls a fixed server operation using
-the selected ID. Current API clients negotiate `api.connections-named` 1.2 (1.1 for
-the original Google operations),
+the selected ID. Current API clients negotiate `api.connections-named` 1.3 (1.2 for
+YouTube operations, 1.1 for the original Google operations),
 Connections management 2.3, and OAuth begin/callback 2.2 before using expanded
 Google actions. They explicitly request `includeServiceOperations=1` when
 listing named grants; older clients retain their original operation-ID projection. Credentials and
@@ -7237,8 +7240,13 @@ arbitrary provider requests are never returned or accepted by that contract.
 Existing feed connections are separate and keep their existing behavior.
 
 For a fork, enable the **Drive API**, **Gmail API**, **Google Calendar API**,
-**Google Docs API**, **Google Sheets API**, and **People API** in the Google Cloud
-project that owns the configured OAuth client. Configure the exact callback and
+**Google Docs API**, **Google Sheets API**, **People API** and, for Gemini API
+grants, the **Generative Language API** in the Google Cloud project that owns the
+configured OAuth client. Gemini API calls made with a Connections grant run under
+that client's project (its quota and terms), not the user's own AI Studio
+project. Add the Gemini scopes to the OAuth consent screen; until Google verifies
+the app, consent shows Google's unverified-app warning and only test users can
+sign in. `cloud-platform` is a broad scope, so it is never requested by default. Configure the exact callback and
 consent/test-user access normally. API enablement does not create user grants:
 select each service operation and complete Google consent for its required scope.
 Use a document/spreadsheet ID for resource reads and the returned opaque token
@@ -7305,16 +7313,37 @@ credentials** as JSON with that label. Until it is configured the card shows
 
 ### AI accounts in Connections
 
-**Connections → AI accounts · Claude and ChatGPT** (collapsed by default,
-deep link `/connections#ai-accounts`) lists every saved Claude account and
-ChatGPT plan account. Claude accounts are stored in the existing Secure Vault,
-so each one is immediately selectable in Lopu: add any number of **Claude Code
-(Claude plan)** accounts using tokens from `claude setup-token`, which run only in
-the official Claude Code runtime, and **Claude API (Console key)** accounts that use
-Console API billing. Anthropic does not offer third-party OAuth sign-in for
-Claude plans, so Thingtime never impersonates the Claude Code OAuth client. The
-ChatGPT part reuses the ChatGPT plan component from Secure Vault settings.
-Run `pnpm --dir remix run test:connections:ai-accounts` for the rendered check.
+**Connections → AI accounts · Claude, ChatGPT, Grok and Gemini** (collapsed by
+default, deep link `/connections#ai-accounts`) holds one collapsed group per
+provider (`#ai-accounts-claude`, `#ai-accounts-chatgpt`, `#ai-accounts-grok`,
+`#ai-accounts-gemini`). Each group's summary shows only how many accounts are
+saved. Claude, Grok and Gemini accounts are stored in the existing Secure Vault
+through one provider-configurable implementation
+(`remix/app/connections/aiVaultAccounts.ts`), so each one is immediately
+selectable in Lopu:
+
+- **Claude Code (Claude plan)** accounts use tokens from `claude setup-token`,
+  which run only in the official Claude Code runtime. **Claude API (Console key)**
+  accounts use Console API billing. Anthropic does not offer third-party OAuth
+  sign-in for Claude plans, so Thingtime never impersonates the Claude Code OAuth
+  client.
+- **Grok API (xAI key)** accounts use xAI API keys from the
+  [xAI Console](https://console.x.ai/) (`https://api.x.ai/v1`, billed to the key's
+  team, separately from SuperGrok/X Premium). xAI documents no public OAuth
+  client registration for third-party apps. Its Grok subscription sign-in serves
+  xAI's own clients and named partner integrations, and Thingtime never reuses
+  another product's client.
+- **Gemini API (AI Studio key)** accounts use keys from
+  [Google AI Studio](https://aistudio.google.com/apikey)
+  (`https://generativelanguage.googleapis.com/v1beta`). Google rejects
+  unrestricted standard keys, so restrict each key to the Gemini API. If you add
+  an IP restriction, it must allow the Thingtime server. A Google-account OAuth
+  grant for the Gemini API is a separate **Gemini API** named connection (above).
+
+The ChatGPT group reuses the ChatGPT plan component from Secure Vault settings.
+No deployment setup is needed beyond the Secure Vault key that Lopu provider
+connections already use. Run `pnpm --dir remix run test:connections:ai-accounts`
+for the rendered check.
 
 For YouTube subscriptions, select the Google Cloud project that owns the
 configured OAuth client, then open **APIs & Services → Library → YouTube Data

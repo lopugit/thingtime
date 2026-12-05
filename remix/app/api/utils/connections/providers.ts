@@ -6,7 +6,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 import { fail, type Fail } from './shared';
-import { GOOGLE_SERVICES, NAMED_PROVIDER_PERMISSIONS, serviceGroupFor } from '../../../connections/catalog';
+import { GEMINI_ACCOUNT_PROVIDER, GEMINI_RETRIEVER_SCOPE, GOOGLE_SERVICES, NAMED_PROVIDER_PERMISSIONS, serviceGroupFor } from '../../../connections/catalog';
 import { ownerVaultConfigured } from '../auth/vaultCipher';
 
 // Third-party feed providers — the adapter registry behind
@@ -2049,6 +2049,24 @@ const googleProviders: ConnectionProvider[] = GOOGLE_SERVICES.map((service) => (
   oauth: googleOAuth(service.scopes), fetchFeed: async () => ({ ok: true, items: [] })
 }));
 
+// Gemini API grants (ai.google.dev/gemini-api/docs/oauth) reuse the shared
+// Google app registration, like YouTube. Requests run under that client's
+// Cloud project, which must enable the Generative Language API. Only the fixed
+// read-only model listing is registered; Lopu's Gemini chat uses saved API keys.
+const geminiAccountProvider: ConnectionProvider = {
+  id: GEMINI_ACCOUNT_PROVIDER,
+  name: 'Gemini API',
+  icon: '✨',
+  auth: 'oauth2',
+  contentVisibility: 'personal',
+  accountOnly: true,
+  about: 'Sign in with Google to save Gemini API authorizations, each with the Gemini scopes you choose. Gemini API keys for Lopu live under AI accounts.',
+  configured: async (origin) => Boolean(await oauthClientConfig('GOOGLE_CLIENT_ID', origin)),
+  fields: [],
+  oauth: googleOAuth([GEMINI_RETRIEVER_SCOPE]),
+  fetchFeed: async () => ({ ok: true, items: [] })
+};
+
 const youtubeAccountProvider: ConnectionProvider = {
   id: 'youtube-account',
   name: 'YouTube account',
@@ -2832,6 +2850,7 @@ export const CONNECTION_PROVIDERS: ConnectionProvider[] = [
   mastodonAccountProvider,
   youtubeProvider,
   youtubeAccountProvider,
+  geminiAccountProvider,
   facebookAccountProvider,
   facebookProvider,
   instagramProvider,
