@@ -9317,14 +9317,21 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       a successful empty playlist remains an empty success, and a partial failure
       preserves successfully fetched uploads. Synthetic regression coverage:
       `providerErrors.test.ts`; real-provider acceptance is separate.
-- [ ] AI accounts (`/connections#ai-accounts`): the section starts collapsed and
-      fetches nothing until opened. Save two Claude Code accounts and one Console
-      key, confirm each appears once, a Console key pasted into the Claude Code
-      card is refused before any write, the secret field never renders back, and
-      removing one leaves its siblings. Confirm each saved account is selectable in
-      Lopu and that a real reply works. ChatGPT plan sign-in works in the desktop
-      app; hosted origins explain that a runtime is required. Synthetic rendered
-      coverage: `test:connections:ai-accounts` (desktop and phone).
+- [ ] AI accounts (`/connections#ai-accounts`): the section and each provider
+      group (Claude, ChatGPT plan, Grok, Gemini) start collapsed; nothing is
+      fetched until the section opens, all groups share one vault read, and a
+      group's cards mount on first open. On a cold start the group shows one inline
+      status and no "No accounts saved yet" flash. Save two Claude Code accounts and
+      one Console key, two xAI keys and one Gemini AI Studio key; confirm each
+      appears once in its own group, group summaries show counts only, a
+      credential recognizably belonging to another provider (Console key in Claude
+      Code, Anthropic key in Grok, `ya29.` OAuth token in Gemini) is refused before
+      any write, the secret field never renders back, and removing one leaves its
+      siblings. Confirm each saved account is selectable in Lopu and that a real
+      Claude, Grok and Gemini reply works. Existing customized Claude card layouts
+      keep rendering. ChatGPT plan sign-in works in the desktop app; hosted origins
+      explain that a runtime is required. Synthetic rendered coverage:
+      `test:connections:ai-accounts` (desktop and phone).
 - [ ] Named YouTube and ChatGPT grants: add two YouTube grants for the same
       Google account with different scopes (for example view-only and upload) and
       confirm Google shows only the selected scopes, the cards list them
@@ -9333,6 +9340,14 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       configured, add two ChatGPT accounts (different ChatGPT sign-ins) and an
       email-only grant; confirm each saves separately and none is offered as a
       Lopu model connection.
+- [ ] Named Gemini API grants (`api.connections-named` 1.3.0): with the
+      Generative Language API enabled on the shared Google client's project, add
+      two Gemini API grants on one Google account (retriever only, and
+      cloud-platform only). Confirm Google consent lists only the selected scopes,
+      cloud-platform is never preselected, **List Gemini models** works only on a
+      grant with a confirmed `generative-language.retriever`, follows its page
+      token, and a disabled API shows the fixed "Enable the Generative Language
+      API" copy without upstream text.
 
 
 Automated first: `pnpm --dir remix run verify:connections` (94 real-API

@@ -8,7 +8,8 @@ export const googleServiceAccess = {
   'contacts.list-contacts': { provider: 'google-contacts', label: 'List contacts', scope: 'https://www.googleapis.com/auth/contacts.readonly', resource: null, paginated: true },
   'youtube.my-channel': { provider: 'youtube-account', label: 'Read my YouTube channel', scope: 'https://www.googleapis.com/auth/youtube.readonly', resource: null, paginated: false },
   'youtube.list-subscriptions': { provider: 'youtube-account', label: 'List YouTube subscriptions', scope: 'https://www.googleapis.com/auth/youtube.readonly', resource: null, paginated: true },
-  'youtube.list-playlists': { provider: 'youtube-account', label: 'List my YouTube playlists', scope: 'https://www.googleapis.com/auth/youtube.readonly', resource: null, paginated: true }
+  'youtube.list-playlists': { provider: 'youtube-account', label: 'List my YouTube playlists', scope: 'https://www.googleapis.com/auth/youtube.readonly', resource: null, paginated: true },
+  'gemini.list-models': { provider: 'gemini-account', label: 'List Gemini models', scope: 'https://www.googleapis.com/auth/generative-language.retriever', resource: null, paginated: true }
 } as const;
 export type GoogleServiceOperation = keyof typeof googleServiceAccess;
 export type NamedOperationArguments = { resourceId?: string; pageToken?: string };
