@@ -29,6 +29,9 @@ export const serviceGroupFor = (provider: { id: string; name: string; icon: stri
   return groups[id] || { id, name: provider.name, icon: provider.icon, about: '' };
 };
 
+// YouTube uses the shared Google app registration but is its own service card.
+export const YOUTUBE_ACCOUNT_PROVIDER = 'youtube-account';
+
 export const GOOGLE_SERVICES = [
   { id: 'google', name: 'Google account', about: 'Save your Google identity for later actions. No mail, files, or calendar access.', scopes: [],
     namedOperations: ['google.profile', 'google.email'] },
@@ -92,6 +95,16 @@ export const NAMED_PROVIDER_PERMISSIONS: Record<string, readonly { scope: string
   'google-docs': [{ scope: 'https://www.googleapis.com/auth/documents.readonly', label: 'Read Google Docs' }],
   'google-sheets': [{ scope: 'https://www.googleapis.com/auth/spreadsheets.readonly', label: 'Read Google Sheets' }],
   'google-contacts': [{ scope: 'https://www.googleapis.com/auth/contacts.readonly', label: 'Read contacts' }],
+  // YouTube scopes: developers.google.com/identity/protocols/oauth2/scopes#youtube
+  [YOUTUBE_ACCOUNT_PROVIDER]: [
+    { scope: 'https://www.googleapis.com/auth/youtube.readonly', label: 'View your YouTube account' },
+    { scope: 'https://www.googleapis.com/auth/youtube', label: 'Manage your YouTube account' },
+    { scope: 'https://www.googleapis.com/auth/youtube.upload', label: 'Manage your YouTube videos' },
+    { scope: 'https://www.googleapis.com/auth/youtube.force-ssl', label: 'See, edit and permanently delete your YouTube videos, ratings, comments and captions' },
+    { scope: 'https://www.googleapis.com/auth/yt-analytics.readonly', label: 'View YouTube Analytics reports for your content' }
+  ],
+  // OpenID Connect identity claims released by an approved Sign in with ChatGPT client.
+  chatgpt: [{ scope: 'profile', label: 'Profile name' }, { scope: 'email', label: 'Email address' }],
   'facebook-account': [{ scope: 'public_profile', label: 'Public profile' }, { scope: 'email', label: 'Email address' }],
   facebook: [{ scope: 'public_profile', label: 'Public profile' }, { scope: 'email', label: 'Email address' }, { scope: 'user_posts', label: 'Your posts' }]
 };

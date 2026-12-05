@@ -1,8 +1,8 @@
 import { googleServiceAccess } from './googleServiceActions';
-import { GOOGLE_SERVICES, NAMED_PROVIDER_PERMISSIONS } from './catalog';
+import { GOOGLE_SERVICES, NAMED_PROVIDER_PERMISSIONS, YOUTUBE_ACCOUNT_PROVIDER } from './catalog';
 
 export const NAMED_CONNECTION_FEATURE = 'api.connections-named';
-export const NAMED_CONNECTION_VERSION = '1.1.0';
+export const NAMED_CONNECTION_VERSION = '1.2.0';
 export const NAMED_CONNECTION_REQUIREMENTS = {
   'api.connections': '2.3.0',
   'api.connections-named': NAMED_CONNECTION_VERSION,
@@ -32,7 +32,11 @@ export const namedOperationsFor = (provider: string): NamedOperation[] => {
     ...Object.keys(googleServiceAccess).filter(id => googleServiceAccess[id as keyof typeof googleServiceAccess].provider === provider) as (keyof typeof googleServiceAccess)[]];
 };
 
-export const namedGoogleProvider = (provider: string) => GOOGLE_SERVICES.some(service => service.id === provider);
+// Google-family grants (including YouTube) request only openid plus the selected scopes.
+export const namedGoogleProvider = (provider: string) =>
+  provider === YOUTUBE_ACCOUNT_PROVIDER || GOOGLE_SERVICES.some(service => service.id === provider);
+
+export const namedChatGPTProvider = (provider: string) => provider === 'chatgpt';
 
 export const namedProviderPermissions = (provider: string) =>
   Object.prototype.hasOwnProperty.call(NAMED_PROVIDER_PERMISSIONS, provider) ? NAMED_PROVIDER_PERMISSIONS[provider] : [];
@@ -57,7 +61,7 @@ export function parseNamedConnectionInput(provider: string, value: unknown): Nam
 }
 
 export const namedAuthorizeScopes = (provider: string, selected: readonly string[]): string[] | undefined =>
-  namedGoogleProvider(provider) ? [...new Set(['openid', ...selected])] :
+  namedGoogleProvider(provider) || namedChatGPTProvider(provider) ? [...new Set(['openid', ...selected])] :
     namedFacebookProvider(provider) ? [...new Set(['public_profile', ...selected])] : undefined;
 
 export const verifiedNamedScope = (scopes: readonly string[], scope: string): boolean =>

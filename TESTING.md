@@ -9317,6 +9317,22 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       a successful empty playlist remains an empty success, and a partial failure
       preserves successfully fetched uploads. Synthetic regression coverage:
       `providerErrors.test.ts`; real-provider acceptance is separate.
+- [ ] AI accounts (`/connections#ai-accounts`): the section starts collapsed and
+      fetches nothing until opened. Save two Claude Code accounts and one Console
+      key, confirm each appears once, a Console key pasted into the Claude Code
+      card is refused before any write, the secret field never renders back, and
+      removing one leaves its siblings. Confirm each saved account is selectable in
+      Lopu and that a real reply works. ChatGPT plan sign-in works in the desktop
+      app; hosted origins explain that a runtime is required. Synthetic rendered
+      coverage: `test:connections:ai-accounts` (desktop and phone).
+- [ ] Named YouTube and ChatGPT grants: add two YouTube grants for the same
+      Google account with different scopes (for example view-only and upload) and
+      confirm Google shows only the selected scopes, the cards list them
+      separately, and the channel/subscriptions/playlists reads work only on a
+      grant with a confirmed `youtube.readonly`. With an approved OpenAI client
+      configured, add two ChatGPT accounts (different ChatGPT sign-ins) and an
+      email-only grant; confirm each saves separately and none is offered as a
+      Lopu model connection.
 
 
 Automated first: `pnpm --dir remix run verify:connections` (94 real-API
