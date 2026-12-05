@@ -30186,9 +30186,9 @@
     "semantic_hash": "206103177ef24727b10304e655440e4c"
   },
   "remix/CHANGELOG.md": {
-    "mtime": 1796482698.454314,
-    "seen": 1796482974.8730388,
-    "ast_hash": "049909551fe28abb7b056c623c10927d",
+    "mtime": 1796483087.105542,
+    "seen": 1796483156.2947316,
+    "ast_hash": "7cc8e3a3a7c628aaaffdef4e6a021722",
     "semantic_hash": ""
   },
   "remix/README.md": {
@@ -46143,6 +46143,12 @@
     "mtime": 1796482698.458314,
     "seen": 1796482974.8681402,
     "ast_hash": "c354cb1d03a5adaa0f5df65f9c4f5bf1",
+    "semantic_hash": ""
+  },
+  "PRs/1598-claude-cool-johnson-oojc6n--add-get-api-layer-and-notification-approved-agent-token-requests.md": {
+    "mtime": 1796483087.0819826,
+    "seen": 1796483156.293253,
+    "ast_hash": "ec663a0ab60bd1c32c0fb25f5325bb4c",
     "semantic_hash": ""
   },
   "Commander/extensions/raycast/pnpm-lock.yaml": {

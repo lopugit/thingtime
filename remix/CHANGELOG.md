@@ -216,7 +216,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   agent collects the token from its status link. Tokens can now be limited
   to reading only the things they created or were given (`sandboxReads`,
   `api.tokens` 1.2.0). Notifications are 1.10.0. See
-  [agent GET requests](../docs/agent-get-requests.md).
+  [agent GET requests](../docs/agent-get-requests.md) and the
+  [PR note](../PRs/1598-claude-cool-johnson-oojc6n--add-get-api-layer-and-notification-approved-agent-token-requests.md).
 
 - 2026-12-04: **Lopu replies no longer get lost or look stuck.** The reply
   stream opens with an `accepted` event the moment your message is saved
