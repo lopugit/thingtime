@@ -26,7 +26,7 @@ const namedFormError = element('named-form-error', 'p', '{named.error}', { id: '
 export const namedConnectionBlocks: WebpageBlock[] = [
   element('named-heading', 'h2', 'Named auth connections', {}, { 'font-weight': '700' }),
   element('named-about', 'p', 'Save a separate sign-in for each use. Removing a connection here does not revoke access at the provider.'),
-  element('named-supported', 'p', 'Google account supports profile and email reads. Google service connections support the read actions you explicitly allow.', {},
+  element('named-supported', 'p', 'Add as many accounts and grants as you need, each with its own permissions. Google account supports profile and email reads; Google service and YouTube connections support the read actions you explicitly allow. ChatGPT account saves a verified identity only.', {},
     { 'font-size': '14px', color: 'var(--tt-muted, #6b7280)' }),
   collection('named-list', 'named.rows', [{
     id: 'named-card', type: 'element', tag: 'article',

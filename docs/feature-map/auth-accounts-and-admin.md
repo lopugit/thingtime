@@ -491,6 +491,21 @@ The provider catalog uses a separate Settings Builder document with one editable
 repeated card template. Its logo has normal upload and optional URL controls;
 its Connect block calls the same scoped, synchronous OAuth gesture handler.
 
+## Connections account library additions
+
+`connections/chatgptIdentity.ts` registers the `chatgpt` identity provider
+(approved `oaiapp_` client, PKCE, nonce, RS256 ID-token verification against
+OpenAI's JWKS). Confirmed scopes come from the token response or verified
+claims only; the ID token is evidence, never a bearer. `catalog.ts` adds
+YouTube and ChatGPT named permission catalogs; `googleServiceActions.ts` and
+`googleServiceRequests.ts` add fixed YouTube reads (`api.connections-named`
+1.2.0). `AIAccountsSection.tsx` is a collapsed Connections section that lazily
+mounts `ClaudeAccounts.tsx` (Secure Vault `anthropic` / `anthropic-api-key`
+entries through `/api/v1/lopu/vault`, editable `claudeAccountBlocks.ts`, pure
+checks in `connections/claudeAccounts.ts`) and the existing
+`ChatGPTPlanSettings`. Run `test:connections`, `test:api-capabilities`,
+`test:connections:oauth-tab` and `test:connections:ai-accounts`.
+
 ## Agent provider credential import
 
 `api.credentials-import` 1.1.0 supplies a write-only admin-vault file import and
