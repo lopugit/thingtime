@@ -577,6 +577,20 @@ and current administrator record against concurrent revocation/demotion.
 General Things endpoints never read or write this control state. See
 [agent credential workflows](docs/agent-credential-workflows.md).
 
+### Agent token request control state
+
+Agent token requests reuse the home `authOtps` satellite too. Each request is
+one `agent-request-v1` row keyed by `challenge: agent-request-v1:<SHA-256 of
+the agent's secret>`. The existing unique challenge index makes retries
+idempotent, the `userId` index lists an owner's requests, and the `expiresAt`
+TTL index removes a pending ask after 24 hours and a decided one 24 hours after
+the decision. The row stores the agent's name, reason and ask, the decision and
+the issued token's id. It never stores the token string; the status route
+re-signs it from the live `sessions` row while that token is active. Token
+grants for selected things are ordinary relational `acl-entry` rows
+(`tt:token/<jti>`, family `token`). A password reset deletes these rows with
+the account's other `authOtps` state. See [agent GET requests](docs/agent-get-requests.md).
+
 
 Account configuration uses protected home-pinned `account-config-entry` rows
 with owner-bound encrypted payloads; session selected-resource permissions use

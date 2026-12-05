@@ -28,7 +28,8 @@ export const loader = async ({ request }: { request: Request }) => {
 };
 
 // POST /api/v1/tokens — mint: { name?, scopes: string[], expiresInMs?: number
-// | null, maxUses?: number | null, onlyCreatedThings?: boolean, visibility?:
+// | null, maxUses?: number | null, onlyCreatedThings?: boolean, sandboxReads?:
+// boolean, visibility?:
 // 'all' | 'public' | 'private' }. The token string is returned ONCE and
 // never stored in recoverable form (only the revocable session doc is kept).
 export const action = async ({ request }: { request: Request }) => {
@@ -53,6 +54,7 @@ export const action = async ({ request }: { request: Request }) => {
     expiresInMs: body?.expiresInMs,
     maxUses: body?.maxUses,
     onlyCreatedThings: body?.onlyCreatedThings,
+    sandboxReads: body?.sandboxReads,
     visibility: body?.visibility,
     allowGet: body?.allowGet
   });

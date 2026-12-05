@@ -310,6 +310,16 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'tokens.read': { limit: 60, windowMs: 60_000, enabled: true },
   // PAT revocation — cheap owner-bound update, still bounded
   'tokens.revoke': { limit: 60, windowMs: 60_000, enabled: true },
+  // Agent token requests (agents/tokenRequests.ts). Asking is anonymous and
+  // notifies a real person on every device, so it is bounded twice — per
+  // caller IP and per target account — and both checks fail closed. The
+  // agent's status poll is cheap (one unique-index read) but anonymous; the
+  // owner's list/decide pair is an interactive session surface.
+  'agent-requests.create': { limit: 20, windowMs: 3_600_000, enabled: true },
+  'agent-requests.create-target': { limit: 30, windowMs: 3_600_000, enabled: true },
+  'agent-requests.status': { limit: 120, windowMs: 60_000, enabled: true },
+  'agent-requests.read': { limit: 120, windowMs: 60_000, enabled: true },
+  'agent-requests.decide': { limit: 60, windowMs: 60_000, enabled: true },
   // Cross-deployment account links. Linking/unlinking makes the SERVER dial
   // whatever base URL the caller supplied (login probe + identity check) — the
   // same outbound-fetch abuse surface as mongodb.endpoint, so the window stays

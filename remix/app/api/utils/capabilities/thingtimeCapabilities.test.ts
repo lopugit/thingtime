@@ -304,8 +304,9 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.subspaces-transfer']?.version, '1.4.0');
   assert.equal(manifest.features['api.subspaces-delete']?.version, '1.3.0');
   // S4 review: post-removed / ban rows carry the subspace's mod team as actor (1.2.0, additive)
-  assert.equal(manifest.features['api.notifications-list']?.version, '1.9.0');
-  assert.equal(manifest.features['api.notifications-settings']?.version, '1.9.0');
+  // 1.10.0 adds the agent-request system type (additive)
+  assert.equal(manifest.features['api.notifications-list']?.version, '1.10.0');
+  assert.equal(manifest.features['api.notifications-settings']?.version, '1.10.0');
   assert.equal(manifest.features['api.notifications-record']?.version, '1.0.0');
   assert.equal(manifest.features['api.things-update']?.version, '1.30.1');
 
@@ -399,8 +400,8 @@ test('both manifests publish notification history and system notification contra
   const apiManifest = createApiCapabilitiesManifest();
   // Both subspace moderation and private recording reminders are preserved.
   const expected: Record<string, string> = {
-    'api.notifications-list': '1.9.0',
-    'api.notifications-settings': '1.9.0'
+    'api.notifications-list': '1.10.0',
+    'api.notifications-settings': '1.10.0'
   };
   for (const [feature, version] of Object.entries(expected)) {
     assert.equal(originManifest.features[feature]?.version, version);
@@ -915,8 +916,9 @@ test('private message notification contracts publish and negotiate on both manif
     ['api.notifications-list', '1.9.0', '1.8.0'],
     ['api.notifications-settings', '1.9.0', '1.8.0']
   ]) {
-    assert.equal(docs.features[feature], minimum);
-    assert.equal(origin.features[feature].version, minimum);
+    // Later additive minors (agent-request in notifications 1.10.0) still satisfy the minimum.
+    assert.equal(capabilitySatisfies(docs.features[feature], minimum), true);
+    assert.equal(capabilitySatisfies(origin.features[feature].version, minimum), true);
     assert.equal(capabilitySatisfies(previous, minimum), false);
     assert.equal(capabilitySatisfies(minimum, minimum), true);
     assert.equal(capabilitySatisfies('2.0.0', minimum), false);
@@ -959,4 +961,35 @@ test('MCP Apps bridge repair publishes a compatible patch on both origin manifes
   assert.equal(capabilitySatisfies('3.0.0', '2.2.1'), false);
   assert.equal(capabilitySatisfies(undefined, '2.2.1'), false);
 
+});
+
+test('every documented v1 action has a -get twin except raw-credential families', () => {
+  const manifest = thingtimeCapabilityManifest('https://get.example');
+  const docs = createApiCapabilitiesManifest();
+  assert.equal(manifest.features['api.get-layer']?.version, '1.0.0');
+  assert.equal(docs.features['api.get-layer'], '1.0.0');
+  const getOps = new Map(manifest.operations.filter(operation => operation.feature === 'api.get-layer').map(operation => [operation.path, operation]));
+  for (const doc of apiEndpointDocs) {
+    if (!doc.endpoint.startsWith('/api/v1/')) continue;
+    const refused = /^\/api\/v1\/(auth\/|login|oauth\/|fedcm\/|credentials\/|passwords|vault\/|mongodb\/|deployment-links|integrations\/|crypto)/.test(doc.endpoint);
+    assert.equal(getOps.has(`${doc.endpoint}-get`), !refused, doc.endpoint);
+  }
+  for (const operation of getOps.values()) assert.deepEqual(operation.methods, ['GET', 'HEAD', 'OPTIONS']);
+  // The agent request flow is reachable as plain links.
+  for (const path of ['/api/v1/user-request-token-get', '/api/v1/user-request-token-status-get', '/api/v1/tokens/self-get']) assert.ok(getOps.has(path), path);
+});
+
+test('agent token request endpoints publish independent contracts', () => {
+  const manifest = thingtimeCapabilityManifest('https://agents.example');
+  for (const [feature, path, methods] of [
+    ['api.user-request-token', '/api/v1/user-request-token', ['POST']],
+    ['api.user-request-token-status', '/api/v1/user-request-token-status', ['GET', 'POST']],
+    ['api.tokens-requests', '/api/v1/tokens/requests', ['GET', 'POST']]
+  ] as const) {
+    assert.equal(manifest.features[feature]?.version, '1.0.0', feature);
+    const operation = manifest.operations.find(entry => entry.feature === feature && entry.path === path);
+    assert.ok(operation, feature);
+    for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
+  }
+  assert.equal(manifest.features['api.tokens']?.version, '1.2.0');
 });
