@@ -37,6 +37,8 @@ const brands = new Map<string, PublicBrand>(Object.entries({
   tumblr: { site: 'https://www.tumblr.com/' },
   pinterest: { site: 'https://www.pinterest.com/' },
   linkedin: { site: 'https://www.linkedin.com/' },
+  chatgpt: { site: 'https://chatgpt.com/' },
+  claude: { site: 'https://claude.ai/' },
 }));
 
 // Only built-in public sites participate. Never use a configured server,

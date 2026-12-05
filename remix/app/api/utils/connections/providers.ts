@@ -1,5 +1,6 @@
 import { FACEBOOK_NEW_PAGES_UNSUPPORTED_ERROR, safeProviderError } from './providerErrors';
 import { oauthClientConfig } from './oauthConfig';
+import { chatgptIdentityProvider } from './chatgptIdentity';
 import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -2824,6 +2825,7 @@ const spotifyProvider: ConnectionProvider = {
 // --- registry ---------------------------------------------------------------
 
 export const CONNECTION_PROVIDERS: ConnectionProvider[] = [
+  chatgptIdentityProvider,
   ...googleProviders,
   redditAccountProvider,
   blueskyAccountProvider,
