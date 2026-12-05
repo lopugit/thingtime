@@ -29952,9 +29952,9 @@
     "semantic_hash": "664b3fb984c7129ab84fb675b9d307f0"
   },
   "docs/graphify-content-addressed-snapshots.md": {
-    "mtime": 1796348089.9774046,
-    "seen": 1796482611.81457,
-    "ast_hash": "ef7100bf03d9e4cf34f9e2b32c474912",
+    "mtime": 1796483228.2863455,
+    "seen": 1796483305.9775448,
+    "ast_hash": "66d7014ba05356ab3bdb38e5a4644256",
     "semantic_hash": ""
   },
   "docs/installed-sync-acceptance.md": {
@@ -46149,6 +46149,12 @@
     "mtime": 1796483087.0819826,
     "seen": 1796483156.293253,
     "ast_hash": "ec663a0ab60bd1c32c0fb25f5325bb4c",
+    "semantic_hash": ""
+  },
+  ".github/workflows/lopu-graphify-freshness.yml": {
+    "mtime": 1796483228.2823453,
+    "seen": 1796483305.9621327,
+    "ast_hash": "7e282e482bc1e002f6ecc64ab6ecadd4",
     "semantic_hash": ""
   },
   "Commander/extensions/raycast/pnpm-lock.yaml": {
