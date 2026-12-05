@@ -14,7 +14,8 @@ Builder Things, task notes, screenshots, traces, shell arguments or logs.
 | A person's website username/password, TOTP or custom credential fields | Their `/passwords` vault; normal entry/import UI and supported AutoFill |
 | Reusable third-party OAuth permissions | `/connections`; choose the service and requested access, create a named authorization, finish provider consent and verify the saved connection |
 | A passkey for another website | That website's Add passkey flow, selecting the installed Thingtime provider; verify registration and a subsequent sign-in |
-| Lopu's AI access | Saved provider connection or the supported ChatGPT-plan runtime flow; select the account in Lopu settings/chat, then verify a real request |
+| Lopu's AI access | Saved provider connection or the supported ChatGPT-plan runtime flow (also listed under Connections → AI accounts); select the account in Lopu settings/chat, then verify a real request |
+| A ChatGPT identity in Connections | Admin imports the approved `oaiapp_` client as JSON under `connections-chatgpt-oauth`; the person then adds a ChatGPT account under Named auth connections and completes OpenAI consent |
 
 These destinations are not interchangeable. An OAuth application client secret
 does not sign a person in, an API key does not become a ChatGPT subscription,

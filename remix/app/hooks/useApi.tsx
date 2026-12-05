@@ -1773,8 +1773,10 @@ export function useApi() {
           { action: '/api/v1/connections/unlink', expectedApiOrigin: args?.expectedApiOrigin });
       }, [asyncFetcher]),
       useNamed: useCallback(async (args) => {
-        await requireThingtimeCapability('api.connections-named', '1.1.0', args.expectedApiOrigin);
-        await requireActiveThingtimeCapability('api.connections-named', '1.1.0', args.expectedApiOrigin);
+        // YouTube operations were added in 1.2.0; earlier operations keep their original minimum.
+        const namedVersion = String(args.operation).startsWith('youtube.') ? '1.2.0' : '1.1.0';
+        await requireThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
+        await requireActiveThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
         return asyncFetcher.submit({ id: args.id, operation: args.operation, resourceId: args.resourceId, pageToken: args.pageToken, expectedOwnerId: args.expectedOwnerId },
           { action: '/api/v1/connections/named', expectedActor: args.expectedOwnerId, expectedApiOrigin: args.expectedApiOrigin });
       }, [asyncFetcher]),

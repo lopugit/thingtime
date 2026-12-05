@@ -7210,7 +7210,11 @@ explicitly reported, and operations Thingtime permits. Choose provider
 permissions separately from allowed operations. Google account offers verified
 profile and email reads. Google Workspace service cards additionally expose
 explicitly allowed Drive file lists, Gmail message-ID lists, calendar lists,
-Contacts lists, Docs reads and Sheets reads. Facebook supports saved account
+Contacts lists, Docs reads and Sheets reads. YouTube account offers selectable
+YouTube scopes (view, manage, upload, force-SSL edit, Analytics) and allowed reads
+of your channel, subscriptions and playlists. ChatGPT account saves a verified
+Sign in with ChatGPT identity with selectable profile/email claims; it never
+grants API or plan usage. Facebook supports saved account
 identity here; feed permissions remain separate. Providers with no
 configurable permission catalog use their standard consent. See the official
 [Google scope catalog](https://developers.google.com/identity/protocols/oauth2/scopes),
@@ -7224,7 +7228,8 @@ can affect other grants in the same project. These are provider behaviors and
 do not limit how many named connections Thingtime saves.
 
 The **Use a saved connection** picker calls a fixed server operation using
-the selected ID. Current API clients negotiate `api.connections-named` 1.1,
+the selected ID. Current API clients negotiate `api.connections-named` 1.2 (1.1 for
+the original Google operations),
 Connections management 2.3, and OAuth begin/callback 2.2 before using expanded
 Google actions. They explicitly request `includeServiceOperations=1` when
 listing named grants; older clients retain their original operation-ID projection. Credentials and
@@ -7287,6 +7292,29 @@ unverified/legacy. Facebook `scopes` now reflects confirmed evidence only. Both
 default and named Facebook callbacks read `/me/permissions`; requesting access
 alone is not proof that Meta granted it. No extra permissions are requested and
 the adapter remains on Graph v23.0. Confirm live posts before claiming acceptance.
+
+The ChatGPT account card uses the fixed `connections-chatgpt-oauth` label with
+the same JSON shape. Request an approved Sign in with ChatGPT client (an
+`oaiapp_` client ID) from OpenAI and register the exact Connections callback for
+each origin. A public client stores `"clientSecret": ""` with
+`"authMethod": "none"`; a confidential client stores its secret with
+`"authMethod": "client_secret_basic"`. Import it through **Import provider
+credentials** as JSON with that label. Until it is configured the card shows
+**Needs setup**. ChatGPT plan usage for Lopu is a separate loopback flow
+(`api.ai-chatgpt-plan`) that runs in the desktop app or a self-hosted runtime.
+
+### AI accounts in Connections
+
+**Connections → AI accounts · Claude and ChatGPT** (collapsed by default,
+deep link `/connections#ai-accounts`) lists every saved Claude account and
+ChatGPT plan account. Claude accounts are stored in the existing Secure Vault,
+so each one is immediately selectable in Lopu: add any number of **Claude Code
+(Claude plan)** accounts using tokens from `claude setup-token`, which run only in
+the official Claude Code runtime, and **Claude API (Console key)** accounts that use
+Console API billing. Anthropic does not offer third-party OAuth sign-in for
+Claude plans, so Thingtime never impersonates the Claude Code OAuth client. The
+ChatGPT part reuses the ChatGPT plan component from Secure Vault settings.
+Run `pnpm --dir remix run test:connections:ai-accounts` for the rendered check.
 
 For YouTube subscriptions, select the Google Cloud project that owns the
 configured OAuth client, then open **APIs & Services → Library → YouTube Data
