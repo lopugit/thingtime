@@ -45,6 +45,11 @@
     "preview": {}
   },
   {
+    "pattern": "/agent-requests",
+    "label": "Agent Requests",
+    "preview": {}
+  },
+  {
     "pattern": "/algorithms",
     "label": "Algorithms",
     "preview": {}

@@ -66,6 +66,7 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, { emoji: string; l
   'lopu-reminder': { emoji: '⏰', label: 'Lopu reminders', hint: 'One-time and recurring reminders you ask Lopu to schedule' },
   'lopu-message': { emoji: '🦄', label: 'New Lopu messages', hint: 'Scheduled updates and reminders delivered into your Lopu conversations' },
   'login-success': { emoji: '🗝️', label: 'Successful sign-ins', hint: 'A successful password, passkey, or SSO sign-in' },
+  'agent-request': { emoji: '🤖', label: 'Agent requests', hint: 'An agent asks for an access token — tap to approve or deny. Email is opt-in' },
   'system-message': { emoji: '🦄', label: 'Lopu messages', hint: 'In-app messages saved for later, without a second push or email' },
   // subspaces 🪐 — the member-facing four, then the two mod-queue types
   // (those default to email OFF: a busy subspace is a firehose)
@@ -124,6 +125,8 @@ export const notificationVerb = (item: Pick<NotificationItem, 'type' | 'preview'
       return 'sent a new Lopu message';
     case 'login-success':
       return 'welcomed you back';
+    case 'agent-request':
+      return 'has an agent request for you';
     case 'system-message':
       return 'sent you a message';
     // subspace moderation — the preview line ("s/<slug> · …") carries the

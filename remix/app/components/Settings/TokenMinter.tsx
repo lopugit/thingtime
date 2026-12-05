@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link as RouterLink } from 'react-router';
 import {
   Box,
   Button,
@@ -46,6 +47,7 @@ type PatTokenRow = {
   name: string;
   scopes: string[];
   onlyCreatedThings?: boolean;
+  sandboxReads?: boolean;
   visibility?: PatVisibilityMode;
   allowGet?: boolean;
   createdAt: string;
@@ -172,6 +174,7 @@ export const TokenMinter = (props: { userId: string }) => {
   const [name, setName] = React.useState('');
   const [selectedScopes, setSelectedScopes] = React.useState<string[]>(['things']);
   const [onlyCreatedThings, setOnlyCreatedThings] = React.useState(false);
+  const [sandboxReads, setSandboxReads] = React.useState(false);
   const [visibility, setVisibility] = React.useState<PatVisibilityMode>('all');
   const [allowGet, setAllowGet] = React.useState(false);
   const [expiresInMs, setExpiresInMs] = React.useState<number | null>(30 * 24 * 60 * 60 * 1000);
@@ -284,6 +287,7 @@ export const TokenMinter = (props: { userId: string }) => {
         expiresInMs,
         maxUses,
         onlyCreatedThings,
+        sandboxReads,
         visibility,
         allowGet
       });
@@ -403,6 +407,22 @@ export const TokenMinter = (props: { userId: string }) => {
           </Box>
         </Flex>
 
+        {/* read fence: the read-side twin of the sandbox switch above */}
+        <Flex alignItems="center" columnGap={4} paddingTop={1}>
+          <Box minWidth={0}>
+            <Text fontSize="sm" color="var(--tt-ink, #16161a)">
+              Reads only its granted things 🙈
+            </Text>
+            <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" whiteSpace="normal">
+              The token can only see things carrying its tt:token grant — what it created plus what you grant it.
+              Everything else in your account stays invisible to it, in lists, search and reads alike.
+            </Text>
+          </Box>
+          <Box marginLeft="auto" flexShrink={0}>
+            <Switch isChecked={sandboxReads} onChange={(e) => setSandboxReads(e.target.checked)}></Switch>
+          </Box>
+        </Flex>
+
         {/* GET bridge: opt-in because the token rides the URL itself */}
         <Flex alignItems="center" columnGap={4} paddingTop={1}>
           <Box minWidth={0}>
@@ -410,9 +430,14 @@ export const TokenMinter = (props: { userId: string }) => {
               Works via GET links 🌍
             </Text>
             <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" whiteSpace="normal">
-              Opens /api/v1/get to this token — the whole API as plain GET URLs with the token in a query
-              param, so AIs that can only browse the web can still read and write your things. URLs land in
-              logs and browser history, so tick this only for tokens you scope tightly.
+              Lets this token ride inside plain GET URLs — /api/v1/get and every /api/v1/&lt;endpoint&gt;-get
+              link with payload=&#123;"token":…&#125; — so AIs that can only browse the web can still read and write
+              your things. URLs land in logs and browser history, so tick this only for tokens you scope tightly.
+              Agents can also ask you for a token from a link; you approve those on{' '}
+              <Text as={RouterLink} to="/agent-requests" textDecoration="underline">
+                Agent requests
+              </Text>
+              .
             </Text>
           </Box>
           <Box marginLeft="auto" flexShrink={0}>
@@ -648,6 +673,7 @@ export const TokenMinter = (props: { userId: string }) => {
                   <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" whiteSpace="normal">
                     {summarizeScopes(token.scopes)}
                     {token.onlyCreatedThings ? ' · 🧸 its own things only' : ''}
+                    {token.sandboxReads ? ' · 🙈 reads only granted things' : ''}
                     {summarizeVisibility(token.visibility)}
                     {token.allowGet ? ' · 🌍 GET links' : ''}
                   </Text>
