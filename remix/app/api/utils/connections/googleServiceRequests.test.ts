@@ -40,3 +40,29 @@ test('complete data retains long values, count, types and cursors while removing
   assert.equal(result.nested['[redacted]'], 'contains [redacted]'); assert.equal(result.nested.unrelated, false); assert.equal(result.nullable, null);
   assert.ok(!JSON.stringify(result).includes(secret));
 });
+test('YouTube named grants request only the selected YouTube scopes and use fixed read-only endpoints', async () => {
+  const { namedAuthorizeScopes, namedProviderPermissions } = await import('../../../connections/namedAccess');
+  const readonly = 'https://www.googleapis.com/auth/youtube.readonly';
+  const upload = 'https://www.googleapis.com/auth/youtube.upload';
+  assert.ok(namedProviderPermissions('youtube-account').some(permission => permission.scope === upload));
+  assert.deepEqual(namedOperationsFor('youtube-account'), ['account.identity', 'youtube.my-channel', 'youtube.list-subscriptions', 'youtube.list-playlists']);
+  // A grant with different permissions is a separate, valid selection.
+  const uploadOnly = parseNamedConnectionInput('youtube-account', { requestId, name: 'Uploads', allowedOperations: ['account.identity'], requestedScopes: [upload] });
+  assert.deepEqual(uploadOnly?.requestedScopes, [upload]);
+  assert.deepEqual(namedAuthorizeScopes('youtube-account', uploadOnly!.requestedScopes!), ['openid', upload]);
+  // A Google-family service card still needs an explicit permission.
+  assert.equal(parseNamedConnectionInput('youtube-account', { requestId, name: 'Nothing', allowedOperations: ['account.identity'], requestedScopes: [] }), null);
+  assert.equal(parseNamedConnectionInput('youtube-account', { requestId, name: 'Bad', allowedOperations: ['account.identity'], requestedScopes: ['https://www.googleapis.com/auth/drive'] }), null);
+  for (const operation of ['youtube.my-channel', 'youtube.list-subscriptions', 'youtube.list-playlists'] as const) {
+    const request = googleServiceRequest(operation, {});
+    assert.ok(request.ok);
+    const url = new URL(request.url);
+    assert.equal(url.origin, 'https://www.googleapis.com');
+    assert.equal(url.searchParams.get('mine'), 'true');
+    assert.equal(googleServiceAccess[operation].scope, readonly);
+    assert.equal(googleServiceRequest(operation, { resourceId: 'UCabc' }).ok, false);
+  }
+  assert.equal(googleServiceRequest('youtube.my-channel', { pageToken: 'cursor' }).ok, false);
+  const next = googleServiceRequest('youtube.list-playlists', { pageToken: 'opaque+/=' });
+  assert.ok(next.ok); assert.equal(new URL(next.url).searchParams.get('pageToken'), 'opaque+/=');
+});

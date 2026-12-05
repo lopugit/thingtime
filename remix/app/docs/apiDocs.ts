@@ -14893,7 +14893,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/connections/providers',
     summary: 'Lists the third-party feed providers Thingtime can connect to.',
     detail:
-      'The provider catalog behind "connect a 3rd party app": Reddit, YouTube, Mastodon, Bluesky, RSS, Hacker News, ' +
+      'The provider catalog behind "connect a 3rd party app": ChatGPT account (identity only), Google services, YouTube, Reddit, Mastodon, Bluesky, RSS, Hacker News, ' +
       'Lemmy, GitHub, and a demo personal-algorithm provider. Each entry declares its connect fields, whether its ' +
       'content is public or personal, and whether it is configured on this deployment (OAuth providers appear ' +
       'unconfigured until their credentials are set).',
@@ -15115,11 +15115,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       body: { ok: true, connectionId: 'ext-link-example', provider: 'facebook', observedAt: '2026-11-11T00:00:00.000Z', grantedScopes: ['public_profile'], checks: [{ name: 'posts', status: 'permission-denied' }, { name: 'shares', status: 'skipped' }, { name: 'likes', status: 'skipped' }, { name: 'comments', status: 'skipped' }] } }]
   }),
   endpoint({
-    id: 'connections-named', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    id: 'connections-named', contractVersion: '1.2.0', featureVersion: '1.2.0',
     group: 'connections', title: 'Use a named connection',
     endpoint: '/api/v1/connections/named', methods: ['POST'],
     summary: 'Runs one allowlisted operation using an exact owner-private named connection.',
-    detail: 'The owner, selected origin, connection ID and allowed operation are checked before and after provider reads. Google service operations add optional resourceId (Docs/Sheets) and opaque pageToken (list operations). Results preserve complete JSON and nextPageToken without application byte limits, with credential fields and exact known secrets redacted. Endpoints and methods are fixed; arbitrary URLs and unregistered operations are rejected. Provider credentials are never returned. Use GET /api/v1/connections?includeNamed=1 to list profiles. Provide named: { requestId, name, requestedScopes, allowedOperations, reconnectId? } to OAuth begin or credential connect. A new request ID creates a separate credential; reconnectId binds the existing connection and external subject.',
+    detail: 'Version 1.2.0 adds named grants for youtube-account with selectable YouTube scopes (youtube.readonly, youtube, youtube.upload, youtube.force-ssl, yt-analytics.readonly) and the read-only operations youtube.my-channel, youtube.list-subscriptions and youtube.list-playlists (opaque pageToken on the two list operations); each requires a confirmed youtube.readonly grant. It also adds the chatgpt identity provider: named grants choose the profile and email identity claims (openid is always requested) and allow account.identity only. ChatGPT grants hold a verified OpenID Connect identity, never an API, plan or bearer credential. Clients negotiate 1.2.0 before offering these choices; 1.1.0 clients keep their existing Google and Facebook behavior. The owner, selected origin, connection ID and allowed operation are checked before and after provider reads. Google service operations add optional resourceId (Docs/Sheets) and opaque pageToken (list operations). Results preserve complete JSON and nextPageToken without application byte limits, with credential fields and exact known secrets redacted. Endpoints and methods are fixed; arbitrary URLs and unregistered operations are rejected. Provider credentials are never returned. Use GET /api/v1/connections?includeNamed=1 to list profiles. Provide named: { requestId, name, requestedScopes, allowedOperations, reconnectId? } to OAuth begin or credential connect. A new request ID creates a separate credential; reconnectId binds the existing connection and external subject.',
     auth: { mode: 'session-or-bearer', description: 'Requires the connection owner and matching expectedOwnerId.' },
     steps: ['Select an exact named connection ID.', 'Choose one of its allowlisted operations.', 'Read only the returned operation result.'],
     requestExamples: [{ name: 'Read saved account identity', description: 'Use a single named profile.', method: 'POST',

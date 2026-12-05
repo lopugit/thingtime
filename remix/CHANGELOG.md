@@ -181,6 +181,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-06: **Connections now holds ChatGPT, Claude, Google and YouTube
+  accounts.** Named auth connections add the ChatGPT account identity provider
+  (approved Sign in with ChatGPT client, verified ID token, profile/email
+  choices) and YouTube grants with selectable scopes plus channel,
+  subscription and playlist reads (`api.connections-named` 1.2.0). A new
+  collapsed **AI accounts** section saves any number of Claude Code and Claude
+  API accounts in the Secure Vault and reuses ChatGPT plan sign-in. See the
+  README “AI accounts in Connections” section.
+
 - 2026-12-04: **Lopu replies no longer get lost or look stuck.** The reply
   stream opens with an `accepted` event the moment your message is saved
   (`api.lopu-chats-reply` 1.27.0), so a new chat is bound, your message kept
