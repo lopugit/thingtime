@@ -38,6 +38,7 @@ subject to their own live browser, device and run checks and expiry.
 | Admin allowlist (`isAdminDoc`, `isEnvAdmin`, `ADMIN_USERNAMES`) | `app/api/utils/auth/admin.ts` |
 | Sessions, cookies, roster (account switcher) | `app/api/utils/auth/accounts.ts` (`mergeAccountSession`, `removeAccounts`), `sessions` helpers |
 | PAT scopes / actors for Things routes | `app/api/utils/auth/patScopes.ts`, `resolveThingsActor` |
+| Agent token requests (ask, approve, collect) | `app/api/utils/agents/tokenRequests.ts`, `tokenRequestCore.ts`; page `app/routes/agent-requests.tsx` + `app/components/AgentRequests/*` |
 | Routes | `app/routes/api/v1/auth/*` (`register`, `me`, `logout`, `accounts/{assume,owned,remove,switch}`, `passkeys`, `password-reset`, `two-factor`, `verify-email`, `invites`, `sso-*`, `service-account`, `introspect`, `jwks`, `account-hints`), `app/routes/api/v1/login/_login.tsx`, `app/routes/api/v1/oauth/*` |
 | Admin routes | `app/routes/api/v1/admin/*` (users/public-uploads, ci, integrations, error-logs, moderation, migrations) |
 | Client hooks | `app/hooks/useCurrentUser.tsx`, account switcher components in `app/components/Account/*` |
@@ -655,3 +656,23 @@ When adding a new poller, register it through `activityInterval` or
 `subscribeBackgroundRefresh` (unlisted ids fall under `web.other`), or add a
 switch to the catalogue and check it before starting native or server loops.
 Tests: `npm --prefix remix run test:automation`.
+
+## Agent token requests
+
+An agent that can only open links asks a user for a personal access token at
+`GET /api/v1/user-request-token-get?payload={"user":"<username>"}`. Only
+ordinary accounts are targets (not temporary or Character accounts). The owner
+receives an `agent-request` notification on every device that opens
+`/agent-requests?request=<id>`. There they approve with one of four rules or an
+existing token, or deny. Deciding requires a full session (`getCurrentUser`);
+PATs, including through `-get`, get 401. Approval mints an allowGet PAT
+(`createdVia: 'agent-request'`) or turns GET links on for the chosen existing
+token. Selected things are granted through `grantThingAclEntries` with
+`tt:token/<jti>` rows. A failure after minting revokes the new token and
+releases the claim. Requests are `agent-request-v1` rows in the home `authOtps`
+satellite (FUNDAMENTALS §3). A password reset deletes them and revokes PATs.
+The agent's secret is the only way to collect the token, and the token string
+is never stored or returned to the owner. Run `test:agent-requests`,
+`test:notifications` and `test:pat-scopes`; see
+[agent GET requests](../agent-get-requests.md) and the TESTING.md "Agent token
+requests" checklist.

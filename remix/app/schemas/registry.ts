@@ -2727,6 +2727,7 @@ export const NOTIFICATION_TYPES = [
   'lopu-reminder',
   'lopu-message',
   'login-success',
+  'agent-request',
   'system-message'
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -2807,6 +2808,7 @@ export const NOTIFICATION_TYPE_CATEGORY: Record<NotificationType, NotificationCa
   'subspace-report': 'engagement',
   'action-run': 'system',
   'login-success': 'system',
+  'agent-request': 'system',
   'system-message': 'system'
 };
 
@@ -2837,7 +2839,7 @@ export type EmailNotificationType = (typeof EMAIL_NOTIFICATION_TYPES)[number];
 // action can run sixty times a minute, and the mod-queue traffic of a big
 // subspace (join requests, reports) is the same class of firehose —
 // moderators opt in per type.
-export const EMAIL_DEFAULT_OFF_TYPES: readonly string[] = ['chat-message', 'chat-request', 'post-from-followed', 'post-from-friend', 'action-run', 'recording-reminder', 'lopu-reminder', 'lopu-message', 'login-success', 'system-message', 'subspace-join-request', 'subspace-report'];
+export const EMAIL_DEFAULT_OFF_TYPES: readonly string[] = ['chat-message', 'chat-request', 'post-from-followed', 'post-from-friend', 'action-run', 'recording-reminder', 'lopu-reminder', 'lopu-message', 'login-success', 'agent-request', 'system-message', 'subspace-join-request', 'subspace-report'];
 
 export type NotificationChannelMasters = { push: boolean; email: boolean };
 export type NormalizedNotificationPrefs = {
