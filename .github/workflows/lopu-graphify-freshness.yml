@@ -1,0 +1,153 @@
+# Protected implementation for the product listener lopu-graphify-freshness.yml.
+# Every open same-repository PR head gets a current Graphify snapshot: a head
+# whose source tree has none is rebuilt (structural update, no model spend)
+# and the derived graphify-out-only commit is pushed back with a lease.
+#
+# Trust boundary: `select` and `publish` never check out or execute a PR head.
+# `refresh` reads the PR head with no push credential, using the trusted
+# default-branch Graphify router; `publish` re-verifies the derived commit's
+# parent and paths before CONFLICT_RESOLVER_PAT pushes it, so the PR's
+# required checks start. Invariants: .github/TESTING.md.
+
+name: Lopu keeps Graphify current (implementation)
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        description: Exact PR to check (blank = the event's branch, or a sweep)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    outputs:
+      targets: ${{ steps.select.outputs.targets }}
+      any: ${{ steps.select.outputs.any }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: github-actions
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/scripts/lopu-graphify-freshness.mjs
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Choose PR heads without a current Graphify snapshot
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          # Only same-repository runs name a branch Lopu may write.
+          EVENT_HEAD_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch || '' }}
+          EVENT_HEAD_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: node .github/scripts/lopu-graphify-freshness.mjs select
+
+  refresh:
+    needs: select
+    if: needs.select.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # No push credential and no PR-scoped write in this job.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        pr: ${{ fromJSON(needs.select.outputs.targets) }}
+    concurrency:
+      group: lopu-graphify-pr-${{ matrix.pr.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out the controller's refresh helper
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: github-actions
+          path: controller
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/scripts/lopu-graphify-refresh.sh
+      - name: Check out the trusted default-branch Graphify router
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.repository.default_branch || 'main' }}
+          path: trusted
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/graphify
+            scripts/graphify-cas.mjs
+      - name: Check out the exact PR head (data only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.pr.head_sha }}
+          path: source
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Refresh the snapshot when this head has none
+        env:
+          NUMBER: ${{ matrix.pr.number }}
+          HEAD_SHA: ${{ matrix.pr.head_sha }}
+          # Graphify v0.9.89, the version the product router documents and
+          # the current tracked snapshots record, pinned to its tag's commit.
+          GRAPHIFY_SOURCE: git+https://github.com/safishamsi/graphify.git@e8eb76e797bed4f324bf0e1c262984a525aaab3e
+        run: >-
+          bash controller/.github/scripts/lopu-graphify-refresh.sh
+          trusted/scripts/graphify-cas.mjs source "$RUNNER_TEMP/lopu-graphify-$NUMBER"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: lopu-graphify-${{ matrix.pr.number }}
+          path: ${{ runner.temp }}/lopu-graphify-${{ matrix.pr.number }}
+          retention-days: 3
+          if-no-files-found: ignore
+
+  publish:
+    needs: [select, refresh]
+    if: always() && needs.select.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: github-actions
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/scripts/lopu-graphify-freshness.mjs
+            .github/scripts/lopu-graphify-publish.sh
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: lopu-graphify-*
+          path: ${{ runner.temp }}/results
+      - name: Verify and push each derived Graphify commit with a lease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ secrets.CONFLICT_RESOLVER_PAT }}
+          TARGETS: ${{ needs.select.outputs.targets }}
+          REPO: ${{ github.repository }}
+        run: bash .github/scripts/lopu-graphify-publish.sh "$RUNNER_TEMP/results"
