@@ -1,3 +1,8 @@
+## 2026-12-04 — Lopu keeps every PR's Graphify snapshot current
+
+- New protected lane `lopu-graphify-freshness.yml`: on each Web CI start (via the product listener's `workflow_run`) and an hourly sweep, every open same-repository PR head without a snapshot for its source tree gets a structural Graphify rebuild, pushed back as one `graphify-out/`-only commit with a lease through `CONFLICT_RESOLVER_PAT`. A `Lopu Graphify` commit status shows pending/success/error on each head.
+- Previously only the conflict resolver refreshed Graphify, after merging a base in; a PR that was never behind (#1588) left `main` without a snapshot for its merged tree.
+
 ## 2026-12-04 — Storage monitor names the state and retries a cold census once
 
 - A not-ready production health body now fails as `storage-not-ready-unavailable`, `storage-not-ready-migration-required` or `storage-not-ready`, so a red run says whether the census could not finish or real migration work exists.
