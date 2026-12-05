@@ -6903,6 +6903,49 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       private, no-store + Referrer-Policy: no-referrer; unknown ops 400.
       Minted rows badge 🌍 GET links. Covered by section H of
       `node scripts/verify-pat-tokens.mjs`.
+- [ ] `-get` layer (`api.get-layer` 1.0.0): every documented
+      `/api/v1/<endpoint>` also answers `GET /api/v1/<endpoint>-get?payload=`
+      with JSON or base64url JSON. `payload.token` must be an allowGet token
+      (others 403 `token_not_get_enabled`, unknown 401) and is forwarded only
+      as Bearer; a cookie-only `-get` call 401s and replies never carry
+      `Set-Cookie`. `payload.method` POST/PATCH/DELETE with `payload.body`
+      runs the real write (`X-Thingtime-Get-Method` echoes it); bare
+      arguments stay a read when the route has a GET form. Auth, login,
+      OAuth, FedCM, credentials, passwords, vault, mongodb, deployment-links,
+      integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
+      are `private, no-store`, `no-referrer` and `noindex`. Run
+      `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
+      token reads, lists and searches only things it created or was granted
+      (`tt:token/<jti>` rows); the owner's other private and public things
+      are invisible in get, list and search, even though the owner could see
+      them. Grants made later are honoured; revoked tokens fail closed.
+      Minter switch "Reads only its granted things 🙈" and the row badge
+      round-trip.
+- [ ] Agent token requests (`api.user-request-token`,
+      `api.user-request-token-status`, `api.tokens-requests` 1.0.0): an
+      anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
+      returns 201 with `requestId`, `secret` and a `statusUrl` built from the
+      PUBLIC origin (not the internal Nitro port); retrying with the same
+      secret returns 200 and the same id, and the owner gets exactly one
+      `agent-request` notification ("please click here to approve or deny
+      request", href `/agent-requests?request=<id>`) on every device. Opening
+      it pops the approval dialog (pending only; decided or expired asks show
+      a notice). Check each rule: create-only, read and write all,
+      read and write only new data, specific things (picker searches only the
+      owner's things, at least one required), and an existing token (turns
+      its GET links on). Customise (collapsed by default) sets expiry, max
+      uses, audience and the read fence. Approve and Deny close the dialog,
+      show a Lopu toast and update the card; repeating the same decision is a
+      no-op and the opposite one 409s. The status link returns pending, then
+      the token once approved (the owner reply never contains it), then
+      `token: null, tokenStatus: 'revoked'` after a revoke. A token can never
+      decide requests (401). Unknown users and secrets 404. Check the page
+      and the dialog at 1280px and 390px with no horizontal overflow, the
+      heading clear of the fixed nav (PageShell), and Builder edit mode
+      selecting nested blocks individually. Real-API flow:
+      register → ask → approve → collect → `tokens/self-get` →
+      `things-get` POST and read fence, against a disposable replica set.
 - [ ] Custom audiences 🎭 ('custom', acl marker tt:custom + baseline +
       capability grants): the composer/post-menu Custom option opens the
       audience picker (baseline chips Only-these-people / +secret-link /

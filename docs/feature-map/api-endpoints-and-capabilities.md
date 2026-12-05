@@ -1301,3 +1301,27 @@ The environment gateway 1.3.0 adds an optional enrolled Vercel workload relay.
 Its build inputs, preview-only data boundary and production cutover dependency
 are documented in [the environment gateway runbook](../environment-api-gateway.md).
 Run `test:environment-gateway` and `test:api-capabilities` from Remix.
+
+## GET-only agents: `-get` twins and agent token requests
+
+Every documented `/api/v1/<endpoint>` also answers
+`GET /api/v1/<endpoint>-get?payload=<JSON|base64url>` (`api.get-layer` 1.0.0).
+`apiV1GetRouteKeys` in `apiDocs.ts` adds the twins to Nitro's route table, and
+`server/routes/api/[...].ts` serves them through
+`api/utils/http/getLayerServe.ts`. That module rebuilds the real request in
+`getLayer.ts`, forwarding `payload.token` only as Bearer and never cookies, then
+runs it through the same dispatcher. Raw-credential families listed in
+`getLayerContract.ts` are refused. A new endpoint gets its twin by being
+documented; add its prefix to `GET_LAYER_REFUSED_PREFIXES` only when its
+request carries passwords, secrets or a sign-in ceremony.
+
+Agents ask a user for a token with the anonymous
+`user-request-token` (`api.user-request-token` 1.0.0), poll
+`user-request-token-status` (`api.user-request-token-status` 1.0.0), and the
+owner decides through `tokens/requests` (`api.tokens-requests` 1.0.0, full
+session only). `api.tokens` 1.2.0 adds `sandboxReads`; notifications 1.10.0 add
+the `agent-request` type. Logic is in `api/utils/agents/tokenRequestCore.ts`
+(pure) and `tokenRequests.ts`, with rate limits under `agent-requests.*`.
+Status and usage links use `resolvePublicOrigin(request)`, never the internal
+Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
+[agent GET requests](../agent-get-requests.md).

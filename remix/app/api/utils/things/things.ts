@@ -1,5 +1,5 @@
 import type { GrantFamily } from './relationalAcl';
-import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantFields, grantFamilyMatch, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
+import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantFields, grantFamilyMatch, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
 import { isDiagnosticContent, isManagedDebugFolder } from '../devices/deviceDiagnosticIdentity';
 import { contentExecutionHeld, contentExecutionHold, contentExecutionStates, type ContentExecutionHold } from './contentExecutionGate';
@@ -555,7 +555,7 @@ export type PublicThing = {
 export type Viewer = {
   id: string;
   username?: string | null;
-  pat?: { tokenId: string; onlyCreatedThings: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null;
+  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null;
   friendIds?: ReadonlySet<string>;
   // external-account shareIds the viewer holds connections links to — serves
   // LEGACY tt:extacct/ audiences; loaded LAZILY (ensureExtAccountIds) only
@@ -989,7 +989,7 @@ export const isFail = (value: unknown): value is Fail => !!value && typeof value
 // sandboxed tokens stay inside their own creations.
 export const viewerOf = (
   user: { id: string; username: string } | null,
-  pat?: { jti: string; onlyCreatedThings?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
+  pat?: { jti: string; onlyCreatedThings?: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
 ): Viewer =>
   user
     ? {
@@ -1000,6 +1000,7 @@ export const viewerOf = (
               pat: {
                 tokenId: pat.jti,
                 onlyCreatedThings: pat.onlyCreatedThings === true,
+                ...(pat.sandboxReads === true ? { sandboxReads: true } : {}),
                 visibility:
                   pat.visibility === 'public' || pat.visibility === 'private' || pat.visibility === 'hidden' ? pat.visibility : 'all'
               }
@@ -3231,6 +3232,10 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // private things (inherit acls are judged on their resolved terminal via
   // canViewInherited; a direct hit on one fails closed).
   if (patVisibilityBlocksAcl(viewer, aclOf(doc))) return false;
+  // The token read fence outranks the owner short-circuit and every link or
+  // found-post grant below: a read-fenced token acting AS the owner sees only
+  // things proven to carry its tt:token grant (relationalAcl.ts).
+  if (tokenReadFenceBlocks(viewer, doc)) return false;
   // These exact private content identities do not override any protected-kind,
   // moderation or token gate above. A list marker alone never grants a read.
   const diagnosticKinds = thingtimeOf(doc);
@@ -3333,6 +3338,8 @@ export const canViewInherited = async (
 	) {
 		return false;
 	}
+  // Read-fenced tokens: the document itself must carry the token's grant.
+  if (tokenReadFenceOf(viewer) && !(await proveTokenRead(doc, viewer))) return false;
   let ancestorDenied = false;
   const terminal = await resolveInheritChain(doc, (d) => aclOf(d).includes(ACL_INHERIT), async id => {
     const ancestor = await findByShareId(id);
@@ -3356,8 +3363,10 @@ export const canViewInherited = async (
     if (hasExtacctAudience(terminal) || terminal.aclGeneration) await ensureExtAccountIds(viewer);
     const linkedViewer = viewer?.linkThingIds?.has(doc.shareId) ? withThingLink(viewer, terminal.shareId) : viewer;
     if (terminal.aclGeneration) await prepareRelationalAcls(aclCollection || await getThingsCollection(), [terminal], linkedViewer);
+    // ...and so must the audience terminal it inherits from.
+    if (tokenReadFenceOf(viewer) && !(await proveTokenRead(terminal, viewer))) return false;
     if (canView(terminal, linkedViewer)) return true;
-    if (!patVisibilityBlocksAcl(viewer, aclOf(terminal)) && await serviceWorkspaceCanRead(terminal, viewer)) return true;
+    if (!patVisibilityBlocksAcl(viewer, aclOf(terminal)) && !tokenReadFenceBlocks(viewer, terminal) && await serviceWorkspaceCanRead(terminal, viewer)) return true;
     if (isCustomMongoEndpointActive()) return false;
     const foundViewer = await withFoundPostGrant(terminal, viewer, findByShareId);
     if (terminal.aclGeneration) await prepareRelationalAcls(aclCollection || await getThingsCollection(), [terminal], foundViewer);
@@ -3373,8 +3382,31 @@ export const canViewInherited = async (
     thingtimeOf(doc).includes('attachment') &&
     !!viewer?.id &&
     doc.ownerId === viewer.id &&
-    !patVisibilityOf(viewer)
+    !patVisibilityOf(viewer) &&
+    !tokenReadFenceOf(viewer)
   );
+};
+
+// Coalesces every read-fence proof requested in one tick (a listing page's
+// canViewInherited fan-out) into one grant query per token — never N+1.
+const pendingTokenReads = new Map<string, { docs: ThingDoc[]; promise: Promise<void> }>();
+const proveTokenRead = async (doc: ThingDoc, viewer: Viewer): Promise<boolean> => {
+  const tokenId = tokenReadFenceOf(viewer);
+  if (!tokenId) return true;
+  if (doc.tokenAclGeneration === undefined || tokenReadProven(doc, tokenId)) return tokenReadProven(doc, tokenId);
+  let batch = pendingTokenReads.get(tokenId);
+  if (!batch) {
+    const created = { docs: [] as ThingDoc[] } as { docs: ThingDoc[]; promise: Promise<void> };
+    created.promise = Promise.resolve().then(async () => {
+      pendingTokenReads.delete(tokenId);
+      await prepareTokenReadGrants(await getThingsCollection(), created.docs, viewer);
+    });
+    pendingTokenReads.set(tokenId, created);
+    batch = created;
+  }
+  batch.docs.push(doc);
+  await batch.promise;
+  return tokenReadProven(doc, tokenId);
 };
 
 // Mutation-site visibility-fence check with the inherit chain resolved —
@@ -4306,7 +4338,7 @@ export const countThings = async (
     // Exact fast subset: canViewInherited reduces to the owner short-circuit
     // for an ordinary owned data row that neither inherits nor is blocked.
     // Other kinds and visibility-scoped tokens keep the exact ACL fallback.
-    const fast = query.libraryArchive !== 'archived' && !app && !query.targetId && !patVisibilityOf(viewer) && query.thingtime?.length === 1 && query.thingtime[0] === 'data'
+    const fast = query.libraryArchive !== 'archived' && !app && !query.targetId && !patVisibilityOf(viewer) && !tokenReadFenceOf(viewer) && query.thingtime?.length === 1 && query.thingtime[0] === 'data'
       ? { thingtime: ['data'], ...aclWithoutMarkersClause(ACL_INHERIT), 'moderation.status': { $ne: 'blocked' } } : null;
     let count = fast ? await things.countDocuments(withMatch(match, fast) as any, options) : 0;
     context.signal?.throwIfAborted();
