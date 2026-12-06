@@ -181,6 +181,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-06: **Required storage migrations now run automatically.** A
+  single unstamped `passkey-app-link` row, written by a passkey login, made
+  production storage `migration-required` and failed every PR's release gate.
+  Nothing ran the migration until an administrator noticed. Passkey
+  credentials and app links now carry the server-owned `storageClass:
+  'control'` stamp. New `api.admin-migrations-remediate` 1.0.0 runs only
+  non-destructive, opted-in (`autoRemediate`) migrations named by a readiness
+  check, then re-reads it. The protected storage monitor calls it with the
+  scheduled-job HMAC whenever it observes `migration-required`. See
+  `docs/storage-recovery.md`.
+
 - 2026-12-06: Connections OAuth can return from the system browser to Thingtime
   on desktop, iOS and Android. The initiating app completes the link using its
   original session and refreshes Connections. The shared callback remains

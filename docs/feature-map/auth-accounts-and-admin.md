@@ -298,6 +298,17 @@ its settings write through `AiWaterfallSelector.onSaveApply`. Regression coverag
 `modelSync.test.ts`, `waterfallCatalog.test.ts`, and the Claude public catalogue /
 workflow save checklist in TESTING.
 
+## Automatic migration remediation
+
+`app/routes/api/v1/admin/migrations/remediate/_remediate.tsx`
+(`api.admin-migrations-remediate` 1.0.0) runs only registered, non-destructive
+migrations marked `autoRemediate`. They run only when a readiness source in
+`api/utils/migrations/requiredMigrations.ts` names them. Signed GET is for the
+protected storage monitor (scheduled-job HMAC, not day-claimed); POST is for a
+current administrator, same origin. Add new readiness sources there instead of
+per-migration routes. Tests: `test:migrations` (helper and route refusals),
+`test:api-capabilities`. Runbook: `docs/storage-recovery.md`.
+
 ## Incident cleanup
 
 `api/utils/migrations/accidentalCatalogAccount.ts` registers the destructive,
