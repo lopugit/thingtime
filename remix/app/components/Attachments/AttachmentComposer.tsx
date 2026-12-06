@@ -1,3 +1,5 @@
+import { attachmentPresentationProps } from '~/schemas/attachmentPresentation';
+import { AttachmentPresentationContext } from './AttachmentPresentationControls';
 import { attachmentCountLimit } from '~/schemas/attachmentLimits';
 import { uploadFileTypes } from './attachmentFileTypes';
 import { VideoPreview } from './VideoPreview';
@@ -100,14 +102,15 @@ const uploadStatusRole = (upload: ComposerAttachmentUpload): 'alert' | 'status' 
 
 export const UploadVisualPreview = ({ upload }: { upload: ComposerAttachmentUpload }) => {
 	const kind = uploadMediaKind(upload);
+	const { mediaDefaults, mediaStyles } = React.useContext(AttachmentPresentationContext);
+	const id = upload.attachment?.id;
+	const frame = attachmentPresentationProps({ ...mediaDefaults, ...(id ? mediaStyles?.[id] : undefined) }, true);
 	if ((kind === 'image' || upload.previewContentType?.startsWith('image/')) && upload.previewUrl) {
 		return (
 			<Image
 				src={upload.previewUrl}
 				alt=""
-				width="100%"
-				height="100%"
-				objectFit="cover"
+				{...frame}
 				background="var(--tt-surface-alt, #f5f5f7)"
 				{...(upload.linked ? { referrerPolicy: 'no-referrer' as const, loading: 'lazy' as const } : {})}
 			/>
@@ -118,9 +121,7 @@ export const UploadVisualPreview = ({ upload }: { upload: ComposerAttachmentUplo
 			<VideoPreview
 				src={upload.previewUrl}
 				label={`Preview of ${upload.file.name}`}
-				width="100%"
-				height="100%"
-				objectFit="cover"
+				{...frame}
 				background="var(--tt-ink, #16161a)"
 			/>
 		);
