@@ -1,3 +1,5 @@
+import { AttachmentPresentationContext, GalleryPresentationControls } from '~/components/Attachments/AttachmentPresentationControls';
+import type { AttachmentPresentation, GalleryPresentation } from '~/schemas/attachmentPresentation';
 import { CharacterComposer } from '~/components/Characters/CharacterComposer';
 import { useAccountDraft } from '~/drafts/useAccountDraft';
 import { DraftPicker, DraftSaveStatus } from '~/drafts/DraftPicker';
@@ -254,6 +256,17 @@ const AccountPostComposer = (props: PostComposerProps) => {
 	);
   const [posting, setPosting] = React.useState(false);
 	const [submissionUncertain, setSubmissionUncertain] = React.useState(!!props.initialSubmission);
+	const [mediaDefaults, setMediaDefaults] = React.useState(editPost?.mediaLayout?.mediaDefaults);
+	const [mediaStyles, setMediaStyles] = React.useState<NonNullable<GalleryPresentation['mediaStyles']>>(editPost?.mediaLayout?.mediaStyles ?? {});
+	const setAttachmentStyle = React.useCallback((id: string, style: AttachmentPresentation | undefined) => {
+		setMediaStyles((current) => {
+			const next = { ...current };
+			if (style) next[id] = style;
+			else delete next[id];
+			return next;
+		});
+	}, []);
+	const presentation = React.useMemo(() => ({ mediaDefaults, mediaStyles, onStyle: setAttachmentStyle }), [mediaDefaults, mediaStyles, setAttachmentStyle]);
 	const [attachmentSnapshot, setAttachmentSnapshot] = React.useState<AttachmentComposerSnapshot>(EMPTY_ATTACHMENT_SNAPSHOT);
 
   // the thing edits in a bottom-sheet modal (nested comment composers can't
@@ -528,7 +541,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
   const draftSnapshot = JSON.stringify({
     photosOn, marketOn, thingOn, pickedThings, pollOn, pollOptions, postEditorValue: postEditorDraft || postEditorValue,
     title, price, currency, category, condition, listingLocation, tagsInput, visibility, customAcl,
-    postTitle, subspaceId, flairId, layoutMode, layoutPattern, layoutColumns, layoutSpans,
+    postTitle, subspaceId, flairId, layoutMode, layoutPattern, layoutColumns, layoutSpans, mediaDefaults, mediaStyles,
     thing: getThingtime(draftPath) ?? null, attachments: [...draftAttachments, ...attachmentSnapshot.attachments],
     editAttachments, legacyImages, pendingSubmission: pendingPostSubmissionRef.current
   });
@@ -550,7 +563,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
       setTagsInput(value.tagsInput || ''); setVisibility(value.visibility || 'public'); setCustomAcl(value.customAcl || null);
       audienceAppliedRef.current = !!value.customAcl;
       setPostTitle(value.postTitle || ''); setSubspaceId(subspace?.id || value.subspaceId || null); setFlairId(value.flairId || null);
-      setLayoutMode(value.layoutMode || 'auto'); setLayoutPattern(value.layoutPattern || [1, 2]); setLayoutColumns(value.layoutColumns || 3); setLayoutSpans(value.layoutSpans || {});
+      setLayoutMode(value.layoutMode === 'masonry' ? 'auto' : value.layoutMode || 'auto'); setLayoutPattern(value.layoutPattern || [1, 2]); setLayoutColumns(value.layoutColumns || 3); setLayoutSpans(value.layoutSpans || {});
+      setMediaDefaults(value.mediaDefaults); setMediaStyles(value.mediaStyles || {});
       setDraftAttachments(value.attachments || []); setLegacyImages(value.legacyImages || []);
       if (isEdit && value.editAttachments) setEditAttachments(value.editAttachments);
       setAttachmentSnapshot(EMPTY_ATTACHMENT_SNAPSHOT);
@@ -581,6 +595,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
   const reset = () => {
 		pendingPostSubmissionRef.current = null;
 		setSubmissionUncertain(false);
+		setMediaDefaults(undefined);
+		setMediaStyles({});
     setExpanded(isComment);
     setDraftAttachments([]);
     setLegacyImages([]);
@@ -662,20 +678,21 @@ const AccountPostComposer = (props: PostComposerProps) => {
 			setPosting(false);
 			return;
 		}
-		// gallery layout: auto stores null; spans are pruned to the visual
-		// attachments actually going out with this post
-		const visualIdsForLayout = composerAttachments
-			.filter((attachment) => attachment.mediaKind === 'image' || attachment.mediaKind === 'video')
-			.map((attachment) => attachment.id);
-		const prunedSpans = Object.fromEntries(
-			Object.entries(layoutSpans).filter(([id, span]) => span !== 'normal' && visualIdsForLayout.includes(id))
-		) as Record<string, MediaLayoutSpan>;
+		const visualIds = new Set(composerAttachments
+			.filter(({ mediaKind }) => mediaKind === 'image' || mediaKind === 'video')
+			.map(({ id }) => id));
+		const spans = Object.fromEntries(Object.entries(layoutSpans).filter(([id, span]) => visualIds.has(id) && span !== 'normal'));
+		const styles = Object.fromEntries(Object.entries(mediaStyles).filter(([id]) => visualIds.has(id)));
+		const savedPresentation: GalleryPresentation = {
+			...(mediaDefaults && visualIds.size ? { mediaDefaults } : {}),
+			...(Object.keys(styles).length ? { mediaStyles: styles } : {})
+		};
 		const canonicalMediaLayout: PostMediaLayout | null =
-			visualIdsForLayout.length < 2 || layoutMode === 'auto'
-				? null
+			visualIds.size < 2 || layoutMode === 'auto'
+				? Object.keys(savedPresentation).length ? { mode: 'masonry', ...savedPresentation } : null
 				: layoutMode === 'rows'
-				? { mode: 'rows', pattern: layoutPattern }
-				: { mode: 'grid', columns: layoutColumns, ...(Object.keys(prunedSpans).length ? { spans: prunedSpans } : {}) };
+				? { mode: 'rows', pattern: layoutPattern, ...savedPresentation }
+				: { mode: 'grid', columns: layoutColumns, ...(Object.keys(spans).length ? { spans } : {}), ...savedPresentation };
 		const canonicalTags = [...parsedTags, ...(canonicalListing ? [canonicalListing.category] : [])].filter(
 			(tag, index, all) => all.indexOf(tag) === index
 		);
@@ -819,6 +836,13 @@ const AccountPostComposer = (props: PostComposerProps) => {
 					})
 				);
 				const editAttachmentsChanged = resolvedPanelIds.length > 0 || editAttachmentOrderChanged;
+				const idMap = new Map([...draftAttachments, ...attachmentSnapshot.attachments].map(({ id }, index) => [id, resolvedPanelIds[index]]));
+				const editedLayout = canonicalMediaLayout && {
+					...canonicalMediaLayout,
+					...(canonicalMediaLayout.mediaStyles ? {
+						mediaStyles: Object.fromEntries(Object.entries(canonicalMediaLayout.mediaStyles).map(([id, style]) => [idMap.get(id) ?? id, style]))
+					} : {})
+				};
 				const updated = await api.v1.things.update({
 					id: editPost!.id,
 					crystal: {
@@ -828,7 +852,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 						images: canonicalImages,
 						listing: canonicalListing,
 						thing: canonicalThing,
-						mediaLayout: canonicalMediaLayout,
+						mediaLayout: editedLayout,
 						// empty/null clear — the sanitizer drops the keys, so a post can
 						// lose its title or leave its subspace from here
 						title: postTitle.trim(),
@@ -1259,6 +1283,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
       lands in the grid, field clears for the next one). */}
       {(showPhotos || attachmentSnapshot.attachments.length > 0 || draftAttachments.length > 0) && (
         <Flex display={showPhotos ? "flex" : "none"} flexDirection="column" rowGap={2}>
+          <AttachmentPresentationContext.Provider value={presentation}>
           <Eyebrow>Photos {type !== 'image' ? '(optional) ' : ''}🖼️</Eyebrow>
 
 					{user && (
@@ -1307,6 +1332,13 @@ const AccountPostComposer = (props: PostComposerProps) => {
 						/>
 					)}
 
+					{visualLayoutCount > 0 && (
+						<GalleryPresentationControls value={mediaDefaults} disabled={posting || submissionUncertain} onApply={(style) => {
+							setMediaDefaults(Object.keys(style).length ? style : undefined);
+							setMediaStyles({});
+						}} />
+					)}
+
 					{/* tier 3: the grid canvas — live preview with drag-resize handles */}
 					{visualLayoutCount >= 2 && layoutMode === 'grid' && (
 						<MediaLayoutCanvas
@@ -1318,13 +1350,14 @@ const AccountPostComposer = (props: PostComposerProps) => {
 							disabled={posting || submissionUncertain}
 						/>
 					)}
-						{visualLayoutCount >= 2 && layoutMode !== 'grid' && (
+						{visualLayoutCount > 0 && (visualLayoutCount === 1 || layoutMode !== 'grid') && (
 							<MediaLayoutFinalPreview
 								attachments={composerAttachments.filter((attachment) => attachment.mediaKind === 'image' || attachment.mediaKind === 'video')}
-								mode={layoutMode}
+								mode={layoutMode === 'rows' && visualLayoutCount > 1 ? 'rows' : 'auto'}
 								pattern={layoutPattern}
 							/>
 						)}
+          </AttachmentPresentationContext.Provider>
             </Flex>
       )}
 
