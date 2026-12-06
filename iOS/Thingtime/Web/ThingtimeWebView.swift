@@ -179,6 +179,8 @@ struct ThingtimeWebView: View {
                 Text(shareReminderError ?? "Please try again. Your draft is still saved.")
             }
             .onOpenURL { url in
+                // This OS activation preserves the initiating WebView and session.
+                if ["thingtime://browser-return", "thingtime://browser-return/"].contains(url.absoluteString) { return }
                 if ["otpauth", "otpauth-migration"].contains(url.scheme?.lowercased() ?? "") {
                     authenticatorSetup = AuthenticatorSetupDelivery(url: url)
                 } else if url.scheme == "thingtime", url.host == "scan" {

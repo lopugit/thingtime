@@ -28,14 +28,14 @@ export const action = async ({ request }: { request: Request }) => withVaultRequ
     );
   const result = await beginOAuth(
     { ...user, sessionBinding: (await oauthSessionBinding(request)) || undefined },
-    { provider: body?.provider, named: body?.named },
+    { provider: body?.provider, named: body?.named, browserReturn: body?.browserReturn },
     requestOrigin(request)
   );
   if (result.ok === false) {
     return json({ ok: false, error: result.error }, { status: result.status });
   }
   return json(
-    { ok: true, provider: result.provider, authorizeUrl: result.authorizeUrl },
+    result,
     { headers: { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' } }
   );
 });
