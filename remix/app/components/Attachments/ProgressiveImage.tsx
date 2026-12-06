@@ -104,6 +104,7 @@ function ImageContent({ src, alt, sizes = '(max-width: 640px) 100vw, 680px', loa
 					width="100%"
 					height="100%"
 					objectFit={props.objectFit || 'cover'}
+					objectPosition={props.objectPosition}
 					filter="blur(8px)"
 				/>
 			) : null}
@@ -121,9 +122,10 @@ function ImageContent({ src, alt, sizes = '(max-width: 640px) 100vw, 680px', loa
 					// can leave Safari's sharp layer deferred behind its blurred preview.
 					loading="eager"
 					width="100%"
-					height={props.height === '100%' ? '100%' : undefined}
+					height={props.height && props.height !== 'auto' ? '100%' : undefined}
 					maxHeight={props.maxHeight}
 					objectFit={props.objectFit || 'cover'}
+					objectPosition={props.objectPosition}
 					display="block"
 					opacity={progressive && !loaded ? 0 : 1}
 					onLoad={(event) => { setRatio(`${event.currentTarget.naturalWidth} / ${event.currentTarget.naturalHeight}`); setLoaded(true); }}
