@@ -181,6 +181,12 @@ export type Migration = {
   // confirm flag and the panel badges it
   destructive?: boolean;
   homeOnly?: boolean;
+  // A readiness check that names this migration (for example storage
+  // accounting's `migration-required`) may run it without an administrator:
+  // the signed controller remediation and admin "fix required migrations"
+  // paths in requiredMigrations.ts. Only idempotent, lease-fenced,
+  // non-destructive migrations may opt in; destructive ones are always refused.
+  autoRemediate?: boolean;
   // physical collections this migration still READS from — the cleanup
   // migration refuses to drop any collection a pending migration lists here
   sourcePhysicals?: () => string[];
@@ -2358,6 +2364,9 @@ const backfillUserStorageAccounting: Migration = {
 	collection: 'things',
 	fromVersion: THINGS_VERSION,
 	toVersion: THINGS_VERSION,
+	// Release readiness and every write path fail closed while this is pending,
+	// so production must not wait for an administrator to notice it.
+	autoRemediate: true,
 	title: 'Initialize exact whole-account storage ledgers',
 	description:
 		'Stamps every customer-controlled Thing with the canonical UTF-8 payload byte count, then initializes ' +

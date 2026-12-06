@@ -111,6 +111,13 @@ const readUserStorageAccountingReadiness = async (): Promise<UserStorageAccounti
 	};
 };
 
+// A caller that has just run the storage migration must observe its result,
+// not the pre-run answer for another 30 s (or 15 min once ready). This clears
+// only this instance's cache; other instances still expire on their own TTL.
+export const invalidateUserStorageAccountingReadiness = () => {
+	cachedReadiness = null;
+};
+
 export const getUserStorageAccountingReadiness = (): Promise<UserStorageAccountingReadiness> => {
 	const now = Date.now();
 	if (cachedReadiness && cachedReadiness.expiresAt > now) return cachedReadiness.promise;

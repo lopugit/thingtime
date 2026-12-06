@@ -430,10 +430,8 @@ export const finishPasskeyRegistration = async ({
 	const providerName = providerNameForAaguid(info.aaguid);
 	const now = new Date();
 
-	const doc = {
-		shareId: randomUUID(),
-		schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
-		thingtime: ['passkey'],
+	const doc = passkeyCredentialDocument({
+		ownerId: String(user.id),
 		crystal: {
 			nickname: boundedTrimmed(nickname, MAX_NICKNAME_CHARS) || providerName || 'Passkey',
 			description: boundedTrimmed(description, MAX_DESCRIPTION_CHARS),
@@ -446,20 +444,14 @@ export const finishPasskeyRegistration = async ({
 			lastUsedOrigin: null,
 			revokedAt: null
 		},
-		extended: null,
-		ownerId: String(user.id),
-		acl: ['tt:user'],
-		targetId: null,
-		tags: [],
 		secure: packPasskeySecure({
 			credentialId: credential.id,
 			publicKey: Buffer.from(credential.publicKey).toString('base64url')
 		}),
 		secureCounter: credential.counter,
 		uniqueKeys: [passkeyCredentialKey(credential.id)],
-		createdAt: now,
-		updatedAt: now
-	};
+		now
+	});
 
 	const things = await getThingsCollection();
 	try {
@@ -591,6 +583,72 @@ export const finishPasskeyLogin = async ({ request, response, appContext }: Fini
 
 // ── app links ──────────────────────────────────────────────────────────────
 
+// Passkeys and their per-app usage links are authentication plumbing minted
+// only by this module's dedicated ceremonies, never generic user CRUD. They
+// carry the server-owned control stamp so they never count against an
+// account's storage or hold back release readiness: an unstamped link row from
+// one passkey login turned production storage accounting `migration-required`
+// on 2026-12-06 and failed every pull request's release gate.
+export const PASSKEY_STORAGE_CLASS = 'control' as const;
+
+export const passkeyCredentialDocument = (input: {
+	ownerId: string;
+	crystal: Record<string, unknown>;
+	secure: unknown;
+	secureCounter: number;
+	uniqueKeys: unknown[];
+	now: Date;
+}) => ({
+	shareId: randomUUID(),
+	schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
+	thingtime: ['passkey'],
+	crystal: input.crystal,
+	extended: null,
+	ownerId: input.ownerId,
+	acl: ['tt:user'],
+	targetId: null,
+	tags: [],
+	secure: input.secure,
+	secureCounter: input.secureCounter,
+	uniqueKeys: input.uniqueKeys,
+	storageClass: PASSKEY_STORAGE_CLASS,
+	createdAt: input.now,
+	updatedAt: input.now
+});
+
+export const passkeyAppLinkDocument = (input: {
+	passkeyDoc: { shareId: string; ownerId: unknown };
+	linkKey: string;
+	appKey: string;
+	appName: string | null;
+	uniqueKeys: unknown[] | null | undefined;
+	now: Date;
+}) => {
+	const nowIso = input.now.toISOString();
+	return {
+		shareId: randomUUID(),
+		schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
+		thingtime: ['passkey-app-link'],
+		crystal: {
+			linkKey: input.linkKey,
+			appKey: input.appKey,
+			appName: input.appName,
+			firstUsedAt: nowIso,
+			lastUsedAt: nowIso,
+			usageCount: 1
+		},
+		...(input.uniqueKeys ? { uniqueKeys: input.uniqueKeys } : {}),
+		extended: null,
+		ownerId: String(input.passkeyDoc.ownerId),
+		acl: ['tt:user'],
+		targetId: input.passkeyDoc.shareId,
+		tags: [],
+		storageClass: PASSKEY_STORAGE_CLASS,
+		createdAt: input.now,
+		updatedAt: input.now
+	};
+};
+
 const upsertPasskeyAppLink = async (passkeyDoc: any, appKey: string, appName: string | null) => {
 	const things = await getThingsCollection();
 	const linkKey = passkeyLinkKey(passkeyDoc.shareId, appKey);
@@ -624,20 +682,9 @@ const upsertPasskeyAppLink = async (passkeyDoc: any, appKey: string, appName: st
 	if (updated.matchedCount > 0) return;
 
 	try {
-		await things.insertOne({
-			shareId: randomUUID(),
-			schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
-			thingtime: ['passkey-app-link'],
-			crystal: { linkKey, appKey, appName, firstUsedAt: nowIso, lastUsedAt: nowIso, usageCount: 1 },
-			...(uniqueKeys ? { uniqueKeys } : {}),
-			extended: null,
-			ownerId: String(passkeyDoc.ownerId),
-			acl: ['tt:user'],
-			targetId: passkeyDoc.shareId,
-			tags: [],
-			createdAt: now,
-			updatedAt: now
-		} as any);
+		await things.insertOne(
+			passkeyAppLinkDocument({ passkeyDoc, linkKey, appKey, appName, uniqueKeys, now }) as any
+		);
 	} catch (err: any) {
 		// a concurrent login inserted the link first — fold this use into it
 		if (err?.code === 11000) {
