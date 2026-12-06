@@ -15,7 +15,9 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Remediation may run the storage migration (bounded at 5 minutes) and
+    # then waits for other instances' readiness caches before re-reading.
+    timeout-minutes: 12
     environment: vercel-prebuilt-control
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -34,6 +36,8 @@ jobs:
       - name: Verify current production health and runtime logs
         env:
           GH_TOKEN: ${{ github.token }}
+          # Signs the remediation request (scheduled-job HMAC); never printed.
+          THINGTIME_CI_ROUTER_SECRET: ${{ secrets.THINGTIME_CI_ROUTER_SECRET }}
           VERCEL_API_TOKEN: ${{ secrets.VERCEL_DEPLOY_TOKEN }}
           VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
           VERCEL_TEAM_SLUG: ${{ vars.VERCEL_TEAM_SLUG }}

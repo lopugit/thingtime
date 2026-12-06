@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
-import { checkRuntimeLogs, checkStorageManifest, checkStorageReadiness, logLimit, monitor, MONITOR_RETRY_DELAY_MS, notReadyCode, productionOrigin as origin, readinessWithOneRetry, requireStorageManifest, requireStorageReady, runtimeLogArgs, shouldPublishStatus, summarizeRuntimeLogs, waitForStorageReadiness } from './storage-release-gate.mjs';
+import { checkRuntimeLogs, checkStorageManifest, checkStorageReadiness, logLimit, monitor, MONITOR_RETRY_DELAY_MS, notReadyCode, productionOrigin as origin, readinessWithOneRetry, remediateStorage, remediationCode, remediationFeature, remediationPath, remediationSignature, REMEDIATION_SETTLE_MS, requireRemediationCapability, requireStorageManifest, requireStorageReady, runtimeLogArgs, shouldPublishStatus, summarizeRuntimeLogs, waitForStorageReadiness } from './storage-release-gate.mjs';
+import { createHmac } from 'node:crypto';
 
 const manifest = { schemaVersion: 1, origin, features: { 'api.health-nitro': { version: '1.3.0' }, 'api.storage-accounting': { version: '1.0.0' } }, operations: [{ feature: 'api.health-nitro', path: '/api/v1/health/nitro', methods: ['GET'] }] };
 const health = { origin, targetOrigin: origin, service: 'nitro', ok: true, state: 'ready', storageAccounting: { state: 'ready', expectedVersion: 1 } };
@@ -182,6 +183,92 @@ test('monitor binds current production source, deduplicates failure and recovery
     providerFailure = 'vercel';
     await assert.rejects(monitor({ fetcher, runtimeLogs }), { message: 'Storage release gate: vercel-http-403' });
     assert.equal(statuses.length, 3);
+  } finally { for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
+});
+const remediationManifest = { ...manifest, features: { ...manifest.features, [remediationFeature]: { version: '1.0.0' } }, operations: [...manifest.operations, { feature: remediationFeature, path: remediationPath, methods: ['GET', 'POST'] }] };
+const remediated = { ok: true, results: [{ source: 'storageAccounting', migrationId: 'backfill-user-storage-accounting', before: 'migration-required', after: 'ready', outcome: 'remediated', report: { matched: 7, migrated: 1, created: 0, skipped: 0 } }] };
+test('remediation negotiates its exact capability and echoes only closed outcomes', () => {
+  requireRemediationCapability(remediationManifest, origin);
+  for (const broken of [manifest, { ...remediationManifest, origin: 'https://other.example' }, { ...remediationManifest, features: { ...remediationManifest.features, [remediationFeature]: { version: '2.0.0' } } }, { ...remediationManifest, operations: manifest.operations }, { ...remediationManifest, operations: [{ feature: remediationFeature, path: remediationPath, methods: ['POST'] }] }])
+    assert.throws(() => requireRemediationCapability(broken, origin), { message: 'Storage release gate: remediation-capability-unavailable' });
+  assert.equal(remediationCode(remediated), 'storage-remediated');
+  assert.equal(remediationCode({ ok: true, results: [{ outcome: 'not-required' }] }), 'storage-remediation-not-required');
+  for (const outcome of ['busy', 'failed', 'still-required', 'not-automatic', 'unavailable'])
+    assert.throws(() => remediationCode({ ok: false, results: [{ outcome, error: 'private server text' }] }), { message: `Storage release gate: storage-remediation-${outcome}` });
+  for (const body of [null, {}, { ok: true, results: [] }, { ok: true, results: [{ outcome: '<script>' }] }, { ok: true, results: [{ outcome: 'busy' }] }, { ok: false, results: [{ outcome: 'remediated' }] }])
+    assert.throws(() => remediationCode(body), { message: 'Storage release gate: remediation-response-invalid' });
+});
+test('remediation signs one bounded GET with the scheduled-job HMAC and no other credential', async () => {
+  const calls = [];
+  const fixedNow = Date.parse('2026-12-06T02:00:00.000Z');
+  const fetcher = async (input, init = {}) => {
+    calls.push({ url: String(input), init });
+    if (new URL(input).pathname === '/.well-known/thingtime-capabilities.json') return Response.json(remediationManifest);
+    return Response.json(remediated);
+  };
+  assert.equal(await remediateStorage(origin, { fetcher, secret: 'synthetic-router-secret', now: () => fixedNow }), 'storage-remediated');
+  const call = calls.at(-1);
+  assert.equal(call.url, origin + remediationPath);
+  assert.equal(call.init.redirect, 'error');
+  assert.equal(call.init.method, undefined);
+  const timestamp = new Date(fixedNow).toISOString();
+  assert.equal(call.init.headers['X-Thingtime-Schedule-Time'], timestamp);
+  const expected = 'sha256=' + createHmac('sha256', 'synthetic-router-secret').update(['thingtime-scheduled-job-v1', 'GET', origin, remediationPath, timestamp].join('\n')).digest('hex');
+  assert.equal(call.init.headers['X-Thingtime-CI-Signature'], expected);
+  assert.equal(remediationSignature('synthetic-router-secret', origin, timestamp), expected);
+  assert.deepEqual(Object.keys(call.init.headers).sort(), ['Accept', 'X-Thingtime-CI-Signature', 'X-Thingtime-Schedule-Time']);
+  await assert.rejects(remediateStorage(origin, { fetcher, secret: '' }), { message: 'Storage release gate: missing-THINGTIME_CI_ROUTER_SECRET' });
+  await assert.rejects(remediateStorage(origin, { fetcher: async (input) => new URL(input).pathname === remediationPath ? new Response('private', { status: 401 }) : Response.json(remediationManifest), secret: 's' }), { message: 'Storage release gate: remediation-http-401' });
+  await assert.rejects(remediateStorage(origin, { fetcher: async (input) => { if (new URL(input).pathname === remediationPath) throw new Error('private'); return Response.json(remediationManifest); }, secret: 's' }), { message: 'Storage release gate: remediation-request-unavailable' });
+});
+test('the monitor remediates migration-required once, settles, then requires ready again', async () => {
+  const environment = { GITHUB_REPOSITORY: 'lopugit/thingtime', GH_TOKEN: 'synthetic-gh', VERCEL_API_TOKEN: 'synthetic-vc', VERCEL_PROJECT_ID: 'prj_test', VERCEL_TEAM_ID: 'team_test', VERCEL_TEAM_SLUG: 'authorized-team', VERCEL_CLI_PATH: '/verified/vercel', GITHUB_STEP_SUMMARY: '', THINGTIME_CI_ROUTER_SECRET: 'synthetic-router-secret' };
+  const previous = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, environment);
+  const statuses = [];
+  let required = true, offered = remediationManifest, reply = remediated, remediations = 0, logFailure = null;
+  const migrationRequired = { ...health, ok: false, state: 'degraded', storageAccounting: { state: 'migration-required', expectedVersion: 2 } };
+  const fetcher = async (input, init = {}) => {
+    const url = new URL(input);
+    if (url.pathname === '/v4/aliases/thingtime.com') return Response.json({ deploymentId: 'dpl_test' });
+    if (url.pathname === '/v13/deployments/dpl_test') return Response.json({ id: 'dpl_test', projectId: 'prj_test', target: 'production', meta: { githubCommitRef: 'main', githubCommitSha: 'b'.repeat(40) } });
+    if (url.pathname === '/.well-known/thingtime-capabilities.json') return Response.json(offered);
+    if (url.pathname === '/api/v1/health/nitro') return Response.json(required ? migrationRequired : health);
+    if (url.pathname === remediationPath) { remediations++; if (reply.ok) required = false; return Response.json(reply); }
+    if (url.pathname.endsWith('/status')) return Response.json({ statuses: [...statuses].reverse() });
+    if (url.pathname.includes('/statuses/') && init.method === 'POST') { statuses.push(JSON.parse(init.body)); return Response.json({}); }
+    throw new Error('Unexpected fixture path');
+  };
+  const runtimeLogs = async () => { if (logFailure) throw new Error(`Storage release gate: ${logFailure}`); };
+  const waits = [];
+  const wait = async (ms) => { waits.push(ms); };
+  try {
+    await monitor({ fetcher, runtimeLogs, wait });
+    assert.equal(remediations, 1);
+    assert.deepEqual(waits, [REMEDIATION_SETTLE_MS]);
+    assert.deepEqual(statuses.map(({ state, description }) => [state, description]), [['success', 'Storage readiness + runtime logs: storage-remediated']]);
+    // Ready afterwards: nothing is remediated again.
+    await monitor({ fetcher, runtimeLogs, wait });
+    assert.equal(remediations, 1); assert.equal(statuses.at(-1).description, 'Storage readiness + runtime logs: ready');
+    // A remediated run whose 30-minute log window still holds the incident errors fails, naming both.
+    required = true; logFailure = 'runtime-storage-errors-3';
+    await assert.rejects(monitor({ fetcher, runtimeLogs, wait }), { message: 'Storage release gate: storage-remediated; runtime-storage-errors-3' });
+    logFailure = null;
+    // Production without the capability, a busy lease, or a missing secret keep the observed state first.
+    required = true; offered = manifest;
+    await assert.rejects(monitor({ fetcher, runtimeLogs, wait }), { message: 'Storage release gate: storage-not-ready-migration-required; remediation-capability-unavailable' });
+    offered = remediationManifest; reply = { ok: false, results: [{ ...remediated.results[0], after: 'migration-required', outcome: 'busy', error: 'private server text' }] };
+    await assert.rejects(monitor({ fetcher, runtimeLogs, wait }), { message: 'Storage release gate: storage-not-ready-migration-required; storage-remediation-busy' });
+    assert.equal(statuses.at(-1).description.includes('private'), false);
+    delete process.env.THINGTIME_CI_ROUTER_SECRET;
+    await assert.rejects(monitor({ fetcher, runtimeLogs, wait }), { message: 'Storage release gate: storage-not-ready-migration-required; missing-THINGTIME_CI_ROUTER_SECRET' });
+    // Other not-ready states are never remediated.
+    process.env.THINGTIME_CI_ROUTER_SECRET = 'synthetic-router-secret';
+    const before = remediations;
+    required = false;
+    const unavailable = fetcher;
+    await assert.rejects(monitor({ fetcher: async (input, init) => new URL(input).pathname === '/api/v1/health/nitro' ? Response.json({ ...health, ok: false }) : unavailable(input, init), runtimeLogs, wait }), { message: 'Storage release gate: storage-not-ready' });
+    assert.equal(remediations, before);
   } finally { for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });
 test('unchanged monitor observations do not duplicate statuses', () => {
