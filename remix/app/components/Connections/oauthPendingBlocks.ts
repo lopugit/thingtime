@@ -9,7 +9,7 @@ export const oauthPendingBlocks: WebpageBlock[] = [{
     css: { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap', gap: '8px' },
     children: [
       { id: 'connections-oauth-message', type: 'element', tag: 'p',
-        text: 'Finish signing in to {oauth.provider} in the new tab.', props: { role: 'status' },
+        text: 'Finish signing in to {oauth.provider} in {oauth.destination}.', props: { role: 'status' },
         css: { 'font-size': '14px', 'overflow-wrap': 'anywhere' } },
       { id: 'connections-oauth-stop', type: 'element', tag: 'button', text: 'Stop waiting',
         props: { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'stop' } },

@@ -15833,6 +15833,16 @@ removing provenance or widening ACLs is not a workaround.
 
 ### Social OAuth vault and owner isolation
 
+- From the installed desktop app, iPhone and Android, start Google Drive from
+  Connections. Finish consent with a different Thingtime browser session or a
+  signed-out browser. Select **Return to Thingtime** and verify the original
+  app shows the saved Google Drive grant after refresh. Check denial, closing
+  the browser and selecting **Stop waiting**, account or origin switch, and
+  two concurrent flows. Verify the browser link carries no code or receipt,
+  and ordinary browser sign-in still opens a tab and refreshes the initiating
+  browser page. Run `test:connections:oauth` for the isolated handler,
+  alternate-session, replay, duplicate collection and provider-decline checks.
+
 - Named connections: create two profiles to the same Google account with
   different operations and two named profiles with the same operation. Verify
   distinct IDs and exact-provider response, no feed admission, replay refusal,

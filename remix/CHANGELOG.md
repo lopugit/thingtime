@@ -181,6 +181,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-06: Connections OAuth can return from the system browser to Thingtime
+  on desktop, iOS and Android. The initiating app completes the link using its
+  original session and refreshes Connections. The shared callback remains
+  registered at the same provider URL.
+
 - 2026-12-06: **Post comments are open by default.** Every post in the feed,
   profiles, subspaces, search, Explore and Connections shows its latest
   comments and the comment box without tapping 💬 (which still hides and
@@ -190,6 +195,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   open box resumes synced drafts and sends the feed `expand` signal only on
   intent (💬, focus, full composer, reveal), so a feed of open cards makes no
   per-post `/api/v1/drafts` lookups. **Claude (AI)**
+
 - 2026-12-06: **Grok and Gemini join the Connections library.** The AI accounts
   section now saves any number of Grok (xAI API key) and Gemini (AI Studio key)
   accounts beside Claude, through one provider-configurable Secure Vault
