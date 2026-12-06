@@ -158,8 +158,9 @@ test('private agent reporting is registered in both manifests with an independen
   assert.equal(manifest.features['api.agent-reporting'].version, '1.2.0');
   assert.equal(manifest.features['api.chatgpt-mcp'].version, '2.2.1');
 
-  assert.equal(legacy.features['api.tokens'], '1.1.0');
-  assert.equal(manifest.features['api.tokens'].version, '1.1.0');
+  // 1.2.0 adds the sandboxReads read fence (additive)
+  assert.equal(legacy.features['api.tokens'], '1.2.0');
+  assert.equal(manifest.features['api.tokens'].version, '1.2.0');
   assert.equal(legacy.features['api.chatgpt-oauth-authorize'], '1.3.0');
   assert.equal(manifest.features['api.chatgpt-oauth-authorize'].version, '1.3.0');
   for (const [id, version, old] of [['agent-reporting', '1.2.0', '1.0.0'], ['chatgpt-mcp', '2.2.1', '2.1.0'], ['chatgpt-oauth-authorize', '1.3.0', '1.2.0'], ['chatgpt-oauth-token', '1.1.0', '1.0.0'], ['chatgpt-oauth-register', '1.1.0', '1.0.0']]) {
@@ -404,7 +405,7 @@ test('capabilities publish the native Apple notification device contract', () =>
 	const manifest = createApiCapabilitiesManifest();
 
 	assert.equal(manifest.features['api.notifications-devices'], '1.3.0');
-	assert.equal(manifest.features['api.notifications-list'], '1.9.0');
+	assert.equal(manifest.features['api.notifications-list'], '1.10.0');
 	assert.equal(manifest.features['api.watch-pairing'], '1.2.0');
 	assert.equal(manifest.features['api.watch-sync'], '1.1.0');
 	assert.equal(manifest.features['api.watch-things'], '1.1.0');
@@ -419,8 +420,8 @@ test('notification contracts publish the history filters and the system family a
 	const manifest = createApiCapabilitiesManifest();
 
 	// Preserve both subspace notifications and private recording reminders.
-	assert.equal(manifest.features['api.notifications-list'], '1.9.0');
-	assert.equal(manifest.features['api.notifications-settings'], '1.9.0');
+	assert.equal(manifest.features['api.notifications-list'], '1.10.0');
+	assert.equal(manifest.features['api.notifications-settings'], '1.10.0');
 	assert.equal(manifest.features['api.things-vote'], '1.3.0');
 });
 
@@ -592,8 +593,8 @@ test('subspace lifecycle + notification type additions publish their contract ve
 	assert.equal(manifest.features['api.subspaces-delete'], '1.3.0');
 	// S4 review: subspace-post-removed / subspace-ban rows carry the subspace's
 	// mod team as their actor (1.2.0, additive)
-	assert.equal(manifest.features['api.notifications-list'], '1.9.0');
-	assert.equal(manifest.features['api.notifications-settings'], '1.9.0');
+	assert.equal(manifest.features['api.notifications-list'], '1.10.0');
+	assert.equal(manifest.features['api.notifications-settings'], '1.10.0');
 });
 
 test('subspace join requests + posting-approval requests publish their contract versions', () => {
@@ -1166,7 +1167,7 @@ test('owner-private connections publish their breaking vault contract on both ma
   const manifest = thingtimeCapabilityManifest('https://connections.example');
   const versions = { connections: '2.3.0', 'connections-providers': '2.0.0', 'connections-unlink': '2.1.0',
     'connections-feed': '2.0.2', 'connections-filters': '2.0.0', 'connections-oauth-begin': '2.2.0',
-    'connections-oauth-callback': '2.2.0', 'connections-named': '1.1.0', 'connections-diagnostics': '1.0.1' };
+    'connections-oauth-callback': '2.2.0', 'connections-named': '1.3.0', 'connections-diagnostics': '1.0.1' };
   for (const [id, version] of Object.entries(versions)) {
     const doc = apiEndpointDocs.find(doc => doc.id === id)!;
     assert.equal(legacy.features[`api.${id}`], version);
@@ -1271,6 +1272,8 @@ test('Google service clients require the additive named-action and consent contr
   for (const [feature, version, previous] of [
     ['api.connections', '2.3.0', '2.2.0'],
     ['api.connections-named', '1.1.0', '1.0.0'],
+    ['api.connections-named', '1.2.0', '1.1.0'],
+    ['api.connections-named', '1.3.0', '1.2.0'],
     ['api.connections-oauth-begin', '2.2.0', '2.1.0'],
     ['api.connections-oauth-callback', '2.2.0', '2.1.0']
   ]) {

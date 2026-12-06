@@ -2,6 +2,8 @@ import { agentTestRefusal } from '../../../app/api/utils/agentTesting';
 import { actionDataRoutes } from '../../utils/actionDataRoutes';
 import { defineHandler } from 'nitro/h3';
 import { executeApiRoute, jsonResponse, normalizeResponse, type ApiRouteModule } from '../../../app/api/utils/http/routeExecution';
+import { GET_LAYER_SUFFIX } from '../../../app/api/utils/http/getLayerContract';
+import { serveGetLayer } from '../../../app/api/utils/http/getLayerServe';
 
 import { CHATGPT_AUTHORIZE_PATH, CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH, CHATGPT_MCP_PATH, CHATGPT_OAUTH_RELAY_PATH, CHATGPT_TOKEN_PATH } from '../../../app/api/utils/chatgpt/pluginCore';
 import { getApiFallbackOrigin, hasSelfHostedApiEnv, proxyApiRequestToFallback, selectedRuntimeSupportsPlan, shouldProxyApiToFallback, unavailableLocalApiResponse } from '../../utils/apiFallback';
@@ -326,6 +328,9 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/tokens': () => import('../../../app/routes/api/v1/tokens/_tokens'),
   'v1/tokens/revoke': () => import('../../../app/routes/api/v1/tokens/revoke/_revoke'),
   'v1/tokens/self': () => import('../../../app/routes/api/v1/tokens/self/_self'),
+  'v1/tokens/requests': () => import('../../../app/routes/api/v1/tokens/requests/_requests'),
+  'v1/user-request-token': () => import('../../../app/routes/api/v1/user-request-token/_user-request-token'),
+  'v1/user-request-token-status': () => import('../../../app/routes/api/v1/user-request-token-status/_user-request-token-status'),
   'v1/sitemap': () => import('../../../app/routes/api/v1/sitemap/_sitemap'),
 	'v1/things/metadata': () => import('../../../app/routes/api/v1/things/metadata/_metadata'),
 	'v1/things/pins': () => import('../../../app/routes/api/v1/things/pins/_pins'),
@@ -365,6 +370,30 @@ export default defineHandler(async (event) => {
   const refusedTest = agentTestRefusal();
   if (refusedTest) return refusedTest;
   const path = normalizePath(event.context.params?.path, event.req.url);
+
+  // The -get layer (app/api/utils/http/getLayer.ts): `<route>-get` rebuilds
+  // the call from its payload query param and re-enters this same dispatcher
+  // for the real route, so fallback proxying, data-plane selection, handler
+  // authorization and error logging are exactly a direct call's. A real route
+  // whose own name ends in -get always wins.
+  if (path.endsWith(GET_LAYER_SUFFIX) && !routeModules[path]) {
+    return serveGetLayer({
+      request: event.req,
+      path,
+      signal: requestSignal,
+      routeExists: (target) => !!routeModules[target],
+      routeHasLoader: async (target) => typeof (await routeModules[target]()).loader === 'function',
+      dispatch: (request, target) => dispatchApiRequest(request, target, requestSignal)
+    });
+  }
+
+  return dispatchApiRequest(event.req, path, requestSignal);
+});
+
+const dispatchApiRequest = async (request: Request, path: string, requestSignal: AbortSignal): Promise<Response> => {
+  // Keeps the original handler body's shape: everything below reads the
+  // request through this one event-like binding.
+  const event = { req: request };
   const method = event.req.method.toUpperCase();
 
   if (path.endsWith('-docs')) {
@@ -502,4 +531,4 @@ export default defineHandler(async (event) => {
       return startBackgroundTask(request, run);
     }
   });
-});
+};

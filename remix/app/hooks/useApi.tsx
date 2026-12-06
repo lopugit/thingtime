@@ -33,6 +33,7 @@ import { parseTimelineBranchLookup, parseTimelineBranchLookupResult, type Timeli
 import type { TimelineNote, TimelineNoteCommand } from '../timeline/notes';
 import { parseTimelineVersionName, type TimelineVersionName, type TimelineVersionNameCommand } from '../timeline/versionNames';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
+import { namedOperationMinimumVersion } from '~/connections/namedAccess';
 import { parseTimelineEntry, type TimelineEvent, type TimelineReceipt, type TimelineSnapshot } from '~/timeline/contract';
 import { retainActionOutcomeRecovery, type ActionOutcomeRecovery } from '~/timeline/actionRecovery';
 import { enqueueActionOutcomeRecovery } from '~/timeline/localBackend.client';
@@ -1773,8 +1774,10 @@ export function useApi() {
           { action: '/api/v1/connections/unlink', expectedApiOrigin: args?.expectedApiOrigin });
       }, [asyncFetcher]),
       useNamed: useCallback(async (args) => {
-        await requireThingtimeCapability('api.connections-named', '1.1.0', args.expectedApiOrigin);
-        await requireActiveThingtimeCapability('api.connections-named', '1.1.0', args.expectedApiOrigin);
+        // Each operation negotiates the version that introduced it (YouTube 1.2.0, Gemini 1.3.0).
+        const namedVersion = namedOperationMinimumVersion(String(args.operation));
+        await requireThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
+        await requireActiveThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
         return asyncFetcher.submit({ id: args.id, operation: args.operation, resourceId: args.resourceId, pageToken: args.pageToken, expectedOwnerId: args.expectedOwnerId },
           { action: '/api/v1/connections/named', expectedActor: args.expectedOwnerId, expectedApiOrigin: args.expectedApiOrigin });
       }, [asyncFetcher]),
@@ -1922,22 +1925,39 @@ export function useApi() {
       // carries the token string exactly once
       list: useCallback(async () => getJson('/api/v1/tokens'), []),
       mint: useCallback(
-        async (args) =>
-          asyncFetcher.submit(
+        async (args) => {
+          // The read fence is a 1.2.0 addition: never let an older origin
+          // silently mint a token that reads more than the owner chose.
+          if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
+          return asyncFetcher.submit(
             {
               name: args?.name,
               scopes: args?.scopes,
               expiresInMs: args?.expiresInMs ?? null,
               maxUses: args?.maxUses ?? null,
               onlyCreatedThings: args?.onlyCreatedThings === true,
+              ...(args?.sandboxReads === true ? { sandboxReads: true } : {}),
               visibility: args?.visibility ?? 'all',
               allowGet: args?.allowGet === true
             },
             { action: '/api/v1/tokens' }
-          ),
+          );
+        },
         [asyncFetcher]
       ),
-      revoke: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/tokens/revoke' }), [asyncFetcher])
+      revoke: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/tokens/revoke' }), [asyncFetcher]),
+      // Agent token requests (owner side): list open/recent asks and decide one.
+      requests: {
+        list: useCallback(async (args?: { request?: string | null; signal?: AbortSignal }) => {
+          await requireThingtimeCapability('api.tokens-requests', '1.0.0');
+          const query = args?.request ? `?request=${encodeURIComponent(args.request)}` : '';
+          return getJson(`/api/v1/tokens/requests${query}`, args?.signal ? { signal: args.signal } : undefined);
+        }, [getJson]),
+        decide: useCallback(async (args: Record<string, unknown>) => {
+          await requireThingtimeCapability('api.tokens-requests', '1.0.0');
+          return asyncFetcher.submit(args, { action: '/api/v1/tokens/requests' });
+        }, [asyncFetcher])
+      }
     },
     algorithms: {
       search: useCallback(async (args = {}) => {

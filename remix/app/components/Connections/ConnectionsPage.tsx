@@ -16,6 +16,7 @@ import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { ConnectionProviderIcon } from './ConnectionProviderIcon';
 import { connectionIconUrl, CONNECTION_ICON_FEATURE, CONNECTION_ICON_VERSION } from '~/connections/providerIcons';
 import { NamedConnectionPanel } from './NamedConnectionPanel';
+import { AIAccountsSection } from './AIAccountsSection';
 import { requireActiveThingtimeCapability, requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { NAMED_CONNECTION_REQUIREMENTS, type NamedConnectionInput } from '~/connections/namedAccess';
 import { linkedConnectionBlocks, providerCatalogBlocks } from './providerCatalogBlocks';
@@ -23,8 +24,9 @@ import { oauthPendingBlocks } from './oauthPendingBlocks';
 import { notifyConnectionOAuthReturn, openConnectionOAuthTab } from './oauthTab.client';
 import { cardStyle, connectedProviderLabel, oauthErrorMessage, type ChannelRef, type Connection } from './shared';
 
-// /connections — link third-party apps (Reddit, YouTube, Mastodon, Bluesky,
-// RSS, …), manage the linked accounts, and manage AI feed filters. The feeds
+// /connections — the account's third-party connections library: link apps
+// (ChatGPT, Claude, Google, YouTube, Reddit, Mastodon, Bluesky, RSS, …), keep
+// several accounts and named grants per provider, and manage AI feed filters. The feeds
 // themselves render at /connections/feed with the native Thingtime
 // comment/reaction overlay.
 
@@ -519,6 +521,8 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
           </SettingsDocumentHost>
         </Box>
       ) : null}
+
+      {ownerId && !signedOut ? <AIAccountsSection scopeKey={scopeKey} isCurrent={isCurrent} iconsEnabled={providerIconsEnabled} /> : null}
 
       {ownerId && !signedOut && namedAvailable ? (
         <NamedConnectionPanel scopeKey={scopeKey} providers={providers} connections={connections} busy={busy || !!oauthProvider}

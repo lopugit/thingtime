@@ -181,6 +181,52 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-06: **Post comments are open by default.** Every post in the feed,
+  profiles, subspaces, search, Explore and Connections shows its latest
+  comments and the comment box without tapping 💬 (which still hides and
+  reopens one post). Settings → Things → Comments adds "Open comments by
+  default" (on) and "Comments shown at first" (1/2/3/5/10, default 5), stored
+  per browser in `Feed/commentPreferences.ts` so the first paint is final. An
+  open box resumes synced drafts and sends the feed `expand` signal only on
+  intent (💬, focus, full composer, reveal), so a feed of open cards makes no
+  per-post `/api/v1/drafts` lookups. **Claude (AI)**
+- 2026-12-06: **Grok and Gemini join the Connections library.** The AI accounts
+  section now saves any number of Grok (xAI API key) and Gemini (AI Studio key)
+  accounts beside Claude, through one provider-configurable Secure Vault
+  implementation (`aiVaultAccounts.ts`) that replaces the Claude-only one. Each
+  provider is its own collapsed group with a count summary, and all groups share
+  one vault read. Named auth connections add **Gemini API** grants on the shared
+  Google client with selectable `generative-language.retriever` /
+  `cloud-platform` scopes and a read-only model list (`api.connections-named`
+  1.3.0). xAI has no public third-party OAuth, so Grok uses API keys. See the
+  README “AI accounts in Connections” section.
+
+- 2026-12-06: **Connections now holds ChatGPT, Claude, Google and YouTube
+  accounts.** Named auth connections add the ChatGPT account identity provider
+  (approved Sign in with ChatGPT client, verified ID token, profile/email
+  choices) and YouTube grants with selectable scopes plus channel,
+  subscription and playlist reads (`api.connections-named` 1.2.0). A new
+  collapsed **AI accounts** section saves any number of Claude Code and Claude
+  API accounts in the Secure Vault and reuses ChatGPT plan sign-in. See the
+  README “AI accounts in Connections” section.
+
+- 2026-12-05: **Agents can use Thingtime with plain GET links, and ask you
+  for access with a notification.** Every documented `/api/v1/<endpoint>`
+  now also answers `GET /api/v1/<endpoint>-get?payload=<JSON>` with
+  `payload.token` (a token with GET links on), `payload.method`,
+  `payload.body` and `payload.query` (`api.get-layer` 1.0.0). Cookies are
+  never used there, and sign-in, password, vault and other raw-credential
+  families are refused. An agent can ask for a token with
+  `/api/v1/user-request-token-get?payload={"user":"<username>"}`. You get a
+  "please click here to approve or deny request" notification on every
+  device, which opens an approval popup on the new `/agent-requests` page.
+  The popup offers four rules (create new data, read and write everything,
+  read and write only new data, selected things) or an existing token. The
+  agent collects the token from its status link. Tokens can now be limited
+  to reading only the things they created or were given (`sandboxReads`,
+  `api.tokens` 1.2.0). Notifications are 1.10.0. See
+  [agent GET requests](../docs/agent-get-requests.md) and the
+  [PR note](../PRs/1598-claude-cool-johnson-oojc6n--add-get-api-layer-and-notification-approved-agent-token-requests.md).
 - 2026-12-04: **A way in, and a way to support it, without invented numbers.**
   `/start` lets a visitor edit a car log, tool list, recipes or notes in the
   browser and open that starter in the Thingtime tree before creating an

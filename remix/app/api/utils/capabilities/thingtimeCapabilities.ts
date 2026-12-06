@@ -1,6 +1,7 @@
 import { apiEndpointDocs, apiSharedFeatureVersions } from '../../../docs/apiDocs';
 import { capabilitySatisfies, THINGTIME_CAPABILITY_MANIFEST_PATH } from './capabilityContract';
 import { gatewayDescriptor } from '../deployment/environmentGateway';
+import { GET_LAYER_FEATURE, GET_LAYER_SUFFIX, getLayerRefusedFamily } from '../http/getLayerContract';
 
 export { THINGTIME_CAPABILITY_MANIFEST_PATH } from './capabilityContract';
 
@@ -29,6 +30,11 @@ export const thingtimeCapabilityManifest = (origin: string) => {
       { feature: `api.${doc.id}`, methods: doc.methods, path: doc.endpoint },
       ...(doc.endpoint.startsWith('/api/v1/') || ROOT_DOCS_TWIN_IDS.has(doc.id)
         ? [{ feature: `api.${doc.id}`, methods: ['apple-app-association', 'social-card', 'environment-gateway'].includes(doc.id) ? ['GET', 'POST'] : ['GET'], path: doc.docsEndpoint }]
+        : []),
+      // The -get layer twin (http/getLayer.ts) of every documented v1 route,
+      // except the credential-entry families it deliberately refuses.
+      ...(doc.endpoint.startsWith('/api/v1/') && !getLayerRefusedFamily(doc.endpoint.replace(/^\/api\//, ''))
+        ? [{ feature: GET_LAYER_FEATURE, methods: ['GET', 'HEAD', 'OPTIONS'], path: `${doc.endpoint}${GET_LAYER_SUFFIX}` }]
         : [])
     ])
   ];

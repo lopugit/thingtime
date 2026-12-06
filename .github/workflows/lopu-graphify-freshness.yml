@@ -1,0 +1,35 @@
+name: Lopu keeps Graphify current
+
+# Thin default-branch listener. The implementation (and every credential it
+# uses) lives in the protected controller:
+# github-actions:.github/workflows/lopu-graphify-freshness.yml.
+# workflow_run observes every Web CI start, including on older branches that
+# lack this file, so each new PR head is checked; the hourly sweep catches
+# heads whose event was missed. A head without a Graphify snapshot for its
+# source tree gets a structural rebuild pushed back as one graphify-out-only
+# commit, and a "Lopu Graphify" commit status on every head.
+on:
+  workflow_run:
+    workflows: [Web CI]
+    types: [requested]
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number to check now (blank = sweep)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  control-plane:
+    uses: lopugit/thingtime/.github/workflows/lopu-graphify-freshness.yml@github-actions
+    with:
+      pr_number: ${{ inputs.pr_number || '' }}
+    secrets: inherit

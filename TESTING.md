@@ -3523,9 +3523,14 @@ email whose link points at the attacker.
 - [ ] Upload a file, save a draft, close the composer, reopen and publish.
       Template copies get independent files; deleting the source post does not
       break them. A template's own files cannot be consumed directly by posting.
-- [ ] Plain comments/replies resume when their input is opened. Failed writes
-      keep text, and typing a newer reply while a request finishes keeps the newer
-      draft. The rich reply picker lists drafts only for the current parent.
+- [ ] Plain comments resume when the viewer opens comments with 💬, focuses
+      the comment box or opens the full comment composer; replies resume when
+      their input is opened. A card whose comments are merely open by default
+      makes no `/api/v1/drafts` request until then (a feed of open cards never
+      fires one lookup per post), while device-local drafts still show at once.
+      Failed writes keep text, and typing a newer reply while a request
+      finishes keeps the newer draft. The rich reply picker lists drafts only
+      for the current parent.
 - [ ] Edit a Thing, a raw definition (including invalid JSON), a schema's field
       tree and a schema-based form. Close/reopen: each resumes in its own editor.
       The Thing editor's draft picker can recover a saved account Thing.
@@ -4960,6 +4965,20 @@ email whose link points at the attacker.
 
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
+- [ ] COMMENTS OPEN BY DEFAULT (`Feed/commentPreferences.ts`): on `/feed`,
+      a profile, a subspace, search and `/explore`, every post shows its latest
+      comments and the "Write a comment… 💬" box on first paint with no
+      closed-then-open flash; 💬 still hides and reopens one post. Settings →
+      Things → Comments → "Open comments by default" off returns cards to
+      closed until 💬; "Comments shown at first" changes the first page (and
+      the page after a sort change) without touching "Show previous comments"
+      (+5). `/post/:id`, `/media/:id` and Thing discussions open regardless.
+      Turning a subspace's "expand all comments" off keeps comments open for
+      viewers who open them by default. The feed `expand` signal fires once on
+      real intent (💬 open, comment-box focus, full composer, reveal) and never
+      for a card that only rendered open. Check desktop and 390px mobile,
+      scrolling the feed to the bottom.
+
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
       Add and Enter submit the complete combination as one reaction. Verify
@@ -5171,6 +5190,15 @@ email whose link points at the attacker.
       opens the settings modal (desktop centred modal, mobile bottom sheet)
       WITHOUT navigating. Logged out, the row reads "Log in" and opens the
       settings modal (account switcher hosts log-in) instead of navigating.
+- [ ] From the `md` breakpoint (768px) up, the settings modal is a fixed
+      90vw × 90vh centred workspace on every tab — short tabs (Profile) keep
+      the full height, long tabs (Appearance with sections expanded) scroll
+      inside the body with the header pinned and no horizontal overflow.
+      Below 768px it is a full-width bottom sheet with the same fixed 90%
+      height (90dvh where supported): switching between every tab, from short
+      (Profile, Account) to long (Appearance, Connections), never changes the
+      sheet's height or top edge. Check 1440×900, 768×1024, 600×900 and
+      375×812, and the close button.
 
 ## Shared select controls
 
@@ -6903,6 +6931,49 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       private, no-store + Referrer-Policy: no-referrer; unknown ops 400.
       Minted rows badge 🌍 GET links. Covered by section H of
       `node scripts/verify-pat-tokens.mjs`.
+- [ ] `-get` layer (`api.get-layer` 1.0.0): every documented
+      `/api/v1/<endpoint>` also answers `GET /api/v1/<endpoint>-get?payload=`
+      with JSON or base64url JSON. `payload.token` must be an allowGet token
+      (others 403 `token_not_get_enabled`, unknown 401) and is forwarded only
+      as Bearer; a cookie-only `-get` call 401s and replies never carry
+      `Set-Cookie`. `payload.method` POST/PATCH/DELETE with `payload.body`
+      runs the real write (`X-Thingtime-Get-Method` echoes it); bare
+      arguments stay a read when the route has a GET form. Auth, login,
+      OAuth, FedCM, credentials, passwords, vault, mongodb, deployment-links,
+      integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
+      are `private, no-store`, `no-referrer` and `noindex`. Run
+      `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
+      token reads, lists and searches only things it created or was granted
+      (`tt:token/<jti>` rows); the owner's other private and public things
+      are invisible in get, list and search, even though the owner could see
+      them. Grants made later are honoured; revoked tokens fail closed.
+      Minter switch "Reads only its granted things 🙈" and the row badge
+      round-trip.
+- [ ] Agent token requests (`api.user-request-token`,
+      `api.user-request-token-status`, `api.tokens-requests` 1.0.0): an
+      anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
+      returns 201 with `requestId`, `secret` and a `statusUrl` built from the
+      PUBLIC origin (not the internal Nitro port); retrying with the same
+      secret returns 200 and the same id, and the owner gets exactly one
+      `agent-request` notification ("please click here to approve or deny
+      request", href `/agent-requests?request=<id>`) on every device. Opening
+      it pops the approval dialog (pending only; decided or expired asks show
+      a notice). Check each rule: create-only, read and write all,
+      read and write only new data, specific things (picker searches only the
+      owner's things, at least one required), and an existing token (turns
+      its GET links on). Customise (collapsed by default) sets expiry, max
+      uses, audience and the read fence. Approve and Deny close the dialog,
+      show a Lopu toast and update the card; repeating the same decision is a
+      no-op and the opposite one 409s. The status link returns pending, then
+      the token once approved (the owner reply never contains it), then
+      `token: null, tokenStatus: 'revoked'` after a revoke. A token can never
+      decide requests (401). Unknown users and secrets 404. Check the page
+      and the dialog at 1280px and 390px with no horizontal overflow, the
+      heading clear of the fixed nav (PageShell), and Builder edit mode
+      selecting nested blocks individually. Real-API flow:
+      register → ask → approve → collect → `tokens/self-get` →
+      `things-get` POST and read fence, against a disposable replica set.
 - [ ] Custom audiences 🎭 ('custom', acl marker tt:custom + baseline +
       capability grants): the composer/post-menu Custom option opens the
       audience picker (baseline chips Only-these-people / +secret-link /
@@ -9317,6 +9388,37 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       a successful empty playlist remains an empty success, and a partial failure
       preserves successfully fetched uploads. Synthetic regression coverage:
       `providerErrors.test.ts`; real-provider acceptance is separate.
+- [ ] AI accounts (`/connections#ai-accounts`): the section and each provider
+      group (Claude, ChatGPT plan, Grok, Gemini) start collapsed; nothing is
+      fetched until the section opens, all groups share one vault read, and a
+      group's cards mount on first open. On a cold start the group shows one inline
+      status and no "No accounts saved yet" flash. Save two Claude Code accounts and
+      one Console key, two xAI keys and one Gemini AI Studio key; confirm each
+      appears once in its own group, group summaries show counts only, a
+      credential recognizably belonging to another provider (Console key in Claude
+      Code, Anthropic key in Grok, `ya29.` OAuth token in Gemini) is refused before
+      any write, the secret field never renders back, and removing one leaves its
+      siblings. Confirm each saved account is selectable in Lopu and that a real
+      Claude, Grok and Gemini reply works. Existing customized Claude card layouts
+      keep rendering. ChatGPT plan sign-in works in the desktop app; hosted origins
+      explain that a runtime is required. Synthetic rendered coverage:
+      `test:connections:ai-accounts` (desktop and phone).
+- [ ] Named YouTube and ChatGPT grants: add two YouTube grants for the same
+      Google account with different scopes (for example view-only and upload) and
+      confirm Google shows only the selected scopes, the cards list them
+      separately, and the channel/subscriptions/playlists reads work only on a
+      grant with a confirmed `youtube.readonly`. With an approved OpenAI client
+      configured, add two ChatGPT accounts (different ChatGPT sign-ins) and an
+      email-only grant; confirm each saves separately and none is offered as a
+      Lopu model connection.
+- [ ] Named Gemini API grants (`api.connections-named` 1.3.0): with the
+      Generative Language API enabled on the shared Google client's project, add
+      two Gemini API grants on one Google account (retriever only, and
+      cloud-platform only). Confirm Google consent lists only the selected scopes,
+      cloud-platform is never preselected, **List Gemini models** works only on a
+      grant with a confirmed `generative-language.retriever`, follows its page
+      token, and a disabled API shows the fixed "Enable the Generative Language
+      API" copy without upstream text.
 
 
 Automated first: `pnpm --dir remix run verify:connections` (94 real-API

@@ -38,6 +38,7 @@ subject to their own live browser, device and run checks and expiry.
 | Admin allowlist (`isAdminDoc`, `isEnvAdmin`, `ADMIN_USERNAMES`) | `app/api/utils/auth/admin.ts` |
 | Sessions, cookies, roster (account switcher) | `app/api/utils/auth/accounts.ts` (`mergeAccountSession`, `removeAccounts`), `sessions` helpers |
 | PAT scopes / actors for Things routes | `app/api/utils/auth/patScopes.ts`, `resolveThingsActor` |
+| Agent token requests (ask, approve, collect) | `app/api/utils/agents/tokenRequests.ts`, `tokenRequestCore.ts`; page `app/routes/agent-requests.tsx` + `app/components/AgentRequests/*` |
 | Routes | `app/routes/api/v1/auth/*` (`register`, `me`, `logout`, `accounts/{assume,owned,remove,switch}`, `passkeys`, `password-reset`, `two-factor`, `verify-email`, `invites`, `sso-*`, `service-account`, `introspect`, `jwks`, `account-hints`), `app/routes/api/v1/login/_login.tsx`, `app/routes/api/v1/oauth/*` |
 | Admin routes | `app/routes/api/v1/admin/*` (users/public-uploads, ci, integrations, error-logs, moderation, migrations) |
 | Client hooks | `app/hooks/useCurrentUser.tsx`, account switcher components in `app/components/Account/*` |
@@ -491,6 +492,29 @@ The provider catalog uses a separate Settings Builder document with one editable
 repeated card template. Its logo has normal upload and optional URL controls;
 its Connect block calls the same scoped, synchronous OAuth gesture handler.
 
+## Connections account library additions
+
+`connections/chatgptIdentity.ts` registers the `chatgpt` identity provider
+(approved `oaiapp_` client, PKCE, nonce, RS256 ID-token verification against
+OpenAI's JWKS). Confirmed scopes come from the token response or verified
+claims only; the ID token is evidence, never a bearer. `catalog.ts` adds
+YouTube and ChatGPT named permission catalogs; `googleServiceActions.ts` and
+`googleServiceRequests.ts` add fixed YouTube reads (`api.connections-named`
+1.2.0). Version 1.3.0 adds the `gemini-account` provider (`providers.ts`, shared
+Google client, `GEMINI_ACCOUNT_PROVIDER` scopes in `catalog.ts`) and the fixed
+`gemini.list-models` read; `namedOperationMinimumVersion` in `namedAccess.ts` is
+the per-operation client negotiation. `providerErrors.ts` maps Gemini API
+failures to fixed copy. `AIAccountsSection.tsx` is a collapsed Connections
+section holding collapsed provider groups: `AIVaultAccounts.tsx` renders the
+Claude, Grok and Gemini groups from one vault read (Secure Vault `anthropic`,
+`anthropic-api-key`, `xai` and `google` entries through `/api/v1/lopu/vault`),
+using editable `aiVaultAccountBlocks.ts` documents per group and the pure
+catalog, draft checks and scope in `connections/aiVaultAccounts.ts`. Add a new
+vault-backed AI provider there, not as another component. The existing
+`ChatGPTPlanSettings` is its own lazily mounted group. Run `test:connections`,
+`test:api-capabilities`, `test:connections:oauth-tab` and
+`test:connections:ai-accounts`.
+
 ## Agent provider credential import
 
 `api.credentials-import` 1.1.0 supplies a write-only admin-vault file import and
@@ -640,3 +664,23 @@ When adding a new poller, register it through `activityInterval` or
 `subscribeBackgroundRefresh` (unlisted ids fall under `web.other`), or add a
 switch to the catalogue and check it before starting native or server loops.
 Tests: `npm --prefix remix run test:automation`.
+
+## Agent token requests
+
+An agent that can only open links asks a user for a personal access token at
+`GET /api/v1/user-request-token-get?payload={"user":"<username>"}`. Only
+ordinary accounts are targets (not temporary or Character accounts). The owner
+receives an `agent-request` notification on every device that opens
+`/agent-requests?request=<id>`. There they approve with one of four rules or an
+existing token, or deny. Deciding requires a full session (`getCurrentUser`);
+PATs, including through `-get`, get 401. Approval mints an allowGet PAT
+(`createdVia: 'agent-request'`) or turns GET links on for the chosen existing
+token. Selected things are granted through `grantThingAclEntries` with
+`tt:token/<jti>` rows. A failure after minting revokes the new token and
+releases the claim. Requests are `agent-request-v1` rows in the home `authOtps`
+satellite (FUNDAMENTALS §3). A password reset deletes them and revokes PATs.
+The agent's secret is the only way to collect the token, and the token string
+is never stored or returned to the owner. Run `test:agent-requests`,
+`test:notifications` and `test:pat-scopes`; see
+[agent GET requests](../agent-get-requests.md) and the TESTING.md "Agent token
+requests" checklist.

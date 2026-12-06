@@ -90,6 +90,9 @@ export const evaluatedAcl = (doc: ThingDoc, viewer: AclViewer): string[] | null 
 
 /** Page-sized, subject-selective lookup. Does not enumerate an audience. */
 export const prepareRelationalAcls = async (things: any, docs: readonly ThingDoc[], viewer: AclViewer, session?: any): Promise<void> => {
+  // Page preparation is the one shared step before every synchronous canView
+  // page filter, so read-fenced tokens prove their grants here too.
+  await prepareTokenReadGrants(things, docs, viewer as TokenReadViewer, session);
   for (const doc of docs) if (doc.aclGeneration !== undefined) proofs.delete(doc);
   const relational = docs.filter(doc => typeof doc.aclGeneration === 'string' && !!doc.aclGeneration);
   if (!relational.length) return;
@@ -201,6 +204,55 @@ export const readAllThingAclEntries = async (things: any, doc: ThingDoc, session
   for await (const row of cursor) { result.push(row.crystal.entry); count++; }
   await assertRelationalAclSnapshot(things, [doc], new Map([[doc.shareId, count]]), session, family);
   return result;
+};
+
+// ---------------------------------------------------------------------------
+// Token read fence. A personal access token minted with sandboxReads may only
+// READ things carrying its tt:token/<id> grant (its own creations plus things
+// the owner granted it). canView is synchronous, so grant rows are proven in
+// one page-sized query beforehand and remembered per exact document object,
+// token and grant generation/revision. A document without a fresh proof is
+// invisible to a read-fenced token: an unprepared caller fails closed.
+type TokenReadViewer = { pat?: { tokenId: string; sandboxReads?: boolean } | null } | null | undefined;
+const tokenReadProofs = new WeakMap<object, { tokenId: string; generation: string; revision: string }>();
+
+/** The token id a read-fenced viewer is confined to, or null. */
+export const tokenReadFenceOf = (viewer: TokenReadViewer): string | null =>
+  viewer?.pat?.sandboxReads === true && typeof viewer.pat.tokenId === 'string' && viewer.pat.tokenId ? viewer.pat.tokenId : null;
+
+export const tokenReadProven = (doc: ThingDoc, tokenId: string): boolean => {
+  if (doc.tokenAclGeneration === undefined) return legacyTokenAcl(doc).includes(`tt:token/${tokenId}`);
+  const proof = tokenReadProofs.get(doc);
+  return !!proof && proof.tokenId === tokenId && proof.generation === doc.tokenAclGeneration && proof.revision === doc.tokenAclRevision;
+};
+
+/** True when a read-fenced viewer has no proven grant on this exact document. */
+export const tokenReadFenceBlocks = (viewer: TokenReadViewer, doc: ThingDoc): boolean => {
+  const tokenId = tokenReadFenceOf(viewer);
+  return !!tokenId && !tokenReadProven(doc, tokenId);
+};
+
+/** Page-sized point lookup on the unique shareId index (same shape as the
+ * audience proofs). Grants only restrict: a proof never widens the audience
+ * check canView performs afterwards. */
+export const prepareTokenReadGrants = async (things: any, docs: readonly ThingDoc[], viewer: TokenReadViewer, session?: any): Promise<void> => {
+  const tokenId = tokenReadFenceOf(viewer);
+  if (!tokenId) return;
+  const entry = `tt:token/${tokenId}`;
+  const relational = docs.filter(doc => typeof doc.tokenAclGeneration === 'string' && !!doc.tokenAclGeneration && typeof doc.tokenAclRevision === 'string' && !!doc.tokenAclRevision);
+  for (const doc of relational) tokenReadProofs.delete(doc);
+  if (!relational.length) return;
+  const ids = relational.map(doc => aclEntryId(doc.shareId, doc.tokenAclGeneration!, entry, 'token'));
+  const granted = new Set<string>();
+  for (let offset = 0; offset < ids.length; offset += 250) {
+    const cursor = things.find({ ...grantFamilyMatch('token'), thingtime: ACL_ENTRY_KIND, 'crystal.entry': entry, 'crystal.revoked': { $ne: true }, shareId: { $in: ids.slice(offset, offset + 250) } },
+      { projection: { targetId: 1, ownerId: 1, 'crystal.revision': 1 }, ...(session ? { session } : {}) });
+    for await (const row of cursor) granted.add(JSON.stringify([row.targetId, row.ownerId, row.crystal?.revision]));
+  }
+  for (const doc of relational) {
+    if (granted.has(JSON.stringify([doc.shareId, doc.ownerId, doc.tokenAclGeneration])))
+      tokenReadProofs.set(doc, { tokenId, generation: doc.tokenAclGeneration!, revision: doc.tokenAclRevision! });
+  }
 };
 
 /** Token grants restrict already-authenticated sandbox PAT mutations only.

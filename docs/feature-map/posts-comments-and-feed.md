@@ -65,6 +65,7 @@ checklist.
 | Client types | `app/components/Feed/feedTypes.ts` (`PublicPost`, `PublicComment`, `CIRCLE_META`) |
 | Request payload shaping (carry every new field through here) | `app/hooks/thingsRequestPayload.ts` |
 | Card | `app/components/Feed/PostCard.tsx` (body, actions, edit, privacy, reactions, comments, `mediaThing`, `gallery`) |
+| Comments open by default + first page size (per-browser, Settings → Things → Comments) | `app/components/Feed/commentPreferences.ts` (`commentsStartOpen`), `app/components/Settings/CommentSettings.tsx`; tests `commentPreferences.test.ts` in `test:feed` |
 | Post ⋯ menu (privacy submenu, moderation, flair, Files section) | `app/components/Feed/PostThingMenu.tsx` |
 | Composer (Editor.js rich text, attachments, tags, audience) | `app/components/Feed/PostComposer.tsx`, `app/components/Editor/*` |
 | Lists and pages | `app/components/Feed/PostList.tsx`, `Feed.tsx`, `app/routes/feed.tsx`, `post.tsx`, `media.tsx`, `explore.tsx` |
@@ -105,6 +106,10 @@ mentions upgrade an active member's `chat-message` notification to `mention`
 - Retries after an uncertain write reuse the original operation identity
   (`shareId`/`requestId`) — never create a second post or upload.
 - Every user-facing notification goes through `useLopu()`.
+- Comments render open on every card by default. An open comment box must not
+  resume synced drafts (`/api/v1/drafts`) or send the `expand` ranking signal
+  until the viewer shows intent (💬, focus, full composer, reveal) — otherwise
+  one feed page costs a draft lookup per post.
 
 ## Shared Thing discussions and references
 

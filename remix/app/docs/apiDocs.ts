@@ -1,6 +1,7 @@
 import type { DeploymentDataEnvironment } from '~/api/utils/deployment/dataEnvironment';
 import { CHATGPT_AUTHORIZE_PATH, CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH, CHATGPT_MCP_PATH, CHATGPT_OAUTH_RELAY_PATH, CHATGPT_TOKEN_PATH } from '../api/utils/chatgpt/pluginCore';
 import { USER_STORAGE_ACCOUNTING_VERSION } from '../schemas/registry';
+import { GET_LAYER_FEATURE, GET_LAYER_SUFFIX, GET_LAYER_VERSION } from '../api/utils/http/getLayerContract';
 import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_FEATURE, CREDENTIAL_IMPORT_OPERATIONS, CREDENTIAL_IMPORT_VERSION } from '../credentials/importContract';
 
 export type ApiHttpMethod = 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -12265,13 +12266,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'tokens', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    // 1.2.0: sandboxReads (the token read fence) — additive, default off.
+    id: 'tokens', contractVersion: '1.2.0', featureVersion: '1.2.0',
     group: 'tokens',
     title: 'Personal access tokens',
     endpoint: '/api/v1/tokens',
     summary: 'Mint and list scoped API tokens — hand one to an AI or script so it can work your things.',
     detail:
-      'Personal access tokens (minted in Settings → Token minter, or here) are scoped, revocable Bearer credentials for the things API — made to hand to an AI agent or script so it can push new things, update things, and scan your things without your password. GET lists your tokens plus the scope and visibility catalogs; POST mints one: { name?, scopes: string[], expiresInMs?: number|null, maxUses?: number|null, onlyCreatedThings?: boolean, visibility?: "all"|"public"|"private"|"hidden", allowGet?: boolean }. Scopes are dot paths with ancestor coverage — "things" covers every "things.*" leaf (read, create, update, delete, comment, react, save, share); upserts (PUT /api/v1/things) need BOTH things.create and things.update. Lifetime is two independent dials: expiresInMs from 1 (one millisecond) to null (never expires), and maxUses from 1 to null (unlimited) — each successfully authenticated request consumes one use; a missing-scope 403 consumes nothing. onlyCreatedThings: true sandboxes the token to its granted things — every thing it creates carries its tt:token/<token id> entry in the thing’s tokenAcl grant list, and its updates, deletes, comments, reactions, saves and shares only work on things whose tokenAcl carries its entry (403 anywhere else; reads still follow things.read). Grants layer: put several tokens’ entries on one thing (tokenAcl on create, or replace it whole via PATCH/PUT /api/v1/things) and those sandboxed tokens overlap on it. visibility fences the token to one audience of things: "hidden" means it lives entirely in hidden link-key things (its creates are born hidden and mint their secret link), "public" means it only sees and touches world-visible things (acl tt:all — your private things stay invisible to it, and everything it creates or edits must stay public), "private" means it only sees and touches non-public things (it cannot read the public feed, publish, or engage publicly; its standalone creations default to acl ["tt:user"]), and "all" (the default) applies no fence. The fence covers reads AND writes, resolves inherited audiences through the target chain (a comment is as public as its post), and 403s with a clear message when a mutation crosses it. The token string is returned ONCE and never shown again (only the revocable session record is kept). Tokens work on the routes named by their granted scopes plus /api/v1/tokens/self. The independent agents.report scope permits the closed private reporting gateway, including task Character delegation, selected private workspace grants and coordination posts; things does not include it. Reporting refuses creation-only sandboxes and public/hidden visibility tokens. Tokens cannot manage tokens or change general auth settings.',
+      'Personal access tokens (minted in Settings → Token minter, or here) are scoped, revocable Bearer credentials for the things API — made to hand to an AI agent or script so it can push new things, update things, and scan your things without your password. GET lists your tokens plus the scope and visibility catalogs; POST mints one: { name?, scopes: string[], expiresInMs?: number|null, maxUses?: number|null, onlyCreatedThings?: boolean, sandboxReads?: boolean, visibility?: "all"|"public"|"private"|"hidden", allowGet?: boolean }. allowGet tokens also work through the -get layer: every documented /api/v1/<endpoint> answers as GET /api/v1/<endpoint>-get?payload={"token":"…",…}. Scopes are dot paths with ancestor coverage — "things" covers every "things.*" leaf (read, create, update, delete, comment, react, save, share); upserts (PUT /api/v1/things) need BOTH things.create and things.update. Lifetime is two independent dials: expiresInMs from 1 (one millisecond) to null (never expires), and maxUses from 1 to null (unlimited) — each successfully authenticated request consumes one use; a missing-scope 403 consumes nothing. onlyCreatedThings: true sandboxes the token to its granted things — every thing it creates carries its tt:token/<token id> entry in the thing’s tokenAcl grant list, and its updates, deletes, comments, reactions, saves and shares only work on things whose tokenAcl carries its entry (403 anywhere else; reads still follow things.read unless sandboxReads is set). sandboxReads: true (version 1.2.0) fences READS the same way: the token only sees things carrying its tt:token grant — what it created plus what you granted it — and everything else in your account is invisible to it (lists, search, reads, counts and inherited reads alike; unproven reads fail closed). Grants layer: put several tokens’ entries on one thing (tokenAcl on create, or replace it whole via PATCH/PUT /api/v1/things) and those sandboxed tokens overlap on it. visibility fences the token to one audience of things: "hidden" means it lives entirely in hidden link-key things (its creates are born hidden and mint their secret link), "public" means it only sees and touches world-visible things (acl tt:all — your private things stay invisible to it, and everything it creates or edits must stay public), "private" means it only sees and touches non-public things (it cannot read the public feed, publish, or engage publicly; its standalone creations default to acl ["tt:user"]), and "all" (the default) applies no fence. The fence covers reads AND writes, resolves inherited audiences through the target chain (a comment is as public as its post), and 403s with a clear message when a mutation crosses it. The token string is returned ONCE and never shown again (only the revocable session record is kept). Tokens work on the routes named by their granted scopes plus /api/v1/tokens/self. The independent agents.report scope permits the closed private reporting gateway, including task Character delegation, selected private workspace grants and coordination posts; things does not include it. Reporting refuses creation-only sandboxes and public/hidden visibility tokens. Tokens cannot manage tokens or change general auth settings.',
     auth: {
       mode: 'session',
       description: 'Full session (cookie or service-account Bearer) required — a personal access token can never mint or list tokens.'
@@ -12389,6 +12391,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     notes: [
       'The token in the URL is a real credential: share bridge URLs only where you would share the token itself, scope tokens narrowly, cap uses, and revoke when done.',
       'Attachments and app tokens are not available through the bridge — those flows need real sessions.',
+      'The -get layer (feature api.get-layer) generalises this bridge to the whole API: every documented /api/v1/<endpoint> also answers GET /api/v1/<endpoint>-get?payload=<JSON or base64url JSON> with payload.token (an allowGet token), payload.method (the underlying verb), payload.body and payload.query; every other payload key is an argument. Sign-in, OAuth, password, vault and other raw-credential families are refused.',
       'op maps: get/list/search/feed → things.read, create → things.create (or react/comment when thingtime says so), update → things.update, upsert → create+update, delete/react/comment/save/share → their scopes.',
       'op=update and op=delete honour expectedUpdatedAt=<the updatedAt you read> exactly like PATCH/DELETE /api/v1/things: the write only lands if the thing has not changed since, otherwise 409. Worth sending whenever a thing has more than one writer (a custom audience granting tt:user/<name>/write).'
     ]
@@ -12497,6 +12500,99 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         }
       },
       { status: 401, description: 'Not a live PAT.', body: { ok: false, error: 'Token is invalid, expired, or revoked' } }
+    ]
+  }),
+  endpoint({
+    id: 'user-request-token', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    group: 'tokens',
+    title: 'Ask a user for a token (agents)',
+    endpoint: '/api/v1/user-request-token',
+    summary: 'An agent asks an account owner for an access token; the owner approves or denies from a notification on their devices.',
+    detail:
+      'For agents that have no credential yet — and especially agents that can only open URLs. POST { user: "<username>", name?: "<agent name>", reason?: "<why>", preset?: "create"|"read-write-all"|"read-write-new"|"specific-things", things?: [<thing id>…], expiresInMs?, maxUses?, secret? }, or the same as a plain GET through the -get layer: /api/v1/user-request-token-get?payload={"user":"<username>","name":"My agent"}. The owner gets an agent-request notification on every device ("Agent request — please click here to approve or deny request."); tapping it opens the approval popup, where they deny, pick a rule (can create new data · can read and write all user data · can read and write only new data · select specific things), customise it, or hand over one of their existing tokens. What you ask for only pre-fills the popup — the owner decides. The reply carries requestId, a poll secret and a ready-to-open statusUrl; poll /api/v1/user-request-token-status until status is approved (the reply then carries the token) or denied. Every token issued this way is enabled for GET links, so it works with every <endpoint>-get URL. Pass your own random secret (24+ URL-safe characters) to make an uncertain ask safely retryable: the same secret returns the same request without notifying twice. Pending asks expire after 24 hours; answers stay collectable for 24 hours after the decision. Only ordinary permanent accounts accept agent requests; unknown usernames answer 404. Rate limited per caller and per target account (both fail closed).',
+    auth: { mode: 'none', description: 'Anonymous — the agent has no credential yet. The account owner authorises the result.' },
+    methods: ['POST'],
+    steps: [
+      'Open /api/v1/user-request-token-get?payload={"user":"<username>","name":"<your agent name>","reason":"<what you will do>"} (or POST the same JSON).',
+      'Tell the person to check their Thingtime notifications.',
+      'Open statusUrl from the reply every few seconds (pollAfterMs) until status is approved or denied.',
+      'Use the returned token: /api/v1/tokens/self-get?payload={"token":"<token>"} first, then any /api/v1/<endpoint>-get?payload={"token":"<token>",…}.'
+    ],
+    requestExamples: [
+      { name: 'Ask (GET-only agent)', description: 'The whole ask as one URL — through the -get layer this POST runs as GET /api/v1/user-request-token-get?payload=….', method: 'POST', body: { user: 'ada', name: 'Research agent', reason: 'Save my reading notes as things' } },
+      { name: 'Ask for specific things', description: 'Pre-select the select-specific-things rule.', method: 'POST', body: { user: 'ada', name: 'Trip planner', preset: 'specific-things', things: ['<thing id>'] } },
+      { name: 'Retry-safe ask', description: 'Your own secret makes the ask idempotent.', method: 'POST', body: { user: 'ada', name: 'Nightly sync', secret: '<24+ random URL-safe characters>' } }
+    ],
+    responseExamples: [
+      {
+        status: 201,
+        description: 'Asked — the owner was notified.',
+        body: {
+          ok: true, requestId: 'request-uuid', status: 'pending', user: 'ada', secret: '<poll secret>', expiresAt: '2026-12-06T00:00:00.000Z', pollAfterMs: 5000,
+          statusUrl: 'https://thingtime.com/api/v1/user-request-token-status-get?payload=%7B%22secret%22%3A%22…%22%7D',
+          message: 'ada was notified on their devices…'
+        }
+      },
+      { status: 404, description: 'No such account (or it does not accept agent requests).', body: { ok: false, error: 'No account with that username accepts agent requests' } },
+      { status: 429, description: 'Too many asks from this caller or to this account.', body: { ok: false, error: 'Too many requests from here — try again later 🌸' } }
+    ],
+    notes: [
+      'The poll secret is the only thing that can collect the token: keep it as private as the token itself. Only its SHA-256 is stored.',
+      'The record is a short-lived server control intent (the authOtps satellite), never a Thing, so generic Things routes cannot read or change it. A password reset clears open requests together with every token.',
+      'Requests are a general "agent request" record with a kind; token is the first kind.'
+    ]
+  }),
+  endpoint({
+    id: 'user-request-token-status', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    group: 'tokens',
+    title: 'Agent token request status',
+    endpoint: '/api/v1/user-request-token-status',
+    summary: 'Poll an agent token request with its secret; the approved token arrives here.',
+    detail:
+      'GET ?secret=<poll secret> (through the -get layer: /api/v1/user-request-token-status-get?payload={"secret":"…"}) or POST { secret }. Answers { status: "pending", pollAfterMs } while the owner decides, { status: "denied" } after a denial, or { status: "approved", token, tokenType: "Bearer", tokenInfo, usage } once approved — usage holds ready-to-open -get links (who am I, list things, create a thing). The token can be collected again with the same secret until the answer expires (24 hours after the decision); each reply re-signs the same revocable token, so revoking it in Settings stops every copy at once. When the owner later revokes or the token expires, the reply says approved with token null and tokenStatus naming why. Responses are never cached.',
+    auth: { mode: 'none', description: 'The poll secret from /api/v1/user-request-token is the authorization.' },
+    methods: ['GET', 'POST'],
+    steps: ['Poll every pollAfterMs.', 'Stop on approved (keep the token) or denied.', '404 means the request expired — ask again.'],
+    requestExamples: [
+      { name: 'Poll', description: 'Check the request.', method: 'GET', query: { secret: '<poll secret>' } },
+      { name: 'Poll (POST)', description: 'Same, with the secret in a body.', method: 'POST', body: { secret: '<poll secret>' } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'Still waiting.', body: { ok: true, requestId: 'request-uuid', kind: 'token', status: 'pending', expiresAt: '2026-12-06T00:00:00.000Z', pollAfterMs: 5000 } },
+      {
+        status: 200,
+        description: 'Approved.',
+        body: {
+          ok: true, requestId: 'request-uuid', kind: 'token', status: 'approved', expiresAt: '2026-12-06T00:00:00.000Z', token: 'eyJhbGciOi…', tokenType: 'Bearer', tokenStatus: 'active',
+          tokenInfo: { id: 'jti-uuid', name: 'Research agent', scopes: ['things'], onlyCreatedThings: true, sandboxReads: true, allowGet: true, status: 'active' },
+          usage: { whoAmI: 'https://thingtime.com/api/v1/tokens/self-get?payload=…' }
+        }
+      },
+      { status: 200, description: 'Denied.', body: { ok: true, requestId: 'request-uuid', kind: 'token', status: 'denied', expiresAt: '2026-12-06T00:00:00.000Z' } },
+      { status: 404, description: 'Unknown or expired.', body: { ok: false, error: 'Unknown or expired request — ask again' } }
+    ]
+  }),
+  endpoint({
+    id: 'tokens-requests', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    group: 'tokens',
+    title: 'Approve or deny agent requests',
+    endpoint: '/api/v1/tokens/requests',
+    summary: 'The owner side of agent token requests: list them and approve (new or existing token) or deny.',
+    detail:
+      'GET [?request=<id>] lists your open and recently decided agent requests (newest first) with the rule presets and the scope/visibility catalogs the approval popup renders. POST { requestId, decision: "deny" } denies. POST { requestId, decision: "approve", token: { preset?, scopes?, visibility?, expiresInMs? (default 30 days, null = never), maxUses?, onlyCreatedThings?, sandboxReads?, name? }, things? } mints a new GET-enabled token from a preset (create · read-write-all · read-write-new · specific-things) or custom scopes, then grants it each selected thing (tt:token grants, the same as PATCH /api/v1/things/acl with family token). POST { requestId, decision: "approve", tokenId, things? } hands over one of your existing live tokens instead — approving turns on its GET links. Decisions are atomic: a competing tab or device gets 409, a failed approval undoes its minted token and grants and leaves the request pending, and repeating a decision that already landed returns it unchanged. The token string is never returned here; only the agent can collect it with its secret.',
+    auth: { mode: 'session', description: 'Full session only — a personal access token can never approve requests or mint tokens.' },
+    methods: ['GET', 'POST'],
+    steps: ['GET to load the request (the notification links to /agent-requests?request=<id>).', 'POST a decision.', 'The agent collects the token on its next poll.'],
+    requestExamples: [
+      { name: 'List', description: 'Open and recent requests.', method: 'GET' },
+      { name: 'Approve with a preset', description: 'Read and write only new data.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { preset: 'read-write-new' } } },
+      { name: 'Approve specific things', description: 'Only these things.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { preset: 'specific-things' }, things: ['<thing id>'] } },
+      { name: 'Approve with an existing token', description: 'Hand over a token you already minted.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', tokenId: 'jti-uuid' } },
+      { name: 'Deny', description: 'The agent sees status denied.', method: 'POST', body: { requestId: 'request-uuid', decision: 'deny' } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'Decided.', body: { ok: true, alreadyDecided: false, request: { id: 'request-uuid', status: 'approved', grant: { tokenId: 'jti-uuid', mode: 'minted', things: [] } }, token: { id: 'jti-uuid', allowGet: true, status: 'active' } } },
+      { status: 409, description: 'Another device is answering, or it was already decided the other way.', body: { ok: false, error: 'Someone is already answering this request — refresh' } }
     ]
   }),
   endpoint({
@@ -12877,8 +12973,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // subspace family together; additive
     // Includes the 1.6.2 APNs collapse-identifier fix.
     // 1.7.0 adds lopu-message for scheduled conversation updates.
-    featureVersion: '1.9.0',
-    contractVersion: '1.9.0',
+    // 1.10.0 adds agent-request (system) — additive.
+    featureVersion: '1.10.0',
+    contractVersion: '1.10.0',
     group: 'notifications',
     title: 'List notifications',
     endpoint: '/api/v1/notifications',
@@ -12888,13 +12985,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'replies, reactions, shares, @mentions, capped posts-from-followed/friends fan-out, and subspace ' +
       'moderation: subspace-join-request, subspace-join-accepted, subspace-post-removed, ' +
       'subspace-report, subspace-role, subspace-ban) plus SYSTEM ' +
-      'notes from Lopu (category system — action-run, recording-reminder, lopu-reminder, login-success, and client-recorded system-message; ' +
+      'notes from Lopu (category system — action-run, recording-reminder, lopu-reminder, login-success, agent-request (an agent asks for an access token; href opens the approval popup), and client-recorded system-message; ' +
       'actorId "thingtime", the headline in title, an in-app href, outcome ok|error). Every row ' +
       'carries its category: social (friend-request, friend-accepted, new-follower, groups, ' +
       'subspace-join-request, subspace-join-accepted, subspace-role, subspace-ban), ' +
       'engagement (comment, reply, reaction, share, mention, subspace-post-removed, subspace-report), ' +
       'feed (post-from-followed, ' +
-      'post-from-friend), system (action-run, recording-reminder, lopu-reminder, login-success, system-message). history=1 includes all saved ' +
+      'post-from-friend), system (action-run, recording-reminder, lopu-reminder, login-success, agent-request, system-message). history=1 includes all saved ' +
       'notifications independently of push and email preferences; without it the bell applies push settings. ' +
       'System messages may include detail with the bounded, credential-redacted full text. ' +
       'Optional filters back the /notifications history page: category=<one>, ' +
@@ -13126,8 +13223,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.1.0: six subspace-* switches joined the matrix — additive; 1.2.0:
     // merged with develop's 1.1.0 (action-run switch) — additive
     // 1.7.0 makes action-run delivery opt-in in both channels; saved choices survive.
-    featureVersion: '1.9.0',
-    contractVersion: '1.9.0',
+    // 1.10.0 adds the agent-request switch (push on, email opt-in) — additive.
+    featureVersion: '1.10.0',
+    contractVersion: '1.10.0',
     group: 'notifications',
     title: 'Notification settings',
     endpoint: '/api/v1/notifications/settings',
@@ -13136,7 +13234,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Version 1.9.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Includes recording-reminder for opted-in daily Watch recording todos (push on, email opt-in). Two channels: push (the bell/in-app channel) and email (SES-backed notification emails), each ' +
       'with a master switch and per-type switches. Types: friend-request, friend-accepted, ' +
       'new-follower, post-from-followed, post-from-friend, comment, reply, reaction, share, mention, groups ' +
-      '(reserved), action-run, login-success, system-message (system notes; email defaults off), the subspace family ' +
+      '(reserved), action-run, login-success, agent-request, system-message (system notes; email defaults off), the subspace family ' +
       'subspace-join-request, subspace-join-accepted, subspace-post-removed, subspace-report, subspace-role, ' +
       'subspace-ban, plus the email-only weekly-summary digest. Action-run defaults OFF in both channels unless explicitly enabled. Other types default ON, except email for the high-volume ' +
       'types (post-from-followed / post-from-friend / action-run and the mod-queue pair subspace-join-request / ' +
@@ -14893,7 +14991,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/connections/providers',
     summary: 'Lists the third-party feed providers Thingtime can connect to.',
     detail:
-      'The provider catalog behind "connect a 3rd party app": Reddit, YouTube, Mastodon, Bluesky, RSS, Hacker News, ' +
+      'The provider catalog behind "connect a 3rd party app": ChatGPT account (identity only), Google services, YouTube, Gemini API (Google OAuth), Reddit, Mastodon, Bluesky, RSS, Hacker News, ' +
       'Lemmy, GitHub, and a demo personal-algorithm provider. Each entry declares its connect fields, whether its ' +
       'content is public or personal, and whether it is configured on this deployment (OAuth providers appear ' +
       'unconfigured until their credentials are set).',
@@ -15115,11 +15213,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       body: { ok: true, connectionId: 'ext-link-example', provider: 'facebook', observedAt: '2026-11-11T00:00:00.000Z', grantedScopes: ['public_profile'], checks: [{ name: 'posts', status: 'permission-denied' }, { name: 'shares', status: 'skipped' }, { name: 'likes', status: 'skipped' }, { name: 'comments', status: 'skipped' }] } }]
   }),
   endpoint({
-    id: 'connections-named', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    id: 'connections-named', contractVersion: '1.3.0', featureVersion: '1.3.0',
     group: 'connections', title: 'Use a named connection',
     endpoint: '/api/v1/connections/named', methods: ['POST'],
     summary: 'Runs one allowlisted operation using an exact owner-private named connection.',
-    detail: 'The owner, selected origin, connection ID and allowed operation are checked before and after provider reads. Google service operations add optional resourceId (Docs/Sheets) and opaque pageToken (list operations). Results preserve complete JSON and nextPageToken without application byte limits, with credential fields and exact known secrets redacted. Endpoints and methods are fixed; arbitrary URLs and unregistered operations are rejected. Provider credentials are never returned. Use GET /api/v1/connections?includeNamed=1 to list profiles. Provide named: { requestId, name, requestedScopes, allowedOperations, reconnectId? } to OAuth begin or credential connect. A new request ID creates a separate credential; reconnectId binds the existing connection and external subject.',
+    detail: 'Version 1.3.0 adds the gemini-account provider (Gemini API through the shared Google OAuth client): named grants choose generative-language.retriever and/or the broad cloud-platform scope (openid is always requested; nothing else is added), and may allow the read-only operation gemini.list-models (GET generativelanguage.googleapis.com/v1beta/models, opaque pageToken), which requires a confirmed generative-language.retriever grant. No generation, file, tuning or corpus operation is registered. Clients negotiate 1.3.0 before offering these choices or running gemini.* operations; 1.2.0 clients keep their YouTube, ChatGPT, Google and Facebook behavior. ' +
+      'Version 1.2.0 adds named grants for youtube-account with selectable YouTube scopes (youtube.readonly, youtube, youtube.upload, youtube.force-ssl, yt-analytics.readonly) and the read-only operations youtube.my-channel, youtube.list-subscriptions and youtube.list-playlists (opaque pageToken on the two list operations); each requires a confirmed youtube.readonly grant. It also adds the chatgpt identity provider: named grants choose the profile and email identity claims (openid is always requested) and allow account.identity only. ChatGPT grants hold a verified OpenID Connect identity, never an API, plan or bearer credential. Clients negotiate 1.2.0 before offering these choices; 1.1.0 clients keep their existing Google and Facebook behavior. The owner, selected origin, connection ID and allowed operation are checked before and after provider reads. Google service operations add optional resourceId (Docs/Sheets) and opaque pageToken (list operations). Results preserve complete JSON and nextPageToken without application byte limits, with credential fields and exact known secrets redacted. Endpoints and methods are fixed; arbitrary URLs and unregistered operations are rejected. Provider credentials are never returned. Use GET /api/v1/connections?includeNamed=1 to list profiles. Provide named: { requestId, name, requestedScopes, allowedOperations, reconnectId? } to OAuth begin or credential connect. A new request ID creates a separate credential; reconnectId binds the existing connection and external subject.',
     auth: { mode: 'session-or-bearer', description: 'Requires the connection owner and matching expectedOwnerId.' },
     steps: ['Select an exact named connection ID.', 'Choose one of its allowlisted operations.', 'Read only the returned operation result.'],
     requestExamples: [{ name: 'Read saved account identity', description: 'Use a single named profile.', method: 'POST',
@@ -15127,7 +15226,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       { name: 'Read a Drive page', description: 'Use an explicitly allowed Drive grant; omit pageToken for the first page.', method: 'POST',
         body: { id: 'ext-auth-…', operation: 'drive.list-files', pageToken: 'opaque-provider-cursor', expectedOwnerId: 'owner-id' } },
       { name: 'Read a selected document', description: 'Use the document ID, not its URL.', method: 'POST',
-        body: { id: 'ext-auth-…', operation: 'docs.get-document', resourceId: 'document_123', expectedOwnerId: 'owner-id' } }],
+        body: { id: 'ext-auth-…', operation: 'docs.get-document', resourceId: 'document_123', expectedOwnerId: 'owner-id' } },
+      { name: 'List Gemini models', description: 'Use a gemini-account grant that allows gemini.list-models (1.3.0); omit pageToken for the first page.', method: 'POST',
+        body: { id: 'ext-auth-…', operation: 'gemini.list-models', expectedOwnerId: 'owner-id' } }],
     responseExamples: [{ status: 200, description: 'Allowlisted operation result.', body: { ok: true, result: { provider: 'google', accountId: 'ext-account-…' } } }]
   }),
   endpoint({
@@ -15479,6 +15580,9 @@ export const apiV1RouteKeys = apiEndpointDocs.filter((doc) => doc.endpoint.start
 
 export const apiV1DocsRouteKeys = apiV1RouteKeys.map((route) => `${route}-docs`);
 
+/** Every documented route also answers as a GET at its `-get` twin (http/getLayer.ts). */
+export const apiV1GetRouteKeys = apiV1RouteKeys.map((route) => `${route}${GET_LAYER_SUFFIX}`);
+
 export type ApiCapabilitiesManifest = {
 	ok: true;
 	schemaVersion: 1;
@@ -15492,6 +15596,7 @@ export const apiRouteCapabilityId = (routeKey: string) => `route.${routeKey.repl
 /** Shared contracts spanning multiple registered operations, not extra routes. */
 export const apiSharedFeatureVersions = {
 	'api.storage-accounting': '1.0.0',
+	[GET_LAYER_FEATURE]: GET_LAYER_VERSION,
 	[CREDENTIAL_IMPORT_FEATURE]: CREDENTIAL_IMPORT_VERSION
 } as const;
 

@@ -8,7 +8,12 @@ const urls: Record<GoogleServiceOperation, (id: string) => string> = {
   'calendar.list-calendars': () => 'https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=20',
   'docs.get-document': id => `https://docs.googleapis.com/v1/documents/${id}?includeTabsContent=true`,
   'sheets.get-spreadsheet': id => `https://sheets.googleapis.com/v4/spreadsheets/${id}?includeGridData=true`,
-  'contacts.list-contacts': () => 'https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses,phoneNumbers,addresses,biographies,birthdays,organizations,urls,metadata&pageSize=100'
+  'contacts.list-contacts': () => 'https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses,phoneNumbers,addresses,biographies,birthdays,organizations,urls,metadata&pageSize=100',
+  'youtube.my-channel': () => 'https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&mine=true',
+  'youtube.list-subscriptions': () => 'https://www.googleapis.com/youtube/v3/subscriptions?part=snippet,contentDetails&mine=true&maxResults=50',
+  'youtube.list-playlists': () => 'https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50',
+  // Read-only model catalog. No generation, file, tuning or corpus operation is exposed.
+  'gemini.list-models': () => 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=50'
 };
 export function googleServiceRequest(operation: GoogleServiceOperation, input: { resourceId?: unknown; pageToken?: unknown }) {
   const spec = googleServiceAccess[operation];

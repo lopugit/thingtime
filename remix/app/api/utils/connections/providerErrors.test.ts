@@ -40,6 +40,22 @@ test('provider reasons select only fixed copy from verified hosts and typed code
     assert.equal(safeProviderError(url, 403, { error: { errors: [{ reason: 'accessNotConfigured' }] } }), null);
 });
 
+test('Gemini API errors select fixed copy from the exact Generative Language host', () => {
+  const gemini = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=50';
+  for (const reason of ['SERVICE_DISABLED', 'accessNotConfigured'])
+    assert.match(safeProviderError(gemini, 403, { error: { message: privateText, status: 'PERMISSION_DENIED', details: [{ reason }] } })!, /Enable the Generative Language API \(Gemini API\)/);
+  assert.match(safeProviderError(gemini, 403, { error: { details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } })!, /Gemini has not granted/);
+  assert.match(safeProviderError(gemini, 429, { error: { status: 'RESOURCE_EXHAUSTED', message: privateText } })!, /Gemini API quota/);
+  assert.match(safeProviderError(gemini, 401, { error: { message: privateText } })!, /Gemini authorization is invalid or expired/);
+  for (const text of [safeProviderError(gemini, 401, { error: { message: privateText } })!]) assert.ok(!text.includes(privateText));
+  for (const url of ['https://generativelanguage.googleapis.com.attacker.test/v1beta/models', 'http://generativelanguage.googleapis.com/v1beta/models',
+    'https://generativelanguage.googleapis.com:444/v1beta/models', 'https://generativelanguage.googleapis.com/other'])
+    assert.equal(safeProviderError(url, 401, { error: {} }), null);
+  // YouTube copy is unchanged by the shared Google table.
+  assert.equal(safeProviderError(youtube, 403, { error: { errors: [{ reason: 'accessNotConfigured' }] } }),
+    'Enable YouTube Data API v3 in the Google Cloud project that owns this connection’s OAuth client.');
+});
+
 test('authenticated fetch bounds error parsing and keeps unknown/malformed errors generic', async t => {
   let body = '';
   t.mock.method(globalThis, 'fetch', async () => new Response(body, { status: 400 }));

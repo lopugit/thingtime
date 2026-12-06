@@ -274,6 +274,8 @@ export const router = createBrowserRouter([
       // unread/date filters in the URL) — same signed-out quiet state posture
       { path: 'history', lazy: lazyRoute(() => import('./routes/history')) },
       { path: 'notifications', lazy: lazyRoute(() => import('./routes/notifications')) },
+      // agent token requests: the approve/deny popup a notification opens
+      { path: 'agent-requests', lazy: lazyRoute(() => import('./routes/agent-requests')) },
       { path: 'lopu/recordings', lazy: lazyRoute(() => import('./routes/lopu.recordings')) },
       // Schema BROWSING/BUILDING lives at /schemas (standalone, like /search);
       // the registry reference docs moved to /docs/schemas.
