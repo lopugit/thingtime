@@ -51,12 +51,16 @@ export const UserSettingsModal = () => {
 				mx={[0, 6]}
 				my={[0, '5vh']}
 				borderRadius={['16px 16px 0 0', '16px']}
-				// Above mobile the modal fills 90% of the viewport in both directions
-				// (it is a settings workspace, not a dialog); phones keep the bottom sheet.
+				// The modal is a settings workspace, not a dialog: it keeps a fixed 90%
+				// viewport height on every tab so switching tabs never resizes it. Above
+				// mobile it is also 90% wide and centred; phones get a 90%-tall bottom
+				// sheet. dvh (where supported) tracks the visible viewport, so the sheet
+				// never sits under a mobile browser toolbar.
 				w={{ md: '90vw' }}
 				maxW={{ md: '90vw' }}
-				h={{ md: '90vh' }}
+				h="90vh"
 				maxH="90vh"
+				sx={{ '@supports (height: 100dvh)': { height: '90dvh', maxHeight: '90dvh' } }}
 				minH={0}
 				minW={0}
 				boxSizing="border-box"

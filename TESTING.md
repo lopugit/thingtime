@@ -5175,8 +5175,11 @@ email whose link points at the attacker.
       90vw × 90vh centred workspace on every tab — short tabs (Profile) keep
       the full height, long tabs (Appearance with sections expanded) scroll
       inside the body with the header pinned and no horizontal overflow.
-      Below 768px it stays the content-height bottom sheet (max 90vh). Check
-      1440×900, 768×1024, 600×900 and 375×812, and the close button.
+      Below 768px it is a full-width bottom sheet with the same fixed 90%
+      height (90dvh where supported): switching between every tab, from short
+      (Profile, Account) to long (Appearance, Connections), never changes the
+      sheet's height or top edge. Check 1440×900, 768×1024, 600×900 and
+      375×812, and the close button.
 
 ## Shared select controls
 
