@@ -5171,6 +5171,12 @@ email whose link points at the attacker.
       opens the settings modal (desktop centred modal, mobile bottom sheet)
       WITHOUT navigating. Logged out, the row reads "Log in" and opens the
       settings modal (account switcher hosts log-in) instead of navigating.
+- [ ] From the `md` breakpoint (768px) up, the settings modal is a fixed
+      90vw × 90vh centred workspace on every tab — short tabs (Profile) keep
+      the full height, long tabs (Appearance with sections expanded) scroll
+      inside the body with the header pinned and no horizontal overflow.
+      Below 768px it stays the content-height bottom sheet (max 90vh). Check
+      1440×900, 768×1024, 600×900 and 375×812, and the close button.
 
 ## Shared select controls
 

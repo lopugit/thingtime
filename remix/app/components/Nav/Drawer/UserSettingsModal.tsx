@@ -51,6 +51,11 @@ export const UserSettingsModal = () => {
 				mx={[0, 6]}
 				my={[0, '5vh']}
 				borderRadius={['16px 16px 0 0', '16px']}
+				// Above mobile the modal fills 90% of the viewport in both directions
+				// (it is a settings workspace, not a dialog); phones keep the bottom sheet.
+				w={{ md: '90vw' }}
+				maxW={{ md: '90vw' }}
+				h={{ md: '90vh' }}
 				maxH="90vh"
 				minH={0}
 				minW={0}
