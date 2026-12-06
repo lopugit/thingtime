@@ -57,6 +57,8 @@ import { sanitizeReactionToken } from '~/utils/reactionTokens';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 import { RAINBOW } from '~/theme/rainbow';
 import { PostComposer } from './PostComposer';
+import { CommentBodyEditor } from './CommentBodyEditor';
+import { canEditCommentBody } from './commentEditCore';
 import { PostThingMenu } from './PostThingMenu';
 import { PersistedThingMenu } from '../Thingtime/ContextMenu/PersistedThingMenu';
 import { CustomAudienceModal } from './CustomAudienceModal';
@@ -926,6 +928,8 @@ const CommentRow = (props: {
 	const replyActor = replyAs || user;
 	const { value: replyText, setValue: setReplyText, clear: clearReplyDraft, hydrated: draftHydrated, flush: flushReplyDraft, begin: beginReply, end: endReply } = useCommentDraft(replyActor?.id, comment.id, replyInputOpen);
   const pending = isPendingComment(comment);
+  const canEditComment = canEditCommentBody(comment, user?.id);
+  const [editingComment, setEditingComment] = React.useState(false);
 
   // ＋ in the quick row opens the full custom picker (same as posts)
   const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -1351,7 +1355,17 @@ const CommentRow = (props: {
                   <TimestampLink id={comment.id} createdAt={comment.createdAt} fontSize="10px" />
                 </Box>
               </Flex>
-							<PostBody post={comment} compact attachments={comment.attachments} />
+							{editingComment && canEditComment ? (
+                  <CommentBodyEditor
+                    key={`${user?.id}:${comment.id}`}
+                    comment={comment}
+                    onSaved={body => {
+                      onChanged(comment.id, current => ({ ...current, ...body }));
+                      setEditingComment(false);
+                    }}
+                    onClose={() => setEditingComment(false)}
+                  />
+                ) : <PostBody post={comment} compact attachments={comment.attachments} />}
             </Box>
             {/* icon-only actions (no labels): reply toggles the inline input,
             and the merged react control sits right beside it */}
@@ -1372,7 +1386,9 @@ const CommentRow = (props: {
                 <MessageCircle size={13} strokeWidth={2.2} />
               </Flex>
               {reactControl}
-              {!pending && <PersistedThingMenu id={comment.id} label="Comment actions" openHref={`/post/${encodeURIComponent(comment.id)}`} />}
+              {!pending && <PersistedThingMenu id={comment.id} label="Comment actions" openHref={`/post/${encodeURIComponent(comment.id)}`}
+                capabilities={{ edit: canEditComment && !editingComment }}
+                onAction={({ action }) => { if (action.command === 'edit' && canEditComment) setEditingComment(true); }} />}
               {showVotesOnComments && commentUpdown}
               {(canReportComment || guestReportComment) && (
                 <Flex
@@ -2467,7 +2483,19 @@ function PostCardImpl(props: PostCardProps) {
         mode mounts the FULL composer (type tabs, photos, listing, thing,
         tags, circle, attachment order) pre-filled from the post. Shares edit
         their caption only — the shared original is the body. */}
-        {editing && !post.isShare ? (
+        {editing && post.thingtime.includes('comment') ? (
+          canEditCommentBody(post, user?.id) ? (
+            <CommentBodyEditor
+              key={`${user?.id}:${post.id}`}
+              comment={post}
+              onSaved={body => {
+                onChanged?.(post.id, current => ({ ...current, ...body }));
+                setEditing(false);
+              }}
+              onClose={() => setEditing(false)}
+            />
+          ) : <PostBody post={post} attachments={post.attachments} />
+        ) : editing && !post.isShare ? (
           <PostComposer
             editPost={post}
             onPosted={(updated) => {

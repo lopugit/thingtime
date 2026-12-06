@@ -4960,6 +4960,16 @@ email whose link points at the attacker.
 
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
+- [ ] EXISTING COMMENT EDIT: as the author, open Comment actions → Edit on a
+      plain comment, a rich comment with formatting and media, a nested reply,
+      a drilled-in reply, and the comment permalink. Save and reload: the same
+      id, target, inherited audience, attachments, reactions and reply count
+      survive. Confirm new inline tags and removed inline tags reconcile.
+      Cancel never writes. Reject a save: the editor retains its draft. Guests,
+      non-owners and pending comments cannot edit. Double-click Save: one update.
+      Test on desktop and 390px mobile; type and immediately save a rich edit.
+
+
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
       Add and Enter submit the complete combination as one reaction. Verify
