@@ -1933,7 +1933,19 @@ function openIncomingShare(id) {
  void loadWindow(window, origin + '/share?requestId=' + id, { isClosing: () => desktopServicesClosing || window.isDestroyed(),
   onError: () => { dialog.showErrorBox('Thingtime share unavailable', 'The share dialog could not load. Your content remains saved on this Mac.'); } });
 }
-app.on('open-url', (event, url) => { if (incomingShareId(url)) { event.preventDefault(); receiveIncomingShare(url); } });
+app.on('open-url', (event, url) => {
+  if (incomingShareId(url)) {
+    event.preventDefault();
+    receiveIncomingShare(url);
+  } else if (url === 'thingtime-desktop://browser-return' || url === 'thingtime-desktop://browser-return/') {
+    event.preventDefault();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  }
+});
 app.on('before-quit', closeIncomingShares);
 
 function createWindow() {
@@ -2176,6 +2188,9 @@ if (!singleInstanceLock) {
 		.whenReady()
 		.then(async () => {
    await initializeDesktopSettings();
+   if (app.isPackaged && !parallelDevMode && process.platform !== 'darwin') {
+     app.setAsDefaultProtocolClient('thingtime-desktop');
+   }
    await startNitroServer();
    // Each API/database has its own persisted cookie/storage partition. Clear
    // only HTTP cache so new bundles cannot revive stale root-data responses.

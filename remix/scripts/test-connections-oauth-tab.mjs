@@ -54,6 +54,8 @@ try {
     const namedRows = [];
     let activeCapabilitiesOld = true;
     const namedBegins = [];
+    let nativeResult = 'pending';
+    let nativeCollections = 0;
     const account = (name, id) => ({ id: id + '-link', provider: 'facebook-account', providerName: 'Facebook', contentVisibility: 'personal', account: { id, displayName: name, handle: id } });
     const pageErrors = [];
     context.on('page', page => page.on('pageerror', error => pageErrors.push(error.message)));
@@ -70,8 +72,8 @@ try {
       if (url.pathname.endsWith('thingtime-capabilities.json') || url.pathname === '/api/v1/capabilities') {
         const features = Object.fromEntries(['connections', 'connections-providers', 'connections-filters', 'connections-oauth-begin'].map(name => ['api.' + name, { version: '2.0.0' }]));
         Object.assign(features, {
-          'api.connections': { version: '2.3.0' }, 'api.connections-unlink': { version: '2.1.0' }, 'api.connections-oauth-begin': { version: '2.2.0' },
-          'api.connections-oauth-callback': { version: '2.2.0' }, 'api.connections-provider-icon': { version: '1.0.0' }, 'api.connections-named': { version: '1.3.0' },
+          'api.connections': { version: '2.3.0' }, 'api.connections-unlink': { version: '2.1.0' }, 'api.connections-oauth-begin': { version: '2.3.0' },
+          'api.connections-oauth-callback': { version: '2.3.0' }, 'api.connections-provider-icon': { version: '1.0.0' }, 'api.connections-named': { version: '1.3.0' },
           'api.mongodb-endpoint': { version: '1.1.0' }, 'api.webpages-resolve': { version: '1.6.0' },
           'api.actions-run': { version: '1.7.0' }, 'api.things': { version: '1.36.0' }
         });
@@ -136,6 +138,11 @@ try {
       }
       if (url.pathname === endpoint + '/oauth/begin') {
         const body = route.request().postDataJSON();
+        if (body.browserReturn) {
+          assert.equal(body.browserReturn, 'ios');
+          assert.equal(body.expectedOwnerId, firstOwner);
+          return json(route, { authorizeUrl: providerOrigin + '/authorize', returnId: 'fixture-private-receipt' });
+        }
         if (body.named) {
           assert.equal(body.expectedOwnerId, firstOwner);
           assert.equal(body.provider, 'google');
@@ -148,6 +155,12 @@ try {
         return json(route, { authorizeUrl: providerOrigin + '/authorize' });
       }
       if (url.pathname === callbackPath) {
+        if (route.request().method() === 'POST') {
+          assert.deepEqual(route.request().postDataJSON(), { expectedOwnerId: firstOwner, returnId: 'fixture-private-receipt' });
+          nativeCollections++;
+          if (nativeResult === 'linked') linked = true;
+          return json(route, { ok: true, status: nativeResult, provider: 'facebook-account' });
+        }
         callbacks++;
         if (pendingNamed && !url.searchParams.has('error')) {
           const reconnectIndex = pendingNamed.reconnectId ? namedRows.findIndex(row => row.id === pendingNamed.reconnectId) : -1;
@@ -555,6 +568,35 @@ try {
         assert.equal((await unlinkRequest).status(), 200);
         await linkedCard.waitFor({ state: 'detached' });
         assert.equal(linked, false);
+        const nativePage = await context.newPage();
+        await nativePage.addInitScript(() => {
+          window.thingtimeNativeBridge = {
+            version: '1.0.0', browserReturnVersion: '1.0.0', platform: 'ios', isNativeWebView: true,
+            postMessage: message => { if (message.type === 'browser-return-open') window.nativeBrowserRequest = message.payload.url; }
+          };
+        });
+        await nativePage.goto(initial);
+        const nativeSignIn = nativePage.getByRole('button', { name: 'Default sign-in with Facebook' });
+        await nativeSignIn.click();
+        await nativePage.waitForFunction(() => window.nativeBrowserRequest);
+        assert.equal(await nativePage.evaluate(() => window.nativeBrowserRequest), providerOrigin + '/authorize');
+        await nativePage.getByText('Finish signing in to Facebook in your browser.').waitFor();
+        const stop = nativePage.getByRole('button', { name: 'Stop waiting' });
+        await stop.click();
+        await stop.waitFor({ state: 'hidden' });
+        assert.equal(nativeCollections, 0, 'Cancel removes a pending native collection');
+        const collected = nativePage.waitForResponse(response => new URL(response.url()).pathname === callbackPath && response.request().method() === 'POST');
+        await nativeSignIn.click();
+        await stop.waitFor();
+        nativeResult = 'linked';
+        await nativePage.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await collected;
+        await nativePage.getByText('OAuth fixture account').waitFor();
+        assert.equal(nativePage.url(), initial);
+        assert.equal(nativeCollections, 1);
+        await stop.waitFor({ state: 'hidden' });
+        await nativePage.screenshot({ path: join(evidence, 'phone-native-return.png'), fullPage: true });
+        await nativePage.close();
       }
       assert.deepEqual(pageErrors, []);
       console.log(`PASS ${label}: blocked, declined, abandoned, successful, provider opener isolation, account/origin fences, named connection create/use, and layout persistence`);
