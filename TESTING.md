@@ -6030,6 +6030,19 @@ halves.
       health becomes `ready`, a tiny image upload completes instead of returning
       `accounting_unavailable`/503, and a second migration dry-run reports 0
       pending.
+- [ ] Automatic remediation (`/api/v1/admin/migrations/remediate`): on a
+      disposable replica set, a ready database answers `not-required` and runs
+      nothing; one unstamped billable row (the 2026-12-06 `passkey-app-link`
+      shape) makes the admin POST answer `remediated` with `before:
+      migration-required`, `after: ready`, and the next POST `not-required`.
+      Unsigned/stale/other-path GETs return 401, cookie/bearer/data-plane GETs
+      403, non-admin or cross-origin POSTs 403; responses are `private,
+      no-store`. A row stamped `storageClass: 'control'` never makes readiness
+      `migration-required`.
+- [ ] Every dedicated writer that inserts Things directly (passkeys, link rows,
+      plumbing) either stamps storage through the canonical writer or sets
+      `storageClass: 'control'`; after using it, `/api/v1/health/nitro` still
+      reports `storageAccounting.state: "ready"`.
 - [ ] As an admin (register a throwaway user, restart dev with
       `ADMIN_USERNAMES=<user>`), the census table shows every registry
       collection with its logical name AND physical `<name>_v<N>` name.

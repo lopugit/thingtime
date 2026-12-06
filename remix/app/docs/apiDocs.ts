@@ -14974,6 +14974,81 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'admin-migrations-remediate',
+    contractVersion: '1.0.0',
+    featureVersion: '1.0.0',
+    group: 'admin',
+    title: 'Remediate required migrations',
+    endpoint: '/api/v1/admin/migrations/remediate',
+    summary: 'Runs the registered migration a readiness check currently requires, when that migration opts into automatic remediation.',
+    detail:
+      'Each readiness source (today: storage accounting, the same state /api/v1/health/nitro reports as storageAccounting) is re-read without its cache. ' +
+      'When it reports a required migration, that registered migration runs for real only if it is non-destructive and opts in with autoRemediate ' +
+      '(today: backfill-user-storage-accounting). Others are reported as not-automatic and stay an administrator decision. The migration runs under ' +
+      'the shared migration lease, so overlapping calls return busy instead of racing. The source is re-read afterwards. Results use closed outcomes ' +
+      '(not-required, remediated, still-required, not-automatic, busy, failed, unavailable) plus report counts. Migration notes and raw exception text ' +
+      'are never returned: failures carry only the bounded summary the run endpoint gives, and the redacted diagnostic goes to the admin error log. ' +
+      'Home database only. Unlike scheduled jobs it is ' +
+      'not claimed once per day: the production storage monitor calls it whenever it observes migration-required.',
+    auth: {
+      mode: 'session-or-bearer',
+      description:
+        'GET: protected controller only — a thingtime-scheduled-job-v1 HMAC over GET, origin, path and a timestamp within 60 seconds, no cookie, bearer or data-plane header. POST: current administrator, same origin.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'Negotiate api.admin-migrations-remediate >= 1.0.0 on the selected origin.',
+      'Controller: GET with X-Thingtime-Schedule-Time and X-Thingtime-CI-Signature; administrator: POST from the same origin.',
+      'Treat ok: true as every source ready or never blocked. Retry busy later; surface failed, still-required and not-automatic.',
+      'Re-check /api/v1/health/nitro afterwards: other instances may serve a cached readiness answer for up to 30 seconds.'
+    ],
+    requestExamples: [{ name: 'Administrator remediation', description: 'Run whatever automatic migration readiness currently requires.', method: 'POST' }],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Storage accounting required its backfill, which ran and cleared the requirement.',
+        body: {
+          ok: true,
+          results: [
+            {
+              source: 'storageAccounting',
+              migrationId: 'backfill-user-storage-accounting',
+              before: 'migration-required',
+              after: 'ready',
+              outcome: 'remediated',
+              report: { matched: 7, migrated: 1, created: 0, skipped: 0 }
+            }
+          ]
+        }
+      },
+      {
+        status: 200,
+        description: 'Nothing was required.',
+        body: { ok: true, results: [{ source: 'storageAccounting', migrationId: null, before: 'ready', after: 'ready', outcome: 'not-required' }] }
+      },
+      {
+        status: 200,
+        description: 'Another migration holds the lease; try again later.',
+        body: {
+          ok: false,
+          results: [
+            {
+              source: 'storageAccounting',
+              migrationId: 'backfill-user-storage-accounting',
+              before: 'migration-required',
+              after: 'migration-required',
+              outcome: 'busy',
+              status: 409,
+              error: 'Another database migration is already running; wait for it to finish and refresh'
+            }
+          ]
+        }
+      },
+      { status: 401, description: 'Missing, stale or invalid controller signature, or no session.', body: { ok: false, error: 'Unauthorized controller.' } },
+      { status: 403, description: 'Signed GET carrying a session or data-plane header, a cross-origin POST, or a non-admin.', body: { ok: false, error: 'Forbidden' } }
+    ]
+  }),
+  endpoint({
     id: 'connections-provider-icon', contractVersion: '1.0.0', featureVersion: '1.0.0',
     group: 'connections',
     title: 'Connection provider icon',

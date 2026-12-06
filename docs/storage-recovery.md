@@ -60,6 +60,36 @@ access failure or ambiguous deployment scope fails the check. It publishes a
 deduplicated **Production storage runtime** commit status; no raw provider logs
 or credentials are retained in the summary.
 
+### Automatic migration remediation
+
+Release readiness and every accounted write fail closed while storage reports
+`migration-required`, so production must not wait for an administrator.
+`api.admin-migrations-remediate` **1.0.0**
+(`/api/v1/admin/migrations/remediate`) re-reads each readiness source without
+its cache. It runs the registered migration that source names only when the
+migration opts in with `autoRemediate` and is not destructive. Today that is
+`backfill-user-storage-accounting`. It then re-reads the source and returns
+closed outcomes: `not-required`, `remediated`, `still-required`,
+`not-automatic`, `busy`, `failed` or `unavailable`. The shared migration lease
+serializes overlapping calls (`busy`). A failed controller run records its
+redacted diagnostic in the admin error log; migration notes and raw errors are
+never returned. Signed GET calls are not claimed once per day, unlike the
+scheduled jobs.
+
+When the monitor observes `migration-required`, it negotiates that capability
+and calls the endpoint with the scheduled-job HMAC (`THINGTIME_CI_ROUTER_SECRET`
+from `vercel-prebuilt-control`). It then re-reads health once
+(`storage-remediated` / `storage-remediation-<outcome>`). Administrators can
+POST the same endpoint from the same origin.
+
+Add a readiness source in `migrations/requiredMigrations.ts` when a new check can
+name a migration. Do not add a per-migration endpoint or controller step.
+Dedicated writers that insert Things directly (outside `newThingDoc` /
+canonical storage writers) must either stamp storage through the canonical
+writer or set the server-owned `storageClass: 'control'` for platform plumbing.
+An unstamped billable row turns all of production `migration-required`.
+Example: one `passkey-app-link` row written by a passkey login on 2026-12-06.
+
 `api.things` 1.46.1 reserves the pending/recovery share-ID namespaces so
 ordinary create/upsert calls cannot squat operational identities.
 
