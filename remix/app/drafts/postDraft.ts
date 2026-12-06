@@ -27,10 +27,12 @@ export function postDraftFromPost(post: PublicPost) {
 		postTitle: post.title || '',
 		subspaceId: post.subspace?.id || null,
 		flairId: post.flair?.id || null,
-		layoutMode: post.mediaLayout?.mode || 'auto',
+		layoutMode: post.mediaLayout?.mode === 'masonry' ? 'auto' : post.mediaLayout?.mode || 'auto',
 		layoutPattern: post.mediaLayout?.pattern || [1, 2],
 		layoutColumns: post.mediaLayout?.columns || 3,
 		layoutSpans: post.mediaLayout?.spans || {},
+		mediaDefaults: post.mediaLayout?.mediaDefaults,
+		mediaStyles: post.mediaLayout?.mediaStyles,
 		attachments: post.attachments || [],
 		legacyImages: post.images || []
 	};
@@ -40,5 +42,6 @@ export function remapPostDraftAttachments(snapshot: string, mapping: Map<string,
 	const value = JSON.parse(snapshot);
 	value.attachments = (value.attachments || []).map((entry: any) => ({ ...entry, id: mapping.get(entry.id) || entry.id }));
 	value.layoutSpans = Object.fromEntries(Object.entries(value.layoutSpans || {}).map(([id, span]) => [mapping.get(id) || id, span]));
+	if (value.mediaStyles) value.mediaStyles = Object.fromEntries(Object.entries(value.mediaStyles).map(([id, style]) => [mapping.get(id) || id, style]));
 	return JSON.stringify(value);
 }

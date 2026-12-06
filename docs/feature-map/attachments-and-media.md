@@ -1,5 +1,15 @@
 # Attachments and media
 
+Post galleries save optional `mediaDefaults` and attachment-ID-indexed
+`mediaStyles` in the existing `crystal.mediaLayout`. The composer pencil keeps
+annotation metadata on the attachment and presentation in the post draft. The
+post renderer and composer preview share fit, position, dimensions and frame
+resolution. Original ratio lets contained media size by its intrinsic ratio
+within grid and row tracks. CSS values and style property names are selected
+from a shared allowlist. Run `mediaLayout.test.ts` and the post attachment
+checklist in `TESTING.md`.
+
+
 Photos pending source discovery uses transfer-admissions 1.8.0. The live exact
 run writes sequenced metadata pages; full-owner `read-source-index` reads private
 atomic source Things without a run handle after Pause/expiry. See
