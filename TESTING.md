@@ -3523,9 +3523,14 @@ email whose link points at the attacker.
 - [ ] Upload a file, save a draft, close the composer, reopen and publish.
       Template copies get independent files; deleting the source post does not
       break them. A template's own files cannot be consumed directly by posting.
-- [ ] Plain comments/replies resume when their input is opened. Failed writes
-      keep text, and typing a newer reply while a request finishes keeps the newer
-      draft. The rich reply picker lists drafts only for the current parent.
+- [ ] Plain comments resume when the viewer opens comments with 💬, focuses
+      the comment box or opens the full comment composer; replies resume when
+      their input is opened. A card whose comments are merely open by default
+      makes no `/api/v1/drafts` request until then (a feed of open cards never
+      fires one lookup per post), while device-local drafts still show at once.
+      Failed writes keep text, and typing a newer reply while a request
+      finishes keeps the newer draft. The rich reply picker lists drafts only
+      for the current parent.
 - [ ] Edit a Thing, a raw definition (including invalid JSON), a schema's field
       tree and a schema-based form. Close/reopen: each resumes in its own editor.
       The Thing editor's draft picker can recover a saved account Thing.
@@ -4959,6 +4964,20 @@ email whose link points at the attacker.
       is context-menu only.
 
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
+
+- [ ] COMMENTS OPEN BY DEFAULT (`Feed/commentPreferences.ts`): on `/feed`,
+      a profile, a subspace, search and `/explore`, every post shows its latest
+      comments and the "Write a comment… 💬" box on first paint with no
+      closed-then-open flash; 💬 still hides and reopens one post. Settings →
+      Things → Comments → "Open comments by default" off returns cards to
+      closed until 💬; "Comments shown at first" changes the first page (and
+      the page after a sort change) without touching "Show previous comments"
+      (+5). `/post/:id`, `/media/:id` and Thing discussions open regardless.
+      Turning a subspace's "expand all comments" off keeps comments open for
+      viewers who open them by default. The feed `expand` signal fires once on
+      real intent (💬 open, comment-box focus, full composer, reveal) and never
+      for a card that only rendered open. Check desktop and 390px mobile,
+      scrolling the feed to the bottom.
 
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
