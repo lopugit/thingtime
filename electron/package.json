@@ -170,6 +170,10 @@
 				"schemes": [
 					"thingtime-share"
 				]
+			},
+			{
+				"name": "Thingtime browser return",
+				"schemes": ["thingtime-desktop"]
 			}
 		]
 	},

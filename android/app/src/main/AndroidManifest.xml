@@ -25,10 +25,16 @@
         <service android:name=".NativeUploadJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <service android:name=".NativeUploadForegroundService" android:foregroundServiceType="dataSync" android:exported="false" />
         <receiver android:name=".NativeUploadStopReceiver" android:exported="false" />
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="thingtime-android" android:host="browser-return" />
             </intent-filter>
         </activity>
     </application>

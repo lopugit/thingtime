@@ -9,7 +9,7 @@ import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localC
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { rootIdentity } from '~/utils/rootIdentity';
 import { getElectronBridge } from '~/utils/electronBridge';
-import { isNativeBridgeAvailable } from '~/utils/nativeBridge';
+import { getNativeBridge } from '~/utils/nativeBridge';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
@@ -20,6 +20,8 @@ import { AIAccountsSection } from './AIAccountsSection';
 import { requireActiveThingtimeCapability, requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { NAMED_CONNECTION_REQUIREMENTS, type NamedConnectionInput } from '~/connections/namedAccess';
 import { linkedConnectionBlocks, providerCatalogBlocks } from './providerCatalogBlocks';
+import { BROWSER_RETURN_TIMEOUT_MS, type BrowserReturnTarget } from '~/connections/browserReturn';
+import { waitForBrowserReturn } from './browserReturn.client';
 import { oauthPendingBlocks } from './oauthPendingBlocks';
 import { notifyConnectionOAuthReturn, openConnectionOAuthTab } from './oauthTab.client';
 import { cardStyle, connectedProviderLabel, oauthErrorMessage, type ChannelRef, type Connection } from './shared';
@@ -55,7 +57,8 @@ export const ConnectionsPage = () => {
   const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const desktop = getElectronBridge();
-  const native = !!desktop || isNativeBridgeAvailable();
+  const mobile = getNativeBridge();
+  const native = desktop ? 'desktop' : mobile?.platform === 'ios' || mobile?.platform === 'android' ? mobile.platform : undefined;
   const [desktopScope, setDesktopScope] = React.useState<{ generation: number; origin: string }>();
   React.useEffect(() => {
     if (!desktop?.getInfo || identity.pending) return;
@@ -76,7 +79,7 @@ export const ConnectionsPage = () => {
 };
 
 function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, scopeKey, generation }: {
-  origin: string; apiOrigin: string; native: boolean; ownerId?: string; dataPlane: string | null; scopeKey: string; generation: number;
+  origin: string; apiOrigin: string; native?: BrowserReturnTarget; ownerId?: string; dataPlane: string | null; scopeKey: string; generation: number;
 }) {
   const api = useApi();
   const [providerIconOrigin, setProviderIconOrigin] = React.useState('');
@@ -105,9 +108,12 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
     return mounted.current && identity.generation === generation && (!ownerId || !identity.pending) && window.location.origin === origin;
   }, [generation, ownerId, origin]);
   const oauthAttempt = React.useRef<{ tab: NonNullable<ReturnType<typeof openConnectionOAuthTab>>; deadline: number } | null>(null);
+  const nativeOAuth = React.useRef<AbortController | null>(null);
   const [oauthProvider, setOAuthProvider] = React.useState<string | null>(null);
 
   const cancelOAuth = React.useCallback(() => {
+    nativeOAuth.current?.abort();
+    nativeOAuth.current = null;
     const attempt = oauthAttempt.current;
     if (!attempt) return;
     oauthAttempt.current = null;
@@ -227,18 +233,46 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
   const openConnect = async (provider: Provider, named?: NamedConnectionInput) => {
     if (!apiOrigin || !isCurrent()) return;
     if (provider.auth === 'oauth2') {
-      if (oauthAttempt.current || !ownerId || !isCurrent()) return;
-      // Electron delegates external navigation to the system browser and
-      // denies window.open handles. Preserve the original host handoff.
-      if (native || getElectronBridge() || isNativeBridgeAvailable()) {
-        setBusy(true);
+      if (oauthAttempt.current || nativeOAuth.current || !ownerId || !isCurrent()) return;
+      if (native) {
+        const controller = new AbortController();
+        nativeOAuth.current = controller;
+        const { signal } = controller;
+        const active = () => nativeOAuth.current === controller && !signal.aborted && isCurrent();
+        const mobile = getNativeBridge();
+        const scope = { expectedOwnerId: ownerId, expectedApiOrigin: apiOrigin, expectedDataPlane: dataPlane, signal };
+        setOAuthProvider(provider.name);
         try {
-          const response = await api.v1.connections.oauthBegin({ provider: provider.id, expectedOwnerId: ownerId, expectedApiOrigin: apiOrigin, named });
-          if (isCurrent() && response?.authorizeUrl) window.location.href = response.authorizeUrl;
+          if (native !== 'desktop' && mobile?.browserReturnVersion !== '1.0.0') {
+            throw new Error('Update the Thingtime app to connect accounts from this device.');
+          }
+          const response = await api.v1.connections.oauthBegin({ ...scope, provider: provider.id, named, browserReturn: native });
+          if (!active()) return;
+          if (!response?.authorizeUrl || !response?.returnId) throw new Error('Could not start sign-in from this app.');
+          if (native === 'desktop') {
+            window.location.assign(response.authorizeUrl);
+          } else {
+            mobile!.postMessage({ type: 'browser-return-open', payload: { url: response.authorizeUrl } });
+          }
+          const result = await waitForBrowserReturn(
+            () => api.v1.connections.oauthCollect({ ...scope, returnId: response.returnId }),
+            BROWSER_RETURN_TIMEOUT_MS, signal, active
+          );
+          if (!active()) return;
+          if (result?.status === 'linked') {
+            lopu({ title: 'Account linked via ' + provider.name, status: 'success' });
+            void refresh();
+          } else {
+            lopu({ title: result ? oauthErrorMessage(result.code) || 'Could not finish sign-in' : 'Sign-in timed out. You can try again.', status: result ? 'error' : 'info' });
+            if (!result) void refresh();
+          }
         } catch (error: any) {
-          if (isCurrent()) lopu({ title: error?.error || `Could not start the ${provider.name} sign-in`, status: 'error' });
+          if (active()) lopu({ title: error?.error || error?.message || 'Could not finish sign-in', status: 'error' });
         } finally {
-          if (isCurrent()) setBusy(false);
+          if (nativeOAuth.current === controller) {
+            cancelOAuth();
+            if (isCurrent()) setOAuthProvider(null);
+          }
         }
         return;
       }
@@ -542,9 +576,9 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
       {/* provider catalog */}
       <Box display="flex" flexDirection="column" rowGap={3}>
         <Text fontWeight="600">Connect a 3rd party app</Text>
-        {ownerId && !signedOut && !native ? (
+        {ownerId && !signedOut ? (
           <SettingsDocumentHost documentKey="connections-oauth-pending" title="Connection sign-in layout" editLayoutLabel="Edit sign-in status" defaultDocument={oauthPendingBlocks} scopeKey={scopeKey}>
-            {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} enabled={!editing} scope={{ oauth: { pending: !!oauthProvider || editing, provider: oauthProvider || 'your provider' } }}
+            {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} enabled={!editing} scope={{ oauth: { pending: !!oauthProvider || editing, provider: oauthProvider || 'your provider', destination: native ? 'your browser' : 'the new tab' } }}
               actions={{ stop: () => {
                 cancelOAuth();
                 setOAuthProvider(null);
