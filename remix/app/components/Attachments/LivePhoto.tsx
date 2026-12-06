@@ -1,3 +1,4 @@
+import { attachmentPresentationProps, type AttachmentPresentation } from '~/schemas/attachmentPresentation';
 import React from 'react';
 import { Box, Button, Spinner, Text } from '@chakra-ui/react';
 import { ProgressiveImage } from './ProgressiveImage';
@@ -10,10 +11,13 @@ type Props = {
 	fill?: boolean;
 	compact?: boolean;
 	lightbox?: boolean;
+	presentation?: AttachmentPresentation;
 };
 
 /** Shared feed and lightbox control: tap opens, hold previews, release restores the still. */
-export function LivePhoto({ stillSrc, motionSrc, label, onOpen, fill, compact, lightbox }: Props) {
+export function LivePhoto({ stillSrc, motionSrc, label, onOpen, fill, compact, lightbox, presentation }: Props) {
+	const mediaProps = presentation ? attachmentPresentationProps(presentation, !!fill) : {};
+	const maxHeight = lightbox ? '100%' : presentation ? undefined : compact ? '360px' : '640px';
 	const [playing, setPlaying] = React.useState(false);
 	const [ready, setReady] = React.useState(false);
 	const [failed, setFailed] = React.useState(false);
@@ -58,11 +62,11 @@ export function LivePhoto({ stillSrc, motionSrc, label, onOpen, fill, compact, l
 	};
 	const retrySrc = stillAttempt ? `${stillSrc}${stillSrc.includes('?') ? '&' : '?'}view=${stillAttempt}` : stillSrc;
 	return <Box position={fill ? 'absolute' : 'relative'} inset={fill ? 0 : undefined} width="100%"
-		height={fill || lightbox ? '100%' : undefined} maxHeight={lightbox ? '100%' : compact ? '360px' : '640px'}>
+		height={fill || lightbox ? '100%' : undefined} maxHeight={maxHeight}>
 	<Box as="button" type="button" aria-label={`${label}, Live Photo. Press and hold to play${onOpen ? '; tap to open' : ''}.`}
 		aria-pressed={playing} data-live-photo="true" data-playing={playing ? 'true' : 'false'}
 		position="relative" display="block" width="100%"
-		height={fill || lightbox ? '100%' : undefined} maxHeight={lightbox ? '100%' : compact ? '360px' : '640px'}
+		height={fill || lightbox ? '100%' : undefined} maxHeight={maxHeight}
 		cursor="pointer" overflow="hidden" borderRadius="var(--tt-radius-md, 12px)"
 		sx={{ touchAction: lightbox ? 'pan-y pinch-zoom' : 'pan-y', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
 		onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}
@@ -94,9 +98,9 @@ export function LivePhoto({ stillSrc, motionSrc, label, onOpen, fill, compact, l
 		{lightbox ? <Box as="img" key={retrySrc} src={retrySrc} alt={label}
 			width="100%" height="100%" objectFit="contain" onError={() => setStillFailed(true)} onLoad={() => setStillFailed(false)} /> :
 			<ProgressiveImage src={stillSrc} alt={label} loading="lazy" retryControl={false}
-				width="100%" height={fill ? '100%' : undefined} objectFit="cover" aspectRatio={!fill ? '4 / 3' : undefined} />}
+				width="100%" height={fill ? '100%' : undefined} objectFit="cover" aspectRatio={!fill && !presentation ? '4 / 3' : undefined} {...mediaProps} />}
 		<Box as="video" ref={video} src={motionSrc} muted loop playsInline preload="none" aria-hidden="true"
-			position="absolute" inset={0} width="100%" height="100%" objectFit={lightbox ? 'contain' : 'cover'}
+			width="100%" height="100%" objectFit={lightbox ? 'contain' : 'cover'} {...mediaProps} position="absolute" inset={0}
 			opacity={playing && ready && !failed ? 1 : 0} pointerEvents="none"
 			onPlaying={() => setReady(true)} onError={() => { setFailed(true); setPlaying(false); }} />
 		{playing && !ready && !failed ? <Spinner position="absolute" bottom={2} right={2} size="xs" color="white" aria-label="Loading Live Photo motion" /> : null}
