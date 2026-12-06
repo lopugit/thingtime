@@ -5198,8 +5198,9 @@ email whose link points at the attacker.
       Refresh loads a new document at the same URL.
       For a browser regression, set `THINGTIME_WEB_URL` to the task-owned
       loopback Vite shell and run `PLAYWRIGHT_MODULE=<installed entry> node
-      remix/scripts/navbar-history-acceptance.mjs`. The runner verifies desktop
-      Chrome and the iOS bridge layout at 390, 375, and 320px.
+      remix/scripts/navbar-history-acceptance.mjs`. The runner verifies desktop Chrome,
+      the macOS titlebar layout, and the iOS bridge layout at 390, 375, and
+      320px, with fixture accounts for signed-in and signed-out states.
 
 ## Profile page (`remix/app/components/Profile/ProfilePage.tsx`)
 
@@ -7943,8 +7944,13 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       the 52px titlebar background: Commander, nav controls, Lopu notification
       text, and the notification's 28px close target remain selectable,
       hoverable, and clickable. The titlebar order is drawer, Back, Forward,
-      home, search, account, notifications; Back/Forward must traverse real
-      renderer history. Kill or delay the async desktop-info response once:
+      Refresh, Home, search, account, and notifications. Back and Forward must
+      traverse renderer history. Refresh must reload the current URL, preserve
+      the signed-in session, and leave Back and Forward usable. Compare with
+      desktop Chrome and a narrow mobile webview: each control appears once,
+      search opens Commander, and compact account text leaves room for all
+      controls at 320 CSS px. Check signed-out and editor routes too. Kill or
+      delay the async desktop-info response once:
       the preload platform hint must still apply Electron titlebar mode on the
       first paint, without a missing drawer/history row or right-side account
       regression.

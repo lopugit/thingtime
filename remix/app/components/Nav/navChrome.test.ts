@@ -8,10 +8,11 @@ test('browser navigation shares the drawer trigger control grid and keeps Comman
 	assert.match(source, /className="thingtimeTopNavInner"/u);
 	assert.match(source, /height="52px"/u);
 	assert.match(source, /className="nav-left-section"[\s\S]*?height="36px"/u);
-	assert.match(source, /className="electron-titlebar-home-button"[\s\S]*?height="36px"[\s\S]*?width="36px"/u);
-	assert.match(source, /className="electron-titlebar-search-button"[\s\S]*?display=\{\['none', 'flex'\]\}/u);
-	assert.match(source, /aria-label="Open Commander search"/u);
-	assert.match(source, /onClick=\{onElectronSearchClick\}/u);
+	assert.match(source, /className="nav-home-link"[\s\S]*?width="36px"/u);
+	for (const label of ['Back', 'Forward', 'Refresh', 'Open Commander search']) {
+		assert.equal(source.split(`<NavNavigationButton label="${label}"`).length - 1, 1);
+	}
+	assert.doesNotMatch(source, /thingtime-electron-desktop/u);
 });
 
 test('footer links the exact deployment branch and full commit SHA', async () => {
