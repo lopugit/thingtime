@@ -1,5 +1,6 @@
 import type { CommentSort, PostComment } from './feedTypes';
 import { mergeReactionOverlays } from './reactionOverlay';
+import { patchCommentBodyTree, type CommentBody } from './commentEditCore';
 
 // Loaded reply threads, cached OUTSIDE component state so collapsing a parent
 // (which unmounts its child rows) never forgets what was already fetched —
@@ -76,6 +77,17 @@ export const setCachedThread = (id: string, replies: PostComment[], options: { a
   map.delete(key); // re-insert at the end (newest) for the MAX_ENTRIES slice
   map.set(key, { replies, at: options.at ?? Date.now() });
   persist();
+};
+
+// Update only copies that already exist, including the sorted variants.
+export const patchCachedCommentBody = (id: string, body: CommentBody) => {
+  const map = load();
+  let changed = false;
+  for (const [key, entry] of map) {
+    const replies = patchCommentBodyTree(entry.replies, id, body);
+    if (replies !== entry.replies) { map.set(key, { ...entry, replies }); changed = true; }
+  }
+  if (changed) persist();
 };
 
 // Warm avatar URLs into the browser image cache so revealing a depth never
