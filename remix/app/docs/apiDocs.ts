@@ -9985,8 +9985,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.54.0: protected derived metadata references reauthorize and measure their source on exact reads.
     // 1.59.0: explicit owner-library archive filtering and owner-only placement projection.
     // 1.70.0: private settings-config Things (named per-surface preferences, e.g. synced drawer layouts).
-    featureVersion: '1.70.0',
-    contractVersion: '1.70.0',
+    // 1.71.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.71.0',
+    contractVersion: '1.71.0',
 
 
     group: 'things',
@@ -9994,7 +9995,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.33.2: protected library display-title renames commit title-only history.
     title: 'Things (full CRUD)',
     endpoint: '/api/v1/things',
-    summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries.',
+    summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
       'Version 1.70.0 accepts settings-config Things: a named, private set of preferences for one surface (crystal name, surface, optional schemaVersion and JSON settings). Devices that follow the same configuration ID write with expectedUpdatedAt and converge on it; ordinary ownership, ACL and storage checks apply. ' +
       'Version 1.69.1 accepts empty or cleared Webpage text/HTML blocks and preserves complete text without truncation. Access checks and render sanitization remain enforced. ' +
@@ -10452,8 +10453,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-search',
     // 1.6.0: optional presentation metadata follows existing avatar projections.
-    featureVersion: '1.8.0',
-    contractVersion: '1.8.0',
+    // 1.9.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.9.0',
+    contractVersion: '1.9.0',
     group: 'things',
     title: 'Search things',
     endpoint: '/api/v1/things/search',
@@ -10598,12 +10600,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // the author's USER flair in the post's subspace (additive)
     // 1.4.0 / contract 1.3.0: subspaceMod.reportCount — open reports against a
     // subspace post, for that subspace's moderators only (S5, additive)
-    featureVersion: '1.14.0',
-    contractVersion: '1.14.0',
+    // 1.15.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.15.0',
+    contractVersion: '1.15.0',
     group: 'things',
     title: 'Comment on post',
     endpoint: '/api/v1/things/comment',
-    summary: 'Adds a comment — comments share the post schema — to a thing visible to the current user. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries.',
+    summary: 'Adds a comment — comments share the post schema — to a thing visible to the current user. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
       'Version 1.14 adds the same verified Live Photo pairing to authorized comment attachment projections. ' +
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
@@ -10829,8 +10832,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // the page to posts from the viewer's ACTIVE subspaces (empty for guests /
     // non-members, every other fence intact); the response echoes scope; an
     // unknown scope answers 400 (S6, additive)
-    featureVersion: '1.11.0',
-    contractVersion: '1.11.0',
+    // 1.12.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.12.0',
+    contractVersion: '1.12.0',
     group: 'things',
     title: 'Feed page',
     endpoint: '/api/v1/things/feed',
@@ -12143,13 +12147,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.19.0: preserve Data text without a product string-length ceiling.
     // Builder SDK: action updates accept scoped lookup steps and literal Vault entry ids.
     // Stored component and page-block arguments use the same media-addition guard as render edits.
-    featureVersion: '1.30.1',
-    contractVersion: '1.30.1',
+    // 1.31.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.31.0',
+    contractVersion: '1.31.0',
 
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
-    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries.',
+    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     notes: ['Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
@@ -12230,8 +12235,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // the author's USER flair in the post's subspace (additive)
     // 1.4.0 / contract 1.3.0: subspaceMod.reportCount — open reports against a
     // subspace post, for that subspace's moderators only (S5, additive)
-    featureVersion: '1.9.0',
-    contractVersion: '1.9.0',
+    // 1.10.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.10.0',
+    contractVersion: '1.10.0',
     group: 'things',
     title: 'User posts',
     endpoint: '/api/v1/things/user',

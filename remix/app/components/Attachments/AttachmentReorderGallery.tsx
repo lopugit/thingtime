@@ -1,3 +1,5 @@
+import { attachmentPresentationProps } from '~/schemas/attachmentPresentation';
+import { AttachmentPresentationContext } from './AttachmentPresentationControls';
 import { useCharacterScope } from '~/components/Characters/CharacterScope';
 import { characterMediaUrl } from '~/components/Characters/characterMedia';
 import React from 'react';
@@ -37,6 +39,9 @@ const gripLabel = (name: string, position: number, count: number) =>
 
 const AttachmentPreview = ({ attachment }: { attachment: PublicAttachment }) => {
   const actor = useCharacterScope();
+	const { mediaDefaults, mediaStyles } = React.useContext(AttachmentPresentationContext);
+	const id = attachment.id;
+	const frame = attachmentPresentationProps({ ...mediaDefaults, ...(id ? mediaStyles?.[id] : undefined) }, true);
 	if (attachment.mediaKind === 'image') {
 		return (
 			<Box
@@ -45,9 +50,7 @@ const AttachmentPreview = ({ attachment }: { attachment: PublicAttachment }) => 
 				alt=""
 				loading="lazy"
 				referrerPolicy="no-referrer"
-				width="100%"
-				height="100%"
-				objectFit="cover"
+				{...frame}
 				background="var(--tt-surface-alt, #f5f5f7)"
 			/>
 		);
@@ -56,9 +59,7 @@ const AttachmentPreview = ({ attachment }: { attachment: PublicAttachment }) => 
 		<VideoPreview
 			src={characterMediaUrl(attachmentMediaSrc(attachment), actor?.id)}
 			label={`Preview of ${attachmentDisplayName(attachment)}`}
-			width="100%"
-			height="100%"
-			objectFit="cover"
+			{...frame}
 			background="var(--tt-ink, #16161a)"
 		/>
 	);

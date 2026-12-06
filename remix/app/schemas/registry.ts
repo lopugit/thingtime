@@ -1,3 +1,4 @@
+import { parseAttachmentPresentation, type GalleryPresentation } from './attachmentPresentation';
 import { isCssPropertyName, isSafeWebpageCssValue, normalizeCssPropertyName } from './cssDeclarationNames';
 import { pageCollectionBinding } from './pageCollections';
 import { THING_METADATA_KIND } from '../utils/thingMetadata.ts';
@@ -4806,7 +4807,7 @@ export const MEDIA_LAYOUT_SPAN_VALUES = ['normal', 'wide', 'tall', 'big'] as con
 export const MAX_MEDIA_LAYOUT_ENTRIES = Number.POSITIVE_INFINITY; // compatibility alias; no product row/span ceiling
 export const MAX_MEDIA_LAYOUT_TRACK = Number.POSITIVE_INFINITY; // positive integer tracks are validated below
 export type MediaLayoutSpan = (typeof MEDIA_LAYOUT_SPAN_VALUES)[number];
-export type PostMediaLayout = {
+export type PostMediaLayout = GalleryPresentation & {
 	mode: (typeof MEDIA_LAYOUT_MODES)[number];
 	pattern?: number[];
 	columns?: number;
@@ -4819,7 +4820,27 @@ const sanitizeMediaLayout = (value: unknown): { ok: true; mediaLayout: PostMedia
 	const raw = value as Record<string, unknown>;
 	const mode = MEDIA_LAYOUT_MODES.includes(raw.mode as any) ? (raw.mode as PostMediaLayout['mode']) : null;
 	if (!mode) return fail(400, 'mediaLayout.mode must be masonry, rows, or grid');
-	if (mode === 'masonry') return { ok: true, mediaLayout: { mode } };
+	const presentation: GalleryPresentation = {};
+	if (raw.mediaDefaults != null) {
+		const defaults = parseAttachmentPresentation(raw.mediaDefaults);
+		if (!defaults) return fail(400, 'mediaLayout.mediaDefaults contains invalid media styling');
+		presentation.mediaDefaults = defaults;
+	}
+	if (raw.mediaStyles != null) {
+		if (typeof raw.mediaStyles !== 'object' || Array.isArray(raw.mediaStyles)) {
+			return fail(400, 'mediaLayout.mediaStyles must be an object');
+		}
+		const styles = Object.create(null) as NonNullable<GalleryPresentation['mediaStyles']>;
+		for (const [id, value] of Object.entries(raw.mediaStyles)) {
+			const style = parseAttachmentPresentation(value);
+			if (!/^[A-Za-z0-9][A-Za-z0-9_:-]{0,127}$/.test(id) || !style) {
+				return fail(400, 'mediaLayout.mediaStyles must map attachment ids to valid media styling');
+			}
+			styles[id] = style;
+		}
+		presentation.mediaStyles = { ...styles };
+	}
+	if (mode === 'masonry') return { ok: true, mediaLayout: { mode, ...presentation } };
 
 	if (mode === 'rows') {
 		const pattern = raw.pattern;
@@ -4833,7 +4854,7 @@ const sanitizeMediaLayout = (value: unknown): { ok: true; mediaLayout: PostMedia
 			}
 			rows.push(entry);
 		}
-		return { ok: true, mediaLayout: { mode, pattern: rows } };
+		return { ok: true, mediaLayout: { mode, pattern: rows, ...presentation } };
 	}
 
 	// grid
@@ -4861,7 +4882,7 @@ const sanitizeMediaLayout = (value: unknown): { ok: true; mediaLayout: PostMedia
 		}
 		if (Object.keys(cleaned).length) spans = { ...cleaned };
 	}
-	return { ok: true, mediaLayout: { mode, columns, ...(spans ? { spans } : {}) } };
+	return { ok: true, mediaLayout: { mode, columns, ...(spans ? { spans } : {}), ...presentation } };
 };
 
 // Post → subspace references are shareIds (uuid / seeded ids) and flair ids
