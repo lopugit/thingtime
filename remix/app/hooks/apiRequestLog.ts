@@ -24,7 +24,7 @@ export const MAX_API_LOG_ENTRIES = 20;
 // Values under keys matching this are replaced before an entry is stored, so
 // the log (and any curl copied from it) never carries credentials — the log
 // records login calls, after all.
-const SENSITIVE_KEY = /pass|token|secret|authorization|code|challenge|apikey|api_key/i;
+const SENSITIVE_KEY = /pass|token|secret|authorization|code|challenge|apikey|api_key|returnId/i;
 const REDACTED = '•••';
 const MAX_REDACT_DEPTH = 6;
 

@@ -7,6 +7,7 @@ export type ThingtimeBridgeMessage = {
 
 export type ThingtimeNativeBridge = {
   version: string;
+  browserReturnVersion?: string;
   lopuVoiceVersion?: string;
   lopuChatActivityVersion?: string;
   widgetVersion?: string;

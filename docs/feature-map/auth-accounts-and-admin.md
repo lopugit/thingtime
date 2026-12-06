@@ -469,8 +469,15 @@ refresh hint, and the initiating page reloads its authorized list. Connections
 and filter caches are scoped to owner, API origin and data plane. An identity
 change retires in-flight reads and their visible state. `oauthPendingBlocks.ts`
 defines the independently editable status and Stop waiting control through the
-shared settings document host. Native hosts retain their original external
-navigation handoff. Run
+shared settings document host. Native Connections uses the optional 2.3.0
+browser return contract on the exact selected API. Provider consent stays in the
+system browser. The existing provider callback temporarily seals the response
+and offers a platform-specific app activation link. The link carries no receipt
+or credential. The initiating app collects via the same route's POST method
+using a private receipt, current session, and original API origin. The shared
+OAuth path exchanges and saves once, and Connections refreshes its authorized
+list. Stop waiting, navigation, and identity changes retire the client attempt.
+Run `test:connections:oauth` for native return and session isolation. Also run
 `test:connections`, `test:connections:oauth-tab`, and `test:api-capabilities`;
 see README social OAuth setup and TESTING acceptance.
 

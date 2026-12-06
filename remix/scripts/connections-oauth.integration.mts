@@ -21,6 +21,7 @@ try {
   process.env.THINGTIME_DATA_ENV = 'custom:oauth-integration';
   process.env.THINGTIME_DATA_AUTHORITY_ORIGIN = base;
   const register = await import('../app/routes/api/v1/auth/register/_register');
+  const login = await import('../app/routes/api/v1/login/_login');
   const accounts = await import('../app/routes/api/v1/connections/_connections');
   const begin = await import('../app/routes/api/v1/connections/oauth/begin/_begin');
   const genericThings = await import('../app/routes/api/v1/things/_things');
@@ -43,9 +44,10 @@ try {
   }
   async function identity() {
     const username = 'oauth-' + randomUUID().slice(0, 8);
-    const result = await call(register.action, '/api/v1/auth/register', '', { username, email: username + '@example.test', password: randomBytes(32).toString('base64url') + '!Aa1' });
+    const password = randomBytes(32).toString('base64url') + '!Aa1';
+    const result = await call(register.action, '/api/v1/auth/register', '', { username, email: username + '@example.test', password });
     assert.equal(result.response.status, 200, 'Registration status');
-    return { id: result.data.user.id, username, cookie: result.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') };
+    return { id: result.data.user.id, username, password, cookie: result.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') };
   }
   const owner = await identity(), other = await identity();
   process.env.ADMIN_USERNAMES = owner.username;
@@ -292,7 +294,61 @@ try {
   const savedFacebook = (await namedList(scopeOwner)).find((item: any) => item.provider === 'facebook');
   assert.deepEqual(savedFacebook.named.grantedScopes, ['public_profile', 'email', 'user_posts']);
   globalThis.fetch = realFetch;
-  report(JSON.stringify({ connectionsOAuthProof: true, api: 'unmodified Request handlers', storage: 'disposable replica transactions', provider: 'synthetic exchange/profile only', owners: 2, ownerAccounts: [2, 1], replayRejected: true, wrongOriginFeedRejected: true, ownerOnlyDisconnect: true, namedConnections: true, targetedReconnect: true, partialRefused: true, siblingRetained: true, refreshLease: true, scopeShrink: true, manualProfiles: true, namedFeedDenied: true, oldProviderResponseDenied: true, genericProjectionDenied: true, independentScopeSelection: true, facebookPermissionProof: true }));
+
+  const nativeOwner = await identity();
+  const anotherSession = await call(login.action, '/api/v1/login', '', { username: nativeOwner.username, password: nativeOwner.password });
+  assert.equal(anotherSession.response.status, 200);
+  const anotherCookie = anotherSession.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  assert.ok(anotherCookie && anotherCookie !== nativeOwner.cookie, 'Independent session for the same account');
+  const callbackPath = '/api/v1/connections/oauth/callback';
+  const beginReturn = (browserReturn: string) => call(begin.action, '/api/v1/connections/oauth/begin', nativeOwner.cookie, {
+    provider: 'google-drive', browserReturn,
+    named: { requestId: randomUUID(), name: 'Native Drive', allowedOperations: ['account.identity'], requestedScopes: [driveMetadata] }
+  });
+  assert.equal((await beginReturn('https://unregistered.example')).response.status, 400);
+  const nativeStarted = await beginReturn('desktop');
+  assert.equal(nativeStarted.response.status, 200);
+  const nativeState = new URL(nativeStarted.data.authorizeUrl).searchParams.get('state')!;
+  const nativeReturnId = nativeStarted.data.returnId;
+  assert.ok(typeof nativeReturnId === 'string' && !nativeStarted.data.authorizeUrl.includes(nativeReturnId));
+  const collect = (actor = nativeOwner, cookie = actor.cookie, origin = base) => call(callback.action, callbackPath, cookie,
+    { expectedOwnerId: actor.id, returnId: nativeReturnId }, origin);
+  assert.equal((await collect()).data.status, 'pending');
+  let nativeExchanges = 0;
+  const exchangeDrive = driveProvider.oauth!.exchangeCode;
+  driveProvider.oauth!.exchangeCode = async args => { nativeExchanges++; return exchangeDrive(args); };
+  const nativeCallback = callbackPath + '?' + new URLSearchParams({ state: nativeState, code: 'native-drive-code' });
+  const wrongNativeOrigin = await call(callback.loader, nativeCallback, '', undefined, 'http://127.0.0.1:28148');
+  assert.equal(wrongNativeOrigin.response.status, 400);
+  const delivered = await call(callback.loader, nativeCallback);
+  assert.equal(delivered.response.status, 200);
+  assert.equal(delivered.response.headers.get('referrer-policy'), 'no-referrer');
+  const landing = await delivered.response.text();
+  assert.ok(landing.includes('thingtime-desktop://browser-return') && !landing.includes(nativeReturnId) && !landing.includes('native-drive-code'));
+  assert.equal((await call(callback.loader, nativeCallback, other.cookie)).response.status, 200);
+  assert.equal((await collect(other)).data.status, 'pending');
+  assert.equal((await collect(nativeOwner, anotherCookie)).data.status, 'pending');
+  assert.equal((await collect(nativeOwner, nativeOwner.cookie, 'http://127.0.0.1:28148')).data.status, 'pending');
+  assert.equal((await namedList(nativeOwner)).length, 0);
+  assert.equal(nativeExchanges, 0);
+  const collected = await Promise.all([collect(), collect()]);
+  assert.ok(collected.some(item => item.data.status === 'linked'));
+  assert.equal((await collect()).data.status, 'linked');
+  assert.equal(nativeExchanges, 1);
+  assert.equal((await namedList(nativeOwner)).filter((item: any) => item.provider === 'google-drive').length, 1);
+
+  for (const target of ['ios', 'android']) {
+    const declined = await beginReturn(target);
+    const state = new URL(declined.data.authorizeUrl).searchParams.get('state')!;
+    const deliveredDecline = await call(callback.loader, callbackPath + '?' + new URLSearchParams({ state, error: 'provider prose' }));
+    assert.equal(deliveredDecline.response.status, 200);
+    assert.ok(!(await deliveredDecline.response.text()).includes('provider prose'));
+    const completedDecline = await call(callback.action, callbackPath, nativeOwner.cookie,
+      { expectedOwnerId: nativeOwner.id, returnId: declined.data.returnId });
+    assert.equal(completedDecline.data.code, 'declined');
+  }
+  assert.equal(nativeExchanges, 1);
+  report(JSON.stringify({ connectionsOAuthProof: true, api: 'unmodified Request handlers', storage: 'disposable replica transactions', provider: 'synthetic exchange/profile only', owners: 2, ownerAccounts: [2, 1], replayRejected: true, wrongOriginFeedRejected: true, ownerOnlyDisconnect: true, namedConnections: true, targetedReconnect: true, partialRefused: true, siblingRetained: true, refreshLease: true, scopeShrink: true, manualProfiles: true, namedFeedDenied: true, oldProviderResponseDenied: true, genericProjectionDenied: true, independentScopeSelection: true, facebookPermissionProof: true, nativeBrowserReturn: true }));
   process.exit(0);
 } catch (error: any) {
   // Assertions use status/booleans, never fixture secrets or cookies.

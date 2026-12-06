@@ -69,6 +69,7 @@ import { splashEmoji } from './emojiSplash';
 import { isUnknownReactionFailure, reactionFailureMessage, shouldReconcileReactionFailure } from './reactionFailure';
 import { mergeReactionOverlay, mergeReactionOverlays, noteLocalReactions } from './reactionOverlay';
 import { fetchThreadInto, getCachedThread, prefetchNextDepth, setCachedThread, warmAvatars } from './threadCache';
+import { commentsStartOpen, useCommentPreferences } from './commentPreferences';
 import { canonicalPostTags } from '~/components/Attachments/attachmentUiCore';
 import { splitMentionSegments, type MentionSegment } from '~/utils/mentions';
 import { MentionLink } from '~/components/Mentions/MentionText';
@@ -230,7 +231,10 @@ export type PostCardProps = {
   // Accepted comments/replies may refresh related media without changing the
   // optimistic engagement signal or turning a refresh failure into a retry.
   onCommentAdded?: () => void | Promise<unknown>;
-  // the /post/:id page opens with the conversation expanded
+  // conversation pages (/post/:id, /media/:id, a Thing's discussion) always
+  // open the conversation; every other card follows the viewer's
+  // "Open comments by default" preference (Settings → Things → Comments, on
+  // unless they turned it off)
   defaultCommentsOpen?: boolean;
   // Reveals every loaded comment; deeper pagination remains user initiated.
   expandAllComments?: boolean;
@@ -1532,14 +1536,29 @@ function PostCardImpl(props: PostCardProps) {
   const lopu = useLopu();
 
   const expandAllComments = React.useContext(ExpandCommentsContext);
-  const [commentsOpen, setCommentsOpen] = React.useState(!!defaultCommentsOpen || expandAllComments);
+  // Comments open by default (owner request, 6 Dec 2026): the conversation and
+  // the comment box are on screen without clicking 💬 — read from the
+  // synchronous per-browser preference so the first paint is already final.
+  const commentPreferences = useCommentPreferences();
+  const startsOpen = commentsStartOpen({ conversationPage: defaultCommentsOpen, preferences: commentPreferences });
+  const [commentsOpen, setCommentsOpen] = React.useState(() => startsOpen || expandAllComments);
+  const startsOpenRef = React.useRef(startsOpen);
+  startsOpenRef.current = startsOpen;
   const previousExpansion = React.useRef(expandAllComments);
   React.useEffect(() => {
     if (previousExpansion.current !== expandAllComments) {
       previousExpansion.current = expandAllComments;
-      setCommentsOpen(expandAllComments);
+      // turning "expand all" off returns the card to its default, which keeps
+      // the conversation open for viewers who open comments by default
+      setCommentsOpen(expandAllComments || startsOpenRef.current);
     }
   }, [expandAllComments]);
+  // Remote draft resume costs one /api/v1/drafts lookup per open comment box.
+  // A conversation page or an explicit 💬 click resumes at once (as before);
+  // a panel that is merely open by default waits for the viewer's intent
+  // (focusing the box, opening the full composer) so a feed of N open cards
+  // never fires N draft lookups. Local device drafts still restore instantly.
+  const [commentIntent, setCommentIntent] = React.useState(!!defaultCommentsOpen);
   // drill-down thread focus: the stack of comments the viewer zoomed into.
   // The top of the stack renders as the panel's top-level row (depth 1); the
   // back arrow pops one level. navDirRef picks the slide direction.
@@ -1551,12 +1570,14 @@ function PostCardImpl(props: PostCardProps) {
   const [commentAs, setCommentAs] = React.useState<typeof user>(null);
   React.useEffect(() => setCommentAs(null), [user?.id]);
   const commentActor = commentAs || user;
-  const { value: commentText, setValue: setCommentText, clear: clearCommentDraft, flush: flushCommentDraft, begin: beginComment, end: endComment } = useCommentDraft(commentActor?.id, post.id, commentsOpen);
+  const { value: commentText, setValue: setCommentText, clear: clearCommentDraft, flush: flushCommentDraft, begin: beginComment, end: endComment } = useCommentDraft(commentActor?.id, post.id, commentsOpen && commentIntent);
   const [richCommentOpen, setRichCommentOpen] = React.useState(false);
   // one EMPTY reply input at a time across this card's comment tree
   const [openReplyId, setOpenReplyId] = React.useState<string | null>(null);
-  // comments page 5 at a time — "show more" reveals 5 older ones per click
-  const [visibleComments, setVisibleComments] = React.useState(5);
+  // comments open on the viewer's preferred first page (5 unless they chose
+  // otherwise); "show more" reveals 5 older ones per click
+  const initialVisibleComments = commentPreferences.initialCount;
+  const [visibleComments, setVisibleComments] = React.useState(initialVisibleComments);
   // Comment sort (round 2 S7) — local to the card, offered on subspace posts:
   // null is the server's default page (newest 20, oldest → newest, revealed
   // upwards FB-style); top / new / old paint the SAME order over the comments
@@ -1992,11 +2013,28 @@ function PostCardImpl(props: PostCardProps) {
     ? { ...post.pollVotes, canVote: !!user, onVote: handleVote }
     : undefined;
 
-  // Opening shows the first page of comments (5); "Show more" reveals 5 more
-  // per click. The revealed count is REMEMBERED across close/reopen (it's
-  // component state); closing exits any drilled-in thread so a reopen starts
-  // at the conversation root.
+  // The feed's `expand` ranking signal means "the viewer engaged with this
+  // conversation". Now that comments are usually open already, it fires on
+  // real intent — opening comments, focusing the comment box, revealing older
+  // comments — once per card, never for a panel that merely rendered open.
+  const signalConversationIntent = () => {
+    if (!expandSentRef.current) {
+      expandSentRef.current = true;
+      onEngagement?.({ thingId: post.id, signal: 'expand' });
+    }
+  };
+  // writing intent additionally resumes the viewer's synced comment draft
+  const beginCommenting = () => {
+    setCommentIntent(true);
+    signalConversationIntent();
+  };
+
+  // Opening shows the first page of comments (the viewer's preferred count);
+  // "Show more" reveals 5 more per click. The revealed count is REMEMBERED
+  // across close/reopen (it's component state); closing exits any drilled-in
+  // thread so a reopen starts at the conversation root.
   const toggleComments = () => {
+    const opening = !commentsOpen;
     setCommentsOpen((open) => {
       if (open) {
         setFocusStack([]);
@@ -2004,10 +2042,7 @@ function PostCardImpl(props: PostCardProps) {
       }
       return !open;
     });
-    if (!expandSentRef.current) {
-      expandSentRef.current = true;
-      onEngagement?.({ thingId: post.id, signal: 'expand' });
-    }
+    if (opening) beginCommenting();
   };
 
   // Top / New / Old: paint first (the client comparator mirrors the server's),
@@ -2024,7 +2059,7 @@ function PostCardImpl(props: PostCardProps) {
     if (!isCommentSort(next) || next === commentSort) return;
     const previous = commentSort;
     setCommentSort(next);
-    setVisibleComments(5);
+    setVisibleComments(initialVisibleComments);
     const seq = ++commentSortSeqRef.current;
     const startedAt = Date.now();
     try {
@@ -2833,7 +2868,10 @@ function PostCardImpl(props: PostCardProps) {
                 fontWeight={600}
                 color={MUTED}
                 _hover={{ color: INK }}
-                onClick={() => setVisibleComments((count) => count + 5)}
+                onClick={() => {
+                  signalConversationIntent();
+                  setVisibleComments((count) => count + 5);
+                }}
                 data-testid="comments-reveal"
               >
                 {commentSort ? 'Show more comments 💬' : 'Show previous comments 💬'}
@@ -2860,6 +2898,7 @@ function PostCardImpl(props: PostCardProps) {
                     focusBorderColor={MUTED}
                     placeholder="Write a comment… 💬"
                     value={commentText}
+                    onFocus={beginCommenting}
                     onChange={(event) => setCommentText(event.target.value)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' && !event.shiftKey) {
@@ -2875,7 +2914,10 @@ function PostCardImpl(props: PostCardProps) {
                       size="sm"
                       variant={richCommentOpen ? 'solid' : 'outline'}
                       borderRadius="999px"
-                      onClick={() => setRichCommentOpen((open) => !open)}
+                      onClick={() => {
+                        beginCommenting();
+                        setRichCommentOpen((open) => !open);
+                      }}
                     />
                   </Tooltip>
                   <IconButton

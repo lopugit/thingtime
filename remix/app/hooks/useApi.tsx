@@ -1,3 +1,4 @@
+import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { DEVICE_DIAGNOSTIC_REQUIREMENTS } from '~/devices/deviceDiagnostics';
 import { DeviceDebugScopeError } from '~/utils/deviceDebugScope';
 import { usesPdfBlocks, PDF_BUILDER_REQUIREMENTS } from '../components/Attachments/pdfControlContract';
@@ -33,6 +34,7 @@ import { parseTimelineBranchLookup, parseTimelineBranchLookupResult, type Timeli
 import type { TimelineNote, TimelineNoteCommand } from '../timeline/notes';
 import { parseTimelineVersionName, type TimelineVersionName, type TimelineVersionNameCommand } from '../timeline/versionNames';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
+import { BROWSER_RETURN_VERSION } from '~/connections/browserReturn';
 import { namedOperationMinimumVersion } from '~/connections/namedAccess';
 import { parseTimelineEntry, type TimelineEvent, type TimelineReceipt, type TimelineSnapshot } from '~/timeline/contract';
 import { retainActionOutcomeRecovery, type ActionOutcomeRecovery } from '~/timeline/actionRecovery';
@@ -1474,6 +1476,7 @@ export function useApi() {
             await requireThingtimeCapability('api.things', EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
             await requireThingtimeCapability('api.things-update', EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           }
+          if (hasPostMediaStyling(args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things-update', POST_MEDIA_STYLE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           let confirmStorageCloudWrite: (() => Promise<string | null | undefined>) | undefined;
           if (origin && typeof args?.id === 'string' && !character && !options?.characterId && storageOwner &&
             expectedDataPlane === 'home' && options?.storageMode !== 'cloud' &&
@@ -1629,6 +1632,7 @@ export function useApi() {
       reactionsRecent: useCallback(async () => getJson('/api/v1/things/reactions-recent'), []),
       create: useCallback(
         async (args, options?: ThingRequestOptions) => {
+          if (hasPostMediaStyling(args?.mediaLayout ?? args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things', POST_MEDIA_STYLE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
           if (usesExpandedAuthoredCollections(args?.thingtime,args?.crystal)) await requireAuthoredCollectionCapability(options?.expectedApiOrigin);
@@ -1710,6 +1714,7 @@ export function useApi() {
         // simple text comments send { id, text }; rich comments add
 				// type/images/listing/thing/mediaLayout/tags/attachments — comments share the post schema
         async (args) => {
+          if (hasPostMediaStyling(args?.mediaLayout)) await requireActiveThingtimeCapability('api.things-comment', POST_MEDIA_STYLE_REQUIREMENTS['api.things-comment']);
           await requireSharedContentCapability('api.things-comment');
 					const attachmentIds = args?.attachmentIds;
 					const ret = asyncFetcher.submit(
@@ -1785,17 +1790,25 @@ export function useApi() {
       // the browser there; the callback lands back on /connections
       oauthBegin: useCallback(
         async (args) => {
-          await requireThingtimeCapability('api.connections-oauth-begin', args?.named ? '2.2.0' : '2.0.0', args?.expectedApiOrigin);
-          if (args?.named) {
-            await requireThingtimeCapability('api.connections-oauth-callback', '2.2.0', args?.expectedApiOrigin);
-            await requireActiveThingtimeCapability('api.connections-oauth-begin', '2.2.0', args.expectedApiOrigin);
-            await requireActiveThingtimeCapability('api.connections-oauth-callback', '2.2.0', args.expectedApiOrigin);
+          const version = args?.browserReturn ? BROWSER_RETURN_VERSION : args?.named ? '2.2.0' : '2.0.0';
+          await requireThingtimeCapability('api.connections-oauth-begin', version, args?.expectedApiOrigin);
+          if (args?.named || args?.browserReturn) {
+            await requireThingtimeCapability('api.connections-oauth-callback', version, args?.expectedApiOrigin);
+            await requireActiveThingtimeCapability('api.connections-oauth-begin', version, args?.expectedApiOrigin);
+            await requireActiveThingtimeCapability('api.connections-oauth-callback', version, args?.expectedApiOrigin);
           }
-          return asyncFetcher.submit({ provider: args?.provider, expectedOwnerId: args?.expectedOwnerId, named: args?.named },
-            { action: '/api/v1/connections/oauth/begin', expectedApiOrigin: args?.expectedApiOrigin });
+          return asyncFetcher.submit({
+            provider: args?.provider, expectedOwnerId: args?.expectedOwnerId, named: args?.named, browserReturn: args?.browserReturn
+          }, { action: '/api/v1/connections/oauth/begin', expectedApiOrigin: args?.expectedApiOrigin,
+            expectedActor: args?.browserReturn ? args.expectedOwnerId : undefined,
+            expectedDataPlane: args?.expectedDataPlane, signal: args?.signal });
         },
         [asyncFetcher]
       ),
+      oauthCollect: useCallback((args) => asyncFetcher.submit({
+        returnId: args.returnId, expectedOwnerId: args.expectedOwnerId
+      }, { action: '/api/v1/connections/oauth/callback', expectedActor: args.expectedOwnerId,
+        expectedApiOrigin: args.expectedApiOrigin, expectedDataPlane: args.expectedDataPlane, signal: args.signal }), [asyncFetcher]),
       // the Thingtime-managed virtual YouTube subscription list
       youtubeSearch: useCallback(async (args) => getJson(`/api/v1/connections/youtube/search${toQuery({ q: args?.q })}`), []),
       youtubeChannels: useCallback(

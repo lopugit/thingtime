@@ -1,3 +1,4 @@
+import { attachmentFrame, attachmentPresentationProps } from '~/schemas/attachmentPresentation';
 import { PdfViewer } from './PdfDocument';
 import { isPdfAttachment } from './pdfPresentation';
 import { ProgressiveImage } from './ProgressiveImage';
@@ -348,7 +349,7 @@ const PostAttachmentsGallery = ({
 	const storedBytes = stored.reduce((sum, attachment) => sum + (Number.isFinite(attachment.size) ? attachment.size : 0), 0);
 	const downloadAll = postId && stored.length > 1 && onDownloadAll ? () => onDownloadAll(archiveNoun) : undefined;
 
-	const layout: PostMediaLayout = mediaLayout && visualMedia.length > 1 ? mediaLayout : { mode: 'masonry' };
+	const layout: PostMediaLayout = mediaLayout && visualMedia.length > 1 ? mediaLayout : { ...mediaLayout, mode: 'masonry' };
 
 	// Still-shielded media is withheld from the lightbox too. The modal renders
 	// media unblurred and steps through them with arrow keys, so leaving them in
@@ -356,7 +357,12 @@ const PostAttachmentsGallery = ({
 	// order is otherwise untouched; revealing restores its original position.
 	const lightboxMedia = visualMedia.filter(({ attachment, motion }) => !([attachment, motion].some((item) => item?.nsfw === true && !revealedIds.has(item.id))));
 
-	const tile = ({ attachment, motion }: PresentedMedia, index: number, tileSx: Record<string, unknown>, fill: boolean) => {
+	const tile = ({ attachment, motion }: PresentedMedia, index: number, tileSx: Record<string, unknown>, layoutRatio?: string) => {
+		const override = layout.mediaStyles?.[attachment.id];
+		const style = layout.mediaDefaults || override ? { ...layout.mediaDefaults, ...override } : undefined;
+		const ratio = attachmentFrame(style, layoutRatio);
+		const fill = !!ratio;
+		const styled = style ? attachmentPresentationProps(style, fill) : {};
 		// Server-tagged NSFW media stays shielded until this render's consent
 		// click. A shielded tile is deliberately inert rather than a zoom button:
 		// the lightbox renders the image unblurred, so it must not be reachable
@@ -366,7 +372,7 @@ const PostAttachmentsGallery = ({
 			<VideoPreview src={mediaUrl(attachmentMediaSrc(attachment))} label={attachment.title || attachmentDisplayName(attachment)}
 				width="100%" display="block" objectFit="cover" pointerEvents="none"
 				{...(fill ? { height: '100%', position: 'absolute' as const, inset: 0 } : { aspectRatio: '4 / 3', maxHeight: compact ? '360px' : '640px' })}
-				background="var(--tt-ink, #16161a)" />
+				background="var(--tt-ink, #16161a)" {...(style && !fill ? { aspectRatio: 'auto', maxHeight: 'none' } : {})} {...styled} />
 		) : (
 			<ProgressiveImage
 				src={mediaUrl(attachmentMediaSrc(attachment))}
@@ -380,7 +386,8 @@ const PostAttachmentsGallery = ({
 				objectFit="cover"
 				background="var(--tt-surface-alt, #f5f5f7)"
 				transition="transform 120ms ease"
-				_hover={{ transform: 'scale(1.015)' }}
+				{...(!style ? { _hover: { transform: 'scale(1.015)' } } : !fill ? { maxHeight: 'none' } : {})}
+				{...styled}
 			/>
 		);
 		const interactiveProps = shielded || motion
@@ -401,6 +408,8 @@ const PostAttachmentsGallery = ({
 				borderRadius="var(--tt-radius-md, 12px)"
 				overflow="hidden"
 				cursor={shielded ? 'default' : 'zoom-in'}
+				aspectRatio={ratio}
+				alignSelf="start"
 				sx={tileSx}
 			>
 				{shielded ? (
@@ -414,7 +423,7 @@ const PostAttachmentsGallery = ({
 					</NsfwShield>
 				) : motion ? (
 					<LivePhoto stillSrc={mediaUrl(attachmentMediaSrc(attachment))} motionSrc={mediaUrl(attachmentMediaSrc(motion))}
-						label={attachment.title || attachmentDisplayName(attachment)} compact={compact} fill={fill}
+						label={attachment.title || attachmentDisplayName(attachment)} compact={compact} fill={fill} presentation={style}
 						onOpen={() => setLightbox({ open: true, index: Math.max(0, lightboxMedia.findIndex((item) => item.attachment.id === attachment.id)) })} />
 				) : (
 					image
@@ -475,7 +484,7 @@ const PostAttachmentsGallery = ({
 						alignItems: 'start'
 					}}
 				>
-					{visualMedia.map((entry, index) => tile(entry, index, {}, false))}
+					{visualMedia.map((entry, index) => tile(entry, index, {}))}
 				</Box>
 			)}
 
@@ -484,7 +493,7 @@ const PostAttachmentsGallery = ({
 					{rowChunks.map((row, rowIndex) => (
 						<Flex key={rowIndex} columnGap="6px">
 							{row.map(({ entry, index }) =>
-								tile(entry, index, { flex: '1 1 0', minWidth: 0, aspectRatio: rowAspectRatio(row.length) }, true)
+								tile(entry, index, { flex: '1 1 0', minWidth: 0 }, rowAspectRatio(row.length))
 							)}
 						</Flex>
 					))}
@@ -501,10 +510,9 @@ const PostAttachmentsGallery = ({
 							{
 								gridColumn: `span ${spanColumns(span, gridColumns)}`,
 								gridRow: `span ${spanRows(span)}`,
-								aspectRatio: spanAspect(span, gridColumns),
 								minWidth: 0
 							},
-							true
+							spanAspect(span, gridColumns)
 						);
 					})}
 				</Box>

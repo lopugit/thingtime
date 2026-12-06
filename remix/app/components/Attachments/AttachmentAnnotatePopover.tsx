@@ -1,3 +1,5 @@
+import { AttachmentPresentationContext, AttachmentPresentationControls } from './AttachmentPresentationControls';
+import type { AttachmentPresentation } from '~/schemas/attachmentPresentation';
 import React from 'react';
 import {
 	Button,
@@ -39,6 +41,9 @@ export type AttachmentAnnotatePopoverProps = {
 export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps) => {
 	const { attachment, onApply, disabled, triggerProps } = props;
 	const api = useApi();
+	const { mediaStyles, onStyle } = React.useContext(AttachmentPresentationContext);
+	const canStyle = !!onStyle && (attachment.mediaKind === 'image' || attachment.mediaKind === 'video');
+	const [styleDraft, setStyleDraft] = React.useState<AttachmentPresentation>({});
 	const lopu = useLopu();
 	const [isOpen, setIsOpen] = React.useState(false);
 	const [titleDraft, setTitleDraft] = React.useState('');
@@ -51,6 +56,12 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 		const title = titleDraft.trim();
 		const description = descriptionDraft.trim();
 		const filenamePreview = filenamePreviewDraft.trim();
+		if (canStyle) onStyle?.(attachment.id, Object.keys(styleDraft).length ? styleDraft : undefined);
+		if (title === (attachment.title || '') && description === (attachment.description || '') &&
+			filenamePreview === (attachment.filenamePreview || '')) {
+			close();
+			return;
+		}
 		const previous = attachment;
 		const optimistic: PublicAttachment = { ...attachment };
 		if (filenamePreview) optimistic.filenamePreview = filenamePreview;
@@ -74,11 +85,18 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 	};
 
 	return (
-		<Popover isOpen={isOpen} onClose={close} placement="bottom-end" isLazy>
+		<Popover
+			isOpen={isOpen}
+			onClose={close}
+			placement="bottom-end"
+			strategy="fixed"
+			modifiers={[{ name: 'preventOverflow', options: { padding: 12, altAxis: true, tether: false } }, { name: 'flip', options: { padding: 12 } }]}
+			isLazy
+		>
 			<PopoverTrigger>
 				<IconButton
-					aria-label={`Edit display filename, title and description for ${attachmentDisplayName(attachment)}`}
-					title="Edit filename preview, title & description"
+					aria-label={`Edit ${attachmentDisplayName(attachment)}`}
+					title={canStyle ? 'Edit details and styling' : 'Edit filename preview, title & description'}
 					icon={<Pencil size={14} />}
 					size="sm"
 					variant="ghost"
@@ -98,6 +116,7 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 						setTitleDraft(attachment.title || '');
 						setDescriptionDraft(attachment.description || '');
 						setFilenamePreviewDraft(attachment.filenamePreview || '');
+						setStyleDraft(mediaStyles?.[attachment.id] ?? {});
 						setIsOpen(true);
 					}}
 					{...triggerProps}
@@ -113,7 +132,7 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 					zIndex={10220}
 					onClick={(event) => event.stopPropagation()}
 				>
-					<PopoverBody padding={3}>
+					<PopoverBody padding={3} maxHeight="min(75dvh, 600px)" overflowY="auto">
 						<Flex flexDirection="column" rowGap={2}>
 							<FormControl>
 								<FormLabel fontSize="11px" fontWeight={600} color={MUTED} marginBottom={1}>
@@ -153,6 +172,9 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 									onChange={(event) => setDescriptionDraft(event.target.value)}
 								/>
 							</FormControl>
+							{
+								canStyle && <AttachmentPresentationControls value={styleDraft} onChange={setStyleDraft} inherited />
+							}
 							<Flex columnGap={2}>
 								<Button type="button" size="xs" leftIcon={<Check size={13} />} borderRadius={RADIUS_SM} onClick={save}>
 									Save details ✨
