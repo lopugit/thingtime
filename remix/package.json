@@ -135,7 +135,7 @@
     "test:lopu-chat-streaming": "node --experimental-test-module-mocks --import tsx --test app/api/utils/lopu/chat.streaming.test.mts app/api/utils/lopu/chat.oauthStreaming.test.mts",
     "test:lopu-ui": "node --import tsx --test app/components/Lopu/*.test.ts",
     "test:partial-json": "node --import tsx --test app/utils/partialJson.test.ts",
-    "test:migrations": "node --import tsx --test app/api/utils/migrations/*.test.ts app/components/Schemas/migrationUiCore.test.ts",
+    "test:migrations": "node --import tsx --test app/api/utils/migrations/*.test.ts app/routes/api/v1/admin/migrations/remediate/*.test.ts app/components/Schemas/migrationUiCore.test.ts",
     "test:messenger": "node --import tsx --test app/api/utils/messenger/*.test.ts app/components/Messenger/*.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/messenger/messageNotifications.test.mts",
     "test:inline-tokens": "node --import tsx --test app/components/Feed/hashtags.test.ts app/utils/mentions.test.ts app/utils/mentionInput.test.ts",
     "test:mcp-demo": "node --import tsx --test app/routes/docs/mcpDemoCore.test.ts",
