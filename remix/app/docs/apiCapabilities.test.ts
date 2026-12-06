@@ -1167,8 +1167,8 @@ test('owner-private connections publish their breaking vault contract on both ma
   const legacy = createApiCapabilitiesManifest(Object.keys(routeModules));
   const manifest = thingtimeCapabilityManifest('https://connections.example');
   const versions = { connections: '2.3.0', 'connections-providers': '2.0.0', 'connections-unlink': '2.1.0',
-    'connections-feed': '2.0.2', 'connections-filters': '2.0.0', 'connections-oauth-begin': '2.2.0',
-    'connections-oauth-callback': '2.2.0', 'connections-named': '1.3.0', 'connections-diagnostics': '1.0.1' };
+    'connections-feed': '2.0.2', 'connections-filters': '2.0.0', 'connections-oauth-begin': '2.3.0',
+    'connections-oauth-callback': '2.3.0', 'connections-named': '1.3.0', 'connections-diagnostics': '1.0.1' };
   for (const [id, version] of Object.entries(versions)) {
     const doc = apiEndpointDocs.find(doc => doc.id === id)!;
     assert.equal(legacy.features[`api.${id}`], version);
@@ -1177,6 +1177,11 @@ test('owner-private connections publish their breaking vault contract on both ma
     assert.equal(typeof routeModules[doc.endpoint.replace('/api/', '')], 'function');
     assert.ok(manifest.operations.some(op => op.feature === `api.${id}` && op.path === doc.endpoint));
   }
+  for (const feature of ['api.connections-oauth-begin', 'api.connections-oauth-callback']) {
+    assert.equal(capabilitySatisfies(manifest.features[feature].version, '2.3.0'), true);
+    assert.equal(capabilitySatisfies('2.2.0', '2.3.0'), false);
+  }
+  assert.ok(manifest.operations.some(op => op.feature === 'api.connections-oauth-callback' && op.methods.includes('POST')));
   for (const version of ['2.0.0', '2.0.1', '2.1.0']) assert.equal(capabilitySatisfies(version, '2.0.0'), true);
   for (const version of [undefined, '1.0.0', '3.0.0']) assert.equal(capabilitySatisfies(version, '2.0.0'), false);
 });

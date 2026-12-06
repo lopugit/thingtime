@@ -15238,7 +15238,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Allowlisted operation result.', body: { ok: true, result: { provider: 'google', accountId: 'ext-account-…' } } }]
   }),
   endpoint({
-    id: 'connections-oauth-begin', contractVersion: '2.2.0', featureVersion: '2.2.0',
+    id: 'connections-oauth-begin', contractVersion: '2.3.0', featureVersion: '2.3.0',
     group: 'connections',
     title: 'Begin SSO connect',
     endpoint: '/api/v1/connections/oauth/begin',
@@ -15248,7 +15248,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'own sign-in page collects credentials (Thingtime never sees a third-party password) and returns to the ' +
       'callback endpoint, which saves the token response into the linked external account’s sealed secure storage. ' +
       'The state parameter is a short-lived signed JWT bound to the beginning session. Providers report ' +
-      'configured:false until their encrypted platform-vault app bundle matches the selected origin and environment. State is single-use and bound to the live session, client, callback and environment.',
+      'configured:false until their encrypted platform-vault app bundle matches the selected origin and environment. State is single-use and bound to the live session, client, callback and environment. ' +
+      'Since 2.3.0 the optional browserReturn destination (desktop, ios or android) also returns a private returnId for the initiating client. Keep it in memory and use it only in the callback POST.',
     auth: {
       mode: 'session-or-bearer',
       description: 'Requires an auth cookie or Authorization: Bearer token.'
@@ -15282,7 +15283,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'connections-oauth-callback', contractVersion: '2.2.0', featureVersion: '2.2.0',
+    id: 'connections-oauth-callback', contractVersion: '2.3.0', featureVersion: '2.3.0',
     group: 'connections',
     title: 'SSO connect callback',
     endpoint: '/api/v1/connections/oauth/callback',
@@ -15294,12 +15295,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'success, oauthError=<code> on failure — one of declined, state, session, provider, exchange, rateLimited ' +
       'or failed). The failure reason is a code and never prose: this is a GET landing, so anything it carried ' +
       'would be text a stranger could choose and /connections renders in a Lopu toast. No token material ever ' +
-      'reaches the client.',
+      'reaches the client. For the opt-in 2.3.0 native return, GET can receive signed provider responses without a browser session. ' +
+      'It seals the response temporarily and sends an app activation link. POST with returnId and expectedOwnerId collects the outcome in the exact session and origin that began the request. ' +
+      'POST returns status pending, linked (with provider), or failed (with a fixed code). A repeated POST returns the saved outcome without repeating the exchange.',
     auth: {
       mode: 'session',
-      description: 'The browser session that began the link (redirects to /login when signed out).'
+      description: 'The initiating session for legacy GET and native POST. A valid signed native state can be delivered by GET without browser sign-in.'
     },
-    methods: ['GET'],
+    methods: ['GET', 'POST'],
     steps: [
       'Register this exact URL as the OAuth redirect URI in the provider’s app settings.',
       'The provider calls it with code and state after sign-in.',
