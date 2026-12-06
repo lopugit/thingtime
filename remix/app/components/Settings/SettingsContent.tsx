@@ -8,6 +8,7 @@ import { SavedAiWaterfallsSettings } from './SavedAiWaterfallsSettings';
 import { MediaCacheSettings } from './MediaCacheSettings';
 import { FilePreviewSettings } from './FilePreviewSettings';
 import { MentionSettings } from './MentionSettings';
+import { CommentSettings } from './CommentSettings';
 import { LinkPreviewSettings } from './LinkPreviewSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
@@ -728,6 +729,8 @@ export const SettingsContent = ({
 						<ThingsSettings />
 						{/* @mention suggestions in every text field (per-browser preferences) */}
 						{user && <MentionSettings />}
+						{/* post conversations open by default + first page size (per-browser) */}
+						<CommentSettings />
 						{/* subspaces — vote pills + default sort (per-browser preferences) */}
 						<SubspacePreferencesSection />
 						{/* 3 · feed algorithms (auth only) */}
