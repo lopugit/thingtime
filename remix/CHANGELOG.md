@@ -186,6 +186,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   original session and refreshes Connections. The shared callback remains
   registered at the same provider URL.
 
+- 2026-12-06: **Post comments are open by default.** Every post in the feed,
+  profiles, subspaces, search, Explore and Connections shows its latest
+  comments and the comment box without tapping 💬 (which still hides and
+  reopens one post). Settings → Things → Comments adds "Open comments by
+  default" (on) and "Comments shown at first" (1/2/3/5/10, default 5), stored
+  per browser in `Feed/commentPreferences.ts` so the first paint is final. An
+  open box resumes synced drafts and sends the feed `expand` signal only on
+  intent (💬, focus, full composer, reveal), so a feed of open cards makes no
+  per-post `/api/v1/drafts` lookups. **Claude (AI)**
+
 - 2026-12-06: **Grok and Gemini join the Connections library.** The AI accounts
   section now saves any number of Grok (xAI API key) and Gemini (AI Studio key)
   accounts beside Claude, through one provider-configurable Secure Vault
