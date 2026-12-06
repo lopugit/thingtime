@@ -1,5 +1,6 @@
 import { fetchProtectedDeployment } from './protected-deployment-fetch.mjs';
 import { execFile } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { promisify } from 'node:util';
 import { appendFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -131,6 +132,56 @@ export async function readinessWithOneRetry(check, { wait = (ms) => new Promise(
   }
 }
 
+// A required storage migration fails every write and every release gate, so
+// the monitor clears it instead of only reporting it. Production runs whichever
+// registered, non-destructive, opted-in migration its own readiness check names
+// (api.admin-migrations-remediate); the monitor never chooses a migration. The
+// call is signed with the scheduled-job HMAC and is not day-claimed. Only the
+// closed outcome names are echoed, never response text.
+export const remediationFeature = 'api.admin-migrations-remediate';
+export const remediationPath = '/api/v1/admin/migrations/remediate';
+// Other production instances may keep serving a cached not-ready answer for 30 s.
+export const REMEDIATION_SETTLE_MS = 35_000;
+const remediationOutcomes = new Set(['not-required', 'remediated', 'still-required', 'not-automatic', 'busy', 'failed', 'unavailable']);
+
+export function requireRemediationCapability(manifest, origin) {
+  const version = manifest?.features?.[remediationFeature]?.version;
+  if (manifest?.origin !== origin || !/^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version || '') || !Array.isArray(manifest?.operations) ||
+    !manifest.operations.some((operation) => operation?.feature === remediationFeature && operation.path === remediationPath && Array.isArray(operation.methods) && operation.methods.includes('GET'))) throw failure('remediation-capability-unavailable');
+}
+
+export const remediationSignature = (secret, origin, timestamp) =>
+  'sha256=' + createHmac('sha256', secret).update(['thingtime-scheduled-job-v1', 'GET', origin, remediationPath, timestamp].join('\n')).digest('hex');
+
+export function remediationCode(body) {
+  if (!body || typeof body !== 'object' || typeof body.ok !== 'boolean' || !Array.isArray(body.results) || !body.results.length ||
+    body.results.some((result) => !remediationOutcomes.has(result?.outcome))) throw failure('remediation-response-invalid');
+  const blocking = body.results.find((result) => result.outcome !== 'not-required' && result.outcome !== 'remediated');
+  if (body.ok !== !blocking) throw failure('remediation-response-invalid');
+  if (blocking) throw failure(`storage-remediation-${blocking.outcome}`);
+  return body.results.some((result) => result.outcome === 'remediated') ? 'storage-remediated' : 'storage-remediation-not-required';
+}
+
+export async function remediateStorage(origin, { fetcher = fetchProtectedDeployment, secret, now = Date.now } = {}) {
+  if (!secret) throw failure('missing-THINGTIME_CI_ROUTER_SECRET');
+  requireRemediationCapability(await readStorageJson(origin, '/.well-known/thingtime-capabilities.json', { fetcher }), origin);
+  const timestamp = new Date(now()).toISOString();
+  let response;
+  try {
+    response = await fetcher(origin + remediationPath, {
+      redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(300_000),
+      headers: { Accept: 'application/json', 'X-Thingtime-Schedule-Time': timestamp, 'X-Thingtime-CI-Signature': remediationSignature(secret, origin, timestamp) }
+    });
+  } catch { throw failure('remediation-request-unavailable'); }
+  if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) {
+    await response.body?.cancel();
+    throw failure(`remediation-http-${response.status}`);
+  }
+  let body;
+  try { body = await response.json(); } catch { throw failure('remediation-response-invalid'); }
+  return remediationCode(body);
+}
+
 export const shouldPublishStatus = (latest, next) => !latest || latest.state !== next.state || latest.description !== next.description || latest.target_url !== next.target_url;
 
 export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = checkRuntimeLogs, wait } = {}) {
@@ -150,14 +201,25 @@ export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = c
   const deployment = await vercel(`/v13/deployments/${encodeURIComponent(alias.deploymentId || '')}`);
   if (deployment.projectId !== project || deployment.target !== 'production' || deployment.meta?.githubCommitRef !== 'main' || !/^[a-f0-9]{40}$/.test(deployment.meta?.githubCommitSha || '')) throw failure('production-deployment-identity-mismatch');
   const sha = deployment.meta.githubCommitSha;
-  let code = 'ready', state = 'success';
+  let code = 'ready', state = 'success', remediation = null;
+  const gateCode = (error) => String(error?.message).startsWith('Storage release gate: ') ? error.message.slice(22) : 'monitor-unavailable';
+  const check = () => readinessWithOneRetry(() => checkStorageReadiness(productionOrigin, { fetcher }), { wait });
   try {
-    await readinessWithOneRetry(() => checkStorageReadiness(productionOrigin, { fetcher }), { wait });
+    try { await check(); }
+    catch (error) {
+      if (error?.message !== 'Storage release gate: storage-not-ready-migration-required') throw error;
+      // Keep the observed state first; a refused remediation explains why it persists.
+      try { remediation = await remediateStorage(productionOrigin, { fetcher, secret: process.env.THINGTIME_CI_ROUTER_SECRET?.trim(), now }); }
+      catch (remediationError) { throw failure(`storage-not-ready-migration-required; ${gateCode(remediationError)}`); }
+      await (wait || ((ms) => new Promise((done) => setTimeout(done, ms))))(REMEDIATION_SETTLE_MS);
+      await check();
+    }
     const end = now();
     await runtimeLogs({ cli: required('VERCEL_CLI_PATH'), projectId: project, deploymentId: deployment.id, scope: required('VERCEL_TEAM_SLUG'), since: new Date(end - 30 * 60_000).toISOString(), until: new Date(end).toISOString() });
+    if (remediation) code = remediation;
   } catch (error) {
     state = 'failure';
-    code = error.message.startsWith('Storage release gate: ') ? error.message.slice(22) : 'monitor-unavailable';
+    code = `${remediation ? `${remediation}; ` : ''}${gateCode(error)}`;
   }
   // An alias change makes this observation stale. A later run owns the new deployment.
   if ((await vercel('/v4/aliases/thingtime.com')).deploymentId !== deployment.id) throw failure('production-advanced');
@@ -169,8 +231,8 @@ export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = c
   const statuses = await github(`/commits/${sha}/status`);
   // Stable target URL permits repeated unchanged observations to deduplicate.
   if (shouldPublishStatus(statuses.statuses?.find((row) => row.context === context), next)) await github(`/statuses/${sha}`, { method: 'POST', body: JSON.stringify(next) });
-  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `Storage runtime monitor: ${state} (${code}). Checks stop on failure; a success requires both readiness and a complete 30-minute runtime-log query.\n`);
-  console.log(JSON.stringify({ event: 'production-storage-monitor', state, code }));
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `Storage runtime monitor: ${state} (${code}). Checks stop on failure; a success requires both readiness and a complete 30-minute runtime-log query. A migration-required observation first asks production to run its opted-in required migration, then re-reads readiness.\n`);
+  console.log(JSON.stringify({ event: 'production-storage-monitor', state, code, remediation }));
   if (state !== 'success') throw failure(code);
 }
 
