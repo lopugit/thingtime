@@ -186,6 +186,8 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(capabilitySatisfies('1.4.0', '1.3.0'), true);
   assert.equal(capabilitySatisfies('2.0.0', '1.3.0'), false);
   assert.equal(manifest.features['api.admin-migrations-run']?.version, '1.7.0');
+  assert.equal(manifest.features['api.admin-migrations-remediate']?.version, '1.0.0');
+  assert.equal(manifest.operations.some((operation) => operation.feature === 'api.admin-migrations-remediate' && operation.path === '/api/v1/admin/migrations/remediate' && operation.methods.includes('GET') && operation.methods.includes('POST')), true);
   assert.equal(manifest.features['api.admin-subscriptions']?.version, '1.2.0');
 	assert.equal(manifest.features['api.admin-ci-dispatch']?.version, '2.2.0');
   assert.equal(manifest.features['api.admin-ci-control']?.version, '1.0.2');
