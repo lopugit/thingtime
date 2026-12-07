@@ -13,7 +13,8 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 	Portal,
-	Textarea
+	Textarea,
+	useOutsideClick
 } from '@chakra-ui/react';
 import { Check, Pencil, X } from 'lucide-react';
 
@@ -50,7 +51,20 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 	const [descriptionDraft, setDescriptionDraft] = React.useState('');
 	const [filenamePreviewDraft, setFilenamePreviewDraft] = React.useState('');
 
-	const close = () => setIsOpen(false);
+	const close = React.useCallback(() => setIsOpen(false), []);
+	const triggerRef = React.useRef<HTMLButtonElement>(null);
+	const contentRef = React.useRef<HTMLDivElement>(null);
+
+	// Native select pickers can blur the control without a DOM focus target.
+	// Dismiss on an outside tap or click, so picker focus loss keeps the draft open.
+	useOutsideClick({
+		ref: contentRef,
+		enabled: isOpen,
+		handler(event) {
+			const target = event.composedPath()[0] ?? event.target;
+			if (target instanceof Node && !triggerRef.current?.contains(target)) close();
+		}
+	});
 
 	const save = () => {
 		const title = titleDraft.trim();
@@ -88,6 +102,7 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 		<Popover
 			isOpen={isOpen}
 			onClose={close}
+			closeOnBlur={false}
 			placement="bottom-end"
 			strategy="fixed"
 			modifiers={[{ name: 'preventOverflow', options: { padding: 12, altAxis: true, tether: false } }, { name: 'flip', options: { padding: 12 } }]}
@@ -95,6 +110,7 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 		>
 			<PopoverTrigger>
 				<IconButton
+					ref={triggerRef}
 					aria-label={`Edit ${attachmentDisplayName(attachment)}`}
 					title={canStyle ? 'Edit details and styling' : 'Edit filename preview, title & description'}
 					icon={<Pencil size={14} />}
@@ -124,6 +140,7 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 			</PopoverTrigger>
 			<Portal>
 				<PopoverContent
+					ref={contentRef}
 					width="min(320px, calc(100vw - 24px))"
 					maxWidth="calc(100vw - 24px)"
 					border="1px solid var(--tt-border, #ececef)"
