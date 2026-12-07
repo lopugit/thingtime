@@ -3591,6 +3591,11 @@ email whose link points at the attacker.
 
 ## Post and comment attachments (`remix/app/components/Attachments/`)
 
+- [ ] On iPhone, open the attachment pencil, choose **Contain** from Fit,
+      pause after the native picker closes, then change a second setting and
+      press **Save details**. Verify both changes survive post save and reload.
+      Check that Cancel, Escape on a keyboard, and tapping outside still dismiss.
+
 - [ ] Remove a second browser session for the same disposable owner while
       a paired Photos original has an unbound reservation. Verify the still-live
       admission signs and publishes the exact original. Revoking the issuing
