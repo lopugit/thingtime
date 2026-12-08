@@ -4,7 +4,7 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { parsePartialJson } from '~/utils/partialJson';
 import { WebpageBlocksRenderer, type ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
-import { defaultsFromArgs, resolveTemplate, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
+import { defaultsFromArgs, resolvePreview, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
 import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
 import { HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
 import { isPageBlockLike } from './lopuBuildBridge';
@@ -78,7 +78,7 @@ const ComponentPreview = ({ crystal }: { crystal: Record<string, unknown> }) => 
 	const resolved = React.useMemo(() => {
 		if (render === undefined || render === null || typeof render === 'string') return null;
 		try {
-			return resolveTemplate(render, componentScope(crystal));
+			return resolvePreview(render, componentScope(crystal));
 		} catch {
 			return null;
 		}

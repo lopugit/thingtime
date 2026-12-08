@@ -555,7 +555,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 			'Native block — native: a key naming an app screen; the hosting site page supplies renderNative, builders show a locked placeholder, /p/ pages render nothing.',
 			'Missing-component placeholder — a ref that resolves to null (deleted, or not visible to this viewer) degrades to a quiet dashed chip naming the ref.',
 			'Builder chrome (optional) — hover/selected boundary frames with a drag-handle label chip, "+ add block" insert zones between every sibling pair, and drag/drop moves; native blocks render locked.',
-			'Caps — 120 blocks, depth 8, 48KB serialised per page (server gate in sanitizeWebpageCrystal, mirrored client-side for optimistic edits).'
+			'Size — no block, depth, byte, list or element limit. Each is a subscription-tier setting and every tier is unlimited (docs/tier-feature-limits.md).'
 		],
 		stories: builderBlocksStories,
 		propTables: [
@@ -581,7 +581,6 @@ export const designSystemEntries: DesignSystemEntry[] = [
 					{ name: 'direction / gap / columns / children', type: "'column' | 'row' | 'grid' / number / number / WebpageBlock[]", description: 'Container blocks: layout direction, Chakra gap, grid column count (grid only), nested blocks.' },
 					{ name: 'text / style', type: "string / 'body' | 'heading' | 'eyebrow'", description: 'Text blocks: the string and its typographic role.' },
 					{ name: 'native', type: 'string', description: 'Native blocks: the app-screen key the hosting page interprets.' },
-					{ name: 'MAX_BLOCKS / MAX_BLOCK_DEPTH', type: '120 / 8', description: 'Client mirrors of the server caps (plus 48KB serialised) enforced by sanitizeWebpageCrystal.' },
 					{ name: 'insertBlock / removeBlock / updateBlock / moveBlock', type: 'pure tree ops', description: 'Immutable tree operations for optimistic editing; moveBlock refuses moves into a block’s own subtree and targets container blocks only.' },
 					{ name: 'WebpageCrystal', type: '{ name, pageKey?, siteRoute?, version?, forkOf?, blocks }', description: 'The stored page document: the block tree plus routing identity and fork lineage (forkOf points at the doc a personalised copy came from).' }
 				]
@@ -593,9 +592,8 @@ export const designSystemEntries: DesignSystemEntry[] = [
 			dos: [
 				'Keep every page a typed tree: text for words, containers for layout, component refs for anything richer.',
 				'Resolve refs through /api/v1/webpages/resolve and buildComponentsByRef() — visibility is decided server-side per viewer, and null refs must reach the renderer so the placeholder can show.',
-				'Rely on the per-block budget: many small component blocks scale where one mega-component would truncate (each block gets its own renderer instance and 600-node budget).',
+				'Keep a long list in one component: rows draw as they come near the screen and nothing is cut. Splitting a list across blocks only adds requests.',
 				'Pass renderNative only where the surface really hosts app screens (site pages); builders show the locked placeholder, /p/ pages omit it.',
-				'Respect the caps in tooling (120 blocks / depth 8 / 48KB) — the server gate will reject what the client lets through.',
 				'Fork-and-edit for personalisation: a viewer’s forked webpage doc for a site route outranks the system doc at resolve time, so customising a page never mutates the shared original.'
 			],
 			donts: [
@@ -603,7 +601,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 				'Don’t render component crystals with anything but the allowlist renderers (ChakraThingRenderer/HtmlThingRenderer) — there is no trusted-HTML path, not even for system pages.',
 				'Don’t wire builder interactions outside /builder — this catalog renders chrome-less on purpose; frames, insert zones, and drag belong to the builder surface.',
 				'Don’t set interactive on surfaces viewed by anyone but the page owner — ttAction clicks run as the viewer, and the PreviewModal trust rule exists so pages can’t phish clicks.',
-				'Don’t bypass the pure tree ops for edits — hand-spliced trees break the id-uniqueness and depth invariants the caps assume.'
+				'Don’t bypass the pure tree ops for edits — hand-spliced trees break the id-uniqueness invariant.'
 			]
 		},
 		accessibility: [
@@ -632,7 +630,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 		],
 		adoption: [
 			'Done — /builder edits, site pages host, and /p/ pages publish through the ONE WebpageBlocksRenderer; chrome presence is the only difference.',
-			'Done — component blocks resolve through /api/v1/webpages/resolve with per-viewer visibility, and the server write gate (sanitizeWebpageCrystal) enforces the 120/8/48KB caps.',
+			'Done — component blocks resolve through /api/v1/webpages/resolve with per-viewer visibility, and the server write gate (sanitizeWebpageCrystal) checks their shape.',
 			'Done — site personalisation: viewer forks (forkOf lineage) outrank the system doc for a route at resolve time.',
 			'Next — the native-block screen vocabulary grows as more app surfaces become embeddable; each new key ships with its site-page renderNative wiring.'
 		]

@@ -1,3 +1,4 @@
+import { featureLimitsFromWire, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { isCivilTime } from '~/schemas/civilDates';
 import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { requiresCollectionPagingContract } from './savedCollectionContract';
@@ -42,6 +43,7 @@ export type ResolvedWebpage = {
 	source: 'user' | 'system' | null;
 	componentsByRef: ComponentsByRef;
 	activationSchedule?: { cutoffTime: string; revision: string };
+	featureLimits?: FeatureLimits;
 };
 
 const targetQuery = (target: WebpageTarget): string => {
@@ -82,7 +84,8 @@ export const loadWebpageClient = async (target: WebpageTarget, signal?: AbortSig
 				source: data.source || null,
 				componentsByRef: buildComponentsByRef(data),
 				...(isCivilTime(data.activationSchedule?.cutoffTime) && typeof data.activationSchedule?.revision === 'string'
-					? { activationSchedule: data.activationSchedule } : {})
+					? { activationSchedule: data.activationSchedule } : {}),
+				...(data.featureLimits === undefined ? {} : { featureLimits: featureLimitsFromWire(data.featureLimits) })
 			}
 		};
 	} catch {

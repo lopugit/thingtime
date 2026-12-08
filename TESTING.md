@@ -1,3 +1,45 @@
+## Tier feature limits, large pages and live filters (2026-12-08)
+
+Run `npm --prefix remix run test:subscriptions`, `test:components`,
+`test:webpages`, `test:editorjs`, `test:things`, `test:drafts`,
+`test:timeline`, `test:schemas`, `test:backups`, `test:api-capabilities` and
+`test:large-pages:browser`. See
+[tier feature limits](docs/tier-feature-limits.md).
+
+- [ ] Open a page whose list has 50+ cards with a nested photo list at 360px.
+      Scroll to the end and back: every card appears, nothing is cut inside a
+      card (its last link is there), the page never jumps or scrolls sideways,
+      and typing, open details and playing media survive scrolling away.
+- [ ] On that page, before scrolling, use the browser's find-in-page for text
+      that only the last card has: it is found and scrolled to. Print preview
+      shows every card. Typing stays smooth while the rows are still mounting.
+- [ ] Export more than 1,000 Things with more than 2,000 files (over 512 MB in
+      all) and import the archive into another account: every Thing and file
+      arrives. Set Things per export or import to 10 on a test tier: the export and
+      the import are refused with that number, and nothing is written.
+- [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
+      long name, reload and reopen it: nothing is missing. A draft over 16 MB
+      says MongoDB's per-document size and keeps the local edits.
+- [ ] Save a page that uses more than 2,048 components (and more than 128
+      changed since its last version): its version history lists every one and
+      restores it. With Components kept with each page version set to 4 on a test tier,
+      the version keeps the first four and still saves.
+- [ ] A component key, argument name, block id, schema field and route longer
+      than 128 characters save and render; one over the 13 KB URL bound is
+      refused with a message naming the URL size.
+- [ ] Change a `scope: "page"` select, checkbox and search field in one
+      component: a list in another component updates at once, with no request,
+      and the search field keeps focus. A page with an Apply button still works.
+- [ ] In a `tt-carousel`, Next, Previous, swipe, arrow keys and thumbnails move
+      the photo. The network panel shows the neighbours loading, not the rest.
+- [ ] Signed out, open a shared page with more than 1,600 template nodes: its
+      last uploaded photo loads.
+- [ ] Admin → Tiers → new version → Feature limits (collapsed groups): set Items
+      per list to 3, publish, move a test account to it and reload its page:
+      three items. Set Unlimited again: all of them. Repeat on one account.
+- [ ] A component with nested repeats in an Action input shows **Keep drawing**
+      and the rest of the page stays usable.
+
 ## Link previews and inline players (Editor.js `linkPreview`, 2026-12-02)
 
 - [ ] In the post composer, type text, a YouTube Shorts link and a space: a
