@@ -22,12 +22,10 @@
 // they are the only functions with non-trivial cost.
 
 import { CIVIL_DATE, civilDateEpoch, offsetCivilDate } from './civilDates';
+import { exceedsLimit, isUnlimited, type LimitValue } from '../api/utils/subscriptions/featureLimits';
 
-export const MAX_EXPRESSION_ARGS = 24;
-export const MAX_EXPRESSION_NODES_PER_RUN = 20_000;
-export const MAX_EXPRESSION_LIST_LENGTH = 1000;
-export const MAX_EXPRESSION_STRING_CHARS = 20_000;
-export const MAX_EXPRESSION_RANGE = 1000;
+// Functions such as add, concat and merge take any number of arguments.
+const ANY_NUMBER = Infinity;
 
 export type ExpressionSignature = {
 	min: number;
@@ -43,14 +41,14 @@ const sig = (min: number, max: number, doc: string, extra: Partial<ExpressionSig
 
 export const EXPRESSION_CATALOGUE: Record<string, ExpressionSignature> = {
 	// ── math ──
-	add: sig(2, MAX_EXPRESSION_ARGS, 'Sum of numbers.'),
+	add: sig(2, ANY_NUMBER, 'Sum of numbers.'),
 	sub: sig(2, 2, 'a − b.'),
-	mul: sig(2, MAX_EXPRESSION_ARGS, 'Product of numbers.'),
+	mul: sig(2, ANY_NUMBER, 'Product of numbers.'),
 	div: sig(2, 2, 'a ÷ b (b must be non-zero).'),
 	mod: sig(2, 2, 'a mod b (b must be non-zero).'),
 	pow: sig(2, 2, 'a to the power b.'),
-	min: sig(1, MAX_EXPRESSION_ARGS, 'Smallest of numbers (a single list arg is spread).'),
-	max: sig(1, MAX_EXPRESSION_ARGS, 'Largest of numbers (a single list arg is spread).'),
+	min: sig(1, ANY_NUMBER, 'Smallest of numbers (a single list arg is spread).'),
+	max: sig(1, ANY_NUMBER, 'Largest of numbers (a single list arg is spread).'),
 	abs: sig(1, 1, 'Absolute value.'),
 	floor: sig(1, 1, 'Round down.'),
 	ceil: sig(1, 1, 'Round up.'),
@@ -71,15 +69,15 @@ export const EXPRESSION_CATALOGUE: Record<string, ExpressionSignature> = {
 	lte: sig(2, 2, 'a ≤ b.'),
 	gt: sig(2, 2, 'a > b.'),
 	gte: sig(2, 2, 'a ≥ b.'),
-	and: sig(1, MAX_EXPRESSION_ARGS, 'Every arg truthy.'),
-	or: sig(1, MAX_EXPRESSION_ARGS, 'Any arg truthy.'),
+	and: sig(1, ANY_NUMBER, 'Every arg truthy.'),
+	or: sig(1, ANY_NUMBER, 'Any arg truthy.'),
 	not: sig(1, 1, 'Logical negation.'),
 	if: sig(2, 3, 'cond ? then : else (else defaults to null).'),
-	coalesce: sig(1, MAX_EXPRESSION_ARGS, 'First arg that is not null/undefined/"".'),
+	coalesce: sig(1, ANY_NUMBER, 'First arg that is not null/undefined/"".'),
 	isEmpty: sig(1, 1, 'true for null, "", [], {}.'),
 	typeof: sig(1, 1, '"string" | "number" | "boolean" | "list" | "object" | "null".'),
 	// ── text ──
-	concat: sig(1, MAX_EXPRESSION_ARGS, 'Join args as text (null → "").'),
+	concat: sig(1, ANY_NUMBER, 'Join args as text (null → "").'),
 	upper: sig(1, 1, 'Upper-case.'),
 	lower: sig(1, 1, 'Lower-case.'),
 	trim: sig(1, 1, 'Trim whitespace.'),
@@ -119,9 +117,9 @@ export const EXPRESSION_CATALOGUE: Record<string, ExpressionSignature> = {
 	indexOf: sig(2, 2, 'Index of a value (−1 when missing).'),
 	pluck: sig(2, 2, 'The named key of every element.'),
 	flatten: sig(1, 1, 'One level of list flattening.'),
-	append: sig(2, MAX_EXPRESSION_ARGS, 'List with values appended.'),
+	append: sig(2, ANY_NUMBER, 'List with values appended.'),
 	// ── object ──
-	merge: sig(1, MAX_EXPRESSION_ARGS, 'Shallow-merge objects (later wins).'),
+	merge: sig(1, ANY_NUMBER, 'Shallow-merge objects (later wins).'),
 	set: sig(3, 3, 'Object with one key replaced.'),
 	pick: sig(2, 2, 'Object with only the listed keys.'),
 	omit: sig(2, 2, 'Object without the listed keys.'),
@@ -239,9 +237,13 @@ export type ExpressionContext = {
 	// resolve one raw arg (literal / $ref / nested wrapper) into a value; the
 	// lambda scope binds $item / $index for lambda evaluations
 	resolve: (value: unknown, lambda?: ExpressionLambdaScope) => unknown;
-	budget: { nodes: number };
-	maxListItems?: number;
+	// Tier (or author) bounds for the run; null = unlimited, so never counted.
+	budget: { nodes: LimitValue };
+	maxListItems?: LimitValue;
+	maxTextChars?: LimitValue;
+	// Runaway guards (utils/workGuard.ts): time without a pause, free memory.
 	checkpoint?: () => void;
+	allocate?: (bytes: number) => void;
 	packs: Record<string, ((args: unknown[]) => unknown) | undefined>;
 	onPackCall?: (name: string) => void;
 	random: () => number;
@@ -287,7 +289,7 @@ const toText = (value: unknown): string => {
 };
 
 const toList = (value: unknown, ctx: ExpressionContext, label: string): unknown[] => {
-	if (Array.isArray(value)) return ctx.maxListItems === undefined ? value : capList(value, ctx);
+	if (Array.isArray(value)) return capList(value, ctx);
 	if (value === null || value === undefined) return [];
 	return ctx.fail(`${label} expected a list, got ${describe(value)}`);
 };
@@ -324,14 +326,28 @@ const compare = (a: unknown, b: unknown): number => {
 	return left < right ? -1 : left > right ? 1 : 0;
 };
 
-const listLimit = (ctx: ExpressionContext) => ctx.maxListItems ?? MAX_EXPRESSION_LIST_LENGTH;
+// Sizes are checked BEFORE a result is built, so neither a tier limit nor the
+// memory guard ever pays for the list or text it refuses.
+const LIST_ENTRY_BYTES = 16;
+const growList = (length: number, ctx: ExpressionContext): void => {
+	if (exceedsLimit(ctx.maxListItems, length)) ctx.fail(`Expression lists cap at ${ctx.maxListItems} elements`);
+	ctx.allocate?.(length * LIST_ENTRY_BYTES);
+};
 const capList = (list: unknown[], ctx: ExpressionContext): unknown[] => {
-	if (list.length > listLimit(ctx)) ctx.fail(`Expression lists cap at ${listLimit(ctx)} elements`);
+	growList(list.length, ctx);
 	return list;
 };
 
+const spend = (ctx: ExpressionContext): void => {
+	ctx.checkpoint?.();
+	const { nodes } = ctx.budget;
+	if (isUnlimited(nodes)) return;
+	if (nodes <= 0) ctx.fail(`Expression evaluation budget exhausted`);
+	ctx.budget.nodes = nodes - 1;
+};
+
 const capText = (text: string, ctx: ExpressionContext): string => {
-	if (text.length > MAX_EXPRESSION_STRING_CHARS) ctx.fail(`Expression text caps at ${MAX_EXPRESSION_STRING_CHARS} characters`);
+	capProjectedText(text.length, ctx);
 	return text;
 };
 
@@ -345,7 +361,8 @@ const capText = (text: string, ctx: ExpressionContext): string => {
 // THEN failed the cap, so the refusal cost far more than the success. Project
 // the length from the parts and refuse at the same bound: O(input) either way.
 const capProjectedText = (projected: number, ctx: ExpressionContext): void => {
-	if (projected > MAX_EXPRESSION_STRING_CHARS) ctx.fail(`Expression text caps at ${MAX_EXPRESSION_STRING_CHARS} characters`);
+	if (exceedsLimit(ctx.maxTextChars, projected)) ctx.fail(`Expression text caps at ${ctx.maxTextChars} characters`);
+	ctx.allocate?.(projected * 2);
 };
 
 const ownGet = (target: unknown, key: unknown): unknown => {
@@ -434,9 +451,7 @@ const partsIn = (date: Date, timeZone: string | undefined): Record<string, numbe
 };
 
 export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext, lambda?: ExpressionLambdaScope): unknown => {
-	ctx.checkpoint?.();
-	if (ctx.budget.nodes <= 0) ctx.fail(`Expression evaluation budget exhausted`);
-	ctx.budget.nodes -= 1;
+	spend(ctx);
 	const fn = String(expression[0]);
 	const signature = catalogueSignature(fn);
 	if (!signature) ctx.fail(`Unknown expression function "${fn.slice(0, 40)}"`);
@@ -472,9 +487,7 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 	const each = (list: unknown[], lambdaIndex: number): unknown[] => {
 		const body = rawArgs[lambdaIndex];
 		return list.map((item, index) => {
-			ctx.checkpoint?.();
-			if (ctx.budget.nodes <= 0) ctx.fail(`Expression evaluation budget exhausted`);
-			ctx.budget.nodes -= 1;
+			spend(ctx);
 			return body === undefined ? item : ctx.resolve(body, { item, index });
 		});
 	};
@@ -510,7 +523,7 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 			const values = args.length === 1 && Array.isArray(args[0]) ? (args[0] as unknown[]) : args;
 			const numbers = values.map((value, index) => toNumber(value, ctx, `${fn} arg ${index + 1}`));
 			if (!numbers.length) return null;
-			return fn === 'min' ? Math.min(...numbers) : Math.max(...numbers);
+			return numbers.reduce((best, value) => (fn === 'min' ? Math.min(best, value) : Math.max(best, value)));
 		}
 		case 'abs':
 			return Math.abs(num(0));
@@ -645,7 +658,8 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 			const source = text(0);
 			const out: string[] = [];
 			const push = (piece: string): void => {
-				if (out.length >= listLimit(ctx)) ctx.fail(`Expression lists cap at ${listLimit(ctx)} elements`);
+				ctx.checkpoint?.();
+				growList(out.length + 1, ctx);
 				out.push(piece);
 			};
 			// no separator = one element per CODE POINT, exactly like the [...text]
@@ -686,11 +700,11 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 			catch { return ctx.fail('encodeURIComponent requires well-formed UTF-16 text'); }
 			return capText(encoded, ctx);
 		}
-		case 'padStart':
-			return capText(
-				text(0).padStart(Math.max(0, Math.min(MAX_EXPRESSION_STRING_CHARS, Math.trunc(num(1)))), args.length > 2 ? text(2) || ' ' : ' '),
-				ctx
-			);
+		case 'padStart': {
+			const width = Math.max(0, Math.trunc(num(1)));
+			capProjectedText(Math.max(width, text(0).length), ctx);
+			return text(0).padStart(width, args.length > 2 ? text(2) || ' ' : ' ');
+		}
 		case 'toNumber':
 			return isNumeric(args[0]) ? Number(args[0]) : typeof args[0] === 'boolean' ? (args[0] ? 1 : 0) : null;
 		case 'toString':
@@ -774,7 +788,7 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 			const from = args.length > 1 ? Math.trunc(num(0)) : 0;
 			const to = Math.trunc(args.length > 1 ? num(1) : num(0));
 			const size = Math.max(0, to - from);
-			if (size > MAX_EXPRESSION_RANGE) ctx.fail(`range caps at ${MAX_EXPRESSION_RANGE} elements`);
+			growList(size, ctx);
 			return Array.from({ length: size }, (_value, index) => from + index);
 		}
 		case 'uniq': {
@@ -797,11 +811,12 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 			// the finished array — so the refusal cost the same as the success:
 			// `flatten(map(range(1000), range(1000)))` spent ~2.2s of blocking,
 			// uninterruptible CPU (no deadline check runs inside an expression)
-			// for ~2k of the 20k node budget, then refused. Push into one array
-			// and stop at the cap: the same refusal now costs O(cap).
+			// for ~2k of the node budget, then refused. Push into one array and
+			// stop at the limit: the same refusal now costs O(limit).
 			const out: unknown[] = [];
 			const push = (entry: unknown): void => {
-				if (out.length >= listLimit(ctx)) ctx.fail(`Expression lists cap at ${listLimit(ctx)} elements`);
+				ctx.checkpoint?.();
+				growList(out.length + 1, ctx);
 				out.push(entry);
 			};
 			for (const value of list(0)) {
@@ -900,7 +915,8 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 			const epoch = civilDateEpoch(args[0]);
 			const count = num(1);
 			if (epoch === null) return ctx.fail('civilDateRange needs a valid YYYY-MM-DD date');
-			if (!Number.isInteger(count) || count < 0 || count > MAX_EXPRESSION_RANGE) return ctx.fail('civilDateRange count is outside the expression range budget');
+			if (!Number.isInteger(count) || count < 0) return ctx.fail('civilDateRange count must be a whole number from 0');
+			growList(count, ctx);
 			if (count && !CIVIL_DATE.test(offsetCivilDate(epoch, count - 1))) return ctx.fail('civilDateRange extends beyond the supported calendar');
 			return Array.from({ length: count }, (_value, index) => offsetCivilDate(epoch, index));
 		}

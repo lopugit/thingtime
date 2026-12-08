@@ -1,13 +1,15 @@
 import React from 'react';
 import { NativeControlsEnabled } from './NativeComponentControls';
 import { loadGoogleMaps } from './googleMapsSdk';
+import { useFeatureLimits } from './featureLimitsContext';
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
 
 export type MapPoint = { lat: number; lng: number; title: string; href?: string };
 const finite = (value: unknown, min: number, max: number, fallback: number) =>
 	typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
-export function mapPoints(value: unknown): MapPoint[] {
+export function mapPoints(value: unknown, limit: LimitValue = DEFAULT_FEATURE_LIMITS.mapPoints): MapPoint[] {
 	if (!Array.isArray(value)) return [];
-	if (value.length > 1000) throw new Error('Map has more than 1,000 points. Filter or page its source.');
+	if (exceedsLimit(limit, value.length)) throw new Error(`Map has more than ${limit} points. Filter or page its source.`);
 	return value.flatMap((point) => {
 		if (
 			!point ||
@@ -22,9 +24,9 @@ export function mapPoints(value: unknown): MapPoint[] {
 			return [];
 		const href =
 			typeof point.href === 'string' && /^(?:\/(?!\/)|[?#])/.test(point.href) && !/[\\\u0000-\u0020]/.test(point.href)
-				? point.href.slice(0, 2000)
+				? point.href
 				: undefined;
-		return [{ lat: point.lat, lng: point.lng, title: typeof point.title === 'string' ? point.title.slice(0, 200) : '', ...(href ? { href } : {}) }];
+		return [{ lat: point.lat, lng: point.lng, title: typeof point.title === 'string' ? point.title : '', ...(href ? { href } : {}) }];
 	});
 }
 // Only renders supplied coordinates. Saved Actions own all lookup requests,
@@ -50,6 +52,7 @@ export function ComponentMap({
 	mapId?: unknown;
 	fitBounds?: unknown;
 }) {
+	const limits = useFeatureLimits();
 	const enabled = React.useContext(NativeControlsEnabled);
 	const host = React.useRef<HTMLDivElement>(null);
 	const [error, setError] = React.useState('');
@@ -57,7 +60,7 @@ export function ComponentMap({
 	let pointError = '',
 		parsed: MapPoint[] = [];
 	try {
-		parsed = mapPoints(points);
+		parsed = mapPoints(points, limits.mapPoints);
 	} catch (failure) {
 		pointError = (failure as Error).message;
 	}

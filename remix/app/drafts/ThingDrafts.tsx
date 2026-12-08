@@ -84,7 +84,7 @@ export function ThingDraftsProvider({ children }: { children: React.ReactNode })
 			try {
 				const serialized = stringifyThingtimeForStorage(event.value);
 				sessionFor(`thing:${path.join('.')}`)?.capture({
-					name: path.join('.').slice(0, 160),
+					name: path.join('.'),
 					surface: 'thing',
 					context: `thing:${path.join('.')}`,
 					snapshot: JSON.stringify({ path, serialized }),

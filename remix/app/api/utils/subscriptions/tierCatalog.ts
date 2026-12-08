@@ -1,6 +1,7 @@
 // Relative + extensioned so `node --test` can load this module without the
 // bundler's `~` alias (same stance as mongodb/collectionNames.ts).
 import { DEFAULT_APP_STORAGE_ALLOWANCE_BYTES, MAX_APPS_PER_USER } from '../../../schemas/registry.ts';
+import { FEATURE_LIMIT_FIELDS, TIER_FEATURE_LIMITS, resolveFeatureLimits, type FeatureLimitField } from './featureLimits.ts';
 
 // Pure subscription-tier types, defaults, money math, and quota sanitizers.
 // Mongo-backed version history lives in tierCatalogStore.ts; keeping this file
@@ -10,7 +11,10 @@ import { DEFAULT_APP_STORAGE_ALLOWANCE_BYTES, MAX_APPS_PER_USER } from '../../..
 export type SubscriptionTierId = string;
 export type SubscriptionTierStatus = 'draft' | 'live' | 'archived';
 
-export type TierQuotas = {
+// Builder, component, page, Action and Builder-API limits (featureLimits.ts)
+// are ordinary optional quota fields, so a tier revision or one account can
+// set any of them. Absent = the built-in tier entry.
+export type TierQuotas = Partial<Record<FeatureLimitField, number | null>> & {
   appStorageBytes: number | null;
   userStorageBytes: number | null;
   maxApps: number | null;
@@ -218,7 +222,8 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: MAX_APPS_PER_USER,
     maxPats: 200,
     speedTestsPerHour: 4,
-    ...UNLIMITED_ALLOWANCES
+    ...UNLIMITED_ALLOWANCES,
+    ...TIER_FEATURE_LIMITS.free
   }),
   builtIn('plus', 'Plus', 'Roomier budgets for active builders.', '🌿', 10, false, {
     appStorageBytes: 25 * GB,
@@ -226,7 +231,8 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: 50,
     maxPats: 500,
     speedTestsPerHour: 20,
-    ...UNLIMITED_ALLOWANCES
+    ...UNLIMITED_ALLOWANCES,
+    ...TIER_FEATURE_LIMITS.plus
   }),
   builtIn('pro', 'Pro', 'High ceilings for heavy apps and fleets of tokens.', '🌳', 20, false, {
     appStorageBytes: 100 * GB,
@@ -234,7 +240,8 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: 100,
     maxPats: 1000,
     speedTestsPerHour: null,
-    ...UNLIMITED_ALLOWANCES
+    ...UNLIMITED_ALLOWANCES,
+    ...TIER_FEATURE_LIMITS.pro
   }),
   builtIn('payg', 'Pay as you go', 'No hard caps — usage is metered by the byte ledgers and billed.', '⚡️', 30, true, {
     appStorageBytes: null,
@@ -242,7 +249,8 @@ export const SUBSCRIPTION_TIER_CATALOG: SubscriptionTierDescriptor[] = [
     maxApps: null,
     maxPats: null,
     speedTestsPerHour: null,
-    ...UNLIMITED_ALLOWANCES
+    ...UNLIMITED_ALLOWANCES,
+    ...TIER_FEATURE_LIMITS.payg
   })
 ];
 
@@ -261,7 +269,9 @@ export type QuotaOverrides = Partial<TierQuotas>;
 export const REQUIRED_TIER_QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats'] as const;
 // Optional entitlements added after the first catalog revisions.
 export const OPTIONAL_TIER_QUOTA_FIELDS = ['speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS] as const;
-export const QUOTA_OVERRIDE_FIELDS = [...REQUIRED_TIER_QUOTA_FIELDS, ...OPTIONAL_TIER_QUOTA_FIELDS] as const;
+// The quotas listed one by one in the admin editors.
+export const ACCOUNT_QUOTA_FIELDS = [...REQUIRED_TIER_QUOTA_FIELDS, ...OPTIONAL_TIER_QUOTA_FIELDS] as const;
+export const QUOTA_OVERRIDE_FIELDS: readonly (keyof TierQuotas)[] = [...ACCOUNT_QUOTA_FIELDS, ...FEATURE_LIMIT_FIELDS];
 
 export const QUOTA_OVERRIDE_BOUNDS: Record<keyof TierQuotas, { min: number; max: number }> = {
   appStorageBytes: { min: 0, max: 1024 * GB },
@@ -273,7 +283,9 @@ export const QUOTA_OVERRIDE_BOUNDS: Record<keyof TierQuotas, { min: number; max:
   lopuThingsPerMessage: { min: 0, max: 1_000_000 },
   lopuPagesPerMessage: { min: 0, max: 1_000_000 },
   lopuRecalledFiles: { min: 0, max: 1_000_000 },
-  reminderRelatedThings: { min: 0, max: 1_000_000 }
+  reminderRelatedThings: { min: 0, max: 1_000_000 },
+  // A finite feature limit may be any safe whole number; null is unlimited.
+  ...(Object.fromEntries(FEATURE_LIMIT_FIELDS.map((field) => [field, { min: 0, max: Number.MAX_SAFE_INTEGER }])) as Record<FeatureLimitField, { min: number; max: number }>)
 };
 
 export const sanitizeQuotaOverrides = (input: unknown): { ok: true; overrides: QuotaOverrides | null } | { ok: false; error: string } => {
@@ -351,6 +363,9 @@ export const withResolvedOptionalQuotas = (tierId: string, quotas: TierQuotas): 
   ...quotas,
   ...Object.fromEntries(OPTIONAL_TIER_QUOTA_FIELDS.map((field) => [field, optionalTierQuota(tierId, quotas, field)]))
 });
+
+// The account's resolved feature limits (null = Unlimited).
+export const resolveTierFeatureLimits = (tierId: string, quotas: Partial<TierQuotas>) => resolveFeatureLimits(tierId, quotas);
 
 export const allowanceExceeded = (allowance: number | null | undefined, count: number): boolean =>
   typeof allowance === 'number' && count > allowance;

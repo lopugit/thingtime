@@ -8,6 +8,7 @@ export const HTML_ALLOWED_TAGS = new Set([
 	'tt-service-workspace',
 	'tt-style',
 	'tt-collection',
+	'tt-carousel',
 	'tt-drag',
 	'tt-change',
 	'tt-drop',
@@ -113,8 +114,6 @@ export const HTML_MARKUP_DROP_TAGS = new Set([
 	'template'
 ]);
 export const HTML_VOID_TAGS = new Set(['img', 'input', 'br', 'hr']);
-export const HTML_MAX_NODES = 600;
-export const HTML_MAX_DEPTH = 24;
 
 export const ALLOWED_PROPS = new Set([
 	'style',

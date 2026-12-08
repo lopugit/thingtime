@@ -1,4 +1,5 @@
 import { canonicalLinkedAttachmentUrl, linkedMediaTypeForUrl, type LinkedAttachmentMediaKind } from '../../api/utils/attachments/attachmentCore';
+import { checkFeatureLimits, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 
 /** Portable content, not a database backup or an authorization envelope.
  * Importers must create new, private, caller-owned Things through normal APIs.
@@ -6,7 +7,14 @@ import { canonicalLinkedAttachmentUrl, linkedMediaTypeForUrl, type LinkedAttachm
  */
 export const TRANSFER_FORMAT = 'thingtime.transfer' as const;
 export const TRANSFER_VERSION = 1 as const;
-export const TRANSFER_LIMITS = { manifestBytes: 16 * 1024 * 1024, things: 1000, files: 2000, fileBytes: 512 * 1024 * 1024, depth: 64 } as const;
+/** MongoDB stores at most 100 levels per document, and version history and
+ * Timeline records wrap a Thing's crystal a few levels deep, so 64 levels keeps
+ * every imported Thing storable everywhere it is copied. It also keeps the
+ * recursive validators below clear of the call-stack limit. Not a size limit: how many
+ * Things, files and bytes one export or import may carry is a tier setting
+ * (transferThings, transferFiles, transferFileBytes), unlimited on every tier,
+ * and checked where the export or import happens with transferLimitRefusal. */
+export const TRANSFER_MAX_DEPTH = 64;
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type TransferThing = {
@@ -80,7 +88,7 @@ const validateAnnotations = (entry: Record<string, unknown>) => {
 
 /** Validate before handing arbitrary JSON to schema merging/rendering code. */
 const json = (value: unknown, depth = 0): void => {
-  if (depth > TRANSFER_LIMITS.depth) invalid('Transfer content is nested too deeply');
+  if (depth > TRANSFER_MAX_DEPTH) invalid('Transfer content is nested too deeply');
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
   if (typeof value === 'number' && Number.isFinite(value)) return;
   if (Array.isArray(value)) { value.forEach((entry) => json(entry, depth + 1)); return; }
@@ -95,9 +103,9 @@ export const validateTransfer = (value: unknown): ThingTransfer => {
   if (!object(value)) return invalid('This is not a Thingtime transfer');
   keys(value, ['format', 'version', 'roots', 'things', 'files', 'links', 'attachmentOrder']);
   if (value.format !== TRANSFER_FORMAT || value.version !== TRANSFER_VERSION) return invalid('Unsupported Thingtime transfer version');
-  if (!Array.isArray(value.things) || !value.things.length || value.things.length > TRANSFER_LIMITS.things) return invalid('Invalid number of Things');
-  if (!strings(value.roots, TRANSFER_LIMITS.things) || !value.roots.length) return invalid('Invalid transfer roots');
-  if (!Array.isArray(value.files) || value.files.length > TRANSFER_LIMITS.files) return invalid('Invalid number of files');
+  if (!Array.isArray(value.things) || !value.things.length) return invalid('Invalid number of Things');
+  if (!strings(value.roots, Number.POSITIVE_INFINITY) || !value.roots.length) return invalid('Invalid transfer roots');
+  if (!Array.isArray(value.files)) return invalid('Invalid number of files');
   const docs = new Map<string, TransferThing>();
   for (const thing of value.things) {
     if (!object(thing)) return invalid('Invalid Thing');
@@ -124,7 +132,6 @@ export const validateTransfer = (value: unknown): ThingTransfer => {
     }
   }
   const files = new Set<string>();
-  let bytes = 0;
   for (const file of value.files) {
     if (!object(file)) return invalid('Invalid file');
     keys(file, ['id', 'targetId', 'path', 'name', 'mime', 'bytes', 'sha256', 'title', 'description', 'filenamePreview']);
@@ -137,13 +144,11 @@ export const validateTransfer = (value: unknown): ThingTransfer => {
     if (typeof file.name !== 'string' || !file.name.length || [...file.name].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return invalid('Invalid file name');
     if (typeof file.mime !== 'string' || !/^[\w.+-]+\/[\w.+-]+$/.test(file.mime) || file.mime.length > 200) return invalid('Invalid file type');
     if (typeof file.bytes !== 'number' || !Number.isSafeInteger(file.bytes) || file.bytes < 0) return invalid('Invalid file size');
-    bytes += file.bytes;
-    if (bytes > TRANSFER_LIMITS.fileBytes) return invalid('Transfer files are too large');
     if (typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(file.sha256)) return invalid('Invalid file checksum');
     files.add(file.id);
   }
   if (value.links !== undefined) {
-    if (!Array.isArray(value.links) || value.links.length + files.size > TRANSFER_LIMITS.files) return invalid('Invalid number of attachments');
+    if (!Array.isArray(value.links)) return invalid('Invalid number of attachments');
     for (const link of value.links) {
       if (!object(link)) return invalid('Invalid linked attachment');
       keys(link, ['id', 'targetId', 'url', 'mediaKind', 'title', 'description', 'filenamePreview']);
@@ -156,12 +161,11 @@ export const validateTransfer = (value: unknown): ThingTransfer => {
     }
     if (value.links.length && value.attachmentOrder === undefined) return invalid('Linked galleries require an attachment order');
   }
-  if (value.attachmentOrder !== undefined && (!strings(value.attachmentOrder, TRANSFER_LIMITS.files) || value.attachmentOrder.length !== files.size || value.attachmentOrder.some((entry) => !files.has(entry)))) return invalid('Invalid attachment order');
+  if (value.attachmentOrder !== undefined && (!strings(value.attachmentOrder, Number.POSITIVE_INFINITY) || value.attachmentOrder.length !== files.size || value.attachmentOrder.some((entry) => !files.has(entry)))) return invalid('Invalid attachment order');
   return value as ThingTransfer;
 };
 
 export const parseTransfer = (text: string): ThingTransfer => {
-  if (text.length > TRANSFER_LIMITS.manifestBytes || new TextEncoder().encode(text).byteLength > TRANSFER_LIMITS.manifestBytes) return invalid('Transfer manifest is too large');
   let value: unknown;
   try { value = JSON.parse(text); } catch { return invalid('This file does not contain valid JSON'); }
   return validateTransfer(value);
@@ -169,7 +173,14 @@ export const parseTransfer = (text: string): ThingTransfer => {
 
 export const serializeTransfer = (value: ThingTransfer): string => {
   validateTransfer(value);
-  const text = JSON.stringify(value, null, 2);
-  if (new TextEncoder().encode(text).byteLength > TRANSFER_LIMITS.manifestBytes) return invalid('Transfer manifest is too large');
-  return text;
+  return JSON.stringify(value, null, 2);
 };
+
+/** The tier check for one export or import, or null. Unlimited settings are
+ * skipped without measuring. */
+export const transferLimitRefusal = (manifest: { things: unknown[]; files: { bytes: number }[]; links?: unknown[] }, limits: FeatureLimits): string | null =>
+  checkFeatureLimits(limits, {
+    transferThings: () => manifest.things.length,
+    transferFiles: () => manifest.files.length + (manifest.links?.length || 0),
+    transferFileBytes: () => manifest.files.reduce((total, file) => total + file.bytes, 0)
+  })?.error ?? null;

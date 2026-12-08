@@ -1,29 +1,33 @@
 // Local controls use the same declarative binding as server Actions, but can
-// only change bounded scalar presentation state in this component instance.
+// only change plain presentation values: in this component instance, or with
+// `scope: 'page'` in the page state every component reads as {query.<name>}.
+// How many values and how long they may be are tier settings.
 // They cannot overwrite the page runtime, resolve a path, or execute code.
 import { MAX_PAGINATION_CURSOR_CHARS, isPaginationCursorKey } from '~/schemas/paginationCursor';
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 
 export const LOCAL_UI_ACTION = '$ui';
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype', 'result', 'last', 'viewer', 'query', 'state', 'refreshing', 'targetIdentity', 'error', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page']);
-const scalar = (value: unknown): value is string | number | boolean =>
-	typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 2000);
+const scalar = (value: unknown, limits: FeatureLimits): value is string | number | boolean =>
+	typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && !exceedsLimit(limits.stateValueChars, value.length));
 const validKey = (key: string) => /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(key) && !RESERVED.has(key);
 export const reduceLocalUi = (
 	current: Record<string, unknown>,
 	defaults: Record<string, unknown>,
-	input: Record<string, unknown>
+	input: Record<string, unknown>,
+	limits: FeatureLimits = DEFAULT_FEATURE_LIMITS
 ): Record<string, unknown> => {
+	const fits = (values: Record<string, unknown>) => !exceedsLimit(limits.stateValues, Object.keys(values).length);
 	if (input.op === 'reset') return {};
 	if (input.op === 'patch') {
 		if (!input.values || typeof input.values !== 'object' || Array.isArray(input.values)) return current;
 		const entries = Object.entries(input.values);
-		if (!entries.length || entries.length > 32 || entries.some(([key, value]) => !validKey(key) || !scalar(value))) return current;
+		if (!entries.length || entries.some(([key, value]) => !validKey(key) || !scalar(value, limits))) return current;
 		const next = { ...current, ...input.values };
-		return Object.keys(next).length <= 32 ? next : current;
+		return fits(next) ? next : current;
 	}
 	const key = typeof input.key === 'string' ? input.key : '';
 	if (!validKey(key)) return current;
-	if (!Object.prototype.hasOwnProperty.call(current, key) && Object.keys(current).length >= 32) return current;
 	const previous = Object.prototype.hasOwnProperty.call(current, key)
 		? current[key]
 		: Object.prototype.hasOwnProperty.call(defaults, key)
@@ -39,15 +43,38 @@ export const reduceLocalUi = (
 			Number.isFinite(Number(input.min)) ? Number(input.min) : -1e6,
 			Math.min(Number.isFinite(Number(input.max)) ? Number(input.max) : 1e6, (Number(previous) || 0) + step)
 		);
-	} else if (input.op === 'cycle' && Array.isArray(input.values) && input.values.length <= 32 && input.values.every(scalar)) {
+	} else if (input.op === 'cycle' && Array.isArray(input.values) && input.values.length && input.values.every((entry) => scalar(entry, limits))) {
 		value = input.values[(input.values.findIndex((entry) => String(entry) === String(previous)) + 1) % input.values.length];
 	} else return current;
-	if (!scalar(value)) return current;
+	if (!scalar(value, limits)) return current;
 	const clears = input.clear === undefined ? [] : input.clear;
-	if (!Array.isArray(clears) || clears.length > 32 || clears.some((entry) => typeof entry !== 'string' || !validKey(entry) || entry === key))
+	if (!Array.isArray(clears) || clears.some((entry) => typeof entry !== 'string' || !validKey(entry) || entry === key))
 		return current;
 	const next = { ...current, ...Object.fromEntries(clears.map((entry) => [entry, ''])), [key]: value };
-	return Object.keys(next).length <= 32 ? next : current;
+	return fits(next) ? next : current;
+};
+
+const PAGE_STATE_OPS = new Set(['set', 'toggle', 'increment', 'cycle', 'patch', 'reset']);
+export const isPageStateInput = (input: Record<string, unknown>): boolean => input.scope === 'page' && PAGE_STATE_OPS.has(String(input.op));
+
+/** One change to the page state shared by every component on a page. `reset`
+ * with `keys` clears only those, so "Clear filters" leaves other state alone. */
+export const reducePageState = (current: Record<string, string>, input: Record<string, unknown>, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS): Record<string, string> => {
+	let next: Record<string, unknown>;
+	if (input.op === 'reset' && Array.isArray(input.keys)) next = Object.fromEntries(Object.entries(current).filter(([key]) => !(input.keys as unknown[]).includes(key)));
+	else {
+		const values = Array.isArray(input.value) && input.value.every((entry) => typeof entry === 'string') ? { ...input, value: JSON.stringify(input.value) } : input;
+		next = reduceLocalUi(current, {}, values, { ...limits, stateValues: limits.pageStateValues });
+		if (next === current) return current;
+	}
+	const query = localQueryParams(next, limits);
+	return query ? Object.fromEntries(query) : current;
+};
+
+/** What a field says now. An emptied number in page state means "not set". */
+export const localFieldInput = (field: HTMLInputElement, input: Record<string, unknown>): Record<string, unknown> => {
+	const numeric = field.type === 'number' || field.type === 'range';
+	return { ...input, op: 'set', value: field.type === 'checkbox' ? field.checked : numeric && (input.scope !== 'page' || field.value !== '') ? Number(field.value) : field.value };
 };
 
 export const MODIFIER_ACTION_INPUTS = 'data-tt-modifier-action-inputs';
@@ -55,7 +82,7 @@ export const MODIFIER_ACTION_INPUTS = 'data-tt-modifier-action-inputs';
 export type PageSelection = Record<string, { items: (string | number)[]; count: number; context?: string | number }>;
 export const isSelectionKey = (key: unknown): key is string => typeof key === 'string' && validKey(key);
 const isSelectionMember = (value: unknown): value is string | number =>
-	(typeof value === 'string' && value.trim() !== '' && scalar(value)) || (typeof value === 'number' && Number.isFinite(value));
+	(typeof value === 'string' && value.trim() !== '') || (typeof value === 'number' && Number.isFinite(value));
 
 export function reducePageSelection(current: PageSelection, input: Record<string, unknown>): PageSelection {
 	const { key, value } = input;
@@ -92,18 +119,17 @@ export function modifierSelectionInput(
 	return null;
 }
 
-// In-page selection uses the same bounds and reserved keys as navigation.
 // In-page selection uses the same reserved keys as navigation. List fields
 // use a JSON string so each option value survives the scalar query binding.
-export function localQueryParams(params: unknown): URLSearchParams | null {
+export function localQueryParams(params: unknown, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS): URLSearchParams | null {
 	if (!params || typeof params !== 'object' || Array.isArray(params)) return null;
 	const values = Object.entries(params);
-	if (values.length > 32) return null;
+	if (exceedsLimit(limits.pageStateValues, values.length)) return null;
 	const query = new URLSearchParams();
 	for (const [key, value] of values) {
 		if (!/^[A-Za-z_][A-Za-z0-9_-]{0,39}$/.test(key) || ['key', 'mode', '__proto__', 'constructor', 'prototype'].includes(key)) return null;
 		if (isPaginationCursorKey(key) && (typeof value !== 'string' || value.length > MAX_PAGINATION_CURSOR_CHARS)) return null;
-		if (typeof value === 'string' || scalar(value)) query.set(key, String(value));
+		if (typeof value === 'string' || scalar(value, limits)) query.set(key, String(value));
 		else if (Array.isArray(value) && value.every(entry => typeof entry === 'string')) query.set(key, JSON.stringify(value));
 		else return null;
 	}

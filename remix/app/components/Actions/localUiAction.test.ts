@@ -1,3 +1,4 @@
+import { DEFAULT_FEATURE_LIMITS } from '../../api/utils/subscriptions/featureLimits';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { modifierSelectionInput, reducePageSelection, type PageSelection, reduceLocalUi } from './localUiAction';
@@ -12,15 +13,18 @@ test('local choices and counters change only this instance and respect bounds', 
 	assert.deepEqual(reduceLocalUi(state, defaults, { op: 'reset' }), {});
 });
 
-test('local actions cannot replace runtime authority or grow unbounded state', () => {
+test('local actions cannot replace runtime authority, and a finite tier bounds their state', () => {
 	const state = { active: '1' };
 	for (const key of ['__proto__', 'constructor', 'prototype', 'viewer', 'query', 'last', 'result', 'installAvailable', 'pending', 'pendingAction', 'page', 'a.b']) {
 		assert.equal(reduceLocalUi(state, {}, { op: 'set', key, value: 'injected' }), state);
 	}
-	for (const value of [NaN, Infinity, {}, [], 'x'.repeat(2001)]) assert.equal(reduceLocalUi(state, {}, { op: 'set', key: 'active', value }), state);
+	for (const value of [NaN, Infinity, {}, []]) assert.equal(reduceLocalUi(state, {}, { op: 'set', key: 'active', value }), state);
 	const full = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`k${i}`, i]));
-	assert.equal(reduceLocalUi(full, {}, { op: 'set', key: 'extra', value: 1 }), full);
-	assert.equal(reduceLocalUi(full, {}, { op: 'set', key: 'k1', value: 9 }).k1, 9);
+	const finite = { ...DEFAULT_FEATURE_LIMITS, stateValues: 32, stateValueChars: 2000 };
+	assert.equal(reduceLocalUi(state, {}, { op: 'set', key: 'active', value: 'x'.repeat(2001) }, finite), state);
+	assert.equal(reduceLocalUi(full, {}, { op: 'set', key: 'extra', value: 1 }, finite), full);
+	assert.equal(reduceLocalUi(full, {}, { op: 'set', key: 'k1', value: 9 }, finite).k1, 9);
+	assert.equal(Object.keys(reduceLocalUi(full, {}, { op: 'set', key: 'extra', value: 'x'.repeat(50_000) })).length, 33);
 });
 
 test('cycles operate on a bounded declared set', () => {
@@ -33,10 +37,10 @@ test('selection patches are atomic and typing can clear related draft fields', (
 	const selected = reduceLocalUi(state, {}, { op: 'patch', values: { address: 'New road', place: 'new-place' } });
 	assert.deepEqual(selected, { address: 'New road', place: 'new-place' });
 	assert.deepEqual(reduceLocalUi(selected, {}, { op: 'set', key: 'address', value: '', clear: ['place'] }), { address: '', place: '' });
-	for (const values of [{ address: 'new', viewer: 'forged' }, { address: 'new', bad: {} }, JSON.parse('{"__proto__":"bad"}'), Array(33).fill('x')])
+	for (const values of [{ address: 'new', viewer: 'forged' }, { address: 'new', bad: {} }, JSON.parse('{"__proto__":"bad"}'), Array(3).fill('x')])
 		assert.equal(reduceLocalUi(state, {}, { op: 'patch', values }), state);
 	const full = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`k${i}`, i]));
-	assert.equal(reduceLocalUi(full, {}, { op: 'patch', values: { extra: 1 } }), full);
+	assert.equal(reduceLocalUi(full, {}, { op: 'patch', values: { extra: 1 } }, { ...DEFAULT_FEATURE_LIMITS, stateValues: 32 }), full);
 	for (const clear of [['viewer'], ['address'], ['x.y'], { place: '' }])
 		assert.equal(reduceLocalUi(state, {}, { op: 'set', key: 'address', value: 'new', clear }), state);
 });

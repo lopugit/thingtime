@@ -1,9 +1,12 @@
-import { decodeTransferArchive, encodeTransferArchive, transferChecksum, type TransferBundle } from './archive';
-import { parseTransfer, serializeTransfer, transferAnnotations, TRANSFER_FORMAT, TRANSFER_LIMITS, TransferFormatError, validateTransfer } from './format';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { BlobCollector, decodeTransferArchive, encodeTransferArchive, transferChecksum, type TransferBundle } from './archive';
+import { parseTransfer, serializeTransfer, transferAnnotations, TRANSFER_FORMAT, TransferFormatError, validateTransfer } from './format';
 import type { TransferPlan } from './plan';
 
 const ZIP_TEXT_PREFIX = 'thingtime:zip:v1:';
-export const MAX_CLIPBOARD_BYTES = 32 * 1024 * 1024;
+/** Clipboard transfers travel as one text string, and V8 strings stop just
+ * short of 2^29 characters. Anything larger is offered as a ZIP download. */
+export const MAX_CLIPBOARD_BYTES = 2 ** 29 - 24;
 const invalid = (message: string): never => { throw new TransferFormatError(message); };
 
 export const bundleFromPlan = async (plan: TransferPlan, options: { key?: string; signal?: AbortSignal; fetch?: typeof fetch } = {}): Promise<TransferBundle> => {
@@ -12,7 +15,7 @@ export const bundleFromPlan = async (plan: TransferPlan, options: { key?: string
     files: plan.files.map((file, index) => ({ id: file.id, targetId: file.targetId, name: file.name, mime: file.mime, bytes: file.bytes, ...transferAnnotations(file),
       path: `files/${index.toString().padStart(6, '0')}`, sha256: '0'.repeat(64) })) });
   serializeTransfer(manifest);
-  const files = new Map<string, Uint8Array>();
+  const files = new Map<string, Blob>();
   for (const [index, entry] of plan.files.entries()) {
     options.signal?.throwIfAborted();
     if (entry.inlineBase64 !== undefined) {
@@ -29,7 +32,7 @@ export const bundleFromPlan = async (plan: TransferPlan, options: { key?: string
       if (binary.length !== entry.bytes || !binary.length || btoa(binary) !== entry.inlineBase64) invalid('Inline emoji image changed size or encoding');
       const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
       manifest.files[index].sha256 = await transferChecksum(bytes);
-      files.set(entry.id, bytes);
+      files.set(entry.id, new Blob([bytes], { type: entry.mime }));
       continue;
     }
     if (entry.sharedRoot !== undefined && !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(entry.sharedRoot)) invalid('Invalid file audience');
@@ -41,25 +44,24 @@ export const bundleFromPlan = async (plan: TransferPlan, options: { key?: string
     if (options.key) query.set('key', options.key);
     const response = await (options.fetch || fetch)(`/api/v1/attachments/content?${query}`, { signal: options.signal, credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer' });
     if (!response.ok || !response.body) invalid('A file is no longer readable; no partial export was created');
+    // Stream each file into a Blob while hashing it, so a large export never
+    // has to fit in the tab's memory.
     const reader = response.body!.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
+    const collect = new BlobCollector(entry.mime);
+    const hash = sha256.create();
     try {
       while (true) {
         options.signal?.throwIfAborted();
         const part = await reader.read();
         if (part.done) break;
-        size += part.value.byteLength;
-        if (size > entry.bytes || size > TRANSFER_LIMITS.fileBytes) invalid('A file grew beyond its export limit');
-        chunks.push(part.value);
+        if (collect.size + part.value.byteLength > entry.bytes) invalid('A file changed size during export');
+        hash.update(part.value);
+        collect.push(part.value);
       }
-      if (size !== entry.bytes) invalid('A file changed size during export');
+      if (collect.size !== entry.bytes) invalid('A file changed size during export');
     } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-    const bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    manifest.files[index].sha256 = await transferChecksum(bytes);
-    files.set(entry.id, bytes);
+    manifest.files[index].sha256 = [...hash.digest()].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    files.set(entry.id, collect.blob());
   }
   options.signal?.throwIfAborted();
   return { manifest, files };
@@ -73,7 +75,7 @@ export const transferClipboardText = async (bundle: TransferBundle, signal?: Abo
   }
   const estimated = bundle.manifest.files.reduce((sum, file) => sum + file.bytes, 0) + new TextEncoder().encode(serializeTransfer(bundle.manifest)).byteLength;
   if (estimated * 4 / 3 > MAX_CLIPBOARD_BYTES) invalid('This transfer is too large for the clipboard. Download a ZIP instead.');
-  const bytes = await encodeTransferArchive(bundle, signal);
+  const bytes = new Uint8Array(await (await encodeTransferArchive(bundle, signal)).arrayBuffer());
   if (Math.ceil(bytes.length / 3) * 4 + ZIP_TEXT_PREFIX.length > MAX_CLIPBOARD_BYTES) invalid('This transfer is too large for the clipboard. Download a ZIP instead.');
   let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
@@ -122,7 +124,7 @@ export const writeTransferClipboard = (bundle: Promise<TransferBundle>, signal?:
 export const downloadTransfer = async (bundle: TransferBundle, format: 'json' | 'zip' = 'zip', name = 'thingtime', signal?: AbortSignal) => {
   if (format === 'json' && bundle.manifest.files.length) invalid('Use ZIP to include the file bytes');
   const blob = format === 'json' ? new Blob([serializeTransfer(bundle.manifest)], { type: 'application/json' })
-    : new Blob([Uint8Array.from(await encodeTransferArchive(bundle, signal))], { type: 'application/zip' });
+    : await encodeTransferArchive(bundle, signal);
   signal?.throwIfAborted();
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

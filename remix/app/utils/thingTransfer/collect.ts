@@ -1,5 +1,5 @@
 import { transferChecksum, type TransferBundle } from './archive';
-import { TRANSFER_FORMAT, TRANSFER_LIMITS, TransferFormatError, serializeTransfer, transferAnnotations, type TransferAnnotations, type TransferFile, type TransferThing } from './format';
+import { TRANSFER_FORMAT, TransferFormatError, serializeTransfer, transferAnnotations, type TransferAnnotations, type TransferFile, type TransferThing } from './format';
 
 export type TransferSourceFile = TransferAnnotations & { id: string; name: string; mime: string; data: Uint8Array };
 /** Adapters MUST authorize each read using the current viewer and return a
@@ -21,21 +21,21 @@ export type CollectTransferOptions = {
 };
 const fail = (message: string): never => { throw new TransferFormatError(message); };
 
-/** Complete, bounded traversal: never exports only the first visible UI page. */
+/** Complete traversal: never exports only the first visible UI page. How much
+ * one export may carry is the account's tier setting, checked on the result. */
 export const collectTransfer = async (roots: string[], source: TransferSource, options: CollectTransferOptions = {}): Promise<TransferBundle> => {
   const selected = [...new Set(roots)];
-  if (!selected.length || selected.length > TRANSFER_LIMITS.things) fail('Choose between 1 and 1000 Things');
+  if (!selected.length) fail('Choose Things to export');
   const queue = [...selected];
   const queued = new Set(queue);
   const docs = new Map<string, TransferThing>();
-  const files = new Map<string, Uint8Array>();
+  const files = new Map<string, Blob>();
   const metadata: TransferFile[] = [];
   let bytes = 0;
   const check = () => options.signal?.throwIfAborted();
   const enqueue = (ids: string[]) => {
     for (const id of ids) {
       if (queued.has(id)) continue;
-      if (queued.size >= TRANSFER_LIMITS.things) fail('This export exceeds the Thing limit; choose a smaller folder');
       queued.add(id); queue.push(id);
     }
   };
@@ -54,9 +54,9 @@ export const collectTransfer = async (roots: string[], source: TransferSource, o
     if (doc.thingtime.includes('folder') && options.includeChildren !== false) {
       let cursor: string | undefined;
       const cursors = new Set<string>();
-      for (let page = 0; ; page++) {
+      // A repeated cursor is the only way paging can fail to finish.
+      for (;;) {
         check();
-        if (page > TRANSFER_LIMITS.things) fail('Folder pagination did not finish');
         const result = await source.children(id, cursor, options.signal);
         enqueue(result.ids);
         if (!result.cursor) break;
@@ -73,11 +73,10 @@ export const collectTransfer = async (roots: string[], source: TransferSource, o
         if (existing.bytes !== file.data.byteLength || existing.sha256 !== await transferChecksum(file.data)) fail('A file changed during export');
         continue;
       }
-      if (files.size >= TRANSFER_LIMITS.files || bytes + file.data.byteLength > TRANSFER_LIMITS.fileBytes) fail('This export exceeds the file limit');
       const data = Uint8Array.from(file.data);
       metadata.push({ id: file.id, name: file.name, mime: file.mime, targetId: doc.id, ...transferAnnotations(file),
         path: `files/${files.size.toString().padStart(6, '0')}`, bytes: data.byteLength, sha256: await transferChecksum(data) });
-      files.set(file.id, data); bytes += data.byteLength;
+      files.set(file.id, new Blob([data], { type: file.mime })); bytes += data.byteLength;
     }
     options.progress?.({ things: docs.size, files: files.size, bytes });
   }

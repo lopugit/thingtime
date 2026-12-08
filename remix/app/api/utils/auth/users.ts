@@ -35,6 +35,7 @@ import { effectiveProfileMediaUrl, linkedProfileMediaUrl, profileAttachmentIdFro
 import { isAdminDoc, isEnvAdmin } from './admin';
 import { getSubscription, type SubscriptionInfo } from '../subscriptions/subscriptions';
 import { resolveTierAllowances, type TierAllowances } from '../subscriptions/tierCatalog';
+import { featureLimitsToWire, resolveFeatureLimits, type FeatureLimitsWire } from '../subscriptions/featureLimits';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
 import { sanitizeBirthday } from './birthday';
 import { toBin, fromBin } from './binary';
@@ -147,6 +148,9 @@ export type PublicUser = {
 	// unavailable in this projection — servers then resolve it themselves).
 	// Self projection only; the server enforces, the UI mirrors.
 	tierAllowances?: TierAllowances | null;
+	// Builder, page, Action and API limits from the same tier: 'unlimited' or one
+	// value per feature. Same rules as tierAllowances.
+	featureLimits?: FeatureLimitsWire | null;
 	// true when meta.admin OR the ADMIN_USERNAMES env allowlist — the client uses
 	// it to reveal the admin panel; the server always re-checks server-side.
 	isAdmin: boolean;
@@ -240,6 +244,7 @@ export const toPublicUser = (user: any, subscription?: SubscriptionInfo | null):
 		privateUploadsEnabled: userPrivateUploadsEnabled(user),
 		lopuVerified: userLopuVerified(user),
 		tierAllowances: subscription?.subjectType === 'user' ? resolveTierAllowances(subscription.tier, subscription.effective) : null,
+		featureLimits: subscription?.subjectType === 'user' ? featureLimitsToWire(resolveFeatureLimits(subscription.tier, subscription.effective)) : null,
 		isAdmin: isAdminDoc(user)
 	};
 };
