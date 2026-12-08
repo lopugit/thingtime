@@ -1,3 +1,4 @@
+import { WorkGuardError } from '../../../utils/workGuard';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
@@ -90,7 +91,17 @@ test('property discovery respects wrapper precedence, output types and every sto
 	assert.equal(found.length, 5000);
 	const cyclic: any = { ttIf: {} };
 	cyclic.ttIf.then = cyclic;
-	assert.deepEqual(ids({ src: cyclic }), []);
+	assert.throws(() => ids({ src: cyclic }), 'a scan that cannot finish says so');
+});
+
+test('a stopped scan throws for copies and exports, and keeps its finds for a visitor', () => {
+	const found = new Set<string>();
+	let steps = 0;
+	const guard = { step: () => { if (++steps > 40) throw new WorkGuardError('time'); }, allocate: () => {}, resume: () => {} };
+	const render = { tag: 'div', children: Array.from({ length: 100 }, (_, i) => ({ tag: 'img', props: { src: url(`photo-${i}`) } })) };
+	assert.throws(() => compositionAttachmentIds(['component'], { render }, { guard, found }), WorkGuardError);
+	assert.ok(found.has('photo-0') && !found.has('photo-99'));
+	assert.equal(compositionAttachmentIds(['component'], { render }).size, 100);
 });
 
 test('stored component defaults and saved arguments grant only resolved rendering media', () => {

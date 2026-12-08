@@ -273,7 +273,7 @@ test('HTML CSS rewriting preserves rejected declarations and only maps safe decl
 test('fork media rewrites every level MongoDB can store', () => {
 	let source: any = { src: old };
 	for (let i = 0; i < 100; i++) source = { child: source };
-	assert.match(JSON.stringify(rewriteCopiedAttachmentReferences(source, copies)), new RegExp(copied.replace(/[?]/g, '\\?')));
+	assert.ok(JSON.stringify(rewriteCopiedAttachmentReferences(source, copies)).includes(copied));
 });
 
 test('HTML copies retarget the browser-selected attribute when duplicate names exist', () => {

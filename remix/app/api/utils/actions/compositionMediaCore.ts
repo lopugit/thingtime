@@ -8,7 +8,7 @@ import {
 } from '../../../components/ComponentsLibrary/componentTemplate';
 import { iterateStoredTemplateNodes, componentScopeValue, storedReferenceText, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
 import { copiedMediaRefs, copiedMediaUrl } from '../../../components/Sharing/copiedMediaRefs';
-import { WorkGuardError, type WorkGuard } from '../../../utils/workGuard';
+import type { WorkGuard } from '../../../utils/workGuard';
 import { serverScanGuard } from '../serverWorkGuard';
 
 // Media capabilities come only from literal first-party URLs in stored render
@@ -17,10 +17,15 @@ export type CompositionMediaOptions = {
 	args?: Record<string, unknown>;
 	component?: (ref: string) => Record<string, any> | undefined;
 	guard?: WorkGuard;
+	/** Filled as ids are found, for a caller that keeps a stopped scan's finds. */
+	found?: Set<string>;
 };
 
+/** Every attachment a saved definition draws, however many there are. Throws when
+ * a template built to run away is stopped, so a copy, export or restore never
+ * silently leaves files out. */
 export const compositionAttachmentIds = (kinds: string[], crystal: Record<string, any>, options: CompositionMediaOptions = {}): Set<string> => {
-	const ids = new Set<string>();
+	const ids = options.found ?? new Set<string>();
 	const rootRefs = kinds.includes('component') ? copiedMediaRefs(crystal.render?.ttMediaRefs) : new Map<string, string>();
 	let resolvedRoot = true;
 	const url = (value: unknown) => {
@@ -31,9 +36,6 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		url(value);
 		return value;
 	};
-	// Every saved photo is found, however many there are. A template that asks
-	// for runaway work keeps what was found before the guard stopped it: an
-	// attachment nobody found is simply not granted.
 	const guard = options.guard ?? serverScanGuard();
 	const resolveStored = createTemplateResolver({ preserveUnboundTokens: true, guard });
 	const storedScope = {
@@ -159,7 +161,6 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
     render({tag:block.tag,props:block.props},0,'stored',scope);
    }
  });
-	const discover = (): void => {
 	if (kinds.includes('webpage')) {
 		blocks(crystal.blocks);
 		if (typeof crystal.previewBg === 'string') mapCssMediaUrls(crystal.previewBg, cssUrl);
@@ -177,13 +178,6 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			resolvedRoot = true;
 			render(resolveStored(crystal.render, storedScope), 0, 'resolved');
 		}
-	}
-	};
-	try {
-		discover();
-	} catch (error) {
-		// RangeError: a tree too deep to walk, which MongoDB cannot store.
-		if (!(error instanceof WorkGuardError || error instanceof RangeError)) throw error;
 	}
 	return ids;
 };

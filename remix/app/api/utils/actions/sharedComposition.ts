@@ -38,9 +38,14 @@ export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: Thin
 		for (const boundary of boundaries) if (boundary.shareId !== doc.shareId && await canViewInherited(boundary, viewer)) readableBoundary = true;
 		if (!readableBoundary) return fail(403, 'Only the owner can include a private dependency you cannot already read');
 	}
+	// A definition whose files cannot all be read is refused, never half checked.
 	const media = async (root: ThingDoc) => {
-		if (!root.thingtime.includes('webpage')) return compositionAttachmentIds(root.thingtime || [], root.crystal || {});
-		return new Set(compositionMediaBoundaries(root === doc ? previous : next, true).keys());
+		try {
+			if (!root.thingtime.includes('webpage')) return compositionAttachmentIds(root.thingtime || [], root.crystal || {});
+			return new Set(compositionMediaBoundaries(root === doc ? previous : next, true).keys());
+		} catch {
+			return fail(422, 'This is too complex to check for shared editing. The owner can still save it.');
+		}
 	};
 	const previousMedia = await media(doc);
 	if (isFail(previousMedia)) return previousMedia;
@@ -191,14 +196,21 @@ const compositionMediaBoundaries = (composition: SharedComposition, includeUntru
 		}
 		const boundaries = [...(composition.boundaries.get(doc.shareId) || [])].filter((boundary) => boundary.ownerId === doc.ownerId);
 		if (!boundaries.length) continue;
-		const media = compositionAttachmentIds(doc.thingtime || [], doc.crystal || {}, {
-			component: (ref) => {
+		const media = new Set<string>();
+		const options = {
+			found: media,
+			component: (ref: string) => {
 				const child = composition.references.get(`${doc.shareId}:component:${ref}`);
 				// A foreign template does not acquire authority to select unrelated
 				// private uploads belonging to the root's owner.
 				return child?.ownerId === doc.ownerId ? child.crystal : undefined;
 			}
-		});
+		};
+		if (includeUntrusted) compositionAttachmentIds(doc.thingtime || [], doc.crystal || {}, options);
+		else {
+			// A visitor keeps what a stopped scan found; the rest is not granted.
+			try { compositionAttachmentIds(doc.thingtime || [], doc.crystal || {}, options); } catch { /* fails closed */ }
+		}
 		for (const id of media) {
 			const audience = ids.get(id) || new Set<ThingDoc>();
 			for (const boundary of boundaries) audience.add(boundary);
