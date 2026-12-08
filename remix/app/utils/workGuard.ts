@@ -16,6 +16,8 @@ export const BROWSER_HOLD_MS = 4_000;
 /** The host ends a request at 300 s (scripts/patch-vercel-output.mjs). Stopping
  * a run 15 s sooner leaves time to save its outcome. */
 export const HOST_RUN_MS = 285_000;
+/** How long the host lets one request run. */
+export const HOST_REQUEST_MS = 300_000;
 
 export class WorkGuardError extends Error {
 	constructor(readonly reason: 'time' | 'memory') {

@@ -42,6 +42,7 @@ test('real private recording survives ZIP import and source deletion', {
   wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(1600, 40);
   const marker = randomUUID().slice(0, 8), uploads = new Set<string>(), failures: unknown[] = [];
   console.log(JSON.stringify({ recordingFixtureMarker: marker }));
+  const bytesOf = async (blob: Blob) => Buffer.from(await blob.arrayBuffer());
   const upload = async (bytes: Uint8Array, purpose: 'recording' | 'recording-import') => {
     const requestId = randomUUID();
     console.log(JSON.stringify({ recordingUploadRequestId: requestId, purpose }));
@@ -76,8 +77,8 @@ test('real private recording survives ZIP import and source deletion', {
     const decoded = await decodeTransferArchive(await encodeTransferArchive(bundle));
     assert.equal(decoded.manifest.things.length, 1); assert.equal(decoded.manifest.files.length, 1);
     const file = decoded.manifest.files[0]; assert.equal(file.targetId, original);
-    assert.deepEqual(Buffer.from(decoded.files.get(file.id)!), wav);
-    const copied = await upload(decoded.files.get(file.id)!, 'recording-import');
+    assert.deepEqual(await bytesOf(decoded.files.get(file.id)!), wav);
+    const copied = await upload(await bytesOf(decoded.files.get(file.id)!), 'recording-import');
     const imported = await json('/api/v1/things/import', 'POST', { manifest: decoded.manifest, files: { [file.id]: copied } });
     assert.deepEqual(imported.roots, [copied]); assert.equal(imported.ids[original], copied); assert.notEqual(copied, original);
     assert.equal((await request(`/api/v1/things?id=${encodeURIComponent(copied)}`)).status, 200);

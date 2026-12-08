@@ -72,6 +72,7 @@ import { clearLocalCachePrefix } from './localCache';
 import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './apiFailure';
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
+import { HOST_REQUEST_MS } from '~/utils/workGuard';
 
 const refreshRootData = () => {
   window.dispatchEvent(new Event('thingtime:root-data-refresh'));
@@ -1334,7 +1335,8 @@ export function useApi() {
           if (args.includeFiles !== false) await requireThingtimeCapability('api.attachment-content', '1.11.0');
           signal.throwIfAborted();
           return asyncFetcher.submit(args, { action: '/api/v1/things/export', signal, errorContext: 'export Things' });
-        }, options?.signal);
+          // The server may prepare a large export until the host ends the request.
+        }, options?.signal, HOST_REQUEST_MS);
       }, [asyncFetcher]),
       import: useCallback(async (args: { manifest: unknown; files?: Record<string, string>; folderId?: string | null }, options?: { signal?: AbortSignal }) => {
         await requireSharedContentCapability('api.things-import');

@@ -156,7 +156,7 @@ try {
       }), files: [0, 1].map(index => ({ id: `image-${index}`, targetId: 'message', path: `files/${String(index).padStart(6, '0')}`,
         name: 'same-name.png', mime: 'image/png', bytes: png.length, sha256: createHash('sha256').update(png).digest('hex'),
         title: `Historical image ${index}`, description: 'Exact\nimage annotation', filenamePreview: `retained-${index}.png` })) };
-    const zip = await encodeTransferArchive({ manifest: mediaManifest, files: new Map(mediaManifest.files.map(file => [file.id, png])) });
+    const zip = await encodeTransferArchive({ manifest: mediaManifest, files: new Map(mediaManifest.files.map(file => [file.id, new Blob([png])])) });
     const importMediaFile = async (file: string | { name: string; mimeType: string; buffer: Buffer }) => {
       await menu('Import into my Things…'); await page.getByLabel('Thingtime transfer file').setInputFiles(file);
       await page.getByRole('button', { name: 'Upload 2 files', exact: true }).click();
@@ -175,7 +175,7 @@ try {
       const bundle = await decodeTransferArchive(await readFile(path));
       assert.equal(bundle.manifest.files.length, 2); assert.equal(bundle.files.size, 2);
       for (const file of bundle.manifest.files) {
-        assert.deepEqual(Buffer.from(bundle.files.get(file.id)!), png);
+        assert.deepEqual(Buffer.from(await bundle.files.get(file.id)!.arrayBuffer()), png);
         assert.equal(file.description, 'Exact\nimage annotation');
       }
       assert.deepEqual(bundle.manifest.files.map(file => file.title).sort(), ['Historical image 0', 'Historical image 1']);
@@ -183,7 +183,7 @@ try {
       return { path, bundle };
     };
     await page.setViewportSize({ width: 1280, height: 900 }); await open();
-    const source = await importMediaFile({ name: 'media-fixture.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) });
+    const source = await importMediaFile({ name: 'media-fixture.zip', mimeType: 'application/zip', buffer: Buffer.from(await zip.arrayBuffer()) });
     const sourceId = source.ids.archive; const downloaded = await exportMedia(sourceId);
     const copied = await importMediaFile(downloaded.path); const copyId = copied.ids[sourceId];
     assert.equal(typeof copyId, 'string'); assert.notEqual(copyId, sourceId);

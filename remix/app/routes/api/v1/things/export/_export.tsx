@@ -14,12 +14,14 @@ export const action = async ({ request }: { request: Request }) => withAttachmen
   const user = await getCurrentUser(request);
   const limit = await enforceRateLimit(request, 'webpages.install', user?.id ? `user:${user.id}` : null, { failClosed: true });
   if (!limit.allowed) return json({ ok: false, error: 'Exports are temporarily rate-limited' }, rateLimitedResponseInit(limit));
-  const body = await readJsonBody(request, tierBodyBudget(await accountFeatureLimits(user)));
+  const limits = await accountFeatureLimits(user);
+  const body = await readJsonBody(request, tierBodyBudget(limits));
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !['ids', 'key', 'includeChildren', 'includeDependencies', 'includeFiles', 'includeLinks'].includes(key)) || (body.key !== undefined && (typeof body.key !== 'string' || body.key.length > 256))) return json({ ok: false, error: 'Invalid export request' }, { status: 400 });
   const viewer = await withFriendIds(withLinkKeys(viewerOf(user), [body.key || '']));
   const result = await exportTransferPlan(viewer, body, request.signal, {}, {
     archiveOwnerId: user?.accountKind === 'user' ? user.id : undefined,
-    liveChatOwnerId: user?.accountKind === 'user' ? user.id : undefined
+    liveChatOwnerId: user?.accountKind === 'user' ? user.id : undefined,
+    limits
   });
   return json(result, { status: result.ok === false ? result.status : 200 });
 });

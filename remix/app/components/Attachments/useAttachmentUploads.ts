@@ -8,7 +8,6 @@ import React from 'react';
 import { useApi, type ThingRequestOptions } from '~/hooks/useApi';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { resolveDesktopFileUpload } from './desktopAttachmentUpload';
-import { TRANSFER_LIMITS } from '~/utils/thingTransfer/format';
 import {
 	attachmentCleanupAction,
 	attachmentCompleteRetryPhase,
@@ -162,9 +161,13 @@ export const useAttachmentUploads = (
 	const convertHeic = options.selectionScope !== 'transfer';
 	const purposeForFileRef = React.useRef(options.purposeForFile);
 	purposeForFileRef.current = options.purposeForFile;
-	const maxFiles = Number.isSafeInteger(options.maxFiles)
-		? Math.max(1, Math.min(options.selectionScope === 'transfer' ? TRANSFER_LIMITS.files : attachmentCountLimit(uploadPurpose), Number(options.maxFiles)))
-		: attachmentCountLimit(uploadPurpose);
+	// An import uploads every file of its archive: how many an import may carry
+	// is the account's tier setting (transferFiles), checked by the server.
+	const maxFiles = options.selectionScope === 'transfer'
+		? Number.POSITIVE_INFINITY
+		: Number.isSafeInteger(options.maxFiles)
+			? Math.max(1, Math.min(attachmentCountLimit(uploadPurpose), Number(options.maxFiles)))
+			: attachmentCountLimit(uploadPurpose);
 	const imageOnly = options.imageOnly === true;
 	const maxBytesPerFile =
 		Number.isSafeInteger(options.maxBytesPerFile) && Number(options.maxBytesPerFile) > 0 ? Number(options.maxBytesPerFile) : null;
