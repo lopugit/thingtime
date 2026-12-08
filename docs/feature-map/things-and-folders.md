@@ -1270,3 +1270,15 @@ Component for legacy files without a saved `renderComponent`. Grid thumbnails
 are independent of the Names/Previews preference; detail and quick look display
 real media instead of the content-reference data tree. Tests live in
 `fileMediaPresentation.test.ts` and `scripts/file-media.browser.mjs`.
+
+## Large lists, live filters and carousels
+
+| Piece | Where |
+| --- | --- |
+| First drawing slice and deferred rows | `app/components/ComponentsLibrary/componentTemplate.ts` |
+| Rows drawn near the screen, far rows parked | `app/components/Kinds/ProgressiveRows.tsx` |
+| `where`, `search`, `sort`, `ttCount` | `app/components/ComponentsLibrary/listSelection.ts` |
+| Page state from `$ui` with `scope: "page"` | `Actions/localUiAction.ts`, `Builder/webpageRuntime.tsx` |
+| `tt-carousel`, image `preload` | `Builder/ComponentCarousel.tsx`, `Kinds/PreloadingImage.tsx` |
+
+Run `test:components`, `test:webpages` and `test:large-pages:browser`.

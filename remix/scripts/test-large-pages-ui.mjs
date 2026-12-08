@@ -1,0 +1,110 @@
+// Real-browser check for unlimited lists, live filters and image preloading on a
+// 360px phone. Synthetic data only. Usage: npm run test:large-pages:browser
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+
+const root = resolve(import.meta.dirname, '..'), require = createRequire(join(root, 'package.json'));
+const esbuild = createRequire(require.resolve('tsx'))('esbuild');
+const scratch = await mkdtemp(join(tmpdir(), 'thingtime-large-pages-'));
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'linux' ? '/usr/bin/chromium' : undefined);
+let browser, server;
+try {
+	await esbuild.build({
+		entryPoints: [join(root, 'scripts/large-pages.browser.tsx')], bundle: true, format: 'esm', platform: 'browser', target: 'esnext', outfile: join(scratch, 'fixture.js'),
+		tsconfig: join(root, 'tsconfig.json'), define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.wasm': 'file' }, logLevel: 'error',
+		plugins: [{ name: 'synthetic-account', setup(build) {
+			const mock = (filter, contents) => build.onLoad({ filter }, () => ({ contents, loader: 'tsx', resolveDir: root }));
+			mock(/hooks\/useApi\.tsx?$/, `export const useApi=()=>window.largePageFixture.api;`);
+			mock(/hooks\/useCurrentUser\.tsx?$/, `const user={id:'synthetic-viewer'}; export const useCurrentUser=()=>user;`);
+			mock(/hooks\/useDataPlane\.tsx?$/, `export const useDataPlane=()=>'synthetic';`);
+			mock(/Characters\/CharacterScope\.tsx?$/, `export const useCharacterScope=()=>null; export const CHARACTER_HEADER='X-Thingtime-Character'; export const CharacterScope=({children})=>children;`);
+			mock(/Lopu\/useLopu\.tsx?$/, `const lopu=()=>{}; export const useLopu=()=>lopu;`);
+		} }]
+	});
+	const bundle = await readFile(join(scratch, 'fixture.js'));
+	const photos = [];
+	server = createServer((request, response) => {
+		const photo = request.url.startsWith('/photo/');
+		if (photo) photos.push(request.url);
+		response.writeHead(200, { 'Content-Type': photo ? 'image/svg+xml' : request.url === '/fixture.js' ? 'application/javascript' : 'text/html', 'Cache-Control': 'no-store' });
+		response.end(photo ? '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><rect width="4" height="3" fill="teal"/></svg>' : request.url === '/fixture.js' ? bundle
+			: '<!doctype html><title>Large pages</title><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="/fixture.js"></script>');
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const origin = `http://127.0.0.1:${server.address().port}`;
+	browser = await createRequire(join(root, '../MCP/package.json'))('playwright').chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: process.env.CI_NO_SANDBOX ? ['--no-sandbox'] : [] });
+	const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+	const page = await context.newPage(), errors = [];
+	page.setDefaultTimeout(10_000);
+	page.on('pageerror', (error) => errors.push(error.message));
+	const titles = () => page.locator('.card h2').allInnerTexts();
+	const count = () => page.getByRole('status').first().innerText();
+
+	await page.goto(origin);
+	await page.locator('.card').first().waitFor();
+	assert.equal(await count(), '60 boats');
+	await page.waitForTimeout(600);
+	const atLoad = { dom: await page.evaluate(() => document.querySelectorAll('*').length), photos: photos.filter((url) => !url.includes('thumb')).length };
+	assert.ok(atLoad.dom < 4000, `${atLoad.dom} elements at load`);
+
+	// Preloading: the first card's next and previous photo are in, the rest wait.
+	assert.ok(photos.includes('/photo/0/0.svg') && photos.includes('/photo/0/1.svg') && photos.includes('/photo/0/23.svg'));
+	assert.ok(!photos.includes('/photo/0/2.svg') && !photos.includes('/photo/0/12.svg'), 'photos further along stay lazy');
+	const first = page.locator('.card').first();
+	await first.getByRole('button', { name: 'Next' }).click();
+	await first.locator('[data-tt-slide="1"]:not([hidden])').waitFor();
+	await page.waitForTimeout(100);
+	assert.ok(photos.includes('/photo/0/2.svg'), 'moving on preloads the following photo');
+	await first.getByRole('button', { name: 'Photo 12' }).click();
+	await first.locator('[data-tt-slide="11"]:not([hidden])').waitFor();
+
+	// Live filters: one change, no Apply button, no request, another component.
+	const runs = await page.evaluate(() => window.largePageFixture.runs);
+	await page.getByLabel('Kind').selectOption('paddle');
+	assert.equal(await count(), '20 boats');
+	assert.ok((await titles()).every((title) => Number(title.split(' ')[1]) % 3 === 2));
+	await page.getByLabel('Sort').selectOption('cheap');
+	const prices = (await page.locator('.card .price').allInnerTexts()).map(Number);
+	assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+	await page.getByLabel('Saved only').check();
+	assert.equal(await count(), '4 boats');
+	await page.getByLabel('Saved only').uncheck();
+	await page.getByLabel('Search').pressSequentially('boat 14');
+	assert.deepEqual(await titles(), ['Boat 14']);
+	assert.equal(await page.getByLabel('Search').evaluate((field) => field === document.activeElement), true, 'typing keeps focus');
+	await page.getByRole('button', { name: 'Clear' }).click();
+	assert.equal(await count(), '60 boats');
+	assert.equal(await page.evaluate(() => window.largePageFixture.runs), runs, 'filters send no request');
+
+	// Every card is reachable, the page stays light, and nothing moves sideways.
+	const seen = new Set();
+	let peak = 0, still = 0;
+	while (still < 8) {
+		for (const title of await titles()) seen.add(title);
+		const state = await page.evaluate(() => { scrollBy(0, 500); return { dom: document.querySelectorAll('*').length, end: scrollY + innerHeight >= document.documentElement.scrollHeight - 2, wide: document.documentElement.scrollWidth > innerWidth }; });
+		assert.equal(state.wide, false, 'no horizontal overflow');
+		peak = Math.max(peak, state.dom);
+		still = state.end ? still + 1 : 0;
+		await page.waitForTimeout(30);
+	}
+	assert.equal(seen.size, 60);
+	assert.ok(peak < 5000, `${peak} elements at most`);
+	await page.evaluate(() => scrollTo(0, 0));
+	await first.locator('[data-tt-slide="11"]:not([hidden])').waitFor();
+
+	await page.goto(`${origin}/?finite=7`);
+	await page.locator('.card').first().waitFor();
+	assert.equal(await page.locator('.card').count(), 7, 'a finite tier value still cuts the list');
+	assert.deepEqual(errors, []);
+	console.log(JSON.stringify({ ok: true, atLoad, peakDom: peak, cards: seen.size }));
+} finally {
+	await browser?.close();
+	server?.close();
+	await rm(scratch, { recursive: true, force: true });
+}

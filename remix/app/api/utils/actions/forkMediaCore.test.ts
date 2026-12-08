@@ -48,7 +48,7 @@ test('deferred collection rows copy stored media while runtime rows and arbitrar
 	}
 });
 
-test('media bindings reject malformed IDs, bound work and charge generated text', () => {
+test('media bindings reject malformed IDs, keep every file and charge generated text to a finite tier', () => {
 	assert.equal(
 		copiedMediaRefs([
 			['att_source', '//outside.test'],
@@ -57,7 +57,7 @@ test('media bindings reject malformed IDs, bound work and charge generated text'
 		]).get('att_source'),
 		'att_copy'
 	);
-	assert.equal(copiedMediaRefs(Array.from({ length: 600 }, (_, index) => [`a${index}`, `b${index}`])).size, 512);
+	assert.equal(copiedMediaRefs(Array.from({ length: 600 }, (_, index) => [`a${index}`, `b${index}`])).size, 600);
 	const refs = new Map([['a', 'longer-copy-id']]);
 	const input = { tag: 'img', props: { src: '/api/v1/attachments/content?id=a' } };
 	assert.equal((mapResolvedCopiedMedia(input, refs, { chars: 0 }) as any).props.src, undefined);
@@ -66,7 +66,7 @@ test('media bindings reject malformed IDs, bound work and charge generated text'
 	assert.equal(budget.chars, 87);
 	let nested: any = input;
 	for (let index = 0; index < 60; index++) nested = { tag: 'div', children: [nested] };
-	assert.ok(JSON.stringify(mapResolvedCopiedMedia(nested, refs, { chars: 100 })).length < JSON.stringify(nested).length);
+	assert.match(JSON.stringify(mapResolvedCopiedMedia(nested, refs, { chars: null })), /longer-copy-id/);
 });
 
 test('an unaffordable collection row map is dropped without spending the rest of the tree budget', () => {
@@ -270,10 +270,10 @@ test('HTML CSS rewriting preserves rejected declarations and only maps safe decl
 	);
 });
 
-test('fork media refuses unbounded nesting instead of silently leaving a partial rewrite', () => {
+test('fork media rewrites every level MongoDB can store', () => {
 	let source: any = { src: old };
 	for (let i = 0; i < 100; i++) source = { child: source };
-	assert.throws(() => rewriteCopiedAttachmentReferences(source, copies), /too complex/);
+	assert.match(JSON.stringify(rewriteCopiedAttachmentReferences(source, copies)), new RegExp(copied.replace(/[?]/g, '\\?')));
 });
 
 test('HTML copies retarget the browser-selected attribute when duplicate names exist', () => {

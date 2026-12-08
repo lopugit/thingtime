@@ -87,10 +87,7 @@ test('capture follows authored container references, preserves explicit unresolv
 	] }]), ['nested', 'missing']);
 	assert.deepEqual(Object.keys(bindingsForBlocks(blocks, { card: component('x') })), ['card']);
 	assert.deepEqual(Object.keys(bindingsForBlocks([{ type: 'component', component: 'toString' }], {})), []);
-	assert.throws(
-		() => webpageComponentRefs(Array.from({ length: 121 }, (_, index) => ({ type: 'component', component: `ref-${index}` }))),
-		/capture limit/
-	);
+	assert.equal(webpageComponentRefs(Array.from({ length: 5000 }, (_, index) => ({ type: 'component', component: `ref-${index}` }))).length, 5000);
 	let nested: any[] = [];
 	for (let index = 0; index < 26; index++) nested = [{ type: 'container', children: nested }];
 	assert.deepEqual(webpageComponentRefs(nested), []);

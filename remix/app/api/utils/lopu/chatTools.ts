@@ -40,7 +40,6 @@ import {
   COMPONENT_KEY_PATTERN,
   deriveActionEffects,
   MAX_COMPONENT_KEY_CHARS,
-  MAX_SCHEMA_NAME_CHARS,
   SCHEMA_FIELD_TYPES,
   sanitizeActionCrystal,
   validateThingtimeCrystal,
@@ -239,7 +238,7 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
       type: 'object',
       required: ['name', 'componentKey', 'render'],
       properties: {
-        name: { type: 'string', description: `display name, ≤ ${MAX_SCHEMA_NAME_CHARS} chars` },
+        name: { type: 'string', description: 'display name' },
         componentKey: { type: 'string', description: `stable lowercase-dashed slug, ≤ ${MAX_COMPONENT_KEY_CHARS} chars` },
         description: { type: 'string' },
         category: { type: 'string', description: 'e.g. cards, buttons, forms, layout' },
@@ -685,7 +684,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       return { ok: true, input: { kind, limit } };
     }
     case 'create_component': {
-      const componentName = requiredString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const componentName = requiredString(input.name, 'name', Infinity);
       if (isError(componentName)) return fail(componentName.error);
       const componentKey = slug(input.componentKey, 'componentKey');
       if (isError(componentKey)) return fail(componentKey.error);
@@ -709,7 +708,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       if (isError(render)) return fail(render.error);
       const args = optionalArray(input.args, 'args');
       if (isError(args)) return fail(args.error);
-      const componentName = optionalString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const componentName = optionalString(input.name, 'name', Infinity);
       if (isError(componentName)) return fail(componentName.error);
       const description = optionalString(input.description, 'description', 500);
       if (isError(description)) return fail(description.error);
@@ -728,7 +727,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       return { ok: true, input: { q, limit } };
     }
     case 'create_page': {
-      const pageName = requiredString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const pageName = requiredString(input.name, 'name', Infinity);
       if (isError(pageName)) return fail(pageName.error);
       const pageKey = optionalSlug(input.pageKey, 'pageKey');
       if (isError(pageKey)) return fail(pageKey.error);
@@ -801,7 +800,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       return { ok: true, input: { key } };
     }
     case 'create_schema': {
-      const schemaName = requiredString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const schemaName = requiredString(input.name, 'name', Infinity);
       if (isError(schemaName)) return fail(schemaName.error);
       const description = optionalString(input.description, 'description', 500);
       if (isError(description)) return fail(description.error);

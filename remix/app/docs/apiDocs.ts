@@ -2167,13 +2167,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-subscriptions',
-    contractVersion: '1.2.0',
-    featureVersion: '1.2.0',
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'admin',
     title: 'Subscription tiers & quota overrides',
     endpoint: '/api/v1/admin/subscriptions',
     summary: 'Assign an exact live tier revision or custom quota overrides to a user or app (admin only).',
     detail:
+      'Version 1.3 accepts per-account overrides for every Builder, component, page, Action and API feature limit; null is unlimited. See docs/tier-feature-limits.md. ' +
       'Version 1.2.0 accepts per-account overrides for lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited); omitted fields inherit the assigned tier revision. Every assignment stores the stable tier id, immutable versionId/version, name, metering flag, and quota ' +
       'snapshot. Publishing a replacement can therefore archive the old revision without changing existing ' +
       'users or apps. Per-field admin overrides win over the snapshot (explicit null = unlimited). GET without ' +
@@ -2247,13 +2248,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-tiers',
-    contractVersion: '1.2.0',
-    featureVersion: '1.2.0',
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'admin',
     title: 'Manage subscription tiers',
     endpoint: '/api/v1/admin/tiers',
     summary: 'Create, edit, publish, and archive versioned subscription-tier revisions (admin only).',
     detail:
+      'Version 1.3 accepts the same feature limits in a tier revision. A field left out keeps the built-in tier value, which is unlimited on every tier. See docs/tier-feature-limits.md. ' +
       'Version 1.2.0 accepts the optional allowance quotas lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited) on tier revisions; metered tiers keep every allowance Unlimited. GET returns every protected subscription-tier Thing grouped into live, drafts, and archived. New tiers ' +
       'start as draft v1. Only drafts can be edited; create-version clones a live or archived revision into the ' +
       'next draft. Publish uses a per-tier lease and durable recovery journal to archive the previous live ' +
@@ -2331,14 +2333,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'tiers',
-    contractVersion: '1.2.0',
-    featureVersion: '1.2.0',
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'subscriptions',
     title: 'Live subscription tiers',
     endpoint: '/api/v1/tiers',
     summary: 'List the live, selectable tier-card revisions with pricing and inclusions.',
     detail:
-      'Version 1.2.0 adds optional item-count allowances to quotas: lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (null means Unlimited). Every built-in tier is Unlimited; revisions without a field inherit the built-in value. Public read-only catalog. Each item includes a stable id, immutable versionId/version, name, tagline, ' +
+      'Version 1.3.0 adds optional feature limits for components, pages, Actions and API requests to quotas (null means Unlimited, as on every built-in tier). Version 1.2.0 adds optional item-count allowances to quotas: lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (null means Unlimited). Every built-in tier is Unlimited; revisions without a field inherit the built-in value. Public read-only catalog. Each item includes a stable id, immutable versionId/version, name, tagline, ' +
       'optional banner image, daily/weekly/monthly/yearly minor-unit prices, six computed-or-custom discounts, ' +
       'Editor.js inclusions, and quota defaults including speedTestsPerHour (null means unlimited). Defaults: Free 4/hour, Plus 20/hour, Pro and Pay as you go unlimited. Historical revisions without the field inherit the built-in tier allowance; custom tiers inherit Free unless configured. Draft and archived revisions are excluded.',
     auth: { mode: 'none', description: 'Public catalog; no credentials required.' },
@@ -9986,8 +9988,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.59.0: explicit owner-library archive filtering and owner-only placement projection.
     // 1.70.0: private settings-config Things (named per-surface preferences, e.g. synced drawer layouts).
     // 1.71.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
-    featureVersion: '1.71.0',
-    contractVersion: '1.71.0',
+    // 1.72.0: component, page, schema and Action sizes come from the owner's
+    // subscription tier, unlimited on every tier (docs/tier-feature-limits.md).
+    featureVersion: '1.72.0',
+    contractVersion: '1.72.0',
 
 
     group: 'things',
@@ -10721,8 +10725,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-bulk',
     // 1.8.0: first-party owners can archive and restore their library placements.
-    featureVersion: '1.10.0',
-    contractVersion: '1.10.0',
+    featureVersion: '1.11.0',
+    contractVersion: '1.11.0',
     // 1.7.2: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
     // 1.7.1: managed placement participates in active reviewed restore epochs.
     // 1.4.0: first-party owners can move complete private archive roots.
@@ -10732,12 +10736,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things/bulk',
     summary: 'Multi-select operations for /things: move, copy, delete, share, archive, or restore owned Things.',
     detail:
+      'Version 1.11 has no fixed item count: bulkThings and copiedThings are subscription-tier settings and every tier is unlimited. A request that runs out of server time reports each id it did not start. See docs/tier-feature-limits.md. ' +
       'Version 1.9 reuses the same exact owner-library Archive and Restore helper as semantic Thing actions, including dedicated content kinds. Only protected placement metadata changes, with full-session home-source checks and no content, audience, relationship or timestamp rewrite. Archive and restore require a same-origin first-party home library owner. They toggle private library placement metadata on each selected Thing without moving it or changing its audience, links, contents, or timestamps. Folder operations do not recurse. Use libraryArchive=archived on the owner list to find archived items across folders. ' +
       'Copying a webpage omits its optional automatic Action opt-in, including pages nested inside copied folders. ' +
       'Stable file Things use the same revision-recorded managed placement path. Standalone file-purpose attachments can be moved between owned folders through the dedicated managed placement writer. Use the portable export/import workflow to copy stored file bytes. ' +
       'Owned private chat archives can be moved by their first-party user owner on same-origin requests. Only complete archive roots move: deleting roots, historical children, scoped credentials and service accounts cannot enter this path. A home transaction checks source/destination ownership and source version, advancing the destination fence; only folderId and updatedAt change, never history, identities, ACLs or storage accounting. ' +
       'Owned standalone personal emojis can be moved through the dedicated placement writer; community-bound emojis cannot be filed. ' +
-      'Each id runs through its canonical writer (updateThing, createThing, deleteThing, or the dedicated managed-content placement writer); ownership, protected-kind, folder, and validation rules remain enforced. move rewrites each thing’s folderId (folderId null or omitted = the /things root; the destination must be one of YOUR folder things). copy mints brand-new things through the real create path (fresh shareId, storage accounting, acl preserved) — comment/reaction/save/share things can’t be copied; copying a FOLDER copies its whole subtree (bounded at 500 things), skipping uncopyable kinds with per-item copied/skipped counts. delete cascades like the single delete (attached comments/reactions/saves go with each thing; deleting a folder re-parents its contents to the folder’s parent instead of deleting them). share applies an acl (or legacy visibility circle) to each thing; with recursive true, folders also apply it to everything inside (same 500-thing bound) — inherit-locked things are counted as skipped, never silently changed. Results are per-item: one bad id never fails the batch.',
+      'Each id runs through its canonical writer (updateThing, createThing, deleteThing, or the dedicated managed-content placement writer); ownership, protected-kind, folder, and validation rules remain enforced. move rewrites each thing’s folderId (folderId null or omitted = the /things root; the destination must be one of YOUR folder things). copy mints brand-new things through the real create path (fresh shareId, storage accounting, acl preserved) — comment/reaction/save/share things can’t be copied; copying a FOLDER copies its whole subtree, skipping uncopyable kinds with per-item copied/skipped counts. delete cascades like the single delete (attached comments/reactions/saves go with each thing; deleting a folder re-parents its contents to the folder’s parent instead of deleting them). share applies an acl (or legacy visibility circle) to each thing; with recursive true, folders also apply it to everything inside (same 500-thing bound) — inherit-locked things are counted as skipped, never silently changed. Results are per-item: one bad id never fails the batch.',
     auth: {
       mode: 'session-or-bearer',
       description: 'Requires an auth cookie or Authorization: Bearer token.'
@@ -12148,8 +12153,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // Builder SDK: action updates accept scoped lookup steps and literal Vault entry ids.
     // Stored component and page-block arguments use the same media-addition guard as render edits.
     // 1.31.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
-    featureVersion: '1.31.0',
-    contractVersion: '1.31.0',
+    featureVersion: '1.32.0',
+    contractVersion: '1.32.0',
 
     group: 'things',
     title: 'Update thing',
@@ -12158,6 +12163,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     notes: ['Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
+      'Version 1.32 reads component, page, schema and Action sizes from the owner’s subscription tier. Every tier is unlimited; a finite value refuses with 413. See docs/tier-feature-limits.md. ' +
       'Version 1.27 preserves explicit scalar argBindings on editable blocks. Bindings read the parent data scope, merge after literal args, and grant no dependency access. ' +
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
       'Version 1.26 accepts expanded Webpage CSS and HTML authoring under the same validation as api.things 1.61.0 and existing revision checks. ' +
@@ -13797,13 +13803,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'schemas-browse',
+    featureVersion: '1.1.0',
+    contractVersion: '1.1.0',
     group: 'schemas',
     title: 'Browse published schemas',
     endpoint: '/api/v1/schemas/browse',
     summary: 'Paginated browsing of user-published schema things — newest, oldest, popular, or text-searched.',
     detail:
+      'Version 1.1 pages sort=popular without a 500-result ceiling. ' +
       'The UGC side of /schemas: schema things (thingtime ["schema"]) with cursor pagination. ' +
-      'sort=popular ranks by reaction count over a bounded window; q rides the same hardened ' +
+      'sort=popular ranks by reaction count; q rides the same hardened ' +
       'text search as /api/v1/things/search; library=1 returns only the caller saved schemas ' +
       '(save recency order); mine=1 returns only the caller own schemas. Every entry carries ' +
       'reactionCounts, viewerReactions, saved, and usageCount (public data things whose crystal ' +
@@ -13861,8 +13870,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-export',
     // 1.16.1: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
-    featureVersion: '1.17.0',
-    contractVersion: '1.17.0',
+    featureVersion: '1.18.0',
+    contractVersion: '1.18.0',
     // 1.12.0: include shared emoji content referenced by authorized live history.
     // Standalone emoji exports remain owner-only; stored bytes keep current gates.
     // 1.11.1: preserve the canonical ISO crystal edit/deletion timestamps.
@@ -13890,7 +13899,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // file identifies the authorized download and never enters the archive.
     endpoint: '/api/v1/things/export',
     summary: 'Read authorized content, folder descendants, app dependencies and file/link descriptors, including bounded annotations. Owned/public themes use dedicated readers. Feed algorithms use owner-only home-plane reads, including legacy profiles: exports contain name, emoji, exact weights, eventCount and lastTrainedAt, never shared status, lineage or active selection. Algorithm files contain private interest weights; public preview links do not authorize full export.',
-    detail: 'Version 1.15.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Standalone files export through the protected attachment adapter. Their portable crystal includes recordingFileId and optional filePurpose=file, preserving the original immutable purpose and bytes. ' +
+    detail: 'Version 1.18 takes its request size from the subscription tier (unlimited on every tier). The archive format keeps its own limits. See docs/tier-feature-limits.md. ' +
+      'Version 1.15.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Standalone files export through the protected attachment adapter. Their portable crystal includes recordingFileId and optional filePurpose=file, preserving the original immutable purpose and bytes. ' +
       'Read-only POST. Owned standalone recordings use an attachment Thing with only crystal.recordingFileId and exactly one required stored byte entry. Its plan-only sourceId identifies the authenticated content download; sourceId never enters portable files. includeFiles=false fails for recordings. Reuses live Thing and composition audience checks, canonicalizes executable aliases, and drains folder pagination. File metadata uses the same live moderation, audience and object-state gates as downloads. No ownership, ACL, tokens, object keys or signed URLs are exported. Clients download stored files through the normal content endpoint and compute checksums. Optional links contain validated external URLs, mediaKind and owner annotations; attachmentOrder preserves mixed gallery order. Linked bytes are never fetched. Flagged linked media, inaccessible dependencies, unsupported managed records and bounds violations fail explicitly rather than truncating.',
     auth: { mode: 'optional', description: 'Session or anonymous public/keyed content access. Folder enumeration requires ownership. App tokens and PATs are not supported.' },
     methods: ['POST'],
@@ -13931,14 +13941,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-fork',
     // 1.4.0: root render media bindings preserve split-fragment template behavior.
-    featureVersion: '1.8.1',
-    contractVersion: '1.8.1',
+    featureVersion: '1.9.0',
+    contractVersion: '1.9.0',
 
     group: 'things',
     title: 'Copy a shared composition',
     endpoint: '/api/v1/things/fork',
     summary: 'Create an independent private copy of readable standalone content, including pages, components, actions, schema controls and data with extended content and bound post-purpose file galleries; independently readable foreign components include their authored same-author children. Bound files keep their copied home target and gallery order, even when also embedded elsewhere. Linked gallery entries become new private quota-accounted records with the same validated external URL and annotations; external bytes are never fetched, stored or redirected by the content endpoint. Flagged linked media cannot be re-minted as unflagged. Non-post purposes are excluded and unavailable or unsupported files fail the copy instead of silently dropping a gallery.',
-    detail: 'Forked webpages omit the optional automatic Action opt-in. Version 1.8.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
+    detail: 'Version 1.9 copies an app of any size: copiedThings and sharedDependencies are subscription-tier settings and every tier is unlimited. See docs/tier-feature-limits.md. ' +
+      'Forked webpages omit the optional automatic Action opt-in. Version 1.8.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
       'Revalidates the root audience and traverses stored component, action, schema and data references, including saved component arguments and every persisted page instance. Copies readable relational comments and nested replies in parent-first order (up to 512 Things, files and comments; larger copies fail without truncation), including comments on media and each nested gallery. Creates fresh caller-owned private Things through normal quota and schema gates. Rewrites executable references and capability scopes to copied ids; never edits the original or overwrites a prior fork. Templated controls retain their editable arguments and receive a bounded ttActionRefs array of [original resolved reference, copied id] pairs on the authored control node. The renderer applies the first matching pair once after ttAction interpolation, never to labels or inputs, and strips the marker from rendered output. Unused pairs are not access grants. Deferred tt-collection/Collection itemTemplate controls participate in stored dependency discovery and copying; row runtime values never grant authority. Version 1.8 also rewrites literal map source Actions to their copied IDs without changing map input data. Dialog closeOnAction references follow copied actions without independently granting access. Forks of forks rebind to their own actions. Missing dependencies fail before writes. Failed writes trigger best-effort cleanup of exact newly created ids; a cleanup failure is reported explicitly. Repeated successful calls create separate copies.',
 
     auth: { mode: 'session', description: 'Requires a signed-in user and read access to id, including its key or group membership when needed. File-bearing copies additionally require the recipient to be a user account with normal post-purpose upload approval; that permission is checked before reservation and throughout copying.' },
@@ -13951,8 +13962,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'actions-run',
     // 1.34.0 adds owned XPath evaluator, compiled expression and result objects.
     // 1.34.1 retains trusted mutation provenance; 1.35.0 adds native traversal and reusable synchronous data callbacks.
-    featureVersion: '1.46.0',
-    contractVersion: '1.46.0',
+    featureVersion: '1.47.0',
+    contractVersion: '1.47.0',
 
     notes: ['Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
@@ -13960,6 +13971,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/actions/run',
     summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
     detail:
+      'Version 1.47 makes every run limit (time, operations, depth, child runs, input, result, search, list and calculation sizes) a subscription-tier setting, and every tier is unlimited. limits saved on an Action still hold it back. An each step without max runs every item. The complete result is returned; run history keeps a shortened copy of a very large one. See docs/tier-feature-limits.md. ' +
       'Version 1.46 supports optional ownedFolderId on things.get, requiring the resolved Data Thing to be owned by the invoker and in that exact folder. A successful guarded read adds ownedFolderVerified:true. Shared-root execution refuses the predicate. ' +
       'Version 1.45 adds ordered things.ensure batches and civilDateRange. Owner activation permits batch keys only from its trusted civil-date range. An owner-private cutoff source requires its resolved activationScheduleRevision and is rechecked before writes. An outdated schedule is refused before execution with 409 and reason activation-schedule-changed. ' +
       'Version 1.44 adds saved private webpage activation: source=activation, exact action, activationPageId, activationPageRevision and activationOnceKey. The server requires the full owning account, expected actor and expected database, rechecks the current private page and exact private Action revision, derives all inputs from that binding, and permits only read or ensure steps. An ensure key must be literal or the bound civil-date input. No shared, temporary, Character or held execution. ' +
@@ -14106,17 +14118,18 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'components-browse', featureVersion: '1.1.0', contractVersion: '1.1.0',
+    id: 'components-browse', featureVersion: '1.2.0', contractVersion: '1.2.0',
     group: 'components',
     title: 'Browse UI components',
     endpoint: '/api/v1/components/browse',
     summary: 'Paginated browsing of component things — the UI library behind /components.',
     detail:
+      'Version 1.2 pages sort=popular without a 500-result ceiling. ' +
       'Version 1.1 preserves executionHeld in every component browse result, for inert restoring previews. ' +
       'The read model behind /components: component things (thingtime ["component"]) with cursor pagination. ' +
       'The platform library (1000+ system-seeded components styled after Ant Design, Bootstrap, MUI, shadcn/ui, ' +
       'Untitled UI, daisyUI, React Flow, and the Thingtime house style) and user-published components ride one ' +
-      'query. sort=popular ranks by reaction count over a bounded window; q rides the same hardened text search ' +
+      'query. sort=popular ranks by reaction count; q rides the same hardened text search ' +
       'as /api/v1/things/search; lib= and category= filter the catalog on no-q pages; library=1 returns only the ' +
       'caller’s saved components (save recency order); mine=1 returns only the caller’s own. Every entry carries ' +
       'reactionCounts, viewerReactions, saved, and usageCount (visible saved versions sharing its componentKey). ' +
@@ -14180,14 +14193,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'webpages-resolve',
-    contractVersion: '1.20.1',
-    featureVersion: '1.20.1',
+    contractVersion: '1.21.0',
+    featureVersion: '1.21.0',
     group: 'webpages',
     title: 'Resolve a webpage',
     endpoint: '/api/v1/webpages/resolve',
     summary: 'Resolve one block-based webpage plus every component thing its blocks reference — the read model behind /p/ pages, the builder, and site pages.',
     notes: ['Version 1.20.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.20 preserves saved source retainOnInputChange through authorized Webpage/Component resolution.', "Version1.12 resolves individually editable tt-rich-text and context-enabled tt-menu children through the canonical Component/dependency renderer. Inert previews never activate editors or Actions.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
     detail:
+      'Version 1.21 returns featureLimits, the page owner’s drawing limits: the text "unlimited", or a record of numbers and nulls where null is unlimited. Page, component and draft-preview sizes and per-minute page loads are subscription-tier settings and every tier is unlimited, so the former 192-KiB request and 4-MiB response caps no longer apply. See docs/tier-feature-limits.md. ' +
       'Version 1.20 preserves source retainOnInputChange for explicitly listed non-ID filter inputs without changing source authority. ' +
       'Version 1.19 preserves explicit scalar argBindings on editable blocks. Bindings read the parent data scope, merge after literal args, and grant no dependency access. ' +
       'Version 1.18 accepts expanded Webpage CSS and HTML in authorized block draft preview requests within the existing preview transport budget. Access and runtime rendering boundaries remain. ' +

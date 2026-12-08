@@ -107,10 +107,10 @@ test('parseSourceBindingParams reads a bounded binding from the query and ignore
     action: 'app-starsalign-today',
     refresh: 'manual'
   });
-  // interval is clamped to the runtime gate; unknown refresh modes fall back to load
+  // the tier paces an interval when it runs; unknown refresh modes fall back to load
   const interval = parseSourceBindingParams(new URLSearchParams('source=demo-guestbook-list&refresh=interval&interval=10'));
   assert.equal(interval?.refresh, 'interval');
-  assert.equal(interval?.intervalMs, 5000);
+  assert.equal(interval?.intervalMs, 10);
   assert.equal(parseSourceBindingParams(new URLSearchParams('source=x&refresh=bogus'))?.refresh, 'load');
   // inputs must be a scalar object; a bad blob is dropped rather than poisoning the binding
   assert.deepEqual(parseSourceBindingParams(new URLSearchParams(`source=x&inputs=${encodeURIComponent('{"id":"{query.id}","n":2}')}`))?.inputs, {

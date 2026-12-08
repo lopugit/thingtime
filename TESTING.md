@@ -1,3 +1,26 @@
+## Tier feature limits, large pages and live filters (2026-12-08)
+
+Run `npm --prefix remix run test:subscriptions`, `test:components`,
+`test:webpages` and `test:large-pages:browser`. See
+[tier feature limits](docs/tier-feature-limits.md).
+
+- [ ] Open a page whose list has 50+ cards with a nested photo list at 360px.
+      Scroll to the end and back: every card appears, nothing is cut inside a
+      card (its last link is there), the page never jumps or scrolls sideways,
+      and typing, open details and playing media survive scrolling away.
+- [ ] Change a `scope: "page"` select, checkbox and search field in one
+      component: a list in another component updates at once, with no request,
+      and the search field keeps focus. A page with an Apply button still works.
+- [ ] In a `tt-carousel`, Next, Previous, swipe, arrow keys and thumbnails move
+      the photo. The network panel shows the neighbours loading, not the rest.
+- [ ] Signed out, open a shared page with more than 1,600 template nodes: its
+      last uploaded photo loads.
+- [ ] Admin → Tiers → new version → Feature limits (collapsed groups): set Items
+      per list to 3, publish, move a test account to it and reload its page:
+      three items. Set Unlimited again: all of them. Repeat on one account.
+- [ ] A component with nested repeats in an Action input shows **Keep drawing**
+      and the rest of the page stays usable.
+
 ## Link previews and inline players (Editor.js `linkPreview`, 2026-12-02)
 
 - [ ] In the post composer, type text, a YouTube Shorts link and a space: a

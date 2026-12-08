@@ -1,6 +1,9 @@
 import { formatByteSize } from '../../utils/formatByteSize';
 import { formatElapsedTime } from './elapsedTime';
 import { copiedMediaRefs, mapResolvedCopiedMedia } from '../Sharing/copiedMediaRefs';
+import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
+import { BROWSER_HOLD_MS, createWorkGuard, type WorkGuard } from '../../utils/workGuard';
+import { listLength, selectListItems } from './listSelection';
 
 // Arg-template resolver for component things. A component's crystal.render is
 // an HtmlThingNode/ChakraThingNode TEMPLATE: plain nodes plus tiny wrapper
@@ -9,8 +12,7 @@ import { copiedMediaRefs, mapResolvedCopiedMedia } from '../Sharing/copiedMediaR
 // BEFORE the tree is drawn through the sanitising allowlist renderers. The
 // canonical semantics twin used to live at scripts/components-db/lib/resolve.mjs
 // (the catalog generator, now in the public thingtime-components repo) — keep
-// them identical when that generator is updated, INCLUDING the
-// MAX_RESOLVED_VALUES expansion budget below.
+// them identical when that generator is updated.
 //
 // The scope is a plain object. Args stay flat scalars, but a builder page can
 // bind a component block to an action ("source") and the page runtime then
@@ -19,55 +21,61 @@ import { copiedMediaRefs, mapResolvedCopiedMedia } from '../Sharing/copiedMediaR
 // { ttEach: { arg: 'result.items', … } }). Path lookups walk OWN properties
 // only, so no template can reach Object.prototype through a scope key.
 
-export const REPEAT_HARD_CAP = 24;
-// ttEach repeats per ELEMENT of a bound list (a pokédex page, a party, a map
-// row of tiles) — larger than a static ttRepeat, still far under the
-// renderers' 600-node budget for a sensible element template.
-export const EACH_HARD_CAP = 160;
+// SIZE. How many values, characters and list items a component may draw is a
+// subscription-tier setting (renderedValues, renderedChars, listItems,
+// repeatItems in api/utils/subscriptions/featureLimits.ts) and every tier is
+// unlimited. A finite setting is metered by occurrence: keys and shared strings
+// count each time, because JSON.stringify copies them out each time.
+//
+// SPEED. Drawing is progressive instead of capped. A live surface resolves about
+// one DRAW_SLICE of values straight away; a list that reaches the end of it
+// hands back a DeferredList, whose remaining rows resolve as they come near the
+// screen (Kinds/ProgressiveRows.tsx). Nothing is dropped, and nested lists can
+// multiply without anybody paying for rows they never scroll to. The slice is a
+// processing batch, not a limit on content: a component that fits in it resolves
+// in one go to exactly the tree it always did.
+//
+// RUNAWAYS. Anyone signed in can publish a component, and nested repeats can ask
+// for 24^11 values in a few hundred bytes. Where work cannot be deferred (props,
+// Action inputs, server discovery) a time and memory guard stops it.
+export const DRAW_SLICE = 4000;
+// Text a thumbnail shows. The component's own page always shows all of it.
+const PREVIEW_CHARS = 256 * 1024;
+// Short lists finish with their row even when the slice has just run out, so a
+// row of chips never pops in after its card.
+const SHORT_LIST = 24;
 
-// Resolution can expand FAR beyond the stored template. The server render gate
-// (sanitizeSchemaRender) bounds the RAW template — 600 nodes, depth 24, 32KB —
-// but nested ttRepeat multiplies: ~11 nestings fit inside depth 24 and buy
-// 24^11 output nodes from a few hundred stored bytes. The renderers' own
-// 600-node budgets cannot help either: this resolver materialises the whole
-// tree BEFORE they ever see it. The catalog generator already caps RESOLVED
-// nodes (scripts/components-db/lib/validate.mjs in the catalog repo above), but
-// that only covers what IT emits: `component` is
-// deliberately NOT in PROTECTED_THINGTIME — any signed-in user can publish one,
-// and /components, the detail page, and the `component` kind renderer
-// (feed/search/things) all resolve whatever they are handed. So the live
-// resolver carries its own ceiling: one budget shared across a whole resolve,
-// after which expansion stops and the partial tree is drawn (a truncated
-// preview beats a frozen tab). The full 2800-component catalog peaks at 560
-// resolved values with args maxed out (mean 185) — ~7x headroom.
-export const MAX_RESOLVED_NODES = 4000;
-// Compatibility name used by Builder; both share the stricter existing ceiling.
-export const MAX_RESOLVED_VALUES = MAX_RESOLVED_NODES;
+const CAROUSEL = 'tt-carousel';
+// Parents whose rows may arrive later, and the element that can hold their
+// place. Everything else (options, cells, SVG, inline text) draws in one go.
+const DEFERRABLE_PARENTS: Record<string, 'div' | 'li' | 'tr'> = {
+	...Object.fromEntries(['div', 'section', 'article', 'main', 'aside', 'header', 'footer', 'nav', 'figure', 'fieldset', 'blockquote', 'dl', 'li', 'td', 'details', 'tt-style', 'tt-form', 'tt-drag', 'tt-drop', 'tt-dialog'].map((tag) => [tag, 'div' as const])),
+	[CAROUSEL]: 'div', 'chakra:Carousel': 'div', ul: 'li', ol: 'li', tbody: 'tr',
+	'chakra:Box': 'div', 'chakra:Flex': 'div', 'chakra:Grid': 'div', 'chakra:SimpleGrid': 'div', 'chakra:Container': 'div', 'chakra:Card': 'div', 'chakra:CardBody': 'div', 'chakra:Style': 'div',
+	'chakra:UnorderedList': 'li', 'chakra:OrderedList': 'li', 'chakra:List': 'li', 'chakra:Tbody': 'tr'
+};
 
-// The node budget bounds how MANY values a resolve produces, not how many
-// CHARACTERS. Token substitution is the second amplifier, and it multiplies
-// with the first: one stored string can carry thousands of `{arg}` tokens, each
-// resolving to an arg value up to MAX_COMPONENT_SAVED_ARG_CHARS (2000) long, so
-// the ~4000 string nodes the node budget still permits can materialise
-// gigabytes of text. Measured against this resolver: a 695-byte template that
-// clears every server cap (16 raw nodes, depth 6) resolved to 43.9 MB, and a
-// 9 KB one exhausted a 3 GB heap outright. So the same shared budget also
-// meters every string a resolve puts in the tree — by OCCURRENCE, including
-// tokenless ones returned by reference. Sharing makes a repeated string free in
-// memory, so charging it looks pessimistic, but the saving is an illusion the
-// moment anything serialises the tree: JSON.stringify(ttActionInputs) copies
-// every shared reference out by value (see resolveNode). Node KEYS are charged
-// for the same reason: a key is tree text like any other, it is NOT bounded by
-// the arg caps (it comes from the stored template, where the render gate
-// screens keys for dots/$/prototype names but never for LENGTH), and
-// JSON.stringify copies it out per occurrence exactly like a shared string.
-// Headroom, measured over the whole 2800-component catalog: 6,611 chars at
-// each component's declared defaults (3,560 of values + 3,051 of keys), and
-// 40,593 with every arg driven to what a saved version may actually store
-// (the historical catalog used 24 saved args of 2000 chars, every enum value
-// swept — 37,696 of values + 2,897 of keys). These are render expansion
-// budgets, independent of the count of authored arguments or saved values.
-export const MAX_RESOLVED_CHARS = 256 * 1024;
+export const listPlaceholder = (parentTag: string): 'div' | 'li' | 'tr' | undefined => DEFERRABLE_PARENTS[parentTag];
+
+let deferredLists = 0;
+/** Rows of a list that have not been resolved yet. Only the resolver can make
+ * one, so stored markup cannot forge it. */
+export class DeferredList {
+	constructor(
+		readonly count: number,
+		readonly placeholder: 'div' | 'li' | 'tr',
+		/** Values one row usually takes, for choosing how many to add at once. */
+		readonly rowCost: number,
+		/** Throws WorkGuardError when one row holds the tab, unless patient. */
+		readonly row: (index: number, patient?: boolean) => unknown
+	) {}
+	readonly id = ++deferredLists;
+}
+export const DEFERRED_LIST_TAG = 'tt-deferred-list';
+export const deferredListOf = (node: unknown): DeferredList | null => {
+	const list = isPlainObject(node) && node.tag === DEFERRED_LIST_TAG && isPlainObject(node.props) ? node.props.list : null;
+	return list instanceof DeferredList ? list : null;
+};
 
 const TOKEN_PATTERN = /\{([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)*)\}/g;
 
@@ -145,20 +153,21 @@ const substitute = (template: string, scope: ComponentScope, budget: ResolveBudg
 	const out = template.replace(TOKEN_PATTERN, (_match, name: string) => {
 		const value = argValue(scope, name);
 		if (value === undefined || value === null) return budget.preserveUnboundTokens ? _match : '';
-		// clamp to what the budget can still pay for, so an oversized string is
-		// never built in the first place
-		const room = budget.chars - interpolated;
-		if (room <= 0) return budget.preserveUnboundTokens ? _match : '';
 		const text = scalarText(value);
+		// A finite budget clamps to what it can still pay for, so an oversized
+		// string is never built in the first place.
+		const room = isUnlimited(budget.chars) ? Infinity : budget.chars - interpolated;
+		if (room <= 0) return budget.preserveUnboundTokens ? _match : '';
 		if (budget.preserveUnboundTokens && text.length > room) {
 			budget.left = 0;
 			return _match;
 		}
 		interpolated += Math.min(text.length, room);
+		budget.guard.step();
+		budget.guard.allocate(interpolated * 2);
 		return text.length > room ? text.slice(0, room) : text;
 	});
-	budget.chars -= out.length;
-	if (budget.chars <= 0) budget.left = 0; // spent → stop expanding, draw the partial tree
+	spendChars(budget, out.length);
 	return out;
 };
 
@@ -264,7 +273,92 @@ const formatValue = (spec: Record<string, unknown>, value: unknown): string => {
 	return scalarText(value);
 };
 
-type ResolveBudget = { left: number; chars: number; preserveUnboundTokens?: boolean };
+type ResolveBudget = {
+	// Tier limits counting down; null = unlimited and never counted.
+	left: LimitValue;
+	chars: LimitValue;
+	limits: FeatureLimits;
+	guard: WorkGuard;
+	// Values left in this drawing slice. null = resolve everything now.
+	slice: number | null;
+	// > 0 inside props and Action inputs, which are data and cannot arrive later.
+	data: number;
+	// > 0 inside a repeated row.
+	rows: number;
+	parent?: string;
+	finish: (tree: unknown) => unknown;
+	preserveUnboundTokens?: boolean;
+};
+
+const spent = (budget: ResolveBudget): boolean => (!isUnlimited(budget.left) && budget.left <= 0) || (!isUnlimited(budget.chars) && budget.chars <= 0);
+const spendValue = (budget: ResolveBudget): void => {
+	budget.guard.step();
+	if (!isUnlimited(budget.left)) budget.left -= 1;
+	if (budget.slice !== null) budget.slice -= 1;
+};
+const spendChars = (budget: ResolveBudget, chars: number): void => {
+	if (!isUnlimited(budget.chars)) budget.chars -= chars;
+};
+const asData = <T>(budget: ResolveBudget, work: () => T): T => {
+	budget.data += 1;
+	try {
+		return work();
+	} finally {
+		budget.data -= 1;
+	}
+};
+
+// One loop for ttRepeat and ttEach: resolve rows now while the drawing slice
+// lasts, then defer the rest.
+const resolveRows = (count: number, rowScope: (index: number) => ComponentScope, node: unknown, budget: ResolveBudget): unknown[] => {
+	const out: unknown[] = [];
+	const placeholder = budget.slice === null || budget.data || !budget.parent ? undefined : DEFERRABLE_PARENTS[budget.parent];
+	const { parent, finish, guard, rows } = budget;
+	const before = budget.slice;
+	const defer = (from: number): unknown[] => {
+		const rowCost = from ? Math.max(1, Math.ceil((before! - budget.slice!) / from)) : DRAW_SLICE / 10;
+		// A later row gets its own slice and the component's finite tier budget,
+		// if it has one, keeps counting across them.
+		const row = (index: number, patient = false) => {
+			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent };
+			later.guard.resume();
+			const resolved = resolveNode(node, rowScope(from + index), later);
+			budget.left = later.left;
+			budget.chars = later.chars;
+			return finish(resolved);
+		};
+		out.push({ tag: DEFERRED_LIST_TAG, props: { list: new DeferredList(count - from, placeholder!, rowCost, row) } });
+		return out;
+	};
+	budget.rows += 1;
+	try {
+		for (let index = 0; index < count; index++) {
+			if (spent(budget)) break;
+			// A carousel mounts only the slide on show, so it never needs the rest.
+			if (placeholder && (parent === CAROUSEL || parent === 'chakra:Carousel')) return defer(0);
+			if (placeholder) {
+				const left = budget.slice!;
+				const cost = index ? (before! - left) / index : 0;
+				const quick = index ? (count - index) * cost <= DRAW_SLICE / 4 : count <= SHORT_LIST;
+				if ((index ? left < cost : left <= 0) && (!quick || left < -DRAW_SLICE)) return defer(index);
+			}
+			const resolved = resolveNode(node, rowScope(index), budget);
+			// a nested repeat resolves to a list — flatten it so the renderer sees
+			// nodes, never lists of lists (a grid of rows of tiles)
+			if (Array.isArray(resolved)) for (const entry of resolved) out.push(entry);
+			else if (resolved !== null && resolved !== undefined) out.push(resolved);
+		}
+		return out;
+	} finally {
+		budget.rows -= 1;
+	}
+};
+
+/** The list a ttEach, ttCount or template collection reads: an array, or an
+ * object's own entries as { key, value } items. */
+export const listValues = (raw: unknown): unknown[] => (Array.isArray(raw) ? raw : isPlainObject(raw) ? Object.entries(raw).map(([key, value]) => ({ key, value })) : []);
+const selectionTools = { read: (root: any, path: string) => (root !== null && typeof root === 'object' ? argValue(root as ComponentScope, path) : undefined), holds: (spec: Record<string, unknown>, value: unknown, scope: ComponentScope) => conditionHolds(spec, value, scope), compare: (a: unknown, b: unknown) => compareValues(a, b) };
+export const selectTemplateItems = (list: unknown[], spec: Record<string, unknown>, scope: ComponentScope): unknown[] => selectListItems(list, spec, scope, selectionTools);
 
 // Forks retain the original argument/template program. Only executable action
 // references are rebound, after interpolation; labels and input data are not.
@@ -273,7 +367,7 @@ const actionReference = (node: Record<string, unknown>, raw: string): string => 
 	if (!Array.isArray(refs)) return raw;
 	// Array pairs also support dotted action keys without introducing Mongo
 	// object keys that the render sanitizer correctly rejects.
-	const mapped = refs.slice(0, 512).find((entry) => Array.isArray(entry) && entry[0] === raw)?.[1];
+	const mapped = refs.find((entry) => Array.isArray(entry) && entry[0] === raw)?.[1];
 	return typeof mapped === 'string' && mapped.length <= 128 && !/[{}$\s]/.test(mapped) && mapped ? mapped : raw;
 };
 
@@ -281,16 +375,16 @@ const actionReference = (node: Record<string, unknown>, raw: string): string => 
 // In particular, ttArg and ttFormat must not reopen the expansion bypass that
 // was fixed for scalar arguments in the component library.
 const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, ancestors = new Set<object>(), opaque = false): unknown => {
-	if (budget.left <= 0 || budget.chars <= 0 || depth > 48) { if (opaque) budget.left = 0; return undefined; }
-	budget.left -= 1;
+	if (spent(budget)) { if (opaque) budget.left = 0; return undefined; }
+	spendValue(budget);
 	if (typeof value === 'string') {
+		if (isUnlimited(budget.chars)) return value;
 		if (budget.preserveUnboundTokens && value.length > budget.chars) {
 			budget.left = 0;
 			return undefined;
 		}
 		const text = value.slice(0, budget.chars);
-		budget.chars -= text.length;
-		if (budget.chars <= 0) budget.left = 0;
+		spendChars(budget, text.length);
 		return text;
 	}
 	if (value === null || typeof value === 'number' || typeof value === 'boolean' || value === undefined) return value;
@@ -298,11 +392,11 @@ const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, anc
 	ancestors.add(value);
 	const out: unknown[] | Record<string, unknown> = Array.isArray(value) ? [] : {};
 	for (const key of Object.keys(value)) {
-		if (budget.left <= 0 || budget.chars <= 0) break;
+		if (spent(budget)) break;
 		if (!opaque && BANNED_SEGMENTS.has(key)) continue;
 		if (!Array.isArray(out)) {
-			if (key.length > budget.chars) { if (opaque) budget.left = 0; break; }
-			budget.chars -= key.length;
+			if (!isUnlimited(budget.chars) && key.length > budget.chars) { if (opaque) budget.left = 0; break; }
+			spendChars(budget, key.length);
 		}
 		const child = resolveScopeValue((value as Record<string, unknown>)[key], budget, depth + 1, ancestors, opaque);
 		if (child !== undefined) {
@@ -328,38 +422,29 @@ const resolvePlatformProgram = (raw: unknown, scope: ComponentScope, budget: Res
 	const result = resolveScopeValue(value, bounded, 0, new Set<object>(), true);
 	budget.left = bounded.left;
 	budget.chars = bounded.chars;
-	return budget.left <= 0 || budget.chars <= 0 ? undefined : result;
+	return spent(budget) ? undefined : result;
 };
 
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
-	// budget exhausted → drop this subtree (arrays skip undefined entries and
-	// the object branch skips undefined keys, so the partial tree stays valid)
-	if (budget.left <= 0) return undefined;
-	budget.left -= 1;
+	// A finite tier budget that is used up drops this subtree (arrays skip
+	// undefined entries and the object branch skips undefined keys, so the
+	// partial tree stays valid).
+	if (spent(budget)) return undefined;
+	spendValue(budget);
 
 	if (typeof template === 'string') {
 		if (template.includes('{')) return substitute(template, scope, budget);
-		// EVERY string that lands in the tree is charged, including tokenless ones
-		// returned by reference. Sharing makes the repeat free in memory, but not
-		// on the ttAction path: JSON.stringify(ttActionInputs) below flattens each
-		// shared reference into its own copy. Uncharged, one 28KB tokenless string
-		// under 3 nested ttRepeats (28,854 bytes / 17 raw nodes / depth 8 — inside
-		// every server cap) serialised to 104.7 MB while this budget still read as
-		// unspent. Charging by occurrence bounds the serialised size too. The
-		// object branch charges node KEYS on exactly the same grounds — a key is
-		// tree text that JSON.stringify copies out per occurrence. Together the
-		// catalog peaks at 6,611 chars, ~40x under MAX_RESOLVED_CHARS.
-		budget.chars -= template.length;
-		if (budget.chars <= 0) budget.left = 0; // spent → stop expanding, draw the partial tree
+		// Every string that lands in the tree is charged, by occurrence.
+		spendChars(budget, template.length);
 		return template;
 	}
 	if (Array.isArray(template)) {
 		const out: unknown[] = [];
 		for (const entry of template) {
-			if (budget.left <= 0) break;
+			if (spent(budget)) break;
 			const resolved = resolveNode(entry, scope, budget);
 			if (resolved === null || resolved === undefined) continue;
-			if (Array.isArray(resolved)) out.push(...resolved);
+			if (Array.isArray(resolved)) for (const node of resolved) out.push(node);
 			else out.push(resolved);
 		}
 		return out;
@@ -370,18 +455,6 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	if ('ttTemplate' in template) return resolveScopeValue(template.ttTemplate, budget);
 
 	if ('ttArg' in template) {
-		// A { ttArg } leaf drops an arg value straight into the tree, so it is
-		// tree text exactly like the '{arg}' token it is the wrapper form of —
-		// and it was the one branch that returned a value without charging for
-		// it, so the budget metered tokens but not their ttArg twin. savedArgs
-		// values run to MAX_COMPONENT_SAVED_ARG_CHARS (2000) and `component` is
-		// not protected, so nested ttRepeat around a { ttArg } leaf bought
-		// MAX_RESOLVED_NODES x 2000 chars: a 139-byte template (14 raw nodes,
-		// depth 8 — inside every server cap) resolved to 7.66 MB, 29x over this
-		// budget, and serialised the same again through ttActionInputs, while
-		// the identical template with a '{a}' leaf stayed at 1.0x. Charged by
-		// occurrence like the string branch above; the value is returned whole
-		// rather than truncated, so the overshoot is one arg value at most.
 		const selected = argValue(scope, String(template.ttArg));
 		// A fallback is another scope path, never executable template content.
 		// Explicit empty strings, false, zero and null remain deliberate values.
@@ -410,11 +483,15 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 			? formatElapsedTime(value, typeof spec.endArg === 'string' ? argValue(scope, spec.endArg) : undefined, argValue(scope, 'clock.now') ?? Date.now())
 			: formatValue(spec, value), budget);
 	}
+	if ('ttCount' in template) {
+		const spec = isPlainObject(template.ttCount) ? template.ttCount : {};
+		return selectTemplateItems(listValues(keyedScopeValue(scope, String(spec.arg), spec.keyArg)), { where: spec.where, search: spec.search }, scope).length;
+	}
 	if ('ttMerge' in template) {
 		const parts = Array.isArray(template.ttMerge) ? template.ttMerge : [];
 		const out: Record<string, unknown> = {};
 		for (const part of parts) {
-			if (budget.left <= 0) break;
+			if (spent(budget)) break;
 			const resolved = resolveNode(part, scope, budget);
 			if (isPlainObject(resolved)) Object.assign(out, resolved);
 		}
@@ -423,55 +500,29 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	if ('ttRepeat' in template) {
 		const spec = isPlainObject(template.ttRepeat) ? template.ttRepeat : {};
 		const raw = spec.arg !== undefined ? argValue(scope, String(spec.arg)) : spec.count;
-		const max = Math.min(Number(spec.max) || 0, REPEAT_HARD_CAP) || REPEAT_HARD_CAP;
-		const n = Math.max(0, Math.min(Math.round(Number(raw) || 0), max));
-		const out: unknown[] = [];
-		for (let index = 0; index < n; index++) {
-			if (budget.left <= 0) break;
-			const resolved = resolveNode(spec.node, { ...scope, index, n: index + 1 }, budget);
-			// a nested repeat resolves to a list — flatten it so the renderer sees
-			// nodes, never lists of lists (a grid of rows of tiles)
-			if (Array.isArray(resolved)) out.push(...resolved);
-			else if (resolved !== null && resolved !== undefined) out.push(resolved);
-		}
-		return out;
+		return resolveRows(repeatCount(raw, spec.max, budget.limits.repeatItems), (index) => ({ ...scope, index, n: index + 1 }), spec.node, budget);
 	}
 	if ('ttEach' in template) {
 		// repeat `node` once per element of the list at `arg`, binding `item`
 		// (the element), `index`, `n`, `count`, `first`, `last`. A non-list
-		// (an object) iterates its own entries as { key, value } items. Falls
-		// back to `empty` when there is nothing to draw.
+		// (an object) iterates its own entries as { key, value } items. `where`,
+		// `search` and `sort` (listSelection.ts) choose and order the elements.
+		// Falls back to `empty` when there is nothing to draw.
 		const spec = isPlainObject(template.ttEach) ? template.ttEach : {};
-		const raw = keyedScopeValue(scope, String(spec.arg), spec.keyArg);
-		const list: unknown[] = Array.isArray(raw) ? raw : isPlainObject(raw) ? Object.entries(raw).map(([key, value]) => ({ key, value })) : [];
-		// `max` is an optional author hint, and EACH_HARD_CAP is the bound that
-		// has to hold for markup nobody vetted. ttRepeat above floors its count
-		// with Math.max(0, …); this needed the same floor, because `max` lands in
-		// slice() rather than in a loop bound: a NEGATIVE max counts from the END
-		// of the list, so `max: -1` both dropped the last element and iterated
-		// list.length - 1 times — past the cap, with MAX_RESOLVED_VALUES left as
-		// the only guard. Anything that is not a positive integer (absent, 0,
-		// NaN, negative) means "unset" and falls back to the cap.
-		const requested = Math.trunc(Number(spec.max) || 0);
-		const items = list.slice(0, requested > 0 ? Math.min(requested, EACH_HARD_CAP) : EACH_HARD_CAP);
-		if (!items.length) return spec.empty === undefined ? undefined : resolveNode(spec.empty, scope, budget);
-		const out: unknown[] = [];
-		for (let index = 0; index < items.length; index++) {
-			if (budget.left <= 0) break;
-			const resolved = resolveNode(
-				spec.node,
-				{ ...scope, item: items[index], index, n: index + 1, count: items.length, first: index === 0, last: index === items.length - 1, ...(spec.keyArg === undefined ? {} : { total: list.length, remaining: list.length - items.length }) },
-				budget
-			);
-			if (Array.isArray(resolved)) out.push(...resolved);
-			else if (resolved !== null && resolved !== undefined) out.push(resolved);
-		}
-		return out;
+		const list = selectTemplateItems(listValues(keyedScopeValue(scope, String(spec.arg), spec.keyArg)), spec, scope);
+		const count = listLength(list.length, spec.max, budget.limits.listItems);
+		if (!count) return spec.empty === undefined ? undefined : resolveNode(spec.empty, scope, budget);
+		return resolveRows(count, (index) => ({
+			...scope, item: list[index], index, n: index + 1, count, first: index === 0, last: index === count - 1,
+			...(spec.keyArg === undefined ? {} : { total: list.length, remaining: list.length - count })
+		}), spec.node, budget);
 	}
 
 	const out: Record<string, unknown> = {};
+	const parent = budget.parent;
+	const tag = typeof template.tag === 'string' ? template.tag.toLowerCase() : typeof template.chakra === 'string' ? `chakra:${template.chakra}` : 'div';
 	for (const [key, value] of Object.entries(template)) {
-		if (budget.left <= 0) break;
+		if (spent(budget)) break;
 		// ttAction/ttActionInputs are interactive-intent markers, folded into
 		// allowlisted data-* props below — never copied through as node keys
 		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs') continue;
@@ -479,27 +530,25 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		if (key === 'props' && typeof template.tag === 'string' && template.tag.toLowerCase() === 'tt-web-platform' && isPlainObject(value)) {
 			// Charge the props container and each key on the same shared budget.
 			// Stop before allocating further entries when a program exhausts it.
-			budget.left -= 1;
+			spendValue(budget);
 			const props: Record<string, unknown> = {};
 			for (const [prop, entry] of Object.entries(value)) {
-				if (budget.left <= 0 || budget.chars <= prop.length) { budget.left = 0; break; }
-				budget.chars -= prop.length;
-				const child = prop === 'program' ? resolvePlatformProgram(entry, scope, budget) : resolveNode(entry, scope, budget);
+				if (spent(budget) || (!isUnlimited(budget.chars) && budget.chars <= prop.length)) { budget.left = 0; break; }
+				spendChars(budget, prop.length);
+				const child = asData(budget, () => prop === 'program' ? resolvePlatformProgram(entry, scope, budget) : resolveNode(entry, scope, budget));
 				if (child !== undefined) Object.defineProperty(props, prop, { value: child, enumerable: true, configurable: true, writable: true });
 			}
 			resolved = props;
-		} else resolved = resolveNode(value, scope, budget);
+		} else if (key === 'children' || key === 'rawChildren') {
+			budget.parent = tag;
+			try {
+				resolved = resolveNode(value, scope, budget);
+			} finally {
+				budget.parent = parent;
+			}
+		} else resolved = asData(budget, () => resolveNode(value, scope, budget));
 		if (resolved === undefined) continue;
-		// A node KEY is tree text exactly like a string value, and nothing else
-		// bounds it: the render gate screens keys for dots/$/prototype names but
-		// never for LENGTH, so a ~28KB key fits in a 32KB template, and nested
-		// ttRepeat then re-materialises it once per iteration. Uncharged, that
-		// serialised to a 52.2 MB data-tt-action-inputs string (28,160-byte
-		// template, 15 raw nodes, depth 10 — inside every server cap) while the
-		// char budget read 7 of 262,144 spent. Charge by occurrence, like the
-		// string branch above, and the key path is bounded by the same budget.
-		budget.chars -= key.length;
-		if (budget.chars <= 0) budget.left = 0; // spent → stop expanding, draw the partial tree
+		spendChars(budget, key.length);
 		out[key] = resolved;
 	}
 	// ttAction: '<actionKey-or-id>' on a node marks it as a runnable control.
@@ -510,20 +559,17 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	// already have on /actions, and the executor's capability/budget envelope
 	// still bounds the run. '{arg}' tokens substitute inside both.
 	//
-	// The key and the inputs subtree resolve on the SHARED budget: they are
-	// attacker-shaped template like any other, and a fresh per-node budget
-	// would let a hostile component nest its expansion under ttActionInputs and
-	// multiply the whole-tree caps by the node count — see MAX_RESOLVED_NODES
-	// and MAX_RESOLVED_CHARS.
+	// The key and the inputs subtree resolve on the SHARED budget and guard: they
+	// are attacker-shaped template like any other.
 	if (typeof template.ttAction === 'string' && template.ttAction.trim()) {
 		const rawAction = substitute(template.ttAction, scope, budget).trim();
 		const action = actionReference(template, rawAction);
-		if (action !== rawAction) budget.chars -= action.length;
+		if (action !== rawAction) spendChars(budget, action.length);
 		if (action) {
 			const props = isPlainObject(out.props) ? (out.props as Record<string, unknown>) : {};
 			props['data-tt-action'] = action;
 			if (template.ttActionInputs !== undefined) {
-				const inputs = resolveNode(template.ttActionInputs, scope, budget);
+				const inputs = asData(budget, () => resolveNode(template.ttActionInputs, scope, budget));
 				if (isPlainObject(inputs)) {
 					try {
 						props['data-tt-action-inputs'] = JSON.stringify(inputs);
@@ -533,6 +579,10 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 			out.props = props;
 		}
 	}
+	// A repeated image waits until it is near the screen unless its author says
+	// otherwise. Single images keep the browser default.
+	if (budget.slice !== null && budget.rows && (tag === 'img' || tag === 'chakra:Image') && isPlainObject(out.props) && out.props.loading === undefined)
+		out.props = { loading: 'lazy', ...(tag === 'img' ? { decoding: 'async' } : {}), ...out.props };
 	if (out.tag === 'tt-mapbox' && isPlainObject(out.props) && 'pointsSource' in out.props) {
 		const authoredSource = isPlainObject(template.props) ? template.props.pointsSource : undefined;
 		// Only the persisted literal Action may be invoked. The map resolves
@@ -542,24 +592,63 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	return out;
 };
 
-// One budget per top-level resolve — nested ttRepeat, ttActionInputs subtrees
-// and sibling nodes all share it, so both total output COUNT and total
-// allocated TEXT are bounded no matter how the wrappers are nested or how many
-// tokens each string carries.
-// Server media discovery resolves several stored render positions on ONE
-// budget. Unknown runtime tokens must not collapse into another attachment id.
-// Ordinary UI resolution retains its existing empty-token behavior.
-export const createTemplateResolver = (options: { preserveUnboundTokens?: boolean; onExhausted?: () => void } = {}) => {
-	const budget: ResolveBudget = { left: MAX_RESOLVED_NODES, chars: MAX_RESOLVED_CHARS, ...options };
+const repeatCount = (raw: unknown, max: unknown, limit: LimitValue): number => {
+	const wanted = Math.round(Number(raw) || 0);
+	return Number.isFinite(wanted) && wanted > 0 ? listLength(wanted, max, limit) : 0;
+};
+
+export type TemplateResolverOptions = {
+	preserveUnboundTokens?: boolean;
+	onExhausted?: () => void;
+	/** The page or component owner's tier limits. */
+	limits?: FeatureLimits;
+	/** Draw a live surface progressively instead of resolving everything now. */
+	progressive?: boolean;
+	guard?: WorkGuard;
+};
+
+const UNGUARDED: WorkGuard = { step: () => {}, allocate: () => {}, resume: () => {} };
+const startBudget = ({ limits = DEFAULT_FEATURE_LIMITS, guard = createWorkGuard({ holdMs: BROWSER_HOLD_MS }), progressive = false, preserveUnboundTokens }: TemplateResolverOptions): ResolveBudget => ({
+	left: limits.renderedValues, chars: limits.renderedChars, limits, guard, slice: progressive ? DRAW_SLICE : null, data: 0, rows: 0, finish: (tree) => tree,
+	...(preserveUnboundTokens ? { preserveUnboundTokens } : {})
+});
+
+// One budget per resolver — nested repeats, ttActionInputs subtrees and sibling
+// nodes all share it. Server media discovery resolves several stored render
+// positions on ONE budget. Unknown runtime tokens must not collapse into another
+// attachment id there; ordinary UI resolution keeps its empty-token behavior.
+export const createTemplateResolver = (options: TemplateResolverOptions = {}) => {
+	const budget = startBudget(options);
 	return (template: unknown, scope: ComponentScope = {}): unknown => {
-		const resolved = resolveNode(template, scope, budget);
-		if (budget.left <= 0 || budget.chars <= 0) options.onExhausted?.();
 		const refs = copiedMediaRefs(isPlainObject(template) ? template.ttMediaRefs : undefined);
-		return mapResolvedCopiedMedia(resolved, refs, budget);
+		budget.finish = (tree) => mapResolvedCopiedMedia(tree, refs, budget);
+		// A caller's own guard measures everything it does; ours measures one resolve.
+		if (!options.guard) budget.guard.resume();
+		const resolved = resolveNode(template, scope, budget);
+		if (spent(budget)) options.onExhausted?.();
+		return budget.finish(resolved);
 	};
 };
 
 export const resolveTemplate = (template: unknown, scope: ComponentScope = {}): unknown => createTemplateResolver()(template, scope);
+
+/** Resolve what one component draws, progressively and with the tab guarded.
+ * Throws WorkGuardError when data that cannot be deferred holds the tab; a live
+ * surface then offers to keep going with `patient`. */
+export const resolveDrawing = (template: unknown, scope: ComponentScope = {}, options: { limits?: FeatureLimits; patient?: boolean; holdMs?: number } = {}): unknown =>
+	createTemplateResolver({ progressive: true, limits: options.limits, guard: options.patient ? UNGUARDED : createWorkGuard({ holdMs: options.holdMs ?? BROWSER_HOLD_MS }) })(template, scope);
+
+/** A picture of somebody else's component with nothing running: a thumbnail
+ * shows the beginning of its text, its own page (`whole`) all of it. One that
+ * would hold the tab shows a short note instead. */
+export const resolvePreview = (template: unknown, scope: ComponentScope = {}, whole = false): unknown => {
+	const limits = whole ? DEFAULT_FEATURE_LIMITS : { ...DEFAULT_FEATURE_LIMITS, renderedChars: tighterLimit(DEFAULT_FEATURE_LIMITS.renderedChars, PREVIEW_CHARS) };
+	try {
+		return resolveDrawing(template, scope, { limits, holdMs: 1_000 });
+	} catch {
+		return { tag: 'p', children: ['This component is too busy to preview. Open it to use it.'] };
+	}
+};
 
 // Stored map sources are executable references; map rows and source inputs are data.
 export const literalMapSourceAction = (source: unknown): string | undefined => {
@@ -580,18 +669,20 @@ export const visitStoredMapSourceActions = (props: unknown, visit: (action: stri
 // repeat and own-property semantics as rendering. Arguments are data, never
 // new template syntax. The caller supplies persisted scope only. Unknown loop
 // values get one unbound visit so literal controls remain discoverable without
-// inventing item/index values from visitor input. Work shares one finite budget.
+// inventing item/index values from visitor input. The server passes its guard.
 export const visitStoredTemplateActions = (
 	template: unknown,
 	scope: ComponentScope,
-	visit: (action: string, node: Record<string, unknown>, raw: string) => void
+	visit: (action: string, node: Record<string, unknown>, raw: string) => void,
+	guard?: WorkGuard
 ): void => {
-	const budget: ResolveBudget = { left: MAX_RESOLVED_NODES, chars: MAX_RESOLVED_CHARS, preserveUnboundTokens: true };
+	const budget = startBudget({ guard, preserveUnboundTokens: true });
 	const walk = (value: unknown, current: ComponentScope, depth = 0): void => {
-		if (budget.left-- <= 0 || budget.chars <= 0 || depth > 48 || !value || typeof value !== 'object') return;
+		if (spent(budget) || !value || typeof value !== 'object') return;
+		spendValue(budget);
 		if (Array.isArray(value)) {
 			for (const child of value) {
-				if (budget.left <= 0) break;
+				if (spent(budget)) break;
 				walk(child, current, depth + 1);
 			}
 			return;
@@ -604,7 +695,7 @@ export const visitStoredTemplateActions = (
 			child(spec.default);
 			if (isPlainObject(spec.values))
 				for (const branch of Object.values(spec.values)) {
-					if (budget.left <= 0) break;
+					if (spent(budget)) break;
 					child(branch);
 				}
 			return;
@@ -615,7 +706,7 @@ export const visitStoredTemplateActions = (
 			child(spec.else);
 			return;
 		}
-		if ('ttFormat' in node) return;
+		if ('ttFormat' in node || 'ttCount' in node) return;
 		if ('ttMerge' in node) {
 			child(node.ttMerge);
 			return;
@@ -623,28 +714,20 @@ export const visitStoredTemplateActions = (
 		if ('ttRepeat' in node) {
 			const spec = isPlainObject(node.ttRepeat) ? node.ttRepeat : {};
 			const raw = spec.arg !== undefined ? argValue(current, String(spec.arg)) : spec.count;
-			const max = Math.min(Number(spec.max) || 0, REPEAT_HARD_CAP) || REPEAT_HARD_CAP;
-			const count = Math.max(0, Math.min(Math.round(Number(raw) || 0), max));
+			const count = repeatCount(raw, spec.max, budget.limits.repeatItems);
 			if (!count) child(spec.node, { ...current, index: undefined, n: undefined });
-			for (let index = 0; index < count && budget.left > 0; index++) child(spec.node, { ...current, index, n: index + 1 });
+			for (let index = 0; index < count && !spent(budget); index++) child(spec.node, { ...current, index, n: index + 1 });
 			return;
 		}
 		if ('ttEach' in node) {
 			const spec = isPlainObject(node.ttEach) ? node.ttEach : {};
 			const raw = argValue(current, String(spec.arg));
-			const requested = Math.trunc(Number(spec.max) || 0);
-			const cap = requested > 0 ? Math.min(requested, EACH_HARD_CAP) : EACH_HARD_CAP;
-			const items = Array.isArray(raw)
-				? raw.slice(0, cap)
-				: isPlainObject(raw)
-				? Object.keys(raw)
-						.slice(0, cap)
-						.map((key) => ({ key, value: raw[key] }))
-				: [];
+			const list = listValues(raw);
+			const items = list.slice(0, listLength(list.length, spec.max, budget.limits.listItems));
 			child(spec.empty);
 			if (!items.length)
 				child(spec.node, { ...current, item: undefined, index: undefined, collection: undefined, n: undefined, count: undefined, first: undefined, last: undefined });
-			for (let index = 0; index < items.length && budget.left > 0; index++)
+			for (let index = 0; index < items.length && !spent(budget); index++)
 				child(spec.node, {
 					...current,
 					item: items[index],
@@ -722,7 +805,7 @@ export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentS
 					return;
 				}
 				if ('ttIf' in value) { yield* one(value.ttIf?.then, current); yield* one(value.ttIf?.else, current); return; }
-				if ('ttFormat' in value) return;
+				if ('ttFormat' in value || 'ttCount' in value) return;
 				if ('ttMerge' in value) throw new StoredReferenceUnsupportedError('Stored render merge needs an exact output adapter');
 				if ('ttRepeat' in value) {
 					const spec = value.ttRepeat ?? {}, raw = spec.arg !== undefined ? argValue(current, String(spec.arg)) : spec.count;
@@ -776,7 +859,7 @@ export function* iterateStoredTemplateActions(template: unknown, scope: Componen
 	for (const step of iterateStoredTemplateNodes(template, scope, signal)) {
 		if (!step) { yield null; continue; }
 		const { node, scope: current, opaque } = step;
-		if (opaque || ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttMerge', 'ttRepeat', 'ttEach'].some(key => key in node)) continue;
+		if (opaque || ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttCount', 'ttMerge', 'ttRepeat', 'ttEach'].some(key => key in node)) continue;
 		const actions: { action: string; node: Record<string, any>; raw: string }[] = [];
 		if (node.tag === 'tt-mapbox') visitStoredMapSourceActions(node.props, action => actions.push({ action, node: { ttAction: action }, raw: action }));
 		if ((node.tag === 'tt-collection' || node.chakra === 'Collection') && typeof node.props?.source?.action === 'string') {
@@ -828,6 +911,5 @@ export const coerceArgValue = (spec: ComponentArgSpec, raw: string | boolean): C
 	if (spec.type === 'enum') {
 		return spec.values?.includes(text) ? text : spec.values?.[0] ?? '';
 	}
-	const cap = typeof spec.maxLength === 'number' ? spec.maxLength : 2000;
-	return text.slice(0, cap);
+	return typeof spec.maxLength === 'number' ? text.slice(0, spec.maxLength) : text;
 };

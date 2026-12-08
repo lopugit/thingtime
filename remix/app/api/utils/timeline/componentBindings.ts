@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { captureComponentBindings, COMPONENT_BINDING_PREFIX, type ComponentBindings } from '../../../timeline/componentBindings.ts';
+import { captureComponentBindings, COMPONENT_BINDING_PREFIX, MAX_COMPONENT_BINDINGS, type ComponentBindings } from '../../../timeline/componentBindings.ts';
 import type { TimelineEvent } from '../../../timeline/contract.ts';
 import { resolvePageComponentCapture } from '../webpages/webpages';
 import { appendTimelineEvent, readTimelineEntries } from './repository.ts';
@@ -21,7 +21,7 @@ export async function recordPageComponentBindings(things: any, session: any, bef
 	for (const [ref, id] of Object.entries(resolved.refs)) bindings[ref] = id ? byId.get(id) ?? null : null;
 	const prior = before?.timelineHeadId ? (await readTimelineEntries(things, event.ownerId, [before.timelineHeadId], session))[0]?.event : null;
 	const ids = prior?.dependencies.filter((item) => item.thingId.startsWith(COMPONENT_BINDING_PREFIX)).map((item) => item.eventId) ?? [];
-	if (ids.length > 120) throw new Error('Invalid previous component capture count');
+	if (ids.length > MAX_COMPONENT_BINDINGS) throw new Error('Invalid previous component capture count');
 	const previous = ids.length ? (await readTimelineEntries(things, event.ownerId, ids, session)).map((item) => item.event) : [];
 	const captured = captureComponentBindings(event, bindings, previous, (ref) =>
 		createHash('sha256')

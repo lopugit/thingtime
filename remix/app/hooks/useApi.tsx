@@ -54,6 +54,7 @@ import { THEME_CAPABILITY_REQUIREMENTS } from '~/theme/capabilities';
 import { VIEW_STATS_REQUIREMENTS } from '~/utils/viewReporting';
 import { PREVIEW_RETENTION_REQUIREMENTS } from '~/api/utils/ciControl/previewRetentionCore';
 import { requireActiveThingtimeCapability, requireThingtimeCapability, type CapabilityTransport } from '~/api/utils/capabilities/requireCapability.client';
+import { FEATURE_LIMIT_FIELDS } from '~/api/utils/subscriptions/featureLimits';
 import { TIER_ALLOWANCE_FIELDS } from '~/api/utils/subscriptions/tierCatalog';
 import { requireSubspaceImagePresentation } from '~/utils/subspaceMediaCapabilities';
 import { AI_COMPLETION_REQUIREMENTS, type AiCompletionInput } from '~/api/utils/ai/completionCore';
@@ -785,6 +786,7 @@ export function useApi() {
         }) => {
           // Per-account item-count allowance overrides arrived in 1.2.0.
           if (args.overrides && TIER_ALLOWANCE_FIELDS.some((field) => field in args.overrides!)) await requireThingtimeCapability('api.admin-subscriptions', '1.2.0');
+          if (args.overrides && FEATURE_LIMIT_FIELDS.some((field) => field in args.overrides!)) await requireThingtimeCapability('api.admin-subscriptions', '1.3.0');
           return asyncFetcher.submit(args, { action: '/api/v1/admin/subscriptions' });
         },
         [asyncFetcher]
@@ -799,6 +801,7 @@ export function useApi() {
           // Tier revisions carrying item-count allowances need 1.2.0.
           const quotas = args.tier?.quotas;
           if (quotas && typeof quotas === 'object' && TIER_ALLOWANCE_FIELDS.some((field) => field in quotas)) await requireThingtimeCapability('api.admin-tiers', '1.2.0');
+          if (quotas && typeof quotas === 'object' && FEATURE_LIMIT_FIELDS.some((field) => field in quotas)) await requireThingtimeCapability('api.admin-tiers', '1.3.0');
           return asyncFetcher.submit(args, { action: '/api/v1/admin/tiers' });
         },
         [asyncFetcher]

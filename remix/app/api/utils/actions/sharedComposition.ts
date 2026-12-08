@@ -3,6 +3,9 @@ import { batchedThingLookup, withThingLink, canViewInherited, fail, isFail, toPu
 import { compositionReferences } from './sharedCompositionCore';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
 import { compositionAttachmentIds } from './compositionMediaCore';
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
+import { exceedsLimit, featureLimitRefusal } from '../subscriptions/featureLimits';
+import { SERVER_HOLD_MS, SHARED_READ_MS, WorkGuardError } from '../../../utils/workGuard';
 import { canViewHomeAttachmentTarget, type AttachmentAccessDocument } from '../attachments/attachmentAccess';
 
 export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>): Promise<Fail | null> => {
@@ -98,18 +101,32 @@ const resolveCompositionFromRoot = async (
 	const queue: { doc: ThingDoc; boundary?: ThingDoc; args?: Record<string, unknown> }[] = [{ doc: root, boundary: root }];
 	const seen = new Set<string>();
 	const lookup = batchedThingLookup();
-	let edges = 0;
+	// How much one shared page may depend on is its owner's tier setting. The
+	// clocks only stop a page built to keep the server busy on every visit.
+	const { sharedDependencies } = await accountFeatureLimits({ id: root.ownerId });
+	const until = Date.now() + SHARED_READ_MS;
+	let scanned = 0;
+	const tooSlow = () => fail(422, 'This page refers to more than the server can look up in one visit');
 	for (let index = 0; index < queue.length; index += 1) {
 		const { doc: parent, boundary, args } = queue[index];
 		const contextKey = JSON.stringify([parent.shareId, boundary?.shareId, args]);
 		if (seen.has(contextKey)) continue;
 		seen.add(contextKey);
-		if (seen.size > 512 || result.docs.size > 128) return fail(422, 'Shared app has too many dependencies');
+		if (exceedsLimit(sharedDependencies, result.docs.size - 1)) return fail(422, featureLimitRefusal('sharedDependencies', sharedDependencies));
 		const contexts = result.contexts.get(parent.shareId) || [];
 		contexts.push(args);
 		result.contexts.set(parent.shareId, contexts);
-		for (const reference of compositionReferences(parent.thingtime || [], parent.crystal || {}, args)) {
-			if (++edges > 512) return fail(422, 'Shared app has too many references');
+		const started = performance.now();
+		let references: ReturnType<typeof compositionReferences>;
+		try {
+			references = compositionReferences(parent.thingtime || [], parent.crystal || {}, args);
+		} catch (error) {
+			if (error instanceof WorkGuardError) return tooSlow();
+			throw error;
+		}
+		scanned += performance.now() - started;
+		for (const reference of references) {
+			if (scanned > SERVER_HOLD_MS || Date.now() > until) return tooSlow();
 			const { kind, ref } = reference;
 			if (!reference.optional) result.requiredReferences.add(`${parent.shareId}:${kind}:${ref}`);
 			const queries: Record<string, unknown>[] = [{ shareId: ref, thingtime: kind }];

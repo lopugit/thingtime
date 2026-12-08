@@ -6,7 +6,9 @@ import { pageBlockTraversal } from './pageBlockTraversal.ts';
  * ordinary Timeline relation records. No page accumulates a version list. */
 export const COMPONENT_BINDING_ADAPTER = 'component-binding';
 export const COMPONENT_BINDING_PREFIX = 'timeline-component-';
-export const MAX_COMPONENT_BINDINGS = 120;
+// The stored Timeline format holds this many links per version (records.ts). It
+// bounds one version's history, never how many components a page may use.
+export const MAX_COMPONENT_BINDINGS = 2048;
 export type CapturedComponent = { id: string; crystal: Record<string, any> };
 export type ComponentBindings = Record<string, CapturedComponent | null>;
 export type ComponentBinding = { ref: string; component: CapturedComponent | null };
@@ -16,7 +18,6 @@ export function webpageComponentRefs(blocks: unknown): string[] {
 	const refs = new Set<string>();
 	for (const raw of pageBlockTraversal(blocks)) {
 		if (raw.type === 'component' && typeof raw.component === 'string' && validRef(raw.component.trim())) refs.add(raw.component.trim());
-		if (refs.size > MAX_COMPONENT_BINDINGS) throw new Error('Page components exceed the capture limit.');
 	}
 	return [...refs];
 }
@@ -40,7 +41,7 @@ export function componentBindingSnapshot(ref: string, component: CapturedCompone
 		version: 1,
 		value: copyBoundedJson(
 			{ ref, component: component === null ? null : { id: component.id, crystal: component.crystal } },
-			{ maxBytes: 3 * 1024 * 1024, maxDepth: 80, maxNodes: 90_000, sortKeys: true },
+			{ maxBytes: 3 * 1024 * 1024, maxDepth: 90, maxNodes: 190_000, sortKeys: true },
 			'Captured component'
 		)
 	};
@@ -67,9 +68,14 @@ export function captureComponentBindings(
 		if (binding) reusable.set(binding.ref, event);
 	}
 	const events: TimelineEvent[] = [];
-	for (const [ref, component] of Object.entries(bindings)) {
-		if (events.length >= MAX_COMPONENT_BINDINGS) throw new Error('Too many captured components.');
-		const after = componentBindingSnapshot(ref, component);
+	// History keeps a copy of each component beside the page version. One that
+	// the format cannot hold still saves; its own history keeps every version.
+	const snapshot = (ref: string, component: CapturedComponent | null) => {
+		try { return componentBindingSnapshot(ref, component); }
+		catch (error) { if (component === null || !/budget/.test(String(error))) throw error; return componentBindingSnapshot(ref, null); }
+	};
+	for (const [ref, component] of Object.entries(bindings).slice(0, MAX_COMPONENT_BINDINGS)) {
+		const after = snapshot(ref, component);
 		const old = reusable.get(ref);
 		if (old && JSON.stringify(old.after?.value) === JSON.stringify(after.value)) {
 			events.push(old);

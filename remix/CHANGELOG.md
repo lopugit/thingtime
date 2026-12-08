@@ -181,6 +181,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-08: **Components, pages and Actions have no size limits.** Every
+  Builder and Builder-API limit (92 of them) is now a subscription-tier setting
+  in `subscriptions/featureLimits.ts`, every tier is `null` (unlimited), and
+  unlimited skips the check. Long and nested lists draw as they come near the
+  screen. `$ui` controls with `scope: "page"` share state between components, so
+  `where`, `search` and `sort` filter a list at once without an Apply button.
+  New `tt-carousel` and image `preload`. Fixes content silently cut after 600
+  elements and shared photos that visitors could not open. Admin → Tiers and
+  account subscriptions gain Feature limits. See
+  [the settings](../docs/tier-feature-limits.md). **Claude (AI)**
 - 2026-12-06: **Required storage migrations now run automatically.** A
   single unstamped `passkey-app-link` row, written by a passkey login, made
   production storage `migration-required` and failed every PR's release gate.

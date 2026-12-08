@@ -1,3 +1,4 @@
+import type { FeatureLimitsWire } from '../api/utils/subscriptions/featureLimits';
 // API requests are ordinary configurable Action steps, not app-specific commands.
 // Credentials and caller identity remain outside the saved program.
 export const BROWSER_ACTION_OPS = ['http.request', 'compute', 'fail', 'return', 'actions.invoke', 'each'] as const;
@@ -20,25 +21,26 @@ export type PreparedBrowserAction = {
 	viewer: { id: string; username?: string | null };
 	program: Record<string, any>;
 	inputs: Record<string, unknown>;
+	featureLimits?: FeatureLimitsWire;
 };
 
-// Browser runs do not occupy a server worker between requests. Their optional
-// larger envelopes are negotiated by the 1.8 execution protocol; defaults stay
-// small, and server Actions retain their original ceilings.
-export const BROWSER_ACTION_EXPANDED_LIMITS = { timeoutMs: 120_000, maxResultBytes: 8 * 1024 * 1024 } as const;
+// What the first browser protocol could run. A saved knob above these needs a
+// client that speaks 1.8.
 export const BROWSER_ACTION_LEGACY_LIMITS = { timeoutMs: 10_000, maxResultBytes: 256 * 1024 } as const;
 
-export const BROWSER_EXPRESSION_DEFAULTS = { nodes: 20_000, listItems: 1000 };
-export const BROWSER_EXPRESSION_CEILINGS = { nodes: 1_000_000, listItems: 10_000 };
-export function parseBrowserExpressionLimits(value: unknown): { nodes: number; listItems: number } | null {
+// An author may bound the calculations of their own browser Action. Anything
+// they leave out uses the account's subscription tier.
+export type BrowserExpressionLimits = { nodes?: number; listItems?: number };
+export function parseBrowserExpressionLimits(value: unknown): BrowserExpressionLimits | null {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
 	const input = value as Record<string, unknown>;
 	if (Object.keys(input).some((key) => !(key === 'nodes' || key === 'listItems'))) return null;
-	const result = { ...BROWSER_EXPRESSION_DEFAULTS };
+	const result: BrowserExpressionLimits = {};
 	for (const key of ['nodes', 'listItems'] as const) {
-		const amount = input[key] ?? result[key];
-		if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1 || amount > BROWSER_EXPRESSION_CEILINGS[key]) return null;
-		result[key] = amount;
+		const amount = input[key];
+		if (amount === undefined) continue;
+		if (!Number.isSafeInteger(amount) || Number(amount) < 1) return null;
+		result[key] = Number(amount);
 	}
 	return result;
 }

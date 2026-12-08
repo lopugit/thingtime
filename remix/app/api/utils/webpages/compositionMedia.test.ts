@@ -3,7 +3,6 @@ import test from 'node:test';
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
 import { compositionMediaIds, createCanViewSharedCompositionAttachment, type SharedComposition } from '../actions/sharedComposition';
 import { canView, fail, type ThingDoc } from '../things/things';
-import { HTML_MAX_DEPTH, HTML_MAX_NODES } from '../../../components/Kinds/htmlRenderPolicy';
 
 const url = (id: string) => `/api/v1/attachments/content?id=${id}`;
 
@@ -80,7 +79,7 @@ test('page-block media overrides follow resolved same-author components and refr
 	assert.equal(await read(viewer, attachment, root.shareId), false, 'Foreign templates keep independent media authority');
 });
 
-test('property discovery respects wrapper precedence, output types and traversal limits', () => {
+test('property discovery respects wrapper precedence, output types and every stored choice', () => {
 	const ids = (props: unknown) => [...compositionAttachmentIds(['component'], { savedArgs: { image: url('arg') }, render: { tag: 'img', props } })];
 	assert.deepEqual(ids({ src: { ttArg: 'image', ttIf: { then: url('ignored') } } }), ['arg']);
 	assert.deepEqual(ids({ src: { ttMerge: [url('not-an-object')] } }), []);
@@ -88,8 +87,7 @@ test('property discovery respects wrapper precedence, output types and traversal
 	assert.deepEqual(ids({ ttMerge: [{ src: { ttIf: { then: '{image}' } } }, { title: url('metadata') }] }), ['arg']);
 	const values = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [i, url(`image-${i}`)]));
 	const found = ids({ src: { ttMap: { arg: 'state.mode', values } } });
-	assert.ok(found.length > 0 && found.length < 4000);
-	assert.ok(!found.includes('image-4999'));
+	assert.equal(found.length, 5000);
 	const cyclic: any = { ttIf: {} };
 	cyclic.ttIf.then = cyclic;
 	assert.deepEqual(ids({ src: cyclic }), []);
@@ -117,13 +115,13 @@ test('stored media resolution stays bounded across sibling properties and templa
 	assert.deepEqual([...compositionAttachmentIds(['component'], crystal)], ['bounded']);
 });
 
-test('authored HTML discovery uses renderer bounds and screens CSS values independently', () => {
+test('authored HTML discovery reads the whole block and screens CSS values independently', () => {
 	const ids = (html: string) => [...compositionAttachmentIds(['webpage'], { blocks: [{ type: 'html', html }] })];
 	assert.deepEqual(ids(`<div style='color: expression(unsafe); background-image: url("${url('safe')}"); content: "url(${url('text')})"'></div>`), ['safe']);
 	assert.deepEqual(ids(`<div style='@media all { background: url("${url('nested-rule')}") }'></div>`), []);
 	assert.deepEqual(ids(`<div style='background: url("${url('unclosed')})'></div>`), []);
-	assert.deepEqual(ids('<span></span>'.repeat(HTML_MAX_NODES - 1) + `<img src='${url('over-node-limit')}'>`), []);
-	assert.deepEqual(ids('<div>'.repeat(HTML_MAX_DEPTH) + `<img src='${url('over-depth-limit')}'>` + '</div>'.repeat(HTML_MAX_DEPTH)), []);
+	assert.deepEqual(ids('<span></span>'.repeat(5000) + `<img src='${url('late')}'>`), ['late']);
+	assert.deepEqual(ids('<div>'.repeat(60) + `<img src='${url('deep')}'>` + '</div>'.repeat(60)), ['deep']);
 	assert.deepEqual(ids(' '.repeat(24_000) + `<img src='${url('after-large-markup')}'>`), ['after-large-markup']);
 	assert.deepEqual(ids(`<textarea><img src='${url('raw-text')}'></textarea><noscript><img src='${url('noscript')}'></noscript>`), []);
 	assert.deepEqual(ids(`<head><noscript><img src='${url('repaired-body')}'></noscript></head>`), ['repaired-body'], 'Detached DOMParser repairs invalid head content with scripting disabled');

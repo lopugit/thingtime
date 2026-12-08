@@ -1,6 +1,8 @@
 import React from 'react';
 import { NativeControlsEnabled, ComponentLocalControl } from './NativeComponentControls';
 import { componentScopeValue } from '../ComponentsLibrary/componentTemplate';
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
+import { useFeatureLimits } from './featureLimitsContext';
 
 // Native controls can page a reference into already-authorized source data
 // without expanding thousands of option nodes in the template resolver.
@@ -8,27 +10,27 @@ export const ComponentDataScope = React.createContext<Record<string, unknown>>({
 export function selectionPatch(fills: unknown, item: unknown): Record<string, string | number | boolean> {
 	const values: Record<string, string | number | boolean> = {};
 	if (!Array.isArray(fills) || !item || typeof item !== 'object' || Array.isArray(item)) return values;
-	for (const fill of fills.slice(0, 16)) {
+	for (const fill of fills) {
 		if (!fill || typeof fill !== 'object' || typeof fill.key !== 'string' || typeof fill.path !== 'string') continue;
 		if (!/^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(fill.key) || ['__proto__', 'constructor', 'prototype'].includes(fill.key)) continue;
 		if (fill.whenEmpty === true && fill.current !== undefined && fill.current !== null && fill.current !== '') continue;
 		const value = componentScopeValue(item as Record<string, unknown>, fill.path);
-		if ((typeof value === 'string' && value.length <= 2000) || (typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean')
+		if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean')
 			values[fill.key] = value;
 	}
 	return values;
 }
-export function selectionOptions(data: unknown, valuePath = 'id', labelPath = 'title') {
+export function selectionOptions(data: unknown, valuePath = 'id', labelPath = 'title', limit: LimitValue = DEFAULT_FEATURE_LIMITS.selectChoices) {
 	if (!Array.isArray(data)) return [];
-	if (data.length > 10000) throw new Error('Filter or page the source to at most 10,000 choices.');
+	if (exceedsLimit(limit, data.length)) throw new Error(`Filter or page the source to at most ${limit} choices.`);
 	const seen = new Set<string>();
 	return data.flatMap((item) => {
 		if (!item || typeof item !== 'object') return [];
 		const id = componentScopeValue(item, valuePath),
 			title = componentScopeValue(item, labelPath);
-		if ((typeof id !== 'string' && typeof id !== 'number') || String(id).length > 500 || seen.has(String(id))) return [];
+		if ((typeof id !== 'string' && typeof id !== 'number') || seen.has(String(id))) return [];
 		seen.add(String(id));
-		return [{ value: String(id), label: typeof title === 'string' || typeof title === 'number' ? String(title).slice(0, 200) : String(id) }];
+		return [{ value: String(id), label: typeof title === 'string' || typeof title === 'number' ? String(title) : String(id) }];
 	});
 }
 const choiceFieldStyle: React.CSSProperties = { width: '100%', minWidth: 0, padding: '9px 11px', boxSizing: 'border-box', border: '1px solid var(--tt-border, #e4e4e7)', borderRadius: 10, background: 'var(--tt-bg, white)', color: 'inherit', font: 'inherit' };
@@ -46,7 +48,8 @@ export function ComponentSelect({
 	filterPath,
 	filterValue,
 	clear,
-	fills
+	fills,
+	stateScope
 }: {
 	name?: unknown;
 	optionsPath?: unknown;
@@ -61,10 +64,13 @@ export function ComponentSelect({
 	filterValue?: unknown;
 	clear?: unknown;
 	fills?: unknown;
+	/** 'page' shares the choice with every component as {query.<stateKey>}. */
+	stateScope?: unknown;
 }) {
 	const enabled = React.useContext(NativeControlsEnabled),
 		scope = React.useContext(ComponentDataScope);
 	const onLocal = React.useContext(ComponentLocalControl);
+	const limits = useFeatureLimits();
 	const [selected, setSelected] = React.useState(typeof value === 'string' ? value : '');
 	const [query, setQuery] = React.useState(''),
 		[page, setPage] = React.useState(0);
@@ -80,7 +86,7 @@ export function ComponentSelect({
 			typeof filterPath === 'string' && filterValue !== undefined && Array.isArray(data)
 				? data.filter((item) => componentScopeValue(item, path(filterPath, '')) === filterValue)
 				: data;
-		options = selectionOptions(filtered, path(valuePath, 'id'), path(labelPath, 'title'));
+		options = selectionOptions(filtered, path(valuePath, 'id'), path(labelPath, 'title'), limits.selectChoices);
 	} catch (failure) {
 		error = (failure as Error).message;
 	}
@@ -108,7 +114,7 @@ export function ComponentSelect({
 				required={required === true}
 				value={selection}
 				data-tt-action={local ? '$ui' : undefined}
-				data-tt-action-inputs={local ? JSON.stringify({ op: 'set', key: local, ...(Array.isArray(clear) ? { clear } : {}) }) : undefined}
+				data-tt-action-inputs={local ? JSON.stringify({ op: 'set', key: local, ...(stateScope === 'page' ? { scope: 'page' } : {}), ...(Array.isArray(clear) ? { clear } : {}) }) : undefined}
 				onChange={change}
 				disabled={!enabled}
 			>
@@ -140,7 +146,7 @@ export function ComponentSelect({
 				required={required === true}
 				value={selection}
 				data-tt-action={local ? '$ui' : undefined}
-				data-tt-action-inputs={local ? JSON.stringify({ op: 'set', key: local, ...(Array.isArray(clear) ? { clear } : {}) }) : undefined}
+				data-tt-action-inputs={local ? JSON.stringify({ op: 'set', key: local, ...(stateScope === 'page' ? { scope: 'page' } : {}), ...(Array.isArray(clear) ? { clear } : {}) }) : undefined}
 				onChange={change}
 				disabled={!enabled}
 				style={choiceFieldStyle}

@@ -1,3 +1,4 @@
+import { TIER_RATE_LIMITS } from '~/api/utils/subscriptions/featureLimits';
 import { MongoConnectionInventory } from './MongoConnectionInventory';
 import { DeploymentProfileSettings } from './DeploymentProfileSettings';
 import { PreviewRetentionSettings } from './PreviewRetentionSettings';
@@ -173,6 +174,11 @@ const RateLimitEditor = () => {
           >
             <Text fontSize="sm" fontWeight={600} minWidth={0} flex="1 1 220px" overflowWrap="anywhere" color="var(--tt-ink, #16161a)">
               {ENDPOINT_LABELS[name] || name}
+              {Object.prototype.hasOwnProperty.call(TIER_RATE_LIMITS, name) ? (
+                <Text as="span" display="block" fontSize="xs" fontWeight={400} color="var(--tt-muted, #5a5a66)">
+                  Signed-in accounts use their plan instead (Tiers → Feature limits)
+                </Text>
+              ) : null}
             </Text>
             <Flex alignItems="center" columnGap={1}>
               <Input

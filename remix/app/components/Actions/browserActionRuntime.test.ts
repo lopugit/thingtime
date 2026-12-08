@@ -106,7 +106,7 @@ test('each refuses oversized batches before a child request, and never retries a
 });
 
 test('expression limits reject unsafe declarations and cannot be raised by children',async()=>{
- for(const expressionLimits of [{nodes:0},{listItems:10001},{nodes:1.5},{unknown:1}]) assert.equal(sanitizeActionCrystal({...program(),expressionLimits}).ok,false);
+ for(const expressionLimits of [{nodes:0},{nodes:1.5},{unknown:1}]) assert.equal(sanitizeActionCrystal({...program(),expressionLimits}).ok,false);
  const parent={...program([{op:'actions.invoke',action:'child'}]),expressionLimits:{nodes:5,listItems:2},capabilities:[{capability:'actions.invoke',actions:['child']}]};
  const child: Record<string,any>={...program([{op:'compute',value:{ttExpr:['map',[1,2,3],'$item']}}]),expressionLimits:{nodes:10000,listItems:5000}};
  await assert.rejects(executeBrowserAction(prepared(parent),host({prepare:async()=>({...prepared(child),actionId:'child'})})),/list|budget/i);
@@ -129,5 +129,5 @@ test('URI components survive saved JSON, validation and browser evaluation at or
  for (const expression of [['encodeURIComponent'], ['encodeURIComponent','a','b']]) assert.equal(sanitizeActionCrystal(program([{op:'return',value:{ttExpr:expression}}])).ok, false);
  let nested: any = {ttExpr:['encodeURIComponent','value']};
  for(let i=0;i<20;i++) nested = {ttExpr:['encodeURIComponent',nested]};
- assert.equal(sanitizeActionCrystal(program([{op:'return',value:nested}])).ok, false);
+ assert.equal(sanitizeActionCrystal(program([{op:'return',value:nested}])).ok, true);
 });

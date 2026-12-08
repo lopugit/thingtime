@@ -1,5 +1,7 @@
 import { parseTransientBinding, TRANSIENT_BLOCK_ACTION } from './transientBlockActions';
-import { EACH_HARD_CAP, componentScopeValue, defaultsFromArgs, resolveTemplate, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
+import { componentScopeValue, defaultsFromArgs, listValues, resolveTemplate, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
+import { listLength } from '../ComponentsLibrary/listSelection';
+import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 import type { WebpageBlock } from './webpageBlocks';
 
 /** Expand authored HTML templates, preserving bindings rather than a rendered snapshot.
@@ -17,10 +19,10 @@ export function templateToBlocks(template: unknown, id: (kind: string) => string
     ...(otherwise === undefined ? [] : [{ id: id('otherwise'), type: 'condition' as const, condition: { ...condition, negate: true }, children: visit(otherwise) }])];
   }
   if (node.ttEach) {
-   const { arg, node: row, empty, max, keyArg } = node.ttEach;
+   const { arg, node: row, empty, max, keyArg, where, search, sort } = node.ttEach;
    if (typeof arg !== 'string' || row === undefined) throw new Error('This repeated template cannot be expanded into blocks.');
    if (empty !== undefined && typeof empty !== 'string') throw new Error('This repeated template has an empty branch that cannot yet be expanded into editable blocks.');
-   return [{ id: id('collection'), type: 'collection', props: { itemsPath: arg, ...(typeof keyArg === 'string' ? { itemsKeyArg: keyArg } : {}), transparent: true, templateEach: true, ...(empty === undefined ? {} : { empty }), ...(max === undefined ? {} : { maxItems: max }) }, children: visit(row) }];
+   return [{ id: id('collection'), type: 'collection', props: { itemsPath: arg, ...(typeof keyArg === 'string' ? { itemsKeyArg: keyArg } : {}), transparent: true, templateEach: true, ...(empty === undefined ? {} : { empty }), ...(max === undefined ? {} : { maxItems: max }), ...(where === undefined ? {} : { where }), ...(search === undefined ? {} : { search }), ...(sort === undefined ? {} : { sort }) }, children: visit(row) }];
   }
   if (node.ttFormat) return [{ id: id('value'), type: 'element', tag: 'span', format: node.ttFormat }];
   if (!node.tag || Object.keys(node).some(key => key.startsWith('tt') && !['ttAction', 'ttActionInputs'].includes(key))) throw new Error('This template operator cannot yet be expanded into blocks.');
@@ -40,13 +42,12 @@ export function templateToBlocks(template: unknown, id: (kind: string) => string
  return visit(template);
 }
 
-/** The same ttEach list/object-entry conversion and author-hint cap as the
- * canonical template resolver; ordinary collections retain their own rules. */
-export function templateEachRows(raw: unknown, maximum: unknown): unknown[] {
- const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && !Array.isArray(raw) && (Object.getPrototypeOf(raw) === Object.prototype || Object.getPrototypeOf(raw) === null)
-  ? Object.entries(raw).map(([key, value]) => ({ key, value })) : [];
- const requested = Math.trunc(Number(maximum) || 0);
- return list.slice(0, requested > 0 ? Math.min(requested, EACH_HARD_CAP) : EACH_HARD_CAP);
+/** The same ttEach list/object-entry conversion, author "max" and tier limit
+ * as the canonical template resolver; ordinary collections keep their own rules. */
+export function templateEachRows(raw: unknown, maximum: unknown, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS): unknown[] {
+ const list = listValues(raw);
+ const count = listLength(list.length, maximum, limits.listItems);
+ return count < list.length ? list.slice(0, count) : list;
 }
 
 export function templateEachRowScope(scope: Record<string, unknown>, item: unknown, index: number, count: number, total?: number): Record<string, unknown> {

@@ -12,6 +12,11 @@ import { ComponentDisplayOnly } from '../Builder/NativeComponentControls';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import React from 'react';
 import { mapRenderMediaProps } from '../Sharing/renderMediaCore';
+import { deferredListOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { ComponentCarousel } from '../Builder/ComponentCarousel';
+import { useFeatureLimits } from '../Builder/featureLimitsContext';
+import { DrawBudget } from './drawBudget';
+import { ProgressiveRows } from './ProgressiveRows';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import {
 	Alert,
@@ -152,8 +157,6 @@ const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetIn
 
 const URL_PROPS = new Set(['href', 'src', 'poster', 'fallbackSrc']);
 
-const MAX_NODES = 600;
-const MAX_DEPTH = 24;
 const MAX_PROP_DEPTH = 4;
 
 // Out-of-flow positioning lets untrusted content escape its container and paint
@@ -247,11 +250,10 @@ export const isChakraThingNode = (value: unknown): value is ChakraThingNode =>
 	!Array.isArray(value) &&
 	(typeof (value as { chakra?: unknown }).chakra === 'string' || (value as { type?: unknown }).type === 'chakra');
 
-type RenderState = { displayOnly?: boolean; count: number; mediaUrl: (url: string) => string };
+type RenderState = { displayOnly?: boolean; budget: DrawBudget; take: (depth: number) => boolean; mediaUrl: (url: string) => string; neighbour?: boolean };
 
-const renderNode = (node: ChakraThingNode, key: number, depth: number, state: RenderState): React.ReactNode => {
-	if (state.count >= MAX_NODES || depth > MAX_DEPTH) return null;
-	state.count++;
+const renderNode = (node: ChakraThingNode, key: React.Key, depth: number, state: RenderState): React.ReactNode => {
+	if (!state.take(depth)) return null;
 
 	if (typeof node === 'string' || typeof node === 'number') {
 		return node;
@@ -267,6 +269,7 @@ const renderNode = (node: ChakraThingNode, key: number, depth: number, state: Re
 				<LibraryExample exampleId={node.props?.exampleId} inputJson={node.props?.inputJson} />
 			</React.Suspense>
 		);
+	if (name === 'Carousel') return <ChakraCarousel key={key} node={node} depth={depth} state={state} />;
 	if (name === 'Collection') return <ComponentCollection key={key} {...node.props} />;
 	if (name === 'Menu') return <ComponentMenu key={key} {...node.props} triggerContent={node.props?.triggerContent === undefined ? undefined : renderChildren(node.props.triggerContent, depth + 1, state)}>{renderChildren(node.children, depth + 1, state)}</ComponentMenu>;
 	if (name === 'Change') return <ComponentChange key={key} {...node.props}>{renderChildren(node.children, depth + 1, state)}</ComponentChange>;
@@ -318,6 +321,7 @@ const renderNode = (node: ChakraThingNode, key: number, depth: number, state: Re
 	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; }
 	for (const field of URL_PROPS) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
 
+	if (name === 'Image' && state.neighbour) props.loading = 'eager';
 	if (CHILDLESS_COMPONENTS.has(name)) {
 		return <Component {...props} key={key} />;
 	}
@@ -333,11 +337,49 @@ const renderNode = (node: ChakraThingNode, key: number, depth: number, state: Re
 const renderChildren = (children: ChakraThingNode[] | ChakraThingNode | undefined, depth: number, state: RenderState): React.ReactNode => {
 	if (children === undefined || children === null) return null;
 	const list = Array.isArray(children) ? children : [children];
-	return list.map((child, idx) => renderNode(child, idx, depth, state));
+	let rest = 0;
+	return list.map((child, idx) => {
+		const deferred = deferredListOf(child);
+		return deferred ? <DeferredRows key={`rest-${rest++}`} list={deferred} depth={depth} state={state} /> : renderNode(child, idx, depth, state);
+	});
 };
 
-export const ChakraThingRenderer = ({ node }: { node: ChakraThingNode }) => {
+// The same progressive rows and carousel as HtmlThingRenderer.
+const renderDeferredRow = (list: DeferredList, index: number, depth: number, state: RenderState, patient = false): React.ReactNode =>
+	renderChildren(list.row(index, patient) as ChakraThingNode, depth, { ...state, take: state.budget.part(`${list.id}:${index}`) });
+
+function DeferredRows({ list, depth, state }: { list: DeferredList; depth: number; state: RenderState }) {
+	const render = React.useCallback((index: number, patient: boolean) => renderDeferredRow(list, index, depth, state, patient), [list, depth, state]);
+	return <ProgressiveRows count={list.count} rowCost={list.rowCost} placeholder={list.placeholder} render={render} />;
+}
+
+function ChakraCarousel({ node, depth, state }: { node: Exclude<ChakraThingNode, string | number>; depth: number; state: RenderState }) {
+	const children = [node.rawChildren, node.children].flat().filter((child) => child && typeof child === 'object');
+	const lists = children.map(deferredListOf);
+	const count = lists.reduce((total, list) => total + (list ? list.count : 1), 0);
+	const { name, label, preload, loop, arrows, counter, className } = node.props || {};
+	return (
+		<ComponentCarousel count={count} name={name} label={label} preload={preload} loop={loop} arrows={arrows} counter={counter} className={className}
+			slide={(index, neighbour) => {
+				const slideState = { ...state, neighbour };
+				let at = index;
+				for (let child = 0; child < children.length; child++) {
+					const list = lists[child];
+					if (at < (list ? list.count : 1)) return list ? renderDeferredRow(list, at, depth + 1, slideState, true) : renderNode(children[child], 0, depth + 1, slideState);
+					at -= list ? list.count : 1;
+				}
+				return null;
+			}} />
+	);
+}
+
+export const ChakraThingRenderer = React.memo(function ChakraThingRenderer({ node }: { node: ChakraThingNode }) {
 	const held = useContentExecutionHeld();
-	const state: RenderState = { count: 0, mediaUrl: useSharedMediaUrl(), displayOnly: React.useContext(ComponentDisplayOnly) || held };
-	return <>{renderNode(node, 0, 0, state)}</>;
-};
+	const displayOnly = React.useContext(ComponentDisplayOnly) || held;
+	const mediaUrl = useSharedMediaUrl();
+	const limits = useFeatureLimits();
+	return React.useMemo(() => {
+		const budget = new DrawBudget(limits);
+		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly })}</>;
+	}, [node, displayOnly, mediaUrl, limits]);
+});

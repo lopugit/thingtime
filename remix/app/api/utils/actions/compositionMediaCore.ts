@@ -4,17 +4,19 @@ import { visitAuthoredHtmlMedia } from './authoredHtmlMedia';
 import {
 	createTemplateResolver,
 	defaultsFromArgs,
-	MAX_RESOLVED_NODES,
 	sanitizeArgSpecs
 } from '../../../components/ComponentsLibrary/componentTemplate';
 import { iterateStoredTemplateNodes, componentScopeValue, storedReferenceText, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
 import { copiedMediaRefs, copiedMediaUrl } from '../../../components/Sharing/copiedMediaRefs';
+import { WorkGuardError, type WorkGuard } from '../../../utils/workGuard';
+import { serverScanGuard } from '../serverWorkGuard';
 
 // Media capabilities come only from literal first-party URLs in stored render
 // positions. Input values, arbitrary metadata and external links are not grants.
 export type CompositionMediaOptions = {
 	args?: Record<string, unknown>;
 	component?: (ref: string) => Record<string, any> | undefined;
+	guard?: WorkGuard;
 };
 
 export const compositionAttachmentIds = (kinds: string[], crystal: Record<string, any>, options: CompositionMediaOptions = {}): Set<string> => {
@@ -29,21 +31,23 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		url(value);
 		return value;
 	};
-	const resolveStored = createTemplateResolver({ preserveUnboundTokens: true });
+	// Every saved photo is found, however many there are. A template that asks
+	// for runaway work keeps what was found before the guard stopped it: an
+	// attachment nobody found is simply not granted.
+	const guard = options.guard ?? serverScanGuard();
+	const resolveStored = createTemplateResolver({ preserveUnboundTokens: true, guard });
 	const storedScope = {
 		...defaultsFromArgs(sanitizeArgSpecs(crystal.args)),
 		...(crystal.savedArgs && typeof crystal.savedArgs === 'object' && !Array.isArray(crystal.savedArgs) ? crystal.savedArgs : {}),
 		...options.args
 	};
-	let visited = 0;
-	let propertyVisits = 0;
 	type Mode = 'literal' | 'stored' | 'resolved';
 	type Position = 'props' | 'style' | 'url';
 	// A wrapper can occupy the whole props record or any individual media
 	// value. Follow only output branches, keeping their rendering position;
 	// condition operands, map keys and arbitrary metadata are never outputs.
 	const mediaValue = (value: any, position: Position, mode: Mode, depth = 0, scope = storedScope): void => {
-		if (depth > 48 || ++propertyVisits > MAX_RESOLVED_NODES) return;
+		guard.step();
 		if (typeof value === 'string') {
 			const text = mode === 'stored' ? resolveStored(value, scope) : value;
 			if (position === 'url') url(text);
@@ -55,7 +59,6 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		if (Array.isArray(value)) {
 			if (position === 'style')
 				for (const child of value) {
-					if (propertyVisits >= MAX_RESOLVED_NODES) break;
 					visit(child);
 				}
 			return;
@@ -70,8 +73,7 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 				visit(value.ttMap?.default);
 				if (value.ttMap?.values && typeof value.ttMap.values === 'object' && !Array.isArray(value.ttMap.values)) {
 					for (const child of Object.values(value.ttMap.values)) {
-						if (propertyVisits >= MAX_RESOLVED_NODES) break;
-						visit(child);
+							visit(child);
 					}
 				}
 				return;
@@ -84,8 +86,7 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			if ('ttMerge' in value) {
 				if (position !== 'url' && Array.isArray(value.ttMerge))
 					for (const part of value.ttMerge) {
-						if (propertyVisits >= MAX_RESOLVED_NODES) break;
-						if (part && typeof part === 'object' && !Array.isArray(part)) visit(part);
+							if (part && typeof part === 'object' && !Array.isArray(part)) visit(part);
 					}
 				return;
 			}
@@ -100,7 +101,6 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			}
 		}
 		for (const [key, child] of Object.entries(value)) {
-			if (propertyVisits >= MAX_RESOLVED_NODES) break;
 			if (position === 'style') visit(child);
 			else if (position === 'props') {
 				if (['src', 'poster', 'href'].includes(key)) mediaValue(child, 'url', mode, depth + 1, scope);
@@ -110,7 +110,8 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		}
 	};
 	const render = (node: any, depth = 0, mode: Mode = 'literal', scope = storedScope): void => {
-		if (!node || typeof node !== 'object' || depth > 64 || ++visited > 1600) return;
+		if (!node || typeof node !== 'object') return;
+		guard.step();
 		if (Array.isArray(node)) {
 			node.forEach((child) => render(child, depth + 1, mode, scope));
 			return;
@@ -145,22 +146,20 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			Object.values(node.ttMap.values).forEach((child) => render(child, depth + 1, mode, scope));
 	};
 	const blocks = (nodes: unknown): void => visitStoredBlocks(nodes, (block,scope) => {
-   // Each validated block has its own render-expression budget. The page tree
-   // must never silently drop dependencies after an unrelated sibling.
-   visited = 0; propertyVisits = 0;
    mapStyleMediaUrls(block.css,cssUrl);
    if (block.type === 'media') url(block.src);
    if (block.type === 'text') url(block.href);
    if (block.type === 'text' || block.type === 'html') visitAuthoredHtmlMedia(block.html,url);
    if (block.type === 'component' && typeof block.component === 'string') {
     const component=options.component?.(block.component);
-    if(component) for(const id of compositionAttachmentIds(['component'],component,{args:block.args})) ids.add(id);
+    if(component) for(const id of compositionAttachmentIds(['component'],component,{args:block.args,guard})) ids.add(id);
    }
    if(block.type === 'element') {
     render({tag:block.tag,props:block.props});
     render({tag:block.tag,props:block.props},0,'stored',scope);
    }
  });
+	const discover = (): void => {
 	if (kinds.includes('webpage')) {
 		blocks(crystal.blocks);
 		if (typeof crystal.previewBg === 'string') mapCssMediaUrls(crystal.previewBg, cssUrl);
@@ -178,6 +177,13 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			resolvedRoot = true;
 			render(resolveStored(crystal.render, storedScope), 0, 'resolved');
 		}
+	}
+	};
+	try {
+		discover();
+	} catch (error) {
+		// RangeError: a tree too deep to walk, which MongoDB cannot store.
+		if (!(error instanceof WorkGuardError || error instanceof RangeError)) throw error;
 	}
 	return ids;
 };
@@ -265,7 +271,7 @@ export function* iterateStoredCompositionMedia(kinds: string[], crystal: Record<
 		for (const step of iterateStoredTemplateNodes(root, current, options.signal)) {
 			if (!step) { yield null; continue; }
 			const { node, scope, opaque } = step;
-			if (!opaque && ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttMerge', 'ttRepeat', 'ttEach'].some(key => key in node)) continue;
+			if (!opaque && ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttCount', 'ttMerge', 'ttRepeat', 'ttEach'].some(key => key in node)) continue;
 			yield* values(node.props, 'props', scope, opaque);
 		}
 	}
