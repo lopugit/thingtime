@@ -70,10 +70,8 @@ const harness = () => {
           assert.deepEqual(filter.thingtime, ['attachment']); assert.deepEqual(filter.targetId.$in, state.rows.map(row => row.shareId));
           assert.equal(options.projection['crystal.contentType'], 1); assert.equal(options.projection.crystal, undefined);
         } else assert.deepEqual(filter, { ownerId: 'owner', archiveRootId: 'archive', archiveVersion: 1 });
-        const cursor = { sort: () => cursor, limit: (limit: number) => {
-          assert.equal(limit, attachments ? 2001 : 1001);
-          return { toArray: async () => (attachments ? state.attachments : state.rows).slice(0, limit) };
-        } };
+        // The whole history is read: archives have no row or file limit.
+        const cursor = { sort: () => cursor, toArray: async () => attachments ? state.attachments : state.rows };
         return cursor;
       }
     })
@@ -157,13 +155,20 @@ test('avatars and ordered galleries expose only attachment identities and requir
   state.attachments[0].ownerId = 'owner'; state.attachments = []; await assert.rejects(readOwnedChatArchive('owner', 'archive', deps));
 });
 
-test('history and attachment limits reject incomplete snapshots instead of silently truncating', async () => {
-  for (const attachments of [false, true]) {
-    const { state, deps } = harness();
-    if (attachments) state.attachments = Array.from({ length: 2001 }, (_, i) => ({ shareId: `file-${i}` }));
-    else state.rows.push(...Array.from({ length: 1001 }, (_, i) => ({ ...state.rows[3], shareId: `message-${i}` })));
-    await assert.rejects(readOwnedChatArchive('owner', 'archive', deps));
-  }
+test('histories and galleries past the old 1,000 rows and 2,000 files are read whole, never truncated', async () => {
+  const { state, deps } = harness();
+  state.rows.push(...Array.from({ length: 1001 }, (_, i) => ({ ...state.rows[3], shareId: `message-${i}` })));
+  state.attachments = Array.from({ length: 2001 }, (_, i) => ({ shareId: `file-${i}`, targetId: 'message', ownerId: 'owner',
+    attachmentState: 'ready', attachmentPurpose: 'post', attachmentSortIndex: i, createdAt: new Date(at),
+    crystal: { name: 'a.png', contentType: 'image/png', size: 68, mediaKind: 'image' } }));
+  const result = await readOwnedChatArchive('owner', 'archive', deps);
+  assert.ok(result);
+  assert.equal(result.group.messages.length, state.rows.filter(row => row.thingtime?.[0] === 'chat-archive-message').length);
+  assert.ok(result.group.messages.length > 1001);
+  assert.equal(result.attachmentTargets.length, 2001);
+  // A malformed row still fails the whole read rather than being skipped.
+  state.attachments.push({ shareId: 'broken' } as any);
+  await assert.rejects(readOwnedChatArchive('owner', 'archive', deps));
 });
 
 test('archive gallery metadata is batched, whitelisted, ordered and moderation-aware', async () => {

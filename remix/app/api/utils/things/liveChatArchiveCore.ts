@@ -1,5 +1,5 @@
 import { validateChatArchiveRecords, type ChatArchiveGroup, type ArchiveAvatarPreset, type ArchiveToolReceipt } from '../../../utils/thingTransfer/chatArchive';
-import { TRANSFER_LIMITS, type TransferThing } from '../../../utils/thingTransfer/format';
+import { type TransferThing } from '../../../utils/thingTransfer/format';
 import { customReactionEmojiId } from '../../../utils/reactionTokens';
 
 /** Internal input, not an API request or permission grant. A membership-gated
@@ -26,9 +26,7 @@ export const projectLiveChatArchive = (snapshot: LiveChatArchiveSnapshot, viewer
   group: ChatArchiveGroup; emojiIds: string[]; attachmentTargets: { id: string; targetId: string }[];
 } => {
   const { chat, participants, messages, reactions, files, links } = snapshot;
-  if (!validId(viewerId) || !validId(chat.id) ||
-    1 + participants.length + messages.length + reactions.length > TRANSFER_LIMITS.things ||
-    files.length + links.length > TRANSFER_LIMITS.files) reject();
+  if (!validId(viewerId) || !validId(chat.id)) reject();
   const ids = [chat.id, ...participants.map(row => row.id), ...messages.map(row => row.id), ...reactions.map(row => row.id)];
   if (ids.some(id => !validId(id)) || new Set(ids).size !== ids.length) reject();
   const userIds = participants.map(row => row.userId);
@@ -64,7 +62,6 @@ export const projectLiveChatArchive = (snapshot: LiveChatArchiveSnapshot, viewer
   const groups = validateChatArchiveRecords({ things, files, links }, new Set(emojiIds));
   if (groups.length !== 1) reject();
   const result = { group: groups[0], emojiIds, attachmentTargets: media.map(({ id, targetId }) => ({ id, targetId })) };
-  if (Buffer.byteLength(JSON.stringify(result)) > TRANSFER_LIMITS.manifestBytes) reject();
   // No references to mutable reader records survive the projection boundary.
   return structuredClone(result);
 };

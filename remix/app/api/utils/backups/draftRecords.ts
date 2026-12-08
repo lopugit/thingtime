@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import { copyBoundedJson } from '../../../utils/boundedJson';
-import { validateDraftContent, validDraftId, type AccountDraft } from '../../../drafts/draftCore';
+import { MONGO_DOCUMENT_BYTES, validateDraftContent, validDraftId, type AccountDraft } from '../../../drafts/draftCore';
 import { type BackupAttachment } from './attachmentRecords';
 import { openBackupItem, retainBackupPayload, type BackupAccess, type BackupObjectStore } from './portableBackup';
 
 export const BACKUP_DRAFT_ADAPTER = 'backup-draft';
-// The canonical snapshot string is at most 512 KiB. JSON escaping plus 4096
-// attachment IDs needs a larger envelope, still bounded independently of files.
-export const BACKUP_DRAFT_BYTES = 4 * 1024 * 1024;
+// A draft has no size or file limit of its own; it is one MongoDB document,
+// at most 16 MB. Writing it as JSON escapes its snapshot string, at worst six
+// bytes per character (\u0000), so a backup record of any storable draft fits.
+export const BACKUP_DRAFT_BYTES = 6 * MONGO_DOCUMENT_BYTES;
 type DraftIdentity = Pick<AccountDraft, 'id' | 'mode' | 'revision' | 'createdAt' | 'updatedAt'>;
 type DraftEnvelope = { ownerId: string; writeId: string | null; source: { kind: 'template' | 'post' | 'draft'; id: string } | null };
 export type BackupDraft = DraftEnvelope & ({ deleted: false; value: AccountDraft } | { deleted: true; value: DraftIdentity });
@@ -43,7 +44,7 @@ const exact = (v: any, keys: string[]) => {
 		throw Error('Invalid archived draft fields');
 };
 export const backupDraftJson = (value: unknown) =>
-	JSON.stringify(copyBoundedJson(value, { maxBytes: BACKUP_DRAFT_BYTES, maxDepth: 8, maxNodes: 9000, sortKeys: true }, 'Archived draft'));
+	JSON.stringify(copyBoundedJson(value, { maxBytes: BACKUP_DRAFT_BYTES, maxDepth: 8, maxNodes: Number.POSITIVE_INFINITY, sortKeys: true }, 'Archived draft'));
 const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 /** Preserve the existing AccountDraft and its opaque editor snapshot exactly.
  * Deleted records remain revision tombstones; they are never active templates. */

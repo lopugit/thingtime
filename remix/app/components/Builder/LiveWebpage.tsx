@@ -299,6 +299,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			pageKey={typeof page?.crystal?.pageKey === 'string' ? page.crystal.pageKey : null}
 			suiteKey={suiteKey}
 			source={draft.resolved?.source || null}
+			limits={draft.resolved?.featureLimits}
 			onInstall={executionHeld || draft.branch ? undefined : isSeeded ? onInstall : page && !isOwner ? copy.requestCopy : undefined}
 		>
 			{!draft.branch && copy.dialog}

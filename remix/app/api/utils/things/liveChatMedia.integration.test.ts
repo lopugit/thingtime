@@ -52,6 +52,7 @@ test('real self-only live message image survives ZIP import and source deletion'
   assert.equal(detail.myMember.state, 'active');
   const uploads = new Set<string>();
   let messageId: string | undefined, copyId: string | undefined;
+  const bytesOf = async (blob: Blob) => Buffer.from(await blob.arrayBuffer());
   const upload = async (bytes: Uint8Array, purpose: 'message' | 'post') => {
     const plan = await json('/api/v1/attachments/uploads', 'POST', { requestId: randomUUID(),
       filename: 'live-history.png', contentType: 'image/png', sizeBytes: bytes.length, purpose });
@@ -98,8 +99,8 @@ test('real self-only live message image survives ZIP import and source deletion'
     const decoded = await decodeTransferArchive(await encodeTransferArchive(bundle));
     assert.equal(decoded.manifest.files.length, 1, 'Fixture unexpectedly contains other media');
     const file = decoded.manifest.files[0]; assert.equal(file.targetId, messageId);
-    assert.deepEqual(Buffer.from(decoded.files.get(file.id)!), png);
-    const copiedImage = await upload(decoded.files.get(file.id)!, 'post');
+    assert.deepEqual(await bytesOf(decoded.files.get(file.id)!), png);
+    const copiedImage = await upload(await bytesOf(decoded.files.get(file.id)!), 'post');
     const response = await request('/api/v1/things/import', 'POST', { manifest: decoded.manifest, files: { [file.id]: copiedImage } });
     const imported = await response.json(); copyId = imported.ids?.[chatId];
     assert.equal(response.status, 200); assert.ok(copyId && copyId !== chatId);

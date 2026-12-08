@@ -10,6 +10,7 @@ import { splitTimelineEvent, joinTimelineEvent } from './records';
 import { eventFixture, entryFixture } from './testFixtures';
 import {
 	captureComponentBindings,
+	TIMELINE_LINKS_MAX_BYTES,
 	capturedComponentBindings,
 	bindingsForBlocks,
 	readComponentBinding,
@@ -87,10 +88,7 @@ test('capture follows authored container references, preserves explicit unresolv
 	] }]), ['nested', 'missing']);
 	assert.deepEqual(Object.keys(bindingsForBlocks(blocks, { card: component('x') })), ['card']);
 	assert.deepEqual(Object.keys(bindingsForBlocks([{ type: 'component', component: 'toString' }], {})), []);
-	assert.throws(
-		() => webpageComponentRefs(Array.from({ length: 121 }, (_, index) => ({ type: 'component', component: `ref-${index}` }))),
-		/capture limit/
-	);
+	assert.equal(webpageComponentRefs(Array.from({ length: 5000 }, (_, index) => ({ type: 'component', component: `ref-${index}` }))).length, 5000);
 	let nested: any[] = [];
 	for (let index = 0; index < 26; index++) nested = [{ type: 'container', children: nested }];
 	assert.deepEqual(webpageComponentRefs(nested), []);
@@ -146,4 +144,34 @@ test('device drafts retain exact definitions across reload, deduplicate edits an
 	assert.equal((await reopened.entries(draft.dependencies.map((item) => item.eventId))).length, 0);
 	await reopened.accept(dependencies.map((item) => committed.get(item.event.id)!));
 	assert.equal((await reopened.entries(draft.dependencies.map((item) => item.eventId))).length, 2);
+});
+
+test('a page version keeps a link to every component past the old 2,048, through split and join', () => {
+	const refs = Array.from({ length: 3000 }, (_, index) => `card-${index}`);
+	const bindings = Object.fromEntries(refs.map((ref) => [ref, { id: `component-${ref}`, crystal: { name: ref } }]));
+	const capture = captureComponentBindings(page, bindings, [], (ref) => `capture-${ref}`);
+	assert.equal(capture.events.length, 3000);
+	assert.equal(capture.omitted, 0);
+	const linked = parseTimelineEvent({ ...page, dependencies: capture.dependencies });
+	const record = splitTimelineEvent(linked);
+	assert.equal(record.event.dependencyCount, 3000);
+	assert.equal(record.links.filter((link) => link.relation === 'dependency').length, 3000);
+	assert.deepEqual(joinTimelineEvent(record.event, record.links), linked);
+	const pageBlocks = refs.map((ref) => ({ id: ref, type: 'component', component: ref }));
+	assert.deepEqual(capturedComponentBindings(linked, capture.events, pageBlocks).missing, []);
+});
+
+test('a finite historyComponentLinks keeps that many; the version entry bounds the rest, which still draw live', () => {
+	const bindings = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`card-${index}`, component(`Card ${index}`)]));
+	const kept = captureComponentBindings(page, bindings, [], (ref) => `capture-${ref}`, 4);
+	assert.equal(kept.events.length, 4);
+	assert.equal(kept.omitted, 6);
+	assert.equal(captureComponentBindings(page, bindings, [], (ref) => `capture-${ref}`, 0).events.length, 0);
+	// Long capture ids fill the room a version's entry has for links (about 4 MB).
+	const many = Object.fromEntries(Array.from({ length: 25_000 }, (_, index) => [`c${index}`, null]));
+	const bounded = captureComponentBindings(page, many, [], (ref) => `${'x'.repeat(150)}-${ref}`);
+	assert.ok(bounded.events.length > 10_000 && bounded.omitted > 0);
+	assert.equal(bounded.events.length + bounded.omitted, 25_000);
+	const linked = parseTimelineEvent({ ...page, dependencies: bounded.dependencies });
+	assert.ok(JSON.stringify(linked).length < TIMELINE_LINKS_MAX_BYTES + 8192);
 });

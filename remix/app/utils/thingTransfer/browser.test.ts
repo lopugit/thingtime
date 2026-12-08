@@ -119,6 +119,6 @@ test('cancelled and undeclared clipboard bundles are never serialized', async ()
   const bundle = await bundleFromPlan(plan());
   const controller = new AbortController(); controller.abort();
   await assert.rejects(transferClipboardText(bundle, controller.signal), { name: 'AbortError' });
-  bundle.files.set('hidden', new Uint8Array([1]));
+  bundle.files.set('hidden', new Blob([new Uint8Array([1])]));
   await assert.rejects(transferClipboardText(bundle), /undeclared/);
 });

@@ -76,6 +76,7 @@ test('real image and archive ZIP round-trip and concurrent emoji claims preserve
   const uploadModeration: { purpose: string; pending: boolean; nsfw: boolean }[] = [];
   const copies = new Map<string, 'post' | 'custom-emoji' | 'chat-archive'>();
   const unresolved = new Set<string>();
+  const bytesOf = async (blob: Blob) => Buffer.from(await blob.arrayBuffer());
   const upload = async (bytes: Uint8Array, purpose: 'post' | 'custom-emoji') => {
     const plan = await json('/api/v1/attachments/uploads', 'POST', {
       requestId: randomUUID(), filename: 'transfer-fixture.png', contentType: 'image/png', sizeBytes: bytes.length, purpose
@@ -119,7 +120,7 @@ test('real image and archive ZIP round-trip and concurrent emoji claims preserve
     const files: Record<string, string> = {};
     for (const file of bundle.manifest.files) {
       const thing = bundle.manifest.things.find(thing => thing.id === file.targetId)!;
-      files[file.id] = await upload(bundle.files.get(file.id)!, thing.thingtime.includes('custom-emoji') ? 'custom-emoji' : 'post');
+      files[file.id] = await upload(await bytesOf(bundle.files.get(file.id)!), thing.thingtime.includes('custom-emoji') ? 'custom-emoji' : 'post');
     }
     const response = await request('/api/v1/things/import', 'POST', { manifest: bundle.manifest, files });
     const result = await response.json(); remember(result, bundle.manifest);
@@ -148,11 +149,11 @@ test('real image and archive ZIP round-trip and concurrent emoji claims preserve
       title: 'Image title', description: 'Image description', filenamePreview: 'retained.png' })) };
   let primaryFailure: unknown;
   try {
-    const first = await importBundle({ manifest, files: new Map(manifest.files.map(file => [file.id, png])) });
+    const first = await importBundle({ manifest, files: new Map(manifest.files.map(file => [file.id, new Blob([png])])) });
     const exported = await exportedBundle(first.roots);
     assert.equal(exported.files.size, 4);
     for (const file of exported.manifest.files) {
-      assert.deepEqual(Buffer.from(exported.files.get(file.id)!), png);
+      assert.deepEqual(await bytesOf(exported.files.get(file.id)!), png);
       assert.equal(file.title, 'Image title'); assert.equal(file.description, 'Image description');
       assert.equal(file.filenamePreview, 'retained.png');
     }
@@ -189,7 +190,7 @@ test('real image and archive ZIP round-trip and concurrent emoji claims preserve
       assert.equal(file.filenamePreview, 'retained.png');
     }
     const copied = await exportedBundle(second.roots);
-    for (const bytes of copied.files.values()) assert.deepEqual(Buffer.from(bytes), png);
+    for (const bytes of copied.files.values()) assert.deepEqual(await bytesOf(bytes), png);
     for (const roots of [first.roots, second.roots]) {
       assert.equal((await request('/api/v1/things/export', 'POST', { ids: roots }, false)).status, 404);
     }
@@ -207,7 +208,7 @@ test('real image and archive ZIP round-trip and concurrent emoji claims preserve
     assert.equal(loser.result.error, 'Emoji import requires a fresh, ready, owned image upload with matching bytes');
     const winner = raced.find(item => item.status === 200 && item.result.ok)!;
     const survived = await exportedBundle(winner.result.roots);
-    assert.deepEqual(Buffer.from([...survived.files.values()][0]), png, 'Losing import must not delete the winner');
+    assert.deepEqual(await bytesOf([...survived.files.values()][0]), png, 'Losing import must not delete the winner');
     // Prove the ordinary read path can see each copy before using its 404
     // as deletion evidence. Cleanup reads must not consume the export budget.
     for (const [id, kind] of copies) assert.equal((await request(`/api/v1/things?id=${encodeURIComponent(id)}${kind === 'chat-archive' ? '&archive=true' : ''}`)).status, 200);
@@ -219,7 +220,7 @@ test('real image and archive ZIP round-trip and concurrent emoji claims preserve
     copies.delete(first.ids['emoji-source']);
     const independent = await exportedBundle([copiedArchiveId]);
     assert.equal(independent.files.size, 3, 'Copied avatar, message image and custom reaction must survive source deletion');
-    for (const bytes of independent.files.values()) assert.deepEqual(Buffer.from(bytes), png);
+    for (const bytes of independent.files.values()) assert.deepEqual(await bytesOf(bytes), png);
   } catch (error) {
     primaryFailure = error;
   } finally {

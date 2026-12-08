@@ -1,7 +1,8 @@
 import { getHomeThingsCollection, ensureIndexes, withHomeMongoTransaction } from '../mongodb/collections';
 import { insertAccountedThing, updateAccountedThing, HOME_ACCOUNTED_STORAGE_OPTIONS } from '../storage/accountedThings';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
-import { draftConflict, validateDraftContent, validDraftId, type AccountDraft, type DraftContent, DRAFT_SURFACES } from '~/drafts/draftCore';
+import { draftConflict, validateDraftContent, validDraftId, type AccountDraft, type DraftContent, DRAFT_SURFACES, DraftLimitError, MONGO_DOCUMENT_BYTES } from '~/drafts/draftCore';
+import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../subscriptions/featureLimits';
 import { chronoCursorClause, parseChronoCursor, getThing, withFriendIds, viewerOf } from '../things/things';
 import { bindDraftAttachments, releaseDraftAttachments, draftAttachmentMetadata } from './media';
 import { copySharedAttachment, deleteAttachment } from '../attachments/attachments';
@@ -11,6 +12,25 @@ export class DraftError extends Error {
 	constructor(public status: number, message: string) {
 		super(message);
 	}
+}
+/** Check a draft against the saving account's tier settings, then against the
+ * platform: the whole draft is one MongoDB document, at most 16 MB. */
+function checkedContent(value: unknown, limits: FeatureLimits): DraftContent {
+	let content: DraftContent;
+	try {
+		content = validateDraftContent(value, limits);
+	} catch (error) {
+		throw new DraftError(error instanceof DraftLimitError ? 413 : 400, (error as Error).message);
+	}
+	const bytes =
+		Buffer.byteLength(content.snapshot) +
+		Buffer.byteLength(content.name) +
+		Buffer.byteLength(content.context) +
+		content.attachmentIds.reduce((total, id) => total + id.length + 16, 0);
+	// 64 KB covers the record's own fields (ids, dates, revision, ACL).
+	if (bytes + 64 * 1024 > MONGO_DOCUMENT_BYTES)
+		throw new DraftError(413, 'This draft is larger than the 16 MB MongoDB stores in one document. Your local edits are retained.');
+	return content;
 }
 const match = (ownerId: string, id?: string) => ({ ownerId, thingtime: 'draft', ...(id ? { shareId: id } : {}) });
 const active = (doc: any) => doc && !doc.draftDeleted;
@@ -53,15 +73,12 @@ export async function saveDraft(
 	ownerId: string,
 	input: any,
 	mode: 'draft' | 'template' = 'draft',
-	source?: { kind: 'template' | 'post' | 'draft'; id: string }
+	source?: { kind: 'template' | 'post' | 'draft'; id: string },
+	/** The saving account's tier settings; every tier is unlimited. */
+	limits: FeatureLimits = DEFAULT_FEATURE_LIMITS
 ) {
 	if (!validDraftId(input?.id) || !validDraftId(input?.writeId)) throw new DraftError(400, 'A draft id and write id are required');
-	let content: DraftContent;
-	try {
-		content = validateDraftContent(input.content);
-	} catch (error) {
-		throw new DraftError(400, (error as Error).message);
-	}
+	const content = checkedContent(input.content, limits);
 	await ensureIndexes();
 	const things = await getHomeThingsCollection();
 	return withHomeMongoTransaction(async (session) => {
@@ -145,7 +162,7 @@ async function copyDraftMedia(
 		throw error;
 	}
 }
-export async function instantiateTemplate(ownerId: string, input: any, signal?: AbortSignal) {
+export async function instantiateTemplate(ownerId: string, input: any, signal?: AbortSignal, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS) {
 	// Stable destination identity makes response-loss retries return the same copy.
 	if (!validDraftId(input.id) || !validDraftId(input.sourceId)) throw new DraftError(400, 'Valid source and new draft ids are required');
 	const existing = await (await getHomeThingsCollection()).findOne(match(ownerId, input.id));
@@ -158,13 +175,13 @@ export async function instantiateTemplate(ownerId: string, input: any, signal?: 
 	if (source.mode !== 'template') throw new DraftError(400, 'Select a template');
 	const content = await copyDraftMedia(ownerId, source, signal);
 	try {
-		return await saveDraft(ownerId, { id: input.id, writeId: input.id, revision: 0, content }, 'draft', { kind: 'template', id: input.sourceId });
+		return await saveDraft(ownerId, { id: input.id, writeId: input.id, revision: 0, content }, 'draft', { kind: 'template', id: input.sourceId }, limits);
 	} catch (error) {
 		await Promise.allSettled(content.attachmentIds.map((id) => deleteAttachment(ownerId, { id })));
 		throw error;
 	}
 }
-export async function templateFromPost(user: { id: string; username: string }, input: any, signal?: AbortSignal) {
+export async function templateFromPost(user: { id: string; username: string }, input: any, signal?: AbortSignal, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS) {
 	if (!validDraftId(input.id) || !validDraftId(input.postId) || (input.name !== undefined && typeof input.name !== 'string'))
 		throw new DraftError(400, 'Valid template and post ids are required');
 	const existing = await (await getHomeThingsCollection()).findOne(match(user.id, input.id));
@@ -180,7 +197,8 @@ export async function templateFromPost(user: { id: string; username: string }, i
 	const content = await copyDraftMedia(
 		user.id,
 		{
-			name: (input.name || post.title || post.text || 'Post template').slice(0, 160),
+			// A chosen name is kept whole; one derived from the post is its first line.
+			name: input.name || post.title || (post.text || '').split('\n', 1)[0].trim().slice(0, 160) || 'Post template',
 			surface: 'post',
 			context: 'post:new:',
 			snapshot: JSON.stringify(postDraftFromPost(post as any)),
@@ -190,7 +208,7 @@ export async function templateFromPost(user: { id: string; username: string }, i
 		viewer
 	);
 	try {
-		return await saveDraft(user.id, { id: input.id, writeId: input.id, revision: 0, content }, 'template', { kind: 'post', id: input.postId });
+		return await saveDraft(user.id, { id: input.id, writeId: input.id, revision: 0, content }, 'template', { kind: 'post', id: input.postId }, limits);
 	} catch (error) {
 		await Promise.allSettled(content.attachmentIds.map((id) => deleteAttachment(user.id, { id })));
 		throw error;
@@ -199,7 +217,7 @@ export async function templateFromPost(user: { id: string; username: string }, i
 export { draftAttachmentMetadata };
 
 /** Preserve conflicting local edits as an independent draft, including its files. */
-export async function recoverDraft(ownerId: string, input: any, signal?: AbortSignal) {
+export async function recoverDraft(ownerId: string, input: any, signal?: AbortSignal, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS) {
 	if (!validDraftId(input.id) || !validDraftId(input.sourceId)) throw new DraftError(400, 'Valid draft ids are required');
 	const things = await getHomeThingsCollection();
 	const existing = await things.findOne(match(ownerId, input.id));
@@ -209,15 +227,10 @@ export async function recoverDraft(ownerId: string, input: any, signal?: AbortSi
 		return project(existing);
 	}
 	if (!(await things.findOne(match(ownerId, input.sourceId)))) throw new DraftError(404, 'Original draft not found');
-	let checked: DraftContent;
-	try {
-		checked = validateDraftContent(input.content);
-	} catch (error) {
-		throw new DraftError(400, (error as Error).message);
-	}
+	const checked = checkedContent(input.content, limits);
 	const content = await copyDraftMedia(ownerId, checked, signal);
 	try {
-		return await saveDraft(ownerId, { id: input.id, writeId: input.id, revision: 0, content }, 'draft', { kind: 'draft', id: input.sourceId });
+		return await saveDraft(ownerId, { id: input.id, writeId: input.id, revision: 0, content }, 'draft', { kind: 'draft', id: input.sourceId }, limits);
 	} catch (error) {
 		await Promise.allSettled(content.attachmentIds.map((id) => deleteAttachment(ownerId, { id })));
 		throw error;

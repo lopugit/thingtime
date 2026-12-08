@@ -1,6 +1,6 @@
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
 import { parse as parseCss } from 'postcss';
-import { HTML_ALLOWED_TAGS, HTML_MARKUP_DROP_TAGS, HTML_VOID_TAGS, HTML_MAX_NODES, HTML_MAX_DEPTH } from '../../../components/Kinds/htmlRenderPolicy';
+import { HTML_ALLOWED_TAGS, HTML_MARKUP_DROP_TAGS, HTML_VOID_TAGS } from '../../../components/Kinds/htmlRenderPolicy';
 import { isSafeCssText } from '../../../components/Kinds/safeUrl';
 import { mapCssMediaUrls } from '../../../components/Sharing/renderMediaCore';
 
@@ -33,14 +33,10 @@ export const mapAuthoredHtmlMedia = (html: string, mapUrl: (url: string) => stri
 	const body = htmlElement?.childNodes.find((node): node is DefaultTreeAdapterMap['element'] => 'tagName' in node && node.tagName === 'body');
 	if (!body) return html;
 	const patches: { start: number; end: number; text: string }[] = [];
-	// htmlToNode adds one wrapper div before HtmlThingRenderer applies its cap.
-	let visited = 1;
-	const walk = (node: DefaultTreeAdapterMap['childNode'], depth: number): DefaultTreeAdapterMap['childNode'][] | undefined => {
+	const walk = (node: DefaultTreeAdapterMap['childNode']): DefaultTreeAdapterMap['childNode'][] | undefined => {
 		options.signal?.throwIfAborted();
-		if (!options.stored && (visited >= HTML_MAX_NODES || depth > HTML_MAX_DEPTH)) return;
-		if (node.nodeName === '#text') { visited += 1; return; }
+		if (node.nodeName === '#text') return;
 		if (!('tagName' in node) || HTML_MARKUP_DROP_TAGS.has(node.tagName)) return;
-		visited += 1;
 		if (HTML_ALLOWED_TAGS.has(node.tagName)) {
 			for (const attr of node.attrs) {
 				if (attr.namespace) continue;
@@ -54,12 +50,12 @@ export const mapAuthoredHtmlMedia = (html: string, mapUrl: (url: string) => stri
 		}
 		return node.childNodes;
 	};
-	const stack = [{ nodes: body.childNodes.values(), depth: 1 }];
+	const stack = [{ nodes: body.childNodes.values() }];
 	while (stack.length) {
 		const frame = stack[stack.length - 1], next = frame.nodes.next();
 		if (next.done) { stack.pop(); continue; }
-		const children = walk(next.value, frame.depth);
-		if (children?.length) stack.push({ nodes: children.values(), depth: frame.depth + 1 });
+		const children = walk(next.value);
+		if (children?.length) stack.push({ nodes: children.values() });
 	}
 	// Patch only parsed rendering attributes. Preserve comments, text, raw-text
 	// containers, document wrappers and author formatting byte-for-byte.

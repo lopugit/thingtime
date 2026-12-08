@@ -495,7 +495,7 @@ test('public page composition supplies automatic text and photos, overrides win,
 			}
 		}
 	};
-	const input: ResolveWebpageResult = { ok: true, page, source: 'user', components: [component], refs: { hero: 'hero' } };
+	const input: ResolveWebpageResult = { ok: true, page, source: 'user', components: [component], refs: { hero: 'hero' }, featureLimits: 'unlimited' };
 	const inferred = socialPreviewFromPublicWebpage('/p/public-page', input);
 	assert.equal(inferred.title, 'A real heading on Thingtime');
 	assert.equal(inferred.description, 'Real visible body copy');

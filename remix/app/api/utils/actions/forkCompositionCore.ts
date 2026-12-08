@@ -27,10 +27,10 @@ export const rewriteComposition = (
 	const mapSources = (props: unknown) => visitStoredMapSourceActions(props, (action, source) => {
 		source.action = map('action', action);
 	});
-	const render = (node: any, depth = 0): void => {
-		if (!node || typeof node !== 'object' || depth > 64) return;
+	const render = (node: any): void => {
+		if (!node || typeof node !== 'object') return;
 		if (Array.isArray(node)) {
-			node.forEach((child) => render(child, depth + 1));
+			node.forEach((child) => render(child));
 			return;
 		}
 		if (typeof node.ttAction === 'string' && !/[{}$]/.test(node.ttAction)) field(node, 'ttAction', 'action');
@@ -39,14 +39,14 @@ export const rewriteComposition = (
 		if (node.tag === 'tt-collection' || node.chakra === 'Collection') {
 			field(node.props?.source, 'action', 'action');
 			const row = node.props?.itemTemplate;
-			render(row && typeof row === 'object' && 'ttTemplate' in row ? row.ttTemplate : row, depth + 1);
+			render(row && typeof row === 'object' && 'ttTemplate' in row ? row.ttTemplate : row);
 		}
-		render(node.children, depth + 1);
-		render(node.rawChildren, depth + 1);
-		render(node.ttMerge, depth + 1);
+		render(node.children);
+		render(node.rawChildren);
+		render(node.ttMerge);
 		for (const part of [node.ttIf?.then, node.ttIf?.else, node.ttRepeat?.node, node.ttEach?.node, node.ttEach?.empty, node.ttMap?.default])
-			render(part, depth + 1);
-		if (node.ttMap?.values && typeof node.ttMap.values === 'object') Object.values(node.ttMap.values).forEach((child) => render(child, depth + 1));
+			render(part);
+		if (node.ttMap?.values && typeof node.ttMap.values === 'object') Object.values(node.ttMap.values).forEach((child) => render(child));
 	};
 	if (kinds.includes('webpage')) visitStoredBlocks(crystal.blocks, (block, scope) => {
 		if (block.type === 'component') field(block, 'component', 'component');
