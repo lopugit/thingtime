@@ -195,7 +195,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   frame-budgeted queue, so find-in-page and print see the whole page. Limits
   that remain are the platform's and say so: MongoDB's 16 MB per document,
   Vercel's 4.5 MB request and 300-second function and its 14 KB URL. See
-  [the settings](../docs/tier-feature-limits.md).
+  [the settings](../docs/tier-feature-limits.md) and
+  [the PR note](../PRs/1609-claude-optimistic-turing-4uckse--make-exports-drafts-version-history-and-formats-unlimited-and-keep-every-list-row-on-the-page.md).
   **Claude (AI)**
 - 2026-12-08: **Components, pages and Actions have no size limits.** Every
   Builder and Builder-API limit (92 of them) is now a subscription-tier setting

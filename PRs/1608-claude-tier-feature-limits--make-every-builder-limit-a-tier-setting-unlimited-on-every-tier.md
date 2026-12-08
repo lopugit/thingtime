@@ -4,6 +4,8 @@ Every limit on components, pages, Actions and the Builder API is now a subscript
 
 **This lifts production limits, so it is left for the owner to merge.**
 
+> **Follow-up:** [#1609](https://github.com/lopugit/thingtime/pull/1609) includes this PR. It makes export and import, drafts, version history links and formats unlimited too (99 settings), and far rows no longer give their DOM back: every row mounts through a queue, so find-in-page works. See [its note](1609-claude-optimistic-turing-4uckse--make-exports-drafts-version-history-and-formats-unlimited-and-keep-every-list-row-on-the-page.md).
+
 ## What changed
 
 - **One config:** `remix/app/api/utils/subscriptions/featureLimits.ts`. `null` is unlimited and skips the check. Admin → Tiers and an account's subscription gain **Feature limits**, so a value can change without a deploy.
