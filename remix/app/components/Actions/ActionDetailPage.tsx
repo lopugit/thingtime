@@ -512,7 +512,7 @@ export const ActionDetailPage = () => {
 										<Flex direction="column" gap={1}>
 											{Object.entries(limits).map(([key, value]) => (
 												<Text color={MUTED} fontSize="xs" key={key}>
-													⏱ {(ACTION_LIMIT_LABELS[key] || ((v: number) => `${key} ${v}`))(value)}
+													⏱ {(ACTION_LIMIT_LABELS[key] || ((v: number | null) => `${key} ${v ?? 'unlimited'}`))(value)}
 												</Text>
 											))}
 										</Flex>

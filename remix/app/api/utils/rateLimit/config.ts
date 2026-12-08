@@ -124,6 +124,10 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // units — so one signed-in account must not be able to exhaust the feature
   // for everyone. Deliberately much tighter than the local reads above.
   'connections.provider': { limit: 20, windowMs: 60_000, enabled: true },
+  // publishing posts through /api/v1/things — the windows things.write carried
+  // before saving Things became a subscription-tier setting
+  'things.post': { limit: 60, windowMs: 60_000, enabled: true },
+  'things.post.service': { limit: 600, windowMs: 60_000, enabled: true },
   // any other mutating write through /api/v1/things (create/upsert/patch/delete
   // posts and other thing kinds) — reactions/comments route to their own keys
   'things.write': { limit: 60, windowMs: 60_000, enabled: true },

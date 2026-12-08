@@ -53,7 +53,7 @@ import {
 import {
   coerceArgValue,
   defaultsFromArgs,
-  resolveTemplate,
+  resolvePreview,
   type ComponentArgSpec,
   type ComponentArgValues
 } from './componentTemplate';
@@ -138,7 +138,7 @@ const ShapeChip = ({ children, dim }: { children: React.ReactNode; dim?: boolean
 // browse card is not a trusted surface, the dedicated page is.
 
 const ComponentPreview = ({ source, values }: { source: ComponentCardSource; values: ComponentArgValues }) => {
-  const resolved = React.useMemo(() => resolveTemplate(source.render, values), [source.render, values]);
+  const resolved = React.useMemo(() => resolvePreview(source.render, values), [source.render, values]);
   const background =
     source.previewBg && isSafeCssText(source.previewBg) ? source.previewBg : 'var(--tt-surface, #fafafb)';
   return (

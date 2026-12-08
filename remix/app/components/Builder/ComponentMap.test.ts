@@ -13,7 +13,7 @@ test('map points accept only finite coordinates and local click destinations', (
 	assert.deepEqual(points[0], { lat: 0, lng: 0, title: 'Zero', href: '/p/map?id=1' });
 	assert.equal(points.length, 4);
 	assert.ok(points.slice(1).every((point) => !point.href));
-	assert.throws(() => mapPoints(Array(1001).fill({ lat: 0, lng: 0 })), /1,000/);
+	assert.equal(mapPoints(Array(5000).fill({ lat: 0, lng: 0 })).length, 5000);
 });
 
 test('copied map links can target their current page without permitting other origins', () => {

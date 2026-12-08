@@ -1,4 +1,5 @@
-import { json, readJsonBody } from '~/api/http';
+import { json, readJsonBody, tierBodyBudget } from '~/api/http';
+import { accountFeatureLimits } from '~/api/utils/subscriptions/accountFeatureLimits';
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { runAction } from '~/api/utils/actions/execute';
@@ -13,7 +14,6 @@ import { EXPECTED_DATA_PLANE_HEADER, isDataPlane } from '~/utils/dataPlane';
 // capability + budget envelope. Ordinary runs require a user session. Shared
 // runs instead authorize a stored root and execute read-only, without private
 // author/visitor account authority or persistent run records.
-const MAX_BODY_BYTES = 96 * 1024; // 64KB input ceiling + envelope headroom
 
 export const action = async ({ request }: { request: Request }) => {
 	const actor = await getScopedActor(request, 'actions.run');
@@ -22,7 +22,7 @@ export const action = async ({ request }: { request: Request }) => {
 	if (!limit.allowed) {
 		return json({ ok: false, error: 'Actions are running very fast — take a breather ⚡' }, rateLimitedResponseInit(limit));
 	}
-	const body = await readJsonBody(request, MAX_BODY_BYTES);
+	const body = await readJsonBody(request, tierBodyBudget(await accountFeatureLimits(user)));
 	const sharedRoot = body?.sharedRoot;
 	if (sharedRoot !== undefined && (typeof sharedRoot !== 'string' || !sharedRoot || sharedRoot.length > 128)) {
 		return json({ ok: false, error: 'sharedRoot must be a Thing id' }, { status: 400 });

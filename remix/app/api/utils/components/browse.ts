@@ -22,7 +22,7 @@ import { COMPONENT_LIBRARIES } from '~/schemas/registry';
 // Browse published component things (thingtime ['component']) for /components
 // — the UI-first sibling of /api/v1/schemas/browse. Same read model:
 //
-//   sort=popular   reaction-count ranking (offset cursor, bounded window)
+//   sort=popular   reaction-count ranking (offset cursor)
 //   library=1      only components the viewer saved (ordered by save recency)
 //   mine=1         only the viewer's own components (any audience)
 //   q=             text search via the hardened searchThings grammar
@@ -35,7 +35,6 @@ import { COMPONENT_LIBRARIES } from '~/schemas/registry';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
-const POPULAR_MAX_OFFSET = 500;
 const COUNT_LIMIT = 1000;
 const COUNT_MAX_TIME_MS = 2000;
 const MAX_CATEGORY_FILTER_CHARS = 40;
@@ -253,7 +252,7 @@ const browseFamilies = async (
   const visibility = visibilityQueryFor(viewer, []);
   if (!visibility) return { things: [], nextCursor: null, total: 0, designsByFamily: new Map() };
 
-  const offset = Math.min(Math.max(0, Number(cursor) || 0), POPULAR_MAX_OFFSET);
+  const offset = Number.isSafeInteger(Number(cursor)) ? Math.max(0, Number(cursor)) : 0;
   const filters: Record<string, unknown>[] = [];
   if (category) filters.push({ 'crystal.category': category });
   const match = withMatch({ thingtime: 'component' }, ...filters, visibility);
@@ -339,7 +338,7 @@ const browseFamilies = async (
   }
 
   const nextOffset = offset + limit;
-  const nextCursor = groups.length > limit && nextOffset <= POPULAR_MAX_OFFSET ? String(nextOffset) : null;
+  const nextCursor = groups.length > limit ? String(nextOffset) : null;
   return { things: await toPublicThings(visible, viewer), nextCursor, total, designsByFamily };
 };
 
@@ -397,7 +396,7 @@ const browsePopular = async (
   const visibility = visibilityQueryFor(viewer, []);
   if (!visibility) return { things: [], nextCursor: null, total: 0, totalCapped: false };
 
-  const offset = Math.min(Math.max(0, Number(cursor) || 0), POPULAR_MAX_OFFSET);
+  const offset = Number.isSafeInteger(Number(cursor)) ? Math.max(0, Number(cursor)) : 0;
   const filters: Record<string, unknown>[] = [];
   if (lib) filters.push({ 'crystal.library': lib });
   if (category) filters.push({ 'crystal.category': category });
@@ -447,7 +446,7 @@ const browsePopular = async (
   const visibleFlags = await Promise.all(page.map((doc) => canViewInherited(doc, viewer)));
   const visible = page.filter((_, index) => visibleFlags[index]);
   const nextOffset = offset + limit;
-  const nextCursor = docs.length > limit && nextOffset <= POPULAR_MAX_OFFSET ? String(nextOffset) : null;
+  const nextCursor = docs.length > limit ? String(nextOffset) : null;
   return {
     things: await toPublicThings(visible, viewer),
     nextCursor,

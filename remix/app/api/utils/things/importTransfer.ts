@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { moveManagedContent } from './managedPlacement';
 import { isProtectedThingtime } from '../../../schemas/registry';
-import { orderedTransferAttachments, serializeTransfer, transferAnnotations, validateTransfer, type ThingTransfer, type TransferThing } from '../../../utils/thingTransfer/format';
+import { orderedTransferAttachments, serializeTransfer, transferAnnotations, transferLimitRefusal, validateTransfer, type ThingTransfer, type TransferThing } from '../../../utils/thingTransfer/format';
+import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../subscriptions/featureLimits';
+import { HOST_RUN_MS } from '../../../utils/workGuard';
 import { rewriteComposition } from '../actions/forkCompositionCore';
 import { rewriteTransferMedia } from './transferMediaCore';
 import { annotateAttachment, linkAttachment, deleteAttachment, createReadyAttachmentPostInsertHook, inspectReadyAttachmentsForPost, prepareAttachmentCascadeForThing } from '../attachments/attachments';
@@ -60,7 +62,9 @@ export const orderTransferImports = (manifest: ThingTransfer): TransferThing[] =
 
 export const importTransfer = async (
   viewer: Viewer, input: { manifest?: unknown; files?: unknown; folderId?: unknown },
-  signal?: AbortSignal, overrides: Partial<ImportDependencies> = {}
+  signal?: AbortSignal, overrides: Partial<ImportDependencies> = {},
+  /** The importing account's tier settings; every tier is unlimited. */
+  limits: FeatureLimits = DEFAULT_FEATURE_LIMITS
 ) => {
   if (!viewer?.id) return fail(401, 'Sign in to import Things');
   const deps = { ...defaults, createArchive: createTransferChatArchive, removeArchive: removeTransferChatArchive, moveContent: moveManagedContent, ...overrides };
@@ -85,6 +89,8 @@ export const importTransfer = async (
     }
     for (const emoji of ordered.filter(isTransferEmoji)) emojiTransferFile(emoji, manifest);
   } catch (error) { return fail(400, error instanceof Error ? error.message : 'Invalid transfer'); }
+  const refusal = transferLimitRefusal(manifest, limits);
+  if (refusal) return fail(413, refusal);
   if (manifest.things.some((thing) => isProtectedThingtime(thing.thingtime) && !dedicatedTransfer(thing))) return fail(403, 'Managed account records must use their dedicated import workflow');
   if (input.folderId !== undefined && input.folderId !== null && (typeof input.folderId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(input.folderId))) return fail(400, 'Invalid import destination');
   const supplied = input.files === undefined ? {} : input.files;
@@ -105,7 +111,8 @@ export const importTransfer = async (
   const createdLinks: string[] = [];
   const attachments = orderedTransferAttachments(manifest);
   const suffix = deps.uuid().slice(0, 8);
-  const expires = Date.now() + 120_000;
+  // A runaway guard on time, not size: the host ends a request at 300 s.
+  const expires = Date.now() + HOST_RUN_MS;
   const check = () => {
     signal?.throwIfAborted();
     if (Date.now() > expires) throw new Error('The import timed out');

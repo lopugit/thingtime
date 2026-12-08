@@ -24,12 +24,21 @@ test('authorized history emoji lookup is one bounded batch and strips all source
 });
 
 test('invalid scope and identifier batches stop before reading', async () => {
-  for (const ids of [['duplicate', 'duplicate'], ['../../invalid'], Array.from({ length: 1001 }, (_, i) => `emoji-${i}`)]) {
+  for (const ids of [['duplicate', 'duplicate'], ['../../invalid']]) {
     const f = fixture(); await assert.rejects(readLiveChatArchiveEmojis(ids, f.deps)); assert.equal(f.calls.length, 0);
   }
   const f = fixture(); f.deps.custom = () => true;
   await assert.rejects(readLiveChatArchiveEmojis(['emoji-friend'], f.deps)); assert.equal(f.calls.length, 0);
   assert.deepEqual(await readLiveChatArchiveEmojis([], f.deps), []);
+});
+
+test('a history with more than 1,000 distinct emoji reads them all in one batch', async () => {
+  const f = fixture();
+  const ids = Array.from({ length: 1001 }, (_, i) => `emoji-${i}`);
+  f.rows.splice(0, 1, ...ids.map(id => ({ ...f.rows[0], shareId: id })));
+  const result = await readLiveChatArchiveEmojis(ids, f.deps);
+  assert.equal(result.length, 1001);
+  assert.equal(f.calls.length, 2); assert.equal(f.calls[1], 1002);
 });
 
 test('hidden, foreign, malformed or incomplete emoji batches never yield a partial export', async () => {

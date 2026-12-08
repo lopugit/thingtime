@@ -1,4 +1,4 @@
-import { defaultsFromArgs, resolveTemplate, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
+import { defaultsFromArgs, resolvePreview, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
 import { hasRenderComponent, renderComponentDeclaration, referencedRenderComponent, type ThingRenderComponent } from './renderComponentDeclaration';
 
 const recordOf = (value: unknown): Record<string, unknown> | null =>
@@ -16,7 +16,7 @@ export const renderComponentScope = (component: Record<string, unknown>, thing: 
 };
 
 export const renderComponentNode = (component: Record<string, unknown>, thing: unknown): unknown =>
-  resolveTemplate(component.render, renderComponentScope(component, thing));
+  resolvePreview(component.render, renderComponentScope(component, thing));
 
 export const renderComponentReadOptions = (scope: { actor?: string; character?: string; plane: string | null; origin: string }, signal: AbortSignal) => ({
   signal, expectedActor: scope.actor, characterId: scope.character, expectedDataPlane: scope.plane, expectedApiOrigin: scope.origin

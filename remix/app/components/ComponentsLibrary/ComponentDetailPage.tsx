@@ -53,7 +53,7 @@ import {
 import {
   coerceArgValue,
   defaultsFromArgs,
-  resolveTemplate,
+  resolvePreview,
   type ComponentArgSpec,
   type ComponentArgValues
 } from './componentTemplate';
@@ -749,7 +749,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
   };
 
   const resolved = React.useMemo(
-    () => (active ? resolveTemplate(active.render, values) : null),
+    () => (active ? resolvePreview(active.render, values, true) : null),
     [active, values]
   );
   const previewBackground =

@@ -1,4 +1,5 @@
 import { componentScopeValue } from '../ComponentsLibrary/componentTemplate';
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit } from '../../api/utils/subscriptions/featureLimits';
 
 export type CollectionSource = {
 	action: string;
@@ -33,9 +34,9 @@ export function collectionSource(value: unknown): CollectionSource | null {
 	if (!record(value) || typeof value.action !== 'string' || !value.action || value.action.length > 128 || /[{}$\s]/.test(value.action))
 		throw new Error('Choose a saved collection source Action.');
 	const inputs = value.inputs ?? {};
-	if (!record(inputs) || Object.keys(inputs).length > 32 || JSON.stringify(inputs).length > 16384 ||
+	if (!record(inputs) || exceedsLimit(DEFAULT_FEATURE_LIMITS.sourceInputs, Object.keys(inputs).length) ||
 		Object.entries(inputs).some(([key, input]) => !safePart(key) || !['string', 'number', 'boolean'].includes(typeof input) || (typeof input === 'number' && !Number.isFinite(input))))
-		throw new Error('Collection source inputs must be a bounded set of plain values.');
+		throw new Error('Collection source inputs must be plain values.');
 	const cursorInput = path(value.cursorInput, 'cursor');
 	if (!safePart(cursorInput)) throw new Error('Invalid collection cursor input.');
 	const offsetInput = value.offsetInput === undefined ? undefined : path(value.offsetInput, 'offset');

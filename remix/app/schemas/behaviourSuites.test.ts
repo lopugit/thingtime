@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { MAX_WEBPAGE_BLOCKS, validateThingtimeCrystal } from './registry.ts';
+import { validateThingtimeCrystal } from './registry.ts';
 import {
 	BEHAVIOUR_SUITES,
 	getBehaviourSuite,
@@ -61,7 +61,6 @@ test('every suite part clears its kind gate in both materialisations', () => {
 				assert.deepEqual(page.blocks, entry.crystal.blocks, `${mode} page ${entry.slug}: gate rewrote the blocks`);
 				assert.equal(page.pageKey, entry.pageKey, `${mode} page ${entry.slug}: pageKey survives the gate`);
 				assert.equal(page.suiteKey, suite.key, `${mode} page ${entry.slug}: suiteKey stamps the page`);
-				assert.ok(countDemoBlocks(entry.crystal.blocks as DemoBlock[]) <= MAX_WEBPAGE_BLOCKS - 8, `${entry.slug} leaves no edit headroom`);
 			}
 		}
 	}

@@ -1,4 +1,4 @@
-import { serializeTransfer, TRANSFER_FORMAT, TRANSFER_LIMITS, TransferFormatError, validateTransfer, type JsonValue } from './format';
+import { serializeTransfer, TRANSFER_FORMAT, TRANSFER_MAX_DEPTH, TransferFormatError, validateTransfer, type JsonValue } from './format';
 import type { TransferBundle } from './archive';
 import { readTransferFile } from './readFile';
 
@@ -8,12 +8,12 @@ const fail = (message: string): never => { throw new TransferFormatError(message
  * functions, array holes, non-finite numbers, symbols or class instances. */
 export const snapshotTransferValue = (value: unknown): JsonValue => {
   const ancestors = new Set<object>();
-  let budget = TRANSFER_LIMITS.manifestBytes as number;
+  // Depth only: a saved Thing cannot be nested deeper (format.ts). Size is free.
   const visit = (input: unknown, depth: number): JsonValue => {
-    if (depth > TRANSFER_LIMITS.depth || --budget < 0) return fail('Value is too large or deeply nested');
+    if (depth > TRANSFER_MAX_DEPTH) return fail('Value is too deeply nested');
     if (input === null) return null;
     if (typeof input === 'boolean') return input;
-    if (typeof input === 'string') { budget -= input.length; if (budget < 0) return fail('Value is too large'); return input; }
+    if (typeof input === 'string') return input;
     if (typeof input === 'number' && Number.isFinite(input) && !Object.is(input, -0)) return input;
     if (!input || typeof input !== 'object') return fail('This value cannot be transferred losslessly as JSON');
     if (ancestors.has(input)) return fail('Circular values cannot be transferred');
@@ -36,7 +36,6 @@ export const snapshotTransferValue = (value: unknown): JsonValue => {
       for (const [key, property] of Object.entries(properties)) {
         if (['__proto__', 'prototype', 'constructor'].includes(key)) return fail('Unsafe property in transferred value');
         if (!property.enumerable || !('value' in property)) return fail('Hidden properties and accessors cannot be transferred');
-        budget -= key.length;
         object[key] = visit(property.value, depth + 1);
       }
       output = object;
@@ -70,13 +69,12 @@ export const readValueTransferFile = async (file: Blob, signal?: AbortSignal): P
   const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   signal?.throwIfAborted();
   if (header[0] === 0x50 && header[1] === 0x4b && header[2] === 3 && header[3] === 4) return valueFromBundle(await readTransferFile(file, signal));
-  if (file.size > TRANSFER_LIMITS.manifestBytes) return fail('Value file is too large');
   const text = await file.text();
   signal?.throwIfAborted();
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return fail('Choose a JSON value or a complete Thingtime value ZIP'); }
   if (parsed && typeof parsed === 'object' && 'format' in parsed && parsed.format === TRANSFER_FORMAT) return valueFromBundle({ manifest: validateTransfer(parsed), files: new Map() });
   const value = snapshotTransferValue(parsed);
-  bundleFromValue(value, 'Imported value'); // Enforce the same encoded-size cap.
+  bundleFromValue(value, 'Imported value'); // The same validation as a transfer.
   return value;
 };
