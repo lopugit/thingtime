@@ -1,3 +1,5 @@
+import { serverScanGuard } from '../serverWorkGuard';
+import type { WorkGuard } from '../../../utils/workGuard';
 import { defaultsFromArgs, sanitizeArgSpecs, visitStoredTemplateActions, iterateStoredTemplateActions, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
 
 // Only executable, persisted references form composition edges. Runtime input
@@ -13,7 +15,7 @@ export const storedComponentScope = (crystal: Record<string, any>, args?: Record
 	return scope;
 };
 
-export const compositionReferences = (kinds: string[], crystal: Record<string, any>, args?: Record<string, unknown>): CompositionReference[] => {
+export const compositionReferences = (kinds: string[], crystal: Record<string, any>, args?: Record<string, unknown>, guard: WorkGuard = serverScanGuard()): CompositionReference[] => {
 	const refs = new Map<string, CompositionReference>();
 	const add = (kind: CompositionReference['kind'], ref: unknown, optional = false) => {
 		if (!literal(ref)) return;
@@ -22,7 +24,7 @@ export const compositionReferences = (kinds: string[], crystal: Record<string, a
 		refs.set(key, { kind, ref, ...(optional ? { optional: true as const } : {}) });
 	};
 	const source = (value: any) => add('action', value?.action);
-	const render = () => visitStoredTemplateActions(crystal.render, kinds.includes('component') ? storedComponentScope(crystal, args) : {}, (ref) => add('action', ref));
+	const render = () => visitStoredTemplateActions(crystal.render, kinds.includes('component') ? storedComponentScope(crystal, args) : {}, (ref) => add('action', ref), guard);
 	if (kinds.includes('webpage')) visitStoredBlocks(crystal.blocks, (block, scope) => {
   if (block.type === 'component' && literal(block.component)) {
    const blockArgs = block.args && typeof block.args === 'object' && !Array.isArray(block.args) ? block.args : undefined;
@@ -30,7 +32,7 @@ export const compositionReferences = (kinds: string[], crystal: Record<string, a
   }
   source(block.source);
   if (block.type === 'collection') source(block.props?.source);
-  if (block.type === 'element') visitStoredTemplateActions(blockActionTemplate(block), scope, ref => add('action',ref));
+  if (block.type === 'element') visitStoredTemplateActions(blockActionTemplate(block), scope, ref => add('action',ref), guard);
  });
 	if (kinds.includes('component')) { source(crystal.source); render(); }
 	if (kinds.includes('schema')) render();

@@ -120,5 +120,7 @@ test('style rules reject scope escape, resource loads, injection and viewport po
 	assert.match(componentStyleRules(rule('.x', { font: '12px/1.5 serif', 'aspect-ratio': '16 / 9' }), 'safe'), /font:12px\/1\.5 serif;aspect-ratio:16 \/ 9/);
 	assert.equal(componentStyleRules(rule('.x', { position: 'fixed', 'z-index': '99999' }), 'safe'), '');
 	assert.equal(componentStyleRules(rule('.x', { color: 'red' }), 'bad"scope'), '');
-	assert.equal(componentStyleRules(Array(221).fill(rule('.x', { color: 'red' })[0]), 'safe'), '');
+	const many = Array(400).fill(rule('.x', { color: 'red' })[0]);
+	assert.equal(componentStyleRules(many, 'safe').split('\n').length, 400);
+	assert.equal(componentStyleRules(many, 'safe', { styleRules: 220, styleDeclarations: null, styleTextChars: null }), '');
 });

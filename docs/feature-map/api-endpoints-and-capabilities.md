@@ -1325,3 +1325,14 @@ the `agent-request` type. Logic is in `api/utils/agents/tokenRequestCore.ts`
 Status and usage links use `resolvePublicOrigin(request)`, never the internal
 Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
 [agent GET requests](../agent-get-requests.md).
+
+## Tier feature limits
+
+`app/api/utils/subscriptions/featureLimits.ts` is the only place a Builder,
+component, page, Action or Builder-API limit may live. `accountFeatureLimits.ts`
+resolves an account's values on the server; the page owner's values reach the
+renderers through `webpages/resolve` and `Builder/featureLimitsContext.ts`.
+`definitionMeasurements.ts` measures saves, `rateLimit/enforce.ts` reads rates,
+`utils/workGuard.ts` holds the runaway guards. Admin editing is
+`Admin/FeatureLimitsEditor.tsx`. Never add a constant cap. See
+[tier feature limits](../tier-feature-limits.md); run `test:subscriptions`.

@@ -1,4 +1,5 @@
 import { literalAttachmentId, mapCssMediaUrls, isRenderMediaStyleProp } from './renderMediaCore';
+import { exceedsLimit, isUnlimited, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
 
 // Root-only component render metadata. References change a rendered URL, never
 // authorize it: normal composition discovery and attachment ACLs still apply.
@@ -6,7 +7,7 @@ export const copiedMediaRefs = (value: unknown, stored = false): Map<string, str
 	const refs = new Map<string, string>();
 	if (!Array.isArray(value)) return refs;
 	const valid = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id);
-	for (const pair of stored ? value : value.slice(0, 512)) {
+	for (const pair of value) {
 		if (Array.isArray(pair) && valid(pair[0]) && valid(pair[1]) && !refs.has(pair[0])) refs.set(pair[0], pair[1]);
 	}
 	return refs;
@@ -24,19 +25,17 @@ export const copiedMediaUrl = (value: string, refs: ReadonlyMap<string, string>)
 // This is a second, bounded pass over an already resolved render tree. Do not
 // descend into argument/action data or interpret strings as template syntax.
 // Charge newly generated text against the resolver's remaining shared budget.
-export const mapResolvedCopiedMedia = (tree: unknown, refs: ReadonlyMap<string, string>, budget: { chars: number }): unknown => {
+export const mapResolvedCopiedMedia = (tree: unknown, refs: ReadonlyMap<string, string>, budget: { chars: LimitValue }): unknown => {
 	if (!refs.size) return tree;
-	let visits = 0;
 	const text = (value: string, css: boolean): string | undefined => {
 		const next = css ? mapCssMediaUrls(value, (url) => copiedMediaUrl(url, refs)) : copiedMediaUrl(value, refs);
 		if (next === value) return value;
 		const growth = Math.max(0, next.length - value.length);
-		if (growth > budget.chars) return undefined;
-		budget.chars -= growth;
+		if (exceedsLimit(budget.chars, growth)) return undefined;
+		if (!isUnlimited(budget.chars)) budget.chars -= growth;
 		return next;
 	};
 	const props = (value: unknown, style = false, depth = 0): unknown => {
-		if (++visits > 4000 || depth > 48) return undefined;
 		if (typeof value === 'string') return style ? text(value, true) : value;
 		if (!value || typeof value !== 'object') return value;
 		if (Array.isArray(value)) return style ? value.map((child) => props(child, true, depth + 1)) : value;
@@ -54,7 +53,6 @@ export const mapResolvedCopiedMedia = (tree: unknown, refs: ReadonlyMap<string, 
 		);
 	};
 	const render = (node: unknown, depth = 0): unknown => {
-		if (++visits > 4000 || depth > 48) return undefined;
 		if (!node || typeof node !== 'object') return node;
 		if (Array.isArray(node)) return node.map((child) => render(child, depth + 1));
 		const out = { ...node } as Record<string, unknown>;
@@ -75,9 +73,9 @@ export const mapResolvedCopiedMedia = (tree: unknown, refs: ReadonlyMap<string, 
 				// Only charge for a map actually written. Charging for a dropped row
 				// would zero the shared budget and silently stop every later
 				// collection and URL rewrite in the same tree.
-				const carried = combined.size <= 512 && cost <= budget.chars;
+				const carried = !exceedsLimit(budget.chars, cost);
 				fields.itemTemplate = carried ? { ...row, ttMediaRefs: pairs } : undefined;
-				if (carried) budget.chars -= cost;
+				if (carried && !isUnlimited(budget.chars)) budget.chars -= cost;
 			}
 		}
 		for (const key of ['children', 'rawChildren']) if (out[key]) out[key] = render(out[key], depth + 1);

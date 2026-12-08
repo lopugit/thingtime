@@ -180,7 +180,7 @@ test('an account change between pages stops before another request', async () =>
 	assert.equal(calls, 1);
 });
 
-test('larger browser envelopes are explicit and versioned without increasing server or default limits', async () => {
+test('limits saved on an Action hold on both runtimes and are never raised or clamped', async () => {
 	const limits = { timeoutMs: 30000, maxResultBytes: 1024 * 1024 };
 	const browser = sanitizeActionCrystal({ ...program, limits });
 	const server = sanitizeActionCrystal({ name: 'Server', limits, steps: [{ op: 'return', value: 'ok' }] });
@@ -190,14 +190,15 @@ test('larger browser envelopes are explicit and versioned without increasing ser
 	assert.deepEqual(browser.crystal.limits, limits);
 	assert.equal(actionLimitsOf({ runtime: 'browser', limits }).maxResultBytes, limits.maxResultBytes);
 	assert.equal(actionLimitsOf({ runtime: 'browser', limits }).timeoutMs, limits.timeoutMs);
-	assert.equal(actionLimitsOf({ runtime: 'server', limits }).maxResultBytes, 262144);
+	assert.equal(actionLimitsOf({ runtime: 'server', limits }).maxResultBytes, limits.maxResultBytes);
 	assert.match(describeActionStep(program.steps[0]), /3 pages \/ 5 items/);
-	assert.deepEqual(server.crystal.limits, { timeoutMs: 10000, maxResultBytes: 262144 });
+	assert.deepEqual(server.crystal.limits, limits);
 	assert.equal(browserActionMinimumVersion({ steps: [], limits }), '1.8.0');
 	assert.equal(browserActionMinimumVersion({ steps: [] }), '1.7.0');
 	const response = page([{ id: 'large', text: 'x'.repeat(300000) }], null);
 	assert.deepEqual(await executeBrowserAction(prepared(limits), host({ request: async () => response })), response);
-	await assert.rejects(executeBrowserAction(prepared(), host({ request: async () => response })), /byte budget/);
+	assert.deepEqual(await executeBrowserAction(prepared(), host({ request: async () => response })), response, 'no limit unless the Action or tier sets one');
+	await assert.rejects(executeBrowserAction(prepared({ maxResultBytes: 1024 }), host({ request: async () => response })), /byte budget/);
 });
 
 

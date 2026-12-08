@@ -10,7 +10,9 @@ test('reference choices retain values beyond the template repetition limit', () 
 test('selection paths never read inherited values and excessive lists fail visibly', () => {
 	assert.deepEqual(selectionOptions([Object.create({ id: 'inherited', title: 'hidden' })]), []);
 	assert.deepEqual(selectionOptions([{ id: 'x', title: 'X' }], 'constructor'), []);
-	assert.throws(() => selectionOptions(Array(10001).fill({ id: 'x' })), /10,000/);
+	const many = Array.from({ length: 20_000 }, (_, id) => ({ id }));
+	assert.equal(selectionOptions(many).length, 20_000);
+	assert.throws(() => selectionOptions(many, 'id', 'title', 10_000), /10000 choices/);
 });
 
 test('selection fills preserve typed drafts and resolve only safe scalar fields', () => {

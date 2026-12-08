@@ -1,3 +1,7 @@
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
+import { checkFeatureLimits, exceedsLimit, featureLimitRefusal, isUnlimited, type LimitValue } from '../subscriptions/featureLimits';
+import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMeasurements';
+import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantFields, grantFamilyMatch, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
@@ -1502,6 +1506,15 @@ const resolveDataSchemaProvenance = async (thingtime: string[], crystal: Record<
   return { ok: true };
 };
 
+// Tier limits on a saved component, page, schema or Action and on `extended`.
+// Every tier is unlimited, and then nothing is measured.
+const definitionOverLimit = async (ownerId: string, kinds: string[], crystal: Record<string, unknown>, extended: unknown): Promise<Fail | null> => {
+  const measurements = { ...measureDefinition(kinds, crystal), ...(extended == null ? {} : { extendedBytes: () => jsonByteLength(extended) }) };
+  if (!Object.keys(measurements).length) return null;
+  const refusal = checkFeatureLimits(await accountFeatureLimits({ id: ownerId }), measurements);
+  return refusal ? fail(413, refusal.error) : null;
+};
+
 export const createThing = async (
   ownerId: string,
   input: CreateThingInput,
@@ -1515,6 +1528,8 @@ export const createThing = async (
 		postAttachments: hooks.postAttachments
 	});
   if (isFail(validated)) return validated;
+	const overLimit = await definitionOverLimit(ownerId, validated.thingtime, validated.crystal, input.extended);
+	if (overLimit) return overLimit;
 	const activation = validated.thingtime.includes('webpage') ? parseWebpageActivation(validated.crystal.activationAction) : null;
 	if (activation && typeof activation.cutoffTime === 'object' && (app || !(await readWebpageActivationCutoff(asOwner, activation.cutoffTime, hooks.transaction?.session))))
 		return fail(400, 'The activation cutoff must reference an exact private settings Thing you can read');
@@ -5850,6 +5865,9 @@ export const updateThing = async (
 		thingtime.includes('post') && !isCustomMongoEndpointActive() ? await boundAttachmentPresence(doc.ownerId, doc.shareId, storageCloudWrite?.attachmentIds) : undefined;
   const validated = validateThingtimeCrystal(thingtime, nextCrystal, { postAttachments });
   if (isFail(validated)) return validated;
+	// A collaborator's save counts against the owner, like its storage.
+	const overLimit = await definitionOverLimit(doc.ownerId, validated.thingtime, validated.crystal, input.extended);
+	if (overLimit) return overLimit;
 	const activation = validated.thingtime.includes('webpage') ? parseWebpageActivation(validated.crystal.activationAction) : null;
 	const previousActivation = parseWebpageActivation(crystalOf(doc).activationAction);
 	if (activation && typeof activation.cutoffTime === 'object' && !isDeepStrictEqual(activation.cutoffTime, previousActivation?.cutoffTime) &&
@@ -6281,14 +6299,14 @@ export const upsertThing = async (
 };
 
 // ---------------------------------------------------------------------------
-// Bulk operations for /things multi-select: move / copy / delete / share up to
-// MAX_BULK_IDS things in one request. Each item goes through the SAME
+// Bulk operations for /things multi-select: move / copy / delete / share many
+// things in one request (the bulkThings tier setting says how many). Each item goes through the SAME
 // single-item path the app uses everywhere else (updateThing / createThing /
 // deleteThing) — bulk is a loop, never a second code path, so every ownership,
 // protected-kind, folder, cycle, and validation rule holds identically
 // (DECISIONS.md: test == live == direct API). Folder copies and recursive
-// shares walk the subtree through those same per-item paths, bounded by
-// MAX_FOLDER_TREE_THINGS so a runaway tree fails loudly instead of half-applying.
+// shares walk the subtree through those same per-item paths; a folder over the
+// copiedThings tier setting is refused before anything is touched.
 
 // Availability, single actions, bulk placement and archive listing share the
 // same eligibility predicate. The result never contains source content.
@@ -6326,7 +6344,6 @@ export const setLibraryArchive = async (ownerId: string, id: string, action: 'ar
   return { ok: true as const, id, ownerId, libraryArchived: action === 'archive' };
 };
 
-export const MAX_BULK_IDS = 100;
 const BULK_OPS = ['move', 'copy', 'delete', 'share', 'archive', 'restore'] as const;
 export type BulkOp = (typeof BULK_OPS)[number];
 
@@ -6358,9 +6375,10 @@ export type BulkItemResult = {
 // through the same per-item create path, skipping these kinds inside.
 const UNCOPYABLE = ['comment', 'reaction', 'save', 'share', 'vote', UPDOWN_THINGTIME];
 
-// Recursive folder op bound (copy / recursive share): the subtree walk fails
-// loudly past this many things instead of silently truncating.
-export const MAX_FOLDER_TREE_THINGS = 500;
+// A batch or a folder copy works through one Thing at a time. The host ends a
+// request after a while, so stop just before and say exactly what is left.
+const BULK_RUN_MS = HOST_RUN_MS - 30_000;
+const OUT_OF_TIME = 'The server ran out of time for one request';
 
 // Breadth-first subtree collection for recursive folder ops. Parents come
 // before their children (copy needs the new parent id first), cycle-safe via
@@ -6368,20 +6386,19 @@ export const MAX_FOLDER_TREE_THINGS = 500;
 // must refuse the op, never half-apply it.
 const collectFolderTree = async (
   ownerId: string,
-  rootFolderId: string
+  rootFolderId: string,
+  limit: LimitValue
 ): Promise<{ docs: ThingDoc[]; truncated: boolean }> => {
   const things = await getThingsCollection();
   const docs: ThingDoc[] = [];
   const visitedFolders = new Set<string>([rootFolderId]);
   let frontier = [rootFolderId];
   for (let depth = 0; frontier.length && depth < MAX_FOLDER_DEPTH; depth += 1) {
-    const children = (await things
-      .find({ ownerId, folderId: { $in: frontier } } as any)
-      .limit(MAX_FOLDER_TREE_THINGS + 1)
-      .toArray()) as any as ThingDoc[];
+    const inside = things.find({ ownerId, folderId: { $in: frontier } } as any);
+    const children = (await (isUnlimited(limit) ? inside : inside.limit(limit + 1)).toArray()) as any as ThingDoc[];
     const nextFrontier: string[] = [];
     for (const child of children) {
-      if (docs.length >= MAX_FOLDER_TREE_THINGS) return { docs, truncated: true };
+      if (exceedsLimit(limit, docs.length + 1)) return { docs, truncated: true };
       docs.push(child);
       if (isFolderThing(child) && !visitedFolders.has(child.shareId)) {
         visitedFolders.add(child.shareId);
@@ -6410,13 +6427,11 @@ export const bulkThings = async (
   }
 
   if (!Array.isArray(input.ids) || !input.ids.length) return fail(400, 'ids must be a non-empty list of thing ids');
-  const ids: string[] = [];
-  for (const entry of input.ids) {
-    if (typeof entry !== 'string' || !entry.trim()) return fail(400, 'ids must be a non-empty list of thing ids');
-    const id = entry.trim();
-    if (!ids.includes(id)) ids.push(id);
-  }
-  if (ids.length > MAX_BULK_IDS) return fail(400, `At most ${MAX_BULK_IDS} things per bulk request`);
+  if (input.ids.some((entry) => typeof entry !== 'string' || !entry.trim())) return fail(400, 'ids must be a non-empty list of thing ids');
+  const ids = [...new Set((input.ids as string[]).map((entry) => entry.trim()))];
+  const limits = await accountFeatureLimits({ id: viewer.id });
+  if (exceedsLimit(limits.bulkThings, ids.length)) return fail(400, featureLimitRefusal('bulkThings', limits.bulkThings));
+  const until = Date.now() + BULK_RUN_MS;
 
   // move/copy destination validated once up front so a bad folder fails the
   // whole request loudly instead of 100 identical per-item errors
@@ -6469,6 +6484,10 @@ export const bulkThings = async (
   const things = await (placementDependencies.collection || getThingsCollection)();
   const results: BulkItemResult[] = [];
   for (const id of ids) {
+    if (Date.now() > until) {
+      results.push({ id, ok: false, error: `${OUT_OF_TIME}. This one was not started; run it again` });
+      continue;
+    }
     if (archivePlacement) {
       const result = await setLibraryArchive(viewer.id, id, op as 'archive' | 'restore', placementDependencies.collection || getThingsCollection);
       results.push(isFail(result) ? { id, ok: false, error: result.error } : { id, ok: true });
@@ -6526,15 +6545,20 @@ export const bulkThings = async (
       // the same updateThing path. Inherit-locked things (attached comments/
       // shares) refuse audience changes — counted as skipped, never silently
       // changed. Oversized trees refuse before touching anything below.
-      const tree = await collectFolderTree(viewer.id, doc.shareId);
+      const tree = await collectFolderTree(viewer.id, doc.shareId, limits.copiedThings);
       if (tree.truncated) {
-        results.push({ id, ok: true, applied: 0, skipped: 0, error: `Folder audience applied, but it holds more than ${MAX_FOLDER_TREE_THINGS} things — share the subfolders directly` });
+        results.push({ id, ok: true, applied: 0, skipped: 0, error: `Folder audience applied, but it holds more than this plan shares in one go — share the subfolders directly` });
         continue;
       }
       let applied = 0;
       let skipped = 0;
       let firstError: string | undefined;
       for (const child of tree.docs) {
+        if (Date.now() > until) {
+          skipped = tree.docs.length - applied;
+          firstError = `${OUT_OF_TIME}. Share the rest by running it again`;
+          break;
+        }
         const childResult = await updateThing(viewer, child.shareId, sharePatch);
         if ('error' in childResult) {
           skipped += 1;
@@ -6559,9 +6583,9 @@ export const bulkThings = async (
       results.push('error' in created ? { id, ok: false, error: created.error } : { id, ok: true, newId: created.doc.shareId });
       continue;
     }
-    const tree = await collectFolderTree(viewer.id, doc.shareId);
+    const tree = await collectFolderTree(viewer.id, doc.shareId, limits.copiedThings);
     if (tree.truncated) {
-      results.push({ id, ok: false, error: `Folders with more than ${MAX_FOLDER_TREE_THINGS} things inside can’t be copied in one go` });
+      results.push({ id, ok: false, error: featureLimitRefusal('copiedThings', limits.copiedThings) });
       continue;
     }
     const rootCopy = await copyOne(doc, folderId, true);
@@ -6574,7 +6598,13 @@ export const bulkThings = async (
     const idMap = new Map<string, string>([[doc.shareId, rootCopy.doc.shareId]]);
     let copied = 0;
     let skipped = 0;
+    let stopped = false;
     for (const child of tree.docs) {
+      if (Date.now() > until) {
+        stopped = true;
+        skipped = tree.docs.length - copied;
+        break;
+      }
       const childKinds = thingtimeOf(child);
       const parentNewId = child.folderId ? idMap.get(child.folderId) : undefined;
       if (!parentNewId || childKinds.some((kind) => UNCOPYABLE.includes(kind)) || (!isV2(child) && !isPostThing(child))) {
@@ -6589,7 +6619,7 @@ export const bulkThings = async (
         if (isFolderThing(child)) idMap.set(child.shareId, childCopy.doc.shareId);
       }
     }
-    results.push({ id, ok: true, newId: rootCopy.doc.shareId, copied, skipped });
+    results.push({ id, ok: !stopped, newId: rootCopy.doc.shareId, copied, skipped, ...(stopped ? { error: `${OUT_OF_TIME}. This copy has ${copied} of ${tree.docs.length} things` } : {}) });
   }
 
   const succeeded = results.filter((entry) => entry.ok).length;

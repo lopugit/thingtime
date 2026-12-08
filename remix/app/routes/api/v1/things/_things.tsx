@@ -49,11 +49,16 @@ import { isThingMetadataReference } from '~/utils/thingMetadata';
 // apply whatever verb creates them — POST or a PUT upsert carrying that
 // thingtime — never the higher write ceiling. Only the general write ceiling
 // is raised for service accounts (bulk sync).
-const rateLimitKeyFor = (body: any, accountKind: string): string => {
+//
+// Saving components, pages, Actions and data follows the account's tier
+// (thingWritesPerMinute). Publishing posts reaches other people's feeds, so it
+// keeps its own window like comments do.
+const rateLimitKeyFor = (body: any, accountKind: string, method = 'PATCH'): string => {
   if (Array.isArray(body?.thingtime)) {
     if (body.thingtime.includes('reaction')) return 'things.react';
     if (body.thingtime.includes('comment')) return 'things.comment';
-  }
+    if (body.thingtime.includes('post')) return accountKind === 'service' ? 'things.post.service' : 'things.post';
+  } else if (method === 'POST' && body && typeof body === 'object' && !('crystal' in body)) return accountKind === 'service' ? 'things.post.service' : 'things.post';
   return accountKind === 'service' ? 'things.write.service' : 'things.write';
 };
 
@@ -314,7 +319,7 @@ export const action = async ({ request }: { request: Request }) => {
   // one is exempt (service-account provisioning is unauthenticated, so
   // accountKind confers no trust); service accounts just get a higher ceiling.
   // App actors consume their own per-(user, app) windows.
-  const operationKey = rateLimitKeyFor(body, user.accountKind);
+  const operationKey = rateLimitKeyFor(body, user.accountKind, method);
   const limit = operationKey === ingressKey ? ingressLimit : await enforceRateLimit(
     request,
     operationKey,

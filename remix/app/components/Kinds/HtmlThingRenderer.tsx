@@ -27,10 +27,14 @@ import { mapStyleMediaUrls } from '../Sharing/renderMediaCore';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import {
 	HTML_ALLOWED_TAGS as ALLOWED_TAGS,
-	HTML_VOID_TAGS as VOID_TAGS,
-	HTML_MAX_NODES as MAX_NODES,
-	HTML_MAX_DEPTH as MAX_DEPTH
+	HTML_VOID_TAGS as VOID_TAGS
 } from './htmlRenderPolicy';
+import { deferredListOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { ComponentCarousel } from '../Builder/ComponentCarousel';
+import { AuthoredParentTag, useFeatureLimits } from '../Builder/featureLimitsContext';
+import { DrawBudget } from './drawBudget';
+import { PreloadingImage, type ImagePreload } from './PreloadingImage';
+import { ProgressiveRows } from './ProgressiveRows';
 
 import { applyNoOpener, isEventHandlerProp, isSafeCssText, isSafeUrl } from './safeUrl';
 import { allowsAuthoredHtmlAttribute, authoredHtmlPropValue } from './htmlRenderPolicy';
@@ -186,7 +190,23 @@ export type HtmlThingNode =
 			children?: HtmlThingNode[] | HtmlThingNode;
 	  };
 
-type RenderState = { displayOnly?: boolean; count: number; mediaUrl: (url: string) => string };
+type RenderState = {
+	displayOnly?: boolean;
+	budget: DrawBudget;
+	// false once a finite tier limit on drawn elements or levels is reached
+	take: (depth: number) => boolean;
+	mediaUrl: (url: string) => string;
+	// Inside a carousel slide that is next up: load now, after what is visible.
+	neighbour?: boolean;
+};
+
+// `preload` on an image: how many neighbours, or which addresses, to load next.
+const imagePreload = (value: unknown, mediaUrl: (url: string) => string): ImagePreload | undefined => {
+	if (value === true || value === 'true') return 1;
+	if (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) return Math.max(0, Math.trunc(Number(value)) || 0) || undefined;
+	const urls = (Array.isArray(value) ? value : [value]).filter((url): url is string => typeof url === 'string' && url !== '' && url !== 'false' && isSafeUrl(url)).map(mediaUrl);
+	return urls.length ? urls : undefined;
+};
 
 function ComponentLink({ href, children, ...props }: Record<string, any>) {
 	const inRouter = useInRouterContext();
@@ -206,9 +226,8 @@ function RoutedComponentLink({ href, children, ...props }: Record<string, any>) 
 	return <Link {...props} to={to} state={componentNavigationState(pageId, location, to)}>{children}</Link>;
 }
 
-const renderNode = (node: HtmlThingNode, key: number, depth: number, state: RenderState): React.ReactNode => {
-	if (state.count >= MAX_NODES || depth > MAX_DEPTH) return null;
-	state.count++;
+const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: RenderState): React.ReactNode => {
+	if (!state.take(depth)) return null;
 
 	if (typeof node === 'string' || typeof node === 'number') {
 		return node;
@@ -230,6 +249,7 @@ const renderNode = (node: HtmlThingNode, key: number, depth: number, state: Rend
 			</InteractiveWorkspace>
 		);
 	}
+	if (tag === 'tt-carousel') return <HtmlCarousel key={key} node={node} depth={depth} state={state} />;
 	if (tag === 'tt-attachments') return <ComponentAttachments key={key} {...node.props} />;
 	if (tag === 'tt-discussion') return <ComponentDiscussion key={key} {...node.props} />;
 	if (tag === 'tt-collection') return <ComponentCollection key={key} {...node.props} />;
@@ -323,6 +343,12 @@ const renderNode = (node: HtmlThingNode, key: number, depth: number, state: Rend
 				{renderChildren(node.children, depth + 1, state)}
 			</ComponentLink>
 		);
+	if (tag === 'img') {
+		const preload = imagePreload(node.props?.preload, state.mediaUrl);
+		delete props.preload;
+		if (state.neighbour) Object.assign(props, { loading: 'eager', fetchPriority: 'low' });
+		if (preload) return <PreloadingImage key={key} {...props} preload={preload} />;
+	}
 	if (VOID_TAGS.has(tag)) {
 		return React.createElement(tag, { ...props, key });
 	}
@@ -343,14 +369,56 @@ const textContentOf = (children: HtmlThingNode[] | HtmlThingNode | undefined, de
 const renderChildren = (children: HtmlThingNode[] | HtmlThingNode | undefined, depth: number, state: RenderState): React.ReactNode => {
 	if (children === undefined || children === null) return null;
 	const list = Array.isArray(children) ? children : [children];
-	return list.map((child, idx) => renderNode(child, idx, depth, state));
+	let rest = 0;
+	return list.map((child, idx) => {
+		const deferred = deferredListOf(child);
+		// Its place among the children moves as a filter changes the list, so a
+		// steady key keeps the rows somebody has already scrolled to.
+		return deferred ? <DeferredRows key={`rest-${rest++}`} list={deferred} depth={depth} state={state} /> : renderNode(child, idx, depth, state);
+	});
 };
 
-export const HtmlThingRenderer = ({ node }: { node: HtmlThingNode }) => {
-	const held = useContentExecutionHeld();
-	const state: RenderState = { count: 0, mediaUrl: useSharedMediaUrl(), displayOnly: React.useContext(ComponentDisplayOnly) || held };
-	return <>{renderNode(node, 0, 0, state)}</>;
+const renderDeferredRow = (list: DeferredList, index: number, depth: number, state: RenderState, patient = false): React.ReactNode => {
+	const row = list.row(index, patient);
+	return renderChildren(row as HtmlThingNode, depth, { ...state, take: state.budget.part(`${list.id}:${index}`) });
 };
+
+function DeferredRows({ list, depth, state }: { list: DeferredList; depth: number; state: RenderState }) {
+	const render = React.useCallback((index: number, patient: boolean) => renderDeferredRow(list, index, depth, state, patient), [list, depth, state]);
+	return <ProgressiveRows count={list.count} rowCost={list.rowCost} placeholder={list.placeholder} render={render} />;
+}
+
+// Each child is a slide. A repeated list stays unresolved until a slide shows.
+function HtmlCarousel({ node, depth, state }: { node: Exclude<HtmlThingNode, string | number>; depth: number; state: RenderState }) {
+	const children = (Array.isArray(node.children) ? node.children : [node.children]).filter((child) => child && typeof child === 'object');
+	const lists = children.map(deferredListOf);
+	const count = lists.reduce((total, list) => total + (list ? list.count : 1), 0);
+	const { name, label, preload, loop, arrows, counter, className } = node.props || {};
+	return (
+		<ComponentCarousel count={count} name={name} label={label} preload={preload} loop={loop} arrows={arrows} counter={counter} className={className ?? node.props?.class}
+			slide={(index, neighbour) => {
+				const slideState = { ...state, neighbour };
+				let at = index;
+				for (let child = 0; child < children.length; child++) {
+					const list = lists[child];
+					if (at < (list ? list.count : 1)) return list ? renderDeferredRow(list, at, depth + 1, slideState, true) : renderNode(children[child], 0, depth + 1, slideState);
+					at -= list ? list.count : 1;
+				}
+				return null;
+			}} />
+	);
+}
+
+export const HtmlThingRenderer = React.memo(function HtmlThingRenderer({ node }: { node: HtmlThingNode }) {
+	const held = useContentExecutionHeld();
+	const displayOnly = React.useContext(ComponentDisplayOnly) || held;
+	const mediaUrl = useSharedMediaUrl();
+	const limits = useFeatureLimits();
+	return React.useMemo(() => {
+		const budget = new DrawBudget(limits);
+		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly })}</>;
+	}, [node, displayOnly, mediaUrl, limits]);
+});
 
 // Authored images may keep a local fallback while a source loads or fails.
 // The fallback is a static same-origin asset: it does not carry user data or
@@ -373,6 +441,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  const mediaUrl = useSharedMediaUrl();
  const pdfBinding = usePdfElementBinding(attributes, children);
  attributes = pdfBinding.attributes; children = pdfBinding.children;
+ if (children) children = <AuthoredParentTag.Provider value={tag}>{children}</AuthoredParentTag.Provider>;
  if (tag === 'tt-pdf') return <div {...editorProps}>{editorProps?.onClick ? children : <PdfDocument {...attributes} renderedChildren={children} />}</div>;
  if (tag === 'tt-pdf-page') return <div {...editorProps}><PdfPageCanvas /></div>;
  if (tag === 'tt-media-pipeline') return <LocalMediaPipeline pipeline={attributes?.pipeline} editorProps={editorProps}>{children}</LocalMediaPipeline>;
