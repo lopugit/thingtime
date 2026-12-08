@@ -15,16 +15,11 @@ import { StorageMutationError } from '../storage/storageCore';
 import {
 	ACL_ALL,
 	ACL_OWNER,
-	ACTION_LIMIT_CEILINGS,
-	ACTION_LIMIT_DEFAULTS,
-	MAX_ACTION_EACH_ITEMS,
 	MAX_ACTION_RUN_ERROR_CHARS,
 	MAX_ACTION_RUN_HISTORY,
 	MAX_ACTION_RUNS_RETAINED,
-	MAX_ACTION_SEARCH_LIMIT,
-	MAX_ACTION_SEARCH_MATCH_CHARS,
-	MAX_ACTION_STEP_STRING_CHARS,
 	MAX_ACTION_TRACE_ENTRIES,
+	actionRunLimits,
 	deriveActionEffects,
 	parseActionRef,
 	sanitizeActionCrystal,
@@ -32,7 +27,11 @@ import {
 	type ActionEffects,
 	type ActionStep
 } from '~/schemas/registry';
-import { MAX_EXPRESSION_NODES_PER_RUN, evaluateExpression, type ExpressionContext, type ExpressionLambdaScope } from '~/schemas/actionExpressions';
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
+import { UNLIMITED, exceedsLimit, featureLimitsToWire, isUnlimited, tighterLimit, withinLimit, type FeatureLimits, type LimitValue } from '../subscriptions/featureLimits';
+import { freeHeapBytes } from '../serverWorkGuard';
+import { HOST_RUN_MS, SERVER_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '../../../utils/workGuard';
+import { evaluateExpression, type ExpressionContext, type ExpressionLambdaScope } from '~/schemas/actionExpressions';
 import { getThingsCollection } from '../mongodb/collections';
 import { newThingDoc } from '../messenger/shared';
 import {
@@ -112,11 +111,14 @@ type ActionBudget = {
 	assertAuthorized?: () => Promise<void>;
 	usedLookup?: boolean;
 	deadline: number;
-	opsRemaining: number;
-	maxDepth: number;
-	childActionsRemaining: number;
-	maxResultBytes: number;
-	maxInputBytes: number;
+	// null = unlimited: the check is skipped and nothing is counted down.
+	opsRemaining: LimitValue;
+	maxDepth: LimitValue;
+	childActionsRemaining: LimitValue;
+	maxResultBytes: LimitValue;
+	maxInputBytes: LimitValue;
+	tier: FeatureLimits;
+	guard: WorkGuard;
 	opsUsed: number;
 	depthUsed: number;
 	childActionsUsed: number;
@@ -127,7 +129,7 @@ type ActionBudget = {
 	ownedOnly: boolean;
 	shared?: SharedComposition;
 	// expression evaluations left for the whole run (shared like the rest)
-	expressionNodes: { nodes: number };
+	expressionNodes: { nodes: LimitValue };
 };
 
 type ActionProgram = {
@@ -162,6 +164,11 @@ export type RunActionResult =
 // Thrown inside step execution and converted into an error run record — never
 // escapes runAction.
 class ActionRunError extends Error {}
+
+const guardMessage = (error: WorkGuardError): string =>
+	error.reason === 'time'
+		? `One calculation held the server for more than ${SERVER_HOLD_MS / 1000} seconds without a pause. Split it across several steps.`
+		: 'One calculation needs more memory than the server has free. Split it across several steps.';
 
 const runError = (message: string): never => {
 	throw new ActionRunError(message);
@@ -428,8 +435,10 @@ const scalarFilterValue = (value: unknown, label: string): string | number | boo
 
 const consumeOp = (budget: ActionBudget): void => {
 	if (Date.now() > budget.deadline) runError('Time budget exhausted');
-	if (budget.opsRemaining <= 0) runError('Operation budget exhausted');
-	budget.opsRemaining -= 1;
+	if (!isUnlimited(budget.opsRemaining)) {
+		if (budget.opsRemaining <= 0) runError('Operation budget exhausted');
+		budget.opsRemaining -= 1;
+	}
 	budget.opsUsed += 1;
 };
 
@@ -479,6 +488,10 @@ const executeProgram = async (
 				budget: budget.expressionNodes,
 				packs: bindPacks({ random: Math.random, now: () => new Date() }),
 				onPackCall: () => consumeOp(budget),
+				maxListItems: budget.tier.actionListItems,
+				maxTextChars: budget.tier.actionComputedTextChars,
+				checkpoint: budget.guard.step,
+				allocate: budget.guard.allocate,
 				random: Math.random,
 				fail: runError
 			}
@@ -487,9 +500,11 @@ const executeProgram = async (
 
 		// The one composition primitive shared by actions.invoke and each.
 		const invokeChild = async (label: string, actionRef: string, rawInputs: unknown, childProgram?: ActionProgram): Promise<{ program: ActionProgram; result: unknown }> => {
-			if (budget.stack.length > budget.maxDepth) runError(`Depth budget exhausted (max ${budget.maxDepth})`);
-			if (budget.childActionsRemaining <= 0) runError('Child-action budget exhausted');
-			budget.childActionsRemaining -= 1;
+			if (exceedsLimit(budget.maxDepth, budget.stack.length)) runError(`Depth budget exhausted (max ${budget.maxDepth})`);
+			if (!isUnlimited(budget.childActionsRemaining)) {
+				if (budget.childActionsRemaining <= 0) runError('Child-action budget exhausted');
+				budget.childActionsRemaining -= 1;
+			}
 			budget.childActionsUsed += 1;
 			const invokeScope = capabilityOf(effective, 'actions.invoke');
 			if (!invokeScope) runError(`Step ${label} invokes without an actions.invoke capability in the inherited envelope`);
@@ -505,11 +520,11 @@ const executeProgram = async (
 				child = resolved as ActionProgram;
 			}
 			const declaredInputCap = (child.crystal.limits as Record<string, unknown> | undefined)?.maxInputBytes;
-			const childInputCap = Math.min(budget.maxInputBytes, typeof declaredInputCap === 'number' && Number.isFinite(declaredInputCap) ? declaredInputCap : ACTION_LIMIT_DEFAULTS.maxInputBytes);
-			if (jsonBytes(rawInputs ?? {}) > childInputCap) runError(`Step ${label} invoke inputs exceed the ${childInputCap}-byte cap`);
-			const childInputs = validateRunInputs(child.inputs, rawInputs);
+			const childInputCap = tighterLimit(budget.maxInputBytes, typeof declaredInputCap === 'number' && Number.isFinite(declaredInputCap) ? declaredInputCap : UNLIMITED);
+			if (!isUnlimited(childInputCap) && exceedsLimit(childInputCap, jsonBytes(rawInputs ?? {}))) runError(`Step ${label} invoke inputs exceed the ${childInputCap}-byte cap`);
+			const childInputs = validateRunInputs(child.inputs, rawInputs, budget.tier.actionInputTextChars);
 			if (isFail(childInputs)) runError(`Step ${label} invoke inputs invalid: ${childInputs.error}`);
-			if (childInputs.ok && jsonBytes(childInputs.inputs) > childInputCap) runError(`Step ${label} resolved inputs exceed the ${childInputCap}-byte cap`);
+			if (childInputs.ok && !isUnlimited(childInputCap) && exceedsLimit(childInputCap, jsonBytes(childInputs.inputs))) runError(`Step ${label} resolved inputs exceed the ${childInputCap}-byte cap`);
 			const result = await executeProgram(viewer, child, (childInputs as { ok: true; inputs: Record<string, unknown> }).inputs, budget, label);
 			return { program: child, result };
 		};
@@ -520,6 +535,7 @@ const executeProgram = async (
 			await budget.operationPolicy?.step(step.op);
 			const label = stepPrefix ? `${stepPrefix}.${index + 1}` : String(index + 1);
 			const startedAt = Date.now();
+			budget.guard.resume();
 			let target: string | undefined;
 			let note: string | undefined;
 
@@ -566,7 +582,7 @@ const executeProgram = async (
 				}
 				const prepare = (itemLabel: string, lambda?: ExpressionLambdaScope) => {
 					const key = resolveValue(step.key, scope, lambda);
-					if (typeof key !== 'string' || !key.trim() || key.length > MAX_ACTION_STEP_STRING_CHARS) {
+					if (typeof key !== 'string' || !key.trim() || exceedsLimit(budget.tier.actionTextChars, key.length)) {
 						return runError(`Step ${itemLabel} key must resolve to non-empty text within the Action value budget`);
 					}
 					const resolved = resolveValue(step.values, scope, lambda);
@@ -602,7 +618,7 @@ const executeProgram = async (
 				} else {
 					const items = resolveValue(step.each, scope);
 					if (!Array.isArray(items)) return runError(`Step ${label} each must resolve to a list`);
-					if (items.length > budget.opsRemaining) return runError(`Step ${label} exceeds the remaining operation budget; use smaller batches`);
+					if (exceedsLimit(budget.opsRemaining, items.length)) return runError(`Step ${label} exceeds the remaining operation budget; use smaller batches`);
 					const entries = items.map((item, position) => prepare(`${label}[${position}]`, { item, index: position }));
 					if (new Set(entries.map(entry => entry.key)).size !== entries.length) return runError(`Step ${label} has duplicate ensure keys`);
 					const results = [];
@@ -610,7 +626,7 @@ const executeProgram = async (
 						await budget.assertAuthorized?.();
 						consumeOp(budget);
 						results.push(await ensure(entry));
-						if (jsonBytes(results) > budget.maxResultBytes) return runError(`Step ${entry.label} batch result exceeds the Action result budget`);
+						if (!isUnlimited(budget.maxResultBytes) && exceedsLimit(budget.maxResultBytes, jsonBytes(results))) return runError(`Step ${entry.label} batch result exceeds the Action result budget`);
 					}
 					scope.steps[index] = results;
 					note = `${results.length} items`;
@@ -695,8 +711,10 @@ const executeProgram = async (
 				// program that reads its own seeded corpus in 'public' scope reads
 				// a corpus strangers can write into — and with the default
 				// newest-first sort, a forged row sorts ABOVE the seeded one.
-				const limit = typeof step.limit === 'number' ? step.limit : Math.min(20, MAX_ACTION_SEARCH_LIMIT);
+				// 20 is the page a search returns when its author asks for no size.
+				const limit = tighterLimit(typeof step.limit === 'number' ? step.limit : 20, budget.tier.actionSearchResults) as number;
 				const offset = typeof step.offset === 'number' ? step.offset : 0;
+				if (exceedsLimit(budget.tier.actionSearchOffset, offset)) runError(`Step ${label} offset exceeds the ${budget.tier.actionSearchOffset}-result limit`);
 				const scopeKind = step.scope === 'public' || step.scope === 'system' ? step.scope : 'own';
 				const clauses: Record<string, unknown>[] = [];
 				if (typeof step.schema === 'string') {
@@ -727,7 +745,7 @@ const executeProgram = async (
 				}
 				if (step.match && typeof step.match === 'object') {
 					for (const [field, raw] of Object.entries(step.match as Record<string, unknown>)) {
-						const needle = String(scalarFilterValue(resolveValue(raw, scope), `Step ${label} match.${field}`) ?? '').slice(0, MAX_ACTION_SEARCH_MATCH_CHARS);
+						const needle = String(scalarFilterValue(resolveValue(raw, scope), `Step ${label} match.${field}`) ?? '');
 						if (needle.trim()) clauses.push({ [`crystal.${field}`]: { $regex: escapeRegExp(needle), $options: 'i' } });
 					}
 				}
@@ -834,8 +852,7 @@ const executeProgram = async (
 			} else if (step.op === 'each') {
 				const list = resolveValue(step.list, scope);
 				if (!Array.isArray(list)) runError(`Step ${label} list resolved to ${stepValueLabel(list)} — each needs a list`);
-				const max = typeof step.max === 'number' ? step.max : MAX_ACTION_EACH_ITEMS;
-				const items = (list as unknown[]).slice(0, max);
+				const items = withinLimit(list as unknown[], tighterLimit(typeof step.max === 'number' ? step.max : UNLIMITED, budget.tier.actionEachItems));
 				// resolve the child ONCE; every element still consumes a child
 				// budget slot and runs on the shared envelope
 				const resolved = await resolveActionProgram(viewer, String(step.action), { ownedOnly: budget.ownedOnly, shared: budget.shared, parentId: program.id });
@@ -854,7 +871,7 @@ const executeProgram = async (
 			}
 
 			pushTrace(budget, { step: label, op: step.op, ms: Date.now() - startedAt, ...(target ? { target } : {}), ...(note ? { note } : {}) });
-			if (jsonBytes(scope.steps[index]) > budget.maxResultBytes) {
+			if (!isUnlimited(budget.maxResultBytes) && exceedsLimit(budget.maxResultBytes, jsonBytes(scope.steps[index]))) {
 				runError(`Step ${label} result exceeds the ${budget.maxResultBytes}-byte cap`);
 			}
 		}
@@ -865,6 +882,12 @@ const executeProgram = async (
 };
 
 // ── run records ─────────────────────────────────────────────────────────────
+
+// The run record is a debug copy outside the storage ledger, so it keeps small
+// values and only notes the size of larger ones. The caller always gets the
+// whole result.
+const RUN_RECORD_INPUT_BYTES = 64 * 1024;
+const RUN_RECORD_RESULT_BYTES = 256 * 1024;
 
 const capBytes = (value: unknown, maxBytes: number): unknown => {
 	if (value === undefined) return null;
@@ -1010,25 +1033,17 @@ const executeActionRun = async (
 			: stableActivationEnsureBatch(step.key, step.each, context?.activation?.dayInput))))
 		return fail(403, 'Page activation ensure needs a literal key, the saved civil-date input, or keys from its civil-date range');
 
-	const declaredLimits = (program.crystal.limits || {}) as Record<string, number>;
-	// Walk the CEILINGS, never the merged object: an unrecognised declared key
-	// has no ceiling (Math.min(value, undefined) → NaN in the budget), and the
-	// executor must not depend on the sanitizer having refused it upstream.
-	const limits: Record<keyof typeof ACTION_LIMIT_CEILINGS, number> = { ...ACTION_LIMIT_DEFAULTS };
-	for (const key of Object.keys(ACTION_LIMIT_CEILINGS) as (keyof typeof ACTION_LIMIT_CEILINGS)[]) {
-		const declared = declaredLimits[key];
-		limits[key] = Math.min(
-			typeof declared === 'number' && Number.isFinite(declared) ? declared : ACTION_LIMIT_DEFAULTS[key],
-			ACTION_LIMIT_CEILINGS[key]
-		);
-	}
+	// The person running an Action supplies the tier. A visitor using a shared
+	// page runs on its owner's plan, like everything else on that page.
+	const tier = await accountFeatureLimits(shared ? { id: shared.root.ownerId } : { id: viewer.id });
+	const limits = actionRunLimits(program.crystal, tier);
 
-	if (jsonBytes(request.inputs ?? {}) > limits.maxInputBytes) {
+	if (!isUnlimited(limits.maxInputBytes) && exceedsLimit(limits.maxInputBytes, jsonBytes(request.inputs ?? {}))) {
 		return fail(413, `Inputs exceed this action's ${limits.maxInputBytes}-byte cap`);
 	}
-	const validated = validateRunInputs(program.inputs, request.inputs);
+	const validated = validateRunInputs(program.inputs, request.inputs, tier.actionInputTextChars);
 	if (isFail(validated)) return validated;
-	if (jsonBytes(validated.inputs) > limits.maxInputBytes) return fail(413, `Resolved inputs exceed this action's ${limits.maxInputBytes}-byte cap`);
+	if (!isUnlimited(limits.maxInputBytes) && exceedsLimit(limits.maxInputBytes, jsonBytes(validated.inputs))) return fail(413, `Resolved inputs exceed this action's ${limits.maxInputBytes}-byte cap`);
 	if (context?.browserOnly && program.crystal.runtime !== 'browser') return fail(409, 'Use a browser Action when composing browser flows');
 	if (program.crystal.runtime === 'browser') {
 		if (shared || program.ownerId !== viewer.id || viewer.pat || context?.firstPartyActorId !== viewer.id) return fail(403, 'Browser flows require your own Action and a first-party session');
@@ -1036,7 +1051,7 @@ const executeActionRun = async (
 		if (browserActionMinimumVersion(program.crystal) !== '1.7.0' && !capabilitySatisfies(typeof request.executionVersion === 'string' ? request.executionVersion : undefined, browserActionMinimumVersion(program.crystal)))
 			return fail(409, `This Action needs a client supporting api.actions-run ${browserActionMinimumVersion(program.crystal)} for its configured limits`);
 		// This is preparation, not execution. Do not record a successful run.
-		return { ok: true, status: 'prepared', execution: 'browser', actionId: program.id, viewer: { id: viewer.id, username: viewer.username }, program: program.crystal, inputs: validated.inputs };
+		return { ok: true, status: 'prepared', execution: 'browser', actionId: program.id, viewer: { id: viewer.id, username: viewer.username }, program: program.crystal, inputs: validated.inputs, featureLimits: featureLimitsToWire(tier) };
 	}
 
 	const runId = shared ? `shared-run-${randomUUID()}` : `${ACTION_RESERVED_ID_PREFIX}run-${randomUUID()}`;
@@ -1052,12 +1067,15 @@ const executeActionRun = async (
 	const budget: ActionBudget = {
 		assertAuthorized: context?.assertAuthorized,
 		operationPolicy: context?.operationPolicy,
-		deadline: Date.now() + limits.timeoutMs,
+		// Unlimited time still ends with the host's own request limit.
+		deadline: Date.now() + (tighterLimit(limits.timeoutMs, HOST_RUN_MS) as number),
 		opsRemaining: limits.maxOperations,
 		maxDepth: limits.maxDepth,
 		childActionsRemaining: limits.maxChildActions,
 		maxResultBytes: limits.maxResultBytes,
 		maxInputBytes: limits.maxInputBytes,
+		tier,
+		guard: createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes }),
 		opsUsed: 0,
 		depthUsed: 0,
 		childActionsUsed: 0,
@@ -1065,7 +1083,7 @@ const executeActionRun = async (
 		stack: [],
 		ownedOnly,
 		shared,
-		expressionNodes: { nodes: MAX_EXPRESSION_NODES_PER_RUN }
+		expressionNodes: { nodes: tier.actionComputeNodes }
 	};
 
 	let status: 'ok' | 'error' = 'ok';
@@ -1073,14 +1091,14 @@ const executeActionRun = async (
 	let errorMessage: string | undefined;
 	try {
 		result = await executeProgram(viewer, program, validated.inputs, budget, '');
-		if (jsonBytes(result) > limits.maxResultBytes) {
+		if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, jsonBytes(result))) {
 			status = 'error';
 			errorMessage = `Result exceeds the ${limits.maxResultBytes}-byte cap`;
 			result = null;
 		}
 	} catch (error) {
 		status = 'error';
-		errorMessage = (error instanceof Error ? error.message : String(error)).slice(0, MAX_ACTION_RUN_ERROR_CHARS);
+		errorMessage = (error instanceof WorkGuardError ? guardMessage(error) : error instanceof Error ? error.message : String(error)).slice(0, MAX_ACTION_RUN_ERROR_CHARS);
 		result = null;
 	}
 	const durationMs = Math.max(0, Date.now() - startedAt.getTime());
@@ -1098,8 +1116,8 @@ const executeActionRun = async (
 		depthUsed: budget.depthUsed,
 		childActionsUsed: budget.childActionsUsed,
 		...(errorMessage ? { error: errorMessage } : {}),
-		inputs: capBytes(validated.inputs, budget.maxInputBytes),
-		result: budget.usedLookup ? { omitted: 'External lookup results are transient' } : capBytes(result, budget.maxResultBytes),
+		inputs: capBytes(validated.inputs, RUN_RECORD_INPUT_BYTES),
+		result: budget.usedLookup ? { omitted: 'External lookup results are transient' } : capBytes(result, RUN_RECORD_RESULT_BYTES),
 		trace: budget.trace
 	}, runId).catch(() => runId);
 

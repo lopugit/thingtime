@@ -2,17 +2,31 @@ import { collectionStyles } from '../Collections/collectionStyles';
 import React from 'react';
 import { COLLECTION_SIZES, type CollectionSize } from '../Collections/collectionWindow';
 import { CollectionList } from '../Collections/CollectionList';
-import { componentScopeValue, keyedScopeValue, createTemplateResolver, resolveTemplate } from '../ComponentsLibrary/componentTemplate';
+import { componentScopeValue, keyedScopeValue, createTemplateResolver, listPlaceholder, resolveDrawing, resolveTemplate, selectTemplateItems } from '../ComponentsLibrary/componentTemplate';
+import { selectsItems } from '../ComponentsLibrary/listSelection';
 import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
+import { HEAVY, KeepDrawing, drawn } from '../Kinds/KeepDrawing';
+import { ProgressiveRows } from '../Kinds/ProgressiveRows';
+import { exceedsLimit, isUnlimited, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
+import { AuthoredParentTag, useFeatureLimits } from './featureLimitsContext';
 import { ComponentDataScope } from './ComponentSelect';
 import { useCollectionSource } from './useCollectionSource';
 import { ComponentLocalControl, NativeControlsEnabled } from './NativeComponentControls';
 import { templateEachRows, templateEachRowScope } from './templateBlocks';
 
-// Stack collections using a shared branch allowance rather than limiting apps
-// to two levels. Visible siblings split their parent's allowance; pagination
-// gets a fresh pass and cannot accumulate mutable resolver state.
-const Nesting = React.createContext({ depth: 0, rows: 1000 });
+// How many collections this one sits inside (the collectionDepth tier setting).
+const Nesting = React.createContext(0);
+// Expanded lists up to this long draw in one go; longer ones draw as they come
+// near the screen.
+const ALL_AT_ONCE = 160;
+const cut = <T,>(list: T[], limit: FeatureLimits[keyof FeatureLimits]): T[] => (isUnlimited(limit) ? list : list.slice(0, limit));
+
+function TemplateRow({ template, scope, resolve }: { template: unknown; scope: Record<string, unknown>; resolve: (template: unknown, scope: Record<string, unknown>) => unknown }) {
+	const limits = useFeatureLimits();
+	const [patient, setPatient] = React.useState(false);
+	const node = drawn(() => (patient ? resolveDrawing(template, scope, { limits, patient }) : resolve(template, scope)));
+	return node === HEAVY ? <KeepDrawing onContinue={() => setPatient(true)} /> : <HtmlThingRenderer node={node as any} />;
+}
 // Every other CollectionList caller reads a couple of named fields, so its
 // per-item, per-render search call is cheap. A whole row record is not, and
 // this control admits 10,000 of them, so serialise each row at most once.
@@ -50,12 +64,20 @@ export function ComponentCollection({
 	totalPath,
 	selectedKey,
 	itemKey,
-	revealSelected
+	revealSelected,
+	where,
+	search,
+	sort
 }: Record<string, unknown>) {
 	const scope = React.useContext(ComponentDataScope),
-		budget = React.useContext(Nesting);
+		depth = React.useContext(Nesting),
+		limits = useFeatureLimits(),
+		parentTag = React.useContext(AuthoredParentTag);
 	const paged = useCollectionSource(source);
-	const data = paged.bound ? paged.items : typeof itemsPath === 'string' ? keyedScopeValue(scope, itemsPath, itemsKeyArg) : undefined;
+	const loaded = paged.bound ? paged.items : typeof itemsPath === 'string' ? keyedScopeValue(scope, itemsPath, itemsKeyArg) : undefined;
+	// Live filters narrow and order what is already loaded, without a request.
+	const selects = selectsItems({ where, search, sort });
+	const data = selects && Array.isArray(loaded) ? selectTemplateItems(loaded, { where, search, sort }, scope) : loaded;
 	const [chosenSize, setChosenSize] = React.useState<CollectionSize | undefined>();
 	React.useEffect(() => setChosenSize(undefined), [size]);
 	const enabled = React.useContext(NativeControlsEnabled);
@@ -64,7 +86,7 @@ export function ComponentCollection({
 	localRef.current = local;
 	const configuredTotal = typeof totalPath === 'string' ? componentScopeValue(scope, totalPath) : total;
 	const sourceTotal = paged.total ?? configuredTotal;
-	const exactTotal = typeof sourceTotal === 'number' && Number.isSafeInteger(sourceTotal) && sourceTotal >= 0 && typeof filterPath !== 'string' ? sourceTotal : undefined;
+	const exactTotal = typeof sourceTotal === 'number' && Number.isSafeInteger(sourceTotal) && sourceTotal >= 0 && typeof filterPath !== 'string' && !selects ? sourceTotal : undefined;
 	const count = exactTotal ?? (Array.isArray(data) ? data.length : 0);
 	const selection = (typeof selectedKey === 'string' && selectedKey !== '') || (typeof selectedKey === 'number' && Number.isFinite(selectedKey)) ? selectedKey : undefined;
 	const keyPath = typeof itemKey === 'string' ? itemKey : 'id';
@@ -83,20 +105,25 @@ export function ComponentCollection({
 		(typeof filterPath !== 'string' || String(componentScopeValue(item, filterPath) ?? '') === String(filterValue ?? ''))) : [];
 	const visibleItems = typeof maxItems === 'number' && Number.isInteger(maxItems) && maxItems > 0 ? items.slice(0, maxItems) : items;
 	const positions = new Map(items.map((item, index) => [item, index]));
-	if (budget.depth >= 32) return <p role="alert">This collection exceeds the nested rendering budget.</p>;
+	if (exceedsLimit(limits.collectionDepth, depth + 1)) return <p role="alert">This list is nested deeper than this plan allows.</p>;
 	const specs = Array.isArray(filters)
-		? filters
-				.slice(0, 10)
-				.filter((filter) => filter && typeof filter === 'object' && typeof filter.path === 'string' && typeof filter.label === 'string')
+		? cut(filters, limits.collectionFilters).filter((filter) => filter && typeof filter === 'object' && typeof filter.path === 'string' && typeof filter.label === 'string')
 		: [];
- const repeated = templateEach === true ? templateEachRows(data, maxItems) : visibleItems;
+ const repeated = templateEach === true ? templateEachRows(data, maxItems, limits) : visibleItems;
  const keyedTotal = typeof itemsKeyArg === 'string' ? (Array.isArray(data) ? data.length : data && typeof data === 'object' ? Object.keys(data).length : 0) : undefined;
- if (transparent === true) return <>{repeated.length === 0 && typeof empty === 'string' ? resolveTemplate(empty, scope) : null}{repeated.map((item, index) => {
-  const rowScope = templateEach === true ? templateEachRowScope(scope, item, index, repeated.length, keyedTotal) : { ...scope, item, index, collection: { index, count: repeated.length } };
-  return <Nesting.Provider key={templateEach === true ? index : String((item as Record<string, unknown>).id ?? index)} value={{...budget, depth:budget.depth+1}}><ComponentDataScope.Provider value={rowScope}>
-   {typeof renderItem === 'function' ? renderItem(rowScope) : <HtmlThingRenderer node={createTemplateResolver()(itemTemplate, rowScope) as any} />}
-  </ComponentDataScope.Provider></Nesting.Provider>;
- })}</>;
+ if (transparent === true) {
+  const resolveRow = createTemplateResolver({ limits, progressive: true });
+  const row = (index: number) => {
+   const item = repeated[index];
+   const rowScope = templateEach === true ? templateEachRowScope(scope, item, index, repeated.length, keyedTotal) : { ...scope, item, index, collection: { index, count: repeated.length } };
+   return <Nesting.Provider key={templateEach === true ? index : String((item as Record<string, unknown>).id ?? index)} value={depth + 1}><ComponentDataScope.Provider value={rowScope}>
+    {typeof renderItem === 'function' ? renderItem(rowScope) : <TemplateRow template={itemTemplate} scope={rowScope} resolve={resolveRow} />}
+   </ComponentDataScope.Provider></Nesting.Provider>;
+  };
+  const placeholder = repeated.length > ALL_AT_ONCE ? listPlaceholder(parentTag || 'div') : undefined;
+  return <>{repeated.length === 0 && typeof empty === 'string' ? resolveTemplate(empty, scope) : null}
+   {placeholder ? <ProgressiveRows count={repeated.length} rowCost={60} placeholder={placeholder} render={row} /> : repeated.map((_, index) => row(index))}</>;
+ }
 	return (
 		<>
             <style>{collectionStyles}</style>
@@ -113,7 +140,7 @@ export function ComponentCollection({
 				loadMore={paged.loadMore}
 				loading={paged.loading}
 				error={paged.error}
-				resetKey={JSON.stringify([paged.resetKey, filterPath, filterValue])}
+				resetKey={JSON.stringify([paged.resetKey, filterPath, filterValue, ...(selects ? [scope.query] : [])])}
 				label={typeof label === 'string' ? label : 'Records'}
 				items={items}
 				searchText={searchTextForRow}
@@ -133,7 +160,7 @@ export function ComponentCollection({
 						value: (item) => String(componentScopeValue(item, spec.path) ?? ''),
 						...(Array.isArray(spec.options)
 							? {
-									options: spec.options
+									options: cut(spec.options, limits.collectionFilterChoices)
 										.filter(
 											(option: unknown): option is { value: string; label: string } =>
 												!!option &&
@@ -141,15 +168,13 @@ export function ComponentCollection({
 												typeof (option as any).value === 'string' &&
 												typeof (option as any).label === 'string'
 										)
-										.slice(0, 200)
-										.map((option: { value: string; label: string }) => ({ value: option.value.slice(0, 500), label: option.label.slice(0, 200) }))
+										.map((option: { value: string; label: string }) => ({ value: option.value, label: option.label }))
 							  }
 							: {})
 					}))}
 			>
 				{(visible, pageStart) => {
-					const resolveRow = createTemplateResolver();
-					const nextBudget = { depth: budget.depth + 1, rows: Math.floor((budget.rows - visible.length) / Math.max(1, visible.length)) };
+					const resolveRow = createTemplateResolver({ limits, progressive: true });
 					return (
 						<div className={typeof className === 'string' ? className : undefined}>
 							{visible.map((item, index) => {
@@ -167,10 +192,10 @@ export function ComponentCollection({
 									}
 								};
 								return (
-									<Nesting.Provider key={String(item?.id ?? index)} value={nextBudget}>
+									<Nesting.Provider key={String(item?.id ?? index)} value={depth + 1}>
 										<ComponentDataScope.Provider value={rowScope}>
 											<div style={{ display: 'contents' }} ref={rowKey(item) === selection ? reveal : undefined} data-tt-collection-selected={rowKey(item) === selection || undefined}>
-											{typeof renderItem === 'function' ? renderItem(rowScope) : <HtmlThingRenderer node={resolveRow(itemTemplate, rowScope) as any} />}
+											{typeof renderItem === 'function' ? renderItem(rowScope) : <TemplateRow template={itemTemplate} scope={rowScope} resolve={resolveRow} />}
 											</div>
 										</ComponentDataScope.Provider>
 									</Nesting.Provider>

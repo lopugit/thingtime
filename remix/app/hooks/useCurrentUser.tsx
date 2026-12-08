@@ -62,6 +62,7 @@ export type CurrentUser = {
 	// projections without a subscription: treat as Unlimited in the UI — the
 	// server still enforces the real value.
 	tierAllowances?: TierAllowances | null;
+	featureLimits?: import('~/api/utils/subscriptions/featureLimits').FeatureLimitsWire | null;
 } | null;
 
 // Reads the authenticated user resolved by the root loader (getCurrentUser).

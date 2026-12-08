@@ -1,3 +1,4 @@
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit } from '~/api/utils/subscriptions/featureLimits';
 import { useAccountDraft } from '~/drafts/useAccountDraft';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { DraftSaveStatus } from '~/drafts/DraftPicker';
@@ -8,9 +9,7 @@ import { CornerDownRight, Plus, Trash2, X } from 'lucide-react';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
 import {
-  MAX_SCHEMA_FIELD_DEPTH,
   MAX_SCHEMA_FIELD_NAME_CHARS,
-  MAX_SCHEMA_NAME_CHARS,
   SCHEMA_FIELD_NAME_PATTERN,
   SCHEMA_FIELD_TYPES,
   SCHEMA_RESERVED_TOP_LEVEL_FIELD_NAMES,
@@ -116,7 +115,7 @@ const compileDrafts = (drafts: DraftField[], depth: number, path: string): Compi
     const name = draft.name.trim();
     if (!SCHEMA_FIELD_NAME_PATTERN.test(name) || name.length > MAX_SCHEMA_FIELD_NAME_CHARS) {
       issues.push(
-        `${name}: names are letters/numbers/_/- (nest with object fields, not dots), max ${MAX_SCHEMA_FIELD_NAME_CHARS} chars`
+        `${name}: names are letters/numbers/_/- (nest with object fields, not dots)`
       );
       continue;
     }
@@ -129,8 +128,8 @@ const compileDrafts = (drafts: DraftField[], depth: number, path: string): Compi
       continue;
     }
     seen.add(name.toLowerCase());
-    if (depth > MAX_SCHEMA_FIELD_DEPTH) {
-      issues.push(`${name}: nests deeper than ${MAX_SCHEMA_FIELD_DEPTH} levels`);
+    if (exceedsLimit(DEFAULT_FEATURE_LIMITS.schemaFieldDepth, depth)) {
+      issues.push(`${name}: nests deeper than ${DEFAULT_FEATURE_LIMITS.schemaFieldDepth} levels`);
       continue;
     }
 
@@ -364,7 +363,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
           ))}
           <Button
             alignSelf="flex-start"
-            isDisabled={depth + 1 > MAX_SCHEMA_FIELD_DEPTH}
+            isDisabled={exceedsLimit(DEFAULT_FEATURE_LIMITS.schemaFieldDepth, depth + 1)}
             leftIcon={<Plus size={12} />}
             onClick={() => set({ children: [...draft.children, blankField()] })}
             size="xs"
@@ -424,7 +423,6 @@ export const SchemaBuilder = ({ prefill, onClose, onCreated }: SchemaBuilderProp
   const compiled = React.useMemo(() => compileDrafts(drafts, 1, ''), [drafts]);
   const issues = [...compiled.issues];
   if (!name.trim()) issues.unshift('Give your schema a name');
-  if (name.length > MAX_SCHEMA_NAME_CHARS) issues.unshift(`Name caps at ${MAX_SCHEMA_NAME_CHARS} chars`);
   if (!drafts.length) issues.push('Add at least one field');
 
   const sample = React.useMemo(

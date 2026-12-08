@@ -3,7 +3,10 @@ import { useContentExecutionHeld } from './ContentExecutionHold';
 import { Box } from '@chakra-ui/react';
 import { useLocation, useNavigate } from 'react-router';
 import { useLopu } from '~/components/Lopu/useLopu';
-import { LOCAL_UI_ACTION, localQueryHref, reduceLocalUi } from '../Actions/localUiAction';
+import { exceedsLimit } from '~/api/utils/subscriptions/featureLimits';
+import { useFeatureLimits } from './featureLimitsContext';
+import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
+import { LOCAL_UI_ACTION, isPageStateInput, localFieldInput, localQueryHref, reduceLocalUi } from '../Actions/localUiAction';
 import { componentNavigationState, componentPageHref, hasComponentBackEntry } from './componentNavigation';
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ComponentDataScope } from './ComponentSelect';
@@ -44,6 +47,8 @@ export const PageActionSurface = ({
 	const held = useContentExecutionHeld();
 	actionEnabled = actionEnabled && !held;
 	const runtime = useWebpageRuntime();
+	const limits = useFeatureLimits();
+	const [carousels] = React.useState(() => new CarouselPositions());
 	const parentScope = React.useContext(ComponentDataScope);
 	const navigate = useNavigate();
 	const location = useLocation();
@@ -65,6 +70,14 @@ export const PageActionSurface = ({
 			runtime.updatePageSelection(input);
 			return;
 		}
+		if (isPageStateInput(input)) {
+			runtime.updatePageState(input);
+			return;
+		}
+		if (input.op === 'slide') {
+			carousels.move(input);
+			return;
+		}
 		if (input.op === 'query' || input.op === 'back') {
 			if (input.op === 'back' && hasComponentBackEntry(runtime.pageId, location, location.state)) {
 				navigate(-1);
@@ -77,7 +90,7 @@ export const PageActionSurface = ({
 			}
 			return;
 		}
-		if (input.op === 'copy' && typeof input.value === 'string' && input.value.length <= 5000) {
+		if (input.op === 'copy' && typeof input.value === 'string' && !exceedsLimit(limits.copyTextChars, input.value.length)) {
 			if (!navigator.clipboard) lopu({ title: 'Clipboard unavailable', description: 'Copy is available on secure pages.', status: 'info' });
 			else void navigator.clipboard.writeText(input.value)
 				.then(() => lopu({ title: 'Copied', status: 'success' }))
@@ -85,16 +98,16 @@ export const PageActionSurface = ({
 			return;
 		}
 		if (input.op === 'search' && typeof input.value === 'string') {
-			navigate(`/search?q=${encodeURIComponent(input.value.slice(0, 500))}`);
+			navigate(`/search?q=${encodeURIComponent(input.value)}`);
 			return;
 		}
-		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : {}, parentScope, input) }));
+		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : {}, parentScope, input, limits) }));
 	};
 	const onAction = useTtActionClicks({ onUnowned, confirm, onLocal, fallbackGroup: expandedActionGroup });
 	const onPageAction = actionEnabled ? (event: React.MouseEvent<HTMLDivElement>) => {
 		if (isExpandedPageAction(event.target as Element)) onAction(event);
 	} : undefined;
-	return <ComponentLocalControl.Provider value={actionEnabled ? onLocal : null}>
+	return <ComponentCarousels.Provider value={carousels}><ComponentLocalControl.Provider value={actionEnabled ? onLocal : null}>
 		<ComponentDataScope.Provider value={{ ...parentScope, ...values, ...(runtime.pageId ? { query: runtime.query, last: runtime.last, viewer: runtime.viewer, page: { id: runtime.pageId, selection: runtime.selection } } : {}) }}>
 		<Box key={runtime.identity.key}
 		{...props}
@@ -107,7 +120,7 @@ export const PageActionSurface = ({
 			if (!isExpandedPageControl(field) || field.getAttribute('data-tt-action') !== LOCAL_UI_ACTION) return;
 			try {
 				const input = JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}');
-				onLocal({ ...input, op: 'set', value: field.type === 'checkbox' ? field.checked : field.type === 'number' || field.type === 'range' ? Number(field.value) : field.value });
+				onLocal(localFieldInput(field, input));
 			} catch {}
 		} : undefined}
 		onKeyDownCapture={actionEnabled ? (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -115,5 +128,5 @@ export const PageActionSurface = ({
 		} : undefined}
 		/>
 		</ComponentDataScope.Provider>
-	</ComponentLocalControl.Provider>;
+	</ComponentLocalControl.Provider></ComponentCarousels.Provider>;
 };

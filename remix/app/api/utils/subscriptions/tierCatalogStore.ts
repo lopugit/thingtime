@@ -212,7 +212,7 @@ export const sanitizeTierContent = (input: TierMutationInput): { ok: true; conte
     // missing fields without rejecting or rewriting their published history.
     for (const field of OPTIONAL_TIER_QUOTA_FIELDS) if (quotas.quotas[field] === undefined) quotas.quotas[field] = null;
   }
-  if (input.metered && QUOTA_OVERRIDE_FIELDS.some((field) => quotas.quotas[field] !== null)) {
+  if (input.metered && QUOTA_OVERRIDE_FIELDS.some((field) => (quotas.quotas[field] ?? null) !== null)) {
     return fail(400, 'Metered tiers must use unlimited quota defaults for every allowance');
   }
 

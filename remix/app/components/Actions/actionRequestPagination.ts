@@ -1,4 +1,5 @@
 import type { ActionRequestPagination } from '~/schemas/actionRequestPagination';
+import { exceedsLimit, isUnlimited, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 
 const read = (root: unknown, path: string): unknown => path.split('.').reduce<unknown>((value, key) =>
 	value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, key) ? (value as Record<string, unknown>)[key] : undefined, root);
@@ -18,14 +19,14 @@ export async function requestActionPages(
 	spec: ActionRequestPagination,
 	query: Record<string, unknown>,
 	request: (query: Record<string, unknown>, page: number) => Promise<unknown>,
-	maximumBytes: number
+	maximumBytes: LimitValue
 ): Promise<Record<string, unknown>> {
 	let result: Record<string, unknown> | undefined;
 	let nextQuery = { ...query };
 	const cursors = new Set<string>();
 	if (query[spec.cursorParam] != null && query[spec.cursorParam] !== '') cursors.add(cursorKey(query[spec.cursorParam]));
 	const items: unknown[] = [], positions = new Map<string, number>();
-	for (let page = 1; page <= spec.maxPages; page++) {
+	for (let page = 1; !exceedsLimit(spec.maxPages, page); page++) {
 		const response = await request(nextQuery, page);
 		if (!response || typeof response !== 'object' || Array.isArray(response)) throw new Error('Pagination needs an object response');
 		const list = read(response, spec.itemsPath), cursor = read(response, spec.cursorPath);
@@ -36,10 +37,10 @@ export async function requestActionPages(
 			const position = key === undefined ? undefined : positions.get(key);
 			if (position !== undefined) items[position] = item;
 			else { if (key !== undefined) positions.set(key, items.length); items.push(item); }
-			if (items.length > spec.maxItems) throw new Error('Pagination exceeds the configured item budget');
+			if (exceedsLimit(spec.maxItems, items.length)) throw new Error('Pagination exceeds the configured item budget');
 		}
 		result = replace(replace(result, spec.itemsPath, items), spec.cursorPath, cursor);
-		if (new TextEncoder().encode(JSON.stringify(result)).byteLength > maximumBytes) throw new Error('The combined pages exceed the Action result byte budget');
+		if (!isUnlimited(maximumBytes) && exceedsLimit(maximumBytes, new TextEncoder().encode(JSON.stringify(result)).byteLength)) throw new Error('The combined pages exceed the Action result byte budget');
 		if (cursor === null) return result;
 		const key = cursorKey(cursor);
 		if (cursors.has(key)) throw new Error('Pagination repeated a cursor');

@@ -2,7 +2,7 @@ import React from 'react';
 import { useApi } from '../hooks/useApi';
 import { useTimelineSession, timelineAccessFailure } from './TimelineProvider';
 import { parseTimelineEntry, timelineScopeKey, type TimelineEvent } from './contract';
-import { COMPONENT_BINDING_PREFIX, MAX_COMPONENT_BINDINGS, capturedComponentBindings, webpageComponentRefs } from './componentBindings';
+import { COMPONENT_BINDING_PREFIX, capturedComponentBindings, webpageComponentRefs } from './componentBindings';
 
 /** Immutable selected-version dependencies: local first, one remote batch only
  * for a cache miss. Remote loading never substitutes today's definitions. */
@@ -32,7 +32,6 @@ export function useCapturedComponents(event: TimelineEvent | null, blocks: unkno
 			let found: TimelineEvent[] = [];
 			try {
 				const dependencies = event.dependencies.filter((item) => item.thingId.startsWith(COMPONENT_BINDING_PREFIX));
-				if (dependencies.length > MAX_COMPONENT_BINDINGS) throw new Error('Too many captured components.');
 				found = (await connection.store.entries(dependencies.map((item) => item.eventId))).map((row) => row.event);
 				capturedComponentBindings(event, found, blocks);
 				update(found, '', found.length !== dependencies.length);

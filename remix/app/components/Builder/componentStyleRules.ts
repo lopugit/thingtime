@@ -1,3 +1,5 @@
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
+
 export type ComponentStyleRule = { selector: string; declarations: Record<string, string>; maxWidth?: number };
 
 // A CSS string ends at a newline whether or not its closing quote ever arrives,
@@ -66,11 +68,11 @@ function topLevelSelectors(selector: string): string[] | null {
 
 // Each selector is prefixed independently. Authored styles cannot select the
 // surrounding app, insert an at-rule, load resources, or escape a declaration.
-export function componentStyleRules(value: unknown, scope: string): string {
-	if (!Array.isArray(value) || value.length > 220 || !/^[a-zA-Z0-9_-]+$/.test(scope)) return '';
+export function componentStyleRules(value: unknown, scope: string, limits: Pick<FeatureLimits, 'styleRules' | 'styleDeclarations' | 'styleTextChars'> = DEFAULT_FEATURE_LIMITS): string {
+	if (!Array.isArray(value) || exceedsLimit(limits.styleRules, value.length) || !/^[a-zA-Z0-9_-]+$/.test(scope)) return '';
 	return value
 		.map((rule) => {
-			if (!rule || typeof rule !== 'object' || typeof rule.selector !== 'string' || rule.selector.length > 800) return '';
+			if (!rule || typeof rule !== 'object' || typeof rule.selector !== 'string' || exceedsLimit(limits.styleTextChars, rule.selector.length)) return '';
 			const selectors = topLevelSelectors(rule.selector);
 			// A leading sibling combinator would bind to the instance wrapper itself
 			// rather than its subtree, so `+ .chrome` would style the app element
@@ -87,10 +89,10 @@ export function componentStyleRules(value: unknown, scope: string): string {
 			)
 				return '';
 			const declarations = rule.declarations;
-			if (!declarations || typeof declarations !== 'object' || Array.isArray(declarations) || Object.keys(declarations).length > 40) return '';
+			if (!declarations || typeof declarations !== 'object' || Array.isArray(declarations) || exceedsLimit(limits.styleDeclarations, Object.keys(declarations).length)) return '';
 			const body = Object.entries(declarations)
 				.flatMap(([key, value]) => {
-					if (!/^(--)?[a-z][a-z0-9-]{0,60}$/.test(key) || typeof value !== 'string' || value.length > 300) return [];
+					if (!/^(--)?[a-z][a-z0-9-]{0,60}$/.test(key) || typeof value !== 'string' || exceedsLimit(limits.styleTextChars, value.length)) return [];
 					if (/[{};@\\<>]/.test(value) || /url\s*\(|expression\s*\(|javascript:|image-set\s*\(/i.test(value)) return [];
 					// `/` stays legal for `font`, `grid-area` and `aspect-ratio`, but a
 					// comment delimiter would run past this declaration and silently

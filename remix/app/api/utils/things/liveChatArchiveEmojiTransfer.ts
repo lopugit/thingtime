@@ -1,6 +1,5 @@
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
-import { TRANSFER_LIMITS } from '../../../utils/thingTransfer/format';
 import { projectTransferEmojiSource, type TransferEmojiSource } from './emojiTransfer';
 
 const defaults = { collection: getHomeThingsCollection, custom: isCustomMongoEndpointActive };
@@ -12,7 +11,7 @@ const reject = (): never => { throw new Error('An archive emoji is unavailable')
 export const readLiveChatArchiveEmojis = async (ids: readonly string[], overrides: Partial<typeof defaults> = {}): Promise<TransferEmojiSource[]> => {
   const deps = { ...defaults, ...overrides };
   if (!ids.length) return [];
-  if (deps.custom() || ids.length > TRANSFER_LIMITS.things || new Set(ids).size !== ids.length ||
+  if (deps.custom() || new Set(ids).size !== ids.length ||
     ids.some(id => !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id))) reject();
   const docs = await (await deps.collection()).find({ shareId: { $in: [...ids] }, thingtime: ['custom-emoji'],
     appId: null, sandbox: null, sandboxSpace: null } as any, { maxTimeMS: 5000, projection: {
