@@ -190,7 +190,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   New `tt-carousel` and image `preload`. Fixes content silently cut after 600
   elements and shared photos that visitors could not open. Admin → Tiers and
   account subscriptions gain Feature limits. See
-  [the settings](../docs/tier-feature-limits.md). **Claude (AI)**
+  [the settings](../docs/tier-feature-limits.md) and
+  [the PR note](../PRs/1608-claude-tier-feature-limits--make-every-builder-limit-a-tier-setting-unlimited-on-every-tier.md).
+  **Claude (AI)**
 - 2026-12-06: **Required storage migrations now run automatically.** A
   single unstamped `passkey-app-link` row, written by a passkey login, made
   production storage `migration-required` and failed every PR's release gate.
