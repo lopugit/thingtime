@@ -1416,17 +1416,28 @@ export const COMPONENT_LIBRARIES = [
 	'thingtime',
 	'custom'
 ] as const;
-export const MAX_COMPONENT_ARG_NAME_CHARS = 40;
-export const MAX_COMPONENT_KEY_CHARS = 80;
+/** Formats keep their character patterns; their length is not limited.
+ * Keys, references and routes that travel in a page address stay within the
+ * 14 KB the hosting CDN accepts for a whole URL (Vercel's URL_TOO_LONG), less
+ * 1 KB for the origin and query, so every saved one can still be opened. */
+export const PLATFORM_URL_MAX_CHARS = 14 * 1024;
+export const MAX_URL_PART_CHARS = PLATFORM_URL_MAX_CHARS - 1024;
+/** Why a key or route that passes its pattern was still refused. */
+export function urlPartTooLong(field: string): string {
+	return `${field} is longer than one link can carry (${MAX_URL_PART_CHARS.toLocaleString('en')} characters; the hosting CDN refuses URLs over 14 KB)`;
+}
+export const MAX_COMPONENT_ARG_NAME_CHARS = Number.POSITIVE_INFINITY;
+export const MAX_COMPONENT_KEY_CHARS = MAX_URL_PART_CHARS;
 export const COMPONENT_ARG_TYPES = ['string', 'text', 'number', 'boolean', 'enum', 'color'] as const;
 export const COMPONENT_ARG_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const COMPONENT_KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Webpage identifiers (grammar + sanitizer live beside the component sanitizer
 // further down; see the webpage block grammar section).
-export const MAX_WEBPAGE_BLOCK_ID_CHARS = 40;
-export const MAX_WEBPAGE_BLOCK_REF_CHARS = 128;
-export const MAX_WEBPAGE_ROUTE_CHARS = 120;
+export const MAX_WEBPAGE_BLOCK_ID_CHARS = Number.POSITIVE_INFINITY;
+/** A block names its component by id or key, so a ref is as long as a key. */
+export const MAX_WEBPAGE_BLOCK_REF_CHARS = MAX_URL_PART_CHARS;
+export const MAX_WEBPAGE_ROUTE_CHARS = MAX_URL_PART_CHARS;
 export const WEBPAGE_BLOCK_TYPES = ['component', 'container', 'text', 'native', 'media', 'html', 'element', 'collection', 'condition'] as const;
 export const WEBPAGE_CONTAINER_DIRECTIONS = ['column', 'row', 'grid'] as const;
 export const WEBPAGE_TEXT_STYLES = ['body', 'heading', 'eyebrow'] as const;
@@ -1622,11 +1633,11 @@ export const ACTION_STEP_OPS = [
 ] as const;
 export const ACTION_CAPABILITIES = ['http.request', 'lookup', 'things.read', 'things.create', 'things.update', 'things.delete', 'actions.invoke'] as const;
 export const ACTION_INPUT_TYPES = ['string', 'text', 'number', 'boolean', 'enum', 'json'] as const;
-export const MAX_ACTION_KEY_CHARS = 80;
-export const MAX_ACTION_SCHEMA_REF_CHARS = 128;
+export const MAX_ACTION_KEY_CHARS = MAX_URL_PART_CHARS;
+export const MAX_ACTION_SCHEMA_REF_CHARS = MAX_URL_PART_CHARS;
 export const ACTION_SEARCH_SCOPES = ['own', 'public', 'system'] as const;
 export const ACTION_SEARCH_SORT_DIRECTIONS = ['asc', 'desc'] as const;
-export const ACTION_SEARCH_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,59}$/;
+export const ACTION_SEARCH_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 export const MAX_ACTION_TRACE_ENTRIES = 60;
 export const MAX_ACTION_RUN_ERROR_CHARS = 2000;
 // The most run records GET /api/v1/actions/runs will ever hand back in one
@@ -5223,7 +5234,7 @@ export const sanitizeExtended = (value: unknown): { ok: true; value: unknown } |
 // registry fields onto the exact same grammar sanitizeSchemaCrystal enforces
 // on user-authored schema things.
 export const SCHEMA_FIELD_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
-export const MAX_SCHEMA_FIELD_NAME_CHARS = 60;
+export const MAX_SCHEMA_FIELD_NAME_CHARS = Number.POSITIVE_INFINITY;
 
 // top-level crystal keys that tag data things with their schema — a schema
 // field by either name could never round-trip. Exported so the builder's
@@ -5664,7 +5675,8 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 
 	if (input.componentKey !== undefined && input.componentKey !== null && input.componentKey !== '') {
 		const componentKey = typeof input.componentKey === 'string' ? input.componentKey.trim() : '';
-		if (!componentKey || componentKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(componentKey)) {
+		if (componentKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('componentKey'));
+		if (!componentKey || !COMPONENT_KEY_PATTERN.test(componentKey)) {
 			return fail(400, 'componentKey must be a lowercase-dashed slug');
 		}
 		crystal.componentKey = componentKey;
@@ -5674,7 +5686,8 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 	// component — /components collapses a family into one card
 	if (input.familyKey !== undefined && input.familyKey !== null && input.familyKey !== '') {
 		const familyKey = typeof input.familyKey === 'string' ? input.familyKey.trim() : '';
-		if (!familyKey || familyKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(familyKey)) {
+		if (familyKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('familyKey'));
+		if (!familyKey || !COMPONENT_KEY_PATTERN.test(familyKey)) {
 			return fail(400, 'familyKey must be a lowercase-dashed slug');
 		}
 		crystal.familyKey = familyKey;
@@ -6039,7 +6052,8 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 
 	if (input.pageKey !== undefined && input.pageKey !== null && input.pageKey !== '') {
 		const pageKey = typeof input.pageKey === 'string' ? input.pageKey.trim() : '';
-		if (!pageKey || pageKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(pageKey)) {
+		if (pageKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('pageKey'));
+		if (!pageKey || !COMPONENT_KEY_PATTERN.test(pageKey)) {
 			return fail(400, 'pageKey must be a lowercase-dashed slug');
 		}
 		crystal.pageKey = pageKey;
@@ -6050,7 +6064,8 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 	// seeded copy can install the whole program from the page itself.
 	if (input.suiteKey !== undefined && input.suiteKey !== null && input.suiteKey !== '') {
 		const suiteKey = typeof input.suiteKey === 'string' ? input.suiteKey.trim() : '';
-		if (!suiteKey || suiteKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(suiteKey)) {
+		if (suiteKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('suiteKey'));
+		if (!suiteKey || !COMPONENT_KEY_PATTERN.test(suiteKey)) {
 			return fail(400, 'suiteKey must be a lowercase-dashed slug');
 		}
 		crystal.suiteKey = suiteKey;
@@ -6060,7 +6075,8 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 	// override) to an app route; /p/ pages leave it unset.
 	if (input.siteRoute !== undefined && input.siteRoute !== null && input.siteRoute !== '') {
 		const siteRoute = typeof input.siteRoute === 'string' ? input.siteRoute.trim() : '';
-		if (!siteRoute || siteRoute.length > MAX_WEBPAGE_ROUTE_CHARS || !WEBPAGE_ROUTE_PATTERN.test(siteRoute)) {
+		if (siteRoute.length > MAX_WEBPAGE_ROUTE_CHARS) return fail(400, urlPartTooLong('siteRoute'));
+		if (!siteRoute || !WEBPAGE_ROUTE_PATTERN.test(siteRoute)) {
 			return fail(400, 'siteRoute must be an app path like /status');
 		}
 		crystal.siteRoute = siteRoute;
@@ -6116,9 +6132,9 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 // capability). References are whole-value string substitutions, never
 // evaluation; "$$" escapes a literal leading dollar.
 
-const ACTION_REF_SEGMENT_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const ACTION_REF_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
 const ACTION_BANNED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
-const ACTION_STEP_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+const ACTION_STEP_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export type ActionRef =
 	| { kind: 'input'; name: string }
@@ -6263,7 +6279,7 @@ const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope
 const sanitizeActionSchemaRef = (value: unknown, label: string): Fail | { ok: true; ref: string } => {
 	const ref = typeof value === 'string' ? value.trim() : '';
 	if (!ref || ref.length > MAX_ACTION_SCHEMA_REF_CHARS || /[$\s]/.test(ref)) {
-		return fail(400, `${label} must be a schema id or name (max ${MAX_ACTION_SCHEMA_REF_CHARS} chars, no $ or spaces)`);
+		return fail(400, `${label} must be a schema id or name (no $ or spaces)`);
 	}
 	return { ok: true, ref };
 };
@@ -6733,7 +6749,8 @@ export const sanitizeActionCrystal = (input: Record<string, unknown>): { ok: tru
 
 	if (input.actionKey !== undefined && input.actionKey !== null && input.actionKey !== '') {
 		const actionKey = typeof input.actionKey === 'string' ? input.actionKey.trim() : '';
-		if (!actionKey || actionKey.length > MAX_ACTION_KEY_CHARS || !ACTION_KEY_PATTERN.test(actionKey)) {
+		if (actionKey.length > MAX_ACTION_KEY_CHARS) return fail(400, urlPartTooLong('actionKey'));
+		if (!actionKey || !ACTION_KEY_PATTERN.test(actionKey)) {
 			return fail(400, 'actionKey must be a lowercase-dashed slug');
 		}
 		crystal.actionKey = actionKey;

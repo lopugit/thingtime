@@ -239,7 +239,7 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
       required: ['name', 'componentKey', 'render'],
       properties: {
         name: { type: 'string', description: 'display name' },
-        componentKey: { type: 'string', description: `stable lowercase-dashed slug, ≤ ${MAX_COMPONENT_KEY_CHARS} chars` },
+        componentKey: { type: 'string', description: 'stable lowercase-dashed slug' },
         description: { type: 'string' },
         category: { type: 'string', description: 'e.g. cards, buttons, forms, layout' },
         args: { type: 'array', items: componentArgSchema },

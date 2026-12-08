@@ -115,7 +115,7 @@ const compileDrafts = (drafts: DraftField[], depth: number, path: string): Compi
     const name = draft.name.trim();
     if (!SCHEMA_FIELD_NAME_PATTERN.test(name) || name.length > MAX_SCHEMA_FIELD_NAME_CHARS) {
       issues.push(
-        `${name}: names are letters/numbers/_/- (nest with object fields, not dots), max ${MAX_SCHEMA_FIELD_NAME_CHARS} chars`
+        `${name}: names are letters/numbers/_/- (nest with object fields, not dots)`
       );
       continue;
     }

@@ -256,7 +256,7 @@ export const catalogEntryFrom = (shareId: string, crystal: Record<string, unknow
 export const SOURCE_PARAM_KEYS = ['source', 'refresh', 'interval', 'inputs'] as const;
 export type SourceRefreshMode = NonNullable<ThingSourceBinding['refresh']>;
 export const SOURCE_REFRESH_MODES: SourceRefreshMode[] = ['load', 'manual', 'interval'];
-const SOURCE_INPUT_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
+const SOURCE_INPUT_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export const isSourceActionKey = (value: string): boolean =>
   value.length > 0 && value.length <= MAX_ACTION_KEY_CHARS && ACTION_KEY_PATTERN.test(value);

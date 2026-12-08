@@ -16,7 +16,6 @@ import {
   ACTION_SEARCH_SCOPES,
   ACTION_STEP_OPS,
   COMPONENT_ARG_TYPES,
-  MAX_WEBPAGE_BLOCK_ID_CHARS,
   SCHEMA_FIELD_TYPES,
   WEBPAGE_BLOCK_ALIGNS,
   WEBPAGE_BLOCK_TYPES,
@@ -101,7 +100,7 @@ const grammars = (): string => {
     '## Exact grammars (the server validates every write against these)\n' +
     '### Webpage blocks\n' +
     `Block types: ${WEBPAGE_BLOCK_TYPES.join(' | ')}. Pages and components have no size, item or text limit, so never split one up to fit; ` +
-    `ids are unique lowercase-dashed slugs ≤ ${MAX_WEBPAGE_BLOCK_ID_CHARS} chars.\n` +
+    'ids are unique lowercase-dashed slugs.\n' +
     '- `{ id, type: "text", text, style: ' + WEBPAGE_TEXT_STYLES.join(' | ') + ', tag?: ' + WEBPAGE_TEXT_TAGS.join(' | ') + ', href?: https:// or site-relative or mailto:/tel: (a styled text with href IS a button) }`\n' +
     '- `{ id, type: "container", direction: ' + WEBPAGE_CONTAINER_DIRECTIONS.join(' | ') + ', gap?: number (spacing units), columns?: number (grid), children: [blocks] }` — the only block that holds children\n' +
     '- `{ id, type: "component", component: "<componentKey or thing id>", args?: { argName: scalar }, source?: { action: "<actionKey>", inputs?: {}, refresh?: "load" | "manual" | "interval" } }` (source binds the action result into the template as `result`)\n' +
