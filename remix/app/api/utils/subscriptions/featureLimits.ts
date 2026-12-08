@@ -16,7 +16,7 @@ export const UNLIMITED = null;
 export type LimitValue = number | null;
 
 type FeatureLimitMeta = { group: FeatureLimitGroup; label: string; unit: string };
-export const FEATURE_LIMIT_GROUPS = ['Saved components', 'Saved pages', 'Drawing', 'Page and component state', 'Saved Actions', 'Action runs', 'Sharing and copying', 'API requests'] as const;
+export const FEATURE_LIMIT_GROUPS = ['Saved components', 'Saved pages', 'Drawing', 'Page and component state', 'Saved Actions', 'Action runs', 'Sharing and copying', 'Drafts and history', 'API requests'] as const;
 export type FeatureLimitGroup = (typeof FEATURE_LIMIT_GROUPS)[number];
 
 const in_ = <Field extends string>(group: FeatureLimitGroup, fields: Record<Field, readonly [label: string, unit: string]>) =>
@@ -103,7 +103,16 @@ export const FEATURE_LIMIT_META = {
 	...in_('Sharing and copying', {
 		sharedDependencies: ['Things included in a shared app', 'Things'],
 		copiedThings: ['Things per app copy', 'Things'],
-		bulkThings: ['Things per bulk change', 'Things']
+		bulkThings: ['Things per bulk change', 'Things'],
+		transferThings: ['Things per export or import', 'Things'],
+		transferFiles: ['Files and links per export or import', 'files'],
+		transferFileBytes: ['File size per export or import', 'bytes']
+	}),
+	...in_('Drafts and history', {
+		draftBytes: ['Size per draft', 'bytes'],
+		draftAttachments: ['Files per draft', 'files'],
+		draftNameChars: ['Draft name length', 'characters'],
+		historyComponentLinks: ['Components kept with each page version', 'components']
 	}),
 	...in_('API requests', {
 		requestBytes: ['Request size', 'bytes'],
