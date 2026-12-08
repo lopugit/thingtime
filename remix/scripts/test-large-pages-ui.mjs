@@ -48,10 +48,15 @@ try {
 
 	await page.goto(origin);
 	await page.locator('.card').first().waitFor();
+	const firstCards = await page.locator('.card').count();
 	assert.equal(await count(), '60 boats');
-	await page.waitForTimeout(600);
-	const atLoad = { dom: await page.evaluate(() => document.querySelectorAll('*').length), photos: photos.filter((url) => !url.includes('thumb')).length };
-	assert.ok(atLoad.dom < 4000, `${atLoad.dom} elements at load`);
+	// Every card mounts by itself, without scrolling, so find-in-page sees all of
+	// them; mounting a card does not download its photos until it is on screen.
+	await page.waitForFunction(() => document.querySelectorAll('.card').length === 60);
+	assert.equal(await page.evaluate(() => scrollY), 0, 'nothing scrolled');
+	await page.waitForTimeout(300);
+	const atLoad = { firstCards, dom: await page.evaluate(() => document.querySelectorAll('*').length), photos: photos.filter((url) => !url.includes('thumb')).length };
+	assert.ok(atLoad.photos < 20, `${atLoad.photos} photos at load`);
 
 	// Preloading: the first card's next and previous photo are in, the rest wait.
 	assert.ok(photos.includes('/photo/0/0.svg') && photos.includes('/photo/0/1.svg') && photos.includes('/photo/0/23.svg'));
@@ -82,27 +87,45 @@ try {
 	assert.equal(await count(), '60 boats');
 	assert.equal(await page.evaluate(() => window.largePageFixture.runs), runs, 'filters send no request');
 
-	// Every card is reachable, the page stays light, and nothing moves sideways.
+	// Every card stays on the page while scrolling, and nothing moves sideways.
+	await page.waitForFunction(() => document.querySelectorAll('.card').length === 60);
 	const seen = new Set();
 	let peak = 0, still = 0;
 	while (still < 8) {
 		for (const title of await titles()) seen.add(title);
-		const state = await page.evaluate(() => { scrollBy(0, 500); return { dom: document.querySelectorAll('*').length, end: scrollY + innerHeight >= document.documentElement.scrollHeight - 2, wide: document.documentElement.scrollWidth > innerWidth }; });
+		const state = await page.evaluate(() => { scrollBy(0, 500); return { cards: document.querySelectorAll('.card').length, dom: document.querySelectorAll('*').length, end: scrollY + innerHeight >= document.documentElement.scrollHeight - 2, wide: document.documentElement.scrollWidth > innerWidth }; });
 		assert.equal(state.wide, false, 'no horizontal overflow');
+		assert.equal(state.cards, 60, 'rows are never taken off the page');
 		peak = Math.max(peak, state.dom);
 		still = state.end ? still + 1 : 0;
 		await page.waitForTimeout(30);
 	}
 	assert.equal(seen.size, 60);
-	assert.ok(peak < 5000, `${peak} elements at most`);
 	await page.evaluate(() => scrollTo(0, 0));
 	await first.locator('[data-tt-slide="11"]:not([hidden])').waitFor();
+	// The browser's own find-in-page reaches the last card from the top.
+	assert.equal(await page.evaluate(() => window.find('Boat 59', false, false, true)), true, 'find-in-page reaches the last card');
+
+	// A long list fills in by itself while the page stays usable.
+	const longTasks = [];
+	await page.goto(`${origin}/?cards=600`);
+	await page.locator('.card').first().waitFor();
+	await page.evaluate(() => { window.longest = 0; new PerformanceObserver((list) => { for (const entry of list.getEntries()) window.longest = Math.max(window.longest, entry.duration); }).observe({ type: 'longtask' }); });
+	const started = Date.now();
+	await page.getByLabel('Search').pressSequentially('boat 59');
+	const typed = Date.now() - started;
+	await page.getByRole('button', { name: 'Clear' }).click();
+	await page.waitForFunction(() => document.querySelectorAll('.card').length === 600, null, { timeout: 120_000 });
+	const filled = Date.now() - started;
+	assert.equal(await page.evaluate(() => window.find('Boat 599', false, false, true)), true, 'find-in-page reaches row 600');
+	const long = { cards: 600, dom: await page.evaluate(() => document.querySelectorAll('*').length), typedMs: typed, filledMs: filled, longestTaskMs: Math.round(await page.evaluate(() => window.longest)) };
+	longTasks.push(long);
 
 	await page.goto(`${origin}/?finite=7`);
 	await page.locator('.card').first().waitFor();
 	assert.equal(await page.locator('.card').count(), 7, 'a finite tier value still cuts the list');
 	assert.deepEqual(errors, []);
-	console.log(JSON.stringify({ ok: true, atLoad, peakDom: peak, cards: seen.size }));
+	console.log(JSON.stringify({ ok: true, atLoad, peakDom: peak, cards: seen.size, long: longTasks[0] }));
 } finally {
 	await browser?.close();
 	server?.close();

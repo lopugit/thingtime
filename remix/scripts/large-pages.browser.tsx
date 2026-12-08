@@ -7,10 +7,11 @@ import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
 
-// Synthetic, account-independent data: 60 cards with 24 photos each (1,440), a
-// filters component and a separate list component.
+// Synthetic, account-independent data: 60 cards (or ?cards=N) with 24 photos
+// each (1,440), a filters component and a separate list component.
 const kinds = ['sail', 'motor', 'paddle'];
-const items = Array.from({ length: 60 }, (_, index) => ({
+const cards = Number(new URLSearchParams(location.search).get('cards')) || 60;
+const items = Array.from({ length: cards }, (_, index) => ({
 	id: `item-${index}`, title: `Boat ${index}`, kind: kinds[index % 3], price: 1000 + ((index * 37) % 60) * 100, saved: index % 5 === 0,
 	// A nested row replaces `item`, so each photo carries its card's id.
 	photos: Array.from({ length: 24 }, (_, photo) => ({ card: `item-${index}`, src: `/photo/${index}/${photo}.svg` }))

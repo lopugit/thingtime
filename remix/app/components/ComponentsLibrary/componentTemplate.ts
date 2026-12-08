@@ -29,11 +29,11 @@ import { listLength, selectListItems } from './listSelection';
 //
 // SPEED. Drawing is progressive instead of capped. A live surface resolves about
 // one DRAW_SLICE of values straight away; a list that reaches the end of it
-// hands back a DeferredList, whose remaining rows resolve as they come near the
-// screen (Kinds/ProgressiveRows.tsx). Nothing is dropped, and nested lists can
-// multiply without anybody paying for rows they never scroll to. The slice is a
-// processing batch, not a limit on content: a component that fits in it resolves
-// in one go to exactly the tree it always did.
+// hands back a DeferredList, whose remaining rows all follow in idle-time steps
+// through one page-wide queue (Kinds/ProgressiveRows.tsx), so the first screen
+// is quick and the whole list still ends up on the page for find-in-page. Nothing
+// is dropped. The slice is a processing batch, not a limit on content: a
+// component that fits in it resolves in one go to exactly the tree it always did.
 //
 // RUNAWAYS. Anyone signed in can publish a component, and nested repeats can ask
 // for 24^11 values in a few hundred bytes. Where work cannot be deferred (props,

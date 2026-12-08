@@ -1,21 +1,33 @@
 import React from 'react';
 import { HEAVY, KeepDrawing, drawn } from './KeepDrawing';
 
-// Draw a long list as it is needed, without a wrapper element: rows stay direct
+// Draw a long list in steps, without a wrapper element: rows stay direct
 // children of the authored grid, list or table, so its CSS keeps working.
 //
-// - Rows are added shortly before they scroll into view.
-// - A row that is far off screen again gives its DOM back and leaves one
-//   same-sized placeholder, so a page's weight follows the screen, not the data.
-//   Rows somebody is using (focus, fields, open details, media) are kept.
-// - Rows that take up no room stop loading by themselves and offer a button, so
-//   a list of nothing can never grow forever in the background.
+// - The first step draws at once. Every other row then follows through one
+//   page-wide queue, a step at a time while the browser is idle, until the whole
+//   list is on the page. Rows are never taken away again, so find-in-page,
+//   printing, anchors and screen readers see every row.
+// - Each step is a transition, so scrolling, typing and taps always go first.
+//   Lists near the screen jump the queue; the rest fill in page order.
+// - The queue is a runaway guard on time and memory, never on a count: nested
+//   repeats can ask for 24^11 rows in a few hundred bytes. Once the page has
+//   spent BACKGROUND_BUSY_MS drawing in the background, or the tab is nearly out
+//   of memory where the browser reports it, the rest of each list draws as it
+//   comes near the screen instead. Rows that take up no room then stop by
+//   themselves and offer a button, so a list of nothing never grows forever.
 
 type Placeholder = 'div' | 'li' | 'tr';
 const NEAR_SCREEN = '200% 100% 200% 100%';
 const VALUES_PER_STEP = 1500;
 const MOST_ROWS_PER_STEP = 200;
-const IN_USE = 'input:not([type=hidden]),textarea,select,details[open],dialog[open],video,audio,iframe,canvas,[contenteditable],[data-tt-native-control],[data-tt-native-upload],[data-tt-discussion]';
+// A step aims to finish inside a frame or two; quicker steps grow, slower shrink.
+const STEP_TARGET_MS = 24;
+const LARGEST_STEP = 2000;
+const BACKGROUND_BUSY_MS = 60_000;
+const MEMORY_SHARE = 0.8;
+// A step that has not landed by then no longer holds up other lists.
+const STEP_PATIENCE_MS = 1000;
 
 type Watch = (element: Element, near: (near: boolean) => void) => () => void;
 const useNearScreen = (): Watch => {
@@ -37,69 +49,99 @@ const useNearScreen = (): Watch => {
 	}, []);
 };
 
-type Parked = { tag: string; width: number; height: number; style: React.CSSProperties };
-const park = (element: HTMLElement): Parked | null => {
-	if (element.contains(document.activeElement) || element.matches(IN_USE) || element.querySelector(IN_USE)) return null;
-	const box = element.getBoundingClientRect();
-	const style = getComputedStyle(element);
-	if (!box.height || ['inline', 'contents', 'none'].includes(style.display) || ['absolute', 'fixed'].includes(style.position) || style.float !== 'none') return null;
-	const parent = element.parentElement ? getComputedStyle(element.parentElement) : null;
-	const fixedWidth = style.display.startsWith('inline') || (!!parent?.display.includes('flex') && parent.flexDirection.startsWith('row'));
-	return {
-		tag: element.tagName.toLowerCase(), width: box.width, height: box.height,
-		style: {
-			boxSizing: 'border-box', visibility: 'hidden', height: box.height, marginTop: style.marginTop, marginBottom: style.marginBottom, padding: 0, border: 0, listStyle: 'none',
-			...(parent?.display.includes('grid') ? { gridColumn: style.gridColumn, gridRow: style.gridRow } : {}),
-			...(fixedWidth ? { flex: '0 0 auto', width: box.width, marginLeft: style.marginLeft, marginRight: style.marginRight } : {}),
-			...(style.display.startsWith('inline') ? { display: 'inline-block', verticalAlign: style.verticalAlign } : {})
+// ── The page-wide queue ────────────────────────────────────────────────────
+
+type Waiting = {
+	/** Draw one more step; resolves once it is on the page (or given up on). */
+	grow: () => Promise<void>;
+	edge: () => Element | null;
+	near: boolean;
+	/** The queue has stopped: draw the rest near the screen instead. */
+	stop: () => void;
+};
+
+const idle = (then: () => void) => {
+	const win = typeof window === 'undefined' ? null : (window as any);
+	if (win?.requestIdleCallback) win.requestIdleCallback(then, { timeout: 200 });
+	else if (win?.requestAnimationFrame) win.requestAnimationFrame(() => setTimeout(then, 0));
+	else setTimeout(then, 0);
+};
+
+const lowOnMemory = (): boolean => {
+	const memory = typeof performance === 'undefined' ? null : (performance as any).memory;
+	return !!memory?.jsHeapSizeLimit && memory.usedJSHeapSize / memory.jsHeapSizeLimit > MEMORY_SHARE;
+};
+
+const before = (a: Element | null, b: Element | null) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+/** One queue per page so many lists (and lists inside rows) share the idle time
+ * instead of competing for it. Exported for tests. */
+export const createRowQueue = (budgetMs = BACKGROUND_BUSY_MS, memoryLow = lowOnMemory) => {
+	const waiting = new Set<Waiting>();
+	let spent = 0;
+	let stopped = false;
+	let running = false;
+	const next = (): Waiting | null => {
+		let best: Waiting | null = null;
+		for (const entry of waiting) {
+			if (!best || (entry.near && !best.near) || (entry.near === best.near && before(entry.edge(), best.edge()))) best = entry;
 		}
+		return best;
+	};
+	const stopAll = () => {
+		stopped = true;
+		for (const entry of waiting) entry.stop();
+		waiting.clear();
+	};
+	const run = () => {
+		if (running || stopped) return;
+		running = true;
+		idle(async () => {
+			const entry = next();
+			if (!entry) { running = false; return; }
+			if (spent >= budgetMs || memoryLow()) { running = false; stopAll(); return; }
+			const started = performance.now();
+			await entry.grow();
+			spent += performance.now() - started;
+			running = false;
+			run();
+		});
+	};
+	return {
+		add(entry: Waiting) {
+			if (stopped) { entry.stop(); return () => {}; }
+			waiting.add(entry);
+			run();
+			return () => { waiting.delete(entry); };
+		},
+		/** A list near the screen goes to the front. */
+		poke: run,
+		get stopped() { return stopped; },
+		get spent() { return spent; }
 	};
 };
-
-// A row that comes back holds its old height until its pictures are in, so the
-// page does not move under somebody scrolling up.
-const holdHeight = (element: HTMLElement, before: Parked): (() => void) => {
-	const waiting = Array.from(element.querySelectorAll('img')).filter((image) => !image.complete);
-	if (!waiting.length || Math.abs(element.getBoundingClientRect().width - before.width) > 1) return () => {};
-	const own = element.style.minHeight;
-	element.style.minHeight = `${before.height}px`;
-	let left = waiting.length;
-	const release = () => { element.style.minHeight = own; };
-	const one = () => { if (--left === 0) release(); };
-	for (const image of waiting) { image.addEventListener('load', one, { once: true }); image.addEventListener('error', one, { once: true }); }
-	return release;
+type RowQueue = ReturnType<typeof createRowQueue>;
+let pageQueue: RowQueue | null = null;
+const RowQueueContext = React.createContext<RowQueue | null>(null);
+/** Pages that render more than once (tests, previews) can give each its own
+ * queue; everything else shares one for the tab. */
+export const RowQueueProvider = ({ children }: { children: React.ReactNode }) => {
+	const [queue] = React.useState(() => createRowQueue());
+	return <RowQueueContext.Provider value={queue}>{children}</RowQueueContext.Provider>;
 };
+const useRowQueue = (): RowQueue => React.useContext(RowQueueContext) ?? (pageQueue ??= createRowQueue());
+
+// ── Rows ───────────────────────────────────────────────────────────────────
 
 type RenderRow = (index: number, patient: boolean) => React.ReactNode;
-const Row = React.memo(function Row({ index, render, watch }: { index: number; render: RenderRow; watch: Watch }) {
-	const [parked, setParked] = React.useState<Parked | null>(null);
+const Row = React.memo(function Row({ index, render }: { index: number; render: RenderRow }) {
 	const [patient, setPatient] = React.useState(false);
-	const previous = React.useRef<Parked | null>(null);
-	const release = React.useRef<(() => void) | null>(null);
-	if (parked) previous.current = parked;
-	const attach = React.useCallback((element: HTMLElement | null) => {
-		if (!element) return;
-		if (previous.current && !element.hasAttribute('data-tt-parked-row')) {
-			release.current = holdHeight(element, previous.current);
-			previous.current = null;
-		}
-		return watch(element, (near) => {
-			const next = near ? null : element.hasAttribute('data-tt-parked-row') ? undefined : park(element);
-			if (next !== undefined) React.startTransition(() => setParked(next));
-		});
-	}, [watch]);
-	// New content has its own height.
-	React.useEffect(() => () => { release.current?.(); release.current = null; }, [render]);
-	if (parked) {
-		const props = { ref: attach as any, 'aria-hidden': true, 'data-tt-parked-row': '', style: parked.style };
-		return parked.tag === 'tr' ? <tr {...props}><td colSpan={1000} style={{ padding: 0, border: 0 }} /></tr> : React.createElement(parked.tag, props);
-	}
 	const content = drawn(() => render(index, patient));
 	if (content === HEAVY) return <KeepDrawing onContinue={() => setPatient(true)} />;
-	const nodes = Array.isArray(content) ? content : [content];
-	const only = nodes.length === 1 ? nodes[0] : null;
-	return <>{React.isValidElement(only) && typeof only.type === 'string' ? React.cloneElement(only as React.ReactElement<any>, { ref: attach }) : content}</>;
+	return <>{content}</>;
 });
+
+type Mode = 'queue' | 'near' | 'held';
 
 export function ProgressiveRows({ count, rowCost, placeholder = 'div', render }: {
 	count: number;
@@ -109,42 +151,85 @@ export function ProgressiveRows({ count, rowCost, placeholder = 'div', render }:
 	/** Keep this function stable: a new one redraws every row. */
 	render: RenderRow;
 }) {
-	const step = Math.max(1, Math.min(MOST_ROWS_PER_STEP, Math.round(VALUES_PER_STEP / Math.max(1, rowCost))));
+	const first = Math.max(1, Math.min(MOST_ROWS_PER_STEP, Math.round(VALUES_PER_STEP / Math.max(1, rowCost))));
+	const queue = useRowQueue();
 	// The number drawn survives a refresh or a filter, so the page never
 	// collapses under somebody who has scrolled.
-	const [wanted, setWanted] = React.useState(step);
-	const [paused, setPaused] = React.useState(false);
+	const [wanted, setWanted] = React.useState(first);
+	const [mode, setMode] = React.useState<Mode>(() => (queue.stopped ? 'near' : 'queue'));
 	const shown = Math.min(count, wanted);
 	const more = shown < count;
 	const watch = useNearScreen();
 	const edge = React.useRef<HTMLElement | null>(null);
+	const step = React.useRef(first);
+	const landed = React.useRef<{ at: number; target: number; done: () => void } | null>(null);
+	const latest = React.useRef({ shown, count });
+	latest.current = { shown, count };
+
+	// A queued step is done once React has put it on the page.
+	React.useLayoutEffect(() => {
+		const pending = landed.current;
+		if (!pending || (shown < pending.target && shown < count)) return;
+		const took = performance.now() - pending.at;
+		step.current = Math.max(1, Math.min(LARGEST_STEP, Math.round(step.current * Math.min(2, Math.max(0.5, STEP_TARGET_MS / Math.max(1, took))))));
+		landed.current = null;
+		pending.done();
+	}, [shown, count]);
+
+	const near = React.useRef(false);
+	React.useEffect(() => {
+		if (!more || mode !== 'queue') return;
+		const entry: Waiting = {
+			near: near.current,
+			edge: () => edge.current,
+			stop: () => setMode('near'),
+			grow: () => new Promise<void>((resolve) => {
+				const { shown: now, count: total } = latest.current;
+				if (now >= total) return resolve();
+				let settled = false;
+				const done = () => { if (!settled) { settled = true; resolve(); } };
+				landed.current = { at: performance.now(), target: Math.min(total, now + step.current), done };
+				setTimeout(done, STEP_PATIENCE_MS);
+				// A transition lets scrolling and taps go first while rows draw.
+				React.startTransition(() => setWanted((value) => Math.max(value, now + step.current)));
+			})
+		};
+		const leave = queue.add(entry);
+		const element = edge.current;
+		const unwatch = element ? watch(element, (isNear) => { entry.near = near.current = isNear; if (isNear) queue.poke(); }) : () => {};
+		return () => { unwatch(); leave(); landed.current?.done(); landed.current = null; };
+	}, [queue, watch, more, mode]);
+
+	// Once the queue has stopped, rows draw as the end of the list comes near.
 	const last = React.useRef({ at: '', still: 0 });
 	React.useEffect(() => {
 		const element = edge.current;
-		if (!element || !more || paused) return;
+		if (!element || !more || mode !== 'near') return;
 		// Watching again after each step asks whether the edge is still near.
-		return watch(element, (near) => {
-			if (!near) return;
+		return watch(element, (isNear) => {
+			if (!isNear) return;
 			const box = element.getBoundingClientRect();
 			const at = `${Math.round(box.top + window.scrollY)}:${Math.round(box.left + window.scrollX)}`;
 			last.current = { at, still: at === last.current.at ? last.current.still + 1 : 0 };
-			if (last.current.still >= 3) setPaused(true);
-			// A transition lets scrolling and taps go first while rows draw.
-			else React.startTransition(() => setWanted(shown + step));
+			if (last.current.still >= 3) setMode('held');
+			else React.startTransition(() => setWanted(shown + first));
 		});
-	}, [watch, more, paused, shown, step]);
+	}, [watch, more, mode, shown, first]);
+
 	React.useEffect(() => {
 		if (!more) return;
 		const all = () => setWanted(count);
 		window.addEventListener('beforeprint', all);
 		return () => window.removeEventListener('beforeprint', all);
 	}, [more, count]);
+
 	const rows: React.ReactNode[] = [];
-	for (let index = 0; index < shown; index++) rows.push(<Row key={index} index={index} render={render} watch={watch} />);
-	const button = paused ? <button type="button" onClick={() => { last.current = { at: '', still: 0 }; setPaused(false); setWanted(shown + step); }}>Show more</button> : null;
+	for (let index = 0; index < shown; index++) rows.push(<Row key={index} index={index} render={render} />);
+	const held = mode === 'held';
+	const button = held ? <button type="button" onClick={() => { last.current = { at: '', still: 0 }; setMode('near'); setWanted(shown + first); }}>Show more</button> : null;
 	const edgeProps = {
-		ref: edge as any, 'data-tt-list-edge': '', ...(paused ? {} : { 'aria-hidden': true }),
-		style: { gridColumn: '1 / -1', listStyle: 'none', ...(paused ? {} : { height: 1, width: 1, margin: '0 -1px -1px 0', padding: 0, border: 0 }) } as React.CSSProperties
+		ref: edge as any, 'data-tt-list-edge': '', ...(held ? {} : { 'aria-hidden': true }),
+		style: { gridColumn: '1 / -1', listStyle: 'none', ...(held ? {} : { height: 1, width: 1, margin: '0 -1px -1px 0', padding: 0, border: 0 }) } as React.CSSProperties
 	};
 	return (
 		<>
