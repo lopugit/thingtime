@@ -118,6 +118,12 @@ export const TIER_FEATURE_LIMITS = {
   - Archives over 4 GB or 65,535 files are written as ZIP64. Copying an export
     to the clipboard is bound by the browser's largest string (about 512 MB);
     downloading has no such bound.
+- **Images an export fetches or inlines:** a historical live-chat avatar that
+  the server downloads from another site stays within 2 MB and 4 megapixels,
+  because the bytes come from an outside host. Custom emoji and avatars sent
+  inline in the export plan stay within 512 KB and 2 MB, because they travel
+  inside that one 4.5 MB response. Sending them through the normal file path
+  would remove both; that is a follow-up.
 - **Account quotas with a running cost:** storage, registered apps, access
   tokens and speed tests. They were already tier settings and are unchanged;
   components and pages still count toward storage.
