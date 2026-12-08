@@ -181,6 +181,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-08: **Exports, imports, drafts, version history and formats have no
+  size limits either.** Builds on the tier feature limits below (now 99
+  settings). Export and import were capped at 1,000 Things, 2,000 files and
+  512 MB; post drafts at 512 KB and 4,096 files; each page version at 2,048
+  component links; keys, argument names, block ids, routes and schema fields at
+  40–128 characters. Each is now a tier setting (unlimited on every tier) or
+  removed; formats keep their character patterns. Archives stream through Blobs
+  and switch to ZIP64 past 4 GB or 65,535 entries. A version stores each
+  component link as its own record, so a page with 20,000 components keeps them
+  all, and more than 128 changed components no longer fail the save. List rows
+  no longer give their DOM back far from the screen: every row mounts through a
+  frame-budgeted queue, so find-in-page and print see the whole page. Limits
+  that remain are the platform's and say so: MongoDB's 16 MB per document,
+  Vercel's 4.5 MB request and 300-second function and its 14 KB URL. See
+  [the settings](../docs/tier-feature-limits.md).
+  **Claude (AI)**
 - 2026-12-08: **Components, pages and Actions have no size limits.** Every
   Builder and Builder-API limit (92 of them) is now a subscription-tier setting
   in `subscriptions/featureLimits.ts`, every tier is `null` (unlimited), and

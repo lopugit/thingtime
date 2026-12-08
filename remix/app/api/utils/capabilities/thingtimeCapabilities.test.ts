@@ -76,8 +76,8 @@ test('shared deferred accounting contract is independently negotiated on both ma
 test('archive import clients reject missing, pre-archive and breaking contracts on both manifests', () => {
   for (const version of ['1.9.1', '1.9.2', '1.10.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), true);
   for (const version of ['', '1.8.0', '1.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), false);
-  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.14.0');
-  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.14.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.15.0');
+  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.15.0');
 });
 
 test('owner archive deletion requires the additive Things capability at the chosen origin', () => {
@@ -165,7 +165,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
 
 	assert.equal(manifest.features['api.actions-run']?.version, '1.47.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.9.0');
-	assert.equal(manifest.features['api.things-import']?.version, '1.14.0');
+	assert.equal(manifest.features['api.things-import']?.version, '1.15.0');
 	assert.equal(manifest.features['api.things-export']?.version, '1.18.0');
 	assert.equal(manifest.features['api.devices-node-state']?.version, '1.15.2');
 
@@ -337,7 +337,7 @@ test('capability negotiation accepts compatible updates and rejects missing or b
 test('AI archive clients require the presentation contract before import, export and history reads', () => {
   const manifest = thingtimeCapabilityManifest('https://archive.test');
   for (const [feature, required, previous] of [['api.things-export', '1.18.0', '1.12.0'],
-    ['api.things-import', '1.14.0', '1.9.1'], ['api.things', '1.72.0', '1.16.1']]) {
+    ['api.things-import', '1.15.0', '1.9.1'], ['api.things', '1.72.0', '1.16.1']]) {
 
 
 
@@ -556,7 +556,7 @@ test('server Action outcomes are discoverable in both capability manifests', () 
   for (const features of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://outcomes.test').features).map(([id, feature]) => [id, feature.version]))]) {
     assert.equal(features['api.actions-run'], '1.47.0');
 
-    assert.equal(features['api.timeline'], '1.19.3');
+    assert.equal(features['api.timeline'], '1.20.0');
     assert.equal(capabilitySatisfies('1.36.0', '1.38.0'), false);
     assert.equal(capabilitySatisfies('1.15.0', '1.16.0'), false);
     assert.equal(capabilitySatisfies('1.16.0', '1.17.0'), false);
@@ -656,7 +656,7 @@ test('editable media containers require compatible element storage contracts on 
 
 test('theme focus settings are additive and consistent across both manifests', async () => {
   const { THEME_CAPABILITY_REQUIREMENTS } = await import('../../../theme/capabilities');
-  const requirements = { ...THEME_CAPABILITY_REQUIREMENTS, 'api.themes-shared': '1.1.0', 'api.timeline': '1.19.3' };
+  const requirements = { ...THEME_CAPABILITY_REQUIREMENTS, 'api.themes-shared': '1.1.0', 'api.timeline': '1.20.0' };
   const docs = createApiCapabilitiesManifest().features;
   const discovery = thingtimeCapabilityManifest('https://themes.test');
   assert.equal(discovery.origin, 'https://themes.test');
@@ -738,7 +738,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.72.0', '1.49.2'], ['api.things-update', '1.32.0', '1.18.1'], ['api.things-import', '1.14.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.47.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.1', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.72.0', '1.49.2'], ['api.things-update', '1.32.0', '1.18.1'], ['api.things-import', '1.15.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.47.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.1', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 
@@ -802,8 +802,8 @@ test('combined shared Action values reject authored-control-only origins', () =>
 test('full content Timeline clients require the corrected broad snapshot reader', () => {
  const required=SHARED_CONTENT_REQUIREMENTS['api.timeline'];
  assert.equal(required,'1.19.2');
- assert.equal(createApiCapabilitiesManifest().features['api.timeline'],'1.19.3');
- assert.equal(thingtimeCapabilityManifest('https://broad-snapshot.test').features['api.timeline'].version,'1.19.3');
+ assert.equal(createApiCapabilitiesManifest().features['api.timeline'],'1.20.0');
+ assert.equal(thingtimeCapabilityManifest('https://broad-snapshot.test').features['api.timeline'].version,'1.20.0');
  for(const version of [undefined,'1.19.1','2.0.0']) assert.equal(capabilitySatisfies(version,required),false);
  for(const version of ['1.19.2','1.19.3','1.20.0']) assert.equal(capabilitySatisfies(version,required),true);
 });

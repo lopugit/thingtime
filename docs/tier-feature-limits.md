@@ -1,7 +1,8 @@
 # Tier feature limits
 
-Every size, count and rate limit on components, pages, Actions and the Builder
-API is a subscription-tier setting. Every tier (Free, Plus, Pro, Pay-as-you-go)
+Every size, count and rate limit on components, pages, Actions, the Builder
+API, exports and imports, drafts and version history is a subscription-tier
+setting. Every tier (Free, Plus, Pro, Pay-as-you-go)
 is **unlimited** for every one of them. Owners, creators and admins resolve
 through the same system; nobody has a bypass.
 
@@ -50,7 +51,8 @@ export const TIER_FEATURE_LIMITS = {
 - **Page and component state:** `stateValues`, `stateValueChars`, `pageStateValues`, `sourceInputs`, `copyTextChars`
 - **Saved Actions:** `actionSteps`, `actionScopes`, `actionValueEntries`, `actionValueDepth`, `actionTextChars`, `actionFunctionArgs`, `actionReferenceDepth`, `actionSearchFields`
 - **Action runs:** `actionTimeMs`, `actionOperations`, `actionCallDepth`, `actionChildRuns`, `actionResultBytes`, `actionInputBytes`, `actionInputTextChars`, `actionSearchResults`, `actionSearchOffset`, `actionEachItems`, `actionComputeNodes`, `actionListItems`, `actionComputedTextChars`, `actionRequestPages`, `actionRequestItems`
-- **Sharing and copying:** `sharedDependencies`, `copiedThings`, `bulkThings`
+- **Sharing and copying:** `sharedDependencies`, `copiedThings`, `bulkThings`, `transferThings`, `transferFiles`, `transferFileBytes`
+- **Drafts and history:** `draftBytes`, `draftAttachments`, `draftNameChars`, `historyComponentLinks`
 - **API requests:** `requestBytes`, `pageViewsPerMinute`, `demoReadsPerMinute`, `componentReadsPerMinute`, `schemaReadsPerMinute`, `installsPerMinute`, `actionRunsPerMinute`, `actionHistoryReadsPerMinute`, `thingWritesPerMinute`, `serviceThingWritesPerMinute`, `thingSearchesPerMinute`, `draftReadsPerMinute`, `draftWritesPerMinute`, `historyReadsPerMinute`, `historyWritesPerMinute`, `uploadStartsPerMinute`, `uploadPartsPerMinute`, `uploadCompletionsPerMinute`, `linkedMediaPerMinute`, `mediaEditsPerMinute`, `mediaDeletesPerMinute`, `mediaReadsPerMinute`, `embedReadsPerMinute`, `embedWritesPerMinute`
 
 ## What each limit used to be
@@ -82,7 +84,12 @@ export const TIER_FEATURE_LIMITS = {
 | Different components on one page | 120 | `timeline/componentBindings.ts` |
 | App copy / bulk change / folder copy | 512 / 100 / 500 Things | `forkComments.ts`, `forkMediaCore.ts`, `things/things.ts` |
 | Popular gallery results | first 500 | `components/browse.ts`, `schemas/browse.ts` |
-| Request bodies | run 96 KB, draft preview 192 KB, bulk 64 KB, export 160 KB | their routes |
+| Request bodies | run 96 KB, draft preview 192 KB, bulk 64 KB, export 160 KB, draft save 1 MB | their routes |
+| **Export and import** | 1,000 Things, 2,000 files and links, 512 MB, 16 MB manifest, 120 s | `utils/thingTransfer/format.ts`, `api/utils/things/exportTransfer.ts`, `importTransfer.ts`, chat-archive readers |
+| **Post drafts** | 512 KB, 4,096 files, 160-character name, 300-character context, 30,000 values | `drafts/draftCore.ts`, `api/utils/backups/draftRecords.ts` |
+| **Version history** | 2,048 component links per page version | `timeline/componentBindings.ts`, `timeline/contract.ts`, `timeline/records.ts` |
+| **Formats** (patterns kept) | component and Action keys 80, argument names 40, block ids 40, block references 128, routes 120, schema field names 60, Action step keys 64, search fields 60, source inputs 40 characters | `schemas/registry.ts`, `componentBrowseTypes.ts` |
+| **Large lists** | rows far away gave their DOM back, so find-in-page missed them | `Kinds/ProgressiveRows.tsx` |
 | Requests per minute | page loads and runs 240, saves 60, components 120, installs and copies 12, media reads 600, and 17 more | `api/utils/rateLimit/config.ts` |
 
 ## Not tier limits
@@ -94,12 +101,23 @@ export const TIER_FEATURE_LIMITS = {
   component that asks for 24¹¹ rows in a few hundred bytes, so without them one
   page could stop the site for everybody. In the browser, work that cannot be
   drawn in parts pauses after 4 s with a **Keep drawing** button.
-- **The platform:** MongoDB stores at most 16 MB and 100 levels per document.
-  Vercel accepts 4.5 MB per request unless its larger-request setting is on, and
-  ends a request at 300 s; an Action stops at 285 s so its outcome is saved.
-- **Version history** keeps up to 2,048 component links per page version.
-- **Formats:** ids, keys, argument names and routes keep their patterns. Export
-  archives keep 1,000 Things, 2,000 files and 512 MB. Post drafts keep 512 KB.
+- **The platform.** These are the host's and database's, not Thingtime's:
+  - MongoDB stores at most 16 MB and 100 levels per document. A draft is one
+    document, so it can hold up to 16 MB; transfers and drafts accept 64 levels
+    of nesting so a copy stays storable inside version history.
+  - Vercel accepts 4.5 MB per request unless its larger-request setting is on,
+    returns at most 4.5 MB, and ends a request at 300 s; an Action, export or
+    import stops at 285 s so its outcome is saved. An export plan, an import
+    manifest and a draft each travel in one request. A page version's link list
+    travels in one Timeline entry of about 4 MB: about 20,000 different
+    components. Components past that still save and draw; that version shows
+    them as they are now, and their own history keeps every version.
+  - Vercel's CDN accepts URLs up to 14 KB, so keys, references and routes
+    that appear in an address can be up to 13 KB. Everything else in a format
+    keeps its character pattern and has no length limit.
+  - Archives over 4 GB or 65,535 files are written as ZIP64. Copying an export
+    to the clipboard is bound by the browser's largest string (about 512 MB);
+    downloading has no such bound.
 - **Account quotas with a running cost:** storage, registered apps, access
   tokens and speed tests. They were already tier settings and are unchanged;
   components and pages still count toward storage.
@@ -109,12 +127,24 @@ export const TIER_FEATURE_LIMITS = {
 
 ## Large pages
 
-A live component draws about 4,000 values at once. A list that passes that draws
-the rest as it comes within two screens, and rows far away give their DOM back
-and hold their place. Rows in use (a focused field, open details, playing media)
-stay. Nothing is dropped, and a component that fits draws exactly as before.
-Trade-off: the browser's find-in-page only sees rows that are drawn; printing
-draws everything. See `Kinds/ProgressiveRows.tsx`.
+A live component draws about 4,000 values at once. A longer list draws its
+first rows straight away, then the rest in short idle-time steps through one
+page-wide queue: lists near the screen first, then in page order. Every row
+stays on the page, so the browser's find-in-page and printing see all of it,
+and photos still load only near the screen. A component that fits draws exactly
+as before. See `Kinds/ProgressiveRows.tsx`.
+
+The queue has the same kind of runaway guard as the server: it measures time
+and memory, never rows. If background drawing has been busy for 60 s, or the
+browser is low on memory, it stops filling in the background; rows still draw
+as you scroll to them, and a **Show more** button draws the next step.
+
+Measured with `npm run test:large-pages:browser` (Chrome, 360 px, synthetic
+cards with photo carousels): 60 cards show 11–14 at once and all 60 are on
+the page without scrolling, with 9 photos loaded. 600 cards are all on the page
+after 7–11 s in a cloud container, typing a 7-letter search takes about 0.6 s
+meanwhile, and the longest main-thread task was 64–77 ms (149 ms while another
+job was using the CPU).
 
 Live filters, `tt-carousel` and image `preload` are described in `/docs/builder`.
 
@@ -123,6 +153,9 @@ Live filters, `tt-carousel` and image `preload` are described in `/docs/builder`
 ```sh
 cd remix
 node --import tsx --test app/api/utils/subscriptions/featureLimits.test.ts \
-  app/components/ComponentsLibrary/*.test.ts app/components/Builder/liveFilters.test.tsx
+  app/components/ComponentsLibrary/*.test.ts app/components/Builder/liveFilters.test.tsx \
+  app/components/Kinds/ProgressiveRows.test.ts app/utils/thingTransfer/*.test.ts \
+  app/api/utils/things/*Transfer.test.ts app/drafts/*.test.ts app/timeline/*.test.ts \
+  app/schemas/formatLengths.test.ts
 npm run test:large-pages:browser   # real browser, 360px, synthetic data
 ```
