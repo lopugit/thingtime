@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import { captureComponentBindings, COMPONENT_BINDING_PREFIX, MAX_COMPONENT_BINDINGS, type ComponentBindings } from '../../../timeline/componentBindings.ts';
+import { captureComponentBindings, COMPONENT_BINDING_PREFIX, type ComponentBindings } from '../../../timeline/componentBindings.ts';
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
 import type { TimelineEvent } from '../../../timeline/contract.ts';
 import { resolvePageComponentCapture } from '../webpages/webpages';
 import { appendTimelineEvent, readTimelineEntries } from './repository.ts';
 
 /** Definitions and page revision commit atomically. Reuse unchanged bindings
  * from the preceding version; never read another account's private Timeline. */
-export async function recordPageComponentBindings(things: any, session: any, before: any, after: any, event: TimelineEvent) {
+export async function recordPageComponentBindings(things: any, session: any, before: any, after: any, event: TimelineEvent, limitsFor = accountFeatureLimits) {
 	if (!after && before?.thingtime?.includes('webpage') && before.timelineHeadId) {
 		const prior = (await readTimelineEntries(things, event.ownerId, [before.timelineHeadId], session))[0];
 		if (!prior || prior.event.thingId !== event.thingId) throw new Error("The deleted page's saved version is unavailable");
@@ -21,12 +22,20 @@ export async function recordPageComponentBindings(things: any, session: any, bef
 	for (const [ref, id] of Object.entries(resolved.refs)) bindings[ref] = id ? byId.get(id) ?? null : null;
 	const prior = before?.timelineHeadId ? (await readTimelineEntries(things, event.ownerId, [before.timelineHeadId], session))[0]?.event : null;
 	const ids = prior?.dependencies.filter((item) => item.thingId.startsWith(COMPONENT_BINDING_PREFIX)).map((item) => item.eventId) ?? [];
-	if (ids.length > MAX_COMPONENT_BINDINGS) throw new Error('Invalid previous component capture count');
-	const previous = ids.length ? (await readTimelineEntries(things, event.ownerId, ids, session)).map((item) => item.event) : [];
-	const captured = captureComponentBindings(event, bindings, previous, (ref) =>
-		createHash('sha256')
-			.update(event.id + '\0' + ref)
-			.digest('hex')
+	const previous: TimelineEvent[] = [];
+	for (let offset = 0; offset < ids.length; offset += 128)
+		previous.push(...(await readTimelineEntries(things, event.ownerId, ids.slice(offset, offset + 128), session)).map((item) => item.event));
+	// How many components a version keeps is the owner's tier setting.
+	const keep = (await limitsFor({ id: event.ownerId })).historyComponentLinks;
+	const captured = captureComponentBindings(
+		event,
+		bindings,
+		previous,
+		(ref) =>
+			createHash('sha256')
+				.update(event.id + '\0' + ref)
+				.digest('hex'),
+		keep
 	);
 	const known = new Set(previous.map((item) => item.id));
 	for (const item of captured.events) if (!known.has(item.id)) await appendTimelineEvent(things, item, session);

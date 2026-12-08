@@ -1,18 +1,23 @@
 import { copyBoundedJson } from '../utils/boundedJson.ts';
-import { parseTimelineEvent, type TimelineEvent, type TimelineSnapshot } from './contract.ts';
+import { parseTimelineEvent, TIMELINE_EVENT_MAX_BYTES, type TimelineEvent, type TimelineSnapshot } from './contract.ts';
 import { pageBlockTraversal } from './pageBlockTraversal.ts';
+import { MAX_WEBPAGE_BLOCK_REF_CHARS } from '../schemas/registry.ts';
 
 /** Each authored reference is an atomic immutable capture, linked through the
  * ordinary Timeline relation records. No page accumulates a version list. */
 export const COMPONENT_BINDING_ADAPTER = 'component-binding';
 export const COMPONENT_BINDING_PREFIX = 'timeline-component-';
-// The stored Timeline format holds this many links per version (records.ts). It
-// bounds one version's history, never how many components a page may use.
-export const MAX_COMPONENT_BINDINGS = 2048;
+/** How many components a page version keeps is the owner's tier setting
+ * historyComponentLinks (unlimited on every tier). Links are stored one record
+ * each; the one fixed bound is the version's Timeline entry, which travels as
+ * one response (the host returns at most 4.5 MB). That holds about 20,000
+ * different components. A component past it still saves and draws; this
+ * version shows it as it is now, and its own history keeps every version. */
+export const TIMELINE_LINKS_MAX_BYTES = TIMELINE_EVENT_MAX_BYTES - 8192;
 export type CapturedComponent = { id: string; crystal: Record<string, any> };
 export type ComponentBindings = Record<string, CapturedComponent | null>;
 export type ComponentBinding = { ref: string; component: CapturedComponent | null };
-const validRef = (value: unknown): value is string => typeof value === 'string' && !!value && value.length <= 128 && !/[$\s]/.test(value);
+const validRef = (value: unknown): value is string => typeof value === 'string' && !!value && value.length <= MAX_WEBPAGE_BLOCK_REF_CHARS && !/[$\s]/.test(value);
 
 export function webpageComponentRefs(blocks: unknown): string[] {
 	const refs = new Set<string>();
@@ -59,7 +64,9 @@ export function captureComponentBindings(
 	page: TimelineEvent,
 	bindings: ComponentBindings,
 	previous: TimelineEvent[],
-	idForRef: (ref: string) => string
+	idForRef: (ref: string) => string,
+	/** historyComponentLinks from the owner's tier; null keeps every one. */
+	keep: number | null = null
 ) {
 	const reusable = new Map<string, TimelineEvent>();
 	for (const event of previous) {
@@ -74,16 +81,16 @@ export function captureComponentBindings(
 		try { return componentBindingSnapshot(ref, component); }
 		catch (error) { if (component === null || !/budget/.test(String(error))) throw error; return componentBindingSnapshot(ref, null); }
 	};
-	for (const [ref, component] of Object.entries(bindings).slice(0, MAX_COMPONENT_BINDINGS)) {
+	// Room the version's own entry leaves for its links (see TIMELINE_LINKS_MAX_BYTES).
+	let room = TIMELINE_LINKS_MAX_BYTES - JSON.stringify(parseTimelineEvent({ ...page, dependencies: [] })).length;
+	let omitted = 0;
+	for (const [ref, component] of Object.entries(bindings)) {
+		if (keep !== null && events.length >= keep) { omitted++; continue; }
 		const after = snapshot(ref, component);
 		const old = reusable.get(ref);
-		if (old && JSON.stringify(old.after?.value) === JSON.stringify(after.value)) {
-			events.push(old);
-			continue;
-		}
-		const id = idForRef(ref);
-		events.push(
-			parseTimelineEvent({
+		const event = old && JSON.stringify(old.after?.value) === JSON.stringify(after.value) ? old : (() => {
+			const id = idForRef(ref);
+			return parseTimelineEvent({
 				...page,
 				id,
 				thingId: COMPONENT_BINDING_PREFIX + id,
@@ -94,10 +101,14 @@ export function captureComponentBindings(
 				before: null,
 				after,
 				dependencies: []
-			})
-		);
+			});
+		})();
+		const linkBytes = JSON.stringify({ eventId: event.id, thingId: event.thingId }).length + 1;
+		if (linkBytes > room) { omitted++; continue; }
+		room -= linkBytes;
+		events.push(event);
 	}
-	return { events, dependencies: events.map((event) => ({ thingId: event.thingId, eventId: event.id })) };
+	return { events, omitted, dependencies: events.map((event) => ({ thingId: event.thingId, eventId: event.id })) };
 }
 export function bindingsForBlocks(blocks: unknown, components: ComponentBindings): ComponentBindings {
 	const out: ComponentBindings = Object.create(null);

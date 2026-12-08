@@ -10,7 +10,6 @@ export type TimelineLink = {
 	relation: 'parent' | 'dependency' | 'thing' | 'branch' | 'operation';
 	targetId: string; targetThingId: string | null; ordinal: number;
 };
-export const TIMELINE_MAX_LINKS = 2053;
 const relations = ['parent', 'dependency', 'thing', 'branch', 'operation'] as const;
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,199}$/.test(value);
 export const timelineLinkId = (eventId: string, relation: TimelineLink['relation'], ordinal: number) => `${eventId}/links/${relation}/${ordinal}`;
@@ -23,7 +22,7 @@ export function parseTimelineEventRecord(input: unknown): TimelineEventRecord {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Timeline event record');
 	exactKeys(value, ['formatVersion', 'id', 'ownerId', 'thingId', 'branchId', 'parentCount', 'dependencyCount', 'operationId', 'actorId', 'source', 'clientId', 'occurredAt', 'mode', 'operation', 'label', 'before', 'after']);
 	validateTimelineEventFields(value);
-	if (!Number.isInteger(value.parentCount) || value.parentCount < 0 || value.parentCount > 2 || !Number.isInteger(value.dependencyCount) || value.dependencyCount < 0 || value.dependencyCount > 2048 || (value.operation === 'merge' && value.parentCount !== 2)) throw new Error('Invalid Timeline link counts');
+	if (!Number.isInteger(value.parentCount) || value.parentCount < 0 || value.parentCount > 2 || !Number.isInteger(value.dependencyCount) || value.dependencyCount < 0 || !Number.isSafeInteger(value.dependencyCount) || (value.operation === 'merge' && value.parentCount !== 2)) throw new Error('Invalid Timeline link counts');
 	return value as TimelineEventRecord;
 }
 
@@ -31,7 +30,7 @@ export function parseTimelineLink(input: unknown): TimelineLink {
 	const value = copyBoundedJson(input, { maxBytes: 2048, maxDepth: 2, maxNodes: 12, sortKeys: true }, 'Timeline link') as Record<string, any>;
 	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Timeline link');
 	exactKeys(value, ['formatVersion', 'id', 'ownerId', 'eventId', 'relation', 'targetId', 'targetThingId', 'ordinal']);
-	if (value.formatVersion !== 1 || !identifier(value.ownerId) || !identifier(value.eventId) || !identifier(value.targetId) || !relations.includes(value.relation) || !Number.isInteger(value.ordinal) || value.ordinal < 0 || value.ordinal >= 2048 || value.id !== timelineLinkId(value.eventId, value.relation, value.ordinal)) throw new Error('Invalid Timeline link');
+	if (value.formatVersion !== 1 || !identifier(value.ownerId) || !identifier(value.eventId) || !identifier(value.targetId) || !relations.includes(value.relation) || !Number.isSafeInteger(value.ordinal) || value.ordinal < 0 || value.id !== timelineLinkId(value.eventId, value.relation, value.ordinal)) throw new Error('Invalid Timeline link');
 	if (['parent', 'dependency'].includes(value.relation) ? !identifier(value.targetThingId) || value.eventId === value.targetId : value.targetThingId !== null || value.ordinal !== 0) throw new Error('Invalid Timeline link target');
 	if (value.relation === 'parent' && value.ordinal > 1) throw new Error('Invalid Timeline parent link');
 	return value as TimelineLink;
