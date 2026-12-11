@@ -371,3 +371,14 @@ to a literal ID or a reference. Require `ownedFolderVerified: true` from the
 read before dependent writes. Older executors omit the marker. Authoring
 uses the same Things versions and execution requires
 `api.actions-run` 1.46.0.
+
+## Keep sources and page state fast
+
+A source Action should answer only what the page cannot work out itself.
+Filter, search, sort and count a loaded result in the template with `where`,
+`search` and `sort` on `ttEach`, `tt-collection` and `ttCount`, so a filter
+change needs no request. Bind a source input to page state only for work the
+server must do, such as another page of results or a server-side search, and
+list every view-only input in `retainOnInputChange` so the previous result
+stays on screen while the next one loads. Return only the fields the page
+draws. See [fast Builder pages](builder-performance.md).

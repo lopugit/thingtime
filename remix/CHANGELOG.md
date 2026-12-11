@@ -181,6 +181,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-11: **Builder pages stay snappy while you type.** A component now
+  redraws only when a page-state key its template reads changes, and `$ui`
+  text fields show each keystroke at once while the redraw runs as a React
+  transition. Clear and saved values still win. On a 64-listing, 1,274-photo
+  synthetic page at 4× CPU slowdown, a keystroke went from 208 ms to 58 ms.
+  New canonical guide [fast Builder pages](../docs/builder-performance.md),
+  linked from `/docs/builder/fast-pages`, Lopu, the MCP instructions, the
+  Builder endpoint docs, `AI_ALL.md`, `FUNDAMENTALS.md` and `TESTING.md`. See
+  [the PR note](../PRs/1610-claude-van-tracker-typing-lag--keep-builder-pages-snappy-redraw-only-for-read-page-state-keys-instant-typing-and-fast-pages-docs-everywhere.md).
+  **Claude (AI)**
 - 2026-12-08: **Exports, imports, drafts, version history and formats have no
   size limits either.** Builds on the tier feature limits below (now 99
   settings). Export and import were capped at 1,000 Things, 2,000 files and

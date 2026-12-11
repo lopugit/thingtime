@@ -153,6 +153,8 @@ meanwhile, and the longest main-thread task was 64–77 ms (149 ms while another
 job was using the CPU).
 
 Live filters, `tt-carousel` and image `preload` are described in `/docs/builder`.
+How to keep inputs, filters, sorting and long lists instant is in
+[fast Builder pages](builder-performance.md).
 
 ## Tests
 
