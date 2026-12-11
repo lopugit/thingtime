@@ -163,6 +163,23 @@ Original request (verbatim, 5 November 2026):
 - When a needed primitive, binding, repetition, or interaction is missing, extend the reusable Thingtime Builder/framework so ordinary users can compose and edit it. Keep native code limited to necessary device capabilities and data adapters; compose the visible interface with editable Thingtime blocks.
 - Verify this in the actual Builder: select and edit representative nested text, controls, icons, and repeated-card fields separately, save, reload, and confirm the live page still works. A single outer selection outline or editable JSON/HTML alone does not meet this requirement.
 
+## Fast Builder pages
+
+Original request (verbatim, 11 December 2026):
+
+> Can you please update the docs everywhere, at every touch point, to explain this pattern and that this pattern should be done when building builder pages and making inputs, lists, sorting, and stuff? The goal is for everything to be extremely snappy. Normal frameworks like React and Vue, and other frameworks, like the best practises on change and template filtering, should be used for efficiency.
+>
+> Please, if you could, update the docs, add AI agent instructions, and update the API docs for endpoints to explain that these foundational principles should be done to make builder pages run fast and optimally. Thank you.
+
+Every Builder page must feel instant: typing, selects, filters, sorting and scrolling paint on the next frame on a phone, at any list size. Apply the change-tracking and derived-view practices of React and Vue. Canonical guide: [`docs/builder-performance.md`](docs/builder-performance.md); short form for authors and Lopu: `/docs/builder/fast-pages`.
+
+- When authoring Webpage or Component Things (in Builder, through Lopu, the API or MCP), read exact page-state keys (`{query.key}`, `valueArg: "query.key"`). Never read `query` whole, and do not put the word `query` in a template's text; either makes the component redraw on every page-state change.
+- Keep controls and each long list in separate Components, sharing values through `$ui` `scope: "page"`. Do not put a profile, search or note field in the same Component as a large list it does not filter.
+- Filter, search, sort and count in the template with `where`, `search` and `sort` on `ttEach`, `tt-collection` and `ttCount` over the loaded result. Bind a source input to page state only when the server must answer, list view-only inputs in `retainOnInputChange`, debounce typed input that reaches a source (`tt-change` `debounceMs` or `queryKey`), and page large sets with a cursor source.
+- Keep list rows light: one photo per card through `tt-carousel`, thumbnail-sized files for thumbnails, lazy images (never `loading: "eager"` on repeated images), fixed image sizes, and sources that return only the fields the page draws.
+- Verify at 360 px with a 4–6× CPU slowdown: type into each field, open and change each select, scroll to the bottom. Report the result with the saved-page delivery; a page that lags is not finished.
+- In framework code, a shared-state change must not redraw components that do not read it, urgent input handlers stay tiny with expensive redraws in a transition, and memoized children receive stable callbacks. Re-measure with `npm --prefix remix run test:large-pages:browser` and a CPU-throttled run when changing `LiveTemplate`, `HtmlThingRenderer`, `ProgressiveRows`, the template resolver or source bindings.
+
 ## Agent credential and end-to-end authentication workflows
 
 Read [the credential runbook](docs/agent-credential-workflows.md) before provider

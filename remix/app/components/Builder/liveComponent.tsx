@@ -31,8 +31,8 @@ import { consumeLiveSourceStream, validateLiveSourceStream, type LiveSourceStrea
 import { DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS, LONGEST_TIMER_MS } from '~/schemas/registry';
 import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourceInputs';
 import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
-import { HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
+import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
+import { createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -406,6 +406,14 @@ export const useComponentArgValues = (
 	return { specs, argValues };
 };
 
+// Only the page-state keys a template reads decide whether it is drawn again.
+export const pickQuery = (query: unknown, keys: Set<string>): unknown => {
+	if (!query || typeof query !== 'object' || Array.isArray(query)) return query;
+	const out: Record<string, unknown> = {};
+	for (const key of keys) if (Object.prototype.hasOwnProperty.call(query, key)) out[key] = (query as Record<string, unknown>)[key];
+	return out;
+};
+
 // Resolve + draw + (optionally) arm. Keep every args/tester UI OUTSIDE this
 // element: the click wrapper reads named fields from the control's closest
 // <fieldset>, else from this whole element.
@@ -528,7 +536,10 @@ export const LiveTemplate = ({
 		[runtime.pageId, runtime.selection, collections]);
 	const serialScope = { ...inheritedScope, ...active.values, pending: pendingAction !== null, pendingAction };
 	const liveScope = { ...serialScope, page };
-	const scopeKey = JSON.stringify(serialScope);
+	// Page state is shared by every component on the page. Typing into one
+	// field must not redraw a component that never reads that key.
+	const queryKeys = React.useMemo(() => (render && !alreadyResolved ? templateQueryKeys(render) : null), [render, alreadyResolved]);
+	const scopeKey = JSON.stringify(queryKeys ? { ...serialScope, query: pickQuery((serialScope as Record<string, unknown>).query, queryKeys) } : serialScope);
 	// Long lists draw as they come near the screen. Only data that must be
 	// worked out in one go can hold the tab; then the viewer may keep going.
 	const [patient, setPatient] = React.useState(false);
@@ -557,8 +568,12 @@ export const LiveTemplate = ({
 											if (!ownsAuthoredControl(event.currentTarget, field)) return;
 											if (field.getAttribute('data-tt-action') !== LOCAL_UI_ACTION) return;
 											try {
-												const input = JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}');
-												onLocal(localFieldInput(field, input));
+												const input = localFieldInput(field, JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}'));
+												// The field already shows what was typed; redrawing what
+												// depends on it must not hold up the next key.
+												const applied = deferredUiFieldAck(field);
+												if (applied) React.startTransition(() => { onLocal(input); applied(); });
+												else onLocal(input);
 											} catch {}
 									  }
 									: undefined

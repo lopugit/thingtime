@@ -72,6 +72,19 @@ export const builderGuideSections = [
 		]
 	},
 	{
+		id: 'fast-pages',
+		title: 'Keep pages fast: inputs, lists, filters and sorting',
+		paragraphs: [
+			'Every page should feel instant: a typed character, a select and a filter change paint on the next frame, even with hundreds of cards and thousands of photos on a phone. Follow the same practices as React and Vue apps. Measurements and runtime details: https://github.com/lopugit/thingtime/blob/main/docs/builder-performance.md.',
+			'Read exact page-state keys: {query.maxPrice}, valueArg "query.sort", arg "query.state". A live component redraws only when a key it reads changes. Reading query whole ({query}, arg "query"), a computed key such as query.{item.key}, or the word query anywhere else in the template makes it redraw on every page-state change.',
+			'Keep controls and long lists in separate components. Filters, search boxes and name fields go in one component and write page state with $ui { op: "set", scope: "page", key }; the list goes in another and reads {query.key}. Typing in a field the list does not read then leaves the list alone. Keep one long list per component.',
+			'Filter, search, sort and count in the template with where, search and sort on ttEach, tt-collection and ttCount over the loaded result: no request, no Apply button, nothing thrown away. Bind a source input to page state only when the server must do the work (another page, a server search, another record), and list every view-only input such as sort or filters in the source retainOnInputChange so the previous result stays on screen while the next loads. Send typed input to a source through tt-change with debounceMs or queryKey.',
+			'$ui text inputs and textareas show each keystroke at once; the page redraw behind them runs as a React transition and gives way to the next key. Clear, saved values and navigation still write the field. Bind a field value to its own key.',
+			'Keep each list row light: the whole row is drawn again when the list inputs change. Show one photo per card with tt-carousel rather than every photo inline, use thumbnail-sized files for thumbnails, never set loading "eager" on repeated images, give images a fixed size or aspect-ratio, and return only the fields the page draws.',
+			'Before saving, test at 360px with a 4–6× CPU slowdown in browser developer tools: type into each field, open and change each select and scroll to the bottom. Each interaction should paint within about 100ms.'
+		]
+	},
+	{
 		id: 'local-media',
 		title: 'Local image and video compression',
 		paragraphs: [
@@ -209,8 +222,8 @@ export const builderGuideSections = [
 		paragraphs: [
 			'A Component can save its own source: { action, inputs?, refresh?, intervalMs? }; a page block can override it. Source bindings use the same validation on create and update. Lists, forms, navigation and planner layouts remain ordinary editable templates; domain requests belong in Actions.',
 			'Source inputs accept scalar values, string tokens and scalar path bindings. For example, { ttArg: "query.selection", fallback: "defaultSelection" } reads a page query value and uses a saved argument only when that value is missing. An explicit empty value clears the selection. The Action and its access checks remain those of the saved source binding.',
-			'Lists have no item limit. ttEach and ttRepeat draw every item (leave max out); a long list draws as it comes near the screen and gives back the DOM of rows far away, so keep one list in one component. Repeated images load lazily unless you set loading.',
-			'Live filters need no Apply button and no request. Give a field ttAction "$ui" with ttActionInputs { op: "set", scope: "page", key: "maxPrice" } and value "{query.maxPrice}". Page state is shared, so a filters component can drive a separate list component. toggle, cycle, increment, patch and reset (with keys) also accept scope: "page". Without scope the value stays in its own component, as before.',
+			'Lists have no item limit. ttEach and ttRepeat draw every item (leave max out); a long list draws its first rows at once and the rest in short idle steps, and every row stays on the page. Keep one list in one component and each row light (see Keep pages fast). Repeated images load lazily unless you set loading.',
+			'Live filters need no Apply button and no request. Give a field ttAction "$ui" with ttActionInputs { op: "set", scope: "page", key: "maxPrice" } and value "{query.maxPrice}". Page state is shared, so a filters component can drive a separate list component, and a component redraws only when a key it reads changes (see Keep pages fast). toggle, cycle, increment, patch and reset (with keys) also accept scope: "page". Without scope the value stays in its own component, as before.',
 			'ttEach, tt-collection and ttCount read it with where: [{ path, op?, value | valueArg, any? }] (all must hold; an empty valueArg, or one listed in any, does not filter; ops as ttIf, default eq), search: { valueArg, paths } and sort: { path, dir? } or { valueArg, options: { name: { path, dir? } }, default? }.',
 			'tt-carousel (Chakra Carousel) shows one child at a time: { tag: "tt-carousel", props: { name: "photos-{item.id}", label, preload: 1, loop, arrows, counter, className }, children: [{ ttEach: { arg: "item.photos", node: { tag: "img", props: { src: "{item.url}", alt: "" } } } }] }. Only the slide on show is mounted; once it is on screen, preload slides each side load too (default 1, 0 = off). A named carousel keeps its place, and a thumbnail moves it with ttAction "$ui" and { op: "slide", carousel: "photos-…", to: "{index}" } or by: 1. Inside a nested list item is the photo, so carry the card id in the photo data.',
 			'A plain img accepts preload: a number loads that many neighbouring images in the same list once this one is on screen; one address or a list of addresses loads exactly those.',

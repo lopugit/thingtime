@@ -11,6 +11,7 @@ import { componentNavigationState, componentPageHref, hasComponentBackEntry } fr
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentLocalControl } from './NativeComponentControls';
+import { deferredUiFieldAck } from '../Kinds/HtmlThingRenderer';
 import { useWebpageRuntime } from './webpageRuntime';
 import {
 	clickTtActionForEnter,
@@ -119,8 +120,10 @@ export const PageActionSurface = ({
 			const field = event.target as HTMLInputElement;
 			if (!isExpandedPageControl(field) || field.getAttribute('data-tt-action') !== LOCAL_UI_ACTION) return;
 			try {
-				const input = JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}');
-				onLocal(localFieldInput(field, input));
+				const input = localFieldInput(field, JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}'));
+				const applied = deferredUiFieldAck(field);
+				if (applied) React.startTransition(() => { onLocal(input); applied(); });
+				else onLocal(input);
 			} catch {}
 		} : undefined}
 		onKeyDownCapture={actionEnabled ? (event: React.KeyboardEvent<HTMLDivElement>) => {
