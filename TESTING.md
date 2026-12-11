@@ -1,3 +1,25 @@
+## Fast Builder pages: typing, filters and lists (2026-12-11)
+
+Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
+`node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
+from `remix/`. See [fast Builder pages](docs/builder-performance.md).
+
+- [ ] On a page with a filters component and a 50+ card list component, open
+      DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
+      text field the list does not read (for example a profile name): every
+      letter appears as it is typed and the list does not redraw.
+- [ ] Type quickly into a page-state search field the list does read: every
+      character stays, the caret does not jump, and the list settles on the
+      final text once typing pauses.
+- [ ] Type into that field and press Clear straight away, before the list
+      catches up: the field ends empty and the list shows everything. Apply a
+      saved filter profile the same way: the field shows the profile's value.
+- [ ] Change a sort select that feeds a source listed in
+      `retainOnInputChange`: the old list stays on screen until the new one
+      arrives; nothing blanks and the photos do not all reload.
+- [ ] Open each select right after the page loads and after a sort change: its
+      options appear without a noticeable wait.
+
 ## Tier feature limits, large pages and live filters (2026-12-08)
 
 Run `npm --prefix remix run test:subscriptions`, `test:components`,

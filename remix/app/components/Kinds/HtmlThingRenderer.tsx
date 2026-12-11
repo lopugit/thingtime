@@ -145,6 +145,56 @@ const sanitizeProps = (props: unknown, tag?: string): Record<string, unknown> =>
 	return out;
 };
 
+// A `$ui` field's bound value. Internal only: never reaches the DOM.
+const UI_BOUND = '__ttUiBound';
+type BoundTag = 'input' | 'textarea';
+type BoundElement = HTMLInputElement | HTMLTextAreaElement;
+const deferredUiFields = new WeakMap<Element, () => void>();
+
+/** For a `$ui` text field that shows its own value while the page catches
+ * up: call the result inside the transition that applies the field's change. */
+export const deferredUiFieldAck = (element: Element | null): (() => void) | null => (element && deferredUiFields.get(element)) || null;
+
+/** Uncontrolled while the visitor types, so a slow redraw can never hold up
+ * or take away a keystroke. Once the redraw that carries the field's
+ * latest change lands, the bound value is the truth again: Clear, a saved
+ * profile or a navigation write it back. Before then only a value this field
+ * never sent can be somebody else's. */
+function HtmlBoundField({ tag, fieldProps }: { tag: BoundTag; fieldProps: Record<string, any> }) {
+	const { [UI_BOUND]: bound, ref: forwarded, ...props } = fieldProps;
+	const field = React.useRef<BoundElement | null>(null);
+	const sent = React.useRef<string[]>([]);
+	const latest = React.useRef(0);
+	const last = React.useRef<string>(bound);
+	const [applied, setApplied] = React.useState(0);
+	const setField = React.useCallback((element: BoundElement | null) => {
+		if (field.current && field.current !== element) deferredUiFields.delete(field.current);
+		field.current = element;
+		if (element) deferredUiFields.set(element, () => {
+			const change = ++latest.current;
+			sent.current.push(element.value);
+			if (sent.current.length > 64) sent.current.splice(0, sent.current.length - 64);
+			setApplied(change);
+		});
+		if (typeof forwarded === 'function') forwarded(element);
+		else if (forwarded) forwarded.current = element;
+	}, [forwarded]);
+	React.useLayoutEffect(() => {
+		const element = field.current;
+		if (!element) return;
+		const changed = last.current !== bound;
+		last.current = bound;
+		const settled = applied === latest.current;
+		if (settled) sent.current = [];
+		if (element.value === bound) return;
+		if (settled || (changed && !sent.current.includes(bound))) {
+			element.value = bound;
+			sent.current = [];
+		}
+	});
+	return React.createElement(tag, { ...props, ref: setField });
+}
+
 // Form fields render UNCONTROLLED: a template's `value` / `checked` becomes
 // the field's initial value so people can actually type into it (a React
 // `value` without onChange is read-only), and the click wrapper reads the
@@ -164,9 +214,15 @@ const fieldProps = (tag: string, props: Record<string, unknown>): Record<string,
 		}
 		return out;
 	}
-	// Local bindings are controlled by LiveTemplate's bounded instance state.
-	// Keep the DOM in sync after another control changes a value or resets it.
+	// Local bindings follow LiveTemplate's bounded instance state. Typed text
+	// shows at once and the page redraws in the background; another control
+	// changing or resetting the value still updates the field.
 	if (out.type === 'file') { delete out.value; delete out.defaultValue; return out; }
+	if (out['data-tt-action'] === '$ui' && (tag === 'textarea' || (tag === 'input' && !('checked' in out) && out.type !== 'checkbox' && out.type !== 'radio'))) {
+		const { value, ...rest } = out;
+		const bound = value === undefined || value === null ? '' : String(value);
+		return { ...rest, defaultValue: bound, [UI_BOUND]: bound };
+	}
  if (out['data-tt-action'] === '$ui' || (out['data-tt-action'] === '$transient' && ('value' in out || 'checked' in out))) {
   return { ...out, ...('checked' in out ? { checked: out.checked === true || out.checked === 'true' || out.checked === 'checked' } : { value: out.value ?? '' }), onChange: () => {} };
  }
@@ -325,6 +381,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	if (tag === 'option') return <HtmlSelectOption key={key} props={props}>{renderChildren(node.children, depth + 1, state)}</HtmlSelectOption>;
 	if (tag === 'select' && props.multiple) return <HtmlMultipleSelect key={key} props={props}>{renderChildren(node.children, depth + 1, state)}</HtmlMultipleSelect>;
 
+	if (UI_BOUND in props) return <HtmlBoundField key={key} tag={tag as BoundTag} fieldProps={props} />;
 	if (tag === 'textarea') {
 		// React forbids textarea children whenever a value/defaultValue exists,
 		// even an empty array. Legacy text children become an initial value.
@@ -460,6 +517,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  const merged = { ...props, ...editorProps, style: { ...(props.style as React.CSSProperties), ...editorProps?.style } };
  if (safeTag === 'option') return <HtmlSelectOption props={merged}>{children}</HtmlSelectOption>;
  if (safeTag === 'select' && props.multiple) return <HtmlMultipleSelect props={merged} editing={!!editorProps?.onClick}>{children}</HtmlMultipleSelect>;
+ if (UI_BOUND in merged) return <HtmlBoundField tag={safeTag as BoundTag} fieldProps={merged} />;
  if (FIELD_TAGS.has(safeTag)) return <HtmlTemplateField tag={safeTag as 'input' | 'textarea' | 'select'} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlTemplateField>;
  if (safeTag === 'a') return <ComponentLink {...merged}>{children}</ComponentLink>;
  const fallback = attributes?.['data-tt-image-fallback'];
