@@ -18,7 +18,9 @@ import { EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS } from '../schemas/cssDeclarati
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { apiEndpointDocs, apiRouteCapabilityId, createApiCapabilitiesManifest } from './apiDocs';
+import { BUILDER_FAST_PAGES_NOTE, apiEndpointDocs, apiRouteCapabilityId, createApiCapabilitiesManifest } from './apiDocs';
+import { renderApiDocsMarkdown } from './apiDocsMarkdown';
+import { builderGuideSections } from './builderGuide';
 import { routeModules } from '../../server/routes/api/[...]';
 import { MAPS_FEATURE, MAPS_FEATURE_VERSION } from '../schemas/maps';
 import { thingtimeCapabilityManifest } from '../api/utils/capabilities/thingtimeCapabilities';
@@ -1418,4 +1420,15 @@ test('post media styling negotiates the create, edit and comment routes', () => 
 		assert.equal(capabilitySatisfies(runtime.features[feature].version, required), true);
 		for (const old of [undefined, '1.14.0', '2.0.0']) assert.equal(capabilitySatisfies(old, required), false);
 	}
+});
+
+test('every Builder authoring endpoint carries the fast-pages guidance', () => {
+  for (const id of ['things', 'things-update', 'webpages-resolve', 'components-browse', 'actions-run', 'webpages-demos', 'webpages-suites-install', 'builder-workspaces']) {
+    const doc = apiEndpointDocs.find((entry) => entry.id === id);
+    assert.ok(doc, id);
+    assert.ok(doc.notes?.includes(BUILDER_FAST_PAGES_NOTE), `${id} links the fast-pages guidance`);
+  }
+  for (const phrase of ['{query.key}', 'retainOnInputChange', 'where/search/sort', 'docs/builder-performance.md']) assert.ok(BUILDER_FAST_PAGES_NOTE.includes(phrase), phrase);
+  assert.ok(renderApiDocsMarkdown().includes(`**Building Builder pages:** ${BUILDER_FAST_PAGES_NOTE}`));
+  assert.ok(builderGuideSections.some((section) => section.id === 'fast-pages'), '/docs/builder/fast-pages exists');
 });

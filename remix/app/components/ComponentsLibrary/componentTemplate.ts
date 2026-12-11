@@ -632,6 +632,39 @@ export const createTemplateResolver = (options: TemplateResolverOptions = {}) =>
 
 export const resolveTemplate = (template: unknown, scope: ComponentScope = {}): unknown => createTemplateResolver()(template, scope);
 
+// `query` as a whole word, optionally followed by `.<key>`. A preceding `.`
+// means some other value's `query` member (`{item.query}`), not page state.
+const QUERY_REFERENCE = /(?:^|[^A-Za-z0-9_$.])query(?![A-Za-z0-9_$])(?:\.([A-Za-z_][A-Za-z0-9_-]*))?/g;
+const QUERY_SCAN_NODES = 200_000;
+
+/** The page-state keys a template can read, so a change to any other key can
+ * leave it as drawn. Null whenever that cannot be shown: `query` read whole,
+ * a computed path, the word in authored text, or a template too big to scan.
+ * Null only ever costs a redraw, never a stale one. */
+export const templateQueryKeys = (template: unknown): Set<string> | null => {
+	const keys = new Set<string>();
+	const seen = new Set<object>();
+	const stack: unknown[] = [template];
+	let visited = 0;
+	while (stack.length) {
+		const node = stack.pop();
+		if (++visited > QUERY_SCAN_NODES) return null;
+		if (typeof node === 'string') {
+			if (!node.includes('query')) continue;
+			for (const match of node.matchAll(QUERY_REFERENCE)) {
+				if (!match[1]) return null;
+				keys.add(match[1]);
+			}
+			continue;
+		}
+		if (!node || typeof node !== 'object' || seen.has(node)) continue;
+		seen.add(node);
+		if (Array.isArray(node)) for (const child of node) stack.push(child);
+		else for (const [key, value] of Object.entries(node)) stack.push(key, value);
+	}
+	return keys;
+};
+
 /** Resolve what one component draws, progressively and with the tab guarded.
  * Throws WorkGuardError when data that cannot be deferred holds the tab; a live
  * surface then offers to keep going with `patient`. */

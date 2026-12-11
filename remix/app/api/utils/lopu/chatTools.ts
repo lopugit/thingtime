@@ -231,7 +231,7 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
   {
     name: 'create_component',
     description:
-      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately.',
+      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately. Keep it fast: read exact {query.key} paths, keep a long list in its own component and filter, search and sort it with where/search/sort.',
     streamInput: true,
     mutates: true,
     inputSchema: {

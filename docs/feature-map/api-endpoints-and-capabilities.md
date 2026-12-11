@@ -211,6 +211,10 @@ Saved source `retainOnInputChange` is an additive Builder composition contract:
 `api.webpages-resolve` 1.20.0 validate and preserve unique non-ID source
 input names. Runtime retention remains scoped to the same authorized page,
 source and identity. See [the overview adapter](../agent-overview.md).
+The Builder endpoint docs (`things`, `things-update`, `webpages-resolve`,
+`components-browse`, `actions-run`, `webpages-demos`, `webpages-suites-install`,
+`builder-workspaces`) carry the shared `BUILDER_FAST_PAGES_NOTE` from
+`app/docs/apiDocs.ts`; see [fast Builder pages](../builder-performance.md).
 Run `node scripts/live-source-navigation.browser.mjs` from `remix/` for the
 synthetic desktop/mobile query, cache, focus and target-identity regression;
 the Agent overview checklist in `TESTING.md` covers saved-page acceptance.
