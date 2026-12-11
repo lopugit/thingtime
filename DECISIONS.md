@@ -84,6 +84,19 @@ These patterns show up again and again — default to them when unsure:
 - **Unverified login:** allowed — `emailVerified` is just flagged; gate
   sensitive actions later. Prioritises smooth onboarding over hard gating.
 
+**Builder performance (2026-12-11)**
+- **Builder pages must be extremely snappy.** A saved-search page with 64
+  listings and ~1,300 photos took 2–2.5 s per typed letter on an iPhone,
+  because every page-state change redrew every component and every row, and
+  the text field waited for that redraw. Decision: follow the change-tracking
+  and derived-view practices of React and Vue everywhere. The runtime redraws
+  a component only for the `query` keys its template reads and keeps `$ui`
+  text fields urgent with the redraw in a transition; authors and agents keep
+  controls and lists in separate components, filter/sort in the template, and
+  keep view-only source inputs in `retainOnInputChange`. Documented as a
+  foundational rule (`FUNDAMENTALS.md` §8, `docs/builder-performance.md`,
+  `AI_ALL.md`, `/docs/builder/fast-pages`, the Builder endpoint docs).
+
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
   already hand-write `tt:app/<x>` acl entries through the site API

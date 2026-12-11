@@ -89,7 +89,8 @@ For optional saved source `retainOnInputChange`, negotiate `api.things`
 input names whose changes may keep the prior authorized result visible while
 the next read loads. Singular ID keys such as `taskId` are excluded; identity
 and access changes still clear protected results. Omit it for the default
-empty list.
+empty list. List every view-only input (filters, sort, view) so a change never
+blanks the page; see [fast Builder pages](builder-performance.md).
 
 Use `taskLevels=top-level` for a page that opens on top-level tasks. A task
 with an authorized task or agent parent is a `subtasks` match. A task with no

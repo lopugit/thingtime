@@ -15,6 +15,8 @@ Maps point at the canonical sources instead of repeating them:
   `/docs/api` and `/api/docs`; each entry's `-docs` twin serves it as JSON
 - Owner decisions: [`DECISIONS.md`](../../DECISIONS.md)
 - Repository AI instructions: [`AI_ALL.md`](../../AI_ALL.md)
+- Keeping Builder pages fast (inputs, lists, filters, sorting):
+  [`docs/builder-performance.md`](../builder-performance.md)
 
 | Domain | Map |
 | --- | --- |
