@@ -598,3 +598,16 @@ protected `session-resource-grant` rows and the session expiry. Subspace
 rules/flairs/removal reasons use billable `subspace-definition` child rows,
 with atomic accounting, ownership transfer and deletion. None is an ordinary
 user-writable kind. See `docs/relational-access.md` for migration boundaries.
+
+## 8. Builder pages stay fast
+
+Typing, selects, filters, sorting and scrolling on a Builder page paint on the
+next frame on a phone, at any list size. Pages render through React, so build
+them the way fast React and Vue apps are built: components redraw only for the
+page-state keys they read, controls and long lists live in separate
+components, filtering, search and sorting are derived in the template from the
+loaded result, a source re-runs only when the server must answer (view-only
+inputs listed in `retainOnInputChange`), and list rows and images stay light.
+The runtime keeps typed text urgent and redraws in a transition. Canonical
+guide: [`docs/builder-performance.md`](docs/builder-performance.md); short form
+at `/docs/builder/fast-pages`.
