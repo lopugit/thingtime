@@ -70,22 +70,52 @@ try {
 	await first.locator('[data-tt-slide="11"]:not([hidden])').waitFor();
 
 	// Live filters: one change, no Apply button, no request, another component.
+	// A typed or picked value shows at once; the lists it filters redraw in the
+	// background, so read them once they settle.
+	const settled = async (read, expected, message) => {
+		const deadline = Date.now() + 5_000;
+		let actual;
+		while (Date.now() < deadline) {
+			actual = await read();
+			if (JSON.stringify(actual) === JSON.stringify(expected)) return;
+			await page.waitForTimeout(25);
+		}
+		assert.deepEqual(actual, expected, message);
+	};
 	const runs = await page.evaluate(() => window.largePageFixture.runs);
 	await page.getByLabel('Kind').selectOption('paddle');
-	assert.equal(await count(), '20 boats');
+	await settled(count, '20 boats');
 	assert.ok((await titles()).every((title) => Number(title.split(' ')[1]) % 3 === 2));
 	await page.getByLabel('Sort').selectOption('cheap');
-	const prices = (await page.locator('.card .price').allInnerTexts()).map(Number);
-	assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+	const sorted = async () => { const prices = (await page.locator('.card .price').allInnerTexts()).map(Number); return prices.every((price, index) => !index || prices[index - 1] <= price); };
+	await settled(sorted, true, 'cheapest first');
 	await page.getByLabel('Saved only').check();
-	assert.equal(await count(), '4 boats');
+	await settled(count, '4 boats');
 	await page.getByLabel('Saved only').uncheck();
 	await page.getByLabel('Search').pressSequentially('boat 14');
-	assert.deepEqual(await titles(), ['Boat 14']);
+	assert.equal(await page.getByLabel('Search').inputValue(), 'boat 14', 'every typed character stays');
+	await settled(titles, ['Boat 14']);
 	assert.equal(await page.getByLabel('Search').evaluate((field) => field === document.activeElement), true, 'typing keeps focus');
 	await page.getByRole('button', { name: 'Clear' }).click();
-	assert.equal(await count(), '60 boats');
+	await settled(count, '60 boats');
+	assert.equal(await page.getByLabel('Search').inputValue(), '', 'Clear empties a typed field');
+	assert.equal(await page.getByLabel('Kind').inputValue(), '', 'Clear resets a picked filter');
 	assert.equal(await page.evaluate(() => window.largePageFixture.runs), runs, 'filters send no request');
+	// Typed text shows before the lists redraw. Clear pressed while that redraw
+	// is still on its way wins, and typing afterwards keeps every character.
+	await page.evaluate(() => {
+		const field = document.querySelector('input[aria-label="Search"]');
+		const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+		for (const value of ['b', 'bo', 'boa', 'boat']) { setValue.call(field, value); field.dispatchEvent(new Event('input', { bubbles: true })); }
+		[...document.querySelectorAll('button')].find((button) => button.textContent === 'Clear').click();
+	});
+	await settled(count, '60 boats');
+	assert.equal(await page.getByLabel('Search').inputValue(), '', 'Clear wins over a redraw still on its way');
+	await page.getByLabel('Search').pressSequentially('boat 2');
+	await settled(count, '15 boats');
+	assert.equal(await page.getByLabel('Search').inputValue(), 'boat 2');
+	await page.getByRole('button', { name: 'Clear' }).click();
+	await settled(count, '60 boats');
 
 	// Every card stays on the page while scrolling, and nothing moves sideways.
 	await page.waitForFunction(() => document.querySelectorAll('.card').length === 60);
