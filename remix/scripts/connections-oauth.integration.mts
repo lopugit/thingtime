@@ -43,7 +43,7 @@ try {
     return { response, data };
   }
   async function identity() {
-    const username = 'oauth-' + randomUUID().slice(0, 8);
+    const username = 'oauth_' + randomUUID().slice(0, 8);
     const password = randomBytes(32).toString('base64url') + '!Aa1';
     const result = await call(register.action, '/api/v1/auth/register', '', { username, email: username + '@example.test', password });
     assert.equal(result.response.status, 200, 'Registration status');

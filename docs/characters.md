@@ -4,9 +4,12 @@ Characters are privately owned proxy accounts. Create them in **Settings →
 Characters**, choose a display name and optionally a username. Keep that public
 login ID; leaving username blank preserves the generated `character-<requestId>`
 format. Usernames are trimmed and lowercased, start with a letter or number, and
-contain letters, numbers, dots, underscores or hyphens. Existing accounts and
-reserved administrator names remain unavailable. For example, an owner named
-`@thingtime` can create a distinct Character named `@thingtime-platform`. Public
+contain letters, numbers, dots or underscores. A hyphen is not allowed in new
+handles because it starts a [sign-in alias](feature-map/auth-accounts-and-admin.md#sign-in-aliases)
+(`api.auth-characters` 1.4.0); Characters created earlier with a hyphen keep
+their handle. Existing accounts and reserved administrator names remain
+unavailable. For example, an owner named `@thingtime` can create a distinct
+Character named `@thingtime_platform`. Public
 posts, comments and profiles identify the Character, without an ownership link.
 An administrator can look up the owner in Settings → Characters. This hides the
 account relationship from public projections; content, reused names, images or

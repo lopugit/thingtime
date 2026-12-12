@@ -10,7 +10,7 @@ async function api(path, cookie, body, headers = {}) {
 }
 const users = [];
 for (let i = 0; i < 2; i++) {
- const username = `qa-password-${randomUUID().slice(0, 8)}`, email = `${username}@example.test`, password = 'DisposablePassword!2026';
+ const username = `qa_password_${randomUUID().slice(0, 8)}`, email = `${username}@example.test`, password = 'DisposablePassword!2026';
  const result = await api('auth/register', null, { username, email, password }); if (!result.body.ok) console.log({ status: result.status, error: result.body.error }); check(result.body.ok && result.cookie, `register synthetic owner ${i + 1}`); users.push({ username, email, password, cookie: result.cookie, id: result.body.user.id });
 }
 const [owner, other] = users, id = randomUUID(), writeId = randomUUID(), secret = `fixture-only-${randomUUID()}`;

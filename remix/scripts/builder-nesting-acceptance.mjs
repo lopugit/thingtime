@@ -239,7 +239,7 @@ try {
 			process.once('SIGINT', finish);
 		});
 	} else {
-		const username = `builder-${randomBytes(8).toString('hex')}`;
+		const username = `builder_${randomBytes(8).toString('hex')}`;
 		const registered = await api('/api/v1/auth/register', {
 			body: { username, email: `${username}@example.invalid`, password: randomBytes(32).toString('hex'), displayName: 'Disposable Builder Tester' }
 		});
