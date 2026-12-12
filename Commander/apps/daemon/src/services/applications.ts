@@ -51,6 +51,58 @@ export async function discoverApplicationsIn(directories: readonly string[]): Pr
   return deduplicateApplications(applications.flat());
 }
 
+export interface ApplicationFolderSweep {
+  /** Application bundles found in the swept folders, to the discovery depth. */
+  applications: string[];
+  /** Directories whose children were read completely. */
+  directories: Set<string>;
+  /** Every child path seen in those directories, of any file type. */
+  entries: Set<string>;
+}
+
+/**
+ * Reads the standard application folders directly. It costs a handful of
+ * directory reads, so the daemon can run it at launch, after any gap in live
+ * notifications and on every scheduling tick: an app installed while Commander
+ * was not running, or whose event was missed, appears without waiting for a
+ * whole-volume reconciliation. Only a directory that was read completely can
+ * prove that one of its children is gone.
+ */
+export async function sweepApplicationFolders(
+  directories: readonly string[],
+  maxDepth = APPLICATION_DISCOVERY_MAX_DEPTH,
+): Promise<ApplicationFolderSweep> {
+  const sweep: ApplicationFolderSweep = { applications: [], directories: new Set(), entries: new Set() };
+  const visit = async (directory: string, remainingDepth: number): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(directory, { withFileTypes: true });
+    } catch {
+      return; // Unreadable is unknown, never evidence that its apps were removed.
+    }
+    const canonical = canonicalApplicationPath(directory);
+    sweep.directories.add(canonical);
+    const nested: string[] = [];
+    for (const entry of entries) {
+      const entryPath = path.join(canonical, entry.name);
+      sweep.entries.add(entryPath);
+      if (!entry.isDirectory()) continue; // Never follow links out of these folders.
+      if (entry.name.toLowerCase().endsWith('.app')) sweep.applications.push(entryPath);
+      else if (remainingDepth > 1) nested.push(path.join(directory, entry.name));
+    }
+    await Promise.all(nested.map((child) => visit(child, remainingDepth - 1)));
+  };
+  await Promise.all([...new Set(directories)].map((directory) => visit(directory, maxDepth)));
+  sweep.applications = [...new Set(sweep.applications)];
+  return sweep;
+}
+
+function canonicalApplicationPath(candidate: string): string {
+  return process.platform === 'darwin' && candidate.startsWith('/System/Volumes/Data/')
+    ? candidate.slice('/System/Volumes/Data'.length)
+    : candidate;
+}
+
 async function discoverApplicationsWithSpotlight(): Promise<SearchItem[]> {
   try {
     const { stdout } = await execFileAsync(

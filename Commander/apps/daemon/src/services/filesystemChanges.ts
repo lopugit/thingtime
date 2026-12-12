@@ -2,6 +2,14 @@ import { Worker, type WorkerOptions } from 'node:worker_threads';
 
 export interface FileChangeBatch {
   paths: string[];
+  /**
+   * Application bundle roots changed in this batch. Tracked apart from
+   * `paths`, so an install is never folded into a broad parent or discarded
+   * behind a pending full reconciliation.
+   */
+  applicationPaths: string[];
+  /** More application bundles changed than were kept: sweep application folders. */
+  applicationsLost: boolean;
   inventoryPaths: string[];
   inventoryLostEvents: boolean;
   fullReconciliation: boolean;
@@ -25,16 +33,24 @@ const { parentPort, workerData } = require('node:worker_threads');
 const { watch } = require('node:fs');
 const path = require('node:path');
 const pending = new Set();
+const applicationPending = new Set();
 const inventoryPending = new Set();
 const watchers = [];
 const watchedRoots = [];
 let quietTimer;
 let deadlineTimer;
+let applicationTimer;
 let notified = false;
 let fullReconciliation = false;
 let volumesChanged = false;
+let applicationsLost = false;
 let inventoryLostEvents = Boolean(workerData.inventoryEnabled);
 let firstChangeAt = 0;
+// A new or removed application bundle is what a user searches for next, often
+// within a second of dropping it into /Applications. Notify after a brief
+// settle instead of waiting for the copy's event stream to go quiet.
+const APPLICATION_NOTIFY_MS = 150;
+const APPLICATION_PENDING_LIMIT = 256;
 const within = (candidate, root) => candidate === root || candidate.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
 const canonical = value => {
   const resolved = path.resolve(value);
@@ -44,12 +60,19 @@ const databaseDirectory = canonical(workerData.databaseDirectory);
 const inFilesystemRoots = candidate => workerData.filesystemRoots.some(
   entry => within(candidate, entry) || within(entry, candidate),
 );
-function notify() {
+function clearTimers() {
   if (quietTimer) clearTimeout(quietTimer);
-  quietTimer = undefined;
   if (deadlineTimer) clearTimeout(deadlineTimer);
-  deadlineTimer = undefined;
-  if (!notified && (pending.size || inventoryPending.size || fullReconciliation || inventoryLostEvents)) {
+  if (applicationTimer) clearTimeout(applicationTimer);
+  quietTimer = deadlineTimer = applicationTimer = undefined;
+}
+function notify() {
+  clearTimers();
+  if (
+    !notified &&
+    (pending.size || applicationPending.size || applicationsLost || inventoryPending.size ||
+      fullReconciliation || inventoryLostEvents)
+  ) {
     notified = true;
     parentPort.postMessage({ type: 'changed' });
   }
@@ -84,12 +107,14 @@ function recordChange(event, filename, root) {
     fullReconciliation = true;
     inventoryLostEvents ||= Boolean(workerData.inventoryEnabled);
     volumesChanged ||= mountChange;
-    pending.clear();
     inventoryPending.clear();
+    // Keep recording path events. The writer's full reconciliation covers the
+    // persistent index, but it can be slow, deferred or fail; these paths still
+    // give live search an exact update for what changed meanwhile, such as an
+    // app dragged out of the disk image whose mount requested this rescan.
     notify();
     return;
   }
-  if (fullReconciliation) return;
   if (changed.endsWith(path.sep + '.git' + path.sep + 'info' + path.sep + 'exclude')) changed = path.resolve(changed, '../../..');
   else if (['.gitignore', '.ignore'].includes(path.basename(changed))) changed = path.dirname(changed);
   // Forward only authorized filesystem watch events, before applying launcher
@@ -101,8 +126,19 @@ function recordChange(event, filename, root) {
   const searchRelevant = (workerData.filesystemEnabled && inFilesystemRoots(changed)) ||
     event === 'rename' || /(?:^|\/)(?:Applications|Volumes)(?:\/|$)|\.app(?:\/|$)/i.test(changed);
   if (searchRelevant) remember(pending, changed, 1024);
-  if (!searchRelevant && !inventoryRelevant) return;
+  let newApplication = false;
+  if (bundle >= 0 && !applicationsLost && !applicationPending.has(changed)) {
+    if (applicationPending.size >= APPLICATION_PENDING_LIMIT) {
+      // The daemon sweeps the application folders instead of trusting a
+      // partial list; nothing here grows with the size of an install burst.
+      applicationsLost = true;
+      applicationPending.clear();
+    } else applicationPending.add(changed);
+    newApplication = true;
+  }
+  if (!searchRelevant && !inventoryRelevant && !newApplication) return;
   if (notified) return; // The daemon takes this batch after its active writer.
+  if (newApplication && !applicationTimer) applicationTimer = setTimeout(notify, APPLICATION_NOTIFY_MS);
   if (!firstChangeAt) firstChangeAt = Date.now();
   // Native FSEvents delivery itself can starve this worker's timers. Crossing
   // the deadline still notifies the HTTP thread while that delivery continues.
@@ -136,25 +172,29 @@ if (registrationFailed) parentPort.postMessage({ type: 'watch-error' });
 notify(); // A new subscription has no checkpoint for changes made while it was absent.
 parentPort.on('message', message => {
   if (message.type !== 'take') return;
-  if (quietTimer) clearTimeout(quietTimer);
-  if (deadlineTimer) clearTimeout(deadlineTimer);
-  quietTimer = deadlineTimer = undefined;
+  clearTimers();
   const inventoryPaths = [...inventoryPending];
   inventoryPending.clear();
   const sorted = [...pending].sort((left, right) => left.length - right.length);
   const paths = [];
   for (const entry of sorted) if (!paths.some(parent => within(entry, parent))) paths.push(entry);
   pending.clear();
+  const applicationPaths = [...applicationPending];
+  applicationPending.clear();
   firstChangeAt = 0;
   notified = false;
-  parentPort.postMessage({ type: 'batch', paths, inventoryPaths, inventoryLostEvents, fullReconciliation, volumesChanged });
-  fullReconciliation = volumesChanged = inventoryLostEvents = false;
+  parentPort.postMessage({
+    type: 'batch', paths, applicationPaths, applicationsLost, inventoryPaths, inventoryLostEvents,
+    fullReconciliation, volumesChanged,
+  });
+  fullReconciliation = volumesChanged = inventoryLostEvents = applicationsLost = false;
 });
 `;
 
 export class FileChangeObserver {
   readonly #worker: Worker;
   #pending: { resolve(batch: FileChangeBatch): void; reject(error: Error): void } | undefined;
+  #taking: Promise<FileChangeBatch> | undefined;
   #closed = false;
   #failed = false;
 
@@ -188,13 +228,33 @@ export class FileChangeObserver {
     this.#worker.unref();
   }
 
+  /**
+   * Takes every change recorded since the previous batch. A take requested
+   * while another is still in flight joins it: one reply settles both, so no
+   * caller is left waiting on a replaced resolver.
+   */
   take(): Promise<FileChangeBatch> {
     if (this.#closed || this.#failed)
       return Promise.reject(new Error('Filesystem notification observer unavailable'));
-    return new Promise((resolve, reject) => {
+    if (this.#taking) return this.#taking;
+    const taking = new Promise<FileChangeBatch>((resolve, reject) => {
       this.#pending = { resolve, reject };
       this.#worker.postMessage({ type: 'take' });
     });
+    this.#taking = taking;
+    const settle = () => {
+      if (this.#taking === taking) this.#taking = undefined;
+    };
+    void taking.then(settle, settle);
+    return taking;
+  }
+
+  /** Settles once any batch already requested has been delivered or failed. */
+  settled(): Promise<void> {
+    return (this.#taking ?? Promise.resolve()).then(
+      () => undefined,
+      () => undefined,
+    );
   }
 
   async close(): Promise<void> {

@@ -63,6 +63,14 @@
       aliases of its database directory. Verify health/search and the native launcher remain responsive, database/WAL
       writes do not feed another scan, and covered repeated events still trigger a bounded notification deadline.
       A small-root fixture or synthetic event burst alone cannot pass installed whole-root acceptance.
+- [ ] Instant new apps (regression, 12 December 2026): open a disposable `.dmg` containing an app and drag the app to
+      `~/Applications` or `/Applications` while the disk image is still mounted. The app must appear in root search
+      within about a second, before and without any full reconciliation finishing, and disappear within about a second
+      of moving it to the Trash. Also create a bundle where no native event can be relied on (for example with the
+      daemon just restarted) and confirm the next one-minute sweep adds it.
+- [ ] With a deliberately too-short custom index timeout, confirm scheduled full scans back off (1, 2, 4 … 60 minutes)
+      instead of restarting every minute, daemon CPU settles, new apps still appear live, Index Now still runs
+      immediately, and no `.commander-frontier-*` files accumulate beside `filesystem-index.sqlite3`.
 - [ ] Run `node script/verify-background-index.mjs '<development app path>'` after `script/dev-parallel.sh build`;
       retain its measured search latency and inventory assertions. Run `script/dev-parallel.sh clean` before the final
       signed install. Verify the installed app retains its original account/settings/profile and runs the new source.

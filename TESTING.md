@@ -6365,6 +6365,9 @@ halves.
 - [ ] Follow `Commander/docs/TESTING.md` background-index checks: real create/rename/delete events, independent search
       during writes, correct unique enabled-source totals and full-refresh age, unplugged/removed roots across restart,
       settings fingerprint recovery and isolated development cleanup before the signed installed-app check.
+- [ ] Commander instant new apps (12 December 2026 regression): an app dragged out of a still-mounted disk image must
+      reach root search within about a second even though the mount requested a full rescan, and scheduled full scans
+      that keep failing must back off instead of restarting each minute (see `Commander/docs/TESTING.md`).
 
 - [ ] Click the launcher Settings gear with an empty query and with search results.
       Tab to it and activate with Return/Space: only Settings opens; the selected
