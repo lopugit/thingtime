@@ -177,9 +177,12 @@ describe('application candidate coverage', () => {
       resources: {},
       status: { schemaVersion: 4, kinds: [] },
     });
+    // An empty folder of its own: the shared temporary directory can hold
+    // other tests' bundles, which the live application sweep would observe.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'commander-cold-discovery-'));
     const service = new IndexingService({
       binaryPath: '/mock/indexer',
-      applicationRoots: [os.tmpdir()],
+      applicationRoots: [root],
       platform: 'macos',
       settings: { ...DEFAULT_SETTINGS, indexing: { ...DEFAULT_SETTINGS.indexing, enabled: false } },
       callbacks: { applications, commands: () => 0 },
@@ -196,6 +199,7 @@ describe('application candidate coverage', () => {
       expect(fallbackApps).not.toHaveBeenCalled();
     } finally {
       await service.close();
+      await rm(root, { recursive: true, force: true });
     }
   });
 
