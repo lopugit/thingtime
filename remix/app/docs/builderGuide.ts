@@ -79,10 +79,74 @@ export const builderGuideSections = [
 			'Read exact page-state keys: {query.maxPrice}, valueArg "query.sort", arg "query.state". A live component redraws only when a key it reads changes. Reading query whole ({query}, arg "query"), a computed key such as query.{item.key}, or the word query anywhere else in the template makes it redraw on every page-state change.',
 			'Keep controls and long lists in separate components. Filters, search boxes and name fields go in one component and write page state with $ui { op: "set", scope: "page", key }; the list goes in another and reads {query.key}. Typing in a field the list does not read then leaves the list alone. Keep one long list per component.',
 			'Filter, search, sort and count in the template with where, search and sort on ttEach, tt-collection and ttCount over the loaded result: no request, no Apply button, nothing thrown away. Bind a source input to page state only when the server must do the work (another page, a server search, another record), and list every view-only input such as sort or filters in the source retainOnInputChange so the previous result stays on screen while the next loads. Send typed input to a source through tt-change with debounceMs or queryKey.',
-			'$ui text inputs and textareas show each keystroke at once; the page redraw behind them runs as a React transition and gives way to the next key. Clear, saved values and navigation still write the field. Bind a field value to its own key.',
-			'Keep each list row light: the whole row is drawn again when the list inputs change. Show one photo per card with tt-carousel rather than every photo inline, use thumbnail-sized files for thumbnails, never set loading "eager" on repeated images, give images a fixed size or aspect-ratio, and return only the fields the page draws.',
+			'$ui text inputs, textareas, selects, checkboxes and radios show the change at once. Every page-state change (a field, a profile or pager button, Clear, tt-change queryKey) is applied as a React transition, so the tap or key paints on the next frame and the list redraw behind it never blocks. Clear, saved values and navigation still write the field. Bind a field value to its own key.',
+			'ttEach rows are keyed by item (keyField, default id) and memoised: when a filter, sort or unrelated page-state key changes, an unchanged card is neither resolved nor rendered again and React moves its DOM instead of rewriting it. A row is drawn again only when its item changes or a value it reads from outside the row changes, so keep rows reading only what they show (avoid {index} or {n} in a card unless it is displayed). Page with maxArg/offsetArg/pageArg instead of duplicating the card per page (see Fast lists). Show one photo per card with tt-carousel rather than every photo inline, use thumbnail-sized files for thumbnails, never set loading "eager" on repeated images, give images a fixed size or aspect-ratio, and return only the fields the page draws.',
 			'Before saving, test at 360px with a 4–6× CPU slowdown in browser developer tools: type into each field, open and change each select and scroll to the bottom. Each interaction should paint within about 100ms.'
 		]
+	},
+	{
+		id: 'fast-lists',
+		title: 'Fast lists: keyed rows, pages and virtualized windows',
+		paragraphs: [
+			'Keyed rows. ttEach gives every row its item’s identity, like a React key: keyField (or key) names a field of the item, as a path such as "vin" or "meta.slug"; the default is id, then an object entry’s key, then a plain string or number item itself. key: false switches keying off. A repeated identity gets a ~1, ~2 suffix so keys stay unique. Rows bind itemKey.',
+			'Memoised rows. On a live page an unchanged keyed row is neither resolved nor rendered again when a filter, a sort or an unrelated page-state key changes: React moves its DOM instead of rewriting it, so photos do not reload and scrolled carousels keep their place. A row is drawn again only when its item object changes (a new source result) or a value it reads from outside the row changes: {query.currency}, a component argument, its itemState. Reading {index}, {n}, {first} or {last} in a card ties it to its position, so it redraws when it moves.',
+			'Pages without duplicated cards. max (a number) or maxArg (a scope path: page state such as query.limit, a component argument, or a $ui value) sets how many rows show. offset (a number), offsetArg (a scope path) or pageArg (a 1-based page number path) sets where the window starts; offsetArg wins over pageArg, which wins over offset. "all", 0 or false in maxArg shows every item; an empty or missing value falls back to max, like an empty filter. where, search and sort apply first, and an offset past the end shows the last page, so narrowing a filter never strands the viewer on an empty page.',
+			'Derived values. With any window key (offset, offsetArg, maxArg, pageArg, before or after), each row and the before/after nodes read list: total, count, offset, pageSize, limited, page, totalPages, startIndex and endIndex (0-based, end exclusive), from and to (1-based, inclusive), hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage and showingAll. Rows also get total, remaining (items after this page) and position (1-based place in the whole filtered list). before and after render once around the rows, for example a pager, and are left out when the filtered list is empty (empty shows instead).',
+			'Virtualized windows. virtualize: true, or { estimate: rowHeightPx, overscan: px } (defaults 320 and 1200), mounts only the rows near the screen. Every other row is one empty element of its last measured height in the same grid, list or table, so layout and the scrollbar stay put. It is opt-in because find-in-page, #id links and screen-reader browsing cannot reach rows that are not mounted; printing mounts them all. Prefer a page window for browsing; use virtualize for one very long continuous list. It applies to HTML component templates; Chakra templates and expanded Builder collections keep progressive drawing.',
+			'Expanded Builder collections (individually editable blocks) keep keyField, maxItems, maxArg, offset, offsetArg and pageArg and bind the same list values. before/after cannot be expanded yet: put the pager in its own block that reads the same page-state keys.',
+			'Requires the Builder runtime in api.webpages-resolve 1.22.0 or newer on the selected origin; older runtimes ignore the new keys and draw every item.'
+		],
+		example: {
+			ttEach: {
+				arg: 'result.items', keyField: 'id', max: 12, maxArg: 'query.limit', pageArg: 'query.page',
+				where: [{ path: 'body', valueArg: 'query.body' }], sort: { valueArg: 'query.sort', options: { cheap: { path: 'price' } } },
+				before: { tag: 'p', props: { role: 'status' }, children: ['Showing {list.from}–{list.to} of {list.total}'] },
+				node: { tag: 'article', props: { className: 'card' }, children: [{ tag: 'h2', children: ['{item.title}'] }] },
+				after: {
+					tag: 'nav', props: { className: 'pager' }, children: [
+						{ tag: 'button', props: { type: 'button', disabled: { ttIf: { arg: 'list.hasPrevious', then: false, else: true } } }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'page', value: '{list.previousPage}' }, children: ['Previous'] },
+						'Page {list.page} of {list.totalPages}',
+						{ tag: 'button', props: { type: 'button', disabled: { ttIf: { arg: 'list.hasMore', then: false, else: true } } }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'page', value: '{list.nextPage}' }, children: ['Next'] },
+						{ tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'batch', steps: [{ op: 'patch', scope: 'page', values: { limit: 'all', page: '' } }, { op: 'scroll', target: 'results' }] }, children: ['Show all {list.total}'] }
+					]
+				},
+				empty: { tag: 'p', children: ['No matches'] }
+			}
+		},
+		examples: [
+			{ title: 'Virtualized long list', value: { ttEach: { arg: 'result.items', virtualize: { estimate: 560, overscan: 1200 }, node: { tag: 'article', children: ['{item.title}'] } } } },
+			{ title: 'Offset from a component argument', value: { ttEach: { arg: 'result.items', maxArg: 'pageSize', offsetArg: 'query.offset', node: { tag: 'li', children: ['{position}. {item.title}'] } } } }
+		]
+	},
+	{
+		id: 'scrolling',
+		title: 'Scroll to elements: #id links, $ui scroll and data-tt-reveal',
+		paragraphs: [
+			'In-page links. An a with href "#results" scrolls smoothly to the element with id results on the same page and records #results in the address, without a router navigation, remount or refetch. href "#" or "#top" scrolls to the top. Ctrl/⌘/Shift/Alt-clicks keep the browser’s behaviour, and an id that is not on the page leaves the click alone. Opening /p/<page>#results scrolls there once that element draws, waiting a few seconds for progressive rows. Visitors who ask the system for reduced motion get an instant jump.',
+			'$ui scroll (also scrollTo): { op: "scroll", target: "results" | "#results" | "top" | "bottom", behavior: "smooth" (default) | "auto", block: "start" (default) | "center" | "end" | "nearest", offset: pixels to stop above the element, e.g. a sticky header }. top and bottom scroll the scrolling panel around the control, or else the page. A target that the change before it is still drawing is waited for over a few frames. $ui focus: { op: "focus", target: "search-box", select: true, preventScroll: true } moves keyboard focus.',
+			'$ui batch runs up to 32 $ui steps from one control in order, for example widen the window and then scroll: { op: "batch", steps: [{ op: "patch", scope: "page", values: { limit: "all" } }, { op: "scroll", target: "results" }] }. Steps cannot nest another batch.',
+			'data-tt-reveal works on any template node in a Component, on element blocks and on component blocks. When its bound value changes to a selected value (non-empty text other than "false", any number, or true) the element scrolls into the nearest visible area. data-tt-reveal-block (start | center | end | nearest, default nearest) and data-tt-reveal-behavior (smooth | auto) adjust it. An unchanged value never scrolls, so background refreshes leave the page alone, and editors and previews never scroll. Bind it to a selection, e.g. { ttIf: { arg: "item.id", op: "eq", valueArg: "query.selected", then: true, else: false } }.',
+			'A component block takes props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior }: id makes the whole block an #id link target, and data-tt-reveal (a value or a {path} binding against the page scope) scrolls it into view. Other component-block props are ignored. Saving them requires api.things 1.73.0 or api.things-update 1.33.0, and rendering them api.webpages-resolve 1.22.0.'
+		],
+		example: { tag: 'a', props: { href: '#results' }, children: ['Jump to results'] },
+		examples: [
+			{ title: 'Back to top', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'scroll', target: 'top' }, children: ['Back to top'] } },
+			{ title: 'Reveal the selected card', value: { tag: 'article', props: { 'data-tt-reveal': { ttIf: { arg: 'item.id', op: 'eq', valueArg: 'query.selected', then: true, else: false } }, 'data-tt-reveal-block': 'center' }, children: ['{item.title}'] } },
+			{ title: 'Component block anchor', value: { id: 'van-cards', type: 'component', component: 'van-cards', props: { id: 'results', 'data-tt-reveal': '{query.focus}' } } }
+		]
+	},
+	{
+		id: 'state-and-transitions',
+		title: 'Per-item state, partial query updates and transitions',
+		paragraphs: [
+			'Per-item state (useState for each card). Add item: "{itemKey}" to any $ui operation inside a keyed ttEach row; it changes only that row’s state, which the row reads as {itemState.<key>}: { op: "toggle", key: "open", item: "{itemKey}" } with { ttIf: { arg: "itemState.open", then: details } }. It lives in this component instance (not page state), survives filters, sorting and paging, and only the changed row redraws. Keys follow the $ui key rules; __proto__, constructor and prototype are refused as item ids.',
+			'Partial query updates. { op: "set" | "patch" | "toggle" | "reset", scope: "page" } already change only the named page-state keys. { op: "query", scope: "page", merge: true, params: { sort: "price" } } now merges too, instead of replacing every other key; without scope, op "query" with merge: true navigates and keeps the other URL parameters, and replace: true replaces the history entry instead of adding one.',
+			'$ui toast shows the page’s own short message through Thingtime’s notification: { op: "toast", title: "Saved" (up to 120 characters), description (up to 400), status: "info" | "success" | "error" }. Combine it with other steps in a batch.',
+			'One broken block never blanks the page: a block that fails to draw shows one inline “could not be shown” message with Try again, and every other block keeps working. Saving a new version of the block retries it.',
+			'Transitions. Every page-state change, whether from a typed field, a select, a checkbox, a radio, a profile or pager button, Clear, or a tt-change queryKey, runs as a React transition. The control shows its new value at once and the lists that read the key redraw behind it in small, interruptible steps, so a tap never waits for a long task on a phone. Component-local state without scope stays immediate.'
+		],
+		example: { tag: 'article', children: [{ tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'toggle', key: 'open', item: '{itemKey}' }, children: ['Details'] }, { ttIf: { arg: 'itemState.open', then: { tag: 'p', children: ['{item.notes}'] } } }] },
+		examples: [{ title: 'Change one query key', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'query', scope: 'page', merge: true, params: { sort: 'price' } }, children: ['Cheapest first'] } }]
 	},
 	{
 		id: 'local-media',
@@ -222,7 +286,7 @@ export const builderGuideSections = [
 		paragraphs: [
 			'A Component can save its own source: { action, inputs?, refresh?, intervalMs? }; a page block can override it. Source bindings use the same validation on create and update. Lists, forms, navigation and planner layouts remain ordinary editable templates; domain requests belong in Actions.',
 			'Source inputs accept scalar values, string tokens and scalar path bindings. For example, { ttArg: "query.selection", fallback: "defaultSelection" } reads a page query value and uses a saved argument only when that value is missing. An explicit empty value clears the selection. The Action and its access checks remain those of the saved source binding.',
-			'Lists have no item limit. ttEach and ttRepeat draw every item (leave max out); a long list draws its first rows at once and the rest in short idle steps, and every row stays on the page. Keep one list in one component and each row light (see Keep pages fast). Repeated images load lazily unless you set loading.',
+			'Lists have no item limit. ttEach and ttRepeat draw every item unless you set a window (max, maxArg, offsetArg or pageArg; see Fast lists); a long list draws its first rows at once and the rest in short idle steps, and every row stays on the page unless the list sets virtualize. Keep one list in one component and each row light (see Keep pages fast). Repeated images load lazily unless you set loading.',
 			'Live filters need no Apply button and no request. Give a field ttAction "$ui" with ttActionInputs { op: "set", scope: "page", key: "maxPrice" } and value "{query.maxPrice}". Page state is shared, so a filters component can drive a separate list component, and a component redraws only when a key it reads changes (see Keep pages fast). toggle, cycle, increment, patch and reset (with keys) also accept scope: "page". Without scope the value stays in its own component, as before.',
 			'ttEach, tt-collection and ttCount read it with where: [{ path, op?, value | valueArg, any? }] (all must hold; an empty valueArg, or one listed in any, does not filter; ops as ttIf, default eq), search: { valueArg, paths } and sort: { path, dir? } or { valueArg, options: { name: { path, dir? } }, default? }.',
 			'tt-carousel (Chakra Carousel) shows one child at a time: { tag: "tt-carousel", props: { name: "photos-{item.id}", label, preload: 1, loop, arrows, counter, className }, children: [{ ttEach: { arg: "item.photos", node: { tag: "img", props: { src: "{item.url}", alt: "" } } } }] }. Only the slide on show is mounted; once it is on screen, preload slides each side load too (default 1, 0 = off). A named carousel keeps its place, and a thumbnail moves it with ttAction "$ui" and { op: "slide", carousel: "photos-…", to: "{index}" } or by: 1. Inside a nested list item is the photo, so carry the card id in the photo data.',
@@ -262,12 +326,46 @@ export const builderGuideSections = [
 		]
 	}
 ];
+export type BuilderGuideSection = {
+	id: string;
+	title: string;
+	paragraphs: string[];
+	example?: unknown;
+	examples?: { title: string; value: unknown }[];
+};
+
 export const builderAuthoringGuide = () =>
-	builderGuideSections
+	(builderGuideSections as BuilderGuideSection[])
 		.map(
 			(section) =>
 				`### ${section.title} (/docs/builder/${section.id})\n${section.paragraphs.join('\n')}${
 					section.example ? '\n' + JSON.stringify(section.example) : ''
-				}`
+				}${(section.examples || []).map((example) => `\n${example.title}: ${JSON.stringify(example.value)}`).join('')}`
 		)
 		.join('\n\n');
+
+/** One Builder guide section as Markdown, for /docs/builder/<id>.md and llms-full.txt. */
+export const builderSectionMarkdown = (section: BuilderGuideSection, origin = 'https://thingtime.com'): string =>
+	[
+		`## ${section.title}`,
+		'',
+		`Source: ${origin}/docs/builder/${section.id} · Markdown: ${origin}/docs/builder/${section.id}.md`,
+		'',
+		...section.paragraphs.flatMap((paragraph) => [paragraph, '']),
+		...(section.example === undefined ? [] : ['Example:', '', '```json', JSON.stringify(section.example, null, 2), '```', '']),
+		...(section.examples || []).flatMap((example) => [`${example.title}:`, '', '```json', JSON.stringify(example.value, null, 2), '```', ''])
+	].join('\n');
+
+/** The whole Builder guide as one Markdown document. */
+export const builderGuideMarkdown = (origin = 'https://thingtime.com'): string =>
+	[
+		'# Thingtime Builder guide',
+		'',
+		`The canonical Builder and Components SDK reference, shared by ${origin}/docs/builder, documentation search and Lopu. Each section is also served alone at ${origin}/docs/builder/<id>.md. Template syntax as JSON Schema: ${origin}/docs/template-schema.json.`,
+		'',
+		'Sections:',
+		'',
+		...(builderGuideSections as BuilderGuideSection[]).map((section) => `- [${section.title}](${origin}/docs/builder/${section.id}.md)`),
+		'',
+		...(builderGuideSections as BuilderGuideSection[]).map((section) => builderSectionMarkdown(section, origin))
+	].join('\n');

@@ -81,6 +81,32 @@ export function usesPageCollections(value: unknown): boolean {
 		(op === 'things.get' && ownedFolderId !== undefined));
 }
 
+/** Keyed/windowed ttEach, before/after pagers, virtualize, $ui scroll/focus/
+ * batch, per-item state, query merge and component-block reveal props
+ * (docs/builder-lists-and-scrolling.md). */
+export const LIST_WINDOW_REQUIREMENTS = {
+	'api.things': '1.73.0',
+	'api.things-update': '1.33.0',
+	'api.webpages-resolve': '1.22.0'
+} as const;
+
+const LIST_WINDOW_SPEC_KEYS = ['keyField', 'key', 'maxArg', 'offset', 'offsetArg', 'pageArg', 'before', 'after', 'virtualize'];
+const LIST_UI_OPS = new Set(['scroll', 'scrollTo', 'focus', 'batch']);
+const LOCAL_STATE_OPS = new Set(['set', 'toggle', 'increment', 'cycle', 'patch', 'reset']);
+
+export function usesListWindows(value: unknown): boolean {
+	return hasAuthoredNode(value, (node) => {
+		const each = node.ttEach;
+		if (each && typeof each === 'object' && LIST_WINDOW_SPEC_KEYS.some((key) => key in (each as Record<string, unknown>))) return true;
+		if (LIST_UI_OPS.has(String(node.op)) || ('item' in node && LOCAL_STATE_OPS.has(String(node.op))) || (node.op === 'query' && node.merge === true)) return true;
+		// A Builder element/collection block or a component block with reveal props.
+		const props = node.props;
+		if (node.type === 'component' && props && typeof props === 'object') return true;
+		if (node.type === 'collection' && props && typeof props === 'object' && ['keyField', 'maxArg', 'offset', 'offsetArg', 'pageArg'].some((key) => key in (props as Record<string, unknown>))) return true;
+		return false;
+	});
+}
+
 export function usesSourceInputReferences(value: unknown): boolean {
 	return hasAuthoredNode(value, ({ source }) => {
 		if (!source || typeof source !== 'object' || !('action' in source) || typeof source.action !== 'string' || !('inputs' in source)) return false;

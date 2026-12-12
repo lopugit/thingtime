@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_FEATURE_LIMITS } from '../../api/utils/subscriptions/featureLimits';
 import { WorkGuardError, createWorkGuard } from '../../utils/workGuard';
-import { DRAW_SLICE, createTemplateResolver, deferredListOf, resolveDrawing, resolvePreview, resolveTemplate } from './componentTemplate';
+import { DRAW_SLICE, TemplateRowCache, createTemplateResolver, deferredListOf, resolveDrawing, resolvePreview, resolveTemplate } from './componentTemplate';
 
 // Synthetic catalogue: 80 cards, each with its own list of 40 photos.
 const cards = Array.from({ length: 80 }, (_, card) => ({ id: card, photos: Array.from({ length: 40 }, (_, photo) => ({ src: `/synthetic/${card}/${photo}.jpg` })) }));
@@ -100,4 +100,27 @@ test('a finite tier cuts a live list, its repeats and its total, including later
 	const few = images(everything(resolveDrawing(page, { cards }, { limits: { ...DEFAULT_FEATURE_LIMITS, renderedValues: 6000 } })));
 	assert.ok(few.length > 100 && few.length < 1600, `${few.length} images inside a 6,000 value tier`);
 	assert.equal(createTemplateResolver({ limits: { ...DEFAULT_FEATURE_LIMITS, renderedChars: 5 } })('{a}', { a: 'abcdefgh' }), 'abcde');
+});
+
+test('a keyed list that drew in steps keeps every row in one keyed container', () => {
+	const rowCache = new TemplateRowCache();
+	const first = resolveDrawing(page, { cards }, { rowCache }) as any;
+	const list = deferredListOf(first.children[0])!;
+	assert.ok(list, 'the whole list is one deferred container');
+	assert.equal(list.count, 80);
+	assert.ok(list.ready && list.ready.length > 0 && list.ready.length < 80, `${list.ready?.length} rows ready at once`);
+	assert.equal(list.row(0), list.ready[0], 'ready rows are not resolved again');
+	assert.equal(list.keys!.length, 80);
+	assert.deepEqual(images(everything(first)).map((image) => image.props.src), images(resolveTemplate(page, { cards })).map((image) => image.props.src));
+	// Narrowed so every row fits, the list stays in that container: a card that
+	// crosses the first-screen boundary keeps its key, and kept rows are reused.
+	const narrow = resolveDrawing(page, { cards: cards.slice(0, 3) }, { rowCache }) as any;
+	const small = deferredListOf(narrow.children[0])!;
+	assert.equal(small.count, 3);
+	assert.equal(small.ready!.length, 3);
+	assert.deepEqual(small.keys, list.keys!.slice(0, 3));
+	assert.equal(small.ready![0], list.ready[0]);
+	// A list that never needed steps draws inline, exactly as before.
+	const plain = resolveDrawing(page, { cards: cards.slice(0, 3) }, { rowCache: new TemplateRowCache() }) as any;
+	assert.equal(plain.children.filter((child: any) => child.tag === 'article').length, 3);
 });

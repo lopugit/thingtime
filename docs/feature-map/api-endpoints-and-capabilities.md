@@ -215,6 +215,14 @@ The Builder endpoint docs (`things`, `things-update`, `webpages-resolve`,
 `components-browse`, `actions-run`, `webpages-demos`, `webpages-suites-install`,
 `builder-workspaces`) carry the shared `BUILDER_FAST_PAGES_NOTE` from
 `app/docs/apiDocs.ts`; see [fast Builder pages](../builder-performance.md).
+`api.things` 1.73.0, `api.things-update` 1.33.0 and `api.webpages-resolve`
+1.22.0 carry `BUILDER_LISTS_NOTE` (keyed/windowed `ttEach`, `$ui`
+scroll/focus/batch/toast, component-block `props`); clients negotiate them
+through `LIST_WINDOW_REQUIREMENTS` / `usesListWindows` in
+`app/schemas/authoredControls.ts`. Agent-readable docs (`/llms.txt`,
+`/docs/builder/<section>.md`, `/docs/template-schema.json`) are page-shell
+routes, not API endpoints; they are listed in the `/api/docs` entry. See
+[Builder lists, scrolling and state](../builder-lists-and-scrolling.md).
 Run `node scripts/live-source-navigation.browser.mjs` from `remix/` for the
 synthetic desktop/mobile query, cache, focus and target-identity regression;
 the Agent overview checklist in `TESTING.md` covers saved-page acceptance.

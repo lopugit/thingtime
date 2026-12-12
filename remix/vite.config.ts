@@ -284,6 +284,9 @@ export default defineConfig({
       // Public cards and their generated -docs twin are Nitro responses too;
       // letting Vite handle these paths returns the SPA shell (or POST 404).
       '/social-card': forwardHostProxy(localApiTarget),
+      // Agent-readable docs (app/docs/agentDocs.ts) come from the Nitro page
+      // shell handler; Vite would otherwise answer them with the SPA shell.
+      '^/(?:llms\\.txt|llms-full\\.txt|docs/builder(?:/[a-z0-9-]+)?\\.md|docs/template-schema\\.json)$': forwardHostProxy(localApiTarget),
       [THINGTIME_CAPABILITY_MANIFEST_PATH]: {
         target: localApiTarget,
         changeOrigin: true,

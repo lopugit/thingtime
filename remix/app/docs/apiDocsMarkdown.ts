@@ -1,4 +1,4 @@
-import { BUILDER_FAST_PAGES_NOTE, apiEndpointDocs, buildPlatformExamples } from './apiDocs';
+import { BUILDER_FAST_PAGES_NOTE, BUILDER_LISTS_NOTE, apiEndpointDocs, buildPlatformExamples } from './apiDocs';
 import type { ApiEndpointDoc } from './apiDocs';
 
 // Render the whole API doc catalog (docs/apiDocs.ts — the same single source
@@ -82,6 +82,8 @@ export const renderApiDocsMarkdown = (origin = 'https://thingtime.com'): string 
   );
 
   lines.push(`**Building Builder pages:** ${BUILDER_FAST_PAGES_NOTE}\n`);
+  lines.push(`**Builder lists, scrolling and state:** ${BUILDER_LISTS_NOTE}\n`);
+  lines.push(`**Agent-readable docs:** ${origin}/llms.txt (index), ${origin}/docs/builder.md (Builder guide), ${origin}/docs/template-schema.json (template JSON Schema).\n`);
 
   lines.push('## Contents\n');
   for (const { group, docs } of groups) {
