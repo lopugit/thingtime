@@ -10,17 +10,59 @@ import { capabilitySatisfies } from './capabilityContract';
 import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '../auth/signInAliasNames';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH, thingtimeCapabilityManifest } from './thingtimeCapabilities';
 
-test('service-account clients negotiate owner-fenced writes and scoped credential reuse on both manifests', () => {
-  const api = createApiCapabilitiesManifest(), origin = thingtimeCapabilityManifest('https://accounts.test');
-  for (const [feature, required, previous] of [
-    ['api.connections-providers', '2.0.0', '1.1.1'],
-    ['api.connections', '2.0.0', '1.1.1'],
-    ['api.connections-oauth-begin', '2.0.0', '1.1.1'],
-    ['api.connections-oauth-callback', '2.0.0', '1.1.1'],
-    ['api.connections-feed', '2.0.0', '1.1.1'],
-    ['api.connections-filters', '1.1.0', '1.0.0'],
-    ['api.lopu-vault', '1.4.0', '1.3.1'],
-    ['api.connections-request', '2.0.0', '1.1.1'],
+test('combined gateway budget and handover corrections retain the conditional manifest contract', () => {
+  const active = createApiCapabilitiesManifest().features;
+  const origin = thingtimeCapabilityManifest('https://gateway.example').features;
+  for (const [id, version] of Object.entries({
+    'api.environment-gateway': '1.4.0',
+    'api.admin-ci-deployment-profiles': '1.1.0',
+    'api.integration-ci-deployment-profiles': '1.1.0'
+  })) {
+    assert.equal(active[id], version);
+    assert.equal(origin[id].version, version);
+  }
+  const endpoint = apiEndpointDocs.find(doc => doc.id === 'environment-gateway')!;
+  assert.deepEqual(endpoint.methods, ['GET', 'HEAD', 'OPTIONS']);
+});
+
+test('source-index pages publish the additive scoped contract on both manifests', () => {
+    const feature = 'api.file-sync-transfer-admissions';
+    assert.equal(createApiCapabilitiesManifest().features[feature], '1.8.0');
+    assert.equal(thingtimeCapabilityManifest('https://index.example').features[feature].version, '1.8.0');
+    for (const value of ['1.8.0', '1.8.1', '1.9.0']) assert.equal(capabilitySatisfies(value, '1.8.0'), true);
+    for (const value of [undefined, '1.7.0', '2.0.0']) assert.equal(capabilitySatisfies(value, '1.8.0'), false);
+});
+
+test('parent argument bindings publish and negotiate matching additive contracts on both manifests', () => {
+	assert.equal(COMPONENT_ARGUMENT_BINDING_REQUIREMENTS['api.things'], '1.62.0');
+	const source = createApiCapabilitiesManifest();
+	const runtime = thingtimeCapabilityManifest('https://bindings.example');
+	for (const [feature, minimum] of Object.entries(COMPONENT_ARGUMENT_BINDING_REQUIREMENTS)) {
+		assert.equal(capabilitySatisfies(source.features[feature], minimum), true);
+		assert.equal(capabilitySatisfies(runtime.features[feature].version, minimum), true);
+		assert.equal(capabilitySatisfies(minimum, minimum), true);
+		assert.equal(capabilitySatisfies(undefined, minimum), false);
+		assert.equal(capabilitySatisfies('2.0.0', minimum), false);
+	}
+});
+
+test('automatic previews publish the additive social-card contract on both manifests', () => {
+  assert.equal(createApiCapabilitiesManifest().features['api.social-card'], '1.4.0');
+  assert.equal(thingtimeCapabilityManifest('https://invite.test').features['api.social-card'].version, '1.4.0');
+  for (const version of ['1.4.0', '1.4.1', '1.5.0']) assert.equal(capabilitySatisfies(version, '1.4.0'), true);
+  for (const version of ['', '1.3.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.4.0'), false);
+});
+
+test('complete emoji combinations publish corrected contracts on both manifests', () => {
+  const source = createApiCapabilitiesManifest();
+  const runtime = thingtimeCapabilityManifest('https://emoji.test');
+  for (const [feature, minimum, previous] of [
+    ['api.things-react', '1.3.0', '1.2.0'], ['api.chats-react', '1.0.3', '1.0.2'],
+
+    ['api.things', '1.46.2', '1.46.1'], ['api.things-update', '1.30.1', '1.15.0'],
+
+
+    ['api.schemas', '1.3.0', '1.1.0']
   ]) {
     assert.equal(api.features[feature], required);
     assert.equal(origin.features[feature]?.version, required);
