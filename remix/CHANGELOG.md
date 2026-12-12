@@ -194,7 +194,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `*.thingtime.com` environments share one passkey domain but keep separate
   accounts) now says which environment you're on instead of a generic
   failure. Test fixtures that registered hyphenated usernames now use
-  underscores. **Claude (AI)**
+  underscores. See
+  [the PR note](../PRs/1617-claude-charming-mccarthy-d2cx4q--sign-in-aliases-and-passkeys-that-name-their-environment.md).
+  **Claude (AI)**
 
 - 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
   doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
