@@ -15,7 +15,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { componentPageHref, componentNavigationState, hasComponentBackEntry } from './componentNavigation';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { LOCAL_UI_ACTION, isPageStateInput, localFieldInput, reduceLocalUi, localQueryHref } from '../Actions/localUiAction';
+import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi, localQueryHref } from '../Actions/localUiAction';
 import { exceedsLimit, isUnlimited } from '~/api/utils/subscriptions/featureLimits';
 import { useFeatureLimits } from './featureLimitsContext';
 import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
@@ -32,7 +32,8 @@ import { DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS, LONGEST_TIMER_MS } from '~/schemas/
 import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourceInputs';
 import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
 import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
+import { TemplateRowCache, createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
+import { batchSteps, isLocalEffect, isPageInput, runLocalEffect } from '../Actions/localUiEffects';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -445,6 +446,8 @@ export const LiveTemplate = ({
 	const runtime = useWebpageRuntime();
 	const limits = useFeatureLimits();
 	const [carousels] = React.useState(() => new CarouselPositions());
+	// Keyed list rows this instance has resolved, reused while unchanged.
+	const [rowCache] = React.useState(() => new TemplateRowCache());
 	const instanceIdentity = React.useContext(ComponentInstanceIdentity);
 	const user = useCurrentUser();
 	const navigate = useNavigate();
@@ -466,19 +469,27 @@ export const LiveTemplate = ({
 	React.useEffect(() => { if (held) setPending({ identity, action: null }); }, [held, identity]);
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
-	const onLocal = (input: Record<string, unknown>) => {
+	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (input.op === 'query' && input.scope === 'page') {
-			runtime.setPageQuery(input.params, false, input.clearSelection);
+		const steps = batchSteps(input);
+		if (steps) {
+			for (const step of steps) onLocal(step, origin);
 			return;
 		}
-		if (input.scope === 'page' && (input.op === 'toggle-member' || input.op === 'clear-selection')) {
-			runtime.updatePageSelection(input);
+		if (isLocalEffect(input)) {
+			runLocalEffect(input, origin);
 			return;
 		}
-		if (isPageStateInput(input)) {
-			runtime.updatePageState(input);
+		// Page state redraws every list that reads it. The control that changed
+		// it has already painted; the redraw runs as a transition so taps,
+		// selects and typing never wait for it.
+		if (isPageInput(input)) {
+			React.startTransition(() => {
+				if (input.op === 'query') runtime.setPageQuery(input.params, input.merge === true, input.clearSelection);
+				else if (input.op === 'toggle-member' || input.op === 'clear-selection') runtime.updatePageSelection(input);
+				else runtime.updatePageState(input);
+			});
 			return;
 		}
 		if (input.op === 'slide') {
@@ -490,10 +501,13 @@ export const LiveTemplate = ({
 				navigate(-1);
 				return;
 			}
-			const href = localQueryHref(runtime.pageId, input.params);
+			// merge: true keeps every other query value and changes only these.
+			const params = input.op === 'query' && input.merge === true && input.params && typeof input.params === 'object' && !Array.isArray(input.params) ? { ...runtime.query, ...input.params } : input.params;
+			const href = localQueryHref(runtime.pageId, params);
 			if (href) {
 				const to = componentPageHref(runtime.pageId, location, href);
-				navigate(to, { state: input.op === 'query' ? componentNavigationState(runtime.pageId, location, to) : undefined });
+				// replace: true swaps the history entry instead of adding one.
+				navigate(to, { state: input.op === 'query' ? componentNavigationState(runtime.pageId, location, to) : undefined, replace: input.op === 'query' && input.replace === true });
 			}
 			return;
 		}
@@ -506,6 +520,12 @@ export const LiveTemplate = ({
 				?.writeText(input.value)
 				.then(() => lopu({ title: 'Copied', status: 'success' }))
 				.catch(() => lopu({ title: 'Could not copy', description: 'Your browser did not allow clipboard access.', status: 'error' }));
+			return;
+		}
+		// $ui toast: the page's own short message through the Lopu notification.
+		if (input.op === 'toast' && typeof input.title === 'string' && input.title.trim()) {
+			const status = input.status === 'success' || input.status === 'error' ? input.status : 'info';
+			lopu({ title: input.title.trim().slice(0, 120), ...(typeof input.description === 'string' && input.description.trim() ? { description: input.description.trim().slice(0, 400) } : {}), status });
 			return;
 		}
 		if (input.op === 'search' && typeof input.value === 'string') {
@@ -544,7 +564,7 @@ export const LiveTemplate = ({
 	// worked out in one go can hold the tab; then the viewer may keep going.
 	const [patient, setPatient] = React.useState(false);
 	const resolved = React.useMemo(
-		() => (render ? (alreadyResolved ? render : drawn(() => resolveDrawing(render, liveScope, { limits, patient }))) : null),
+		() => (render ? (alreadyResolved ? render : drawn(() => resolveDrawing(render, liveScope, { limits, patient, rowCache }))) : null),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- scopeKey is the serialised scope
 		[render, scopeKey, alreadyResolved, page, limits, patient]
 	);

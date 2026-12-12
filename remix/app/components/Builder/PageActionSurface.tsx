@@ -6,7 +6,8 @@ import { useLopu } from '~/components/Lopu/useLopu';
 import { exceedsLimit } from '~/api/utils/subscriptions/featureLimits';
 import { useFeatureLimits } from './featureLimitsContext';
 import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
-import { LOCAL_UI_ACTION, isPageStateInput, localFieldInput, localQueryHref, reduceLocalUi } from '../Actions/localUiAction';
+import { LOCAL_UI_ACTION, localFieldInput, localQueryHref, reduceLocalUi } from '../Actions/localUiAction';
+import { batchSteps, isLocalEffect, isPageInput, runLocalEffect } from '../Actions/localUiEffects';
 import { componentNavigationState, componentPageHref, hasComponentBackEntry } from './componentNavigation';
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ComponentDataScope } from './ComponentSelect';
@@ -60,19 +61,26 @@ export const PageActionSurface = ({
 	const values = local.identity === identity ? local.values : {};
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
-	const onLocal = (input: Record<string, unknown>) => {
+	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (input.op === 'query' && input.scope === 'page') {
-			runtime.setPageQuery(input.params, false, input.clearSelection);
+		const steps = batchSteps(input);
+		if (steps) {
+			for (const step of steps) onLocal(step, origin);
 			return;
 		}
-		if (input.scope === 'page' && (input.op === 'toggle-member' || input.op === 'clear-selection')) {
-			runtime.updatePageSelection(input);
+		if (isLocalEffect(input)) {
+			runLocalEffect(input, origin);
 			return;
 		}
-		if (isPageStateInput(input)) {
-			runtime.updatePageState(input);
+		// The same transition as LiveTemplate: the control paints first, the
+		// lists that read page state redraw behind it.
+		if (isPageInput(input)) {
+			React.startTransition(() => {
+				if (input.op === 'query') runtime.setPageQuery(input.params, input.merge === true, input.clearSelection);
+				else if (input.op === 'toggle-member' || input.op === 'clear-selection') runtime.updatePageSelection(input);
+				else runtime.updatePageState(input);
+			});
 			return;
 		}
 		if (input.op === 'slide') {
@@ -84,10 +92,11 @@ export const PageActionSurface = ({
 				navigate(-1);
 				return;
 			}
-			const href = localQueryHref(runtime.pageId, input.params);
+			const params = input.op === 'query' && input.merge === true && input.params && typeof input.params === 'object' && !Array.isArray(input.params) ? { ...runtime.query, ...input.params } : input.params;
+			const href = localQueryHref(runtime.pageId, params);
 			if (href) {
 				const to = componentPageHref(runtime.pageId, location, href);
-				navigate(to, { state: input.op === 'query' ? componentNavigationState(runtime.pageId, location, to) : undefined });
+				navigate(to, { state: input.op === 'query' ? componentNavigationState(runtime.pageId, location, to) : undefined, replace: input.op === 'query' && input.replace === true });
 			}
 			return;
 		}
@@ -96,6 +105,12 @@ export const PageActionSurface = ({
 			else void navigator.clipboard.writeText(input.value)
 				.then(() => lopu({ title: 'Copied', status: 'success' }))
 				.catch(() => lopu({ title: 'Could not copy', description: 'Your browser did not allow clipboard access.', status: 'error' }));
+			return;
+		}
+		// $ui toast: the page's own short message through the Lopu notification.
+		if (input.op === 'toast' && typeof input.title === 'string' && input.title.trim()) {
+			const status = input.status === 'success' || input.status === 'error' ? input.status : 'info';
+			lopu({ title: input.title.trim().slice(0, 120), ...(typeof input.description === 'string' && input.description.trim() ? { description: input.description.trim().slice(0, 400) } : {}), status });
 			return;
 		}
 		if (input.op === 'search' && typeof input.value === 'string') {

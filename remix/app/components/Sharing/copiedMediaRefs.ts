@@ -1,5 +1,6 @@
 import { literalAttachmentId, mapCssMediaUrls, isRenderMediaStyleProp } from './renderMediaCore';
 import { exceedsLimit, isUnlimited, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
+import { copyRowKey } from '../ComponentsLibrary/templateRows';
 
 // Root-only component render metadata. References change a rendered URL, never
 // authorize it: normal composition discovery and attachment ACLs still apply.
@@ -55,7 +56,8 @@ export const mapResolvedCopiedMedia = (tree: unknown, refs: ReadonlyMap<string, 
 	const render = (node: unknown, depth = 0): unknown => {
 		if (!node || typeof node !== 'object') return node;
 		if (Array.isArray(node)) return node.map((child) => render(child, depth + 1));
-		const out = { ...node } as Record<string, unknown>;
+		// A keyed ttEach row keeps its identity through the copy.
+		const out = copyRowKey(node, { ...node } as Record<string, unknown>);
 		if (out.props) out.props = props(out.props);
 		if ((out.tag === 'tt-collection' || out.chakra === 'Collection') && out.props && typeof out.props === 'object') {
 			const fields = out.props as Record<string, unknown>;
