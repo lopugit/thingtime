@@ -133,7 +133,7 @@ export const useTtActionClicks = (options?: {
 	executionHeld?: boolean;
 	onUnowned?: TtActionUnownedHandler;
 	confirm?: TtActionConfirmHandler;
-	onLocal?: (inputs: Record<string, unknown>) => void;
+	onLocal?: (inputs: Record<string, unknown>, origin?: Element | null) => void;
 	onPending?: (action: string | null) => void;
 	onResult?: (outcome: { action: string; ok: boolean; result: unknown; error: string | null }) => void;
 	fallbackGroup?: (control: HTMLElement, boundary: HTMLElement) => HTMLElement;
@@ -237,7 +237,7 @@ export const useTtActionClicks = (options?: {
 								.then(fields => { if (mountedRef.current && identity === identityRef.current) { localRef.current?.(localQueryFormInput(input, fields)); notifyComponentControlActivation(control); } })
 								.catch(error => { if (mountedRef.current && identity === identityRef.current) lopuRef.current({ title: 'Check the form', description: messageOf(error), status: 'error' }); })
 								.finally(() => { busy.active = false; control.removeAttribute('aria-busy'); });
-						} else { localRef.current?.(input); notifyComponentControlActivation(control); }
+						} else { localRef.current?.(input, control); notifyComponentControlActivation(control); }
 					}
 				} catch {}
 				return;

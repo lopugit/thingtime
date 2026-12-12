@@ -4,6 +4,10 @@ import { copiedMediaRefs, mapResolvedCopiedMedia } from '../Sharing/copiedMediaR
 import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
 import { BROWSER_HOLD_MS, createWorkGuard, type WorkGuard } from '../../utils/workGuard';
 import { listLength, selectListItems } from './listSelection';
+import { listKeys, listWindow, paginates, virtualOptionsOf, type VirtualOptions } from './listWindow';
+import { itemStateOf, listIdOf, markRow, rowDeps, sameDeps, templateReads, type RowEntry, type TemplateRowCache } from './templateRows';
+
+export { TemplateRowCache, rowKeyOf } from './templateRows';
 
 // Arg-template resolver for component things. A component's crystal.render is
 // an HtmlThingNode/ChakraThingNode TEMPLATE: plain nodes plus tiny wrapper
@@ -67,7 +71,14 @@ export class DeferredList {
 		/** Values one row usually takes, for choosing how many to add at once. */
 		readonly rowCost: number,
 		/** Throws WorkGuardError when one row holds the tab, unless patient. */
-		readonly row: (index: number, patient?: boolean) => unknown
+		readonly row: (index: number, patient?: boolean) => unknown,
+		/** Each row's React key (its item's identity), when the list is keyed. */
+		readonly keys?: readonly (string | undefined)[],
+		/** Windowed rendering: only rows near the screen are mounted. */
+		readonly virtual?: VirtualOptions | null,
+		/** Rows already resolved, from index 0: drawn at once, in the same keyed
+		 * container as the rest (see resolveRows). */
+		readonly ready?: readonly unknown[]
 	) {}
 	readonly id = ++deferredLists;
 }
@@ -288,6 +299,11 @@ type ResolveBudget = {
 	parent?: string;
 	finish: (tree: unknown) => unknown;
 	preserveUnboundTokens?: boolean;
+	/** Keyed rows already resolved by this live component instance. */
+	rowCache?: TemplateRowCache;
+	/** The keys of the rows this resolve is inside, so a nested list keeps one
+	 * cache line per outer row. */
+	rowPath: string;
 };
 
 const spent = (budget: ResolveBudget): boolean => (!isUnlimited(budget.left) && budget.left <= 0) || (!isUnlimited(budget.chars) && budget.chars <= 0);
@@ -308,30 +324,101 @@ const asData = <T>(budget: ResolveBudget, work: () => T): T => {
 	}
 };
 
+// How a keyed ttEach draws its rows: their keys and, on a live surface with
+// unlimited tier budgets, the cache that lets an unchanged row be reused.
+type RowPlan = {
+	items: readonly unknown[];
+	keys: readonly (string | undefined)[];
+	listId: number;
+	memo?: { table: Map<string, RowEntry>; reads: readonly string[]; cache: TemplateRowCache };
+	virtual?: VirtualOptions | null;
+};
+
+const memoised = (budget: ResolveBudget): boolean =>
+	!!budget.rowCache && budget.slice !== null && !budget.data && !budget.preserveUnboundTokens && isUnlimited(budget.left) && isUnlimited(budget.chars);
+
+// One row of a keyed list: reuse it while its item and every outside value it
+// reads are unchanged, else resolve and remember it. A reused row still counts
+// its old cost against the drawing slice, so the first screen and the rows
+// that draw later stay where they were (and keep their DOM).
+const resolveKeyedRow = (node: unknown, index: number, scope: ComponentScope, budget: ResolveBudget, plan: RowPlan): unknown => {
+	const key = plan.keys[index];
+	if (key === undefined) return resolveNode(node, scope, budget);
+	const reactKey = `${plan.listId}:${key}`;
+	const memo = plan.memo;
+	const line = `${budget.rowPath}>${reactKey}`;
+	const deps = memo ? rowDeps(memo.reads, (path) => argValue(scope, path)) : [];
+	const hit = memo?.table.get(line);
+	if (memo && hit && Object.is(hit.item, plan.items[index]) && sameDeps(hit.deps, deps)) {
+		hit.used = memo.cache.current;
+		if (budget.slice !== null) budget.slice -= hit.cost;
+		return hit.output;
+	}
+	const before = budget.slice;
+	const path = budget.rowPath;
+	budget.rowPath = line;
+	let resolved: unknown;
+	try {
+		resolved = resolveNode(node, scope, budget);
+	} finally {
+		budget.rowPath = path;
+	}
+	markRow(resolved, reactKey);
+	if (memo) memo.table.set(line, { item: plan.items[index], deps, output: resolved, cost: before === null || budget.slice === null ? 0 : before - budget.slice, used: memo.cache.current });
+	return resolved;
+};
+
 // One loop for ttRepeat and ttEach: resolve rows now while the drawing slice
 // lasts, then defer the rest.
-const resolveRows = (count: number, rowScope: (index: number) => ComponentScope, node: unknown, budget: ResolveBudget): unknown[] => {
+const resolveRows = (count: number, rowScope: (index: number) => ComponentScope, node: unknown, budget: ResolveBudget, plan?: RowPlan): unknown[] => {
 	const out: unknown[] = [];
 	const placeholder = budget.slice === null || budget.data || !budget.parent ? undefined : DEFERRABLE_PARENTS[budget.parent];
-	const { parent, finish, guard, rows } = budget;
+	const { parent, finish, guard, rows, rowPath } = budget;
 	const before = budget.slice;
-	const defer = (from: number): unknown[] => {
-		const rowCost = from ? Math.max(1, Math.ceil((before! - budget.slice!) / from)) : DRAW_SLICE / 10;
-		// A later row gets its own slice and the component's finite tier budget,
-		// if it has one, keeps counting across them.
+	const resolveRow = (index: number, rowBudget: ResolveBudget) => (plan ? resolveKeyedRow(node, index, rowScope(index), rowBudget, plan) : resolveNode(node, rowScope(index), rowBudget));
+	// A keyed list on a live surface that has to draw progressively keeps all
+	// of its rows (the ones resolved now as `ready`) in one keyed container, and
+	// keeps doing so, so filtering or sorting never moves a row between the
+	// first screen and the rest (which would rebuild its DOM).
+	const memo = placeholder ? plan?.memo : undefined;
+	const container = memo ? `${rowPath}|${plan!.listId}` : '';
+	const resolvedRows: unknown[] | null = memo ? [] : null;
+	const contain = (from: number, rowCost: number): unknown[] => {
+		memo!.cache.contain(container);
+		const ready = resolvedRows!.slice(0, from).map((row) => finish(row));
 		const row = (index: number, patient = false) => {
-			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent };
+			if (index < ready.length) return ready[index];
+			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent, rowPath };
 			later.guard.resume();
-			const resolved = resolveNode(node, rowScope(from + index), later);
+			const resolved = resolveRow(index, later);
 			budget.left = later.left;
 			budget.chars = later.chars;
 			return finish(resolved);
 		};
-		out.push({ tag: DEFERRED_LIST_TAG, props: { list: new DeferredList(count - from, placeholder!, rowCost, row) } });
+		const keys = plan!.keys.map((key) => (key === undefined ? undefined : `${plan!.listId}:${key}`));
+		return [{ tag: DEFERRED_LIST_TAG, props: { list: new DeferredList(count, placeholder!, rowCost, row, keys, from ? null : plan!.virtual, ready) } }];
+	};
+	const defer = (from: number): unknown[] => {
+		const rowCost = from ? Math.max(1, Math.ceil((before! - budget.slice!) / from)) : DRAW_SLICE / 10;
+		if (resolvedRows) return contain(from, rowCost);
+		// A later row gets its own slice and the component's finite tier budget,
+		// if it has one, keeps counting across them.
+		const row = (index: number, patient = false) => {
+			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent, rowPath };
+			later.guard.resume();
+			const resolved = resolveRow(from + index, later);
+			budget.left = later.left;
+			budget.chars = later.chars;
+			return finish(resolved);
+		};
+		const keys = plan ? plan.keys.slice(from).map((key) => (key === undefined ? undefined : `${plan.listId}:${key}`)) : undefined;
+		out.push({ tag: DEFERRED_LIST_TAG, props: { list: new DeferredList(count - from, placeholder!, rowCost, row, keys, from ? null : plan?.virtual) } });
 		return out;
 	};
 	budget.rows += 1;
 	try {
+		// A windowed list resolves only the rows that come near the screen.
+		if (placeholder && plan?.virtual) return defer(0);
 		for (let index = 0; index < count; index++) {
 			if (spent(budget)) break;
 			// A carousel mounts only the slide on show, so it never needs the rest.
@@ -342,12 +429,15 @@ const resolveRows = (count: number, rowScope: (index: number) => ComponentScope,
 				const quick = index ? (count - index) * cost <= DRAW_SLICE / 4 : count <= SHORT_LIST;
 				if ((index ? left < cost : left <= 0) && (!quick || left < -DRAW_SLICE)) return defer(index);
 			}
-			const resolved = resolveNode(node, rowScope(index), budget);
+			const resolved = resolveRow(index, budget);
+			resolvedRows?.push(resolved);
 			// a nested repeat resolves to a list — flatten it so the renderer sees
 			// nodes, never lists of lists (a grid of rows of tiles)
 			if (Array.isArray(resolved)) for (const entry of resolved) out.push(entry);
 			else if (resolved !== null && resolved !== undefined) out.push(resolved);
 		}
+		// Once contained, always contained, even when every row fits now.
+		if (resolvedRows && memo!.cache.isContained(container)) return contain(count, before === null || budget.slice === null || !count ? DRAW_SLICE / 10 : Math.max(1, Math.ceil((before - budget.slice) / count)));
 		return out;
 	} finally {
 		budget.rows -= 1;
@@ -508,14 +598,50 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		// (an object) iterates its own entries as { key, value } items. `where`,
 		// `search` and `sort` (listSelection.ts) choose and order the elements.
 		// Falls back to `empty` when there is nothing to draw.
+		//
+		// Keyed: each row carries its item's identity (keyField / key, default
+		// id, `key: false` to opt out) so renderers keep its DOM when the list
+		// changes, and a live surface reuses a row whose inputs are unchanged
+		// (templateRows.ts). Windowed: offset/offsetArg/pageArg with max/maxArg
+		// draw one page and bind `list` (listWindow.ts) for the rows and for the
+		// optional `before`/`after` nodes, e.g. a pager. `virtualize` mounts only
+		// the rows near the screen.
 		const spec = isPlainObject(template.ttEach) ? template.ttEach : {};
 		const list = selectTemplateItems(listValues(keyedScopeValue(scope, String(spec.arg), spec.keyArg)), spec, scope);
-		const count = listLength(list.length, spec.max, budget.limits.listItems);
-		if (!count) return spec.empty === undefined ? undefined : resolveNode(spec.empty, scope, budget);
-		return resolveRows(count, (index) => ({
-			...scope, item: list[index], index, n: index + 1, count, first: index === 0, last: index === count - 1,
-			...(spec.keyArg === undefined ? {} : { total: list.length, remaining: list.length - count })
-		}), spec.node, budget);
+		const { offset, count, info } = listWindow(spec, (path) => argValue(scope, path), list.length, budget.limits.listItems);
+		const frame = info ? { ...scope, list: info, total: info.total } : scope;
+		const around = (rows: unknown): unknown => {
+			if (!info || !info.total || (spec.before === undefined && spec.after === undefined)) return rows;
+			const parts: unknown[] = [];
+			const add = (resolved: unknown) => {
+				if (Array.isArray(resolved)) for (const entry of resolved) parts.push(entry);
+				else if (resolved !== null && resolved !== undefined) parts.push(resolved);
+			};
+			if (spec.before !== undefined) add(resolveNode(spec.before, frame, budget));
+			add(rows);
+			if (spec.after !== undefined) add(resolveNode(spec.after, frame, budget));
+			return parts;
+		};
+		if (!count) return around(spec.empty === undefined ? undefined : resolveNode(spec.empty, frame, budget));
+		const items = offset || count < list.length ? list.slice(offset, offset + count) : list;
+		const keys = listKeys(items, spec, 0, count);
+		const keyed = keys.some((key) => key !== undefined);
+		const virtual = virtualOptionsOf(spec.virtualize);
+		const reads = keyed && memoised(budget) && isPlainObject(spec.node) ? templateReads(spec.node) : null;
+		// Unkeyed rows can still be windowed; they just fall back to positions.
+		const plan: RowPlan | undefined = keyed || virtual
+			? {
+					items, keys, listId: listIdOf(template),
+					...(reads ? { memo: { table: budget.rowCache!.table(spec.node as object), reads, cache: budget.rowCache! } } : {}),
+					virtual
+			  }
+			: undefined;
+		return around(resolveRows(count, (index) => ({
+			...scope, item: items[index], index, n: index + 1, count, first: index === 0, last: index === count - 1,
+			...(spec.keyArg === undefined ? {} : { total: list.length, remaining: list.length - count }),
+			...(info ? { list: info, total: info.total, remaining: info.total - info.endIndex, position: offset + index + 1 } : {}),
+			...(keys[index] === undefined ? {} : { itemKey: keys[index], itemState: itemStateOf(scope, keys[index]!) })
+		}), spec.node, budget, plan));
 	}
 
 	const out: Record<string, unknown> = {};
@@ -605,12 +731,15 @@ export type TemplateResolverOptions = {
 	/** Draw a live surface progressively instead of resolving everything now. */
 	progressive?: boolean;
 	guard?: WorkGuard;
+	/** Reuse unchanged keyed rows across resolves of one live component. */
+	rowCache?: TemplateRowCache;
 };
 
 const UNGUARDED: WorkGuard = { step: () => {}, allocate: () => {}, resume: () => {} };
-const startBudget = ({ limits = DEFAULT_FEATURE_LIMITS, guard = createWorkGuard({ holdMs: BROWSER_HOLD_MS }), progressive = false, preserveUnboundTokens }: TemplateResolverOptions): ResolveBudget => ({
-	left: limits.renderedValues, chars: limits.renderedChars, limits, guard, slice: progressive ? DRAW_SLICE : null, data: 0, rows: 0, finish: (tree) => tree,
-	...(preserveUnboundTokens ? { preserveUnboundTokens } : {})
+const startBudget = ({ limits = DEFAULT_FEATURE_LIMITS, guard = createWorkGuard({ holdMs: BROWSER_HOLD_MS }), progressive = false, preserveUnboundTokens, rowCache }: TemplateResolverOptions): ResolveBudget => ({
+	left: limits.renderedValues, chars: limits.renderedChars, limits, guard, slice: progressive ? DRAW_SLICE : null, data: 0, rows: 0, finish: (tree) => tree, rowPath: '',
+	...(preserveUnboundTokens ? { preserveUnboundTokens } : {}),
+	...(rowCache ? { rowCache } : {})
 });
 
 // One budget per resolver — nested repeats, ttActionInputs subtrees and sibling
@@ -624,6 +753,7 @@ export const createTemplateResolver = (options: TemplateResolverOptions = {}) =>
 		budget.finish = (tree) => mapResolvedCopiedMedia(tree, refs, budget);
 		// A caller's own guard measures everything it does; ours measures one resolve.
 		if (!options.guard) budget.guard.resume();
+		options.rowCache?.nextGeneration();
 		const resolved = resolveNode(template, scope, budget);
 		if (spent(budget)) options.onExhausted?.();
 		return budget.finish(resolved);
@@ -668,8 +798,8 @@ export const templateQueryKeys = (template: unknown): Set<string> | null => {
 /** Resolve what one component draws, progressively and with the tab guarded.
  * Throws WorkGuardError when data that cannot be deferred holds the tab; a live
  * surface then offers to keep going with `patient`. */
-export const resolveDrawing = (template: unknown, scope: ComponentScope = {}, options: { limits?: FeatureLimits; patient?: boolean; holdMs?: number } = {}): unknown =>
-	createTemplateResolver({ progressive: true, limits: options.limits, guard: options.patient ? UNGUARDED : createWorkGuard({ holdMs: options.holdMs ?? BROWSER_HOLD_MS }) })(template, scope);
+export const resolveDrawing = (template: unknown, scope: ComponentScope = {}, options: { limits?: FeatureLimits; patient?: boolean; holdMs?: number; rowCache?: TemplateRowCache } = {}): unknown =>
+	createTemplateResolver({ progressive: true, limits: options.limits, rowCache: options.rowCache, guard: options.patient ? UNGUARDED : createWorkGuard({ holdMs: options.holdMs ?? BROWSER_HOLD_MS }) })(template, scope);
 
 /** A picture of somebody else's component with nothing running: a thumbnail
  * shows the beginning of its text, its own page (`whole`) all of it. One that
@@ -756,8 +886,12 @@ export const visitStoredTemplateActions = (
 			const spec = isPlainObject(node.ttEach) ? node.ttEach : {};
 			const raw = argValue(current, String(spec.arg));
 			const list = listValues(raw);
-			const items = list.slice(0, listLength(list.length, spec.max, budget.limits.listItems));
+			// A window (offsetArg, maxArg, pageArg...) can show any item at run time,
+			// so discovery visits every one, and the pager nodes around them.
+			const items = paginates(spec) ? list : list.slice(0, listLength(list.length, spec.max, budget.limits.listItems));
 			child(spec.empty);
+			child(spec.before, { ...current, list: undefined, total: undefined });
+			child(spec.after, { ...current, list: undefined, total: undefined });
 			if (!items.length)
 				child(spec.node, { ...current, item: undefined, index: undefined, collection: undefined, n: undefined, count: undefined, first: undefined, last: undefined });
 			for (let index = 0; index < items.length && !spent(budget); index++)
@@ -854,8 +988,10 @@ export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentS
 					const keys = isPlainObject(raw) ? Object.keys(raw) : null;
 					const total = Array.isArray(raw) ? raw.length : keys?.length ?? 0;
 					let count = total;
-					if (Number(spec.max) > 0) count = Math.min(count, Math.trunc(Number(spec.max)));
+					if (Number(spec.max) > 0 && !paginates(spec)) count = Math.min(count, Math.trunc(Number(spec.max)));
 					yield* one(spec.empty, current);
+					yield* one(spec.before, { ...current, list: undefined, total: undefined });
+					yield* one(spec.after, { ...current, list: undefined, total: undefined });
 					if (!count) yield* one(spec.node, { ...current, item: undefined, index: undefined, collection: undefined, n: undefined, count: undefined, first: undefined, last: undefined });
 					for (let index = 0; index < count; index++) yield* one(spec.node, { ...current, item: keys ? { key: keys[index], value: raw[keys[index]] } : raw[index], index, n: index + 1, count, first: index === 0, last: index === count - 1, ...(spec.keyArg === undefined ? {} : { total, remaining: total - count }) });
 					return;
