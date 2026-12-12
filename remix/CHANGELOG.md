@@ -196,13 +196,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   own state, `op: "query"` gains `merge` and `replace`, and a block that throws
   shows an inline retry instead of blanking the page. On a synthetic 69-card,
   ~1,370-photo page at 360px and 4× CPU slowdown, tap-to-next-paint fell from
-  180–572 ms to 18–33 ms. Agent docs: `/llms.txt`, `/llms-full.txt`,
+  200–530 ms to 15–36 ms (PR #1611). Agent docs: `/llms.txt`, `/llms-full.txt`,
   `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`;
   `/docs/builder` HTML carries its text for non-JS clients. `api.things`
   1.73.0, `api.things-update` 1.33.0, `api.webpages-resolve` 1.22.0. Guides:
   [lists, scrolling and state](../docs/builder-lists-and-scrolling.md),
   [React parity roadmap](../docs/builder-react-parity.md). See
-  [the PR note](../PRs/PRNUM-claude-builder-keyed-lists-scroll-transitions--builder-lists-behave-like-keyed-react-lists-scroll-to-elements-transitions-and-agent-readable-docs.md).
+  [the PR note](../PRs/1611-claude-builder-keyed-lists-scroll-transitions--builder-lists-behave-like-keyed-react-lists-scroll-to-element-transitions-and-agent-readable-docs.md).
   **Claude (AI)**
 - 2026-12-11: **Builder pages stay snappy while you type.** A component now
   redraws only when a page-state key its template reads changes, and `$ui`
