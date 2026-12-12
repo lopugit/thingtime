@@ -2279,6 +2279,20 @@ is fixed, and cite the checklist you ran in the PR description.
       paths, queries and an unregistered `claude://` callback stay rejected.
       (Regression: every Claude sign-in shape was refused, leaving the server
       stuck on Reconnect.)
+- [ ] Sign in from Claude Code, Claude desktop and ChatGPT once each. The
+      consent page says "Connecting <app> to Thingtime", opens Advanced
+      connection settings, and ticks Full things access and Private agent
+      reporting, with Read, Create, Update and the other Things capabilities
+      ticked, locked and marked "included". Connect without clicking anything
+      else; `get_thingtime_profile` shows `things` and `agents.report`, and
+      Settings → API tokens lists `Thingtime MCP · <app> · @<username>`.
+      Untick Private agent reporting, press Connect (no Generate click): the
+      token is regenerated without it and the earlier generated token is
+      revoked. Untick Full things access: the capabilities unlock and stay
+      ticked. A loopback client registered as `client_name: "Claude Code"` is
+      never shown as "Connecting Claude Code". Check desktop and 390px mobile.
+      (Regression: read/write all did not include agent access, and every
+      connection was named "Thingtime ChatGPT connection".)
 - [ ] From ChatGPT Developer mode, add the deployed MCP URL. The authorization
       page works at desktop and a 390px mobile viewport, requires `resource`,
       state, and S256 PKCE, and never reflects a personal access token in the
