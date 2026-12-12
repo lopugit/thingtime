@@ -2215,6 +2215,16 @@ is fixed, and cite the checklist you ran in the PR description.
       The shared client rejects non-loopback hosts, callback-ID paths and
       extra URL components. Legacy callback-specific clients still require
       their own matching callback ID.
+- [ ] From Claude Code (CLI), add the deployed MCP URL and sign in. Its pinned
+      CIMD `https://claude.ai/oauth/claude-code-client-metadata` reaches
+      consent through `http://localhost:<port>/callback`. From the Claude
+      desktop app, press **Reconnect** in the MCP servers dialog: Dynamic
+      Client Registration of `claude://claude.ai/mcp-auth-callback/sdk` returns
+      201, consent completes, the app reopens through its `claude://` handler
+      and `list_thingtime_accounts` works. Look-alike `claude://` hosts,
+      paths, queries and an unregistered `claude://` callback stay rejected.
+      (Regression: every Claude sign-in shape was refused, leaving the server
+      stuck on Reconnect.)
 - [ ] From ChatGPT Developer mode, add the deployed MCP URL. The authorization
       page works at desktop and a 390px mobile viewport, requires `resource`,
       state, and S256 PKCE, and never reflects a personal access token in the
