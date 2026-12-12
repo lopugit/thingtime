@@ -477,6 +477,84 @@ describe('live updates from the macOS change journal', () => {
     }
   });
 
+  it('saves changes taken over by an owed full scan that times out', async () => {
+    const live = await fixture();
+    const changed = path.join(live.root, 'report.txt');
+    // Every full scan times out, as a whole-disk scan does under a short full-scan timeout.
+    writeIndex.mockImplementation(async (configuration) => {
+      if (!configuration.changedPaths) throw new Error('Filesystem indexer request timed out after 300000ms');
+      return report(live.status);
+    });
+    try {
+      await live.service.initialize();
+      // Events were lost, so a full scan is owed; this change arrived with them.
+      await deliver({ paths: [changed], fullReconciliation: true, eventId: 700 });
+      await vi.waitFor(() =>
+        expect(writeIndex.mock.calls.some(([configuration]) => !configuration.changedPaths)).toBe(true),
+      );
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(changed)),
+        ).toBe(true),
+      );
+      expect((await live.service.status()).fullScanReason).toContain('without the paths');
+    } finally {
+      await live.cleanup();
+    }
+  });
+
+  it('saves the journal position up to the oldest change still being saved on a busy Mac', async () => {
+    const live = await fixture();
+    const saved = path.join(live.root, 'saved.txt');
+    const slow = path.join(live.root, 'slow.txt');
+    let finishSlow: (() => void) | undefined;
+    writeIndex.mockImplementation((configuration) =>
+      configuration.changedPaths?.includes(slow)
+        ? new Promise((resolve) => (finishSlow = () => resolve(report(live.status))))
+        : Promise.resolve(report(live.status)),
+    );
+    const checkpoint = async () =>
+      JSON.parse(await readFile(live.checkpointPath, 'utf8')) as { eventId: number };
+    try {
+      await live.service.initialize();
+      await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      observers.at(-1)!.instance.journalStarted?.({
+        currentEventId: 500,
+        replaying: false,
+        volumes: [{ path: '/', device: 1, uuid: 'BOOT' }],
+      });
+      await vi.waitFor(() => expect(fullScans()).toHaveLength(1));
+      await vi.waitFor(async () => expect((await checkpoint()).eventId).toBe(500), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      // One change is saved while a later one is still being written: the
+      // service is never idle, yet the saved change is checkpointed.
+      await deliver({ paths: [saved], eventId: 600 });
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(saved)),
+        ).toBe(true),
+      );
+      await deliver({ paths: [slow], eventId: 700 });
+      await vi.waitFor(() => expect(finishSlow).toBeDefined());
+      await vi.waitFor(async () => expect((await checkpoint()).eventId).toBe(600), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      // It never moves past the change that is still unsaved.
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      expect((await checkpoint()).eventId).toBe(600);
+      finishSlow!();
+      await vi.waitFor(async () => expect((await checkpoint()).eventId).toBe(700), {
+        timeout: 5_000,
+        interval: 100,
+      });
+    } finally {
+      await live.cleanup();
+    }
+  }, 20_000);
+
   it('indexes a volume afresh when its journal was reset, and rescans everything when the startup disk’s was', async () => {
     const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'commander-live-apps-')));
     const volume = `${root}-volume`;

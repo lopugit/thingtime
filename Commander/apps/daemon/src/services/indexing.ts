@@ -114,6 +114,10 @@ interface ScheduledIndexRun {
   volumeScan?: boolean;
   /** Owed-full-scan requests outstanding when this run began. */
   reconcileGeneration?: number;
+  /** The queue sequence of the oldest unsaved change behind each changed path. */
+  changedSequences?: number[];
+  /** Paths queued when an owed full scan began; queued again if it fails. */
+  subsumedPaths?: Map<string, number>;
 }
 
 // Output page size only: the indexer ranks matching records before returning it.
@@ -122,6 +126,8 @@ const COMMANDER_INDEX_TIMEOUT_MS = 90_000;
 const COMMANDER_MAX_INDEX_TIMEOUT_MS = 15 * 60_000;
 const INDEX_STATUS_CACHE_MS = 30_000;
 const MAX_PENDING_DELTA_PATHS = 1024;
+// Bookkeeping only: dropping the oldest position just saves the checkpoint later.
+const MAX_EVENT_BARRIERS = 4096;
 const MAX_ACTIVE_OVERLAYS = 4;
 const MAX_INVENTORY_INVALIDATION_PATHS = 256;
 
@@ -138,7 +144,8 @@ export class IndexingService {
   #metadataReader: FileSystemIndexerClient | undefined;
   readonly #overlay: IndexOverlay;
   #persistentApplications: SearchItem[] = [];
-  #pendingDeltaPaths = new Set<string>();
+  /** Changed paths waiting to be saved, with the queue sequence of their oldest change. */
+  #pendingDeltaPaths = new Map<string, number>();
   #pendingFullDelta = false;
   #inventoryPaths = new Set<string>();
   #inventoryLostEvents = false;
@@ -182,7 +189,7 @@ export class IndexingService {
   #progress: IndexingStatus['progress'];
   #progressSources = new Map<string, number>();
   readonly #automaticBackoff = new Map<IndexScope, { failures: number; retryAtMs: number }>();
-  #deltaRetryPaths = new Set<string>();
+  #deltaRetryPaths = new Map<string, number>();
   #deltaFailures = 0;
   #deltaRetryTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #observerContexts = new WeakMap<FileChangeObserver, number>();
@@ -194,6 +201,10 @@ export class IndexingService {
   #deliveredEventId: number | null = null;
   /** Latest journal event whose changes are all saved in the index. */
   #committedEventId: number | null = null;
+  /** Increases each time a batch of changed paths is queued. */
+  #deltaSequence = 0;
+  /** Delivered journal positions, each with the last queue sequence its changes used. */
+  #eventBarriers: { eventId: number; sequence: number }[] = [];
   /** Volumes recorded with the launch checkpoint, compared once when the journal starts. */
   #volumeBaseline: JournalVolume[] | undefined;
   /** A full scan owed from before this launch, applied once the journal starts. */
@@ -330,6 +341,7 @@ export class IndexingService {
     this.#overlay.clear();
     this.#pendingDeltaPaths.clear();
     this.#deltaRetryPaths.clear();
+    this.#activeRun?.subsumedPaths?.clear();
     this.#volumeScanPaths.clear();
     this.#sweptIneligible.clear();
     this.#markUnreconciled('The index rules changed');
@@ -490,7 +502,7 @@ export class IndexingService {
 
   #recordRunOutcome(run: ScheduledIndexRun, failed: boolean): void {
     if (run.changedPaths) {
-      if (failed) this.#retryDelta(run.changedPaths);
+      if (failed) this.#retryDelta(run.changedPaths, run.changedSequences);
       else {
         this.#deltaFailures = 0;
         for (const changed of run.changedPaths) this.#volumeScanPaths.delete(changed);
@@ -512,6 +524,9 @@ export class IndexingService {
     this.#automaticBackoff.set(run.scope, { failures, retryAtMs: Date.now() + delay });
     // An owed full scan stays owed: it is retried once its backoff elapses.
     if (run.scope === 'all' && !this.#reconciled) this.#pendingFullDelta = true;
+    // The changes it took over are still unsaved. Save them one by one in the
+    // meantime: a full scan that cannot finish must not cost them their save.
+    if (run.subsumedPaths?.size) this.#enqueueDeltaPaths(run.subsumedPaths);
   }
 
   /** Scheduled work respects backoff; a user's explicit Index command never does. */
@@ -524,7 +539,7 @@ export class IndexingService {
     void this.start(scope).catch(() => undefined);
   }
 
-  #retryDelta(paths: string[]): void {
+  #retryDelta(paths: string[], sequences: readonly number[] = []): void {
     if (this.#closed) return;
     this.#deltaFailures++;
     if (this.#deltaFailures > DELTA_RETRY_LIMIT) {
@@ -533,14 +548,20 @@ export class IndexingService {
       this.#requireFullScan('Some changes could not be saved after several attempts');
       return;
     }
-    for (const changed of paths) this.#deltaRetryPaths.add(changed);
+    paths.forEach((changed, index) => {
+      // A retry keeps the age of the change it is saving, so the checkpoint
+      // never moves past it while it waits.
+      const sequence = sequences[index] ?? this.#deltaSequence;
+      const queued = this.#deltaRetryPaths.get(changed);
+      if (queued === undefined || sequence < queued) this.#deltaRetryPaths.set(changed, sequence);
+    });
     if (this.#deltaRetryTimer) return;
     this.#deltaRetryTimer = setTimeout(
       () => {
         this.#deltaRetryTimer = undefined;
-        const retry = [...this.#deltaRetryPaths];
+        const retry = new Map(this.#deltaRetryPaths);
         this.#deltaRetryPaths.clear();
-        this.#queueDelta(retry, false);
+        this.#enqueueDeltaPaths(retry);
       },
       DELTA_RETRY_BASE_MS * 2 ** (this.#deltaFailures - 1),
     );
@@ -1189,12 +1210,13 @@ export class IndexingService {
 
   async #applyBatch(observer: FileChangeObserver, batch: FileChangeBatch): Promise<void> {
     if (this.#closed) return;
-    if (typeof batch.eventId === 'number' && batch.eventId > (this.#deliveredEventId ?? 0))
-      this.#deliveredEventId = batch.eventId;
+    const eventId = typeof batch.eventId === 'number' ? batch.eventId : null;
+    if (eventId !== null && eventId > (this.#deliveredEventId ?? 0)) this.#deliveredEventId = eventId;
     if (batch.historyDone) this.#caughtUpAtMs = Date.now();
     // A batch recorded under older index settings is superseded by the full
     // rebuild those settings started; a replaced subscription's batch is not.
-    if (this.#observerContexts.get(observer) !== this.#overlayContext) return;
+    // The full rebuild those settings started covers this batch.
+    if (this.#observerContexts.get(observer) !== this.#overlayContext) return this.#markDelivered(eventId);
     this.#queueInventoryInvalidation(batch.inventoryPaths, batch.inventoryLostEvents);
     if (batch.volumesChanged) void this.#checkVolumes();
     // Application bundles first, as exact observations outside the overlay
@@ -1206,13 +1228,14 @@ export class IndexingService {
       // A capped index is only ever rebuilt whole.
       if (batch.paths.length || batch.fullReconciliation)
         this.#requireFullScan('An index with a maximum entry count is only rebuilt whole');
-      return;
+      return this.#markDelivered(eventId);
     }
     if (batch.fullReconciliation)
       this.#markUnreconciled('Some changes were reported without the paths they affected');
     // Paths stay queued beside a full reconciliation: if that rescan is
     // deferred by backoff, they are still committed in the meantime.
     this.#queueDelta(batch.paths, false);
+    this.#markDelivered(eventId);
     if (!batch.paths.length) return;
     const context = this.#overlayContext;
     const configuration = await this.#observationConfiguration();
@@ -1301,6 +1324,7 @@ export class IndexingService {
       // Streaming from now: earlier changes are covered by the index itself,
       // or by the full scan owed below.
       if (start.currentEventId > (this.#deliveredEventId ?? 0)) this.#deliveredEventId = start.currentEventId;
+      this.#markDelivered(start.currentEventId);
       // Nothing to replay: the journal is current from the moment it starts.
       this.#caughtUpAtMs ??= Date.now();
     }
@@ -1388,18 +1412,54 @@ export class IndexingService {
     this.#checkpointTimer.unref?.();
   }
 
+  /** Records that every change up to this journal position has been queued. */
+  #markDelivered(eventId: number | null): void {
+    if (eventId === null) return;
+    const last = this.#eventBarriers.at(-1);
+    // Nothing queued since the last position: the later one replaces it.
+    if (last && last.sequence === this.#deltaSequence) last.eventId = Math.max(last.eventId, eventId);
+    else this.#eventBarriers.push({ eventId, sequence: this.#deltaSequence });
+    if (this.#eventBarriers.length > MAX_EVENT_BARRIERS) this.#eventBarriers.shift();
+  }
+
+  /** Queue sequence of the oldest change not yet saved; Infinity when none waits. */
+  #oldestUnsavedSequence(): number {
+    let oldest = Number.POSITIVE_INFINITY;
+    const consider = (changed: string, sequence: number) => {
+      // A volume awaiting its own scan is left out of the checkpoint instead,
+      // so the next launch scans it whatever position is saved.
+      if (!this.#volumeScanPaths.has(changed)) oldest = Math.min(oldest, sequence);
+    };
+    for (const [changed, sequence] of this.#pendingDeltaPaths) consider(changed, sequence);
+    for (const [changed, sequence] of this.#deltaRetryPaths) consider(changed, sequence);
+    const run = this.#activeRun;
+    run?.changedPaths?.forEach((changed, index) => consider(changed, run.changedSequences?.[index] ?? 0));
+    if (run?.subsumedPaths) for (const [changed, sequence] of run.subsumedPaths) consider(changed, sequence);
+    return oldest;
+  }
+
   /**
-   * Saves how far the journal has been applied. The position only advances
-   * when nothing is queued or running, so every change up to it is saved in
-   * the index; anything later is replayed on the next launch.
+   * Saves how far the journal has been applied. The position never passes a
+   * change still waiting to be saved, so every change up to it is in the
+   * index; anything later is replayed on the next launch.
    */
   async #writeCheckpoint(): Promise<void> {
     const write = this.#checkpointWrite.then(async () => {
       // Without a running journal nothing advances: a later launch replays
       // from the saved position, which also covers what this session missed.
       if (!this.#journalCapable() || !this.#journalActive) return;
-      if (this.#quiescent() && this.#deliveredEventId !== null)
+      if (this.#quiescent() && this.#deliveredEventId !== null) {
         this.#committedEventId = Math.max(this.#committedEventId ?? 0, this.#deliveredEventId);
+        this.#eventBarriers = [];
+      } else if (!this.#volumeChecks) {
+        // A busy Mac is rarely idle. Advance to just before the oldest change
+        // still waiting to be saved; everything later replays next launch.
+        const oldest = this.#oldestUnsavedSequence();
+        while (this.#eventBarriers.length && this.#eventBarriers[0]!.sequence < oldest) {
+          const barrier = this.#eventBarriers.shift()!;
+          this.#committedEventId = Math.max(this.#committedEventId ?? 0, barrier.eventId);
+        }
+      }
       if (this.#committedEventId === null) return;
       const checkpoint: ChangeCheckpoint = {
         version: CHANGE_CHECKPOINT_VERSION,
@@ -1558,7 +1618,17 @@ export class IndexingService {
   #queueDelta(paths: string[], fullReconciliation: boolean): void {
     if (!this.#reader || !this.#writer) return;
     if (fullReconciliation) this.#pendingFullDelta = true;
-    for (const changed of paths) this.#pendingDeltaPaths.add(changed);
+    const sequence = ++this.#deltaSequence;
+    this.#enqueueDeltaPaths(paths.map((changed) => [changed, sequence] as const));
+  }
+
+  /** Queues changed paths, each keeping the sequence of its oldest unsaved change. */
+  #enqueueDeltaPaths(entries: Iterable<readonly [string, number]>): void {
+    if (!this.#reader || !this.#writer) return;
+    for (const [changed, sequence] of entries) {
+      const queued = this.#pendingDeltaPaths.get(changed);
+      if (queued === undefined || sequence < queued) this.#pendingDeltaPaths.set(changed, sequence);
+    }
     if (this.#pendingDeltaPaths.size > MAX_PENDING_DELTA_PATHS) {
       this.#pendingDeltaPaths.clear();
       this.#volumeScanPaths.clear();
@@ -1570,10 +1640,12 @@ export class IndexingService {
   #pumpDeltas(): void {
     if (this.#closed || this.#activeRun) return;
     if (this.#pendingFullDelta && this.#scheduledAllowed('all')) {
-      // A complete reconciliation subsumes every queued path.
+      // A complete reconciliation subsumes every queued path. The run keeps
+      // them so a failed or timed-out scan can still save them one by one.
       this.#pendingFullDelta = false;
-      this.#pendingDeltaPaths.clear();
       const run = this.#createRun('all');
+      run.subsumedPaths = new Map(this.#pendingDeltaPaths);
+      this.#pendingDeltaPaths.clear();
       void run.promise.catch(() => undefined);
       this.#activateRun(run);
       return;
@@ -1583,7 +1655,7 @@ export class IndexingService {
     // changes get a page of their own first, so a slow subtree in the same
     // burst can neither delay nor fail an install's commit. A newly mounted
     // volume is indexed whole, one volume per run, after ordinary changes.
-    const queued = [...this.#pendingDeltaPaths];
+    const queued = [...this.#pendingDeltaPaths.keys()];
     const bundles = queued.filter(isApplicationBundleChange);
     const ordinary = queued.filter((changed) => !this.#volumeScanPaths.has(changed));
     const run = this.#createRun('all');
@@ -1593,6 +1665,9 @@ export class IndexingService {
       run.changedPaths = queued.slice(0, 1);
       run.volumeScan = true;
     }
+    run.changedSequences = run.changedPaths.map(
+      (changed) => this.#pendingDeltaPaths.get(changed) ?? this.#deltaSequence,
+    );
     for (const changed of run.changedPaths) this.#pendingDeltaPaths.delete(changed);
     void run.promise.catch(() => undefined);
     this.#activateRun(run);
