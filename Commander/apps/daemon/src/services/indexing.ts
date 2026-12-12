@@ -1,6 +1,6 @@
-import { access, readdir, realpath, lstat } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
+import { watch, type FSWatcher } from 'node:fs';
 import os from 'node:os';
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 import {
   FileSystemIndexerClient,
@@ -12,45 +12,19 @@ import {
   type IndexResourceUsage,
   type IndexStatus,
 } from '@commander/filesystem-indexer';
-import { INDEXING_TIMEOUT_ATTEMPT_LIMIT, INDEXING_TIMING_SAMPLE_LIMIT } from '@commander/protocol';
 import type {
   CommanderSettings,
   IndexScope,
   IndexingSettings,
   IndexingStatus,
-  IndexRunTiming,
   Platform,
   SearchItem,
 } from '@commander/protocol';
-import {
-  applicationDirectories,
-  discoverApplications,
-  discoverApplicationsIn,
-  sweepApplicationFolders,
-} from './applications.js';
+import { applicationDirectories, discoverApplications } from './applications.js';
 import { commanderDataDirectory } from './config.js';
 import { pathActions } from './pathActions.js';
-import { FileChangeObserver, type FileChangeBatch } from './filesystemChanges.js';
-import { IndexOverlay } from './indexOverlay.js';
 
-// Application bundle changes under active volumes are watched with FSEvents,
-// and the standard application folders are swept directly on every scheduling
-// tick. This slower reconciliation is only the safety net for apps elsewhere on
-// disk whose native event was missed, or a newly mounted volume.
-export const APPLICATION_REFRESH_MINUTES = 6 * 60;
-
-// A scheduled scan that fails (most often one that keeps reaching its timeout)
-// is retried with exponential backoff instead of on every one-minute tick, so
-// a scan that cannot finish never monopolises the single index writer.
-export const AUTOMATIC_RETRY_BASE_MS = 60_000;
-export const AUTOMATIC_RETRY_MAX_MS = 60 * 60_000;
-// Failed path deltas are retried a few times, then left to reconciliation.
-// Their live overlay entries stay visible until a commit is read back.
-const DELTA_RETRY_BASE_MS = 15_000;
-const DELTA_RETRY_LIMIT = 4;
-// More differences than this between the application folders and the
-// catalogue mean the catalogue itself is stale: reconcile it instead.
-const SWEEP_OBSERVATION_LIMIT = 256;
+export const APPLICATION_REFRESH_MINUTES = 5;
 
 interface IndexingCallbacks {
   applications(items: SearchItem[]): void;
@@ -60,139 +34,54 @@ interface IndexingCallbacks {
 interface IndexingServiceOptions {
   binaryPath: string | undefined;
   databasePath?: string;
-  /** Isolated test/development catalog roots; production defaults to all volumes. */
-  applicationRoots?: string[];
   platform: Platform;
   settings: CommanderSettings;
   callbacks: IndexingCallbacks;
-  onProgress?: (progress: FileIndexProgress) => void;
 }
 
-interface ScheduledIndexRun {
-  scope: IndexScope;
-  promise: Promise<void>;
-  resolve(): void;
-  reject(error: Error): void;
-  changedPaths?: string[];
-}
-
-// Output page size only: the indexer ranks matching records before returning it.
-const FILESYSTEM_RESULT_PAGE_SIZE = 160;
+const FILESYSTEM_RESULT_LIMIT = 160;
+const APPLICATION_RESULT_LIMIT = 1_000;
 const COMMANDER_INDEX_TIMEOUT_MS = 90_000;
 const COMMANDER_MAX_INDEX_TIMEOUT_MS = 15 * 60_000;
-const INDEX_STATUS_CACHE_MS = 30_000;
-const MAX_PENDING_DELTA_PATHS = 1024;
-const MAX_ACTIVE_OVERLAYS = 4;
-const MAX_INVENTORY_INVALIDATION_PATHS = 256;
 
 export class IndexingService {
   readonly #platform: Platform;
   readonly #callbacks: IndexingCallbacks;
-  readonly #onProgress: ((progress: FileIndexProgress) => void) | undefined;
   readonly #binaryPath: string | undefined;
   readonly #databasePath: string;
-  readonly #applicationRoots: string[];
-  readonly #customApplicationRoots: boolean;
   #settings: IndexingSettings;
   #reader: FileSystemIndexerClient | undefined;
-  #metadataReader: FileSystemIndexerClient | undefined;
-  readonly #overlay: IndexOverlay;
-  #persistentApplications: SearchItem[] = [];
-  #pendingDeltaPaths = new Set<string>();
-  #pendingFullDelta = false;
-  #inventoryPaths = new Set<string>();
-  #inventoryLostEvents = false;
-  #inventoryNotification: Promise<void> | undefined;
-  readonly #inventoryAbort = new AbortController();
-  #inventoryWarning: string | undefined;
-  #overlayJobs = 0;
-  #overlayContext = 0;
-  #retiringOverlay = false;
-  #retireOverlayRequested = false;
   #writer: FileSystemIndexerClient | undefined;
   #available = false;
   #message: string | undefined;
   #running = new Set<IndexScope>();
-  #activeRun: ScheduledIndexRun | undefined;
-  #pendingRun: ScheduledIndexRun | undefined;
+  #runs = new Map<IndexScope, Promise<void>>();
+  #writeQueue = Promise.resolve();
   #timer: ReturnType<typeof setInterval> | undefined;
-  #changeObserver: FileChangeObserver | undefined;
-  #watchSignature: string | undefined;
-  #notificationWarning: string | undefined;
-  #changesPending = false;
-  #takingChanges = false;
-  #closed = false;
-  #watchGeneration = 0;
-  #applications: SearchItem[] = [];
-  #applicationSignature: string | undefined;
-  #filesystemCurrent = true;
-  #legacySnapshot = false;
-  #legacyRoots = '';
-  #effectiveFilesystemRoots: string[] = [];
-  #settingsDirty = false;
+  #applicationWatchers: FSWatcher[] = [];
+  #applicationDebounce: ReturnType<typeof setTimeout> | undefined;
   #lastCommandsIndexedAtMs: number | undefined;
-  #lastApplicationsReconciledAtMs: number | undefined;
+  #lastFallbackApplicationsAtMs: number | undefined;
   #commandCount = 0;
   #lastRunResources: IndexResourceUsage | undefined;
-  #recentTimings: IndexRunTiming[] = [];
-  #timeoutAttempts: NonNullable<IndexingStatus['timeoutAttempts']> = [];
-  #timeoutSequence = 0;
   #lastStatus: IndexStatus | undefined;
-  #lastStatusReadAtMs = 0;
   #progress: IndexingStatus['progress'];
   #progressSources = new Map<string, number>();
-  readonly #automaticBackoff = new Map<IndexScope, { failures: number; retryAtMs: number }>();
-  #deltaRetryPaths = new Set<string>();
-  #deltaFailures = 0;
-  #deltaRetryTimer: ReturnType<typeof setTimeout> | undefined;
-  readonly #observerContexts = new WeakMap<FileChangeObserver, number>();
-  #sweepingApplications = false;
-  #sweepApplicationsAgain = false;
-  // Swept bundles that the index policy rejects (for example an ignore rule).
-  // Remembered so the per-minute sweep does not observe them again.
-  #sweptIneligible = new Set<string>();
 
   constructor(options: IndexingServiceOptions) {
     this.#platform = options.platform;
-    this.#applicationRoots = options.applicationRoots ?? ['/'];
-    this.#customApplicationRoots = options.applicationRoots !== undefined;
     this.#callbacks = options.callbacks;
-    this.#onProgress = options.onProgress;
     this.#settings = structuredClone(options.settings.indexing);
     this.#binaryPath = options.binaryPath;
     this.#databasePath =
       options.databasePath ?? path.join(commanderDataDirectory(), 'filesystem-index.sqlite3');
-    this.#overlay = new IndexOverlay(
-      (configuration, paths) =>
-        this.#metadataReader?.observe(configuration, paths) ?? Promise.resolve({ observations: [] }),
-      async (paths) => {
-        const configuration = await this.#observationConfiguration();
-        return (
-          this.#reader?.readback(
-            paths,
-            configuration.sources.map((source) => source.id),
-          ) ?? { entries: [] }
-        );
-      },
-      () => this.#refreshApplications(),
-      (configuration, directory, after, limit) => {
-        if (!this.#metadataReader) throw new Error('Rust filesystem metadata reader unavailable');
-        return this.#metadataReader.listChildren(configuration, directory, after, limit);
-      },
-      { excludedDirectories: [path.dirname(this.#databasePath)] },
-    );
     if (!options.binaryPath) {
       this.#message =
-        this.#platform === 'macos'
-          ? 'The bundled Rust filesystem indexer is unavailable. Reinstall Commander and retry indexing.'
-          : 'The bundled Rust filesystem indexer is unavailable.';
+        'The bundled Rust filesystem indexer is unavailable; application refresh uses a fallback scan.';
       return;
     }
     const clientOptions = { binaryPath: options.binaryPath, databasePath: this.#databasePath };
-    this.#reader = new FileSystemIndexerClient({ ...clientOptions, reader: true });
-    // Exact-path observations and bounded descendant batches never queue ahead
-    // of interactive search or contend with the canonical SQLite writer.
-    this.#metadataReader = new FileSystemIndexerClient({ ...clientOptions, reader: true });
+    this.#reader = new FileSystemIndexerClient(clientOptions);
     this.#writer = new FileSystemIndexerClient({
       ...clientOptions,
       indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
@@ -204,36 +93,22 @@ export class IndexingService {
     let applications: SearchItem[] = [];
     if (this.#reader) {
       try {
-        this.#effectiveFilesystemRoots = await indexRoots(this.#platform, this.#settings.roots);
-        this.#lastStatus = await this.#reader.status();
-        this.#lastStatusReadAtMs = Date.now();
-        const savedFingerprint = this.#lastStatus.configurationFingerprints?.['filesystem:'];
-        this.#filesystemCurrent = savedFingerprint === this.#settingsFingerprint();
-        if (savedFingerprint === undefined && this.#settings.enabled) {
-          // Legacy absence is distinct from a known mismatched configuration.
-          // Filter the cached snapshot by current source membership and policy
-          // without scanning the index or claiming an unmeasured current total.
-          await this.#reader.readPolicy(this.#legacyReadConfiguration());
-          this.#legacySnapshot = true;
-          this.#legacyRoots = JSON.stringify(this.#effectiveFilesystemRoots);
-          this.#filesystemCurrent = true;
-        }
+        await this.#reader.status();
         this.#available = true;
         applications = await this.#queryApplications();
+        if (!applications.length) {
+          await this.start('applications');
+          applications = await this.#queryApplications();
+        }
       } catch (error) {
         this.#disableRust(error);
       }
     }
-    if (this.#available || this.#platform === 'macos') this.#publishApplications(applications);
-    else await this.#refreshFallbackApplications();
+    if (!applications.length) applications = await discoverApplications();
+    this.#callbacks.applications(applications);
     this.#timer = setInterval(() => void this.#automaticRefresh(), 60_000);
     this.#timer.unref();
-    void this.#watchSources();
-    // Search always reads the latest committed catalog snapshot. Indexing runs
-    // independently and swaps that catalog when its atomic database update
-    // completes, so new searches remain live without a startup race.
-    // Reuse a fresh persisted index on launch, rather than scanning every time
-    // Commander starts. Watchers and the reconciliation schedule keep it fresh.
+    await this.#watchApplications();
     void this.#automaticRefresh();
     return applications;
   }
@@ -241,69 +116,29 @@ export class IndexingService {
   updateSettings(settings: CommanderSettings): void {
     const previous = JSON.stringify(this.#settings);
     this.#settings = structuredClone(settings.indexing);
-    if (previous !== JSON.stringify(this.#settings)) {
-      this.#filesystemCurrent = false;
-      this.#legacySnapshot = false;
-      this.#overlayContext++;
-      this.#overlay.clear();
-      this.#pendingDeltaPaths.clear();
-      this.#deltaRetryPaths.clear();
-      // New settings (for example a longer timeout) deserve a prompt attempt.
-      this.#automaticBackoff.clear();
-      this.#sweptIneligible.clear();
-      void this.#watchSources();
-      // A settings change during an active run must rebuild with the new rules.
-      if (this.#activeRun) this.#settingsDirty = true;
-      else void this.start('all').catch(() => undefined);
+    if (previous !== JSON.stringify(this.#settings) && this.#settings.enabled) {
+      void this.start('all').catch(() => undefined);
     }
   }
 
-  async queryItems(query: string, limit = FILESYSTEM_RESULT_PAGE_SIZE): Promise<SearchItem[]> {
-    if (!this.#reader || !this.#settings.enabled || !query.trim()) return [];
-    const context = this.#overlayContext;
-    const live = this.#overlay.query(query, Math.max(1, limit));
+  async queryItems(query: string, limit = FILESYSTEM_RESULT_LIMIT): Promise<SearchItem[]> {
+    if (!this.#reader || !this.#settings.enabled || query.trim().length < 2) return [];
     try {
-      const response = this.#filesystemCurrent
-        ? await this.#reader.query({ query, kinds: ['file', 'directory'], limit: Math.max(1, limit) })
-        : { records: [] };
-      let persistent = response.records;
-      if (this.#overlay.pending && persistent.length && this.#metadataReader) {
-        const eligible = await this.#metadataReader.observe(
-          await this.#observationConfiguration(),
-          persistent.map((record) => record.path),
-        );
-        persistent = eligible.observations.flatMap((observation) =>
-          observation.record && observation.record.kind !== 'application' ? [observation.record] : [],
-        );
-      }
-      if (context !== this.#overlayContext) return [];
-      const merged = new Map<string, SearchItem>();
-      for (const record of persistent) {
-        if (!this.#overlay.masks(record.path))
-          merged.set(`${record.kind}:${record.path}`, indexRecordToSearchItem(record));
-      }
-      const liveRecords = await live;
-      if (context !== this.#overlayContext || !this.#settings.enabled) return [];
-      for (const record of liveRecords)
-        merged.set(`${record.kind}:${record.path}`, indexRecordToSearchItem(record));
-      return [...merged.values()];
+      const response = await this.#reader.query({
+        query,
+        kinds: ['application', 'file', 'directory'],
+        limit: Math.min(FILESYSTEM_RESULT_LIMIT, Math.max(1, limit)),
+      });
+      return response.records.map(indexRecordToSearchItem);
     } catch (error) {
-      const records = await live;
-      if (context !== this.#overlayContext || !this.#settings.enabled) return [];
       this.#message = errorMessage(error);
-      return records.map(indexRecordToSearchItem);
+      return [];
     }
   }
 
   async resolveItem(itemId: string): Promise<SearchItem | undefined> {
     const decoded = decodeIndexedItemId(itemId);
     if (!decoded || !this.#reader) return undefined;
-    if (decoded.kind !== 'application' && !this.#settings.enabled) return undefined;
-    const live = this.#overlay.resolve(decoded.path);
-    if (live !== undefined)
-      return live === null || live.kind !== decoded.kind ? undefined : indexRecordToSearchItem(live);
-    if (decoded.kind === 'application') return this.#applications.find((item) => item.path === decoded.path);
-    if (!this.#settings.enabled || !this.#filesystemCurrent) return undefined;
     try {
       const record = await this.#reader.lookup(decoded.path, decoded.kind);
       return record ? indexRecordToSearchItem(record) : undefined;
@@ -314,132 +149,26 @@ export class IndexingService {
   }
 
   start(scope: IndexScope): Promise<void> {
-    if (this.#closed) return Promise.reject(new Error('Filesystem indexing service closed'));
-    const active = this.#activeRun;
-    if (!active) return this.#beginRun(scope);
-    // A complete run contains every narrower scope, so those requests can
-    // safely join it rather than scheduling an unnecessary scan.
-    if (active.scope === scope || active.scope === 'all') return active.promise;
-
-    const pending = this.#pendingRun;
-    if (pending) {
-      if (pending.scope === scope || pending.scope === 'all') return pending.promise;
-      // Keep the oldest active database writer intact, but make queued work
-      // latest-wins. This preserves automatic indexing without allowing a
-      // long queue of stale full-tree scans to build up behind it.
-      pending.scope = 'all';
-      return pending.promise;
-    }
-    const next = this.#createRun(scope);
-    this.#pendingRun = next;
-    return next.promise;
-  }
-
-  #beginRun(scope: IndexScope): Promise<void> {
-    const run = this.#createRun(scope);
-    this.#activateRun(run);
-    return run.promise;
-  }
-
-  #createRun(scope: IndexScope): ScheduledIndexRun {
-    let resolve: (() => void) | undefined;
-    let reject: ((error: Error) => void) | undefined;
-    const promise = new Promise<void>((resolvePromise, rejectPromise) => {
-      resolve = resolvePromise;
-      reject = rejectPromise;
-    });
-    return {
-      scope,
-      promise,
-      resolve: () => resolve?.(),
-      reject: (error) => reject?.(error),
-    };
-  }
-
-  #activateRun(run: ScheduledIndexRun): void {
-    this.#activeRun = run;
-    this.#running.add(run.scope);
-    void this.#perform(run.scope, run.changedPaths)
-      .then(() => {
-        this.#recordRunOutcome(run, false);
-        run.resolve();
-      })
+    const current = this.#runs.get(scope);
+    if (current) return current;
+    if (scope === 'all' || scope === 'applications')
+      void this.#refreshFallbackApplications().catch(() => undefined);
+    this.#running.add(scope);
+    const run = this.#writeQueue
+      .catch(() => undefined)
+      .then(() => this.#perform(scope))
       .catch((error) => {
         this.#message = errorMessage(error);
-        this.#recordRunOutcome(run, true);
-        run.reject(error instanceof Error ? error : new Error(errorMessage(error)));
+        throw error;
       })
       .finally(() => {
-        if (this.#progress?.scope === run.scope) this.#progress = undefined;
-        this.#running.delete(run.scope);
-        if (this.#activeRun !== run) return;
-        this.#activeRun = undefined;
-        const next = this.#pendingRun;
-        this.#pendingRun = undefined;
-        if (this.#closed) return;
-        if (this.#settingsDirty) {
-          this.#settingsDirty = false;
-          const replacement = this.#createRun('all');
-          void replacement.promise.then(
-            () => next?.resolve(),
-            (error) => next?.reject(error),
-          );
-          void replacement.promise.catch(() => undefined);
-          this.#activateRun(replacement);
-        } else if (next) this.#activateRun(next);
-        else {
-          this.#pumpDeltas();
-          this.#flushChanges();
-          void this.#retireOverlay();
-        }
+        if (this.#progress?.scope === scope) this.#progress = undefined;
+        this.#running.delete(scope);
+        this.#runs.delete(scope);
       });
-  }
-
-  #recordRunOutcome(run: ScheduledIndexRun, failed: boolean): void {
-    if (run.changedPaths) {
-      if (failed) this.#retryDelta(run.changedPaths);
-      else this.#deltaFailures = 0;
-      return;
-    }
-    if (!failed) {
-      if (run.scope === 'all') this.#automaticBackoff.clear();
-      else this.#automaticBackoff.delete(run.scope);
-      return;
-    }
-    const failures = (this.#automaticBackoff.get(run.scope)?.failures ?? 0) + 1;
-    const delay = Math.min(AUTOMATIC_RETRY_MAX_MS, AUTOMATIC_RETRY_BASE_MS * 2 ** Math.min(failures - 1, 16));
-    this.#automaticBackoff.set(run.scope, { failures, retryAtMs: Date.now() + delay });
-  }
-
-  /** Scheduled work respects backoff; a user's explicit Index command never does. */
-  #scheduledAllowed(scope: IndexScope, now = Date.now()): boolean {
-    return (this.#automaticBackoff.get(scope)?.retryAtMs ?? 0) <= now;
-  }
-
-  #startAutomatic(scope: IndexScope): void {
-    if (!this.#scheduledAllowed(scope)) return;
-    void this.start(scope).catch(() => undefined);
-  }
-
-  #retryDelta(paths: string[]): void {
-    if (this.#closed) return;
-    this.#deltaFailures++;
-    if (this.#deltaFailures > DELTA_RETRY_LIMIT) {
-      this.#deltaFailures = 0;
-      return;
-    }
-    for (const changed of paths) this.#deltaRetryPaths.add(changed);
-    if (this.#deltaRetryTimer) return;
-    this.#deltaRetryTimer = setTimeout(
-      () => {
-        this.#deltaRetryTimer = undefined;
-        const retry = [...this.#deltaRetryPaths];
-        this.#deltaRetryPaths.clear();
-        this.#queueDelta(retry, false);
-      },
-      DELTA_RETRY_BASE_MS * 2 ** (this.#deltaFailures - 1),
-    );
-    this.#deltaRetryTimer.unref();
+    this.#writeQueue = run.catch(() => undefined);
+    this.#runs.set(scope, run);
+    return run;
   }
 
   reindexCommands(): number {
@@ -449,48 +178,20 @@ export class IndexingService {
   }
 
   async status(): Promise<IndexingStatus> {
-    const status =
-      !this.#lastStatus || Date.now() - this.#lastStatusReadAtMs >= INDEX_STATUS_CACHE_MS
-        ? ((await this.#safeRustStatus()) ?? this.#lastStatus)
-        : this.#lastStatus;
-    const filesystemEnabled = this.#settings.enabled && this.#filesystemCurrent;
-    // Live observations can precede their queued commit without invalidating
-    // the last measured snapshot. Only a policy/root mismatch or an unmeasured
-    // legacy snapshot makes the committed filesystem counters ineligible.
-    const countsCurrent = !this.#legacySnapshot && (!this.#settings.enabled || this.#filesystemCurrent);
-    const kinds = (status?.kinds ?? emptyKindStatuses()).map((kind) => ({
-      ...kind,
-      count:
-        kind.kind === 'application'
-          ? this.#applications.length
-          : filesystemEnabled && countsCurrent
-            ? kind.count
-            : 0,
-    }));
-    const timestamps = [
-      this.#lastCommandsIndexedAtMs,
-      this.#lastApplicationsReconciledAtMs ??
-        kinds.find((kind) => kind.kind === 'application')?.lastIndexedAtMs,
-      ...(filesystemEnabled
-        ? kinds.filter((kind) => kind.kind !== 'application').map((kind) => kind.lastIndexedAtMs)
-        : []),
-    ];
-    const lastIndexedAtMs = timestamps.every((time) => time !== undefined)
-      ? Math.min(...(timestamps as number[]))
-      : undefined;
+    const status = (await this.#safeRustStatus()) ?? this.#lastStatus;
     return {
       available: this.#available,
       running: [...this.#running],
       totalRecords: status?.totalRecords ?? 0,
-      countsCurrent,
-      ...(!countsCurrent || (status && status.schemaVersion < 4)
-        ? {}
-        : {
-            searchableRecords: kinds.reduce((total, kind) => total + kind.count, this.#commandCount),
-          }),
-      ...(lastIndexedAtMs === undefined ? {} : { lastIndexedAtMs }),
       databaseSizeBytes: status?.databaseSizeBytes ?? 0,
-      kinds,
+      kinds:
+        status?.kinds.map((kind) => ({
+          kind: kind.kind,
+          count: kind.count,
+          ...(kind.lastIndexedAtMs === undefined ? {} : { lastIndexedAtMs: kind.lastIndexedAtMs }),
+          ...(kind.lastDurationMs === undefined ? {} : { lastDurationMs: kind.lastDurationMs }),
+          ...(kind.lastError ? { lastError: kind.lastError } : {}),
+        })) ?? emptyKindStatuses(),
       commands: {
         count: this.#commandCount,
         ...(this.#lastCommandsIndexedAtMs === undefined
@@ -501,69 +202,36 @@ export class IndexingService {
         applicationsMinutes: APPLICATION_REFRESH_MINUTES,
         filesystemMinutes: this.#settings.refreshIntervalMinutes,
       },
-      customTimeoutMs: this.#settings.customTimeoutMs,
       resourceLimits: structuredClone(this.#settings.resourceLimits),
       ...(this.#lastRunResources ? { lastRunResources: structuredClone(this.#lastRunResources) } : {}),
-      timing: timingSummary(this.#recentTimings),
-      timeoutAttempts: structuredClone(this.#timeoutAttempts),
       ...(this.#progress ? { progress: structuredClone(this.#progress) } : {}),
-      ...(this.#notificationWarning || this.#inventoryWarning || this.#message
-        ? { message: this.#notificationWarning ?? this.#inventoryWarning ?? this.#message! }
-        : {}),
+      ...(this.#message ? { message: this.#message } : {}),
     };
   }
 
   async close(): Promise<void> {
-    this.#closed = true;
-    this.#inventoryAbort.abort();
-    await this.#inventoryNotification;
-    this.#overlayContext++;
-    this.#overlay.clear();
-    this.#watchGeneration += 1;
     if (this.#timer) clearInterval(this.#timer);
+    if (this.#applicationDebounce) clearTimeout(this.#applicationDebounce);
     this.#timer = undefined;
-    if (this.#deltaRetryTimer) clearTimeout(this.#deltaRetryTimer);
-    this.#deltaRetryTimer = undefined;
-    await this.#changeObserver?.close().catch(() => undefined);
-    this.#changeObserver = undefined;
-    const pending = this.#pendingRun;
-    this.#pendingRun = undefined;
-    pending?.reject(new Error('Filesystem indexing service closed'));
-    await Promise.allSettled([this.#reader?.close(), this.#writer?.close(), this.#metadataReader?.close()]);
+    this.#applicationDebounce = undefined;
+    for (const watcher of this.#applicationWatchers.splice(0)) watcher.close();
+    await Promise.allSettled([this.#reader?.close(), this.#writer?.close()]);
     this.#reader = undefined;
     this.#writer = undefined;
     this.#available = false;
   }
 
-  async #perform(scope: IndexScope, changedPaths?: string[]): Promise<void> {
+  async #perform(scope: IndexScope): Promise<void> {
     this.#beginProgress(scope);
-    if (this.#legacySnapshot && this.#reader) await this.#reader.readPolicy(this.#legacyReadConfiguration());
     if (scope === 'commands') {
       this.reindexCommands();
       if (this.#progress) this.#progress.processed = 1;
       return;
     }
     if (scope === 'all') {
-      if (!changedPaths) this.reindexCommands();
-      const applicationChanges = changedPaths
-        ? (
-            await Promise.all(
-              changedPaths.map(async (changed) => {
-                if (
-                  isApplicationCatalogChange(changed) ||
-                  this.#persistentApplications.some((item) => item.path && isWithin(item.path, changed))
-                )
-                  return changed;
-                return await lstat(changed).then(
-                  (entry) => (entry.isDirectory() ? changed : undefined),
-                  () => undefined,
-                );
-              }),
-            )
-          ).filter((changed): changed is string => changed !== undefined)
-        : undefined;
-      if (!applicationChanges || applicationChanges.length) await this.#indexApplications(applicationChanges);
-      if (this.#settings.enabled) await this.#indexFilesystem(['file', 'directory'], changedPaths);
+      this.reindexCommands();
+      await this.#indexApplications();
+      if (this.#settings.enabled) await this.#indexFilesystem(['file', 'directory']);
       return;
     }
     if (scope === 'applications') {
@@ -574,42 +242,43 @@ export class IndexingService {
     await this.#indexFilesystem([scope === 'files' ? 'file' : 'directory']);
   }
 
-  async #indexApplications(changedPaths?: string[]): Promise<void> {
+  async #indexApplications(): Promise<void> {
     if (!this.#writer || !this.#reader) {
-      if (this.#platform === 'macos') throw new Error(this.#message);
       await this.#refreshFallbackApplications();
       return;
     }
-    const roots = await indexRoots(this.#platform, this.#applicationRoots);
-    const report = await this.#writeIndex({
-      sources: roots.map((root) => ({
-        id: `applications:${root}`,
+    const roots = await existingDirectories(applicationDirectories(this.#platform));
+    if (!roots.length) {
+      this.#callbacks.applications([]);
+      return;
+    }
+    await this.#writeIndex({
+      sources: roots.map((root, index) => ({
+        id: `applications:${index}:${root}`,
         root,
         kinds: ['application'],
-        respectGitIgnore: this.#settings.respectGitIgnore,
+        respectGitIgnore: false,
         includeHidden: this.#settings.includeHidden,
         followSymlinks: false,
+        maxDepth: 1,
       })),
-      customIgnores: this.#settings.customIgnores,
+      customIgnores: [],
       maxEntries: this.#settings.maxEntries,
       resourceLimits: this.#settings.resourceLimits,
-      pruneSourcePrefixes: ['applications:'],
-      ...(changedPaths ? { changedPaths } : {}),
     });
-    if (!changedPaths) this.#lastApplicationsReconciledAtMs = report.completedAtMs;
     this.#available = true;
     this.#message = undefined;
-    this.#publishApplications(await this.#queryApplications());
+    this.#callbacks.applications(await this.#queryApplications());
   }
 
-  async #indexFilesystem(kinds: IndexKind[], changedPaths?: string[]): Promise<void> {
+  async #indexFilesystem(kinds: IndexKind[]): Promise<void> {
     if (!this.#writer) throw new Error('The bundled Rust filesystem indexer is unavailable');
-    const roots = await indexRoots(this.#platform, this.#settings.roots);
-    this.#effectiveFilesystemRoots = roots;
+    const roots = await existingDirectories(this.#settings.roots.map(expandRoot));
+    if (!roots.length) throw new Error('None of the configured filesystem index roots are available');
     const indexedKinds = [...new Set([...kinds, 'application' as const])];
     const configuration: IndexConfiguration = {
-      sources: roots.map((root) => ({
-        id: `filesystem:${root}`,
+      sources: roots.map((root, index) => ({
+        id: `filesystem:${index}:${root}`,
         root,
         kinds: indexedKinds,
         respectGitIgnore: this.#settings.respectGitIgnore,
@@ -619,60 +288,27 @@ export class IndexingService {
       customIgnores: this.#settings.customIgnores,
       maxEntries: this.#settings.maxEntries,
       resourceLimits: this.#settings.resourceLimits,
-      settingsFingerprint: this.#settingsFingerprint(),
-      pruneSourcePrefixes: ['filesystem:'],
-      ...(changedPaths ? { changedPaths } : {}),
     };
-    const settingsAtStart = JSON.stringify(this.#settings);
     await this.#writeIndex(configuration);
-    if (!changedPaths && settingsAtStart === JSON.stringify(this.#settings)) {
-      // The replacement is now bound to these settings, so normal indexed
-      // queries and cached unique counters can take over atomically.
-      await this.#reader?.readPolicy(null);
-      this.#legacySnapshot = false;
-      this.#filesystemCurrent = true;
-    }
     this.#available = true;
     this.#message = undefined;
+    this.#callbacks.applications(await this.#queryApplications());
   }
 
   async #writeIndex(configuration: IndexConfiguration): Promise<IndexReport> {
     const writer = this.#writer;
     if (!writer) throw new Error('The bundled Rust filesystem indexer is unavailable');
-    const timeoutMs =
-      this.#settings.customTimeoutMs ??
-      indexTimeoutMs(configuration.resourceLimits?.maxCpuPercent, configuration.maxEntries == null);
     try {
-      const report = await writer.index(configuration, timeoutMs, (progress) =>
-        this.#recordProgress(progress),
+      const report = await writer.index(
+        configuration,
+        indexTimeoutMs(configuration.resourceLimits?.maxCpuPercent, configuration.maxEntries == null),
+        (progress) => this.#recordProgress(progress),
       );
       this.#lastRunResources = report.resources;
-      this.#recentTimings = [
-        {
-          scope: this.#progress?.scope ?? 'all',
-          completedAtMs: report.completedAtMs,
-          durationMs: report.durationMs,
-        },
-        ...this.#recentTimings,
-      ].slice(0, INDEXING_TIMING_SAMPLE_LIMIT);
       this.#lastStatus = structuredClone(report.status);
-      this.#lastStatusReadAtMs = Date.now();
       return report;
     } catch (error) {
       if (!errorMessage(error).includes('timed out')) throw error;
-      const scope = this.#progress?.scope ?? 'all';
-      const message = `Index ${indexScopeLabel(scope)} timed out after ${formatTimeout(timeoutMs)}. Increase the custom index timeout if this scan needs longer.`;
-      this.#timeoutAttempts = [
-        {
-          id: `index-timeout-${Date.now()}-${++this.#timeoutSequence}`,
-          scope,
-          occurredAtMs: Date.now(),
-          timeoutMs,
-          message,
-        },
-        ...this.#timeoutAttempts,
-      ].slice(0, INDEXING_TIMEOUT_ATTEMPT_LIMIT);
-      this.#message = message;
       if (this.#writer === writer) {
         this.#writer = undefined;
         await writer.close();
@@ -686,7 +322,7 @@ export class IndexingService {
       }
       if (this.#platform === 'macos') {
         throw new Error(
-          `${message} If it appears stuck rather than slow, grant Commander Full Disk Access or narrow the configured roots before retrying.`,
+          'Filesystem indexing was stopped after macOS blocked a folder. Grant Commander Full Disk Access or narrow the configured roots, then run Index Files or Index Folders again.',
         );
       }
       throw error;
@@ -721,7 +357,6 @@ export class IndexingService {
   }
 
   #recordProgress(progress: FileIndexProgress): void {
-    this.#onProgress?.(progress);
     if (!this.#progress) return;
     this.#progressSources.set(progress.sourceId, progress.processed);
     const processed = [...this.#progressSources.values()].reduce((sum, value) => sum + value, 0);
@@ -731,68 +366,34 @@ export class IndexingService {
 
   async #queryApplications(): Promise<SearchItem[]> {
     if (!this.#reader) return [];
-    const roots = await indexRoots(this.#platform, this.#applicationRoots);
-    const response = await this.#reader.catalogue(
-      ['application'],
-      'applications:',
-      roots.map((root) => `applications:${root}`),
-    );
+    const response = await this.#reader.query({
+      query: '',
+      kinds: ['application'],
+      limit: APPLICATION_RESULT_LIMIT,
+    });
     return response.records.map(indexRecordToSearchItem);
   }
 
   async #automaticRefresh(): Promise<void> {
-    this.#flushInventoryInvalidation();
-    // A few directory reads: new or removed apps in the standard folders show
-    // within a tick even when their native event never arrived.
-    void this.#sweepApplications();
-    // A deferred full reconciliation starts here once its backoff elapses.
-    this.#pumpDeltas();
-    if (this.#closed || this.#activeRun) return;
-    this.#effectiveFilesystemRoots = await indexRoots(this.#platform, this.#settings.roots);
-    if (this.#legacySnapshot && this.#legacyRoots !== JSON.stringify(this.#effectiveFilesystemRoots)) {
-      this.#legacySnapshot = false;
-      this.#filesystemCurrent = false;
-    } else if (
-      !this.#legacySnapshot &&
-      this.#lastStatus?.configurationFingerprints?.['filesystem:'] !== this.#settingsFingerprint()
-    ) {
-      this.#filesystemCurrent = false;
-    }
-    this.reindexCommands();
     const status = await this.#safeRustStatus();
     if (!status) {
-      if (this.#platform === 'macos' && !this.#reader) return;
       if (
         !this.#running.has('applications') &&
-        (!this.#lastApplicationsReconciledAtMs ||
-          Date.now() - this.#lastApplicationsReconciledAtMs >= APPLICATION_REFRESH_MINUTES * 60_000)
+        (!this.#lastFallbackApplicationsAtMs ||
+          Date.now() - this.#lastFallbackApplicationsAtMs >= APPLICATION_REFRESH_MINUTES * 60_000)
       )
-        this.#startAutomatic('applications');
+        void this.start('applications').catch(() => undefined);
       return;
     }
     const now = Date.now();
-    if (this.#settings.enabled && (!this.#filesystemCurrent || this.#legacySnapshot)) {
-      this.#startAutomatic('all');
-      return;
-    }
-    const applicationsDue =
-      this.#lastApplicationsReconciledAtMs === undefined
-        ? isDue(status, 'application', APPLICATION_REFRESH_MINUTES, now)
-        : now - this.#lastApplicationsReconciledAtMs >= APPLICATION_REFRESH_MINUTES * 60_000;
-    if (!this.#settings.enabled) {
-      if (applicationsDue) this.#startAutomatic('applications');
-      return;
-    }
+    if (isDue(status, 'application', APPLICATION_REFRESH_MINUTES, now))
+      void this.start('applications').catch(() => undefined);
+    if (!this.#settings.enabled) return;
     const filesDue = isDue(status, 'file', this.#settings.refreshIntervalMinutes, now);
     const directoriesDue = isDue(status, 'directory', this.#settings.refreshIntervalMinutes, now);
-    if ((filesDue && directoriesDue) || (applicationsDue && (filesDue || directoriesDue))) {
-      // While a failing complete scan backs off, the app catalogue still gets
-      // its own, much smaller, reconciliation.
-      if (this.#scheduledAllowed('all', now)) this.#startAutomatic('all');
-      else if (applicationsDue) this.#startAutomatic('applications');
-    } else if (applicationsDue) this.#startAutomatic('applications');
-    else if (filesDue) this.#startAutomatic('files');
-    else if (directoriesDue) this.#startAutomatic('directories');
+    if (filesDue && directoriesDue) void this.start('all').catch(() => undefined);
+    else if (filesDue) void this.start('files').catch(() => undefined);
+    else if (directoriesDue) void this.start('directories').catch(() => undefined);
   }
 
   async #safeRustStatus(): Promise<IndexStatus | undefined> {
@@ -802,7 +403,6 @@ export class IndexingService {
       this.#available = true;
       this.#message = undefined;
       this.#lastStatus = structuredClone(status);
-      this.#lastStatusReadAtMs = Date.now();
       return status;
     } catch (error) {
       this.#disableRust(error);
@@ -812,407 +412,34 @@ export class IndexingService {
 
   #disableRust(error: unknown): void {
     this.#available = false;
-    this.#message =
-      this.#platform === 'macos'
-        ? `Rust filesystem index unavailable: ${errorMessage(error)}. Retry indexing in Search Settings.`
-        : errorMessage(error);
+    this.#message = errorMessage(error);
   }
 
   async #refreshFallbackApplications(): Promise<void> {
-    const applications = this.#customApplicationRoots
-      ? await discoverApplicationsIn(this.#applicationRoots)
-      : await discoverApplications();
-    this.#lastApplicationsReconciledAtMs = Date.now();
-    this.#publishApplications(applications);
-  }
-
-  #legacyReadConfiguration(): IndexConfiguration {
-    return {
-      sources: this.#effectiveFilesystemRoots.map((root) => ({
-        id: `filesystem:${root}`,
-        root,
-        kinds: ['file', 'directory'],
-        respectGitIgnore: this.#settings.respectGitIgnore,
-        includeHidden: this.#settings.includeHidden,
-        followSymlinks: false,
-      })),
-      customIgnores: this.#settings.customIgnores,
-    };
-  }
-
-  #settingsFingerprint(): string {
-    return createHash('sha256')
-      .update(JSON.stringify({ settings: this.#settings, roots: [...this.#effectiveFilesystemRoots].sort() }))
-      .digest('hex');
-  }
-
-  #publishApplications(applications: SearchItem[]): void {
-    this.#persistentApplications = applications;
-    this.#refreshApplications();
-  }
-
-  #refreshApplications(): void {
-    if (this.#closed) return;
-    const applications = mergeApplications(
-      this.#persistentApplications.filter((item) => !item.path || !this.#overlay.masks(item.path)),
-      this.#overlay.applications().map(indexRecordToSearchItem),
-    );
-    const signature = JSON.stringify(applications);
-    this.#applications = applications;
-    if (signature === this.#applicationSignature) return;
-    this.#applicationSignature = signature;
+    const applications = await discoverApplications();
+    this.#lastFallbackApplicationsAtMs = Date.now();
     this.#callbacks.applications(applications);
   }
 
-  async #watchSources(): Promise<void> {
-    const generation = ++this.#watchGeneration;
-    const filesystemRoots =
-      this.#reader && this.#settings.enabled ? await indexRoots(this.#platform, this.#settings.roots) : [];
-    const roots = await existingDirectories([
-      ...(this.#reader ? await indexRoots(this.#platform, this.#applicationRoots) : []),
-      ...filesystemRoots,
-      ...(!this.#customApplicationRoots ? applicationDirectories(this.#platform) : []),
-    ]);
-    if (this.#closed || generation !== this.#watchGeneration) return;
-    const options = {
-      roots,
-      filesystemRoots,
-      databaseDirectory: path.dirname(this.#databasePath),
-      filesystemEnabled: this.#settings.enabled,
-      inventoryEnabled:
-        this.#platform === 'macos' && filesystemRoots.length > 0 && this.#writer !== undefined,
-      recursive: this.#platform !== 'linux',
-    };
-    const signature = JSON.stringify(options);
-    if (signature === this.#watchSignature) return;
-    const previous = this.#changeObserver;
-    this.#watchSignature = signature;
-    this.#notificationWarning = undefined;
-    const observer = new FileChangeObserver(
-      options,
-      () => {
-        this.#changesPending = true;
-        this.#flushChanges();
-      },
-      () => {
-        if (this.#closed || this.#notificationWarning) return;
-        this.#notificationWarning =
-          'Live filesystem notifications are unavailable; periodic reconciliation remains active.';
-        this.#queueInventoryInvalidation([], true);
-        this.#queueDelta([], true);
-        void this.#sweepApplications();
-      },
-    );
-    this.#observerContexts.set(observer, this.#overlayContext);
-    this.#changeObserver = observer;
-    // The new subscription is already registered, so the two overlap. Collect
-    // what the old one recorded but had not delivered before closing it.
-    if (previous) void this.#retireObserver(previous);
-    // A new subscription has no checkpoint for anything that changed before it
-    // registered (including the gap before launch); the app folders are cheap.
-    void this.#sweepApplications();
-  }
-
-  async #retireObserver(observer: FileChangeObserver): Promise<void> {
-    try {
-      await observer.settled();
-      await this.#processBatch(observer, await observer.take());
-    } catch {
-      // Closed or failed: the new subscription and the sweep cover the gap.
-    } finally {
-      await observer.close().catch(() => undefined);
-    }
-  }
-
-  #flushChanges(): void {
-    if (this.#closed || this.#takingChanges || !this.#changesPending || !this.#changeObserver) return;
-    const observer = this.#changeObserver;
-    this.#changesPending = false;
-    this.#takingChanges = true;
-    void observer
-      .take()
-      .then((batch) => this.#processBatch(observer, batch))
-      .catch((error) => {
-        if (!this.#closed) this.#message = errorMessage(error);
-      })
-      .finally(() => {
-        this.#takingChanges = false;
-        if (this.#changesPending) this.#flushChanges();
-        else void this.#retireOverlay();
-      });
-  }
-
-  async #processBatch(observer: FileChangeObserver, batch: FileChangeBatch): Promise<void> {
-    // A batch recorded under older index settings is superseded by the full
-    // rebuild those settings started; a replaced subscription's batch is not.
-    if (this.#closed || this.#observerContexts.get(observer) !== this.#overlayContext) return;
-    this.#queueInventoryInvalidation(batch.inventoryPaths, batch.inventoryLostEvents);
-    if (batch.volumesChanged) void this.#watchSources();
-    // Application bundles first, as exact observations outside the overlay
-    // job cap: an install must not wait for a full reconciliation, a broad
-    // descendant walk or the writer.
-    if (batch.applicationPaths?.length) void this.#observeApplications(batch.applicationPaths);
-    if (batch.applicationsLost) void this.#sweepApplications();
-    if (this.#settings.maxEntries !== null) {
-      // A capped index is only ever rebuilt whole.
-      this.#queueDelta([], true);
-      return;
-    }
-    // Paths stay queued beside a full reconciliation: if that rescan is
-    // deferred by backoff, they are still committed in the meantime.
-    this.#queueDelta(batch.paths, batch.fullReconciliation);
-    if (!batch.paths.length) return;
-    const context = this.#overlayContext;
-    const configuration = await this.#observationConfiguration();
-    if (context !== this.#overlayContext || this.#closed) return;
-    const observedPaths = [
-      ...new Set([
-        ...batch.paths,
-        ...this.#persistentApplications.flatMap((item) =>
-          item.path && batch.paths.some((changed) => isWithin(item.path!, changed)) ? [item.path] : [],
-        ),
-      ]),
-    ];
-    // At capacity, the exact changed paths are still observed live; only their
-    // descendant walks wait for a free overlay job.
-    const descend = this.#overlayJobs < MAX_ACTIVE_OVERLAYS;
-    this.#overlayJobs++;
-    void this.#overlay
-      .apply(configuration, observedPaths, { descend })
-      .catch((error) => {
-        if (!this.#closed && context === this.#overlayContext) this.#message = errorMessage(error);
-      })
-      .finally(() => {
-        this.#overlayJobs--;
-        void this.#retireOverlay();
-      });
-  }
-
-  /** Exact live observation of application bundles, then a queued commit. */
-  async #observeApplications(paths: string[]): Promise<void> {
-    if (this.#closed || !paths.length || !this.#metadataReader) return;
-    const context = this.#overlayContext;
-    try {
-      const configuration = await this.#observationConfiguration();
-      if (context !== this.#overlayContext || this.#closed) return;
-      await this.#overlay.apply(configuration, paths, { descend: false });
-    } catch (error) {
-      if (!this.#closed && context === this.#overlayContext) this.#message = errorMessage(error);
-      return;
-    }
-    if (this.#closed || context !== this.#overlayContext) return;
-    this.#queueDelta(paths, false);
-    void this.#retireOverlay();
-  }
-
-  /**
-   * Compares the standard application folders with the published catalogue
-   * and observes only the differences, through the same eligibility rules and
-   * overlay as native events. Steady state costs a few directory reads.
-   */
-  async #sweepApplications(): Promise<void> {
-    if (this.#platform !== 'macos' || this.#closed || !this.#metadataReader) return;
-    if (this.#sweepingApplications) {
-      this.#sweepApplicationsAgain = true;
-      return;
-    }
-    this.#sweepingApplications = true;
-    try {
-      do {
-        this.#sweepApplicationsAgain = false;
-        const folders = await existingDirectories(
-          this.#customApplicationRoots ? this.#applicationRoots : applicationDirectories(this.#platform),
-        );
-        const sweep = await sweepApplicationFolders(folders);
-        if (this.#closed) return;
-        const found = new Set(sweep.applications);
-        for (const candidate of this.#sweptIneligible)
-          if (!found.has(candidate)) this.#sweptIneligible.delete(candidate);
-        const listed = new Set(this.#applications.flatMap((item) => (item.path ? [item.path] : [])));
-        const added = sweep.applications.filter(
-          (candidate) => !listed.has(candidate) && !this.#sweptIneligible.has(candidate),
-        );
-        const removed = [...listed].filter(
-          (candidate) => sweep.directories.has(path.dirname(candidate)) && !sweep.entries.has(candidate),
-        );
-        if (!added.length && !removed.length) continue;
-        if (added.length + removed.length > SWEEP_OBSERVATION_LIMIT) {
-          // A cold or long-stale catalogue: one reconciliation is cheaper and
-          // more complete than observing every bundle one by one.
-          this.#startAutomatic('applications');
-          continue;
-        }
-        await this.#observeApplications([...added, ...removed]);
-        const published = new Set(this.#applications.flatMap((item) => (item.path ? [item.path] : [])));
-        for (const candidate of added) if (!published.has(candidate)) this.#sweptIneligible.add(candidate);
-      } while (this.#sweepApplicationsAgain && !this.#closed);
-    } catch {
-      // Unreadable folders are unknown; native events and reconciliation remain.
-    } finally {
-      this.#sweepingApplications = false;
-    }
-  }
-
-  async #observationConfiguration(): Promise<IndexConfiguration> {
-    const [applications, filesystem] = await Promise.all([
-      indexRoots(this.#platform, this.#applicationRoots),
-      this.#settings.enabled ? indexRoots(this.#platform, this.#settings.roots) : Promise.resolve([]),
-    ]);
-    return {
-      sources: [
-        ...applications.map((root) => ({
-          id: `applications:${root}`,
-          root,
-          kinds: ['application' as const],
-        })),
-        ...filesystem.map((root) => ({
-          id: `filesystem:${root}`,
-          root,
-          kinds: ['file' as const, 'directory' as const],
-        })),
-      ].map((source) => ({
-        ...source,
-        respectGitIgnore: this.#settings.respectGitIgnore,
-        includeHidden: this.#settings.includeHidden,
-        followSymlinks: false,
-      })),
-      customIgnores: structuredClone(this.#settings.customIgnores),
-    };
-  }
-
-  #queueInventoryInvalidation(paths: string[], lostEvents: boolean): void {
-    if (this.#platform !== 'macos' || !this.#settings.enabled || this.#closed || !this.#writer) return;
-    if (!this.#inventoryLostEvents) {
-      for (const changed of paths) this.#inventoryPaths.add(changed);
-      this.#inventoryLostEvents = lostEvents || this.#inventoryPaths.size > MAX_INVENTORY_INVALIDATION_PATHS;
-      if (this.#inventoryLostEvents) this.#inventoryPaths.clear();
-    }
-    this.#flushInventoryInvalidation();
-  }
-
-  #flushInventoryInvalidation(): void {
-    if (this.#closed || !this.#settings.enabled || !this.#writer || this.#inventoryNotification) return;
-    const lostEvents = this.#inventoryLostEvents;
-    const paths = [...this.#inventoryPaths];
-    if (!lostEvents && !paths.length) return;
-    this.#inventoryLostEvents = false;
-    this.#inventoryPaths.clear();
-    let delivered = false;
-    this.#inventoryNotification = this.#writer
-      .invalidateInventoryPaths(paths, lostEvents, this.#inventoryAbort.signal)
-      .then(() => {
-        this.#inventoryWarning = undefined;
-        delivered = true;
-      })
-      .catch(() => {
-        if (this.#closed) return;
-        this.#inventoryPaths.clear();
-        this.#inventoryLostEvents = true;
-        this.#inventoryWarning =
-          'The Rust inventory could not record filesystem changes. Reconciliation will retry.';
-      })
-      .finally(() => {
-        this.#inventoryNotification = undefined;
-        if (delivered) this.#flushInventoryInvalidation();
-      });
-  }
-
-  #queueDelta(paths: string[], fullReconciliation: boolean): void {
-    if (!this.#reader || !this.#writer) return;
-    if (fullReconciliation) this.#pendingFullDelta = true;
-    for (const changed of paths) this.#pendingDeltaPaths.add(changed);
-    if (this.#pendingDeltaPaths.size > MAX_PENDING_DELTA_PATHS) {
-      this.#pendingFullDelta = true;
-      this.#pendingDeltaPaths.clear();
-    }
-    this.#pumpDeltas();
-  }
-
-  #pumpDeltas(): void {
-    if (this.#closed || this.#activeRun) return;
-    if (this.#pendingFullDelta && this.#scheduledAllowed('all')) {
-      // A complete reconciliation subsumes every queued path.
-      this.#pendingFullDelta = false;
-      this.#pendingDeltaPaths.clear();
-      const run = this.#createRun('all');
-      void run.promise.catch(() => undefined);
-      this.#activateRun(run);
-      return;
-    }
-    if (!this.#pendingDeltaPaths.size) return;
-    // Processing page only: subsequent runs drain every queued path. Bundle
-    // changes get a page of their own first, so a slow subtree in the same
-    // burst can neither delay nor fail an install's commit.
-    const queued = [...this.#pendingDeltaPaths];
-    const bundles = queued.filter(isApplicationBundleChange);
-    const run = this.#createRun('all');
-    run.changedPaths = (bundles.length ? bundles : queued).slice(0, 256);
-    for (const changed of run.changedPaths) this.#pendingDeltaPaths.delete(changed);
-    void run.promise.catch(() => undefined);
-    this.#activateRun(run);
-  }
-
-  async #retireOverlay(): Promise<void> {
-    if (this.#retiringOverlay) {
-      // The running pass may stop early for a new observation. Run once more
-      // afterwards instead of dropping this request until the next event.
-      this.#retireOverlayRequested = true;
-      return;
-    }
-    if (
-      this.#closed ||
-      this.#activeRun ||
-      this.#takingChanges ||
-      this.#changesPending ||
-      this.#overlayJobs ||
-      this.#pendingDeltaPaths.size ||
-      // A full reconciliation deferred by backoff must not pin every verified
-      // live entry in memory until it runs.
-      (this.#pendingFullDelta && this.#scheduledAllowed('all')) ||
-      !this.#overlay.pending
-    )
-      return;
-    this.#retiringOverlay = true;
-    this.#retireOverlayRequested = false;
-    try {
-      await this.#overlay.retireAfterReadback();
-    } catch {
-      /* Keep live metadata until committed readback can be verified. */
-    } finally {
-      this.#retiringOverlay = false;
-      if (this.#retireOverlayRequested) {
-        this.#retireOverlayRequested = false;
-        void this.#retireOverlay();
+  async #watchApplications(): Promise<void> {
+    const roots = await existingDirectories(applicationDirectories(this.#platform));
+    for (const root of roots) {
+      try {
+        const watcher = watch(root, { persistent: false }, () => {
+          if (this.#applicationDebounce) clearTimeout(this.#applicationDebounce);
+          this.#applicationDebounce = setTimeout(() => {
+            this.#applicationDebounce = undefined;
+            void this.start('applications').catch(() => undefined);
+          }, 750);
+          this.#applicationDebounce.unref();
+        });
+        watcher.on('error', () => undefined);
+        this.#applicationWatchers.push(watcher);
+      } catch {
+        // Periodic reconciliation remains active when a platform directory cannot be watched.
       }
     }
   }
-}
-
-function timingSummary(timings: readonly IndexRunTiming[]): IndexingStatus['timing'] {
-  if (!timings.length) return { samples: 0 };
-  const durations = timings.map((timing) => timing.durationMs);
-  return {
-    samples: durations.length,
-    averageDurationMs: Math.round(durations.reduce((total, value) => total + value, 0) / durations.length),
-    lastDurationMs: durations[0]!,
-    longestDurationMs: Math.max(...durations),
-  };
-}
-
-function indexScopeLabel(scope: IndexScope): string {
-  return {
-    all: 'Everything',
-    applications: 'Apps',
-    commands: 'Commands',
-    files: 'Files',
-    directories: 'Folders',
-  }[scope];
-}
-
-function formatTimeout(value: number): string {
-  if (value < 1_000) return `${value} ms`;
-  if (value < 60_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')} seconds`;
-  return `${(value / 60_000).toFixed(1).replace(/\.0$/, '')} minutes`;
 }
 
 export function indexTimeoutMs(maxCpuPercent = 100, unlimited = false): number {
@@ -1261,109 +488,19 @@ function expandRoot(value: string): string {
   return path.resolve(value);
 }
 
-/**
- * `/` means every eligible mounted volume on macOS, not merely the files that
- * happened to be one directory below /Applications. Each source stays on its
- * own filesystem in the Rust walker, avoiding duplicate traversal through
- * mount points while still covering external disks explicitly.
- */
-async function indexRoots(platform: Platform, roots: readonly string[]): Promise<string[]> {
-  const expanded = roots.map(expandRoot);
-  if (platform !== 'macos' || !expanded.some((root) => path.resolve(root) === path.parse(root).root))
-    return existingDirectories(expanded);
-  return existingDirectories([...expanded, ...(await mountedVolumeRoots())]);
-}
-
-async function mountedVolumeRoots(): Promise<string[]> {
-  try {
-    const entries = await readdir('/Volumes', { withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
-      .map((entry) => path.join('/Volumes', entry.name));
-  } catch {
-    return [];
-  }
-}
-
 async function existingDirectories(values: string[]): Promise<string[]> {
-  const unique = [
-    ...new Set(
-      values.map((value) => {
-        const resolved = path.resolve(value);
-        return process.platform === 'darwin' && isWithin(resolved, '/System/Volumes/Data')
-          ? path.join('/', path.relative('/System/Volumes/Data', resolved))
-          : resolved;
-      }),
-    ),
-  ];
+  const unique = [...new Set(values.map((value) => path.resolve(value)))];
   const existing = await Promise.all(
     unique.map(async (value) => {
       try {
         await access(value);
-        return await realpath(value);
+        return value;
       } catch {
         return undefined;
       }
     }),
   );
   return existing.filter((value): value is string => Boolean(value));
-}
-
-function mergeApplications(indexed: SearchItem[], fallback: SearchItem[]): SearchItem[] {
-  const paths = new Set<string>();
-  return [...indexed, ...fallback]
-    .map((item) => {
-      const prefix = '/System/Volumes/Data';
-      if (process.platform !== 'darwin' || !item.path?.startsWith(`${prefix}/`)) return item;
-      const itemPath = item.path.slice(prefix.length);
-      return {
-        ...item,
-        path: itemPath,
-        subtitle: itemPath,
-        id: item.id.startsWith('index:') ? indexedItemId('application', itemPath) : `app:${itemPath}`,
-      };
-    })
-    .filter((item) => {
-      const key = item.path ?? item.id;
-      if (paths.has(key)) return false;
-      paths.add(key);
-      return true;
-    });
-}
-
-export function applicationBundleRoot(changed: string): string {
-  const parts = path.resolve(changed).split(path.sep);
-  const bundle = parts.findIndex((part) => part.toLowerCase().endsWith('.app'));
-  return bundle < 0 ? path.resolve(changed) : parts.slice(0, bundle + 1).join(path.sep);
-}
-
-function isApplicationBundleChange(changed: string): boolean {
-  return /\.app(?:[\\/]|$)/iu.test(changed);
-}
-
-function isApplicationCatalogChange(changed: string): boolean {
-  return (
-    /\.app(?:[\\/]|$)|\.(?:desktop|exe)$/iu.test(changed) ||
-    /(?:^|[\\/])(?:Applications|Volumes)(?:[\\/]|$)/iu.test(changed)
-  );
-}
-
-function isWithin(candidate: string, root: string): boolean {
-  const relative = path.relative(root, candidate);
-  return (
-    relative === '' ||
-    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
-  );
-}
-
-export function collapsePaths(paths: readonly string[]): string[] {
-  const result: string[] = [];
-  for (const candidate of [...new Set(paths.map((value) => path.resolve(value)))].sort(
-    (a, b) => a.length - b.length,
-  )) {
-    if (!result.some((root) => isWithin(candidate, root))) result.push(candidate);
-  }
-  return result;
 }
 
 function isDue(status: IndexStatus, kind: IndexKind, minutes: number, now: number): boolean {

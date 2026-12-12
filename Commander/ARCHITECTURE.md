@@ -79,16 +79,10 @@ place. This keeps repeated global-shortcut presentation fast while preserving a 
 | --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | React to native shell | WKWebView message handler / WebView2 postMessage | Correlation ID, 10-second timeout, bounded JSON values, one response per request                  |
 | React to Node         | Authenticated loopback HTTP                      | Loopback only, per-launch 256-bit token, 1 MiB mutation cap, no-store responses                   |
-| Native shell to Node  | Framed stdio handshake and process supervision   | Version gate, ready deadline, backed-off restarts (5 per 10 min), then crash surfaced to UI       |
+| Native shell to Node  | Framed stdio handshake and process supervision   | Protocol version gate, ready deadline, one bounded restart, crash surfaced to UI                  |
 | Node to search Rust   | Persistent JSON-lines stdio                      | Ordered requests/responses, structured error envelope, 64 MiB request cap, timeout/fallback       |
 | Node to indexer Rust  | Correlated JSON-lines stdio                      | Request IDs, transactional scans, reader/writer isolation, bounded input and result counts        |
 | Node to extension     | Worker messages                                  | Completion/error envelope, execution timeout, 128 MiB old-generation heap cap, forced termination |
-
-When the service stops unexpectedly, fails to become ready or exits with status 75 after its heap watchdog sees
-sustained pressure near V8's limit, the macOS shell tears down its windows and restarts the service on the same port
-after 0.5, 2, 5, 15 and 30 seconds. It reopens the windows that were visible. A sixth failure within ten minutes stops
-the loop and shows the service output, so a crash loop never runs unbounded. A busy port or a missing bundle resource
-still goes straight to the user, because a restart alone cannot fix it.
 
 The loopback UI-to-Node connection is an intentional Commander divergence from Raycast's primarily stdio topology:
 it lets all three system WebViews reuse ordinary fetch without exposing a non-loopback listener. The native shell
@@ -121,11 +115,7 @@ gate before Commander may claim a view extension works.
 The filesystem index is local device metadata, not Thingtime cloud data. It stores only path, display name, kind,
 modification time, and size in `filesystem-index.sqlite3` with owner-only file permissions; it never reads file
 contents. Commander indexes applications as a dedicated scope, then applications, files, and directories found in user-configured
-roots. Application and filesystem roots are watched for changes, with six-hour full application reconciliation. A new or
-removed application bundle bypasses the ordinary quiet period (about 150 ms), is observed exactly into the live overlay
-without waiting for descendant walks or the writer, and commits in its own delta page. The standard application folders
-are also swept with a few directory reads every minute, after each watcher (re)subscription and after lost events, so an
-install with no native event still appears within a tick. Files and directories
+roots. Application directories are watched for changes and reconciled every five minutes. Files and directories
 reconcile in the background every six hours by default, after index-setting changes, or immediately through the
 built-in Index Now commands. Hidden items are included and entry count is unlimited by default; Search Settings can
 apply an explicit machine-local cap. The status reports the live SQLite/WAL/SHM footprint.
@@ -152,7 +142,7 @@ window. Capped scans preserve the ordinary 90-second deadline at 25–100% CPU a
 minutes, only for deliberately lower CPU limits.
 If process CPU or RSS counters are unavailable, the standalone service fails closed rather than running unbounded.
 
-`../filesystem-indexer/crates/indexer` and `packages/filesystem-indexer` are host-independent. Another Thingtime desktop app can
+`crates/commander-indexer` and `packages/filesystem-indexer` are host-independent. Another Thingtime desktop app can
 use the CLI directly or import the typed Node client. Overlapping scans are serialized, optional entry caps are enforced, and
 SQLite WAL lets queries remain responsive during a write transaction. Successful scans checkpoint and truncate the
 WAL, every SQLite database/sidecar remains owner-only, and FTS tokenizes names rather than every full path to keep
@@ -162,28 +152,9 @@ commits a bounded partial index and surfaces a warning
 instead of leaving first-run search empty. Main search selection counts are a separate bounded, device-local daemon
 state: exact-query frequency, global frequency, and recency add a capped boost across apps, commands, extensions, and
 filesystem results without uploading search history. Coarse typo/path candidate scans are time-bounded, status uses
-cached unique path/kind counters maintained transactionally on insert/delete, and the daemon retains the last good
-status across a transient failure. Schema 4 materializes overlapping-source reference counts once in the background
-writer, while `serve --reader` can query the preceding committed schema during migration. Pre-fingerprint caches
-use a bounded-result eligibility policy in `read_policy.rs`: exact active source membership, current custom/hidden/Git
-rules and filesystem existence. Known fingerprint mismatches remain suppressed; legacy totals are unmeasured until
-full reconciliation. This policy does not install a SQL view or replace the normal indexed query plan. Per-source counters make
-partial refresh status independent of total index size. `changedPaths` restricts traversal and generation cleanup to
-changed branches, preserving inherited ignore, package and mount boundaries. Notifications coalesce for 750 ms with
-a three-second deadline, remain queued during writes and widen to parent subtrees under a burst. A mount or unnamed
-event requests full reconciliation but never discards the exact paths reported with or after it: an app copied out of a
-just-mounted disk image is still observed and committed when that full rescan is slow, deferred or fails. A replaced
-subscription is drained before it closes. Failed path deltas are retried with bounded backoff, and a scheduled full scan
-that fails (for example one that keeps reaching a custom timeout) backs off exponentially from one minute to one hour
-instead of restarting every tick; an explicit Index command is never delayed. Each walk names its private frontier
-after its process, and the next walk removes frontiers whose process no longer exists, so a walker killed by its
-timeout cannot leak scratch files. Mount removal prunes
-inactive sources; saved settings plus effective roots fingerprint the file snapshot across restarts. Search uses a
-separate WAL reader and never starts or joins an indexing operation. Periodic reconciliation is the fallback for
-unavailable/missed notifications. The launcher uses `commander.index-status` 1.1.1 for the latest measured committed file/folder counters plus the
-enabled application/command catalogue and conservative full-refresh age. Ordinary pending observations retain
-that measured baseline; legacy adoption or a root/policy mismatch keeps the total unmeasured. Detailed running
-progress stays in Search Settings.
+indexed row counts, the daemon retains the last good status across a transient failure, and the Node protocol client
+restarts a timed-out reader before its next request. Filesystem event-level incremental updates are a future optimization; scheduled
+reconciliation is the current cross-platform freshness guarantee.
 
 Linux shares the protocol and product implementation but remains runtime-unverified until WebKitGTK, global-hotkey,
 tray, accessibility, IME, drag/drop, and credential-store behavior have dedicated testing.
