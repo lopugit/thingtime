@@ -197,7 +197,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   underscores. See
   [the PR note](../PRs/1617-claude-charming-mccarthy-d2cx4q--sign-in-aliases-and-passkeys-that-name-their-environment.md).
   **Claude (AI)**
-
+- 2026-12-12: **Claude can sign in to the Thingtime MCP.** The OAuth server
+  refused every Claude client: the desktop app's Dynamic Client Registration of
+  `claude://claude.ai/mcp-auth-callback/sdk` got `invalid_redirect_uri`, and
+  Claude Code's pinned CIMD client got `Unknown OAuth client`, so the
+  `thingtime` server stayed on **Reconnect**. Registration now accepts the exact
+  Claude desktop and hosted-connector callbacks, and authorization accepts the
+  Claude Code CIMD with a loopback `/callback`. `api.chatgpt-oauth-authorize`
+  1.4.0, `api.chatgpt-oauth-register` 1.2.0, `chatgpt.oauth` 1.13.0. Regression
+  tests in `pluginCore.test.ts` and `plugin.test.ts`; checklist in
+  `TESTING.md`. **Claude (AI)**
 - 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
   doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
   default `id`) and memoised: a filter, sort or unrelated page-state change no
