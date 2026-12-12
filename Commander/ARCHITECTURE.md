@@ -79,10 +79,16 @@ place. This keeps repeated global-shortcut presentation fast while preserving a 
 | --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | React to native shell | WKWebView message handler / WebView2 postMessage | Correlation ID, 10-second timeout, bounded JSON values, one response per request                  |
 | React to Node         | Authenticated loopback HTTP                      | Loopback only, per-launch 256-bit token, 1 MiB mutation cap, no-store responses                   |
-| Native shell to Node  | Framed stdio handshake and process supervision   | Protocol version gate, ready deadline, one bounded restart, crash surfaced to UI                  |
+| Native shell to Node  | Framed stdio handshake and process supervision   | Version gate, ready deadline, backed-off restarts (5 per 10 min), then crash surfaced to UI       |
 | Node to search Rust   | Persistent JSON-lines stdio                      | Ordered requests/responses, structured error envelope, 64 MiB request cap, timeout/fallback       |
 | Node to indexer Rust  | Correlated JSON-lines stdio                      | Request IDs, transactional scans, reader/writer isolation, bounded input and result counts        |
 | Node to extension     | Worker messages                                  | Completion/error envelope, execution timeout, 128 MiB old-generation heap cap, forced termination |
+
+When the service stops unexpectedly, fails to become ready or exits with status 75 after its heap watchdog sees
+sustained pressure near V8's limit, the macOS shell tears down its windows and restarts the service on the same port
+after 0.5, 2, 5, 15 and 30 seconds. It reopens the windows that were visible. A sixth failure within ten minutes stops
+the loop and shows the service output, so a crash loop never runs unbounded. A busy port or a missing bundle resource
+still goes straight to the user, because a restart alone cannot fix it.
 
 The loopback UI-to-Node connection is an intentional Commander divergence from Raycast's primarily stdio topology:
 it lets all three system WebViews reuse ordinary fetch without exposing a non-loopback listener. The native shell
