@@ -519,6 +519,12 @@ canonical `api.auth-accounts` roster into the selected first-party document;
 `BrowserExtensionAccounts.tsx` reuses Login and AccountSwitcher in an owned popup.
 `browser-extension/accounts.js` binds discovery to origin, document and identity
 generation, clears stale catalog/requests, and preserves explicit local Lock.
+When required, the workspace reuses an inactive first-party browser tab to
+check the existing session. The site-scoped chooser and workspace share
+per-entry successful fill counts, and the content script offers an exact
+account match when the user focuses a password field. `api.passwords` 1.10.0
+registers the exact Google Accounts sign-in destination for Google home page
+entries. The client continues to consume the negotiated exact-origin catalog.
 No session cookie or token crosses the bridge. See
 [extension accounts](../browser-extension-accounts.md), extension account/content
 regressions and `password-extension-accounts.integration.ts` for real API and
