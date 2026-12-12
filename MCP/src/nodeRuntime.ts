@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline';
+import { LocalAIProxy } from './live/localAIProxy/service.js';
 
 import { CodexAppServerConnector } from './live/codexAppServer.js';
 import { CodexLocalHistory } from './live/codexLocalHistory.js';
@@ -8,6 +9,11 @@ import { LocalProjectRegistry, refreshEmptyProjectRegistry } from './live/projec
 import type { LiveConnector } from './live/types.js';
 import type { ApprovalDecision, SendMessageRequest } from './live/types.js';
 import { decodeRuntimeRequest, runtimeEvent, runtimeReply, type RuntimeRequest, type RuntimeWire } from './live/nodeWire.js';
+
+const localAIProxy = new LocalAIProxy();
+void localAIProxy.restore().catch(() => {
+	// The macOS Node can still run its other connectors if the proxy is unavailable.
+});
 
 const projects = LocalProjectRegistry.fromEnvironment(process.env);
 const connectors = new Map<string, LiveConnector>([['codex-app-server', new CodexAppServerConnector(undefined, new CodexLocalHistory(), projects)]]);
@@ -51,6 +57,13 @@ const startConnector = async (value: LiveConnector) => {
 const handle = async (request: RuntimeRequest): Promise<unknown> => {
 	const params = request.params ?? {};
 	switch (request.method) {
+		case 'local-ai-proxy/manage':
+			return localAIProxy.manage({
+				origin: stringValue(params.origin, 'Account origin'),
+				ownerId: stringValue(params.ownerId, 'Account ID'),
+				operation: stringValue(params.operation, 'Local AI operation'),
+				input: params.input ?? {}
+			});
 		case 'connector/list': {
 			// On a fresh installation there is no environment-seeded registry.
 			// Ask each capable local connector for one bounded discovery pass
@@ -142,7 +155,11 @@ const dispatchLine = async (line: string): Promise<void> => {
 		const result = await handle(request);
 		write(runtimeReply(wire, request.id, result));
 	} catch (error) {
-		const connectorError = publicConnectorError(error);
+		const localProxyError = request?.method === 'local-ai-proxy/manage';
+		const connectorError = localProxyError
+			? { code: 'local_ai_proxy_error', message: error instanceof Error && 'statusCode' in error
+				? error.message : 'Local AI proxy could not complete the operation.' }
+			: publicConnectorError(error);
 		write(
 			runtimeReply(wire, request?.id ?? null, null, {
 				code: connectorError?.code ?? 'runtime_error',
@@ -161,4 +178,4 @@ for await (const line of lines) {
 }
 
 await Promise.allSettled([...inFlight]);
-await Promise.allSettled([...connectors.values()].map((value) => value.stop()));
+await Promise.allSettled([localAIProxy.close(), ...[...connectors.values()].map((value) => value.stop())]);
