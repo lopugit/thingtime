@@ -26,7 +26,7 @@ test('the folder and individually editable page survive canonical Thing validati
 	const folder = validateThingtimeCrystal(localAIProxyPublication.folder.thingtime, localAIProxyPublication.folder.crystal);
 	assert.equal(folder.ok, true);
 	const saved = validateThingtimeCrystal(localAIProxyPublication.page.thingtime, page.crystal);
-	assert.equal(saved.ok, true, saved.ok ? undefined : saved.error);
+	if (saved.ok === false) assert.fail(saved.error);
 	if (!folder.ok || !saved.ok) return;
 	assert.deepEqual(folder.crystal.metadata, { entryPointThingId: release.pageId, installByDefault: true });
 	const encoded = JSON.stringify(saved.crystal.blocks);
