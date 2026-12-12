@@ -29,7 +29,9 @@ import {
 	HTML_ALLOWED_TAGS as ALLOWED_TAGS,
 	HTML_VOID_TAGS as VOID_TAGS
 } from './htmlRenderPolicy';
-import { deferredListOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { deferredListOf, rowKeyOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { VirtualRows } from './VirtualRows';
+import { scrollToTarget, targetId, useReveal } from './reveal';
 import { ComponentCarousel } from '../Builder/ComponentCarousel';
 import { AuthoredParentTag, useFeatureLimits } from '../Builder/featureLimitsContext';
 import { DrawBudget } from './drawBudget';
@@ -147,21 +149,31 @@ const sanitizeProps = (props: unknown, tag?: string): Record<string, unknown> =>
 
 // A `$ui` field's bound value. Internal only: never reaches the DOM.
 const UI_BOUND = '__ttUiBound';
-type BoundTag = 'input' | 'textarea';
-type BoundElement = HTMLInputElement | HTMLTextAreaElement;
+// A `$ui` checkbox or radio's bound checked state ("true" / "false").
+const UI_CHECKED = '__ttUiChecked';
+type BoundTag = 'input' | 'textarea' | 'select';
+type BoundElement = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const deferredUiFields = new WeakMap<Element, () => void>();
 
-/** For a `$ui` text field that shows its own value while the page catches
- * up: call the result inside the transition that applies the field's change. */
+/** For a `$ui` field that shows its own value while the page catches up (text,
+ * select, checkbox, radio): call the result inside the transition that applies
+ * the field's change. */
 export const deferredUiFieldAck = (element: Element | null): (() => void) | null => (element && deferredUiFields.get(element)) || null;
 
-/** Uncontrolled while the visitor types, so a slow redraw can never hold up
- * or take away a keystroke. Once the redraw that carries the field's
- * latest change lands, the bound value is the truth again: Clear, a saved
- * profile or a navigation write it back. Before then only a value this field
- * never sent can be somebody else's. */
-function HtmlBoundField({ tag, fieldProps }: { tag: BoundTag; fieldProps: Record<string, any> }) {
-	const { [UI_BOUND]: bound, ref: forwarded, ...props } = fieldProps;
+/** Uncontrolled while the visitor types or picks, so a slow redraw can never
+ * hold up or take away a keystroke or a choice. Once the redraw that carries
+ * the field's latest change lands, the bound value is the truth again: Clear,
+ * a saved profile or a navigation write it back. Before then only a value this
+ * field never sent can be somebody else's. */
+function HtmlBoundField({ tag, fieldProps, children }: { tag: BoundTag; fieldProps: Record<string, any>; children?: React.ReactNode }) {
+	const { [UI_BOUND]: boundValue, [UI_CHECKED]: boundChecked, ref: forwarded, ...props } = fieldProps;
+	const checkedMode = boundChecked !== undefined;
+	const bound: string = checkedMode ? String(boundChecked) : boundValue;
+	const read = (element: BoundElement) => (checkedMode ? String((element as HTMLInputElement).checked) : element.value);
+	const write = (element: BoundElement, value: string) => {
+		if (checkedMode) (element as HTMLInputElement).checked = value === 'true';
+		else element.value = value;
+	};
 	const field = React.useRef<BoundElement | null>(null);
 	const sent = React.useRef<string[]>([]);
 	const latest = React.useRef(0);
@@ -172,13 +184,13 @@ function HtmlBoundField({ tag, fieldProps }: { tag: BoundTag; fieldProps: Record
 		field.current = element;
 		if (element) deferredUiFields.set(element, () => {
 			const change = ++latest.current;
-			sent.current.push(element.value);
+			sent.current.push(checkedMode ? String((element as HTMLInputElement).checked) : element.value);
 			if (sent.current.length > 64) sent.current.splice(0, sent.current.length - 64);
 			setApplied(change);
 		});
 		if (typeof forwarded === 'function') forwarded(element);
 		else if (forwarded) forwarded.current = element;
-	}, [forwarded]);
+	}, [forwarded, checkedMode]);
 	React.useLayoutEffect(() => {
 		const element = field.current;
 		if (!element) return;
@@ -186,13 +198,13 @@ function HtmlBoundField({ tag, fieldProps }: { tag: BoundTag; fieldProps: Record
 		last.current = bound;
 		const settled = applied === latest.current;
 		if (settled) sent.current = [];
-		if (element.value === bound) return;
+		if (read(element) === bound) return;
 		if (settled || (changed && !sent.current.includes(bound))) {
-			element.value = bound;
+			write(element, bound);
 			sent.current = [];
 		}
 	});
-	return React.createElement(tag, { ...props, ref: setField });
+	return React.createElement(tag, { ...props, ref: setField }, children);
 }
 
 // Form fields render UNCONTROLLED: a template's `value` / `checked` becomes
@@ -218,10 +230,17 @@ const fieldProps = (tag: string, props: Record<string, unknown>): Record<string,
 	// shows at once and the page redraws in the background; another control
 	// changing or resetting the value still updates the field.
 	if (out.type === 'file') { delete out.value; delete out.defaultValue; return out; }
-	if (out['data-tt-action'] === '$ui' && (tag === 'textarea' || (tag === 'input' && !('checked' in out) && out.type !== 'checkbox' && out.type !== 'radio'))) {
+	if (out['data-tt-action'] === '$ui' && (tag === 'textarea' || tag === 'select' || (tag === 'input' && !('checked' in out) && out.type !== 'checkbox' && out.type !== 'radio'))) {
 		const { value, ...rest } = out;
 		const bound = value === undefined || value === null ? '' : String(value);
 		return { ...rest, defaultValue: bound, [UI_BOUND]: bound };
+	}
+	// A $ui checkbox or radio shows its own tick at once too; the page change
+	// behind it runs as a transition (LiveTemplate / PageActionSurface).
+	if (out['data-tt-action'] === '$ui' && tag === 'input' && (out.type === 'checkbox' || out.type === 'radio')) {
+		const { checked, ...rest } = out;
+		const on = checked === true || checked === 'true' || checked === 'checked';
+		return { ...rest, defaultChecked: on, [UI_CHECKED]: on };
 	}
  if (out['data-tt-action'] === '$ui' || (out['data-tt-action'] === '$transient' && ('value' in out || 'checked' in out))) {
   return { ...out, ...('checked' in out ? { checked: out.checked === true || out.checked === 'true' || out.checked === 'checked' } : { value: out.value ?? '' }), onChange: () => {} };
@@ -254,6 +273,10 @@ type RenderState = {
 	mediaUrl: (url: string) => string;
 	// Inside a carousel slide that is next up: load now, after what is visible.
 	neighbour?: boolean;
+	// A windowed row's root element, so its slot can watch and measure it.
+	rootRef?: (element: Element | null) => void;
+	// Live and interactive: data-tt-reveal may scroll.
+	live?: boolean;
 };
 
 // `preload` on an image: how many neighbours, or which addresses, to load next.
@@ -264,8 +287,26 @@ const imagePreload = (value: unknown, mediaUrl: (url: string) => string): ImageP
 	return urls.length ? urls : undefined;
 };
 
+/** `#section` on this page: scroll to it smoothly and keep the address
+ * shareable, without a router navigation (which would not scroll). */
+export const followHashLink = (event: React.MouseEvent<HTMLAnchorElement>, href: string): void => {
+	if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+	if (href === '#' || href === '#top') {
+		event.preventDefault();
+		scrollToTarget('top', { origin: event.currentTarget });
+		return;
+	}
+	if (!targetId(href) || !scrollToTarget(href, { origin: event.currentTarget })) return;
+	event.preventDefault();
+	try {
+		window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${href}`);
+	} catch {}
+};
+
 function ComponentLink({ href, children, ...props }: Record<string, any>) {
 	const inRouter = useInRouterContext();
+	if (typeof href === 'string' && href.startsWith('#') && !props.download)
+		return <a {...props} href={href} onClick={(event: React.MouseEvent<HTMLAnchorElement>) => followHashLink(event, href)}>{children}</a>;
 	if (inRouter && typeof href === 'string' && /^(?:\/(?!\/)|[?#])/.test(href) && !href.startsWith('/api/') && !props.download)
 		return <RoutedComponentLink {...props} href={href}>{children}</RoutedComponentLink>;
 	return (
@@ -291,6 +332,9 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 
 	if (!node || typeof node !== 'object' || Array.isArray(node)) return null;
 
+	// A windowed row's root element takes its slot's ref; nothing inside it does.
+	const rootRef = state.rootRef;
+	if (rootRef) state = { ...state, rootRef: undefined };
 	const tag = String(node.tag || 'div').toLowerCase();
 	if (tag === 'tt-media-pipeline') return <LocalMediaPipeline key={key} pipeline={node.props?.pipeline}>{renderChildren(node.children, depth + 1, state)}</LocalMediaPipeline>;
 	if (tag === 'tt-web-platform' && state.displayOnly) return <p key={key}>Web Platform programs are available on the interactive page.</p>;
@@ -374,6 +418,8 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 		return <span key={key}>{renderChildren(node.children, depth + 1, state)}</span>;
 	}
 
+	const authored = node.props && typeof node.props === 'object' ? node.props : undefined;
+	const reveal = authored && Object.prototype.hasOwnProperty.call(authored, 'data-tt-reveal') ? authored['data-tt-reveal'] : undefined;
 	const props = fieldProps(tag, sanitizeProps(node.props, tag));
 	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; }
 	if (props.style) props.style = mapStyleMediaUrls(props.style, state.mediaUrl);
@@ -381,7 +427,8 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	if (tag === 'option') return <HtmlSelectOption key={key} props={props}>{renderChildren(node.children, depth + 1, state)}</HtmlSelectOption>;
 	if (tag === 'select' && props.multiple) return <HtmlMultipleSelect key={key} props={props}>{renderChildren(node.children, depth + 1, state)}</HtmlMultipleSelect>;
 
-	if (UI_BOUND in props) return <HtmlBoundField key={key} tag={tag as BoundTag} fieldProps={props} />;
+	if (UI_BOUND in props || UI_CHECKED in props)
+		return <HtmlBoundField key={key} tag={tag as BoundTag} fieldProps={props}>{tag === 'select' ? renderChildren(node.children, depth + 1, state) : undefined}</HtmlBoundField>;
 	if (tag === 'textarea') {
 		// React forbids textarea children whenever a value/defaultValue exists,
 		// even an empty array. Legacy text children become an initial value.
@@ -406,12 +453,43 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 		if (state.neighbour) Object.assign(props, { loading: 'eager', fetchPriority: 'low' });
 		if (preload) return <PreloadingImage key={key} {...props} preload={preload} />;
 	}
+	if (reveal !== undefined && !VOID_TAGS.has(tag))
+		return (
+			<RevealElement key={key} tag={tag} props={props} reveal={reveal} behavior={authored?.['data-tt-reveal-behavior']} block={authored?.['data-tt-reveal-block']} live={!!state.live && !state.displayOnly} rootRef={rootRef}>
+				{renderChildren(node.children, depth + 1, state)}
+			</RevealElement>
+		);
 	if (VOID_TAGS.has(tag)) {
-		return React.createElement(tag, { ...props, key });
+		return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) });
 	}
 
-	return React.createElement(tag, { ...props, key }, renderChildren(node.children, depth + 1, state));
+	return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) }, renderChildren(node.children, depth + 1, state));
 };
+
+/** data-tt-reveal on a template node: scroll it into view when its bound value
+ * changes to a selected id, number or true (the same rule as Builder blocks). */
+function RevealElement({ tag, props, reveal, behavior, block, live, rootRef, children }: {
+	tag: string; props: Record<string, unknown>; reveal: unknown; behavior?: unknown; block?: unknown; live: boolean;
+	rootRef?: (element: Element | null) => void; children: React.ReactNode;
+}) {
+	const element = React.useRef<Element | null>(null);
+	const setElement = React.useCallback((node: Element | null) => { element.current = node; rootRef?.(node); }, [rootRef]);
+	useReveal(element, reveal, live, { behavior, block });
+	return React.createElement(tag, { ...props, ref: setElement }, children);
+}
+
+// One keyed row of a ttEach. React keeps its DOM when the list around it
+// changes, and skips it entirely while the resolver hands back the same node
+// (templateRows.ts): an unchanged card is not rendered again.
+const KeyedRow = React.memo(
+	function KeyedRow({ node, depth, state }: { node: HtmlThingNode; depth: number; state: RenderState }) {
+		return <>{renderNode(node, 0, depth, state)}</>;
+	},
+	(before, after) =>
+		before.node === after.node && before.depth === after.depth && before.state.budget.unlimited && after.state.budget.unlimited &&
+		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl &&
+		before.state.neighbour === after.state.neighbour && before.state.rootRef === after.state.rootRef && before.state.live === after.state.live
+);
 
 // Plain text of authored children (a tt-link-preview's description).
 const textContentOf = (children: HtmlThingNode[] | HtmlThingNode | undefined, depth = 0): string => {
@@ -427,22 +505,38 @@ const renderChildren = (children: HtmlThingNode[] | HtmlThingNode | undefined, d
 	if (children === undefined || children === null) return null;
 	const list = Array.isArray(children) ? children : [children];
 	let rest = 0;
+	// A windowed row hands its ref to its first element only.
+	let pendingRef = !!state.rootRef;
+	const plain = state.rootRef ? { ...state, rootRef: undefined } : state;
 	return list.map((child, idx) => {
 		const deferred = deferredListOf(child);
 		// Its place among the children moves as a filter changes the list, so a
 		// steady key keeps the rows somebody has already scrolled to.
-		return deferred ? <DeferredRows key={`rest-${rest++}`} list={deferred} depth={depth} state={state} /> : renderNode(child, idx, depth, state);
+		if (deferred) return <DeferredRows key={`rest-${rest++}`} list={deferred} depth={depth} state={plain} />;
+		let own = plain;
+		if (pendingRef && child && typeof child === 'object') {
+			own = state;
+			pendingRef = false;
+		}
+		const rowKey = rowKeyOf(child);
+		// Keyed rows: the item's identity is the React key, so a filtered or
+		// re-sorted list moves DOM instead of rewriting it.
+		return rowKey === undefined ? renderNode(child, idx, depth, own) : <KeyedRow key={`k${rowKey}`} node={child} depth={depth} state={own} />;
 	});
 };
 
-const renderDeferredRow = (list: DeferredList, index: number, depth: number, state: RenderState, patient = false): React.ReactNode => {
+const renderDeferredRow = (list: DeferredList, index: number, depth: number, state: RenderState, patient = false, rootRef?: (element: Element | null) => void): React.ReactNode => {
 	const row = list.row(index, patient);
-	return renderChildren(row as HtmlThingNode, depth, { ...state, take: state.budget.part(`${list.id}:${index}`) });
+	return renderChildren(row as HtmlThingNode, depth, { ...state, take: state.budget.part(`${list.id}:${index}`), ...(rootRef ? { rootRef } : {}) });
 };
 
 function DeferredRows({ list, depth, state }: { list: DeferredList; depth: number; state: RenderState }) {
 	const render = React.useCallback((index: number, patient: boolean) => renderDeferredRow(list, index, depth, state, patient), [list, depth, state]);
-	return <ProgressiveRows count={list.count} rowCost={list.rowCost} placeholder={list.placeholder} render={render} />;
+	const keys = list.keys;
+	const keyOf = React.useMemo(() => (keys ? (index: number) => keys[index] ?? index : undefined), [keys]);
+	const windowed = React.useCallback((index: number, rootRef: (element: Element | null) => void) => renderDeferredRow(list, index, depth, state, true, rootRef), [list, depth, state]);
+	if (list.virtual) return <VirtualRows count={list.count} keyOf={keyOf ?? ((index) => index)} placeholder={list.placeholder} estimate={list.virtual.estimate} overscan={list.virtual.overscan} render={windowed} />;
+	return <ProgressiveRows count={list.count} rowCost={list.rowCost} placeholder={list.placeholder} render={render} keyOf={keyOf} initial={list.ready?.length} />;
 }
 
 // Each child is a slide. A repeated list stays unresolved until a slide shows.
@@ -469,12 +563,13 @@ function HtmlCarousel({ node, depth, state }: { node: Exclude<HtmlThingNode, str
 export const HtmlThingRenderer = React.memo(function HtmlThingRenderer({ node }: { node: HtmlThingNode }) {
 	const held = useContentExecutionHeld();
 	const displayOnly = React.useContext(ComponentDisplayOnly) || held;
+	const live = React.useContext(NativeControlsEnabled);
 	const mediaUrl = useSharedMediaUrl();
 	const limits = useFeatureLimits();
 	return React.useMemo(() => {
 		const budget = new DrawBudget(limits);
-		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly })}</>;
-	}, [node, displayOnly, mediaUrl, limits]);
+		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly, live })}</>;
+	}, [node, displayOnly, mediaUrl, limits, live]);
 });
 
 // Authored images may keep a local fallback while a source loads or fails.
@@ -517,7 +612,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  const merged = { ...props, ...editorProps, style: { ...(props.style as React.CSSProperties), ...editorProps?.style } };
  if (safeTag === 'option') return <HtmlSelectOption props={merged}>{children}</HtmlSelectOption>;
  if (safeTag === 'select' && props.multiple) return <HtmlMultipleSelect props={merged} editing={!!editorProps?.onClick}>{children}</HtmlMultipleSelect>;
- if (UI_BOUND in merged) return <HtmlBoundField tag={safeTag as BoundTag} fieldProps={merged} />;
+ if (UI_BOUND in merged || UI_CHECKED in merged) return <HtmlBoundField tag={safeTag as BoundTag} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlBoundField>;
  if (FIELD_TAGS.has(safeTag)) return <HtmlTemplateField tag={safeTag as 'input' | 'textarea' | 'select'} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlTemplateField>;
  if (safeTag === 'a') return <ComponentLink {...merged}>{children}</ComponentLink>;
  const fallback = attributes?.['data-tt-image-fallback'];

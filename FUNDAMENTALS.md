@@ -608,6 +608,15 @@ page-state keys they read, controls and long lists live in separate
 components, filtering, search and sorting are derived in the template from the
 loaded result, a source re-runs only when the server must answer (view-only
 inputs listed in `retainOnInputChange`), and list rows and images stay light.
-The runtime keeps typed text urgent and redraws in a transition. Canonical
-guide: [`docs/builder-performance.md`](docs/builder-performance.md); short form
-at `/docs/builder/fast-pages`.
+The runtime keeps typed text, selects and taps urgent and applies every
+page-state change in a transition. List rows are keyed by item identity and
+memoised, so an unchanged card is never redrawn; pages use `ttEach` windows
+(`maxArg`, `offsetArg`, `pageArg`, `before`/`after`) rather than copying a
+card per page, and very long lists may opt into `virtualize`. Canonical guide:
+[`docs/builder-performance.md`](docs/builder-performance.md); short form at
+`/docs/builder/fast-pages`. List, scrolling and state syntax:
+[`docs/builder-lists-and-scrolling.md`](docs/builder-lists-and-scrolling.md)
+(`/docs/builder/fast-lists`, `/docs/builder/scrolling`,
+`/docs/builder/state-and-transitions`, `/docs/template-schema.json`). Every
+Builder doc is readable without JavaScript at `/llms.txt` and
+`/docs/builder/<section>.md`.

@@ -6,6 +6,8 @@ import { collectionSource, indexCollectionRows } from './collectionSource';
 import { PAGE_COLLECTION_REQUIREMENTS } from '~/schemas/authoredControls';
 import { useFormatClock } from './useFormatClock';
 import { resolveBlockArguments, resolveBlockProps } from './templateBlocks';
+import { scrollBehavior, scrollBlock, useReveal } from '../Kinds/reveal';
+import { BlockErrorBoundary } from './BlockErrorBoundary';
 import { contentSlot } from './contentSlots';
 import { ComponentCollection } from './ComponentCollection';
 import { ComponentDataScope } from './ComponentSelect';
@@ -952,8 +954,10 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   // No global selector, navigation, polling or focus theft is involved.
   const selected = (typeof reveal === 'string' && reveal !== '') || (typeof reveal === 'number' && Number.isFinite(reveal)) || reveal === true;
   if (!editing && props.interactive && selected) {
-   authoredRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+   const behavior = attributes['data-tt-reveal-behavior'];
+   authoredRef.current?.scrollIntoView({ ...(behavior === undefined ? {} : { behavior: scrollBehavior(behavior) }), block: scrollBlock(attributes['data-tt-reveal-block'], 'nearest'), inline: 'nearest' });
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reveal again only when the bound value (or page) changes
  }, [editing, props.interactive, reveal, runtime.identity]);
  if (attributes['data-tt-action-inputs'] && typeof attributes['data-tt-action-inputs'] === 'object') attributes['data-tt-action-inputs'] = JSON.stringify(attributes['data-tt-action-inputs']);
  const selected = chrome?.selectedId === block.id;
@@ -963,6 +967,11 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   ? [...(hidden ? ['display', 'min-height'] : []), ...(selected || hovered ? ['outline', 'outline-offset'] : [])]
   : undefined);
 
+ // Identity of what an expanded row draws: its blocks and the renderer options
+ // they are drawn with. Unchanged, a row whose scope is unchanged is skipped.
+ const rowBlocks = React.useMemo(() => ({ blocks: block.children }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- any renderer option change redraws the rows
+  [block.children, props.interactive, props.confirm, props.onTtActionUnowned, props.contentSlots, props.renderNative, props.componentsByRef, chrome]);
  const children = attributes.transparent === true || block.tag === 'select'
   ? (block.children || []).map(child => <BlockView {...props} key={child.id} block={child} />)
   : <BlockList {...props} blocks={block.children || []} containerId={block.id} />;
@@ -1002,7 +1011,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  // collection loader requires this same live-control context as a Component;
  // without it the live page silently renders an empty catalogue.
  const collection = block.type === 'collection' && !editing
-  ? <NativeControlsEnabled.Provider value={!!props.interactive}><ComponentCollection {...attributes} renderItem={() => children} /></NativeControlsEnabled.Provider>
+  ? <NativeControlsEnabled.Provider value={!!props.interactive}><ComponentCollection {...attributes} rowBlocks={rowBlocks} renderItem={() => children} /></NativeControlsEnabled.Provider>
   : null;
  if (block.type === 'collection' && attributes.transparent === true && !editing) return collection;
  if (block.type === 'collection') return <div {...editorProps}>
@@ -1046,6 +1055,12 @@ const BlockView = (
 
 	const plainRef = React.useRef<HTMLDivElement>(null);
 	const style = useBlockCss(plainRef, block.css, mediaUrl);
+	// A component block can be an #id link target and reveal itself when its
+	// data-tt-reveal binding changes, like an element block.
+	const blockScope = React.useContext(ComponentDataScope);
+	const anchorProps = block.type === 'component' && block.props ? block.props : undefined;
+	const revealed = anchorProps && anchorProps['data-tt-reveal'] !== undefined ? resolveBlockProps({ reveal: anchorProps['data-tt-reveal'] }, blockScope).reveal : undefined;
+	useReveal(plainRef, revealed, !chrome && !props.seamless && !!interactive, { behavior: anchorProps?.['data-tt-reveal-behavior'], block: anchorProps?.['data-tt-reveal-block'] });
 
 	// Inspector typography (font-size, color, …) must reach the text itself,
 	// not just the wrapper — explicit sizes in the typo presets and the rich
@@ -1269,7 +1284,7 @@ const BlockView = (
 		// defeat page-owned shells that center their children (e.g. /welcome)
 		if (block.type === 'native') return <>{body}</>;
 		return (
-			<Box ref={plainRef} data-draft-block={props.draftAddresses ? block.id : undefined} {...selfPlacement(block, parentDirection)} style={style}>
+			<Box ref={plainRef} id={typeof anchorProps?.id === 'string' ? anchorProps.id : undefined} data-draft-block={props.draftAddresses ? block.id : undefined} {...selfPlacement(block, parentDirection)} style={style}>
 				{body}
 			</Box>
 		);
@@ -1315,15 +1330,16 @@ const BlockList = (props: WebpageBlocksRendererProps & { containerId: string | n
 	return (
 		<>
 			{blocks.map((block, index) => (
-				<BlockView
-					key={block.id}
-					{...props}
-					block={block}
-					isRoot={isRoot}
-					parentDirection={parentDirection}
-					containerId={containerId}
-					indexInParent={index}
-				/>
+				<BlockErrorBoundary key={block.id} name={block.id} resetKey={block}>
+					<BlockView
+						{...props}
+						block={block}
+						isRoot={isRoot}
+						parentDirection={parentDirection}
+						containerId={containerId}
+						indexInParent={index}
+					/>
+				</BlockErrorBoundary>
 			))}
 			{isRoot && chrome && showLayout ? (
 				<DropWell containerId={null} index={blocks.length} chrome={chrome} label="Add a block" trailing testIdPrefix={props.testIdPrefix} />

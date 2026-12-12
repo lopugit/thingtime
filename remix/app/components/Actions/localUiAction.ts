@@ -7,7 +7,13 @@ import { MAX_PAGINATION_CURSOR_CHARS, isPaginationCursorKey } from '~/schemas/pa
 import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 
 export const LOCAL_UI_ACTION = '$ui';
-const RESERVED = new Set(['__proto__', 'constructor', 'prototype', 'result', 'last', 'viewer', 'query', 'state', 'refreshing', 'targetIdentity', 'error', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page']);
+/** Per-item state of one component instance: { [itemKey]: { key: value } }.
+ * A keyed ttEach row reads its own entry as {itemState.<key>}. */
+export const ITEM_STATES = 'itemStates';
+const BANNED_ITEMS = new Set(['__proto__', 'constructor', 'prototype']);
+const itemName = (value: unknown): string | null =>
+	(typeof value === 'string' && value !== '' && value.length <= 512 && !BANNED_ITEMS.has(value)) || (typeof value === 'number' && Number.isFinite(value)) ? String(value) : null;
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype', 'result', 'last', 'viewer', 'query', 'state', 'refreshing', 'targetIdentity', 'error', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page', ITEM_STATES]);
 const scalar = (value: unknown, limits: FeatureLimits): value is string | number | boolean =>
 	typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && !exceedsLimit(limits.stateValueChars, value.length));
 const validKey = (key: string) => /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(key) && !RESERVED.has(key);
@@ -18,6 +24,20 @@ export const reduceLocalUi = (
 	limits: FeatureLimits = DEFAULT_FEATURE_LIMITS
 ): Record<string, unknown> => {
 	const fits = (values: Record<string, unknown>) => !exceedsLimit(limits.stateValues, Object.keys(values).length);
+	// `item: "{itemKey}"` scopes any operation to one row of a keyed list: the
+	// useState of that card (expanded, selected tab, photo index…).
+	if (input.item !== undefined) {
+		const name = itemName(input.item);
+		if (name === null) return current;
+		const states = current[ITEM_STATES] && typeof current[ITEM_STATES] === 'object' && !Array.isArray(current[ITEM_STATES]) ? (current[ITEM_STATES] as Record<string, Record<string, unknown>>) : {};
+		const previous = Object.prototype.hasOwnProperty.call(states, name) ? states[name] : {};
+		const { item: _item, scope: _scope, ...step } = input;
+		const next = reduceLocalUi(previous, {}, step, limits);
+		if (next === previous) return current;
+		const copy: Record<string, Record<string, unknown>> = { ...states };
+		Object.defineProperty(copy, name, { value: next, enumerable: true, configurable: true, writable: true });
+		return { ...current, [ITEM_STATES]: copy };
+	}
 	if (input.op === 'reset') return {};
 	if (input.op === 'patch') {
 		if (!input.values || typeof input.values !== 'object' || Array.isArray(input.values)) return current;

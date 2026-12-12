@@ -99,6 +99,8 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			if ('ttEach' in value) {
 				if (position === 'style') visit(value.ttEach?.node);
 				visit(value.ttEach?.empty);
+				visit(value.ttEach?.before);
+				visit(value.ttEach?.after);
 				return;
 			}
 		}
@@ -141,6 +143,8 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			node.ttRepeat?.node,
 			node.ttEach?.node,
 			node.ttEach?.empty,
+			node.ttEach?.before,
+			node.ttEach?.after,
 			node.ttMap?.default
 		])
 			render(child, depth + 1, mode, scope);

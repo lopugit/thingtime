@@ -41,10 +41,12 @@ export function ComponentChange({
 				if (usesQuery) {
 					// Retire the old source immediately, even while waiting for the
 					// debounce. This branch only changes presentation query state.
-					setPageQuery({ [queryKey]: '' }, true);
+					// Both writes redraw what reads the key; the field has already shown
+					// the change, so they run as transitions.
+					React.startTransition(() => setPageQuery({ [queryKey]: '' }, true));
 					if (value === '' && allowEmpty === false) return;
 					const publish = () => {
-						if (currentBinding.current === binding) setPageQuery({ [queryKey]: value }, true);
+						if (currentBinding.current === binding) React.startTransition(() => setPageQuery({ [queryKey]: value }, true));
 					};
 					if (delay) timer.current = setTimeout(publish, delay);
 					else publish();
