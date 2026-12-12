@@ -59,7 +59,7 @@ export async function runPasswordVerificationUI({vite,load,ownerId,username,pass
   const importedCard=page.getByRole('button',{name:/^Synthetic AWS account /});
   assert.equal(await importedCard.locator('[data-block-id="pp-username"]').innerText(),'root-fixture@example.invalid');
   const manifest=await context.request.get(origin+'/.well-known/thingtime-capabilities.json');
-  assert.equal((await manifest.json()).features['api.passwords'].version,'1.8.0');
+  assert.equal((await manifest.json()).features['api.passwords'].version,'1.10.0');
   await page.getByRole('checkbox',{name:'Reuse recent device verification'}).waitFor();
   // Actual saved fields → owner API → anonymous public probe → decoded PNG →
   // editable card image. No third-party favicon lookup or personal browser.
