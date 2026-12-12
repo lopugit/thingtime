@@ -336,7 +336,13 @@ token routes. `api.chatgpt-oauth-authorize` 1.4.0, `api.chatgpt-oauth-register`
 1.2.0 and `chatgpt.oauth` 1.13.0 add Claude clients: the pinned Claude Code CIMD
 with a loopback `/callback`, and registered exact Claude callbacks
 (`claude://claude.ai/mcp-auth-callback/sdk` for the desktop app, plus the
-`claude.ai`/`claude.com` hosted connector callbacks) in `pluginCore.ts`. Test both public manifests and run the built scoped reconnect
+`claude.ai`/`claude.com` hosted connector callbacks) in `pluginCore.ts`.
+`api.chatgpt-oauth-authorize` 1.5.0, `api.chatgpt-oauth-register` 1.3.0 and
+`chatgpt.oauth` 1.14.0 default new connections to `things` plus
+`agents.report` (`DEFAULT_MCP_CONNECTION_SCOPES`), open the access rules with
+covered capabilities ticked and locked, name tokens per app through
+`oauthClientIdentity`/`mcpConnectionTokenName`, and sign a bounded
+`client_name` hint into DCR client IDs. Test both public manifests and run the built scoped reconnect
 check in [reporting](../agent-reporting.md).
 
 `api.devices` and `api.devices-node-state` 1.14.0 add optional host resource
@@ -375,7 +381,7 @@ the Nitro route map. Version 1.1.0 can reconcile an already saved coordination
 post with the same receipt and payload after moderation release, without
 writing the post again. The ChatGPT MCP surface publishes `api.chatgpt-mcp`
 2.2.0 and its separate `chatgpt.agent-reporting` 1.0.0 contract. OAuth authorization
-publishes `api.chatgpt-oauth-authorize` 1.4.0 and `chatgpt.oauth` 1.13.0.
+publishes `api.chatgpt-oauth-authorize` 1.5.0 and `chatgpt.oauth` 1.14.0.
 The reporting tools
 negotiate reporting, Characters and overview at the connected account's exact
 origin, and require `agents.report` independently of `things`. Run

@@ -15,13 +15,20 @@ incompatible manifest. A failed check can be retried after the origin is fixed.
 
 Reporting requires the independent `agents.report` PAT permission. Existing
 `things` or `things.read` grants do not include it and are never upgraded
-silently. In the current host, list accounts and verify the connected profile.
+silently. Since 12 December 2026 the standard consent page ticks it by default
+next to Full things access, so a new connection from any MCP app (Claude,
+Claude Code, Codex, ChatGPT) gets both from one sign-in; either can be unticked
+before connecting. A connection made before then lacks it: reconnect once from
+the host's MCP controls. In the current host, list accounts and verify the
+connected profile.
 Call `login_thingtime` with the exact `accountId` and
 `requiredScopes: ["agents.report"]`, or call a reporting tool with the exact
 account ID. For the same Thingtime origin, an account missing the permission
 returns an `insufficient_scope` tool challenge. The host opens its registered
 OAuth flow; authorize **Private agent reporting** for the verified signed-in
-Thingtime account. Additional Things access is optional and explicit. Cancel
+Thingtime account. The page opens its access rules with Full things access
+ticked so the replacement connection keeps Things access; untick it for a
+reporting-only grant. Cancel
 leaves the existing grant unchanged and creates no reporting credential.
 Reopening the same scoped OAuth attempt after approval or cancellation is
 refused during its replay retention window; start a fresh host authorization.

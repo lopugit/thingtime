@@ -532,6 +532,7 @@ test('OAuth dynamic client registration accepts the Claude desktop callback end 
   assert.equal(registration.status, 201);
   assert.deepEqual(payload.redirect_uris, [desktopRedirectUri]);
   assert.equal(payload.scope, 'thingtime offline_access');
+  assert.equal(payload.client_name, 'Claude Code (thingtime)');
 
   const authorization = await beginChatGptAuthorization({
     request: new Request(`https://thingtime.com/api/v1/integrations/chatgpt/oauth/authorize?${new URLSearchParams({
@@ -547,7 +548,10 @@ test('OAuth dynamic client registration accepts the Claude desktop callback end 
     })}`)
   });
   assert.equal(authorization.status, 200);
-  assert.match(await authorization.text(), /Connect your account/);
+  const consent = await authorization.text();
+  assert.match(consent, /Connect your account/);
+  // The verified callback, not the registered name, decides the app shown.
+  assert.match(consent, /Connecting <strong>Claude desktop<\/strong> to Thingtime/);
 
   const lookalike = await registerChatGptOAuthClient({
     request: new Request('https://thingtime.com/api/v1/integrations/chatgpt/oauth/register', {
@@ -557,6 +561,33 @@ test('OAuth dynamic client registration accepts the Claude desktop callback end 
     })
   });
   assert.equal(lookalike.status, 400);
+});
+
+test('a loopback client that names itself after a known app is not presented as that app', async (t) => {
+  withTestCredentialKey(t);
+  const registration = await registerChatGptOAuthClient({
+    request: new Request('https://thingtime.com/api/v1/integrations/chatgpt/oauth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Claude Code', redirect_uris: ['http://127.0.0.1:4100/callback'], token_endpoint_auth_method: 'none' })
+    })
+  });
+  const payload: any = await registration.json();
+  assert.equal(registration.status, 201);
+  const authorization = await beginChatGptAuthorization({
+    request: new Request(`https://thingtime.com/api/v1/integrations/chatgpt/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: payload.client_id,
+      redirect_uri: 'http://127.0.0.1:4100/callback',
+      resource: 'https://thingtime.com/api/v1/integrations/chatgpt/mcp',
+      code_challenge: 'A'.repeat(43),
+      code_challenge_method: 'S256',
+      state: 'state-which-is-long-enough-to-be-safe',
+      scope: 'thingtime offline_access'
+    })}`)
+  });
+  assert.equal(authorization.status, 200);
+  assert.doesNotMatch(await authorization.text(), /Connecting <strong>/);
 });
 
 test('Claude Code CLI authorization uses its pinned CIMD with a localhost callback', async (t) => {
