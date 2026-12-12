@@ -1538,6 +1538,17 @@ response exposes only tool metadata and its per-tool OAuth requirements; all
 account data and tool calls require the bridge token and are origin-bound to
 this MCP URL.
 
+Claude can connect to the same MCP URL. Claude Code uses its pinned Client ID
+Metadata Document (`https://claude.ai/oauth/claude-code-client-metadata`) with a
+`localhost` or `127.0.0.1` `/callback` on an ephemeral port. The Claude desktop
+app registers its `claude://claude.ai/mcp-auth-callback/sdk` callback through
+Dynamic Client Registration, and Claude's hosted connectors register
+`https://claude.ai/api/mcp/auth_callback` (or the `claude.com` equivalent). Each
+is an exact constant; nothing else becomes a trusted redirect. Add the server
+with `claude mcp add --transport http thingtime
+https://thingtime.com/api/v1/integrations/chatgpt/mcp`, then sign in from the
+MCP servers dialog (**Connect** or **Reconnect**).
+
 The MCP publishes 31 bounded tools plus prompts, account-scoped resources, and
 an embedded review UI. Exact batch reads preserve requested IDs and report
 missing Things independently; schema discovery/validation, relationship and
@@ -1972,7 +1983,7 @@ the admin panel or `POST /api/v1/admin/set-admin`) or their username is in the
 bootstrap env allowlist:
 
 ```sh
-ADMIN_USERNAMES="your-username,another-admin"
+ADMIN_USERNAMES="your_username,another_admin"
 ```
 
 Env-allowlisted usernames are a permanent override (they can't be demoted from

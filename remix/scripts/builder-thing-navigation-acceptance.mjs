@@ -69,8 +69,8 @@ try {
   for(let n=0;;n++){if((await client.db('admin').command({hello:1})).isWritablePrimary)break;if(n>100)throw Error('Replica not primary');await delay(200)}
   await client.close();
   server=start(process.execPath,['.output/server/index.mjs']); await ready(server);
-  const owner=await api('/api/v1/auth/register',{body:{username:'navigation-owner',email:'navigation-owner@example.invalid',password,displayName:'Navigation Owner'}});
-  const other=await api('/api/v1/auth/register',{body:{username:'navigation-other',email:'navigation-other@example.invalid',password,displayName:'Navigation Other'}});
+  const owner=await api('/api/v1/auth/register',{body:{username:'navigation_owner',email:'navigation-owner@example.invalid',password,displayName:'Navigation Owner'}});
+  const other=await api('/api/v1/auth/register',{body:{username:'navigation_other',email:'navigation-other@example.invalid',password,displayName:'Navigation Other'}});
   const cases=[];
   for(const [kind,marked,crystal] of [
     ['webpage',true,{name:'Navigation Page',blocks:[{id:'heading',type:'text',text:'Independent live page source'}]}],

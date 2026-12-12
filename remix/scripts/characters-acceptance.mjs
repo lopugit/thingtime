@@ -74,10 +74,10 @@ try {
   server=start(process.execPath,['.output/server/index.mjs']); await ready(server);
   const manifest=(await api('/.well-known/thingtime-capabilities.json')).data;
   assert.equal(manifest.features['api.auth-characters'].version,'1.0.0');
-  const owner=await api('/api/v1/auth/register',{body:{username:'character-owner-test',email:'owner@example.invalid',password,displayName:'Private owner'}});
+  const owner=await api('/api/v1/auth/register',{body:{username:'character_owner_test',email:'owner@example.invalid',password,displayName:'Private owner'}});
   assert(owner.data.user.id); const ownerId=owner.data.user.id;
-  const stranger=await api('/api/v1/auth/register',{body:{username:'character-stranger-test',email:'stranger@example.invalid',password}});
-  await stop(server); server=start(process.execPath,['.output/server/index.mjs'],{ADMIN_USERNAMES:'character-owner-test'});await ready(server);
+  const stranger=await api('/api/v1/auth/register',{body:{username:'character_stranger_test',email:'stranger@example.invalid',password}});
+  await stop(server); server=start(process.execPath,['.output/server/index.mjs'],{ADMIN_USERNAMES:'character_owner_test'});await ready(server);
   const create=async(loginMode,displayName)=>api('/api/v1/auth/characters',{cookie:owner.cookie,body:{operation:'create',requestId:randomUUID(),loginMode,displayName,...(loginMode==='password'?{password:characterPassword}:{})}});
   const separate=(await create('password','Agent Aspen')).data.character.user;
   const inherited=(await create('inherit','Agent Willow')).data.character.user;

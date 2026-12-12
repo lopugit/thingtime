@@ -45,7 +45,7 @@ const request = (cookie: string, path = '/api/v1/things', body?: unknown) => new
  method: body === undefined ? 'GET' : 'POST', headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json' },
  ...(body === undefined ? {} : { body: JSON.stringify(body) })
 });
-const registered = await register.action({ request: request('', '/api/v1/auth/register', { username: 'restore-steps-' + randomUUID().slice(0, 8),
+const registered = await register.action({ request: request('', '/api/v1/auth/register', { username: 'restore_steps_' + randomUUID().slice(0, 8),
  email: randomUUID() + '@example.invalid', password: randomUUID() + '-Disposable!' }) } as any);
 assert.equal(registered.status, 200); const body = await registered.json(); assert.equal(body.ok, true);
 const cookie = registered.headers.getSetCookie().map(v => v.split(';')[0]).join('; '), user = await getCurrentUser(request(cookie)); assert.ok(user);

@@ -941,10 +941,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 403, description: 'Wrong identity.', body: { ok: false, error: 'This workflow is not authorized for iOS releases.' } }]
   }),
   endpoint({
-    id: 'auth-characters', contractVersion: '1.3.0', featureVersion: '1.3.0', group: 'auth', title: 'Characters', endpoint: '/api/v1/auth/characters',
+    id: 'auth-characters', contractVersion: '1.4.0', featureVersion: '1.4.0', group: 'auth', title: 'Characters', endpoint: '/api/v1/auth/characters',
     summary: 'Create private proxy identities and select a session Character.',
     detail:
-      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Version 1.1 binds admin credential import approval to the current session identity selection; a change invalidates that approval even if the browser switches back. GET pages owner-only Characters with cursor; direct Character sessions see only their own principal. GET inspect=<characterId> discloses the owner only to administrators. POST create requires a stable UUID requestId, displayName and loginMode (switch, inherit, password). Version 1.3 accepts an optional username, normalized to lowercase and limited to letters, numbers, dots, underscores and hyphens with an alphanumeric first character. Omission preserves generated login IDs. Existing usernames and reserved administrator handles cannot be claimed. Private transactional creation receipts bind the owner and requestId to the original normalized handle, display name and login mode; a changed request returns 409 without creating another Character. POST select sets the session default; characterId:null restores the authenticated principal. Rename and disable/enable require the owner. X-Thingtime-Character selects an owned identity per request for full sessions only. Character logins cannot become their owner. Public profiles never include ownership. Tier entitlements follow the owner; content and storage usage remain individually accounted. Subspace membership is independent.',
+      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Version 1.4 refuses a hyphen in a chosen username (a hyphen starts a sign-in alias); existing hyphenated Characters keep working. ' + 'Version 1.1 binds admin credential import approval to the current session identity selection; a change invalidates that approval even if the browser switches back. GET pages owner-only Characters with cursor; direct Character sessions see only their own principal. GET inspect=<characterId> discloses the owner only to administrators. POST create requires a stable UUID requestId, displayName and loginMode (switch, inherit, password). Version 1.3 accepts an optional username, normalized to lowercase and limited to letters, numbers, dots, underscores and hyphens with an alphanumeric first character. Omission preserves generated login IDs. Existing usernames and reserved administrator handles cannot be claimed. Private transactional creation receipts bind the owner and requestId to the original normalized handle, display name and login mode; a changed request returns 409 without creating another Character. POST select sets the session default; characterId:null restores the authenticated principal. Rename and disable/enable require the owner. X-Thingtime-Character selects an owned identity per request for full sessions only. Character logins cannot become their owner. Public profiles never include ownership. Tier entitlements follow the owner; content and storage usage remain individually accounted. Subspace membership is independent.',
     methods: ['GET', 'POST'], auth: { mode: 'session-or-bearer', description: 'Full account session; scoped credentials cannot manage Characters.' },
     steps: ['Open Settings → Characters and choose a display name and login method.', 'Create with a stable requestId, then select a session identity or use Post as.', 'Owners manage their roster; administrators can inspect a Character ID.'],
     requestExamples: [{ name: 'Session identity', description: 'Select an owned Character.', method: 'POST', body: { operation: 'select', characterId: '<character-id>' } }],
@@ -1616,17 +1616,17 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-authorize', contractVersion: '1.3.0', featureVersion: '1.3.0',
+    id: 'chatgpt-oauth-authorize', contractVersion: '1.4.0', featureVersion: '1.4.0',
     group: 'integrations',
     title: 'ChatGPT OAuth authorization',
     endpoint: CHATGPT_AUTHORIZE_PATH,
     summary: 'First-party SSO connection page for one or more scoped Thingtime accounts.',
     detail:
-      'GET is the OAuth 2.1 authorization endpoint. It requires response_type=code, a configured ChatGPT client ID, or a bounded Codex CIMD/DCR client ID, its matching registered callback, resource equal to this origin’s MCP endpoint, state, and an S256 PKCE challenge. The issuer-bound Codex client `https://chatgpt.com/oauth/codex/client.json` uses `http://127.0.0.1:<port>/callback` or `http://localhost:<port>/callback`. The callback includes the exact discovery issuer. The `thingtime` scope is mandatory; clients may additionally request `offline_access` for rotating refresh credentials and an advertised independent permission such as `agents.report`. For an independent permission, the consent page shows the requested access and exact signed-in account. A new connection grants only the displayed permissions and optional selected access rules. `intent=prepare` checks the owner without minting a credential; the explicit approval is bound to that live browser session and one authorization request. Cancel returns OAuth `access_denied`. An accepted request returns a code, and only the verified token exchange mints the scoped credential. The ordinary first-party page first uses the existing Thingtime SSO handoff: a signed-in account receives a generated, revocable, non-expiring personal access token with the `things` (read/write all) scope and unrestricted visibility. The generated token is returned only to the same-origin page, then encrypted before the connection bundle is persisted; it never enters ChatGPT, Codex, a redirect, OAuth code, or a chat transcript. Advanced settings can narrow scopes or explicitly add the independent agents.report permission for private task reporting, regenerate the generated token (revoking the prior generated token), edit the primary token, or add a manually supplied scoped token for another approved endpoint. POST `intent=prepare` is the same-origin SSO preparation request; ordinary POST submits the encrypted account bundle and redirects only a five-minute single-use authorization code to the approved callback.',
+      'GET is the OAuth 2.1 authorization endpoint. It requires response_type=code, a configured ChatGPT client ID, or a bounded Codex CIMD/DCR client ID, its matching registered callback, resource equal to this origin’s MCP endpoint, state, and an S256 PKCE challenge. The issuer-bound Codex client `https://chatgpt.com/oauth/codex/client.json` and Claude Code client `https://claude.ai/oauth/claude-code-client-metadata` use `http://127.0.0.1:<port>/callback` or `http://localhost:<port>/callback`, the callbacks their pinned Client ID Metadata Documents publish. A dynamically registered client may also return to an exact registered ChatGPT connector or Claude callback. The callback includes the exact discovery issuer. The `thingtime` scope is mandatory; clients may additionally request `offline_access` for rotating refresh credentials and an advertised independent permission such as `agents.report`. For an independent permission, the consent page shows the requested access and exact signed-in account. A new connection grants only the displayed permissions and optional selected access rules. `intent=prepare` checks the owner without minting a credential; the explicit approval is bound to that live browser session and one authorization request. Cancel returns OAuth `access_denied`. An accepted request returns a code, and only the verified token exchange mints the scoped credential. The ordinary first-party page first uses the existing Thingtime SSO handoff: a signed-in account receives a generated, revocable, non-expiring personal access token with the `things` (read/write all) scope and unrestricted visibility. The generated token is returned only to the same-origin page, then encrypted before the connection bundle is persisted; it never enters ChatGPT, Codex, a redirect, OAuth code, or a chat transcript. Advanced settings can narrow scopes or explicitly add the independent agents.report permission for private task reporting, regenerate the generated token (revoking the prior generated token), edit the primary token, or add a manually supplied scoped token for another approved endpoint. POST `intent=prepare` is the same-origin SSO preparation request; ordinary POST submits the encrypted account bundle and redirects only a five-minute single-use authorization code to the approved callback.',
     auth: { mode: 'none', description: 'OAuth public-client request. The first-party page authenticates the account with Thingtime SSO and generates the default scoped credential server-side.' },
     methods: ['GET', 'POST'],
     steps: [
-      'Let ChatGPT or Codex open this endpoint with its OAuth parameters and sign in with the existing Thingtime SSO page when prompted.',
+      'Let ChatGPT, Codex or Claude open this endpoint with its OAuth parameters and sign in with the existing Thingtime SSO page when prompted.',
       'Review the default read/write-all connection or open Advanced settings to choose Things and private agent reporting permissions, regenerate the generated credential, or add another approved account.',
       'The page sends an explicit completion request, reports any server-side error in place, then deliberately navigates to the registered callback with a short-lived code and original state.'
     ],
@@ -1655,14 +1655,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-register', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    id: 'chatgpt-oauth-register', contractVersion: '1.2.0', featureVersion: '1.2.0',
     group: 'integrations',
     title: 'ChatGPT OAuth dynamic client registration',
     endpoint: CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH,
-    summary: 'Register a bounded loopback public client when a Codex client cannot use CIMD.',
+    summary: 'Register a bounded public client for an exact loopback, ChatGPT, Claude, or first-party relay callback.',
     detail:
-      'OAuth Dynamic Client Registration is a compatibility fallback for Codex clients that do not yet support ChatGPT Client ID Metadata Documents. The endpoint accepts one to eight exact http://127.0.0.1:<port>/callback loopback redirect URIs only, returns a signed opaque public client ID, and never accepts a custom scheme, localhost alias, web URL, query, fragment, or credentialed redirect. The resulting client remains bound to those same registered redirect URIs during authorization-code exchange. Optional scope metadata is validated and defaults to `thingtime offline_access`.',
-    auth: { mode: 'none', description: 'Public-client registration is safe because every accepted callback is an exact local loopback URL.' },
+      'OAuth Dynamic Client Registration is a compatibility path for Codex clients that do not yet support ChatGPT Client ID Metadata Documents, ChatGPT developer apps, and Claude clients whose callback is not in a pinned CIMD. The endpoint accepts one to eight redirect URIs, each an exact http://127.0.0.1:<port>/callback loopback, one of ChatGPT’s exact connector callbacks, one of Claude’s exact callbacks (`claude://claude.ai/mcp-auth-callback/sdk` for the Claude desktop app, `https://claude.ai/api/mcp/auth_callback` or `https://claude.com/api/mcp/auth_callback` for Claude’s hosted connectors), or a first-party short-lived relay callback. It returns a signed opaque public client ID and never accepts any other custom scheme, localhost alias, web URL, query, fragment, or credentialed redirect. The resulting client remains bound to those same registered redirect URIs during authorization-code exchange. Optional scope metadata is validated and defaults to `thingtime offline_access`.',
+    auth: { mode: 'none', description: 'Public-client registration is safe because every accepted callback is an exact local loopback URL or a fixed first-party ChatGPT, Claude, or Thingtime callback, and PKCE S256 binds every code to the client that started the flow.' },
     methods: ['POST'],
     steps: ['Register exact loopback callbacks before authorization.', 'Use the returned opaque client_id for the matching authorization-code flow.', 'Discard the client ID when the local client no longer needs the connection.'],
     requestExamples: [
@@ -2818,13 +2818,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-passkeys-register-options',
-    contractVersion: '1.2.0',
+    contractVersion: '1.3.0',
     group: 'auth',
-    featureVersion: '1.2.0',
+    featureVersion: '1.3.0',
     title: 'Start passkey registration',
     endpoint: '/api/v1/auth/passkeys/register-options',
     summary: 'Current-password or bound device-approved WebAuthn creation options for adding a passkey to the session account.',
     detail:
+      'Version 1.3 saves the passkey under the account\'s chosen sign-in alias (user.name `<username>-<alias>`, displayName `<name> (<alias>)`) when one names its passkeys, so password managers can tell environments apart; otherwise the username. ' +
       'Version 1.2 optionally accepts verificationRequestId for the api.passwords1.5 device-confirmation policy and binds the account-create ceremony to the current account/origin/session through final registration. The ordinary global duration applies; new device enrollment still requires a current password. Legacy clients still confirm freshly. POST { password } — re-confirms the current password (adding a passkey mints a durable credential), ' +
       'then returns navigator.credentials.create options and sets a signed, origin-bound 10-minute cookie unique to this ceremony. ' +
       'Options request a DISCOVERABLE credential (residentKey required) with user verification required, matching ' +
@@ -2920,9 +2921,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-passkeys-login',
-    contractVersion: '1.3.1',
+    contractVersion: '1.3.2',
     group: 'auth',
-    featureVersion: '1.3.1',
+    featureVersion: '1.3.2',
     title: 'Finish passkey login',
     endpoint: '/api/v1/auth/passkeys/login',
     summary: 'Verify a passkey assertion and sign in — cookies, switcher roster, and hints included.',
@@ -2943,7 +2944,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Run startAuthentication(options) in the browser.',
       'POST { response } with credentials; include clientId when the login serves an SSO/app flow.',
       'On 200 the session cookies are set — treat it like a successful /api/v1/login.',
-      'Revoked or unknown credentials → 401 with a deliberately generic error.'
+      'Revoked or unknown credentials → 401 with one deliberately generic error. Since 1.3.2 it names this deployment\'s host and account-environment kind, because the usual cause is a passkey saved for another Thingtime environment that shares rpID thingtime.com.'
     ],
     requestExamples: [
       {
@@ -2955,7 +2956,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ],
     responseExamples: [
       { status: 200, description: 'Signed in.', body: { ok: true, user: { id: '64f000000000000000000002', username: 'nik' }, passkeyId: 'a1b2c3d4-…' } },
-      { status: 401, description: 'Unknown, revoked, or unverifiable credential.', body: { ok: false, error: 'This passkey is unavailable in this account environment. Use your password, then check Settings → Security.' } }
+      { status: 401, description: 'Unknown, revoked, or unverifiable credential.', body: { ok: false, error: 'This passkey isn’t active on dev.thingtime.com (development accounts). Password managers list passkeys from every Thingtime environment together, so choose the one saved for this environment, or sign in with your password and add one in Settings → Security. Sign-in aliases there can name each environment’s passkeys.' } }
     ]
   }),
   endpoint({
@@ -3019,6 +3020,51 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [
       { status: 200, description: 'Deleted.', body: { ok: true } },
       { status: 409, description: 'Still active.', body: { ok: false, error: 'Revoke this passkey before deleting it' } }
+    ]
+  }),
+  endpoint({
+    id: 'auth-sign-in-aliases',
+    contractVersion: '1.0.0',
+    featureVersion: '1.0.0',
+    group: 'auth',
+    title: 'Sign-in aliases',
+    endpoint: '/api/v1/auth/sign-in-aliases',
+    summary: 'Private extra sign-in names (`<username>-<alias>`) for the session account, and the name its passkeys use.',
+    detail:
+      'GET lists the account\'s aliases; POST { operation: "create", alias } adds one, { operation: "delete", id } removes one, and ' +
+      '{ operation: "passkey-name", id | null } chooses the alias new passkeys are saved under (null = the username; the first alias is chosen automatically). ' +
+      'Password sign-in (POST /api/v1/login) tries the exact username first, then `<username>-<alias>`; the account password and email 2FA still apply. ' +
+      'Aliases use letters, numbers, dots, underscores or hyphens and start and end with a letter or number; the complete sign-in name is globally unique and never another account\'s username. ' +
+      'They belong to the account environment where they were added (production and development keep separate accounts), are stored as protected `sign-in-alias` Things, and never appear in public projections. ' +
+      'Every response names this account environment (`environment`) and returns the passkey label { rpId, userHandle, name, displayName } so the browser can ask its password manager to rename this account\'s existing passkeys through the WebAuthn Signal API (signalCurrentUserDetails). ' +
+      'The user handle is this environment\'s own account id, so another environment\'s passkeys are never renamed. Responses are private/no-store; POST takes an application/json body (415 otherwise), is same-origin only and rate limited.',
+    auth: { mode: 'session', description: 'Full signed-in account; scoped tokens, temporary guests and service accounts are refused.' },
+    methods: ['GET', 'POST'],
+    steps: [
+      'GET with credentials and render the aliases in Settings → Security → Sign-in aliases.',
+      'POST { operation: "create", alias: "dev" } to add `<username>-dev`; 409 when the name is taken or is a username.',
+      'POST { operation: "passkey-name", id } to name new passkeys after an alias, then optionally call PublicKeyCredential.signalCurrentUserDetails with the returned passkeys label.',
+      'POST { operation: "delete", id } to remove an alias; it stops signing in immediately.'
+    ],
+    requestExamples: [
+      { name: 'List aliases', description: 'The session account\'s aliases and passkey label.', method: 'GET' },
+      { name: 'Add an alias', description: 'Sign in as ada-dev too.', method: 'POST', body: { operation: 'create', alias: 'dev' } },
+      { name: 'Name passkeys', description: 'Save new passkeys as ada-dev.', method: 'POST', body: { operation: 'passkey-name', id: 'a1b2c3d4-…' } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'One alias that also names the account\'s passkeys.',
+        body: {
+          ok: true,
+          username: 'ada',
+          environment: 'dev.thingtime.com (development accounts)',
+          aliases: [{ id: 'a1b2c3d4-…', alias: 'dev', signInName: 'ada-dev', passkeyName: true, createdAt: '2026-12-12T01:00:00.000Z', lastUsedAt: null }],
+          passkeys: { rpId: 'thingtime.com', userHandle: 'NjRmMDAw…', name: 'ada-dev', displayName: 'Ada (dev)' }
+        }
+      },
+      { status: 409, description: 'Sign-in name already used.', body: { ok: false, error: 'ada-dev is already taken' } },
+      { status: 401, description: 'Not signed in.', body: { ok: false, error: 'Unauthorized' } }
     ]
   }),
   endpoint({
@@ -4346,10 +4392,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Anonymous page metadata.', body: { ok: true, title: 'Thingtime - Feed', description: 'Public posts on Thingtime.', url: 'https://thingtime.com/feed', canonical: 'https://thingtime.com/feed', type: 'website', publicContent: false, image: { url: 'https://thingtime.com/social-card?path=%2Ffeed', type: 'image/png', width: 1200, height: 630, alt: 'Thingtime preview card' } } }]
   }),
   endpoint({
-    id: 'auth-invites', featureVersion: '2.2.0', contractVersion: '2.2.0', group: 'auth',
+    id: 'auth-invites', featureVersion: '2.3.0', contractVersion: '2.3.0', group: 'auth',
     title: 'Gift credit invitations', endpoint: '/api/v1/auth/invites', methods: ['POST'],
     summary: 'Create, inspect and cancel single-use signup links with reserved gift credits.',
-    detail: 'POST intent=create with credits (0–10000, up to six decimals), optional username and displayName suggestions (omitted or blank lets the recipient choose), and optional avatarUrl (small PNG/JPEG/WebP data URL). Server re-encodes and moderates a lossless PNG 128px thumbnail, max 80 KiB. JSON requests are bounded to 128 KiB; PNG/JPEG/WebP input data URLs are limited to 112,000 characters. Short moderation-provider throttles are retried once; unavailable review returns 503 before creating an invite or reserving credits. Clients retain the draft and may explicitly remove the optional photo before retrying. Returns url with a 256-bit fragment token; its hash is indexed and its recoverable value is stored only in protected binary state. POST intent=preview and token anonymously returns editable profile suggestions and gift amount. POST intent=list returns all pending and the latest 30 closed owned invites without bearer tokens, with canShowLink for recoverable pending links. POST intent=link with id reveals only an owned unexpired pending link. Older hash-only links require explicit replaceLegacy=true, atomically invalidating the old token without changing the gift or expiry. POST intent=cancel and id refunds an owned pending invite once. Optional expiresInDays accepts null (default Never expire), 1, 7, 30 or 90; expiresAt is null for non-expiring links. Existing dated invites keep their expiry; expiry refunds run hourly (up to 50 per run) and are also reconciled on owner list/create or expired-link access. At most 20 pending links; in-flight Lopu turns prevent reserving gifts. Pending profile suggestions are private binary state, deleted on completion. This narrow thumbnail upload does not enable general uploads. Invite signup grants no extra promotional starter credits.',
+    detail: 'Version 2.3 suggested usernames use 2–40 letters, numbers, dots or underscores: a hyphen starts a sign-in alias. POST intent=create with credits (0–10000, up to six decimals), optional username and displayName suggestions (omitted or blank lets the recipient choose), and optional avatarUrl (small PNG/JPEG/WebP data URL). Server re-encodes and moderates a lossless PNG 128px thumbnail, max 80 KiB. JSON requests are bounded to 128 KiB; PNG/JPEG/WebP input data URLs are limited to 112,000 characters. Short moderation-provider throttles are retried once; unavailable review returns 503 before creating an invite or reserving credits. Clients retain the draft and may explicitly remove the optional photo before retrying. Returns url with a 256-bit fragment token; its hash is indexed and its recoverable value is stored only in protected binary state. POST intent=preview and token anonymously returns editable profile suggestions and gift amount. POST intent=list returns all pending and the latest 30 closed owned invites without bearer tokens, with canShowLink for recoverable pending links. POST intent=link with id reveals only an owned unexpired pending link. Older hash-only links require explicit replaceLegacy=true, atomically invalidating the old token without changing the gift or expiry. POST intent=cancel and id refunds an owned pending invite once. Optional expiresInDays accepts null (default Never expire), 1, 7, 30 or 90; expiresAt is null for non-expiring links. Existing dated invites keep their expiry; expiry refunds run hourly (up to 50 per run) and are also reconciled on owner list/create or expired-link access. At most 20 pending links; in-flight Lopu turns prevent reserving gifts. Pending profile suggestions are private binary state, deleted on completion. This narrow thumbnail upload does not enable general uploads. Invite signup grants no extra promotional starter credits.',
     auth: { mode: 'optional', description: 'Full user session required for create/list/link/cancel. Preview requires the unguessable invite token. Scoped tokens cannot create or manage invites.' },
     steps: ['Create an invite and copy its returned URL.', 'Recipient POSTs the fragment token with intent=preview.', 'Redeem with POST /api/v1/auth/register including inviteToken and password; the recipient chooses a valid username and displayName, with existing invite suggestions used only when an override is omitted. Email is optional.'],
     requestExamples: [{ name: 'Create invitation', description: 'Gift one credit and let the recipient choose their profile.', method: 'POST', body: { intent: 'create', credits: 1 } }],
@@ -4357,13 +4403,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-register',
-    featureVersion: '1.3.2',
-    contractVersion: '1.3.2',
+    featureVersion: '1.4.0',
+    contractVersion: '1.4.0',
     group: 'auth',
     title: 'Register user',
     endpoint: '/api/v1/auth/register',
     summary: 'Creates a user account, starts email verification, logs the browser in, and sets the auth cookie.',
-    detail: 'This is the live user signup path. Successful signup records a quiet account-created notification. Tests and seed flows should call this endpoint on an isolated local backend instead of writing directly to MongoDB. Missing database or signing configuration returns 503 LOCAL_API_NOT_CONFIGURED without forwarding the request to another origin.',
+    detail: 'This is the live user signup path. Version 1.4 refuses a username containing a hyphen (400): a hyphen starts a sign-in alias (`<username>-<alias>`, see /api/v1/auth/sign-in-aliases). Existing hyphenated usernames keep working, and a generated name can never take a sign-in name an alias already uses. Successful signup records a quiet account-created notification. Tests and seed flows should call this endpoint on an isolated local backend instead of writing directly to MongoDB. Missing database or signing configuration returns 503 LOCAL_API_NOT_CONFIGURED without forwarding the request to another origin.',
     auth: {
       mode: 'none',
       description: 'Public signup endpoint.'
@@ -4382,7 +4428,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         description: 'Register a standard browser/user account.',
         method: 'POST',
         body: {
-          username: 'ada-lovelace',
+          username: 'ada',
           password: 'replace-with-a-long-password',
           email: 'ada@example.com',
           displayName: 'Ada Lovelace',
@@ -4972,14 +5018,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'login',
-    featureVersion: '1.3.1',
-    contractVersion: '1.3.1',
+    featureVersion: '1.4.0',
+    contractVersion: '1.4.0',
     group: 'auth',
     title: 'Login',
     endpoint: '/api/v1/login',
     summary: 'Validates username/password credentials and sets the auth cookie.',
     detail:
-      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Use this for browser login. A completed login (after OTP when required) stores a private login-success notification without credentials. API clients that need service integration should prefer the service-account endpoint and bearer token.',
+      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Use this for browser login. Version 1.4 also accepts a sign-in alias as the username: `ada-dev` reaches the account `ada` when that account added the alias `dev` (GET/POST /api/v1/auth/sign-in-aliases). The exact username always wins, the account password and email 2FA still apply, and unknown names keep the same generic 401. A completed login (after OTP when required) stores a private login-success notification without credentials. API clients that need service integration should prefer the service-account endpoint and bearer token.',
     auth: {
       mode: 'none',
       description: 'Public credential exchange endpoint.'
@@ -4998,7 +5044,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         name: 'Login user',
         description: 'Authenticate a username/password account.',
         method: 'POST',
-        body: { username: 'ada-lovelace', password: 'replace-with-the-user-password' }
+        body: { username: 'ada', password: 'replace-with-the-user-password' }
+      },
+      {
+        name: 'Login with a sign-in alias',
+        description: 'The account ada added the alias dev, so a password manager can keep a separate entry per environment.',
+        method: 'POST',
+        body: { username: 'ada-dev', password: 'replace-with-the-user-password' }
       },
       {
         name: 'Complete email 2FA login',

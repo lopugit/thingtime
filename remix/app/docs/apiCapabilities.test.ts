@@ -164,9 +164,9 @@ test('private agent reporting is registered in both manifests with an independen
   // 1.2.0 adds the sandboxReads read fence (additive)
   assert.equal(legacy.features['api.tokens'], '1.2.0');
   assert.equal(manifest.features['api.tokens'].version, '1.2.0');
-  assert.equal(legacy.features['api.chatgpt-oauth-authorize'], '1.3.0');
-  assert.equal(manifest.features['api.chatgpt-oauth-authorize'].version, '1.3.0');
-  for (const [id, version, old] of [['agent-reporting', '1.2.0', '1.0.0'], ['chatgpt-mcp', '2.2.1', '2.1.0'], ['chatgpt-oauth-authorize', '1.3.0', '1.2.0'], ['chatgpt-oauth-token', '1.1.0', '1.0.0'], ['chatgpt-oauth-register', '1.1.0', '1.0.0']]) {
+  assert.equal(legacy.features['api.chatgpt-oauth-authorize'], '1.4.0');
+  assert.equal(manifest.features['api.chatgpt-oauth-authorize'].version, '1.4.0');
+  for (const [id, version, old] of [['agent-reporting', '1.2.0', '1.0.0'], ['chatgpt-mcp', '2.2.1', '2.1.0'], ['chatgpt-oauth-authorize', '1.4.0', '1.3.0'], ['chatgpt-oauth-token', '1.1.0', '1.0.0'], ['chatgpt-oauth-register', '1.2.0', '1.1.0']]) {
 
     const feature = `api.${id}`;
     assert.equal(legacy.features[feature], version);
@@ -1390,7 +1390,7 @@ test('private platform reporting registers scheduled lifecycle and chosen Charac
   const source = createApiCapabilitiesManifest(Object.keys(routeModules));
   const runtime = thingtimeCapabilityManifest('https://reporting.example');
   const versions = {
-    'api.admin-job-schedules': '1.0.0', 'api.admin-platform-reporting': '1.0.0', 'api.auth-characters': '1.3.0',
+    'api.admin-job-schedules': '1.0.0', 'api.admin-platform-reporting': '1.0.0', 'api.auth-characters': '1.4.0',
     'api.auth-invites-expire': '1.2.0', 'api.lopu-recordings-run': '1.8.0',
     'api.attachment-cleanup': '1.5.0', 'api.moderation-sweep': '1.3.0',
     'api.peers-sync': '1.2.0', 'api.notifications-email-weekly-summary': '1.2.0',

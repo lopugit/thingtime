@@ -43,7 +43,7 @@ const ok = async (...args: Parameters<typeof call>) => {
   return result;
 };
 const signup = async () => {
-  const username = 'meta-' + randomUUID().slice(0, 8);
+  const username = 'meta_' + randomUUID().slice(0, 8);
   const { response, data } = await ok(register.action, '/api/v1/auth/register', { body: { username, password: randomUUID() + '-Disposable!', email: username + '@example.invalid' } });
   return { user: data.user, username, cookie: response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') };
 };

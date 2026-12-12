@@ -28,7 +28,7 @@ permissions:
   statuses: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/lopu-graphify-freshness.yml@github-actions
     with:
       pr_number: ${{ inputs.pr_number || '' }}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomBytes } from 'node:crypto';
 // Live verification of the admin management plane: subscription tiers +
 // overrides (free/plus/pro/payg), quota enforcement (app caps + storage
 // budgets resolving through tiers), app suspension (revoke/restore), and
@@ -68,11 +69,11 @@ const authCookieFrom = (headers) => {
   return match ? match[match.length - 1] : null;
 };
 
-const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+const suffix = `${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
 const GB = 1024 * 1024 * 1024;
 
 const registerSession = async (name) => {
-  const username = `admv-${name}-${suffix}`;
+  const username = `admv_${name}_${suffix}`;
   const res = await fetch(`${BASE}/api/v1/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
