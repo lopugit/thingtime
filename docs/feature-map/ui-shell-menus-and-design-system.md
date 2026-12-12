@@ -127,6 +127,28 @@ viewport; count the pan once. Focus reveal uses measured control bounds and
 bounded settling, while the Builder blocks remain individually editable.
 `test:attachments` includes the IncomingShare viewport/bridge regressions.
 
+## Builder React-parity primitives
+
+Child templates (`ttTemplates`/`ttUse`/`ttSlot`) and expressions
+(`ttExpr`/`ttLet`, `templateExpressions.ts`) resolve in
+`ComponentsLibrary/componentTemplate.ts`; stored discovery is in the same file
+(`visitStoredTemplateActions`, `iterateStoredTemplateNodes`), with media and
+fork walkers in `api/utils/actions/compositionMediaCore.ts` and
+`forkCompositionCore.ts`. `tt-effect` is `Builder/ComponentEffect.tsx` over
+`Actions/effectTriggers.ts`; element operations (`blur`, `media`, `dialog`,
+`download`) are `Kinds/domEffects.ts` dispatched by
+`Actions/localUiEffects.ts`. `Builder/pageUi.ts` is the one `$ui` page
+dispatcher for `LiveTemplate` and `PageActionSurface`. Remembered page state is
+`Builder/persistedPageState.ts`, applied in `webpageRuntime.tsx` and cleared
+on sign-out by `useApi`. `tt-style` conditions and keyframes are
+`Builder/componentStyleRules.ts`. Clients negotiate
+`BUILDER_PARITY_REQUIREMENTS` (`schemas/authoredControls.ts`). Tests:
+`childTemplates.test.ts`, `templateExpressions.test.ts`,
+`effectTriggers.test.ts`, `domEffects.test.ts`, `persistedPageState.test.ts`,
+`componentStyleRules.test.ts`, `authoredControls.test.ts`, and the browser
+check `npm --prefix remix run test:builder-parity:browser`
+(`scripts/builder-parity.browser.tsx`).
+
 ## Editable map markers and connector settings
 
 Ordinary Component instances and expanded source blocks accept explicit scalar

@@ -1,6 +1,22 @@
 import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 
-export type ComponentStyleRule = { selector: string; declarations: Record<string, string>; maxWidth?: number };
+export type ComponentStyleRule = {
+	selector: string;
+	declarations: Record<string, string>;
+	/** Viewport breakpoints (px, 200–4000): `@media (min-width) and (max-width)`. */
+	maxWidth?: number;
+	minWidth?: number;
+	/** Breakpoints of the nearest tt-style with `container: true`: `@container`. */
+	containerMaxWidth?: number;
+	containerMinWidth?: number;
+	/** The device's colour preference. Theme colours follow `var(--tt-*)` tokens. */
+	colorScheme?: 'dark' | 'light';
+	/** true: only with reduced motion; false: only without it. */
+	reducedMotion?: boolean;
+};
+
+/** Named animations for one tt-style: `{ fadeIn: { from: { opacity: '0' }, to: { opacity: '1' } } }`. */
+export type ComponentKeyframes = Record<string, Record<string, Record<string, string>>>;
 
 // A CSS string ends at a newline whether or not its closing quote ever arrives,
 // so `[title="a` and `[title="a<newline>b"]` are both broken the same way even
@@ -66,11 +82,101 @@ function topLevelSelectors(selector: string): string[] | null {
 	return [...parts, selector.slice(start).trim()];
 }
 
+type StyleLimits = Pick<FeatureLimits, 'styleRules' | 'styleDeclarations' | 'styleTextChars'>;
+
+const KEYFRAME_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,40}$/;
+const KEYFRAME_OFFSET = /^(from|to|(?:100|\d{1,2})(?:\.\d{1,3})?%)$/;
+
+// One declaration, or null when it could escape its block, load a resource or
+// leave the instance's containment.
+function declaration(key: string, value: unknown, limits: StyleLimits, animations: ReadonlyMap<string, string>): string | null {
+	if (!/^(--)?[a-z][a-z0-9-]{0,60}$/.test(key) || typeof value !== 'string' || exceedsLimit(limits.styleTextChars, value.length)) return null;
+	if (/[{};@\\<>]/.test(value) || /url\s*\(|expression\s*\(|javascript:|image-set\s*\(/i.test(value)) return null;
+	// `/` stays legal for `font`, `grid-area` and `aspect-ratio`, but a
+	// comment delimiter would run past this declaration and silently
+	// swallow every later rule in the same instance stylesheet.
+	if (/\/\*|\*\//.test(value)) return null;
+	// A quoted value stays legal for `content` and `font-family`, but a
+	// string left open by a missing quote or an embedded newline runs past
+	// this declaration and consumes the closing `}`, which swallows every
+	// later rule in the same instance stylesheet exactly like `/*`. An
+	// unbalanced `(` or `[` consumes that `}` the same way, so `rgb(0,0,0`
+	// is rejected while the balanced `rgb(0,0,0)` a value needs stays legal.
+	if (!closesEveryString(value) || !balancesEveryBlock(value)) return null;
+	// Match the renderer's containment boundary. Untrusted CSS cannot
+	// place a viewport overlay over the surrounding Thingtime controls.
+	if (key === 'position' && !/^(static|relative)(\s*!important)?$/i.test(value.trim())) return null;
+	if (['z-index', 'behavior', '-moz-binding'].includes(key)) return null;
+	// An animation names this instance's own keyframes by their authored name.
+	const named = animations.size && (key === 'animation' || key === 'animation-name') ? value.replace(/(^|[\s,])([A-Za-z_][A-Za-z0-9_-]*)(?=$|[\s,])/g, (whole, before: string, word: string) => before + (animations.get(word) ?? word)) : value;
+	return `${key}:${named}`;
+}
+
+const breakpoint = (value: unknown): number | null | undefined =>
+	value === undefined ? undefined : Number.isInteger(value) && (value as number) >= 200 && (value as number) <= 4000 ? (value as number) : null;
+
+// The @media / @container conditions a rule asks for, or null when one of
+// them is invalid (the rule is then dropped rather than applied everywhere).
+function conditions(rule: Record<string, unknown>): { media: string[]; container: string[] } | null {
+	const media: string[] = [];
+	const container: string[] = [];
+	for (const [field, feature, list] of [
+		['minWidth', 'min-width', media],
+		['maxWidth', 'max-width', media],
+		['containerMinWidth', 'min-width', container],
+		['containerMaxWidth', 'max-width', container]
+	] as const) {
+		const value = breakpoint(rule[field]);
+		if (value === null) return null;
+		if (value !== undefined) list.push(`(${feature}:${value}px)`);
+	}
+	if (rule.colorScheme !== undefined) {
+		if (rule.colorScheme !== 'dark' && rule.colorScheme !== 'light') return null;
+		media.push(`(prefers-color-scheme:${rule.colorScheme})`);
+	}
+	if (rule.reducedMotion !== undefined) {
+		if (typeof rule.reducedMotion !== 'boolean') return null;
+		media.push(`(prefers-reduced-motion:${rule.reducedMotion ? 'reduce' : 'no-preference'})`);
+	}
+	return { media, container };
+}
+
+/** Scoped names for an instance's keyframes: authored name → emitted name. */
+export function keyframeNames(keyframes: unknown, scope: string): Map<string, string> {
+	const names = new Map<string, string>();
+	if (!keyframes || typeof keyframes !== 'object' || Array.isArray(keyframes)) return names;
+	for (const name of Object.keys(keyframes)) if (KEYFRAME_NAME.test(name)) names.set(name, `tt-${scope}-${name}`);
+	return names;
+}
+
+function keyframesCss(keyframes: unknown, names: ReadonlyMap<string, string>, limits: StyleLimits): string {
+	const blocks: string[] = [];
+	for (const [name, scoped] of names) {
+		const frames = (keyframes as Record<string, unknown>)[name];
+		if (!frames || typeof frames !== 'object' || Array.isArray(frames)) continue;
+		const steps: string[] = [];
+		for (const [offset, declarations] of Object.entries(frames)) {
+			if (!KEYFRAME_OFFSET.test(offset) || !declarations || typeof declarations !== 'object' || Array.isArray(declarations)) continue;
+			if (exceedsLimit(limits.styleDeclarations, Object.keys(declarations).length)) continue;
+			const body = Object.entries(declarations as Record<string, unknown>)
+				.map(([key, value]) => (key === 'animation' || key === 'animation-name' ? null : declaration(key, value, limits, new Map())))
+				.filter((part): part is string => !!part)
+				.join(';');
+			if (body) steps.push(`${offset}{${body}}`);
+		}
+		if (steps.length) blocks.push(`@keyframes ${scoped}{${steps.join('')}}`);
+	}
+	return blocks.join('\n');
+}
+
 // Each selector is prefixed independently. Authored styles cannot select the
-// surrounding app, insert an at-rule, load resources, or escape a declaration.
-export function componentStyleRules(value: unknown, scope: string, limits: Pick<FeatureLimits, 'styleRules' | 'styleDeclarations' | 'styleTextChars'> = DEFAULT_FEATURE_LIMITS): string {
+// surrounding app, insert an at-rule of their own, load resources, or escape a
+// declaration. The only at-rules are the ones generated here from validated
+// breakpoints, preferences and keyframe names.
+export function componentStyleRules(value: unknown, scope: string, limits: StyleLimits = DEFAULT_FEATURE_LIMITS, keyframes?: unknown): string {
 	if (!Array.isArray(value) || exceedsLimit(limits.styleRules, value.length) || !/^[a-zA-Z0-9_-]+$/.test(scope)) return '';
-	return value
+	const animations = keyframeNames(keyframes, scope);
+	const rules = value
 		.map((rule) => {
 			if (!rule || typeof rule !== 'object' || typeof rule.selector !== 'string' || exceedsLimit(limits.styleTextChars, rule.selector.length)) return '';
 			const selectors = topLevelSelectors(rule.selector);
@@ -91,36 +197,20 @@ export function componentStyleRules(value: unknown, scope: string, limits: Pick<
 			const declarations = rule.declarations;
 			if (!declarations || typeof declarations !== 'object' || Array.isArray(declarations) || exceedsLimit(limits.styleDeclarations, Object.keys(declarations).length)) return '';
 			const body = Object.entries(declarations)
-				.flatMap(([key, value]) => {
-					if (!/^(--)?[a-z][a-z0-9-]{0,60}$/.test(key) || typeof value !== 'string' || exceedsLimit(limits.styleTextChars, value.length)) return [];
-					if (/[{};@\\<>]/.test(value) || /url\s*\(|expression\s*\(|javascript:|image-set\s*\(/i.test(value)) return [];
-					// `/` stays legal for `font`, `grid-area` and `aspect-ratio`, but a
-					// comment delimiter would run past this declaration and silently
-					// swallow every later rule in the same instance stylesheet.
-					if (/\/\*|\*\//.test(value)) return [];
-					// A quoted value stays legal for `content` and `font-family`, but a
-					// string left open by a missing quote or an embedded newline runs past
-					// this declaration and consumes the closing `}`, which swallows every
-					// later rule in the same instance stylesheet exactly like `/*`. An
-					// unbalanced `(` or `[` consumes that `}` the same way, so `rgb(0,0,0`
-					// is rejected while the balanced `rgb(0,0,0)` a value needs stays legal.
-					if (!closesEveryString(value) || !balancesEveryBlock(value)) return [];
-					// Match the renderer's containment boundary. Untrusted CSS cannot
-					// place a viewport overlay over the surrounding Thingtime controls.
-					if (key === 'position' && !/^(static|relative)(\s*!important)?$/i.test(value.trim())) return [];
-					if (['z-index', 'behavior', '-moz-binding'].includes(key)) return [];
-					return [`${key}:${value}`];
-				})
+				.map(([key, value]) => declaration(key, value, limits, animations))
+				.filter((part): part is string => !!part)
 				.join(';');
 			if (!body) return '';
+			const when = conditions(rule);
+			if (!when) return '';
 			// A namespace establishes containment, not extra specificity. Nested
 			// authored rules follow ordinary CSS specificity and source order.
-			const css = `${selectors.map((selector: string) => `:where([data-tt-style="${scope}"]) ${selector}`).join(',')}{${body}}`;
-			return rule.maxWidth === undefined
-				? css
-				: Number.isInteger(rule.maxWidth) && rule.maxWidth >= 200 && rule.maxWidth <= 4000
-				? `@media(max-width:${rule.maxWidth}px){${css}}`
-				: '';
+			let css = `${selectors.map((selector: string) => `:where([data-tt-style="${scope}"]) ${selector}`).join(',')}{${body}}`;
+			if (when.container.length) css = `@container ${when.container.join(' and ')}{${css}}`;
+			if (when.media.length) css = `@media${when.media.join(' and ')}{${css}}`;
+			return css;
 		})
 		.join('\n');
+	const frames = animations.size ? keyframesCss(keyframes, animations, limits) : '';
+	return frames ? `${frames}\n${rules}` : rules;
 }
