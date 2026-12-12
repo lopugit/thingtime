@@ -7,6 +7,7 @@ import test from 'node:test';
 import { SHARED_CONTENT_REQUIREMENTS } from '../../../utils/sharedContentCapabilities';
 import { apiEndpointDocs, apiV1DocsRouteKeys, apiV1RouteKeys, createApiCapabilitiesManifest } from '../../../docs/apiDocs';
 import { capabilitySatisfies } from './capabilityContract';
+import { SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '../auth/signInAliasNames';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH, thingtimeCapabilityManifest } from './thingtimeCapabilities';
 
 test('combined gateway budget and handover corrections retain the conditional manifest contract with per-deployment edge caching', () => {
@@ -194,7 +195,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.admin-ci-credentials']?.version, '3.1.0');
   assert.equal(manifest.features['api.admin-ci-feature-stacks']?.version, '1.4.0');
   assert.equal(manifest.features['api.admin-ci-previews']?.version, '2.0.0');
-  assert.equal(manifest.features['api.auth-passkeys-register-options']?.version, '1.2.0');
+  assert.equal(manifest.features['api.auth-passkeys-register-options']?.version, '1.3.0');
   assert.equal(manifest.features['api.auth-passkeys-login-options']?.version, '1.1.0');
   assert.equal(manifest.features['api.email-config']?.version, '1.0.1');
   assert.equal(manifest.features['api.health-nitro']?.version, '1.3.2');
@@ -387,7 +388,7 @@ test('both manifests publish passkey concurrency and Apple association contracts
   const apiManifest = createApiCapabilitiesManifest();
   for (const operation of ['login-options', 'login', 'register-options', 'register'] as const) {
     const feature = `api.auth-passkeys-${operation}`;
-    const expected = operation === 'login-options' ? '1.1.0' : operation === 'login' ? '1.3.1' : '1.2.0';
+    const expected = operation === 'login-options' ? '1.1.0' : operation === 'login' ? '1.3.2' : operation === 'register-options' ? '1.3.0' : '1.2.0';
     assert.equal(originManifest.features[feature]?.version, expected);
     assert.equal(apiManifest.features[feature], expected);
   }
@@ -568,8 +569,8 @@ test('Characters negotiate management and acting identities on both manifests', 
   const origin = 'https://characters.example.test';
   const manifest = thingtimeCapabilityManifest(origin);
   assert.equal(manifest.origin, origin);
-  assert.equal(manifest.features['api.auth-characters'].version, '1.3.0');
-  assert.equal(createApiCapabilitiesManifest().features['api.auth-characters'], '1.3.0');
+  assert.equal(manifest.features['api.auth-characters'].version, '1.4.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.auth-characters'], '1.4.0');
   assert(apiV1RouteKeys.includes('v1/auth/characters'));
   for (const version of ['1.0.0', '1.0.1', '1.1.0']) assert(capabilitySatisfies(version, '1.0.0'));
   for (const version of ['', '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.0.0'), false);
@@ -848,9 +849,9 @@ test('session replacement reports compatible protection for scoped file-sync res
     'api.auth-accounts-remove': ['1.1.0', '1.1.1'],
     'api.auth-accounts-switch': ['1.1.0', '1.1.1'],
     'api.auth-logout': ['1.2.0', '1.2.1'],
-    'api.auth-passkeys-login': ['1.3.0', '1.3.1'],
-    'api.auth-register': ['1.3.1', '1.3.2'],
-    'api.login': ['1.3.0', '1.3.1']
+    'api.auth-passkeys-login': ['1.3.0', '1.3.2'],
+    'api.auth-register': ['1.3.1', '1.4.0'],
+    'api.login': ['1.3.0', '1.4.0']
   };
   const manifest = thingtimeCapabilityManifest('https://sessions.test');
   const docs = createApiCapabilitiesManifest();
@@ -883,10 +884,10 @@ test('auth sessions and public profiles advertise optional saved image presentat
   const runtime = thingtimeCapabilityManifest('https://profile.test');
   for (const [feature, version] of Object.entries({
     'api.auth-me': '1.5.0',
-    'api.login': '1.3.1',
-    'api.auth-passkeys-login': '1.3.1',
+    'api.login': '1.4.0',
+    'api.auth-passkeys-login': '1.3.2',
     'api.auth-sso-session': '1.2.0',
-    'api.auth-characters': '1.3.0',
+    'api.auth-characters': '1.4.0',
     'api.auth-temporary': '1.1.0',
     'api.auth-logout': '1.2.1',
     'api.auth-accounts-remove': '1.1.1',
@@ -994,4 +995,28 @@ test('agent token request endpoints publish independent contracts', () => {
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
   }
   assert.equal(manifest.features['api.tokens']?.version, '1.2.0');
+});
+
+test('sign-in aliases publish one contract the Settings client requires', () => {
+  const runtime = thingtimeCapabilityManifest('https://aliases.example');
+  const source = createApiCapabilitiesManifest();
+  assert.equal(SIGN_IN_ALIASES_FEATURE, 'api.auth-sign-in-aliases');
+  assert.equal(source.features[SIGN_IN_ALIASES_FEATURE], SIGN_IN_ALIASES_VERSION);
+  assert.equal(runtime.features[SIGN_IN_ALIASES_FEATURE]?.version, SIGN_IN_ALIASES_VERSION);
+  const operation = runtime.operations.find(entry => entry.feature === SIGN_IN_ALIASES_FEATURE && entry.path === SIGN_IN_ALIASES_PATH);
+  assert.ok(operation, 'sign-in aliases operation');
+  for (const method of ['GET', 'POST']) assert.ok(operation.methods.includes(method), method);
+  assert.ok(apiV1RouteKeys.includes('v1/auth/sign-in-aliases'));
+  // Login names an alias, passkey registration labels with it, and sign-in
+  // failures name the environment: each bump is deliberate.
+  for (const [feature, version] of Object.entries({
+    'api.login': '1.4.0',
+    'api.auth-register': '1.4.0',
+    'api.auth-passkeys-register-options': '1.3.0',
+    'api.auth-passkeys-login': '1.3.2',
+    'api.auth-invites': '2.3.0'
+  })) {
+    assert.equal(source.features[feature], version, feature);
+    assert.equal(runtime.features[feature]?.version, version, feature);
+  }
 });

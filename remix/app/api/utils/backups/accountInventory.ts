@@ -80,7 +80,7 @@ export function family(doc: Census, supportedContentOnly = false): Family {
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'theme') return 'theme';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'notification') return 'notification';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'subscription') return 'excluded-authority';
-	if (doc.thingtime.length === 1 && ['backup-job', 'backup-job-event', 'acl-entry', 'session-resource-grant', 'account-config-entry'].includes(doc.thingtime[0])) return 'excluded-authority';
+	if (doc.thingtime.length === 1 && ['backup-job', 'backup-job-event', 'acl-entry', 'session-resource-grant', 'account-config-entry', 'sign-in-alias'].includes(doc.thingtime[0])) return 'excluded-authority';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'file') return 'file';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'attachment') return 'attachment';
 	if (doc.thingtime.length === 1 && isAccountTimelineKind(doc.thingtime[0])) return 'timeline';

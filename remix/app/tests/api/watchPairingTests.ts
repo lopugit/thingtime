@@ -2,7 +2,8 @@ import { expectJson, type ApiTestDefinition } from './apiTestRunner';
 
 // Real HTTP fixtures, never a seeded session/DB record. Each run owns its accounts.
 const suffix = crypto.randomUUID().replace(/-/g, '');
-const username = `tt-watch-test-${suffix.slice(0, 12)}`;
+// Registered usernames cannot contain hyphens (a hyphen starts a sign-in alias).
+const username = `tt_watch_test_${suffix.slice(0, 12)}`;
 // Generate a fresh fixture credential; never embed or reuse an account password.
 const password = crypto.randomUUID();
 const credential = `ttnode_${suffix}${crypto.randomUUID().replace(/-/g, '')}`;
@@ -133,8 +134,8 @@ export const watchPairingTests: ApiTestDefinition[] = [
 		name: 'Create isolated second account',
 		path: '/api/v1/auth/register',
 		description: 'Switch the browser session to exercise cross-account takeover protection.',
-		body: { username: `${username}-other`, password, email: `${username}-other@example.invalid` },
-		expect: expectJson([200, 201], (body) => body?.ok && body?.user?.username === `${username}-other`, 'Established the second test account.')
+		body: { username: `${username}_other`, password, email: `${username}_other@example.invalid` },
+		expect: expectJson([200, 201], (body) => body?.ok && body?.user?.username === `${username}_other`, 'Established the second test account.')
 	},
 	{
 		...common,

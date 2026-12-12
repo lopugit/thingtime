@@ -107,8 +107,8 @@ try {
 		assert.equal(typeof data.thing?.id, 'string', 'Saved Thing response');
 		return data.thing.id;
 	}
-	const owner = await register('numeric-summary-owner');
-	const other = await register('numeric-summary-other');
+	const owner = await register('numeric_summary_owner');
+	const other = await register('numeric_summary_other');
 	const schema = { name: 'Numeric summary stops', fields: [{ name: 'rank', type: 'number' }] };
 	const schemaId = await create(owner, 'schema', schema, { acl: ['tt:all'] });
 	const otherSchemaId = await create(owner, 'schema', { ...schema, name: 'Unrelated stops' });

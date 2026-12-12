@@ -24,7 +24,7 @@ const replicaSet = 'image_presentation';
 const apiOrigin = `http://127.0.0.1:${ports.api}`;
 const origin = `http://127.0.0.1:${ports.web}`;
 const linkedImage = origin + '/image-presentation-fixture.png';
-const username = 'image-presentation-owner';
+const username = 'image_presentation_owner';
 const imageBytes = new Resvg('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="150"><rect width="360" height="150" fill="#4c1d95"/><circle cx="130" cy="70" r="50" fill="#f9a8d4"/><circle cx="230" cy="85" r="40" fill="#fbbf24"/></svg>').render().asPng();
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const children = [];
@@ -307,7 +307,7 @@ try {
   await postReader.close();
   recordCheck('styled avatar renders in the public post and roster projection');
 
-  const recipientName = 'image-presentation-recipient';
+  const recipientName = 'image_presentation_recipient';
   const recipient = await request('/api/v1/auth/register', {
     username: recipientName, email: recipientName + '@example.invalid', password: randomBytes(24).toString('hex')
   });

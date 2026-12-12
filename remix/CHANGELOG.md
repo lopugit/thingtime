@@ -186,6 +186,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   an account-aware suggestion on password fields. Entries saved for Google’s
   home page can fill on the official Google Accounts sign-in origin. **Codex (AI)**
 
+- 2026-12-12: **Sign-in aliases, and passkeys that say which environment
+  they belong to.** Settings → Security → Sign-in aliases adds private extra
+  sign-in names such as `lopu-dev` that sign in with the normal password, so a
+  password manager can keep one clearly named entry per Thingtime environment
+  (`/api/v1/auth/sign-in-aliases`, `api.auth-sign-in-aliases` 1.0.0). A hyphen
+  starts the alias, so new usernames, invite usernames and Character handles
+  can no longer contain `-`; existing hyphenated accounts keep signing in.
+  New passkeys are saved under the chosen alias (e.g. `lopu-dev`, "Lopu
+  (dev)"), and supporting browsers rename this account's existing passkeys
+  through the WebAuthn Signal API. Picking another environment's passkey (all
+  `*.thingtime.com` environments share one passkey domain but keep separate
+  accounts) now says which environment you're on instead of a generic
+  failure. Test fixtures that registered hyphenated usernames now use
+  underscores. See
+  [the PR note](../PRs/1617-claude-charming-mccarthy-d2cx4q--sign-in-aliases-and-passkeys-that-name-their-environment.md).
+  **Claude (AI)**
 - 2026-12-12: **Claude can sign in to the Thingtime MCP.** The OAuth server
   refused every Claude client: the desktop app's Dynamic Client Registration of
   `claude://claude.ai/mcp-auth-callback/sdk` got `invalid_redirect_uri`, and
@@ -196,7 +212,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   1.4.0, `api.chatgpt-oauth-register` 1.2.0, `chatgpt.oauth` 1.13.0. Regression
   tests in `pluginCore.test.ts` and `plugin.test.ts`; checklist in
   `TESTING.md`. **Claude (AI)**
-
 - 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
   doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
   default `id`) and memoised: a filter, sort or unrelated page-state change no
