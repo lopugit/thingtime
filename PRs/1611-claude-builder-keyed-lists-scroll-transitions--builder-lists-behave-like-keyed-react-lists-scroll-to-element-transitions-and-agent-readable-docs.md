@@ -76,6 +76,14 @@ and no docs an agent could read without running JavaScript.
 4. Browser test: the pager status was checked before the last two progressive
    rows landed; the test now waits for the full page, and checks the card order
    synchronously instead of the count.
+6. The PR preview build failed in `verify:vercel-output`: the verifier took
+   the new agent-docs route for the generic Nitro fallback and refused it for
+   sitting ahead of the SPA shell. The verifier now names the agent-docs route,
+   requires it ahead of static files and every shell, and
+   `scripts/vercel-config.test.mjs` checks the route and what its pattern
+   matches. A local `npm run build` (patch + verify) passes and the built
+   handler serves every agent doc. Web CI does not run that verifier, so a new
+   `patch-vercel-output.mjs` route also needs `npm --prefix remix run build`.
 5. Kept cards lost their DOM when a filter moved them between the rows drawn at
    once and the progressive rest (two different React parents). Fixed with the
    single keyed container above, plus a unit test and a `TESTING.md` line.

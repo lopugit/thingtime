@@ -11,6 +11,10 @@ for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scr
       their photos (no reload flash).
 - [ ] Change the sort: cards move rather than redraw; a carousel scrolled to
       photo 5 stays on photo 5.
+- [ ] A new route in `scripts/patch-vercel-output.mjs` is also named in
+      `scripts/verify-vercel-output.mjs`; `npm --prefix remix run build` (which
+      patches and verifies the Vercel output) passes locally, because Web CI
+      does not run the verifier but the preview and production deploys do.
 - [ ] On a page whose list draws in steps (the first cards at once, the rest a
       moment later), narrow a filter so a card from the later rows moves into
       the first screen: it keeps its element and photos (rows of one keyed list

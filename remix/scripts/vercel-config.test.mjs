@@ -92,6 +92,12 @@ test('browser page loads take the static shell while unfurlers keep server-gener
 	const api = at(route => route.src === '/api/(?:.*)');
 	assert.ok(browserRoot !== -1 && browserRoot < socialRoot, 'browser homepage loads must be matched before the social controller');
 	assert.ok(browserShell > api && browserShell > socialCard && browserShell < socialPages, 'browser pages sit after API and card routes, before social pages');
+	const agentDocs = at(route => route.dest === '/__server' && route.src?.includes('llms'));
+	const filesystem = at(route => route.handle === 'filesystem');
+	assert.ok(agentDocs !== -1 && agentDocs < filesystem && agentDocs < browserShell, 'agent docs reach Nitro before static files and every shell');
+	const docs = new RegExp(routes[agentDocs].src);
+	for (const path of ['/llms.txt', '/llms-full.txt', '/docs/builder.md', '/docs/builder/fast-lists.md', '/docs/template-schema.json']) assert.ok(docs.test(path), path);
+	for (const path of ['/docs/builder', '/docs/builder/fast-lists', '/docs/builder/../x.md', '/llms.txt.bak']) assert.ok(!docs.test(path), path);
 	for (const index of [browserRoot, browserShell]) {
 		assert.equal(routes[index].dest, '/index.html');
 		assert.equal(routes[index].headers['Cache-Control'], 'private, no-store, max-age=0, must-revalidate');
