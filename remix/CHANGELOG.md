@@ -12,6 +12,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-13: Flagged Things in `/admin/moderation` now link to their own
+  review page at `/admin/moderation/<thingId>`. The page shows the Thing with
+  its flag, where it is used (bound post, folder and parent lineage, plus file
+  Things that wrap the media) and its related Things (other media and
+  comments on the same post). Each related Thing links to its canonical page
+  and `/thing/<id>`, and flagged relatives link to their own review. The data
+  comes from an admin-only, flag-scoped read, `GET
+  /api/v1/admin/moderation?subject=` (`api.admin-moderation` 1.1.0). Generic
+  Thing pages keep their access rules. The layout is made of editable
+  settings-document blocks. Moderators only see the content of public and
+  link-shared Things: for private, friends, family, group and other
+  restricted Things, the queue and review page show kind, owner, audience and
+  verdict but withhold excerpts, file names, labels and text. **Claude (AI)**
 - 2026-11-16: The wordmark now matches the owner's artwork: the first i is
   red over cyan and the n is `#ffa9dd` (was cyan over red and `#ffa3b1`), so
   every generated wordmark and square file is refreshed. `/branding` gains 96

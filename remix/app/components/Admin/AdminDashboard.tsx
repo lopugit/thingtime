@@ -39,7 +39,7 @@ import { SubscriptionEditorModal } from '~/components/Admin/SubscriptionEditorMo
 import { TierManager } from '~/components/Admin/TierManager';
 import { loadCompleteAdminSnapshot, type CompleteAdminSnapshot } from '~/components/Admin/adminDirectoryClient';
 import type { AdminRowField } from '~/components/Admin/adminRowQuery';
-import { ADMIN_TABS, adminTabIndex, adminTabPath } from '~/components/Admin/adminRoutesCore';
+import { ADMIN_TABS, adminTabHasItems, adminTabIndex, adminTabPath } from '~/components/Admin/adminRoutesCore';
 import {
 	exactByteLabel,
 	storageProjectionTitle,
@@ -958,14 +958,14 @@ const AppsTab = () => {
 export const AdminDashboard = () => {
   const user = useCurrentUser();
   const navigate = useNavigate();
-  const { section } = useParams();
+  const { section, item } = useParams();
 	const { hash } = useLocation();
 	const selectedTabIndex = adminTabIndex(section, hash);
 
   React.useEffect(() => {
     if (selectedTabIndex === null) navigate('/admin', { replace: true });
-		else if (section === 'system') navigate(`${adminTabPath(selectedTabIndex)}${hash}`, { replace: true });
-	}, [navigate, selectedTabIndex, section, hash]);
+		else if (section === 'system' || (item && !adminTabHasItems(section))) navigate(`${adminTabPath(selectedTabIndex)}${hash}`, { replace: true });
+	}, [navigate, selectedTabIndex, section, item, hash]);
 
   // Same whole-page gate idiom as the MongoDB workbench (Raw.tsx): a card,
   // never a redirect, so the URL is shareable between admins.

@@ -11,10 +11,16 @@ import {
 	sweepUnmoderatedTextThings,
 	updateModerationSettings
 } from '~/api/utils/moderation/moderationAdmin';
+import { readModerationSubject } from '~/api/utils/moderation/moderationSubject';
 
 // GET  /api/v1/admin/moderation — flag review queue + unanalyzed counts +
 //   the AI-moderation settings (per-surface provider choices and what each
 //   surface effectively runs after env fallback).
+// GET  /api/v1/admin/moderation?subject=<thingId> — one flagged Thing for
+//   review: the Thing, where it is used (bound target, folder/parent lineage,
+//   file Things wrapping an attachment) and its related attachments, comments
+//   and shares, as bounded summaries. Only Things with a moderationFlag row
+//   are readable here (404 otherwise).
 // POST /api/v1/admin/moderation — admin only:
 //   { action: 'review', attachmentId, verdict: 'clear' | 'nsfw' | 'block',
 //     targetKind?: 'attachment' | 'text' }
@@ -30,6 +36,13 @@ export const loader = async ({ request }: { request: Request }) =>
 	withAdminPrivateResponse(async () => {
 		const gate = await requireAdmin(request);
 		if ('error' in gate) return json({ ok: false, error: gate.error.message }, { status: gate.error.status });
+		const params = new URL(request.url).searchParams;
+		if (params.has('subject')) {
+			if (params.getAll('subject').length !== 1) return json({ ok: false, error: 'subject must be supplied once' }, { status: 400 });
+			const result = await readModerationSubject(params.get('subject') || '');
+			if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
+			return json({ ok: true, subject: result.subject });
+		}
 		const [overview, settingsView] = await Promise.all([listModerationOverview(), getModerationSettingsView()]);
 		return json({ ok: true, ...overview, ...settingsView });
 	});
