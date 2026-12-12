@@ -25,6 +25,6 @@ permissions:
   pull-requests: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/web-ci.yml@github-actions
     secrets: inherit
