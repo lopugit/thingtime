@@ -131,12 +131,28 @@ try {
     if(width===960)await page.keyboard.press('Escape');
   }
   assert.equal(await page.locator('#suggested').inputValue(),'','An offer alone never fills a password');
-  const [offerNode]=await offerNodes();
-  const {model}=await cdp.send('DOM.getBoxModel',{backendNodeId:offerNode.backendDOMNodeId});
-  await page.mouse.click((model.border[0]+model.border[2])/2,(model.border[1]+model.border[5])/2);
-  await worker.evaluate(async()=>{
-    for(let n=0;n<150&&!globalThis.releaseFill;n++)await new Promise(resolve=>setTimeout(resolve,25));
-  });
+  async function acceptSuggestion(){
+    const [offerNode]=await offerNodes();
+    const {model}=await cdp.send('DOM.getBoxModel',{backendNodeId:offerNode.backendDOMNodeId});
+    await page.mouse.click((model.border[0]+model.border[2])/2,(model.border[1]+model.border[5])/2);
+    await worker.evaluate(async()=>{
+      for(let n=0;n<150&&!globalThis.releaseFill;n++)await new Promise(resolve=>setTimeout(resolve,25));
+    });
+  }
+  const chooserAccount=page.locator('main > button');
+  const updateIdentity=identity=>chooserAccount.evaluate((button,identity)=>{
+    button.dataset.email=identity;
+    button.textContent=identity;
+  },identity);
+  await acceptSuggestion();
+  await updateIdentity('other@example.test');
+  await release(false);
+  assert.equal(await page.locator('#suggested').inputValue(),'','A changed sign-in identity invalidates the pending offer');
+  await chooser.getByRole('button',{name:'Close account chooser'}).click();
+  await updateIdentity('fixture@example.test');
+  await page.locator('#suggested').click();
+  for(let tries=0;tries<40&&!(await offerNodes()).length;tries++)await new Promise(resolve=>setTimeout(resolve,50));
+  await acceptSuggestion();
   await release(true);
   assert.equal(await page.locator('#suggested').inputValue(),'fixture-value');
   await chooser.waitFor({state:'hidden'});

@@ -69,7 +69,8 @@
     const entered=normalizeIdentifier(target.username?.value);
     if(entered)return entered;
     if(!target.password)return '';
-    const scope=target.password.closest('main,[role="main"]')||target.scope;
+    const main=target.password.closest('main,[role="main"]');
+    const scope=main&&target.scope.contains(main)?main:target.scope;
     const identifiers=new Set();
     for(const element of scope.querySelectorAll('[data-email],[data-username],[data-identifier],button,[role="button"],[aria-label],input[autocomplete~="username"]')){
       if(!element.getClientRects().length||element.closest('[hidden],[inert],[aria-hidden="true"]')||getComputedStyle(element).visibility==='hidden')continue;
@@ -127,7 +128,7 @@
     button.addEventListener('click',event=>{
       if(!event.isTrusted||!offer||href!==location.href||!recheck(target)||identityHint(target)!==hint)return;
       clearOffer();
-      void choose(target,field,{entry,ownerId:result.ownerId});
+      void choose(target,field,{entry,ownerId:result.ownerId,hint,href});
     });
     offerRoot.append(button);root.append(offerHost);positionOffer();
   }
@@ -155,7 +156,15 @@
   async function choose(selected,trigger,offer){
     if(!recheck(selected))return;
     clearOffer();clearPanel();opener=trigger;armed=null;
-    const choice={id:crypto.randomUUID(),target:selected};selection=choice;
+    const choice={
+      id:crypto.randomUUID(),target:selected,
+      stillSelected:(filledUsername)=>{
+        if(!offer)return true;
+        const hint=identityHint(selected);
+        return location.href===offer.href&&(hint===offer.hint||!offer.hint&&filledUsername&&hint===normalizeIdentifier(filledUsername));
+      }
+    };
+    selection=choice;
     const current=panel=document.createElement('section');
     current.className='panel';current.setAttribute('role','dialog');current.setAttribute('aria-label','Choose a Thingtime account');
     const close=document.createElement('button');close.className='close';close.textContent='×';close.setAttribute('aria-label','Close account chooser');close.onclick=clearPanel;
@@ -328,24 +337,27 @@
     }
     else if(message.action==='vault-prepare'){
       armed=null;
-      const selected=message.targetId===undefined?candidates()[0]:message.targetId===selection?.id?selection.target:null;
+      const choice=message.targetId===selection?.id?selection:null;
+      const selected=message.targetId===undefined?candidates()[0]:choice?.stillSelected()?choice.target:null;
       const target=enabled&&recheck(selected);
       if(!target){respond({ok:false});return;}
-      armed={target,targetId:message.targetId??crypto.randomUUID(),nonce:crypto.randomUUID()};
+      armed={target,targetId:message.targetId??crypto.randomUUID(),nonce:crypto.randomUUID(),stillSelected:choice?.stillSelected};
       respond({ok:true,targetId:armed.targetId,nonce:armed.nonce,origin:location.origin,actionOrigin:new URL(target.action).origin});
     }else if(message.action==='vault-fill-values'){
       const pending=armed;armed=null;
       const now=pending&&recheck(pending.target);
-      if(!now||!enabled||message.nonce!==pending.nonce||message.targetId!==pending.targetId||message.origin!==location.origin){
+      if(!now||pending.stillSelected&&!pending.stillSelected()||!enabled||message.nonce!==pending.nonce||message.targetId!==pending.targetId||message.origin!==location.origin){
         respond({ok:false});return;
       }
       const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+      let filledUsername;
       for(const [field,value] of [[now.username,message.username],[now.password,message.password]]){
         if(!field||typeof value!=='string')continue;
         // A synchronous page input handler can replace the next field or change
         // its form action while processing the username event.
-        if(!recheck(pending.target)){respond({ok:false});return;}
+        if(!recheck(pending.target)||(pending.stillSelected&&!pending.stillSelected(filledUsername))){respond({ok:false});return;}
         setter.call(field,value);
+        if(field===now.username)filledUsername=value;
         field.dispatchEvent(new Event('input',{bubbles:true}));
         field.dispatchEvent(new Event('change',{bubbles:true}));
       }
