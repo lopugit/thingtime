@@ -23,7 +23,7 @@ const protectedCall = 'uses: lopugit/thingtime/.github/workflows/web-ci.yml@gith
 if (source.includes(protectedCall)) {
 	assert.match(
 		source,
-		/^  control-plane:\n    uses: lopugit\/thingtime\/\.github\/workflows\/web-ci\.yml@github-actions$/m,
+		/^  thingtime-github-actions:\n    uses: lopugit\/thingtime\/\.github\/workflows\/web-ci\.yml@github-actions$/m,
 		'the product-branch listener must delegate to the protected Web CI implementation'
 	);
 	console.log('web-ci required-context contract: path-free protected listener');
