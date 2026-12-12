@@ -2,6 +2,9 @@
 //! authority is added: the caller already owns the open descriptor.
 #![deny(unsafe_op_in_unsafe_fn)]
 
+#[cfg(unix)]
+pub mod change_journal;
+
 #[cfg(target_vendor = "apple")]
 pub fn volume_uuid(file: &std::fs::File) -> Option<String> {
     use std::os::fd::AsRawFd;

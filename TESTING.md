@@ -6476,6 +6476,10 @@ halves.
 - [ ] Commander instant new apps (12 December 2026 regression): an app dragged out of a still-mounted disk image must
       reach root search within about a second even though the mount requested a full rescan, and scheduled full scans
       that keep failing must back off instead of restarting each minute (see `Commander/docs/TESTING.md`).
+- [ ] Commander live updates (12 December 2026 regressions): a file created while Commander was closed must be indexed
+      from the macOS change journal on relaunch without a full scan; mounting a drive must index only that drive; and
+      changing a timeout or schedule must never hide saved results; a full scan that times out must not drop the
+      changes it took over, and the journal position must be saved on a busy Mac (see `Commander/docs/TESTING.md`).
 
 - [ ] Click the launcher Settings gear with an empty query and with search results.
       Tab to it and activate with Return/Space: only Settings opens; the selected
