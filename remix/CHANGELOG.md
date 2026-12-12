@@ -7926,6 +7926,8 @@ Detailed PR notes:
   negotiation and native fallback for unsupported authorization. Adapter 0.5.0,
   passwords API 1.9.0; no AppID fetching or legacy key retargeting. **Codex (AI)**
 
+- 2026-12-12: GitHub Actions PR checks use the `thingtime-github-actions` prefix. The controller labels jobs that invoke a model `thingtime-github-actions-ai`.
+
 ## [1.0.0] - YYYY-MM-DD
 Move entries up from [Unreleased] when cutting a tagged release.
 -->

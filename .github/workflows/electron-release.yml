@@ -18,6 +18,6 @@ permissions:
   pull-requests: read
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/electron-release.yml@github-actions
     secrets: inherit
