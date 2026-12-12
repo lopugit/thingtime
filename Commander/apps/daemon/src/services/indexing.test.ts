@@ -9,6 +9,7 @@ import {
   decodeIndexedItemId,
   indexedItemId,
   indexRecordToSearchItem,
+  indexContentFingerprint,
   indexTimeoutMs,
   IndexingService,
 } from './indexing.js';
@@ -129,11 +130,14 @@ describe('application candidate coverage', () => {
   it('loads a fresh saved catalogue on launch without starting indexing', async () => {
     const persistedIndexTime = Date.now() - 60_000;
     readCatalogue.mockResolvedValue({ records: [record('Thingtime Recovery', 'application')] });
+    // Saved before live-update settings existed: the fingerprint then hashed
+    // every setting and the mounted roots. That snapshot is still current.
+    const { liveUpdates: _liveUpdates, ...legacySettings } = DEFAULT_SETTINGS.indexing;
     readStatus.mockResolvedValue({
       schemaVersion: 4,
       configurationFingerprints: {
         'filesystem:': createHash('sha256')
-          .update(JSON.stringify({ settings: DEFAULT_SETTINGS.indexing, roots: ['/'] }))
+          .update(JSON.stringify({ settings: legacySettings, roots: ['/'] }))
           .digest('hex'),
       },
       totalRecords: 4503,
@@ -287,9 +291,7 @@ describe('background scheduling and active search totals', () => {
     totalRecords: 10,
     databaseSizeBytes: 1024,
     configurationFingerprints: {
-      'filesystem:': createHash('sha256')
-        .update(JSON.stringify({ settings: DEFAULT_SETTINGS.indexing, roots: ['/'] }))
-        .digest('hex'),
+      'filesystem:': indexContentFingerprint(DEFAULT_SETTINGS.indexing),
     },
     kinds: [
       { kind: 'application', count: 2, lastIndexedAtMs: Date.now() },
@@ -404,7 +406,10 @@ describe('legacy snapshot adoption', () => {
     }
   });
 
-  it('never re-adopts a snapshot with a known mismatched settings fingerprint', async () => {
+  it('searches a snapshot saved under other rules only through the current rules while it rebuilds', async () => {
+    // Regression (12 Dec 2026): changing any setting, even a timeout, hid
+    // every saved file from search until a full scan finished. Rules that do
+    // change the index now filter the saved snapshot instead.
     readStatus.mockResolvedValue({
       schemaVersion: 4,
       totalRecords: 10,
@@ -417,6 +422,7 @@ describe('legacy snapshot adoption', () => {
       })),
     });
     readCatalogue.mockResolvedValue({ records: [] });
+    queryIndex.mockResolvedValue({ records: [] });
     writeIndex.mockImplementation(() => new Promise(() => undefined));
     const service = new IndexingService({
       binaryPath: '/mock/indexer',
@@ -426,11 +432,65 @@ describe('legacy snapshot adoption', () => {
     });
     try {
       await service.initialize();
+      expect(readPolicy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sources: [expect.objectContaining({ id: 'filesystem:/', root: '/' })],
+          customIgnores: DEFAULT_SETTINGS.indexing.customIgnores,
+        }),
+      );
+      await service.queryItems('old-root-file');
+      expect(queryIndex).toHaveBeenCalledWith(expect.objectContaining({ query: 'old-root-file' }));
+      const status = await service.status();
+      expect(status.countsCurrent).toBe(false);
+      expect(status.searchableRecords).toBeUndefined();
+      expect(status.fullScanReason).toBe('The index rules changed since the last full scan');
+    } finally {
+      await service.close();
+    }
+  });
+
+  it('keeps searching the saved index when only timeouts, schedules or live-update timing change', async () => {
+    readStatus.mockResolvedValue({
+      schemaVersion: 4,
+      totalRecords: 10,
+      databaseSizeBytes: 100,
+      configurationFingerprints: { 'filesystem:': indexContentFingerprint(DEFAULT_SETTINGS.indexing) },
+      kinds: ['application', 'file', 'directory'].map((kind) => ({
+        kind,
+        count: 2,
+        lastIndexedAtMs: Date.now(),
+      })),
+    });
+    readCatalogue.mockResolvedValue({ records: [] });
+    queryIndex.mockResolvedValue({
+      records: [{ name: 'kept.txt', kind: 'file', path: '/test/kept.txt', parent: '/test', score: 0 }],
+    });
+    const service = new IndexingService({
+      binaryPath: '/mock/indexer',
+      platform: 'linux',
+      settings: DEFAULT_SETTINGS,
+      callbacks: { applications: vi.fn(), commands: () => 0 },
+    });
+    try {
+      await service.initialize();
+      writeIndex.mockClear();
+      service.updateSettings({
+        ...DEFAULT_SETTINGS,
+        indexing: {
+          ...DEFAULT_SETTINGS.indexing,
+          customTimeoutMs: 300_000,
+          refreshIntervalMinutes: 0,
+          liveUpdates: { enabled: true, delayMs: 100, timeoutMs: 20_000 },
+        },
+      });
+      expect(await service.queryItems('kept')).toEqual([expect.objectContaining({ title: 'kept.txt' })]);
+      expect(writeIndex).not.toHaveBeenCalled();
       expect(readPolicy).not.toHaveBeenCalled();
-      expect(await service.queryItems('old-root-file')).toEqual([]);
-      expect(queryIndex).not.toHaveBeenCalled();
-      expect((await service.status()).countsCurrent).toBe(false);
-      expect((await service.status()).searchableRecords).toBeUndefined();
+      const status = await service.status();
+      expect(status.countsCurrent).toBe(true);
+      expect(status.fullScanReason).toBeUndefined();
+      expect(status.automaticRefresh).toEqual({ applicationsMinutes: 0, filesystemMinutes: 0 });
+      expect(status.liveUpdates).toMatchObject({ delayMs: 100, timeoutMs: 20_000 });
     } finally {
       await service.close();
     }
@@ -445,9 +505,7 @@ describe('application namespace scheduling', () => {
       totalRecords: 10,
       databaseSizeBytes: 100,
       configurationFingerprints: {
-        'filesystem:': createHash('sha256')
-          .update(JSON.stringify({ settings: DEFAULT_SETTINGS.indexing, roots: ['/'] }))
-          .digest('hex'),
+        'filesystem:': indexContentFingerprint(DEFAULT_SETTINGS.indexing),
       },
       kinds: [
         { kind: 'application', count: 2, lastIndexedAtMs: old },
@@ -485,9 +543,7 @@ describe('live query settings fence', () => {
       totalRecords: 1,
       databaseSizeBytes: 100,
       configurationFingerprints: {
-        'filesystem:': createHash('sha256')
-          .update(JSON.stringify({ settings: settings.indexing, roots: [root] }))
-          .digest('hex'),
+        'filesystem:': indexContentFingerprint(settings.indexing),
       },
       kinds: ['application', 'file', 'directory'].map((kind) => ({
         kind,
