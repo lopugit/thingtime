@@ -50,6 +50,13 @@ fn main() -> ExitCode {
 
 fn run_cli(arguments: Vec<String>) -> Result<(), IndexerError> {
     #[cfg(unix)]
+    if matches!(
+        arguments.first().map(String::as_str),
+        Some("serve" | "backup" | "inventory")
+    ) {
+        exit_when_parent_exits();
+    }
+    #[cfg(unix)]
     if arguments.first().is_some_and(|command| command == "backup") {
         // Grant paths and policy travel over a private pipe, never argv/logs.
         let database = if arguments.len() == 1 {
@@ -138,6 +145,28 @@ fn run_cli(arguments: Vec<String>) -> Result<(), IndexerError> {
             "invalid_argument",
             format!("unknown command: {command}\n\n{HELP}"),
         )),
+    }
+}
+
+/// A served adapter belongs to the process that started it. If that process
+/// crashes during a long scan, nothing reads this adapter's stdin again until
+/// the scan ends, so an orphaned writer would keep scanning and holding the
+/// index's write lock beside its replacement. Leave as soon as the parent is
+/// gone; SQLite rolls back any write that was still open.
+#[cfg(unix)]
+fn exit_when_parent_exits() {
+    let parent = rustix::process::getppid();
+    let watch = std::thread::Builder::new()
+        .name("parent-watch".to_owned())
+        .spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if rustix::process::getppid() != parent {
+                eprintln!("parent_exited: the process that started commander-indexer exited");
+                std::process::exit(1);
+            }
+        });
+    if let Err(error) = watch {
+        eprintln!("parent_watch_unavailable: {error}");
     }
 }
 
