@@ -83,6 +83,18 @@ after a hyphen is the alias, so usernames can't contain hyphens.
   rpId), so the local check only shows that nothing breaks; on
   `*.thingtime.com` the browser accepts it.
 
+- First CI round: the first fixture sweep had only matched literal
+  `username:` values, so CI caught `seed-fixture.test.mjs` and
+  `storage-recovery.integration.mts` still registering hyphenated names. A
+  second sweep traced every registration caller (helpers that append a
+  suffix, `ADMIN_USERNAMES`, later logins and assertions) and fixed 27 more
+  files, plus two stale `timeline-quota-admin-` assertions from the first
+  sweep. CodeQL flagged two touched verify scripts whose fixture passwords
+  came from `Math.random()`; they use `randomBytes` now.
+- The Windows native-password job failed once with "Windows access check
+  unavailable" (10 s timeouts) on a commit that only changed `remix/scripts`;
+  the fresh run on the next head passed.
+
 ## Verification
 See the PR description. Local disposable replica set + dev stack: real API
 checks, headless API suite 1038/1038, Playwright at desktop and 360px, unit
