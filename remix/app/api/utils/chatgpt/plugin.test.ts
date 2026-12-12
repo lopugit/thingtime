@@ -499,6 +499,85 @@ test('OAuth dynamic client registration signs only exact local, ChatGPT, or firs
   assert.equal(invalid.status, 400);
 });
 
+// Synthetic 32-byte credential key so the consent page can render in tests.
+const withTestCredentialKey = (t: { after: (fn: () => void) => void }) => {
+  const previous = process.env.THINGTIME_CHATGPT_CREDENTIAL_KEY;
+  process.env.THINGTIME_CHATGPT_CREDENTIAL_KEY = Buffer.alloc(32, 7).toString('base64');
+  t.after(() => {
+    if (previous === undefined) delete process.env.THINGTIME_CHATGPT_CREDENTIAL_KEY;
+    else process.env.THINGTIME_CHATGPT_CREDENTIAL_KEY = previous;
+  });
+};
+
+// Regression: the Claude desktop app's MCP "Reconnect" registers its claude://
+// callback through DCR. A 400 here left the thingtime MCP unable to sign in.
+test('OAuth dynamic client registration accepts the Claude desktop callback end to end', async (t) => {
+  withTestCredentialKey(t);
+  const desktopRedirectUri = 'claude://claude.ai/mcp-auth-callback/sdk';
+  const registration = await registerChatGptOAuthClient({
+    request: new Request('https://thingtime.com/api/v1/integrations/chatgpt/oauth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Claude Code (thingtime)',
+        redirect_uris: [desktopRedirectUri],
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none',
+        scope: 'thingtime offline_access'
+      })
+    })
+  });
+  const payload: any = await registration.json();
+  assert.equal(registration.status, 201);
+  assert.deepEqual(payload.redirect_uris, [desktopRedirectUri]);
+  assert.equal(payload.scope, 'thingtime offline_access');
+
+  const authorization = await beginChatGptAuthorization({
+    request: new Request(`https://thingtime.com/api/v1/integrations/chatgpt/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: payload.client_id,
+      redirect_uri: desktopRedirectUri,
+      resource: 'https://thingtime.com/api/v1/integrations/chatgpt/mcp',
+      code_challenge: 'A'.repeat(43),
+      code_challenge_method: 'S256',
+      state: 'state-which-is-long-enough-to-be-safe',
+      scope: 'thingtime offline_access',
+      prompt: 'consent'
+    })}`)
+  });
+  assert.equal(authorization.status, 200);
+  assert.match(await authorization.text(), /Connect your account/);
+
+  const lookalike = await registerChatGptOAuthClient({
+    request: new Request('https://thingtime.com/api/v1/integrations/chatgpt/oauth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ redirect_uris: [desktopRedirectUri, 'claude://attacker.invalid/mcp-auth-callback/sdk'] })
+    })
+  });
+  assert.equal(lookalike.status, 400);
+});
+
+test('Claude Code CLI authorization uses its pinned CIMD with a localhost callback', async (t) => {
+  withTestCredentialKey(t);
+  const authorization = await beginChatGptAuthorization({
+    request: new Request(`https://thingtime.com/api/v1/integrations/chatgpt/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: 'https://claude.ai/oauth/claude-code-client-metadata',
+      redirect_uri: 'http://localhost:63748/callback',
+      resource: 'https://thingtime.com/api/v1/integrations/chatgpt/mcp',
+      code_challenge: 'A'.repeat(43),
+      code_challenge_method: 'S256',
+      state: 'state-which-is-long-enough-to-be-safe',
+      scope: 'thingtime offline_access',
+      prompt: 'consent'
+    })}`)
+  });
+  assert.equal(authorization.status, 200);
+  assert.match(await authorization.text(), /Connect your account/);
+});
+
 test('revoking a never-expiring bridge session leaves a reap date for the sessions TTL index', () => {
   const revokedAt = new Date('2026-01-01T00:00:00.000Z');
   const pipeline = revokedSessionPipeline(revokedAt);
