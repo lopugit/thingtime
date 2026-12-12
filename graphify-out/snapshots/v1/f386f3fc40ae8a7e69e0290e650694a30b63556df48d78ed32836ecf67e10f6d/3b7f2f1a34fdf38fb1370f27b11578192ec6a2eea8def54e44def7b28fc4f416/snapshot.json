@@ -1,0 +1,12 @@
+{
+  "schema": "thingtime.graphify-snapshot.v1",
+  "source_fingerprint": "f386f3fc40ae8a7e69e0290e650694a30b63556df48d78ed32836ecf67e10f6d",
+  "source_tree": "157edc84ae3f5f6df305b7723f2f494097ff0525",
+  "artifact_hash": "3b7f2f1a34fdf38fb1370f27b11578192ec6a2eea8def54e44def7b28fc4f416",
+  "graphify_version": "graphify 0.9.89",
+  "node_count": 83463,
+  "link_count": 238008,
+  "graph_encoding": "gzip",
+  "graph_bytes": 113360661,
+  "graph_sha256": "fb07523afabd10b7bec9206f8913b19b6f9ce0d5aeabe733d760ae94616657a0"
+}
