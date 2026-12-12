@@ -1,12 +1,21 @@
-import { createHash } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '@commander/protocol';
+import { DEFAULT_SETTINGS, type IndexingSettings } from '@commander/protocol';
 import type { IndexConfiguration, IndexRecord } from '@commander/filesystem-indexer';
-import type { FileChangeBatch } from './filesystemChanges.js';
-import { AUTOMATIC_RETRY_BASE_MS, IndexingService } from './indexing.js';
+import type {
+  FileChangeBatch,
+  FileChangeJournalStart,
+  FileChangeOptions,
+  JournalVolume,
+} from './filesystemChanges.js';
+import {
+  AUTOMATIC_RETRY_BASE_MS,
+  CHANGE_CHECKPOINT_FILE,
+  indexContentFingerprint,
+  IndexingService,
+} from './indexing.js';
 
 const { observers, writeIndex, readStatus } = vi.hoisted(() => ({
   observers: [] as ScriptedObserver[],
@@ -19,6 +28,12 @@ interface ScriptedObserver {
   unavailable(): void;
   batches: FileChangeBatch[];
   closed: boolean;
+  options: FileChangeOptions;
+  instance: {
+    journalStarted: ((start: FileChangeJournalStart) => void) | undefined;
+    journalVolumes: ((volumes: JournalVolume[]) => void) | undefined;
+    journalFailed: (() => void) | undefined;
+  };
 }
 
 // Metadata answers come from the real disk, like the Rust observer's: an
@@ -66,8 +81,11 @@ vi.mock('./filesystemChanges.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./filesystemChanges.js')>()),
   FileChangeObserver: class {
     readonly #script: ScriptedObserver;
-    constructor(_options: unknown, changed: () => void, unavailable: () => void) {
-      this.#script = { changed, unavailable, batches: [], closed: false };
+    journalStarted: ((start: FileChangeJournalStart) => void) | undefined;
+    journalVolumes: ((volumes: JournalVolume[]) => void) | undefined;
+    journalFailed: (() => void) | undefined;
+    constructor(options: FileChangeOptions, changed: () => void, unavailable: () => void) {
+      this.#script = { changed, unavailable, batches: [], closed: false, options, instance: this };
       observers.push(this.#script);
     }
     take(): Promise<FileChangeBatch> {
@@ -92,6 +110,8 @@ function batch(values: Partial<FileChangeBatch>): FileChangeBatch {
     inventoryLostEvents: false,
     fullReconciliation: false,
     volumesChanged: false,
+    eventId: null,
+    historyDone: false,
     ...values,
   };
 }
@@ -106,18 +126,22 @@ async function deliver(values: Partial<FileChangeBatch>): Promise<void> {
 
 const report = (status: unknown) => ({ durationMs: 1, completedAtMs: Date.now(), resources: {}, status });
 
-async function fixture(platform: 'macos' | 'linux' = 'macos', indexedAgoMs = 0) {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'commander-live-apps-')));
-  const settings = { ...DEFAULT_SETTINGS, indexing: { ...DEFAULT_SETTINGS.indexing, roots: [root] } };
+async function fixture(
+  platform: 'macos' | 'linux' = 'macos',
+  indexedAgoMs = 0,
+  options: { root?: string; indexing?: (root: string) => Partial<IndexingSettings> } = {},
+) {
+  const root =
+    options.root ?? (await realpath(await mkdtemp(path.join(os.tmpdir(), 'commander-live-apps-'))));
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    indexing: { ...DEFAULT_SETTINGS.indexing, roots: [root], ...options.indexing?.(root) },
+  };
   const status = {
     schemaVersion: 4,
     totalRecords: 0,
     databaseSizeBytes: 100,
-    configurationFingerprints: {
-      'filesystem:': createHash('sha256')
-        .update(JSON.stringify({ settings: settings.indexing, roots: [root] }))
-        .digest('hex'),
-    },
+    configurationFingerprints: { 'filesystem:': indexContentFingerprint(settings.indexing) },
     kinds: ['application', 'file', 'directory'].map((kind) => ({
       kind,
       count: 0,
@@ -143,6 +167,8 @@ async function fixture(platform: 'macos' | 'linux' = 'macos', indexedAgoMs = 0) 
     root,
     status,
     service,
+    checkpointPath: path.join(root, 'state', CHANGE_CHECKPOINT_FILE),
+    fingerprint: indexContentFingerprint(settings.indexing),
     applicationPaths: () => applications.map((item) => item.path),
     async cleanup() {
       await service.close();
@@ -150,6 +176,13 @@ async function fixture(platform: 'macos' | 'linux' = 'macos', indexedAgoMs = 0) 
     },
   };
 }
+
+// One full scan saves applications and then files and folders: count the latter.
+const fullScans = () =>
+  writeIndex.mock.calls.filter(
+    ([configuration]) =>
+      !configuration.changedPaths && configuration.pruneSourcePrefixes?.includes('filesystem:'),
+  );
 
 afterEach(() => {
   vi.useRealTimers();
@@ -284,6 +317,311 @@ describe('index writer availability', () => {
       expect(writeIndex.mock.calls[1]![0].changedPaths).toEqual([changed]);
     } finally {
       await live.cleanup();
+    }
+  });
+});
+
+describe('live updates from the macOS change journal', () => {
+  it('indexes only a newly mounted volume, with the full-scan timeout, and saves live changes with their own', async () => {
+    // Regression (12 Dec 2026): mounting any disk, even an installer image,
+    // rescanned every indexed disk.
+    let volume = '';
+    const live = await fixture('macos', 0, {
+      indexing: (root) => {
+        volume = `${root}-volume`;
+        return {
+          roots: [root, volume],
+          customTimeoutMs: 300_000,
+          liveUpdates: { enabled: true, delayMs: 750, timeoutMs: 4_000 },
+        };
+      },
+    });
+    writeIndex.mockResolvedValue(report(live.status));
+    try {
+      await live.service.initialize();
+      await mkdir(volume);
+      await deliver({ volumesChanged: true });
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(volume)),
+        ).toBe(true),
+      );
+      const mounted = writeIndex.mock.calls.find(([configuration]) =>
+        configuration.changedPaths?.includes(volume),
+      )!;
+      expect(mounted[0].changedPaths).toEqual([volume]);
+      expect(mounted[1]).toBe(300_000);
+      const changed = path.join(live.root, 'notes.txt');
+      await deliver({ paths: [changed] });
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(changed)),
+        ).toBe(true),
+      );
+      expect(
+        writeIndex.mock.calls.find(([configuration]) => configuration.changedPaths?.includes(changed))![1],
+      ).toBe(4_000);
+      expect(fullScans()).toEqual([]);
+    } finally {
+      await live.cleanup();
+      await rm(volume, { recursive: true, force: true });
+    }
+  });
+
+  it('indexes a configured root on a drive mounted outside every watched path within one tick', async () => {
+    let volume = '';
+    const live = await fixture('macos', 0, {
+      indexing: (root) => {
+        volume = `${root}-unplugged`;
+        return { roots: [root, volume] };
+      },
+    });
+    writeIndex.mockResolvedValue(report(live.status));
+    vi.useFakeTimers({ toFake: ['setInterval', 'setTimeout', 'Date'] });
+    try {
+      await live.service.initialize();
+      await mkdir(volume);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(volume)),
+        ).toBe(true),
+      );
+      expect(fullScans()).toEqual([]);
+    } finally {
+      await live.cleanup();
+      await rm(volume, { recursive: true, force: true });
+    }
+  });
+
+  it('stops polling the application folders once the journal is streaming', async () => {
+    const live = await fixture();
+    writeIndex.mockResolvedValue(report(live.status));
+    vi.useFakeTimers({ toFake: ['setInterval', 'setTimeout', 'Date'] });
+    try {
+      await live.service.initialize();
+      await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      observers.at(-1)!.instance.journalStarted?.({ currentEventId: 500, replaying: false, volumes: [] });
+      expect((await live.service.status()).liveUpdates).toMatchObject({
+        mode: 'journal',
+        caughtUpAtMs: expect.any(Number),
+      });
+      const silent = path.join(live.root, 'Silent.app');
+      await mkdir(silent);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(live.applicationPaths()).not.toContain(silent);
+      // The journal's own event is what lists it.
+      await deliver({ paths: [silent], applicationPaths: [silent], eventId: 501 });
+      await vi.waitFor(() => expect(live.applicationPaths()).toContain(silent));
+    } finally {
+      await live.cleanup();
+    }
+  });
+
+  it('catches up from the saved journal position on the next launch instead of rescanning', async () => {
+    const first = await fixture();
+    writeIndex.mockResolvedValue(report(first.status));
+    const changed = path.join(first.root, 'report.txt');
+    try {
+      await first.service.initialize();
+      await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      expect(observers.at(-1)!.options.journal).toMatchObject({ since: null });
+      // No saved position yet: one full scan establishes the baseline.
+      observers.at(-1)!.instance.journalStarted?.({
+        currentEventId: 500,
+        replaying: false,
+        volumes: [{ path: '/', device: 1, uuid: 'BOOT' }],
+      });
+      expect((await first.service.status()).fullScanReason).toContain('no record');
+      await vi.waitFor(() => expect(fullScans()).toHaveLength(1));
+      await deliver({ paths: [changed], eventId: 640 });
+      await vi.waitFor(
+        async () =>
+          expect(JSON.parse(await readFile(first.checkpointPath, 'utf8'))).toMatchObject({
+            eventId: 640,
+            reconciled: true,
+            fingerprint: first.fingerprint,
+            volumes: [{ path: '/', device: 1, uuid: 'BOOT' }],
+          }),
+        { timeout: 5_000, interval: 100 },
+      );
+    } finally {
+      await first.service.close();
+    }
+    writeIndex.mockClear();
+    observers.length = 0;
+    const second = await fixture('macos', 0, { root: first.root });
+    writeIndex.mockResolvedValue(report(second.status));
+    try {
+      await second.service.initialize();
+      await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      expect(observers.at(-1)!.options.journal).toMatchObject({ since: 640 });
+      observers.at(-1)!.instance.journalStarted?.({
+        currentEventId: 900,
+        replaying: true,
+        volumes: [{ path: '/', device: 1, uuid: 'BOOT' }],
+      });
+      await deliver({ paths: [changed], eventId: 900, historyDone: true });
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(changed)),
+        ).toBe(true),
+      );
+      const status = await second.service.status();
+      expect(status.fullScanReason).toBeUndefined();
+      expect(status.liveUpdates).toMatchObject({ mode: 'journal', caughtUpAtMs: expect.any(Number) });
+      expect(fullScans()).toEqual([]);
+    } finally {
+      await second.cleanup();
+    }
+  });
+
+  it('saves changes taken over by an owed full scan that times out', async () => {
+    const live = await fixture();
+    const changed = path.join(live.root, 'report.txt');
+    // Every full scan times out, as a whole-disk scan does under a short full-scan timeout.
+    writeIndex.mockImplementation(async (configuration) => {
+      if (!configuration.changedPaths) throw new Error('Filesystem indexer request timed out after 300000ms');
+      return report(live.status);
+    });
+    try {
+      await live.service.initialize();
+      // Events were lost, so a full scan is owed; this change arrived with them.
+      await deliver({ paths: [changed], fullReconciliation: true, eventId: 700 });
+      await vi.waitFor(() =>
+        expect(writeIndex.mock.calls.some(([configuration]) => !configuration.changedPaths)).toBe(true),
+      );
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(changed)),
+        ).toBe(true),
+      );
+      expect((await live.service.status()).fullScanReason).toContain('without the paths');
+    } finally {
+      await live.cleanup();
+    }
+  });
+
+  it('saves the journal position up to the oldest change still being saved on a busy Mac', async () => {
+    const live = await fixture();
+    const saved = path.join(live.root, 'saved.txt');
+    const slow = path.join(live.root, 'slow.txt');
+    let finishSlow: (() => void) | undefined;
+    writeIndex.mockImplementation((configuration) =>
+      configuration.changedPaths?.includes(slow)
+        ? new Promise((resolve) => (finishSlow = () => resolve(report(live.status))))
+        : Promise.resolve(report(live.status)),
+    );
+    const checkpoint = async () =>
+      JSON.parse(await readFile(live.checkpointPath, 'utf8')) as { eventId: number };
+    try {
+      await live.service.initialize();
+      await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      observers.at(-1)!.instance.journalStarted?.({
+        currentEventId: 500,
+        replaying: false,
+        volumes: [{ path: '/', device: 1, uuid: 'BOOT' }],
+      });
+      await vi.waitFor(() => expect(fullScans()).toHaveLength(1));
+      await vi.waitFor(async () => expect((await checkpoint()).eventId).toBe(500), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      // One change is saved while a later one is still being written: the
+      // service is never idle, yet the saved change is checkpointed.
+      await deliver({ paths: [saved], eventId: 600 });
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(saved)),
+        ).toBe(true),
+      );
+      await deliver({ paths: [slow], eventId: 700 });
+      await vi.waitFor(() => expect(finishSlow).toBeDefined());
+      await vi.waitFor(async () => expect((await checkpoint()).eventId).toBe(600), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      // It never moves past the change that is still unsaved.
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      expect((await checkpoint()).eventId).toBe(600);
+      finishSlow!();
+      await vi.waitFor(async () => expect((await checkpoint()).eventId).toBe(700), {
+        timeout: 5_000,
+        interval: 100,
+      });
+    } finally {
+      await live.cleanup();
+    }
+  }, 20_000);
+
+  it('indexes a volume afresh when its journal was reset, and rescans everything when the startup disk’s was', async () => {
+    const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'commander-live-apps-')));
+    const volume = `${root}-volume`;
+    await mkdir(volume);
+    const indexing = () => ({ roots: [root, volume] });
+    const fingerprint = indexContentFingerprint({ ...DEFAULT_SETTINGS.indexing, roots: [root, volume] });
+    await mkdir(path.join(root, 'state'), { recursive: true });
+    const saved = {
+      version: 1,
+      fingerprint,
+      eventId: 100,
+      reconciled: true,
+      volumes: [
+        { path: '/', device: 1, uuid: 'BOOT' },
+        { path: volume, device: 9, uuid: 'BEFORE' },
+      ],
+    };
+    await writeFile(path.join(root, 'state', CHANGE_CHECKPOINT_FILE), JSON.stringify(saved));
+    const live = await fixture('macos', 0, { root, indexing });
+    writeIndex.mockResolvedValue(report(live.status));
+    try {
+      await live.service.initialize();
+      await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      expect(observers.at(-1)!.options.journal).toMatchObject({ since: 100 });
+      observers.at(-1)!.instance.journalStarted?.({
+        currentEventId: 200,
+        replaying: true,
+        volumes: [
+          { path: '/', device: 1, uuid: 'BOOT' },
+          { path: volume, device: 9, uuid: 'AFTER' },
+        ],
+      });
+      await vi.waitFor(() =>
+        expect(
+          writeIndex.mock.calls.some(([configuration]) => configuration.changedPaths?.includes(volume)),
+        ).toBe(true),
+      );
+      expect(fullScans()).toEqual([]);
+    } finally {
+      await live.service.close();
+    }
+    writeIndex.mockClear();
+    observers.length = 0;
+    await writeFile(path.join(root, 'state', CHANGE_CHECKPOINT_FILE), JSON.stringify(saved));
+    const reset = await fixture('macos', 0, { root, indexing });
+    // The owed full scan is still running when its reason is read.
+    writeIndex.mockImplementation(async (configuration: IndexConfiguration) =>
+      configuration.changedPaths ? report(reset.status) : new Promise(() => undefined),
+    );
+    try {
+      await reset.service.initialize();
+      await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      observers.at(-1)!.instance.journalStarted?.({
+        currentEventId: 200,
+        replaying: true,
+        volumes: [
+          { path: '/', device: 1, uuid: 'ERASED' },
+          { path: volume, device: 9, uuid: 'BEFORE' },
+        ],
+      });
+      await vi.waitFor(() =>
+        expect(writeIndex.mock.calls.some(([configuration]) => !configuration.changedPaths)).toBe(true),
+      );
+      expect((await reset.service.status()).fullScanReason).toContain('startup disk');
+    } finally {
+      await reset.cleanup();
+      await rm(volume, { recursive: true, force: true });
     }
   });
 });
