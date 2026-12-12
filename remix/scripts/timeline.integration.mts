@@ -19,7 +19,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	const data = await response.json();
 	return { response, data };
 }
-const username = `timeline-${randomUUID().slice(0, 8)}`;
+const username = `timeline_${randomUUID().slice(0, 8)}`;
 const password = process.env.TIMELINE_TEST_PASSWORD || `Timeline-${randomUUID()}-9a!`;
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid`, displayName: 'Timeline test' });
 assert.equal(registered.data.ok, true, 'Fixture registration failed');
@@ -238,7 +238,7 @@ const browserAction = await makeAction({ name: 'Prepared Timeline operation', ac
 const beforePrepare = (await actionHistory()).data.entries;
 assert.equal((await call('/api/v1/actions/run', { action: browserAction, execution: 'browser', executionVersion: '1.11.0' })).data.status, 'prepared');
 assert.deepEqual((await actionHistory()).data.entries, beforePrepare, 'Preparing a browser Action cannot claim it executed');
-const outsiderName = `timeline-${randomUUID().slice(0, 8)}`;
+const outsiderName = `timeline_${randomUUID().slice(0, 8)}`;
 const outsider = await call('/api/v1/auth/register', { username: outsiderName, password, email: `${outsiderName}@example.invalid`, displayName: 'Timeline privacy fixture' });
 assert.equal(outsider.data.ok, true);
 cookie = outsider.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

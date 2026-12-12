@@ -9,7 +9,7 @@ assert.ok(directory && /^mongodb:\/\/127\.0\.0\.1:\d+\/thingtime\?replicaSet=clo
 const actual = await realpath(directory!); assert.equal(dirname(actual), await realpath(tmpdir()));
 assert.ok(basename(actual).startsWith('thingtime-cloud-inventory-pages-'));
 assert.equal((await stat(actual)).mode & 0o077, 0);
-const base = 'http://127.0.0.1:28242', username = 'empty-' + randomUUID().slice(0,8);
+const base = 'http://127.0.0.1:28242', username = 'empty_' + randomUUID().slice(0,8);
 // Explicit disposable test-administrator setup; never read any real account,
 // app environment or credential. The real upload permission guard stays active.
 process.env.ADMIN_USERNAMES = '';

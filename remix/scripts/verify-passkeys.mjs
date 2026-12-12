@@ -184,7 +184,7 @@ const assertionResponseFor = (authenticator, options, userHandle) => {
 // ── the run ────────────────────────────────────────────────────────────────
 
 const suffix = `${Date.now().toString(36)}${randomBytes(6).toString('hex')}`;
-const username = `pkv-${suffix}`;
+const username = `pkv_${suffix}`;
 const password = `Verify-${suffix}-9!`;
 
 const main = async () => {

@@ -99,7 +99,7 @@ try {
 	const anonymous = await request('/api/v1/maps', { method: 'POST', body: { operation: 'browser-config', vaultId: 'synthetic-vault' }, status: 401 });
 	assert.equal(anonymous.response.headers.get('cache-control'), 'private, no-store');
 	console.log('Anonymous maps request: 401, private/no-store');
-	const handle = `maps-smoke-${randomUUID().slice(0, 8)}`;
+	const handle = `maps_smoke_${randomUUID().slice(0, 8)}`;
 	const registered = await request('/api/v1/auth/register', { method: 'POST', body: {
 		username: handle, email: `${handle}@example.invalid`, password: randomBytes(24).toString('hex'), displayName: 'Disposable Maps Smoke'
 	} });
@@ -131,7 +131,7 @@ try {
 	const groupB = [];
 	for (let index = 0; index < 2; index++) groupB.push(await create('data', { schemaId, parentId: parentB, title: `Group B stop ${index}`, favorite: true }));
 	const rawData = await create('data', { parentId: parentA, title: 'Schema-free data', favorite: true });
-	const secondHandle = `maps-other-${randomUUID().slice(0, 8)}`;
+	const secondHandle = `maps_other_${randomUUID().slice(0, 8)}`;
 	const second = await request('/api/v1/auth/register', { method: 'POST', body: {
 		username: secondHandle, email: `${secondHandle}@example.invalid`, password: randomBytes(24).toString('hex'), displayName: 'Other Disposable Account'
 	} });
