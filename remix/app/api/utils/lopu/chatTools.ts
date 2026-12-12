@@ -231,7 +231,7 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
   {
     name: 'create_component',
     description:
-      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately. Keep it fast: read exact {query.key} paths, keep a long list in its own component and filter, search and sort it with where/search/sort.',
+      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately. Keep it fast: read exact {query.key} paths, keep a long list in its own component and filter, search and sort it with where/search/sort. Key list rows (ttEach keyField, default id) and page them with maxArg/pageArg/offsetArg plus a before/after pager instead of copying the card into ttMap branches; virtualize: true for one very long list. Full syntax: /docs/builder/fast-lists and /docs/template-schema.json.',
     streamInput: true,
     mutates: true,
     inputSchema: {

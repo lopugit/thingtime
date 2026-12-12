@@ -44,7 +44,7 @@ export const rewriteComposition = (
 		render(node.children);
 		render(node.rawChildren);
 		render(node.ttMerge);
-		for (const part of [node.ttIf?.then, node.ttIf?.else, node.ttRepeat?.node, node.ttEach?.node, node.ttEach?.empty, node.ttMap?.default])
+		for (const part of [node.ttIf?.then, node.ttIf?.else, node.ttRepeat?.node, node.ttEach?.node, node.ttEach?.empty, node.ttEach?.before, node.ttEach?.after, node.ttMap?.default])
 			render(part);
 		if (node.ttMap?.values && typeof node.ttMap.values === 'object') Object.values(node.ttMap.values).forEach((child) => render(child));
 	};

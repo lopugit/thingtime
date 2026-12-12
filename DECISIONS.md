@@ -96,6 +96,19 @@ These patterns show up again and again — default to them when unsure:
   keep view-only source inputs in `retainOnInputChange`. Documented as a
   foundational rule (`FUNDAMENTALS.md` §8, `docs/builder-performance.md`,
   `AI_ALL.md`, `/docs/builder/fast-pages`, the Builder endpoint docs).
+- **Lists behave like keyed React lists, and every doc is readable without
+  JavaScript (2026-12-12).** On the same 69-card page, filters, sorting and
+  pagination still blocked the main thread because every row re-rendered from
+  scratch, selects and buttons were not transitions, and paging needed the card
+  copied into one `ttMap` branch per page (a 93 KB template). Decision: key and
+  memoise `ttEach` rows (default `id`), add list windows (`maxArg`,
+  `offsetArg`, `pageArg`, `before`/`after` with derived `list` values) and
+  opt-in `virtualize`, run every page-state change in a transition, add
+  in-page `#id` links, `$ui scroll`/`focus`/`batch`/`toast`, `data-tt-reveal`
+  everywhere, per-item state and query `merge`. Agent docs are served as plain
+  text (`/llms.txt`, `/docs/builder/<section>.md`, `/docs/template-schema.json`)
+  and the HTML docs carry their text for non-JS clients. The wider React
+  parity audit and roadmap is `docs/builder-react-parity.md`.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

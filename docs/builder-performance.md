@@ -53,8 +53,8 @@ writing Webpage or Component Things through the API or MCP.
 | 2 | Keep controls and long lists in separate components | React: colocate state and split components; Vue: component boundaries limit re-render |
 | 3 | Filter, search, sort and count in the template | Vue `computed`; React `useMemo` derived views |
 | 4 | Re-run a source only when the server must answer, and keep the old result on screen | React Query `placeholderData: keepPreviousData`; SWR `keepPreviousData`; debounced watchers |
-| 5 | Keep typing urgent | React `startTransition` / `useDeferredValue`; Vue `v-model.lazy`, debounced watchers |
-| 6 | Long lists draw progressively; keep each row light | Progressive or virtualized lists and cheap row components in React and Vue |
+| 5 | Keep typing and taps urgent | React `startTransition` / `useDeferredValue`; Vue `v-model.lazy`, debounced watchers |
+| 6 | Keyed, memoised rows; page with windows; keep each row light | React `key` + `React.memo`, virtualized lists; Vue `:key` + `v-memo` |
 | 7 | Lazy, small, sized images | `loading="lazy"`, `decoding="async"`, thumbnails, `aspect-ratio` |
 | 8 | Lean sources | Select only needed fields; paginate |
 | 9 | Measure on a phone-speed CPU | Chrome DevTools CPU throttling; Interaction to Next Paint (INP) |
@@ -118,24 +118,36 @@ Typing that reaches a source goes through `tt-change` with `debounceMs`, or
 on every key. For large sets, page with a `tt-collection` cursor source
 instead of loading everything.
 
-### 5. Keep typing urgent
+### 5. Keep typing and taps urgent
 
-`$ui` text inputs and textareas show each keystroke at once. The page-state
-change behind them is applied in a React transition, so the redraw it causes
-gives way to the next key and only the latest value is drawn. Clear, a saved
-profile or a navigation still write the field. Selects and checkboxes apply
-straight away; with rules 1–4 their redraw is small. Do not route a text field
-through a source without a debounce, and bind a field's `value` to its own key.
+`$ui` text inputs, textareas, selects, checkboxes and radios show the change
+at once. Every page-state change — from a field, a select, a profile or pager
+button, Clear or `tt-change` `queryKey` — is applied in a React transition, so
+the redraw it causes never holds up the tap or the next key, and only the
+latest value is drawn. Clear, a saved profile or a navigation still write the
+field. Do not route a text field through a source without a debounce, and bind
+a field's `value` to its own key.
 
-### 6. Long lists draw progressively; keep each row light
+### 6. Keyed, memoised rows; page with windows; keep each row light
 
-Leave `max` out. `ttEach` draws the first rows straight away and the rest in
-short idle steps, and every row stays on the page for find-in-page and
-printing. Every row is drawn again when the list's inputs change, so the cost
-of one row is multiplied by the number of rows. Show one photo per card with
-`tt-carousel` rather than every photo inline: a grid of every photo in every
-card multiplies the row's cost by its photo count. See *Large pages* in
-[tier feature limits](tier-feature-limits.md).
+`ttEach` rows are keyed by item (`keyField`, default `id`) and memoised: when a
+filter, sort or unrelated page-state key changes, an unchanged card is neither
+resolved nor rendered again, and React moves its DOM instead of rewriting it.
+A row is drawn again only when its item changes or a value it reads from
+outside the row changes, so keep rows reading only what they show; `{index}` or
+`{n}` in a card ties it to its position.
+
+Page with `max`/`maxArg` and `pageArg`/`offsetArg`, with a `before`/`after`
+pager reading `{list.page}`, `{list.totalPages}`, `{list.hasMore}` and so on.
+Never copy the card into one `ttMap` branch per page: that multiplies the
+template and makes every card depend on the page number. Without a window,
+`ttEach` draws the first rows straight away and the rest in short idle steps,
+and every row stays on the page for find-in-page and printing. `virtualize`
+mounts only nearby rows of one very long continuous list (opt-in: unmounted
+rows are out of reach of find-in-page and `#id` links). Show one photo per card
+with `tt-carousel` rather than every photo inline. Syntax:
+[Builder lists, scrolling and state](builder-lists-and-scrolling.md); see also
+*Large pages* in [tier feature limits](tier-feature-limits.md).
 
 ### 7. Lazy, small, sized images
 
@@ -165,6 +177,8 @@ checks the synthetic large page.
 - [ ] Controls and each long list live in separate components.
 - [ ] Filtering, search, sorting and counts use `where` / `search` / `sort` over the loaded result.
 - [ ] Every view-only source input is listed in `retainOnInputChange`; typed input that reaches a source is debounced.
+- [ ] List rows are keyed (an `id` or `keyField`) and do not show `{index}`/`{n}` unless needed.
+- [ ] Paging uses `maxArg`/`pageArg`/`offsetArg` and a `before`/`after` pager, not a card copied per page.
 - [ ] Repeated images are lazy, thumbnail-sized and sized in the layout.
 - [ ] Typing, selects and scrolling stay smooth at 4–6× CPU slowdown at 360 px.
 
@@ -180,10 +194,20 @@ This section is for people changing the framework.
   `app/components/Builder/liveComponent.tsx` builds its memo key from the
   template's own `query` keys. An unrelated page-state change leaves the
   resolved tree as it is, and the memoized `HtmlThingRenderer` skips it.
-- **Typing stays urgent.** `fieldProps` in
-  `app/components/Kinds/HtmlThingRenderer.tsx` renders `$ui` text inputs and
-  textareas through `HtmlBoundField`, which is uncontrolled while the visitor
-  types. `LiveTemplate` and `PageActionSurface` apply the field's change inside
+- **Keyed, memoised rows.** The resolver tags each keyed `ttEach` row with its
+  item's identity (`templateRows.ts`, a WeakMap so the tree keeps its shape)
+  and reuses an unchanged row from the component's `TemplateRowCache` when its
+  item and every outside path it reads (`templateReads`) are unchanged.
+  `KeyedRow` in `HtmlThingRenderer.tsx` uses the identity as the React key and
+  skips a row whose node is the same object; `ProgressiveRows` keys deferred
+  rows the same way (`keyOf`). Windows and `virtualize` are in
+  `listWindow.ts` and `VirtualRows.tsx`.
+- **Typing and taps stay urgent.** `fieldProps` in
+  `app/components/Kinds/HtmlThingRenderer.tsx` renders `$ui` text inputs,
+  textareas, selects, checkboxes and radios through `HtmlBoundField`, which is
+  uncontrolled while the visitor types or picks. Page-state changes from
+  buttons and `tt-change` also run in `React.startTransition`
+  (`localUiEffects.ts` `isPageInput`). `LiveTemplate` and `PageActionSurface` apply the field's change inside
   `React.startTransition` together with the field's `deferredUiFieldAck`.
   Once the redraw carrying the field's latest change lands, the bound value is
   the truth again, so Clear and saved profiles write it back, including when
@@ -208,8 +232,9 @@ Rules for framework code:
 - Keep urgent event handlers tiny. Show the input, then schedule the expensive
   redraw in a transition. Never make an input wait for a page-wide redraw.
 - Keep callbacks and objects passed to memoized children stable.
-- Re-measure with `test:large-pages:browser` and a CPU-throttled run when
-  changing these paths, and keep the browser regression for type-then-Clear.
+- Re-measure with `test:large-pages:browser`, `test:builder-lists:browser`,
+  `benchmark:builder-lists` and a CPU-throttled run when changing these paths,
+  and keep the browser regressions for type-then-Clear and kept-card DOM.
 
 ## Measured
 
@@ -228,6 +253,36 @@ field.
 The sort change still redraws the list once, because the list reads that key.
 Rules 3 and 4 keep that redraw from also refetching, blanking and reloading
 every photo.
+
+### Keyed lists, windows and transitions (12 December 2026)
+
+Synthetic page shaped like a large listings page (no private content): 69
+cards, 12–28 photos each (about 1,370), 15 page-state filter selects, a sort
+select, a search field, three saved profiles, 12 cards per page and a Show all
+button. Chrome at 360 × 780 with a 4× CPU slowdown, median of 3 runs,
+`npm run benchmark:builder-lists`. Each cell is *next paint after the input /
+longest animation frame / total blocking time*, in ms. Next paint is the
+interaction-to-next-paint figure a phone user feels.
+
+| Interaction | Before (main) | After, template unchanged (`ttMap` page branches) | After, `maxArg` + `pageArg` pager | After, `virtualize` |
+| --- | --- | --- | --- | --- |
+| Profile tap | 200 / 108 / 97 | 15 / 63 / 22 | 32 / 70 / 20 | 18 / 88 / 38 |
+| Filter dropdown change | 284 / 239 / 189 | 21 / 79 / 29 | 23 / 88 / 38 | 22 / 81 / 31 |
+| Sort change | 197 / 99 / 91 | 24 / 80 / 32 | 36 / 83 / 33 | 22 / 68 / 18 |
+| Next page | 291 / 209 / 159 | 30 / 164 / 118 | 24 / 150 / 111 | 15 / 150 / 100 |
+| Show all (69 cards) | 533 / 502 / 452 | 27 / 220 / 170 | 17 / 58 / 8 | 17 / 0 / 0 |
+| Typing in search | 32 / 0 / 0 | 22 / 0 / 0 | 23 / 0 / 0 | 20 / 0 / 0 |
+
+- Every control now paints its own new state on the next frame, because
+  page-state changes run as React transitions and bound selects are
+  uncontrolled. The list follows 60–130 ms later, without a long frame on the
+  way. Before, the select itself waited 200–530 ms for the whole page.
+- Show all with a `maxArg` window draws the first rows in about 40 ms and the
+  rest in idle steps with no frame over 60 ms; the old per-page `ttMap`
+  template still draws all 69 cards in one 220 ms frame.
+- Next page still costs one frame of 150–160 ms: twelve new cards with their
+  photos really are new DOM. Kept cards are never rebuilt (the browser test
+  asserts zero mutations inside them).
 
 ## Tests
 

@@ -1,3 +1,57 @@
+## Builder lists, scrolling and transitions (2026-12-12)
+
+Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,
+`test:actions`, `test:schemas`, `test:webpages` and `test:api-capabilities`
+from `remix/`, and `npm --prefix remix run benchmark:builder-lists -- --mode window`
+for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scrolling.md).
+
+- [ ] At 360px with a 4× CPU slowdown, change a filter select on a 60+ card
+      page: the select shows the new choice at once and the page paints the
+      next frame; the list follows within a moment. Cards that stay keep
+      their photos (no reload flash).
+- [ ] Change the sort: cards move rather than redraw; a carousel scrolled to
+      photo 5 stays on photo 5.
+- [ ] A new route in `scripts/patch-vercel-output.mjs` is also named in
+      `scripts/verify-vercel-output.mjs`; `npm --prefix remix run build` (which
+      patches and verifies the Vercel output) passes locally, because Web CI
+      does not run the verifier but the preview and production deploys do.
+- [ ] On a page whose list draws in steps (the first cards at once, the rest a
+      moment later), narrow a filter so a card from the later rows moves into
+      the first screen: it keeps its element and photos (rows of one keyed list
+      share one container, so crossing the first-screen boundary never
+      rebuilds a card).
+- [ ] Tap a saved filter profile, Next page and Show all: each tap paints
+      immediately. The pager reads "Page 2 of 6 · 13–24 of 69"; narrowing a
+      filter while on a late page shows the last page, never an empty one.
+- [ ] Click an in-page `#id` link: smooth scroll, the address gains `#id`, no
+      reload or refetch. Open `/p/<page>#id` in a new tab: it lands on the
+      element once drawn. Ctrl/⌘-click still opens normally.
+- [ ] `$ui scroll` to `top`, `bottom` and an id; `$ui focus` moves the caret;
+      a `batch` (Show all + scroll) does both in order. With reduced motion
+      enabled every scroll is instant.
+- [ ] `data-tt-reveal` on a card, an element block and a component block:
+      selecting it scrolls it into view once; a background refresh does not
+      scroll again; the editor and previews never scroll.
+- [ ] A per-card `item: "{itemKey}"` toggle opens only that card and survives
+      filtering, sorting and paging.
+- [ ] A `virtualize` list mounts only nearby cards, keeps the grid and
+      scrollbar steady while scrolling to the bottom, and prints every card.
+- [ ] A block that throws shows "This part of the page could not be shown"
+      with Try again; the rest of the page keeps working.
+- [ ] Logged out, `curl` `/llms.txt`, `/docs/builder.md`,
+      `/docs/builder/fast-lists.md`, `/docs/template-schema.json` and
+      `/docs/builder/fast-lists` (readable text in the HTML) all return 200.
+- [ ] The readable docs text injected into `/docs/builder` HTML keeps `$&`,
+      `$'` and `$1` literally (a replacement *string* expands them; use a
+      replacer function). Covered by `app/docs/agentDocs.test.ts` (`test:seo`).
+- [ ] After `npm --prefix remix run build`, `npm --prefix remix run
+      test:agent-docs:built` passes: an unknown `/docs/builder/<x>.md` is a
+      plain-text 404 (never the raw source template with 200 — h3 falls
+      through on a 404 `Response` from the shell middleware), and
+      `/docs/builder/<section>` HTML for a non-browser client carries
+      `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
+      readable HTML with `curl`, not Chrome.
+
 ## Fast Builder pages: typing, filters and lists (2026-12-11)
 
 Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
