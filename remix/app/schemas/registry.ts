@@ -4312,7 +4312,7 @@ export const PROTECTED_THINGTIME = [
   STORAGE_PENDING_THINGTIME, STORAGE_RECOVERY_THINGTIME,
   'agent-reporting-binding', 'agent-reporting-operation',
   'file',
-  'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-operation',
+  'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft', 'mail-operation',
   'password-manager-entry', 'password-verification-device',
   'draft',
   // Moderator-managed references; only the subspace embeds endpoint writes them.
@@ -4528,9 +4528,9 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
     detail: 'Dedicated home-plane coordinator only. Original session references, immutable selectors, leases, fixed scalar cursors and opaque encrypted hash-checkpoint references never pass through generic Things reads, writes, exports, sharing, bulk operations or Actions. Transition history is relational, never a growing root array. This schema does not expose an execution endpoint.',
     createdVia: 'Trusted backup Workflow coordinator', fields: [], example: {}
   })),
-  ...['mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-operation'].map(id => ({
+  ...['mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft', 'mail-operation'].map(id => ({
     id, version: 1, kind: 'crystal' as const, collection: null, title: id.replace('mail-', 'Mail '),
-    summary: 'Private encrypted mail record.', detail: 'Owned mail records use the same versioned model in the cloud, browser and local connector. Credentials and message content are encrypted. Proxy inboxes contain folder references only. Generic Thing reads, writes and sharing cannot access these records.',
+    summary: 'Private encrypted mail record.', detail: 'Owned mail records use the same versioned model in the cloud, browser and local connector. Credentials and message content are encrypted. Proxy inboxes contain folder references and can retain owned source descriptions. Generic Thing reads, writes and sharing cannot access these records.',
     createdVia: '/api/v1/mail', fields: [], example: {}
   })),
 
