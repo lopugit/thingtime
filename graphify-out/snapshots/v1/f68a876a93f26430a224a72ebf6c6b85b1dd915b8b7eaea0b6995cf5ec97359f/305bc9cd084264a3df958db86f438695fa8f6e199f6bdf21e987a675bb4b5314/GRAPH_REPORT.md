@@ -1,7 +1,7 @@
 # Graph Report - source  (2026-12-12)
 
 ## Corpus Check
-- 6185 files · ~13,446,929 words
+- 6185 files · ~13,446,982 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 124 file(s) not represented in the graph (top: (none) 36, .css 18, .plist 11)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `22d83112`
+- Built from commit: `59116226`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -8875,10 +8875,10 @@ Nodes (3): Required Web CI contexts, Web CI build and API jobs, Web CI required-
   remix/scripts/library-browser-check.html · relation: conceptually_related_to
 - `Environment Gateway and Index Lifecycle` → `Commander.app`  [AMBIGUOUS]
   TESTING.md · relation: conceptually_related_to
-- `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
-  MCP/README.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
+- `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
+  MCP/README.md · relation: conceptually_related_to
 - `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
   NOTES/device-location-history.md · relation: conceptually_related_to
 - `Local object storage 1.1.0 signs HTTPS download ranges with a 60-second version- and Range-bound HMAC GET scope` → `Upload-start diagnostic uses the same connection and capabilities with an empty cloud folder`  [AMBIGUOUS]
@@ -8897,15 +8897,15 @@ Nodes (3): Required Web CI contexts, Web CI build and API jobs, Web CI required-
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `tag()` connect `domBridge.ts` to `before`, `claude-design-mockup-v2-fable/ds/thingtime-bundle.js`, `thingtime-app/ds/thingtime-bundle.js`, `thingtime-directions/ds/thingtime-bundle.js`, `thingtime-landing-1a-classic-centered/ds/thingtime-bundle.js`, `thingtime-landing-1b-product-split/ds/thingtime-bundle.js`, `thingtime-landing-1c-crowdfund-campaign/ds/thingtime-bundle.js`, `thingtime-landing-1d-developer-first/ds/thingtime-bundle.js`, `thingtime-landing-1e-typographic-story/ds/thingtime-bundle.js`, `thingtime-landing-1f-ecosystem-map/ds/thingtime-bundle.js`, `thingtime-landing-1g-magic-path-bar/ds/thingtime-bundle.js`, `thingtime-landing-1h-ultra-minimal-voxel/ds/thingtime-bundle.js`, `thingtime-launch-celebration/ds/thingtime-bundle.js`, `PR #53 — Nested data viewer concepts + kind renderers with live /docs/concepts section`?**
-  _High betweenness centrality (0.127) - this node is a cross-community bridge._
+  _High betweenness centrality (0.125) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Testing` (e.g. with `Opaque Runtime Security and Execution Limits` and `Suite, Build, and Bundled API Verification`) actually correct?**
   _`Testing` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
   _3512 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ref_node_fs` be split into smaller, more focused modules?**
   _Cohesion score 0.0034769440749983812 - nodes in this community are weakly interconnected._
-- **Why does `Password Manager` connect `MobileSyncConnections.tsx` to `FileSyncOwnerScope`, `root.tsx`, `vaultKeys.ts`, `things-and-folders.md`, `OfflineDocumentsProvider`, `org.json.JSONObject`, `.info`, `MobileSyncStaging`, `useCurrentUser`, `API endpoints and capabilities`, `XCTestCase`, `.store`, `PasswordManager.tsx`, `mail/store.ts`?**
-  _High betweenness centrality (0.087) - this node is a cross-community bridge._
+- **Why does `displayName()` connect `thingmon/rules.ts` to `diffHydratedProperties`, `diffHydratedProperties`, `diffHydratedProperties`, `diffHydratedProperties`, `diffHydratedProperties`, `diffHydratedProperties`, `diffHydratedProperties`, `Service Account Provisioning API`, `diffHydratedProperties`, `18 — Account invite links with optional profile prefill 🔗`, `diffHydratedProperties`, `diffHydratedProperties`, `diffHydratedProperties`, `diffHydratedProperties`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
