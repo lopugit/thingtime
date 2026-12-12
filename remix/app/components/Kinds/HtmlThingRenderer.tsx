@@ -19,6 +19,7 @@ import { ComponentMap } from '../Builder/ComponentMap';
 import { ComponentMapbox } from '../Builder/Maps/ComponentMapbox';
 import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly } from '../Builder/NativeComponentControls';
 import { ComponentUpload } from '../Builder/ComponentUpload';
+import { ComponentEffect } from '../Builder/ComponentEffect';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import React from 'react';
 import { HtmlTemplateField } from './HtmlTemplateField';
@@ -359,7 +360,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	if (tag === 'tt-drop') return <ComponentDropTarget key={key} {...node.props}>{renderChildren(node.children, depth + 1, state)}</ComponentDropTarget>;
 	if (tag === 'tt-style')
 		return (
-			<ComponentStyle key={key} rules={node.props?.rules}>
+			<ComponentStyle key={key} rules={node.props?.rules} keyframes={node.props?.keyframes} container={node.props?.container}>
 				{renderChildren(node.children, depth + 1, state)}
 			</ComponentStyle>
 		);
@@ -395,6 +396,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 			</ComponentForm>
 		);
 	if (tag === 'tt-countdown') return <ComponentCountdown key={key} value={node.props?.value} />;
+	if (tag === 'tt-effect') return <ComponentEffect key={key} props={node.props}>{renderChildren(node.children, depth + 1, state)}</ComponentEffect>;
 	if (tag === 'tt-dialog')
 		return (
 			<ComponentDialog key={key} {...node.props} triggerContent={node.props?.triggerContent === undefined ? undefined : renderChildren(node.props.triggerContent, depth + 1, state)} closeContent={node.props?.closeContent === undefined ? undefined : renderChildren(node.props.closeContent, depth + 1, state)}>
@@ -599,7 +601,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (tag === 'tt-media-pipeline') return <LocalMediaPipeline pipeline={attributes?.pipeline} editorProps={editorProps}>{children}</LocalMediaPipeline>;
  if (tag === 'tt-mapbox') return <div {...editorProps}><ComponentMapbox {...attributes} markerContent={markerContent} /></div>;
  if (tag === 'tt-upload') return <div {...editorProps}><ComponentUpload {...attributes} /></div>;
- if (tag === 'tt-style') return <div {...editorProps}><ComponentStyle rules={attributes?.rules}>{children}</ComponentStyle></div>;
+ if (tag === 'tt-style') return <div {...editorProps}><ComponentStyle rules={attributes?.rules} keyframes={attributes?.keyframes} container={attributes?.container}>{children}</ComponentStyle></div>;
  if (tag === 'tt-form') return <div {...editorProps}><ComponentForm {...attributes}>{children}</ComponentForm></div>;
  if (tag === 'tt-select') return <div {...editorProps}><ComponentSelect {...attributes} /></div>;
  if (tag === 'tt-rich-text') return <div {...editorProps}><ComponentRichText {...attributes} /></div>;

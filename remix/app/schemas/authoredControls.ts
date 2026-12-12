@@ -107,6 +107,36 @@ export function usesListWindows(value: unknown): boolean {
 	});
 }
 
+/** Child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect, $ui
+ * blur/media/dialog/download, persisted page state and tt-style conditions or
+ * keyframes (docs/builder-react-parity.md). */
+export const BUILDER_PARITY_REQUIREMENTS = {
+	'api.things': '1.74.0',
+	'api.things-update': '1.34.0',
+	'api.webpages-resolve': '1.23.0'
+} as const;
+
+const PARITY_WRAPPERS = ['ttTemplates', 'ttUse', 'ttSlot', 'ttExpr', 'ttLet'];
+const PARITY_UI_OPS = new Set(['blur', 'media', 'dialog', 'download']);
+const PARITY_STYLE_KEYS = ['minWidth', 'containerMinWidth', 'containerMaxWidth', 'colorScheme', 'reducedMotion'];
+const PARITY_INPUTS = /"op"\s*:\s*"(?:blur|media|dialog|download)"|"persist"\s*:/;
+
+export function usesBuilderParity(value: unknown): boolean {
+	return hasAuthoredNode(value, (node) => {
+		if (PARITY_WRAPPERS.some((key) => key in node)) return true;
+		if (node.ttIf && typeof node.ttIf === 'object' && 'expr' in (node.ttIf as Record<string, unknown>)) return true;
+		if (node.tag === 'tt-effect') return true;
+		if (typeof node.op === 'string' && (PARITY_UI_OPS.has(node.op) || 'persist' in node)) return true;
+		if (typeof node.selector === 'string' && PARITY_STYLE_KEYS.some((key) => key in node)) return true;
+		const props = node.props && typeof node.props === 'object' ? (node.props as Record<string, unknown>) : null;
+		if (!props) return false;
+		if (node.tag === 'tt-style' && ('keyframes' in props || 'container' in props)) return true;
+		if (node.tag === 'tt-dialog' && ('id' in props || 'trigger' in props)) return true;
+		const inputs = props['data-tt-action-inputs'];
+		return typeof inputs === 'string' && PARITY_INPUTS.test(inputs);
+	});
+}
+
 export function usesSourceInputReferences(value: unknown): boolean {
 	return hasAuthoredNode(value, ({ source }) => {
 		if (!source || typeof source !== 'object' || !('action' in source) || typeof source.action !== 'string' || !('inputs' in source)) return false;

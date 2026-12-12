@@ -12,6 +12,13 @@ const root = resolve(import.meta.dirname, '..'), require = createRequire(join(ro
 const esbuild = createRequire(require.resolve('tsx'))('esbuild');
 const scratch = await mkdtemp(join(tmpdir(), 'thingtime-large-pages-'));
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'linux' ? '/usr/bin/chromium' : undefined);
+const loadPlaywright = () => {
+	const local = createRequire(import.meta.url);
+	for (const attempt of [() => createRequire(join(root, '../MCP/package.json'))('playwright'), () => local(process.env.THINGTIME_PLAYWRIGHT), () => local('/opt/node-tools/node_modules/playwright-core')]) {
+		try { return attempt(); } catch {}
+	}
+	throw new Error('Install Playwright (npm --prefix MCP install) or set THINGTIME_PLAYWRIGHT to a playwright package directory');
+};
 let browser, server;
 try {
 	await esbuild.build({
@@ -38,7 +45,7 @@ try {
 	server.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	const origin = `http://127.0.0.1:${server.address().port}`;
-	browser = await createRequire(join(root, '../MCP/package.json'))('playwright').chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: process.env.CI_NO_SANDBOX ? ['--no-sandbox'] : [] });
+	browser = await loadPlaywright().chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: process.env.CI_NO_SANDBOX ? ['--no-sandbox'] : [] });
 	const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 	const page = await context.newPage(), errors = [];
 	page.setDefaultTimeout(10_000);
