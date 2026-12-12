@@ -114,7 +114,9 @@ dependencies = [
 name = "commander-platform"
 version = "0.1.0"
 dependencies = [
+ "fsevent-sys",
  "libc",
+ "tempfile",
 ]
 
 [[package]]
