@@ -181,8 +181,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-12: GitHub Actions PR checks use the `thingtime-github-actions` prefix. The controller labels jobs that invoke a model `thingtime-github-actions-ai`.
-
+- 2026-12-12: **Claude can sign in to the Thingtime MCP.** The OAuth server
+  refused every Claude client: the desktop app's Dynamic Client Registration of
+  `claude://claude.ai/mcp-auth-callback/sdk` got `invalid_redirect_uri`, and
+  Claude Code's pinned CIMD client got `Unknown OAuth client`, so the
+  `thingtime` server stayed on **Reconnect**. Registration now accepts the exact
+  Claude desktop and hosted-connector callbacks, and authorization accepts the
+  Claude Code CIMD with a loopback `/callback`. `api.chatgpt-oauth-authorize`
+  1.4.0, `api.chatgpt-oauth-register` 1.2.0, `chatgpt.oauth` 1.13.0. Regression
+  tests in `pluginCore.test.ts` and `plugin.test.ts`; checklist in
+  `TESTING.md`. **Claude (AI)**
 - 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
   doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
   default `id`) and memoised: a filter, sort or unrelated page-state change no
@@ -7917,6 +7925,8 @@ Detailed PR notes:
   appid:false results, unchanged RP/allowlist verification, same-origin capability
   negotiation and native fallback for unsupported authorization. Adapter 0.5.0,
   passwords API 1.9.0; no AppID fetching or legacy key retargeting. **Codex (AI)**
+
+- 2026-12-12: GitHub Actions PR checks use the `thingtime-github-actions` prefix. The controller labels jobs that invoke a model `thingtime-github-actions-ai`.
 
 ## [1.0.0] - YYYY-MM-DD
 Move entries up from [Unreleased] when cutting a tagged release.
