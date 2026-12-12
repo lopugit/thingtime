@@ -181,6 +181,29 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
+  doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
+  default `id`) and memoised: a filter, sort or unrelated page-state change no
+  longer redraws unchanged cards, and React moves card DOM instead of rewriting
+  it. List windows (`max`/`maxArg`, `offset`/`offsetArg`/`pageArg`,
+  `before`/`after` with `{list.page}`, `{list.totalPages}`, `{list.hasMore}`…)
+  replace copying a card per page into `ttMap` branches; `virtualize` mounts
+  only nearby rows. Every page-state change (selects, checkboxes, profile,
+  pager and Clear buttons, `tt-change queryKey`) runs as a React transition.
+  In-page `#id` links scroll without navigating, `/p/<page>#id` lands on load,
+  `$ui` gains `scroll`, `focus`, `batch` and `toast`, `data-tt-reveal` works on
+  template nodes and component blocks, `item: "{itemKey}"` gives each card its
+  own state, `op: "query"` gains `merge` and `replace`, and a block that throws
+  shows an inline retry instead of blanking the page. On a synthetic 69-card,
+  ~1,370-photo page at 360px and 4× CPU slowdown, tap-to-next-paint fell from
+  200–530 ms to 15–36 ms (PR #1611). Agent docs: `/llms.txt`, `/llms-full.txt`,
+  `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`;
+  `/docs/builder` HTML carries its text for non-JS clients. `api.things`
+  1.73.0, `api.things-update` 1.33.0, `api.webpages-resolve` 1.22.0. Guides:
+  [lists, scrolling and state](../docs/builder-lists-and-scrolling.md),
+  [React parity roadmap](../docs/builder-react-parity.md). See
+  [the PR note](../PRs/1611-claude-builder-keyed-lists-scroll-transitions--builder-lists-behave-like-keyed-react-lists-scroll-to-element-transitions-and-agent-readable-docs.md).
+  **Claude (AI)**
 - 2026-12-11: **Builder pages stay snappy while you type.** A component now
   redraws only when a page-state key its template reads changes, and `$ui`
   text fields show each keystroke at once while the redraw runs as a React
