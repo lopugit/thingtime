@@ -1,4 +1,42 @@
-export type ApiHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+import type { DeploymentDataEnvironment } from '~/api/utils/deployment/dataEnvironment';
+import { CHATGPT_AUTHORIZE_PATH, CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH, CHATGPT_MCP_PATH, CHATGPT_OAUTH_RELAY_PATH, CHATGPT_TOKEN_PATH } from '../api/utils/chatgpt/pluginCore';
+import { USER_STORAGE_ACCOUNTING_VERSION } from '../schemas/registry';
+import { GET_LAYER_FEATURE, GET_LAYER_SUFFIX, GET_LAYER_VERSION } from '../api/utils/http/getLayerContract';
+import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_FEATURE, CREDENTIAL_IMPORT_OPERATIONS, CREDENTIAL_IMPORT_VERSION } from '../credentials/importContract';
+
+/** Shared guidance on every endpoint that builds or runs Builder pages. */
+export const BUILDER_FAST_PAGES_NOTE =
+  'Fast Builder pages (docs/builder-performance.md, /docs/builder/fast-pages): Webpage and Component Things should keep typing, selects, filters and sorting instant on a phone. ' +
+  'Read exact page-state keys ({query.key}, valueArg "query.key"; never query whole), keep controls and each long list in separate Components, ' +
+  'filter, search, sort and count with where/search/sort on ttEach, tt-collection and ttCount over the loaded result, ' +
+  'bind a source input to page state only when the server must answer and list view-only inputs in retainOnInputChange, ' +
+  'debounce typed input that reaches a source, and keep list rows and source results light (one photo per card, lazy thumbnail-sized images, only the fields the page draws). ' +
+  'ttEach rows are keyed (keyField, default id) and memoised, so unchanged cards are not redrawn; page with maxArg + pageArg/offsetArg and a before/after pager instead of copying cards into ttMap branches, ' +
+  'and every page-state change (fields, selects, profile and pager buttons) runs as a React transition. Syntax: /docs/builder/fast-lists, /docs/builder/scrolling, /docs/template-schema.json; agent index /llms.txt.';
+
+/** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
+ * things 1.73.0, things-update 1.33.0). */
+export const BUILDER_LISTS_NOTE =
+  'Builder lists, scrolling and state (docs/builder-lists-and-scrolling.md, /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/state-and-transitions, JSON Schema /docs/template-schema.json): ' +
+  'ttEach keyField/key (default id; false disables) keys and memoises rows; max/maxArg with offset/offsetArg/pageArg draw one page and bind list { total, count, offset, pageSize, page, totalPages, startIndex, endIndex, from, to, hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage, showingAll } plus total, remaining and position; ' +
+  'before/after render once around the rows; virtualize: true | { estimate, overscan } mounts only rows near the screen; rows bind itemKey and itemState. ' +
+  '$ui adds scroll/scrollTo { target: id | "top" | "bottom", behavior, block, offset }, focus { target }, batch { steps } (up to 32), item: "{itemKey}" per-row state and query merge: true. ' +
+  '<a href="#id"> scrolls in-page without navigating; data-tt-reveal works on template nodes, element blocks and component blocks; component blocks keep props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior }. ' +
+  'Composition discovery, copying and media rewriting traverse before/after and every row a window can show.';
+
+/** Builder React-parity additions (webpages-resolve 1.23.0, things 1.74.0,
+ * things-update 1.34.0). */
+export const BUILDER_PARITY_NOTE =
+  'Builder composition, effects and state (docs/builder-react-parity.md, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects, /docs/builder/element-controls, /docs/builder/persisted-state, /docs/builder/style-cascade, /docs/builder/react-equivalents, JSON Schema /docs/template-schema.json): ' +
+  'ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
+  'ttExpr [fn, ...args] computes a value from the closed expression catalogue (math, text, dates, lists with $item lambdas, conditionals) with onError; ttLet { bind, node } names derived values; ttIf.expr tests one. Results are memoised on the values they read; random and server-pack functions are refused. ' +
+  'tt-effect { on: mount | change | interval | visible | hidden | key, run: $ui step(s), deps, debounceMs, intervalMs, times, once, rootMargin, threshold, keys ["Escape","mod+k"], target: page | self, preventDefault, inFields } runs $ui steps only, never an Action; automatic triggers skip copy, download, toast and navigation; a change effect that loops stops after 50 runs a second. ' +
+  '$ui adds blur { target? }, media { target, action: play | pause | toggle | restart | seek | mute | unmute | toggleMute, time }, dialog { target, action: open | close | toggle } (tt-dialog takes id and trigger: false) and download { filename, text, type: text/plain | text/csv | text/tab-separated-values | text/markdown | text/calendar | application/json }. ' +
+  'Page-state changes take persist: "local" | "session" (persistScope: "suite" shares across an app suite; persist: false forgets) and survive reloads for signed-out visitors; the address always wins and sign-out clears signed-in copies. ' +
+  'tt-style rules take minWidth, containerMinWidth/containerMaxWidth (with container: true on the tt-style), colorScheme dark | light and reducedMotion; keyframes { name: { from|to|N%: declarations } } are scoped to the instance and animation names are rewritten. ' +
+  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot).';
+
+export type ApiHttpMethod = 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export type ApiAuthMode = 'none' | 'optional' | 'session' | 'bearer' | 'session-or-bearer';
 
@@ -6304,6 +6342,48 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'things',
+    // 1.50.0: preserve Data text without a product string-length ceiling.
+    // 1.3.0 / contract 1.2.0: post + comment projections carry authorFlair —
+    // the author's USER flair in the post's subspace (additive). The shared
+    // post projection is versioned HERE and on things-comment / things-feed /
+    // things-user; things-search / -trending / -rss / -saved ride the same
+    // projection without a bump of their own (round-1 precedent for
+    // title / subspace / votes — see PRs/subspaces-communities-and-updown-votes.md)
+    // 1.4.0 / contract 1.3.0: subspaceMod.reportCount — open reports against a
+    // subspace post, for that subspace's moderators only (S5, additive)
+    // 1.5.0 / contract 1.4.0: GET ?id= takes commentSort=top|new|old — the
+    // shipped comment page in Reddit's three orders (top = votes.score desc,
+    // then older first) and the response echoes commentSort; an unknown value
+    // is a 400. Only this read grew — the shared projection is unchanged, so
+    // things-comment / -feed / -user stay put (S7, additive)
+    // 1.6.2 / contract 1.5.2: GET ?id= with sharedRoot reads an included
+    // dependency through the freshly authorized stored root (compatible
+    // correction, promoted to main by #716)
+    // 1.7.0 / contract 1.6.0: own-things lists include completed standalone
+    // recording attachments — pending uploads and the other protected kinds
+    // stay excluded (additive, on top of the sharedRoot correction)
+    // Includes additive discussions and the 1.7.5 conditional-media write correction.
+    // Builder SDK: action definitions accept registered provider lookup capabilities.
+    // 1.24.0 adds authorized target-comment media; 1.25.0 adds standalone
+    // owner-library files. The combined 1.27.0 contract adds shared
+    // Thing discussions, linked references, display-metadata renames and
+    // optional cursor-backed rich comment projections.
+    // 1.52.1: private backup coordinator Things remain inaccessible through generic exact and inherited reads.
+    // 1.53.0: optional v4 Photos automation policy on private File Sync configurations.
+    // 1.54.0: protected derived metadata references reauthorize and measure their source on exact reads.
+    // 1.59.0: explicit owner-library archive filtering and owner-only placement projection.
+    // 1.70.0: private settings-config Things (named per-surface preferences, e.g. synced drawer layouts).
+    // 1.71.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    // 1.72.0: component, page, schema and Action sizes come from the owner's
+    // subscription tier, unlimited on every tier (docs/tier-feature-limits.md).
+    // 1.73.0: component blocks keep props { id, data-tt-reveal, data-tt-reveal-block,
+    // data-tt-reveal-behavior }; ttEach before/after are discovered and copied.
+    // 1.74.0: child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect
+    // and tt-style keyframes/conditions are discovered, copied and rewritten.
+    featureVersion: '1.74.0',
+    contractVersion: '1.74.0',
+
+
     group: 'things',
     title: 'Things (full CRUD)',
     endpoint: '/api/v1/things',
@@ -6507,7 +6587,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         }
       }
     ],
-    notes: [
+    notes: [BUILDER_FAST_PAGES_NOTE, 'Version 1.74.0 stores and discovers Builder child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet expressions, tt-effect and tt-style keyframes and conditions; composition copies rewrite Actions and media inside template definitions, slots and fallbacks, and media passed as child-template props is discovered.', BUILDER_PARITY_NOTE, 'Version 1.73.0 stores component-block props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior } (other keys are ignored as before; a wrong type is refused naming props.<key> and the allowed values) and discovers, copies and rewrites media in ttEach before/after nodes and every row a list window can show.', BUILDER_LISTS_NOTE, 'Version 1.69.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.51.0 removes the application JSON body-size ceiling for authenticated Post and Data writes after authorization and rate admission.', "Version1.50 stores reusable tt-rich-text fields/read views, context-enabled tt-menu editable target/content/trigger slots, generic map marker scale/zoom/grouping presentation, and typed Action descriptors without a fixed input-count ceiling. Schema/ACL/JSON/resource-budget validation is unchanged.",
+
+      'DELETE accepts private chat-archive roots only for a first-party user account on the same origin and the home data plane. Whole-archive attachment cleanup precedes accounted relational deletion. Individual historical rows remain protected. Optional expectedUpdatedAt is checked in the claiming transaction; a stale preview returns 409 before object cleanup. Incomplete cleanup returns a recoverable 503 without exposing storage details. PATs, app tokens and service accounts do not gain archive access.',
       'System kinds (user, theme, feed-algorithm, waitlist) are protected: this endpoint refuses to create, update, or delete them — they are managed exclusively by their dedicated endpoints (auth/register, users/profile, themes, algorithms, waitlist).',
       'acl entries: tt:all, tt:user (owner), tt:userFriends, tt:userFamily, tt:user/<username>, each optionally "-" prefixed; the most specific matching entry decides and owners always view. Circles resolve to the owner only until a relationship graph exists.',
       'Every doc stores the root schemaVersion it was written at; admins migrate older docs via /api/v1/admin/migrations.',
@@ -7164,10 +7246,21 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'things-update',
+    // 1.19.0: preserve Data text without a product string-length ceiling.
+    // Builder SDK: action updates accept scoped lookup steps and literal Vault entry ids.
+    // Stored component and page-block arguments use the same media-addition guard as render edits.
+    // 1.31.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    // 1.33.0: component block props and ttEach before/after, as api.things 1.73.0.
+    // 1.34.0: child templates, expressions, tt-effect and style additions, as api.things 1.74.0.
+    featureVersion: '1.34.0',
+    contractVersion: '1.34.0',
+
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
-    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags.',
+    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
+    notes: [BUILDER_FAST_PAGES_NOTE, 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+
     detail:
       'Sugar over PATCH /api/v1/things: crystal patches merge over the existing crystal and are re-validated against the thing schemas in its thingtime array; acl (or a legacy visibility name) retargets the audience. Updating a pre-unification post upgrades it to the v2 doc shape in place. Attached things (comments, reactions) keep their inherited audience.',
     auth: {
@@ -8219,6 +8312,788 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           total: 1,
           totalCapped: false
         }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'things-export',
+    // 1.16.1: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
+    featureVersion: '1.18.0',
+    contractVersion: '1.18.0',
+    // 1.12.0: include shared emoji content referenced by authorized live history.
+    // Standalone emoji exports remain owner-only; stored bytes keep current gates.
+    // 1.11.1: preserve the canonical ISO crystal edit/deletion timestamps.
+    // 1.11.0: first-party members export ordinary live chats as private archives.
+    // 1.10.0: owner folder traversal includes complete private archive roots.
+    // 1.9.0: first-party owners re-export complete private archive histories;
+    // optional traversal never strips participants/messages/reactions. Required
+    // media and custom emojis remain owner-authorized and cannot be omitted.
+    // 1.7.1: excluded file bytes do not require storage access; read gates remain.
+    // 1.7.0: owned themes/algorithms retain included folder placement.
+    // 1.6.1: durable recordings pass owner-only live attachment reads without draft expiry.
+    // 1.6.0: recordings preserve folderId when their parent is included.
+    group: 'things',
+    title: 'Plan a portable Thing export',
+    notes: [
+      'External HTTPS participant avatars are downloaded only after live-chat membership and profile resolution. Downloads pin public DNS to the socket, omit credentials, refuse redirects, and enforce ten seconds, 2 MiB compressed and 4 million decoded pixels per image. PNG/JPEG/GIF/WebP bytes enter plan-only inlineBase64 entries bound to exactly one historical participant; clients checksum them into ZIP files and never retain the source URL. HTTP, redirected, unsafe, oversized or unreadable avatars fail the complete export. Imported copies use ordinary private uploads and never refetch the original URL.',
+      'Exported live messages include contiguous zero-based position values so fresh imported IDs cannot reorder equal-timestamp segments. When any archive message supplies position, all messages must provide distinct values spanning zero through messageCount minus one. Older archives without positions retain timestamp ordering.',
+      'AI chat archives preserve historical assistant avatarPreset (lopu/chatgpt/claude) and bounded inert toolHistory receipts (name, ok, summary only). No target IDs, approvals, billing or connector metadata is portable. Live-device sources require completely synchronized history; incomplete or ambiguous segmented messages fail explicitly. External HTTPS profile avatars use the bounded image snapshot path described above.',
+      'Live ordinary chat IDs require first-party user scope and current active/pending membership. History is read in one home-database snapshot, including former participants and all threads, then converted to private archive rows. Import replaces self with the importer and never sends messages or restores live memberships. Preparation shares the export’s 285-second time guard. Managed avatars and message media use canonical attachment reads; inaccessible or incomplete media fails the entire export. External HTTPS avatars use the bounded image snapshot path; unsupported URL forms fail explicitly. Custom-emoji dependencies referenced by this authorized live history are resolved in one bounded batch, including other participants’ emoji. Hidden, foreign or incomplete definitions fail; stored bytes retain current attachment gates. Source account, community and folder fields are excluded.',
+      'Private chat-archive roots can be re-exported only by their first-party user owner. Every participant, message, reply and reaction is included regardless of optional traversal flags; independent history-row roots are rejected. All archive media and required custom emoji definitions must remain readable and included, or the entire export fails. Re-import creates fresh private ownership; archived identities never become live accounts or memberships.',
+      'Standalone custom emojis export only for their owner; authorized live-history dependencies use the separate content-only path. Each portable custom-emoji Thing contains name and emojiFileId, requires image bytes, and excludes source community scope. Legacy inline images use a bounded plan-only inlineBase64 file field (512 KiB image maximum); clients decode that into checksummed ZIP bytes and omit inlineBase64 from the manifest. Stored images use the normal content endpoint.'
+    ],
+    // 1.5.0: owned standalone recordings require stored bytes. Their portable
+    // attachment Thing contains only recordingFileId; plan-only sourceId on the
+    // file identifies the authorized download and never enters the archive.
+    endpoint: '/api/v1/things/export',
+    summary: 'Read authorized content, folder descendants, app dependencies and file/link descriptors, including bounded annotations. Owned/public themes use dedicated readers. Feed algorithms use owner-only home-plane reads, including legacy profiles: exports contain name, emoji, exact weights, eventCount and lastTrainedAt, never shared status, lineage or active selection. Algorithm files contain private interest weights; public preview links do not authorize full export.',
+    detail: 'Version 1.18 takes its request size and its Things, file and byte counts from the subscription tier (unlimited on every tier); the portable archive has no size limit and writes ZIP64 when it passes 4 GB or 65,535 entries. See docs/tier-feature-limits.md. ' +
+      'Version 1.15.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Standalone files export through the protected attachment adapter. Their portable crystal includes recordingFileId and optional filePurpose=file, preserving the original immutable purpose and bytes. ' +
+      'Read-only POST. Owned standalone recordings use an attachment Thing with only crystal.recordingFileId and exactly one required stored byte entry. Its plan-only sourceId identifies the authenticated content download; sourceId never enters portable files. includeFiles=false fails for recordings. Reuses live Thing and composition audience checks, canonicalizes executable aliases, and drains folder pagination. File metadata uses the same live moderation, audience and object-state gates as downloads. No ownership, ACL, tokens, object keys or signed URLs are exported. Clients download stored files through the normal content endpoint and compute checksums. Optional links contain validated external URLs, mediaKind and owner annotations; attachmentOrder preserves mixed gallery order. Linked bytes are never fetched. Flagged linked media, inaccessible dependencies, unsupported managed records and bounds violations fail explicitly rather than truncating.',
+    auth: { mode: 'optional', description: 'Session or anonymous public/keyed content access. Folder enumeration requires ownership. App tokens and PATs are not supported.' },
+    methods: ['POST'],
+    steps: ['POST JSON { ids, key?, includeChildren?, includeDependencies?, includeFiles?, includeLinks? }. All inclusion flags default to true. Links may be included in JSON independently of stored files.', 'No fixed count or size: Things, file/link entries and file bytes per export are the subscription-tier settings transferThings, transferFiles and transferFileBytes, unlimited on every tier (a finite value refuses with 413). Preparing the plan stops after 285 seconds, inside the host\'s 300-second request. Composition traversal uses the same tier settings.', 'Response plan contains roots, content-only things, files, optional links and attachmentOrder. Files carry id, targetId, name, mime, bytes and optional sharedRoot. Links carry id, targetId, plain http(s) url, mediaKind and optional title, description and filenamePreview. Keep the presented key only in memory for authorized downloads, never in the portable archive.'],
+    requestExamples: [{ name: 'Export a folder', description: 'Include its complete contents.', method: 'POST', body: { ids: ['folder-id'] } }],
+    responseExamples: [{ status: 200, description: 'Authorized content plan.', body: { ok: true, plan: { roots: ['note'], things: [{ id: 'note', thingtime: ['data'], crystal: { name: 'Note' } }], files: [] } } }]
+  }),
+  endpoint({
+    id: 'things-import',
+    // 1.13.0: preserve Data text without a product string-length ceiling.
+    // 1.12.0: preserve long message text when restoring private chat archives.
+    // 1.4.0: owner-only algorithm snapshots and private validated restoration.
+    // 1.9.0: atomic private chat archives with importer identity substitution.
+    // 1.9.1: accept canonical stored-upload custom emoji IDs in archives.
+    // 1.15.0: Things, files and bytes per import are tier settings, unlimited on every tier.
+    featureVersion: '1.15.0',
+    contractVersion: '1.15.0',
+    notes: [
+      'Imported webpages preserve editable content and omit any optional automatic Action opt-in.',
+      'Historical participants may carry avatarPreset lopu, chatgpt or claude instead of avatarFileId, never on self. Messages may carry toolHistory with at most 20 display-only {name, ok, summary} receipts (80/240 character limits). Extra fields and deleted-message receipts are rejected. These fields survive private storage and re-export; they never authorize tools or resolve live accounts.',
+      'Chat archive records use only chat-archive, chat-archive-participant, chat-archive-message and chat-archive-reaction kinds. A root contains name, topic, chatType (dm/group/channel), createdAt and selfParticipantId. Participants target the root and contain username, displayName, nickname, joinedAt and optional avatarFileId. Messages target the root and contain participantId, text, createdAt, deleted and optional editedAt, replyToId, threadRootId and systemText. Reactions target a message and contain participantId, emoji and createdAt. Dates are canonical millisecond UTC ISO strings; all participant, reply and thread references must stay inside the same archive.',
+      'The importer replaces the self participant. Other participants are archived snapshots, never live user accounts. Only roots can have folderId; archive records cannot carry extended fields, tags, roles, source user IDs or ACLs. File avatars require one fresh stored PNG/JPEG/GIF/WebP file; deleted message tombstones cannot carry text or media. Custom reaction tokens require an included custom-emoji definition. Each complete archive is inserted and file-bound atomically on the home plane after its folders and emoji dependencies. No memberships, messages to real recipients, invitations or notifications are created.',
+      'A failed later import rolls back each previously created archive through its dedicated child-first attachment cleanup and accounted deletion. Incomplete cleanup returns the archive root in remainingIds and retains earlier dependencies. Private archive export, owner lifecycle controls and read-only historical rendering are supported.',
+      'Custom emoji image files must be uploaded with purpose custom-emoji. Each emoji imports through the canonical writer into the personal library with a suffixed name and fresh server attempt identity. MIME/size, freshness and ownership are checked in the binding transaction; existing emojis and community membership are not restored or changed. New copies use the dedicated emoji cleanup path if a later import step fails.'
+    ],
+    // Dedicated themes/algorithms/emojis use remapped folders or the selected destination.
+    group: 'things',
+    title: 'Import portable Things',
+    endpoint: '/api/v1/things/import',
+    summary: 'Import private caller-owned content, preserving templated media and file/link annotations. Themes and feed algorithms use dedicated home-plane writers with fresh IDs and quota checks, without changing active selections. Themes accept name and token data. Algorithms accept name, emoji, weights, eventCount and canonical ISO lastTrainedAt or null; each weight bucket allows at most 10000 keys of at most 512 characters and finite weights from -50 to 50. Malformed data fails without truncation. Imported algorithms start unshared with no branch lineage and never execute training events. Both kinds retain folder placement but reject child Things, extended fields and gallery files. Other account/control kinds remain protected.',
+    detail: 'Standalone file transfers require fresh file-import uploads; the manifest filePurpose=file must match the immutable upload purpose before any mutation. Commit uses the existing accounted attachment writer. ' +
+      'Recording attachment Things contain only crystal.recordingFileId referencing one stored file targeted at that Thing, with optional folderId but without extra fields, children or links. Upload those bytes with purpose recording-import and private-upload approval. Import validates a fresh ready owner draft, commits annotations and durability atomically without changing purpose or moderation, returns the new recording ID, and remaps embedded recording URLs. Included recording folders are remapped after all parent folders exist; otherwise recordings use the selected import destination. Placement uses the dedicated transactional home-plane writer, without changing bytes or ACLs. Existing recordings cannot be reused. Later failures delete newly committed recordings through the attachment lifecycle; deferred cleanup appears in remainingIds. Other content allocates fresh IDs, remaps composition, folder, target and schema references, and uses normal schema validation, quota accounting and transactional attachment binding. Never restores ownership, ACL grants, link secrets, site routes or managed account records. Other stored files use normal post-purpose uploads. Optional links recreate private URL-backed gallery drafts without fetching external bytes. Repeated successful requests create separate copies; never automatically retry an uncertain mutation. Returns linksImported separately from filesImported.',
+    auth: { mode: 'session', description: 'Requires a first-party user account. Cross-origin requests, app tokens, PATs and service accounts are not supported.' },
+    methods: ['POST'],
+    steps: ['POST JSON { manifest, files?, folderId? }. The manifest uses format thingtime.transfer, version 1, roots, things, files and optional links plus attachmentOrder. Links use the export descriptor shape; IDs must be unique across Things/files/links. When links exist, attachmentOrder must cover every file/link exactly once.', 'No fixed count or size: Things, file/link entries and file bytes per import are the subscription-tier settings transferThings, transferFiles and transferFileBytes, unlimited on every tier (a finite value refuses with 413 before any write). The request body follows the tier\'s requestBytes. Import stops after 285 seconds, inside the host\'s 300-second request.', 'Upload stored files normally and supply each new ready attachment ID. Never upload or fetch linked URLs: import recreates their records. Success returns roots, old-to-new Thing ids, imported, filesImported and linksImported.', 'If rollback fails or is deferred, stop deleting earlier dependencies and preserve remaining linked resources. Return 503 with remainingIds for the surviving copies and deliberately retained records. Do not automatically retry the original import mutation.'],
+    requestExamples: [{ name: 'Import a note', description: 'Create a private independent note.', method: 'POST', body: { manifest: { format: 'thingtime.transfer', version: 1, roots: ['note'], things: [{ id: 'note', thingtime: ['data'], crystal: { name: 'Note' } }], files: [] } } }],
+    responseExamples: [{ status: 200, description: 'Private content imported.', body: { ok: true, roots: ['new-note-id'], ids: { note: 'new-note-id' }, imported: 1, filesImported: 0 } }]
+  }),
+  endpoint({
+    id: 'things-fork',
+    // 1.4.0: root render media bindings preserve split-fragment template behavior.
+    featureVersion: '1.9.0',
+    contractVersion: '1.9.0',
+
+    group: 'things',
+    title: 'Copy a shared composition',
+    endpoint: '/api/v1/things/fork',
+    summary: 'Create an independent private copy of readable standalone content, including pages, components, actions, schema controls and data with extended content and bound post-purpose file galleries; independently readable foreign components include their authored same-author children. Bound files keep their copied home target and gallery order, even when also embedded elsewhere. Linked gallery entries become new private quota-accounted records with the same validated external URL and annotations; external bytes are never fetched, stored or redirected by the content endpoint. Flagged linked media cannot be re-minted as unflagged. Non-post purposes are excluded and unavailable or unsupported files fail the copy instead of silently dropping a gallery.',
+    detail: 'Version 1.9 copies an app of any size: copiedThings and sharedDependencies are subscription-tier settings and every tier is unlimited. See docs/tier-feature-limits.md. ' +
+      'Forked webpages omit the optional automatic Action opt-in. Version 1.8.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
+      'Revalidates the root audience and traverses stored component, action, schema and data references, including saved component arguments and every persisted page instance. Copies readable relational comments and nested replies in parent-first order (up to 512 Things, files and comments; larger copies fail without truncation), including comments on media and each nested gallery. Creates fresh caller-owned private Things through normal quota and schema gates. Rewrites executable references and capability scopes to copied ids; never edits the original or overwrites a prior fork. Templated controls retain their editable arguments and receive a bounded ttActionRefs array of [original resolved reference, copied id] pairs on the authored control node. The renderer applies the first matching pair once after ttAction interpolation, never to labels or inputs, and strips the marker from rendered output. Unused pairs are not access grants. Deferred tt-collection/Collection itemTemplate controls participate in stored dependency discovery and copying; row runtime values never grant authority. Version 1.8 also rewrites literal map source Actions to their copied IDs without changing map input data. Dialog closeOnAction references follow copied actions without independently granting access. Forks of forks rebind to their own actions. Missing dependencies fail before writes. Failed writes trigger best-effort cleanup of exact newly created ids; a cleanup failure is reported explicitly. Repeated successful calls create separate copies.',
+
+    auth: { mode: 'session', description: 'Requires a signed-in user and read access to id, including its key or group membership when needed. File-bearing copies additionally require the recipient to be a user account with normal post-purpose upload approval; that permission is checked before reservation and throughout copying.' },
+    methods: ['POST'],
+    steps: ['POST { id, key? }. Supported roots are post, data, schema, component, webpage and action content; organizational folders, managed records and target-attached relationship rows retain their dedicated lifecycle.', 'Stored first-party media referenced by pages/components is copied to new caller-owned uploads through quota, exact-version authorization and normal moderation. HTML/CSS, saved URL arguments and exact attachment IDs in persisted argument values/defaults are retargeted, including nested lists and page-instance overrides. Matching ttMap keys and ttIf comparison values follow copied IDs so branch selection is preserved. URL template strings, argument labels and unrelated prose are preserved. External URLs are unchanged. Split-fragment file IDs retain their argument program and use root render ttMediaRefs pairs after interpolation. At most 512 valid first-match ID pairs map only first-party unkeyed media props and parsed CSS; the marker is stripped from output, generated text shares the render budget, and unused pairs never grant access. Re-forks compose targets onto their newly copied files.', 'Post and comment galleries preserve order, use their original attachment purpose, and supply inspected media to post validation. Copied comments inherit the new private parent; source community/flair placement is removed. Reactions and votes are not copied. Files bind transactionally to a copied Thing, with at most 25 files per target. The operation shares a 120-second copy deadline and revalidates the source composition before and after writes. Failure cleans only new Things/uploads; deferred cleanup remains billed and is reported. filesCopied counts newly owned attachments, separately from copied Things.', 'Open the returned id in Builder for a webpage or /thing/:id for other content.'],
+    requestExamples: [{ name: 'Copy a shared page', description: 'Save an editable private copy.', method: 'POST', body: { id: 'page-id', key: 'owner-issued-link-key' } }],
+    responseExamples: [{ status: 200, description: 'Independent private copy created.', body: { ok: true, id: 'new-page-id', copied: 3, ids: ['new-action-id', 'new-component-id', 'new-page-id'], filesCopied: 1 } }]
+  }),
+  endpoint({
+    id: 'actions-run',
+    // 1.34.0 adds owned XPath evaluator, compiled expression and result objects.
+    // 1.34.1 retains trusted mutation provenance; 1.35.0 adds native traversal and reusable synchronous data callbacks.
+    featureVersion: '1.47.0',
+    contractVersion: '1.47.0',
+
+    notes: [BUILDER_FAST_PAGES_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
+    group: 'actions',
+    title: 'Run an action',
+    endpoint: '/api/v1/actions/run',
+    summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
+    detail:
+      'Version 1.47 makes every run limit (time, operations, depth, child runs, input, result, search, list and calculation sizes) a subscription-tier setting, and every tier is unlimited. limits saved on an Action still hold it back. An each step without max runs every item. The complete result is returned; run history keeps a shortened copy of a very large one. See docs/tier-feature-limits.md. ' +
+      'Version 1.46 supports optional ownedFolderId on things.get, requiring the resolved Data Thing to be owned by the invoker and in that exact folder. A successful guarded read adds ownedFolderVerified:true. Shared-root execution refuses the predicate. ' +
+      'Version 1.45 adds ordered things.ensure batches and civilDateRange. Owner activation permits batch keys only from its trusted civil-date range. An owner-private cutoff source requires its resolved activationScheduleRevision and is rechecked before writes. An outdated schedule is refused before execution with 409 and reason activation-schedule-changed. ' +
+      'Version 1.44 adds saved private webpage activation: source=activation, exact action, activationPageId, activationPageRevision and activationOnceKey. The server requires the full owning account, expected actor and expected database, rechecks the current private page and exact private Action revision, derives all inputs from that binding, and permits only read or ensure steps. An ensure key must be literal or the bound civil-date input. No shared, temporary, Character or held execution. ' +
+      'Version 1.44 adds server Action things.ensure {schema, key, values, folderId?}. Declare things.read and things.create for the schema. A non-empty text key binds one Data Thing per invoker, saved Action ID, and selected data plane. First creation validates the optional owned folder and uses owner-private ACL. Reuse returns the readable current Thing with the exact resolved schema and preserves its content, placement, and audience. Deleting the Thing frees its key. Shared read-only, restricted, and browser runtimes refuse this operation. ' +
+      'Version 1.43 refuses direct, named, shared, delegated and child Action admission, including browser program preparation, while its server-stamped reviewed creation graph lacks the exact server completion receipt. Current ACL and first-party browser-session rules still apply. ' +
+      'Version 1.40 adds the unary ttExpr:["encodeURIComponent",value] expression in ordinary saved Action and Component expressions. It accepts text and maps null/undefined to an empty string; other types and malformed UTF-16 surrogate text are refused without exposing the value. Standard JavaScript URI-component UTF-8 escaping applies, within the existing expression output budget. The operation performs no evaluation, HTTP request or other side effect. Browser programs containing it require execution protocol 1.40 and api.actions-run >=1.40.0 on the selected origin. ' +
+      'Version 1.39 recognizes the literal saved source Actions of a map as stored shared composition dependencies, subject to the same audience and read-only Action checks. Runtime row values and source inputs grant no Action access. ' +
+      'Version 1.40.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Version 1.38 preserves opaque pagination cursor query values up to the shared 16-KiB transport bound in local UI navigation. ' +
+
+      'Version 1.37.1 fixes browser Action requests in the installed desktop shell: same-origin requests use the selected HTTPS account endpoint with actor and database preconditions preserved; incomplete web servers still fail closed. ' +
+      'Version 1.37.0 adds history.recovery:{formatVersion:1,event,dataPlane,proof} when completion retries fail and configured signing keys can seal the exact immutable outcome. API clients should retain this bounded bundle and retry it through api.timeline 1.16.0; never rerun the Action to repair delivery. The first-party client durably queues the same event before reporting local retention, then synchronizes normally across reloads. A lost response or process death before sealing cannot supply a known outcome; incomplete without recovery remains explicit. ' +
+      'Version 1.36.0 journals admitted ordinary server runs and outcomes in canonical Timeline, including read-only runs. A failed admission returns 507/503 before execution. Completed runs include history:{status:recorded|incomplete,startedEventId,outcomeEventId:string|null}; incomplete preserves the actual run result and warns that completion was not acknowledged after bounded receipt retries. Do not replay the Action to repair History. A process that stops after admission can leave only a started event. Outcomes omit runtime payloads, use the invoker account/data plane and survive Action deletion. Browser preparation and shared runs remain unrecorded. The bounded action-run records below remain a supplementary debug cache. ' +
+      'Traversal programs expose native TreeWalker, NodeIterator and NodeFilter behavior on owned detached trees. Generic synchronous callback objects or functions execute bounded data definitions with explicit bindings through the existing DOM policy, preserving native callback identity, pointer/removal semantics, reentrancy and thrown data. Source evaluation and asynchronous callbacks are not used for synchronous filters. ' +
+      'Server-executed Thing writes retain trusted Action provenance and share an operation id across nested steps. AI-initiated Actions retain AI provenance; preparing a browser program records no successful mutation. Client-supplied source/actor/operation fields cannot claim server provenance. ' +
+      'XPath programs reuse owned detached documents, compiled expressions, native result types and Node or data-backed namespace resolvers. Synchronous work is bounded by expression and actual tree complexity; scalar queries cannot inspect the surrounding runtime. Native node identity, snapshot and iterator semantics are preserved. ' +
+      'ARIA programs edit native nullable properties and owned element relationships, preserve frozen reference-list identity, and compare property assignment with content-attribute reflection. Browser support remains explicit; saved programs contain all inputs, relationships and projections. ' +
+      'Layout programs read bounded Window metrics and owned Element, Range, CaretPosition and geometry receivers. Document hit tests exclude runtime nodes; scrollingElement is a metrics-only projection. Scrolling awaits native completion. Saved event bindings support media queries, VisualViewport handlers and exact callback removal. ' +
+      'CSSOM programs edit native declarations, stylesheet rules and open shadow-root adopted stylesheets through owned bounded receivers. Asynchronous stylesheet replacement shares the run deadline and Stop fence; computed declarations retain native read-only errors. Examples and edited inputs remain ordinary Component program data. ' +
+      'Live DOM programs may observe bounded native events and pass local element arguments. Explicit allowFormEvents enables validation/submit events in an opaque frame with form-action navigation denied. Prototype method dispatch resists named controls, and event receipts expose submitter and user-edited validity. ' +
+      'SVG programs author namespace-aware bounded document trees and reuse native surface receivers for shape measurements, unit conversion, animated values, transforms and typed lists. Registered primitive IDL constants can be read without exposing constructors. Local references, SVG list sizes and viewport writes are validated; program data and edited inputs persist through the existing private Component save Action. ' +
+      'Canvas programs use explicit surface receivers for native 2D drawing, typed settings, paths, gradients, patterns and pixels. The existing worker DOM bridge exposes bounded surface/construct operations; it refuses foreign nodes, unrelated surface mutations, unregistered contexts and excessive resource sizes. Saved Component programs retain all drawing operations and edited inputs. ' +
+      'Web standards catalogue expressions return editable DOM receiver programs for detached document trees, including typed HTML form state, validation, text selection and live option/radio collections. Collection length writes enforce allocation limits before invoking native setters and detached collection mutations retain their owning tree budget. The dom expression requests document/get/set/call operations through a bounded isolated worker bridge; real native receivers remain local to the run and mutations are projected into the preview. Saved programs preserve the complete operation data. ' +
+      'JSON Action inputs accept bounded JSON values; form controls decode their JSON text before transport. Literal strings are never reparsed by the API. JSON defaults preserve arrays, objects and null; input references remain inert data. Resolved defaults and nested calls obey the input byte budget. The Web standards workbench can save the edited program and current inputs as a private reusable Component through its authored browser Action. ' +
+      'Reusable indexBy and groupBy expressions create bounded own-key lookups from lists using scalar lambda keys; invalid and prototype keys are refused. Browser programs using these expressions require executionVersion 1.11.0. ' +
+      'Web standards adds the web-standards installable suite, pure webstandards.browse/component expressions and the reusable tt-web-platform declarative document/CSS/JavaScript runtime. Runtime execution is isolated from account data; inventory provenance and incomplete-demo coverage are explicit. ' +
+      'Component source bindings use the same validation as page bindings and survive create/update. Browser Actions may declare expressionLimits {nodes,listItems} up to 1000000/10000 (defaults 20000/1000), with shared parent/child budgets and deadline checks inside evaluation. Browser each steps also require executionVersion 1.9.0. Each prepares every allowlisted child as the current viewer, shares all parent budgets, and rejects an oversized batch before its first request; authors explicitly slice batches when desired. Programs using expressionLimits require executionVersion 1.9.0. The Builder runtime includes stable-identity, revision-pinned tt-form controls and encoded local query navigation. ' +
+      'GET http.request steps optionally declare pagination {cursorParam,cursorPath,itemsPath,itemKey?,maxPages?,maxItems?}. The client merges pages without truncation, spends the shared operation/time/result budgets on every page, and rejects repeated cursors or mismatched response fields. Browser-only limits may optionally reach timeoutMs 120000 and maxResultBytes 8388608; server limits and defaults are unchanged. Pagination or expanded browser limits require executionVersion: 1.8.0 or a compatible 1.x client; older clients receive 409 before execution. ' +
+      'Browser programs (runtime: browser) require an owned Action, a first-party session and execution: browser. Preparation returns status: prepared, execution: browser, actionId, validated inputs, viewer id and the sanitized program. It performs no steps and writes no run record or completion notification. Old clients receive 409. Browser clients execute http.request, compute, actions.invoke, each, fail and return with the same expression grammar and shared budgets; requests are restricted to declared literal same-origin API method/path pairs, without custom credentials or redirects. Each request negotiates its feature/version and sends X-Thingtime-Expected-Actor; all executable API routes refuse a mismatched active account with 409 before side effects. Browser execution returns a local result and trace, not a persisted action-run. Browser programs cannot run in server chains or shared read-only compositions. ' +
+      'Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
+      'An independently readable foreign component starts its own audience boundary for its authored same-author descendants. The outer root is still required, and revoking either audience removes shared access. Page-authored cross-author arguments may select only independently readable actions, never guessed private actions belonging to either author. Execution remains read-only and never uses an author identity. ' +
+      'Shared controls can select actions through persisted component argument defaults, savedArgs and each page-block override. Discovery follows authored render branches and bounded stored repeats; runtime query/result/viewer input and arbitrary metadata grant no access. Copied ttActionRefs bindings resolve to the copied actions without changing input data. ' +
+      'Lookup steps { op: lookup, provider: google-geocoding, credentialId: a literal Vault entry id, query: $input.address } require capability { capability: lookup, providers: [google-geocoding] }. The caller must own the executing action and Vault key. Fixed HTTPS provider, no redirects, 500-character query, 128KB response, five results and an eight-second maximum within the run deadline. Shared lookup runs are refused. Runs using lookups return cache: no-store; persisted run results are replaced by an omission notice. Optional text inputs preserve explicit empty strings for clearing saved fields. See /docs/builder/lookups. ' +
+      'The Action Thing executor: action things (thingtime ["action"]) are small declarative programs over a ' +
+      'closed operation vocabulary (things.create/get/search/update/delete, actions.invoke, lookup, compute, each, fail, return) with typed inputs, ' +
+      'author-declared capabilities, and a limits envelope. Capabilities only NARROW — every operation delegates ' +
+      'to the ordinary things API as the signed-in caller, so ACL, quotas and schema validation always apply and ' +
+      'an action can never do something its invoker couldn’t do by hand. One budget (deadline, operation count, ' +
+      'depth, child actions, result bytes) is shared across the whole invocation including child actions.invoke ' +
+      'calls, so recursive chains terminate by construction. Every run lands a protected action-run thing ' +
+      '(targetId = the action) with a per-step trace; the response carries the same runId, status, result, ' +
+      'budget usage and trace. Shared mode accepts sharedRoot (a stored content Thing, including a webpage, component, action, data or schema id) and an optional key. Schema template controls participate in the same stored dependency graph. ' +
+      'It rechecks the root audience on every call, resolves only stored reachable actions in their author namespace, and permits ' +
+      'read-only execution without signing in. It never borrows the author or viewer private-account authority, never mutates saved data, ' +
+      'and creates no persistent run record or notification; its shared-run id is ephemeral. Explicit stored same-author data dependencies ' +
+      'inherit the root audience; dynamic ids retain ordinary anonymous read access. Search schema definitions resolve through the current action’s stored composition edge, while the search itself retains ordinary anonymous/public/system data boundaries. Every ordinary completed run also stores an action-run ' +
+      'notification, including successful component runs (quiet delivery).',
+    auth: {
+      mode: 'optional',
+      description: 'A session is required for ordinary runs. Shared read-only runs require access to sharedRoot, with its key or group membership when applicable. PATs and app tokens do not grant execution authority.'
+    },
+    methods: ['POST'],
+    steps: [
+      'POST { action: "<shareId or your actionKey>", inputs: { ... } }.',
+      'Add source: "component" when the run is DELEGATED — fired by a control inside rendered component markup rather than chosen from the ' +
+        'inspector. That narrows resolution to actions you own, so a template someone else authored cannot lend your authority to their ' +
+        'program by naming its id. Omit it for a deliberate run, which may also resolve any action you can read.',
+      'Inputs are validated against the action’s typed descriptors (400 on mismatch).',
+      'The executor runs the steps inside the budget; refs like "$input.name" and "$step.1.id" substitute whole values.',
+      'Read status ("ok" | "error"), result, trace, and budget usage from the response.',
+      'Read durable activity via GET /api/v1/timeline using the discovered account/data-plane scope and thingId=<action id>. GET /api/v1/actions/runs?action=<id> supplies the supplementary recent debug cache.'
+    ],
+    requestExamples: [
+      {
+        name: 'Run create-customer',
+        description: 'Execute an action by its key with typed inputs.',
+        method: 'POST',
+        body: { action: 'create-customer', inputs: { name: 'Ada Lovelace', email: 'ada@example.com' } }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Run completed (status may still be "error" if a step failed — the envelope is ok).',
+        body: {
+          ok: true,
+          runId: 'action-run-4f6a…',
+          status: 'ok',
+          actionId: 'abc123',
+          result: { id: 'thing456', schema: 'customer' },
+          durationMs: 482,
+          opsUsed: 2,
+          depthUsed: 0,
+          childActionsUsed: 0,
+          trace: [{ step: '1', op: 'things.create', ms: 41, target: 'thing456' }]
+        }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'actions-runs',
+    group: 'actions',
+    title: 'List action runs',
+    endpoint: '/api/v1/actions/runs',
+    summary: 'Your own recent Action execution details, newest first — a bounded debug cache.',
+    detail:
+      'action-run things are PROTECTED (executor-minted only, invisible to the generic thing reads), so run ' +
+      'history has this dedicated read model: the signed-in caller’s own runs, optionally filtered to one action ' +
+      'via action=<shareId>, newest first, limit ≤ 50. Each run carries status, startedAt, durationMs, budget ' +
+      'usage, a size-capped echo of the inputs and result, and the per-step trace the /actions inspector renders. ' +
+      'The trail is retained, not permanent: the executor keeps the newest 50 records per action per owner and ' +
+      'prunes older ones after each run, and deleting the action deletes its run records with it — so treat run ' +
+      'details as a rolling window rather than a permanent log. New server executions also journal redacted durable outcomes in canonical Timeline; those records survive deletion and are read through /api/v1/timeline.',
+    auth: {
+      mode: 'session',
+      description: 'Session cookie required; you only ever see your own runs.'
+    },
+    methods: ['GET'],
+    steps: [
+      'GET with optional action=<shareId> and limit (max 50).',
+      'Runs are newest-first; each entry links its actionId (targetId).',
+      'Handle 401 when signed out and 429 when rate-limited.'
+    ],
+    requestExamples: [
+      {
+        name: 'Latest runs of one action',
+        description: 'The last 20 runs of a specific action.',
+        method: 'GET',
+        query: { action: 'abc123', limit: 20 }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Run history returned.',
+        body: {
+          ok: true,
+          runs: [
+            {
+              id: 'action-run-4f6a…',
+              actionId: 'abc123',
+              status: 'ok',
+              startedAt: '2026-08-24T10:00:00.000Z',
+              durationMs: 482,
+              opsUsed: 2,
+              error: null,
+              trace: [{ step: '1', op: 'things.create', ms: 41, target: 'thing456' }],
+              result: { id: 'thing456' },
+              inputs: { name: 'Ada Lovelace' },
+              createdAt: '2026-08-24T10:00:01.000Z'
+            }
+          ]
+        }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'components-browse', featureVersion: '1.2.0', contractVersion: '1.2.0',
+    group: 'components',
+    title: 'Browse UI components',
+    endpoint: '/api/v1/components/browse',
+    notes: [BUILDER_FAST_PAGES_NOTE],
+    summary: 'Paginated browsing of component things — the UI library behind /components.',
+    detail:
+      'Version 1.2 pages sort=popular without a 500-result ceiling. ' +
+      'Version 1.1 preserves executionHeld in every component browse result, for inert restoring previews. ' +
+      'The read model behind /components: component things (thingtime ["component"]) with cursor pagination. ' +
+      'The platform library (1000+ system-seeded components styled after Ant Design, Bootstrap, MUI, shadcn/ui, ' +
+      'Untitled UI, daisyUI, React Flow, and the Thingtime house style) and user-published components ride one ' +
+      'query. sort=popular ranks by reaction count; q rides the same hardened text search ' +
+      'as /api/v1/things/search; lib= and category= filter the catalog on no-q pages; library=1 returns only the ' +
+      'caller’s saved components (save recency order); mine=1 returns only the caller’s own. Every entry carries ' +
+      'reactionCounts, viewerReactions, saved, and usageCount (visible saved versions sharing its componentKey). ' +
+      'Each crystal holds the arg descriptors and the render template the /components tester resolves live.',
+    auth: {
+      mode: 'optional',
+      description: 'Anonymous callers see public components; library=1 and mine=1 require auth.'
+    },
+    methods: ['GET'],
+    steps: [
+      'GET with sort=newest|oldest|popular, optional q, limit (max 50).',
+      'Filter the catalog with lib=antd|bootstrap|mui|shadcn|untitled|daisyui|reactflow|thingtime and/or category=.',
+      'Page with the returned nextCursor until it is null (cursors are opaque).',
+      'Pass library=1 for the caller’s saved components, mine=1 for their own.',
+      'Handle 401 for library/mine without auth and 429 when rate-limited.'
+    ],
+    requestExamples: [
+      {
+        name: 'Newest MUI components',
+        description: 'First page of the Material-styled catalog.',
+        method: 'GET',
+        query: { lib: 'mui', limit: 20 }
+      },
+      {
+        name: 'Search components',
+        description: 'Relevance-ranked text search.',
+        method: 'GET',
+        query: { q: 'button', limit: 20 }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Component page returned.',
+        body: {
+          ok: true,
+          components: [
+            {
+              id: 'component-mui-button-solid',
+              thingtime: ['component'],
+              crystal: {
+                name: 'Solid Button',
+                library: 'mui',
+                category: 'buttons',
+                componentKey: 'mui-button-solid',
+                args: [{ name: 'label', type: 'string', default: 'Get started' }],
+                render: { tag: 'button', props: {}, children: ['{label}'] }
+              },
+              reactionCounts: { '🔥': 3 },
+              viewerReactions: [],
+              saved: false,
+              usageCount: 2
+            }
+          ],
+          nextCursor: null,
+          total: 1,
+          totalCapped: false
+        }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'webpages-resolve',
+    // 1.22.0: keyed/memoised and windowed ttEach (keyField, maxArg, offsetArg,
+    // pageArg, before/after, virtualize), itemState, $ui scroll/focus/batch,
+    // query merge, in-page #id links and component-block data-tt-reveal.
+    // 1.23.0: child templates, ttExpr/ttLet, tt-effect, $ui blur/media/dialog/
+    // download, persisted page/suite state and tt-style conditions/keyframes.
+    contractVersion: '1.23.0',
+    featureVersion: '1.23.0',
+    group: 'webpages',
+    title: 'Resolve a webpage',
+    endpoint: '/api/v1/webpages/resolve',
+    summary: 'Resolve one block-based webpage plus every component thing its blocks reference — the read model behind /p/ pages, the builder, and site pages.',
+    notes: [BUILDER_FAST_PAGES_NOTE, 'Version 1.23.0 is the Builder runtime for child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect, $ui blur/media/dialog/download, persisted page and suite state, and tt-style breakpoints, container queries, colour scheme, reduced motion and keyframes. Clients that save templates using them should require it on the selected origin; older runtimes do not draw the new wrappers, ignore tt-effect and the new $ui operations, and keep page state in memory only.', BUILDER_PARITY_NOTE, 'Version 1.22.0 is the Builder runtime for keyed and windowed lists, itemState, $ui scroll/focus/batch, query merge, in-page #id links and component-block data-tt-reveal. Clients that save templates using them should require it on the selected origin; older runtimes ignore the new keys and draw every item.', BUILDER_LISTS_NOTE, 'Version 1.20.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.20 preserves saved source retainOnInputChange through authorized Webpage/Component resolution.', "Version1.12 resolves individually editable tt-rich-text and context-enabled tt-menu children through the canonical Component/dependency renderer. Inert previews never activate editors or Actions.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    detail:
+      'Version 1.21 returns featureLimits, the page owner’s drawing limits: the text "unlimited", or a record of numbers and nulls where null is unlimited. Page, component and draft-preview sizes and per-minute page loads are subscription-tier settings and every tier is unlimited, so the former 192-KiB request and 4-MiB response caps no longer apply. See docs/tier-feature-limits.md. ' +
+      'Version 1.20 preserves source retainOnInputChange for explicitly listed non-ID filter inputs without changing source authority. ' +
+      'Version 1.19 preserves explicit scalar argBindings on editable blocks. Bindings read the parent data scope, merge after literal args, and grant no dependency access. ' +
+      'Version 1.18 accepts expanded Webpage CSS and HTML in authorized block draft preview requests within the existing preview transport budget. Access and runtime rendering boundaries remain. ' +
+      'Version 1.17 resolves saved Component and Webpage source input references through the canonical composition. References bind scalar data and grant no additional access. ' +
+      'Version 1.16 resolves named passive cursor-backed collections alongside authored selection and keyed repetition. ' +
+      'Version 1.15 includes private activationSchedule { cutoffTime, revision } for the eligible owning account when the binding uses an exact private settings Thing. An unavailable source returns null and cannot activate. Passive webpage sources provide data scope and preserve descendant form controls. ' +
+      'Version 1.14 resolves the optional saved activationAction descriptor for private standalone pages. Only the full owning account in live mode can activate it; editor, branch, shared, gallery and held surfaces remain inert. It also preserves independent map pointsSource bindings for their normal authorized Action path. ' +
+      'Version 1.13 includes server-derived executionHeld on the page and resolved Components. A held page or Component renders as an inert preview until its exact creation operation completes. ' +
+      'Version 1.11 resolves authored Collection source offsetInput, limitInput and totalPath mappings, explicit total bindings, selectedKey/itemKey/revealSelected presentation, and Map onSelectQueryParams/onRouteSelectQueryParams through the canonical editable composition renderer. Existing source negotiation, access and dependency checks remain. ' +
+      'Version 1.9 resolves editable tt-upload controls alongside guarded map blocks. The page runtime supports opt-in local query state, marker selection, custom plain-text icons, title/custom labels, icon lists and authorized attachment avatars without page navigation. These presentation bindings grant no data or media access. ' +
+      'Version 1.8.1 resolves saved Component dependencies nested in element, collection and condition blocks, including inactive condition branches, through the same visibility and shared-writer checks as top-level references. Version 1.8 resolves saved intrinsic media containers and ordinary editable child controls for browser-local image and video compression. ' +
+      'Version 1.7 adds registered authenticated live SSE source bindings. Shared-root execution cannot borrow viewer stream authority. Version 1.6 adds individually editable element, collection and condition blocks, any-block Action sources, transparent option repetition and Show all pagination. Element props/text and child templates use the existing safe binding language. Authored trees no longer have product block-count/depth limits; transport and storage constraints still apply. ' +
+      'In 1.5.0, authenticated POST with ownerId and dataPlane in the query and {blocks} in the body resolves current components for an unsaved or branch draft. It sanitizes block trees and uses a 192-KiB request cap and 4-MiB response cap. Returns {ok,components,refs}; it reads no live page, grants no inherited audience from caller-supplied blocks and writes nothing. Recheck the scope before adopting results. These are current component definitions, not a historical dependency checkout. All POST replies are private/no-store. ' +
+      'Owner-created service workspaces add live membership-based read/comment access to enrolled records and the bound webpage; customer and B2B users are limited to their linked customer and properties. Inherited comments/media recheck membership on every request; app/PAT scopes, custom endpoints, explicit private ACL changes and moderation remain enforced. Webpage things (thingtime ["webpage"]) hold a bounded ordered block tree: component blocks reference ' +
+      'component things by componentKey or shareId, container blocks lay children out, text blocks carry short ' +
+      'copy, and native blocks mark where a built-in Thingtime screen sits on a site page. This endpoint resolves ' +
+      'ONE page — by id (a standalone /p/ page), by path (the site page bound to an app route, where a ' +
+      'viewer-owned personalised doc outranks the seeded system default), or global=1 (the site-global block ' +
+      'doc) — together with every referenced component in one batched query. Component refs resolve exact ' +
+      'shareIds first, then the seeded platform doc (component-<ref>), then the page author’s latest ' +
+      'componentKey match; the refs map records each resolution. Author-owned embedded components inherit ' +
+      'the resolved page audience for this response, including anonymous hidden-link readers and custom groups. ' +
+      'Standalone component ACLs are not rewritten; foreign components still require their own read access. ' +
+      'Pages are created and edited through the ' +
+      'ordinary /api/v1/things write path (the webpage crystal sanitizer is the write gate) — this endpoint ' +
+      'only reads. A standalone hidden page opens by its canonical id without a secret query parameter, matching the ' +
+      'ordinary Things hidden-link contract; the bearer key is never returned to non-owners.',
+    auth: {
+      mode: 'optional',
+      description: 'Anonymous callers resolve public pages, hidden standalone pages by their exact canonical id, and seeded site defaults; signed-in callers also get their own pages and personalised site docs.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'GET with exactly one of id=<shareId>, path=</route>, or global=1.',
+      'Read page (null when no doc matches a path/global lookup) and source ("user" | "system").',
+      'Render blocks by looking each component block’s ref up in the refs map, then in components[].',
+      'Treat a null refs entry as an unresolvable component (render a placeholder).',
+      'Handle 400 for a malformed query, 404 for an id that doesn’t resolve, and 429 when rate-limited.'
+    ],
+    requestExamples: [
+      {
+        name: 'Resolve a standalone page',
+        description: 'The read behind /p/<id>.',
+        method: 'GET',
+        query: { id: 'my-launch-page' }
+      },
+      {
+        name: 'Resolve an unlisted page by secret link',
+        description: 'The key is the bearer secret copied by the page owner.',
+        method: 'GET',
+        query: { id: 'my-unlisted-page', key: 'owner-issued-link-key' }
+      },
+      {
+        name: 'Resolve a site page',
+        description: 'The block doc bound to an app route (viewer-personalised when a fork exists).',
+        method: 'GET',
+        query: { path: '/status' }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Page and referenced components returned.',
+        body: {
+          ok: true,
+          page: {
+            id: 'webpage-route-status',
+            thingtime: ['webpage'],
+            crystal: {
+              name: 'Status',
+              pageKey: 'route-status',
+              siteRoute: '/status',
+              blocks: [{ id: 'native-status', type: 'native', native: 'status' }]
+            }
+          },
+          source: 'system',
+          components: [],
+          refs: {}
+        }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'maps', contractVersion: '1.2.0', featureVersion: '1.2.0', group: 'maps',
+    title: 'Mapbox maps and route optimization', endpoint: '/api/v1/maps',
+    summary: 'Owner-scoped Mapbox address search, selected permanent geocoding, route optimization and public browser map configuration.',
+    detail: 'Version 1.2 adds optional authored markerScale, actual-zoom scaling, explicit markerGroupPath visual grouping and original itinerary ordinals; these do not change provider requests or storage rules. Version 1.1 adds optional autocomplete:boolean on suggest (true by default, always false for permanent requests), optional allowlisted featureType/accuracy/matchCode metadata on suggestions, and alternative queries:[{id,query,expectedId?}] batch inputs in place of query. Batch replies return results:[{id,suggestions}] with the same cachePolicy; IDs remain in input order, duplicate addresses share provider work, and all inputs are validated before Vault access. Provider calls use processing chunks without a product item cap. Errors or cancellation return no partial batch. Permanent batches require each expectedId to match its fresh selected result. The same full-owner/Vault/origin boundaries and storage terms apply. POST operation suggest, optimize or browser-config with an owned Vault entry reference. Fixed Mapbox destinations only; no caller URLs, credentials or headers. Suggest returns transient address candidates; permanent:true requires expectedId from the selected candidate and a matching fresh permanent result. Account entitlement and Mapbox storage conditions still apply. Optimize accepts 2–12 stops (the Optimization v1 provider constraint), unique stop IDs and longitude/latitude pairs, driving, driving-traffic, walking or cycling, and roundtrip. A non-roundtrip keeps the first and last input stops fixed. Returns optimized stop IDs, GeoJSON, distance and duration for the current view only. Mapbox standard terms prohibit caching Navigation API results. browser-config returns only an owned public pk token for the Mapbox SDK, never a secret sk token. Responses are private/no-store; clients must not persist tokens or temporary provider results. Each operation is explicit and may incur provider usage charges. Negotiate api.maps 1.2.0 on the selected origin.',
+    auth: { mode: 'session', description: 'Full signed-in owner account; Vault references grant no access to another owner.' },
+    methods: ['POST'],
+    steps: ['Save a Mapbox token in your private Vault.', 'Negotiate api.maps 1.2.0.', 'Call an explicit operation with that Vault entry ID.', 'Render temporary results without persistence.'],
+    requestExamples: [{ name: 'Find addresses in one operation', description: 'Batch IDs correlate each result; exact-address queries may disable autocomplete.', method: 'POST', body: { operation: 'suggest', vaultId: '<owned-vault-entry-id>', autocomplete: false, queries: [{ id: 'one', query: 'Federation Square Melbourne' }, { id: 'two', query: 'Flinders Street Station Melbourne' }] } }, { name: 'Find an address', description: 'A Vault entry reference, not a token.', method: 'POST', body: { operation: 'suggest', vaultId: '<owned-vault-entry-id>', query: 'Federation Square Melbourne' } }],
+    responseExamples: [{ status: 200, description: 'Transient address candidates', body: { ok: true, suggestions: [], cachePolicy: 'transient' } }, { status: 401, description: 'Sign in required', body: { ok: false, error: 'Sign in with a full account to use Maps.' } }, { status: 409, description: 'Selected address changed or provider unavailable', body: { ok: false, error: 'Map request could not be completed.' } }]
+  }),
+  endpoint({
+    id: 'library-request', contractVersion: '1.2.0', featureVersion: '1.2.0', group: 'library',
+    title: 'Run a credentialed library read', endpoint: '/api/v1/library/request',
+    summary: 'Runs one curated, read-only third-party API example with a transient caller-supplied key.',
+    detail: 'The catalogue selects the HTTPS origin, GET path or read-only Places POST search, fixed JSON body template, permitted inputs and authentication scheme. No arbitrary URLs, redirects, headers, mutation methods or stored secrets are accepted. Full accounts only; fail-closed 20/minute rate limit, 24 KB body, 16 KB inputs, 12 second upstream deadline and 256 KB response limit. Stripe accepts test-mode keys only. Responses are no-store; supplied keys are redacted from successful results and all errors are generic. Public keyless examples fetch directly in the browser. Version 1.2 adds Mapbox, Google Places (New), YouTube, Spotify, Microsoft Graph, GitLab, Cloudflare and Contentful examples. OAuth providers require a caller-supplied access token; no client secret or token exchange is accepted. Clients negotiate api.library-request >=1.2.0 on this origin. Browser SDK keys use a separate isolated browser path, never this endpoint.',
+    auth: { mode: 'session-or-bearer', description: 'A full signed-in account is required; temporary accounts are rejected.' },
+    methods: ['POST'],
+    steps: ['Choose a credentialed example ID from the library.', 'POST exampleId, input and apiKey as JSON.', 'Read result; keys and results are not persisted.'],
+    requestExamples: [{ name: 'List available models', description: 'Use your own key; placeholder only.', method: 'POST', body: { exampleId: 'openai-available-models', input: {}, apiKey: '<your-api-key>' } }],
+    responseExamples: [{ status: 200, description: 'Bounded provider JSON', body: { ok: true, result: { data: [] } } }, { status: 400, description: 'Invalid input or provider failure', body: { ok: false, error: 'API request failed.' } }, { status: 401, description: 'Sign in required', body: { ok: false, error: 'Sign in with a full account to use an API key.' } }, { status: 429, description: 'Rate limited', body: { ok: false, error: 'Please wait before running another API example.' } }]
+  }),
+  endpoint({
+    id: 'webpages-demos',
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
+    group: 'webpages',
+    title: 'Browse the builder demo library',
+    endpoint: '/api/v1/webpages/demos',
+    notes: [BUILDER_FAST_PAGES_NOTE],
+    summary: 'Lists the deterministic catalog of builder demos (sections, full pages, component-block pages) and behaviour suites (schemas + components + actions + data + page), with a seeded flag per entry.',
+    detail:
+      'Version 1.1 includes native site forms, media controls, and private request Actions. Copying a demo with suiteKey requires installing that suite first. ' +
+      'The demo library is code: schemas/webpageDemos generates a few hundred example webpages from family × ' +
+      'layout × tone tables, each of which clears the webpage write gate unchanged. This endpoint lists that ' +
+      'catalog — id (the seeded shareId webpage-demo-<slug>), slug, name, family, kind, tone, layout, tags, ' +
+      'description, blockCount — plus families with counts and, per demo, whether its system doc is seeded on ' +
+      'this deployment (then /p/<id> and /builder?page=<id> open it directly; the builder forks a viewer’s edits ' +
+      'into their own twin). Pass slug=<slug> to also get that one demo’s full crystal (blocks included) — the ' +
+      'payload a client posts to /api/v1/things to make its own copy, seeded or not. Every response also lists ' +
+      'suites[] — the behaviour suites (schemas/behaviourSuites): bundles of schema things, ttAction-bound ' +
+      'component things, action things (the closed-vocabulary programs), sample data things, and a page, each ' +
+      'with counts, the system copy’s pageId/actionIds/schemaIds, and a seeded flag. Pass suite=<key> for ' +
+      'suite.bundle — the OWN-mode materialisation (schemas referenced by name, child actions by actionKey) a ' +
+      'client posts part by part to /api/v1/things (schemas, then components, actions, data stamped with the ' +
+      'created schema ids, then the page) so the page’s controls run the caller’s own programs end to end. ' +
+      'Every response also carries components[] + refs — the platform library component things the ' +
+      'component-kind demos reference, resolved exactly as /api/v1/webpages/resolve resolves a page’s blocks, ' +
+      'so a client can draw those demos without a second round trip; a null ref means that componentKey is not ' +
+      'seeded here and the block draws nothing. Read-only and public; two bounded queries, no per-viewer state.',
+    auth: {
+      mode: 'optional',
+      description: 'Anonymous callers see the same catalog and seeded flags — nothing here is per-viewer.'
+    },
+    methods: ['GET'],
+    steps: [
+      'GET with no query for the whole catalog, or family=<key> / kind=section|page|component to filter.',
+      'Read families[] (key, title, emoji, kind, description, count), total, seededCount, and suites[].',
+      'Draw kind=component demos by folding components[] + refs into a ref → component map (buildComponentsByRef).',
+      'Pass slug=<slug> to receive demo.crystal — POST it to /api/v1/things with thingtime ["webpage"] to copy it.',
+      'Pass suite=<key> to receive suite.bundle and install it: POST each schema, component, action, data (add schemaId), then the page.',
+      'Treat seeded: true as “/p/<id> and the builder open this demo directly” (suites: /actions/<actionId> runs the seeded program).',
+      'Handle 400 for an unknown family/kind/slug/suite shape, 404 for an unknown slug or suite, and 429 when rate-limited.'
+    ],
+    requestExamples: [
+      {
+        name: 'Browse one family',
+        description: 'Every hero demo.',
+        method: 'GET',
+        query: { family: 'hero' }
+      },
+      {
+        name: 'Fetch one demo with blocks',
+        description: 'The crystal to clone.',
+        method: 'GET',
+        query: { slug: 'hero-centered-paper' }
+      },
+      {
+        name: 'Fetch a behaviour suite bundle',
+        description: 'Everything needed to install the guestbook suite into your own things.',
+        method: 'GET',
+        query: { suite: 'guestbook' }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Catalog slice returned.',
+        body: {
+          ok: true,
+          total: 322,
+          seededCount: 322,
+          families: [{ key: 'hero', title: 'Hero', emoji: '🌅', kind: 'section', description: 'Opening statements — centered, split, with stats, and minimal.', count: 24 }],
+          demos: [
+            {
+              id: 'webpage-demo-hero-centered-paper',
+              slug: 'hero-centered-paper',
+              name: 'Hero · Centered · Paper',
+              family: 'hero',
+              kind: 'section',
+              tone: 'paper',
+              layout: 'centered',
+              tags: ['webpage', 'demo', 'hero', 'section', 'paper', 'centered'],
+              description: 'Opening statements — centered, split, with stats, and minimal. Centered layout in the paper tone, copy from Thingtime.',
+              previewBg: '#fafafb',
+              blockCount: 7,
+              seeded: true
+            }
+          ],
+          suites: [
+            {
+              key: 'guestbook',
+              title: 'Guestbook',
+              emoji: '📖',
+              description: 'Sign a guestbook, then read the signatures back.',
+              story: ['The simplest program: one schema, one create action, one search action.'],
+              tone: 'paper',
+              counts: { schemas: 1, components: 2, actions: 2, data: 3 },
+              pageId: 'webpage-demo-suite-guestbook',
+              actionIds: ['action-demo-guestbook-sign', 'action-demo-guestbook-recent'],
+              schemaIds: ['schema-demo-guestbook-entry'],
+              seeded: true
+            }
+          ],
+          refs: { 'thingtime-button-solid': 'component-thingtime-button-solid', 'thingtime-card-basic': 'component-thingtime-card-basic' },
+          components: [{ id: 'component-thingtime-button-solid', thingtime: ['component'], visibility: 'public', crystal: { name: 'Solid Button', componentKey: 'thingtime-button-solid', args: [], render: {} } }]
+        }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'webpages-suites-install',
+    contractVersion: '1.6.0',
+    featureVersion: '1.6.0',
+    group: 'webpages',
+    title: 'Install a behaviour suite or app suite',
+    endpoint: '/api/v1/webpages/suites/install',
+    notes: [BUILDER_FAST_PAGES_NOTE],
+    summary: 'Installs (or re-installs) one suite — schemas, components, actions, sample data, and every page — into the caller’s own things in one idempotent request.',
+    detail:
+      '1.5.0 adds the agent-tasks installable suite: private task, todo and progress Data Things, editable Components and Actions, and links to the desktop browser adapter. Browser claims and network enforcement remain device operations and require the desktop agent-browser capability. ' +
+      '1.4.0 adds the media-tools suite: editable local WebCodecs conversion programs with selected-file input, resize, MP4/WebM encoding, progress/cancel, preview, host download and a saved-component Action. No video bytes are uploaded or persisted by conversion; device codec support is required. ' +
+      'JSON Action inputs accept bounded JSON values; form controls decode their JSON text before transport. Literal strings are never reparsed by the API. JSON defaults preserve arrays, objects and null; input references remain inert data. Resolved defaults and nested calls obey the input byte budget. The Web standards workbench can save the edited program and current inputs as a private reusable Component through its authored browser Action. ' +
+      'Web standards adds the web-standards installable suite, pure webstandards.browse/component expressions and the reusable tt-web-platform declarative document/CSS/JavaScript runtime. Runtime execution is isolated from account data; inventory provenance and incomplete-demo coverage are explicit. ' +
+      'Version 1.1 adds site-forms and catalog-records suites, native form fields, and versioned interactive controls. ' +
+      'Site forms and catalog records create private Things; external effects require a configured integration Action. ' +
+      'Optional onlyMissing: true preserves all existing parts while installing absent dependencies. Installed page component references bind to the caller’s concrete component ids. ' +
+      'A suite is an installable program bundle (schemas/behaviourSuites): schema things, ttAction-bound component ' +
+      'things, action things, sample data things, and one or more builder pages. App suites (Pokeworld, StarsAlign) are ' +
+      'multi-page suites whose pages link to each other by pageKey. This endpoint writes the OWN-mode bundle through the ' +
+      'ordinary create/update utils as the caller — the same things the part-by-part client install creates — but ' +
+      'IDEMPOTENTLY: each part has a stable key inside the caller’s things (schema name, componentKey, actionKey, ' +
+      'pageKey, sample stamp), so a second call updates the existing copy in place instead of duplicating it, and sample ' +
+      'data is seeded once and never clobbered. Pages keep their pageKey, which is what makes /p/<pageKey> resolve the ' +
+      'caller’s copy ahead of the seeded one. Session-only, like actions.run: an install creates programs the caller ' +
+      'will run as themselves; delegated controls on the installed pages resolve owner-only.',
+    auth: {
+      mode: 'session',
+      description: 'A signed-in session. App tokens and personal access tokens are refused — installing programs is a first-party act.'
+    },
+    methods: ['POST'],
+    steps: [
+      'POST { key } where key is a suite key from GET /api/v1/webpages/demos (suites[].key).',
+      'Read created / updated counts, the per-part id maps (schemaIds, componentIds, actionIds, pageIds, dataIds), and entryPageKey.',
+      'Open /p/<entryPageKey> — the resolver now answers with the caller’s own copy; every control runs their own programs.',
+      'Call again after the catalog changes to refresh the copy in place (data things are never touched).',
+      'Handle 401 signed out, 404 for an unknown key, 422 when a part refuses to save (the message names the part), 429 when rate-limited (12/min).'
+    ],
+    requestExamples: [
+      { name: 'Install Pokeworld', description: 'Every page, control, and program of the game into your things.', method: 'POST', body: { key: 'pokeworld' } },
+      { name: 'Install missing site form dependencies', description: 'Preserves customized Actions and controls.', method: 'POST', body: { key: 'site-forms', onlyMissing: true } },
+      { name: 'Install the guestbook demo suite', description: 'A single-page behaviour suite.', method: 'POST', body: { key: 'guestbook' } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Installed (first call).',
+        body: {
+          ok: true,
+          suite: 'pokeworld',
+          title: 'Pokeworld',
+          created: 31,
+          updated: 0,
+          schemaIds: { trainer: 'a1b2…' },
+          componentIds: { map: 'c3d4…' },
+          actionIds: { move: 'e5f6…' },
+          pageIds: { play: 'g7h8…' },
+          dataIds: [],
+          entryPageId: 'g7h8…',
+          entryPageKey: 'pokeworld'
+        }
+      },
+      { status: 200, description: 'Re-installed after a catalog update — refreshed in place.', body: { ok: true, suite: 'pokeworld', title: 'Pokeworld', created: 0, updated: 4, schemaIds: {}, componentIds: {}, actionIds: {}, pageIds: {}, dataIds: [], entryPageId: 'g7h8…', entryPageKey: 'pokeworld' } },
+      { status: 404, description: 'Unknown suite.', body: { ok: false, error: 'No suite matches "nope"' } }
+    ]
+  }),
+  endpoint({
+    id: 'admin-components-seed',
+    group: 'admin',
+    title: 'Seed component library',
+    endpoint: '/api/v1/admin/components/seed',
+    summary: 'Upserts a batch of components-db definitions as system-owned public component things.',
+    detail:
+      'The write path that mirrors the repo’s components-db folder database into things: each definition ' +
+      'becomes (or refreshes) a system-owned public component thing with deterministic shareId component-<slug> ' +
+      '(the prefix is reserved against squatters), storageClass "control", acl ["tt:all"], and a hashed ' +
+      'component:<slug> uniqueKey. Crystals pass validateThingtimeCrystal(["component"]) — the exact write gate ' +
+      'user components clear — so seeded and user-authored components share one grammar. Idempotent and ' +
+      'self-healing: re-runs leave matching docs unchanged, refresh drifted crystals/tags in place, and skip ' +
+      '(never touch) foreign docs squatting a destination id. GET returns the seed census without writing.',
+    auth: {
+      mode: 'session-or-bearer',
+      description: 'Admin-only (meta.admin flag or the ADMIN_USERNAMES env allowlist): anonymous callers get 401, signed-in non-admins 403.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'POST { components: [definition, …] } with at most 100 definitions per call.',
+      'Each definition needs slug, name, library, category, args, and a render template.',
+      'Read created/refreshed/unchanged/skipped and notes for per-slug outcomes.',
+      'GET the same path for { totalSeeded } to check progress without writing.',
+      'Handle 401/403 for non-admins and 429 when the fail-closed rate limit trips.'
+    ],
+    requestExamples: [
+      {
+        name: 'Seed a batch',
+        description: 'Upsert two library components.',
+        method: 'POST',
+        body: {
+          components: [
+            {
+              slug: 'thingtime-button-solid',
+              name: 'Solid Button',
+              library: 'thingtime',
+              category: 'buttons',
+              description: 'Filled primary action button in the Thingtime house style.',
+              args: [{ name: 'label', type: 'string', default: 'Get started' }],
+              render: { tag: 'button', props: {}, children: ['{label}'] }
+            }
+          ]
+        }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Seed report returned.',
+        body: { ok: true, received: 1, created: 1, refreshed: 0, unchanged: 0, skipped: 0, notes: [], totalSeeded: 1 }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'admin-webpages-seed-demos',
+    contractVersion: '1.2.0',
+    featureVersion: '1.2.0',
+    group: 'admin',
+    title: 'Seed the builder demo library',
+    endpoint: '/api/v1/admin/webpages/seed-demos',
+    summary: 'Upserts every builder demo page and every behaviour-suite part (schemas, components, actions, data, pages) as system-owned public things.',
+    detail:
+      'Optional POST query catalog=integrations seeds only the integration library: one index, one page per provider, one page and component per example. It returns the ordinary seed report without suites; GET remains the general census: totalSeeded includes integration pages, while demosSeeded and suitesSeeded count only their respective catalogues. Unknown catalog values return 400. No keys or live output are stored. ' +
+      'The write path for the builder demo library: the deterministic schemas/webpageDemos catalog seeds one ' +
+      'system-owned webpage thing per demo (shareId webpage-demo-<slug>, reserved prefix, pageKey demo-<slug>, ' +
+      'tags webpage/demo/<family>/<kind>), and the schemas/behaviourSuites catalog seeds every suite part — ' +
+      'schema-demo-<suite>-<key>, component-demo-<suite>-<key> (ttAction-bound controls), ' +
+      'action-demo-<suite>-<key> (programs whose schema refs are the seeded schema ids and whose child refs are ' +
+      'the seeded action ids), data-demo-<suite>-<n> (stamped schema/schemaId like executor-minted things), and ' +
+      'webpage-demo-suite-<suite>. All carry storageClass "control", acl ["tt:all"], and per-kind hashed ' +
+      'uniqueKeys — the same envelope and reconciling upsert as the site-page seed. Every crystal passes its ' +
+      'kind’s validateThingtimeCrystal gate, the exact gate user things clear. Idempotent and self-healing: ' +
+      're-runs leave matching docs unchanged, refresh drifted crystals/tags in place, and skip (never touch) ' +
+      'foreign docs squatting a destination id. Once seeded, every demo opens at /p/ and in the builder (edits ' +
+      'fork), suite parts are browsable on /schemas, /components and /actions, and a signed-in viewer can run a ' +
+      'seeded action from its /actions page (it mints THEIR data things). The report sums both passes and ' +
+      'carries the suite pass as `suites`. GET returns the seed census (site + demo + suite counts) without writing.',
+    auth: {
+      mode: 'session-or-bearer',
+      description: 'Admin-only (meta.admin flag or the ADMIN_USERNAMES env allowlist): anonymous callers get 401, signed-in non-admins 403.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'POST with an empty body — the demo catalog is server-side and deterministic.',
+      'Use ?catalog=integrations to prepare the integration builder hierarchy independently; negotiate api.admin-webpages-seed-demos >=1.2.0 first.',
+      'Read created/refreshed/unchanged/skipped and notes for per-slug outcomes.',
+      'GET the same path for { totalSeeded, siteSeeded, demosSeeded, demosTotal, suitesSeeded, suitesTotal } to check the census without writing — the three seeded counts are disjoint, so a suite page counts once, under suitesSeeded.',
+      'Re-run after the catalogs change — converges, never duplicates.',
+      'Handle 401/403 for non-admins and 429 when the fail-closed rate limit trips.'
+    ],
+    requestExamples: [
+      {
+        name: 'Seed the demo library',
+        description: 'Upsert every catalog demo.',
+        method: 'POST',
+        body: {}
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Seed report returned.',
+        body: {
+          ok: true,
+          received: 447,
+          created: 447,
+          refreshed: 0,
+          unchanged: 0,
+          skipped: 0,
+          notes: [],
+          totalSeeded: 364,
+          suites: { ok: true, received: 125, created: 125, refreshed: 0, unchanged: 0, skipped: 0, notes: [], totalSeeded: 364 }
+        }
+      }
+    ]
+  }),
+  endpoint({
+    id: 'admin-webpages-seed',
+    contractVersion: '1.1.0',
+    group: 'admin',
+    title: 'Seed site webpages',
+    endpoint: '/api/v1/admin/webpages/seed',
+    summary: 'Upserts the built-in site-page docs (one webpage thing per app route, native-block bodies) plus the site-global doc.',
+    detail:
+      'The write path that makes every built-in Thingtime route a block-based site: a deterministic server-side ' +
+      'table seeds one system-owned webpage thing per app route (shareId webpage-route-<key>, the prefix is ' +
+      'reserved against squatters) whose block list is the locked native block for that screen, plus the empty ' +
+      'site-global doc (webpage-site-global). storageClass "control", acl ["tt:all"], hashed webpage:<slug> ' +
+      'uniqueKeys. Crystals pass validateThingtimeCrystal(["webpage"]) — the exact write gate user pages clear. ' +
+      'Idempotent and self-healing: re-runs leave matching docs unchanged, refresh drifted crystals/tags in ' +
+      'place, and skip (never touch) foreign docs squatting a destination id. Viewers personalise site pages by ' +
+      'saving their own webpage twin (same pageKey/siteRoute) through the builder — the seeds themselves never ' +
+      'change per user. GET returns the seed census without writing.',
+    auth: {
+      mode: 'session-or-bearer',
+      description: 'Admin-only (meta.admin flag or the ADMIN_USERNAMES env allowlist): anonymous callers get 401, signed-in non-admins 403.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'POST with an empty body — the seed table is server-side and deterministic.',
+      'Read created/refreshed/unchanged/skipped and notes for per-slug outcomes.',
+      'GET the same path for { totalSeeded, siteSeeded, demosSeeded, demosTotal, suitesSeeded, suitesTotal } — totalSeeded counts every system webpage (site pages, the global doc, and demo-library pages), and the category counts cover site, demo and suite pages; totalSeeded also includes the separately seeded integration library.',
+      'Re-run after adding routes to the seed table — converges, never duplicates.',
+      'Handle 401/403 for non-admins and 429 when the fail-closed rate limit trips.'
+    ],
+    requestExamples: [
+      {
+        name: 'Seed the site pages',
+        description: 'Upsert every built-in route doc + the global doc.',
+        method: 'POST',
+        body: {}
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Seed report returned.',
+        body: { ok: true, received: 28, created: 28, refreshed: 0, unchanged: 0, skipped: 0, notes: [], totalSeeded: 28 }
       }
     ]
   }),

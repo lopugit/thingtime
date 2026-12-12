@@ -31,7 +31,7 @@ export const llmsText = (origin: string): string =>
 		'',
 		`- [Builder guide (all sections)](${origin}/docs/builder.md): the canonical reference for pages, components, forms, actions, lists, scrolling and state`,
 		...sections.map((section) => `- [${section.title}](${origin}/docs/builder/${section.id}.md)`),
-		`- [Template JSON Schema](${origin}${TEMPLATE_SCHEMA_PATH}): every template wrapper, ttEach option (keyField, maxArg, offsetArg, pageArg, before, after, virtualize), the list values and every $ui operation with types and defaults`,
+		`- [Template JSON Schema](${origin}${TEMPLATE_SCHEMA_PATH}): every template wrapper (including ttExpr, ttLet, ttTemplates, ttUse, ttSlot), ttEach option (keyField, maxArg, offsetArg, pageArg, before, after, virtualize), the list values, tt-effect and tt-style props, and every $ui operation with types and defaults`,
 		`- [Whole guide in one file](${origin}/llms-full.txt)`,
 		'',
 		'## API',
@@ -51,6 +51,16 @@ export const llmsText = (origin: string): string =>
 		'- <a href="#id"> scrolls in-page; $ui { op: "scroll", target } and data-tt-reveal scroll to elements; $ui batch runs several steps; item: "{itemKey}" gives each card its own state.',
 		'- Every page-state change runs as a React transition, so taps and typing paint on the next frame.',
 		`- More: ${origin}/docs/builder/fast-pages.md, ${origin}/docs/builder/fast-lists.md, ${origin}/docs/builder/scrolling.md, ${origin}/docs/builder/state-and-transitions.md`,
+		'',
+		'## React-style building blocks (summary)',
+		'',
+		'- Child templates: ttTemplates { name: node } on the root element; ttUse "name" with props, slots and children; ttSlot (with bind for render slots) inside. A template sees only props and page context.',
+		'- Derived values: ttExpr [fn, ...args] over the closed expression catalogue, memoised on what it reads; ttLet { bind, node }; ttIf.expr.',
+		'- Effects: tt-effect { on: mount | change | interval | visible | hidden | key, run: $ui step(s) }. $ui only, never an Action; automatic triggers skip copy, download, toast and navigation.',
+		'- Element refs: $ui focus, blur, scroll, media (play/pause/seek/mute), dialog (open/close) and download (text the page already has).',
+		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address always wins.',
+		'- Styles: tt-style rules with maxWidth/minWidth, container queries, colorScheme, reducedMotion and scoped keyframes.',
+		`- More: ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/react-equivalents.md`,
 		''
 	].join('\n');
 

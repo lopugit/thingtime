@@ -1,3 +1,363 @@
+## Builder lists, scrolling and transitions (2026-12-12)
+
+Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,
+`test:actions`, `test:schemas`, `test:webpages` and `test:api-capabilities`
+from `remix/`, and `npm --prefix remix run benchmark:builder-lists -- --mode window`
+for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scrolling.md).
+
+- [ ] At 360px with a 4× CPU slowdown, change a filter select on a 60+ card
+      page: the select shows the new choice at once and the page paints the
+      next frame; the list follows within a moment. Cards that stay keep
+      their photos (no reload flash).
+- [ ] Change the sort: cards move rather than redraw; a carousel scrolled to
+      photo 5 stays on photo 5.
+- [ ] A new route in `scripts/patch-vercel-output.mjs` is also named in
+      `scripts/verify-vercel-output.mjs`; `npm --prefix remix run build` (which
+      patches and verifies the Vercel output) passes locally, because Web CI
+      does not run the verifier but the preview and production deploys do.
+- [ ] On a page whose list draws in steps (the first cards at once, the rest a
+      moment later), narrow a filter so a card from the later rows moves into
+      the first screen: it keeps its element and photos (rows of one keyed list
+      share one container, so crossing the first-screen boundary never
+      rebuilds a card).
+- [ ] Tap a saved filter profile, Next page and Show all: each tap paints
+      immediately. The pager reads "Page 2 of 6 · 13–24 of 69"; narrowing a
+      filter while on a late page shows the last page, never an empty one.
+- [ ] Click an in-page `#id` link: smooth scroll, the address gains `#id`, no
+      reload or refetch. Open `/p/<page>#id` in a new tab: it lands on the
+      element once drawn. Ctrl/⌘-click still opens normally.
+- [ ] `$ui scroll` to `top`, `bottom` and an id; `$ui focus` moves the caret;
+      a `batch` (Show all + scroll) does both in order. With reduced motion
+      enabled every scroll is instant.
+- [ ] `data-tt-reveal` on a card, an element block and a component block:
+      selecting it scrolls it into view once; a background refresh does not
+      scroll again; the editor and previews never scroll.
+- [ ] A per-card `item: "{itemKey}"` toggle opens only that card and survives
+      filtering, sorting and paging.
+- [ ] A `virtualize` list mounts only nearby cards, keeps the grid and
+      scrollbar steady while scrolling to the bottom, and prints every card.
+- [ ] A block that throws shows "This part of the page could not be shown"
+      with Try again; the rest of the page keeps working.
+- [ ] Logged out, `curl` `/llms.txt`, `/docs/builder.md`,
+      `/docs/builder/fast-lists.md`, `/docs/template-schema.json` and
+      `/docs/builder/fast-lists` (readable text in the HTML) all return 200.
+- [ ] The readable docs text injected into `/docs/builder` HTML keeps `$&`,
+      `$'` and `$1` literally (a replacement *string* expands them; use a
+      replacer function). Covered by `app/docs/agentDocs.test.ts` (`test:seo`).
+- [ ] After `npm --prefix remix run build`, `npm --prefix remix run
+      test:agent-docs:built` passes: an unknown `/docs/builder/<x>.md` is a
+      plain-text 404 (never the raw source template with 200 — h3 falls
+      through on a 404 `Response` from the shell middleware), and
+      `/docs/builder/<section>` HTML for a non-browser client carries
+      `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
+      readable HTML with `curl`, not Chrome.
+
+## Builder React-parity primitives (2026-12-13)
+
+Run `test:components`, `test:actions`, `test:webpages`, `test:editorjs`,
+`test:schemas`, `test:seo`, `test:api-capabilities` and
+`test:builder-parity:browser` (a 360px synthetic page covering everything
+below) from `remix/`. See [Builder ↔ React parity](docs/builder-react-parity.md).
+Browser tests find Playwright in `MCP/node_modules` or at
+`THINGTIME_PLAYWRIGHT=<dir>/node_modules/playwright`.
+
+- [ ] A Component with `ttTemplates` on its root element saves (the server's
+      render gate needs an element-shaped root) and reloads unchanged; a
+      `ttUse` card inside a keyed `ttEach` draws each row, and changing a
+      page-state key that only the template reads redraws those rows (never a
+      stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] A template cannot read the caller's names (only `props` and page
+      context); slot content uses the caller's `item`; a self-using template
+      stops at 32 levels.
+- [ ] Sharing discovery finds literal Actions in template bodies and slots,
+      and the strict walker refuses an Action key taken from `props`. Page
+      copies rewrite Actions and media inside template bodies, slots and
+      fallbacks, and a media address passed as a prop is copied.
+- [ ] `ttExpr` totals update when the list changes and not when an unrelated
+      field is typed in; `random` is refused and draws `onError`.
+- [ ] `tt-effect`: `mod+k` focuses search (not while typing in a field;
+      Escape still fires); `visible` with `rootMargin` shows more before the
+      end; an `interval` carousel pauses in a hidden tab; a `change` effect
+      that rewrites its own deps stops after 50 runs with a console warning.
+      Effects never run in the Builder editor, and automatic triggers never
+      copy, download, toast or navigate.
+- [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
+      `trigger: false`; a dialog with `closeDisabled` stays open on close
+      while saving. `$ui media` toggles a video; `$ui download` saves CSV text
+      with a safe file name.
+- [ ] A sort select with `persist: "local"` survives a reload signed out; a
+      `?sort=` in the URL wins over the stored value; signing out clears the
+      signed-in copy; `persistScope: "suite"` carries the value to another
+      page of the same suite.
+- [ ] `tt-style` `minWidth`, `containerMaxWidth` with `container: true`,
+      `colorScheme: "dark"` and `keyframes` produce scoped CSS; an invalid
+      condition drops the rule instead of applying it everywhere.
+- [ ] Logged out, `curl` `/docs/builder/composition.md`,
+      `/docs/builder/effects.md`, `/docs/builder/react-equivalents.md` and
+      `/docs/template-schema.json` (with `$defs.ttUse`) return 200.
+
+## Fast Builder pages: typing, filters and lists (2026-12-11)
+
+Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
+`node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
+from `remix/`. See [fast Builder pages](docs/builder-performance.md).
+
+- [ ] On a page with a filters component and a 50+ card list component, open
+      DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
+      text field the list does not read (for example a profile name): every
+      letter appears as it is typed and the list does not redraw.
+- [ ] Type quickly into a page-state search field the list does read: every
+      character stays, the caret does not jump, and the list settles on the
+      final text once typing pauses.
+- [ ] Type into that field and press Clear straight away, before the list
+      catches up: the field ends empty and the list shows everything. Apply a
+      saved filter profile the same way: the field shows the profile's value.
+- [ ] Change a sort select that feeds a source listed in
+      `retainOnInputChange`: the old list stays on screen until the new one
+      arrives; nothing blanks and the photos do not all reload.
+- [ ] Open each select right after the page loads and after a sort change: its
+      options appear without a noticeable wait.
+
+## Tier feature limits, large pages and live filters (2026-12-08)
+
+Run `npm --prefix remix run test:subscriptions`, `test:components`,
+`test:webpages`, `test:editorjs`, `test:things`, `test:drafts`,
+`test:timeline`, `test:schemas`, `test:backups`, `test:api-capabilities` and
+`test:large-pages:browser`. See
+[tier feature limits](docs/tier-feature-limits.md).
+
+- [ ] Open a page whose list has 50+ cards with a nested photo list at 360px.
+      Scroll to the end and back: every card appears, nothing is cut inside a
+      card (its last link is there), the page never jumps or scrolls sideways,
+      and typing, open details and playing media survive scrolling away.
+- [ ] On that page, before scrolling, use the browser's find-in-page for text
+      that only the last card has: it is found and scrolled to. Print preview
+      shows every card. Typing stays smooth while the rows are still mounting.
+- [ ] Export more than 1,000 Things with more than 2,000 files (over 512 MB in
+      all) and import the archive into another account: every Thing and file
+      arrives. Set Things per export or import to 10 on a test tier: the export and
+      the import are refused with that number, and nothing is written.
+- [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
+      long name, reload and reopen it: nothing is missing. A draft over 16 MB
+      says MongoDB's per-document size and keeps the local edits.
+- [ ] Save a page that uses more than 2,048 components (and more than 128
+      changed since its last version): its version history lists every one and
+      restores it. With Components kept with each page version set to 4 on a test tier,
+      the version keeps the first four and still saves.
+- [ ] A component key, argument name, block id, schema field and route longer
+      than 128 characters save and render; one over the 13 KB URL bound is
+      refused with a message naming the URL size.
+- [ ] Change a `scope: "page"` select, checkbox and search field in one
+      component: a list in another component updates at once, with no request,
+      and the search field keeps focus. A page with an Apply button still works.
+- [ ] In a `tt-carousel`, Next, Previous, swipe, arrow keys and thumbnails move
+      the photo. The network panel shows the neighbours loading, not the rest.
+- [ ] Signed out, open a shared page with more than 1,600 template nodes: its
+      last uploaded photo loads.
+- [ ] Admin → Tiers → new version → Feature limits (collapsed groups): set Items
+      per list to 3, publish, move a test account to it and reload its page:
+      three items. Set Unlimited again: all of them. Repeat on one account.
+- [ ] A component with nested repeats in an Action input shows **Keep drawing**
+      and the rest of the page stays usable.
+
+## Link previews and inline players (Editor.js `linkPreview`, 2026-12-02)
+
+- [ ] In the post composer, type text, a YouTube Shorts link and a space: a
+  Link preview block appears under the paragraph within a second, the caret
+  stays where you were typing and the link text is unchanged. Enter or Tab
+  after a link, pasting text containing a link, and leaving the block also add
+  it. Each link is previewed once; delete the preview and it does not return.
+- [ ] Paste a bare Instagram, Vimeo, Spotify or website link on its own line:
+  it becomes a preview (Editor.js paste pattern) with title, image and site.
+  The stored link keeps `&` (never `&amp;`). Refresh preview and Show as plain
+  link work from the block's ⋯ menu; Convert to → Link preview works on a
+  paragraph containing a link.
+- [ ] Opening an existing post or page for editing never adds previews for
+  links already in it.
+- [ ] Feed, permalink, comments and Thing views: video links show a
+  click-to-play facade; nothing third-party loads until play. Play loads the
+  real player (YouTube via youtube-nocookie, vertical Shorts/TikTok capped to
+  phone width) with no CSP `frame-src` violation in the console. Instagram and
+  X "Show post here" grow to the reported height; audio players use their fixed
+  height. Plain links show a card (wide image on top, otherwise a side
+  thumbnail); an expired/broken image falls back to the text card.
+- [ ] Older posts: a YouTube/Vimeo link written in text gets a player under the
+  paragraph (once per link, never next to an explicit preview of the same
+  link); bare URLs in text render as links. A legacy `embed` block renders the
+  same preview, and its `&amp;` link opens correctly.
+- [ ] Builder: a link typed into a text block (inline canvas or Rich editor
+  modal) adds a preview; Save renders it on the canvas as `tt-link-preview`, and
+  reopening the editor restores the block with its metadata (no refetch).
+- [ ] Settings → Appearance → Link previews: Auto-add, inline players and
+  players-for-text-links switches apply immediately across open tabs. With
+  players off, media links render as link cards.
+- [ ] Phone width (375 px): previews never cause horizontal scroll; check the
+  composer, feed and Builder at desktop and mobile, scrolled to the bottom.
+- [ ] `POST /api/v1/links/preview` refuses anonymous callers (401), private,
+  loopback, link-local/metadata and non-standard-port targets, including via a
+  redirect (`test:editorjs` covers the guarded fetcher with stubbed DNS).
+
+## Cloudflare router and API Worker (`cloudflare/`, 2026-11-27)
+
+- [ ] `npm --prefix cloudflare/router test`, `npm --prefix cloudflare/api test`
+  and `npm --prefix cloudflare/api run check` pass. The check fails when
+  `routes.generated.ts` no longer matches the `cloudflare` entries in `apiDocs.ts`.
+- [ ] `https://thingtime.com/__cf/health` lists the API Worker's operations and
+  the active route table. With a group set to `worker`,
+  `/__cf/via/<marked endpoint>` answers with `x-thingtime-route: <group>; worker`.
+  An unmarked endpoint answers `vercel (not on worker)`. A refused or failed
+  Worker GET answers `vercel (worker refused)` or `vercel (worker failed)` with
+  the Vercel body.
+- [ ] Repeated database calls through the Worker stay fast after the first. A
+  second call that hangs for ~30 s means a request reused another context's
+  socket: check that `runtimeState.ts` scoping wraps the Durable Object's
+  `fetch`.
+- [ ] Vercel-only behaviour is unchanged: Nitro's dispatcher and
+  `executeApiRoute` produce the same responses (`test:api-capabilities`, MongoDB
+  unit tests).
+
+## Automation switches (Admin → Automation, 2026-11-25)
+
+- [ ] With every switch off (the default), open a signed-in page, keep using it
+  for 30 s and confirm the Network panel shows no repeating `/api/` requests;
+  each view still loads its data once when opened. Return to the tab and
+  confirm it does not refresh on its own.
+- [ ] Turn one web switch on (for example Notification badge) and confirm only
+  its requests resume, at once and then on their interval; turn it off and
+  confirm they stop without a reload.
+- [ ] Toggle a switch, reload Admin → Automation and confirm it read back from
+  the server. "Turn everything off" sets all 26 off. Sections start collapsed;
+  clicking a checkbox must not expand its section. Check 375 px width to the
+  bottom of the page.
+- [ ] `GET /api/v1/automation/switches` returns every switch, no `updatedBy`, and
+  `Cache-Control: public, max-age=60, s-maxage=300`. Unknown switch ids or
+  non-boolean values are refused by the admin POST.
+- [ ] A scheduled job whose switch is off returns 204 from a signed scheduler
+  request and does not claim its day.
+- [ ] Mac Thingtime Node: with `mac.node` off the log says remote commands and
+  status reports are off and no `devices/node/commands` requests are made;
+  turning it on applies after the Mac wakes or the node restarts.
+- [ ] iPhone: with `iphone.notifications` off, returning to the app does not call
+  the notifications refresh; with `iphone.location` off, background location
+  history stays stopped. Watch: with `watch.pairing` off, a pending code is
+  checked once and the message points to Check approval.
+- [ ] CI webhooks: with `ci.webhookDetail` off (the default), a signed
+  `workflow_job`, `deployment_status` or PR `labeled` delivery to
+  `/api/v1/integrations/github/webhook` returns 200 `accepted:false` and adds no
+  `ci-event` row; a PR `synchronize`, `push` or Feature Stack `workflow_run` is
+  still recorded (202). In Vercel Observability the webhook's P75 duration
+  drops to tens of milliseconds. Reconcile on Admin → CI Control still fills the
+  dashboard from GitHub.
+
+## Builder cleared-field save regression
+
+- [ ] Edit nested Builder text (which clears its optional rich HTML), clear optional styling, then immediately Save. Verify the Timeline draft and server page retain the text, media references and remaining styling after reload. Repeat edits and Save; undefined optional object properties must not block history capture. Save empty text and HTML blocks, null/cleared optional fields, and text longer than 2,000 characters; exact-ID readback and reload must retain every block and the complete text. Invalid values, getters and undefined array entries must still be rejected without claiming a saved draft.
+
+## Private device diagnostics
+
+- [ ] Full-owner sign-in provisions one hidden private Debug folder across concurrent retries; accounting/storage failure preserves successful auth and is explicit through diagnostics. Normal root/sidebar lists omit it; exact owner Things/MCP reads work. Anonymous, another owner, device bearer history reads, generic share/edit and spoofed device/owner fields must fail. Parent ACL changes must never expose event children.
+- [ ] Real paired append preserves closed phase/reason/operation/retry/background/system-error facts, rejects raw text/paths/URLs/userInfo, survives immutable replay with no duplicate charge, and refuses revoked credentials or another device's config. Opt-out stops capture/clears pending diagnostic spool without affecting sync; re-enable works at normal foreground entry. Verify the installed app separately.
+- [ ] Append more than 100 events; clear with one confirmed requestId+server throughSequence across batches and uncertain replies. Insert new events between chunks and after a later independent clear; replay the old pair and verify new arrivals survive, all eligible rows drain and canonical storage refunds. Filter before paging; concurrent appends must not starve retained cursor traversal. Check normal event deletion and explicitly scoped export.
+
+- [ ] Native diagnostic replay preserves exact IDs and bytes across offline restart; old owner/origin/device callbacks and acknowledgments cannot affect a replacement pairing. Confirm capture opt-out persists, foreground can re-enable, a rejected event does not block later events, and 429 Retry-After survives foreground, network recovery and relaunch. Logging failure must never fail sync or request its own background lease.
+- [ ] Discard only the metadata index of a fully acknowledged Photos backup, then reopen normally. The same run must detect discard, rotate only metadata, rebuild resource/publication proofs after its saved retry, and preserve every file ID, revision, full hash, byte epoch and consumed payload budget. No new owner discard or Retry tap is allowed during recovery.
+## Relational access and growing authorization collections
+
+- Prepare more than 64 task Characters against the same private workspace,
+  including overlapping preparation requests. Read all bindings back; no
+  earlier grant may disappear and no replacement Character may be created.
+- Interrupt preparation and resume the same task/workspace. Remove a completed
+  grant and verify resume refuses to restore it. Distinguish incomplete setup
+  from deliberately revoked access.
+- Race concurrent task preparation with a reference read while another grant
+  updates the ACL revision. A transient snapshot conflict must retry the read
+  against the same task; stable denial must stay denied.
+- Create a large custom ACL with grants, exclusions and read/comment/write
+  capabilities. Check direct reads, search/feed pagination and attachments as
+  owner, each permitted viewer, an excluded viewer, stranger and anonymous.
+  Concurrently replace/revoke while reading; stale generations must fail closed.
+- Page ACL entries while changing the ACL in another session; stale cursors
+  and expected revisions must conflict. Confirm ordinary content edits preserve
+  every grant and old clients still receive complete ACL arrays.
+- Round-trip large ACLs through Timeline, version restoration, copies and
+  backups. Protected authorization rows cannot be forged or independently
+  restored through generic Things CRUD.
+- Read a migrated public/custom Thing through an older runtime: nonowners must
+  be denied by its legacy audience fence, while the new runtime evaluates the
+  original grants and exclusions. Confirm old ordinary content edits retain
+  the fence; old explicit ACL replacements and stale sandbox writes must be
+  rejected by the database without changing any grant.
+- Hold an old runtime's write after its read, migrate through the new runtime,
+  then release it. Cover same-millisecond writes, a lagging clock and old
+  full-document conversion. Migration must strictly advance the timestamp;
+  no writer may restore the captured version or remove the relational fence.
+- Start with no installed validator, then exercise a saved Action that creates
+  a relational audience. Verify strict/error collection validation, preservation
+  of any existing validator and idempotent readiness. Denied `collMod` or failed
+  readback must refuse migration before content changes. An outer transaction
+  must preflight protection, never issue DDL inside that transaction.
+- Inside a request-budgeted transaction, read more than 101 matching documents
+  through a cursor (for example a device with many stale connectors posting
+  `devices/node/state`). The read must succeed on a real replica set, never fail
+  with `cannot set maxTimeMS on getMore command for a non-awaitData cursor`.
+- Verify the timestamp floor cannot be authored through generic writes or
+  restored through backups, copies or Timeline. It must not appear in public
+  content; a same-name field inside the user's crystal remains ordinary data.
+- Create a relational root with the earlier pre-floor preview runtime. After
+  protection is installed, its content edits and dedicated touches must remain
+  usable; current ordinary edits add the floor atomically without losing grants
+  or changing logical-byte accounting. Absent legacy floors are accepted, but
+  null/invalid floors and raw ACL overwrites remain refused before and after
+  the upgrade.
+- Exceed former group/member, social and subspace-membership ceilings. Confirm
+  late memberships and bans participate in authorization and no list is silently
+  truncated. Preserve duplicate prevention and friend-request approval.
+- Exceed former owned-subspace and custom flair counts through create, transfer,
+  moderator editing and member selection. Reload the complete collections and
+  preserve authorization, ownership and storage accounting.
+- Issue an app session with more than 100 explicitly selected Things. Page the
+  consent picker and granted list, revoke/delete resources and revoke/expire
+  the session. Exact-resource reads and stranger sessions must remain fenced.
+
+Automated entry points and isolated HTTP acceptance are documented in
+[relational access](docs/relational-access.md). Production acceptance uses the
+same previously failed reporting task identity after the compatible deployment.
+
+## Unified folder sync configs and deduplication
+
+- [ ] Retain an attention version-1 Two-way setup with pending folder validation and no executed work; save only its direction as deletion-disabled Backup. On natural reload with idle and occupied native lanes, confirm fresh private approval, the same job ID/cadence, and atomic non-executable history of the full old job. No Retry or cloud save may be replayed. Refuse changed destination/source/owner, stale revision, Pause and any current/archived/orphaned run, capture, review, receipt or activity. Race Pause/revision changes and force an IDB history constraint failure; both admission and history must abort together. Run `folderSetupRecovery.test.ts`, `syncEnrollmentRecoveryBusy.test.ts` and `syncJobJournal.test.ts`; verify the retained installed configuration separately.
+- [ ] With an enabled, unchanged saved Photos configuration, leave a disarmed `needs-review` run with `saved-settings` reason. Verify automatic recovery rechecks the current Photos grant and exact private saved Thing before native authorization, without Retry. Repeated foreground/network/condition wakes must retain the five-minute authority retry cooldown. Verify real denial, revoked/unavailable Photos access, saved/local/native user Pause, future retry dates and destination-review cannot be bypassed; after authority is restored, verify the checkpoint resumes without duplicate originals.
+- [ ] Add a task-owned folder, save its automatically prepared config, and reload. Confirm one source and one config with a valid cloud destination. Add a second config with a different direction/destination; edit, pause and remove each independently. Existing Downloads grants and older config labels must group under the actual source without duplicate grants/configs.
+- [ ] Inspect local and remote editors at desktop/mobile widths, scroll to the bottom, and open nested config controls. Select/edit representative nested text, controls and activity fields through Builder, save and reload. Confirm keyboard focus, no clipping/overflow and one inline busy indicator per operation.
+- [ ] Save & sync while another config runs, restart the worker, and verify durable enrollment. Exercise offline recovery, bounded interrupted strict-scan recovery, denied native writes, revoked folder access, explicit pause and account/origin changes. Never turn a refused or incomplete scan into successful sync or propagated deletion.
+- [ ] On iOS device pairing 1.2.0, hold a native presence/status request beyond 250 ms and launch automatic setup. Verify its status waits FIFO, checks fresh owner/device authority, and is never replayed by the renderer. Pair/presence mutations must retain a busy refusal. Cancel a queued caller and the holder separately, including a forged other-owner cancellation; independent callers survive, while navigation/inactivity and changed identity refuse stale work. Run `MobileDeviceBridgeQueueTests`, `MobileDevicePairingTests`, `mobileDeviceBridge.test.ts`, `nativeSyncHost.client.test.ts` and `syncEnrollmentRecoveryBusy.test.ts`. Exercise one installed natural launch on the retained saved intent; record the next guard or completion without Retry/reset. A successful status queue does not establish legacy policy migration.
+- [ ] Start the Desktop renderer with an empty in-process folder cache while a native sync task is active. The read-only grant list must load existing roots and saved config controls without waiting for the transfer to stop; choosing, scanning and removing roots remain disabled during that task. Repeat after a foreground wake, and verify an owner/origin change cannot show the previous account's roots.
+- [ ] On a two-way Mac job with a large file, let the 30-second early `observe-path` deadline expire. Confirm the saved job waits for a complete strict scan, then transfers without a second full-file source hash on Mac file access 1.22.0. Verify its current native stamp, uploaded part/whole-file digest, or already verified ready attachment matches the captured fingerprint before publication. A changed stamp, altered bytes, revoked grant, Stop, incompatible host, download or deletion must refuse or use the original full guard; preserve confirmed receipts and the scanner lane for another config.
+- [ ] Repeat Save & sync with an exact saved config in attention while another job owns the native lane. Verify queued recovery keeps the same job ID, does not open consent or publish bytes, and requires fresh worker validation. A paused job or unfinished strict scanner must retain its prior work.
+- [ ] Let that lane become idle with an exact unscheduled attention job and retained strict scanner. Confirm automatic setup uses the advertised worker recovery contract and compatible selected-origin control feature, retires only the scanner after native acknowledgement, and retains the original job ID, imports and receipts. A lost reply, Pause during cleanup, changed revision/policy, scheduled attention or old/breaking worker or server must leave saved work intact and cannot start another job.
+- [ ] While a typed incomplete-indexing local saved intent waits behind a different active config on the same account/device/origin, verify the card and editable save-action status say it will resume automatically, show no routine Retry, and retain prior failure details/settings. After the lane goes idle, the waiting hint must clear and ordinary guarded recovery resume. Unknown/stale private readback, unknown or permission failure reason, changed policy/revision, missing journal job, explicit Pause, disabled Activity or a foreign account/device task must retain truthful attention or paused controls; no display hint may admit work.
+- [ ] Resume a one-way backup whose streaming child hint arrives before its cloud parent. Close and reopen the journal before the complete inventory seal; verify normal reconciliation creates the parent first and publishes the child once. A missing parent in a complete inventory, changed parent kind, or incomplete seal must still refuse publication without discarding saved receipts.
+- [ ] Interrupt a streaming download after staging and before native publication, then change the source or placement policy. Verify no premature publication fence is saved and the original operation is safely superseded. Interrupt after publication and verify the same receipt ID is recovered without publishing again.
+- [ ] Resume a two-way Desktop job whose native streaming capture was cancelled after confirmed work. Verify the old feed drains under its original receipt IDs, a fresh full local scan and complete cloud scan seal before checkpoint, and no upload repeats. After a temporary connection/indexing wait, another config must be able to use the native scanner lane. Explicit Pause remains stopped until Resume. Revoked authority or an incomplete fresh scan must retain the saved work without a checkpoint or propagated deletion.
+- [ ] Resume a one-way upload with a legacy saved dispatch marker and a changed local source. A null receipt lookup must retain the row until the owner-authenticated Files terminal fence occupies the original Timeline operation ID, or the original commit wins and replays. Check a late original POST cannot publish after the terminal fence, a refused/timeout fence leaves the row intact, and a fresh authorized scan then uploads the current source once.
+- [ ] Keep the signed Mac app open while its selected API deploys a compatible `api.files` minor update. Retry the same saved uncertain upload without reloading: an incompatible same-page snapshot must trigger exactly one host-owned, no-store context refresh under the same owner/origin/window generation, then recheck SemVer and preserve the original journal. A still-old or breaking-major manifest, failed refresh, Stop or authority change must refuse without publishing or retiring the receipt; the refresh hint must never reach native Swift.
+- [ ] Interrupt an approved native Photos upload after its direct publication request but before the native reply or final source check. Confirm the original dispatch marker is already durable, the receipt replays under the same ID after restart, and neither a new byte transfer nor a second file revision occurs.
+- [ ] Interrupt navigation or reload after the config save and before enrollment. Recover only the exact saved revision automatically, without duplicate configs or background permission prompts. Test a busy native Photos lane, cancellation of a prior backup scanner, and remote Pause while enrollment awaits write approval.
+- [ ] Compare config last activity and sent/received history with real transfer receipts before/after reload and remote reads. During a new unmeasured attempt, show its current Sent/Received as Unavailable while retaining the most recent measured saved attempt with its time, explicitly scoped to loaded history; do not add attempts together or repeat the same saved row. A reused content blob sends zero payload bytes; unavailable measurements remain unknown. On account/origin/device/config switch, prior activity must disappear synchronously and an old reply must not restore it. Check editable fields and layout at desktop and 375px widths.
+- [ ] Through the real API and disposable data, upload identical bytes from independent sync sources, including concurrent starts. Verify one physical object generation, separate logical files, one unique-byte charge, authorized download of both and no cross-account reuse. Test different bytes, zero bytes, interrupted upload and digest mismatch.
+- [ ] Block every readable reference to a shared object and retry its known digest through upload admission. Verify a fresh checksum-verified upload and its own quota charge. Remove the original in a separate case and verify a readable surviving reference still enables reuse.
+- [ ] Delete one shared reference, download the other, retain historical versions, then delete the final reference. Verify physical deletion and quota refund exactly once. Exercise retry and concurrent attach/delete, malformed reference counts, application scopes and revoked access.
+- [ ] Run historical consolidation only after checking every deployment sharing the data plane. Confirm exact logical version identity/content before and after migration, signed-URL drain, interrupted/resumed migration and deletion/refund receipts. Record untouched ineligible files separately.
+- [ ] Sign a download against the old version while its alias transaction is uncommitted. Confirm a postcommit pass starts the full drain window and both routine deletion and migration cleanup retain the old generation and charge until that deadline.
+- [ ] Verify the built capability manifest and both updated/new clients against missing, compatible and breaking versions. Install the final signed Mac app and exercise the actual folder/config path; keep simulated mobile transport distinct from physical iOS/Android acceptance.
+
+## Sync and backup completion counters
+
+- [ ] Run a task-only Backup connection through native batch upload. Compare its final operation/file/byte counters with the exact cloud file receipt, then rerender and reload the saved progress tree. A zero-work strict reconciliation must retain the completed early transfer counts for that run.
+- [ ] Change one file A → B → A while indexing remains open. Verify all three transfers occur before the source seals, cumulative activity counts all three, the checkpoint retains only the final confirmed effect, and the reloaded tree agrees with the activity totals.
+- [ ] Interrupt completion-history migration after one bounded page, reopen and resume. Confirm no replay or double count, unpublished superseded intents remain excluded, and the checkpoint uses the final source revision. A new no-work run must report its own zero new transfers rather than recounting the previous run. After a confirmed revision, an unpublished superseding intent and subsequent source/cloud removal, root and parent activity totals must still agree without inventing a current file or a checkpoint effect.
+- [ ] Run `node --import tsx --test app/fileSync/backupCompletionProgress.test.ts` from `remix/` alongside `test:file-sync`.
+
 # TESTING.md — per-area manual test checklists
 
 ## Offline native VM harness

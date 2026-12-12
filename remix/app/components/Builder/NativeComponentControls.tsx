@@ -44,6 +44,8 @@ const dialogStyles: ComponentStyleRule[] = [
 // Native dialogs remain inside the component DOM so the same delegated Action
 // and form boundary applies. The browser handles focus, Escape and inertness.
 export function ComponentDialog({
+	id,
+	trigger,
 	title,
 	name,
 	triggerContent,
@@ -70,9 +72,14 @@ export function ComponentDialog({
 	closeLabel?: unknown;
 	closeDisabled?: unknown;
 	className?: unknown;
+	id?: unknown;
+	trigger?: unknown;
 	children: React.ReactNode;
 }) {
 	const enabled = React.useContext(NativeControlsEnabled);
+	// An id lets `$ui` { op: 'dialog', target: id } open or close it from any
+	// control; `trigger: false` then drops the built-in open button.
+	const dialogId = typeof id === 'string' && id && id.length <= 512 && !/\s/.test(id) ? id : undefined;
 	const dialogHost = React.useContext(ComponentDialogHost);
 	const local = React.useContext(ComponentLocalControl);
 	const scope = React.useContext(ComponentDataScope);
@@ -97,6 +104,7 @@ export function ComponentDialog({
 	const dialogElement = (
 			<dialog
 				ref={dialog}
+				id={dialogId}
 				role={role === 'alertdialog' ? 'alertdialog' : undefined}
 				className={['tt-native-dialog', typeof className === 'string' ? className : ''].filter(Boolean).join(' ')}
 				data-type={type === 'drawer' ? 'drawer' : 'dialog'}
@@ -129,7 +137,7 @@ export function ComponentDialog({
 	);
 	return (
 		<ComponentStyle rules={dialogStyles}>
-			{autoOpen !== true && (
+			{autoOpen !== true && trigger !== false && (
 				<button type="button" disabled={!enabled} onClick={() => dialog.current?.showModal()}>
 					{triggerContent ?? text(name, `Open ${label}`)}
 				</button>

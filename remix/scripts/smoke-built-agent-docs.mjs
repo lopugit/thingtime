@@ -29,6 +29,8 @@ if (process.argv[2] !== '--worker') {
 		['/llms-full.txt', /^text\/plain/, '# Thingtime'],
 		['/docs/builder.md', /^text\/markdown/, '# Thingtime Builder guide'],
 		['/docs/builder/fast-lists.md', /^text\/markdown/, '## Fast lists'],
+		['/docs/builder/composition.md', /^text\/markdown/, '## Child templates'],
+		['/docs/builder/react-equivalents.md', /^text\/markdown/, '## React equivalents'],
 		['/docs/template-schema.json', /^application\/schema\+json/, '"$schema"']
 	];
 	for (const [path, type, start] of documents) {

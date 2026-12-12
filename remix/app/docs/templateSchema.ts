@@ -1,6 +1,11 @@
 import { COMPONENT_BLOCK_PROPS } from '../schemas/registry';
 import { MAX_BATCH_STEPS } from '../components/Actions/localUiEffects';
 import { LIST_WINDOW_KEYS } from '../components/ComponentsLibrary/listWindow';
+import { MAX_TEMPLATE_DEPTH } from '../components/ComponentsLibrary/componentTemplate';
+import { TEMPLATE_REFUSED_FUNCTIONS } from '../components/ComponentsLibrary/templateExpressions';
+import { EXPRESSION_CATALOGUE } from '../schemas/actionExpressions';
+import { EFFECT_TRIGGERS } from '../components/Actions/effectTriggers';
+import { MEDIA_ACTIONS, DOWNLOAD_TYPES } from '../components/Kinds/domEffects';
 
 // The Component render template language and the $ui local operations as JSON
 // Schema (draft 2020-12), served at /docs/template-schema.json. It is
@@ -9,11 +14,14 @@ import { LIST_WINDOW_KEYS } from '../components/ComponentsLibrary/listWindow';
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.1.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.2.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
 const node = { $ref: '#/$defs/node' };
+const templateName = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,63}$' };
+/** Catalogue functions a template may call (no random, no server packs). */
+const templateFunctions = () => Object.entries(EXPRESSION_CATALOGUE).filter(([name, signature]) => !(signature as { pack?: string }).pack && !TEMPLATE_REFUSED_FUNCTIONS.has(name)).map(([name]) => name);
 const condition = {
 	type: 'object',
 	properties: {
@@ -30,8 +38,8 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 	$id: `${origin}${TEMPLATE_SCHEMA_PATH}`,
 	title: 'Thingtime Component render template',
 	description:
-		'crystal.render of a Component Thing (and the props of editable Webpage element blocks). A node is text, a number, an element { tag, props, children } or one wrapper object (ttArg, ttIf, ttEach, ttRepeat, ttMap, ttFormat, ttMerge, ttCount). Strings interpolate {scope.path} tokens. ' +
-		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md. Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge.`,
+		'crystal.render of a Component Thing (and the props of editable Webpage element blocks). A node is text, a number, an element { tag, props, children } or one wrapper object (ttArg, ttIf, ttEach, ttRepeat, ttMap, ttFormat, ttMerge, ttCount, ttExpr, ttLet, ttTemplates, ttUse, ttSlot). Strings interpolate {scope.path} tokens. ' +
+		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md; child templates ${origin}/docs/builder/composition.md; expressions ${origin}/docs/builder/expressions.md; effects ${origin}/docs/builder/effects.md; element controls ${origin}/docs/builder/element-controls.md; persisted state ${origin}/docs/builder/persisted-state.md; React equivalents ${origin}/docs/builder/react-equivalents.md. Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge; 1.23.0 adds ttExpr, ttLet, ttIf.expr, ttTemplates/ttUse/ttSlot, tt-effect, $ui blur/media/dialog/download, persist and tt-style minWidth/container/colorScheme/reducedMotion/keyframes (saving them needs api.things 1.74.0 / api.things-update 1.34.0).`,
 	version: TEMPLATE_SCHEMA_VERSION,
 	$ref: '#/$defs/node',
 	$defs: {
@@ -43,14 +51,16 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				{ type: 'array', items: node },
 				{ $ref: '#/$defs/element' },
 				{ $ref: '#/$defs/ttArg' }, { $ref: '#/$defs/ttIf' }, { $ref: '#/$defs/ttEach' }, { $ref: '#/$defs/ttRepeat' },
-				{ $ref: '#/$defs/ttMap' }, { $ref: '#/$defs/ttFormat' }, { $ref: '#/$defs/ttMerge' }, { $ref: '#/$defs/ttCount' }
+				{ $ref: '#/$defs/ttMap' }, { $ref: '#/$defs/ttFormat' }, { $ref: '#/$defs/ttMerge' }, { $ref: '#/$defs/ttCount' },
+				{ $ref: '#/$defs/ttExpr' }, { $ref: '#/$defs/ttLet' }, { $ref: '#/$defs/ttTemplates' }, { $ref: '#/$defs/ttUse' }, { $ref: '#/$defs/ttSlot' }
 			]
 		},
 		element: {
 			type: 'object',
 			required: ['tag'],
 			properties: {
-				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …).' },
+				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps.' },
+				ttTemplates: { type: 'object', propertyNames: templateName, additionalProperties: node, description: 'Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
 				props: {
 					type: 'object',
 					description: 'Allowlisted attributes (style as an object, className, href, src, id, aria-*, data-user-*, …). Event handlers and script URLs are stripped.',
@@ -70,12 +80,104 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		ttArg: { type: 'object', required: ['ttArg'], properties: { ttArg: scopePath, fallback: { ...scopePath, description: 'Read when ttArg is undefined.' } } },
 		ttIf: {
 			type: 'object', required: ['ttIf'],
-			properties: { ttIf: { type: 'object', required: ['arg'], properties: { arg: scopePath, op: condition.properties.op, value: {}, valueArg: scopePath, equals: { description: 'Legacy string equality.' }, then: node, else: node } } }
+			properties: { ttIf: { type: 'object', anyOf: [{ required: ['arg'] }, { required: ['expr'] }], properties: { arg: scopePath, op: condition.properties.op, value: {}, valueArg: scopePath, equals: { description: 'Legacy string equality.' }, expr: { type: 'array', minItems: 1, description: 'In place of arg/op: a ttExpr call whose result decides (truthy → then).', examples: [['gte', '{item.year}', 2020]] }, then: node, else: node } } }
 		},
 		ttMap: { type: 'object', required: ['ttMap'], properties: { ttMap: { type: 'object', required: ['arg'], properties: { arg: scopePath, values: { type: 'object', additionalProperties: node }, default: node } } } },
 		ttFormat: {
 			type: 'object', required: ['ttFormat'],
 			properties: { ttFormat: { type: 'object', required: ['arg'], properties: { arg: scopePath, kind: { enum: ['text', 'number', 'fixed', 'percent', 'ordinal', 'bytes', 'upper', 'lower', 'capitalize', 'date', 'time', 'datetime', 'weekday', 'json', 'elapsed'], default: 'text' }, digits: { type: 'integer', minimum: 0, maximum: 6 }, timeZone: { type: 'string' }, endArg: scopePath } } }
+		},
+		ttExpr: {
+			type: 'object', required: ['ttExpr'],
+			description: 'A value worked out from the closed expression catalogue, memoised on the scope values it reads. Arguments: "{path}" (raw value), "text {path}", { ttArg }, a nested { ttExpr }, "$item"/"$item.path"/"$index" inside a list function lambda, "$$text" for literal "$text", anything else literal.',
+			properties: {
+				ttExpr: { type: 'array', minItems: 1, prefixItems: [{ enum: templateFunctions() }], description: 'The function name, then its arguments. random, randomInt, chance and randomPick are refused.' },
+				onError: { ...node, description: 'Drawn when the call fails or is refused. Without it, nothing is drawn.' }
+			},
+			examples: [{ ttExpr: ['sum', '{result.items}', '$item.price'] }, { ttExpr: ['count', '{result.items}', { ttExpr: ['gt', '$item.price', 1000] }], onError: '—' }]
+		},
+		ttLet: {
+			type: 'object', required: ['ttLet'],
+			properties: {
+				ttLet: {
+					type: 'object', required: ['bind', 'node'],
+					properties: {
+						bind: { type: 'object', propertyNames: { pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$', not: { enum: ['query', 'page', 'viewer', 'itemStates', '__proto__', 'constructor', 'prototype'] } }, additionalProperties: node, description: 'Names bound in order (a later bind can read an earlier one).' },
+						node,
+						onError: { ...node, description: 'Drawn when a bind fails or names a refused key.' }
+					}
+				}
+			}
+		},
+		ttTemplates: {
+			type: 'object', required: ['ttTemplates'],
+			description: `Named child templates for node (or, on an element, for that element). Templates may use each other and themselves up to ${MAX_TEMPLATE_DEPTH} levels.`,
+			properties: { ttTemplates: { type: 'object', propertyNames: templateName, additionalProperties: node }, node }
+		},
+		ttUse: {
+			type: 'object', required: ['ttUse'],
+			description: 'Draw a named template. It sees props and page context (query, page, viewer, last, clock, itemStates) only. Action references inside a template must be literal; caller-chosen controls go in slots.',
+			properties: {
+				ttUse: templateName,
+				props: { type: 'object', description: 'Worked out in the caller’s scope; read inside the template as {props.name}.' },
+				children: { ...node, description: 'The default slot, drawn in the caller’s scope.' },
+				slots: { type: 'object', propertyNames: templateName, additionalProperties: node, description: 'Named slot content, drawn in the caller’s scope.' },
+				fallback: { ...node, description: 'Drawn when the name is unknown.' }
+			}
+		},
+		ttSlot: {
+			type: 'object', required: ['ttSlot'],
+			description: 'Inside a template: where caller content goes.',
+			properties: {
+				ttSlot: { ...templateName, description: '"default" (children) or a slots key.' },
+				bind: { type: 'object', additionalProperties: node, description: 'Render slot: values the caller reads as {slot.name}, worked out in the template’s scope.' },
+				fallback: { ...node, description: 'Drawn when the caller gave no content.' }
+			}
+		},
+		ttEffectProps: {
+			type: 'object', required: ['run'],
+			description: 'props of tt-effect. Runs $ui steps only, never an Action; automatic triggers skip copy, download, toast, search, back and query navigation.',
+			properties: {
+				on: { enum: [...EFFECT_TRIGGERS], default: 'mount' },
+				run: { anyOf: [{ $ref: '#/$defs/uiOperation' }, { type: 'array', maxItems: MAX_BATCH_STEPS, items: { $ref: '#/$defs/uiOperation' } }] },
+				deps: { description: 'change: any value or binding; the steps run when it changes.' },
+				immediate: { type: 'boolean', default: false, description: 'change: also run on the first draw.' },
+				debounceMs: { type: 'number', minimum: 0, default: 0 },
+				intervalMs: { type: 'number', minimum: 16, default: 1000 },
+				times: { type: 'integer', minimum: 1, description: 'interval: stop after this many runs.' },
+				once: { type: 'boolean', default: false, description: 'visible/hidden: run only the first time.' },
+				rootMargin: { type: 'string', examples: ['400px', '0px 0px 200px'] },
+				threshold: { type: 'number', minimum: 0, maximum: 1, default: 0 },
+				keys: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: 'key: chords such as "Escape", "/", "mod+k" (⌘ on Apple, Ctrl elsewhere), "shift+?".' },
+				target: { enum: ['page', 'self'], default: 'page', description: 'key: listen on the page, or only while focus is inside the children.' },
+				preventDefault: { type: 'boolean', default: false },
+				inFields: { type: 'boolean', default: false, description: 'key: also fire while typing in a field (Escape always does).' }
+			},
+			examples: [{ on: 'key', keys: ['mod+k'], preventDefault: true, run: { op: 'focus', target: 'search' } }, { on: 'visible', rootMargin: '600px', once: true, run: { op: 'set', scope: 'page', key: 'limit', value: 'all' } }]
+		},
+		ttStyleProps: {
+			type: 'object',
+			description: 'props of tt-style: rules scoped to this instance with :where([data-tt-style]).',
+			properties: {
+				rules: {
+					type: 'array',
+					items: {
+						type: 'object', required: ['selector', 'declarations'],
+						properties: {
+							selector: { type: 'string' },
+							declarations: { type: 'object', additionalProperties: { type: ['string', 'number'] } },
+							maxWidth: { type: 'integer', minimum: 200, maximum: 4000 },
+							minWidth: { type: 'integer', minimum: 200, maximum: 4000 },
+							containerMinWidth: { type: 'integer', minimum: 200, maximum: 4000, description: 'Against the nearest tt-style with container: true.' },
+							containerMaxWidth: { type: 'integer', minimum: 200, maximum: 4000 },
+							colorScheme: { enum: ['dark', 'light'] },
+							reducedMotion: { type: 'boolean' }
+						}
+					}
+				},
+				keyframes: { type: 'object', propertyNames: { pattern: '^[A-Za-z_][A-Za-z0-9_-]*$' }, additionalProperties: { type: 'object', propertyNames: { pattern: '^(from|to|\\d{1,3}(\\.\\d+)?%)$' }, additionalProperties: { type: 'object' } }, description: 'Animations for this instance; animation/animation-name declarations naming them are rewritten to the scoped name.' },
+				container: { type: 'boolean', description: 'Make this instance an inline-size container for containerMinWidth/containerMaxWidth rules.' }
+			}
 		},
 		ttMerge: { type: 'object', required: ['ttMerge'], properties: { ttMerge: { type: 'array', items: node, description: 'Resolved objects merged left to right (props).' } } },
 		ttRepeat: { type: 'object', required: ['ttRepeat'], properties: { ttRepeat: { type: 'object', properties: { count: { type: 'integer', minimum: 0 }, arg: scopePath, max: { type: 'integer' }, node } } }, description: 'Binds index and n.' },
@@ -138,10 +240,10 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			type: 'object', required: ['op'],
 			description: '`$ui` local operations: presentation only, no Action and no data access. scope "page" writes page state every Component reads as {query.<key>}; page-state changes run as React transitions. item "{itemKey}" scopes an operation to one keyed row (read as {itemState.<key>}).',
 			properties: {
-				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'batch', 'toast', 'native'] },
+				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'batch', 'toast', 'native'] },
 				scope: { const: 'page' },
 				key: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$' },
-				value: { description: 'set: the new scalar value.' },
+				value: { description: 'set: the new scalar value; copy: the text to copy.' },
 				values: { description: 'patch: { key: scalar }; cycle: the values to cycle through.' },
 				keys: { type: 'array', items: { type: 'string' }, description: 'reset (scope page): only these keys.' },
 				item: { type: ['string', 'number'], description: 'Scope set/toggle/increment/cycle/patch/reset to one keyed row: "{itemKey}". Component instance state, never page state.' },
@@ -151,7 +253,15 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				title: { type: 'string', maxLength: 120, description: 'toast: the message title (shown through the Lopu notification).' },
 				description: { type: 'string', maxLength: 400, description: 'toast: optional detail.' },
 				status: { enum: ['info', 'success', 'error'], default: 'info', description: 'toast' },
-				target: { type: 'string', description: 'scroll/focus: an element id ("results" or "#results"); scroll also "top" or "bottom".' },
+				target: { type: 'string', description: 'scroll/focus/blur/media/dialog: an element id ("results" or "#results"); scroll also "top" or "bottom".' },
+				action: { description: 'media: one of ' + MEDIA_ACTIONS.join(', ') + '; dialog: open, close or toggle.', enum: [...new Set([...MEDIA_ACTIONS, 'open', 'close'])] },
+				time: { type: 'number', minimum: 0, description: 'media seek: the position in seconds.' },
+				filename: { type: 'string', description: 'download: the file name (folders and reserved characters are removed; the type’s extension is added).' },
+				text: { type: 'string', description: 'download: the file’s text.' },
+				type: { enum: [...DOWNLOAD_TYPES], default: 'text/plain', description: 'download' },
+				persist: { anyOf: [{ enum: ['local', 'session'] }, { const: false }], description: 'Page-state ops: remember the changed keys in localStorage or sessionStorage (false forgets them). The address always wins.' },
+				persistScope: { enum: ['page', 'suite'], default: 'page', description: 'persist: share across every page of the app suite.' },
+				toast: { type: 'string', description: 'copy: the confirmation title.' },
 				behavior: { enum: ['smooth', 'auto'], default: 'smooth', description: 'scroll: reduced-motion visitors always get auto.' },
 				block: { enum: ['start', 'center', 'end', 'nearest'], default: 'start' },
 				offset: { type: 'number', description: 'scroll to an id: stop this many px above it (sticky headers).' },
@@ -166,7 +276,11 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				{ op: 'toggle', key: 'open', item: '{itemKey}' },
 				{ op: 'query', scope: 'page', merge: true, params: { sort: 'price' } },
 				{ op: 'scroll', target: 'results', behavior: 'smooth' },
-				{ op: 'batch', steps: [{ op: 'patch', scope: 'page', values: { limit: 'all', page: '' } }, { op: 'scroll', target: 'results' }] }
+				{ op: 'batch', steps: [{ op: 'patch', scope: 'page', values: { limit: 'all', page: '' } }, { op: 'scroll', target: 'results' }] },
+				{ op: 'set', scope: 'page', key: 'sort', persist: 'local', persistScope: 'suite' },
+				{ op: 'dialog', target: 'filters', action: 'open' },
+				{ op: 'media', target: 'clip', action: 'toggle' },
+				{ op: 'download', filename: 'vans', type: 'text/csv', text: 'make,price' }
 			]
 		},
 		componentBlockProps: {
