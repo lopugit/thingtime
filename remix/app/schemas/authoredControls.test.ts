@@ -53,3 +53,38 @@ test('valid large shared arrays do not become function argument limits during di
 	rows[0] = { tag: 'tt-rich-text' };
 	assert.equal(usesAuthoredControls({ rows }), true);
 });
+
+test('React-parity Builder syntax is detected and negotiates the 1.23 runtime and 1.74 / 1.34 writers', async () => {
+	const { BUILDER_PARITY_REQUIREMENTS, usesBuilderParity } = await import('./authoredControls');
+	for (const crystal of [
+		{ render: { ttTemplates: { card: { tag: 'div' } }, node: { ttUse: 'card' } } },
+		{ render: { tag: 'div', children: [{ ttSlot: 'default' }] } },
+		{ render: { ttExpr: ['add', 1, 2] } },
+		{ render: { ttLet: { bind: { a: 1 }, node: '{a}' } } },
+		{ render: { ttIf: { expr: ['gt', '{n}', 1], then: 'x' } } },
+		{ render: { tag: 'tt-effect', props: { on: 'mount', run: { op: 'focus', target: 'q' } } } },
+		{ render: { tag: 'button', ttAction: '$ui', ttActionInputs: { op: 'media', target: 'clip', action: 'play' } } },
+		{ render: { tag: 'select', ttActionInputs: { op: 'set', scope: 'page', key: 'sort', persist: 'local' } } },
+		{ render: { tag: 'tt-style', props: { rules: [{ selector: '.a', declarations: { color: 'red' }, colorScheme: 'dark' }] } } },
+		{ render: { tag: 'tt-style', props: { rules: [], keyframes: { fade: {} } } } },
+		{ render: { tag: 'tt-dialog', props: { id: 'filters', trigger: false } } },
+		{ blocks: [{ type: 'element', tag: 'button', props: { 'data-tt-action': '$ui', 'data-tt-action-inputs': '{"op":"dialog","target":"filters"}' } }] }
+	])
+		assert.equal(usesBuilderParity(crystal), true, JSON.stringify(crystal));
+	for (const crystal of [
+		{ render: { tag: 'div', children: ['{query.sort}'] } },
+		{ render: { tag: 'tt-style', props: { rules: [{ selector: '.a', declarations: { color: 'red' }, maxWidth: 600 }] } } },
+		{ render: { tag: 'button', ttActionInputs: { op: 'scroll', target: 'top' } } },
+		{ render: { tag: 'tt-dialog', props: { title: 'x' } } }
+	])
+		assert.equal(usesBuilderParity(crystal), false, JSON.stringify(crystal));
+	const cycle: any = {};
+	cycle.children = [cycle];
+	assert.equal(usesBuilderParity(cycle), false);
+	assert.deepEqual(BUILDER_PARITY_REQUIREMENTS, { 'api.things': '1.74.0', 'api.things-update': '1.34.0', 'api.webpages-resolve': '1.23.0' });
+	for (const minimum of Object.values(BUILDER_PARITY_REQUIREMENTS)) {
+		assert.equal(capabilitySatisfies(minimum, minimum), true);
+		assert.equal(capabilitySatisfies('1.22.0', minimum), false);
+		assert.equal(capabilitySatisfies('2.0.0', minimum), false);
+	}
+});

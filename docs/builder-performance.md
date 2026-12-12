@@ -180,6 +180,8 @@ checks the synthetic large page.
 - [ ] List rows are keyed (an `id` or `keyField`) and do not show `{index}`/`{n}` unless needed.
 - [ ] Paging uses `maxArg`/`pageArg`/`offsetArg` and a `before`/`after` pager, not a card copied per page.
 - [ ] Repeated images are lazy, thumbnail-sized and sized in the layout.
+- [ ] Totals and groupings use `ttExpr`/`ttLet` (memoised), not a filtered copy of the list per card.
+- [ ] A `tt-effect` with `on: "change"` has narrow `deps` (exact `{query.key}` paths) and a `debounceMs` for typed input.
 - [ ] Typing, selects and scrolling stay smooth at 4–6× CPU slowdown at 360 px.
 
 ## How the runtime does it
@@ -201,7 +203,13 @@ This section is for people changing the framework.
   `KeyedRow` in `HtmlThingRenderer.tsx` uses the identity as the React key and
   skips a row whose node is the same object; `ProgressiveRows` keys deferred
   rows the same way (`keyOf`). Windows and `virtualize` are in
-  `listWindow.ts` and `VirtualRows.tsx`.
+  `listWindow.ts` and `VirtualRows.tsx`. A row that draws child templates
+  (`ttUse`) is reused only when the reads of every template it can draw are
+  unchanged too (`rowReads` in `componentTemplate.ts`).
+- **Derived values are memoised.** `ttExpr` and `ttLet` results are cached
+  per template node on the scope values they read (`templateExpressions.ts`),
+  so a `groupBy` or `sum` over a long list runs again only when that list
+  changes. Prefer `where`/`search`/`sort` for filtering: they keep rows keyed.
 - **Typing and taps stay urgent.** `fieldProps` in
   `app/components/Kinds/HtmlThingRenderer.tsx` renders `$ui` text inputs,
   textareas, selects, checkboxes and radios through `HtmlBoundField`, which is
@@ -283,6 +291,25 @@ interaction-to-next-paint figure a phone user feels.
 - Next page still costs one frame of 150–160 ms: twelve new cards with their
   photos really are new DOM. Kept cards are never rebuilt (the browser test
   asserts zero mutations inside them).
+
+React-parity primitives (13 December 2026): `main` against the branch adding
+child templates, expressions, effects and remembered state, `maxArg` +
+`pageArg` window mode, 4× CPU at 360 px, median of 5 runs, two rounds each.
+The page itself uses none of the new syntax, so this measures the cost they
+add to every page.
+
+| Interaction | `main` | With the new primitives |
+| --- | --- | --- |
+| Profile tap | 18 / 83–87 / 33–37 | 18–20 / 87–88 / 37–38 |
+| Filter dropdown change | 14–15 / 82 / 32 | 14–15 / 78–82 / 28–32 |
+| Sort change | 15–16 / 85–88 / 35–38 | 14–15 / 83–87 / 33–37 |
+| Next page | 22 / 102 / 52–55 | 18–21 / 101–104 / 51–54 |
+| Show all (69 cards) | 12–13 / 0 / 0 | 13 / 0 / 0 |
+| Typing in search | 15–16 / 0 / 0 | 15–17 / 0 / 0 |
+
+No measurable difference: the new resolver branches cost nothing when a
+template does not use them (`rowReads` and `drawsTemplates` are cached per
+template node and run once per list, not per row).
 
 ## Tests
 
