@@ -15,9 +15,11 @@ portable from day one.
   native file icons, compact `.app` badges, and learned/text relevance that can still overcome the preferred order;
 - an automatic, bounded expression evaluator that recognizes complete arithmetic directly in the root search field,
   leads with a dedicated Calculator result, keeps ordinary results underneath, and copies the answer with Return;
-- coalesced application/file/folder background watching with near-instant new-app pickup (a dedicated ~150 ms app
-  notification plus a once-a-minute sweep of the standard application folders), six-hour full application reconciliation, configurable
-  six-hour file/folder refresh, and built-in Index Now, Index Apps, Index Commands, Index Files, and Index Directories commands;
+- live updates from the macOS change journal (FSEvents) for every mounted drive, with near-instant new-app pickup (a
+  dedicated ~150 ms app notification), catch-up on launch from the last saved journal position instead of a full scan,
+  per-drive indexing when a disk is mounted, separate live-update (on/off, settle delay, timeout) and full-scan
+  (schedule, including "only when needed", and timeout) settings, and built-in Index Now, Index Apps, Index Commands,
+  Index Files, and Index Directories commands;
 - inherited `.gitignore`/Git excludes plus user-defined wildcard and regular-expression ignore rules, editable with
   index roots, an optional entry cap, and live database size/status in dedicated Search Settings;
 - unlimited filesystem entries and hidden files by default, including metadata-only references for executables,
@@ -311,17 +313,21 @@ command catalogue, alongside the age of the oldest successful full index refresh
 background changes are pending; live search can reflect changes before the measured count catches up. Detailed
 progress, errors and resource controls remain in Search Settings. Remote Store results, disabled
 file sources and duplicate paths are excluded. An absent age means that an active source has not completed its first
-index. Full application reconciliation runs six-hourly; file/folder reconciliation uses the saved interval (six hours
-by default), and the command catalogue refreshes each minute. Supported OS notifications normally refresh affected
-subtrees after a 750 ms quiet period, with a three-second batching deadline during continuous activity. Events arriving
-during a scan are coalesced and processed afterward. New or removed application bundles notify after about 150 ms and
-appear in search as soon as their metadata is observed, even while a full rescan is pending or failing; the standard
-application folders are also swept every minute. A scheduled full scan that fails backs off from one minute to one hour
-rather than restarting each minute. Missed/unsupported filesystem notifications use periodic
-reconciliation. The Linux non-recursive watcher remains best-effort; macOS is the accepted native target.
+index. Full scans run on the saved schedule (six hours by default, or only when needed), when the index rules change
+and when the system reports lost changes; the command catalogue refreshes each minute. On macOS a `commander-indexer
+watch` child follows the FSEvents change journal for every mounted drive and records the last saved event in
+`filesystem-events.json`, so a relaunch replays what changed while Commander was closed instead of rescanning. A
+newly mounted drive is indexed by itself. Live updates refresh affected subtrees after the settle delay (750 ms by
+default), with a deadline of four times that delay during continuous activity, and save with their own timeout. Events
+arriving during a scan are coalesced and processed afterward. New or removed application bundles notify after about
+150 ms and appear in search as soon as their metadata is observed, even while a full rescan is pending or failing;
+without the change journal the standard application folders are also swept every minute. A scheduled full scan that
+fails backs off from one minute to one hour rather than restarting each minute. Missed/unsupported filesystem
+notifications use periodic reconciliation. The Linux non-recursive watcher remains best-effort; macOS is the accepted
+native target.
 
-A changed index configuration or mounted-source set suppresses the previous file source until its replacement is
-committed, including after relaunch. The schema-4 upgrade computes unique counters once in the writer; the independent
+A changed root, ignore rule, hidden-file choice or entry cap filters the previous snapshot through the new rules until
+its replacement is committed, including after relaunch; timeouts, schedules and live-update timing never rebuild it. The schema-4 upgrade computes unique counters once in the writer; the independent
 reader can continue reading committed data while that migration runs. Legacy databases lack the saved settings fingerprint. Their valid cached file results remain searchable under a
 scoped current-root, ignore, hidden-file, Git and existence policy while migration and reconciliation run; totals
 remain explicitly unmeasured until a complete current snapshot is committed. A known mismatched saved fingerprint

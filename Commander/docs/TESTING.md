@@ -68,6 +68,15 @@
       within about a second, before and without any full reconciliation finishing, and disappear within about a second
       of moving it to the Trash. Also create a bundle where no native event can be relied on (for example with the
       daemon just restarted) and confirm the next one-minute sweep adds it.
+- [ ] Live updates without polling (regression, 12 December 2026): with the installed app, confirm Search Settings →
+      Live updates reads "Following the macOS change journal". Quit Commander, create a disposable file under an
+      indexed root, relaunch, and confirm it is searchable within seconds with no full scan pending and no full-scan
+      run; `filesystem-events.json` beside the index must advance. Mount a disposable disk image containing a file:
+      only that volume is indexed (no full scan) and the file is searchable; eject it and its results disappear.
+      Change only the full-scan timeout, the live-update timeout or the schedule: search results must not disappear
+      and no rebuild starts. Change an ignore rule: old results stay searchable through the new rule while the
+      rebuild runs. Turn Live updates off and on, and confirm the settle delay and live timeout apply to path saves
+      while the full-scan timeout applies only to full scans and newly mounted drives.
 - [ ] With a deliberately too-short custom index timeout, confirm scheduled full scans back off (1, 2, 4 … 60 minutes)
       instead of restarting every minute, daemon CPU settles, new apps still appear live, Index Now still runs
       immediately, and no `.commander-frontier-*` files accumulate beside `filesystem-index.sqlite3`.

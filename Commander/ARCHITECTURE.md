@@ -121,14 +121,44 @@ gate before Commander may claim a view extension works.
 The filesystem index is local device metadata, not Thingtime cloud data. It stores only path, display name, kind,
 modification time, and size in `filesystem-index.sqlite3` with owner-only file permissions; it never reads file
 contents. Commander indexes applications as a dedicated scope, then applications, files, and directories found in user-configured
-roots. Application and filesystem roots are watched for changes, with six-hour full application reconciliation. A new or
+roots. Application and filesystem roots are watched for changes. A new or
 removed application bundle bypasses the ordinary quiet period (about 150 ms), is observed exactly into the live overlay
-without waiting for descendant walks or the writer, and commits in its own delta page. The standard application folders
-are also swept with a few directory reads every minute, after each watcher (re)subscription and after lost events, so an
-install with no native event still appears within a tick. Files and directories
-reconcile in the background every six hours by default, after index-setting changes, or immediately through the
+without waiting for descendant walks or the writer, and commits in its own delta page. Where only plain notifications
+are available, the standard application folders are also swept with a few directory reads every minute, after each
+watcher (re)subscription and after lost events, so an install with no native event still appears within a tick.
+Full scans of applications, files and directories run when the index rules change, when the system reports lost
+changes, on the scheduled interval (six hours by default, or "only when needed"), or immediately through the
 built-in Index Now commands. Hidden items are included and entry count is unlimited by default; Search Settings can
 apply an explicit machine-local cap. The status reports the live SQLite/WAL/SHM footprint.
+
+### Live updates and the macOS change journal
+
+Search Settings configures live updates and full scans separately: live updates have an on/off switch, a settle delay
+(750 ms by default, at most 10 s) and their own optional timeout for saving changed paths; full scans have the
+scheduled interval and the existing custom timeout. Only settings that change what the index contains (enabled,
+roots, Git/hidden/custom ignore rules and the entry cap) form the content fingerprint and cause a rebuild; timeouts,
+schedules, live-update timing and resource limits never hide or rebuild the saved index. While a rebuild is owed the
+saved snapshot stays searchable through the current rules (`read_policy.rs`) rather than disappearing.
+
+On macOS the daemon runs `commander-indexer watch`, a JSON-lines child process around one FSEvents stream on the
+configured roots (or `/`, which also covers every mounted volume). It writes `started` (the current event ID, whether
+history is being replayed, and each volume's device and FSEvents UUID), `changes` batches of `[eventId, flags, path]`,
+and `mounted` with the new volumes after a mount. It stops when its input closes. The watcher worker feeds those
+paths through the same coalescing as plain notifications. A mount or unmount only reconciles the volume list: a newly
+mounted drive is indexed as one path delta of that drive alone (with the full-scan timeout), and an ejected drive's
+sources are pruned. Drives whose history is unavailable (read-only disk images, network shares) are still indexed on
+mount. macOS reports a mount only beneath a watched path, so when no recursive subscription covers `/Volumes` (for
+example a root of `/Volumes/Backup` without `/`), the worker also watches the `/Volumes` folder itself, not its
+contents, and the daemon compares its root set once a minute as a last resort. A dropped subtree rescans that subtree;
+a dropped root, an event-ID wrap or a moved root falls back to a full scan.
+
+The daemon saves `filesystem-events.json` beside the index (owner-only, written atomically and only once every
+delivered change has been saved): the last saved event ID, the content fingerprint, whether a full scan is still owed
+and each volume's UUID. On launch it resumes the journal from that event ID, so changes made while Commander was closed,
+including on drives that were unmounted at the time, arrive as ordinary deltas instead of a full scan. A volume whose
+UUID changed (erased, or its history purged) is indexed afresh by itself; a changed startup disk, a missing or
+mismatched checkpoint, or an unfinished full scan schedules one full scan. If the journal child exits it is restarted
+from its last event with backoff, then the daemon falls back to recursive `fs.watch` notifications and owes a full scan.
 
 Each scan uses `ignore::WalkBuilder` with parent discovery enabled, so `.gitignore`, `.git/info/exclude`, and Git's
 global excludes apply even when a configured root starts inside a repository. Additional glob and finite-automata
@@ -166,19 +196,21 @@ cached unique path/kind counters maintained transactionally on insert/delete, an
 status across a transient failure. Schema 4 materializes overlapping-source reference counts once in the background
 writer, while `serve --reader` can query the preceding committed schema during migration. Pre-fingerprint caches
 use a bounded-result eligibility policy in `read_policy.rs`: exact active source membership, current custom/hidden/Git
-rules and filesystem existence. Known fingerprint mismatches remain suppressed; legacy totals are unmeasured until
-full reconciliation. This policy does not install a SQL view or replace the normal indexed query plan. Per-source counters make
+rules and filesystem existence. A known content-fingerprint mismatch is served through the same policy while its
+rebuild runs; legacy totals are unmeasured until full reconciliation. This policy does not install a SQL view or replace the normal indexed query plan. Per-source counters make
 partial refresh status independent of total index size. `changedPaths` restricts traversal and generation cleanup to
-changed branches, preserving inherited ignore, package and mount boundaries. Notifications coalesce for 750 ms with
-a three-second deadline, remain queued during writes and widen to parent subtrees under a burst. A mount or unnamed
-event requests full reconciliation but never discards the exact paths reported with or after it: an app copied out of a
-just-mounted disk image is still observed and committed when that full rescan is slow, deferred or fails. A replaced
+changed branches, preserving inherited ignore, package and mount boundaries. Notifications coalesce for the settle
+delay (750 ms by default) with a deadline of four times that delay (3–40 s), remain queued during writes and widen to
+parent subtrees under a burst. An unnamed event requests full reconciliation but never discards the exact paths
+reported with or after it: an app copied out of a just-mounted disk image is still observed and committed when a
+full rescan is slow, deferred or fails. A replaced
 subscription is drained before it closes. Failed path deltas are retried with bounded backoff, and a scheduled full scan
 that fails (for example one that keeps reaching a custom timeout) backs off exponentially from one minute to one hour
 instead of restarting every tick; an explicit Index command is never delayed. Each walk names its private frontier
 after its process, and the next walk removes frontiers whose process no longer exists, so a walker killed by its
 timeout cannot leak scratch files. Mount removal prunes
-inactive sources; saved settings plus effective roots fingerprint the file snapshot across restarts. Search uses a
+inactive sources; the content fingerprint identifies the file snapshot across restarts (snapshots saved under the
+earlier all-settings fingerprint are still accepted). Search uses a
 separate WAL reader and never starts or joins an indexing operation. Periodic reconciliation is the fallback for
 unavailable/missed notifications. The launcher uses `commander.index-status` 1.1.1 for the latest measured committed file/folder counters plus the
 enabled application/command catalogue and conservative full-refresh age. Ordinary pending observations retain

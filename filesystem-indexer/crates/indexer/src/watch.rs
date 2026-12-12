@@ -1,0 +1,155 @@
+//! `commander-indexer watch`: the macOS change journal as JSON lines.
+//!
+//! The first input line is the request. Output is one `started` line, then a
+//! `changes` line per delivered batch: `[eventId, flags, path]` triples, with
+//! history replayed first when `since` is given. The stream stops when input
+//! reaches end of file, which is how the owning process ends it.
+
+use commander_indexer::IndexerError;
+use commander_platform::change_journal::{self, JournalWatch};
+use serde::{Deserialize, Serialize};
+use std::io::{BufRead, BufWriter, Read, Write};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+const MAX_REQUEST_BYTES: u64 = 1024 * 1024;
+/// FSEvents coalesces within this window; the daemon applies its own delay.
+const MAX_LATENCY_MS: u64 = 10_000;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WatchRequest {
+    paths: Vec<PathBuf>,
+    #[serde(default)]
+    exclude: Vec<PathBuf>,
+    /// Replay history after this event ID; absent streams from now.
+    #[serde(default)]
+    since: Option<u64>,
+    #[serde(default)]
+    latency_ms: u64,
+    /// Paths whose volume journal identity is reported in `started`.
+    #[serde(default)]
+    volumes: Vec<PathBuf>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Started {
+    event: &'static str,
+    /// The journal position before the stream began: a safe checkpoint when
+    /// nothing is being replayed.
+    current_event_id: Option<u64>,
+    replaying: bool,
+    volumes: Vec<Volume>,
+}
+
+#[derive(Serialize)]
+struct Volume {
+    path: PathBuf,
+    device: u64,
+    uuid: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Changes<'a> {
+    event: &'static str,
+    events: Vec<(u64, u32, &'a str)>,
+}
+
+/// Journal identity of volumes mounted during the stream, so the owner can
+/// later tell whether their history still covers a gap.
+#[derive(Serialize)]
+struct Mounted {
+    event: &'static str,
+    volumes: Vec<Volume>,
+}
+
+fn volumes(paths: &[PathBuf]) -> Vec<Volume> {
+    change_journal::describe_volumes(paths)
+        .into_iter()
+        .map(|volume| Volume {
+            path: volume.path,
+            device: volume.device,
+            uuid: volume.uuid,
+        })
+        .collect()
+}
+
+fn write_line(writer: &mut impl Write, value: &impl Serialize) -> std::io::Result<()> {
+    serde_json::to_writer(&mut *writer, value)?;
+    writer.write_all(b"\n")?;
+    writer.flush()
+}
+
+pub fn run(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(), IndexerError> {
+    let mut input = input;
+    let mut line = Vec::new();
+    (&mut input)
+        .take(MAX_REQUEST_BYTES)
+        .read_until(b'\n', &mut line)?;
+    let request: WatchRequest = serde_json::from_slice(&line)
+        .map_err(|error| IndexerError::new("invalid_request", error.to_string()))?;
+    if !change_journal::is_supported() {
+        return Err(IndexerError::new(
+            "unsupported",
+            "the change journal is only available on macOS",
+        ));
+    }
+    let writer = Arc::new(Mutex::new(BufWriter::new(output)));
+    let delivery = Arc::clone(&writer);
+    // Hold the writer until `started` is written, so it always comes first.
+    let mut guard = writer
+        .lock()
+        .map_err(|_| IndexerError::new("internal_error", "output lock poisoned"))?;
+    let current_event_id = change_journal::current_event_id();
+    let watch = JournalWatch::start(
+        &request.paths,
+        &request.exclude,
+        request.since,
+        Duration::from_millis(request.latency_ms.min(MAX_LATENCY_MS)),
+        Box::new(move |events| {
+            let Ok(mut writer) = delivery.lock() else {
+                return;
+            };
+            let changes = Changes {
+                event: "changes",
+                events: events
+                    .iter()
+                    .map(|event| (event.id, event.flags, event.path.as_str()))
+                    .collect(),
+            };
+            // A closed pipe means the owner is gone; its end of input stops us.
+            let _ = write_line(&mut *writer, &changes);
+            let mounted: Vec<PathBuf> = events
+                .iter()
+                .filter(|event| event.flags & change_journal::FLAG_MOUNT != 0)
+                .map(|event| PathBuf::from(&event.path))
+                .collect();
+            if !mounted.is_empty() {
+                let _ = write_line(
+                    &mut *writer,
+                    &Mounted {
+                        event: "mounted",
+                        volumes: volumes(&mounted),
+                    },
+                );
+            }
+        }),
+    )
+    .map_err(|error| IndexerError::new("watch_failed", error.to_string()))?;
+    let started = Started {
+        event: "started",
+        current_event_id,
+        replaying: request.since.is_some(),
+        volumes: volumes(&request.volumes),
+    };
+    write_line(&mut *guard, &started)?;
+    drop(guard);
+
+    // Input carries nothing further; its end is the stop signal.
+    let mut sink = [0u8; 4096];
+    while input.read(&mut sink)? > 0 {}
+    watch.stop();
+    Ok(())
+}
