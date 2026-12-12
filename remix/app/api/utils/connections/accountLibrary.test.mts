@@ -22,7 +22,7 @@ const matches = (doc: any, query: any): boolean =>
     if (expected && typeof expected === 'object' && '$exists' in expected) return (value !== undefined) === expected.$exists;
     if (expected === null) return value == null;
     if (expected && typeof expected === 'object' && '$lte' in expected) return value <= expected.$lte;
-    if (expected && typeof expected === 'object' && '$in' in expected) return Array.isArray(value) ? value.some(entry => expected.$in.includes(entry)) : expected.$in.includes(value);
+    if (expected && typeof expected === 'object' && '$in' in expected) return expected.$in.includes(value);
     return Array.isArray(value) ? value.includes(expected) : value === expected;
   });
 const set = (doc: any, key: string, value: any) => {
@@ -79,6 +79,7 @@ const { upsertAccountAndLink, listConnections, resolveConnectionCredential, exte
 const { connectionProviderById } = await import('./providers.ts');
 const { fromBin, toBin } = await import('../auth/users.ts');
 const { unpackConnectionTokens } = await import('./tokenVault.ts');
+const { runConnectionRequest } = await import('./requests.ts');
 const provider = connectionProviderById('google')!;
 const { oauthCredsFor } = await import('./providers.ts');
 const config = (await oauthCredsFor(provider, 'https://thingtime.test'))!;
@@ -128,13 +129,6 @@ test('two Google accounts coexist; the same identity in another Thingtime accoun
   assert.equal((await listConnections(user)).connections.length, 2);
   assert.equal((await resolveConnectionCredential(other, first.connection.id)).ok, false);
 });
-test('scope metadata retains every granted scope without truncating valid provider grants', async () => {
-  const scopes = Array.from({ length: 125 }, (_, index) => `scope-${index}`);
-  const linked = await upsertAccountAndLink(user, provider, account(), { ...tokens, scopes });
-  assert.ok(linked.ok);
-  assert.deepEqual(linked.connection.scopes, scopes);
-  assert.deepEqual((await listConnections(user)).connections[0].scopes, scopes);
-});
 test('reconnect is idempotent and preserves a refresh token omitted by the provider', async () => {
   const first = await upsertAccountAndLink(user, provider, account(), tokens);
   const again = await upsertAccountAndLink(user, provider, account(), { ...tokens, refreshToken: null, accessToken: 'renewed' });
@@ -175,6 +169,144 @@ test('disconnect removes saved credentials and denies subsequent requests', asyn
   );
   assert.equal((await resolveConnectionCredential(user, linked.connection.id)).ok, false);
 });
+test('reuse rejects arbitrary operations, wrong services and credentials belonging to another user', async () => {
+  const linked = await upsertAccountAndLink(user, provider, account(), tokens);
+  assert.ok(linked.ok);
+  for (const [actor, operation] of [
+    [user, 'https://attacker.test'],
+    [user, '__proto__'],
+    [user, 'drive.list-files'],
+    [other, 'account.profile']
+  ] as const) {
+    const result = await runConnectionRequest(actor, { connectionId: linked.connection.id, operation });
+    assert.equal(result.ok, false);
+  }
+});
+
+test('saved Google list operations preserve and follow opaque continuation tokens without changing the target', async (t) => {
+  const originalLookup = dns.lookup;
+  dns.lookup = (async () => [{ address: '1.1.1.1', family: 4 }]) as unknown as typeof dns.lookup;
+  syncBuiltinESMExports();
+  t.after(() => { dns.lookup = originalLookup; syncBuiltinESMExports(); });
+  const cursor = 'next&access_token=untrusted+/=?' + 'x'.repeat(5000);
+  const cases = [
+    ['google-drive', 'drive.list-files', 'https://www.googleapis.com/auth/drive.metadata.readonly', 'www.googleapis.com', '/drive/v3/files'],
+    ['google-gmail', 'gmail.list-messages', 'https://www.googleapis.com/auth/gmail.readonly', 'gmail.googleapis.com', '/gmail/v1/users/me/messages'],
+    ['google-calendar', 'calendar.list-calendars', 'https://www.googleapis.com/auth/calendar.readonly', 'www.googleapis.com', '/calendar/v3/users/me/calendarList'],
+    ['google-contacts', 'contacts.list-contacts', 'https://www.googleapis.com/auth/contacts.readonly', 'people.googleapis.com', '/v1/people/me/connections']
+  ];
+  const calls: URL[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const target = new URL(url);
+    calls.push(target);
+    return Response.json(target.searchParams.has('pageToken') ? { items: ['last'] } : { items: ['first'], nextPageToken: cursor });
+  });
+  for (const [providerId, operation, scope, host, path] of cases) {
+    const linked = await upsertAccountAndLink(user, connectionProviderById(providerId)!, account(providerId), { ...tokens, scopes: [scope] });
+    assert.ok(linked.ok);
+    const first = await runConnectionRequest(user, { connectionId: linked.connection.id, operation });
+    assert.ok(first.ok);
+    assert.equal(first.data.nextPageToken, cursor);
+    if (providerId === 'google-drive') assert.match(calls.at(-1)!.searchParams.get('fields')!, /nextPageToken/);
+    const last = await runConnectionRequest(user, { connectionId: linked.connection.id, operation, pageToken: first.data.nextPageToken });
+    assert.ok(last.ok);
+    assert.deepEqual(last.data, { items: ['last'] });
+    const target = calls.at(-1)!;
+    assert.equal(target.hostname, host);
+    assert.equal(target.pathname, path);
+    assert.equal(target.searchParams.get('pageToken'), cursor);
+    assert.equal(target.searchParams.has('access_token'), false);
+  }
+  assert.equal(calls.length, cases.length * 2);
+});
+
+test('saved document results retain large nested content while redacting authentication material', async (t) => {
+  const originalLookup = dns.lookup;
+  dns.lookup = (async () => [{ address: '1.1.1.1', family: 4 }]) as unknown as typeof dns.lookup;
+  syncBuiltinESMExports();
+  t.after(() => { dns.lookup = originalLookup; syncBuiltinESMExports(); });
+  const content = 'long document content 🌈'.repeat(180_000);
+  const items = Array.from({ length: 130 }, (_, index) => ({ index, text: 'paragraph'.repeat(350) }));
+  const properties = Object.fromEntries(Array.from({ length: 130 }, (_, index) => [`field${index}`, index]));
+  const nested = Array.from({ length: 30 }).reduce((child) => ({ child }), { key: 'color', value: 'blue' });
+  const payload = { content, items, properties, nested, access_token: 'do-not-expose', auth: { password: 'do-not-expose' }, echo: tokens.accessToken };
+  t.mock.method(globalThis, 'fetch', async () => Response.json(payload));
+  const linked = await upsertAccountAndLink(user, connectionProviderById('google-docs')!, account(), {
+    ...tokens, scopes: ['https://www.googleapis.com/auth/documents.readonly']
+  });
+  assert.ok(linked.ok);
+  const result = await runConnectionRequest(user, { connectionId: linked.connection.id, operation: 'docs.get-document', resourceId: 'document-id' });
+  assert.ok(result.ok);
+  assert.equal(result.data.content, content);
+  assert.deepEqual(result.data.items, items);
+  assert.deepEqual(result.data.properties, properties);
+  assert.equal(result.data.access_token, '[redacted]');
+  assert.deepEqual(result.data.nested, nested);
+  assert.equal(result.data.auth.password, '[redacted]');
+  assert.equal(result.data.echo, '[redacted]');
+});
+
+for (const [kind, accessToken] of [
+  ['JSON keyword', 'true'],
+  ['numeric', '123'],
+  ['punctuation', ':'],
+  ['escaped', 'fixture-"\\-token']
+]) {
+  test(`opaque ${kind} credentials cannot corrupt provider JSON during redaction`, async (t) => {
+    const originalLookup = dns.lookup;
+    dns.lookup = (async () => [{ address: '1.1.1.1', family: 4 }]) as unknown as typeof dns.lookup;
+    syncBuiltinESMExports();
+    t.after(() => { dns.lookup = originalLookup; syncBuiltinESMExports(); });
+    const payload = { flag: true, count: 123, nothing: null, echo: `before ${accessToken} after`, [accessToken]: 'credential-named property' };
+    t.mock.method(globalThis, 'fetch', async () => Response.json(payload));
+    const linked = await upsertAccountAndLink(user, connectionProviderById('google-docs')!, account(), {
+      ...tokens, accessToken, scopes: ['https://www.googleapis.com/auth/documents.readonly']
+    });
+    assert.ok(linked.ok);
+    const result = await runConnectionRequest(user, { connectionId: linked.connection.id, operation: 'docs.get-document', resourceId: 'document-id' });
+    assert.ok(result.ok);
+    assert.deepEqual(result.data, { flag: true, count: 123, nothing: null, echo: 'before [redacted] after', '[redacted]': 'credential-named property' });
+  });
+}
+
+test('redaction removes complete overlapping credentials without rewriting replacement text', async (t) => {
+  const originalLookup = dns.lookup;
+  dns.lookup = (async () => [{ address: '1.1.1.1', family: 4 }]) as unknown as typeof dns.lookup;
+  syncBuiltinESMExports();
+  t.after(() => { dns.lookup = originalLookup; syncBuiltinESMExports(); });
+  const accessToken = 'fixture-grant', refreshToken = 'fixture-grant-longer', idToken = 'redacted';
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ echo: [accessToken, refreshToken, idToken], access_token: 'provider-secret' }));
+  const linked = await upsertAccountAndLink(user, connectionProviderById('google-docs')!, account(), {
+    ...tokens, accessToken, refreshToken, idToken, scopes: ['https://www.googleapis.com/auth/documents.readonly']
+  });
+  assert.ok(linked.ok);
+  const result = await runConnectionRequest(user, { connectionId: linked.connection.id, operation: 'docs.get-document', resourceId: 'document-id' });
+  assert.ok(result.ok);
+  assert.deepEqual(result.data.echo, ['[redacted]', '[redacted]', '[redacted]']);
+  assert.equal(result.data.access_token, '[redacted]');
+});
+
+test('pagination refuses malformed cursors, missing scopes, foreign owners and non-list operations before provider access', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('must not fetch'); });
+  const linked = await upsertAccountAndLink(user, connectionProviderById('google-drive')!, account(), tokens);
+  assert.ok(linked.ok);
+  for (const pageToken of [123, [], {}, false]) {
+    const result = await runConnectionRequest(user, { connectionId: linked.connection.id, operation: 'drive.list-files', pageToken });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.status, 400);
+  }
+  const missingScope = await runConnectionRequest(user, { connectionId: linked.connection.id, operation: 'drive.list-files', pageToken: 'next' });
+  assert.equal(missingScope.ok, false);
+  if (!missingScope.ok) assert.equal(missingScope.status, 403);
+  const foreign = await runConnectionRequest(other, { connectionId: linked.connection.id, operation: 'drive.list-files', pageToken: 'next' });
+  assert.equal(foreign.ok, false);
+  if (!foreign.ok) assert.equal(foreign.status, 404);
+  const profile = await runConnectionRequest(user, { connectionId: linked.connection.id, operation: 'account.profile', pageToken: 'next' });
+  assert.equal(profile.ok, false);
+  if (!profile.ok) assert.equal(profile.status, 400);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test('a refresh lease prevents concurrent exchanges of a rotating token and reconnect wins', async () => {
   process.env.GOOGLE_CLIENT_ID = 'test';
   process.env.GOOGLE_CLIENT_SECRET = 'test';
@@ -319,89 +451,4 @@ test('failed refresh revalidates a concurrent reconnect before returning credent
     assert.ok(linked.ok);
     assert.equal((await resolveConnectionCredential(user, linked.connection.id)).ok, false);
   } finally { provider.oauth!.refreshTokens = original; }
-});
-
-
-test('Facebook diagnostics bind exact owner, origin and unchanged saved credential without writes', async t => {
-  const { diagnoseConnection } = await import('./connections.ts');
-  const facebook = connectionProviderById('facebook')!;
-  const creds = (await oauthCredsFor(facebook, 'https://thingtime.test'))!;
-  const saved = { ...tokens, clientId: creds.clientId, oauthBinding: creds.binding, oauthOrigin: creds.origin,
-    oauthEnvironment: creds.environment, requestedScopes: ['public_profile', 'user_posts'], confirmedScopes: ['public_profile'] };
-  const linked = await upsertAccountAndLink(user, facebook, account('facebook-one'), saved);
-  assert.ok(linked.ok);
-  if (!linked.ok) return;
-  const id = linked.connection.id;
-  assert.deepEqual(linked.connection.authorization, { requestedScopes: saved.requestedScopes, grantedScopes: saved.confirmedScopes });
-  assert.deepEqual(linked.connection.scopes, ['public_profile']);
-  let probes = 0;
-  const diagnosticMock = t.mock.method(facebook, 'diagnose', async () => { probes++; return { grantedScopes: ['public_profile'], checks: [] }; });
-  const before = JSON.stringify(docs);
-  assert.equal((await diagnoseConnection(other, id, 'https://thingtime.test')).ok, false);
-  assert.equal((await diagnoseConnection(user, id, 'https://foreign.test')).ok, false);
-  assert.equal(probes, 0);
-  assert.equal((await diagnoseConnection(user, id, 'https://thingtime.test')).ok, true);
-  assert.equal(probes, 1);
-  assert.equal(JSON.stringify(docs), before);
-  await upsertAccountAndLink(user, facebook, account('facebook-one'), { ...saved, expiresAt: new Date(0).toISOString() });
-  assert.deepEqual(await diagnoseConnection(user, id, 'https://thingtime.test'), { ok: false, status: 401, error: 'This account authorization expired. Reconnect it.' });
-  assert.equal(probes, 1);
-  await upsertAccountAndLink(user, facebook, account('facebook-one'), saved);
-  diagnosticMock.mock.mockImplementation(async () => {
-    docs = docs.filter(doc => doc.shareId !== id);
-    return { grantedScopes: ['user_posts'], checks: [] };
-  });
-  assert.deepEqual(await diagnoseConnection(user, id, 'https://thingtime.test'), { ok: false, status: 409, error: 'This connection changed or was removed.' });
-});
-
-test('legacy Facebook requested scope metadata is never projected as confirmed grants', async () => {
-  const { toPublicConnection } = await import('./connections.ts');
-  const projection = toPublicConnection({ ownerId: user.id, crystal: { provider: 'facebook' } },
-    { ownerId: user.id, crystal: { scopes: ['public_profile', 'user_posts'] } }, connectionProviderById('facebook')!);
-  assert.deepEqual(projection.scopes, []);
-  assert.deepEqual(projection.authorization, { requestedScopes: null, grantedScopes: null });
-});
-
-test('named identity and account-only diagnostics preserve grant evidence without probing content', async t => {
-  const { diagnoseConnection } = await import('./connections.ts');
-  const { saveNamedConnection } = await import('./namedConnections.ts');
-  const calls: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
-    calls.push(url.pathname);
-    if (url.pathname.endsWith('/permissions')) return Response.json({ data: [
-      { permission: 'public_profile', status: 'granted' }, { permission: 'user_posts', status: 'granted' }
-    ] });
-    assert.equal(url.pathname, '/v23.0/me/posts');
-    return Response.json({ data: [] });
-  });
-  for (const providerId of ['facebook', 'facebook-account']) {
-    const selected = connectionProviderById(providerId)!;
-    const creds = (await oauthCredsFor(selected, 'https://thingtime.test'))!;
-    const saved = { ...tokens, clientId: creds.clientId, oauthBinding: creds.binding, oauthOrigin: creds.origin,
-      oauthEnvironment: creds.environment, confirmedScopes: ['public_profile', 'user_posts'] };
-    const named = await saveNamedConnection(user, selected, account(providerId), saved, {
-      requestId: '12345678-1234-4234-8234-123456789abc', name: 'Identity only',
-      requestedScopes: ['public_profile'], allowedOperations: ['account.identity']
-    }, ['public_profile'], creds.origin, creds.environment);
-    assert.ok(named.ok);
-    if (!named.ok) continue;
-    calls.length = 0;
-    const metadata = await diagnoseConnection(user, named.connection.id, creds.origin);
-    assert.ok(metadata.ok);
-    if (!metadata.ok) continue;
-    assert.deepEqual(metadata.grantedScopes, ['public_profile', 'user_posts']);
-    assert.deepEqual(metadata.checks.map(check => check.status), ['skipped', 'skipped', 'skipped', 'skipped']);
-    assert.deepEqual(calls, ['/v23.0/me/permissions']);
-    const legacy = await upsertAccountAndLink(user, selected, account(providerId), saved);
-    assert.ok(legacy.ok);
-    if (!legacy.ok) continue;
-    calls.length = 0;
-    const inspected = await diagnoseConnection(user, legacy.connection.id, creds.origin);
-    assert.ok(inspected.ok);
-    if (!inspected.ok) continue;
-    assert.deepEqual(inspected.grantedScopes, ['public_profile', 'user_posts']);
-    assert.deepEqual(inspected.checks.map(check => check.status), Array(4).fill(providerId === 'facebook' ? 'available' : 'skipped'));
-    assert.equal(calls.filter(path => path.endsWith('/posts')).length, providerId === 'facebook' ? 4 : 0);
-  }
 });

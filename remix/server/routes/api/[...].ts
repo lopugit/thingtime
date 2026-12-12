@@ -1,3 +1,4 @@
+import { withVaultRequest } from '../../../app/api/utils/auth/vaultRequest';
 import { agentTestRefusal } from '../../../app/api/utils/agentTesting';
 import { actionDataRoutes } from '../../utils/actionDataRoutes';
 import { defineHandler } from 'nitro/h3';
@@ -218,7 +219,8 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/communities/members': () => import('../../../app/routes/api/v1/communities/members/_members'),
   'v1/communities/sections': () => import('../../../app/routes/api/v1/communities/sections/_sections'),
   'v1/communities/update': () => import('../../../app/routes/api/v1/communities/update/_update'),
-  'v1/connections': () => import('../../../app/routes/api/v1/connections/_connections'),
+  'v1/connections/request': () => import('../../../app/routes/api/v1/connections/request/_request'),
+	'v1/connections': () => import('../../../app/routes/api/v1/connections/_connections'),
   'v1/connections/feed': () => import('../../../app/routes/api/v1/connections/feed/_feed'),
   'v1/connections/filters': () => import('../../../app/routes/api/v1/connections/filters/_filters'),
   'v1/connections/oauth/begin': () => import('../../../app/routes/api/v1/connections/oauth/begin/_begin'),
@@ -522,15 +524,45 @@ const dispatchApiRequest = async (request: Request, path: string, requestSignal:
     return jsonResponse({ ok: false, error: 'Lopu looked everywhere and found no such endpoint 🤷‍♂️' }, { status: 404 });
   }
 
-  return executeApiRoute({
-    request: event.req,
-    path,
-    method,
-    loadModule,
-    signal: requestSignal,
-    startBackgroundTask: async (request, run) => {
-      const { startBackgroundTask } = await import('../../../app/api/utils/lopu/backgroundTasks');
-      return startBackgroundTask(request, run);
+  return withErrorLogRequest('/api/' + path, method, async () => {
+  try {
+  const route = await loadModule();
+  const handler = method === 'GET' || method === 'HEAD' ? route.loader : route.action;
+
+  if (!handler) {
+    return new Response('Method not allowed', {
+      status: 405,
+      headers: {
+        Allow: [route.loader ? 'GET' : undefined, route.action ? 'POST' : undefined].filter(Boolean).join(', ')
+      }
+    });
+  }
+
+  // Establish the request's MongoDB endpoint context (the `tt_mongo` session
+  // cookie / `x-tt-mongo-url` header — see api/utils/mongodb/endpoint.ts) so
+  // the data plane below the handler resolves the session's active endpoint.
+  // Admin routes are exempt: migrations and other admin writes must always
+  // operate on the home deployment, never on an override DB.
+  const selectedEndpoint = await getRequestMongoEndpoint(event.req);
+  const dataPlaneFailure = enforceExpectedDataPlane(event.req, selectedEndpoint);
+  if (dataPlaneFailure) return dataPlaneFailure;
+  const mongoEndpoint = path.startsWith('v1/admin/') ? null : selectedEndpoint;
+
+  try {
+		const response = await withVaultRequest(event.req, () => runWithMongoEndpoint(mongoEndpoint, async () => {
+      const identityFailure = await enforceExpectedActor(event.req, getCurrentUser);
+      if (identityFailure) return identityFailure;
+      if (event.req.headers.has('X-Thingtime-Background-Id')) {
+        const { startBackgroundTask } = await import('../../../app/api/utils/lopu/backgroundTasks');
+        return startBackgroundTask(event.req, async request => normalizeResponse(await handler({ request })));
+      }
+      return normalizeResponse(await handler({ request: event.req }));
+    }));
+    if (response.status >= 500 && path !== 'v1/admin/error-logs') await recordErrorLog(new Error('HTTP request returned a server error'), { source: 'http-response', status: response.status });
+    return response;
+  } catch (err) {
+    if (err instanceof Response) {
+      return err;
     }
   });
 };

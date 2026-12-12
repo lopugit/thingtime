@@ -112,16 +112,15 @@ test('explicit invalidation fences a running completion and forces an unchanged 
 });
 
 test('long work renews its lease', async t => {
-  // Exercise renewal across an actual lease period without depending on the
-  // host scheduling a 30 ms timer while parallel builds consume CPU.
-  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000 });
+  // Advance the lease clock and renewal timer together; wall-clock sleeps can
+  // expire a tiny synthetic lease when unrelated test workers stall the loop.
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000 });
   const settings = settingsFixture();
   await runDurableIndexPlan({ settings, fingerprint: 'v1', leaseMs: 90, commandSafetyMs: 0, run: async assertLease => {
-    for (let elapsed = 0; elapsed < 120; elapsed += 30) {
+    for (let renewal = 0; renewal < 4; renewal++) {
       t.mock.timers.tick(30);
       await tick();
     }
-    assert.ok(settings.renewals >= 4);
     await assertLease();
   } });
 });

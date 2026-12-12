@@ -1,14 +1,10 @@
-import { withVaultRequest } from '~/api/utils/auth/vaultRequest';
-import { redirect as httpRedirect, json, readJsonBody, requireJsonContentType } from '~/api/http';
+import { redirect as httpRedirect } from '~/api/http';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
-import { completeOAuth, requestOrigin, oauthSessionBinding, receiveOAuthBrowserReturn, collectOAuthBrowserReturn } from '~/api/utils/connections/oauth';
-import { browserReturnLinks } from '~/connections/browserReturn';
-import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
+import { completeOAuth, requestOrigin, oauthSessionBinding } from '~/api/utils/connections/oauth';
+import { enforceRateLimit } from '~/api/utils/rateLimit/enforce';
 
-const privateHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
-
-const redirect = (url: string) => httpRedirect(url, { headers: privateHeaders });
+const redirect = (url: string) => httpRedirect(url, { headers: { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' } });
 
 // GET /api/v1/connections/oauth/callback — the provider returns here after
 // its sign-in. The code is exchanged server-side, the token response is
@@ -62,7 +58,17 @@ export const loader = async ({ request }: { request: Request }) => withVaultRequ
     return redirect('/connections?oauthError=rateLimited');
   }
 
-  const result = await completeOAuth({ ...user, sessionBinding: (await oauthSessionBinding(request)) || undefined }, params, origin);
+  const url = new URL(request.url);
+  const result = await completeOAuth(
+    { ...user, sessionBinding: (await oauthSessionBinding(request)) || undefined },
+    {
+      code: url.searchParams.get('code'),
+      state: url.searchParams.get('state'),
+      error: url.searchParams.get('error'),
+      errorDescription: url.searchParams.get('error_description')
+    },
+    requestOrigin(request)
+  );
   // A CODE, never the message. Everything this redirect carries is text the
   // page renders inside Thingtime's own toast, and this route is a GET a
   // stranger can send a signed-in victim to — so prose here is prose they

@@ -1,15 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { isBrowserReturnTarget, type BrowserReturnTarget } from '../../../connections/browserReturn';
-import { decryptOwnerValue, encryptOwnerValue } from '../auth/vaultCipher';
 import { signPurposeToken, verifyPurposeToken, verifyJwt } from '../auth/jwt';
 import { getAuthToken } from '../auth/authCookie';
 import { getAuthOtpsCollection } from '../mongodb/collections';
 import { connectionVaultConfigured } from './tokenVault';
 import { resolvePublicOrigin } from '../auth/publicOrigin';
 import { oauthGrantMatches } from './oauthConfig';
-import { prepareNamedIntent, saveNamedConnection, type NamedIntent } from './namedConnections';
-import { namedAuthorizeScopes, namedFacebookProvider, parseNamedConnectionInput } from '../../../connections/namedAccess';
 import { upsertAccountAndLink, type PublicConnection } from './connections';
 import { connectionProviderById, oauthCredsFor, readConnectionFacebookPermissions } from './providers';
 import { fail, pkceVerifierFor, type Fail, type OAuthErrorCode } from './shared';
@@ -34,11 +30,6 @@ import { fail, pkceVerifierFor, type Fail, type OAuthErrorCode } from './shared'
 // PAT, app-token, or authorization-code path can ever be fed one of these.
 const STATE_PURPOSE = 'connections-oauth';
 const STATE_TTL = '15m';
-
-const RETURN_PURPOSE = 'connections-browser-return';
-const RETURN_VAULT = 'thingtime-connections-browser-return:v1:';
-const RETURN_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-const returnKey = (id: string) => createHash('sha256').update(id).digest('hex');
 
 type SessionUser = { id: string; username: string; sessionBinding?: string };
 
@@ -68,13 +59,9 @@ export const beginOAuth = async (
   user: SessionUser,
   input: { provider?: unknown; named?: unknown; browserReturn?: unknown },
   requestOrigin: string
-): Promise<{ ok: true; authorizeUrl: string; provider: string; returnId?: string } | Fail> => {
+): Promise<{ ok: true; authorizeUrl: string; provider: string } | Fail> => {
   if (!user.sessionBinding) return fail(401, 'Sign in to Thingtime before connecting an account.');
   if (!connectionVaultConfigured()) return fail(503, 'Secure account storage is not configured on this deployment.');
-  if (input.browserReturn !== undefined && !isBrowserReturnTarget(input.browserReturn)) {
-    return fail(400, 'Unknown browser return destination.');
-  }
-  const returnId = input.browserReturn ? randomUUID() : undefined;
   const provider = connectionProviderById(input.provider);
   if (!provider) return fail(400, 'Unknown provider');
   if (!provider.oauth) return fail(400, `${provider.name} does not use OAuth — connect it via POST /api/v1/connections`);
@@ -82,10 +69,6 @@ export const beginOAuth = async (
   if (!creds) {
     return fail(503, 'This service is not configured for this Thingtime origin and environment.');
   }
-  const prepared = input.named === undefined ? null : await prepareNamedIntent(user, provider, input.named, requestOrigin);
-  if (prepared?.ok === false) return prepared;
-  const intent = prepared?.intent;
-  const requestedScopes = intent ? namedAuthorizeScopes(provider.id, intent.requestedScopes || []) : undefined;
   const { redirectUri } = creds;
   // PKCE (X requires it): the S256 verifier is derived from a server secret and
   // this nonce, so only the nonce rides the state JWT through the provider round
@@ -95,20 +78,11 @@ export const beginOAuth = async (
   const nonce = randomUUID();
   const codeVerifier = provider.oauth.pkce ? pkceVerifierFor(provider.id, nonce) : null;
   const codeChallenge = codeVerifier ? createHash('sha256').update(codeVerifier).digest('base64url') : undefined;
-  const authorize = (state: string) => provider.oauth!.buildAuthorizeUrl({ clientId: creds.clientId, redirectUri, state, codeChallenge, nonce, requestedScopes });
-  const namedScopes = intent ? (requestedScopes || (new URL(authorize('intent')).searchParams.get('scope') || '').split(/[ ,]+/).filter(Boolean)) : undefined;
-  if (intent) await (await getAuthOtpsCollection()).insertOne({
-    challenge: `connections-named-intent:${nonce}`, purpose: 'connections-named-intent', ownerId: user.id,
-    provider: provider.id, intent, requestedScopes: namedScopes, expiresAt: new Date(Date.now() + 15 * 60 * 1000)
-  });
-  const state = await signPurposeToken(STATE_PURPOSE, { sub: user.id, provider: provider.id, nonce, sessionBinding: user.sessionBinding, redirectUri, clientId: creds.clientId, oauthBinding: creds.binding, oauthOrigin: creds.origin, oauthEnvironment: creds.environment, ...(intent ? { namedRequestId: intent.requestId } : {}),
-    ...(returnId ? { browserReturn: input.browserReturn, returnKey: returnKey(returnId) } : {})
-  }, STATE_TTL);
+  const state = await signPurposeToken(STATE_PURPOSE, { sub: user.id, provider: provider.id, nonce, sessionBinding: user.sessionBinding, redirectUri, clientId: creds.clientId, oauthBinding: creds.binding, oauthOrigin: creds.origin, oauthEnvironment: creds.environment }, STATE_TTL);
   return {
     ok: true,
     provider: provider.id,
-    authorizeUrl: authorize(state),
-    ...(returnId ? { returnId } : {})
+    authorizeUrl: provider.oauth.buildAuthorizeUrl({ clientId: creds.clientId, redirectUri, state, codeChallenge, nonce })
   };
 };
 
@@ -144,21 +118,10 @@ export const completeOAuth = async (
   const creds = await oauthCredsFor(provider, requestOrigin);
   if (!creds) return { ...fail(400, `${provider.name} is not configured on this deployment`), oauthCode: 'provider' };
   if (!oauthGrantMatches(claims, creds) || claims.redirectUri !== creds.redirectUri) return { ...fail(409, 'The service connection settings changed. Start again.'), oauthCode: 'state' };
-  const storedIntent = claims.namedRequestId === undefined ? null : await (await getAuthOtpsCollection()).findOne({
-    challenge: `connections-named-intent:${nonce}`, purpose: 'connections-named-intent', ownerId: user.id,
-    provider: provider.id, expiresAt: { $gt: new Date() }
-  });
-  const named = storedIntent ? parseNamedConnectionInput(provider.id, storedIntent.intent) : null;
-  if (claims.namedRequestId !== undefined && (!named || named.requestId !== claims.namedRequestId ||
-      !Array.isArray(storedIntent?.requestedScopes) || !storedIntent.requestedScopes.every((scope: unknown) => typeof scope === 'string')))
-    return { ...fail(400, 'The named connection state is invalid.'), oauthCode: 'state' };
-  const namedIntent = named ? { ...named, expectedAccountId: (storedIntent!.intent as NamedIntent).expectedAccountId,
-    expectedRevision: (storedIntent!.intent as NamedIntent).expectedRevision } : null;
-  const consumptionKey = namedIntent ? createHash('sha256').update(JSON.stringify([user.id, provider.id, namedIntent.requestId])).digest('hex') : nonce;
   const { redirectUri } = creds;
   // Recomputed, not read back out of the state — the same derivation beginOAuth
   // used, keyed by the nonce the signature covers.
-  if (!/^[a-f0-9-]{36}$/.test(nonce) || typeof claims.exp !== 'number' || !await consumeState(consumptionKey, claims.exp)) {
+  if (!/^[a-f0-9-]{36}$/.test(nonce) || typeof claims.exp !== 'number' || !await consumeState(nonce, claims.exp)) {
     return { ...fail(400, 'This sign-in response has already been used.'), oauthCode: 'state' };
   }
   if (params.error) return { ...fail(400, 'The provider declined the sign-in'), oauthCode: 'declined' };
@@ -179,18 +142,10 @@ export const completeOAuth = async (
 
   const tokens = { ...exchanged.tokens, clientId: creds.clientId, oauthBinding: creds.binding,
     oauthOrigin: creds.origin, oauthEnvironment: creds.environment };
-  if (namedFacebookProvider(provider.id)) {
-    tokens.requestedScopes = namedIntent ? storedIntent!.requestedScopes as string[] : exchanged.tokens.requestedScopes;
-    tokens.confirmedScopes = await readConnectionFacebookPermissions(tokens);
-    // A requested permission is never evidence of a grant, including legacy links.
-    tokens.scopes = tokens.confirmedScopes ?? [];
-  }
   const resolved = await provider.oauth.resolveAccountFromTokens(tokens);
   if (resolved.ok === false) return { ...resolved, oauthCode: 'exchange' };
-  const linked = namedIntent
-    ? await saveNamedConnection(user, provider, resolved.account, tokens, namedIntent, storedIntent!.requestedScopes as string[], creds.origin, creds.environment)
-    : await upsertAccountAndLink(user, provider, resolved.account, tokens);
-  if (linked.ok === false) return { ...linked, oauthCode: linked.status === 403 ? 'permissions' : 'failed' };
+  const linked = await upsertAccountAndLink(user, provider, resolved.account, tokens);
+  if (linked.ok === false) return { ...linked, oauthCode: 'failed' };
   return { ok: true, connection: linked.connection, provider: provider.id };
 };
 
