@@ -12,6 +12,7 @@ import { ALL_SUITES } from '~/schemas/appSuites/index';
 import { isSafeCssText } from '../Kinds/safeUrl';
 import { PageShell } from '../Layout/PageShell';
 import { WebpageBlocksRenderer, type BuilderChrome } from './WebpageBlocksRenderer';
+import { ReleasedBuilderCapability } from './ReleasedBuilderCapability';
 import { installSuite, installSuiteOnServer, suiteKeyFromActionKey, suiteKeyOfPage } from './installSuite';
 import { useWebpageDraft, type UseWebpageDraft } from './useWebpage';
 import { WebpageRuntimeProvider } from './webpageRuntime';
@@ -362,15 +363,20 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							data-testid="seamless-page"
 							data-builder-mode={editorMode || (runMode ? 'run' : 'view')}
 						>
-							<WebpageBlocksRenderer
-								renderNative={builderPageId && !draft.branch ? (key) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null) : undefined}
-								seamless={!runMode}
-								blocks={draft.blocks}
-								componentsByRef={draft.componentsByRef}
-								chrome={editorMode && !draft.branch?.locked ? editorChrome : null}
-								interactive={!draft.branch && interactive && usesPageRuntime(editorMode)}
-								onTtActionUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
-							/>
+							<ReleasedBuilderCapability
+								page={!draft.branch && !draft.dirty && !executionHeld && !linkKey ? page : null}
+								enabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
+							>
+								<WebpageBlocksRenderer
+									renderNative={builderPageId && !draft.branch ? (key) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null) : undefined}
+									seamless={!runMode}
+									blocks={draft.blocks}
+									componentsByRef={draft.componentsByRef}
+									chrome={editorMode && !draft.branch?.locked ? editorChrome : null}
+									interactive={!draft.branch && interactive && usesPageRuntime(editorMode)}
+									onTtActionUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
+								/>
+							</ReleasedBuilderCapability>
 						</PageActionSurface>
 					</BuilderViewport>
 					</ContentExecutionBoundary>
