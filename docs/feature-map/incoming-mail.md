@@ -18,8 +18,17 @@ shared schema/owner/createdAt/shareId index; no new indexes or collections.
 and POP3 over verified TLS, pinned public DNS and bounded responses. The local
 loopback adapter is `scripts/mail-connector.mts`; it never exposes arbitrary
 socket operations. Proxy definitions reference folders and cannot mutate mail.
-The route/import map/docs register `api.mail` 1.2.0 and `api.mail-sync` 1.0.0 in both manifests and the
+The route/import map/docs register `api.mail` 1.3.0 and `api.mail-sync` 1.0.0 in both manifests and the
 client negotiates it. Kinds are protected and excluded from generic reads.
+
+The Mail folder at `/things?mail=1` opens the same signed-in Mail view as
+`/mail`, including available device copies and enabled cloud copies. Email
+account settings are encrypted and shared separately from message storage.
+Proxy definitions can retain encrypted source descriptions for device-cached
+folders after the server validates their canonical IDs and owned account and
+protocol. Older clients can still submit cloud folder IDs alone. The browser
+promotes existing device-only settings on refresh with stable IDs and keeps
+device passwords, pairing and message storage choices intact.
 
 Run `test:mail`, `test:mail:transport`, `test:mail:connector`, `test:mail:storage`, `test:settings` and
 `test:api-capabilities`. `test:mail:integration` requires the explicitly
@@ -61,5 +70,9 @@ result, uncertain ones never replay, and known pre-dispatch failures remain
 editable. Account leases/content revisions serialize mutations and reject stale
 sync writes. `google-drafts` pages Google drafts without saving their bodies.
 `GmailWorkspace`, `GmailMessageActions` and `GmailComposer` share those APIs;
-compose drafts use separate encrypted rows in the existing mail IndexedDB store,
-with per-draft revisions and owner/origin isolation. No new collection is added.
+compose drafts use separate encrypted rows in the existing mail IndexedDB store.
+Cloud-enabled Gmail accounts also sync encrypted, revisioned `mail-draft`
+Things through the full-session Mail API, including the operation identity
+needed to recover an interrupted Gmail save or send. Device credentials,
+connector pairing and the current older-mail page stay on each device. All
+mail kinds use the same protected collection and owner vault.
