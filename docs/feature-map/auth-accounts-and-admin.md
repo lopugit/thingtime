@@ -171,11 +171,20 @@ used and its related Things.
   `moderationSubjectBlocks.ts` (`SettingsDocumentHost` key
   `admin-moderation-review`). Same-app links stay in-app, and a review action
   reloads the page and the queue.
-- Evidence previews use the normal content route. Admins can open blocked
-  media there, but not another account's private media; the page says so
-  instead of showing a broken image.
-- Tests: `npm --prefix remix run test:moderation` (store contract, view
-  model, layout sanitizer) and `test:admin-integrations` (routes), plus the
+- Moderators only see public and link-shared content (owner decision in
+  `DECISIONS.md`, 13 December 2026). `moderatorVisibility.ts` runs the
+  canonical `canView`/`canViewInherited` check for an anonymous visitor
+  holding the Thing's link, with the verdict set aside. The queue
+  (`listModerationOverview`) and this read pass every row through it and
+  withhold excerpts, file names, labels and text where it fails
+  (`contentHidden: true`); `toFlagRow` requires that decision. Kind, owner,
+  audience and verdict stay visible.
+- Evidence previews use the normal content route, which already matches the
+  rule: admins can open blocked media on public or link-shared posts, never a
+  private post's. The page doesn't request a preview for hidden content and
+  explains why instead.
+- Tests: `npm --prefix remix run test:moderation` (store contract, the
+  moderator visibility rule over every audience, view model, layout sanitizer) and `test:admin-integrations` (routes), plus the
   `admin-moderation-subject-guarded` API test.
 
 ## Account drafts and templates

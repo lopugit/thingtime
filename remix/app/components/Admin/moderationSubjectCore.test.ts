@@ -4,7 +4,16 @@ import test from 'node:test';
 import type { ModerationSubject, ModerationThingSummary } from '~/api/utils/moderation/moderationSubject';
 import { settingsDocumentBlocks } from '~/components/Settings/settingsDocument';
 import { MODERATION_SUBJECT_BLOCKS } from './moderationSubjectBlocks';
-import { canonicalThingHref, MODERATION_PREVIEW_UNAVAILABLE, moderationAudienceLabel, moderationReviewScope, relatedGroupHeading, usageRelationLabel } from './moderationSubjectCore';
+import { MODERATION_HIDDEN_LABEL } from '~/api/utils/moderation/moderationSubject';
+import {
+	canonicalThingHref,
+	MODERATION_PREVIEW_UNAVAILABLE,
+	moderationAudienceLabel,
+	moderationHiddenNote,
+	moderationReviewScope,
+	relatedGroupHeading,
+	usageRelationLabel
+} from './moderationSubjectCore';
 
 const summary = (id: string, kinds: string[], extra: Partial<ModerationThingSummary> = {}): ModerationThingSummary => ({
 	id,
@@ -16,6 +25,7 @@ const summary = (id: string, kinds: string[], extra: Partial<ModerationThingSumm
 	audienceInherited: false,
 	moderationStatus: null,
 	flagged: false,
+	contentHidden: false,
 	createdAt: null,
 	...extra
 });
@@ -33,6 +43,7 @@ const flag = {
 	attachmentOwnerId: 'owner-123456789',
 	attachmentName: 'photo.png',
 	attachmentPurpose: 'post',
+	contentHidden: false,
 	reviewedBy: null,
 	reviewedAt: null,
 	createdAt: null,
@@ -153,4 +164,35 @@ test('an evidence preview the admin cannot load is explained instead of shown br
 	assert.equal(failed.subject.hasRaw, false);
 	assert.equal(failed.subject.hasPreviewNote, true);
 	assert.equal(failed.subject.previewNote, MODERATION_PREVIEW_UNAVAILABLE);
+});
+
+test('content moderators may not see is explained, never requested', () => {
+	const hiddenSubject: ModerationSubject = {
+		...imageSubject,
+		flag: { ...flag, attachmentName: '', contentHidden: true },
+		thing: {
+			...imageSubject.thing!,
+			label: MODERATION_HIDDEN_LABEL,
+			audience: 'private',
+			audienceInherited: true,
+			contentHidden: true,
+			attachment: { ...imageSubject.thing!.attachment!, name: '', description: null }
+		},
+		related: [{ kind: 'comment', contextId: 'image-1', total: 1, items: [summary('comment-1', ['comment'], { label: MODERATION_HIDDEN_LABEL, contentHidden: true })] }]
+	};
+	const scope = moderationReviewScope(hiddenSubject, { busy: false, notice: '' });
+	assert.equal(scope.subject.title, MODERATION_HIDDEN_LABEL);
+	assert.equal(scope.subject.previewUrl, '');
+	assert.equal(scope.subject.hasImage, false);
+	assert.equal(scope.subject.hasRaw, false);
+	assert.equal(scope.subject.hasPreviewNote, true);
+	assert.equal(
+		scope.subject.previewNote,
+		'Moderators only see public and link-shared content. Its audience is Private (from the Thing it’s attached to), so its content stays private: judge it from the flag details above.'
+	);
+	assert.match(scope.subject.meta, /content hidden/);
+	assert.match(scope.related.groups[0].items[0].meta, /content hidden/);
+	// The review actions stay available: the verdict can still be overridden.
+	assert.equal(scope.review.actionsDisabled, false);
+	assert.equal(moderationHiddenNote({ audience: null, audienceInherited: true }).includes('can’t be confirmed'), true);
 });

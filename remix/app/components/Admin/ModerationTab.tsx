@@ -23,7 +23,10 @@ import { canonicalThingHref } from './moderationSubjectCore';
 // open raw media (the content route serves blocked bytes to admins only) or
 // read the stored text excerpt to judge the evidence. Each row opens its
 // review page (/admin/moderation/<thingId>: the Thing, where it is used and its
-// related Things) and links to the Thing's own page.
+// related Things) and links to the Thing's own page. Moderators only see the
+// content of public and link-shared Things: for everything else the server
+// withholds the excerpt and file name (contentHidden) and no raw media link
+// is offered.
 
 type ModerationFlagRow = {
 	id: string;
@@ -38,10 +41,21 @@ type ModerationFlagRow = {
 	attachmentOwnerId: string;
 	attachmentName: string;
 	attachmentPurpose: string | null;
+	// Not public or shared by link: excerpt and attachmentName are withheld.
+	contentHidden?: boolean;
 	reviewedBy: string | null;
 	reviewedAt: string | null;
 	createdAt: string | null;
 };
+
+const HIDDEN_ROW_TITLE = 'Content hidden: not public or shared by link';
+
+const rowTitle = (row: ModerationFlagRow): string =>
+	row.contentHidden
+		? HIDDEN_ROW_TITLE
+		: row.targetKind === 'text'
+			? `“${(row.excerpt || '').slice(0, 60) || row.attachmentId}”`
+			: row.attachmentName || row.attachmentId;
 
 type ModerationOverview = {
 	flags: ModerationFlagRow[];
@@ -302,12 +316,17 @@ export const ModerationTab = () => {
 											display="block"
 											fontWeight={600}
 											fontSize="sm"
-											color="var(--tt-ink, #16161a)"
+											color={row.contentHidden ? 'var(--tt-muted, #9a9aa6)' : 'var(--tt-ink, #16161a)'}
+											fontStyle={row.contentHidden ? 'italic' : undefined}
 											noOfLines={1}
 											maxW="220px"
-											title={`Review ${row.targetKind === 'text' ? row.excerpt || row.attachmentId : row.attachmentName || row.attachmentId}: where it’s used and its related Things`}
+											title={
+												row.contentHidden
+													? `${HIDDEN_ROW_TITLE}. Moderators only see public and link-shared content. Review ${row.attachmentId}: where it’s used and its related Things`
+													: `Review ${row.targetKind === 'text' ? row.excerpt || row.attachmentId : row.attachmentName || row.attachmentId}: where it’s used and its related Things`
+											}
 										>
-											{row.targetKind === 'text' ? `“${(row.excerpt || '').slice(0, 60) || row.attachmentId}”` : row.attachmentName || row.attachmentId}
+											{rowTitle(row)}
 										</Link>
 										<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">
 											{row.targetKind === 'text' ? `${row.attachmentPurpose || 'post'} text` : row.attachmentPurpose || 'unknown'} · owner{' '}
@@ -350,7 +369,7 @@ export const ModerationTab = () => {
 										<Button as={RouterLink} to={adminModerationReviewPath(row.attachmentId)} size="xs" variant="ghost" mr={1} title="The Thing, where it’s used and its related Things">
 											Review
 										</Button>
-										{row.targetKind === 'attachment' ? (
+										{row.targetKind === 'attachment' && !row.contentHidden ? (
 											<Button
 												as="a"
 												href={`/api/v1/attachments/content?id=${encodeURIComponent(row.attachmentId)}`}

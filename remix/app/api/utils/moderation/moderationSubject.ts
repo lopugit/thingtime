@@ -10,6 +10,11 @@
 // are returned as bounded summaries (kind, label excerpt, owner, coarse
 // audience, moderation state). No ACL entries, link keys, object keys or other
 // stored fields leave the server.
+//
+// Moderators only see the content of Things that are public or shared with
+// anyone who has the link (moderatorVisibility.ts). Every other Thing in this
+// read, the flagged one included, keeps its kind, owner, audience and verdict
+// but has its label, text, file name, title and description withheld.
 import { audienceOfAcl, type ThingAudience } from '~/components/Sharing/audienceCore';
 import { ACL_INHERIT } from '~/schemas/registry';
 import { findUsersByIds } from '../auth/users';
@@ -17,6 +22,7 @@ import { getHomeThingsCollection, getThingsCollection } from '../mongodb/collect
 import { moderationFlagShareId, MODERATION_FLAG_THINGTIME } from './analyzeAttachment';
 import { TEXT_MODERATED_THINGTIMES } from './analyzeText';
 import { toFlagRow, type ModerationFlagRow } from './moderationAdmin';
+import { createMongoModeratorVisibility, type ModeratorVisibility } from './moderatorVisibility';
 
 export type ModerationSubjectDoc = {
 	shareId?: unknown;
@@ -51,6 +57,9 @@ export type ModerationThingSummary = {
 	moderationStatus: string | null;
 	// A moderationFlag row exists, so the Thing has its own review page.
 	flagged: boolean;
+	// Not public or shared with anyone who has the link: label is the
+	// MODERATION_HIDDEN_LABEL placeholder and no content is returned.
+	contentHidden: boolean;
 	createdAt: string | null;
 };
 
@@ -114,6 +123,8 @@ export type ModerationSubjectStore = {
 	// File Things in the owner's library whose content is this attachment.
 	fileWrappers: (ownerId: string, attachmentId: string, limit: number) => Promise<{ docs: ModerationSubjectDoc[]; complete: boolean }>;
 	usernames: (ids: string[]) => Promise<Map<string, string>>;
+	// The ids whose content moderators may see (public or link-shared).
+	moderatorVisible: ModeratorVisibility;
 };
 
 // Presentation batches, not data limits: totals are always reported and the
@@ -121,6 +132,7 @@ export type ModerationSubjectStore = {
 export const MODERATION_RELATED_BATCH = 20;
 export const MODERATION_LINEAGE_NODES = 50;
 export const MODERATION_LABEL_CHARS = 160;
+export const MODERATION_HIDDEN_LABEL = 'Content hidden: not public or shared by link';
 const MODERATION_CHILD_KINDS: ModerationChildKind[] = ['attachment', 'comment', 'share'];
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 
@@ -182,9 +194,10 @@ export const readModerationSubjectFrom = async (
 	// Only flagged Things are readable here; everything else keeps the generic
 	// ACL-checked Thing pages.
 	if (!flagDoc) return { ok: false, status: 404, error: 'No moderation flag for this Thing' };
-	const flag = toFlagRow(flagDoc);
-	const subjectDoc = await store.findThing(targetId, flag.targetKind === 'attachment' ? 'home' : 'data');
-	if (!subjectDoc) return { ok: true, subject: { flag, thing: null, usedIn: [], usedInComplete: true, related: [] } };
+	const subjectDoc = await store.findThing(targetId, flagDoc.crystal?.targetKind === 'text' ? 'data' : 'home');
+	// A deleted Thing's audience can no longer be checked, so the excerpt and
+	// file name kept on its flag stay withheld.
+	if (!subjectDoc) return { ok: true, subject: { flag: toFlagRow(flagDoc, false), thing: null, usedIn: [], usedInComplete: true, related: [] } };
 	const subjectKinds = kindsOf(subjectDoc);
 	const isAttachment = subjectKinds.includes('attachment');
 	const ownerId = stringOrNull(subjectDoc.ownerId);
@@ -248,7 +261,8 @@ export const readModerationSubjectFrom = async (
 	const everyDoc = [subjectDoc, ...usages.map((usage) => usage.doc), ...groups.flatMap((group) => group.docs)];
 	const ids = [...new Set(everyDoc.map((doc) => stringOrNull(doc.shareId)).filter((id): id is string => !!id))];
 	const owners = [...new Set(everyDoc.map((doc) => stringOrNull(doc.ownerId)).filter((id): id is string => !!id && id !== 'system'))];
-	const [flagged, usernames] = await Promise.all([store.flaggedTargets(ids), store.usernames(owners)]);
+	const [flagged, usernames, visible] = await Promise.all([store.flaggedTargets(ids), store.usernames(owners), store.moderatorVisible(ids)]);
+	const flag = toFlagRow(flagDoc, visible.has(targetId));
 	const byId = new Map<string, ModerationSubjectDoc>();
 	for (const doc of everyDoc) {
 		const id = stringOrNull(doc.shareId);
@@ -273,29 +287,33 @@ export const readModerationSubjectFrom = async (
 		const id = String(doc.shareId || '');
 		const owner = stringOrNull(doc.ownerId);
 		const status = doc.moderation && typeof doc.moderation === 'object' ? stringOrNull(doc.moderation.status) : null;
+		const contentHidden = !visible.has(id);
 		return {
 			id,
 			kinds: kindsOf(doc),
-			label: moderationThingLabel(doc),
+			label: contentHidden ? MODERATION_HIDDEN_LABEL : moderationThingLabel(doc),
 			ownerId: owner,
 			ownerUsername: owner ? usernames.get(owner) ?? null : null,
 			...audienceFor(doc),
 			moderationStatus: status,
 			flagged: flagged.has(id),
+			contentHidden,
 			createdAt: isoOrNull(doc.createdAt)
 		};
 	};
 
 	const crystal = subjectDoc.crystal && typeof subjectDoc.crystal === 'object' ? subjectDoc.crystal : {};
+	const subjectSummary = summarize(subjectDoc);
+	const shown = !subjectSummary.contentHidden;
 	const thing: ModerationSubjectThing = {
-		...summarize(subjectDoc),
+		...subjectSummary,
 		updatedAt: isoOrNull(subjectDoc.updatedAt),
-		text: !isAttachment && typeof crystal.text === 'string' && crystal.text.trim() ? crystal.text : null,
+		text: shown && !isAttachment && typeof crystal.text === 'string' && crystal.text.trim() ? crystal.text : null,
 		attachment: isAttachment
 			? {
-					name: typeof crystal.name === 'string' ? crystal.name : '',
-					title: stringOrNull(crystal.title),
-					description: stringOrNull(crystal.description),
+					name: shown && typeof crystal.name === 'string' ? crystal.name : '',
+					title: shown ? stringOrNull(crystal.title) : null,
+					description: shown ? stringOrNull(crystal.description) : null,
 					contentType: stringOrNull(crystal.detectedContentType) ?? stringOrNull(crystal.contentType),
 					mediaKind: stringOrNull(crystal.mediaKind),
 					size: typeof crystal.size === 'number' && Number.isFinite(crystal.size) ? crystal.size : null,
@@ -394,6 +412,7 @@ export const createMongoModerationSubjectStore = (): ModerationSubjectStore => {
 				return { docs: [], complete: false };
 			}
 		},
+		moderatorVisible: createMongoModeratorVisibility(),
 		usernames: async (ids) => {
 			const users = await findUsersByIds(ids);
 			return new Map(

@@ -3309,7 +3309,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/admin/moderation',
     summary: 'Review NSFW/TOS moderation flags, open one flagged Thing with where it is used and its related Things, override verdicts, and sweep unanalyzed media (admin only).',
     detail:
-      'GET returns the moderationFlag review queue (newest unreviewed first; media AND post/comment-text flags, text rows carry a bounded excerpt), counts of flags and ready attachments still awaiting analysis, plus the Admin AI-moderation settings ({ settings, effective }). GET ?subject=<thingId> (1.1.0) returns { subject: { flag, thing, usedIn, usedInComplete, related } } for ONE flagged Thing: the Thing (kinds, label, owner id and username, coarse audience — attached media and comments carry tt:inherit, so audience is resolved through the Thing they are attached to and audienceInherited is true (audience null when that Thing is gone) — moderation status, full post/comment text or attachment metadata; null when deleted after flagging), usedIn — the Things it is used in, walked breadth-first through its bound target, folder and parent references (relation target | folder | parent with depth) plus file Things in the owner library that wrap an attachment (relation file) — and related — attachment, comment and share children of the Thing and, for media, of the post it is bound to, each group with its total and the first 20 summaries. Every summary says whether that Thing is flagged too. Only Things with a moderationFlag row are readable (404 otherwise); summaries never include ACL entries, link keys or storage fields, and the generic Thing pages keep their normal access rules. POST with { action: "review", attachmentId, verdict: "clear" | "nsfw" | "block", targetKind?: "attachment" | "text" } overrides the protected moderation stamp — blocked media/text stops being served immediately (admins can still open media for evidence), cleared content serves again. POST with { action: "sweep" } analyzes a bounded batch of ready attachments the async pipeline missed; run repeatedly to drain. POST with { action: "settings", settings: { mediaProvider, textProvider } } saves the per-surface AI provider choices (mediaProvider: default | openai+claude | openai | claude | off; textProvider: default | openai | off) — an admin choice overrides the THINGTIME_MODERATION_PROVIDER env default.',
+      'Moderators only see the content of Things that are public or shared with anyone who has the link (1.1.0; the canonical read check for an anonymous link holder, with the verdict under review set aside, so media and comments follow the Thing they are attached to). Private, friends, family, group and other restricted content stays private to admins too: those rows and summaries keep their kind, owner, audience and verdict but report contentHidden: true and withhold the excerpt, attachmentName, label, text, file name, title and description; a deleted Thing counts as hidden. GET returns the moderationFlag review queue (newest unreviewed first; media AND post/comment-text flags, text rows carry a bounded excerpt), counts of flags and ready attachments still awaiting analysis, plus the Admin AI-moderation settings ({ settings, effective }). GET ?subject=<thingId> (1.1.0) returns { subject: { flag, thing, usedIn, usedInComplete, related } } for ONE flagged Thing: the Thing (kinds, label, owner id and username, coarse audience — attached media and comments carry tt:inherit, so audience is resolved through the Thing they are attached to and audienceInherited is true (audience null when that Thing is gone) — moderation status, contentHidden, full post/comment text or attachment metadata; null when deleted after flagging), usedIn — the Things it is used in, walked breadth-first through its bound target, folder and parent references (relation target | folder | parent with depth) plus file Things in the owner library that wrap an attachment (relation file) — and related — attachment, comment and share children of the Thing and, for media, of the post it is bound to, each group with its total and the first 20 summaries. Every summary says whether that Thing is flagged too. Only Things with a moderationFlag row are readable (404 otherwise); summaries never include ACL entries, link keys or storage fields, and the generic Thing pages keep their normal access rules. POST with { action: "review", attachmentId, verdict: "clear" | "nsfw" | "block", targetKind?: "attachment" | "text" } overrides the protected moderation stamp — blocked media/text stops being served immediately (admins can still open public or link-shared media for evidence), cleared content serves again. POST with { action: "sweep" } analyzes a bounded batch of ready attachments the async pipeline missed; run repeatedly to drain. POST with { action: "settings", settings: { mediaProvider, textProvider } } saves the per-surface AI provider choices (mediaProvider: default | openai+claude | openai | claude | off; textProvider: default | openai | off) — an admin choice overrides the THINGTIME_MODERATION_PROVIDER env default.',
     auth: { mode: 'session', description: 'Requires an admin session (isAdmin).' },
     methods: ['GET', 'POST'],
     steps: [
@@ -3369,6 +3369,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
               attachmentOwnerId: '64f000000000000000000002',
               attachmentName: 'photo.png',
               attachmentPurpose: 'post',
+              contentHidden: false,
               reviewedBy: null,
               reviewedAt: null,
               createdAt: '2026-08-18T00:00:00.000Z',
@@ -3380,11 +3381,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       },
       {
         status: 200,
-        description: 'One flagged attachment, the post it is used in and the other media on that post.',
+        description: 'One flagged attachment, the post it is used in, the other media on that post and a private share whose content stays hidden.',
         body: {
           ok: true,
           subject: {
-            flag: { id: 'modflag-64f000000000000000000031', attachmentId: '64f000000000000000000031', targetKind: 'attachment', status: 'nsfw', categories: ['violence'], reason: 'Detected violence.' },
+            flag: { id: 'modflag-64f000000000000000000031', attachmentId: '64f000000000000000000031', targetKind: 'attachment', status: 'nsfw', categories: ['violence'], reason: 'Detected violence.', contentHidden: false },
             thing: {
               id: '64f000000000000000000031',
               kinds: ['attachment'],
@@ -3395,13 +3396,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
               audienceInherited: true,
               moderationStatus: 'nsfw',
               flagged: true,
+              contentHidden: false,
               createdAt: '2026-08-18T00:00:00.000Z',
               updatedAt: '2026-08-18T00:00:00.000Z',
               text: null,
               attachment: { name: 'photo.png', title: null, description: null, contentType: 'image/png', mediaKind: 'image', size: 48213, purpose: 'post', profileSlot: null, linked: false }
             },
             usedIn: [
-              { id: '64f000000000000000000040', kinds: ['post'], label: 'Look at this', ownerId: '64f000000000000000000002', ownerUsername: 'alex', audience: 'public', audienceInherited: false, moderationStatus: 'clear', flagged: false, createdAt: '2026-08-18T00:00:00.000Z', relation: 'target', depth: 1 }
+              { id: '64f000000000000000000040', kinds: ['post'], label: 'Look at this', ownerId: '64f000000000000000000002', ownerUsername: 'alex', audience: 'public', audienceInherited: false, moderationStatus: 'clear', flagged: false, contentHidden: false, createdAt: '2026-08-18T00:00:00.000Z', relation: 'target', depth: 1 }
             ],
             usedInComplete: true,
             related: [
@@ -3409,7 +3411,17 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
                 kind: 'attachment',
                 contextId: '64f000000000000000000040',
                 total: 1,
-                items: [{ id: '64f000000000000000000032', kinds: ['attachment'], label: 'second.png', ownerId: '64f000000000000000000002', ownerUsername: 'alex', audience: 'public', audienceInherited: true, moderationStatus: 'clear', flagged: false, createdAt: '2026-08-18T00:00:00.000Z' }]
+                items: [
+                  { id: '64f000000000000000000032', kinds: ['attachment'], label: 'second.png', ownerId: '64f000000000000000000002', ownerUsername: 'alex', audience: 'public', audienceInherited: true, moderationStatus: 'clear', flagged: false, contentHidden: false, createdAt: '2026-08-18T00:00:00.000Z' }
+                ]
+              },
+              {
+                kind: 'share',
+                contextId: '64f000000000000000000040',
+                total: 1,
+                items: [
+                  { id: '64f000000000000000000050', kinds: ['share'], label: 'Content hidden: not public or shared by link', ownerId: '64f000000000000000000003', ownerUsername: 'sam', audience: 'private', audienceInherited: false, moderationStatus: null, flagged: false, contentHidden: true, createdAt: '2026-08-18T00:00:00.000Z' }
+                ]
               }
             ]
           }

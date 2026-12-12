@@ -41,8 +41,8 @@ export type ModerationReviewScope = {
 		hasDescription: boolean;
 		previewUrl: string;
 		hasImage: boolean;
-		// Set when the preview could not be loaded (for example another
-		// account's private media, which admin evidence access does not cover).
+		// Why no content is shown: the Thing is not public or shared by link
+		// (moderators only see those), or its preview failed to load.
 		previewNote: string;
 		hasPreviewNote: boolean;
 		rawHref: string;
@@ -105,6 +105,7 @@ export const moderationSummaryMeta = (summary: ModerationThingSummary): string =
 		moderationAudienceLabel(summary),
 		statusLabel(summary.moderationStatus),
 		summary.flagged ? 'flagged' : '',
+		summary.contentHidden ? 'content hidden' : '',
 		readableDate(summary.createdAt)
 	]
 		.filter(Boolean)
@@ -156,12 +157,20 @@ export const relatedGroupHeading = (group: Pick<ModerationRelatedGroup, 'kind' |
 
 export const moderationMediaHref = (thingId: string): string => `/api/v1/attachments/content?id=${encodeURIComponent(thingId)}`;
 
-// The evidence image the review page shows, when the flagged Thing is one.
+// The evidence image the review page shows, when the flagged Thing is one
+// whose content moderators may see.
 export const moderationPreviewHref = (subject: ModerationSubject | null): string =>
-	subject?.thing?.attachment?.mediaKind === 'image' ? moderationMediaHref(subject.thing.id) : '';
+	subject?.thing?.attachment?.mediaKind === 'image' && !subject.thing.contentHidden ? moderationMediaHref(subject.thing.id) : '';
 
-export const MODERATION_PREVIEW_UNAVAILABLE =
-	'The preview didn’t load. Admins can open blocked media as evidence, but another account’s private media stays private, so judge it from the flag details above.';
+export const MODERATION_PREVIEW_UNAVAILABLE = 'The preview didn’t load, so judge it from the flag details above.';
+
+// Moderators only see public and link-shared content (owner decision,
+// 13 December 2026); everything else stays private, admins included.
+export const moderationHiddenNote = (summary: Pick<ModerationThingSummary, 'audience' | 'audienceInherited'>): string => {
+	const audience = summary.audience ? (THING_AUDIENCE_META[summary.audience]?.label ?? summary.audience) : '';
+	const why = audience ? `Its audience is ${audience}${summary.audienceInherited ? ' (from the Thing it’s attached to)' : ''}` : 'Its audience can’t be confirmed';
+	return `Moderators only see public and link-shared content. ${why}, so its content stays private: judge it from the flag details above.`;
+};
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -172,7 +181,10 @@ export const moderationReviewScope = (
 	const thing = subject?.thing ?? null;
 	const flag = subject?.flag ?? null;
 	const attachment = thing?.attachment ?? null;
-	const rawHref = thing && attachment ? moderationMediaHref(thing.id) : '';
+	const hidden = !!thing?.contentHidden;
+	const rawHref = thing && attachment && !hidden ? moderationMediaHref(thing.id) : '';
+	const previewFailed = !hidden && attachment?.mediaKind === 'image' && !!state.previewUnavailable;
+	const previewNote = hidden && thing ? moderationHiddenNote(thing) : previewFailed ? MODERATION_PREVIEW_UNAVAILABLE : '';
 	const pageHref = thing ? canonicalThingHref(thing) : '';
 	const thingHref = thing ? universalThingHref(thing.id) : '';
 	const usedIn = subject?.usedIn ?? [];
@@ -206,7 +218,7 @@ export const moderationReviewScope = (
 				: flag
 					? `${flag.targetKind === 'text' ? 'Text' : 'Media'} · no longer exists`
 					: '',
-			title: thing ? thing.attachment?.title || thing.attachment?.name || thing.label : flag?.excerpt || flag?.attachmentName || flag?.attachmentId || '',
+			title: thing ? (hidden ? thing.label : thing.attachment?.title || thing.attachment?.name || thing.label) : flag?.excerpt || flag?.attachmentName || flag?.attachmentId || '',
 			meta: thing ? moderationSummaryMeta(thing) : '',
 			verdict,
 			text: thing?.text ?? '',
@@ -214,9 +226,9 @@ export const moderationReviewScope = (
 			description: attachment?.description ?? '',
 			hasDescription: !!attachment?.description,
 			previewUrl: moderationPreviewHref(subject),
-			hasImage: attachment?.mediaKind === 'image' && !state.previewUnavailable,
-			previewNote: attachment?.mediaKind === 'image' && state.previewUnavailable ? MODERATION_PREVIEW_UNAVAILABLE : '',
-			hasPreviewNote: attachment?.mediaKind === 'image' && !!state.previewUnavailable,
+			hasImage: !hidden && attachment?.mediaKind === 'image' && !state.previewUnavailable,
+			previewNote,
+			hasPreviewNote: !!previewNote,
 			rawHref: state.previewUnavailable ? '' : rawHref,
 			hasRaw: !!rawHref && !state.previewUnavailable,
 			pageHref,

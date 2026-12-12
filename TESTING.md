@@ -7255,9 +7255,18 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       through `tt:inherit` (for example "Public (from the Thing it's attached
       to)"). Only flagged relatives show **Review its flag**, and it navigates
       in-app. Clear / NSFW / Block update the verdict with a Lopu toast.
-      Flagged media on another user's *private* post shows the "preview
-      didn't load" note, not a broken image. After its post is deleted, the
-      page shows "no longer exists" with no Thing page link. Non-admins get
+      Moderators only see public and link-shared content. Flag media on
+      a **private** post, a **friends** post and a **link-shared** post:
+      - The private and friends rows read "Content hidden: not public or
+        shared by link", with no View button.
+      - Their review pages show kind, owner, audience and verdict plus the
+        "Moderators only see public and link-shared content" note. They show
+        no image, file name, text or raw link, and the related rows say
+        "content hidden".
+      - The link-shared one shows its image and name like a public one.
+      - Clear / NSFW / Block still work on hidden rows.
+      After its post is deleted, the page shows "no longer exists" with no
+      Thing page link and no file name or excerpt. Non-admins get
       403 from `?subject=`, unflagged ids 404, malformed ids 400. Check
       375 px and desktop to the bottom of the page. In Builder mode, **Edit
       layout** selects nested blocks (the title opens as an h2) without

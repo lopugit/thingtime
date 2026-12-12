@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { moderationFlagShareId, MODERATION_FLAG_THINGTIME } from './analyzeAttachment';
 import {
+	MODERATION_HIDDEN_LABEL,
 	MODERATION_LINEAGE_NODES,
 	MODERATION_RELATED_BATCH,
 	readModerationSubjectFrom,
@@ -23,7 +24,9 @@ const flagFor = (targetId: string, targetKind: 'attachment' | 'text' = 'attachme
 
 // In-memory store mirroring the Mongo adapter's contract: exact id lookups,
 // children by (targetId, kind) in createdAt order, flags keyed by target.
-const memoryStore = (docs: ModerationSubjectDoc[], flags: any[], users: Record<string, string> = {}) => {
+// `hidden` lists the ids moderatorVisibility would refuse (not public or
+// link-shared); the canonical rule itself is covered in moderatorVisibility.test.ts.
+const memoryStore = (docs: ModerationSubjectDoc[], flags: any[], users: Record<string, string> = {}, hidden: string[] = []) => {
 	const calls = { findThing: 0 };
 	const byId = new Map(docs.map((doc) => [String(doc.shareId), doc]));
 	const kinds = (doc: ModerationSubjectDoc) => (Array.isArray(doc.thingtime) ? doc.thingtime : [doc.thingtime]);
@@ -42,7 +45,8 @@ const memoryStore = (docs: ModerationSubjectDoc[], flags: any[], users: Record<s
 			docs: docs.filter((doc) => kinds(doc).includes('file') && doc.ownerId === ownerId && doc.crystal?.content?.attachmentId === attachmentId),
 			complete: true
 		}),
-		usernames: async (ids) => new Map(ids.filter((id) => users[id]).map((id) => [id, users[id]]))
+		usernames: async (ids) => new Map(ids.filter((id) => users[id]).map((id) => [id, users[id]])),
+		moderatorVisible: async (ids) => new Set(ids.filter((id) => !hidden.includes(id)))
 	};
 	return { store, calls };
 };
@@ -204,6 +208,67 @@ test('a flag whose Thing was deleted still opens, without a Thing', async () => 
 		subject: { flag: result.ok ? result.subject.flag : null, thing: null, usedIn: [], usedInComplete: true, related: [] }
 	});
 	assert.equal(result.ok && result.subject.flag.targetKind, 'text');
+	// Its audience can no longer be checked, so the stored evidence stays withheld.
+	assert.equal(result.ok && result.subject.flag.contentHidden, true);
+	assert.equal(result.ok && result.subject.flag.attachmentName, '');
+	assert.equal(result.ok && result.subject.flag.excerpt, null);
+});
+
+test('moderators get no content from Things that are not public or shared by link', async () => {
+	const docs = [
+		thing('post-1', ['post'], { acl: ['tt:owner'], crystal: { text: 'my private trip' } }),
+		thing('image-1', ['attachment'], {
+			targetId: 'post-1',
+			acl: ['tt:inherit'],
+			attachmentState: 'ready',
+			attachmentPurpose: 'post',
+			crystal: { name: 'private.png', title: 'Private title', description: 'private words', contentType: 'image/png', mediaKind: 'image', size: 10 },
+			moderation: { status: 'blocked' }
+		}),
+		thing('image-2', ['attachment'], { targetId: 'post-1', acl: ['tt:inherit'], attachmentState: 'ready', crystal: { name: 'other-private.png' } }),
+		thing('comment-1', ['comment'], { targetId: 'post-1', acl: ['tt:inherit'], crystal: { text: 'private reply' } })
+	];
+	const flag = { ...flagFor('image-1'), crystal: { ...flagFor('image-1').crystal, attachmentName: 'private.png', excerpt: 'private words' } };
+	const { store } = memoryStore(docs, [flag], { 'owner-1': 'alex' }, ['post-1', 'image-1', 'image-2', 'comment-1']);
+	const result = await readModerationSubjectFrom(store, 'image-1');
+	assert.ok(result.ok);
+	const { subject } = result;
+	assert.deepEqual(
+		{ name: subject.flag.attachmentName, excerpt: subject.flag.excerpt, hidden: subject.flag.contentHidden, status: subject.flag.status },
+		{ name: '', excerpt: null, hidden: true, status: 'nsfw' }
+	);
+	assert.equal(subject.thing?.contentHidden, true);
+	assert.equal(subject.thing?.label, MODERATION_HIDDEN_LABEL);
+	assert.deepEqual(
+		{ name: subject.thing?.attachment?.name, title: subject.thing?.attachment?.title, description: subject.thing?.attachment?.description, mediaKind: subject.thing?.attachment?.mediaKind },
+		{ name: '', title: null, description: null, mediaKind: 'image' }
+	);
+	// Kind, owner, audience and verdict stay visible so the flag can be judged.
+	assert.deepEqual(
+		{ owner: subject.thing?.ownerUsername, audience: subject.thing?.audience, status: subject.thing?.moderationStatus },
+		{ owner: 'alex', audience: 'private', status: 'blocked' }
+	);
+	const everyRow = [...subject.usedIn, ...subject.related.flatMap((group) => group.items)];
+	assert.ok(everyRow.length >= 3);
+	for (const row of everyRow) {
+		assert.equal(row.contentHidden, true, row.id);
+		assert.equal(row.label, MODERATION_HIDDEN_LABEL, row.id);
+	}
+	const serialized = JSON.stringify(subject);
+	for (const secret of ['my private trip', 'private.png', 'Private title', 'private words', 'other-private.png', 'private reply']) {
+		assert.equal(serialized.includes(secret), false, secret);
+	}
+});
+
+test('a text flag on a link-shared post keeps its excerpt', async () => {
+	const docs = [thing('post-1', ['post'], { acl: ['tt:hidden', 'tt:user'], crystal: { text: 'shared by link' } })];
+	const flag = { ...flagFor('post-1', 'text'), crystal: { ...flagFor('post-1', 'text').crystal, excerpt: 'shared by link' } };
+	const result = await readModerationSubjectFrom(memoryStore(docs, [flag]).store, 'post-1');
+	assert.ok(result.ok);
+	assert.equal(result.subject.flag.excerpt, 'shared by link');
+	assert.equal(result.subject.flag.contentHidden, false);
+	assert.equal(result.subject.thing?.text, 'shared by link');
+	assert.equal(result.subject.thing?.audience, 'hidden');
 });
 
 test('inherited audiences resolve through the target chain and stay unknown when the target is gone', async () => {
