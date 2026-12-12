@@ -735,3 +735,16 @@ is never stored or returned to the owner. Run `test:agent-requests`,
 `test:notifications` and `test:pat-scopes`; see
 [agent GET requests](../agent-get-requests.md) and the TESTING.md "Agent token
 requests" checklist.
+
+## Local AI endpoints (macOS)
+
+**Secure Vault → Local AI endpoints** renders the account-editable
+`localAIProxyBlocks.ts`. The renderer negotiates `node.local-ai-proxy` 1.0.0
+through the Electron bridge. Electron verifies the active full account and
+selected API origin using the same authenticated desktop identity read as
+folder sync, then calls the signed Node's local XPC method
+`local-ai-proxy.manage`. The bundled `MCP/src/nodeRuntime.ts` dispatches to
+`localAIProxy/service.js`; no cloud route can forward commands or access host
+loopback addresses. The service publishes the routes and feature versions
+from its own listener, as described in the
+[Node runbook](../../macos/ThingtimeNode/README.md#local-ai-endpoints).
