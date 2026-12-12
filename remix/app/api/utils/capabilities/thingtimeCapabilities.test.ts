@@ -7,7 +7,7 @@ import test from 'node:test';
 import { SHARED_CONTENT_REQUIREMENTS } from '../../../utils/sharedContentCapabilities';
 import { apiEndpointDocs, apiV1DocsRouteKeys, apiV1RouteKeys, createApiCapabilitiesManifest } from '../../../docs/apiDocs';
 import { capabilitySatisfies } from './capabilityContract';
-import { SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '../auth/signInAliasNames';
+import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '../auth/signInAliasNames';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH, thingtimeCapabilityManifest } from './thingtimeCapabilities';
 
 test('combined gateway budget and handover corrections retain the conditional manifest contract with per-deployment edge caching', () => {
@@ -1003,6 +1003,13 @@ test('sign-in aliases publish one contract the Settings client requires', () => 
   assert.equal(SIGN_IN_ALIASES_FEATURE, 'api.auth-sign-in-aliases');
   assert.equal(source.features[SIGN_IN_ALIASES_FEATURE], SIGN_IN_ALIASES_VERSION);
   assert.equal(runtime.features[SIGN_IN_ALIASES_FEATURE]?.version, SIGN_IN_ALIASES_VERSION);
+  // 1.1 added rename; the client asks for 1.1 only for rename, so list,
+  // create, delete and passkey naming still work against a 1.0 server.
+  assert.equal(SIGN_IN_ALIASES_VERSION, '1.1.0');
+  assert.equal(SIGN_IN_ALIASES_BASE_VERSION, '1.0.0');
+  assert.ok(capabilitySatisfies(SIGN_IN_ALIASES_VERSION, SIGN_IN_ALIASES_BASE_VERSION), 'a 1.1 server serves 1.0 clients');
+  assert.ok(capabilitySatisfies('1.0.0', SIGN_IN_ALIASES_BASE_VERSION), 'a 1.0 server serves the non-rename operations');
+  assert.equal(capabilitySatisfies('1.0.0', SIGN_IN_ALIASES_VERSION), false, 'rename is refused before calling a 1.0 server');
   const operation = runtime.operations.find(entry => entry.feature === SIGN_IN_ALIASES_FEATURE && entry.path === SIGN_IN_ALIASES_PATH);
   assert.ok(operation, 'sign-in aliases operation');
   for (const method of ['GET', 'POST']) assert.ok(operation.methods.includes(method), method);
