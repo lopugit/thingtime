@@ -36,6 +36,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
   }
 
+  var isVisible: Bool { window.isVisible }
+
   func show(tab: CommanderSettingsTab? = nil) {
     if let tab { pendingTab = tab }
     NSApp.setActivationPolicy(.regular)
