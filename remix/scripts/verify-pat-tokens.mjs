@@ -65,7 +65,7 @@ const suffix = `${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 // Register through the real registration path and keep the session cookie —
 // the same credential the Settings UI mints with.
 const registerSession = async (name) => {
-  const username = `patv-${name}-${suffix}`;
+  const username = `patv_${name}_${suffix}`;
   const res = await fetch(`${BASE}/api/v1/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

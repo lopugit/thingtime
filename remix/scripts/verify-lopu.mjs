@@ -235,8 +235,8 @@ const run = async () => {
   console.log(`Lopu verification against ${BASE}\n`);
 
   console.log('A. registration + auth walls');
-  const user = await register('vl-user-');
-  const other = await register('vl-other-');
+  const user = await register('vl_user_');
+  const other = await register('vl_other_');
   check('two users registered through the real path', !!(user.id && other.id));
   const wallList = await api('/api/v1/lopu/chats');
   check('GET /lopu/chats without auth is 401', wallList.status === 401);

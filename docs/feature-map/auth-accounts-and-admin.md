@@ -70,8 +70,9 @@ scope regressions; see `TESTING.md` for activity-disabled logout/relogin checks.
 
 | Flow | Request | Notes |
 | --- | --- | --- |
-| Register | `POST /api/v1/auth/register` `{ username, password, email, displayName? }` | sets the auth cookie + roster cookies; `emailVerified` starts false |
-| Login | `POST /api/v1/login` `{ username, password }` or `{ challenge, code }` | second form finishes email 2FA |
+| Register | `POST /api/v1/auth/register` `{ username, password, email, displayName? }` | sets the auth cookie + roster cookies; `emailVerified` starts false; new usernames cannot contain `-` |
+| Login | `POST /api/v1/login` `{ username, password }` or `{ challenge, code }` | second form finishes email 2FA; `username` may be a sign-in alias (`<username>-<alias>`) |
+| Sign-in aliases | `GET/POST /api/v1/auth/sign-in-aliases` `{ operation: create \| delete \| passkey-name }` | Settings → Security → Sign-in aliases; same-origin JSON only |
 | Current user | `GET /api/v1/auth/me` | |
 | Sign one roster account out | `POST /api/v1/auth/accounts/remove` `{ userId }` | revokes its session; no account deletion API exists |
 | Logout | `POST /api/v1/auth/logout` | |
@@ -94,10 +95,42 @@ emitted Vercel header. Custom client hub overrides do not grant CSP permission.
 The password extension forwards non-WebAuthn identity requests unchanged; its
 `test/fedcm-pass-through.test.mjs` covers success, refusal and disabled opt-in.
 
+## Sign-in aliases
+
+A sign-in alias is a private extra sign-in name for one account: `lopu` with
+the alias `dev` also signs in as `lopu-dev`, so a password manager can keep a
+clearly named entry per Thingtime environment. A hyphen always starts the
+alias, so newly chosen usernames (registration, invites, Character handles)
+cannot contain `-`; existing hyphenated usernames keep working because login
+tries the exact username first (`resolveLoginAccount` in `loginUser.ts`).
+
+- Server: `api/utils/auth/signInAliases.ts` (one protected `sign-in-alias`
+  Thing per alias in the HOME things collection, `storageClass: 'control'`,
+  globally unique through root `uniqueKeys` `signInName:<name>`). Naming rules
+  shared with the browser live in `signInAliasNames.ts`.
+- Route: `routes/api/v1/auth/sign-in-aliases/_sign-in-aliases.tsx`
+  (`api.auth-sign-in-aliases`). Accounts created outside public registration
+  (service accounts, Characters' internal ids) are refused when their name is
+  already an alias (`signInNameClaimedByAlias`).
+- Passkeys: new passkeys are saved under the alias chosen in Settings (the
+  first alias is chosen automatically), e.g. `lopu-dev` / "Lopu (dev)".
+  `hooks/passkeySignals.ts` asks the browser to rename this account's existing
+  passkeys with `signalCurrentUserDetails` only. Never call
+  `signalUnknownCredential` or `signalAllAcceptedCredentials`: every
+  `*.thingtime.com` environment shares rpId `thingtime.com`, so those would
+  hide or delete passkeys that are valid in another environment.
+- A passkey that this environment doesn't know returns a message naming the
+  environment (`passkeyUnavailableMessage`), because the usual cause is picking
+  another environment's passkey from a password manager list.
+- UI: `components/Settings/SignInAliasesSettings.tsx` over the editable block
+  document `signInAliasBlocks.ts`; display state is `signInAliasesScope.ts`.
+  Aliases are private: they never enter public profiles, search or snapshots
+  (`backups/accountInventory.ts` excludes the kind).
+
 ## Tests
 
 - `npm --prefix remix run test:auth-origin`, `test:auth-introspection`,
-  `test:passkeys`, `test:pat-scopes`, `test:account-hints`, `test:invites`,
+  `test:passkeys` (includes sign-in aliases), `test:pat-scopes`, `test:account-hints`, `test:invites`,
   `test:temporary-user`, `test:admin-integrations`.
 - Local admin bootstrap recipe: register a throwaway user, add its username to
   `ADMIN_USERNAMES` in `remix/.env`, restart the dev stack.

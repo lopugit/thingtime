@@ -4201,6 +4201,34 @@ const passkeyAppLinkThingSchema: ThingtimeSchema = {
 	example: { appKey: 'origin:https://thingtime.com', appName: 'thingtime.com', usageCount: 4 }
 };
 
+// A private extra sign-in name: the account `lopu` with alias `dev` also signs
+// in as `lopu-dev`. Accumulating per user → relational, one thing per alias.
+// The full sign-in name's global uniqueness and the login lookup ride
+// uniqueKeys ('signInName:<name>', BinData). Server-minted only (PROTECTED):
+// an alias decides which account a sign-in name reaches.
+const signInAliasThingSchema: ThingtimeSchema = {
+	id: 'sign-in-alias',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Sign-in alias',
+	summary: 'An extra private sign-in name (`<username>-<alias>`) for its owner\'s account.',
+	detail:
+		'Managed via GET/POST /api/v1/auth/sign-in-aliases. Password sign-in tries the exact username ' +
+		'first, then a sign-in alias, and both still need the account password (and email 2FA when on). ' +
+		'Aliases belong to the account environment where they were added, never appear on public ' +
+		'profiles, and one may name the account\'s new passkeys so password managers can tell ' +
+		'environments apart. The generic things CRUD refuses this kind end to end.',
+	createdVia: 'POST /api/v1/auth/sign-in-aliases',
+	fields: [
+		{ name: 'alias', type: 'string', required: true, description: 'The lowercase part after the username\'s hyphen.' },
+		{ name: 'passkeyName', type: 'boolean', required: false, description: 'True when new passkeys are saved under this sign-in name.' },
+		{ name: 'passkeyNameAt', type: 'string', required: false, description: 'ISO timestamp of the passkey-name choice; the newest choice wins.' },
+		{ name: 'lastUsedAt', type: 'string', required: false, description: 'ISO timestamp of the most recent password sign-in with this alias.' }
+	],
+	example: { alias: 'dev', passkeyName: true, lastUsedAt: '2026-12-12T01:21:00.000Z' }
+};
+
 // ---------------------------------------------------------------------------
 // System kinds — the satellite collections collapsing into things (see
 // TODO/claude-todo/22-everything-is-a-thing-collections.md). These kinds are
@@ -4327,6 +4355,8 @@ export const PROTECTED_THINGTIME = [
   // credential, so these are server-minted end to end (auth/passkeys.ts)
   'passkey',
   'passkey-app-link',
+  // an alias decides which account a sign-in name reaches (auth/signInAliases.ts)
+  'sign-in-alias',
   // Embed SDK things (api/utils/things/embeddedThings.ts) are owned by
   // /api/v1/embed/things end to end — version-checked writes, their own
   // audience field. Protected so generic /things CRUD cannot forge or edit
@@ -4670,6 +4700,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   // auth-plane credentials (protected, server-minted by auth/passkeys.ts)
   passkeyThingSchema,
   passkeyAppLinkThingSchema,
+  signInAliasThingSchema,
   // messenger kinds (dedicated endpoints only — no generic sanitizers)
   communitySchema,
   communityMemberSchema,

@@ -54,7 +54,7 @@ async function call(handler: any, cookie: string, path: string, body?: unknown) 
 	return { response, data };
 }
 const password=randomUUID()+'-Disposable!';
-const username = 'workspace-http-' + randomUUID().slice(0, 8),
+const username = 'workspace_http_' + randomUUID().slice(0, 8),
 	created = await call(register.action, '', '/api/v1/auth/register', {
 		username,
 		email: username + '@example.invalid',

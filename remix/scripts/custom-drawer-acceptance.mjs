@@ -89,9 +89,9 @@ try {
     const actual=version.split('.').map(Number);assert.equal(actual[0],minimum[0],feature+' incompatible major');
     assert(actual[1]>minimum[1] || (actual[1]===minimum[1] && actual[2]>=minimum[2]),feature+' below minimum');
   }
-  const account=await api('/api/v1/auth/register',{body:{username:'drawer-acceptance-owner',email:'drawer@example.invalid',password,displayName:'Drawer acceptance'}});
+  const account=await api('/api/v1/auth/register',{body:{username:'drawer_acceptance_owner',email:'drawer@example.invalid',password,displayName:'Drawer acceptance'}});
   assert(account.data.user.id,'Disposable owner must exist');
-  const alternate=await api('/api/v1/auth/register',{body:{username:'drawer-acceptance-alternate',email:'alternate@example.invalid',password,displayName:'Separate drawer account'}});
+  const alternate=await api('/api/v1/auth/register',{body:{username:'drawer_acceptance_alternate',email:'alternate@example.invalid',password,displayName:'Separate drawer account'}});
   const thing=(await api('/api/v1/things',{cookie:account.cookie,body:{thingtime:['webpage'],acl:['tt:user'],crystal:{name:'Drawer acceptance attached page',blocks:[{id:'nested-container',type:'container',children:[{id:'nested-title',type:'text',text:'Attached drawer page'}]}]}}})).data;
   const thingId=thing.thing?.id || thing.post?.id; assert(thingId,'API fixture must return a Thing ID');
   await writeFile(join(evidence,'backend-result.json'),JSON.stringify({ok:true,origin,backendDirectIpBlocked:true,backendRedirectBlocked:true,disposableReplicaSet:true,manifestNegotiated:true,realApiRegistration:true,privateThingId:thingId,productionAccess:false},null,2));

@@ -30,7 +30,7 @@ async function request(path, body, viewer, method) {
   return { response, value };
 }
 async function register() {
-  const { response, value } = await request('/api/v1/auth/register', { username: 'sync-' + randomUUID().slice(0, 8),
+  const { response, value } = await request('/api/v1/auth/register', { username: 'sync_' + randomUUID().slice(0, 8),
     email: randomUUID() + '@example.invalid', password: randomUUID() + '-Fixture!' });
   assert.equal(response.status, 200, 'Disposable account registration: ' + JSON.stringify(value));
   return { id: value.user.id, cookie: response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') };
