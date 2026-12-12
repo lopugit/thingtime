@@ -7,8 +7,10 @@ import type {
   IndexingStatus,
 } from '@commander/protocol';
 import {
+  INDEXING_FULL_SCAN_WHEN_NEEDED,
   INDEXING_MAX_CPU_PERCENT,
   INDEXING_MAX_ENTRIES_LIMIT,
+  INDEXING_MAX_LIVE_DELAY_MS,
   INDEXING_MAX_MEMORY_MIB,
   INDEXING_MAX_OPEN_DIRECTORIES_LIMIT,
   INDEXING_MAX_PARALLELISM_LIMIT,
@@ -157,9 +159,11 @@ export function IndexingSettings({
 
       <div className="index-refresh-copy">
         <span>
-          App bundle changes are watched live; every mounted volume is also reconciled every{' '}
-          {formatInterval(status?.automaticRefresh.applicationsMinutes ?? 360)}. Files and folders reconcile
-          every {formatInterval(draft.refreshIntervalMinutes)} and whenever their settings change.
+          {liveUpdateSummary(draft, status)} Full scans run{' '}
+          {draft.refreshIntervalMinutes === INDEXING_FULL_SCAN_WHEN_NEEDED
+            ? 'only when needed'
+            : `every ${formatInterval(draft.refreshIntervalMinutes)}`}{' '}
+          and whenever the index rules change.
         </span>
         <strong aria-label="Search index database size">
           Database {status ? formatBytes(status.databaseSizeBytes) : '—'}
@@ -239,17 +243,71 @@ export function IndexingSettings({
         </div>
       </div>
 
-      <div className="index-settings-section">
+      <div className="index-settings-section" aria-labelledby="index-live-updates-title">
         <div className="index-section-heading">
           <div>
-            <strong>Index reliability</strong>
+            <strong id="index-live-updates-title">Live updates</strong>
             <span>
-              Set a custom timeout only when a healthy scan needs more time than Commander’s automatic limit.
+              Saves new, changed and removed files as the system reports them, without rescanning. Live saves
+              have their own timeout, separate from full scans.
+            </span>
+          </div>
+          <Toggle
+            checked={draft.liveUpdates.enabled}
+            onChange={(enabled) => commit({ ...draft, liveUpdates: { ...draft.liveUpdates, enabled } })}
+            label="Index changes as they happen"
+          />
+        </div>
+        <div className="index-live-status" role="status" aria-label="Live update status">
+          <span className={`index-live-dot is-${liveMode(draft, status)}`} aria-hidden="true" />
+          <span>{liveUpdateStatus(draft, status)}</span>
+        </div>
+        <div className="index-resource-grid pair">
+          <ResourceLimitInput
+            label="Settle delay"
+            description="Milliseconds to wait after the last change, so a burst is saved together."
+            value={draft.liveUpdates.delayMs}
+            minimum={0}
+            maximum={INDEXING_MAX_LIVE_DELAY_MS}
+            suffix="ms"
+            disabled={!draft.liveUpdates.enabled}
+            onCommit={(delayMs) => commit({ ...draft, liveUpdates: { ...draft.liveUpdates, delayMs } })}
+          />
+          <TimeoutInput
+            label="Live update timeout"
+            ariaLabel="Live update timeout in milliseconds"
+            description="Milliseconds. Blank sizes it to the number of changed items."
+            value={draft.liveUpdates.timeoutMs}
+            disabled={!draft.liveUpdates.enabled}
+            onCommit={(timeoutMs) => commit({ ...draft, liveUpdates: { ...draft.liveUpdates, timeoutMs } })}
+          />
+        </div>
+      </div>
+
+      <div className="index-settings-section" aria-labelledby="index-full-scans-title">
+        <div className="index-section-heading">
+          <div>
+            <strong id="index-full-scans-title">Full scans</strong>
+            <span>
+              A full scan walks every root. Commander runs one when the index rules change or the system
+              reports that changes were lost; a schedule is only a safety net.
             </span>
           </div>
         </div>
-        <div className="index-resource-grid single">
+        {status?.fullScanReason ? (
+          <div className="index-resource-summary" aria-label="Full scan pending">
+            Full scan pending: {status.fullScanReason}.
+          </div>
+        ) : null}
+        <div className="index-resource-grid pair">
+          <RefreshIntervalSelect
+            value={draft.refreshIntervalMinutes}
+            onCommit={(refreshIntervalMinutes) => commit({ ...draft, refreshIntervalMinutes })}
+          />
           <TimeoutInput
+            label="Full scan timeout"
+            ariaLabel="Full scan timeout in milliseconds"
+            description="Milliseconds. Blank uses Commander’s automatic timeout; there is no configured cap."
             value={draft.customTimeoutMs}
             onCommit={(customTimeoutMs) => commit({ ...draft, customTimeoutMs })}
           />
@@ -497,6 +555,7 @@ function ResourceLimitInput({
   minimum,
   maximum,
   suffix,
+  disabled = false,
   onCommit,
 }: {
   label: string;
@@ -505,6 +564,7 @@ function ResourceLimitInput({
   minimum: number;
   maximum: number;
   suffix?: string;
+  disabled?: boolean;
   onCommit(value: number): void;
 }) {
   const [draftValue, setDraftValue] = useState(String(value));
@@ -529,6 +589,7 @@ function ResourceLimitInput({
           max={maximum}
           step={1}
           value={draftValue}
+          disabled={disabled}
           spellCheck={false}
           onChange={(event) => setDraftValue(event.currentTarget.value)}
           onBlur={commitValue}
@@ -588,7 +649,21 @@ function OptionalEntryLimitInput({
   );
 }
 
-function TimeoutInput({ value, onCommit }: { value: number | null; onCommit(value: number | null): void }) {
+function TimeoutInput({
+  label,
+  ariaLabel,
+  description,
+  value,
+  disabled = false,
+  onCommit,
+}: {
+  label: string;
+  ariaLabel: string;
+  description: string;
+  value: number | null;
+  disabled?: boolean;
+  onCommit(value: number | null): void;
+}) {
   const [draftValue, setDraftValue] = useState(value === null ? '' : String(value));
   useEffect(() => setDraftValue(value === null ? '' : String(value)), [value]);
   const commitValue = () => {
@@ -606,14 +681,13 @@ function TimeoutInput({ value, onCommit }: { value: number | null; onCommit(valu
   return (
     <label className="index-resource-field">
       <span>
-        <strong>Custom index timeout</strong>
-        <small>
-          Milliseconds. Blank uses Commander’s automatic timeout; enter digits only, with no configured cap.
-        </small>
+        <strong>{label}</strong>
+        <small>{description}</small>
       </span>
       <span className="index-resource-input wide">
         <input
-          aria-label="Custom index timeout in milliseconds"
+          aria-label={ariaLabel}
+          disabled={disabled}
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
@@ -650,9 +724,75 @@ function formatDuration(value: number): string {
 }
 
 function formatInterval(minutes: number): string {
+  if (minutes % (24 * 60) === 0) {
+    const days = minutes / (24 * 60);
+    return days === 7 ? 'week' : `${days} ${days === 1 ? 'day' : 'days'}`;
+  }
   if (minutes % 60 !== 0) return `${minutes} minutes`;
   const hours = minutes / 60;
   return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+}
+
+const REFRESH_INTERVAL_CHOICES = [INDEXING_FULL_SCAN_WHEN_NEEDED, 60, 180, 360, 720, 1440, 7 * 1440];
+
+function RefreshIntervalSelect({ value, onCommit }: { value: number; onCommit(value: number): void }) {
+  const choices = REFRESH_INTERVAL_CHOICES.includes(value)
+    ? REFRESH_INTERVAL_CHOICES
+    : [...REFRESH_INTERVAL_CHOICES, value].sort((left, right) => left - right);
+  return (
+    <label className="index-resource-field">
+      <span>
+        <strong>Scheduled full scan</strong>
+        <small>With live updates on, “Only when needed” is usually enough.</small>
+      </span>
+      <span className="index-resource-input">
+        <select
+          aria-label="Scheduled full scan"
+          value={value}
+          onChange={(event) => onCommit(Number(event.currentTarget.value))}
+        >
+          {choices.map((minutes) => (
+            <option key={minutes} value={minutes}>
+              {minutes === INDEXING_FULL_SCAN_WHEN_NEEDED
+                ? 'Only when needed'
+                : `Every ${formatInterval(minutes)}`}
+            </option>
+          ))}
+        </select>
+      </span>
+    </label>
+  );
+}
+
+type LiveMode = 'journal' | 'watching' | 'off' | 'unavailable' | 'starting';
+
+function liveMode(draft: IndexingPreferences, status: IndexingStatus | null): LiveMode {
+  if (!draft.enabled || !draft.liveUpdates.enabled) return 'off';
+  return status?.liveUpdates?.mode ?? 'starting';
+}
+
+function liveUpdateSummary(draft: IndexingPreferences, status: IndexingStatus | null): string {
+  const mode = liveMode(draft, status);
+  if (mode === 'off') return 'Live updates are off, so new files appear after the next full scan.';
+  if (mode === 'journal') {
+    return 'New, changed and removed files on every mounted drive are indexed as macOS reports them, including changes made while Commander was closed.';
+  }
+  if (mode === 'unavailable') return 'Live updates are unavailable right now, so a full scan will catch up.';
+  return 'New, changed and removed files are indexed as they happen.';
+}
+
+function liveUpdateStatus(draft: IndexingPreferences, status: IndexingStatus | null): string {
+  const live = status?.liveUpdates;
+  const mode = liveMode(draft, status);
+  if (mode === 'off') return draft.enabled ? 'Off' : 'Off while file indexing is off';
+  if (mode === 'starting') return 'Starting…';
+  if (mode === 'unavailable') return 'Unavailable: the system stopped reporting changes';
+  const source =
+    mode === 'journal'
+      ? 'Following the macOS change journal for every mounted drive'
+      : 'Watching for changes';
+  if (!live?.caughtUpAtMs) return mode === 'journal' ? `${source}; catching up on earlier changes…` : source;
+  return `${source}; caught up ${formatIndexedAt(live.caughtUpAtMs).toLowerCase()}`;
 }
 
 function fullDiskAccessLabel(status: 'checking' | 'granted' | 'not-granted' | 'unavailable'): string {
