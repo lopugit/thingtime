@@ -194,6 +194,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-13: **Builder React-parity primitives.** Components can name child
+  templates (`ttTemplates` on the root element, `ttUse` with props, slots and
+  children, `ttSlot` with render-slot `bind`), derive memoised values
+  (`ttExpr`, `ttLet`, `ttIf.expr`), run `$ui` steps from `tt-effect` (mount,
+  change, interval, visible/hidden, keyboard shortcuts; never an Action),
+  drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember
+  page state with `persist` (`persistScope: "suite"` for app-level state;
+  the URL wins, sign-out clears) and use `tt-style` `minWidth`, container
+  queries, `colorScheme`, `reducedMotion` and scoped `keyframes`. One `$ui`
+  page dispatcher (`pageUi.ts`) now serves live Components and Builder
+  blocks. `api.webpages-resolve` 1.23.0, `api.things` 1.74.0,
+  `api.things-update` 1.34.0. Docs: six new `/docs/builder/<section>`
+  pages (also as Markdown and in `/llms.txt`), `/docs/template-schema.json`
+  1.2.0, API notes, Lopu and MCP hints, `docs/builder-react-parity.md`. See
+  [the PR note](../PRs/1628-claude-thingtime-builder-runtime-fixes-a539f0--builder-react-parity-primitives-child-templates-expressions-effects-element-controls-remembered-state.md).
+  **Claude (AI)**
 - 2026-12-12: **Sign-in aliases can be renamed.** Settings → Security →
   Sign-in aliases has a Rename button on each alias: `lopu-dev` becomes
   `lopu-staging` in place, keeping its passkey-name choice, and the old name

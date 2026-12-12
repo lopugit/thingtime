@@ -6,12 +6,15 @@ import { BROWSER_HOLD_MS, createWorkGuard, type WorkGuard } from '../../utils/wo
 import { listLength, selectListItems } from './listSelection';
 import { listKeys, listWindow, paginates, virtualOptionsOf, type VirtualOptions } from './listWindow';
 import { itemStateOf, listIdOf, markRow, rowDeps, sameDeps, templateReads, type RowEntry, type TemplateRowCache } from './templateRows';
+import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions } from './templateExpressions';
 
 export { TemplateRowCache, rowKeyOf } from './templateRows';
 
 // Arg-template resolver for component things. A component's crystal.render is
 // an HtmlThingNode/ChakraThingNode TEMPLATE: plain nodes plus tiny wrapper
-// objects (ttArg / ttMap / ttIf / ttMerge / ttRepeat / ttEach / ttFormat) and
+// objects (ttArg / ttMap / ttIf / ttMerge / ttRepeat / ttEach / ttFormat /
+// ttExpr / ttLet — templateExpressions.ts / ttTemplates / ttUse / ttSlot —
+// child templates, below) and
 // '{argName}' string tokens, resolved here against the tester's current args
 // BEFORE the tree is drawn through the sanitising allowlist renderers. The
 // canonical semantics twin used to live at scripts/components-db/lib/resolve.mjs
@@ -87,6 +90,9 @@ export const deferredListOf = (node: unknown): DeferredList | null => {
 	const list = isPlainObject(node) && node.tag === DEFERRED_LIST_TAG && isPlainObject(node.props) ? node.props.list : null;
 	return list instanceof DeferredList ? list : null;
 };
+
+/** Keys that make a template node a wrapper rather than an element. */
+export const TEMPLATE_WRAPPER_KEYS = ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttCount', 'ttMerge', 'ttRepeat', 'ttEach', 'ttExpr', 'ttLet', 'ttTemplates', 'ttUse', 'ttSlot'] as const;
 
 const TOKEN_PATTERN = /\{([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)*)\}/g;
 
@@ -515,6 +521,122 @@ const resolvePlatformProgram = (raw: unknown, scope: ComponentScope, budget: Res
 	return spent(budget) ? undefined : result;
 };
 
+// ttExpr / ttLet / ttIf.expr: pure calls from the closed expression catalogue
+// (templateExpressions.ts). With an unlimited budget a result is memoised on
+// the scope values it reads; a finite budget counts every call.
+type ExpressionTools = ReturnType<typeof templateExpressions>;
+const evaluateInScope = (memoKey: object, expression: unknown, scope: ComponentScope, budget: ResolveBudget, run: (tools: (read?: (path: string) => unknown) => ExpressionTools) => unknown): unknown => {
+	const read = (path: string) => argValue(scope, path);
+	const counted = !isUnlimited(budget.left);
+	const nodes = { nodes: budget.left };
+	const evaluate = () => {
+		try {
+			return run((reader = read) => templateExpressions({ read: reader, limits: budget.limits, guard: budget.guard, nodes }));
+		} finally {
+			if (counted) budget.left = nodes.nodes;
+		}
+	};
+	return counted || budget.preserveUnboundTokens ? evaluate() : memoisedExpression(memoKey, expression, read, evaluate);
+};
+
+// ── Child templates: ttTemplates / ttUse / ttSlot ────────────────────────────
+//
+// A Component can name parts of its own template and use them like child
+// components, with props, slots (children) and render slots:
+//
+//   { ttTemplates: { card: { tag: 'article', children: [
+//       { tag: 'h3', children: ['{props.title}'] },
+//       { ttSlot: 'actions', fallback: { tag: 'span', children: ['No actions'] } } ] } },
+//     node: { ttEach: { arg: 'result.vans', node:
+//       { ttUse: 'card', props: { title: '{item.name}' }, slots: { actions: [ … ] } } } } }
+//
+// A used template sees only `props` and the page's own context (query, page,
+// viewer, last, clock, itemStates) — never the caller's other names — so it
+// behaves the same wherever it is used. Slot content is drawn in the CALLER's
+// scope, as React children are; `{ ttSlot: 'row', bind: { … } }` also gives
+// that content `slot` values from the template (a render prop). Templates may
+// use each other and themselves (a tree), to MAX_TEMPLATE_DEPTH levels.
+// Names are literal, so stored discovery knows every template a page can draw.
+
+// `ttTemplates` either wraps a `node` or sits on an element or Chakra node
+// (a saved render's root must be one): `{ tag: 'div', ttTemplates: { … },
+// children: [ … ] }` names templates for that element and everything in it.
+export const templatesHost = (node: Record<string, any>): boolean => typeof node.tag === 'string' || typeof node.chakra === 'string';
+export const templatesBody = (node: Record<string, any>): unknown => {
+	if (!templatesHost(node)) return node.node;
+	const { ttTemplates: _definitions, ...element } = node;
+	return element;
+};
+
+export const MAX_TEMPLATE_DEPTH = 32;
+export const TEMPLATE_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+const TEMPLATE_CONTEXT = ['query', 'page', 'viewer', 'last', 'clock', 'itemStates'] as const;
+type TemplateDefinition = { node: unknown; registry: TemplateRegistry };
+type TemplateRegistry = Map<string, TemplateDefinition>;
+type SlotClosure = { slots: Record<string, unknown>; scope: ComponentScope };
+const TEMPLATES = Symbol('ttTemplates');
+const SLOTS = Symbol('ttSlots');
+const USE_DEPTH = Symbol('ttUseDepth');
+// Symbol keys travel with every scope copy ({ ...scope }) but no template path
+// can name them: path lookups walk string keys only.
+const hidden = <T>(scope: ComponentScope, key: symbol): T | undefined => (scope as Record<symbol, unknown>)[key] as T | undefined;
+const withHidden = (scope: ComponentScope, entries: [symbol, unknown][]): ComponentScope => {
+	for (const [key, value] of entries) Object.defineProperty(scope, key, { value, enumerable: true, configurable: true, writable: true });
+	return scope;
+};
+const templateDefinitions = (value: unknown): [string, unknown][] =>
+	isPlainObject(value) ? Object.entries(value).filter(([name]) => TEMPLATE_NAME.test(name) && !BANNED_SEGMENTS.has(name)) : [];
+/** The scope a used template sees: its props and the page context only. */
+const templateScope = (caller: ComponentScope, props: unknown): ComponentScope => {
+	const inner: ComponentScope = {};
+	for (const key of TEMPLATE_CONTEXT) if (Object.prototype.hasOwnProperty.call(caller, key)) inner[key] = caller[key];
+	inner.props = isPlainObject(props) ? props : {};
+	return inner;
+};
+const slotsOf = (template: Record<string, unknown>): Record<string, unknown> => {
+	const slots: Record<string, unknown> = {};
+	for (const [name, content] of templateDefinitions(template.slots)) slots[name] = content;
+	if (template.children !== undefined && !Object.prototype.hasOwnProperty.call(slots, 'default')) slots.default = template.children;
+	return slots;
+};
+const USES = new WeakMap<object, boolean>();
+/** Whether a row template draws any child template, whose own reads then
+ * count as the row's (the row memo must see them to stay correct). */
+const drawsTemplates = (node: object): boolean => {
+	let uses = USES.get(node);
+	if (uses === undefined) {
+		try {
+			uses = JSON.stringify(node).includes('"ttUse"');
+		} catch {
+			uses = true;
+		}
+		USES.set(node, uses);
+	}
+	return uses;
+};
+const rowReads = (node: object, scope: ComponentScope): readonly string[] | null => {
+	const reads = templateReads(node);
+	if (!reads || !drawsTemplates(node)) return reads;
+	const registry = hidden<TemplateRegistry>(scope, TEMPLATES);
+	if (!registry) return reads;
+	const all = new Set(reads);
+	for (const definition of registry.values()) {
+		const more = templateReads(definition.node);
+		if (!more) return null;
+		for (const path of more) all.add(path);
+	}
+	return [...all];
+};
+
+const quietly = (work: () => unknown): { value?: unknown; failed?: true } => {
+	try {
+		return { value: work() };
+	} catch (error) {
+		if (error instanceof TemplateExpressionError) return { failed: true };
+		throw error;
+	}
+};
+
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
 	// A finite tier budget that is used up drops this subtree (arrays skip
 	// undefined entries and the object branch skips undefined keys, so the
@@ -561,10 +683,73 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	}
 	if ('ttIf' in template) {
 		const spec = isPlainObject(template.ttIf) ? template.ttIf : {};
-		const value = argValue(scope, String(spec.arg));
+		// `expr` computes the value to test; a failing expression tests as empty.
+		const value = spec.expr !== undefined ? quietly(() => evaluateInScope(spec, spec.expr, scope, budget, (tools) => tools().call(spec.expr))).value : argValue(scope, String(spec.arg));
 		const hit = conditionHolds(spec, value, scope);
 		const branch = hit ? spec.then : spec.else;
 		return branch === undefined ? undefined : resolveNode(branch, scope, budget);
+	}
+	if ('ttExpr' in template) {
+		// A computed value, drawn like a ttArg. `onError` draws instead when the
+		// expression is refused or fails (a bad argument, division by zero).
+		const outcome = quietly(() => evaluateInScope(template, template.ttExpr, scope, budget, (tools) => tools().call(template.ttExpr)));
+		if (outcome.failed) return template.onError === undefined ? undefined : resolveNode(template.onError, scope, budget);
+		return outcome.value === undefined ? undefined : resolveScopeValue(outcome.value, budget);
+	}
+	if ('ttLet' in template) {
+		// Named derived values for `node`, worked out in order so a later name
+		// can read an earlier one: { ttLet: { bind: { name: value }, node } }.
+		const spec = isPlainObject(template.ttLet) ? template.ttLet : {};
+		const bind = isPlainObject(spec.bind) ? spec.bind : {};
+		const outcome = quietly(() =>
+			evaluateInScope(bind, bind, scope, budget, (make) => {
+				const bound: ComponentScope = { ...scope };
+				const values: [string, unknown][] = [];
+				const tools = make((path) => argValue(bound, path));
+				for (const [name, value] of Object.entries(bind)) {
+					if (!TTLET_NAME.test(name) || TTLET_RESERVED.has(name)) throw new TemplateExpressionError(`ttLet cannot bind "${name.slice(0, 40)}"`);
+					const result = tools.argument(value);
+					Object.defineProperty(bound, name, { value: result, enumerable: true, configurable: true, writable: true });
+					values.push([name, result]);
+				}
+				return values;
+			})
+		);
+		if (outcome.failed) return spec.onError === undefined ? undefined : resolveNode(spec.onError, scope, budget);
+		const inner: ComponentScope = { ...scope };
+		for (const [name, value] of outcome.value as [string, unknown][]) Object.defineProperty(inner, name, { value, enumerable: true, configurable: true, writable: true });
+		return spec.node === undefined ? undefined : resolveNode(spec.node, inner, budget);
+	}
+	if ('ttTemplates' in template) {
+		// Names for `node` (and for the templates themselves: each may use its
+		// siblings and itself). An inner ttTemplates adds to the outer names.
+		const registry: TemplateRegistry = new Map(hidden<TemplateRegistry>(scope, TEMPLATES) ?? []);
+		for (const [name, node] of templateDefinitions(template.ttTemplates)) registry.set(name, { node, registry });
+		const body = templatesBody(template);
+		return body === undefined ? undefined : resolveNode(body, withHidden({ ...scope }, [[TEMPLATES, registry]]), budget);
+	}
+	if ('ttUse' in template) {
+		const name = typeof template.ttUse === 'string' ? template.ttUse : '';
+		const definition = TEMPLATE_NAME.test(name) ? hidden<TemplateRegistry>(scope, TEMPLATES)?.get(name) : undefined;
+		const depth = (hidden<number>(scope, USE_DEPTH) ?? 0) + 1;
+		if (depth > MAX_TEMPLATE_DEPTH) return undefined;
+		if (!definition) return template.fallback === undefined ? undefined : resolveNode(template.fallback, scope, budget);
+		const props = template.props === undefined ? {} : asData(budget, () => resolveNode(template.props, scope, budget));
+		const inner = withHidden(templateScope(scope, props), [
+			[TEMPLATES, definition.registry],
+			[SLOTS, { slots: slotsOf(template), scope } satisfies SlotClosure],
+			[USE_DEPTH, depth]
+		]);
+		return resolveNode(definition.node, inner, budget);
+	}
+	if ('ttSlot' in template) {
+		const name = typeof template.ttSlot === 'string' && template.ttSlot ? template.ttSlot : 'default';
+		const closure = hidden<SlotClosure>(scope, SLOTS);
+		const content = closure && Object.prototype.hasOwnProperty.call(closure.slots, name) ? closure.slots[name] : undefined;
+		if (!closure || content === undefined) return template.fallback === undefined ? undefined : resolveNode(template.fallback, scope, budget);
+		// Drawn where it was written; `bind` adds `slot` values from here.
+		const caller = template.bind === undefined ? closure.scope : { ...closure.scope, slot: asData(budget, () => resolveNode(template.bind, scope, budget)) };
+		return resolveNode(content, caller, budget);
 	}
 	if ('ttFormat' in template) {
 		const spec = isPlainObject(template.ttFormat) ? template.ttFormat : {};
@@ -627,7 +812,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		const keys = listKeys(items, spec, 0, count);
 		const keyed = keys.some((key) => key !== undefined);
 		const virtual = virtualOptionsOf(spec.virtualize);
-		const reads = keyed && memoised(budget) && isPlainObject(spec.node) ? templateReads(spec.node) : null;
+		const reads = keyed && memoised(budget) && isPlainObject(spec.node) ? rowReads(spec.node, scope) : null;
 		// Unkeyed rows can still be windowed; they just fall back to positions.
 		const plan: RowPlan | undefined = keyed || virtual
 			? {
@@ -870,6 +1055,44 @@ export const visitStoredTemplateActions = (
 			return;
 		}
 		if ('ttFormat' in node || 'ttCount' in node) return;
+		if ('ttExpr' in node) {
+			child(node.onError);
+			return;
+		}
+		if ('ttLet' in node) {
+			// Bound names are worked out at run time, so discovery visits the
+			// node with them unbound, like an unknown loop value.
+			const spec = isPlainObject(node.ttLet) ? node.ttLet : {};
+			const names = isPlainObject(spec.bind) ? Object.keys(spec.bind) : [];
+			child(spec.onError);
+			child(spec.node, { ...current, ...Object.fromEntries(names.map((name) => [name, undefined])) });
+			return;
+		}
+		if ('ttTemplates' in node) {
+			// A template's props, slot values and page context are run-time
+			// values: discovery visits each body once with them unbound. Action
+			// references inside a template are therefore literal; a control the
+			// caller chooses belongs in a slot, which is visited where it is used.
+			const unbound = { props: undefined, slot: undefined };
+			for (const [, body] of templateDefinitions(node.ttTemplates)) {
+				if (spent(budget)) break;
+				child(body, unbound);
+			}
+			child(templatesBody(node));
+			return;
+		}
+		if ('ttUse' in node) {
+			child(node.fallback);
+			for (const content of Object.values(slotsOf(node))) {
+				if (spent(budget)) break;
+				child(content, { ...current, slot: undefined });
+			}
+			return;
+		}
+		if ('ttSlot' in node) {
+			child(node.fallback);
+			return;
+		}
 		if ('ttMerge' in node) {
 			child(node.ttMerge);
 			return;
@@ -973,6 +1196,24 @@ export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentS
 				}
 				if ('ttIf' in value) { yield* one(value.ttIf?.then, current); yield* one(value.ttIf?.else, current); return; }
 				if ('ttFormat' in value || 'ttCount' in value) return;
+				if ('ttExpr' in value) { yield* one(value.onError, current); return; }
+				if ('ttLet' in value) {
+					const names = isPlainObject(value.ttLet?.bind) ? Object.keys(value.ttLet.bind) : [];
+					yield* one(value.ttLet?.onError, current);
+					yield* one(value.ttLet?.node, { ...current, ...Object.fromEntries(names.map((name) => [name, undefined])) });
+					return;
+				}
+				if ('ttTemplates' in value) {
+					for (const [, body] of templateDefinitions(value.ttTemplates)) yield* one(body, { props: undefined, slot: undefined });
+					yield* one(templatesBody(value), current);
+					return;
+				}
+				if ('ttUse' in value) {
+					yield* one(value.fallback, current);
+					for (const content of Object.values(slotsOf(value))) yield* one(content, { ...current, slot: undefined });
+					return;
+				}
+				if ('ttSlot' in value) { yield* one(value.fallback, current); return; }
 				if ('ttMerge' in value) throw new StoredReferenceUnsupportedError('Stored render merge needs an exact output adapter');
 				if ('ttRepeat' in value) {
 					const spec = value.ttRepeat ?? {}, raw = spec.arg !== undefined ? argValue(current, String(spec.arg)) : spec.count;
@@ -1028,7 +1269,7 @@ export function* iterateStoredTemplateActions(template: unknown, scope: Componen
 	for (const step of iterateStoredTemplateNodes(template, scope, signal)) {
 		if (!step) { yield null; continue; }
 		const { node, scope: current, opaque } = step;
-		if (opaque || ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttCount', 'ttMerge', 'ttRepeat', 'ttEach'].some(key => key in node)) continue;
+		if (opaque || TEMPLATE_WRAPPER_KEYS.some(key => key in node)) continue;
 		const actions: { action: string; node: Record<string, any>; raw: string }[] = [];
 		if (node.tag === 'tt-mapbox') visitStoredMapSourceActions(node.props, action => actions.push({ action, node: { ttAction: action }, raw: action }));
 		if ((node.tag === 'tt-collection' || node.chakra === 'Collection') && typeof node.props?.source?.action === 'string') {
