@@ -277,7 +277,7 @@ const renderNode = (node: ChakraThingNode, key: React.Key, depth: number, state:
 	if (name === 'DropTarget') return <ComponentDropTarget key={key} {...node.props}>{renderChildren(node.children, depth + 1, state)}</ComponentDropTarget>;
 	if (name === 'Style')
 		return (
-			<ComponentStyle key={key} rules={node.props?.rules}>
+			<ComponentStyle key={key} rules={node.props?.rules} keyframes={node.props?.keyframes} container={node.props?.container}>
 				{renderChildren(node.children, depth + 1, state)}
 			</ComponentStyle>
 		);
