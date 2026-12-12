@@ -69,9 +69,9 @@ try {
   await client.close();
   server=start(process.execPath,['.output/server/index.mjs']); await ready(server);
   const manifest=(await api('/.well-known/thingtime-capabilities.json')).data;assert.equal(manifest.origin,origin);assert.equal(manifest.features['api.things-pins'].version,'1.0.0');
-  const owner=await api('/api/v1/auth/register',{body:{username:'navigation-owner',email:'navigation-owner@example.invalid',password,displayName:'Navigation Owner'}});
-  const other=await api('/api/v1/auth/register',{body:{username:'navigation-other',email:'navigation-other@example.invalid',password,displayName:'Navigation Other'}});
-  await stop(server); env.ADMIN_USERNAMES='navigation-owner'; server=start(process.execPath,['.output/server/index.mjs']); await ready(server);
+  const owner=await api('/api/v1/auth/register',{body:{username:'navigation_owner',email:'navigation-owner@example.invalid',password,displayName:'Navigation Owner'}});
+  const other=await api('/api/v1/auth/register',{body:{username:'navigation_other',email:'navigation-other@example.invalid',password,displayName:'Navigation Other'}});
+  await stop(server); env.ADMIN_USERNAMES='navigation_owner'; server=start(process.execPath,['.output/server/index.mjs']); await ready(server);
   await api('/api/v1/admin/rate-limits',{cookie:owner.cookie,body:{endpoints:{'things.write':{limit:10000,windowMs:60000,enabled:true},'things.read':{limit:10000,windowMs:60000,enabled:true}}}});
   const challenge=(await api('/api/v1/devices/pairing',{cookie:owner.cookie,body:{}})).data;
   const {privateKey,publicKey:key}=generateKeyPairSync('ed25519');const publicKey=key.export({type:'spki',format:'der'}).subarray(-32).toString('base64url');const nonce=randomBytes(32).toString('base64url'),credential='ttnode_'+randomBytes(32).toString('base64url');
@@ -231,7 +231,7 @@ async function browserAcceptance(fixture,out){
    await deviceMenu();await page.getByRole('menuitem',{name:/Unpin/}).click();await waitPins(beforeDevice);checks.push('real synthetic signed device pairing, mixed Thing/device pin/reorder/reload and desktop/mobile');
    await menu(ids[0]);await page.getByRole('menuitem',{name:/Unpin/}).click();assert(!(await pinIds()).includes(ids[0]));checks.push('unpin removes only selected entry');
    }
-   await context.clearCookies();await context.addCookies(cookies(fixture.otherCookie));await page.reload({waitUntil:'domcontentloaded',timeout:90000});await page.getByRole('heading',{name:'Things',exact:true}).waitFor();const switched=await page.evaluate(async()=>(await fetch('/api/v1/auth/me')).json());assert.equal(switched.user.username,'navigation-other');assert.deepEqual(await pinIds(),[],'independent account sees no owner pins');const otherPins=await page.evaluate(async()=>(await fetch('/api/v1/things/pins?path='+encodeURIComponent(JSON.stringify(['/things'])))).json());assert.equal(otherPins.pins.length,0);checks.push('independent account pins isolated');
+   await context.clearCookies();await context.addCookies(cookies(fixture.otherCookie));await page.reload({waitUntil:'domcontentloaded',timeout:90000});await page.getByRole('heading',{name:'Things',exact:true}).waitFor();const switched=await page.evaluate(async()=>(await fetch('/api/v1/auth/me')).json());assert.equal(switched.user.username,'navigation_other');assert.deepEqual(await pinIds(),[],'independent account sees no owner pins');const otherPins=await page.evaluate(async()=>(await fetch('/api/v1/things/pins?path='+encodeURIComponent(JSON.stringify(['/things'])))).json());assert.equal(otherPins.pins.length,0);checks.push('independent account pins isolated');
    assert.deepEqual(errors,[]);
    await writeFile(join(out,'receipt.json'),JSON.stringify({checks,errors},null,2));
  } catch(error) {await page.screenshot({path:join(out,'failure.png'),fullPage:true});await writeFile(join(out,'browser-failure.json'),JSON.stringify({error:error.stack,errors,checks,pinResponses,url:page.url(),text:await page.locator('body').innerText()},null,2));throw error;}

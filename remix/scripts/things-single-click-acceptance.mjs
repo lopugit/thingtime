@@ -81,7 +81,7 @@ try {
   for(let n=0;;n++){if((await client.db('admin').command({hello:1})).isWritablePrimary)break;if(n>100)throw Error('Replica not primary');await delay(200)}
   await client.close();
   server=start(process.execPath,['.output/server/index.mjs']); await ready(server);
-  const username='single-click-test';
+  const username='single_click_test';
   const owner=await api('/api/v1/auth/register',{body:{username,email:'click@example.invalid',password,displayName:'Browser acceptance'}});
   await stop(server); server=start(process.execPath,['.output/server/index.mjs'],{ADMIN_USERNAMES:username}); await ready(server);
   const create = async (kind,name,folderId) => (await api('/api/v1/things',{cookie:owner.cookie,body:{thingtime:[kind],crystal:{name,text:name},...(folderId?{folderId}:{})}})).data.thing;

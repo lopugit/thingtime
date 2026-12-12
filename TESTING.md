@@ -2661,6 +2661,39 @@ is fixed, and cite the checklist you ran in the PR description.
       metadata. No database host, database name, connection string, or secret
       may appear in either public response.
 
+## Sign-in aliases and passkey environments
+
+- [ ] Settings → Security → Sign-in aliases starts collapsed. Expand it, add
+      `dev`: the row shows `<username>-dev` with "Names your passkeys" (the
+      first alias), a Lopu toast confirms, and the input clears. Adding `DEV`
+      again or `-x` keeps Add disabled with an inline explanation.
+- [ ] Sign out and sign in with `<username>-dev` and the normal password (and
+      email 2FA when on): it signs into the same account and the row shows a
+      "Last used" date. A wrong password or an unknown alias gives the usual
+      "Invalid username or password".
+- [ ] Delete asks for confirmation inside the row; after deleting, the alias
+      stops signing in immediately. Another account cannot create the same
+      complete sign-in name, and no alias can spell an existing username.
+- [ ] Register refuses a username with `-` (form hint and server 400);
+      existing hyphenated accounts such as `thingtime-platform` still sign in.
+      Invites and Character handles also refuse `-`.
+- [ ] With an alias chosen, Add a passkey: the password manager saves it as
+      `<username>-<alias>` with the display name "Name (alias)". "Rename saved
+      passkeys" (Chrome/Safari with the WebAuthn Signal API) renames this
+      account's passkeys for this environment only; passkeys saved on another
+      environment keep their names. Browsers without the API show the
+      fallback note instead of the button.
+- [ ] Pick another environment's passkey on the login page (same rpId, e.g.
+      a production passkey on dev.thingtime.com): the toast names this
+      environment (`<host> (development accounts)`) and suggests choosing that
+      environment's passkey or signing in with a password. No other error text
+      reveals whether the credential exists.
+- [ ] Aliases never appear in public profiles, search, `/api/v1/auth/me` for
+      other viewers, or account snapshots; responses are private/no-store and
+      POST refuses non-JSON bodies (415) and cross-origin calls (403).
+- [ ] Check the section at desktop and 360px width: long aliases wrap without
+      horizontal scrolling, and the Delete confirmation stays inside its card.
+
 ## Login with Thingtime anywhere (federated hints + SSO handoff + FedCM)
 
 - [ ] On a signed-out immutable preview with the development data authority,

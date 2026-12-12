@@ -40,7 +40,7 @@ const call = async (handler: any, path: string, body?: unknown, method?: string)
 	assert.equal(response.status, 200, path.split('?')[0] + ' status');
 	const data = await response.json(); assert.notEqual(data.ok, false); return { response, data };
 };
-const username = 'inventory-' + randomUUID().slice(0, 8);
+const username = 'inventory_' + randomUUID().slice(0, 8);
 const registered = await call(register.action, '/api/v1/auth/register', {
 	username, password: randomUUID() + '-Disposable!', email: username + '@example.invalid', displayName: 'Inventory acceptance'
 });

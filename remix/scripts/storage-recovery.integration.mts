@@ -66,7 +66,7 @@ if (!process.argv.includes('--child')) {
     const plans = await load('api/utils/subscriptions/subscriptions.ts'), storage = await load('api/utils/storage/userStorage.ts');
     const accounted = await load('api/utils/storage/accountedThings.ts'), core = await load('api/utils/storage/storageCore.ts');
     const db = await load('api/utils/mongodb/collections.ts'), recovery = await load('api/utils/storage/userStorageRecovery.ts'), registry = await load('schemas/registry.ts');
-    const origin = process.argv.includes('--password-verification') ? 'https://verification-api.test' : 'http://127.0.0.1:19897', username = `storage-${randomUUID().slice(0, 8)}`;
+    const origin = process.argv.includes('--password-verification') ? 'https://verification-api.test' : 'http://127.0.0.1:19897', username = `storage_${randomUUID().slice(0, 8)}`;
     const fixturePassword = randomBytes(32).toString('hex');
     const response = await register.action({ request: new Request(origin + '/api/v1/auth/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email: username + '@example.invalid', password: fixturePassword }) }) });
     const registered = await response.json(); assert.equal(registered.ok, true, registered.error);
@@ -102,7 +102,7 @@ if (!process.argv.includes('--child')) {
       const catalog = await callPasswords({ operation: 'catalog' }); assert.equal(catalog.status, 200);
       assert.equal(catalog.body.catalog.filter((item: any) => item.relyingParty === request.publicKey.rp.id && item.userHandle === request.publicKey.user.id).length, 2);
       assert.deepEqual(new Set(catalog.body.catalog.map((item: any) => item.id)), new Set(payloads.map(payload => payload.id)));
-      const otherName = 'other-' + randomUUID().slice(0, 8);
+      const otherName = 'other_' + randomUUID().slice(0, 8);
       const otherResponse = await register.action({ request: new Request(origin + '/api/v1/auth/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: otherName, email: otherName + '@example.invalid', password: randomBytes(32).toString('hex') }) }) });
       const other = await otherResponse.json(); assert.equal(other.ok, true);
       const otherCookie = otherResponse.headers.getSetCookie().map((value: string) => value.split(';')[0]).join('; ');

@@ -13,7 +13,7 @@ const request = async (path: string, body?: unknown, method = body === undefined
   const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(!anonymous && cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(60000) });
   return { status: response.status, data: await response.json(), headers: response.headers };
 };
-const username = `draft-qa-${randomUUID().slice(0, 8)}`;
+const username = `draft_qa_${randomUUID().slice(0, 8)}`;
 const registration = await request('/api/v1/auth/register', { username, email: `${username}@example.invalid`, password: `Draft-${randomUUID()}-9a!` });
 assert.equal(registration.data.ok, true, JSON.stringify(registration.data));
 cookie = registration.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
