@@ -16,6 +16,6 @@ permissions:
   statuses: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/storage-release-monitor.yml@github-actions
     secrets: inherit
