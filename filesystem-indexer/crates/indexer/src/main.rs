@@ -14,6 +14,8 @@ use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+mod watch;
+
 const MAX_REQUEST_LINE_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Serialize)]
@@ -31,11 +33,13 @@ Usage:
   commander-indexer index --database <path> --config <configuration.json>
   commander-indexer query --database <path> --query <text> [--kind <kind>] [--limit <count|all>]
   commander-indexer status --database <path>
+  commander-indexer watch
 
 Kinds: application, file, directory
 
 The serve command reads one correlated JSON request per line and writes one
-response per line. See README.md for the protocol and configuration format.
+response per line. The watch command (macOS) streams the change journal as
+JSON lines until its input closes. See README.md for both protocols.
 ";
 
 fn main() -> ExitCode {
@@ -87,6 +91,9 @@ fn run_cli(arguments: Vec<String>) -> Result<(), IndexerError> {
         return Ok(());
     }
     let command = arguments[0].as_str();
+    if command == "watch" {
+        return watch::run(io::stdin().lock(), io::stdout());
+    }
     let database_path = required_value(&arguments, "--database")?;
     #[cfg(unix)]
     if command == "inventory" {
