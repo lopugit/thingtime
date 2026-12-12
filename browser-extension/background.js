@@ -1,3 +1,4 @@
+import {createLoginUsage} from './login-usage.js';
 import {createAccountController} from './accounts.js';
 import {DEFAULT_ORIGIN, PROVIDER_PATH, safeOrigin, providerOrigin, senderOrigin, matchesDocument, validRequest, safeError, hookDiagnostics} from './protocol.js';
 import {createVaultController} from './vault.js';
@@ -6,8 +7,9 @@ import {createWorkspaceController, workspacePreferences, sameWorkspaceTarget} fr
 const pending = new Map();
 const workspace = createWorkspaceController(chrome, safeOrigin);
 chrome.action.onClicked.addListener(tab => { void workspace.open(tab).catch(() => {}); });
-const settings = async () => ({enabled: false, autofillEnabled: true, origin: DEFAULT_ORIGIN, ...await chrome.storage.local.get(['enabled', 'autofillEnabled', 'origin'])});
-const vault = createVaultController(chrome, {settings, workspace, currentDocument, accountIdentity:()=>accounts.current(),accountAdmission:()=>accounts.admit()});
+const settings = async () => ({enabled: false, autofillEnabled: true, origin: DEFAULT_ORIGIN, ...await chrome.storage.local.get(['enabled', 'autofillEnabled', 'passwordSuggestions', 'origin'])});
+const usage = createLoginUsage(chrome.storage.local);
+const vault = createVaultController(chrome, {settings, workspace, currentDocument, accountIdentity:()=>accounts.current(),accountAdmission:()=>accounts.admit(),accountDiscover:restore=>accounts.discover(false,restore),accountCatalog:()=>accounts.catalog(),usage});
 const accounts = createAccountController(chrome,{settings,invalidate:()=>{vault.invalidate();for(const request of [...pending.values()])void finish(request,errorResult('AbortError','The Thingtime account changed. Choose the account again.'));}});
 const alarmName = id => `passkey:${id}`;
 const send = (tabId, documentId, message) => chrome.tabs.sendMessage(tabId, message, {documentId}).catch(() => null);
@@ -126,8 +128,16 @@ async function handle(message, sender, respond) {
     && (sender.origin === undefined || sender.origin === chrome.runtime.getURL('').replace(/\/$/, ''));
   if (message?.action === 'vault-open-workspace' && senderOrigin(sender)) { await workspace.open(sender.tab); return respond({ok:true}); }
   if (message?.action?.startsWith('vault-')) return respond(await vault.handle(message, sender, internal));
-  if (message?.action?.startsWith('accounts-')) return respond(await accounts.handle(message,sender,internal));
-  if (message?.action === 'state') { const config = await settings(); return respond({enabled: config.enabled === true, autofillEnabled: config.autofillEnabled !== false && await accounts.admit(), origin: config.origin}); }
+  if (message?.action?.startsWith('accounts-')) {
+    const result=await accounts.handle(message,sender,internal);
+    if (internal&&result.catalog&&result.ownerId) {
+      const catalog=await usage.decorate(result.origin,result.ownerId,result.catalog);
+      if(accounts.current()?.epoch!==result.epoch)return respond({ok:false});
+      return respond({...result,catalog});
+    }
+    return respond(result);
+  }
+  if (message?.action === 'state') { const config = await settings(); return respond({enabled: config.enabled === true, autofillEnabled: config.autofillEnabled !== false && await accounts.admit(), passwordSuggestions: config.passwordSuggestions !== false, origin: config.origin}); }
   if (message?.action === 'workspace-state' && internal) {
     const [stored, target] = await Promise.all([chrome.storage.local.get('workspacePreferences'), workspace.target()]);
     return respond({preferences: workspacePreferences(stored.workspacePreferences), target: target ? {origin: target.origin} : null});
@@ -160,7 +170,7 @@ async function handle(message, sender, respond) {
   }
   if (message?.action === 'settings' && internal) {
     const origin = providerOrigin(message.origin);
-    await chrome.storage.local.set({enabled: message.enabled === true, autofillEnabled: message.autofillEnabled !== false, origin});
+    await chrome.storage.local.set({enabled: message.enabled === true, autofillEnabled: message.autofillEnabled !== false, ...(typeof message.passwordSuggestions==='boolean'?{passwordSuggestions:message.passwordSuggestions}:{}), origin});
     for (const request of [...pending.values()]) await finish(request, errorResult('AbortError', 'The extension settings changed.'));
     return respond({ok: true});
   }

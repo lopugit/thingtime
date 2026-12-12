@@ -43,3 +43,12 @@ test('ambiguous, wildcard, credential-bearing and non-HTTPS websites cannot auth
     'https://thingtime.com:99999',
   ]) assert.equal(passwordWebsiteOrigin(input), null, String(input));
 });
+
+test('Google home page passwords authorize only the official default-port Accounts destination', () => {
+  const origins=(value:string)=>passwordAutofillOrigins([{type:'url',value}]);
+  assert.deepEqual(origins('google.com'),['https://google.com','https://accounts.google.com']);
+  assert.deepEqual(origins('www.google.com'),['https://www.google.com','https://accounts.google.com']);
+  for(const unrelated of ['https://accounts.google.com','https://google.com:8443','https://google.com.evil.test','https://other.google.com']){
+    assert.deepEqual(origins(unrelated),[unrelated]);
+  }
+});

@@ -79,7 +79,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 try {
   const [config, workspace] = await Promise.all([chrome.runtime.sendMessage({action: 'state'}), chrome.runtime.sendMessage({action: 'workspace-state'})]);
-  enabled.checked = config.enabled === true; $('#autofill-enabled').checked = config.autofillEnabled !== false; origin.value = config.origin || DEFAULT_ORIGIN; $('#enabled-badge').textContent = enabled.checked ? 'Passkeys enabled' : 'Passkeys off';
+  enabled.checked = config.enabled === true; $('#autofill-enabled').checked = config.autofillEnabled !== false; $('#password-suggestions').checked = config.passwordSuggestions !== false; origin.value = config.origin || DEFAULT_ORIGIN; $('#enabled-badge').textContent = enabled.checked ? 'Passkeys enabled' : 'Passkeys off';
   appearance(workspace.preferences); $('#version').textContent = `v${chrome.runtime.getManifest().version}`;
   await Promise.all([refresh(), inspectConnection(), applySize()]);
 } catch { feedback.textContent = 'The extension is unavailable. Reopen it to try again.'; }
@@ -87,7 +87,7 @@ form.addEventListener('submit', async event => {
   event.preventDefault(); const button = form.querySelector('button'); button.disabled = true;
   try {
     const selected = providerOrigin(origin.value.trim());
-    const response = await chrome.runtime.sendMessage({action: 'settings', enabled: enabled.checked, autofillEnabled: $('#autofill-enabled').checked, origin: selected});
+    const response = await chrome.runtime.sendMessage({action: 'settings', enabled: enabled.checked, autofillEnabled: $('#autofill-enabled').checked, passwordSuggestions: $('#password-suggestions').checked, origin: selected});
     if (!response.ok) throw new Error('Settings could not be saved.');
     origin.value = selected; $('#enabled-badge').textContent = enabled.checked ? 'Passkeys enabled' : 'Passkeys off';
     feedback.textContent = enabled.checked ? 'Thingtime is enabled. Reload existing website tabs to connect.' : 'Thingtime is off. Websites use the browser’s native provider.'; await refresh();

@@ -1,26 +1,25 @@
+import {matchesLoginOrigin} from './login-usage.js';
 import {scanQrFile,scanQrScreen} from './qr.js';
 import {sameWorkspaceTarget} from './workspace.js';
 export function initializePasswordWorkspace(){
  const $=id=>document.getElementById(id),list=$('vault-accounts'),status=$('vault-status'),search=$('vault-search');
  let profile=null,catalog=[],origin='',target=null,shown=50,qr=null,controller=null,dead=false;
- let accountGeneration=0,targetGeneration=0,qrGeneration=0,refreshing=null,filling=null;
+ let accountGeneration=0,targetGeneration=0,qrGeneration=0,refreshing=null,filling=null,sessionUnavailable=false;
  const tell=value=>{status.textContent=value;};
- const matching=entry=>{
-  if(!target||!origin)return false;
-  if(Array.isArray(entry.origins))return entry.origins.includes(origin);
-  // Older first-party bridges only supplied hostnames. Never treat a hostname
-  // as permission to offer credentials across a scheme or port boundary.
-  try{const site=new URL(origin);return site.protocol==='https:'&&!site.port&&entry.domains?.some(d=>d.toLowerCase()===site.hostname);}catch{return false;}
- };
+ const matching=entry=>!!target&&!!origin&&matchesLoginOrigin(entry,origin);
  function showProfile(){
   const active=profile?.accounts?.find(a=>a.active);
   $('thingtime-account-heading').textContent=active?.displayName||active?.username||(profile?.locked?'Connection locked':'Sign in to Thingtime');
   $('thingtime-account-detail').textContent=active?`@${active.username} · ${profile.accounts.length} signed-in account${profile.accounts.length===1?'':'s'}`:'Use an account already signed in to this browser.';
   $('thingtime-account-open').textContent=profile?.locked?'Unlock':active?'Switch account':'Sign in';
+  if(sessionUnavailable){
+   $('thingtime-account-heading').textContent='Session unavailable';
+   $('thingtime-account-open').textContent='Retry';
+  }
   $('thingtime-account-status').textContent=profile?.locked?'Connection locked. Unlock to reconnect.':active?'Signed in on the selected Thingtime origin. Passwords remain in Thingtime.':'Open Thingtime to sign in. No account popup opens automatically.';
  }
  function clearAccount(next=null){
-  accountGeneration++;refreshing=null;filling=null;clearQr();catalog=[];shown=50;search.value='';profile=next;
+  accountGeneration++;refreshing=null;filling=null;sessionUnavailable=false;clearQr();catalog=[];shown=50;search.value='';profile=next;
   tell('');showProfile();render();
  }
  function discoverAccount(){
@@ -31,7 +30,12 @@ export function initializePasswordWorkspace(){
   void (async()=>{
    try{
     const result=await chrome.runtime.sendMessage({action:'accounts-discover'});if(!valid())return;
-    if(!result?.ok){tell('Saved accounts are unavailable. Choose Refresh to retry.');return;}
+    if(!result?.ok||result.available===false){
+     if(!profile?.ownerId){sessionUnavailable=true;showProfile();}
+     tell('The Thingtime session could not be checked. Choose Refresh to retry.');
+     return;
+    }
+    sessionUnavailable=false;
     const active=result.accounts?.find(a=>a.active&&a.id===result.ownerId);
     const changed=profile?.ownerId!==result.ownerId||profile?.origin!==result.origin||profile?.locked!==result.locked;
     if(changed||!active){catalog=[];filling=null;clearQr();shown=50;if(profile?.ownerId)search.value='';}
@@ -56,8 +60,9 @@ export function initializePasswordWorkspace(){
   target=next;origin=target?.origin||'';filling=null;clearQr();render();
  }
  async function openAccount(){
+  if(sessionUnavailable){discoverAccount();return;}
   if(profile?.locked){await chrome.runtime.sendMessage({action:'accounts-unlock'});discoverAccount();}
-  else{clearAccount();await chrome.runtime.sendMessage({action:'accounts-open'});}
+  else await chrome.runtime.sendMessage({action:'accounts-open'});
  }
  async function lockAccount(){
   clearAccount({locked:true,accounts:[]});
@@ -66,10 +71,15 @@ export function initializePasswordWorkspace(){
  for(const id of ['thingtime-account-open','thingtime-account-add'])$(id).addEventListener('click',openAccount);
  for(const id of ['thingtime-account-lock','vault-lock'])$(id).addEventListener('click',lockAccount);
  function render(){
-  $('vault-connect').textContent=profile?.locked?'Unlock':profile?.ownerId?'Refresh passwords':'Sign in';
+  const checking=refreshing&&!profile;
+  if(checking)$('thingtime-account-heading').textContent='Thingtime account';
+  else if(!profile)showProfile();
+  $('thingtime-account-open').disabled=!!checking;
+  $('vault-connect').disabled=!!checking;
+  $('vault-connect').textContent=checking?'Sign in':profile?.locked?'Unlock':profile?.ownerId?'Refresh passwords':sessionUnavailable?'Retry':'Sign in';
   $('vault-site').textContent=origin||'Select a website with the toolbar to autofill';
   const query=search.value.trim().toLowerCase();
-  const values=catalog.filter(e=>!query||[e.title,e.username,...(e.domains||[])].some(value=>value?.toLowerCase().includes(query))).sort((a,b)=>Number(matching(b))-Number(matching(a))||a.title.localeCompare(b.title));
+  const values=catalog.filter(e=>!query||[e.title,e.username,...(e.domains||[])].some(value=>value?.toLowerCase().includes(query))).sort((a,b)=>Number(matching(b))-Number(matching(a))||(b.uses||0)-(a.uses||0)||a.title.localeCompare(b.title));
   const progress=$('vault-progress');progress.hidden=!refreshing;
   $('vault-progress-label').textContent=refreshing?(catalog.length?'Refreshing saved accounts':'Loading saved accounts'):'';
   $('vault-count').textContent=refreshing&&!catalog.length?'':`${values.length} saved account${values.length===1?'':'s'}`;
@@ -87,6 +97,7 @@ export function initializePasswordWorkspace(){
     const operation={};filling=operation;button.disabled=true;tell('Complete any required verification in the Thingtime popup.');
     try{
      const result=await chrome.runtime.sendMessage({action:'vault-fill',entryId:entry.id,target:boundTarget,expectedOwnerId});
+     if(filling===operation&&!dead&&result?.ok)catalog=catalog.map(item=>item.id===entry.id?{...item,uses:(item.uses||0)+1}:item);
      if(filling===operation&&!dead)tell(result?.ok?'Filled the selected account. The form was not submitted.':result?.error||'Autofill did not complete.');
     }catch{if(filling===operation&&!dead)tell('The vault connection ended. Reconnect and retry.');}
     finally{if(filling===operation&&!dead){filling=null;render();}}
