@@ -114,17 +114,61 @@ export const SIGN_IN_ALIAS_BLOCKS: WebpageBlock[] = [
 								]
 							}),
 							el('row-usage', 'p', { text: '{item.usage}', css: { ...prose, 'font-size': '12px' } }),
-							when('row-actions-visible', 'item.confirming', [
+							when('row-actions-visible', 'item.idle', [
 								el('row-actions', 'div', {
 									css: row,
 									children: [
+										button('row-rename', 'Rename', 'aliases.rename-ask', '{aliases.busy}', { id: '{item.id}' }),
 										when('row-use-visible', 'item.passkeyName', [
 											button('row-use', 'Use for passkeys', 'aliases.passkey-name', '{aliases.busy}', { id: '{item.id}' })
 										], true),
 										button('row-delete', 'Delete', 'aliases.delete-ask', '{aliases.busy}', { id: '{item.id}' })
 									]
 								})
-							], true),
+							]),
+							when('row-rename-visible', 'item.renaming', [
+								el('row-rename-editor', 'fieldset', {
+									props: { 'aria-label': 'Rename {item.signInName}', disabled: '{aliases.busy}' },
+									css: { ...stack, gap: '6px', border: '0', margin: '0', padding: '0' },
+									children: [
+										el('row-rename-label', 'label', {
+											text: 'New name for {item.signInName}',
+											props: { htmlFor: 'sign-in-alias-rename-{item.id}' },
+											css: { ...prose, 'font-weight': '600' }
+										}),
+										el('row-rename-row', 'div', {
+											css: { ...row, 'flex-wrap': 'nowrap' },
+											children: [
+												el('row-rename-prefix', 'span', {
+													text: '{aliases.namePrefix}',
+													props: { 'aria-hidden': 'true' },
+													css: { ...prose, 'white-space': 'nowrap', 'max-width': '45%', overflow: 'hidden', 'text-overflow': 'ellipsis' }
+												}),
+												el('row-rename-input', 'input', {
+													props: {
+														id: 'sign-in-alias-rename-{item.id}', name: 'alias', type: 'text', value: '{item.renameDraft}',
+														autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, enterKeyHint: 'done',
+														'aria-describedby': 'sign-in-alias-rename-hint-{item.id}', ...action('aliases.rename-draft')
+													},
+													css: { ...control, flex: '1 1 6rem', width: '100%', 'min-width': '0' }
+												})
+											]
+										}),
+										el('row-rename-hint', 'p', {
+											text: '{item.renameHint}',
+											props: { id: 'sign-in-alias-rename-hint-{item.id}', 'aria-live': 'polite' },
+											css: { ...prose, 'font-size': '12px' }
+										}),
+										el('row-rename-actions', 'div', {
+											css: row,
+											children: [
+												button('row-rename-save', 'Save name', 'aliases.rename', '{item.renameDisabled}', { id: '{item.id}' }),
+												button('row-rename-cancel', 'Cancel', 'aliases.rename-cancel', '{aliases.busy}')
+											]
+										})
+									]
+								})
+							]),
 							when('row-confirm-visible', 'item.confirming', [
 								el('row-confirm', 'div', {
 									props: { role: 'group', 'aria-label': 'Confirm deleting {item.signInName}' },
