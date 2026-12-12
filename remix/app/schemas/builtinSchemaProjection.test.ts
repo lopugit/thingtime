@@ -134,6 +134,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "mail-folder": [],
   "mail-message": [],
   "mail-inbox": [],
+  "mail-draft": [],
   "mail-operation": [],
   "rate-limit": ["key", "expiresAt", "requests", "count", "schemaVersion"],
   "deployment-peer": ["origin", "signingPublicKey", "firstSeenAt", "lastSeenAt", "expiresAt", "syncCursor", "schemaVersion"],
