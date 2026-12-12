@@ -43,6 +43,12 @@ final class WireCodecTests: XCTestCase {
         }
     }
 
+    func testXPCPolicyAllowsOnlyTheExactLocalAIProxyMethod() {
+        XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: "local-ai-proxy.manage"), .localAIProxy)
+        XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: "local-ai-proxy/manage"), .forbidden)
+        XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: "local-ai-proxy.execute"), .forbidden)
+    }
+
 	func testXPCPresenceTimeoutsFinishBeforeTheServerPairingChallengeExpires() {
 		XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.confirmationTimeoutSeconds(for: "pairing.claim"), 540)
 		XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.confirmationTimeoutSeconds(for: "pairing.resume"), 540)
