@@ -373,6 +373,8 @@ export function useApi() {
           // signed-out viewer bookmarked — same shared-browser privacy bar
           clearLocalCachePrefix('tt-saved-');
           clearLocalCachePrefix('tt-passkeys');
+          // private extra sign-in names — same shared-browser privacy bar
+          clearLocalCachePrefix('tt-sign-in-aliases');
           // the /notifications history seed quotes private posts and the
           // viewer's own action runs — same shared-browser privacy bar
           clearLocalCachePrefix('tt-notif-history-');

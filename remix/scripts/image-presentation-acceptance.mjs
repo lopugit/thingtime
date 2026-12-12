@@ -24,7 +24,7 @@ const replicaSet = 'image_presentation';
 const apiOrigin = `http://127.0.0.1:${ports.api}`;
 const origin = `http://127.0.0.1:${ports.web}`;
 const linkedImage = origin + '/image-presentation-fixture.png';
-const username = 'image-presentation-owner';
+const username = 'image_presentation_owner';
 const imageBytes = new Resvg('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="150"><rect width="360" height="150" fill="#4c1d95"/><circle cx="130" cy="70" r="50" fill="#f9a8d4"/><circle cx="230" cy="85" r="40" fill="#fbbf24"/></svg>').render().asPng();
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const children = [];

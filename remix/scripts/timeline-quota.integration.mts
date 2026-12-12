@@ -21,7 +21,7 @@ async function register(username: string, password = `Timeline-${randomUUID()}-9
 	return { user: result.data.user, cookie: result.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') };
 }
 if (process.argv.includes('--prepare-admin')) {
-	const username = `timeline-quota-admin-${randomUUID().slice(0, 8)}`;
+	const username = `timeline_quota_admin_${randomUUID().slice(0, 8)}`;
 	const password = `Timeline-${randomUUID()}-9a!`;
 	const prepared = await register(username, password);
 	assert.equal(prepared.user.isAdmin, false, 'Prepare an ordinary synthetic account before allowlisting it');

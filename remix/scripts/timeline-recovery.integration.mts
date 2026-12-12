@@ -20,7 +20,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	});
 	return { status: response.status, body: await response.json(), headers: response.headers };
 }
-const username = `recovery-${randomUUID().slice(0, 8)}`,
+const username = `recovery_${randomUUID().slice(0, 8)}`,
 	password = `Timeline-${randomUUID()}-9a!`;
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid` });
 assert.equal(registered.body.ok, true, registered.body.error);

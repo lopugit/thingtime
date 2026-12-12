@@ -17,7 +17,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	});
 	return { status: response.status, body: await response.json() };
 }
-const username = `visual-branch-${randomUUID().slice(0, 8)}`,
+const username = `visual_branch_${randomUUID().slice(0, 8)}`,
 	password = `Timeline-${randomUUID()}-9a!`;
 const registration = await fetch(base + '/api/v1/auth/register', {
 	method: 'POST',

@@ -45,7 +45,7 @@ const { createAccountFileRestoreStager } = await import('../app/api/utils/backup
 const { canonicalJsonBytes } = await import('../app/utils/canonicalJsonStream');
 const hash = (value: unknown) => { const h = createHash('sha256'); for (const bytes of canonicalJsonBytes(value)) h.update(bytes); return h.digest('hex'); };
 const request = (who: any, path = '/api/v1/things', body?: unknown) => new Request(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { Cookie: who.cookie, Origin: base, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-async function signup() { const username = 'file-restore-' + randomUUID().slice(0,8); const response = await register.action({ request: request({cookie:''}, '/api/v1/auth/register', { username, email: username+'@example.invalid', password: randomUUID()+'-Disposable!' }) } as any); const data = await response.json(); assert.equal(response.status,200); return { user:data.user, username, cookie:response.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ') }; }
+async function signup() { const username = 'file_restore_' + randomUUID().slice(0,8); const response = await register.action({ request: request({cookie:''}, '/api/v1/auth/register', { username, email: username+'@example.invalid', password: randomUUID()+'-Disposable!' }) } as any); const data = await response.json(); assert.equal(response.status,200); return { user:data.user, username, cookie:response.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ') }; }
 const source = await signup(), destination = await signup(), other = await signup();
 process.env.ADMIN_USERNAMES = [source.username,destination.username].join(',');
 const manifest = thingtimeCapabilityManifest(base);

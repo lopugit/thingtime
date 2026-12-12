@@ -72,7 +72,7 @@ const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toSt
 const GB = 1024 * 1024 * 1024;
 
 const registerSession = async (name) => {
-  const username = `admv-${name}-${suffix}`;
+  const username = `admv_${name}_${suffix}`;
   const res = await fetch(`${BASE}/api/v1/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

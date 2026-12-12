@@ -24,7 +24,7 @@ const cookies = (headers: Headers) =>
 		.map((value) => value.split(';')[0])
 		.join('; ');
 async function register() {
-	const username = `outcome-${randomUUID().slice(0, 8)}`,
+	const username = `outcome_${randomUUID().slice(0, 8)}`,
 		password = `Timeline-${randomUUID()}-9a!`;
 	const response = await call('', '/api/v1/auth/register', { username, password, email: `${username}@example.invalid` });
 	assert.equal(response.data.ok, true, response.data.error);

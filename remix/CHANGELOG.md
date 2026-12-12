@@ -181,6 +181,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-12: **Sign-in aliases, and passkeys that say which environment
+  they belong to.** Settings → Security → Sign-in aliases adds private extra
+  sign-in names such as `lopu-dev` that sign in with the normal password, so a
+  password manager can keep one clearly named entry per Thingtime environment
+  (`/api/v1/auth/sign-in-aliases`, `api.auth-sign-in-aliases` 1.0.0). A hyphen
+  starts the alias, so new usernames, invite usernames and Character handles
+  can no longer contain `-`; existing hyphenated accounts keep signing in.
+  New passkeys are saved under the chosen alias (e.g. `lopu-dev`, "Lopu
+  (dev)"), and supporting browsers rename this account's existing passkeys
+  through the WebAuthn Signal API. Picking another environment's passkey (all
+  `*.thingtime.com` environments share one passkey domain but keep separate
+  accounts) now says which environment you're on instead of a generic
+  failure. Test fixtures that registered hyphenated usernames now use
+  underscores. **Claude (AI)**
+
 - 2026-12-11: **Builder pages stay snappy while you type.** A component now
   redraws only when a page-state key its template reads changes, and `$ui`
   text fields show each keystroke at once while the redraw runs as a React

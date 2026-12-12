@@ -23,7 +23,7 @@ const signed = await register({
 		method: 'POST',
 		headers: { Origin: base, 'Content-Type': 'application/json' },
 		body: JSON.stringify({
-			username: 'folders-' + randomUUID().slice(0, 8),
+			username: 'folders_' + randomUUID().slice(0, 8),
 			email: randomUUID() + '@example.invalid',
 			password: randomUUID() + '-Fixture!'
 		})

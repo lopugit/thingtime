@@ -183,7 +183,7 @@
     "verify:vercel-output": "node scripts/verify-vercel-output.mjs",
     "test:moderation": "node --import tsx --test app/api/utils/moderation/*.test.ts",
     "verify:embed": "node scripts/verify-embed-bundle.mjs",
-    "test:passkeys": "node --import tsx --test app/hooks/passkey*.test.ts app/api/utils/auth/webauthnChallenge.test.ts app/api/utils/auth/vaultPasskey.test.ts app/api/utils/auth/appleAppAssociation.test.ts",
+    "test:passkeys": "node --import tsx --test app/hooks/passkey*.test.ts app/api/utils/auth/signInAliases.test.ts app/api/utils/auth/signInAliasLogin.test.ts app/api/utils/auth/webauthnChallenge.test.ts app/api/utils/auth/vaultPasskey.test.ts app/api/utils/auth/appleAppAssociation.test.ts",
     "build:platform": "vite build --config vite.platform.config.ts",
     "test:web-platform": "node --import tsx --test app/webPlatform/*.test.ts",
     "audit:web-platform": "node --import tsx scripts/audit-web-standards.mjs",

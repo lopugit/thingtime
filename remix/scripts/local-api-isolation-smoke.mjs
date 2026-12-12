@@ -66,7 +66,7 @@ try {
     for (const [feature, version] of Object.entries({ 'api.capabilities': '1.2.0', 'api.ai-chatgpt-plan': '1.1.0', 'api.ai-models': '1.7.0', 'api.lopu-chats-reply': '1.20.0' }))
       assert.equal(manifest.features[feature].version, version);
     for (const [path, method] of [['v1/auth/register', 'POST'], ['v1/things', 'POST'], ['v1/admin/migrations/run', 'POST'], ['root-data', 'GET']]) {
-      const response = await fetch(`${origin}/api/${path}`, { method, redirect: 'error', ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: '{"username":"isolated-no-create","password":"synthetic-not-a-real-credential"}' } : {}) });
+      const response = await fetch(`${origin}/api/${path}`, { method, redirect: 'error', ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: '{"username":"isolated_no_create","password":"synthetic-not-a-real-credential"}' } : {}) });
       assert.equal(response.status, 503, `${port} ${path}`); assert.equal((await response.json()).code, 'LOCAL_API_NOT_CONFIGURED');
       assert.equal(response.headers.get('set-cookie'), null); assert.equal(response.headers.get('x-thingtime-api-fallback'), null);
     }

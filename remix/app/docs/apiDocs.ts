@@ -3020,7 +3020,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Password sign-in (POST /api/v1/login) tries the exact username first, then `<username>-<alias>`; the account password and email 2FA still apply. ' +
       'Aliases use letters, numbers, dots, underscores or hyphens and start and end with a letter or number; the complete sign-in name is globally unique and never another account\'s username. ' +
       'They belong to the account environment where they were added (production and development keep separate accounts), are stored as protected `sign-in-alias` Things, and never appear in public projections. ' +
-      'Every response returns the passkey label { rpId, userHandle, name, displayName } so the browser can ask its password manager to rename this account\'s existing passkeys through the WebAuthn Signal API (signalCurrentUserDetails). ' +
+      'Every response names this account environment (`environment`) and returns the passkey label { rpId, userHandle, name, displayName } so the browser can ask its password manager to rename this account\'s existing passkeys through the WebAuthn Signal API (signalCurrentUserDetails). ' +
       'The user handle is this environment\'s own account id, so another environment\'s passkeys are never renamed. Responses are private/no-store; POST takes an application/json body (415 otherwise), is same-origin only and rate limited.',
     auth: { mode: 'session', description: 'Full signed-in account; scoped tokens, temporary guests and service accounts are refused.' },
     methods: ['GET', 'POST'],
@@ -3042,6 +3042,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         body: {
           ok: true,
           username: 'ada',
+          environment: 'dev.thingtime.com (development accounts)',
           aliases: [{ id: 'a1b2c3d4-…', alias: 'dev', signInName: 'ada-dev', passkeyName: true, createdAt: '2026-12-12T01:00:00.000Z', lastUsedAt: null }],
           passkeys: { rpId: 'thingtime.com', userHandle: 'NjRmMDAw…', name: 'ada-dev', displayName: 'Ada (dev)' }
         }

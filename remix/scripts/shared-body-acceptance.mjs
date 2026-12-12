@@ -26,7 +26,7 @@ async function call(path, body, options = {}) {
 }
 const health = (await call('/api/v1/health/mongodb')).data;
 assert.equal(health.dbName, 'thingtime'); assert.equal(health.replicaSet, 'incoming_share'); assert.equal(health.custom, false);
-const username = 'body-' + randomUUID().slice(0, 8);
+const username = 'body_' + randomUUID().slice(0, 8);
 const registered = await call('/api/v1/auth/register', { username, email: `${username}@example.invalid`, displayName: username, password: randomBytes(24).toString('hex') });
 cookie = registered.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; '); actor = registered.data.user.id; assert(cookie && actor);
 evidence.ids.actor = actor;

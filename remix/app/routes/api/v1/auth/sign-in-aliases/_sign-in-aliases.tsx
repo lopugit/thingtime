@@ -1,7 +1,7 @@
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
-import { deriveWebAuthnParams, passkeyLabel } from '~/api/utils/auth/passkeys';
+import { deriveWebAuthnParams, describePasskeyEnvironment, passkeyLabel } from '~/api/utils/auth/passkeys';
 import { resolvePublicOrigin } from '~/api/utils/auth/publicOrigin';
 import {
 	createSignInAlias,
@@ -26,6 +26,9 @@ const view = (request: Request, user: PublicUser, aliases: PublicSignInAlias[]) 
 	return {
 		ok: true,
 		username: user.username,
+		// Aliases belong to this account environment only (production and
+		// development keep separate accounts).
+		environment: describePasskeyEnvironment(request),
 		aliases,
 		passkeys: {
 			rpId: deriveWebAuthnParams(request).rpID,

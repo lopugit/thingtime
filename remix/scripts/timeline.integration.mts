@@ -19,7 +19,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	const data = await response.json();
 	return { response, data };
 }
-const username = `timeline-${randomUUID().slice(0, 8)}`;
+const username = `timeline_${randomUUID().slice(0, 8)}`;
 const password = process.env.TIMELINE_TEST_PASSWORD || `Timeline-${randomUUID()}-9a!`;
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid`, displayName: 'Timeline test' });
 assert.equal(registered.data.ok, true, 'Fixture registration failed');

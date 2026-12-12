@@ -334,7 +334,7 @@ async function browserAcceptance() {
   await writeFile(join(out, 'partial-web-evidence.json'), JSON.stringify({ checks, errors }, null, 2));
   const switchBatch = batches[0];
   const beforeSwitch = responses.filter(row => row.path === '/api/v1/attachments/uploads').length;
-  const switchResponse = await context.request.post(fixture.origin + '/api/v1/auth/register', { data: { username: 'incoming-share-switched-' + randomUUID().slice(0, 7), email: randomUUID() + '@example.invalid', displayName: 'Other isolated account', password: randomBytes(24).toString('hex') } });
+  const switchResponse = await context.request.post(fixture.origin + '/api/v1/auth/register', { data: { username: 'incoming_share_switched_' + randomUUID().slice(0, 7), email: randomUUID() + '@example.invalid', displayName: 'Other isolated account', password: randomBytes(24).toString('hex') } });
   assert(switchResponse.ok());
   await page.goto(`${fixture.origin}/share?requestId=${switchBatch.id}`);
   await page.getByText('Fixture scope mismatch', { exact: true }).waitFor({ timeout: 90000 });

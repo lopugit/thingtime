@@ -62,7 +62,7 @@ const api = async (path, { cookie, token, method = 'GET', body, origin } = {}) =
 };
 
 const register = async (label) => {
-  const username = `quota-${label}-${suffix}`;
+  const username = `quota_${label}_${suffix}`;
   const response = await fetch(`${BASE.replace(/\/$/, '')}/api/v1/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

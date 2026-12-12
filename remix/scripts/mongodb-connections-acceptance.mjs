@@ -66,10 +66,10 @@ try {
  for (let attempt = 0; ; attempt++) { if ((await client.db('admin').command({ hello: 1 })).isWritablePrimary) break; if (attempt > 100) throw Error('Disposable replica did not become primary'); await delay(200); }
  await client.close(); client = null;
  server = start(process.execPath, ['.output/server/index.mjs']); await ready(server);
- const admin = await api('/api/v1/auth/register', { body: { username: 'connections-admin', email: 'connections-admin@example.invalid', password, displayName: 'Connections Admin' } });
- const other = await api('/api/v1/auth/register', { body: { username: 'connections-other', email: 'connections-other@example.invalid', password, displayName: 'Connections Other' } });
+ const admin = await api('/api/v1/auth/register', { body: { username: 'connections_admin', email: 'connections-admin@example.invalid', password, displayName: 'Connections Admin' } });
+ const other = await api('/api/v1/auth/register', { body: { username: 'connections_other', email: 'connections-other@example.invalid', password, displayName: 'Connections Other' } });
  await stop(server);
- const deployment = { THINGTIME_MONGODB_CONNECTION_MODE: 'dedicated', ADMIN_USERNAMES: 'connections-admin', VERCEL_DEPLOYMENT_ID: 'dpl_acceptance_primary', VERCEL_GIT_COMMIT_REF: 'acceptance-connections-primary', VERCEL_GIT_COMMIT_SHA: '1234567890abcdef1234567890abcdef12345678', VERCEL_URL: 'connections-primary.example.invalid', VERCEL_REGION: 'syd1' };
+ const deployment = { THINGTIME_MONGODB_CONNECTION_MODE: 'dedicated', ADMIN_USERNAMES: 'connections_admin', VERCEL_DEPLOYMENT_ID: 'dpl_acceptance_primary', VERCEL_GIT_COMMIT_REF: 'acceptance-connections-primary', VERCEL_GIT_COMMIT_SHA: '1234567890abcdef1234567890abcdef12345678', VERCEL_URL: 'connections-primary.example.invalid', VERCEL_REGION: 'syd1' };
  server = start(process.execPath, ['.output/server/index.mjs'], deployment); await ready(server);
  second = start(process.execPath, ['.output/server/index.mjs'], { ...deployment, PORT: String(ports.second), VERCEL_DEPLOYMENT_ID: 'dpl_acceptance_secondary', VERCEL_GIT_COMMIT_REF: 'acceptance-connections-secondary', VERCEL_URL: 'connections-secondary.example.invalid' }); await ready(second, secondOrigin);
  await api('/api/v1/auth/me', { cookie: admin.cookie });
