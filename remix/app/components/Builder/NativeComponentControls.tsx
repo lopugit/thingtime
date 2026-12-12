@@ -11,7 +11,7 @@ export const NativeControlsEnabled = React.createContext(false);
 // Static Thing render Components may display sanitized markup but never mount
 // programs or inherit a surrounding page's delegated Action controls.
 export const ComponentDisplayOnly = React.createContext(false);
-export const ComponentLocalControl = React.createContext<((input: Record<string, unknown>) => void) | null>(null);
+export const ComponentLocalControl = React.createContext<((input: Record<string, unknown>, origin?: Element | null) => void) | null>(null);
 // Menu dialogs live beside the hidden popover, within the same authored scope.
 export const ComponentDialogHost = React.createContext<{ element: HTMLElement; restoreFocus: () => void } | null>(null);
 const text = (value: unknown, fallback: string) => (typeof value === 'string' && value.trim() ? value.slice(0, 200) : fallback);

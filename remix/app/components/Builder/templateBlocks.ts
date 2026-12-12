@@ -19,10 +19,16 @@ export function templateToBlocks(template: unknown, id: (kind: string) => string
     ...(otherwise === undefined ? [] : [{ id: id('otherwise'), type: 'condition' as const, condition: { ...condition, negate: true }, children: visit(otherwise) }])];
   }
   if (node.ttEach) {
-   const { arg, node: row, empty, max, keyArg, where, search, sort } = node.ttEach;
+   const { arg, node: row, empty, max, keyArg, where, search, sort, before, after, key, keyField, offset, offsetArg, maxArg, pageArg, virtualize } = node.ttEach;
    if (typeof arg !== 'string' || row === undefined) throw new Error('This repeated template cannot be expanded into blocks.');
    if (empty !== undefined && typeof empty !== 'string') throw new Error('This repeated template has an empty branch that cannot yet be expanded into editable blocks.');
-   return [{ id: id('collection'), type: 'collection', props: { itemsPath: arg, ...(typeof keyArg === 'string' ? { itemsKeyArg: keyArg } : {}), transparent: true, templateEach: true, ...(empty === undefined ? {} : { empty }), ...(max === undefined ? {} : { maxItems: max }), ...(where === undefined ? {} : { where }), ...(search === undefined ? {} : { search }), ...(sort === undefined ? {} : { sort }) }, children: visit(row) }];
+   if (before !== undefined || after !== undefined) throw new Error('This repeated template has before/after nodes that cannot yet be expanded into editable blocks; put the pager in its own block.');
+   // Keys and windows carry over: the expanded collection draws the same page
+   // of the same keyed rows (virtualize applies to component templates only).
+   const field = keyField !== undefined ? keyField : key;
+   const carried = { keyField: field, offset, offsetArg, maxArg, pageArg, virtualize };
+   return [{ id: id('collection'), type: 'collection', props: { itemsPath: arg, ...(typeof keyArg === 'string' ? { itemsKeyArg: keyArg } : {}), transparent: true, templateEach: true, ...(empty === undefined ? {} : { empty }), ...(max === undefined ? {} : { maxItems: max }), ...(where === undefined ? {} : { where }), ...(search === undefined ? {} : { search }), ...(sort === undefined ? {} : { sort }),
+    ...Object.fromEntries(Object.entries(carried).filter(([, value]) => value !== undefined)) }, children: visit(row) }];
   }
   if (node.ttFormat) return [{ id: id('value'), type: 'element', tag: 'span', format: node.ttFormat }];
   if (!node.tag || Object.keys(node).some(key => key.startsWith('tt') && !['ttAction', 'ttActionInputs'].includes(key))) throw new Error('This template operator cannot yet be expanded into blocks.');

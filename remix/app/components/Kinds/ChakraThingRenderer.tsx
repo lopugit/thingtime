@@ -12,7 +12,7 @@ import { ComponentDisplayOnly } from '../Builder/NativeComponentControls';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import React from 'react';
 import { mapRenderMediaProps } from '../Sharing/renderMediaCore';
-import { deferredListOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { deferredListOf, rowKeyOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
 import { ComponentCarousel } from '../Builder/ComponentCarousel';
 import { useFeatureLimits } from '../Builder/featureLimitsContext';
 import { DrawBudget } from './drawBudget';
@@ -340,9 +340,20 @@ const renderChildren = (children: ChakraThingNode[] | ChakraThingNode | undefine
 	let rest = 0;
 	return list.map((child, idx) => {
 		const deferred = deferredListOf(child);
-		return deferred ? <DeferredRows key={`rest-${rest++}`} list={deferred} depth={depth} state={state} /> : renderNode(child, idx, depth, state);
+		if (deferred) return <DeferredRows key={`rest-${rest++}`} list={deferred} depth={depth} state={state} />;
+		// Keyed ttEach rows keep their identity (see HtmlThingRenderer KeyedRow).
+		const rowKey = rowKeyOf(child);
+		return rowKey === undefined ? renderNode(child, idx, depth, state) : <KeyedRow key={`k${rowKey}`} node={child} depth={depth} state={state} />;
 	});
 };
+
+const KeyedRow = React.memo(
+	function KeyedRow({ node, depth, state }: { node: ChakraThingNode; depth: number; state: RenderState }) {
+		return <>{renderNode(node, 0, depth, state)}</>;
+	},
+	(before, after) => before.node === after.node && before.depth === after.depth && before.state.budget.unlimited && after.state.budget.unlimited &&
+		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl
+);
 
 // The same progressive rows and carousel as HtmlThingRenderer.
 const renderDeferredRow = (list: DeferredList, index: number, depth: number, state: RenderState, patient = false): React.ReactNode =>
@@ -350,7 +361,9 @@ const renderDeferredRow = (list: DeferredList, index: number, depth: number, sta
 
 function DeferredRows({ list, depth, state }: { list: DeferredList; depth: number; state: RenderState }) {
 	const render = React.useCallback((index: number, patient: boolean) => renderDeferredRow(list, index, depth, state, patient), [list, depth, state]);
-	return <ProgressiveRows count={list.count} rowCost={list.rowCost} placeholder={list.placeholder} render={render} />;
+	const keys = list.keys;
+	const keyOf = React.useMemo(() => (keys ? (index: number) => keys[index] ?? index : undefined), [keys]);
+	return <ProgressiveRows count={list.count} rowCost={list.rowCost} placeholder={list.placeholder} render={render} keyOf={keyOf} initial={list.ready?.length} />;
 }
 
 function ChakraCarousel({ node, depth, state }: { node: Exclude<ChakraThingNode, string | number>; depth: number; state: RenderState }) {

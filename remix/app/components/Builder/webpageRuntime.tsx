@@ -14,6 +14,7 @@ import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '~/api/
 import { FeatureLimitsContext } from './featureLimitsContext';
 import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import { scrollToTarget } from '../Kinds/reveal';
 
 // The PAGE RUNTIME — what turns a composed page of component things into a
 // running app. It is deliberately tiny: a version counter every source-bound
@@ -205,6 +206,20 @@ export const WebpageRuntimeProvider = ({
 		}),
 		[user]
 	);
+	// Opening /p/page#section (or following a link to it) lands on the section,
+	// waiting a few seconds for rows that draw progressively.
+	const hash = location.hash;
+	React.useEffect(() => {
+		if (!enabled || !hash || hash.length < 2) return;
+		let cancelled = false;
+		let frames = 0;
+		const tick = () => {
+			if (cancelled || scrollToTarget(hash, { behavior: 'auto' }) || ++frames > 180) return;
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+		return () => { cancelled = true; };
+	}, [enabled, hash, location.key]);
 	const runtimeSearch = pageRuntimeSearch(location.pathname, location.search);
 	const urlQuery = React.useMemo(() => queryScopeOf(runtimeSearch, limits), [runtimeSearch, limits]);
 	// The bearer key participates only in this private dependency boundary.

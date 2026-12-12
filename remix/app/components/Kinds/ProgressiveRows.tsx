@@ -143,13 +143,17 @@ const Row = React.memo(function Row({ index, render }: { index: number; render: 
 
 type Mode = 'queue' | 'near' | 'held';
 
-export function ProgressiveRows({ count, rowCost, placeholder = 'div', render }: {
+export function ProgressiveRows({ count, rowCost, placeholder = 'div', render, keyOf, initial = 0 }: {
 	count: number;
 	/** Roughly how many values one row resolves. */
 	rowCost: number;
 	placeholder?: Placeholder;
 	/** Keep this function stable: a new one redraws every row. */
 	render: RenderRow;
+	/** Each row's identity, so a filtered or re-sorted list keeps row DOM. */
+	keyOf?: (index: number) => React.Key;
+	/** Rows that are already resolved and draw at once, before any step. */
+	initial?: number;
 }) {
 	const first = Math.max(1, Math.min(MOST_ROWS_PER_STEP, Math.round(VALUES_PER_STEP / Math.max(1, rowCost))));
 	const queue = useRowQueue();
@@ -157,7 +161,7 @@ export function ProgressiveRows({ count, rowCost, placeholder = 'div', render }:
 	// collapses under somebody who has scrolled.
 	const [wanted, setWanted] = React.useState(first);
 	const [mode, setMode] = React.useState<Mode>(() => (queue.stopped ? 'near' : 'queue'));
-	const shown = Math.min(count, wanted);
+	const shown = Math.min(count, Math.max(wanted, initial));
 	const more = shown < count;
 	const watch = useNearScreen();
 	const edge = React.useRef<HTMLElement | null>(null);
@@ -224,7 +228,7 @@ export function ProgressiveRows({ count, rowCost, placeholder = 'div', render }:
 	}, [more, count]);
 
 	const rows: React.ReactNode[] = [];
-	for (let index = 0; index < shown; index++) rows.push(<Row key={index} index={index} render={render} />);
+	for (let index = 0; index < shown; index++) rows.push(<Row key={keyOf ? keyOf(index) : index} index={index} render={render} />);
 	const held = mode === 'held';
 	const button = held ? <button type="button" onClick={() => { last.current = { at: '', still: 0 }; setMode('near'); setWanted(shown + first); }}>Show more</button> : null;
 	const edgeProps = {

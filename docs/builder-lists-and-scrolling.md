@@ -1,0 +1,276 @@
+# Builder lists, scrolling and state
+
+Canonical reference for keyed and windowed `ttEach` lists, virtualized lists,
+in-page `#id` links, `$ui` scroll / focus / batch, `data-tt-reveal`, per-item
+state, partial query updates and the transitions behind page-state changes.
+
+Where else this lives:
+
+| Reader | Where |
+| --- | --- |
+| Authors in Thingtime | `/docs/builder/fast-lists`, `/docs/builder/scrolling`, `/docs/builder/state-and-transitions` (also in docs search and Lopu's prompt) |
+| Agents, plain HTTP GET | `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json` (JSON Schema) |
+| API clients | `/api/docs` preamble and the `api.webpages-resolve` 1.22.0, `api.things` 1.73.0, `api.things-update` 1.33.0 notes |
+| Agents in this repo | `AI_ALL.md` → *Fast Builder pages* |
+| Performance rules | [builder-performance.md](builder-performance.md) |
+| What is still missing | [builder-react-parity.md](builder-react-parity.md) |
+
+Versions: the Builder runtime in `api.webpages-resolve` 1.22.0 renders
+everything here. Saving a template that uses it negotiates `api.things`
+1.73.0 / `api.things-update` 1.33.0 (`LIST_WINDOW_REQUIREMENTS`,
+`usesListWindows` in `app/schemas/authoredControls.ts`). Older runtimes ignore
+the new keys and draw every item, so nothing that worked before changes.
+
+## Keyed, memoised rows
+
+Every `ttEach` row carries its item's identity, the way a React list uses
+`key`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `keyField` | path string or `false` | `id` | Field of the item that identifies it (`"vin"`, `"meta.slug"`). |
+| `key` | path string or `false` | — | Alias of `keyField` (`keyField` wins). |
+
+Without either, the key is the item's own `id`, then an object entry's `key`,
+then a plain string or number item itself. `key: false` switches keying off.
+A repeated identity gets `~1`, `~2`… so keys stay unique. Rows bind `itemKey`.
+
+On a live page an unchanged keyed row is reused as the same object, so it is
+neither resolved nor rendered again when a filter, sort or unrelated
+page-state key changes. React moves its DOM instead of rewriting it, so photos
+do not reload. A row is drawn again only when:
+
+- its item object changes (a new source result), or
+- a value it reads from outside the row changes: `{query.currency}`, a
+  component argument, its `itemState`, and so on.
+
+`{index}`, `{n}`, `{first}` and `{last}` tie a row to its position; a card
+that shows them redraws when it moves. Reads inside a nested `ttEach` (a photo
+strip's own `{index}`) do not count against the card.
+
+## Windows: pages without duplicated cards
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `max` | integer | Rows per page; without a window key, the most rows drawn (unchanged). |
+| `maxArg` | scope path | Page size from page state (`query.limit`), an argument (`pageSize`) or a `$ui` value. `"all"`, `0` or `false`: every item. Empty or missing: `max`. |
+| `offset` | integer | Fixed number of items to skip. |
+| `offsetArg` | scope path | Items to skip. Wins over `pageArg` and `offset`. |
+| `pageArg` | scope path | 1-based page number (needs `max` or `maxArg`). |
+| `before` / `after` | node | Drawn once around the rows with `list` in scope, e.g. a pager. Left out when the filtered list is empty. |
+
+`where`, `search` and `sort` apply first. An offset past the end shows the
+last page, so narrowing a filter never strands the visitor on an empty page.
+A plan's `listItems` setting still caps the rows (every plan is unlimited).
+
+With any window key (`offset`, `offsetArg`, `maxArg`, `pageArg`, `before`,
+`after`) rows and `before`/`after` read `list`:
+
+| `list.` | Meaning |
+| --- | --- |
+| `total` | items after where/search/sort |
+| `count` | rows drawn |
+| `offset` | items skipped |
+| `pageSize` | rows per page (`total` when unlimited) |
+| `limited` | a page size applies |
+| `page`, `totalPages` | 1-based page and page count (0 when empty) |
+| `startIndex`, `endIndex` | 0-based, end exclusive (`items[startIndex..endIndex)`) |
+| `from`, `to` | 1-based, inclusive, for "Showing 13–24 of 69" (0 when none) |
+| `hasMore`, `hasPrevious` | items after / before this page |
+| `nextOffset`, `previousOffset` | offsets of the next and previous page |
+| `nextPage`, `previousPage` | page numbers (the same page at either end) |
+| `showingAll` | every matching item is drawn |
+
+Rows also get `total`, `remaining` (items after this page) and `position`
+(1-based place in the whole filtered list).
+
+```json
+{ "ttEach": {
+  "arg": "result.items", "keyField": "id",
+  "where": [{ "path": "body", "valueArg": "query.body" }],
+  "sort": { "valueArg": "query.sort", "options": { "cheap": { "path": "price" } } },
+  "max": 12, "maxArg": "query.limit", "pageArg": "query.page",
+  "before": { "tag": "p", "props": { "role": "status" }, "children": ["Showing {list.from}–{list.to} of {list.total}"] },
+  "node": { "tag": "article", "children": [{ "tag": "h2", "children": ["{item.title}"] }] },
+  "after": { "tag": "nav", "children": [
+    { "tag": "button", "props": { "type": "button", "disabled": { "ttIf": { "arg": "list.hasPrevious", "then": false, "else": true } } },
+      "ttAction": "$ui", "ttActionInputs": { "op": "set", "scope": "page", "key": "page", "value": "{list.previousPage}" }, "children": ["Previous"] },
+    "Page {list.page} of {list.totalPages}",
+    { "tag": "button", "props": { "type": "button", "disabled": { "ttIf": { "arg": "list.hasMore", "then": false, "else": true } } },
+      "ttAction": "$ui", "ttActionInputs": { "op": "set", "scope": "page", "key": "page", "value": "{list.nextPage}" }, "children": ["Next"] },
+    { "tag": "button", "props": { "type": "button" }, "ttAction": "$ui",
+      "ttActionInputs": { "op": "batch", "steps": [
+        { "op": "patch", "scope": "page", "values": { "limit": "all", "page": "" } },
+        { "op": "scroll", "target": "results" } ] },
+      "children": ["Show all {list.total}"] } ] },
+  "empty": { "tag": "p", "children": ["No matches"] } } }
+```
+
+This replaces the older workaround of copying the whole card into one `ttMap`
+branch per page window, which multiplied the template's size and made every
+card depend on the page number.
+
+## Virtualized windows
+
+`virtualize: true`, or `{ "estimate": rowHeightPx, "overscan": px }`
+(defaults 320 and 1200), mounts only the rows near the screen. Every other row
+is one empty element of its last measured height in the same grid, list or
+table, so layout and the scrollbar stay put. Rows mount `overscan` px before
+they reach the screen and unmount well after they leave it.
+
+It is opt-in because find-in-page, `#id` links and screen-reader browsing
+cannot reach rows that are not mounted; printing mounts them all. Prefer a page
+window for browsing; use `virtualize` for one very long continuous list. It
+applies to HTML component templates on live pages. Chakra templates and
+expanded Builder collections keep progressive drawing.
+
+## Expanded Builder collections
+
+A `ttEach` expanded into individually editable blocks becomes a `collection`
+block that keeps `keyField`, `maxItems`, `maxArg`, `offset`, `offsetArg` and
+`pageArg`, keys its rows, binds the same `list` values and reuses an unchanged
+row's scope. `before`/`after` cannot be expanded yet: put the pager in its own
+block that reads the same page-state keys.
+
+## Scrolling
+
+### In-page `#id` links
+
+`<a href="#results">` scrolls smoothly to the element with `id="results"` and
+records `#results` in the address. There is no router navigation, remount or
+refetch. `href="#"` and `"#top"` scroll to the top. Ctrl/⌘/Shift/Alt-clicks
+keep the browser's behaviour, and an id that is not on the page leaves the
+click alone. Opening `/p/<page>#results` scrolls there once that element
+draws, waiting a few seconds for progressive rows. Visitors who ask the system
+for reduced motion get an instant jump.
+
+Ids come from any template node (`props.id`), an element block, or a component
+block's `props.id`.
+
+### `$ui` scroll, focus and batch
+
+```json
+{ "op": "scroll", "target": "results", "behavior": "smooth", "block": "start", "offset": 56 }
+{ "op": "scroll", "target": "top" }
+{ "op": "focus", "target": "search-box", "select": true }
+{ "op": "batch", "steps": [ { "op": "patch", "scope": "page", "values": { "limit": "all" } }, { "op": "scroll", "target": "results" } ] }
+```
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `op` | `scroll` (alias `scrollTo`), `focus`, `batch` | — |
+| `target` | an id (`"results"` or `"#results"`); scroll also `"top"`, `"bottom"` | — |
+| `behavior` | `smooth`, `auto` | `smooth` (reduced motion: `auto`) |
+| `block` | `start`, `center`, `end`, `nearest` | `start` |
+| `offset` | px to stop above an id target (sticky headers) | 0 |
+| `select`, `preventScroll` | focus options | false |
+| `steps` | up to 32 `$ui` operations, run in order; no nested batch | — |
+
+`top` and `bottom` scroll the scrolling panel around the control, or else the
+page. A target that the step before it is still drawing is waited for over a
+few frames, then given up on quietly.
+
+### `data-tt-reveal`
+
+Works on any template node in a Component, on element blocks and on component
+blocks. When the bound value changes to a selected value — non-empty text
+other than `"false"`, any number, or `true` — the element scrolls into the
+nearest visible area. An unchanged value never scrolls, so background
+refreshes leave the page alone, and editors and previews never scroll.
+
+| Attribute | Values | Default |
+| --- | --- | --- |
+| `data-tt-reveal` | a value or binding | — |
+| `data-tt-reveal-block` | `start`, `center`, `end`, `nearest` | `nearest` |
+| `data-tt-reveal-behavior` | `smooth`, `auto` | instant |
+
+```json
+{ "tag": "article", "props": {
+  "data-tt-reveal": { "ttIf": { "arg": "item.id", "op": "eq", "valueArg": "query.selected", "then": true, "else": false } },
+  "data-tt-reveal-block": "center" }, "children": ["{item.title}"] }
+```
+
+A component block keeps `props: { id, "data-tt-reveal", "data-tt-reveal-block",
+"data-tt-reveal-behavior" }`. Other component-block props are ignored as
+before. A wrong type is refused with the exact field, e.g.
+`Block cards props.data-tt-reveal-block must be start, center, end or nearest`.
+
+## State
+
+### Per-item state
+
+Add `item: "{itemKey}"` to any `set`, `toggle`, `increment`, `cycle`, `patch`
+or `reset` inside a keyed row. It changes only that row's state, read as
+`{itemState.<key>}`:
+
+```json
+{ "tag": "article", "children": [
+  { "tag": "button", "props": { "type": "button" }, "ttAction": "$ui",
+    "ttActionInputs": { "op": "toggle", "key": "open", "item": "{itemKey}" }, "children": ["Details"] },
+  { "ttIf": { "arg": "itemState.open", "then": { "tag": "p", "children": ["{item.notes}"] } } } ] }
+```
+
+It belongs to the component instance (not page state), survives filtering,
+sorting and paging, and redraws only the changed row. `__proto__`,
+`constructor` and `prototype` are refused as item ids.
+
+### Partial query updates
+
+`set`, `patch`, `toggle` and `reset` with `scope: "page"` already change only
+their keys. `{ "op": "query", "scope": "page", "merge": true, "params": { "sort":
+"price" } }` now merges too instead of replacing every other key. Without
+`scope`, `op: "query"` with `merge: true` navigates and keeps the other URL
+parameters.
+
+### Transitions
+
+Every page-state change — a typed field, a select, a checkbox or radio, a
+profile, pager or Clear button, `tt-change` `queryKey` — runs as a React
+transition. The control shows its new value immediately (selects, checkboxes
+and radios are uncontrolled while a change is on its way, like text fields);
+the lists that read the key redraw behind it in small, interruptible steps.
+Component-local state without `scope` stays immediate.
+
+## How the runtime does it
+
+| Piece | File |
+| --- | --- |
+| Window maths, row keys, virtual options | `app/components/ComponentsLibrary/listWindow.ts` |
+| Row keys (WeakMap tags), row reads, row cache | `app/components/ComponentsLibrary/templateRows.ts` |
+| `ttEach` resolution, keyed rows, before/after, deferred/virtual lists | `componentTemplate.ts` (`resolveKeyedRow`, `resolveRows`) |
+| Keyed, memoised rendering | `app/components/Kinds/HtmlThingRenderer.tsx` (`KeyedRow`), `ChakraThingRenderer.tsx` |
+| Windowed rows | `app/components/Kinds/VirtualRows.tsx` |
+| Progressive rows keep keyed DOM | `ProgressiveRows.tsx` (`keyOf`) |
+| `#id` links, reveal, scroll/focus helpers | `HtmlThingRenderer.tsx` (`followHashLink`, `RevealElement`), `app/components/Kinds/reveal.ts` |
+| `$ui` scroll/focus/batch, transitions | `app/components/Actions/localUiEffects.ts`, `liveComponent.tsx`, `PageActionSurface.tsx` |
+| Per-item state | `localUiAction.ts` (`ITEM_STATES`), `templateRows.ts` (`itemStateOf`) |
+| Expanded collections | `app/components/Builder/ComponentCollection.tsx` |
+| Component block props | `app/schemas/registry.ts` (`COMPONENT_BLOCK_PROPS`), `WebpageBlocksRenderer.tsx` |
+| Hash on load | `webpageRuntime.tsx` |
+| Discovery, copies, media | `visitStoredTemplateActions`, `iterateStoredTemplateNodes`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
+
+A row is reused when `TemplateRowCache` holds an entry for its list node,
+enclosing row path and key whose item is the same object and whose
+`templateReads` dependencies are `Object.is`-equal. Rows resolved with finite
+tier budgets, in data positions or for server discovery are never cached.
+`KeyedRow` skips rendering while the node is the same object and nothing
+counts drawn elements.
+
+A keyed list on a live page that has to draw in steps keeps all of its rows in
+one keyed `ProgressiveRows` container from then on: the rows resolved at once
+are handed over as `ready` and drawn on the first frame, the rest follow in
+idle steps. A filter or sort that moves a card across the first-screen boundary
+therefore moves its element instead of rebuilding it.
+
+## Tests and benchmark
+
+```sh
+cd remix
+node --import tsx --test app/components/ComponentsLibrary/listWindow.test.ts \
+  app/components/Actions/localUiEffects.test.ts app/schemas/componentBlockProps.test.ts
+npm run test:builder-lists:browser   # real Chrome at 360px: keyed DOM, no inner redraws, transitions,
+                                     # pager, Show all, #id links, $ui scroll/focus, reveal, item state, virtualize
+npm run benchmark:builder-lists -- --mode window   # legacy | window | virtual; --root <checkout> for before/after
+```
+
+Results are in [builder-performance.md](builder-performance.md#measured).
