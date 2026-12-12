@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 
-const { app, BrowserWindow, dialog, ipcMain, shell, Menu, nativeImage, session, safeStorage } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, shell, Menu, nativeImage, session, safeStorage } = require('electron');
 const parallelDevMode = !app.isPackaged && process.env.THINGTIME_DESKTOP_PARALLEL_DEV === '1';
 if (parallelDevMode) {
 	const profilePath = process.env.THINGTIME_DESKTOP_DEV_PROFILE;
@@ -1390,6 +1390,55 @@ async function nodeOpenPermissionSettings(event, request) {
 	return { kind, opened: true, permissions: permissions.permissions };
 }
 
+const localAIProxyOperations = new Set([
+	'manifest', 'status', 'enable', 'disable', 'save', 'catalog', 'discover', 'activity', 'legacy', 'key', 'rotate-key', 'clear-activity'
+]);
+
+async function nodeLocalAIProxy(event, request) {
+	requireMacNode(event);
+	requireRendererMatchesConfiguredNode(event);
+	const window = mainWindow;
+	const frame = event.senderFrame;
+	if (!window || event.sender !== window.webContents || frame !== window.webContents.mainFrame ||
+		!localAIProxyOperations.has(request?.operation) || typeof request.ownerId !== 'string' || !request.ownerId ||
+		!request.input || typeof request.input !== 'object' || Array.isArray(request.input)) {
+		throw new Error('Open local AI endpoints in your Thingtime account settings.');
+	}
+	const apiOrigin = new URL(activeAccountEndpoint()).origin;
+	const context = { window, appOrigin: new URL(appOrigin).origin, apiOrigin, ownerId: request.ownerId };
+	const verify = async () => {
+		await verifyLocationAccount(context, AbortSignal.timeout(20_000));
+		if (mainWindow !== window || window.isDestroyed() || frame.isDestroyed?.() || window.webContents.mainFrame !== frame ||
+			new URL(activeAccountEndpoint()).origin !== apiOrigin) throw new Error('The requesting account view changed.');
+	};
+	await verify();
+	const confirmations = {
+		enable: ['Start local AI endpoints?', 'Local API clients with this account’s API key can send prompts to the configured apps. This access stays active until you turn it off.', 'Enable'],
+		disable: ['Stop local AI endpoints?', 'Local clients using your endpoints will lose access.', 'Disable'],
+		legacy: ['Import Codex LLM Proxy profiles?', 'Imports model settings from this Mac into the current account. The existing proxy and its key stay in place.', 'Import profiles'],
+		key: ['Copy your local AI API key?', 'Only share the key with a local client you want to give access to your models.', 'Copy key'],
+		'rotate-key': ['Replace your local AI API key?', 'Clients using the previous API key will lose access.', 'Replace key'],
+		'clear-activity': ['Clear saved local AI activity?', 'This permanently removes this account’s saved local proxy activity and usage on this Mac.', 'Clear activity']
+	};
+	const confirmation = confirmations[request.operation]
+		?? (request.operation === 'save' ? ['Save local AI profiles?', 'Local API clients can send prompts to these profiles when local endpoints are enabled.', 'Save profiles'] : null);
+	if (confirmation) {
+		const [message, detail, confirmLabel] = confirmation;
+		if (!await confirmNodeChange({ title: 'Local AI endpoints', message, detail, confirmLabel })) return { cancelled: true };
+		await verify();
+	}
+	const result = await thingtimeNode.request('local-ai-proxy.manage', {
+		origin: apiOrigin, ownerId: request.ownerId, operation: request.operation, input: request.input
+	});
+	await verify();
+	if (request.operation === 'key') {
+		if (typeof result?.key !== 'string' || !/^[a-f0-9]{64}$/u.test(result.key)) throw new Error('The local API key is unavailable.');
+		clipboard.writeText(result.key);
+		return { copied: true };
+	}
+	return result;
+}
+
 async function nodeConnectorCommand(event, request) {
 	requireMacNode(event);
 	return thingtimeNode.connector(request);
@@ -2162,6 +2211,7 @@ ipcMain.handle('thingtime-desktop:node-unpair', (event, request) => nodeUnpair(e
 ipcMain.handle('thingtime-desktop:node-permissions', (event) => nodeGetPermissions(event));
 ipcMain.handle('thingtime-desktop:node-open-permission-settings', (event, request) => nodeOpenPermissionSettings(event, request));
 ipcMain.handle('thingtime-desktop:node-add-project', (event) => nodeAddProject(event));
+ipcMain.handle('thingtime-desktop:local-ai-proxy', (event, request) => nodeLocalAIProxy(event, request));
 ipcMain.handle('thingtime-desktop:node-connector', (event, request) => nodeConnectorCommand(event, request));
 ipcMain.handle('thingtime-desktop:node-device', (event, request) => nodeDeviceCommand(event, request));
 
