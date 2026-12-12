@@ -194,7 +194,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   blocks. `api.webpages-resolve` 1.23.0, `api.things` 1.74.0,
   `api.things-update` 1.34.0. Docs: six new `/docs/builder/<section>`
   pages (also as Markdown and in `/llms.txt`), `/docs/template-schema.json`
-  1.2.0, API notes, Lopu and MCP hints, `docs/builder-react-parity.md`.
+  1.2.0, API notes, Lopu and MCP hints, `docs/builder-react-parity.md`. See
+  [the PR note](../PRs/1628-claude-thingtime-builder-runtime-fixes-a539f0--builder-react-parity-primitives-child-templates-expressions-effects-element-controls-remembered-state.md).
   **Claude (AI)**
 - 2026-12-12: **Sign-in aliases can be renamed.** Settings → Security →
   Sign-in aliases has a Rename button on each alias: `lopu-dev` becomes
