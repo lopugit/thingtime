@@ -1,15 +1,33 @@
-import { MailError, mailText } from './model';
+import { MailError, mailId, mailText, revision } from './model';
 export type GmailCompose = { to: string; cc: string; bcc: string; subject: string; text: string };
 export type GmailDraft = GmailCompose & { id: string; messageId: string; editable: boolean };
 export type LocalGmailDraft = GmailCompose & {
 	id: string;
 	accountId: string;
 	localRevision: number;
+	cloudRevision?: number;
+	syncedLocalRevision?: number;
 	googleId?: string;
 	messageId?: string;
 	sendWriteId?: string;
 	saveWriteId?: string;
 };
+export type CloudGmailDraft = Omit<LocalGmailDraft, 'localRevision' | 'cloudRevision' | 'syncedLocalRevision'> & { revision: number };
+export function validateCloudGmailDraft(raw: any): CloudGmailDraft {
+	return {
+		id: mailId(raw?.id),
+		accountId: mailId(raw.accountId),
+		revision: revision(raw.revision),
+		to: mailText(raw.to, 'To', 4000, true),
+		cc: mailText(raw.cc, 'Cc', 4000, true),
+		bcc: mailText(raw.bcc, 'Bcc', 4000, true),
+		subject: mailText(raw.subject, 'subject', 500, true),
+		text: mailText(raw.text, 'message', 30000, true),
+		...(raw.googleId ? { googleId: gmailId(raw.googleId), messageId: gmailId(raw.messageId) } : {}),
+		...(raw.saveWriteId ? { saveWriteId: mailId(raw.saveWriteId) } : {}),
+		...(raw.sendWriteId ? { sendWriteId: mailId(raw.sendWriteId) } : {})
+	};
+}
 export const emptyGmailCompose = (): GmailCompose => ({ to: '', cc: '', bcc: '', subject: '', text: '' });
 export function gmailId(value: unknown): string {
 	if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(value)) throw new MailError(400, 'Invalid Gmail record.');
