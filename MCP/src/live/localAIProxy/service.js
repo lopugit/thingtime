@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, request as requestHTTP } from 'node:http';
+import { request as requestHTTPS } from 'node:https';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -19,8 +20,8 @@ const routes = [
 	{ method: 'GET', path: manifestPath, feature: 'api.local-ai-proxy-capabilities' },
 	{ method: 'GET', path: healthPath, feature: 'api.local-ai-proxy-health' },
 	...['/accounts/:scope', '/accounts/:scope/profiles/:profile'].flatMap(base => [
-		{ method: 'GET', path: base + '/v1/models', feature: 'api.local-ai-proxy-models' },
-		{ method: 'POST', path: base + '/v1/chat/completions', feature: 'api.local-ai-proxy-chat-completions' }
+		{ method: 'GET', path: base + '/v1/models', feature: 'api.local-ai-proxy-models', version: '1.0.1' },
+		{ method: 'POST', path: base + '/v1/chat/completions', feature: 'api.local-ai-proxy-chat-completions', version: '1.0.1' }
 	])
 ];
 const minutes = 60_000;
@@ -48,11 +49,13 @@ function upstreamEndpoint(value, listenerPort) {
 		throw failure(400, 'Enter an OpenAI-compatible loopback URL with an explicit port.');
 	}
 	const url = URL.parse(value);
-	if (!url || url.username || url.password || url.search || url.hash || Number(url.port) === listenerPort ||
+	if (!url || url.username || url.password || url.search || url.hash ||
 		!/^\/(?:[a-zA-Z0-9_-]+\/)*v1\/?$/u.test(url.pathname)) {
 		throw failure(400, 'Use a loopback API base ending in /v1 on a different port.');
 	}
-	return url.href.replace(/\/$/, '');
+	const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
+	if (port < 1 || port === listenerPort) throw failure(400, 'Use a loopback API base on a different port.');
+	return `${url.protocol}//${url.hostname}:${port}${url.pathname.replace(/\/$/, '')}`;
 }
 
 function profile(value, port, isDefault = false) {
@@ -189,7 +192,7 @@ export class LocalAIProxy {
 		if (typeof ownerId !== 'string' || !ownerId || !['https:', 'http:'].includes(URL.parse(origin)?.protocol) ||
 			URL.parse(origin)?.origin !== origin || !record(input)) throw failure(400, 'Account scope is invalid.');
 		const id = scopeId(origin, ownerId);
-		if (operation === 'manifest') return { features: { 'node.local-ai-proxy': '1.0.0' } };
+		if (operation === 'manifest') return { features: { 'node.local-ai-proxy': '1.0.1' } };
 		if (operation === 'catalog') return buildAdvertisedCodexModels((await this.loadCatalog()).models).data;
 		if (operation === 'discover') {
 			const base = upstreamEndpoint(input.endpoint, this.port);
@@ -247,24 +250,49 @@ export class LocalAIProxy {
 	}
 
 	async upstream(base, route, body, signal) {
+		const endpoint = new URL(upstreamEndpoint(base, this.port));
+		const secure = endpoint.protocol === 'https:';
+		const request = secure ? requestHTTPS : requestHTTP;
+		const port = Number(endpoint.port || (secure ? 443 : 80));
+		const operationPath = route === 'models' ? '/models' : '/chat/completions';
+		const encoded = body ? JSON.stringify(body) : null;
 		let response;
 		try {
-			response = await fetch(base + '/' + route, {
-				method: body ? 'POST' : 'GET',
-				headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-				body: body ? JSON.stringify(body) : undefined,
-				redirect: 'error', signal
+			response = await new Promise((resolve, reject) => {
+				// Pin the socket address independently of stored endpoint text.
+				// Direct requests resolve no domain, use no proxy and follow no redirects.
+				const connection = request({
+					hostname: endpoint.hostname === '[::1]' ? '::1' : '127.0.0.1',
+					port,
+					path: endpoint.pathname + operationPath,
+					method: encoded ? 'POST' : 'GET',
+					agent: false,
+					headers: {
+						Accept: 'application/json',
+						...(encoded ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(encoded) } : {})
+					},
+					signal
+				}, resolve);
+				connection.once('error', reject);
+				connection.end(encoded);
 			});
 		} catch {
 			if (signal.aborted) throw signal.reason;
 			throw failure(502, 'The local app could not be reached.');
 		}
-		if (!response.ok) {
-			const payload = await response.json().catch(() => null);
-			const missingModel = [400, 404].includes(response.status) && payload?.error?.code === 'model_not_found';
+		const status = response.statusCode;
+		if (status >= 300 && status < 400) {
+			response.destroy();
+			throw failure(502, 'The local app returned a redirect.');
+		}
+		const payload = await new Response(Readable.toWeb(response)).json().catch(() => null);
+		if (signal.aborted) throw signal.reason;
+		if (status < 200 || status >= 300) {
+			const missingModel = [400, 404].includes(status) && payload?.error?.code === 'model_not_found';
 			throw Object.assign(failure(502, missingModel ? 'The local app did not recognize the selected model.' : 'The local app declined the request.'), { missingModel });
 		}
-		return response.json().catch(() => { throw failure(502, 'The local app returned an invalid response.'); });
+		if (!record(payload)) throw failure(502, 'The local app returned an invalid response.');
+		return payload;
 	}
 
 	async clearActivity(id) {
@@ -335,7 +363,7 @@ export class LocalAIProxy {
 			const pathname = new URL(request.url, base).pathname;
 			if (pathname === manifestPath && request.method === 'GET') {
 				return send(200, { schemaVersion: 1, origin: base,
-					features: Object.fromEntries(routes.map(route => [route.feature, { version: '1.0.0' }])), routes });
+					features: Object.fromEntries(routes.map(route => [route.feature, { version: route.version ?? '1.0.0' }])), routes });
 			}
 			if (pathname === healthPath && request.method === 'GET') return send(200, { ok: true });
 			const match = /^\/accounts\/([a-f0-9]{64})(?:\/profiles\/([a-z0-9-]+))?\/v1\/(models|chat\/completions)$/u.exec(pathname);

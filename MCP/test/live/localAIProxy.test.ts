@@ -44,7 +44,7 @@ test('scopes profiles and keys by account and origin and serves both real HTTP r
 		const manifest = await (await fetch(new URL('/.well-known/thingtime-capabilities.json', base))).json();
 		assert.equal(manifest.origin, new URL(base).origin);
 		assert.equal(manifest.routes.length, 6);
-		assert.equal(manifest.features['api.local-ai-proxy-chat-completions'].version, '1.0.0');
+		assert.equal(manifest.features['api.local-ai-proxy-chat-completions'].version, '1.0.1');
 		assert.deepEqual(await (await fetch(new URL('/api/health', base))).json(), { ok: true });
 		assert.equal((await fetch(base + '/v1/models')).status, 401);
 		const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
@@ -79,6 +79,10 @@ test('routes each compatible profile to its own server, falls back only on expli
 	const upstream = createServer(async (incoming, response) => {
 		response.setHeader('Content-Type', 'application/json');
 		assert.equal(incoming.headers.authorization, undefined);
+		if (incoming.url === '/redirect/v1/models') {
+			response.writeHead(302, { Location: '/other/v1/models' });
+			return response.end();
+		}
 		if (incoming.url === '/other/v1/models') return response.end(JSON.stringify({ data: [{ id: 'local-model' }] }));
 		assert.equal(incoming.url, '/other/v1/chat/completions');
 		const chunks: Buffer[] = [];
@@ -108,6 +112,9 @@ test('routes each compatible profile to its own server, falls back only on expli
 			modelWaterfallSettings: [{ reasoningEffort: 'high' }, { reasoningEffort: 'low' }] };
 		await assert.rejects(request('discover', { endpoint: 'https://remote.example:5001/v1' }), /loopback/);
 		assert.deepEqual(await request('discover', { endpoint }), [{ id: 'local-model' }]);
+		await assert.rejects(request('discover', { endpoint: endpoint.replace('/other/', '/redirect/') }), /returned a redirect/);
+		await assert.rejects(request('discover', { endpoint: endpoint.replace('127.0.0.1', 'localhost') }), /loopback/);
+		await assert.rejects(request('discover', { endpoint: enabled.base + '/v1' }), /different port/);
 		await request('save', { revision: enabled.revision, profiles: [upstreamProfile], defaultProfile: enabled.defaultProfile, retentionDays: 7 });
 		const { key } = await request('key');
 		const url = enabled.base + '/profiles/other/v1/chat/completions';
