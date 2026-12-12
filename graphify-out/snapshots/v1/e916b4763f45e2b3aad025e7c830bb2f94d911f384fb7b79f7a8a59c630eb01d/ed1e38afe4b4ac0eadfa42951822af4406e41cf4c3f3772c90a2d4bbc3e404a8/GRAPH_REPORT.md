@@ -1,17 +1,17 @@
 # Graph Report - thingtime  (2026-12-12)
 
 ## Corpus Check
-- 6241 files · ~11,471,898 words
+- 6241 files · ~11,471,999 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 106 file(s) not represented in the graph (top: (none) 36, .plist 11, .entitlements 11)
 
 ## Summary
-- 88513 nodes · 243785 edges · 2363 communities (1636 shown, 727 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 11860 edges (avg confidence: 0.86)
+- 88513 nodes · 243784 edges · 2363 communities (1636 shown, 727 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 11859 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `03c67716`
+- Built from commit: `71f2a869`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -2349,6 +2349,8 @@
 10. `useCurrentUser()` - 412 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Contracts and fixtures` --references--> `createUserAccount()`  [INFERRED]
+  PRs/1617-claude-charming-mccarthy-d2cx4q--sign-in-aliases-and-passkeys-that-name-their-environment.md → remix/app/api/utils/auth/registerUser.ts
 - `Android offline folders in Files (2026-10-17)` --references--> `OfflineDocumentsProvider`  [INFERRED]
   docs/mobile-file-sync.md → android/app/src/main/java/com/thingtime/mobile/OfflineDocumentsProvider.java
 - `Android offline folders in Files (2026-10-17)` --references--> `OfflineDocumentsProvider`  [INFERRED]
@@ -2357,8 +2359,6 @@
   TESTING.md → android/app/src/androidTest/java/com/thingtime/mobile/NativeUploadRecoveryTest.java
 - `Android private download staging (2026-10-17)` --references--> `SyncStagingTest`  [INFERRED]
   TESTING.md → android/app/src/androidTest/java/com/thingtime/mobile/SyncStagingTest.java
-- `Main integration` --references--> `ForegroundSyncInput`  [INFERRED]
-  PRs/1375-native-compound-upload-reduce-mac-upload-latency.md → remix/app/fileSync/foregroundSync.ts
 
 ## Import Cycles
 - 2-file cycle: `remix/app/api/utils/notifications/apns.ts -> remix/app/api/utils/notifications/notifications.ts -> remix/app/api/utils/notifications/apns.ts`
@@ -2378,9 +2378,9 @@
 - 2-file cycle: `remix/app/api/utils/notifications/emails.ts -> remix/app/api/utils/notifications/notifications.ts -> remix/app/api/utils/notifications/emails.ts`
 - 2-file cycle: `remix/app/api/utils/things/relationalAcl.ts -> remix/app/api/utils/things/things.ts -> remix/app/api/utils/things/relationalAcl.ts`
 - 2-file cycle: `remix/app/api/utils/timeline/repository.ts -> remix/app/api/utils/timeline/versionNames.ts -> remix/app/api/utils/timeline/repository.ts`
-- 2-file cycle: `remix/app/api/utils/passwords/files.ts -> remix/app/api/utils/passwords/passwords.ts -> remix/app/api/utils/passwords/files.ts`
 - 2-file cycle: `remix/app/fileSync/cloudPath.client.ts -> remix/app/fileSync/cloudTransport.ts -> remix/app/fileSync/cloudPath.client.ts`
-- 2-file cycle: `remix/app/components/Commander/CommanderV2.tsx -> remix/app/components/Thingtime/Thingtime.tsx -> remix/app/components/Commander/CommanderV2.tsx`
+- 2-file cycle: `remix/app/components/Builder/ComponentCollection.tsx -> remix/app/components/Kinds/HtmlThingRenderer.tsx -> remix/app/components/Builder/ComponentCollection.tsx`
+- 2-file cycle: `remix/app/components/Builder/ComponentSelect.tsx -> remix/app/components/Builder/NativeComponentControls.tsx -> remix/app/components/Builder/ComponentSelect.tsx`
 
 ## Hyperedges (group relationships)
 - **ACL inherit-chain resolution across read paths** — remix_app_api_utils_things_things_getthing, remix_app_api_utils_things_search_projectvisiblepage, remix_app_api_utils_things_things_listthings, remix_app_api_utils_things_things_batchedthinglookup, remix_app_api_utils_things_things_canviewinherited, prs_299_batched_lookup_pattern [EXTRACTED 0.85]
@@ -9316,10 +9316,10 @@ Nodes (3): Required Web CI contexts, Web CI build and API jobs, Web CI required-
 ## Ambiguous Edges - Review These
 - `getThingtimeDb()` → `getMongoStatus`  [AMBIGUOUS]
   PRs/299-claude-thingtime-performance-optimization-55ea95-performance-audit-findings-notes-and-fixes.md · relation: calls
-- `Testing` → `Canonical AI Instruction Links`  [AMBIGUOUS]
-  TESTING.md · relation: conceptually_related_to
 - `appOrigin.ts` → `Public Upload Approval`  [AMBIGUOUS]
   TESTING.md · relation: references
+- `Testing` → `Canonical AI Instruction Links`  [AMBIGUOUS]
+  TESTING.md · relation: conceptually_related_to
 - `timeline-design-integration.md` → `Related History Cards Screenshot`  [AMBIGUOUS]
   PRs/assets/timeline-related-history/related-desktop-cards.png · relation: references
 - `unified-timeline.md` → `Published Components Restore Mobile Screenshot`  [AMBIGUOUS]
@@ -9348,7 +9348,7 @@ Nodes (3): Required Web CI contexts, Web CI build and API jobs, Web CI required-
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **3393 isolated node(s):** `RFC-3849`, `./.output/server/index.mjs`, `+loadImageFromProvidertypeIdentifiercompletion`, `+loadTextFromProvidertypeIdentifiercompletion`, `+loadLivePhotoFromProvidercompletion` (+3388 more)
+- **3393 isolated node(s):** `+loadImageFromProvidertypeIdentifiercompletion`, `+loadTextFromProvidertypeIdentifiercompletion`, `+loadLivePhotoFromProvidercompletion`, `RFC-2324`, `RFC-9111` (+3388 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 27244 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **727 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -9356,20 +9356,20 @@ Nodes (3): Required Web CI contexts, Web CI build and API jobs, Web CI required-
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Icon()` connect `useDrawer.tsx` to `ref_react`, `ThingsPage.tsx`, `rainbow.ts`, `ProfilePage.tsx`, `ThingtimeProvider.tsx`, `root.tsx`, `Login.tsx`?**
-  _High betweenness centrality (0.170) - this node is a cross-community bridge._
+  _High betweenness centrality (0.149) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Testing` (e.g. with `Opaque Runtime Security and Execution Limits` and `Suite, Build, and Bundled API Verification`) actually correct?**
   _`Testing` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-3849`, `./.output/server/index.mjs`, `+loadImageFromProvidertypeIdentifiercompletion` to the rest of the system?**
+- **What connects `+loadImageFromProvidertypeIdentifiercompletion`, `+loadTextFromProvidertypeIdentifiercompletion`, `+loadLivePhotoFromProvidercompletion` to the rest of the system?**
   _3393 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ref_node_assert` be split into smaller, more focused modules?**
   _Cohesion score 0.005477987400628979 - nodes in this community are weakly interconnected._
 - **Why does `Password Manager` connect `mobileFolders.client.ts` to `PhotoLibrary`, `BrowserPasswordProvider.tsx`, `things-and-folders.md`, `org.json.JSONObject`, `MobileFolderReader`, `API endpoints and capabilities`, `.performFolderRequest`, `.store`, `FileSyncOwnerScope`, `ThingtimeProvider.tsx`, `vaultKeys.ts`?**
-  _High betweenness centrality (0.066) - this node is a cross-community bridge._
+  _High betweenness centrality (0.068) - this node is a cross-community bridge._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
 
 - **What is the exact relationship between `getThingtimeDb()` and `getMongoStatus`?**
   _Edge tagged AMBIGUOUS (relation: calls) - confidence is low._
-- **What is the exact relationship between `Testing` and `Canonical AI Instruction Links`?**
-  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
+- **What is the exact relationship between `appOrigin.ts` and `Public Upload Approval`?**
+  _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
