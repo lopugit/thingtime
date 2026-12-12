@@ -10,6 +10,7 @@ export {
 	normalizeSignInAlias,
 	passkeyUserNameFor,
 	signInAliasName,
+	SIGN_IN_ALIASES_BASE_VERSION,
 	SIGN_IN_ALIASES_FEATURE,
 	SIGN_IN_ALIASES_VERSION,
 	USERNAME_HYPHEN_ERROR,
@@ -143,6 +144,54 @@ export const createSignInAlias = async (
 	}
 	const aliases = toPublicSignInAliases(owner.username, [...existing, doc]);
 	return { ok: true, alias: aliases.find((entry) => entry.id === doc.shareId)!, aliases };
+};
+
+/**
+ * Rename one alias in place: `lopu-dev` → `lopu-staging`. The row keeps its id,
+ * creation date and passkey-name flag; the old sign-in name stops working at
+ * once and the new one is claimed through the same global uniqueKeys index as
+ * a new alias. The old alias is part of the filter, so two racing renames of
+ * one row cannot both win.
+ */
+export const renameSignInAlias = async (
+	owner: Owner,
+	id: unknown,
+	rawAlias: unknown,
+	deps: Dependencies = signInAliasDependencies
+): Promise<SignInAliasFail | { ok: true; alias: PublicSignInAlias; aliases: PublicSignInAlias[] }> => {
+	if (!signInAliasesAvailable(owner)) return fail(403, 'Sign-in aliases need a full Thingtime account');
+	if (typeof id !== 'string' || !id.trim()) return fail(400, 'id is required');
+	const alias = normalizeSignInAlias(rawAlias);
+	if (!alias) return fail(400, 'Aliases use letters, numbers, dots, underscores or hyphens, and start and end with a letter or number');
+	const shareId = id.trim();
+	const existing = await findOwnerAliasDocs(owner.id, deps);
+	const target = existing.find((doc) => String(doc.shareId) === shareId);
+	if (!target || !aliasOf(target)) return fail(404, 'Alias not found');
+	const signInName = signInAliasName(owner.username, alias);
+	const current = () => {
+		const aliases = toPublicSignInAliases(owner.username, existing);
+		return { ok: true as const, alias: aliases.find((entry) => entry.id === shareId)!, aliases };
+	};
+	if (aliasOf(target) === alias) return current();
+	if (existing.some((doc) => doc !== target && aliasOf(doc) === alias)) return fail(409, `You already sign in as ${signInName}`);
+	if (await deps.findUserByUsername(signInName)) return fail(409, `${signInName} is already a username`);
+
+	const now = deps.now();
+	try {
+		const result = await (await deps.things()).updateOne(
+			{ thingtime: SIGN_IN_ALIAS_THINGTIME, ownerId: String(owner.id), shareId, 'crystal.alias': aliasOf(target) } as any,
+			// The new name has never signed in, so its last-used date starts empty.
+			{ $set: { 'crystal.alias': alias, 'crystal.lastUsedAt': null, uniqueKeys: [signInNameKey(signInName)], updatedAt: now } } as any
+		);
+		if (!result.matchedCount) return fail(409, 'This alias changed while you were renaming it. Reload and try again.');
+	} catch (error: any) {
+		if (error?.code === 11000) return fail(409, `${signInName} is already taken`);
+		throw error;
+	}
+	const aliases = await listSignInAliases(owner, deps);
+	const renamed = aliases.find((entry) => entry.id === shareId);
+	if (!renamed) return fail(404, 'Alias not found');
+	return { ok: true, alias: renamed, aliases };
 };
 
 export const deleteSignInAlias = async (
