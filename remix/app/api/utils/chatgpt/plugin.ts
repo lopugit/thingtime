@@ -504,14 +504,14 @@ export const registerChatGptOAuthClient = async ({ request }: { request: Request
   const candidate = body.value && typeof body.value === 'object' ? body.value as Record<string, unknown> : null;
   const rawRedirectUris = candidate?.redirect_uris;
   if (!Array.isArray(rawRedirectUris) || rawRedirectUris.length < 1 || rawRedirectUris.length > 8) {
-    return json({ error: 'invalid_redirect_uri', error_description: 'redirect_uris must contain between one and eight supported ChatGPT or loopback callbacks' }, { status: 400, headers: noStoreHeaders });
+    return json({ error: 'invalid_redirect_uri', error_description: 'redirect_uris must contain between one and eight supported ChatGPT, Claude, or loopback callbacks' }, { status: 400, headers: noStoreHeaders });
   }
   const scope = candidate?.scope === undefined ? [...CHATGPT_BASE_OAUTH_SCOPES]
     : typeof candidate.scope === 'string' ? normalizeChatGptOAuthScopes(candidate.scope.split(/\s+/)) : null;
   if (!scope) return json({ error: 'invalid_client_metadata', error_description: 'scope must include thingtime and contain only supported scopes' }, { status: 400, headers: noStoreHeaders });
   const redirectUris = [...new Set(rawRedirectUris.map((value) => normalizeRegisteredClientRedirectUri(value, requestOrigin(request))).filter((value): value is string => Boolean(value)))];
   if (redirectUris.length !== rawRedirectUris.length) {
-    return json({ error: 'invalid_redirect_uri', error_description: 'Every redirect URI must be an exact ChatGPT connector, loopback callback, or a first-party short-lived OAuth relay callback' }, { status: 400, headers: noStoreHeaders });
+    return json({ error: 'invalid_redirect_uri', error_description: 'Every redirect URI must be an exact ChatGPT connector, Claude, loopback, or first-party short-lived OAuth relay callback' }, { status: 400, headers: noStoreHeaders });
   }
   const clientId = await signPurposeToken(OAUTH_DYNAMIC_CLIENT_PURPOSE, { redirectUris }, '1y');
   return json(
