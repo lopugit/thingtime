@@ -7,6 +7,7 @@ import { normaliseSocialPreviewPath, resolveSocialPreview, staticSocialPreview }
 import { getRequestMongoEndpoint, runWithMongoEndpoint } from '../../app/api/utils/mongodb/endpoint';
 import { withGatewayShellWork } from '../utils/environmentGateway';
 import { socialPreviewDesignFromUrl, socialPreviewDesignParams } from '../../app/utils/socialPreviewDesign';
+import { AGENT_DOC_PATH, agentDoc, injectReadableDocs, readableDocsHtml } from '../../app/docs/agentDocs';
 
 // The SPA shell for every non-API, non-static path. Nitro compiles this route
 // as MIDDLEWARE ahead of its built-in SPA renderer (rootDir/index.html), and
@@ -75,6 +76,19 @@ export default defineHandler(async (event) => {
 		}
 	}
 
+	// Plain-text and Markdown docs for agents (/llms.txt, /docs/builder.md,
+	// /docs/builder/<section>.md, /docs/template-schema.json): anonymous,
+	// static per build, readable without JavaScript.
+	if (AGENT_DOC_PATH.test(requestUrl.pathname)) {
+		const method = event.req.method.toUpperCase();
+		if (!['GET', 'HEAD'].includes(method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+		const doc = agentDoc(requestUrl.pathname, requestUrl.origin);
+		if (!doc) return new Response('Not found. See /llms.txt for every agent-readable document.\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+		return new Response(method === 'HEAD' ? null : doc.body, {
+			headers: { 'Content-Type': doc.type, 'Cache-Control': 'public, max-age=300, s-maxage=3600', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' }
+		});
+	}
+
 	const frameDenyHeaders: Record<string, string> = /^\/credentials\/import\/?$/.test(requestUrl.pathname)
 		? { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': authorizeCsp }
 		: {};
@@ -112,6 +126,10 @@ export default defineHandler(async (event) => {
 		console.error('[social-meta] falling back to generic metadata:', error);
 		body = injectSocialMeta(html, renderSocialMetaHtml(fallbackSocialMeta(event.req)));
 	}
+	// Builder docs pages carry their text for clients that do not run
+	// JavaScript; the app replaces it when it starts.
+	const readable = readableDocsHtml(requestUrl.pathname, requestUrl.origin);
+	if (readable) body = injectReadableDocs(body, readable);
 
 	return new Response(body, {
 		headers: {

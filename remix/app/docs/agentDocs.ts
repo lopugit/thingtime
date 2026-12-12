@@ -1,0 +1,110 @@
+import { builderGuideMarkdown, builderGuideSections, builderSectionMarkdown, type BuilderGuideSection } from './builderGuide';
+import { TEMPLATE_SCHEMA_PATH, templateSchema } from './templateSchema';
+
+// Documentation that people and agents can read with a plain HTTP GET: no
+// sign-in, no JavaScript. Served by the page shell handler
+// (server/routes/[...].ts) and routed ahead of the browser shell on Vercel
+// (scripts/patch-vercel-output.mjs agentDocsRoute):
+//
+//   /llms.txt                    index (llmstxt.org format)
+//   /llms-full.txt               the whole Builder guide in one file
+//   /docs/builder.md             the Builder guide as Markdown
+//   /docs/builder/<section>.md   one section
+//   /docs/template-schema.json   template language + $ui operations (JSON Schema)
+//
+// The /docs/builder pages a browser renders are also served with their text
+// already in the HTML to clients that do not run JavaScript.
+
+export const AGENT_DOC_PATH = /^\/(?:llms\.txt|llms-full\.txt|docs\/builder(?:\/[a-z0-9-]+)?\.md|docs\/template-schema\.json)$/;
+
+const sections = builderGuideSections as BuilderGuideSection[];
+
+export const llmsText = (origin: string): string =>
+	[
+		'# Thingtime',
+		'',
+		'> Thingtime is a data-modeling and app platform: everything is a Thing (posts, schemas, Components, Webpages, Actions, files). People and agents build apps with the Builder — Webpage Things arrange blocks; Component Things describe UI as JSON templates (tt* wrappers, {path} tokens); Action Things read and write data through the Thingtime API.',
+		'',
+		'Everything below is plain text or Markdown, readable without signing in or running JavaScript.',
+		'',
+		'## Builder and templates',
+		'',
+		`- [Builder guide (all sections)](${origin}/docs/builder.md): the canonical reference for pages, components, forms, actions, lists, scrolling and state`,
+		...sections.map((section) => `- [${section.title}](${origin}/docs/builder/${section.id}.md)`),
+		`- [Template JSON Schema](${origin}${TEMPLATE_SCHEMA_PATH}): every template wrapper, ttEach option (keyField, maxArg, offsetArg, pageArg, before, after, virtualize), the list values and every $ui operation with types and defaults`,
+		`- [Whole guide in one file](${origin}/llms-full.txt)`,
+		'',
+		'## API',
+		'',
+		`- [API reference (Markdown, every endpoint)](${origin}/api/docs): methods, auth, request/response examples and curl for each endpoint`,
+		`- Per-endpoint JSON docs: ${origin}/api/v1/<endpoint>-docs, e.g. ${origin}/api/v1/things-docs`,
+		`- [Capability manifest](${origin}/.well-known/thingtime-capabilities.json): semantic feature versions to negotiate before using a feature`,
+		`- [Human API docs](${origin}/docs/api)`,
+		'',
+		'## Building fast pages (summary)',
+		'',
+		'- Read exact page-state keys ({query.key}); never read query whole.',
+		'- Keep controls and each long list in separate Components; share values with $ui { op: "set", scope: "page", key }.',
+		'- Filter, search, sort and count in the template (where / search / sort on ttEach, tt-collection, ttCount).',
+		'- ttEach rows are keyed (keyField, default id) and memoised: unchanged cards are not redrawn when filters, sorting or other page state change.',
+		'- Page with maxArg + pageArg/offsetArg and a before/after pager instead of copying a card into ttMap branches; maxArg "all" shows everything; virtualize: true mounts only rows near the screen.',
+		'- <a href="#id"> scrolls in-page; $ui { op: "scroll", target } and data-tt-reveal scroll to elements; $ui batch runs several steps; item: "{itemKey}" gives each card its own state.',
+		'- Every page-state change runs as a React transition, so taps and typing paint on the next frame.',
+		`- More: ${origin}/docs/builder/fast-pages.md, ${origin}/docs/builder/fast-lists.md, ${origin}/docs/builder/scrolling.md, ${origin}/docs/builder/state-and-transitions.md`,
+		''
+	].join('\n');
+
+export const llmsFullText = (origin: string): string => [llmsText(origin), '', builderGuideMarkdown(origin)].join('\n');
+
+export type AgentDoc = { body: string; type: string };
+
+/** The document at an agent-docs path, or null. */
+export const agentDoc = (pathname: string, origin: string): AgentDoc | null => {
+	if (pathname === '/llms.txt') return { body: llmsText(origin), type: 'text/plain; charset=utf-8' };
+	if (pathname === '/llms-full.txt') return { body: llmsFullText(origin), type: 'text/plain; charset=utf-8' };
+	if (pathname === '/docs/builder.md') return { body: builderGuideMarkdown(origin), type: 'text/markdown; charset=utf-8' };
+	if (pathname === TEMPLATE_SCHEMA_PATH) return { body: `${JSON.stringify(templateSchema(origin), null, 2)}\n`, type: 'application/schema+json; charset=utf-8' };
+	const match = /^\/docs\/builder\/([a-z0-9-]+)\.md$/.exec(pathname);
+	const section = match ? sections.find((entry) => entry.id === match[1]) : undefined;
+	return section ? { body: builderSectionMarkdown(section, origin), type: 'text/markdown; charset=utf-8' } : null;
+};
+
+// ── Readable HTML for /docs/builder pages ───────────────────────────────────
+
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+
+/**
+ * The text of a /docs/builder page as plain HTML, for clients that do not run
+ * JavaScript (agents, curl, crawlers). It sits inside #root, so the app
+ * replaces it as soon as it starts. Null for other paths.
+ */
+export const readableDocsHtml = (pathname: string, origin: string): string | null => {
+	const match = /^\/docs\/builder(?:\/([a-z0-9-]+))?\/?$/.exec(pathname);
+	if (!match) return null;
+	const chosen = match[1] ? sections.filter((section) => section.id === match[1]) : sections;
+	if (match[1] && !chosen.length) return null;
+	const markdownHref = match[1] ? `/docs/builder/${match[1]}.md` : '/docs/builder.md';
+	const block = (section: BuilderGuideSection) =>
+		[
+			`<section id="${escapeHtml(section.id)}"><h2><a href="/docs/builder/${escapeHtml(section.id)}">${escapeHtml(section.title)}</a></h2>`,
+			...section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`),
+			...(section.example === undefined ? [] : [`<pre><code>${escapeHtml(JSON.stringify(section.example, null, 2))}</code></pre>`]),
+			...(section.examples || []).map((example) => `<h3>${escapeHtml(example.title)}</h3><pre><code>${escapeHtml(JSON.stringify(example.value, null, 2))}</code></pre>`),
+			'</section>'
+		].join('');
+	return [
+		'<main id="tt-readable-docs" style="max-width:860px;margin:0 auto;padding:24px 16px;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere">',
+		'<p><a href="/docs/builder">Builder / Components SDK</a></p>',
+		`<h1>${match[1] ? escapeHtml(chosen[0].title) : 'Thingtime Builder guide'}</h1>`,
+		`<p>Markdown: <a href="${markdownHref}">${escapeHtml(origin)}${markdownHref}</a> · Template JSON Schema: <a href="${TEMPLATE_SCHEMA_PATH}">${escapeHtml(origin)}${TEMPLATE_SCHEMA_PATH}</a> · Index: <a href="/llms.txt">${escapeHtml(origin)}/llms.txt</a></p>`,
+		match[1] ? '' : `<nav aria-label="Builder documentation"><ul>${sections.map((section) => `<li><a href="/docs/builder/${escapeHtml(section.id)}">${escapeHtml(section.title)}</a></li>`).join('')}</ul></nav>`,
+		...chosen.map(block),
+		'</main>'
+	].join('');
+};
+
+/** Put readable text inside the shell's empty #root. */
+export const injectReadableDocs = (html: string, readable: string): string => {
+	const marker = /<div id="root"><\/div>/;
+	return marker.test(html) ? html.replace(marker, `<div id="root">${readable}</div>`) : html;
+};
