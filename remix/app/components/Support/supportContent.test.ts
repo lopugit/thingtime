@@ -25,7 +25,7 @@ test('supportMailto encodes the draft so a visitor cannot inject extra mail head
 
 test('every inquiry ships a default draft that fits the form limits and the mailto budget', () => {
 	const kinds = Object.keys(SUPPORT_INQUIRIES);
-	assert.deepEqual(kinds, ['setup', 'sponsorship']);
+	assert.deepEqual(kinds, ['setup', 'sponsorship', 'partner']);
 
 	for (const kind of kinds) {
 		const inquiry = SUPPORT_INQUIRIES[kind as keyof typeof SUPPORT_INQUIRIES];

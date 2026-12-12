@@ -17,11 +17,329 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-11-25: Add explicit per-profile Hobby production, development and PR
-  pilot lanes with authority-local data enrollment, exact alias and Vercel
-  environment checks, and same-origin protected Admin manifest access. The
-  public domain remains on the existing publisher. See the
-  [gateway runbook](../docs/environment-api-gateway.md). **Codex (AI)**
+- 2026-12-12: **Sign-in aliases can be renamed.** Settings → Security →
+  Sign-in aliases has a Rename button on each alias: `lopu-dev` becomes
+  `lopu-staging` in place, keeping its passkey-name choice, and the old name
+  stops signing in right away. `POST /api/v1/auth/sign-in-aliases`
+  `{ operation: 'rename', id, alias }`, `api.auth-sign-in-aliases` 1.1.0 (the
+  client asks for 1.1 only to rename). **Claude (AI)**
+- 2026-12-12: The Chrome password workspace reconnects to an existing
+  Thingtime session, ranks saved accounts by completed autofills, and offers
+  an account-aware suggestion on password fields. Entries saved for Google’s
+  home page can fill on the official Google Accounts sign-in origin. **Codex (AI)**
+
+- 2026-12-12: **Sign-in aliases, and passkeys that say which environment
+  they belong to.** Settings → Security → Sign-in aliases adds private extra
+  sign-in names such as `lopu-dev` that sign in with the normal password, so a
+  password manager can keep one clearly named entry per Thingtime environment
+  (`/api/v1/auth/sign-in-aliases`, `api.auth-sign-in-aliases` 1.0.0). A hyphen
+  starts the alias, so new usernames, invite usernames and Character handles
+  can no longer contain `-`; existing hyphenated accounts keep signing in.
+  New passkeys are saved under the chosen alias (e.g. `lopu-dev`, "Lopu
+  (dev)"), and supporting browsers rename this account's existing passkeys
+  through the WebAuthn Signal API. Picking another environment's passkey (all
+  `*.thingtime.com` environments share one passkey domain but keep separate
+  accounts) now says which environment you're on instead of a generic
+  failure. Test fixtures that registered hyphenated usernames now use
+  underscores. See
+  [the PR note](../PRs/1617-claude-charming-mccarthy-d2cx4q--sign-in-aliases-and-passkeys-that-name-their-environment.md).
+  **Claude (AI)**
+- 2026-12-12: **Claude can sign in to the Thingtime MCP.** The OAuth server
+  refused every Claude client: the desktop app's Dynamic Client Registration of
+  `claude://claude.ai/mcp-auth-callback/sdk` got `invalid_redirect_uri`, and
+  Claude Code's pinned CIMD client got `Unknown OAuth client`, so the
+  `thingtime` server stayed on **Reconnect**. Registration now accepts the exact
+  Claude desktop and hosted-connector callbacks, and authorization accepts the
+  Claude Code CIMD with a loopback `/callback`. `api.chatgpt-oauth-authorize`
+  1.4.0, `api.chatgpt-oauth-register` 1.2.0, `chatgpt.oauth` 1.13.0. Regression
+  tests in `pluginCore.test.ts` and `plugin.test.ts`; checklist in
+  `TESTING.md`. **Claude (AI)**
+- 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
+  doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
+  default `id`) and memoised: a filter, sort or unrelated page-state change no
+  longer redraws unchanged cards, and React moves card DOM instead of rewriting
+  it. List windows (`max`/`maxArg`, `offset`/`offsetArg`/`pageArg`,
+  `before`/`after` with `{list.page}`, `{list.totalPages}`, `{list.hasMore}`…)
+  replace copying a card per page into `ttMap` branches; `virtualize` mounts
+  only nearby rows. Every page-state change (selects, checkboxes, profile,
+  pager and Clear buttons, `tt-change queryKey`) runs as a React transition.
+  In-page `#id` links scroll without navigating, `/p/<page>#id` lands on load,
+  `$ui` gains `scroll`, `focus`, `batch` and `toast`, `data-tt-reveal` works on
+  template nodes and component blocks, `item: "{itemKey}"` gives each card its
+  own state, `op: "query"` gains `merge` and `replace`, and a block that throws
+  shows an inline retry instead of blanking the page. On a synthetic 69-card,
+  ~1,370-photo page at 360px and 4× CPU slowdown, tap-to-next-paint fell from
+  200–530 ms to 15–36 ms (PR #1611). Agent docs: `/llms.txt`, `/llms-full.txt`,
+  `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`;
+  `/docs/builder` HTML carries its text for non-JS clients. `api.things`
+  1.73.0, `api.things-update` 1.33.0, `api.webpages-resolve` 1.22.0. Guides:
+  [lists, scrolling and state](../docs/builder-lists-and-scrolling.md),
+  [React parity roadmap](../docs/builder-react-parity.md). See
+  [the PR note](../PRs/1611-claude-builder-keyed-lists-scroll-transitions--builder-lists-behave-like-keyed-react-lists-scroll-to-element-transitions-and-agent-readable-docs.md).
+  **Claude (AI)**
+
+- 2026-12-11: **Builder pages stay snappy while you type.** A component now
+  redraws only when a page-state key its template reads changes, and `$ui`
+  text fields show each keystroke at once while the redraw runs as a React
+  transition. Clear and saved values still win. On a 64-listing, 1,274-photo
+  synthetic page at 4× CPU slowdown, a keystroke went from 208 ms to 58 ms.
+  New canonical guide [fast Builder pages](../docs/builder-performance.md),
+  linked from `/docs/builder/fast-pages`, Lopu, the MCP instructions, the
+  Builder endpoint docs, `AI_ALL.md`, `FUNDAMENTALS.md` and `TESTING.md`. See
+  [the PR note](../PRs/1610-claude-van-tracker-typing-lag--keep-builder-pages-snappy-redraw-only-for-read-page-state-keys-instant-typing-and-fast-pages-docs-everywhere.md).
+  **Claude (AI)**
+- 2026-12-08: **Exports, imports, drafts, version history and formats have no
+  size limits either.** Builds on the tier feature limits below (now 99
+  settings). Export and import were capped at 1,000 Things, 2,000 files and
+  512 MB; post drafts at 512 KB and 4,096 files; each page version at 2,048
+  component links; keys, argument names, block ids, routes and schema fields at
+  40–128 characters. Each is now a tier setting (unlimited on every tier) or
+  removed; formats keep their character patterns. Archives stream through Blobs
+  and switch to ZIP64 past 4 GB or 65,535 entries. A version stores each
+  component link as its own record, so a page with 20,000 components keeps them
+  all, and more than 128 changed components no longer fail the save. List rows
+  no longer give their DOM back far from the screen: every row mounts through a
+  frame-budgeted queue, so find-in-page and print see the whole page. Limits
+  that remain are the platform's and say so: MongoDB's 16 MB per document,
+  Vercel's 4.5 MB request and 300-second function and its 14 KB URL. See
+  [the settings](../docs/tier-feature-limits.md) and
+  [the PR note](../PRs/1609-claude-optimistic-turing-4uckse--make-exports-drafts-version-history-and-formats-unlimited-and-keep-every-list-row-on-the-page.md).
+  **Claude (AI)**
+- 2026-12-08: **Components, pages and Actions have no size limits.** Every
+  Builder and Builder-API limit (92 of them) is now a subscription-tier setting
+  in `subscriptions/featureLimits.ts`, every tier is `null` (unlimited), and
+  unlimited skips the check. Long and nested lists draw as they come near the
+  screen. `$ui` controls with `scope: "page"` share state between components, so
+  `where`, `search` and `sort` filter a list at once without an Apply button.
+  New `tt-carousel` and image `preload`. Fixes content silently cut after 600
+  elements and shared photos that visitors could not open. Admin → Tiers and
+  account subscriptions gain Feature limits. See
+  [the settings](../docs/tier-feature-limits.md) and
+  [the PR note](../PRs/1608-claude-tier-feature-limits--make-every-builder-limit-a-tier-setting-unlimited-on-every-tier.md).
+  **Claude (AI)**
+- 2026-12-06: **Required storage migrations now run automatically.** A
+  single unstamped `passkey-app-link` row, written by a passkey login, made
+  production storage `migration-required` and failed every PR's release gate.
+  Nothing ran the migration until an administrator noticed. Passkey
+  credentials and app links now carry the server-owned `storageClass:
+  'control'` stamp. New `api.admin-migrations-remediate` 1.0.0 runs only
+  non-destructive, opted-in (`autoRemediate`) migrations named by a readiness
+  check, then re-reads it. The protected storage monitor calls it with the
+  scheduled-job HMAC whenever it observes `migration-required`. See
+  `docs/storage-recovery.md`.
+
+- 2026-12-06: Connections OAuth can return from the system browser to Thingtime
+  on desktop, iOS and Android. The initiating app completes the link using its
+  original session and refreshes Connections. The shared callback remains
+  registered at the same provider URL.
+
+- 2026-12-06: **Post comments are open by default.** Every post in the feed,
+  profiles, subspaces, search, Explore and Connections shows its latest
+  comments and the comment box without tapping 💬 (which still hides and
+  reopens one post). Settings → Things → Comments adds "Open comments by
+  default" (on) and "Comments shown at first" (1/2/3/5/10, default 5), stored
+  per browser in `Feed/commentPreferences.ts` so the first paint is final. An
+  open box resumes synced drafts and sends the feed `expand` signal only on
+  intent (💬, focus, full composer, reveal), so a feed of open cards makes no
+  per-post `/api/v1/drafts` lookups. **Claude (AI)**
+
+- 2026-12-06: **Grok and Gemini join the Connections library.** The AI accounts
+  section now saves any number of Grok (xAI API key) and Gemini (AI Studio key)
+  accounts beside Claude, through one provider-configurable Secure Vault
+  implementation (`aiVaultAccounts.ts`) that replaces the Claude-only one. Each
+  provider is its own collapsed group with a count summary, and all groups share
+  one vault read. Named auth connections add **Gemini API** grants on the shared
+  Google client with selectable `generative-language.retriever` /
+  `cloud-platform` scopes and a read-only model list (`api.connections-named`
+  1.3.0). xAI has no public third-party OAuth, so Grok uses API keys. See the
+  README “AI accounts in Connections” section.
+
+- 2026-12-06: **Connections now holds ChatGPT, Claude, Google and YouTube
+  accounts.** Named auth connections add the ChatGPT account identity provider
+  (approved Sign in with ChatGPT client, verified ID token, profile/email
+  choices) and YouTube grants with selectable scopes plus channel,
+  subscription and playlist reads (`api.connections-named` 1.2.0). A new
+  collapsed **AI accounts** section saves any number of Claude Code and Claude
+  API accounts in the Secure Vault and reuses ChatGPT plan sign-in. See the
+  README “AI accounts in Connections” section.
+
+- 2026-12-05: **Agents can use Thingtime with plain GET links, and ask you
+  for access with a notification.** Every documented `/api/v1/<endpoint>`
+  now also answers `GET /api/v1/<endpoint>-get?payload=<JSON>` with
+  `payload.token` (a token with GET links on), `payload.method`,
+  `payload.body` and `payload.query` (`api.get-layer` 1.0.0). Cookies are
+  never used there, and sign-in, password, vault and other raw-credential
+  families are refused. An agent can ask for a token with
+  `/api/v1/user-request-token-get?payload={"user":"<username>"}`. You get a
+  "please click here to approve or deny request" notification on every
+  device, which opens an approval popup on the new `/agent-requests` page.
+  The popup offers four rules (create new data, read and write everything,
+  read and write only new data, selected things) or an existing token. The
+  agent collects the token from its status link. Tokens can now be limited
+  to reading only the things they created or were given (`sandboxReads`,
+  `api.tokens` 1.2.0). Notifications are 1.10.0. See
+  [agent GET requests](../docs/agent-get-requests.md) and the
+  [PR note](../PRs/1598-claude-cool-johnson-oojc6n--add-get-api-layer-and-notification-approved-agent-token-requests.md).
+- 2026-12-04: **A way in, and a way to support it, without invented numbers.**
+  `/start` lets a visitor edit a car log, tool list, recipes or notes in the
+  browser and open that starter in the Thingtime tree before creating an
+  account. `/pricing`, `/partners` and `/roadmap` explain free use, GoFundMe
+  contributions, quoted help, sponsorship and partner conversations. Traction
+  slots stay `[fill in]`. Shared `/t/` pages say Made with Thingtime and
+  Create your own. Contributions still do not purchase services. **Cursor (AI)**
+- 2026-12-04: **Lopu replies no longer get lost or look stuck.** The reply
+  stream opens with an `accepted` event the moment your message is saved
+  (`api.lopu-chats-reply` 1.27.0), so a new chat is bound, your message kept
+  and the composer released even while a high-effort model thinks for minutes
+  or the reply is stopped before it starts. Previously that only happened on
+  the model's first token, leaving new chats unbound, an empty Lopu bubble
+  with a dead Retry / Continue in the new-chat view, and background task polls
+  saying "Nothing yet". Recovered tasks that never named a chat are skipped.
+  Claude replies get a larger output budget (64k on Console keys, 32k through
+  Claude Code; thinking had been exhausting 16k before any text, ending as
+  "could not complete this reply") and Console models that think by default
+  stream a thinking summary; the waiting bubble reads Sending… until the
+  message is saved. Background
+  tasks also flush already-received output on their heartbeat. **Claude (AI)**
+- 2026-12-02: **Who viewed your post, and private views.** Clicking the 👁
+  count on your own post opens "Who viewed this 👀": each signed-in viewer
+  and how many times they viewed it (Recent / Most views, paged), plus one
+  total for anonymous viewers. Only the author can read it
+  (`GET /api/v1/things/views`, `api.things-views` 1.1.0). Settings → Profile →
+  Privacy gains **Private views** (off by default): report views
+  anonymously, or not at all (`api.users-profile` 1.3.0, `api.auth-me`
+  1.5.0). Choosing anonymous/don't-report also anonymises the views you
+  already reported, using a new partial `postViews { userId }` index. Also
+  fixes a duplicate-key retry that re-applied a whole view batch and so
+  double-counted its successful rows. Real-API acceptance:
+  `scripts/post-viewers-acceptance.mjs`. **Claude (AI)**
+- 2026-12-02: Link previews in every Editor.js field. A new `linkPreview`
+  block shows a rich card for any link (title, description, image, site,
+  favicon) and a click-to-play player for YouTube (incl. Shorts), Vimeo,
+  Dailymotion, Loom, Twitch, Streamable, TikTok, Instagram, X, Spotify,
+  SoundCloud and Facebook videos. Typing or pasting a link into a post,
+  comment, Builder text or rich-text field adds the preview automatically
+  (once per link; deleting it is respected). Read views linkify bare URLs, add
+  players for video links already written in older posts, and upgrade legacy
+  `embed` blocks (fixing their `&amp;` links). Metadata comes from the new
+  guarded `POST /api/v1/links/preview` (`api.links-preview` 1.0.0: public DNS
+  only with a pinned socket, re-validated redirects, no credentials, head-only
+  bounded reads, per-user fail-closed rate limit). Player URLs are always
+  rebuilt from the link; CSP `frame-src` now lists exactly those player
+  origins (`app/utils/linkPreview/embedOrigins.mjs`). Settings → Appearance →
+  Link previews controls auto-add and inline players per browser. The Builder
+  Rich editor modal now always edits a document, like the inline editor.
+  **Claude (AI)**
+- 2026-11-27: **API endpoints can run on Cloudflare too, from the same code.**
+  - **Marking an endpoint:** add `cloudflare: { featureVersion, methods }` to its
+    `apiDocs.ts` entry. Its docs gain a "Cloudflare deployment" note, and
+    `cloudflare/api` (generated route list) serves it through the shared request
+    pipeline `app/api/utils/http/routeExecution.ts`, which Nitro's dispatcher now
+    calls too.
+  - **MongoDB state:** moved behind `mongodb/runtimeState.ts`. Node keeps one
+    process-wide state. Cloudflare runs requests in a fixed pool of Durable
+    Object shards, each with its own client pool, so connections stay bounded by
+    the shard count.
+  - **Connection tracker:** its runtime id is now created on first use, because
+    Workers refuse randomness at import.
+  - **Routing and fallback:** the router sends a `worker` group's endpoints to
+    Cloudflare only if the API Worker's manifest lists them, and replays a
+    refused or failed GET on Vercel. Vercel-only deployments are unchanged.
+  - **Endpoints:** `GET /api/v1/automation/switches` is served on Cloudflare.
+    `auth/me`, `auth/account-hints` and `marketing/publications` are marked, but
+    go to Vercel until the Worker has the JWT keys. The Cloudflare build reports
+    each endpoint's own version.
+  - **Safety:** the Worker runs with `NODE_ENV=production` and serves a route
+    only if it never reads a session (`sessionFree`) or the JWT keys are set.
+    Outside production mode the shared auth code would accept a public
+    development secret.
+  - **`discussionCursor`:** its development key is now created on first use, for
+    the same reason as the tracker.
+
+- 2026-11-27: **A Cloudflare router Worker sits in front of a test path on
+  thingtime.com.** `cloudflare/router` sends each route group to Vercel or a
+  future Cloudflare API Worker, chosen in a KV route table that
+  `scripts/routes.mjs` switches in about 90 s with no deploy. Any router error
+  passes the request straight through to Vercel. It is deployed to the
+  thingtime.com Cloudflare account (Workers Paid) on `thingtime.com/__cf/*`
+  only, so live traffic is unchanged. `/__cf/via/<path>` routes a real path
+  through it. Phase 1 of `PLAN/cloudflare-workers-migration.md`.
+
+- 2026-11-27: **The health check and `auth/me` stop doing heavy work on every
+  call.** `health/nitro`'s storage readiness scans the whole `things`
+  collection (~2.8 s) and was cached for 30 s, while the storage monitor calls it
+  about 180 times a day. A `ready` result is now kept for 15 minutes; other
+  states are still re-checked after 30 s. `auth/me` opened a MongoDB transaction
+  on every call to make sure the hidden Debug folder exists. It now reads first
+  and opens a transaction only to create the folder.
+
+- 2026-11-27: **A database call no longer keeps a 2 GB server billed for a
+  minute.** `attachDatabasePool` holds the Fluid instance open for the MongoDB
+  pool's idle timeout + 100 ms after every connection checkout, and the home
+  pool's timeout was 60 s. Any traffic more often than once a minute kept a 2 GB
+  instance billed all day: 59.9 GB-hr on 26 Nov from ~9K invocations. Now 5 s
+  (`HOME_POOL_MAX_IDLE_MS`), as Vercel's pooling guide suggests. Timing showed
+  the API itself is fast: `teapot` 60–180 ms, a single settings read 60–360 ms
+  even after 90 s idle. See
+  [`PLAN/vercel-memory-and-ci-webhooks.md`](../PLAN/vercel-memory-and-ci-webhooks.md).
+
+- 2026-11-26: **GitHub CI detail webhooks are skipped before any database
+  work.** Job updates, workflow runs, deployments and PR label changes were about
+  99% of ~42,000 GitHub deliveries a day, each holding a 2 GB function for
+  0.7–2 s. They now return 200 `accepted:false` unless the new Admin →
+  Automation switch **Live CI job, run and deployment updates**
+  (`ci.webhookDetail`, off by default) is on; PR state changes, pushes, branch
+  create/delete and Feature Stack runs are still recorded, and Reconcile on
+  the CI dashboard reads current state from GitHub. `api.github-ci-webhook`
+  1.1.0. Vercel Fluid functions cannot be smaller than 2 GB (a test deployment
+  asking for 1024 and 512 MB still got the same ~2.2 GB instance), so cutting
+  the seconds requests stay in flight is the memory lever. Plan:
+  [`PLAN/vercel-memory-and-ci-webhooks.md`](../PLAN/vercel-memory-and-ci-webhooks.md).
+
+- 2026-11-26: **The capabilities manifest is now kept at Vercel's edge, so
+  the environment gateway's ownership check no longer costs a function call.**
+  Before most API calls the server confirms it still owns the database by
+  fetching `/.well-known/thingtime-capabilities.json` from its own alias, and
+  trusts the answer for five seconds. Under light traffic that was nearly one
+  extra invocation per API call (about 630 an hour on 26 November). The
+  manifest now carries `Vercel-CDN-Cache-Control: max-age=3600`; Vercel keys
+  that cache per deployment, so an alias move still returns the new owner at
+  once, and browsers and Cloudflare still see `private, no-store`. Only an
+  exact-host HTTPS GET is stored (forged forwarded host/scheme refused), and a
+  storable conditional GET returns the full body so the edge can keep it.
+  Client capability checks get the same saving. `api.environment-gateway`
+  1.3.1. See `docs/environment-api-gateway.md`.
+- 2026-11-25: **Automation switches — every automatic, repeating or scheduled
+  feature now has an administrator on/off switch, and all of them start off.**
+  Admin → Automation lists 25 switches (browser polling by feature, desktop
+  folder sync, the Mac Thingtime Node, iPhone notification refresh, location
+  history and diagnostics retries, Watch pairing checks, and each of the nine
+  server scheduled jobs), each in its own collapsed section with the checkbox in
+  its heading, plus "Turn everything off". State lives in the
+  `automation-switches` settings singleton; `GET /api/v1/automation/switches`
+  (public, CDN-cached five minutes) and `GET|POST /api/v1/admin/automation-switches`
+  (`api.automation-switches` / `api.admin-automation-switches` 1.0.0). Browsers
+  gate the shared activity manager and background-refresh hub on it (a view
+  still loads once; nothing repeats or refreshes on return while off), scheduled
+  jobs check their switch before the daily claim, and the native apps read the
+  same endpoint at start, on return to the app and on Mac wake. Unknown,
+  missing or unreadable switches count as off. Local-only timers (clocks,
+  codes, local battery and node status) are not switched. **Claude (AI)**
+- 2026-11-25: Stop two more automatic checks. The iOS app no longer polls
+  notifications every 30 seconds; it refreshes when the web view loads, when a
+  push arrives and when the user returns to the app. The footer's service
+  status rows (Nitro, frontend, MongoDB, Vercel) probe their health endpoints
+  only once the footer scrolls into view, instead of on every page load.
+  **Claude (AI)**
+
+- 2026-11-25: Cut automatic server traffic. Browsers now get the page shell
+  straight from the CDN, and only link unfurlers and crawlers reach the social
+  metadata function, which served about 45K page loads a day. Network polling
+  pauses completely in hidden windows and after two minutes without
+  interaction, then refreshes on the user's next interaction; on-screen clocks
+  and codes keep running. Lopu checks background tasks every few seconds only
+  while one is running, otherwise at most once a minute. See
+  `NOTES/vercel-cost-reduction-2026-11-25.md`. **Claude (AI)**
 
 - 2026-11-21: Added admin controls for scheduled jobs and Vercel deployment profiles. Eight jobs default to daily and the Sunday summary keeps its weekly cadence. A parallel profile can serve a test alias through the preview gateway without project environment variables. — Codex (AI)
 

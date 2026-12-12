@@ -244,7 +244,16 @@ with zero counts is expected.
 
 # 💹 Donate on Indiegogo to save humanity 🩷
 
-### You can get Merch 🌈 + other benefits 🦄💯
+The `/support` page also lets visitors draft a paid setup/workflow-help,
+business sponsorship, or partner/backer/investor enquiry to `connect@thingtime.com`.
+Scope, availability, price and payment terms are agreed before any work starts.
+The form opens an editable email draft or copies it; it does not send mail or
+process payments. `/pricing` explains the free beta, contributions, quoted help
+and sponsorship without listing a Thingtime price. `/partners` is the investor
+and backer page; its traction slots say `[fill in]` until the founder replaces
+them with sourced figures. `/roadmap` separates what ships now from intentions.
+`/start` lets someone edit a car log, tool list, recipes or notes before creating
+an account. No payment keys are required for any of these pages.
 
 https://www.indiegogo.com/projects/thingtime-a-gui-for-the-internet/coming_soon
 
