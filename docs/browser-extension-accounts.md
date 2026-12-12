@@ -1,10 +1,11 @@
 # Browser extension accounts
 
-The Thingtime extension discovers the account roster from an already open page
-on the exact Thingtime origin selected in Config. It does not inspect Chrome
-profiles, cookies, session identifiers, tokens, or another browser's state. No
-popup opens for automatic discovery. If no eligible signed-in page is available,
-choose **Sign in** to open a dedicated Thingtime account window.
+The Thingtime extension checks the account roster through a first-party tab on
+the exact origin selected in Config. When the workspace opens or a user requests autofill with no responsive
+Thingtime tab, it opens one inactive account page in the same browser profile
+and reuses it for future checks. Existing browser sessions work there without a
+second sign-in. The Sign in action opens a dedicated account window if the live
+roster is signed out.
 
 That window reuses the canonical account switcher and inline sign-in. It remains
 on `/passwords/provider?view=accounts` with a nonsecret operation identifier;
@@ -19,7 +20,19 @@ the canonical password API, checking the active owner before and after the read.
 Passwords remain behind the existing selected-entry verification and exact
 requesting document/form/action transport. Catalogs and profiles remain in
 background/workspace memory; extension storage retains only preferences,
-nonsecret routing/epoch values and a connection-lock boolean.
+nonsecret routing/epoch values, a connection-lock boolean, and password usage
+counts keyed by the Thingtime origin, account ID and entry ID. A successful
+autofill increments the local count once. The workspace ranks entries eligible
+for the selected site before other entries. Within each group, the most used
+entries appear first. The website chooser prioritizes an exact match for the
+username or email already on the form, then sorts by use.
+
+When a password field receives user focus, Thingtime can offer the matching
+saved account inline. The offer uses site-scoped metadata and does not focus,
+fill or submit the form. The button starts the same protected fill flow as the
+manual chooser. Users can turn focus suggestions off in extension Config and
+keep the manual chooser. The Google Accounts sign-in origin also matches
+passwords saved under `google.com` or `www.google.com` on API 1.10.0 and later.
 
 Account changes, detected sign-out/revocation, selected-origin changes and Lock
 invalidate pending requests and the previous catalog. Async discovery replies
