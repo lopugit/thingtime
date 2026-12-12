@@ -1,4 +1,4 @@
-name: Workflow control-plane CI
+name: thingtime-github-actions CI
 
 on:
   push:

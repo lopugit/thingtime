@@ -1,17 +1,17 @@
-# Graph Report - quirky-brahmagupta-1e6ece  (2026-11-25)
+# Graph Report - controller  (2026-12-12)
 
 ## Corpus Check
-- 137 files · ~322,797 words
+- 144 files · ~333,403 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 4, .jq 1)
 
 ## Summary
-- 1707 nodes · 4228 edges · 88 communities (79 shown, 9 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 58 edges (avg confidence: 0.85)
+- 1790 nodes · 4391 edges · 88 communities (81 shown, 7 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 61 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `38861ba8`
+- Built from commit: `baf79632`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -34,31 +34,31 @@
 - workflow-control-plane-contract.mjs
 - extract-vercel-prebuilt.py
 - Control-plane changelog
-- ref_node_assert
+- ref_node_fs
 - refresh-promotion-graphify.sh
 - native-compile-ci.py
 - codeql-open-pr-backfill.mjs
 - main
 - pilot-deployment-plan.mjs
-- preview-publication-timing.mjs
+- codeql-upload-recovery.test.mjs
 - storage-release-gate.mjs
 - lopu-pr-lifecycle.test.mjs
 - ref_node_crypto
 - preview-environment-refresh.test.mjs
-- merge-main-develop-sync-pr.mjs
+- ref_node_url
 - promotion-worker-contract.sh
 - Control-plane regression checklist
 - control-plane-events.test.mjs
-- ref_node_path
+- feature-stack-waterfall.test.mjs
 - supervise
 - environment-gateway-policy.mjs
 - gh-budget-deferral.test.mjs
 - prepare-round.sh
 - promotion-worker.sh
-- pr-files-inventory-cache.test.mjs
+- preview-labels.mjs
 - promotion-worker-routing-contract.mjs
 - `github-actions` — the CI control plane
-- ref_node_os
+- ref_node_path
 - Thingtime AI instructions
 - Thingtime AI instructions
 - ref_node_child_process
@@ -68,7 +68,7 @@
 - codeql-polling.test.mjs
 - cleanup
 - Protected unsigned native compilation
-- deploymentIdentityIssue
+- assignAliasVerified
 - codeql-quota-diagnostics.test.mjs
 - preview-recovery.test.mjs
 - start.sh
@@ -76,13 +76,14 @@
 - PR #1294 — Remove orphan Vercel previews and reject pre-gateway source
 - PR #609 — Restore Lopu and preview admission
 - Prebuilt-only Vercel deployments
+- lopu-graphify-refresh.sh
 - PR #506 — Auto-merge resolved main to develop sync PR
 - PR #603 — Admin preview publisher controller
 - PR #634: Lopu comment admission and idempotent preview writes
 - PR #637: Safe cooperative handover for Lopu reviews
 - PR #643 — Missing-build page for unassigned PR preview URLs
 - vercel.json
-- runSelfTest
+- lopu-update-outdated.test.mjs
 - PR #492 — Load Lopu credentials from the Thingtime vault
 - PR #534 — Feature Stack progress heartbeat controller
 - PR #642: Discoverable preview status and missed-build repair
@@ -96,13 +97,12 @@
 - codex-gateway-alias-propagation-standard-preview-target.md
 - lopu-stuck-run-sweeper.mjs
 - electron-release-gates.test.mjs
-- lopu-review-queue.test.mjs
-- protected-deployment-fetch.mjs
+- lopu-graphify-publish.sh
+- rebase-index-fingerprint.test.mjs
 - gh-budget.sh
-- previewRetirementRequest
 - pr-files-inventory.sh
 - rebase-related-edits.test.mjs
-- ref_node_url
+- build-all-branch-handoff.test.mjs
 
 ## God Nodes (most connected - your core abstractions)
 1. `runPromotion()` - 64 edges
@@ -117,21 +117,21 @@
 10. `failureDetail()` - 28 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Lopu keeps every PR's Graphify snapshot current (2026-12-04)` --references--> `select()`  [INFERRED]
+  .github/TESTING.md → .github/scripts/lopu-graphify-freshness.mjs
+- `Lopu keeps every PR's Graphify snapshot current (2026-12-04)` --references--> `refresh()`  [INFERRED]
+  .github/TESTING.md → .github/scripts/lopu-graphify-freshness.test.mjs
 - `profiles()` --indirect_call--> `route()`  [INFERRED]
   .github/scripts/deployment-profiles.mjs → .github/scripts/resolve-pr-conflicts-routing-contract.mjs
-- `execute()` --indirect_call--> `fakeGh()`  [INFERRED]
-  .github/scripts/gh-budget-deferral.test.mjs → .github/scripts/lopu-review-queue.test.mjs
+- `classify()` --calls--> `classifyClaudeCredentialFailure()`  [EXTRACTED]
+  .github/scripts/lopu-model-waterfall.mjs → .github/scripts/classify-claude-credential-failure.mjs
 - `publishAdminStatus()` --calls--> `syncPreviewLabels()`  [EXTRACTED]
   .github/scripts/deploy-admin-pr-previews.mjs → .github/scripts/preview-labels.mjs
-- `deployPrebuiltOutput()` --calls--> `assertPreviewGatewaySource()`  [EXTRACTED]
-  .github/scripts/deploy-admin-pr-previews.mjs → .github/scripts/preview-gateway-source.mjs
-- `deployEnvironment()` --calls--> `verifyPublishedPreview()`  [EXTRACTED]
-  .github/scripts/deploy-admin-pr-previews.mjs → .github/scripts/preview-fallback.mjs
 
 ## Import Cycles
 - None detected.
 
-## Communities (88 total, 9 thin omitted)
+## Communities (88 total, 7 thin omitted)
 
 ### Community 0 - "promote-features-to-main.mjs"
 Cohesion: 0.05
@@ -142,28 +142,28 @@ Cohesion: 0.05
 Nodes (90): ACTIVE_STATES, assertCurrentPullRequest(), assertPrebuiltOutput(), assignAlias(), boundedInteger(), cleanupDeploymentIssue(), cleanupEnvironment(), commentBody() (+82 more)
 
 ### Community 2 - "deploy-develop-pr-preview.mjs"
-Cohesion: 0.08
-Nodes (36): ACTIVE_STATES, assertPrebuiltOutput(), assertTrustedPullRequest(), assertWildcardFallbackRuntimes(), chooseStableDevelopDeployment(), classifyPullRequest(), CLEANUP_ACTIONS, developRefSha() (+28 more)
+Cohesion: 0.07
+Nodes (62): ACTIVE_STATES, assertCustomDevelopEnvironment(), assertNoProtectedAlias(), assertPrebuiltOutput(), assertPreviewMaster(), assertVercelConfiguration(), choosePreferredDeployment(), chooseStableDevelopDeployment() (+54 more)
 
 ### Community 3 - "graphify-cas.mjs"
 Cohesion: 0.09
 Nodes (60): activateSnapshot(), artifactHash(), baselineNodeCount(), compareSnapshotQuality(), computeSourceFingerprint(), copyPortableFiles(), DEFAULT_SNAPSHOT_RETENTION, dropNestedRepositories() (+52 more)
 
 ### Community 5 - "preview-fallback.mjs"
-Cohesion: 0.09
-Nodes (30): FALLBACK_BRANCH, FALLBACK_HEADER, FALLBACK_MARKER, fallbackDeploymentIssue(), fallbackDomainIssue(), fallbackPage(), fallbackResponseIssue(), installFallbackAliases() (+22 more)
+Cohesion: 0.08
+Nodes (31): assertWildcardFallbackRuntimes(), verifyWildcardFallbackRuntime(), abortable(), createGithubMaintenanceRead(), endpointClass(), failure(), integer(), providerFailure() (+23 more)
 
 ### Community 6 - "preview-maintenance.test.mjs"
-Cohesion: 0.08
-Nodes (45): abortable(), createGithubMaintenanceRead(), endpointClass(), failure(), integer(), providerFailure(), fixture(), assertPreviewGatewaySource() (+37 more)
+Cohesion: 0.11
+Nodes (39): assertPreviewGatewaySource(), code(), gatewaySourceIssue(), gatewaySourcePaths, leasedSources(), sources(), ancestor(), assertMaintenanceHead() (+31 more)
 
 ### Community 7 - "reconcile"
-Cohesion: 0.19
-Nodes (28): assertCurrentPullRequest(), assertTrustedPullRequestStack(), cleanupClosedPrResources(), cleanupComment(), cleanupDeployments(), cleanupPrResources(), createGithubDeployment(), dashboardUrl() (+20 more)
+Cohesion: 0.20
+Nodes (28): cleanupClosedPrResources(), cleanupDeployments(), cleanupPrResources(), createGithubDeployment(), dashboardUrl(), deploy(), deploymentComment(), deploymentUrl() (+20 more)
 
 ### Community 8 - "lopu-model-waterfall.mjs"
-Cohesion: 0.12
-Nodes (37): models, CAPACITY_PATTERNS, classifyClaudeCredentialFailure(), collectStrings(), CREDENTIAL_PATTERNS, main(), selfTest(), exportBundle() (+29 more)
+Cohesion: 0.15
+Nodes (31): models, exportBundle(), fetchBundle(), legacyCredentials(), main(), required(), safeCache(), validate() (+23 more)
 
 ### Community 9 - "promotion-pr-changelog.mjs"
 Cohesion: 0.13
@@ -174,12 +174,12 @@ Cohesion: 0.14
 Nodes (45): assertAllBranchWorkflowContract(), BASE_BRANCHES, buildMode(), checkMode(), completeRefspecs, countLeadingFailureMarkers(), decideDoctorAdmission(), doctorAdmitMode() (+37 more)
 
 ### Community 11 - "deploy-vercel-prebuilt.mjs"
-Cohesion: 0.18
-Nodes (31): assertGatewaySource(), assertPreviewOpen(), compatibilityAliasCandidates(), context(), deploymentArgs(), deploymentIssue(), exec, existing() (+23 more)
+Cohesion: 0.17
+Nodes (32): assertGatewaySource(), assertPreviewOpen(), compatibilityAliasCandidates(), context(), deploymentArgs(), deploymentIssue(), exec, existing() (+24 more)
 
 ### Community 12 - "lopu-cooperative-review.mjs"
-Cohesion: 0.16
-Nodes (22): checkpoint(), completedReport(), continuationNumbers(), finalize(), git(), HANDOVER_INSTRUCTIONS, initialize(), numbers() (+14 more)
+Cohesion: 0.10
+Nodes (31): checkpoint(), completedReport(), continuationNumbers(), finalize(), git(), HANDOVER_INSTRUCTIONS, initialize(), numbers() (+23 more)
 
 ### Community 13 - "resolve-pr-conflicts-routing-contract.mjs"
 Cohesion: 0.12
@@ -201,9 +201,9 @@ Nodes (5): extract_archive(), main(), _member_path(), self_test(), _validate_lin
 Cohesion: 0.08
 Nodes (26): 2026-09-05 — Cooperative review handover and preview recovery, 2026-09-05 — Desktop and Recovery cloud release repair, 2026-09-05 — Signed Commander releases and Recovery pairing, 2026-09-05 — Visible previews and conflict detector recovery, 2026-10-18 — Correct reusable workflow context, 2026-10-18 — Diagnose OpenAI preflight failures safely, 2026-10-18 — Execute the saved admin AI waterfall, 2026-10-23 — Build every Vercel deployment on GitHub Actions (+18 more)
 
-### Community 18 - "ref_node_assert"
+### Community 18 - "ref_node_fs"
 Cohesion: 0.09
-Nodes (15): helper, observedBuiltinTokenQuota, program, sha, workflow, allowed, workflow, script (+7 more)
+Nodes (14): CAPACITY_PATTERNS, classifyClaudeCredentialFailure(), collectStrings(), CREDENTIAL_PATTERNS, main(), selfTest(), allowed, workflow (+6 more)
 
 ### Community 19 - "refresh-promotion-graphify.sh"
 Cohesion: 0.14
@@ -218,32 +218,36 @@ Cohesion: 0.21
 Nodes (23): ACTIVE_RUN_STATUSES, activePrHeadKeys(), analysisKey(), analysisSnapshotForPullRequest(), commandFailureText(), completeAnalysisKeys(), dispatchAnalysisWithInput(), flattenSlurp() (+15 more)
 
 ### Community 22 - "main"
-Cohesion: 0.22
-Nodes (19): assertPreviewBundle(), assertRepositoryDispatchSource(), assertTrustedPrincipal(), boundedInteger(), dispatchPullRequestIssue(), EligibilityError, getPullRequest(), getRepositoryPermission() (+11 more)
+Cohesion: 0.15
+Nodes (26): admitMaintenanceRecovery(), assertCurrentPullRequest(), assertPreviewBundle(), assertRepositoryDispatchSource(), assertTrustedPrincipal(), assertTrustedPullRequest(), assertTrustedPullRequestStack(), boundedInteger() (+18 more)
 
 ### Community 23 - "pilot-deployment-plan.mjs"
-Cohesion: 0.12
-Nodes (28): assertPilotPrAdmission(), assertPilotPrincipal(), assertPilotSource(), dispatchActions, github(), pilotAlias(), pilotDispatchIssue(), pilotLaneFor() (+20 more)
+Cohesion: 0.14
+Nodes (22): assertPilotPrAdmission(), assertPilotPrincipal(), assertPilotSource(), dispatchActions, github(), pilotDispatchIssue(), pilotLaneFor(), pilotPlan() (+14 more)
+
+### Community 24 - "codeql-upload-recovery.test.mjs"
+Cohesion: 0.14
+Nodes (9): helper, observedBuiltinTokenQuota, program, sha, workflow, assertPrReleaseContract(), count(), here (+1 more)
 
 ### Community 25 - "storage-release-gate.mjs"
-Cohesion: 0.24
-Nodes (19): checkRuntimeLogs(), checkStorageManifest(), checkStorageReadiness(), exec, failure(), logLimit, monitor(), productionOrigin (+11 more)
+Cohesion: 0.14
+Nodes (33): checkRuntimeLogs(), checkStorageManifest(), checkStorageReadiness(), exec, failure(), logLimit, monitor(), MONITOR_RETRY_DELAY_MS (+25 more)
 
 ### Community 26 - "lopu-pr-lifecycle.test.mjs"
 Cohesion: 0.18
 Nodes (17): approved(), eligible(), identity(), managed(), pauses, redundant(), selectPulls(), settle() (+9 more)
 
 ### Community 27 - "ref_node_crypto"
-Cohesion: 0.21
-Nodes (13): applyOutputPolicy(), visit(), verifyAlias(), legacyEnabled(), matchesTarget(), origin, profiles(), requireOperation() (+5 more)
+Cohesion: 0.15
+Nodes (21): applyOutputPolicy(), visit(), verifyAlias(), legacyEnabled(), matchesTarget(), origin, profiles(), requireOperation() (+13 more)
 
 ### Community 28 - "preview-environment-refresh.test.mjs"
-Cohesion: 0.23
-Nodes (16): executeRefreshPublisher(), fail(), reconcilePublicationRetention(), refreshAutomationCredential(), refreshRequest(), refreshRetentionCanBeSkipped(), binding(), config (+8 more)
+Cohesion: 0.21
+Nodes (17): executeRefreshPublisher(), fail(), reconcilePublicationRetention(), refreshAutomationCredential(), refreshRequest(), refreshRetentionCanBeSkipped(), binding(), config (+9 more)
 
-### Community 29 - "merge-main-develop-sync-pr.mjs"
-Cohesion: 0.22
-Nodes (15): assertHeadContainsMain(), assertSyncPullRequestShape(), exactSha(), EXPECTED_MERGE_REJECTIONS, githubRequest(), GitHubRequestError, headContainsMain(), mergeStandingSyncPullRequest() (+7 more)
+### Community 29 - "ref_node_url"
+Cohesion: 0.08
+Nodes (39): BudgetExhausted, chooseTargets(), CONTEXT, derivedPathsAllowed(), eligiblePr(), github(), latestState(), listOpenPrs() (+31 more)
 
 ### Community 30 - "promotion-worker-contract.sh"
 Cohesion: 0.14
@@ -251,14 +255,14 @@ Nodes (17): BASE_REF, BASE_SHA, compute_plan_hash(), GITHUB_OUTPUT, PLAN_HASH, P
 
 ### Community 31 - "Control-plane regression checklist"
 Cohesion: 0.10
-Nodes (20): CodeQL quota diagnostics (2026-11-14), Configured cross-provider waterfall, Conflict-detector changed-file cache (2026-11-25), Control-plane regression checklist, Cooperative review handover, Durable CodeQL SARIF upload (2026-11-14), Event feedback and CI cancellation, Exact configured workflow model orders (+12 more)
+Nodes (21): Behind-only PRs update through GitHub (2026-12-02), CodeQL quota diagnostics (2026-11-14), Configured cross-provider waterfall, Conflict-detector changed-file cache (2026-11-25), Control-plane regression checklist, Cooperative review handover, Durable CodeQL SARIF upload (2026-11-14), Event feedback and CI cancellation (+13 more)
 
 ### Community 32 - "control-plane-events.test.mjs"
 Cohesion: 0.16
 Nodes (8): ci, filesHelper, workflow, classifyConversation(), classifyQueuedConversation(), hasAutomationMarker(), previewSummaryBody(), publishPreviewSummary()
 
-### Community 33 - "ref_node_path"
-Cohesion: 0.30
+### Community 33 - "feature-stack-waterfall.test.mjs"
+Cohesion: 0.32
 Nodes (14): canonicalFeatureStackPlan(), decodeFeatureStackPlan(), exactKeys(), featureStackId(), git(), selfTest(), validateWaterfall(), verifyFeatureStackHistory() (+6 more)
 
 ### Community 34 - "supervise"
@@ -266,12 +270,12 @@ Cohesion: 0.17
 Nodes (14): admit_runner(), build_environment(), firewall_rules(), phase(), require_hosted_runner(), run(), supervise(), as_build() (+6 more)
 
 ### Community 35 - "environment-gateway-policy.mjs"
-Cohesion: 0.24
-Nodes (10): gatewayDeploymentIssue(), gatewayMetadata(), gatewayPolicyVersion, gatewayPublisherEnvironment(), gatewayRuntimeArgs(), gatewayRuntimeEnvironment(), gatewaySecretConfigured(), reconcileGatewayAliases() (+2 more)
+Cohesion: 0.47
+Nodes (7): gatewayDeploymentIssue(), gatewayMetadata(), gatewayPolicyVersion, gatewayPublisherEnvironment(), gatewayRuntimeArgs(), gatewayRuntimeEnvironment(), gatewaySecretConfigured()
 
 ### Community 36 - "gh-budget-deferral.test.mjs"
-Cohesion: 0.10
-Nodes (17): ci, denied, execute(), handoffEnv, handoffRoutes(), helper, noContent, ok() (+9 more)
+Cohesion: 0.05
+Nodes (33): ci, denied, execute(), handoffEnv, handoffRoutes(), helper, noContent, ok() (+25 more)
 
 ### Community 37 - "prepare-round.sh"
 Cohesion: 0.28
@@ -281,9 +285,9 @@ Nodes (14): assert_safe_regular_text_conflict(), clear_scratch(), emit(), emit_p
 Cohesion: 0.37
 Nodes (13): classify_source_lineage(), emit(), emit_paths(), fail(), prepare(), require_environment(), require_reservation(), secure_git_environment() (+5 more)
 
-### Community 39 - "pr-files-inventory-cache.test.mjs"
-Cohesion: 0.11
-Nodes (16): fakeGh(), BUDGET, ci, dotGithub, FILES(), helper, node(), PRS() (+8 more)
+### Community 39 - "preview-labels.mjs"
+Cohesion: 0.24
+Nodes (11): colors, ensureLabel(), hasPreviewLabels(), lanes, prefix(), previewBuildTime(), previewBuiltLabel(), syncOnce() (+3 more)
 
 ### Community 40 - "promotion-worker-routing-contract.mjs"
 Cohesion: 0.14
@@ -293,7 +297,7 @@ Nodes (13): action, allBranchWorkflow, developPromotionWorkflow, featurePromotio
 Cohesion: 0.14
 Nodes (14): Commander signed releases, Desktop and Recovery release pipeline, Environment gateways for future product builds, Fork setup: Vercel develop previews, `github-actions` — the CI control plane, Known trade-off, Lopu principal repository manager, macOS signing and build identity (+6 more)
 
-### Community 42 - "ref_node_os"
+### Community 42 - "ref_node_path"
 Cohesion: 0.16
 Nodes (17): answerCommand(), answerQuestion(), CHAT_SYSTEM_PROMPT, safeRunContext(), serveRunChat(), githubJobs(), githubStackPullRequests(), postProgress() (+9 more)
 
@@ -306,8 +310,8 @@ Cohesion: 0.17
 Nodes (11): Browser and UI validation, Canonical instruction file, Data and API conventions, Delivery messaging, Fundamentals (read first), GitHub push and PR publishing, graphify, iOS development and releases (+3 more)
 
 ### Community 45 - "ref_node_child_process"
-Cohesion: 0.31
-Nodes (6): checkDisposition(), publishMerge(), baseSha, fixture(), head, success
+Cohesion: 0.17
+Nodes (8): EXHAUSTED, workflow, checkDisposition(), publishMerge(), baseSha, fixture(), head, success
 
 ### Community 46 - "stage-graphify-snapshots.mjs"
 Cohesion: 0.36
@@ -318,8 +322,8 @@ Cohesion: 0.17
 Nodes (12): Environment gateway publication, Existing workflow preflight verification, Maintenance provenance HTTP reads, Native control continuity and bounded bootstrap, Passive preview publication stage timing, Prebuilt artifact acceptance, Prebuilt-only deployments (2026-10-23), Preview receipt runner context (2026-10-26) (+4 more)
 
 ### Community 48 - "CHANGELOG.md"
-Cohesion: 0.18
-Nodes (8): 2026-11-14 — Align retained artifact download authority, 2026-11-14 — Bound refresh receipt compatibility and retention work, 2026-11-14 — Fresh preview runtime environment publication, 2026-11-21 — Database-managed deployment targets and daily job dispatch, 2026-11-25 — All-branch rebuild leaves Lopu's agent fleet, 2026-11-25 — Parallel environment publishing, PR 1017: GitHub Lopu admin model waterfall, PR #661: conflict scans and visible previews
+Cohesion: 0.14
+Nodes (11): 2026-11-14 — Align retained artifact download authority, 2026-11-14 — Bound refresh receipt compatibility and retention work, 2026-11-14 — Fresh preview runtime environment publication, 2026-11-21 — Database-managed deployment targets and daily job dispatch, 2026-11-25 — All-branch rebuild leaves Lopu's agent fleet, 2026-11-25 — Parallel environment publishing, 2026-12-02 — Behind-only PRs update through GitHub, 2026-12-04 — Lopu keeps every PR's Graphify snapshot current (+3 more)
 
 ### Community 49 - "codeql-polling.test.mjs"
 Cohesion: 0.24
@@ -333,9 +337,9 @@ Nodes (7): cleanup(), command(), detach_watchdog_io(), process_inventory(), publ
 Cohesion: 0.25
 Nodes (6): Admission and entry point, Darwin credential verification and trusted failures, Enforced network policy and cleanup, Protected unsigned native compilation, Trust boundary, Validation and acceptance
 
-### Community 52 - "deploymentIdentityIssue"
-Cohesion: 0.21
-Nodes (18): admitMaintenanceRecovery(), assertNoProtectedAlias(), assignAliasVerified(), createVercelDeployment(), deploymentDetail(), deploymentIdentityIssue(), deploymentListParams(), getAliasBinding() (+10 more)
+### Community 52 - "assignAliasVerified"
+Cohesion: 0.20
+Nodes (13): assignAliasVerified(), deploymentDetail(), deploymentListParams(), getOwnedAlias(), getStableDevelopAliasBinding(), listDeploymentSummaries(), listStableDevelopDeployments(), listWorkflowDeployments() (+5 more)
 
 ### Community 53 - "codeql-quota-diagnostics.test.mjs"
 Cohesion: 0.32
@@ -365,6 +369,10 @@ Nodes (6): Follow-up acceptance repair, Live diagnosis, Outcome, PR #609 — Res
 Cohesion: 0.29
 Nodes (7): Clean native release test prerequisites, Parallel Vercel deployments, Prebuilt-only Vercel deployments, Preview publication diagnostics — 14 November 2026, Refresh a retained preview runtime environment, Reviewed retained-source preview maintenance, Verified PR alias promotion
 
+### Community 60 - "lopu-graphify-refresh.sh"
+Cohesion: 0.20
+Nodes (10): GIT_CONFIG_COUNT, GIT_CONFIG_GLOBAL, GIT_CONFIG_KEY_0, GIT_CONFIG_KEY_1, GIT_CONFIG_NOSYSTEM, GIT_CONFIG_VALUE_0, GIT_CONFIG_VALUE_1, PATH (+2 more)
+
 ### Community 61 - "PR #506 — Auto-merge resolved main to develop sync PR"
 Cohesion: 0.33
 Nodes (5): Operational proof gate, PR #506 — Auto-merge resolved main to develop sync PR, Problem, Resolution, Validation
@@ -389,9 +397,9 @@ Nodes (5): Cause and scope, PR #643 — Missing-build page for unassigned PR pre
 Cohesion: 0.33
 Nodes (5): framework, git, deploymentEnabled, ignoreCommand, $schema
 
-### Community 67 - "runSelfTest"
-Cohesion: 0.13
-Nodes (30): assertCustomDevelopEnvironment(), assertPreviewMaster(), assertVercelConfiguration(), choosePreferredDeployment(), customEnvironmentDomainNames(), deploymentMetadata(), deployPrebuiltOutput(), guardPreviewUpload() (+22 more)
+### Community 67 - "lopu-update-outdated.test.mjs"
+Cohesion: 0.29
+Nodes (6): fastPathCandidate(), PAUSE_LABELS, rateLimited(), stillOwned(), headSha, updateOutdatedBranches()
 
 ### Community 68 - "PR #492 — Load Lopu credentials from the Thingtime vault"
 Cohesion: 0.40
@@ -433,41 +441,41 @@ Nodes (17): BudgetExhausted, decideRun(), FAILURE_STREAK, FLEET_WORKFLOWS, FORCE
 Cohesion: 0.40
 Nodes (5): allowed(), evaluate, expression, main, workflow
 
-### Community 82 - "lopu-review-queue.test.mjs"
-Cohesion: 0.22
-Nodes (9): backoff, findPendingReview(), pending, readGitHub(), retryableStatus, reviewScope(), fixture(), run (+1 more)
+### Community 82 - "lopu-graphify-publish.sh"
+Cohesion: 0.39
+Nodes (7): auth(), GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM, git_read(), paths_ok(), lopu-graphify-publish.sh script, status()
 
-### Community 83 - "protected-deployment-fetch.mjs"
-Cohesion: 0.47
-Nodes (3): createProtectedDeploymentFetch(), env, fixture()
+### Community 83 - "rebase-index-fingerprint.test.mjs"
+Cohesion: 0.80
+Nodes (4): rawIndexHash(), runGit(), semanticIndexHash(), sha256()
 
 ### Community 87 - "rebase-related-edits.test.mjs"
 Cohesion: 0.28
 Nodes (14): actionPath, copyTrustedTree(), extractVerifierScript(), filesUnder(), hashNamedFiles(), hashRebaseState(), hashTrustedTree(), makeStoppedRebase() (+6 more)
 
-### Community 88 - "ref_node_url"
-Cohesion: 0.16
-Nodes (11): clone(), commitFiles(), fixture(), git(), isolatedGit, SCRIPT, sh(), assertPrReleaseContract() (+3 more)
+### Community 88 - "build-all-branch-handoff.test.mjs"
+Cohesion: 0.27
+Nodes (7): clone(), commitFiles(), fixture(), git(), isolatedGit, SCRIPT, sh()
 
 ## Knowledge Gaps
-- **28 isolated node(s):** `RUNNER_TEMP`, `GITHUB_OUTPUT`, `SOURCE_PR`, `BASE_REF`, `BASE_SHA` (+23 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 542 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **38 isolated node(s):** `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_COUNT` (+33 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 578 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **7 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `selfTest()` connect `promote-features-to-main.mjs` to `ref_node_assert`?**
-  _High betweenness centrality (0.008) - this node is a cross-community bridge._
-- **What connects `RUNNER_TEMP`, `GITHUB_OUTPUT`, `SOURCE_PR` to the rest of the system?**
-  _28 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `Control-plane regression checklist` connect `Control-plane regression checklist` to `Protected unsigned native compilation`, `ref_node_url`?**
+  _High betweenness centrality (0.127) - this node is a cross-community bridge._
+- **What connects `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` to the rest of the system?**
+  _38 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `promote-features-to-main.mjs` be split into smaller, more focused modules?**
   _Cohesion score 0.05194805194805195 - nodes in this community are weakly interconnected._
-- **Why does `NativeCompileBoundaryTests` connect `NativeCompileBoundaryTests` to `extract-vercel-prebuilt.py`?**
-  _High betweenness centrality (0.004) - this node is a cross-community bridge._
+- **Why does `Lopu keeps every PR's Graphify snapshot current (2026-12-04)` connect `ref_node_url` to `Control-plane regression checklist`?**
+  _High betweenness centrality (0.126) - this node is a cross-community bridge._
 - **Should `deploy-admin-pr-previews.mjs` be split into smaller, more focused modules?**
   _Cohesion score 0.05358182877111241 - nodes in this community are weakly interconnected._
 - **Should `deploy-develop-pr-preview.mjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.07692307692307693 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.075 - nodes in this community are weakly interconnected._
 - **Should `graphify-cas.mjs` be split into smaller, more focused modules?**
   _Cohesion score 0.08735733099209833 - nodes in this community are weakly interconnected._

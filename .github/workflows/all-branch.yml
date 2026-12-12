@@ -196,7 +196,7 @@ jobs:
         run: node control-plane/.github/scripts/build-all-branch.mjs push
 
   doctor:
-    name: Lopu repairs the all-branch build
+    name: thingtime-github-actions-ai / Lopu repairs the all-branch build
     needs: build
     if: github.repository == 'lopugit/thingtime' && needs.build.outputs.handoff == 'true'
     runs-on: ubuntu-latest

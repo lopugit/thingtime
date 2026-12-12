@@ -83,8 +83,8 @@ test('latest check rerun and legacy status supersede old results, app identities
 test('failed publishers terminate a stale 99 percent snapshot despite still-running gates', () => {
   const targets = ['main', 'develop', 'github-actions'];
   const jobs = targets.flatMap((target) => [
-    { name: `control-plane / Merge Feature Stack into ${target}`, status: 'completed', conclusion: target === 'github-actions' ? 'success' : 'failure', steps: [{ name: 'Publish an auto-merge PR to the target', conclusion: 'failure' }] },
-    { name: `control-plane / Confirm Feature Stack merged into ${target}`, status: target === 'develop' ? 'in_progress' : 'completed', conclusion: target === 'main' ? 'failure' : 'success' }
+    { name: `thingtime-github-actions / thingtime-github-actions-ai / Merge Feature Stack into ${target}`, status: 'completed', conclusion: target === 'github-actions' ? 'success' : 'failure', steps: [{ name: 'Publish an auto-merge PR to the target', conclusion: 'failure' }] },
+    { name: `thingtime-github-actions / Confirm Feature Stack merged into ${target}`, status: target === 'develop' ? 'in_progress' : 'completed', conclusion: target === 'main' ? 'failure' : 'success' }
   ]);
   const result = progressSnapshot({ targets, jobs, startedAt: Date.now() });
   assert.equal(result.status, 'failure'); assert.equal(result.terminal, true);
