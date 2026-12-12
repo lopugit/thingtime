@@ -5777,6 +5777,10 @@ const isSafeWebpageMediaSrc = (value: string): boolean =>
 const isSafeWebpageHref = (value: string): boolean =>
 	isSafeWebpageMediaSrc(value) || /^(mailto:|tel:)[^\s/][^\s]*$/i.test(value);
 
+/** The props a component block keeps: an anchor id for #id links and the
+ * data-tt-reveal binding that scrolls the block into view. */
+export const COMPONENT_BLOCK_PROPS = ['id', 'data-tt-reveal', 'data-tt-reveal-block', 'data-tt-reveal-behavior'] as const;
+
 const sanitizeWebpageBlock = (
 	input: unknown,
 	depth: number,
@@ -5896,6 +5900,25 @@ const sanitizeWebpageBlock = (
 			return fail(400, `Block ${id} needs a component reference (componentKey or shareId)`);
 		}
 		block.component = component;
+
+		// props on a component block: only an anchor id and data-tt-reveal (with
+		// its scroll options). Other keys are ignored, as before; a value of the
+		// wrong type is refused with its exact field path.
+		if (raw.props !== undefined && raw.props !== null) {
+			if (typeof raw.props !== 'object' || Array.isArray(raw.props)) return fail(400, `Block ${id} props must be an object (allowed keys: ${COMPONENT_BLOCK_PROPS.join(', ')})`);
+			const props: Record<string, unknown> = {};
+			for (const name of COMPONENT_BLOCK_PROPS) {
+				const value = (raw.props as Record<string, unknown>)[name];
+				if (value === undefined || value === null) continue;
+				if (name === 'id' ? typeof value !== 'string' || !/^[A-Za-z][A-Za-z0-9_:.-]{0,127}$/.test(value)
+					: !(typeof value === 'string' && value.length <= 512) && typeof value !== 'boolean' && !(typeof value === 'number' && Number.isFinite(value)))
+					return fail(400, `Block ${id} props.${name} ${name === 'id' ? 'must be an HTML id: a letter, then letters, digits, _ : . or -, up to 128 characters' : 'must be a string (up to 512 characters), number or boolean'}`);
+				if ((name === 'data-tt-reveal-block' && !['start', 'center', 'end', 'nearest'].includes(String(value))) || (name === 'data-tt-reveal-behavior' && !['smooth', 'auto'].includes(String(value))))
+					return fail(400, `Block ${id} props.${name} must be ${name === 'data-tt-reveal-block' ? 'start, center, end or nearest' : 'smooth or auto'}`);
+				props[name] = value;
+			}
+			if (Object.keys(props).length) block.props = props;
+		}
 
 		// source: a DATA BINDING — the page runtime runs this action AS THE
 		// VIEWER (delegated, owner-only resolution like a ttAction click) when
