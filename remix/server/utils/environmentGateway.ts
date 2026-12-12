@@ -129,7 +129,7 @@ export const proxyEnvironmentRequest = async (request: Request, authority: NonNu
   if (!supportsOperation(request, manifest)) return gatewayFailure(409, 'ENVIRONMENT_GATEWAY_CAPABILITY');
   const headers = cleanHeaders(request.headers);
   const payload = Buffer.from(JSON.stringify({ version: 1, hop: 1, environment: settings.environment, target: settings.origin,
-    origin: url.origin, path: url.pathname + url.search, method: request.method, at: Date.now(), headers: digestHeaders(headers, url.pathname) })).toString('base64url');
+    origin: url.origin, path: url.pathname + url.search, method: request.method, at: Date.now(), headers: digestHeaders(headers) })).toString('base64url');
   for (const [name, value] of Object.entries(gatewayProtectionHeaders(settings))) headers.set(name, value);
   headers.set(GATEWAY_RELAY_HEADER, payload);
   headers.set(SIGNATURE_HEADER, sign(payload, settings));
