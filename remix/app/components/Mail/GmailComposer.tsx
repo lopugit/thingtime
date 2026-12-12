@@ -8,12 +8,14 @@ export function GmailComposer({
 	account,
 	initial,
 	saveLocal,
+	syncCloud,
 	onClose
 }: {
 	ownerId: string;
 	account: MailAccount;
 	initial: LocalGmailDraft;
 	saveLocal: (draft: LocalGmailDraft, remove?: boolean) => Promise<LocalGmailDraft>;
+	syncCloud: (id: string) => Promise<void>;
 	onClose: (sent?: boolean) => void;
 }) {
 	const [draft, setDraft] = React.useState(initial),
@@ -27,12 +29,14 @@ export function GmailComposer({
 		failure = React.useRef<unknown>(null);
 	const active = React.useRef(true),
 		controller = React.useRef(new AbortController());
+	const cloudTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	React.useEffect(() => {
 		active.current = true;
 		controller.current = new AbortController();
 		return () => {
 			active.current = false;
 			controller.current.abort();
+			clearTimeout(cloudTimer.current);
 		};
 	}, []);
 	function persist(next: LocalGmailDraft) {
@@ -56,9 +60,25 @@ export function GmailComposer({
 	React.useEffect(() => {
 		void persistRef.current(initialDraft.current);
 	}, []);
+	function edit(next: LocalGmailDraft) {
+		void persist(next);
+		clearTimeout(cloudTimer.current);
+		if (account.sync.cloud) cloudTimer.current = setTimeout(() => {
+			queue.current = queue.current.then(async () => {
+				if (failure.current || !active.current) return;
+				try {
+					await syncCloud(next.id);
+					if (active.current) setError('');
+				} catch (cause) {
+					if (active.current) setError(cause instanceof Error ? cause.message : 'Your draft is saved on this device. Cloud sync can be retried.');
+				}
+			});
+		}, 1500);
+	}
 	async function perform(send: boolean) {
 		if (busy || failure.current) return;
 		setBusy(true);
+		clearTimeout(cloudTimer.current);
 		setError('');
 		try {
 			await queue.current;
@@ -68,6 +88,7 @@ export function GmailComposer({
 			const pending = { ...value, ...(send ? { sendWriteId: writeId } : { saveWriteId: writeId }) };
 			await persist(pending);
 			if (failure.current) throw failure.current;
+			if (account.sync.cloud) await syncCloud(pending.id);
 			const result = await mailRequest(
 				ownerId,
 				{
@@ -90,6 +111,7 @@ export function GmailComposer({
 				onClose(true);
 			} else {
 				await persist({ ...pending, googleId: result.draftId, messageId: result.messageId, saveWriteId: undefined });
+				if (account.sync.cloud) await syncCloud(pending.id);
 				setReview(false);
 			}
 		} catch (cause) {
@@ -120,7 +142,7 @@ export function GmailComposer({
 						maxLength={field === 'subject' ? 500 : 4000}
 						onChange={(event) => {
 							setReview(false);
-							void persist({ ...current.current, [field]: event.target.value });
+							edit({ ...current.current, [field]: event.target.value });
 						}}
 					/>
 				</FormControl>
@@ -135,11 +157,11 @@ export function GmailComposer({
 					maxLength={30000}
 					onChange={(event) => {
 						setReview(false);
-						void persist({ ...current.current, text: event.target.value });
+						edit({ ...current.current, text: event.target.value });
 					}}
 				/>
 			</FormControl>
-			<Text fontSize="xs">Edits save encrypted on this device. Save to Gmail makes the draft available in Gmail and on your other devices.</Text>
+			<Text fontSize="xs">{account.sync.cloud ? 'Drafts sync to your private Thingtime storage.' : 'Drafts are saved on this device.'} Save to Gmail adds a copy in Gmail.</Text>
 			<Flex gap={2} wrap="wrap">
 				<Button isDisabled={busy || !!draft.sendWriteId || !!failure.current} onClick={() => perform(false)}>
 					{draft.saveWriteId ? 'Check previous save' : 'Save draft to Gmail'}
@@ -153,25 +175,33 @@ export function GmailComposer({
 				<Button
 					isDisabled={busy}
 					onClick={async () => {
+						clearTimeout(cloudTimer.current);
 						await queue.current;
-						if (!failure.current) onClose();
+						if (failure.current) return;
+						try {
+							if (account.sync.cloud) await syncCloud(current.current.id);
+							onClose();
+						} catch (cause) {
+							setError(cause instanceof Error ? cause.message : 'Your draft is saved on this device. Cloud sync can be retried.');
+						}
 					}}
 				>
 					Close and keep draft
 				</Button>
 			</Flex>
 			<Button alignSelf="start" variant="ghost" isDisabled={busy} onClick={() => setDiscard(true)}>
-				Discard device draft
+				Discard Thingtime draft
 			</Button>
 			{discard && (
 				<Flex direction="column" gap={2}>
 					<Text fontSize="sm">
-						Remove this device copy? Any saved Gmail draft stays in Gmail. If a send was uncertain, check Gmail Sent before composing another copy.
+						Remove this draft from Thingtime? Any saved Gmail draft stays in Gmail. If a send was uncertain, check Gmail Sent before composing another copy.
 					</Text>
 					<Button
 						alignSelf="start"
 						onClick={async () => {
 							try {
+								clearTimeout(cloudTimer.current);
 								await queue.current;
 								if (failure.current) throw failure.current;
 								await saveLocal({ ...current.current, localRevision: revision.current }, true);
@@ -181,7 +211,7 @@ export function GmailComposer({
 							}
 						}}
 					>
-						Discard device copy
+						Discard draft
 					</Button>
 					<Button alignSelf="start" onClick={() => setDiscard(false)}>
 						Keep draft

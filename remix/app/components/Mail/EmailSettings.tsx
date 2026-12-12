@@ -30,7 +30,7 @@ function EmailSettingsScope({ ownerId }: { ownerId: string }) {
 		<Flex direction="column" gap={4} minW={0}>
 			<SettingsSection
 				eyebrow="Email accounts"
-				description="Connect as many accounts as you need. Choose cloud storage, a device copy, both, or pause syncing while keeping your saved mail. API relay works in browsers and native apps without an extra installation."
+				description="Email setup syncs across your Thingtime devices. Choose cloud storage, a device copy, both, or pause syncing. Device app passwords and connector pairing stay on this device."
 			>
 				<Flex gap={2} wrap="wrap">
 					<RainbowButton onClick={() => setDraft(newMailAccount())} isDisabled={!mail.ready || mail.busy}>
