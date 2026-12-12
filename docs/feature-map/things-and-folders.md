@@ -1,5 +1,9 @@
 # Things and folders
 
+The signed-in Things root includes a Mail folder at `/things?mail=1`. It opens
+the same private Mail view as `/mail` and uses the dedicated Mail API and
+device cache. See [incoming mail](incoming-mail.md).
+
 Builder saves negotiate `api.things` 1.69.1 / `api.things-update` 1.30.1.
 The canonical Webpage sanitizer retains empty text/HTML placeholders and complete
 text; cleared optional values use their empty/default semantics. Local Timeline
