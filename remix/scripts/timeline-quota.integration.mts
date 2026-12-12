@@ -31,13 +31,13 @@ if (process.argv.includes('--prepare-admin')) {
 }
 const adminFixture = JSON.parse(await readFile(adminFixturePath, 'utf8'));
 assert.equal(adminFixture.base, base, 'Fixture must belong to this disposable API origin');
-assert.match(adminFixture.username, /^timeline-quota-admin-[a-f0-9]{8}$/);
+assert.match(adminFixture.username, /^timeline_quota_admin_[a-f0-9]{8}$/);
 const login = await call('', '/api/v1/login', { username: adminFixture.username, password: adminFixture.password });
 assert.equal(login.data.ok, true, 'Prepared synthetic account login failed');
 assert.equal(login.data.user.id, adminFixture.ownerId, 'Fixture identity must remain unchanged');
 assert.equal(login.data.user.isAdmin, true, 'Allowlist the prepared username only in the disposable server process');
 const admin = { cookie: login.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') };
-const subject = await register(`timeline-quota-${randomUUID().slice(0, 8)}`);
+const subject = await register(`timeline_quota_${randomUUID().slice(0, 8)}`);
 assert.equal(subject.user.isAdmin, false);
 const request = (path: string, body?: unknown, method?: string) => call(subject.cookie, path, body, method);
 const ownerId = subject.user.id;

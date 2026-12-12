@@ -307,7 +307,7 @@ try {
   await postReader.close();
   recordCheck('styled avatar renders in the public post and roster projection');
 
-  const recipientName = 'image-presentation-recipient';
+  const recipientName = 'image_presentation_recipient';
   const recipient = await request('/api/v1/auth/register', {
     username: recipientName, email: recipientName + '@example.invalid', password: randomBytes(24).toString('hex')
   });

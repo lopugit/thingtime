@@ -147,7 +147,7 @@ console.log(
 if (process.env.TIMELINE_TEST_ADMIN_FIXTURE) {
 	const fixture = JSON.parse(await readFile(process.env.TIMELINE_TEST_ADMIN_FIXTURE, 'utf8'));
 	assert.equal(fixture.base, base);
-	assert.match(fixture.username, /^timeline-quota-admin-[a-f0-9]{8}$/);
+	assert.match(fixture.username, /^timeline_quota_admin_[a-f0-9]{8}$/);
 	const login = await call('', '/api/v1/login', { username: fixture.username, password: fixture.password });
 	assert.equal(login.data.user.id, fixture.ownerId);
 	assert.equal(login.data.user.isAdmin, true);

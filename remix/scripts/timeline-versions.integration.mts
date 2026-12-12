@@ -169,7 +169,7 @@ assert.equal((await call(`/api/v1/timeline?${query}&eventId=${middle.id}&export=
 assert.equal((await call(`/api/v1/timeline?ownerId=another-user&dataPlane=home&eventId=${middle.id}&export=1`)).response.status, 409);
 {
 	const originalCookie = cookie;
-	const readerName = `timeline-reader-${randomUUID().slice(0, 8)}`;
+	const readerName = `timeline_reader_${randomUUID().slice(0, 8)}`;
 	const reader = await call('/api/v1/auth/register', { username: readerName, password, email: `${readerName}@example.invalid` });
 	assert.equal(reader.data.ok, true);
 	cookie = reader.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

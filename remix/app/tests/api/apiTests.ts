@@ -314,7 +314,7 @@ export const apiTests: ApiTestDefinition[] = [
   {
     id: 'auth-invites-authorization', name: 'Invites require an account', group: 'auth', method: 'POST',
     description: 'Anonymous callers cannot create credit-bearing invitations.', path: '/api/v1/auth/invites',
-    body: { intent: 'create', username: 'new-friend', displayName: 'Friend', credits: 0 },
+    body: { intent: 'create', username: 'new_friend', displayName: 'Friend', credits: 0 },
     expect: expectJson([401], (body) => body?.ok === false, 'Anonymous invitation creation refused.')
   },
   {

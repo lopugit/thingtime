@@ -49,7 +49,7 @@ evidence.checks.push('comment exceeds256KiB and exact-read full text');
 await call('/api/v1/things', { thingtime: ['data'], crystal: { text: large } }, { anonymous: true, denied: true });
 await call('/api/v1/things?id=' + data.id, undefined, { anonymous: true, denied: true });
 // Independent disposable recipient; no real contacts or notifications.
-const receiverName = 'body-peer-' + randomUUID().slice(0, 8);
+const receiverName = 'body_peer_' + randomUUID().slice(0, 8);
 const receiver = await call('/api/v1/auth/register', { username: receiverName, email: `${receiverName}@example.invalid`, displayName: receiverName, password: randomBytes(24).toString('hex') });
 const chat = (await call('/api/v1/chats', { chatType: 'dm', memberIds: [receiver.data.user.id] })).data.chat;
 assert(chat?.id); evidence.ids.chat = chat.id;

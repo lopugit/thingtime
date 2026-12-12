@@ -238,7 +238,7 @@ const browserAction = await makeAction({ name: 'Prepared Timeline operation', ac
 const beforePrepare = (await actionHistory()).data.entries;
 assert.equal((await call('/api/v1/actions/run', { action: browserAction, execution: 'browser', executionVersion: '1.11.0' })).data.status, 'prepared');
 assert.deepEqual((await actionHistory()).data.entries, beforePrepare, 'Preparing a browser Action cannot claim it executed');
-const outsiderName = `timeline-${randomUUID().slice(0, 8)}`;
+const outsiderName = `timeline_${randomUUID().slice(0, 8)}`;
 const outsider = await call('/api/v1/auth/register', { username: outsiderName, password, email: `${outsiderName}@example.invalid`, displayName: 'Timeline privacy fixture' });
 assert.equal(outsider.data.ok, true);
 cookie = outsider.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

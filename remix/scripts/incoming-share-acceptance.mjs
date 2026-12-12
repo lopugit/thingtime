@@ -68,8 +68,8 @@ try {
  const health = (await api('/api/v1/health/mongodb')).data;
  assert.equal(health.dbName, 'thingtime'); assert.equal(health.replicaSet, 'incoming_share'); assert.equal(health.custom, false);
  const register = async username => api('/api/v1/auth/register', { username, email: `${username}@example.invalid`, displayName: username, password: randomBytes(24).toString('hex') });
- const owner = await register('incoming-share-owner'), recipient = await register('incoming-share-recipient');
- await stop(server); server = start(process.execPath, [join(source, '.output/server/index.mjs')], { ADMIN_USERNAMES: 'incoming-share-owner' }); await ready(server);
+ const owner = await register('incoming_share_owner'), recipient = await register('incoming_share_recipient');
+ await stop(server); server = start(process.execPath, [join(source, '.output/server/index.mjs')], { ADMIN_USERNAMES: 'incoming_share_owner' }); await ready(server);
  const manifest = (await api('/.well-known/thingtime-capabilities.json')).data;
  assert.equal(manifest.origin, origin);
  for (const [feature, minimum] of Object.entries({ 'api.chats-messages': [1, 8, 0], 'api.attachment-uploads': [1, 12, 0],
@@ -180,7 +180,7 @@ async function browserAcceptance() {
    if (!['post-keyboard', 'contexts-keyboard', 'save-keyboard'].includes(process.env.SHARE_COMPOSER_SCOPE)) for (const width of [1440, 390]) { await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 }); await inspect(`${batch.destination}-${width}`); }
    if (['contexts-keyboard', 'save-keyboard'].includes(process.env.SHARE_COMPOSER_SCOPE)) {
     await page.setViewportSize({ width: 390, height: 844 });
-    if (batch.destination === 'message') await page.getByText('incoming-share-recipient', { exact: true }).last().click();
+    if (batch.destination === 'message') await page.getByText('incoming_share_recipient', { exact: true }).last().click();
     const field = batch.destination === 'message' ? page.locator('textarea:visible').last() : page.getByPlaceholder(/Search all your things and computers/);
     await field.focus();
     await page.evaluate(() => { Object.defineProperty(visualViewport, 'height', { configurable: true, value: 420 }); visualViewport.dispatchEvent(new Event('resize')); });
@@ -278,7 +278,7 @@ async function browserAcceptance() {
     checks.push({ destination: 'post', id: saved.post.id, attachmentIds: saved.post.attachments.map(file => file.id), livePhotoPairId,
      livePhotoRoles: pair.map(file => file.livePhoto.role), originalBytesVerified: true, lostReceiptRecoveryVerified: true });
    } else if (batch.destination === 'message') {
-    await page.getByText('incoming-share-recipient', { exact: true }).last().click();
+    await page.getByText('incoming_share_recipient', { exact: true }).last().click();
     const textarea = page.locator('textarea:visible').last(); await textarea.waitFor({ timeout: 30000 }); await textarea.focus();
     assert.equal(await textarea.inputValue(), batch.text); assert(await textarea.evaluate(node => node.selectionStart === node.value.length && node.selectionEnd === node.value.length));
     await page.waitForFunction(() => document.querySelector('button[title="Send"]')?.disabled === false, undefined, { timeout: 90000 });

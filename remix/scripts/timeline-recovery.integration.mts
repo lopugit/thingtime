@@ -202,7 +202,7 @@ assert.equal((await history(plan.copies[0].shareId)).length, 0);
 const collision = await create('data', { title: 'Original identity' });
 await remove(collision.id);
 const collisionQuery = query((await history(collision.id))[0].event.id);
-const outsiderName = `collision-${randomUUID().slice(0, 8)}`;
+const outsiderName = `collision_${randomUUID().slice(0, 8)}`;
 const outsider = await call('/api/v1/auth/register', { username: outsiderName, password, email: `${outsiderName}@example.invalid` });
 assert.equal(outsider.body.ok, true, outsider.body.error);
 cookie = outsider.headers
