@@ -20,7 +20,7 @@ import { transferIntent } from '~/utils/thingTransfer/intent';
 import { thingBrowseHref, readThingsLocation, writeThingsLocation, type ThingsLocationState } from './thingsLocation';
 
 import { Box, Button, Flex, Input, Menu, MenuButton, MenuItem, MenuList, MenuDivider, MenuOptionGroup, MenuItemOption, Portal, Spinner, Text } from '@chakra-ui/react';
-import { ArrowUpDown, Columns3, Eye, FolderDown, LayoutGrid, Layers, Package, Plus, Rows3, Settings, Search as SearchIcon, Tag, X } from 'lucide-react';
+import { ArrowUpDown, Columns3, Eye, FolderDown, FolderOpen, LayoutGrid, Layers, Package, Plus, Rows3, Settings, Search as SearchIcon, Tag, X } from 'lucide-react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router';
 
 import { useLopu } from '~/components/Lopu/useLopu';
@@ -2297,6 +2297,11 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           )}
 
           <Box flex={1} minHeight="45vh" minWidth={0} onContextMenu={onBackgroundContextMenu}>
+            {!builderMode && !locationPicker && !archiveOnly && !folderId && !searchMode && kindFilter === 'all' && user && !user.temporary && user.accountKind !== 'service' && (
+              <Button as={RouterLink} to="/things?mail=1" leftIcon={<FolderOpen size={18} />} variant="outline" justifyContent="start" minH={11} mb={4}>
+                Mail
+              </Button>
+            )}
             {(view !== 'columns' || searchMode) && renderPinned()}
 						{loading && !archivePending && !archiveOnly && !visibleDevices.length && (
               <Text color="var(--tt-faint, #b6b6c0)" fontSize="13px" paddingY={6} textAlign="center">
