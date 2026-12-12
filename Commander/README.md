@@ -15,7 +15,8 @@ portable from day one.
   native file icons, compact `.app` badges, and learned/text relevance that can still overcome the preferred order;
 - an automatic, bounded expression evaluator that recognizes complete arithmetic directly in the root search field,
   leads with a dedicated Calculator result, keeps ordinary results underneath, and copies the answer with Return;
-- coalesced application/file/folder background watching, six-hour full application reconciliation, configurable
+- coalesced application/file/folder background watching with near-instant new-app pickup (a dedicated ~150 ms app
+  notification plus a once-a-minute sweep of the standard application folders), six-hour full application reconciliation, configurable
   six-hour file/folder refresh, and built-in Index Now, Index Apps, Index Commands, Index Files, and Index Directories commands;
 - inherited `.gitignore`/Git excludes plus user-defined wildcard and regular-expression ignore rules, editable with
   index roots, an optional entry cap, and live database size/status in dedicated Search Settings;
@@ -296,7 +297,6 @@ control exercise native window behavior. Run `./script/window-preview.sh --clean
 to stop and remove this worktree's generated preview before final verification.
 The preview supplements the canonical signed installed-app acceptance checks.
 
-
 ### Result navigation
 
 Up and Down move one result immediately on a tap. Holding an arrow accelerates through the list after a short
@@ -314,7 +314,10 @@ file sources and duplicate paths are excluded. An absent age means that an activ
 index. Full application reconciliation runs six-hourly; file/folder reconciliation uses the saved interval (six hours
 by default), and the command catalogue refreshes each minute. Supported OS notifications normally refresh affected
 subtrees after a 750 ms quiet period, with a three-second batching deadline during continuous activity. Events arriving
-during a scan are coalesced and processed afterward. Missed/unsupported filesystem notifications use periodic
+during a scan are coalesced and processed afterward. New or removed application bundles notify after about 150 ms and
+appear in search as soon as their metadata is observed, even while a full rescan is pending or failing; the standard
+application folders are also swept every minute. A scheduled full scan that fails backs off from one minute to one hour
+rather than restarting each minute. Missed/unsupported filesystem notifications use periodic
 reconciliation. The Linux non-recursive watcher remains best-effort; macOS is the accepted native target.
 
 A changed index configuration or mounted-source set suppresses the previous file source until its replacement is
