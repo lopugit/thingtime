@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Button, Flex, Select, Spinner, Table, Tbody, Td, Text, Th, Thead, Tr } from '@chakra-ui/react';
+import { Box, Button, Flex, Link, Select, Spinner, Table, Tbody, Td, Text, Th, Thead, Tr } from '@chakra-ui/react';
+import { Link as RouterLink, useParams } from 'react-router';
 
 import {
 	MODERATION_MEDIA_PROVIDER_OPTIONS,
@@ -11,13 +12,21 @@ import {
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
 import { CARD_STYLES } from '~/theme/card';
+import { adminModerationReviewPath } from './adminRoutesCore';
+import { ModerationSubjectView } from './ModerationSubjectView';
+import { canonicalThingHref } from './moderationSubjectCore';
 
 // /admin → Moderation: the AI-moderation settings + the NSFW/TOS review
 // queue. Rows are moderationFlag things written by the analysis pipelines
 // (api/utils/moderation) for media uploads AND post/comment text; actions
 // override the verdict on the target's protected moderation stamp. Admins can
 // open raw media (the content route serves blocked bytes to admins only) or
-// read the stored text excerpt to judge the evidence.
+// read the stored text excerpt to judge the evidence. Each row opens its
+// review page (/admin/moderation/<thingId>: the Thing, where it is used and its
+// related Things) and links to the Thing's own page. Moderators only see the
+// content of public and link-shared Things: for everything else the server
+// withholds the excerpt and file name (contentHidden) and no raw media link
+// is offered.
 
 type ModerationFlagRow = {
 	id: string;
@@ -32,10 +41,21 @@ type ModerationFlagRow = {
 	attachmentOwnerId: string;
 	attachmentName: string;
 	attachmentPurpose: string | null;
+	// Not public or shared by link: excerpt and attachmentName are withheld.
+	contentHidden?: boolean;
 	reviewedBy: string | null;
 	reviewedAt: string | null;
 	createdAt: string | null;
 };
+
+const HIDDEN_ROW_TITLE = 'Content hidden: not public or shared by link';
+
+const rowTitle = (row: ModerationFlagRow): string =>
+	row.contentHidden
+		? HIDDEN_ROW_TITLE
+		: row.targetKind === 'text'
+			? `“${(row.excerpt || '').slice(0, 60) || row.attachmentId}”`
+			: row.attachmentName || row.attachmentId;
 
 type ModerationOverview = {
 	flags: ModerationFlagRow[];
@@ -65,7 +85,13 @@ const statusColor = (status: string) =>
 				? 'var(--tt-positive, #2f8f4f)'
 				: 'var(--tt-faint, #b6b6c0)';
 
+// The canonical page for a queue row's Thing: /media/<id> for uploads, the
+// post page for post/comment text, the universal Thing page otherwise.
+const rowThingHref = (row: ModerationFlagRow) =>
+	canonicalThingHref({ id: row.attachmentId, kinds: [row.targetKind === 'text' ? row.attachmentPurpose || 'post' : 'attachment'] });
+
 export const ModerationTab = () => {
+	const { item: subjectId } = useParams();
 	const api = useApi();
 	const apiRef = React.useRef(api);
 	apiRef.current = api;
@@ -164,6 +190,9 @@ export const ModerationTab = () => {
 
 	const mediaNote = MODERATION_MEDIA_PROVIDER_OPTIONS.find((option) => option.id === settingsDraft?.mediaProvider)?.note;
 	const textNote = MODERATION_TEXT_PROVIDER_OPTIONS.find((option) => option.id === settingsDraft?.textProvider)?.note;
+
+	// The queue stays mounted (and keeps its loaded rows) behind a review page.
+	if (subjectId) return <ModerationSubjectView id={subjectId} onReviewed={() => void refresh()} />;
 
 	return (
 		<Box>
@@ -281,12 +310,30 @@ export const ModerationTab = () => {
 							{overview.flags.map((row) => (
 								<Tr key={row.id}>
 									<Td>
-										<Text fontWeight={600} fontSize="sm" color="var(--tt-ink, #16161a)" noOfLines={1} maxW="220px" title={row.targetKind === 'text' ? row.excerpt || row.attachmentId : row.attachmentName}>
-											{row.targetKind === 'text' ? `“${(row.excerpt || '').slice(0, 60) || row.attachmentId}”` : row.attachmentName || row.attachmentId}
-										</Text>
+										<Link
+											as={RouterLink}
+											to={adminModerationReviewPath(row.attachmentId)}
+											display="block"
+											fontWeight={600}
+											fontSize="sm"
+											color={row.contentHidden ? 'var(--tt-muted, #9a9aa6)' : 'var(--tt-ink, #16161a)'}
+											fontStyle={row.contentHidden ? 'italic' : undefined}
+											noOfLines={1}
+											maxW="220px"
+											title={
+												row.contentHidden
+													? `${HIDDEN_ROW_TITLE}. Moderators only see public and link-shared content. Review ${row.attachmentId}: where it’s used and its related Things`
+													: `Review ${row.targetKind === 'text' ? row.excerpt || row.attachmentId : row.attachmentName || row.attachmentId}: where it’s used and its related Things`
+											}
+										>
+											{rowTitle(row)}
+										</Link>
 										<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">
 											{row.targetKind === 'text' ? `${row.attachmentPurpose || 'post'} text` : row.attachmentPurpose || 'unknown'} · owner{' '}
-											{row.attachmentOwnerId.slice(0, 8)}…
+											{row.attachmentOwnerId.slice(0, 8)}… ·{' '}
+											<Link as={RouterLink} to={rowThingHref(row)} textDecoration="underline" whiteSpace="nowrap" title="Open this Thing’s own page (normal access rules apply)">
+												Thing page
+											</Link>
 										</Text>
 									</Td>
 									<Td>
@@ -319,7 +366,10 @@ export const ModerationTab = () => {
 										{row.reviewedBy ? `✅ ${new Date(row.reviewedAt || '').toLocaleDateString()}` : '—'}
 									</Td>
 									<Td whiteSpace="nowrap">
-										{row.targetKind === 'attachment' ? (
+										<Button as={RouterLink} to={adminModerationReviewPath(row.attachmentId)} size="xs" variant="ghost" mr={1} title="The Thing, where it’s used and its related Things">
+											Review
+										</Button>
+										{row.targetKind === 'attachment' && !row.contentHidden ? (
 											<Button
 												as="a"
 												href={`/api/v1/attachments/content?id=${encodeURIComponent(row.attachmentId)}`}

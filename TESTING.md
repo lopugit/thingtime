@@ -7302,6 +7302,33 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       name already on the allowlist is refused, so register FIRST). One command
       re-checks the whole management plane end-to-end:
       `TT_VERIFY_ADMIN_USER=<user> TT_VERIFY_ADMIN_PASS=<pass> node scripts/verify-admin-subscriptions.mjs <nitro base url>`.
+- [ ] Moderation review page: each queue row title and its **Review** button
+      open `/admin/moderation/<thingId>`, and **Thing page** opens the
+      canonical page (`/media/<id>` for media, `/post/<id>` for text). Use
+      `THINGTIME_MODERATION_PROVIDER=test` with `tt-test-tos-*.png` /
+      `tt-test-nsfw-*.png` uploads on a public post in a folder, plus a
+      comment from a second account. The page shows the Thing with its flag
+      verdict. **Where it's used** lists post → folder. **Related Things**
+      lists the post's other media and comments, with audiences resolved
+      through `tt:inherit` (for example "Public (from the Thing it's attached
+      to)"). Only flagged relatives show **Review its flag**, and it navigates
+      in-app. Clear / NSFW / Block update the verdict with a Lopu toast.
+      Moderators only see public and link-shared content. Flag media on
+      a **private** post, a **friends** post and a **link-shared** post:
+      - The private and friends rows read "Content hidden: not public or
+        shared by link", with no View button.
+      - Their review pages show kind, owner, audience and verdict plus the
+        "Moderators only see public and link-shared content" note. They show
+        no image, file name, text or raw link, and the related rows say
+        "content hidden".
+      - The link-shared one shows its image and name like a public one.
+      - Clear / NSFW / Block still work on hidden rows.
+      After its post is deleted, the page shows "no longer exists" with no
+      Thing page link and no file name or excerpt. Non-admins get
+      403 from `?subject=`, unflagged ids 404, malformed ids 400. Check
+      375 px and desktop to the bottom of the page. In Builder mode, **Edit
+      layout** selects nested blocks (the title opens as an h2) without
+      crashing. `/admin/apps/<anything>` falls back to `/admin/apps`.
 
 - [ ] `/admin` renders the 🔐 gate card for anonymous/non-admin visitors and
       the dashboard for admins; `/admin/users`, `/admin/apps`,
