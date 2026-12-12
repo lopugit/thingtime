@@ -181,6 +181,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-12: GitHub Actions PR checks use the `thingtime-github-actions` prefix. The controller labels jobs that invoke a model `thingtime-github-actions-ai`.
+
 - 2026-12-11: **Builder pages stay snappy while you type.** A component now
   redraws only when a page-state key its template reads changes, and `$ui`
   text fields show each keystroke at once while the redraw runs as a React

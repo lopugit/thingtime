@@ -5322,7 +5322,7 @@ email whose link points at the attacker.
       `Build + typecheck ratchet + unit tests` and `API suite (headless /tests
   runner)`, while both required-context companion jobs have distinct
       skipped names and cannot satisfy a failed real job. Reusable callers keep
-      the same inner names under their existing `control-plane /` prefix.
+      the same inner names under the `thingtime-github-actions /` prefix.
 - [ ] On a PR with no `remix/` or `.github/workflows/web-ci.yml` changes,
       confirm the lightweight companions report both exact required-context
       names successfully and the expensive build/API jobs have distinct

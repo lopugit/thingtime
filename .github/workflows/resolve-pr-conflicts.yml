@@ -31,6 +31,7 @@ on:
       - CI
       - Lopu CodeQL all branches
       - Workflow control-plane CI
+      - thingtime-github-actions CI
       - Develop S3 PR preview
       - Signed Electron PR Release
       - Electron App Release
@@ -132,7 +133,7 @@ permissions:
   security-events: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/resolve-pr-conflicts.yml@github-actions
     with:
       pr_number: ${{ inputs.pr_number || '' }}
