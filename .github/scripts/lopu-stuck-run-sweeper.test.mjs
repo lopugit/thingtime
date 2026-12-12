@@ -73,7 +73,7 @@ test("sweep cancels through the API, honours dry run and defers on an exhausted 
 test("both split all-branch jobs stay inside the sweeper's fleet-run scope", () => {
   const workflow = readFileSync(new URL("../workflows/all-branch.yml", import.meta.url), "utf8");
   const names = [...workflow.matchAll(/^  [A-Za-z0-9_-]+:\n    name: (.+)$/gm)].map((match) => match[1]);
-  assert.deepEqual(names, ["Lopu builds the all branch", "Lopu repairs the all-branch build"]);
+  assert.deepEqual(names, ["Lopu builds the all branch", "thingtime-github-actions-ai / Lopu repairs the all-branch build"]);
   const caller = readFileSync(new URL("../workflows/resolve-pr-conflicts.yml", import.meta.url), "utf8");
   const callerName = /\n  maintain_all_branch:\n    name: (.+)\n/.exec(caller)?.[1];
   assert.ok(callerName, "the Lopu manager still calls all-branch.yml from maintain_all_branch");
