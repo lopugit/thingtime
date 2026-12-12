@@ -619,4 +619,11 @@ card per page, and very long lists may opt into `virtualize`. Canonical guide:
 (`/docs/builder/fast-lists`, `/docs/builder/scrolling`,
 `/docs/builder/state-and-transitions`, `/docs/template-schema.json`). Every
 Builder doc is readable without JavaScript at `/llms.txt` and
-`/docs/builder/<section>.md`.
+`/docs/builder/<section>.md`. React-style building blocks stay inside the same
+rules: child templates (`ttTemplates`/`ttUse`/`ttSlot`) see only their props
+and page context, derived values (`ttExpr`/`ttLet`) are memoised on what they
+read, `tt-effect` runs `$ui` steps only (never an Action, and no gesture-only
+step without a gesture), and remembered page state (`persist`) never outranks
+the address. Map and remaining roadmap:
+[`docs/builder-react-parity.md`](docs/builder-react-parity.md),
+`/docs/builder/react-equivalents`.
