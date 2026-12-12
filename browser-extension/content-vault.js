@@ -266,14 +266,30 @@
   function render(){
     if(dead)return;
     placeHost();
-    const list=enabled?candidates():[],desired=new Map();
-    if(list.length){desired.set('top',{value:list[0],field:null});for(const value of list)for(const field of [value.username,value.password].filter(Boolean))desired.set(field,{value,field});}
+    const desired=new Map();
+    for(const target of enabled?candidates():[]){
+      for(const field of [target.username,target.password].filter(Boolean))desired.set(field,target);
+    }
     if(!enabled||(selection&&!recheck(selection.target)))clearPanel();
     if(!enabled)clearOffer();else positionOffer();
-    for(const [id,item] of chips)if(!desired.has(id)){item.button.remove();chips.delete(id);}
-    for(const [id,position] of desired){let item=chips.get(id);if(!item){const button=document.createElement('button');button.className=`chip${position.field?' field':''}`;button.setAttribute('aria-label','Choose a saved Thingtime account');button.append(tree());item={button,value:position.value};button.addEventListener('click',event=>{if(event.isTrusted)void choose(item.value,button);});if(!position.field){const text=document.createElement('span');text.textContent='Thingtime accounts';button.append(text);}chips.set(id,item);root.append(button);}item.value=position.value;const button=item.button,field=position.field;
-      if(!field){button.style.top='12px';button.style.left='50%';button.style.transform='translateX(-50%)';}
-      else{const r=field.getBoundingClientRect();const occupied=[...field.parentElement.querySelectorAll('button')].some(other=>{const b=other.getBoundingClientRect();return b.width>0&&b.left<r.right&&b.right>r.right-36&&b.top<r.bottom&&b.bottom>r.top;});button.style.left=`${Math.max(0,r.right-(occupied?68:36))}px`;button.style.top=`${r.top+r.height/2-14}px`;}
+    for(const [field,item] of chips)if(!desired.has(field)){item.button.remove();chips.delete(field);}
+    for(const [field,target] of desired){
+      let item=chips.get(field);
+      if(!item){
+        const button=document.createElement('button');
+        button.type='button';button.className='chip field';button.setAttribute('aria-label','Choose a saved Thingtime account');
+        button.append(tree());item={button,target};
+        button.addEventListener('click',event=>{if(event.isTrusted)void choose(item.target,button);});
+        chips.set(field,item);root.append(button);
+      }
+      item.target=target;
+      const rect=field.getBoundingClientRect();
+      const occupied=[...field.parentElement.querySelectorAll('button')].some(other=>{
+        const bounds=other.getBoundingClientRect();
+        return bounds.width>0&&bounds.left<rect.right&&bounds.right>rect.right-36&&bounds.top<rect.bottom&&bounds.bottom>rect.top;
+      });
+      item.button.style.left=`${Math.max(0,rect.right-(occupied?68:36))}px`;
+      item.button.style.top=`${rect.top+rect.height/2-14}px`;
     }
   }
   let scheduled=false;const schedule=()=>{if(!scheduled&&!dead){scheduled=true;requestAnimationFrame(()=>{scheduled=false;render();});}};
