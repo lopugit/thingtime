@@ -1,10 +1,16 @@
 # Builder ↔ React parity: audit and roadmap
 
-Audit date: 12 December 2026. Question: can people and agents build a 1-to-1
-equivalent of a modern React app, page or component on Thingtime's Builder,
-template engine and runtime? This page records what already existed, what
-shipped with the keyed-lists change (PR "Builder lists, scrolling and
-transitions"), and a prioritized spec for the rest.
+Audit date: 12 December 2026, updated 13 December 2026. Question: can people
+and agents build a 1-to-1 equivalent of a modern React app, page or component
+on Thingtime's Builder, template engine and runtime? This page records what
+already existed, what shipped with the keyed-lists change (PR #1611, "Builder
+lists, scrolling and transitions", marked 🆕), what shipped with the
+React-parity change (13 December 2026, marked ✨: `api.webpages-resolve`
+1.23.0, `api.things` 1.74.0, `api.things-update` 1.34.0), and a prioritized
+spec for the rest. Authoring syntax: `/docs/builder/react-equivalents`,
+`/docs/builder/composition`, `/docs/builder/expressions`,
+`/docs/builder/effects`, `/docs/builder/element-controls`,
+`/docs/builder/persisted-state` and `/docs/template-schema.json`.
 
 Ground rules for every item below, from `AI_ALL.md`: add generally reusable
 framework primitives only; keep apps as saved Things; never execute authored
@@ -12,21 +18,21 @@ JavaScript, fetch arbitrary URLs or widen authority; keep each feature an
 individually editable block where it renders UI; negotiate capability
 versions; no arbitrary product limits.
 
-Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped in this change.
+Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #1611 · ✨ shipped with the React-parity change.
 
 ## A. Composition and scoped state
 
 | React | Thingtime | Status |
 | --- | --- | --- |
 | Child components with props | Component blocks inside containers, collections and conditions; `args` + `argBindings` read the parent scope (`{item.title}`), including inside repeated collection rows and map markers | ✅ (page level) |
-| Component inside a component template | No `tt-component` node; nesting happens in the page's block tree | ❌ → P1 |
-| `children` / slots / render props | Host-registered `contentSlots` only; `tt-collection itemTemplate` is a row template | 🟡 → P1 |
+| Component inside a component template | ✨ `ttTemplates` + `ttUse`: named child templates inside one Component, with `props`, recursion to 32 levels and context isolation (a template sees only props and page context). A saved Component from *another* Thing still nests through the page block tree | ✨ (same Component) · ❌ cross-Thing → P1 |
+| `children` / slots / render props | ✨ `children` and named `slots` placed with `ttSlot` (caller scope); ✨ render slots with `ttSlot.bind` (`{slot.*}`) | ✨ |
 | `useState` per instance | `$ui` local values per component instance (`set`, `toggle`, `increment`, `cycle`, `patch`, `reset`) | ✅ |
 | `useState` per list item | 🆕 `item: "{itemKey}"` on any `$ui` state op, read as `{itemState.<key>}`; only that row redraws | 🆕 |
 | `useReducer` | `$ui` ops are a fixed reducer; 🆕 `batch` applies several steps from one event | 🟡 |
 | `createContext` / `useContext` (page) | `scope: "page"` page state read by every component as `{query.<key>}`; page selection | ✅ |
-| App-level context across pages | URL query only | ❌ → P2 |
-| Persisted state (localStorage/sessionStorage) | Source results cache per viewer; page state is not persisted | ❌ → P1 |
+| App-level context across pages | ✨ `persistScope: "suite"` shares remembered page-state keys across every page of an app suite | ✨ |
+| Persisted state (localStorage/sessionStorage) | ✨ `persist: "local" \| "session"` on page-state `$ui` steps; per-viewer keys (`anon` signed out), URL wins, sign-out clears signed-in copies | ✨ |
 
 ## B. Derived values, effects, async UI
 
@@ -34,12 +40,12 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped in this cha
 | --- | --- | --- |
 | `useMemo` filtering/sorting/counting | `where` / `search` / `sort` on `ttEach`, `tt-collection`, `ttCount`; `ttFormat` (number, percent, date, bytes, elapsed…); `ttIf` comparisons | ✅ |
 | Paging maths | 🆕 `list.page`, `totalPages`, `from`, `to`, `hasMore`… on windowed `ttEach` | 🆕 |
-| General expressions (math, string, grouping in templates) | Action expression grammar (`indexBy`, `groupBy`, arithmetic) exists for Actions only | ❌ → P1 |
+| General expressions (math, string, grouping in templates) | ✨ `ttExpr` over the closed Action expression catalogue (random and server packs refused), `ttLet`, `ttIf.expr`; memoised per node on the values read | ✨ |
 | `React.memo` + `key` for lists | 🆕 keyed, memoised `ttEach` rows; keyed progressive rows | 🆕 |
 | Virtualized lists | 🆕 `virtualize` | 🆕 |
 | `startTransition` | 🆕 every page-state change (fields, selects, checkboxes, buttons, `tt-change queryKey`) | 🆕 |
-| `useEffect` on mount / on change | Sources run on load, after every control run, on an interval or a registered live stream; `tt-change` `debounceMs`; private `activationAction` | 🟡 → P1 |
-| Timers / intervals | Source `refresh: "interval"`; `ttFormat elapsed` with the page clock | 🟡 |
+| `useEffect` on mount / on change | ✨ `tt-effect` `on: "mount" \| "change"` (`deps`, `debounceMs`, `immediate`, loop guard) running `$ui` steps; sources still refetch on load, control runs, intervals and live streams | ✨ (`$ui` only; Action effects deliberately not offered) |
+| Timers / intervals | ✨ `tt-effect` `on: "interval"` (`intervalMs`, `times`; pauses while hidden); source `refresh: "interval"`; `ttFormat elapsed` | ✨ |
 | Abortable requests | Sources cancel stale reads (identity/generation fencing) | ✅ |
 | `Suspense` / skeleton | `state` (`loading`, `ok`, `error`), `refreshing`, `pending`, `pendingAction` in scope; last-known results paint first | ✅ |
 | `ErrorBoundary` | 🆕 one per Builder block: a block that throws shows an inline error with Try again; the page keeps working | 🆕 |
@@ -51,16 +57,16 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped in this cha
 | --- | --- | --- |
 | `onClick` | `ttAction` (Action or `$ui`) | ✅ |
 | `onChange` / `onInput` with debounce | `$ui` fields; `tt-change` with `inputPath`, `debounceMs`, `queryKey` | ✅ |
-| `onKeyDown` with key matching | Enter submits the fieldset; no key map | 🟡 → P2 |
-| `onFocus` / `onBlur` / `onScroll` | — | ❌ → P2 |
+| `onKeyDown` with key matching | ✨ `tt-effect` `on: "key"` with chords (`mod+k`, `shift+?`, `Escape`), page-wide or `target: "self"`, field-aware | ✨ |
+| `onFocus` / `onBlur` / `onScroll` | ✨ `$ui blur`; focus/blur/scroll *triggers* are not offered yet | 🟡 → P2 |
 | Drag and drop | `tt-drag` / `tt-drop` with grouped inputs | ✅ |
-| `IntersectionObserver` triggers | Internal only (progressive rows, lazy images, carousels, 🆕 virtual rows) | ❌ → P1 (`tt-in-view`) |
+| `IntersectionObserver` triggers | ✨ `tt-effect` `on: "visible" \| "hidden"` (`rootMargin`, `threshold`, `once`) | ✨ |
 | Forms, identity, retries | `tt-form` (identity, revision, resetKey, completion), native constraints, server validation | ✅ |
 | Multi-field rules with inline messages | Native constraint validation only | 🟡 → P2 |
 | File inputs | `tt-upload`, `tt-attachments` | ✅ |
 | `ref.focus()` / `scrollIntoView` | 🆕 `$ui focus`, 🆕 `$ui scroll`, 🆕 `data-tt-reveal` on any node | 🆕 |
-| `<dialog>` open/close | `tt-dialog` (`autoOpen`, `closeQuery`, `closeOnAction`) | ✅ |
-| Media control, measure, download | `$ui copy` only | ❌ → P2 |
+| `<dialog>` open/close | `tt-dialog` (`autoOpen`, `closeQuery`, `closeOnAction`); ✨ `$ui dialog` open/close/toggle by id, `tt-dialog` `id` and `trigger: false` | ✨ |
+| Media control, measure, download | ✨ `$ui media` (play, pause, toggle, restart, seek, mute), ✨ `$ui download` of text the page has (six text types); `$ui copy`; measuring is not offered yet | 🟡 → P2 (measure) |
 
 ## D. Routing, query state, overlays
 
@@ -79,8 +85,8 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped in this cha
 | React | Thingtime | Status |
 | --- | --- | --- |
 | Scoped styles, CSS variables | `tt-style` rules (instance-namespaced), inherited custom properties | ✅ |
-| `@media` | `tt-style` rule `maxWidth` breakpoint | 🟡 → P2 |
-| `@container`, keyframes, dark-mode tokens | — | ❌ → P2 |
+| `@media` | `tt-style` rule `maxWidth`; ✨ `minWidth`, `colorScheme`, `reducedMotion` | ✨ |
+| `@container`, keyframes, dark-mode tokens | ✨ `containerMinWidth`/`containerMaxWidth` with `container: true`; ✨ instance-scoped `keyframes` with animation-name rewriting; themes are `--tt-*` tokens (Midnight is the dark theme) and ✨ `colorScheme` follows the device | ✨ |
 | Stale-while-revalidate | Per-viewer source cache paints last result; `retainOnInputChange` | ✅ |
 | Cursor / infinite pagination | `tt-collection` source with `cursorPath`, `offsetInput`/`limitInput` | ✅ |
 | Invalidation after mutations | Every control run bumps the runtime version; bound sources refetch | ✅ |
@@ -89,60 +95,72 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped in this cha
 
 ## Prioritized spec for the rest
 
+Shipped from the earlier list: P1 persisted page state, template expressions,
+effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
+`tt-component`; P2 key maps and blur, media control and download (as text),
+`tt-style` media/container/keyframes/colour scheme, and suite-level shared
+state. What remains:
+
 ### P1
 
-1. **`tt-component` and slots.** `{ "tag": "tt-component", "props": { "component": "<componentKey|shareId>", "args": { "title": "{item.title}" } }, "children": [ … ] }`
-   renders a saved Component inside a template; the child template places
-   passed children with `{ "ttSlot": "default" }` (named slots by
-   `data-tt-slot`). Resolution reuses the canonical composition: server
-   discovery (`visitStoredTemplateActions`, `iterateStoredTemplateNodes`,
-   `sharedCompositionCore`), ACL checks per foreign author, copy rewriting and
-   `webpages-resolve` returning referenced Components. Cycles and depth are
-   refused. Acceptance: nested editing, sharing, private copy and reload.
-2. **Persisted page state.** `{ "op": "set", "scope": "page", "key": "sort", "persist": "local" | "session" }`
-   and a page-level `persist: ["sort", "body"]` list. Storage key:
-   `tt-page-state:<viewer|anon>:<pageId>`; restored like activation query
-   values (URL wins); cleared on sign-out for signed-in viewers. Lets
-   signed-out visitors keep filters and profiles.
-3. **Template expressions.** `{ "ttExpr": "price * 1.1" }` and
-   `ttLet: { name: expr }` using the existing Action expression grammar
-   (no eval, node budget, same validator client and server), memoised on the
-   paths it reads (`templateReads` already provides the dependency set).
-4. **Effects.** `{ "tag": "tt-effect", "props": { "on": "mount" | "change", "deps": ["query.q"], "debounceMs": 300, "intervalMs": 0 }, "ttAction": "…", "ttActionInputs": { … } }`
-   — runs a `$ui` op or an owned Action through the existing click path
-   (sign-in, confirmation, budgets), cancelled on unmount or identity change.
-5. **`tt-in-view`.** An element that runs its `ttAction` once (or each time)
-   it scrolls near the screen: infinite scroll via `$ui increment` of a
-   `maxArg` key, lazy sections, read receipts. Shares the `VirtualRows`
-   observer.
+1. **Cross-Thing `tt-component`.** `{ "tag": "tt-component", "props": { "component": "<componentKey|shareId>", "args": { "title": "{item.title}" } }, "children": [ … ] }`
+   renders another saved Component inside a template, passing `children`
+   and `slots` to its `ttSlot`s exactly as `ttUse` does now. Resolution reuses
+   the canonical composition: server discovery (`visitStoredTemplateActions`,
+   `iterateStoredTemplateNodes`, `sharedCompositionCore`), ACL checks per
+   foreign author, copy rewriting and `webpages-resolve` returning referenced
+   Components. Cycles and depth are refused. `ttUse` already proves the
+   scope rules (props + page context only; slots in the caller scope).
+   Acceptance: nested editing, sharing, private copy and reload.
+2. **Builder editing for the new syntax.** Expanding a Component into blocks
+   refuses `ttTemplates`/`ttUse`/`ttSlot`/`ttExpr`/`ttLet` and `tt-effect`
+   explicitly (no silent flattening). Add block types for a template
+   definition, a template use with slot children and an effect, so each part
+   is individually selectable and editable, and let element blocks carry
+   `tt-effect`.
 
 ### P2
 
-6. Optimistic `$ui` patch on an Action (`optimistic: { … }`) applied at once
+3. Optimistic `$ui` patch on an Action (`optimistic: { … }`) applied at once
    and reverted on failure.
-7. Key maps: `ttKeys: { "Escape": op, "mod+k": op }` on a container; focus and
-   blur ops; `onScroll` thresholds.
-8. Field rules: `tt-form` `rules: [{ name, op, value | valueArg, message }]`
+4. Focus, blur and scroll *triggers* for `tt-effect` (`on: "focus" | "blur" | "scroll"`
+   with thresholds), built on the same `$ui`-only, gesture-aware rules.
+5. Field rules: `tt-form` `rules: [{ name, op, value | valueArg, message }]`
    with inline messages and `aria-invalid`.
-9. `$ui media { target, action: "play" | "pause" | "seek", time }`,
-   `$ui measure` into a local key, `$ui download` of a same-origin authorized
-   attachment.
-10. `tt-style` rules with `media`, `container` and `keyframes` (property
-    allowlist, no resource loading) and a `colorScheme: "dark"` selector.
-11. App-level shared state across a suite's pages (same rules as persisted
-    page state, keyed by suite).
-12. Visitor-writable Things: an Action capability for anonymous or
-    any-signed-in writers into a dedicated schema, with rate limits, quota,
-    moderation and owner review. Needs a security review before building.
+6. `$ui measure` into a local key, and `$ui download` of a same-origin
+   authorized attachment (the current `download` saves text only).
+7. Visitor-writable Things: an Action capability for anonymous or
+   any-signed-in writers into a dedicated schema, with rate limits, quota,
+   moderation and owner review. Needs a security review before building.
 
 ### P3
 
-13. Nested layout routes for `/p/` suites (`layout` page with an outlet
-    block) and typed dynamic segments.
-14. Drawer, tooltip and lightbox presets as saved Components (not native
-    code) composed from `tt-dialog`, `tt-carousel` and `tt-style`.
+8. Nested layout routes for `/p/` suites (`layout` page with an outlet
+   block) and typed dynamic segments.
+9. Drawer, tooltip and lightbox presets as saved Components (not native
+   code) composed from `tt-dialog`, `tt-carousel`, `tt-style` and `ttTemplates`.
 
 Each item needs: the canonical contract and validator, capability version,
 docs at every touch point (Builder guide section, `/docs/template-schema.json`,
 API notes, Lopu and MCP hints, this page), unit tests, a browser test at 360 px
 with CPU throttling, and Builder editing as individual blocks.
+
+## Security decisions in the React-parity change
+
+- `tt-effect` runs `$ui` steps only. An effect never runs an Action, so no
+  write or read happens as the visitor without their gesture. Automatic
+  triggers (mount, change, interval, visible, hidden) also skip gesture-only
+  steps: copy, download, toast, search, back and query navigation. A key
+  press is the visitor's gesture, so key effects may run every `$ui` step.
+- `ttExpr` refuses `random`, `randomInt`, `chance` and `randomPick` (a page
+  must draw the same way twice) and every server-only function pack.
+- Child-template `props` and `slot` values are run-time values: stored
+  discovery visits template bodies with them unbound, so an Action reference
+  inside a template must be literal. Caller-chosen controls go in slots,
+  which discovery visits in the caller's scope. A media address passed as a
+  prop is copied like one written in a `src`.
+- Persisted page state stores only the short page-state strings the address
+  already carries, keyed by viewer (`anon` when signed out); the URL always
+  wins and sign-out removes signed-in copies.
+- `$ui download` saves text the page already rendered as one of six text
+  types; it fetches nothing.

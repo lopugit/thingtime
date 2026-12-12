@@ -30,6 +30,7 @@ export const HTML_ALLOWED_TAGS = new Set([
 	'dd',
 	'tt-dialog',
 	'tt-countdown',
+	'tt-effect',
 	'dialog',
 	'details',
 	'summary',

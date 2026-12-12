@@ -150,6 +150,7 @@
     "test:quota": "node --import tsx --test app/api/utils/things/quotaCore.test.ts",
     "test:large-pages:browser": "node scripts/test-large-pages-ui.mjs",
     "test:builder-lists:browser": "node scripts/test-builder-lists-ui.mjs",
+    "test:builder-parity:browser": "node scripts/test-builder-parity-ui.mjs",
     "benchmark:builder-lists": "node scripts/benchmark-builder-lists.mjs",
     "test:rate-limit": "node --import tsx --test app/api/utils/rateLimit/*.test.ts app/api/utils/subscriptions/tierCatalog.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/networkProbeAccess.test.mts app/api/utils/subscriptions/tierCatalogStore.test.mts",
     "test:root-data": "node --import tsx --test app/root-data.server.test.ts server/utils/apiFallback.test.ts app/utils/rootDataRecovery.test.ts app/utils/sessionRecovery.test.ts app/utils/rootDataLoader.test.ts",
