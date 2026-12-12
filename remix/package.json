@@ -112,6 +112,7 @@
     "test:client-errors": "node --import tsx --test app/hooks/apiFailure.test.ts app/hooks/thingsRequestPayload.test.ts app/components/Lopu/lopuMessage.test.ts app/components/Lopu/lopuPosition.test.ts app/components/Feed/reactionFailure.test.ts app/components/Things/sensitiveRevealError.test.ts app/api/utils/errors/adminDiagnostic.test.ts app/api/utils/migrations/migrationFailure.test.ts app/api/utils/migrations/migrationDiagnostics.test.ts",
     "test:ci-control": "node --import tsx --test app/api/utils/ciControl/*.test.ts app/components/Admin/CIControl/*.test.ts app/components/Admin/previewRetentionSettingsBlocks.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/ciControl/stackChat*.test.mts",
     "test:connections:built": "node scripts/smoke-built-connections.mjs",
+    "test:agent-docs:built": "node scripts/smoke-built-agent-docs.mjs",
     "test:connections:oauth": "node scripts/test-connections-oauth.mjs",
     "test:connections:oauth-tab": "node scripts/test-connections-oauth-tab.mjs",
     "test:connections:ai-accounts": "node scripts/test-connections-ai-accounts.mjs",

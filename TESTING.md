@@ -44,6 +44,13 @@ for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scr
 - [ ] The readable docs text injected into `/docs/builder` HTML keeps `$&`,
       `$'` and `$1` literally (a replacement *string* expands them; use a
       replacer function). Covered by `app/docs/agentDocs.test.ts` (`test:seo`).
+- [ ] After `npm --prefix remix run build`, `npm --prefix remix run
+      test:agent-docs:built` passes: an unknown `/docs/builder/<x>.md` is a
+      plain-text 404 (never the raw source template with 200 — h3 falls
+      through on a 404 `Response` from the shell middleware), and
+      `/docs/builder/<section>` HTML for a non-browser client carries
+      `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
+      readable HTML with `curl`, not Chrome.
 
 ## Fast Builder pages: typing, filters and lists (2026-12-11)
 

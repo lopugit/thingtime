@@ -83,7 +83,15 @@ export default defineHandler(async (event) => {
 		const method = event.req.method.toUpperCase();
 		if (!['GET', 'HEAD'].includes(method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
 		const doc = agentDoc(requestUrl.pathname, requestUrl.origin);
-		if (!doc) return new Response('Not found. See /llms.txt for every agent-readable document.\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+		if (!doc) {
+			// Not a 404 Response: h3 treats one from this middleware as unhandled
+			// and serves the raw source template with 200 (see the note above). A
+			// body with the status set on the event is handled and stays a 404.
+			event.res.status = 404;
+			event.res.headers.set('Content-Type', 'text/plain; charset=utf-8');
+			event.res.headers.set('X-Content-Type-Options', 'nosniff');
+			return method === 'HEAD' ? '' : 'Not found. See /llms.txt for every agent-readable document.\n';
+		}
 		return new Response(method === 'HEAD' ? null : doc.body, {
 			headers: { 'Content-Type': doc.type, 'Cache-Control': 'public, max-age=300, s-maxage=3600', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' }
 		});

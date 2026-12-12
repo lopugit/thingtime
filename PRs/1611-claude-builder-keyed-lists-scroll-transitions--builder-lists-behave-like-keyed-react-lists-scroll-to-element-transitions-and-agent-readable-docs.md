@@ -94,6 +94,15 @@ and no docs an agent could read without running JavaScript.
    text. No current page was affected; the replacement is now a function and
    `app/docs/agentDocs.test.ts` (in `test:seo`) covers the paths, escaping and
    literal `$` patterns.
+8. Checking the deployed preview: `/docs/builder/<unknown>.md` answered 200
+   with the raw source `index.html` (`/app/entry.client.tsx`), a blank page.
+   The shell handler returned a 404 `Response`, which h3 treats as unhandled
+   from a middleware and passes on to Nitro's raw template. It now sets the
+   status on the event and returns a plain body, which h3 keeps as a 404.
+   `scripts/smoke-built-agent-docs.mjs` (`test:agent-docs:built`) checks the
+   compiled function: the five documents, the 404 for GET and HEAD, 405 for
+   POST, and readable `/docs/builder` HTML for a non-browser client (Vercel
+   sends browsers the static shell, so Chrome never sees that block).
 
 ## Measured
 
