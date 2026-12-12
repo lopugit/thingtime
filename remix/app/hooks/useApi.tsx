@@ -750,6 +750,11 @@ export function useApi() {
         [asyncFetcher]
       ),
       moderation: useCallback(async () => getJson('/api/v1/admin/moderation'), []),
+      // One flagged Thing with where it is used and its related Things.
+      moderationSubject: useCallback(async (args: { id: string }, options?: ThingRequestOptions) => {
+        await requireThingtimeCapability('api.admin-moderation', '1.1.0');
+        return getJson(`/api/v1/admin/moderation?${new URLSearchParams({ subject: args.id })}`, options);
+      }, [getJson]),
       moderationReview: useCallback(
         async (args) =>
           asyncFetcher.submit(

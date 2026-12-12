@@ -1921,6 +1921,15 @@ export const apiTests: ApiTestDefinition[] = [
     expect: expectJson([401, 403], (body) => body?.ok === false && typeof body?.error === 'string', 'Non-admin moderation read was rejected.')
   },
   {
+    id: 'admin-moderation-subject-guarded',
+    name: 'Moderation subject review is admin-only',
+    description: 'Reading one flagged Thing with where it is used and its related Things requires an admin session.',
+    group: 'admin',
+    method: 'GET',
+    path: '/api/v1/admin/moderation?subject=000000000000000000000000',
+    expect: expectJson([401, 403], (body) => body?.ok === false && typeof body?.error === 'string' && !('subject' in (body || {})), 'Non-admin moderation subject read was rejected.')
+  },
+  {
     id: 'admin-moderation-review-guarded',
     name: 'Moderation review is admin-only',
     description: 'Overriding a moderation verdict requires an admin session.',

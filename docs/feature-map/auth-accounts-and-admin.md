@@ -147,6 +147,37 @@ control-plane and reveal APIs are excluded. `test:lopu` includes host isolation,
 revocation and first-party-only permission-route tests. See
 [Lopu chat access](../lopu-action-access.md).
 
+## Moderation review pages
+
+Each flagged row in `/admin/moderation` links to its review page,
+`/admin/moderation/<thingId>` (route `admin/:section/:item`; only sections in
+`ADMIN_ITEM_SECTIONS` accept an item). The page shows the Thing, where it is
+used and its related Things.
+
+- Read: `GET /api/v1/admin/moderation?subject=<thingId>` (`api.admin-moderation`
+  1.1.0) → `readModerationSubject` in
+  `app/api/utils/moderation/moderationSubject.ts`. It is admin-only and only
+  for Things that have a `moderationFlag` row (404 otherwise). Responses carry
+  bounded summaries with no ACL entries, link keys or storage fields. Generic
+  Thing reads still hide blocked Things and other accounts' private Things
+  from admins, and this read does not change that.
+- Where it's used: a breadth-first walk over `targetId`, `folderId` and
+  `parentId` (budget `MODERATION_LINEAGE_NODES`), plus owner `file` Things that
+  wrap an attachment. Related: attachment, comment and share children of the
+  Thing and, for media, of its post. Each group has a total and the first 20
+  items. `tt:inherit` audiences resolve through the loaded target chain.
+- UI: `ModerationTab.tsx` (row links), `ModerationSubjectView.tsx`. The view
+  model is `moderationSubjectCore.ts` and the editable default layout is
+  `moderationSubjectBlocks.ts` (`SettingsDocumentHost` key
+  `admin-moderation-review`). Same-app links stay in-app, and a review action
+  reloads the page and the queue.
+- Evidence previews use the normal content route. Admins can open blocked
+  media there, but not another account's private media; the page says so
+  instead of showing a broken image.
+- Tests: `npm --prefix remix run test:moderation` (store contract, view
+  model, layout sanitizer) and `test:admin-integrations` (routes), plus the
+  `admin-moderation-subject-guarded` API test.
+
 ## Account drafts and templates
 
 See [account-drafts-and-templates.md](account-drafts-and-templates.md) for the

@@ -67,7 +67,7 @@ export const UNMODERATED_TEXT_FILTER = {
 
 const MAX_FLAG_ROWS = 200;
 
-const toFlagRow = (doc: any): ModerationFlagRow => ({
+export const toFlagRow = (doc: any): ModerationFlagRow => ({
 	id: String(doc.shareId),
 	attachmentId: String(doc.targetId || ''),
 	targetKind: doc.crystal?.targetKind === 'text' ? 'text' : 'attachment',
