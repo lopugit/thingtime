@@ -151,7 +151,7 @@ try {
     assert.equal(doc.docs.docsEndpoint, endpoint + '-docs'); assert.ok(doc.docs.steps.length);
     for (const platform of ['curl', 'node', 'python', 'ruby', 'wget']) assert.ok(doc.docs.platformExamples[platform]);
   }
-  const account = await api('follower', '/api/v1/auth/register', { body: { username: 'gateway-acceptance', email: 'gateway@example.invalid', password: randomBytes(24).toString('hex') } });
+  const account = await api('follower', '/api/v1/auth/register', { body: { username: 'gateway_acceptance', email: 'gateway@example.invalid', password: randomBytes(24).toString('hex') } });
   assert.ok(account.data.user.id); assert.ok(account.cookie);
   const root = await api('follower', '/api/root-data', { cookie: account.cookie }); assert.equal(root.data.user.id, account.data.user.id);
   await api('follower', '/api/v1/things', { cookie: account.cookie, body: { thingtime: ['post'], crystal: { type: 'text', text: 'Gateway acceptance' }, acl: ['tt:all'] },
@@ -167,7 +167,7 @@ try {
   // The same username is independently registered in a separate disposable DB.
   // If this branch accidentally forwarded to the gateway, this would conflict.
   const branchAccount = await api('dedicated', '/api/v1/auth/register', { body: {
-    username: 'gateway-acceptance', email: 'gateway@example.invalid', password: randomBytes(32).toString('hex')
+    username: 'gateway_acceptance', email: 'gateway@example.invalid', password: randomBytes(32).toString('hex')
   } });
   assert.notEqual(branchAccount.data.user.id, account.data.user.id);
   assert.equal((await api('dedicated', '/api/root-data', { cookie: branchAccount.cookie })).data.user.id, branchAccount.data.user.id);

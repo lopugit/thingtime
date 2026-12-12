@@ -40,8 +40,8 @@ await Promise.all([db, http].map(({ listener }) => new Promise<void>((resolve) =
 const base = `http://127.0.0.1:${http.port}`,
 	alternateOrigin = `http://localhost:${http.port}`;
 const secret = randomBytes(48).toString('hex');
-const ownerName = 'admit-' + randomUUID().slice(0, 8),
-	adminName = 'operator-' + randomUUID().slice(0, 8),
+const ownerName = 'admit_' + randomUUID().slice(0, 8),
+	adminName = 'operator_' + randomUUID().slice(0, 8),
 	password = randomUUID() + '-Fixture!';
 const dbBase = `mongodb://127.0.0.1:${db.port}`;
 const clean = { PATH: process.env.PATH, TMPDIR: tmpdir(), NODE_ENV: 'test' };
@@ -215,7 +215,7 @@ try {
 	const firstServer = await startApi();
 	const owner = await register(ownerName),
 		admin = await register(adminName),
-		outsider = await register('other-' + randomUUID().slice(0, 8));
+		outsider = await register('other_' + randomUUID().slice(0, 8));
 	await stop(firstServer);
 	await startApi(true);
 	const allowUploads = (userId: string, enabled: boolean) =>

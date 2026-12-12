@@ -229,7 +229,7 @@ if (!process.env.TT_MAC_PAGED_WORKER) {
 	]);
 	collect(mongo);
 	const secret = randomUUID() + randomUUID(),
-		username = 'macpaged-' + randomUUID().slice(0, 8),
+		username = 'macpaged_' + randomUUID().slice(0, 8),
 		password = randomUUID() + '-Disposable!';
 	const env = {
 		...clean,

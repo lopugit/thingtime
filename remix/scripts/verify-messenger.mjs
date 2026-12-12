@@ -75,9 +75,9 @@ const run = async () => {
   console.log(`Messenger verification against ${BASE}\n`);
 
   console.log('A. registration + auth walls');
-  const anna = await register('vm-anna-');
-  const ben = await register('vm-ben-');
-  const cleo = await register('vm-cleo-');
+  const anna = await register('vm_anna_');
+  const ben = await register('vm_ben_');
+  const cleo = await register('vm_cleo_');
   check('three users registered through the real path', !!(anna.id && ben.id && cleo.id));
   const wall = await api('/api/v1/chats');
   check('GET /chats without auth is 401', wall.status === 401);
@@ -297,7 +297,7 @@ const run = async () => {
   check('muted chat keeps its unread but leaves totalUnread', mute.status === 200 && mutedEntry?.unreadCount >= 1 && mutedEntry?.myMember?.muted === true && !updates.body?.totalUnread);
 
   console.log('\nL. hardening regressions (review round)');
-  const dora = await register('vm-dora-');
+  const dora = await register('vm_dora_');
   // channel adds cannot outrun the community invite gate
   const outsiderAdd = await api('/api/v1/chats/members', { cookie: anna.cookie, method: 'POST', body: { chatId: generalId, add: [dora.id] } });
   check('adding a non-community member to a channel is refused', outsiderAdd.status === 403);
@@ -325,7 +325,7 @@ const run = async () => {
   const generalEntry = listAfterPreviewDelete.body?.chats?.find((c) => c.id === generalId);
   check('sidebar preview follows a deleted newest message', generalEntry?.lastMessage?.deleted === true && generalEntry?.lastMessage?.text === '');
   // pending members leave no receipts and cannot mark read
-  const eve = await register('vm-eve-');
+  const eve = await register('vm_eve_');
   const dmAnnaEve = await api('/api/v1/chats', { cookie: anna.cookie, method: 'POST', body: { chatType: 'dm', memberIds: [eve.id] } });
   const evePending = await api('/api/v1/chats/messages', { cookie: anna.cookie, method: 'POST', body: { chatId: dmAnnaEve.body.chat.id, text: 'request ping' } });
   const eveRead = await api('/api/v1/chats/read', { cookie: eve.cookie, method: 'POST', body: { chatId: dmAnnaEve.body.chat.id, messageId: evePending.body.message.id } });

@@ -155,6 +155,7 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/auth/passkeys/update': () => import('../../../app/routes/api/v1/auth/passkeys/update/_update'),
   'v1/auth/passkeys/revoke': () => import('../../../app/routes/api/v1/auth/passkeys/revoke/_revoke'),
   'v1/auth/passkeys/delete': () => import('../../../app/routes/api/v1/auth/passkeys/delete/_delete'),
+  'v1/auth/sign-in-aliases': () => import('../../../app/routes/api/v1/auth/sign-in-aliases/_sign-in-aliases'),
   'v1/auth/password-reset': () => import('../../../app/routes/api/v1/auth/password-reset/_password-reset'),
   'v1/auth/password-reset/confirm': () => import('../../../app/routes/api/v1/auth/password-reset/confirm/_confirm'),
   'v1/auth/invites/expire': () => import('../../../app/routes/api/v1/auth/invites/expire/_expire'),

@@ -21,6 +21,7 @@ import { LinkedDeployments } from './LinkedDeployments';
 import { NotificationSettingsSection } from './NotificationSettings';
 import { SubspacePreferencesSection } from '~/components/Subspaces/SubspacePreferencesSection';
 import { PasskeysManager } from './PasskeysManager';
+import { SignInAliasesSettings } from './SignInAliasesSettings';
 import { PasswordManagerSettings } from './PasswordManagerSettings';
 import { TokenMinter } from './TokenMinter';
 import { RainbowButton, SettingRow, SettingsSection } from './SettingsSection';
@@ -915,6 +916,17 @@ export const SettingsContent = ({
 										<PasskeysManager key={user.id} />
 									</Box>
 								</Flex>
+							</SettingsSection>
+						)}
+						{/* Private extra sign-in names (`<username>-<alias>`), so password
+		    managers can label each Thingtime environment's entries and
+		    passkeys. Anchored (#sign-in-aliases) for deep links. */}
+						{user && !user.temporary && user.accountKind !== 'service' && (
+							<SettingsSection
+								eyebrow="Sign-in aliases"
+								description="Extra sign-in names like yourname-dev, so your password manager can tell Thingtime environments apart."
+							>
+								<SignInAliasesSettings key={user.id} userId={user.id} username={user.username} />
 							</SettingsSection>
 						)}
 						{/* token minter (auth only) — scoped API tokens for AIs & scripts */}
