@@ -318,7 +318,7 @@ const run = async () => {
 
 const selfTest = () => {
   const jobs = [
-    { name: 'control-plane / Merge Feature Stack into main', status: 'in_progress', html_url: 'https://github.com/lopugit/thingtime/actions/runs/1/job/2', steps: [{ name: 'Prepare immutable sources', status: 'completed' }, { name: 'Combine the Feature Stack with Lopu', status: 'in_progress' }] },
+    { name: 'thingtime-github-actions / thingtime-github-actions-ai / Merge Feature Stack into main', status: 'in_progress', html_url: 'https://github.com/lopugit/thingtime/actions/runs/1/job/2', steps: [{ name: 'Prepare immutable sources', status: 'completed' }, { name: 'Combine the Feature Stack with Lopu', status: 'in_progress' }] },
     { name: 'Merge Feature Stack into develop', status: 'queued', steps: [] }
   ];
   const snapshot = progressSnapshot({ targets: ['main', 'develop'], jobs, startedAt: Date.now() - 600_000 });

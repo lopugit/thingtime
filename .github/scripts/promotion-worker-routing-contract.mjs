@@ -68,7 +68,7 @@ assert.doesNotMatch(mainDevelopSyncWorkflow, /-f head=(?:"[^"\n]*:)?main"?(?:\s|
 assert.match(workflow, /github\.event\.schedule == '43 \*\/6 \* \* \*'/);
 assert.match(workflow, /review_detect:/);
 assert.match(workflow, /review_handoff:/);
-assert.match(workflow, /review:\s+name: Lopu reviews selected PRs/);
+assert.match(workflow, /review:\s+name: thingtime-github-actions-ai \/ Lopu reviews selected PRs/);
 assert.match(workflow, /startsWith\(inputs\.control_dispatch_id, 'lopu-review:'\)/);
 assert.match(workflow, /Lopu prepared \$count complete PR worktree\(s\) for one repository review session/);
 assert.match(
@@ -103,7 +103,7 @@ assert.match(
 	/jq -r '\.plan\.runId' \"\$decoded\"/,
 	"Feature Stack admission validates the run id inside the decoded immutable plan",
 );
-assert.match(workflow, /feature_stack_merge:\s+name: Merge Feature Stack into \$\{\{ matrix\.target \}\}/);
+assert.match(workflow, /feature_stack_merge:\s+name: thingtime-github-actions-ai \/ Merge Feature Stack into \$\{\{ matrix\.target \}\}/);
 // The rule is that this job leads with `!cancelled()` and then states an
 // explicit success check for each of its two `needs`, so a skipped job
 // elsewhere in the graph cannot silently skip it. Assert those three

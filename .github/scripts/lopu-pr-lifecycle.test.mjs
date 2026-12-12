@@ -61,6 +61,12 @@ test('approval is exact-head, bot-owned, latest, and respects requested changes'
   assert.equal(approved(pull(), [review(), { ...review(), id: 2, state: 'CHANGES_REQUESTED', user: { login: 'human' } }]), false);
   assert.equal(approved(pull(), [review(), { ...review(), id: 2, state: 'DISMISSED' }]), false);
 });
+test('required contexts accept both listener names but never use AI jobs as merge checks', () => {
+  for (const prefix of ['control-plane', 'thingtime-github-actions']) {
+    assert.ok(tested(checks().map(c => ({ ...c, name: `${prefix} / ${c.name}` })), [], 'main'));
+  }
+  assert.equal(tested(checks().map(c => ({ ...c, name: `thingtime-github-actions-ai / ${c.name}` })), [], 'main'), false);
+});
 test('missing, skipped-only, failed, cancelled, pending, spoofed and newer checks block merge', () => {
   assert.ok(tested(checks(), [], 'main'));
   assert.equal(tested([], [], 'main'), false);

@@ -916,7 +916,7 @@ jobs:
           done < <(jq -r '.[] | @base64' <<<"$TARGETS")
 
   rebase:
-    name: "Rebase PR #${{ github.event.client_payload.pr_number || inputs.pr_number }}"
+    name: "thingtime-github-actions-ai / Rebase PR #${{ github.event.client_payload.pr_number || inputs.pr_number }}"
     needs: route
     if: >-
       needs.route.outputs.execute == 'true'

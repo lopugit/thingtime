@@ -266,6 +266,7 @@ on:
       - CI
       - Lopu CodeQL all branches
       - Workflow control-plane CI
+      - thingtime-github-actions CI
       - Develop S3 PR preview
       - Signed Electron PR Release
       - Electron App Release
@@ -531,7 +532,7 @@ permissions:
 
 jobs:
   verify_credential_vault:
-    name: Verify Thingtime Claude credential vault
+    name: thingtime-github-actions-ai / Verify Thingtime Claude credential vault
     if: >-
       github.event_name == 'workflow_dispatch'
       && github.ref_name == 'github-actions'
@@ -3619,7 +3620,7 @@ jobs:
         run: node "trusted/.github/scripts/lopu-model-waterfall.mjs" metadata
 
   feature_stack_merge:
-    name: Merge Feature Stack into ${{ matrix.target }}
+    name: thingtime-github-actions-ai / Merge Feature Stack into ${{ matrix.target }}
     needs: [feature_stack_plan, model_config]
     if: >-
       !cancelled()
@@ -4141,7 +4142,7 @@ jobs:
   # that a develop push affecting many PRs creates one active Lopu, not a
   # parallel model per PR.
   review:
-    name: Lopu reviews selected PRs
+    name: thingtime-github-actions-ai / Lopu reviews selected PRs
     needs: [route, review_detect, promotion_validate, model_config]
     if: >-
       always()
@@ -5540,7 +5541,7 @@ jobs:
           done < <(jq -r 'keys[]' "$reports")
 
   resolve_promotion:
-    name: "Resolve promotion for source PR #${{ inputs.promotion_source_pr }}"
+    name: "thingtime-github-actions-ai / Resolve promotion for source PR #${{ inputs.promotion_source_pr }}"
     needs: [promotion_validate, model_config]
     # `!cancelled()` for the same reason as the ordinary resolve job below:
     # route and detect are skipped in promotion mode, and that skip would
@@ -7545,7 +7546,7 @@ jobs:
           done
 
   resolve:
-    name: "Resolve PR #${{ matrix.pr.number }}"
+    name: "thingtime-github-actions-ai / Resolve PR #${{ matrix.pr.number }}"
     needs: [route, detect, model_config]
     # Secret-bearing resolution runs only from the fixed github-actions control-plane
     # revision after a bot-originated exact/batch selection handoff. The detect

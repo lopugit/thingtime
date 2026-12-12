@@ -61,7 +61,10 @@ export function tested(checks, statuses, base) {
     if (!latest.has(key) || latest.get(key).id < c.id) latest.set(key, c);
   }
   const passed = [...latest.values()].filter(c => c.app?.slug === 'github-actions' && c.status === 'completed' && c.conclusion === 'success');
-  const has = name => passed.some(c => c.name === name || c.name === `control-plane / ${name}`);
+  // Accept check names from PR heads created before the listener rename.
+  const has = name => passed.some(c => c.name === name
+    || c.name === `thingtime-github-actions / ${name}`
+    || c.name === `control-plane / ${name}`);
   const build = base === 'github-actions' ? has('verify')
     : has('Build + typecheck ratchet + unit tests') && has('API suite (headless /tests runner)');
   return build && has('Analyze (actions)') && (base === 'github-actions' || has('Analyze (javascript-typescript)'))
