@@ -186,7 +186,7 @@ async function bootstrapPrivateUploadFixture({ origin, sessionId, restart, reque
     const version = manifest.features?.[key]?.version;
     return typeof version === 'string' && /^1\.\d+\.\d+$/.test(version);
   })) throw new Error('Fixture capabilities are unavailable.');
-  const username = 'fixture-admin-' + randomBytes(8).toString('hex');
+  const username = 'fixture_admin_' + randomBytes(8).toString('hex');
   const registered = await call('/api/v1/auth/register', { username, email: username + '@example.invalid', password: randomBytes(36).toString('base64url') });
   if (!registered.user?.id || registered.user.isAdmin) throw new Error('Fixture registration identity is invalid.');
   await restart(username);

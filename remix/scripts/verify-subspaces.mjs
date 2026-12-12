@@ -179,10 +179,10 @@ const run = async () => {
 	console.log(`Subspaces verification against ${BASE}\n`);
 
 	console.log('A. fixtures + auth walls');
-	const owner = await register('vs-owner-');
-	const mod = await register('vs-mod-');
-	const member = await register('vs-member-');
-	const stranger = await register('vs-stranger-');
+	const owner = await register('vs_owner_');
+	const mod = await register('vs_mod_');
+	const member = await register('vs_member_');
+	const stranger = await register('vs_stranger_');
 	const slug = `verify_${suffix}`.slice(0, 30);
 
 	const anonCreate = await api('/api/v1/subspaces', { method: 'POST', body: { slug, name: 'x' } });
@@ -1800,7 +1800,7 @@ const run = async () => {
 	const rs2Slug = `rsb_${suffix}`.slice(0, 30);
 	const rsPrivSlug = `rsp_${suffix}`.slice(0, 30);
 	const rsName = `Disco ${suffix}`;
-	const nobody = await register('vs-nobody-');
+	const nobody = await register('vs_nobody_');
 	const rsCreated = await api('/api/v1/subspaces', { method: 'POST', cookie: owner.cookie, body: { slug: rsSlug, name: `${rsName} A`, access: 'public' } });
 	const rs2Created = await api('/api/v1/subspaces', { method: 'POST', cookie: owner.cookie, body: { slug: rs2Slug, name: `${rsName} B`, access: 'public' } });
 	const rsPrivCreated = await api('/api/v1/subspaces', { method: 'POST', cookie: owner.cookie, body: { slug: rsPrivSlug, name: `${rsName} P`, access: 'private' } });

@@ -12,7 +12,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
  return { status: response.status, body: await response.json(), headers: response.headers };
 }
 async function register() {
- const username = `timeline-components-${randomUUID().slice(0, 8)}`, password = `Timeline-${randomUUID()}-9a!`;
+ const username = `timeline_components_${randomUUID().slice(0, 8)}`, password = `Timeline-${randomUUID()}-9a!`;
  const result = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid` });
  assert.equal(result.body.ok, true, result.body.error);
  cookie = result.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

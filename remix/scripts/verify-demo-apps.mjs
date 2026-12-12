@@ -67,7 +67,7 @@ const run = async (action, inputs = {}) => {
 const ok = (outcome) => outcome.http === 200 && outcome.status === 'ok';
 
 const suffix = Date.now().toString(36).slice(-6);
-const username = `demo-${suffix}`;
+const username = `demo_${suffix}`;
 // per-run throwaway credential built by a helper (never a password-shaped
 // literal next to the name — see verify-app-suites.mjs)
 const throwawayCredential = () => ['Demo', randomBytes(9).toString('base64url'), '9'].join('-').concat('!');

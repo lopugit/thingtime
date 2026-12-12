@@ -26,7 +26,7 @@ const registered = await register({
 		method: 'POST',
 		headers: { Origin: origin, 'Content-Type': 'application/json' },
 		body: JSON.stringify({
-			username: 'pipeline-' + randomUUID().slice(0, 8),
+			username: 'pipeline_' + randomUUID().slice(0, 8),
 			email: randomUUID() + '@example.invalid',
 			password: randomUUID() + '-Fixture!'
 		})

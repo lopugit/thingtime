@@ -9,6 +9,8 @@ import { nitroHealthResponseIsConsistent } from './healthResponse';
 // tests page + Node ≥ 18), so there's no reason to trip CodeQL over
 // Math.random here
 const uniqueSuffix = () => `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+// Registered usernames cannot contain hyphens: a hyphen starts a sign-in alias.
+const uniqueUsernameSuffix = () => uniqueSuffix().replace(/-/g, '_');
 
 // Documentation-only IPv6 range (RFC 3849), randomized per runner load so the
 // inherited auth.register IP bucket cannot mask the body-cap assertion on
@@ -41,10 +43,10 @@ const uniqueServiceAccountBody = () => {
 };
 
 const uniqueEmailRegisterBody = (context: ApiTestContext) => {
-  const suffix = uniqueSuffix();
+  const suffix = uniqueUsernameSuffix();
 
   return {
-    username: `ses-signup-${suffix}`,
+    username: `ses_signup_${suffix}`,
     password: 'testpass123',
     email: plusAlias(context.email?.testRecipient || DEFAULT_EMAIL_TEST_RECIPIENT, 'signup'),
     displayName: 'SES Signup Test',
@@ -312,7 +314,7 @@ export const apiTests: ApiTestDefinition[] = [
   {
     id: 'auth-invites-authorization', name: 'Invites require an account', group: 'auth', method: 'POST',
     description: 'Anonymous callers cannot create credit-bearing invitations.', path: '/api/v1/auth/invites',
-    body: { intent: 'create', username: 'new-friend', displayName: 'Friend', credits: 0 },
+    body: { intent: 'create', username: 'new_friend', displayName: 'Friend', credits: 0 },
     expect: expectJson([401], (body) => body?.ok === false, 'Anonymous invitation creation refused.')
   },
   {
@@ -340,7 +342,7 @@ export const apiTests: ApiTestDefinition[] = [
     path: '/api/v1/auth/register',
     headers: { 'X-Forwarded-For': uniqueTestIp() },
     // The JSON envelope puts this payload over the 128 KiB route cap.
-    body: { username: 'tt-api-test-oversized', password: 'valid-length-password', pad: 'x'.repeat(128 * 1024) },
+    body: { username: 'tt_api_test_oversized', password: 'valid-length-password', pad: 'x'.repeat(128 * 1024) },
     expect: expectJson(
       [413],
       (body) => body?.ok === false && typeof body?.error === 'string',
