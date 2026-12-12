@@ -12,6 +12,7 @@ import {
 	TEXT_MODERATED_THINGTIMES
 } from './analyzeText';
 import { sanitizeModerationCategories, type ModerationStatus } from './moderationCore';
+import { createMongoModeratorVisibility, type ModeratorVisibility } from './moderatorVisibility';
 import { getModerationSettings, setModerationSettings } from './moderationSettings';
 import type { ModerationSettings } from './moderationSettingsCore';
 import { resolveModerationProvider } from './providers';
@@ -32,6 +33,10 @@ export type ModerationFlagRow = {
 	attachmentOwnerId: string;
 	attachmentName: string;
 	attachmentPurpose: string | null;
+	// true when the flagged Thing is not public or shared with anyone who has
+	// the link (or no longer exists): excerpt and attachmentName are withheld,
+	// because moderators only see public and link-shared content.
+	contentHidden: boolean;
 	reviewedBy: string | null;
 	reviewedAt: string | null;
 	createdAt: string | null;
@@ -67,19 +72,22 @@ export const UNMODERATED_TEXT_FILTER = {
 
 const MAX_FLAG_ROWS = 200;
 
-const toFlagRow = (doc: any): ModerationFlagRow => ({
+// contentVisible is the moderatorVisibility verdict for the flagged Thing;
+// it is required so no caller can return a flag's text without deciding.
+export const toFlagRow = (doc: any, contentVisible: boolean): ModerationFlagRow => ({
 	id: String(doc.shareId),
 	attachmentId: String(doc.targetId || ''),
 	targetKind: doc.crystal?.targetKind === 'text' ? 'text' : 'attachment',
-	excerpt: typeof doc.crystal?.excerpt === 'string' ? doc.crystal.excerpt : null,
+	excerpt: contentVisible && typeof doc.crystal?.excerpt === 'string' ? doc.crystal.excerpt : null,
 	status: typeof doc.crystal?.status === 'string' ? doc.crystal.status : 'unknown',
 	categories: sanitizeModerationCategories(doc.crystal?.categories),
 	reason: typeof doc.crystal?.reason === 'string' ? doc.crystal.reason : null,
 	provider: typeof doc.crystal?.provider === 'string' ? doc.crystal.provider : null,
 	model: typeof doc.crystal?.model === 'string' ? doc.crystal.model : null,
 	attachmentOwnerId: String(doc.crystal?.attachmentOwnerId || ''),
-	attachmentName: String(doc.crystal?.attachmentName || ''),
+	attachmentName: contentVisible ? String(doc.crystal?.attachmentName || '') : '',
 	attachmentPurpose: typeof doc.crystal?.attachmentPurpose === 'string' ? doc.crystal.attachmentPurpose : null,
+	contentHidden: !contentVisible,
 	reviewedBy: typeof doc.crystal?.reviewedBy === 'string' ? doc.crystal.reviewedBy : null,
 	reviewedAt: doc.crystal?.reviewedAt ? new Date(doc.crystal.reviewedAt).toISOString() : null,
 	createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
@@ -87,7 +95,9 @@ const toFlagRow = (doc: any): ModerationFlagRow => ({
 });
 
 // Unreviewed first (newest within each group) so the queue surfaces work.
-export const listModerationOverview = async (): Promise<ModerationOverview> => {
+export const listModerationOverview = async (
+	moderatorVisible: ModeratorVisibility = createMongoModeratorVisibility()
+): Promise<ModerationOverview> => {
 	const things = await getHomeThingsCollection();
 	const dataThings = await getThingsCollection();
 	const [flagDocs, flagCount, unanalyzedReady, unmoderatedText] = await Promise.all([
@@ -104,8 +114,9 @@ export const listModerationOverview = async (): Promise<ModerationOverview> => {
 		} as any),
 		dataThings.countDocuments(UNMODERATED_TEXT_FILTER as any)
 	]);
+	const visible = await moderatorVisible((flagDocs as any[]).map((doc) => String(doc.targetId || '')).filter(Boolean));
 	return {
-		flags: (flagDocs as any[]).map(toFlagRow),
+		flags: (flagDocs as any[]).map((doc) => toFlagRow(doc, visible.has(String(doc.targetId || '')))),
 		counts: { flags: flagCount, unanalyzedReady, unmoderatedText }
 	};
 };
