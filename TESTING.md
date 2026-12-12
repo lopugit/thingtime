@@ -11949,6 +11949,17 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 
 ## Password manager and native AutoFill
 
+- [ ] In an isolated Chrome profile, sign in to Thingtime, close its site tabs,
+  and reopen the password workspace. Confirm the active account is recovered
+  without a sign-in popup. Repeat after restarting the extension worker. Lock
+  the connection and confirm no suggestions appear until Unlock. On a split
+  sign-in page, focus the password box with a visible account identifier and
+  verify the matching offer beats a more-used different account. Accept it and
+  confirm the selected field fills without form submission. Verify that both
+  saved-account lists rank successful fills above unused entries, that
+  cancelled fills add no use, and that account changes isolate the counts.
+  Check desktop and narrow viewports, Escape, and the Config suggestion switch.
+
 - [ ] With a signed newer standalone `Thingtime Passwords.app` running, install
   a verified Thingtime bundle whose nested companion is older. Confirm the
   standalone path, inode, version, signature, Keychain group and running PID

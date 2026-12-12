@@ -23,6 +23,8 @@ type WebsiteField = {type: string; value: string; concealed?: boolean; structure
  * AWS sign-in uses signin.aws.amazon.com; custom AWS account portals,
  * arbitrary subdomains, Amazon retail and alternate ports stay separate. */
 const LOGIN_DESTINATIONS: ReadonlyMap<string, string> = new Map([
+  ['https://google.com', 'https://accounts.google.com'],
+  ['https://www.google.com', 'https://accounts.google.com'],
   ['https://aws.amazon.com', 'https://signin.aws.amazon.com'],
   ['https://console.aws.amazon.com', 'https://signin.aws.amazon.com'],
   ['https://portal.aws.amazon.com', 'https://signin.aws.amazon.com'],

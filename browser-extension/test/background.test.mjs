@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {webcrypto} from 'node:crypto';
+import {createLoginUsage} from '../login-usage.js';
 import * as protocol from '../protocol.js';
 import * as accountModule from '../accounts.js';
 import * as vaultModule from '../vault.js';
@@ -22,7 +23,7 @@ function setup(options = {}) {
     webNavigation: {getFrame: async ({tabId}) => frames.get(tabId), onCommitted: event()},
     alarms: {create: async (name, value) => alarmValues.set(name, value), clear: async name => alarmValues.delete(name), onAlarm: event()}};
   if (options.frames) for (const [id, frame] of options.frames) frames.set(id, frame);
-  vm.runInNewContext(source, {...protocol,...accountModule, ...workspaceModule, ...vaultModule, chrome, URL, crypto: webcrypto, setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timers.add(timer); return timer; }, clearTimeout});
+  vm.runInNewContext(source, {...protocol,...accountModule, ...workspaceModule, ...vaultModule, createLoginUsage, chrome, URL, crypto: webcrypto, setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timers.add(timer); return timer; }, clearTimeout});
   const send = (message, sender) => new Promise(resolve => chrome.runtime.onMessage.listeners[0](message, sender, resolve));
   const sender = {frameId: 0, documentId: 'original', origin: 'https://rp.example', url: 'https://rp.example/login', tab: {id: 1, windowId: 10, url: 'https://rp.example/login'}};
   const provider = {frameId: 0, documentId: 'provider', origin: state.origin, url: `${state.origin}/passwords/provider`, tab: {id: 2, url: `${state.origin}/passwords/provider`}};
