@@ -2671,6 +2671,13 @@ is fixed, and cite the checklist you ran in the PR description.
       email 2FA when on): it signs into the same account and the row shows a
       "Last used" date. A wrong password or an unknown alias gives the usual
       "Invalid username or password".
+- [ ] Rename on a row opens an inline field with the old alias selected.
+      Type `staging`: the hint shows `<username>-staging` and warns the old
+      name stops working; typing the current name, an existing alias or `-x`
+      keeps Save disabled with an explanation. Save: a Lopu toast confirms,
+      the row shows the new name (still "Names your passkeys" if it did) with
+      "Not used to sign in yet", the old name no longer signs in and the new
+      one does. Check at 360px that the field and buttons fit without overflow.
 - [ ] Delete asks for confirmation inside the row; after deleting, the alias
       stops signing in immediately. Another account cannot create the same
       complete sign-in name, and no alias can spell an existing username.

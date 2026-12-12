@@ -3024,15 +3024,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-sign-in-aliases',
-    contractVersion: '1.0.0',
-    featureVersion: '1.0.0',
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
     group: 'auth',
     title: 'Sign-in aliases',
     endpoint: '/api/v1/auth/sign-in-aliases',
     summary: 'Private extra sign-in names (`<username>-<alias>`) for the session account, and the name its passkeys use.',
     detail:
-      'GET lists the account\'s aliases; POST { operation: "create", alias } adds one, { operation: "delete", id } removes one, and ' +
+      'GET lists the account\'s aliases; POST { operation: "create", alias } adds one, { operation: "rename", id, alias } renames one in place (version 1.1), { operation: "delete", id } removes one, and ' +
       '{ operation: "passkey-name", id | null } chooses the alias new passkeys are saved under (null = the username; the first alias is chosen automatically). ' +
+      'A rename keeps the alias id, creation date and passkey-name choice, clears its last-used date, and makes the old sign-in name stop working immediately; renaming to the current name changes nothing. ' +
       'Password sign-in (POST /api/v1/login) tries the exact username first, then `<username>-<alias>`; the account password and email 2FA still apply. ' +
       'Aliases use letters, numbers, dots, underscores or hyphens and start and end with a letter or number; the complete sign-in name is globally unique and never another account\'s username. ' +
       'They belong to the account environment where they were added (production and development keep separate accounts), are stored as protected `sign-in-alias` Things, and never appear in public projections. ' +
@@ -3043,12 +3044,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: [
       'GET with credentials and render the aliases in Settings → Security → Sign-in aliases.',
       'POST { operation: "create", alias: "dev" } to add `<username>-dev`; 409 when the name is taken or is a username.',
+      'POST { operation: "rename", id, alias: "staging" } to turn `<username>-dev` into `<username>-staging`; the same 409s apply, and 409 also when the alias changed meanwhile.',
       'POST { operation: "passkey-name", id } to name new passkeys after an alias, then optionally call PublicKeyCredential.signalCurrentUserDetails with the returned passkeys label.',
       'POST { operation: "delete", id } to remove an alias; it stops signing in immediately.'
     ],
     requestExamples: [
       { name: 'List aliases', description: 'The session account\'s aliases and passkey label.', method: 'GET' },
       { name: 'Add an alias', description: 'Sign in as ada-dev too.', method: 'POST', body: { operation: 'create', alias: 'dev' } },
+      { name: 'Rename an alias', description: 'ada-dev becomes ada-staging.', method: 'POST', body: { operation: 'rename', id: 'a1b2c3d4-…', alias: 'staging' } },
       { name: 'Name passkeys', description: 'Save new passkeys as ada-dev.', method: 'POST', body: { operation: 'passkey-name', id: 'a1b2c3d4-…' } }
     ],
     responseExamples: [
