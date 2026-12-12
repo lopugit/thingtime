@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_INDEXING_LIVE_UPDATES,
   DEFAULT_INDEXING_RESOURCE_LIMITS,
   DEFAULT_INDEXING_SETTINGS,
   fuzzyTextScore,
+  INDEXING_FULL_SCAN_WHEN_NEEDED,
+  INDEXING_MAX_LIVE_DELAY_MS,
+  INDEXING_MAX_REFRESH_INTERVAL_MINUTES,
   INDEXING_SETTINGS_VERSION,
   isSettingsTab,
   normalizeActivitySettings,
@@ -157,6 +161,7 @@ describe('normalizeIndexingSettings', () => {
       refreshIntervalMinutes: 5,
       maxEntries: 99_000_000,
       customTimeoutMs: null,
+      liveUpdates: DEFAULT_INDEXING_LIVE_UPDATES,
       resourceLimits: {
         maxThreads: 64,
         maxParallelism: 1,
@@ -199,6 +204,45 @@ describe('normalizeIndexingSettings', () => {
     expect(normalizeIndexingSettings({ customTimeoutMs: 900_000 }).customTimeoutMs).toBe(900_000);
     expect(normalizeIndexingSettings({ customTimeoutMs: 0 }).customTimeoutMs).toBeNull();
     expect(normalizeIndexingSettings({ customTimeoutMs: 2.5 }).customTimeoutMs).toBeNull();
+  });
+
+  it('keeps full scans on demand only or on a schedule of up to a week', () => {
+    expect(
+      normalizeIndexingSettings({ refreshIntervalMinutes: INDEXING_FULL_SCAN_WHEN_NEEDED })
+        .refreshIntervalMinutes,
+    ).toBe(INDEXING_FULL_SCAN_WHEN_NEEDED);
+    expect(normalizeIndexingSettings({ refreshIntervalMinutes: 3 * 24 * 60 }).refreshIntervalMinutes).toBe(
+      3 * 24 * 60,
+    );
+    expect(normalizeIndexingSettings({ refreshIntervalMinutes: 99_999_999 }).refreshIntervalMinutes).toBe(
+      INDEXING_MAX_REFRESH_INTERVAL_MINUTES,
+    );
+    expect(normalizeIndexingSettings({ refreshIntervalMinutes: -1 }).refreshIntervalMinutes).toBe(5);
+  });
+
+  it('gives live updates their own delay and timeout, independent of full scans', () => {
+    expect(normalizeIndexingSettings({ customTimeoutMs: 300_000 }).liveUpdates).toEqual(
+      DEFAULT_INDEXING_LIVE_UPDATES,
+    );
+    expect(
+      normalizeIndexingSettings({
+        customTimeoutMs: 300_000,
+        liveUpdates: { enabled: false, delayMs: 50, timeoutMs: 20_000 },
+      }),
+    ).toMatchObject({
+      customTimeoutMs: 300_000,
+      liveUpdates: { enabled: false, delayMs: 50, timeoutMs: 20_000 },
+    });
+    expect(
+      normalizeIndexingSettings({ liveUpdates: { enabled: 'yes', delayMs: 99_999_999, timeoutMs: 0 } })
+        .liveUpdates,
+    ).toEqual({ enabled: true, delayMs: INDEXING_MAX_LIVE_DELAY_MS, timeoutMs: null });
+    expect(
+      normalizeIndexingSettings({ liveUpdates: { delayMs: -5, timeoutMs: null } }).liveUpdates,
+    ).toMatchObject({
+      delayMs: 0,
+      timeoutMs: null,
+    });
   });
 
   it('adds the noindex default to the previous built-in ignore set', () => {

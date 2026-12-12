@@ -27,6 +27,8 @@ vi.mock('../lib/api.js', () => ({
       customTimeoutMs: null,
       resourceLimits: DEFAULT_INDEXING_RESOURCE_LIMITS,
       timing: { samples: 2, averageDurationMs: 12_500, lastDurationMs: 13_000, longestDurationMs: 13_000 },
+      liveUpdates: { mode: 'journal', delayMs: 750, timeoutMs: null, caughtUpAtMs: Date.now() - 2_000 },
+      fullScanReason: 'Commander has no record of what changed before this launch',
       timeoutAttempts: [
         {
           id: 'timeout-1',
@@ -34,7 +36,7 @@ vi.mock('../lib/api.js', () => ({
           occurredAtMs: Date.now() - 1_000,
           timeoutMs: 90_000,
           message:
-            'Index Files timed out after 90 seconds. Increase the custom index timeout if this scan needs longer.',
+            'Index Files timed out after 90 seconds. Increase the full scan timeout if this scan needs longer.',
         },
       ],
       lastRunResources: {
@@ -311,11 +313,25 @@ describe('Commander settings deep links', () => {
     expect(screen.getByDisplayValue('/')).toBeVisible();
     expect(screen.getByDisplayValue('**/node_modules/**')).toBeVisible();
     expect(screen.getByDisplayValue('**/*.noindex/**')).toBeVisible();
-    expect(screen.getByText(/files and folders reconcile every 6 hours/i)).toBeVisible();
+    expect(
+      screen.getByText(/full scans run every 6 hours and whenever the index rules change/i),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Live update status' })).toHaveTextContent(
+        /following the macos change journal for every mounted drive; caught up just now/i,
+      ),
+    );
+    expect(
+      screen.getByText(/indexed as macOS reports them, including changes made while Commander was closed/i),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Full scan pending')).toHaveTextContent(
+      'Full scan pending: Commander has no record of what changed before this launch.',
+    );
+    expect(screen.getByRole('combobox', { name: 'Scheduled full scan' })).toHaveValue('360');
     expect(screen.getByRole('spinbutton', { name: 'Scanner threads' })).toHaveValue(2);
     expect(screen.getByRole('spinbutton', { name: 'Max CPU' })).toHaveValue(60);
     expect(screen.getByRole('spinbutton', { name: 'Maximum index entries' })).toHaveValue(null);
-    expect(screen.getByRole('textbox', { name: 'Custom index timeout in milliseconds' })).toHaveAttribute(
+    expect(screen.getByRole('textbox', { name: 'Full scan timeout in milliseconds' })).toHaveAttribute(
       'inputmode',
       'numeric',
     );
@@ -332,6 +348,8 @@ describe('Commander settings deep links', () => {
     expect(screen.getByLabelText('Timed out index attempts')).toHaveTextContent(
       /index files timed out after 90 seconds/i,
     );
+    expect(screen.getByRole('spinbutton', { name: 'Settle delay' })).toHaveValue(750);
+    expect(screen.getByRole('textbox', { name: 'Live update timeout in milliseconds' })).toHaveValue('');
     await waitFor(() => expect(screen.getByText('Full Disk Access granted')).toBeVisible());
     const fullDiskAccessCard = screen.getByRole('region', { name: 'macOS whole-volume access' });
     expect(fullDiskAccessCard).toBeVisible();
@@ -372,7 +390,7 @@ describe('Commander settings deep links', () => {
       expect.objectContaining({ indexing: expect.objectContaining({ maxEntries: 750_000 }) }),
     );
 
-    const timeout = screen.getByRole('textbox', { name: 'Custom index timeout in milliseconds' });
+    const timeout = screen.getByRole('textbox', { name: 'Full scan timeout in milliseconds' });
     fireEvent.change(timeout, { target: { value: '900000' } });
     fireEvent.blur(timeout);
     expect(commander.saveSettings).toHaveBeenCalledWith(
@@ -380,6 +398,42 @@ describe('Commander settings deep links', () => {
     );
     fireEvent.change(timeout, { target: { value: '900000ms' } });
     expect(timeout).toHaveValue('900000');
+
+    // Live saves and full scans are configured separately.
+    const liveTimeout = screen.getByRole('textbox', { name: 'Live update timeout in milliseconds' });
+    fireEvent.change(liveTimeout, { target: { value: '20000' } });
+    fireEvent.blur(liveTimeout);
+    expect(commander.saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        indexing: expect.objectContaining({
+          customTimeoutMs: 900_000,
+          liveUpdates: expect.objectContaining({ timeoutMs: 20_000 }),
+        }),
+      }),
+    );
+    const delay = screen.getByRole('spinbutton', { name: 'Settle delay' });
+    fireEvent.change(delay, { target: { value: '99999' } });
+    fireEvent.blur(delay);
+    expect(commander.saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        indexing: expect.objectContaining({ liveUpdates: expect.objectContaining({ delayMs: 10_000 }) }),
+      }),
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Scheduled full scan' }), {
+      target: { value: '0' },
+    });
+    expect(commander.saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ indexing: expect.objectContaining({ refreshIntervalMinutes: 0 }) }),
+    );
+    expect(screen.getByText(/full scans run only when needed/i)).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Index changes as they happen' }));
+    expect(commander.saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        indexing: expect.objectContaining({ liveUpdates: expect.objectContaining({ enabled: false }) }),
+      }),
+    );
+    expect(screen.getByRole('status', { name: 'Live update status' })).toHaveTextContent('Off');
+    expect(screen.getByRole('spinbutton', { name: 'Settle delay' })).toBeDisabled();
   });
 
   it('reports a missing Full Disk Access grant and allows a native recheck', async () => {

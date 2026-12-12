@@ -1,8 +1,15 @@
 import { createServer } from 'node:http';
 import { Worker } from 'node:worker_threads';
 import { once } from 'node:events';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { FILE_CHANGE_WORKER_SOURCE, FileChangeObserver } from './filesystemChanges.js';
+import {
+  FILE_CHANGE_WORKER_SOURCE,
+  FileChangeObserver,
+  type FileChangeJournalStart,
+} from './filesystemChanges.js';
 
 const options = {
   roots: [],
@@ -135,11 +142,13 @@ describe('background filesystem notification delivery', () => {
   });
 
   it.each([
-    ['an unnamed event', "recordChange('change', null, '/outside')", false],
-    ['a volume mount', "recordChange('rename', 'External', '/Volumes')", true],
+    ['an unnamed event', "recordChange('change', null, '/outside')", true, false],
+    // Regression (12 Dec 2026): any mount, even an installer disk image,
+    // rescanned every indexed disk. Only the volumes that came or went are.
+    ['a volume mount', "recordChange('rename', 'External', '/Volumes')", false, true],
   ])(
-    'requests full reconciliation for %s without relying on path deltas',
-    async (_reason, event, volumesChanged) => {
+    'reports %s without relying on path deltas',
+    async (_reason, event, fullReconciliation, volumesChanged) => {
       const changed = vi.fn();
       const observer = new FileChangeObserver(
         options,
@@ -149,7 +158,9 @@ describe('background filesystem notification delivery', () => {
       );
       try {
         await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
-        expect(await observer.take()).toMatchObject({ paths: [], fullReconciliation: true, volumesChanged });
+        await vi.waitFor(async () =>
+          expect(await observer.take()).toMatchObject({ paths: [], fullReconciliation, volumesChanged }),
+        );
       } finally {
         await observer.close();
       }
@@ -199,7 +210,7 @@ describe('background filesystem notification delivery', () => {
     }
   });
 
-  it('keeps an app copied out of a newly mounted disk image after the mount requests full reconciliation', async () => {
+  it('keeps an app copied out of a newly mounted disk image without a full rescan', async () => {
     // Regression (12 Dec 2026): opening a DMG set fullReconciliation, which
     // cleared and then ignored every later event until the daemon took the
     // batch. The full rescan was killed by its timeout, so the app dragged into
@@ -219,7 +230,7 @@ describe('background filesystem notification delivery', () => {
       worker.postMessage({ type: 'take' });
       const batch = await batchPromise;
       expect(batch).toMatchObject({
-        fullReconciliation: true,
+        fullReconciliation: false,
         volumesChanged: true,
         applicationPaths: ['/Applications/Grok Build.app'],
         applicationsLost: false,
@@ -257,6 +268,30 @@ describe('background filesystem notification delivery', () => {
     expect(file).toBeGreaterThanOrEqual(700);
   });
 
+  it('waits only as long as the configured live-update delay for ordinary changes', async () => {
+    const elapsed = async (delayMs?: number) => {
+      const worker = new Worker(
+        `${FILE_CHANGE_WORKER_SOURCE}
+        parentPort.on('message', message => {
+          if (message.type === 'go') recordChange('rename', 'plain.txt', '/fixture');
+        });`,
+        { eval: true, workerData: { ...options, ...(delayMs === undefined ? {} : { delayMs }) } },
+      );
+      try {
+        const changed = message(worker, 'changed');
+        const started = performance.now();
+        worker.postMessage({ type: 'go' });
+        await changed;
+        return performance.now() - started;
+      } finally {
+        await worker.terminate();
+      }
+    };
+    expect(await elapsed(25)).toBeLessThan(400);
+    expect(await elapsed(1_500)).toBeGreaterThanOrEqual(1_400);
+    expect(await elapsed()).toBeGreaterThanOrEqual(700);
+  });
+
   it('asks for an application sweep instead of growing a list of changed bundles without bound', async () => {
     const worker = new Worker(
       `${FILE_CHANGE_WORKER_SOURCE}
@@ -292,6 +327,188 @@ describe('background filesystem notification delivery', () => {
     } finally {
       await observer.close();
     }
+  });
+
+  describe('macOS change journal', () => {
+    /**
+     * A stand-in for `commander-indexer watch`: records each request, then
+     * prints the scripted lines and waits for its input to close.
+     */
+    async function fakeWatch(
+      script: string,
+    ): Promise<{ binaryPath: string; requests(): Promise<unknown[]>; cleanup(): Promise<void> }> {
+      const directory = await mkdtemp(path.join(os.tmpdir(), 'commander-fake-watch-'));
+      const log = path.join(directory, 'requests.jsonl');
+      const program = path.join(directory, 'watch.cjs');
+      await writeFile(
+        program,
+        `const fs = require('node:fs');
+        let input = '';
+        let handled = false;
+        const runs = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').split('\\n').filter(Boolean).length : 0;
+        const emit = value => process.stdout.write(JSON.stringify(value) + '\\n');
+        process.stdin.on('data', chunk => {
+          input += chunk;
+          if (handled || !input.includes('\\n')) return;
+          handled = true;
+          const request = JSON.parse(input.slice(0, input.indexOf('\\n')));
+          fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(request) + '\\n');
+          ${script}
+        });
+        process.stdin.on('end', () => process.exit(0));`,
+      );
+      const binaryPath = path.join(directory, 'commander-indexer');
+      await writeFile(
+        binaryPath,
+        `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(program)} "$@"\n`,
+      );
+      await chmod(binaryPath, 0o755);
+      return {
+        binaryPath,
+        requests: async () =>
+          (await readFile(log, 'utf8').catch(() => ''))
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => JSON.parse(line) as unknown),
+        cleanup: () => rm(directory, { recursive: true, force: true }),
+      };
+    }
+
+    const journalOptions = (binaryPath: string, since: number | null, extra = {}) => ({
+      ...options,
+      roots: ['/fixture'],
+      journal: { binaryPath, since, volumes: ['/fixture'], exclude: ['/fixture/state'], ...extra },
+    });
+
+    it('replays history from the checkpoint, then reports where it is safe to resume', async () => {
+      const watch = await fakeWatch(`
+        emit({ event: 'started', currentEventId: 500, replaying: request.since !== null, volumes: [{ path: '/fixture', device: 7, uuid: 'A' }] });
+        emit({ event: 'changes', events: [[401, 0x100 | 0x10000, '/fixture/made-while-closed.txt']] });
+        emit({ event: 'changes', events: [[402, 0x40, '/Volumes/Drive'], [0, 0x10, '']] });`);
+      const changed = vi.fn();
+      const started = vi.fn<(start: FileChangeJournalStart) => void>();
+      const observer = new FileChangeObserver(
+        journalOptions(watch.binaryPath, 400),
+        changed,
+        () => undefined,
+      );
+      observer.journalStarted = started;
+      try {
+        await vi.waitFor(() => expect(started).toHaveBeenCalled());
+        expect(started.mock.calls[0]![0]).toEqual({
+          currentEventId: 500,
+          replaying: true,
+          volumes: [{ path: '/fixture', device: 7, uuid: 'A' }],
+        });
+        await vi.waitFor(async () => {
+          const batch = await observer.take();
+          expect(batch.historyDone).toBe(true);
+          expect(batch).toMatchObject({
+            paths: ['/fixture/made-while-closed.txt'],
+            volumesChanged: true,
+            fullReconciliation: false,
+            // History is complete through the stream's start position.
+            eventId: 500,
+          });
+        });
+        expect(await watch.requests()).toEqual([
+          {
+            paths: ['/fixture'],
+            exclude: ['/fixture/state'],
+            since: 400,
+            latencyMs: 0,
+            volumes: ['/fixture'],
+          },
+        ]);
+      } finally {
+        await observer.close();
+        await watch.cleanup();
+      }
+    });
+
+    it('rescans a subtree whose events were dropped, and everything when the watched root was', async () => {
+      const watch = await fakeWatch(`
+        emit({ event: 'started', currentEventId: 10, replaying: false, volumes: [] });
+        emit({ event: 'changes', events: [[11, 0x1 | 0x2, '/fixture/busy']] });`);
+      const observer = new FileChangeObserver(
+        journalOptions(watch.binaryPath, null),
+        () => undefined,
+        () => undefined,
+      );
+      try {
+        await vi.waitFor(async () =>
+          expect(await observer.take()).toMatchObject({
+            paths: ['/fixture/busy'],
+            fullReconciliation: false,
+            eventId: 11,
+          }),
+        );
+      } finally {
+        await observer.close();
+        await watch.cleanup();
+      }
+      const rootWatch = await fakeWatch(`
+        emit({ event: 'started', currentEventId: 10, replaying: false, volumes: [] });
+        emit({ event: 'changes', events: [[12, 0x1 | 0x4, '/fixture']] });`);
+      const rootObserver = new FileChangeObserver(
+        journalOptions(rootWatch.binaryPath, null),
+        () => undefined,
+        () => undefined,
+      );
+      try {
+        await vi.waitFor(async () =>
+          expect(await rootObserver.take()).toMatchObject({ fullReconciliation: true, eventId: 12 }),
+        );
+      } finally {
+        await rootObserver.close();
+        await rootWatch.cleanup();
+      }
+    });
+
+    it('resumes a stopped journal from its last event, then falls back to fs.watch', async () => {
+      const watch = await fakeWatch(`
+        if (runs < 2) {
+          emit({ event: 'started', currentEventId: 20, replaying: runs > 0, volumes: [] });
+          if (runs === 0) emit({ event: 'changes', events: [[21, 0x100, '/fixture/before-crash.txt']] });
+          setTimeout(() => process.exit(3), 50);
+        } else process.exit(3);`);
+      const unavailable = vi.fn();
+      const failed = vi.fn();
+      const observer = new FileChangeObserver(
+        journalOptions(watch.binaryPath, null, { retryDelaysMs: [10, 10] }),
+        () => undefined,
+        unavailable,
+      );
+      observer.journalFailed = failed;
+      try {
+        await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(1), { timeout: 5_000 });
+        expect(unavailable).toHaveBeenCalled();
+        const requests = (await watch.requests()) as Array<{ since: number | null }>;
+        expect(requests.map((request) => request.since)).toEqual([null, 21, 21]);
+        expect(await observer.take()).toMatchObject({ paths: ['/fixture/before-crash.txt'], eventId: 21 });
+      } finally {
+        await observer.close();
+        await watch.cleanup();
+      }
+    });
+
+    it('falls back to fs.watch at once when the journal never starts', async () => {
+      const watch = await fakeWatch(`process.exit(2);`);
+      const failed = vi.fn();
+      const observer = new FileChangeObserver(
+        journalOptions(watch.binaryPath, 7),
+        () => undefined,
+        () => undefined,
+      );
+      observer.journalFailed = failed;
+      try {
+        await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(1), { timeout: 900 });
+        expect(await watch.requests()).toHaveLength(1);
+      } finally {
+        await observer.close();
+        await watch.cleanup();
+      }
+    });
   });
 
   it('contains a worker failure, rejects pending/future batches and never enters a restart loop', async () => {
