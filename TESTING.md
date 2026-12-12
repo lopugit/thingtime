@@ -52,6 +52,50 @@ for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scr
       `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
       readable HTML with `curl`, not Chrome.
 
+## Builder React-parity primitives (2026-12-13)
+
+Run `test:components`, `test:actions`, `test:webpages`, `test:editorjs`,
+`test:schemas`, `test:seo`, `test:api-capabilities` and
+`test:builder-parity:browser` (a 360px synthetic page covering everything
+below) from `remix/`. See [Builder ↔ React parity](docs/builder-react-parity.md).
+Browser tests find Playwright in `MCP/node_modules` or at
+`THINGTIME_PLAYWRIGHT=<dir>/node_modules/playwright`.
+
+- [ ] A Component with `ttTemplates` on its root element saves (the server's
+      render gate needs an element-shaped root) and reloads unchanged; a
+      `ttUse` card inside a keyed `ttEach` draws each row, and changing a
+      page-state key that only the template reads redraws those rows (never a
+      stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] A template cannot read the caller's names (only `props` and page
+      context); slot content uses the caller's `item`; a self-using template
+      stops at 32 levels.
+- [ ] Sharing discovery finds literal Actions in template bodies and slots,
+      and the strict walker refuses an Action key taken from `props`. Page
+      copies rewrite Actions and media inside template bodies, slots and
+      fallbacks, and a media address passed as a prop is copied.
+- [ ] `ttExpr` totals update when the list changes and not when an unrelated
+      field is typed in; `random` is refused and draws `onError`.
+- [ ] `tt-effect`: `mod+k` focuses search (not while typing in a field;
+      Escape still fires); `visible` with `rootMargin` shows more before the
+      end; an `interval` carousel pauses in a hidden tab; a `change` effect
+      that rewrites its own deps stops after 50 runs with a console warning.
+      Effects never run in the Builder editor, and automatic triggers never
+      copy, download, toast or navigate.
+- [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
+      `trigger: false`; a dialog with `closeDisabled` stays open on close
+      while saving. `$ui media` toggles a video; `$ui download` saves CSV text
+      with a safe file name.
+- [ ] A sort select with `persist: "local"` survives a reload signed out; a
+      `?sort=` in the URL wins over the stored value; signing out clears the
+      signed-in copy; `persistScope: "suite"` carries the value to another
+      page of the same suite.
+- [ ] `tt-style` `minWidth`, `containerMaxWidth` with `container: true`,
+      `colorScheme: "dark"` and `keyframes` produce scoped CSS; an invalid
+      condition drops the rule instead of applying it everywhere.
+- [ ] Logged out, `curl` `/docs/builder/composition.md`,
+      `/docs/builder/effects.md`, `/docs/builder/react-equivalents.md` and
+      `/docs/template-schema.json` (with `$defs.ttUse`) return 200.
+
 ## Fast Builder pages: typing, filters and lists (2026-12-11)
 
 Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
