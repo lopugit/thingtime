@@ -28,6 +28,24 @@ const dateLabel = (iso: string | null) => {
 	return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+const ALIAS_RULE = 'Use letters, numbers, dots, underscores or hyphens, starting and ending with a letter or number.';
+
+/** Validation and wording for renaming one alias. */
+const renameState = (username: string, alias: PublicSignInAlias, draft: string, aliases: PublicSignInAlias[]) => {
+	const typed = draft.trim();
+	const normalized = typed ? normalizeSignInAlias(typed) : null;
+	const next = `${username.toLowerCase()}-${normalized || typed.toLowerCase()}`;
+	if (!typed) return { valid: false, hint: 'Type the new alias.' };
+	if (!normalized) return { valid: false, hint: ALIAS_RULE };
+	if (normalized === alias.alias) return { valid: false, hint: `That’s the current name. Type a new alias to replace ${alias.signInName}.` };
+	if (aliases.some((other) => other.id !== alias.id && other.alias === normalized)) return { valid: false, hint: `${next} is already one of your aliases.` };
+	return {
+		valid: true,
+		hint: `You’ll sign in as ${next}. ${alias.signInName} stops working right away, so update password manager entries saved under it.` +
+			(alias.passkeyName ? ' New passkeys will use the new name too.' : '')
+	};
+};
+
 /** The display state the block document binds to. Pure, so it is testable. */
 export const signInAliasesScope = (input: {
 	username: string;
@@ -37,6 +55,9 @@ export const signInAliasesScope = (input: {
 	loading: boolean;
 	error: string | null;
 	confirmingId: string | null;
+	/** The alias being renamed, and what is typed in its field. */
+	renamingId?: string | null;
+	renameDraft?: string;
 	relabelSupported: boolean;
 	relabelStatus: string;
 }) => {
@@ -48,18 +69,28 @@ export const signInAliasesScope = (input: {
 	const draftHint = !typed
 		? 'Letters, numbers, dots, underscores or hyphens, starting and ending with a letter or number.'
 		: !normalized
-			? 'Use letters, numbers, dots, underscores or hyphens, starting and ending with a letter or number.'
+			? ALIAS_RULE
 			: duplicate
 				? `${preview} is already one of your aliases.`
 				: `You’ll sign in as ${preview} with your normal password.`;
+	const renameDraft = input.renameDraft ?? '';
 	const rows = (view?.aliases || []).map((alias) => {
 		const lastUsed = dateLabel(alias.lastUsedAt);
 		const added = dateLabel(alias.createdAt);
+		const confirming = input.confirmingId === alias.id;
+		const renaming = !confirming && input.renamingId === alias.id;
+		const rename = renaming ? renameState(username, alias, renameDraft, view?.aliases || []) : null;
 		return {
 			id: alias.id,
+			alias: alias.alias,
 			signInName: alias.signInName,
 			passkeyName: alias.passkeyName,
-			confirming: input.confirmingId === alias.id,
+			confirming,
+			renaming,
+			idle: !confirming && !renaming,
+			renameDraft: renaming ? renameDraft : alias.alias,
+			renameHint: rename?.hint || '',
+			renameDisabled: input.busy || !rename?.valid,
 			usage: [lastUsed ? `Last used ${lastUsed}` : 'Not used to sign in yet', added ? `added ${added}` : null].filter(Boolean).join(' · ')
 		};
 	});
