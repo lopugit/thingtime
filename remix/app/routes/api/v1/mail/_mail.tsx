@@ -11,6 +11,7 @@ import {
 	listMail,
 	saveMailAccount,
 	saveMailInbox,
+	saveMailDraft,
 	deleteMailRecord,
 	syncMailAccount,
 	googleMailAction,
@@ -28,6 +29,7 @@ const defaults = {
 	listMail,
 	saveMailAccount,
 	saveMailInbox,
+	saveMailDraft,
 	deleteMailRecord,
 	syncMailAccount,
 	fetchMailBatch,
@@ -74,7 +76,7 @@ export function createMailHandler(overrides: Partial<typeof defaults> = {}, rela
 				if (request.headers.get('Sec-Fetch-Site') === 'cross-site' || (origin && origin !== resolvePublicOrigin(request).origin))
 					throw new MailError(403, 'Use the same Thingtime origin.');
 				if (requireJsonContentType(request)) throw new MailError(415, 'Use application/json.');
-				const body = await readJsonBody(request, 64 * 1024);
+			const body = await readJsonBody(request, !relayOnly && url.searchParams.get('kind') === 'mail-draft' ? 256 * 1024 : 64 * 1024);
 				if (body?.expectedOwnerId !== user.id) throw new MailError(409, 'Your active account changed. Reopen Mail.');
 				if (relayOnly) {
 					if (body.operation !== 'relay') throw new MailError(400, 'Use the relay operation.');
@@ -106,6 +108,9 @@ export function createMailHandler(overrides: Partial<typeof defaults> = {}, rela
 						break;
 					case 'save-inbox':
 						result = { inbox: await deps.saveMailInbox(user.id, body) };
+						break;
+					case 'save-draft':
+						result = { draft: await deps.saveMailDraft(user.id, body) };
 						break;
 					case 'delete':
 						await deps.deleteMailRecord(user.id, body.kind, body.id, body.revision);
