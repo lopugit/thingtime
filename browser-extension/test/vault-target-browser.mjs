@@ -132,6 +132,7 @@ try {
   }
   assert.equal(await page.locator('#suggested').inputValue(),'','An offer alone never fills a password');
   async function acceptSuggestion(){
+    await worker.evaluate(()=>{delete globalThis.lastResult;});
     const [offerNode]=await offerNodes();
     const {model}=await cdp.send('DOM.getBoxModel',{backendNodeId:offerNode.backendDOMNodeId});
     await page.mouse.click((model.border[0]+model.border[2])/2,(model.border[1]+model.border[5])/2);
