@@ -74,8 +74,8 @@ test('insufficient funds, in-flight turns and failed ledger writes leave no rese
 });
 test('claim uses the signup transaction, gifts exactly once, and does not mint starter credits', async () => {
 	const invite = await make(2.25);
-	const prepared = await prepareInviteSignup(invite.token, { username: 'my-own-name', displayName: 'My name' });
-	assert.equal(prepared.username, 'my-own-name');
+	const prepared = await prepareInviteSignup(invite.token, { username: 'my_own_name', displayName: 'My name' });
+	assert.equal(prepared.username, 'my_own_name');
 	await transaction((session: any) => prepared.onCreated({ _id: 'recipient' }, session));
 	assert.equal(await balance('recipient'), 2_250_000);
 	assert.equal(await balance(), 2_750_000);
@@ -187,8 +187,8 @@ test('blank creator fields are optional while recipient overrides beat saved sug
 	const preview = await previewInvite(invite.token);
 	assert.equal(preview.username, '');
 	assert.equal(preview.displayName, 'Suggested');
-	const prepared = await prepareInviteSignup(invite.token, { username: 'my-username', displayName: 'My name' });
-	assert.equal(prepared.username, 'my-username');
+	const prepared = await prepareInviteSignup(invite.token, { username: 'my_username', displayName: 'My name' });
+	assert.equal(prepared.username, 'my_username');
 	assert.equal(prepared.displayName, 'My name');
 	await assert.rejects(() => prepareInviteSignup(invite.token, { username: 'x/write', displayName: 'My name' }));
 });

@@ -16,6 +16,7 @@ import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorksp
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
 import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
 import { hasRenderComponent, THING_PRESENTATION_REQUIREMENTS } from '../components/Thingtime/renderComponentDeclaration';
@@ -497,6 +498,26 @@ export function useApi() {
         delete: useCallback(
           async (args: { id: string; password: string }) =>
             asyncFetcher.submit({ id: args?.id, password: args?.password }, { action: '/api/v1/auth/passkeys/delete' }),
+          [asyncFetcher]
+        )
+      },
+      // Private extra sign-in names (`<username>-<alias>`) for the session
+      // account, plus the label its passkeys use in password managers.
+      signInAliases: {
+        list: useCallback(async (options?: { signal?: AbortSignal }) => {
+          await requireThingtimeCapability(SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_VERSION);
+          options?.signal?.throwIfAborted();
+          return getJson(SIGN_IN_ALIASES_PATH, options);
+        }, [getJson]),
+        change: useCallback(
+          async (
+            body: { operation: 'create'; alias: string } | { operation: 'delete'; id: string } | { operation: 'passkey-name'; id: string | null },
+            options?: { signal?: AbortSignal }
+          ) => {
+            await requireThingtimeCapability(SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_VERSION);
+            options?.signal?.throwIfAborted();
+            return asyncFetcher.submit(body, { action: SIGN_IN_ALIASES_PATH, encType: 'application/json', signal: options?.signal, errorContext: 'change sign-in aliases' });
+          },
           [asyncFetcher]
         )
       }

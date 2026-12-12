@@ -51,8 +51,8 @@ export function CharactersSettings() {
         <Input id="character-username" value={username} autoCapitalize="none" autoCorrect="off" spellCheck={false} isDisabled={busy}
           aria-describedby={`character-username-help${usernameError ? ' character-username-error' : ''}`} aria-invalid={!!usernameError}
           onChange={event => { setUsername(event.target.value); setUsernameError(''); }}
-          onBlur={() => setUsernameError(normalizeCharacterUsername(username) === null ? 'Start with a letter or number; use letters, numbers, dots, underscores or hyphens.' : '')} />
-        <Text id="character-username-help" fontSize="sm" mt={1} mb={3}>Choose a public login ID, such as thingtime-platform. Leave blank to generate one. Uppercase letters become lowercase.</Text>
+          onBlur={() => setUsernameError(normalizeCharacterUsername(username) === null ? 'Start with a letter or number; use letters, numbers, dots or underscores. Hyphens start sign-in aliases.' : '')} />
+        <Text id="character-username-help" fontSize="sm" mt={1} mb={3}>Choose a public login ID, such as thingtime_platform. Leave blank to generate one. Uppercase letters become lowercase.</Text>
         {usernameError && <Text id="character-username-error" role="alert" color="var(--tt-error, #b42318)" fontSize="sm" mb={3}>{usernameError}</Text>}
         <Text as="label" htmlFor="character-login-mode" fontSize="sm">Sign-in method</Text>
         <Select id="character-login-mode" isDisabled={busy} value={loginMode} onChange={e => setLoginMode(e.target.value)} mb={3}>
