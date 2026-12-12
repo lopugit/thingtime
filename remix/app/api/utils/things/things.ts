@@ -3210,7 +3210,7 @@ const isThingStorageControl = (doc: ThingDoc) => thingtimeOf(doc).some(kind => k
 // Single and batched exact reads share the same protected-record exclusion.
 const genericThingReadBlocked = (doc: ThingDoc) => isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) ||
   thingtimeOf(doc).includes(THING_METADATA_KIND) || isThingStorageControl(doc) ||
-  thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'draft', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox'].includes(kind));
+  thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'draft', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind));
 
 export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return false;
@@ -3223,7 +3223,7 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // Every `timeline-` kind (events, links, snapshot parts, branches, heads, notes, version names)
   // is protected History metadata reachable only through the Timeline API, never a generic read.
   if (thingtimeOf(doc).some(kind => typeof kind === 'string' && kind.startsWith('timeline-'))) return false;
-  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox'].includes(kind))) return false;
+  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
 	// Operational diagnostics have a stricter boundary than ordinary private
 	// Things: only the dedicated current-admin endpoint may decode/read them.
 	if ((thingtimeOf(doc).includes(FOUND_POST_KIND) || thingtimeOf(doc).includes(MIGRATION_DIAGNOSTIC_THINGTIME) || thingtimeOf(doc).includes(ERROR_LOG_THINGTIME) || thingtimeOf(doc).includes(MONGODB_CONNECTION_SNAPSHOT_THINGTIME))) return false;
@@ -3341,7 +3341,7 @@ export const canViewInherited = async (
   // independently private diagnostic. canView retains all normal deny gates.
   if (isDiagnosticContent(doc)) return canView(doc, viewer);
   if (thingtimeOf(doc).includes(THING_METADATA_KIND) || isThingStorageControl(doc)) return false;
-  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox'].includes(kind))) return false;
+  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
 	// the blocked/pending gates apply to the doc ITSELF, not just its inherit
 	// terminal — a blocked or born-private comment under a clean post must
 	// vanish for non-owners too
