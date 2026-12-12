@@ -35,6 +35,13 @@ test('the template schema is valid JSON', () => {
 	assert.ok(doc);
 	assert.equal(doc.type, 'application/schema+json; charset=utf-8');
 	assert.doesNotThrow(() => JSON.parse(doc.body));
+	const schema = JSON.parse(doc.body);
+	for (const name of ['ttExpr', 'ttLet', 'ttTemplates', 'ttUse', 'ttSlot', 'ttEffectProps', 'ttStyleProps']) assert.ok(schema.$defs[name], `$defs.${name}`);
+	const functions: string[] = schema.$defs.ttExpr.properties.ttExpr.prefixItems[0].enum;
+	assert.ok(functions.includes('sum') && functions.includes('groupBy'));
+	for (const refused of ['random', 'randomInt', 'chance', 'randomPick', 'thingmon.stats']) assert.ok(!functions.includes(refused), refused);
+	for (const op of ['blur', 'media', 'dialog', 'download']) assert.ok(schema.$defs.uiOperation.properties.op.enum.includes(op), op);
+	assert.ok(llmsText(origin).includes(`${origin}/docs/builder/react-equivalents.md`));
 });
 
 test('readable docs HTML is escaped and limited to Builder docs pages', () => {
