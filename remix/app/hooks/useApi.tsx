@@ -1719,16 +1719,14 @@ export function useApi() {
         [asyncFetcher]
       )
     },
-    // third-party app connections (Reddit, YouTube, Mastodon, …) — link
-    // external accounts, browse their feeds, manage AI feed filters
-    connections: {
-      request: useCallback(async (args) => {
-        await requireThingtimeCapability('api.connections-request', '2.0.0');
-        return asyncFetcher.submit({ connectionId: args?.connectionId, operation: args?.operation, resourceId: args?.resourceId, pageToken: args?.pageToken }, { action: '/api/v1/connections/request' });
-      }, [asyncFetcher]),
-      providers: useCallback(async () => { await requireThingtimeCapability('api.connections-providers', '2.0.0'); return getJson('/api/v1/connections/providers'); }, []),
-      list: useCallback(async () => { await requireThingtimeCapability('api.connections', '2.0.0'); return getJson('/api/v1/connections'); }, []),
-      connect: useCallback(
+    algorithms: {
+      list: useCallback(async () => getJson('/api/v1/algorithms'), []),
+      // share-link preview (identity + training size only, never weights)
+      getShared: useCallback(
+        async (args) => getJson(`/api/v1/algorithms/shared?id=${encodeURIComponent(args?.id || '')}`),
+        []
+      ),
+      create: useCallback(
         async (args) => {
           await requireThingtimeCapability('api.connections', '2.0.0');
           return asyncFetcher.submit({ provider: args?.provider, fields: args?.fields, expectedOwnerId: args?.expectedOwnerId }, { action: '/api/v1/connections', signal: args?.signal });
@@ -1843,115 +1841,7 @@ export function useApi() {
       ),
       update: useCallback(
         async (args) =>
-          asyncFetcher.submit(
-            {
-              id: args?.id,
-              ...(args && 'name' in args ? { name: args.name } : {}),
-              ...(args && 'memberIds' in args ? { memberIds: args.memberIds } : {})
-            },
-            { action: '/api/v1/groups', method: 'PATCH' }
-          ),
-        [asyncFetcher]
-      ),
-      updateMembers: groupMemberBatches,
-      createWithMembers: useCallback(async (args: { name: string; memberIds: string[] }) => {
-        const actor = actionActor.current, plane = planeRef.current, origin = window.location.origin;
-        const generation = rootIdentity.read().generation;
-        const guard = () => {
-          const identity = rootIdentity.read();
-          if (identity.pending || identity.generation !== generation || actionActor.current !== actor || planeRef.current !== plane || window.location.origin !== origin)
-            throw new DOMException('Account or API origin changed', 'AbortError');
-        };
-        if (!actor) throw new DOMException('Sign in before editing a group', 'AbortError');
-        guard();
-        await requireThingtimeCapability('api.groups', '1.2.0', origin);
-        guard();
-        const options = { action: '/api/v1/groups', expectedActor: actor, expectedDataPlane: plane, expectedApiOrigin: origin };
-        const created = await asyncFetcher.submit({ name: args.name }, options);
-        const groupId = created?.group?.id;
-        if (!groupId) throw new Error('Group creation outcome is uncertain. Check the original account before retrying.');
-        try {
-          guard();
-          const result = args.memberIds.length ? await groupMemberBatches({ id: groupId, addMemberIds: args.memberIds }, { actor, plane, origin, guard }) : null;
-          guard();
-          return { group: { ...created.group, memberCount: result?.membership?.memberCount ?? 0 } };
-        } catch (error) {
-          if (error instanceof Error && error.name !== 'AbortError') (error as any).groupId = groupId;
-          throw error;
-        }
-      }, [asyncFetcher, groupMemberBatches]),
-      remove: useCallback(
-        async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/groups', method: 'DELETE' }),
-        [asyncFetcher]
-      ),
-      audienceSources: useCallback(async () => getJson('/api/v1/groups/audience-sources'), [])
-    },
-    tokens: {
-      // personal access tokens (Settings → Token minter) — the mint response
-      // carries the token string exactly once
-      list: useCallback(async () => getJson('/api/v1/tokens'), []),
-      mint: useCallback(
-        async (args) => {
-          // The read fence is a 1.2.0 addition: never let an older origin
-          // silently mint a token that reads more than the owner chose.
-          if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
-          return asyncFetcher.submit(
-            {
-              name: args?.name,
-              scopes: args?.scopes,
-              expiresInMs: args?.expiresInMs ?? null,
-              maxUses: args?.maxUses ?? null,
-              onlyCreatedThings: args?.onlyCreatedThings === true,
-              ...(args?.sandboxReads === true ? { sandboxReads: true } : {}),
-              visibility: args?.visibility ?? 'all',
-              allowGet: args?.allowGet === true
-            },
-            { action: '/api/v1/tokens' }
-          );
-        },
-        [asyncFetcher]
-      ),
-      revoke: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/tokens/revoke' }), [asyncFetcher]),
-      // Agent token requests (owner side): list open/recent asks and decide one.
-      requests: {
-        list: useCallback(async (args?: { request?: string | null; signal?: AbortSignal }) => {
-          await requireThingtimeCapability('api.tokens-requests', '1.0.0');
-          const query = args?.request ? `?request=${encodeURIComponent(args.request)}` : '';
-          return getJson(`/api/v1/tokens/requests${query}`, args?.signal ? { signal: args.signal } : undefined);
-        }, [getJson]),
-        decide: useCallback(async (args: Record<string, unknown>) => {
-          await requireThingtimeCapability('api.tokens-requests', '1.0.0');
-          return asyncFetcher.submit(args, { action: '/api/v1/tokens/requests' });
-        }, [asyncFetcher])
-      }
-    },
-    algorithms: {
-      search: useCallback(async (args = {}) => {
-        await requireThingtimeCapability('api.algorithms-search', '1.0.0');
-        return getJson(`/api/v1/algorithms/search${toQuery(args)}`);
-      }, []),
-      list: useCallback(async () => {
-        await requireAccountCollectionCapability('api.algorithms');
-        return getJson('/api/v1/algorithms');
-      }, []),
-      // share-link preview (identity + training size only, never weights)
-      getShared: useCallback(
-        async (args) => getJson(`/api/v1/algorithms/shared?id=${encodeURIComponent(args?.id || '')}`),
-        []
-      ),
-      create: useCallback(
-        async (args) => {
-          const { name, emoji, branchFrom, events, description } = args;
-          await requireAccountCollectionCapability('api.algorithms');
-          return asyncFetcher.submit({ name, emoji, branchFrom, events, description }, { action: '/api/v1/algorithms' });
-        },
-        [asyncFetcher]
-      ),
-      update: useCallback(
-        async (args) => {
-          await requireAccountCollectionCapability('api.algorithms-update');
-          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description }, { action: '/api/v1/algorithms/update' });
-        },
+          asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared }, { action: '/api/v1/algorithms/update' }),
         [asyncFetcher]
       ),
       remove: useCallback(
