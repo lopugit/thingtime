@@ -14,6 +14,7 @@ import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 
 type ChangeBody =
 	| { operation: 'create'; alias: string }
+	| { operation: 'rename'; id: string; alias: string }
 	| { operation: 'delete'; id: string }
 	| { operation: 'passkey-name'; id: string | null };
 
@@ -33,6 +34,8 @@ export function SignInAliasesSettings({ userId, username }: { userId: string; us
 	const [error, setError] = useState<string | null>(null);
 	const [draft, setDraft] = useState('');
 	const [confirmingId, setConfirmingId] = useState<string | null>(null);
+	const [renamingId, setRenamingId] = useState<string | null>(null);
+	const [renameDraft, setRenameDraft] = useState('');
 	const [relabelSupported] = useState(() => passkeyRelabelSupported());
 	const [relabelStatus, setRelabelStatus] = useState('');
 	const request = useRef<AbortController | null>(null);
@@ -123,8 +126,8 @@ export function SignInAliasesSettings({ userId, username }: { userId: string; us
 	}, [accept, relabel, view?.passkeys?.name]);
 
 	const scope = useMemo(() => ({
-		aliases: signInAliasesScope({ username, view, draft, busy, loading, error, confirmingId, relabelSupported, relabelStatus })
-	}), [username, view, draft, busy, loading, error, confirmingId, relabelSupported, relabelStatus]);
+		aliases: signInAliasesScope({ username, view, draft, busy, loading, error, confirmingId, renamingId, renameDraft, relabelSupported, relabelStatus })
+	}), [username, view, draft, busy, loading, error, confirmingId, renamingId, renameDraft, relabelSupported, relabelStatus]);
 
 	return (
 		<Box id="sign-in-aliases" width="100%" scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
@@ -153,7 +156,42 @@ export function SignInAliasesSettings({ userId, username }: { userId: string; us
 								duration: 5000
 							});
 						},
-						'aliases.delete-ask': ({ inputs }) => { if (typeof inputs.id === 'string') setConfirmingId(inputs.id); },
+						'aliases.rename-ask': ({ inputs }) => {
+							const target = view?.aliases.find((entry) => entry.id === inputs.id);
+							if (!target) return;
+							setConfirmingId(null);
+							setRenameDraft(target.alias);
+							setRenamingId(target.id);
+							// Move focus into the field that just appeared, with the old name selected.
+							requestAnimationFrame(() => {
+								const field = document.getElementById(`sign-in-alias-rename-${target.id}`);
+								if (field instanceof HTMLInputElement) { field.focus(); field.select(); }
+							});
+						},
+						'aliases.rename-draft': ({ value }) => { if (typeof value === 'string') setRenameDraft(value); },
+						'aliases.rename-cancel': () => { setRenamingId(null); setRenameDraft(''); },
+						'aliases.rename': async ({ inputs }) => {
+							if (typeof inputs.id !== 'string') return;
+							const before = view?.aliases.find((entry) => entry.id === inputs.id);
+							const alias = normalizeSignInAlias(renameDraft);
+							if (!before || !alias || alias === before.alias) return;
+							const next = await change({ operation: 'rename', id: inputs.id, alias });
+							if (!next) return;
+							setRenamingId(null);
+							setRenameDraft('');
+							const renamed = next.aliases.find((entry) => entry.id === inputs.id);
+							refs.current.lopu({
+								title: 'Sign-in alias renamed ✏️',
+								description: `${before.signInName} is now ${renamed?.signInName || `${username.toLowerCase()}-${alias}`}. Update password manager entries saved under the old name.`,
+								status: 'success',
+								duration: 6000
+							});
+						},
+						'aliases.delete-ask': ({ inputs }) => {
+							if (typeof inputs.id !== 'string') return;
+							setRenamingId(null);
+							setConfirmingId(inputs.id);
+						},
 						'aliases.delete-cancel': () => setConfirmingId(null),
 						'aliases.delete': async ({ inputs }) => {
 							if (typeof inputs.id !== 'string') return;
