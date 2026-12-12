@@ -14,6 +14,79 @@ pub(super) type Visitor =
 // below that threshold prevents walkdir from collecting a closed ancestor's
 // remaining siblings into RAM. Boundary directories spill to a private file.
 const STREAMING_DEPTH: usize = 8;
+const FRONTIER_PREFIX: &str = ".commander-frontier-";
+// Frontiers named by builds before process ownership was recorded. A live walk
+// rewrites its frontier continuously, so an unnamed one idle this long is a leak.
+const UNOWNED_FRONTIER_AGE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Removes private frontiers left by walkers that were killed mid-scan.
+///
+/// A temporary file is deleted on drop, but a walker terminated by its
+/// supervisor's timeout never runs its destructors; one Mac accumulated 2,832
+/// files (3.9 GB) that way. Each frontier is named after the process that owns
+/// it, so one whose process no longer exists belongs to no running walk. (An
+/// advisory lock cannot mark ownership: on macOS it conflicts with SQLite's own
+/// locks on the same file.) Returns how many files were removed.
+#[cfg(unix)]
+pub(super) fn remove_abandoned_frontiers(directory: &Path) -> usize {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(owner) = name
+            .to_str()
+            .and_then(|name| name.strip_prefix(FRONTIER_PREFIX))
+        else {
+            continue;
+        };
+        let path = entry.path();
+        let Ok(metadata) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        let abandoned = match frontier_owner(owner) {
+            Some(pid) => !process_exists(pid),
+            None => metadata
+                .modified()
+                .ok()
+                .and_then(|modified| modified.elapsed().ok())
+                .is_some_and(|age| age >= UNOWNED_FRONTIER_AGE),
+        };
+        if abandoned && fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+#[cfg(not(unix))]
+pub(super) fn remove_abandoned_frontiers(_directory: &Path) -> usize {
+    0
+}
+
+/// The owning process recorded in a frontier name: `<pid>-<random>`.
+#[cfg(unix)]
+fn frontier_owner(suffix: &str) -> Option<i32> {
+    let (pid, random) = suffix.split_once('-')?;
+    if random.is_empty() || pid.is_empty() || !pid.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    pid.parse().ok().filter(|pid| *pid > 0)
+}
+
+#[cfg(unix)]
+fn process_exists(pid: i32) -> bool {
+    use rustix::io::Errno;
+    let Some(pid) = rustix::process::Pid::from_raw(pid) else {
+        return false;
+    };
+    // EPERM: the process exists but belongs to someone else, so keep its file.
+    !matches!(rustix::process::test_kill_process(pid), Err(Errno::SRCH))
+}
 
 pub(super) fn walk(
     root: &Path,
@@ -23,8 +96,11 @@ pub(super) fn walk(
     excluded: Vec<PathBuf>,
     visitor: Visitor,
 ) -> Result<(), IndexerError> {
+    remove_abandoned_frontiers(directory);
+    // The owner's process ID lets a later walk recognize this file as leaked
+    // if this process is killed before the file's destructor runs.
     let scratch = tempfile::Builder::new()
-        .prefix(".commander-frontier-")
+        .prefix(&format!("{FRONTIER_PREFIX}{}-", std::process::id()))
         .tempfile_in(directory)?;
     let frontier = Connection::open(scratch.path())?;
     frontier.execute_batch(
@@ -349,6 +425,75 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[cfg(unix)]
+    fn age(path: &Path, seconds: u64) {
+        fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(seconds))
+            .unwrap();
+    }
+
+    #[cfg(unix)]
+    fn exited_process_id() -> u32 {
+        let mut child = std::process::Command::new("true").spawn().unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        pid
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removes_frontiers_abandoned_by_killed_walkers_but_never_a_live_one() {
+        let state = tempfile::TempDir::new().unwrap();
+        let dead = state.path().join(format!(
+            ".commander-frontier-{}-abc123",
+            exited_process_id()
+        ));
+        let live = state
+            .path()
+            .join(format!(".commander-frontier-{}-def456", std::process::id()));
+        let unowned_old = state.path().join(".commander-frontier-Xy7Qz2");
+        let unowned_recent = state.path().join(".commander-frontier-Rk3Lm9");
+        let unrelated = state.path().join("index.sqlite3");
+        for path in [&dead, &live, &unowned_old, &unowned_recent, &unrelated] {
+            fs::write(path, b"frontier").unwrap();
+        }
+        for path in [&live, &unowned_old, &unrelated] {
+            age(path, 2 * 60 * 60);
+        }
+        assert_eq!(remove_abandoned_frontiers(state.path()), 2);
+        assert!(!dead.exists() && !unowned_old.exists());
+        assert!(live.exists() && unowned_recent.exists() && unrelated.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_walk_clears_frontiers_left_by_an_earlier_killed_walk() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let root = fs::canonicalize(temp.path()).unwrap();
+        fs::write(root.join("visible.txt"), "visible").unwrap();
+        let state = tempfile::TempDir::new().unwrap();
+        let leaked = state.path().join(format!(
+            ".commander-frontier-{}-leaked",
+            exited_process_id()
+        ));
+        fs::write(&leaked, b"frontier").unwrap();
+        let governor = Arc::new(ResourceGovernor::new(&IndexResourceLimits::default()).unwrap());
+        let visitor: Visitor = Arc::new(|_, _| WalkState::Continue);
+        walk(
+            &root,
+            &source(&root),
+            governor,
+            state.path(),
+            vec![],
+            visitor,
+        )
+        .unwrap();
+        assert_eq!(fs::read_dir(state.path()).unwrap().count(), 0);
     }
 
     #[test]
