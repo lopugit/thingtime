@@ -53,7 +53,7 @@ async function call(handler: any, cookie: string, path: string, body?: unknown) 
 	assert.equal(response.status, 200, JSON.stringify(data));
 	return { response, data };
 }
-const username = 'snapshot-engine-' + randomUUID().slice(0, 8),
+const username = 'snapshot_engine_' + randomUUID().slice(0, 8),
 	created = await call(register.action, '', '/api/v1/auth/register', {
 		username,
 		email: username + '@example.invalid',

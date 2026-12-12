@@ -1989,7 +1989,7 @@ the admin panel or `POST /api/v1/admin/set-admin`) or their username is in the
 bootstrap env allowlist:
 
 ```sh
-ADMIN_USERNAMES="your-username,another-admin"
+ADMIN_USERNAMES="your_username,another_admin"
 ```
 
 Env-allowlisted usernames are a permanent override (they can't be demoted from

@@ -27,7 +27,7 @@ await mkdir(evidence, { recursive: true });
 const temporary = await mkdtemp(join(tmpdir(), 'tt-share-preview-'));
 const ports = { api: 26871, db: 26872, web: 26873, hmr: 26874 };
 const origin = `http://127.0.0.1:${ports.api}`;
-const username = 'share-preview-acceptance';
+const username = 'share_preview_acceptance';
 const children = [];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Keep process configuration explicit; never inherit provider/production env.

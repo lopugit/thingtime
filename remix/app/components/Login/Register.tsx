@@ -146,13 +146,19 @@ export const Register = (props) => {
           </Box>
         </Flex>
 
-        <FormControl>
+        <FormControl isInvalid={username.includes('-')}>
           <Input
             sx={inputSx}
             onChange={(e) => setUsername(e?.target?.value)}
             placeholder="💌 Username"
             value={username}
+            aria-describedby={username.includes('-') ? 'register-username-hyphen' : undefined}
           />
+          {username.includes('-') ? (
+            <Text id="register-username-hyphen" role="status" fontSize="xs" mt={1} color="var(--tt-muted, #777783)">
+              Usernames can’t contain “-”. After you sign up, add sign-in aliases like yourname-dev in Settings → Security.
+            </Text>
+          ) : null}
         </FormControl>
 
         <FormControl>

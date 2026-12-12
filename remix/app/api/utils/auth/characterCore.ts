@@ -27,5 +27,6 @@ export function normalizeCharacterUsername(value: unknown): string | null {
   if (value === undefined || (typeof value === 'string' && !value.trim())) return '';
   if (typeof value !== 'string') return null;
   const username = value.trim().toLowerCase();
-  return /^[a-z0-9][a-z0-9._-]*$/.test(username) ? username : null;
+  // No hyphens: a hyphen starts a sign-in alias (auth/signInAliases.ts).
+  return /^[a-z0-9][a-z0-9._]*$/.test(username) ? username : null;
 }
