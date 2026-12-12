@@ -79,7 +79,10 @@
       Change only the full-scan timeout, the live-update timeout or the schedule: search results must not disappear
       and no rebuild starts. Change an ignore rule: old results stay searchable through the new rule while the
       rebuild runs. Turn Live updates off and on, and confirm the settle delay and live timeout apply to path saves
-      while the full-scan timeout applies only to full scans and newly mounted drives.
+      while the full-scan timeout applies only to full scans and newly mounted drives. With a full-scan timeout too
+      short for the whole disk (scans keep timing out), create a file while Commander keeps working: it must still
+      reach the saved index (read `records` with `sqlite3 -readonly`), and `filesystem-events.json` must appear and
+      advance within minutes even though the Mac is never idle.
 - [ ] With a deliberately too-short custom index timeout, confirm scheduled full scans back off (1, 2, 4 … 60 minutes)
       instead of restarting every minute, daemon CPU settles, new apps still appear live, Index Now still runs
       immediately, and no `.commander-frontier-*` files accumulate beside `filesystem-index.sqlite3`.

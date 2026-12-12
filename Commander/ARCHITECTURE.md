@@ -152,9 +152,11 @@ example a root of `/Volumes/Backup` without `/`), the worker also watches the `/
 contents, and the daemon compares its root set once a minute as a last resort. A dropped subtree rescans that subtree;
 a dropped root, an event-ID wrap or a moved root falls back to a full scan.
 
-The daemon saves `filesystem-events.json` beside the index (owner-only, written atomically and only once every
-delivered change has been saved): the last saved event ID, the content fingerprint, whether a full scan is still owed
-and each volume's UUID. On launch it resumes the journal from that event ID, so changes made while Commander was closed,
+The daemon saves `filesystem-events.json` beside the index (owner-only, written atomically): the last saved event ID,
+the content fingerprint, whether a full scan is still owed and each volume's UUID. Each queued path carries the
+sequence of its oldest unsaved change, so the saved event ID advances to just before the oldest change still waiting
+rather than waiting for an idle moment a busy Mac rarely has. An owed full scan takes over the queued paths; if it fails
+or times out they are queued again and saved one by one. On launch it resumes the journal from that event ID, so changes made while Commander was closed,
 including on drives that were unmounted at the time, arrive as ordinary deltas instead of a full scan. A volume whose
 UUID changed (erased, or its history purged) is indexed afresh by itself; a changed startup disk, a missing or
 mismatched checkpoint, or an unfinished full scan schedules one full scan. If the journal child exits it is restarted
