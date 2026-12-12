@@ -15,6 +15,9 @@
       an out-of-memory abort). No alert appears; Commander logs the restart and brings back a fresh service on the same
       port within a few seconds. A launcher, Settings or Processes window that was open before the crash reopens;
       hidden windows stay hidden. Search, hotkeys and the menu bar item work again without relaunching the app.
+- [ ] Repeat that crash during a full index scan. Within a second, every `commander-indexer` the old service started
+      has exited (`ps -axo pid,ppid,command | grep commander-indexer` shows none with parent PID 1), so only the new
+      service's writer holds the index.
 - [ ] Crash the service six times within ten minutes. The first five restart by themselves with growing delays
       (0.5, 2, 5, 15, 30 seconds); the sixth shows “Commander’s service keeps stopping” with the service output.
       Relaunch Service starts a fresh restart budget. A crash more than ten minutes after the last one restarts
