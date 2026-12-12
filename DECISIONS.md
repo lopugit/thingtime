@@ -110,6 +110,20 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
+**Moderation and privacy (2026-12-13)**
+- **Moderators only see public and link-shared content.** Owner: "Private
+  content should stay private, only content which is accessible via a public
+  link (anyone with the link) or publically (public) should be accessible by
+  moderators." Admin evidence access follows the Thing's audience, never the
+  admin role: a flagged Thing's content is shown only when an anonymous
+  visitor holding its link could see it (`moderatorVisibility.ts`, the
+  canonical `canView`/`canViewInherited` check with the verdict under review
+  set aside). Private, friends, family, group, custom-without-link and
+  private-subspace content stays private. Queue rows and the review page keep
+  the kind, owner, audience and verdict so the flag can still be judged and
+  overridden; the excerpt, file name, label and text are withheld, and a
+  deleted Thing counts as hidden.
+
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
   already hand-write `tt:app/<x>` acl entries through the site API
