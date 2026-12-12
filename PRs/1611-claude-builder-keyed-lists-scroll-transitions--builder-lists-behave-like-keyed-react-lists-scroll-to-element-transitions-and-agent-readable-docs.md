@@ -87,6 +87,13 @@ and no docs an agent could read without running JavaScript.
 5. Kept cards lost their DOM when a filter moved them between the rows drawn at
    once and the progressive rest (two different React parents). Fixed with the
    single keyed container above, plus a unit test and a `TESTING.md` line.
+7. Hand-over review (continued from another account's chat): the readable
+   docs HTML went into the shell through a `String.replace` replacement
+   string, so an escaped `$'` (`$&#39;`) or `"$"` (`$&quot;`) in a future guide
+   section would have pasted the matched `<div id="root"></div>` into the
+   text. No current page was affected; the replacement is now a function and
+   `app/docs/agentDocs.test.ts` (in `test:seo`) covers the paths, escaping and
+   literal `$` patterns.
 
 ## Measured
 

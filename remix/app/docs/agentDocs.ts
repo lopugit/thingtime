@@ -103,8 +103,12 @@ export const readableDocsHtml = (pathname: string, origin: string): string | nul
 	].join('');
 };
 
-/** Put readable text inside the shell's empty #root. */
+/**
+ * Put readable text inside the shell's empty #root. The replacement is a
+ * function so `$&`, `$'` or `$1` in the docs text stay literal: an escaped
+ * `$'` becomes `$&#39;`, which a replacement string would expand.
+ */
 export const injectReadableDocs = (html: string, readable: string): string => {
 	const marker = /<div id="root"><\/div>/;
-	return marker.test(html) ? html.replace(marker, `<div id="root">${readable}</div>`) : html;
+	return marker.test(html) ? html.replace(marker, () => `<div id="root">${readable}</div>`) : html;
 };

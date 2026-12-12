@@ -41,6 +41,9 @@ for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scr
 - [ ] Logged out, `curl` `/llms.txt`, `/docs/builder.md`,
       `/docs/builder/fast-lists.md`, `/docs/template-schema.json` and
       `/docs/builder/fast-lists` (readable text in the HTML) all return 200.
+- [ ] The readable docs text injected into `/docs/builder` HTML keeps `$&`,
+      `$'` and `$1` literally (a replacement *string* expands them; use a
+      replacer function). Covered by `app/docs/agentDocs.test.ts` (`test:seo`).
 
 ## Fast Builder pages: typing, filters and lists (2026-12-11)
 

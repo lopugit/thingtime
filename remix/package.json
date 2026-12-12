@@ -65,7 +65,7 @@
     "format": "node scripts/ensure-dependencies.js --tool=prettier && prettier --write \"**/*.{js,jsx,ts,tsx,json,css,scss,md}\"",
     "branding-assets": "node scripts/generate-branding-assets.mjs",
     "sitemap:generate": "node scripts/generate-sitemap.mjs",
-    "test:seo": "node --import tsx --test app/api/utils/seo/*.test.ts app/api/utils/meta/brandIdentity.test.ts",
+    "test:seo": "node --import tsx --test app/api/utils/seo/*.test.ts app/api/utils/meta/brandIdentity.test.ts app/docs/agentDocs.test.ts",
     "patch:vercel-output": "node scripts/patch-vercel-output.mjs",
     "preview": "node .output/server/index.mjs",
     "sync:nitro-template": "node scripts/sync-nitro-template.mjs",
