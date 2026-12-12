@@ -5,6 +5,7 @@ import { useLopu } from '~/components/Lopu/useLopu';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { VaultReveal } from './VaultReveal';
 import { ChatGPTPlanSettings } from './ChatGPTPlanSettings';
+import { LocalAIProxySettings } from './LocalAIProxySettings';
 
 type Group = { id: string; name: string };
 type Entry = {
@@ -136,6 +137,7 @@ export const SecureVault = () => {
 			</Box>
 
 			<ChatGPTPlanSettings />
+			<LocalAIProxySettings />
 
 			<Box borderTop="1px solid var(--tt-border, #ececef)" pt={4}>
 				<Text fontWeight={700} fontSize="sm">AI provider connection</Text>
