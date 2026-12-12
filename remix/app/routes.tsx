@@ -152,6 +152,10 @@ export const router = createBrowserRouter([
       { path: 'terms', loader: () => redirect('/pages/terms-of-service') },
       { path: 'share', lazy: lazyRoute(() => import('./routes/share')) },
       { path: 'support', lazy: lazyRoute(() => import('./routes/support')) },
+      { path: 'start', lazy: lazyRoute(() => import('./routes/start')) },
+      { path: 'pricing', lazy: lazyRoute(() => import('./routes/pricing')) },
+      { path: 'partners', lazy: lazyRoute(() => import('./routes/partners')) },
+      { path: 'roadmap', lazy: lazyRoute(() => import('./routes/roadmap')) },
 
       // "Login with Thingtime" popup (embed SDK) — no guest/user guard: it
       // handles both states itself (login form → consent screen).

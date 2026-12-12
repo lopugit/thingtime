@@ -371,7 +371,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.tokens` 1.2.0). Notifications are 1.10.0. See
   [agent GET requests](../docs/agent-get-requests.md) and the
   [PR note](../PRs/1598-claude-cool-johnson-oojc6n--add-get-api-layer-and-notification-approved-agent-token-requests.md).
-
+- 2026-12-04: **A way in, and a way to support it, without invented numbers.**
+  `/start` lets a visitor edit a car log, tool list, recipes or notes in the
+  browser and open that starter in the Thingtime tree before creating an
+  account. `/pricing`, `/partners` and `/roadmap` explain free use, GoFundMe
+  contributions, quoted help, sponsorship and partner conversations. Traction
+  slots stay `[fill in]`. Shared `/t/` pages say Made with Thingtime and
+  Create your own. Contributions still do not purchase services. **Cursor (AI)**
 - 2026-12-04: **Lopu replies no longer get lost or look stuck.** The reply
   stream opens with an `accepted` event the moment your message is saved
   (`api.lopu-chats-reply` 1.27.0), so a new chat is bound, your message kept

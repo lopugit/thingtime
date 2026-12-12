@@ -413,6 +413,22 @@
     "preview": {}
   },
   {
+    "pattern": "/partners",
+    "label": "Partners",
+    "preview": {
+      "title": "Partner with Thingtime",
+      "description": "A page for contributors, sponsors and people who want to talk about backing Thingtime. Traction figures are marked to be filled in.",
+      "eyebrow": "THINGTIME · PARTNERS",
+      "badges": [
+        "Partners",
+        "Backers",
+        "Investors"
+      ],
+      "pageTitle": "Partners",
+      "variant": "webpage"
+    }
+  },
+  {
     "pattern": "/passwords",
     "label": "Passwords",
     "preview": {}
@@ -431,6 +447,21 @@
     "pattern": "/post/:id",
     "label": "Post",
     "preview": {}
+  },
+  {
+    "pattern": "/pricing",
+    "label": "Pricing",
+    "preview": {
+      "title": "Thingtime pricing",
+      "description": "Free while in beta. Optional GoFundMe contributions, quoted setup help, and sponsorship. Contributions do not purchase services.",
+      "eyebrow": "THINGTIME · PRICING",
+      "badges": [
+        "Free while in beta",
+        "No checkout here"
+      ],
+      "pageTitle": "Pricing",
+      "variant": "webpage"
+    }
   },
   {
     "pattern": "/privacy",
@@ -479,6 +510,22 @@
     "pattern": "/reset-password",
     "label": "Reset Password",
     "preview": {}
+  },
+  {
+    "pattern": "/roadmap",
+    "label": "Roadmap",
+    "preview": {
+      "title": "Thingtime roadmap",
+      "description": "What is in the product now, what is intended next, and a short public changelog. Next and later are not delivery dates.",
+      "eyebrow": "THINGTIME · ROADMAP",
+      "badges": [
+        "Now",
+        "Next",
+        "Later"
+      ],
+      "pageTitle": "Roadmap",
+      "variant": "webpage"
+    }
   },
   {
     "pattern": "/s",
@@ -548,6 +595,21 @@
     "pattern": "/share",
     "label": "Share",
     "preview": {}
+  },
+  {
+    "pattern": "/start",
+    "label": "Start",
+    "preview": {
+      "title": "Try a Thingtime starter",
+      "description": "Edit a car log, tool list, recipe box or notes in your browser, then open it in Thingtime. No account required to try it.",
+      "eyebrow": "THINGTIME · TRY IT",
+      "badges": [
+        "No account yet",
+        "A minute to try"
+      ],
+      "pageTitle": "Try a starter",
+      "variant": "webpage"
+    }
   },
   {
     "pattern": "/status",

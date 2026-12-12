@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router';
 
 import { Logo } from '~/components/Branding/Logo';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { GROWTH_PATHS } from '~/components/Growth/growthContent';
 import { SUPPORT_CAMPAIGN_URL, SUPPORT_PATH } from '~/components/Support/supportContent';
 import { Thingtime } from '~/components/Thingtime/Thingtime';
 import { useThingtime } from '~/components/Thingtime/useThingtime';
@@ -180,6 +181,9 @@ const LandingNav = () => (
 					{link.label}
 				</Box>
 			))}
+			<Box as={RouterLink} to={GROWTH_PATHS.start} color={PURPLE} textDecoration="none" _hover={{ color: INK }}>
+				Try it
+			</Box>
 			<Box
 				as={RouterLink}
 				to="/things/Content"
@@ -286,8 +290,11 @@ const Hero = () => {
 							{joining ? 'Joining… ✨' : 'Join the waitlist 🚀'}
 						</BrutalButton>
 					</Flex>
+					<BrutalButton as={RouterLink} to={GROWTH_PATHS.start} variant="secondary" chakras={{ marginTop: '16px' }}>
+						Try a starter in a minute
+					</BrutalButton>
 					<Text marginTop="14px" fontSize="13px" color={MUTED}>
-						Free while in beta · no spam, only rainbows
+						Free while in beta · no account needed to try a starter · no spam, only rainbows
 					</Text>
 				</>
 			) : (
@@ -305,6 +312,11 @@ const Hero = () => {
 					You&apos;re in! 💖 We&apos;ll write soon.
 				</Box>
 			)}
+			{joined ? (
+				<BrutalButton as={RouterLink} to={GROWTH_PATHS.start} variant="secondary" chakras={{ marginTop: '16px' }}>
+					Try a starter in a minute
+				</BrutalButton>
+			) : null}
 			<Flex marginTop="44px" alignItems="center" gap="12px" flexWrap="wrap" justifyContent="center">
 				<Text fontSize="12px" fontWeight={800} letterSpacing="0.16em" color={MUTED}>
 					WORKS EVERYWHERE
@@ -371,12 +383,14 @@ const DemoSection = () => {
 						<BulletRow color="var(--tt-rainbow-4, #59bdff)">Share it like a link</BulletRow>
 						<BulletRow color="var(--tt-rainbow-2, #ffc20e)">Query it like a database</BulletRow>
 					</Flex>
-					<BrutalButton
-						href="/things/Content"
-						chakras={{ marginTop: '26px' }}
-					>
-						Open the full app ✨
-					</BrutalButton>
+					<Flex marginTop="26px" gap="12px" flexWrap="wrap" alignItems="center">
+						<BrutalButton href="/things/Content">
+							Open the full app ✨
+						</BrutalButton>
+						<Box as={RouterLink} to={GROWTH_PATHS.start} fontSize="14px" fontWeight={800} color={INK} textDecoration="underline">
+							Or start from a template
+						</Box>
+					</Flex>
 				</Flex>
 				<Box
 					width="min(460px, 100%)"
@@ -815,6 +829,17 @@ const BackSection = () => (
 						Contribute on GoFundMe ↗
 					</BrutalButton>
 				</Flex>
+				<Flex marginTop="16px" gap="16px" flexWrap="wrap" fontSize="14px" fontWeight={700}>
+					<Box as={RouterLink} to={GROWTH_PATHS.pricing} color={INK} textDecoration="underline">
+						How support is organised
+					</Box>
+					<Box as={RouterLink} to={GROWTH_PATHS.partners} color={INK} textDecoration="underline">
+						Partners and investors
+					</Box>
+					<Box as={RouterLink} to={GROWTH_PATHS.roadmap} color={INK} textDecoration="underline">
+						Roadmap
+					</Box>
+				</Flex>
 			</Flex>
 			<Flex
 				width="min(340px, 100%)"
@@ -863,6 +888,18 @@ const FAQS = [
 	{
 		q: 'How can I help?',
 		a: 'Visit the support page to contribute through GoFundMe, ask about paid setup help, or offer a sponsorship. Sharing Thingtime with someone who could use it also helps. 💖'
+	},
+	{
+		q: 'Can I try it before I sign up?',
+		a: 'Yes. Open Try a starter, pick a car log, a tool list, recipes or notes, and edit the sample. It stays in this browser. Create a free account when you want to keep using Thingtime.'
+	},
+	{
+		q: 'What happens when I share a page?',
+		a: 'A public page can show a link preview. Standalone shared pages include a Made with Thingtime line and a way for the next person to create their own. You choose what is shared. Private things stay private.'
+	},
+	{
+		q: 'Do I have to pay?',
+		a: 'No. Thingtime is free while in beta. Contributions are optional and do not purchase AI credits or paid services. Setup help and sponsorship are quoted separately. The pricing page explains each path.'
 	}
 ];
 
@@ -932,6 +969,18 @@ const LandingFooter = () => (
 			</Box>
 			<Box as="a" href="https://thingtime.com" target="_blank" rel="noopener" color="inherit">
 				thingtime.com
+			</Box>
+			<Box as={RouterLink} to={GROWTH_PATHS.start} color="inherit">
+				Try a starter
+			</Box>
+			<Box as={RouterLink} to={GROWTH_PATHS.pricing} color="inherit">
+				Pricing
+			</Box>
+			<Box as={RouterLink} to={GROWTH_PATHS.partners} color="inherit">
+				Partners
+			</Box>
+			<Box as={RouterLink} to={GROWTH_PATHS.roadmap} color="inherit">
+				Roadmap
 			</Box>
 			<Box as={RouterLink} to={SUPPORT_PATH} color="inherit">
 				Support Thingtime
