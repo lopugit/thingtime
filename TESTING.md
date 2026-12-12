@@ -1464,6 +1464,587 @@ see `AI_ALL.md`). Each list is the distilled regression history of that area:
 every line exists because it broke once. Add a line whenever a new bug class
 is fixed, and cite the checklist you ran in the PR description.
 
+## Lopu Apple Watch recording automation
+
+- [ ] Recording transcript quotes: verify real Watch attachments and comments
+  using inherited ACLs beneath their private parent; sharing the parent or
+  rebinding/deleting either child must remove the quote on refresh.
+- [ ] Recording transcript quotes: on desktop and 390px mobile inspect a post,
+      Thing/media detail, chat attachment and recording activity. Saved text
+      appears beneath its own player/file; switching audio tracks switches the
+      quote. Expand/collapse a long multiline transcript, scroll to the bottom,
+      and copy its text. No overflow, markup execution or empty quote shell.
+      Batch lookups negotiate recordings 1.7.0; missing/deleted/foreign/shared
+      sources or comments reveal nothing. Account switch/unmount fences stale
+      replies. A transient refresh failure preserves same-view text; successful
+      deletion/revocation refresh clears it. No inference or data migration.
+
+- [ ] Recording/AI subscription rates: Free retains configured windows, Plus receives 5x, Pro/PAYG bypass only the two product request-rate buckets. A spoofed request tier or foreign account cannot grant access. Upgrade/downgrade re-resolves the protected home assignment and keeps the same account bucket across sessions/devices/IPs. Entitlement/limiter outages return private 503 without provider calls; finite exhaustion returns 429/Retry-After. Authentication, upload constraints and provider quotas stay enforced. Negotiate ai-complete 1.1.0 and lopu-recordings 1.2.0; reject older/breaking manifests.
+
+- [ ] Shared AI endpoint: negotiate `api.ai-complete` on the selected origin, then submit text with 1–4 owned Secure Vault IDs. Reject inline URLs/tokens, audio, foreign IDs anywhere in the list, temporary/service/scoped accounts, cross-origin or non-JSON requests, duplicate IDs and oversized input before external delivery. Force a 429 on one endpoint and verify only the next selected endpoint receives its own credential; stop on success, malformed output, unsafe host, other 4xx or caller cancellation. Inspect redacted attempt receipts, no-store and fail-closed rate limiting. Existing recording retry/consent tests must still pass against the same shared waterfall engine.
+
+- [ ] Credential waterfall: select/reorder/remove up to four own API connections per stage; paste no keys into recording settings. A missing default or deleted last connection must not prevent replacing it. Claude must never be selectable for audio. Verify 429/401/timeout fallback, first-success stop, and no repeat per key; invalid output/unsafe endpoint must stop. Disable consent or change the selected list after the first failure and verify no second provider receives content. Another account's connection ID must be rejected and responses must contain no tokens/endpoints. Verify desktop and mobile controls, open selects, full-page scrolling and optimistic rollback.
+
+- [ ] Force a storage-download failure and provider 401/429 in the isolated test harness. Verify recording status identifies the failed step and never exposes raw errors, credentials, signed URLs, or transcript content. Retry must preserve completed checkpoints.
+
+- [ ] On desktop and 390px mobile, open `/lopu/recordings`, verify the account,
+      refresh status, save options/time zone/hour, and scroll to the bottom.
+      Inputs must not overlap; missing `AbortSignal.timeout` must not prevent
+      loading. Preserve loaded state during background refreshes.
+- [ ] With no provider configured, show that fact and prevent enabling; an
+      already-enabled account must still be able to disable automation.
+- [ ] With explicit opt-in and a configured provider, upload a new private
+      Watch recording. Verify transcript comments and private notes/todos,
+      source links, quota accounting, and a visible completed receipt.
+- [ ] Retry after a provider failure or interruption after a committed comment:
+      the transcript and derived Things must not duplicate. Long emoji
+      transcripts split into valid comments within the comment size limit.
+- [ ] A different account, temporary user, scoped credential, cross-origin
+      mutation, invalid settings or unauthenticated scheduler cannot change
+      state or disclose recordings. Switching accounts clears the prior view.
+- [ ] Disable automation or privatization eligibility during processing:
+      no later content write succeeds; re-enable without scanning old uploads.
+- [ ] Send reminders twice on one local date: one bell entry per unfinished
+      todo. Completion, paused reminders and disabled notification preferences
+      stop subsequent alerts. Check a DST transition and the next local day.
+- [ ] Verify actual native push on a paired Watch separately from bell history;
+      a provider-configured flag or HTTP 200 is not end-to-end proof.
+
+## Native Commander network speed test
+
+- [ ] Account allowances: Free 4/hour, Plus 20/hour, Pro/PAYG unlimited by
+      default; admin overrides and historical tier snapshots remain effective.
+      Back-to-back tests work within the budget. Changing IP or session never
+      resets an account budget; different accounts do not share an IP quota.
+- [ ] Invalid/revoked or wrong-origin account tokens fail without guest fallback.
+      A selected locked account must prompt sign-in/unlock, not run anonymously.
+- [ ] A quota-denied zero-sample retry preserves the previous speed readings.
+      Switching accounts clears prior-account results and rejects stale replies.
+- [ ] Settings → Account → Compare account features shows the live tier
+      allowances at desktop/mobile widths. Admin tier and subscription editors
+      expose speedTestsPerHour, with null for unlimited and 0 for disabled.
+
+- [ ] Activity: run one 17.6 MiB each-way test against the deployed origin;
+      confirm 5/5 download and upload samples, no 400/413, and no upload request
+      exceeds 2 MiB. Wait through a latency refresh: both speed values remain.
+- [ ] A streamed upload without Content-Length succeeds only for the exact
+      allowlisted byte count; short, oversized, and false-length bodies fail.
+- [ ] Interrupt a direction or hit its cooldown: completed measurements remain
+      visible, partial results are labelled, and Retry-After is actionable.
+      Opening a second Commander window must not duplicate an in-flight test.
+- [ ] Both capability manifests advertise download 1.1.0 and upload 2.1.0; incompatible/missing
+      capabilities are rejected before transferring the speed-test payloads.
+
+## ChatGPT / Codex MCP connector
+
+- [ ] `GET /.well-known/oauth-protected-resource`, `GET
+      /.well-known/oauth-authorization-server`, and the Thingtime capability
+      manifest return the deployed HTTPS origin and the MCP path exactly.
+- [ ] From Codex, connect the deployed MCP URL. With issuer identification
+      advertised, its shared CIMD reaches consent through the exact loopback
+      `/callback` on the ephemeral port. Confirm the callback returns the
+      discovery issuer and the host exchanges its code and lists the account.
+      The shared client rejects non-loopback hosts, callback-ID paths and
+      extra URL components. Legacy callback-specific clients still require
+      their own matching callback ID.
+- [ ] From Claude Code (CLI), add the deployed MCP URL and sign in. Its pinned
+      CIMD `https://claude.ai/oauth/claude-code-client-metadata` reaches
+      consent through `http://localhost:<port>/callback`. From the Claude
+      desktop app, press **Reconnect** in the MCP servers dialog: Dynamic
+      Client Registration of `claude://claude.ai/mcp-auth-callback/sdk` returns
+      201, consent completes, the app reopens through its `claude://` handler
+      and `list_thingtime_accounts` works. Look-alike `claude://` hosts,
+      paths, queries and an unregistered `claude://` callback stay rejected.
+      (Regression: every Claude sign-in shape was refused, leaving the server
+      stuck on Reconnect.)
+- [ ] Sign in from Claude Code, Claude desktop and ChatGPT once each. The
+      consent page says "Connecting <app> to Thingtime", opens Advanced
+      connection settings, and ticks Full things access and Private agent
+      reporting, with Read, Create, Update and the other Things capabilities
+      ticked, locked and marked "included". Connect without clicking anything
+      else; `get_thingtime_profile` shows `things` and `agents.report`, and
+      Settings → API tokens lists `Thingtime MCP · <app> · @<username>`.
+      Untick Private agent reporting, press Connect (no Generate click): the
+      token is regenerated without it and the earlier generated token is
+      revoked. Untick Full things access: the capabilities unlock and stay
+      ticked. A loopback client registered as `client_name: "Claude Code"` is
+      never shown as "Connecting Claude Code". Check desktop and 390px mobile.
+      (Regression: read/write all did not include agent access, and every
+      connection was named "Thingtime ChatGPT connection".)
+- [ ] From ChatGPT Developer mode, add the deployed MCP URL. The authorization
+      page works at desktop and a 390px mobile viewport, requires `resource`,
+      state, and S256 PKCE, and never reflects a personal access token in the
+      redirect or an error page.
+- [ ] The OAuth connection page starts with Thingtime SSO rather than a token
+      form. After SSO, its background-generated default is non-expiring
+      read/write-all Things access; Advanced settings can narrow scopes,
+      regenerate the generated token (revoking its predecessor), and add a
+      manually scoped additional account without exposing a credential to a
+      chat, redirect, or error page.
+- [ ] After selecting Connect Thingtime, the page visibly enters its
+      completion state, reports an in-page error if preparation fails, and
+      only then navigates to the exact registered OAuth callback.
+- [ ] Connect two PAT-backed accounts at different explicitly allowed origins;
+      list/select them in ChatGPT and verify reads use the selected account.
+      An unallowlisted endpoint, non-PAT credential, read-less PAT, replayed
+      authorization code, altered callback/resource, or altered verifier must
+      fail closed.
+- [ ] In an unauthenticated existing chat, `@Thingtime login` reaches the MCP
+      tool (rather than failing as an HTTP transport error), returns its
+      tool-level `mcp/www_authenticate` challenge, opens that chat host's OAuth
+      browser, and returns only through its registered callback. Without
+      starting a separate CLI listener or a new chat, add two named accounts on
+      that page, then confirm `@Thingtime list accounts` exposes safe metadata
+      for both. Bridge credentials have no default expiry but become unusable
+      immediately after their account or connection is revoked.
+- [ ] Confirm a read/search tool succeeds with `things.read`, while each write
+      tool asks for ChatGPT confirmation and the target API rejects a PAT that
+      lacks its exact Things scope. Disconnecting an account removes its bridge
+      access; removing the last account revokes the ChatGPT bridge session.
+- [ ] Start with a Things-only connection in the same host chat. On an exact
+      selected account, `login_thingtime` with `requiredScopes: ["agents.report"]`
+      and a reporting read each return a tool-level `insufficient_scope`
+      challenge. The host opens its OAuth callback. Verify visible requested
+      reporting access, the signed-in account, optional Things access and the
+      Cancel path at desktop and mobile. Neither checking the session nor
+      cancelling creates a reporting PAT. Approval, exact PKCE and one-use
+      exchange are required. Verify the new profile and account ID before an
+      actual reporting write and exact record readback. Refresh retains only
+      the granted scopes; an unchanged old grant and a revoked new PAT cannot
+      report. The isolated built check is
+      `node remix/scripts/agent-reporting-acceptance.mjs --scoped-reconnect`.
+- [ ] Coordinate as the upgraded task Character in a private subspace.
+      Verify the exact Post projection reports that private subspace and the
+      author and owner can read it. Anonymous and signed-in nonmembers cannot
+      read it. If text moderation holds the post, retain its pending receipt
+      and repeat the original request ID and payload after release. Verify
+      the same post ID, completed receipt and cleared task lock, then update
+      that post. `test:agent-reporting` covers pending and blocked moderation,
+      changed content or audience, and concurrent retries without a second write.
+- [ ] With a known Thing ID outside the first recent/list page,
+      `get_thingtime_thing` calls the exact-ID API and returns that Thing or the
+      stable `thing_not_found` error; it never falls back to list/search. With a
+      known parent ID, `list_thingtime_comments` returns only directly attached
+      comments and preserves `limit`/`cursor` pagination without fetching global
+      comment rows.
+- [ ] `tools/list` exposes all 32 tools with the Thingtime MCP App output
+      template; prompts and static UI/contract resources work before OAuth,
+      while account-scoped resources return the OAuth challenge. In the app,
+      inspect Result, Diff, and Raw tabs at desktop and 390px mobile widths,
+      select multiple rows, expand details, and verify Apply stays disabled
+      until the explicit confirmation checkbox is checked.
+- [ ] Open a real batch-read result card in the connected ChatGPT/Codex host.
+      Verify the versioned resource initializes with `ui/initialize`, sends
+      `ui/notifications/initialized` only after its correlated compatible reply,
+      and renders results received before or after initialization. Review-page
+      and Apply buttons use host `tools/call` without requiring `window.openai`.
+      Initialization/tool failures show one inline error and preserve results.
+      Wrong-source/wrong-ID/late replies cannot complete requests; a timed-out
+      Apply remains locked for that receipt until history is reconciled in chat,
+      with no automatic retry or switch to the legacy bridge. A newer result
+      cannot be overwritten or locked by the older request. Verify explicit
+      confirmation escalation still works when returned as an MCP tool error.
+      `test:chatgpt` executes the shipped module for these bridge regressions.
+- [ ] Preview a create/update/delete plan with least-privilege scopes. Change
+      one target after preview and verify apply returns 409 without performing
+      any operation; with fresh preconditions, verify serial apply, honest
+      partial failure receipts, encrypted history, and undo-as-a-new-preview.
+- [ ] Create a valid `Thingtime Capability` data Thing with `$input`
+      placeholders, start it, and verify its exact signed preview must match the
+      persisted workflow run. Reject missing inputs, duplicate targets, more
+      than 25 operations, raw query/operator keys, URLs/routes, and code.
+
+## Limitless MCP Lab (`/docs/mcp`)
+
+- [ ] On a production-CSP preview, the embedded review app renders its Result,
+      Diff, and Raw tabs instead of remaining on the empty placeholder; the
+      route CSP permits only the review module's exact SHA-256 hash and keeps
+      `unsafe-inline` / `unsafe-eval` absent.
+
+- [ ] Open `/docs/mcp` at desktop and 390px mobile widths. Confirm the live
+      contract badge resolves without replacing the optimistic release counts,
+      all six stat cards fit without horizontal overflow, and the docs drawer
+      opens, closes, and identifies **Limitless MCP Lab** as active.
+- [ ] Select all five missions. Each selection must update the prompt, expected
+      outcome, ordered tool pipeline, and embedded review cards without a page
+      reload; **Copy** copies only the selected prompt.
+- [ ] In the embedded shipped MCP App, inspect Result, Diff, and Raw; select a
+      row, expand Full details, and scroll to the bottom. The read-only morning
+      mission must not show an Apply control. Write-composing missions must keep
+      Apply disabled until the confirmation checkbox is selected; each demo
+      preview includes its page identity, cursor, end marker and total, so no
+      NaN range or phantom Next page appears. Then fail
+      closed with the host-only message rather than mutating data.
+- [ ] Load the page with MCP discovery unavailable. The release contract and
+      workflow cards remain immediately usable, the page shows the quiet
+      release-contract state, and no spinner, blank page, recursive request,
+      iframe error, or console exception appears.
+
+## Admin integration vault + policy proxy
+
+- [ ] Sign in as an admin and open **/admin → External integrations**. Without
+      `THINGTIME_ADMIN_VAULT_KEY`, the visible warning explains setup and
+      **Save secret** is disabled; no browser request reveals a credential.
+- [ ] With a disposable 32-byte base64url vault key, save a labelled Vercel
+      token. Refresh and confirm its row shows only label/id/date—not masked or
+      plaintext value. Deletion is blocked while an endpoint references it.
+- [ ] Save a Vercel endpoint with read + **Create new items only**, then verify
+      an existing environment key is blocked before POST and the redacted audit
+      contains only operation, path, status, and outcome—never body, token, or
+      secret value. Generic endpoints cannot claim create-only semantics.
+
+## Lopu voice + personal Secure Vault
+
+- [ ] Desktop speech bridge 1.1.0 requests continuous capture only for the
+      message composer, so the native 1.5-second utterance cutoff cannot preempt
+      its configurable silence window. Private-page Transcribe and older bridge
+      clients retain the utterance boundary. Reject non-boolean continuous-mode
+      requests before spawning a helper; 1.0.0 clients remain supported.
+
+- [ ] Standard Mac/browser dictation writes partial and final words directly
+      into Message Lopu, with no separate transcript preview. Enable Hear me out
+      while checking draft-only interactions.
+      Begin with typed text; stop mid-phrase, edit, resume, and switch Chat ↔ Voice:
+      preserve the draft and append new speech without repeating revised words.
+      A recognizer restart/failure retains the draft. Typing and explicit Send
+      stop capture; late callbacks cannot overwrite edits or refill a sent draft.
+      Rejected sends restore the text. With Spoken replies on, stop playback
+      and send again: cancellation cannot hang the turn queue or start the mic.
+      Run `scripts/lopu-dictation.browser.html`
+      in page/compact layouts at desktop and 390px, then verify real speech in
+      the signed installed Mac app. Private-page Transcribe and Direct voice
+      keep their existing dedicated flows when Hear me out is off.
+- [ ] Dictation defaults to five seconds of silence before sending the entire
+      current draft once and stopping the microphone. Speech during the delay
+      resets it; final/restarted recognizers do not duplicate text or extend a
+      silent deadline. Settings → Lopu → Voice transcription and the voice gear
+      share a persistent custom 1–120 second delay (default 5); check reload,
+      empty/invalid/extreme inputs, decimals, and cross-tab preference sync.
+- [ ] Chat settings → Hear me out never auto-sends. After ten seconds of silence
+      with words in the draft, one “Send now?” popup appears while listening
+      continues. Keep listening/Escape dismiss it; another ten seconds asks
+      again. New speech dismisses and resets it. Send now sends the latest whole
+      draft exactly once; rejection restores it. Stop, typing, chat/account/mode
+      changes, lock and unmount cancel pending prompts/sends. Empty captures do
+      neither. While Lopu is replying, silence/Send now use the ordinary message
+      queue; later delivery must not replace a newer unsent draft. Test standard and compact layouts at desktop and 390px, including
+      keyboard focus, scrolling the voice settings, and popup overlap. Enabling
+      Hear me out overrides Direct voice/Transcribe; an already active native
+      iOS recording stops and cannot restart in this unsupported mode.
+      Run both regressions in `scripts/lopu-dictation.browser.html` separately.
+- [ ] On Mac, listen silently across at least two native no-input retry cycles
+      (15 seconds), then speak: silence must not show a red service error or
+      send a message; the phrase fills the draft and the selected silence policy
+      sends once or asks. Stop ends
+      capture/retries. An interrupted helper still reports a real error, and
+      retry clears it without removing conversation messages.
+- [ ] After a microphone permission or recognition failure, retry voice input:
+      the previous recognition error disappears immediately, a successful
+      transcript fills the draft, and existing messages/turn failures remain.
+      Repeat a failed retry and switch chats; errors must not accumulate or
+      leak into another conversation. On Mac, interrupt a disposable native
+      capture to exercise recovery without resetting OS permissions.
+- [ ] With iOS build 29 and private uploads approved, finish a voice segment:
+      `/things` contains one playable owner-private M4A recording and Files
+      retains the original CAF/TXT. Open the saved notice at desktop and 390px;
+      its recording link is usable and long filenames do not overflow.
+- [ ] Interrupt upload completion, reopen Lopu, and confirm one recording Thing
+      with no duplicate PUT or storage reservation. Disconnect before upload,
+      reconnect, and confirm pending local work resumes. A server lacking
+      attachment upload/complete 1.2.0 receives no recording write.
+- [ ] Switch accounts/destinations with pending audio: the new account must not
+      receive the earlier recording. Denied private-upload approval or full
+      storage leaves the recording local and shows a pending notice.
+- [ ] Advance attachment draft cleanup past its TTL: completed recording Things
+      survive, while abandoned pending recordings and ordinary post drafts
+      still expire. Another account cannot read the private recording. The
+      /things listing includes ready standalone recordings but excludes pending
+      recordings, other attachment purposes and protected account records; root
+      and folder filters and token visibility restrictions remain effective.
+
+- [ ] With build 25's general native bridge (no `lopuVoiceVersion`), tapping
+      voice says to update Thingtime and does not claim the mic is active.
+      With build 27's compatible voice capability, native recording starts.
+
+- [ ] iOS voice recovery: allow Microphone but deny Speech Recognition and verify
+      the distinct Settings instruction; allow both, speak, pause, then stop
+      mid-utterance. Each utterance is submitted once and remains in the selected
+      chat after reopening it. Stop during a permission sheet and rapidly
+      stop/start: no delayed callback may restart the microphone. Retry a
+      recognition failure three times: it stops with an actionable error.
+- [ ] After native voice capture, open Files → On My iPhone → Thingtime →
+      Lopu Recordings; play the CAF audio and read its TXT transcript. Repeat
+      with the reply endpoint offline; both local files must survive. Check the
+      recording notice at 390px and desktop widths with a long filename.
+- [ ] Disable Live Activities, start voice, and verify recording continues with
+      a clear Settings notice. Enable them and start in the foreground after
+      the microphone permission sheet closes; lock the physical iPhone and
+      verify the Live Activity. Stop/start must not end the replacement activity.
+
+
+- [ ] Open `/lopu/voice` at desktop and 390px mobile widths; scroll the
+      conversation from top to bottom, open and close the gear before and
+      during a session, and confirm the header, the gear popover, messages
+      and the voice deck never clip, overlap, or cause horizontal page
+      scrolling.
+- [ ] Add a disposable provider in **Settings → Secure Vault**, grouped under a
+      test environment. Refresh and verify only metadata returns to the
+      browser—never plaintext, masked text, IV, tag, or ciphertext. Updating
+      without a new token retains the stored token; deleting removes it.
+- [ ] Select that provider for the chat (the gear's provider select or the
+      composer's picker). Confirm continuous listening pauses while the
+      provider responds and while Lopu speaks, then resumes without hearing
+      Lopu's own voice. Toggle **Spoken replies** before, during, and after
+      the session and verify replies render, and speak only while it is on.
+- [ ] Verify a provider connection's model is optional. The Secure Vault form
+      offers the kind's catalog models (realtime voice models marked) plus a
+      **Custom model id…** entry and shows the chosen model in the stored
+      metadata line; a custom compatible host requires a model id. A
+      connection saved without a model runs on its kind's first catalog model
+      (`GET /api/v1/ai/models` → `vaultProviders[].model`), and a turn's meta
+      names that model. Reasoning and speed are chosen per chat in the
+      composer, never stored in Secure Vault.
+- [ ] Exercise **Direct voice**. With no provider chosen, a catalog model, a
+      provider whose kind has no realtime model (any non-xAI connection), or
+      Transcribe mode on, the gear's switch is disabled and its hint reads the
+      reason in one line; Settings → Lopu 🦄 mirrors the switch. With an xAI
+      connection the switch enables, a realtime-model select appears
+      (Grok Voice / Grok Voice Think Fast 2.0), and starting the mic mints a
+      credential through `/voice/session` — the network log shows only the
+      ephemeral token and `wss://api.x.ai/v1/realtime?model=…`, never the
+      stored key — then streams PCM both ways; the provider's transcripts and
+      reply text land in the conversation list, Spoken replies off suppresses
+      playback, and Stop closes the socket. When the mint is refused (vault
+      key missing, connection not yours) a Lopu toast says why and device
+      transcription runs.
+- [ ] Turn on **Transcribe mode**, speak several final utterances, and verify
+      each creates a separately numbered, timestamped, owner-private Thing page
+      and streams back into chat as a quote with a working page link. Provider
+      selection and Direct voice stay disabled and no provider request occurs
+      in this mode.
+- [ ] Reject unauthenticated vault/voice/session requests, non-JSON bodies
+      (415), guest sessions (403), oversized bodies, missing provider tokens,
+      non-HTTPS or private/local endpoints, unallowlisted custom hosts,
+      private DNS resolutions, redirects, oversized provider responses, and
+      rate-limit-store failures. Error responses must not echo provider
+      bodies or credentials; `/voice/session` refusals carry no `session`.
+- [ ] Make the provider answer a **non-JSON rejection** — an HTML or empty-body
+      429/502/504, the shape an edge/CDN returns before the API is reached —
+      for both the voice turn and `/voice/session`. The Lopu toast must name
+      the status ("rejected the request (429)"), never "unreadable response":
+      the status is the only thing telling the user whether to wait, re-key,
+      or pick another model. Covered by `npm run test:lopu`
+      (`app/api/utils/lopu/voice.test.ts`).
+- [ ] In the iOS app, grant microphone and speech access from the user action,
+      start Lopu, lock the device, and verify recognition/replies continue and
+      the Live Activity moves through listening, thinking/transcribing, and
+      speaking. Confirm native reply requests carry only unexpired cookies
+      matching the active Thingtime origin and API path. Stop the session and
+      confirm the microphone, audio session, and Live Activity all end.
+- [ ] In iOS direct voice (`inputMode: provider-audio`), deny Speech
+      Recognition but allow Microphone; the session should still start,
+      stream and play realtime audio under the background audio session,
+      update the Live Activity while locked, post the provider's transcripts
+      into the conversation, and close its WebSocket and player cleanly on
+      Stop.
+
+## Deployment peer explorer (`/peers`, `/api/v1/admin/peers`)
+
+- [ ] As an administrator, open **Dev → Deployment peers**. Verify the first
+      page retains current rows while Refresh runs, requests at most 25 rows,
+      and **Load next bounded page** advances only one opaque cursor page (no
+      all-peers request or automatic unbounded hydration).
+- [ ] Exercise Grid, Cards, and List at desktop and 390px widths. Search
+      origin, `active`/`expired`, a signing-key fragment, and each displayed
+      timestamp via the property selector; every view shows the same filtered
+      rows with no horizontal page overflow (the List table itself may scroll).
+- [ ] As a non-admin or signed-out user, `/peers` shows only the quiet access
+      gate and `GET /api/v1/admin/peers` returns 401/403 with private no-store
+      headers. Confirm no browser response contains `syncCursor`, request
+      signatures, a peer secret, or a private key.
+
+## Admin integration vault + policy proxy
+
+- [ ] Sign in as an admin and open **/admin → External integrations**. Without
+      `THINGTIME_ADMIN_VAULT_KEY`, the visible warning explains setup and
+      **Save secret** is disabled; no browser request reveals a credential.
+- [ ] With a disposable 32-byte base64url vault key, save a labelled Vercel
+      token. Refresh and confirm its row shows only label/id/date—not masked or
+      plaintext value. Deletion is blocked while an endpoint references it.
+- [ ] Save a Vercel endpoint with read + **Create new items only**, then verify
+      an existing environment key is blocked before POST and the redacted audit
+      contains only operation, path, status, and outcome—never body, token, or
+      secret value. Generic endpoints cannot claim create-only semantics.
+
+## Passkeys + cross-deployment auto-login
+
+- [ ] TestFlight passkey updates preserve the embedded Watch companion, both production push entitlements, the configured preview origin and matching phone/Watch build numbers; the signed phone includes `webcredentials:thingtime.com` and Apple CDN association matches it. Verify saved-key sign-in on a real device.
+- [ ] Slow login-options response + immediate passkey click or navigation: the old autofill request never opens a sheet or submits an assertion. Repeat with account-switcher login and the auto-login popup.
+- [ ] With 1Password enabled, click passkey sign-in, then Cancel: the button becomes usable immediately even if the extension ignores AbortSignal. Retry once; navigate away and verify no stale sign-in completes. Check desktop and 390px mobile through the footer.
+- [ ] Two login tabs can finish independently. Replaying a saved challenge cookie and zero-counter assertion fails. Wrong origin, missing UV and mismatched userHandle all fail.
+- [ ] Switching accounts in Security immediately shows only that account’s cached passkeys; failed list fetches show a retry action, not a misleading empty list.
+- [ ] Both capability manifests advertise passkey register/options and login/options at 1.1.0; the client rejects missing, older, wrong-origin or breaking contracts.
+- [ ] iOS release: the signed app includes `webcredentials:thingtime.com`; the HTTPS AASA response includes its exact application identifier. Verify Face ID sign-in and registration on a physical device after installing the rebuilt signed app. A simulator build alone is not acceptance evidence.
+
+- [ ] Passkey app-link dedupe rides root `uniqueKeys`, never a crystal-path
+      unique index: `node scripts/verify-passkeys.mjs` covers it (two data
+      things may share one `crystal.linkKey`; the real link still dedupes to
+      one row and keeps counting). After deploying, re-run the
+      `backfill-relationship-unique-keys` migration from /admin so legacy
+      `passkey-app-link` rows get stamped — until then they dedupe through the
+      crystal-path fallback in the upsert filter.
+- [ ] `things_passkey_link_key_unique` is gone from the `things` collection
+      after a boot (`db.things_v2.getIndexes()`). On a dev machine running
+      several worktrees against ONE local mongod, a sibling checkout still on
+      pre-fix code re-creates it at its next boot — drop it again and update
+      that worktree; it is not a code regression.
+
+- [ ] Settings → Security → "Add a passkey ✨": wrong password → error toast,
+      no platform sheet; correct password → the browser/1Password/iCloud sheet
+      opens and the saved passkey appears in the list with provider name,
+      created date, and your nickname. Cancelling the sheet shows NO error
+      toast (cancel is silent). Inspect both registration and login options and
+      confirm `userVerification: "required"` matches the server verifier; a
+      completed Face ID/Touch ID/1Password ceremony must not return a generic
+      verification failure.
+- [ ] `node scripts/verify-passkeys.mjs` (from `remix/`, dev stack up) passes
+      every check — full software-authenticator ceremony: registration, duplicate
+      409, challenge replay refusals, usernameless login, lastUsed + linked
+      apps, revocation blocking login, revoke-before-delete, hint liveness.
+- [ ] Login page: "Sign in with a passkey 🔑" completes a login (platform
+      sheet → welcome toast → roster merged, other accounts untouched); the
+      username field offers the browser's own passkey autofill popup
+      (conditional UI) on browsers that support it.
+- [ ] Revoked passkey: revoke (password-confirmed) → the passkey stops logging
+      in IMMEDIATELY (401), stays listed with a Revoked badge, Delete appears
+      only after revocation and asks for the password again.
+- [ ] Passkey login bypasses email-OTP 2FA (a 2FA-enabled account logs
+      straight in with a passkey — the passkey is the second factor).
+- [ ] Auto-login popup: with a live session on another `*.thingtime.com`
+      deployment, a signed-out visit shows the "Continue as… ✨" corner card;
+      picking an account routes to `/login?u=<username>` with the username
+      prefilled and password focused; "Not now" snoozes it for a day; it never
+      renders on `/authorize`, `/reset-password`, or while signed in. On a
+      foreign `*.vercel.app` login/register page, the recovery card is the
+      intentional exception: it opens the matching first-party hub.
+- [ ] Hint liveness: log out on the OTHER deployment → the suggestion
+      disappears here on the next fetch (hints resolve live sessions, never a
+      cached identity). `GET /api/v1/auth/account-hints` responses carry no
+      email — only id/username/displayName/avatarUrl.
+- [ ] Account-hint response privacy: both the same-origin endpoint and the
+      credentialed federated resolver send `Cache-Control: private, no-store`;
+      their `Vary` headers include `Cookie` (the resolver also includes
+      `Origin`) and a 429 retains its `Retry-After` header.
+- [ ] Cross-deployment account hint: the compact row names the deployment
+      environment (for example `Dev preview · PR #68`, never `Production` for
+      a preview); expand its chevron to reveal every environment badge, exact
+      origin, and last-active time without selecting or signing in as the
+      suggested account.
+- [ ] Vercel-preview account recovery: on a `*.vercel.app` login page, the
+      account card remains available and opens `https://dev.thingtime.com`
+      (not production) for the same development environment. The preview
+      itself cannot read the `.thingtime.com` cookie; the Dev Thingtime popup
+      must present its first-party signed-in account choices instead.
+- [ ] Data-authority identity: deploy a Preview whose branch name and
+      `VERCEL_ENV` disagree with its configured `THINGTIME_DATA_ENV`. Root
+      data and `/api/v1/capabilities` must expose the same safe
+      `{ id, kind, federationId, authorityOrigin }` identity; sign-in routing
+      must use that authority rather than infer an environment from Vercel
+      metadata. No database host, database name, connection string, or secret
+      may appear in either public response.
+
+## Sign-in aliases and passkey environments
+
+- [ ] Settings → Security → Sign-in aliases starts collapsed. Expand it, add
+      `dev`: the row shows `<username>-dev` with "Names your passkeys" (the
+      first alias), a Lopu toast confirms, and the input clears. Adding `DEV`
+      again or `-x` keeps Add disabled with an inline explanation.
+- [ ] Sign out and sign in with `<username>-dev` and the normal password (and
+      email 2FA when on): it signs into the same account and the row shows a
+      "Last used" date. A wrong password or an unknown alias gives the usual
+      "Invalid username or password".
+- [ ] Rename on a row opens an inline field with the old alias selected.
+      Type `staging`: the hint shows `<username>-staging` and warns the old
+      name stops working; typing the current name, an existing alias or `-x`
+      keeps Save disabled with an explanation. Save: a Lopu toast confirms,
+      the row shows the new name (still "Names your passkeys" if it did) with
+      "Not used to sign in yet", the old name no longer signs in and the new
+      one does. Check at 360px that the field and buttons fit without overflow.
+- [ ] Delete asks for confirmation inside the row; after deleting, the alias
+      stops signing in immediately. Another account cannot create the same
+      complete sign-in name, and no alias can spell an existing username.
+- [ ] Register refuses a username with `-` (form hint and server 400);
+      existing hyphenated accounts such as `thingtime-platform` still sign in.
+      Invites and Character handles also refuse `-`.
+- [ ] With an alias chosen, Add a passkey: the password manager saves it as
+      `<username>-<alias>` with the display name "Name (alias)". "Rename saved
+      passkeys" (Chrome/Safari with the WebAuthn Signal API) renames this
+      account's passkeys for this environment only; passkeys saved on another
+      environment keep their names. Browsers without the API show the
+      fallback note instead of the button.
+- [ ] Pick another environment's passkey on the login page (same rpId, e.g.
+      a production passkey on dev.thingtime.com): the toast names this
+      environment (`<host> (development accounts)`) and suggests choosing that
+      environment's passkey or signing in with a password. No other error text
+      reveals whether the credential exists.
+- [ ] Aliases never appear in public profiles, search, `/api/v1/auth/me` for
+      other viewers, or account snapshots; responses are private/no-store and
+      POST refuses non-JSON bodies (415) and cross-origin calls (403).
+- [ ] Check the section at desktop and 360px width: long aliases wrap without
+      horizontal scrolling, and the Delete confirmation stays inside its card.
+
+## Login with Thingtime anywhere (federated hints + SSO handoff + FedCM)
+
+- [ ] On a signed-out immutable preview with the development data authority,
+      Chrome's FedCM config request targets `https://dev.thingtime.com` and is
+      permitted by the page's `connect-src`; production-authority previews use
+      `https://thingtime.com`. Check the actual response header, not extension
+      error history. `test:vercel-config` checks the emitted header and both
+      built-in authorities. The extension's `fedcm-pass-through.test.mjs`
+      verifies unchanged identity options, returned credentials and browser
+      rejections, with no passkey bridge request or retry. A custom hub override
+      never widens CSP; its FedCM flow needs an explicitly compatible deployment
+      policy, while the manual sign-in fallback remains available.
+
+- [ ] Commander desktop OAuth: from the signed macOS Commander app, open
+      Thingtime login and complete consent in the system browser. The callback
+      must reach only Commander’s exact `127.0.0.1` loopback origin, exchange
+      a one-time S256 PKCE code, and create the expected Keychain-backed
+      account. Replaying the callback code, changing the callback URI, or
+      changing the verifier must fail without creating another grant.
+
+- [ ] `node scripts/verify-federated-login.mjs` passes (31 checks) against two
+      stacks on DIFFERENT databases (recipe in the script header — stack B
+      must be a production build; a second dev stack silently shares `.env`'s
+      database). Proves: per-environment hint authority + federated resolve
+      (CORS allow family / deny others, read-only), handoff aud binding,
+      cross-environment fail-closed, single-use + replay-revokes-session, and
+      the full FedCM accounts→assertion→session loop.
+- [ ] On a `*.thingtime.com` page, DevTools → Network shows at most
+      `MAX_FEDERATED_ORIGINS` (4) `/account-hints/resolve` fan-out fetches,
+      only for origins the local endpoint reported `unresolved`, and the
+      popup/login strip merges accounts without duplicate users.
+- [ ] On a NON-thingtime origin (immutable `*.vercel.app` preview) while
+      signed out: the corner card offers "Sign in with Thingtime 🌈" (never
+      the hints list); the button opens the `/authorize?self=1` popup, the
+      popup shows "Continue to <host>?" with the ACTIVE account, Continue
+      signs the page in (welcome toast) and the popup closes; Cancel closes
+      with nothing shared. In Chrome with FedCM available, the native
+      "Continue as" sheet ALSO auto-appears on page load (no click; the
+      browser's own dismissal cooldown governs re-prompts) and completes the
+      same loop. Until the hub code is live on production thingtime.com, set
+      `localStorage['tt-sso-hub'] = '"https://pr-<N>.previews.dev.thingtime.com"'`
+      (JSON string, matching localCache format) on the foreign origin to
+      point both flows at a preview hub sharing the deployment's database.
+- [ ] The `/authorize?self=1` popup signed OUT shows the embedded login (with
+      the cross-deployment hints strip) before the confirm card.
+- [ ] Replaying a captured sso-session code fails AND kills the session it
+      minted (theft response); a code redeemed on the wrong origin 403s; an
+      expired (>2 min) code 401s.
+- [ ] FedCM endpoints refuse non-browser fetches (no
+      `Sec-Fetch-Dest: webidentity` → 400) and `/fedcm/accounts` 401s when
+      signed out.
+
 ## Public upload approval (new-signup permissions)
 
 - [ ] Register a brand-new account. `POST /api/v1/auth/register` returns

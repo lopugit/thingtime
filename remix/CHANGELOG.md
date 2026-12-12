@@ -17,6 +17,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-12: **One MCP sign-in now includes agent access, and connections are
+  named after their app.** The Thingtime consent page ticks Private agent
+  reporting next to Read/write all Things, opens Advanced connection settings,
+  and shows every capability full access includes as ticked and locked;
+  Connect regenerates the token if the rules changed, so nothing else needs
+  clicking. Tokens are named `Thingtime MCP · <app> · @<username>`: Claude
+  Code, Claude desktop, Claude, Codex and ChatGPT are identified from a pinned
+  client ID or exact callback, other apps from their registered `client_name`
+  (unverified, never shown as a verified app). OAuth error text no longer says
+  "ChatGPT" to every app. `api.chatgpt-oauth-authorize` 1.5.0,
+  `api.chatgpt-oauth-register` 1.3.0, `chatgpt.oauth` 1.14.0. — **Claude (AI)**
+
 - 2026-12-12: **Sign-in aliases can be renamed.** Settings → Security →
   Sign-in aliases has a Rename button on each alias: `lopu-dev` becomes
   `lopu-staging` in place, keeping its passkey-name choice, and the old name

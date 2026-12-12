@@ -37,8 +37,12 @@ import {
   escapeHtml,
   isMcpResourceForOrigin,
   normalizeChatGptOAuthScopes,
+  DEFAULT_MCP_CONNECTION_SCOPES,
+  mcpConnectionTokenName,
+  normalizeOAuthClientName,
   normalizeRegisteredClientRedirectUri,
   normalizeThingtimeEndpoint,
+  oauthClientIdentity,
   parseChatGptAuthorizationRequest,
   parseCredentialBundle,
   pluginDiscovery,
@@ -124,13 +128,13 @@ const configuredCipherKey = (): Buffer | null => {
 
 const encryptBundle = (bundle: ChatGptCredentialBundle): Result<string> => {
   const key = configuredCipherKey();
-  if (!key) return { ok: false, status: 503, error: 'ChatGPT credential storage is not configured on this Thingtime endpoint' };
+  if (!key) return { ok: false, status: 503, error: 'MCP credential storage is not configured on this Thingtime endpoint' };
 
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   const plaintext = Buffer.from(JSON.stringify(bundle), 'utf8');
   if (plaintext.byteLength > MAX_ENCRYPTED_BUNDLE_PLAINTEXT_BYTES) {
-    return { ok: false, status: 413, error: 'ChatGPT connection state is too large; remove older history or split the workflow' };
+    return { ok: false, status: 413, error: 'This Thingtime MCP connection state is too large; remove older history or split the workflow' };
   }
   const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   const tag = cipher.getAuthTag();
@@ -139,11 +143,11 @@ const encryptBundle = (bundle: ChatGptCredentialBundle): Result<string> => {
 
 const decryptBundle = (ciphertext: unknown): Result<ChatGptCredentialBundle> => {
   const key = configuredCipherKey();
-  if (!key) return { ok: false, status: 503, error: 'ChatGPT credential storage is not configured on this Thingtime endpoint' };
-  if (typeof ciphertext !== 'string') return { ok: false, status: 401, error: 'ChatGPT connection is invalid' };
+  if (!key) return { ok: false, status: 503, error: 'MCP credential storage is not configured on this Thingtime endpoint' };
+  if (typeof ciphertext !== 'string') return { ok: false, status: 401, error: 'This Thingtime MCP connection is invalid' };
 
   const parts = ciphertext.split('.');
-  if (parts.length !== 3) return { ok: false, status: 401, error: 'ChatGPT connection is invalid' };
+  if (parts.length !== 3) return { ok: false, status: 401, error: 'This Thingtime MCP connection is invalid' };
   try {
     const iv = Buffer.from(parts[0], 'base64url');
     const tag = Buffer.from(parts[1], 'base64url');
@@ -156,7 +160,7 @@ const decryptBundle = (ciphertext: unknown): Result<ChatGptCredentialBundle> => 
     if (!bundle) throw new Error('invalid bundle');
     return { ok: true, value: bundle };
   } catch {
-    return { ok: false, status: 401, error: 'ChatGPT connection is invalid' };
+    return { ok: false, status: 401, error: 'This Thingtime MCP connection is invalid' };
   }
 };
 
@@ -243,7 +247,16 @@ const dynamicClientFromId = async (clientId: string, origin: string): Promise<Ch
   if (!claims || !Array.isArray(claims.redirectUris)) return null;
   const redirectUris = [...new Set(claims.redirectUris.map((value) => normalizeRegisteredClientRedirectUri(value, origin)).filter((value): value is string => Boolean(value)))];
   if (!redirectUris.length || redirectUris.length > 8) return null;
-  return { clientId, redirectUris };
+  const clientName = normalizeOAuthClientName(claims.clientName);
+  return { clientId, redirectUris, ...(clientName ? { clientName } : {}) };
+};
+
+// The app behind an authorization request, for naming its connection. The
+// dynamic-client lookup only verifies the signed registration; it adds the
+// registered name hint for apps Thingtime cannot otherwise identify.
+const oauthRequestClient = async (request: Pick<ChatGptOAuthRequest, 'clientId' | 'redirectUri'>, origin: string) => {
+  const dynamicClient = await dynamicClientFromId(request.clientId, origin);
+  return oauthClientIdentity({ clientId: request.clientId, redirectUri: request.redirectUri, clientName: dynamicClient?.clientName });
 };
 
 type PatIntrospection = {
@@ -474,8 +487,8 @@ export const beginChatGptAuthorization = async ({ request }: { request: Request 
   const parsed = parseChatGptAuthorizationRequest(params, requestOrigin(request), dynamicClient);
   if (parsed.ok === false) return oauthErrorPage(400, parsed.error);
   const allowed = allowedThingtimeEndpoints();
-  if (!allowed.length) return oauthErrorPage(503, 'No Thingtime API endpoints have been configured for ChatGPT connections.');
-  if (!configuredCipherKey()) return oauthErrorPage(503, 'This Thingtime endpoint has not configured encrypted ChatGPT credential storage.');
+  if (!allowed.length) return oauthErrorPage(503, 'No Thingtime API endpoints have been configured for MCP connections.');
+  if (!configuredCipherKey()) return oauthErrorPage(503, 'This Thingtime endpoint has not configured encrypted MCP credential storage.');
 
   const permissions = requestedOAuthPermissions(parsed.request.scope);
   const requestId = permissions.length ? oauthAttemptId(parsed.request) : null;
@@ -484,9 +497,10 @@ export const beginChatGptAuthorization = async ({ request }: { request: Request 
   const normalizedOrigin = normalizeThingtimeEndpoint(requestOrigin(request));
   const defaultEndpoint = normalizedOrigin && allowed.includes(normalizedOrigin) ? normalizedOrigin : allowed[0];
   if (permissions.length && normalizedOrigin !== defaultEndpoint) return oauthErrorPage(503, 'This origin is not available for scoped Thingtime connections.');
+  const client = oauthClientIdentity({ ...parsed.request, clientName: dynamicClient?.clientName });
   return new Response(permissions.length
-    ? renderScopedConnectionPage(requestToken, PAT_SCOPE_CATALOG, permissions)
-    : renderConnectionPage(requestToken, allowed, defaultEndpoint, PAT_SCOPE_CATALOG), {
+    ? renderScopedConnectionPage(requestToken, PAT_SCOPE_CATALOG, permissions, client)
+    : renderConnectionPage(requestToken, allowed, defaultEndpoint, PAT_SCOPE_CATALOG, client), {
     headers: {
       ...noStoreHeaders,
       'Content-Type': 'text/html; charset=utf-8',
@@ -513,11 +527,13 @@ export const registerChatGptOAuthClient = async ({ request }: { request: Request
   if (redirectUris.length !== rawRedirectUris.length) {
     return json({ error: 'invalid_redirect_uri', error_description: 'Every redirect URI must be an exact ChatGPT connector, Claude, loopback, or first-party short-lived OAuth relay callback' }, { status: 400, headers: noStoreHeaders });
   }
-  const clientId = await signPurposeToken(OAUTH_DYNAMIC_CLIENT_PURPOSE, { redirectUris }, '1y');
+  const clientName = normalizeOAuthClientName(candidate?.client_name);
+  const clientId = await signPurposeToken(OAUTH_DYNAMIC_CLIENT_PURPOSE, { redirectUris, ...(clientName ? { clientName } : {}) }, '1y');
   return json(
     {
       client_id: clientId,
       client_id_issued_at: Math.floor(Date.now() / 1000),
+      ...(clientName ? { client_name: clientName } : {}),
       redirect_uris: redirectUris,
       response_types: ['code'],
       grant_types: ['authorization_code', 'refresh_token'],
@@ -693,7 +709,7 @@ export const submitChatGptAuthorization = async ({ request }: { request: Request
   const oauthRequest = claims ? clientRequestFromClaims(claims) : null;
   const origin = requestOrigin(request);
   if (!oauthRequest || !isMcpResourceForOrigin(oauthRequest.resource, origin) || (request.headers.has('origin') && request.headers.get('origin') !== origin)) {
-    return oauthErrorPage(400, 'This connection request has expired or is invalid. Return to ChatGPT and try again.');
+    return oauthErrorPage(400, 'This connection request has expired or is invalid. Return to your app and try again.');
   }
   const permissions = requestedOAuthPermissions(oauthRequest.scope);
   if (permissions.length) return submitScopedChatGptConsent(request, form.value, oauthRequest, signedRequest!, permissions);
@@ -710,9 +726,10 @@ export const submitChatGptAuthorization = async ({ request }: { request: Request
     }
 
     const requestedScopes = form.value.getAll('scope').filter((scope): scope is string => typeof scope === 'string');
+    const client = await oauthRequestClient(oauthRequest, requestOrigin(request));
     const minted = await mintPatToken(user.id, {
-      name: `Thingtime ChatGPT connection · @${user.username}`,
-      scopes: requestedScopes.length ? requestedScopes : ['things'],
+      name: mcpConnectionTokenName(client.label, user.username),
+      scopes: requestedScopes.length ? requestedScopes : [...DEFAULT_MCP_CONNECTION_SCOPES],
       expiresInMs: null,
       maxUses: null,
       visibility: 'all',
@@ -808,8 +825,9 @@ const mintScopedOAuthBundle = async (session: SessionDoc, origin: string, permis
       !user || user.accountKind === 'service' || user.meta?.temporary || characterIdentity(user)) {
     return { ok: false, status: 400, error: 'The Thingtime browser approval is no longer valid.' };
   }
+  const client = await oauthRequestClient({ clientId: String(session.meta?.clientId ?? ''), redirectUri: String(session.meta?.redirectUri ?? '') }, origin);
   const minted = await mintPatToken(session.userId, {
-    name: `Thingtime ChatGPT connection · @${user.username}`, scopes: consent.scopes, expiresInMs: null,
+    name: mcpConnectionTokenName(client.label, user.username), scopes: consent.scopes, expiresInMs: null,
     maxUses: null, visibility: 'all', createdVia: 'chatgpt-oauth'
   });
   if (minted.ok === false) return minted;
@@ -980,7 +998,7 @@ const persistMcpBundle = async (context: McpSession): Promise<Result<void>> => {
   const now = new Date();
   if (context.connection) {
     const reference = connectionReferenceFromMeta(context.session.meta);
-    if (!reference) return { ok: false, status: 401, error: 'ChatGPT connection is invalid' };
+    if (!reference) return { ok: false, status: 401, error: 'This Thingtime MCP connection is invalid' };
     const updated = await sessions.updateOne(
       {
         jti: context.connection.jti,
@@ -992,7 +1010,7 @@ const persistMcpBundle = async (context: McpSession): Promise<Result<void>> => {
       },
       { $set: { 'meta.ciphertext': encrypted.value, 'meta.updatedAt': now } }
     );
-    if (!updated.matchedCount) return { ok: false, status: 401, error: 'ChatGPT connection is no longer active' };
+    if (!updated.matchedCount) return { ok: false, status: 401, error: 'This Thingtime MCP connection is no longer active' };
     return { ok: true, value: undefined };
   }
 
@@ -1000,7 +1018,7 @@ const persistMcpBundle = async (context: McpSession): Promise<Result<void>> => {
     { jti: context.session.jti, purpose: MCP_SESSION_PURPOSE, revokedAt: null, ...infiniteExpiryFilter(now) },
     { $set: { 'meta.ciphertext': encrypted.value, 'meta.updatedAt': now } }
   );
-  if (!updated.matchedCount) return { ok: false, status: 401, error: 'ChatGPT connection is no longer active' };
+  if (!updated.matchedCount) return { ok: false, status: 401, error: 'This Thingtime MCP connection is no longer active' };
   return { ok: true, value: undefined };
 };
 
@@ -1886,7 +1904,7 @@ export const callThingtimeTool = async (name: string, args: Record<string, unkno
     if (gate) return gate;
     if (!connections.length) {
       await revokeMcpConnection(context);
-      return { ok: true, disconnected: true, message: 'All accounts removed; this ChatGPT connection is now revoked.' };
+      return { ok: true, disconnected: true, message: 'All accounts removed; this Thingtime MCP connection is now revoked.' };
     }
     context.bundle.connections = connections;
     if (!connections.some((connection) => connection.id === context.bundle.defaultConnectionId)) context.bundle.defaultConnectionId = connections[0].id;

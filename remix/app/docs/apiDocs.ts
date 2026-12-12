@@ -656,6 +656,160 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'chatgpt-mcp', contractVersion: '2.2.1', featureVersion: '2.2.1',
+    group: 'integrations',
+    title: 'ChatGPT MCP gateway',
+    endpoint: CHATGPT_MCP_PATH,
+    summary: 'A streamable HTTP Model Context Protocol gateway for ChatGPT and Codex.',
+    detail:
+      'Implements MCP tools plus prompts, account-scoped resources, and a sandboxed review UI for connected Thingtime accounts. Version 2 adds account-scoped confirmation preferences and removes the connector mutation byte/count/depth admission caps. Large plans may be uploaded as immutable text fragments, then reviewed in pages; compact signed receipts reference encrypted server-side previews and are single-use. Per-request hosting constraints and the underlying Things write contract still apply. `login_thingtime` is an anonymous bootstrap that maps @Thingtime login to a successful MCP tool response carrying `mcp/www_authenticate`; the invoking ChatGPT or Codex host then owns the OAuth browser, PKCE exchange, registered callback, and credentials for subsequent requests in the same task. Reporting tools advertise `agents.report`; an explicit same-origin account lacking it, or `login_thingtime` with `accountId` and `requiredScopes`, returns `mcp/www_authenticate` with `insufficient_scope`. Verify the owner and origin before retrying with the new account ID. `list_thingtime_accounts` maps @Thingtime list accounts to safe multi-account metadata. The read surface includes exact single/batch IDs, target-specific comments, browse/search, schema discovery and validation, relationship/thread traversal, ACL-aware change polling, history, and workflows. Composed writes must produce a signed before/after preview first; apply rechecks token scopes and optimistic updatedAt preconditions, stops after the first failed operation, and persists an honest encrypted receipt and separate undo plan. Thingtime Capability data Things compile only the registered create/update/delete grammar with explicit input placeholders — no arbitrary URLs, API paths, database queries, or code. tools/list, prompts/list, resources/list, static UI/contract resources, and the login bootstrap are public metadata/control surfaces and never return account data. Every account/data tool and account-scoped resource requires a revocable MCP-only bridge token; underlying scoped PATs stay AES-256-GCM encrypted in one origin-bound connection record. Discovery begins at /.well-known/oauth-protected-resource and the semantic capability manifest lives at /.well-known/thingtime-chatgpt-capabilities.json.',
+    auth: { mode: 'bearer', description: 'OAuth 2.1 ChatGPT bridge Bearer token for account/data tools. tools/list and login_thingtime are public; unauthenticated login returns a tool-level MCP OAuth challenge without failing the HTTP transport.' },
+    methods: ['POST'],
+    steps: [
+      'Discover protected-resource metadata and complete the authorization-code flow with S256 PKCE.',
+      'POST JSON-RPC initialize, tools/list, prompts/list, resources/list, resources/read, and tools/call requests to this endpoint.',
+      'Review cards use the versioned UI resource and the MCP Apps ui/initialize handshake before ui/notifications/initialized and host tools/call; the old resource URI remains readable for historical callers.',
+      'Use get_thingtime_thing or get_thingtime_things for known IDs and list_thingtime_comments for a known target; reserve list/search for discovery.',
+      'Read the selected account confirmation preferences. For composed writes, preview the complete plan, review its diff, obtain confirmation when the effective policy requires it, then apply the exact signed receipt. Host approval requirements remain independent.'
+    ],
+    requestExamples: [
+      {
+        name: 'List tools',
+        description: 'MCP JSON-RPC discovery after initialize.',
+        method: 'POST',
+        body: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Public tool metadata, including each tool’s OAuth requirement and precise action annotations.',
+        body: { jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'login_thingtime', securitySchemes: [{ type: 'noauth' }, { type: 'oauth2', scopes: ['thingtime'] }], annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } }, { name: 'get_thingtime_thing', securitySchemes: [{ type: 'oauth2', scopes: ['thingtime'] }], annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }] } }
+      },
+      {
+        status: 200,
+        description: 'Tool-level OAuth challenge returned by login_thingtime so the invoking host can authenticate without a transport error.',
+        body: { jsonrpc: '2.0', id: 1, result: { isError: true, _meta: { 'mcp/www_authenticate': ['Bearer resource_metadata="https://thingtime.com/.well-known/oauth-protected-resource", error="invalid_token", error_description="A Thingtime connection is required"'] } } }
+      }
+    ],
+    notes: [
+      'This route does not proxy arbitrary URLs or generic Thingtime API paths. Endpoint origins and operations are explicitly allowlisted.',
+      'The capability manifest independently versions MCP, OAuth, connections, read/write Things, schemas, relationships, previews, resources, history, workflows, UI, changes, and Capability Things. It maps every executable tool and MCP method to its owning feature.',
+      'resources/subscribe is deliberately advertised as false: list_thingtime_changes is the compatible bounded polling contract, and MCP mutation deletions remain visible through encrypted history receipts.'
+    ]
+  }),
+  endpoint({
+    id: 'chatgpt-oauth-authorize', contractVersion: '1.5.0', featureVersion: '1.5.0',
+    group: 'integrations',
+    title: 'ChatGPT OAuth authorization',
+    endpoint: CHATGPT_AUTHORIZE_PATH,
+    summary: 'First-party SSO connection page for one or more scoped Thingtime accounts.',
+    detail:
+      'GET is the OAuth 2.1 authorization endpoint. It requires response_type=code, a configured ChatGPT client ID, or a bounded Codex CIMD/DCR client ID, its matching registered callback, resource equal to this origin’s MCP endpoint, state, and an S256 PKCE challenge. The issuer-bound Codex client `https://chatgpt.com/oauth/codex/client.json` and Claude Code client `https://claude.ai/oauth/claude-code-client-metadata` use `http://127.0.0.1:<port>/callback` or `http://localhost:<port>/callback`, the callbacks their pinned Client ID Metadata Documents publish. A dynamically registered client may also return to an exact registered ChatGPT connector or Claude callback. The callback includes the exact discovery issuer. The `thingtime` scope is mandatory; clients may additionally request `offline_access` for rotating refresh credentials and an advertised independent permission such as `agents.report`. For an independent permission, the consent page shows the requested access and exact signed-in account, with its access rules open and Full things access ticked so the replacement connection keeps Things access unless the person unticks it. A new connection grants only the displayed permissions and the ticked access rules. `intent=prepare` checks the owner without minting a credential; the explicit approval is bound to that live browser session and one authorization request. Cancel returns OAuth `access_denied`. An accepted request returns a code, and only the verified token exchange mints the scoped credential. The ordinary first-party page first uses the existing Thingtime SSO handoff: a signed-in account receives a generated, revocable, non-expiring personal access token with the `things` (read/write all) and independent `agents.report` (private agent reporting) scopes and unrestricted visibility. The token is named `Thingtime MCP · <app> · @<username>`, where the app is identified from a pinned client ID or an exact callback only that app receives (Claude Code, Claude desktop, Claude, Codex or ChatGPT); other clients use their registered `client_name` as an unverified label, or `MCP app`. The page names the connecting app only when it is verified this way. The generated token is returned only to the same-origin page, then encrypted before the connection bundle is persisted; it never enters ChatGPT, Codex, a redirect, OAuth code, or a chat transcript. Advanced settings are open by default and show both default scopes ticked, with the capabilities full access already includes ticked and locked. They can narrow scopes, remove agents.report, regenerate the generated token (Connect regenerates it automatically when the ticked rules changed) (revoking the prior generated token), edit the primary token, or add a manually supplied scoped token for another approved endpoint. POST `intent=prepare` is the same-origin SSO preparation request; ordinary POST submits the encrypted account bundle and redirects only a five-minute single-use authorization code to the approved callback.',
+    auth: { mode: 'none', description: 'OAuth public-client request. The first-party page authenticates the account with Thingtime SSO and generates the default scoped credential server-side.' },
+    methods: ['GET', 'POST'],
+    steps: [
+      'Let ChatGPT, Codex or Claude open this endpoint with its OAuth parameters and sign in with the existing Thingtime SSO page when prompted.',
+      'Review the default read/write-all connection with private agent reporting in the open Advanced settings, untick any access rule to narrow it, or add another approved account.',
+      'The page sends an explicit completion request, reports any server-side error in place, then deliberately navigates to the registered callback with a short-lived code and original state.'
+    ],
+    requestExamples: [
+      {
+        name: 'Open the OAuth connection page',
+        description: 'ChatGPT uses a random state and S256 PKCE challenge.',
+        method: 'GET',
+        query: {
+          response_type: 'code',
+          client_id: 'https://chatgpt.com',
+          redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+          resource: 'https://thingtime.com/api/v1/integrations/chatgpt/mcp',
+          code_challenge: '<S256-challenge>',
+          code_challenge_method: 'S256',
+          state: '<random-state-at-least-16-characters>',
+          scope: 'thingtime offline_access'
+        }
+      }
+    ],
+    responseExamples: [
+      { status: 200, description: 'First-party SSO connection page. It prepares the default encrypted read/write-all account without exposing a token in the client host or chat.', headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+      { status: 200, description: 'The explicit completion request returns the exact registered callback URL only after validating and encrypting the selected account; the page then navigates there with code, state, and issuer.' },
+      { status: 302, description: 'Legacy form submission redirects to the ChatGPT callback with code, state, and issuer.' },
+      { status: 400, description: 'Invalid OAuth request or account form.', body: 'An HTML error page with no credentials echoed.' }
+    ]
+  }),
+  endpoint({
+    id: 'chatgpt-oauth-register', contractVersion: '1.3.0', featureVersion: '1.3.0',
+    group: 'integrations',
+    title: 'ChatGPT OAuth dynamic client registration',
+    endpoint: CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH,
+    summary: 'Register a bounded public client for an exact loopback, ChatGPT, Claude, or first-party relay callback.',
+    detail:
+      'OAuth Dynamic Client Registration is a compatibility path for Codex clients that do not yet support ChatGPT Client ID Metadata Documents, ChatGPT developer apps, and Claude clients whose callback is not in a pinned CIMD. The endpoint accepts one to eight redirect URIs, each an exact http://127.0.0.1:<port>/callback loopback, one of ChatGPT’s exact connector callbacks, one of Claude’s exact callbacks (`claude://claude.ai/mcp-auth-callback/sdk` for the Claude desktop app, `https://claude.ai/api/mcp/auth_callback` or `https://claude.com/api/mcp/auth_callback` for Claude’s hosted connectors), or a first-party short-lived relay callback. It returns a signed opaque public client ID and never accepts any other custom scheme, localhost alias, web URL, query, fragment, or credentialed redirect. The resulting client remains bound to those same registered redirect URIs during authorization-code exchange. Optional scope metadata is validated and defaults to `thingtime offline_access`. An optional `client_name` is cleaned of control and format characters, bounded to 48 characters, signed into the client ID and echoed back; it only labels the connection for clients Thingtime cannot identify from a pinned client ID or exact callback, and is never presented as a verified app.',
+    auth: { mode: 'none', description: 'Public-client registration is safe because every accepted callback is an exact local loopback URL or a fixed first-party ChatGPT, Claude, or Thingtime callback, and PKCE S256 binds every code to the client that started the flow.' },
+    methods: ['POST'],
+    steps: ['Register exact loopback callbacks before authorization.', 'Use the returned opaque client_id for the matching authorization-code flow.', 'Discard the client ID when the local client no longer needs the connection.'],
+    requestExamples: [
+      {
+        name: 'Register a Codex loopback client',
+        description: 'The client supplies its exact ephemeral local callback before authorization.',
+        method: 'POST',
+        body: { redirect_uris: ['http://127.0.0.1:49152/callback/thingtime_mcp_AbC123'], token_endpoint_auth_method: 'none' }
+      }
+    ],
+    responseExamples: [
+      { status: 201, description: 'A signed public client ID bound to the supplied loopback callback.', body: { client_id: '<signed-opaque-client-id>', redirect_uris: ['http://127.0.0.1:49152/callback/thingtime_mcp_AbC123'], token_endpoint_auth_method: 'none' } },
+      { status: 400, description: 'The client attempted an unsupported redirect URI.' }
+    ]
+  }),
+  endpoint({
+    id: 'chatgpt-oauth-relay',
+    group: 'integrations',
+    title: 'ChatGPT OAuth mobile relay',
+    endpoint: CHATGPT_OAUTH_RELAY_PATH,
+    summary: 'One-time first-party relay for completing a Codex OAuth login from another device.',
+    detail:
+      'POST creates a five-minute handoff with an opaque callback URL and a separate polling secret. After the user completes the Thingtime connection page on mobile, GET records the PKCE-bound authorization response without exposing it in the success page. Only the helper holding the polling secret can retrieve that response and forward it to Codex’s OAuth listener.',
+    auth: { mode: 'none', description: 'The handoff identifier is random and the polling response additionally requires a separate 256-bit secret.' },
+    methods: ['GET', 'POST'],
+    steps: ['Create a one-time relay from the remote Codex helper.', 'Open the returned authorization URL on mobile or scan its QR code.', 'The helper polls with its private secret and forwards the response to Codex for the normal PKCE exchange.'],
+    requestExamples: [],
+    responseExamples: [
+      { status: 201, description: 'A short-lived handoff for the local helper.', body: { handoffId: '<opaque-id>', pollToken: '<private-helper-secret>', callbackUrl: 'https://thingtime.com/api/v1/integrations/chatgpt/oauth/relay?handoff=<opaque-id>' } },
+      { status: 200, description: 'A pending or completed relay response.', body: { status: 'pending' } },
+      { status: 401, description: 'Polling secret is missing or invalid.', body: { error: 'unauthorized' } }
+    ]
+  }),
+  endpoint({
+    id: 'chatgpt-oauth-token', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    group: 'integrations',
+    title: 'ChatGPT OAuth token exchange',
+    endpoint: CHATGPT_TOKEN_PATH,
+    summary: 'Exchange an OAuth code or rotate a refresh credential for an MCP-only bridge credential.',
+    detail:
+      'For `grant_type=authorization_code`, POST code, client_id, redirect_uri, resource, and code_verifier. The code is one-use and bound atomically to the exact client, callback, resource, and S256 verifier. A `thingtime offline_access` authorization also returns a single-use rotating refresh token. For `grant_type=refresh_token`, POST refresh_token and client_id, plus the same resource when supplied; the token is consumed atomically and replaced. A supplied refresh scope must match the original scope set. Independent consented permissions are returned in `scope` on code exchange and refresh; a revoked underlying permission is not renewed. Success returns a non-expiring, server-revocable bridge access token that only works at the ChatGPT MCP gateway; it cannot authenticate any other Thingtime API route and contains no underlying personal access token. Since it does not expire, `expires_in` is omitted.',
+    auth: { mode: 'none', description: 'The one-time code, exact binding, and PKCE verifier are the public-client proof.' },
+    methods: ['POST'],
+    steps: ['Verify state and issuer at the callback.', 'Exchange with the original S256 verifier.', 'Store only the returned bridge credential and, when issued, replace the previous refresh credential atomically.'],
+    requestExamples: [
+      {
+        name: 'Exchange authorization code',
+        description: 'Standard OAuth form-encoded public client request.',
+        method: 'POST',
+        body: { grant_type: 'authorization_code', code: '<one-time-code>', client_id: 'https://chatgpt.com/oauth/client.json', redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect', resource: 'https://thingtime.com/api/v1/integrations/chatgpt/mcp', code_verifier: '<43-to-128-character-pkce-verifier>' }
+      },
+      {
+        name: 'Rotate an offline-access credential',
+        description: 'The former refresh token becomes invalid as this request succeeds.',
+        method: 'POST',
+        body: { grant_type: 'refresh_token', refresh_token: '<single-use-refresh-jwt>', client_id: 'https://chatgpt.com/oauth/client.json', resource: 'https://thingtime.com/api/v1/integrations/chatgpt/mcp' }
+      }
+    ],
+    responseExamples: [
+      { status: 200, description: 'Non-expiring but server-revocable MCP-only bridge access token, plus a replacement refresh credential when offline access was granted.', body: { access_token: '<bridge-jwt>', token_type: 'Bearer', refresh_token: '<rotating-refresh-jwt>', scope: 'thingtime offline_access' } },
+      { status: 400, description: 'Invalid, expired, used, or mismatched authorization or refresh grant.', body: { error: 'invalid_grant' } }
+    ]
+  }),
+  endpoint({
     id: 'integration-ci-provider-route',
     group: 'integrations',
     title: 'Route trusted CI work to its selected compute provider',
