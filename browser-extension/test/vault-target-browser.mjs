@@ -31,6 +31,10 @@ try {
   await writeFile(join(extension, 'worker.js'), `
     chrome.runtime.onMessage.addListener((message, sender, reply) => {
       if (message.action === 'state') { reply({ autofillEnabled: true }); return; }
+      if (message.action === 'vault-suggestions') {
+        reply(globalThis.suggestionFixture||{ok:false});
+        return;
+      }
       if (message.action === 'vault-cached' || message.action === 'vault-catalog') {
         globalThis.requesterId=sender.tab.id;
         const initial=[{ id: 'fixture', title: 'Fixture account', domains: ['signin.aws.amazon.com'], hasPassword: true }];
@@ -106,6 +110,37 @@ try {
     assert.equal(result, expected);
   };
 
+  // The page-selected account outranks a more frequently used saved entry.
+  // The suggestion is isolated from page JavaScript and needs one real click.
+  await worker.evaluate(()=>{
+    globalThis.suggestionFixture={ok:true,ownerId:'fixture',catalog:[
+      {id:'frequent',title:'Frequent',username:'other@example.test',hasPassword:true,origins:['https://signin.aws.amazon.com'],uses:12},
+      {id:'fixture',title:'Fixture account',username:'fixture@example.test',hasPassword:true,origins:['https://signin.aws.amazon.com'],uses:1}
+    ]};
+  });
+  await show('<button data-email="fixture@example.test">fixture@example.test</button><input id="suggested" type="password" autocomplete="current-password">');
+  const cdp=await context.newCDPSession(page);
+  const offerName='Use saved fixture@example.test to sign in here';
+  const offerNodes=async()=>(await cdp.send('Accessibility.getFullAXTree')).nodes.filter(node=>node.role?.value==='button'&&node.name?.value===offerName);
+  for(const width of [960,375]){
+    await page.setViewportSize({width,height:740});
+    await page.locator('#suggested').click();
+    for(let tries=0;tries<40&&!(await offerNodes()).length;tries++)await new Promise(resolve=>setTimeout(resolve,50));
+    assert.equal((await offerNodes()).length,1);
+    await page.screenshot({path:join(evidence,`suggestion-${width}.png`)});
+    if(width===960)await page.keyboard.press('Escape');
+  }
+  assert.equal(await page.locator('#suggested').inputValue(),'','An offer alone never fills a password');
+  const [offerNode]=await offerNodes();
+  const {model}=await cdp.send('DOM.getBoxModel',{backendNodeId:offerNode.backendDOMNodeId});
+  await page.mouse.click((model.border[0]+model.border[2])/2,(model.border[1]+model.border[5])/2);
+  await worker.evaluate(async()=>{
+    for(let n=0;n<150&&!globalThis.releaseFill;n++)await new Promise(resolve=>setTimeout(resolve,25));
+  });
+  await release(true);
+  assert.equal(await page.locator('#suggested').inputValue(),'fixture-value');
+  await chooser.waitFor({state:'hidden'});
+  await worker.evaluate(()=>{delete globalThis.suggestionFixture;});
   await show('<form id="identify" action="/identify"><input id="field" autocomplete="section-login username"></form>');
   await worker.evaluate(()=>{
     globalThis.holdCatalog=true;

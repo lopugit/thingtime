@@ -181,6 +181,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-12: The Chrome password workspace reconnects to an existing
+  Thingtime session, ranks saved accounts by completed autofills, and offers
+  an account-aware suggestion on password fields. Entries saved for Google’s
+  home page can fill on the official Google Accounts sign-in origin. **Codex (AI)**
+
 - 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
   doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
   default `id`) and memoised: a filter, sort or unrelated page-state change no
@@ -204,6 +209,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   [React parity roadmap](../docs/builder-react-parity.md). See
   [the PR note](../PRs/1611-claude-builder-keyed-lists-scroll-transitions--builder-lists-behave-like-keyed-react-lists-scroll-to-element-transitions-and-agent-readable-docs.md).
   **Claude (AI)**
+
 - 2026-12-11: **Builder pages stay snappy while you type.** A component now
   redraws only when a page-state key its template reads changes, and `$ui`
   text fields show each keystroke at once while the redraw runs as a React
