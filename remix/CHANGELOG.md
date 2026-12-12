@@ -181,6 +181,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-12: The Chrome password workspace reconnects to an existing
+  Thingtime session, ranks saved accounts by completed autofills, and offers
+  an account-aware suggestion on password fields. Entries saved for Google’s
+  home page can fill on the official Google Accounts sign-in origin. **Codex (AI)**
+
 - 2026-12-12: **Sign-in aliases, and passkeys that say which environment
   they belong to.** Settings → Security → Sign-in aliases adds private extra
   sign-in names such as `lopu-dev` that sign in with the normal password, so a

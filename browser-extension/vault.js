@@ -1,10 +1,11 @@
+import {matchesLoginOrigin} from './login-usage.js';
 import {safeOrigin, senderOrigin, PROVIDER_PATH} from './protocol.js';
 import {sameWorkspaceTarget,workspacePreferences} from './workspace.js';
 const failure = message => ({ok: false, error: message});
 const metadata = value => ({id: value.id, title: typeof value.title === 'string' ? value.title : '', username: typeof value.username === 'string' ? value.username : '', domains: Array.isArray(value.domains) ? value.domains.filter(v => typeof v === 'string') : [], ...(Array.isArray(value.origins)?{origins:value.origins.filter(v=>typeof v==='string'&&safeOrigin(v)===v)}:{}), hasPassword: value.hasPassword === true, fillEligible: value.fillEligible === true});
 /** A live owned first-party document is the credential source. No cookie access,
  * authenticated cross-origin fetch, secret persistence, or URL-based tab search. */
-export function createVaultController(api, {settings, workspace, currentDocument, accountIdentity = () => null, accountAdmission = async () => true, randomUUID = () => crypto.randomUUID()}) {
+export function createVaultController(api, {settings, workspace, currentDocument, accountIdentity = () => null, accountAdmission = async () => true, accountDiscover, accountCatalog, usage, randomUUID = () => crypto.randomUUID()}) {
   const sessions = new Map();
   const byProvider = new Map();
   const pending = new Map();
@@ -134,6 +135,10 @@ export function createVaultController(api, {settings, workspace, currentDocument
     await api.tabs.update(tab.id,{active:true}); await api.windows.update(tab.windowId,{focused:true});
     } catch { /* Document binding still controls delivery; never replay a fill to repair focus. */ }
   }
+  async function rankedCatalog(s) {
+    const catalog=(s.catalog||[]).filter(entry=>matchesLoginOrigin(entry,s.target.origin));
+    return usage?usage.decorate(s.providerOrigin,s.ownerId,catalog):catalog;
+  }
   async function handle(message, sender, internal) {
     await recovered;
     if (message?.action?.startsWith('vault-provider-')) {
@@ -167,8 +172,9 @@ export function createVaultController(api, {settings, workspace, currentDocument
         if (!r.backgroundRefresh) {
           if (r.caller && Number.isInteger(r.caller.tabId)) { const caller=await api.tabs.get(r.caller.tabId).catch(()=>null); if(caller?.url===api.runtime.getURL('popup.html')) await api.windows.update(caller.windowId,{focused:true}).catch(()=>{}); } else await focus(s);
         }
+        const catalog=await rankedCatalog(s);
         if(!await requestCurrent(r)){r.resolve(failure('The selected website changed.'));return {ok:false};}
-        r.resolve({ok:true,connected:true,sessionId:s.id,target:targetView(s.target),ownerId:s.ownerId,origin:s.target.origin,catalog:s.catalog,nextCursor:typeof message.nextCursor==='string'?message.nextCursor:null});
+        r.resolve({ok:true,connected:true,sessionId:s.id,target:targetView(s.target),ownerId:s.ownerId,origin:s.target.origin,catalog,nextCursor:typeof message.nextCursor==='string'?message.nextCursor:null});
       } else if (r.type==='fill') {
         const values=message.values;
         if (!values || typeof values.username!=='string' || typeof values.password!=='string' || !await validTarget(s.target)) r.resolve(failure('The requesting page changed.'));
@@ -176,6 +182,7 @@ export function createVaultController(api, {settings, workspace, currentDocument
           await focus(s);
           if (s.ownerId!==message.ownerId || !await requestCurrent(r)) { values.username=''; values.password=''; r.resolve(failure('The vault or requesting page changed.')); return {ok:true}; }
           const result=await api.tabs.sendMessage(s.target.tabId,{action:'vault-fill-values',nonce:r.capture.nonce,targetId:r.capture.targetId,origin:s.target.origin,entryId:r.entryId,username:values.username,password:values.password},{documentId:s.target.documentId}).catch(()=>null);
+          if(result?.ok===true)await usage?.record(s.providerOrigin,message.ownerId,r.entryId);
           r.resolve(result?.ok===true?{ok:true}:failure('The sign-in fields changed. Choose the account again.'));
           values.username=''; values.password='';
         }
@@ -184,6 +191,21 @@ export function createVaultController(api, {settings, workspace, currentDocument
     }
     const target=await source(message,sender,internal);
     if (!target) return failure('Open Thingtime from the toolbar on the website you want to use.');
+    if (message.action==='vault-suggestions') {
+      if(internal||sender.tab?.incognito||!accountCatalog||!await accountAdmission())return {ok:false};
+      const config=await settings();
+      if(config.autofillEnabled===false||target.origin===safeOrigin(config.origin))return {ok:false};
+      const account=await accountDiscover(true);
+      if(!account.ok||!account.ownerId)return {ok:false};
+      const result=await accountCatalog();
+      if(!result?.ok||result.ownerId!==account.ownerId||result.epoch!==account.epoch)return {ok:false};
+      const catalog=await usage.decorate(result.origin,result.ownerId,
+        result.catalog.filter(entry=>matchesLoginOrigin(entry,target.origin)));
+      const latest=await settings();
+      if(!await validTarget(target)||!await accountAdmission()||latest.autofillEnabled===false||
+        safeOrigin(latest.origin)!==result.origin||accountIdentity()?.epoch!==result.epoch)return {ok:false};
+      return {ok:true,ownerId:result.ownerId,catalog};
+    }
     if (message.action==='vault-lock') { const s=sessions.get(key(target)); if(s)await close(s); return {ok:true}; }
     if (message.action==='vault-cached') {
       const s=sessions.get(key(target));
@@ -195,16 +217,25 @@ export function createVaultController(api, {settings, workspace, currentDocument
       if(internal&&!await workspaceMatches(target,target.workspaceEpoch))return failure('The selected website changed.');
       const identity=accountIdentity();
       if(sessions.get(key(target))!==s||safeOrigin(config.origin)!==s.providerOrigin||config.autofillEnabled===false||identity&&identity.ownerId!==s.ownerId)return blank;
-      return {ok:true,connected:s.catalog!==null,sessionId:s.id,ownerId:s.ownerId,target:targetView(target),catalog:s.catalog||[],origin:target.origin};
+      const catalog=await rankedCatalog(s);
+      if(sessions.get(key(target))!==s||!await validTarget(target)||sessions.get(key(target))!==s)return blank;
+      return {ok:true,connected:s.catalog!==null,sessionId:s.id,ownerId:s.ownerId,target:targetView(target),catalog,origin:target.origin};
     }
     if (!['vault-catalog','vault-fill','vault-import-totp'].includes(message.action)) return {ok:false};
     if(!await accountAdmission())return failure('Unlock the Thingtime browser workspace to reconnect.');
     if (message.action==='vault-fill') {
       if(typeof message.entryId!=='string' || !message.entryId) return {ok:false};
       const expected=message.expectedOwnerId;
+      const accountBound=internal||message.accountSource===true;
+      const currentOwner=()=>accountBound?accountIdentity()?.ownerId:sessions.get(key(target))?.ownerId;
+      if(!internal&&accountBound){
+        if(sender.tab?.incognito)return {ok:false};
+        const liveAccount=await accountDiscover?.();
+        if(!liveAccount?.ok||!expected||liveAccount.ownerId!==expected)return failure('The selected Thingtime account changed.');
+      }
       const changed=()=>({...failure('The selected Thingtime account changed. Reopen the account chooser.'),connectionEnded:true});
       if(expected!==undefined){
-        const verifiedOwner=internal?accountIdentity()?.ownerId:sessions.get(key(target))?.ownerId;
+        const verifiedOwner=currentOwner();
         if(typeof expected!=='string'||expected!==verifiedOwner)return changed();
       }
       const capture=await api.tabs.sendMessage(target.tabId,{action:'vault-prepare',targetId:message.targetId},{documentId:target.documentId}).catch(()=>null);
@@ -213,15 +244,15 @@ export function createVaultController(api, {settings, workspace, currentDocument
         (message.targetId!==undefined && capture.targetId!==message.targetId) || !await validTarget(target))
         return failure('Choose an available sign-in field on this website.');
       const guard=async()=>await (internal?workspaceMatches(target,target.workspaceEpoch):validTarget(target))&&
-        (!internal||expected===undefined||accountIdentity()?.ownerId===expected);
-      const s=await connection(target,sender,guard,!internal&&expected!==undefined).catch(error=>{
+        (!accountBound||expected===undefined||accountIdentity()?.ownerId===expected);
+      const s=await connection(target,sender,guard,!accountBound&&expected!==undefined).catch(error=>{
         if(expected!==undefined)return null;
         throw error;
       });
       if(!s)return changed();
       if(expected!==undefined){
-        const verifiedOwner=s.ownerId||(internal?s.identity?.ownerId:null);
-        if(expected!==verifiedOwner||(internal&&accountIdentity()?.ownerId!==expected))return changed();
+        const verifiedOwner=s.ownerId||(accountBound?s.identity?.ownerId:null);
+        if(expected!==verifiedOwner||(accountBound&&accountIdentity()?.ownerId!==expected))return changed();
       }
       return begin(s,{type:'fill',entryId:message.entryId,expectedOwnerId:expected,capture,workspaceBound:internal,workspaceEpoch:target.workspaceEpoch});
     }
