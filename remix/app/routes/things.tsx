@@ -1,9 +1,11 @@
 import { useSearchParams } from 'react-router';
 import { ErrorLogsPage } from '~/components/Things/ErrorLogsPage';
 import { ThingsPage } from '~/components/Things/ThingsPage';
+import { MailPage } from '~/components/Mail/MailPage';
 
 export default function Things() {
   const [params] = useSearchParams();
+  if (params.get('mail') === '1') return <MailPage inThings />;
   return params.get('logs') === '1' ? <ErrorLogsPage /> : <ThingsPage />;
 }
 
