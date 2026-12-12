@@ -8,10 +8,15 @@ import { RainbowButton, SettingsSection } from '~/components/Settings/SettingsSe
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useMail } from '~/mail/useMail';
 import { selectMailMessages, type MailInbox } from '~/mail/model';
-export function MailPage() {
+export function MailPage({ inThings = false }: { inThings?: boolean } = {}) {
 	const user = useCurrentUser();
 	return (
 		<PageShell width={1280}>
+			{inThings && (
+				<Button as={Link} to="/things" variant="ghost" alignSelf="start">
+					All Things
+				</Button>
+			)}
 			{user && !user.temporary && user.accountKind !== 'service' ? (
 				<MailScope key={user.id} ownerId={user.id} />
 			) : (
@@ -64,9 +69,14 @@ function MailScope({ ownerId }: { ownerId: string }) {
 				title="Mail"
 				subtitle="A little more together. Every account, every inbox."
 				after={
-					<Button as={Link} to="/settings/email" size="sm">
-						Email settings
-					</Button>
+					<Flex gap={2} wrap="wrap">
+						<Button onClick={mail.refresh} isDisabled={!mail.ready || mail.busy} size="sm">
+							Refresh setup
+						</Button>
+						<Button as={Link} to="/settings/email" size="sm">
+							Email settings
+						</Button>
+					</Flex>
 				}
 			/>
 			<GmailWorkspace ownerId={ownerId} mail={mail} />
@@ -151,7 +161,7 @@ function MailScope({ ownerId }: { ownerId: string }) {
 					{draft && (
 						<SettingsSection
 							eyebrow="Create a proxy inbox"
-							description="Choose folders from any connected accounts. This view combines their messages without moving or copying mail on your servers."
+					description="Choose folders from your connected accounts. The selection syncs to your Thingtime account. Messages follow each account’s storage settings."
 						>
 							<FormControl>
 								<FormLabel>Inbox name</FormLabel>

@@ -10,17 +10,19 @@ if (!base || new URL(base).hostname !== '127.0.0.1' || !process.env.MONGODB_CONN
 	throw new Error('Use the disposable mail replica only.');
 const status = await fetch(base + '/api/v1/mongodb/status').then((r) => r.json());
 assert.equal(status.replicaSet, 'mail-qa-rs');
-const fixture = JSON.parse(readFileSync('/tmp/thingtime-mail-qa/browser-fixture.json', 'utf8'));
-const login = await fetch(base + '/api/v1/login', {
-	method: 'POST',
-	headers: { 'Content-Type': 'application/json', Origin: base },
-	body: JSON.stringify({ username: fixture.username, password: fixture.password })
-});
-assert.equal(login.status, 200);
-const cookie = login.headers
-	.getSetCookie()
-	.map((v) => v.split(';')[0])
-	.join('; ');
+const fixture = JSON.parse(readFileSync(process.env.MAIL_TEST_FIXTURE || '/tmp/thingtime-mail-qa/browser-fixture.json', 'utf8'));
+async function signIn() {
+	const response = await fetch(base + '/api/v1/login', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', Origin: base },
+		body: JSON.stringify({ username: fixture.username, password: fixture.password })
+	});
+	assert.equal(response.status, 200);
+	return response.headers.getSetCookie().map((v) => v.split(';')[0]).join('; ');
+}
+const cookie = await signIn();
+const secondDevice = await signIn();
+assert.notEqual(cookie, secondDevice);
 const { createMailHandler } = await import('../app/routes/api/v1/mail/_mail');
 const { syncMailAccount, googleMailAction } = await import('../app/api/utils/mail/store');
 const { createGoogleMailOAuth } = await import('../app/api/utils/mail/googleOAuth');
@@ -88,10 +90,10 @@ const server = createServer(async (req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const url = `http://127.0.0.1:${(server.address() as any).port}/api/v1/mail?expectedOwnerId=${fixture.ownerId}`;
-async function call(body?: object, kind?: string) {
+async function call(body?: object, kind?: string, session = cookie) {
 	const response = await fetch(url + (kind ? `&kind=${kind}` : ''), {
 		method: body ? 'POST' : 'GET',
-		headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json' },
+		headers: { Cookie: session, Origin: base, 'Content-Type': 'application/json' },
 		...(body ? { body: JSON.stringify({ ...body, expectedOwnerId: fixture.ownerId }) } : {})
 	});
 	return { status: response.status, data: await response.json() };
@@ -115,6 +117,29 @@ try {
 	assert.equal(messages.data.records.filter((v: any) => v.accountId === account.id).length, 1, 'repeated sync converges');
 	const proxy = { id: randomUUID(), revision: 0, name: 'Proxy fixture', folderIds: [first.data.folders[0].id] };
 	assert.equal((await call({ operation: 'save-inbox', inbox: proxy, writeId: randomUUID() })).status, 200);
+	const deviceSetup = {
+		...account,
+		id: randomUUID(),
+		sync: { cloud: false, local: true, transport: 'relay' },
+		servers: { imap: { ...account.servers.imap, password: undefined } }
+	};
+	assert.equal((await call({ operation: 'save-account', account: deviceSetup, writeId: randomUUID() })).status, 200);
+	const source = folderFor(deviceSetup.id, 'imap', 'INBOX');
+	const deviceProxy = { id: randomUUID(), revision: 0, name: 'Device folder proxy', folderIds: [source.id], sourceFolders: [source] };
+	const saveDeviceProxy = { operation: 'save-inbox', inbox: deviceProxy, writeId: randomUUID() };
+	const createdDeviceProxy = await call(saveDeviceProxy);
+	assert.equal(createdDeviceProxy.status, 200);
+	assert.deepEqual((await call(saveDeviceProxy)).data.inbox, createdDeviceProxy.data.inbox);
+	const readDeviceProxy = (await call(undefined, 'mail-inbox', secondDevice)).data.records.find((entry: any) => entry.id === deviceProxy.id);
+	assert.deepEqual(readDeviceProxy.sourceFolders, [source]);
+	const readDeviceSetup = (await call(undefined, 'mail-account', secondDevice)).data.records.find((entry: any) => entry.id === deviceSetup.id);
+	assert.deepEqual(readDeviceSetup.sync, deviceSetup.sync);
+	assert.equal(readDeviceSetup.servers.imap.password, undefined);
+	assert.equal((await call(undefined, 'mail-message', secondDevice)).data.records.some((entry: any) => entry.accountId === deviceSetup.id), false);
+	const unowned = folderFor(randomUUID(), 'imap', 'INBOX');
+	assert.equal((await call({ ...saveDeviceProxy, writeId: randomUUID(), inbox: { ...deviceProxy, id: randomUUID(), folderIds: [unowned.id], sourceFolders: [unowned] } })).status, 400);
+	assert.equal((await call({ operation: 'delete', kind: 'mail-inbox', id: deviceProxy.id, revision: 1 })).status, 200);
+	assert.equal((await call({ operation: 'delete', kind: 'mail-account', id: deviceSetup.id, revision: 1 })).status, 200);
 	let release!: () => void;
 	gate = new Promise((resolve) => (release = resolve));
 	const reached = new Promise<void>((resolve) => (started = resolve));
@@ -148,6 +173,13 @@ try {
 	assert.equal(gmail.provider, 'gmail');
 	assert.equal(gmail.sync.cloud, false);
 	assert.equal(gmail.googleGrant, undefined);
+	const draft = {
+		id: randomUUID(), accountId: gmail.id, revision: 0,
+		to: 'partial@', cc: '', bcc: '', subject: 'Private draft fixture', text: 'Local edits',
+		saveWriteId: randomUUID()
+	};
+	const draftSave = { operation: 'save-draft', draft, writeId: randomUUID() };
+	assert.equal((await call(draftSave)).status, 403, 'device-only drafts stay local');
 	const deviceBatch = await call({ operation: 'google-relay', id: gmail.id, protocol: 'gmail' });
 	assert.equal(deviceBatch.status, 200, JSON.stringify(deviceBatch.data));
 	assert.equal(deviceBatch.data.messages.length, 1);
@@ -161,6 +193,13 @@ try {
 	);
 	assert.equal((await call({ operation: 'sync', id: gmail.id, protocol: 'gmail' })).status, 200);
 	assert.equal((await call(undefined, 'mail-message')).data.records.filter((m: any) => m.accountId === gmail.id).length, 1);
+	const cloudDraft = await call(draftSave, 'mail-draft');
+	assert.equal(cloudDraft.status, 200);
+	assert.deepEqual((await call(draftSave, 'mail-draft')).data.draft, cloudDraft.data.draft);
+	assert.deepEqual((await call(undefined, 'mail-draft', secondDevice)).data.records.find((entry: any) => entry.id === draft.id), cloudDraft.data.draft);
+	assert.equal((await call({ ...draftSave, writeId: randomUUID() }, 'mail-draft', secondDevice)).status, 409);
+	assert.equal((await call({ operation: 'delete', kind: 'mail-draft', id: draft.id, revision: 1 }, 'mail-draft', secondDevice)).status, 200);
+	assert.equal((await call(undefined, 'mail-draft')).data.records.some((entry: any) => entry.id === draft.id), false);
 	const readAction = {
 		operation: 'google-action',
 		id: gmail.id,
