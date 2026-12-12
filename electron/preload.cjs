@@ -79,6 +79,7 @@ if (process.argv?.includes('--thingtime-native-password-approval')) {
 	nodeGetPermissions: () => ipcRenderer.invoke('thingtime-desktop:node-permissions'),
 	nodeOpenPermissionSettings: (request) => ipcRenderer.invoke('thingtime-desktop:node-open-permission-settings', request),
 	nodeAddProject: () => ipcRenderer.invoke('thingtime-desktop:node-add-project'),
+	localAIProxy: (request) => ipcRenderer.invoke('thingtime-desktop:local-ai-proxy', request),
 	nodeConnector: (request) => ipcRenderer.invoke('thingtime-desktop:node-connector', request),
 	nodeDevice: (request) => ipcRenderer.invoke('thingtime-desktop:node-device', request),
 	platform: process.platform,

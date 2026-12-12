@@ -379,6 +379,7 @@ export type ThingtimeDesktopBridge = {
 		permissions?: ThingtimeNodePermission[];
 	}>;
 	nodeAddProject?: () => Promise<{ cancelled: true } | { cancelled: false; project: ThingtimeNodeProjectReference; status: ThingtimeNodeStatus }>;
+	localAIProxy?: (request: { ownerId: string; operation: string; input: Record<string, unknown> }) => Promise<unknown>;
 	nodeConnector?: (request: ThingtimeNodeConnectorRequest) => Promise<unknown>;
 	nodeDevice?: (request: ThingtimeNodeDeviceRequest) => Promise<unknown>;
 	platform?: string;
