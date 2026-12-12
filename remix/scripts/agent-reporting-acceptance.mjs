@@ -167,16 +167,20 @@ async function browserScopedConsent(cookie, attempt, username) {
       await page.getByText(`Signed in as @${username}`, { exact: false }).waitFor();
       assert(await page.getByText('Private agent reporting', { exact: true }).isVisible());
       assert.equal(await page.locator('input[type="password"]').count(), 0);
-      await page.getByText('Optional access rules').click();
-      assert.equal(await page.locator('input[value="things"]').isChecked(), false);
+      // The optional rules start open with Full things access ticked, so a
+      // step-up keeps Things access unless the person unticks it.
+      assert.equal(await page.locator('#advanced').evaluate(node => node.open), true);
+      assert.equal(await page.locator('input[value="things"]').isChecked(), true);
       await page.evaluate(async () => { for(let y=0;y<document.documentElement.scrollHeight;y+=Math.max(200,innerHeight-80)){scrollTo(0,y);await new Promise(r=>setTimeout(r,20));}scrollTo(0,document.documentElement.scrollHeight); });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Consent page must have no horizontal overflow');
       await page.screenshot({ path: join(evidenceDir, `scoped-consent-${name}.png`), fullPage: true });
     }
+    // Exercise narrowing: untick the default so this grant stays reporting-only.
+    await page.locator('input[value="things"]').uncheck();
     const callback = page.waitForURL(`${attempt.callback}?**`);
     await page.getByRole('button', { name: 'Connect Thingtime' }).click();
     await callback;
-    checks.push('isolated Chromium consent at desktop/mobile: identity, requested permission, optional Things unchecked, expanded content and one real approval click');
+    checks.push('isolated Chromium consent at desktop/mobile: identity, requested permission, open rules with Things ticked by default, unticked before one real approval click');
     return new URL(page.url());
   } finally { await browser.close(); }
 }
@@ -436,7 +440,8 @@ try {
     assert(major === expectedMajor && (minor > minMinor || (minor === minMinor && patch >= minPatch)), `Built manifest ${feature}: got ${version}, expected compatible ${minimum}`);
   }
   const pluginManifest = (await request('/.well-known/thingtime-chatgpt-capabilities.json')).data;
-  assert.equal(pluginManifest.origin, origin); assert.equal(pluginManifest.features['chatgpt.oauth'], '1.12.0');
+  assert.equal(pluginManifest.origin, origin);
+  { const [major, minor] = String(pluginManifest.features['chatgpt.oauth'] || '').split('.').map(Number); assert(major === 1 && minor >= 14, `chatgpt.oauth must be compatible with 1.14.0, got ${pluginManifest.features['chatgpt.oauth']}`); }
   checks.push('built Nitro origin advertises reporting, overview and Character contracts');
   const register = async prefix => request('/api/v1/auth/register', { body: { username: prefix + randomBytes(6).toString('hex'), email: `${prefix}${randomUUID()}@example.invalid`, password: randomBytes(32).toString('hex') }, timeout: 120000 });
   console.log(JSON.stringify({ event: 'registration-start', freshReplica: true }));

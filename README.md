@@ -44,8 +44,9 @@ acceptance is distinct from physical location, notification or speaker proof.
 ChatGPT/Codex private lifecycle reporting uses the existing saved workspace
 through the [MCP reporting gateway](docs/agent-reporting.md). Authorize the
 independent `agents.report` permission once; routine calls then reuse a distinct
-task Character, saved Actions and stable request receipts. Existing Things
-permissions are not upgraded automatically. Forks supply their own private
+task Character, saved Actions and stable request receipts. New MCP connections
+tick it by default alongside read/write all Things; existing Things permissions
+are not upgraded automatically, so older connections reconnect once. Forks supply their own private
 workspace references and external test fixtures, with no account-specific
 definitions or credentials committed.
 
@@ -1554,6 +1555,15 @@ is an exact constant; nothing else becomes a trusted redirect. Add the server
 with `claude mcp add --transport http thingtime
 https://thingtime.com/api/v1/integrations/chatgpt/mcp`, then sign in from the
 MCP servers dialog (**Connect** or **Reconnect**).
+
+Every new MCP connection defaults to read/write all Things plus private agent
+reporting, shown ticked in the open Advanced connection settings; untick either
+to narrow it. Its token is named after the app that connected, as
+`Thingtime MCP · <app> · @<username>` (for example `Thingtime MCP · Claude
+Code · @lopu`). Claude Code, Claude desktop, Claude, Codex and ChatGPT are
+identified from a pinned client ID or an exact callback only that app receives;
+any other client is labelled with its registered `client_name`, or `MCP app`,
+and the consent page names only verified apps.
 
 The MCP publishes 31 bounded tools plus prompts, account-scoped resources, and
 an embedded review UI. Exact batch reads preserve requested IDs and report
