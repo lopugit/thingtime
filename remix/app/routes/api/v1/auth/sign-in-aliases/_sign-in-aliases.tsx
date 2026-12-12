@@ -7,6 +7,7 @@ import {
 	createSignInAlias,
 	deleteSignInAlias,
 	listSignInAliases,
+	renameSignInAlias,
 	setPasskeySignInAlias,
 	signInAliasesAvailable,
 	type PublicSignInAlias
@@ -55,6 +56,7 @@ export const loader = async ({ request }: { request: Request }) => {
 
 // POST /api/v1/auth/sign-in-aliases
 //   { operation: 'create', alias }       → add `<username>-<alias>`
+//   { operation: 'rename', id, alias }   → rename one alias in place (1.1)
 //   { operation: 'delete', id }          → remove one alias
 //   { operation: 'passkey-name', id }    → name new passkeys after an alias (null = username)
 // Same-origin JSON only (the content type is the CSRF fence). An alias never weakens sign-in: the account password (and
@@ -80,11 +82,13 @@ export const action = async ({ request }: { request: Request }) => {
 	const result =
 		operation === 'create'
 			? await createSignInAlias(user, body?.alias)
-			: operation === 'delete'
-				? await deleteSignInAlias(user, body?.id)
-				: operation === 'passkey-name'
-					? await setPasskeySignInAlias(user, body?.id ?? null)
-					: ({ ok: false, status: 400, error: 'operation must be create, delete or passkey-name' } as const);
+			: operation === 'rename'
+				? await renameSignInAlias(user, body?.id, body?.alias)
+				: operation === 'delete'
+					? await deleteSignInAlias(user, body?.id)
+					: operation === 'passkey-name'
+						? await setPasskeySignInAlias(user, body?.id ?? null)
+						: ({ ok: false, status: 400, error: 'operation must be create, rename, delete or passkey-name' } as const);
 	if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status, headers: PRIVATE });
 	return json(view(request, user, result.aliases), { headers: PRIVATE });
 };

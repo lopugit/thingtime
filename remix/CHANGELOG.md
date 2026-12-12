@@ -181,6 +181,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-12: **Sign-in aliases can be renamed.** Settings → Security →
+  Sign-in aliases has a Rename button on each alias: `lopu-dev` becomes
+  `lopu-staging` in place, keeping its passkey-name choice, and the old name
+  stops signing in right away. `POST /api/v1/auth/sign-in-aliases`
+  `{ operation: 'rename', id, alias }`, `api.auth-sign-in-aliases` 1.1.0 (the
+  client asks for 1.1 only to rename). **Claude (AI)**
 - 2026-12-12: The Chrome password workspace reconnects to an existing
   Thingtime session, ranks saved accounts by completed autofills, and offers
   an account-aware suggestion on password fields. Entries saved for Google’s
