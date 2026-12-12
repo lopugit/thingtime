@@ -17633,3 +17633,24 @@ and do not prove cross-device sync.
       changed layout instead of creating a new default.
 - [ ] Admin → Automation `web.pageData` off: returning to a window makes no
       layout request; on: it re-reads once on return.
+
+### macOS local AI endpoint profiles
+
+- Use the installed signed Thingtime app with Thingtime Node running. Open
+  **Secure Vault → Local AI endpoints** as a full account. Create two fixed
+  profiles, one for Codex and one for a separate compatible local endpoint.
+  Discover their models, reorder fallbacks, save, close, reopen and verify the
+  same profile URLs and settings. Open both editor and activity details at
+  desktop and narrow widths. Check that individual fields are selectable in
+  layout editing.
+- Enable endpoints. Read the loopback capability manifest and make a models
+  request and one benign completion at each advertised profile URL using the
+  authorized local API client. Check the response against the runtime and
+  review activity, per-profile filtering and usage. Verify a fixed endpoint
+  ignores a conflicting SDK model and the default endpoint honors a supported
+  concrete model override. Verify a disconnected upstream reports a failure.
+- Confirm a different account lacks the first account's profiles and cannot
+  use its own key against them. Replace the key and reject the old key.
+  Disable the endpoint and check requests fail. The standalone proxy remains
+  on its own port. Run `cd MCP && node --import tsx --test test/live/localAIProxy.test.ts`
+  for disposable independent HTTP and isolation coverage.
