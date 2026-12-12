@@ -89,6 +89,7 @@ export class IndexingService {
   #overlayJobs = 0;
   #overlayContext = 0;
   #retiringOverlay = false;
+  #retireOverlayRequested = false;
   #writer: FileSystemIndexerClient | undefined;
   #available = false;
   #message: string | undefined;
@@ -952,9 +953,14 @@ export class IndexingService {
   }
 
   async #retireOverlay(): Promise<void> {
+    if (this.#retiringOverlay) {
+      // The running pass may stop early for a new observation. Run once more
+      // afterwards instead of dropping this request until the next event.
+      this.#retireOverlayRequested = true;
+      return;
+    }
     if (
       this.#closed ||
-      this.#retiringOverlay ||
       this.#activeRun ||
       this.#takingChanges ||
       this.#changesPending ||
@@ -965,12 +971,17 @@ export class IndexingService {
     )
       return;
     this.#retiringOverlay = true;
+    this.#retireOverlayRequested = false;
     try {
       await this.#overlay.retireAfterReadback();
     } catch {
       /* Keep live metadata until committed readback can be verified. */
     } finally {
       this.#retiringOverlay = false;
+      if (this.#retireOverlayRequested) {
+        this.#retireOverlayRequested = false;
+        void this.#retireOverlay();
+      }
     }
   }
 }

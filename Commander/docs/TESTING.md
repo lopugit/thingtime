@@ -9,6 +9,25 @@
 - [ ] In the installed signed app, verify daemon health and application/file searches after worker failure/recovery;
       confirm the daemon remains running, existing settings persist and restart activity stays bounded.
 
+## Service self-healing
+
+- [ ] With the installed app running, end the Commander service with `kill -ABRT <daemon pid>` (the signal V8 raises on
+      an out-of-memory abort). No alert appears; Commander logs the restart and brings back a fresh service on the same
+      port within a few seconds. A launcher, Settings or Processes window that was open before the crash reopens;
+      hidden windows stay hidden. Search, hotkeys and the menu bar item work again without relaunching the app.
+- [ ] Crash the service six times within ten minutes. The first five restart by themselves with growing delays
+      (0.5, 2, 5, 15, 30 seconds); the sixth shows “Commander’s service keeps stopping” with the service output.
+      Relaunch Service starts a fresh restart budget. A crash more than ten minutes after the last one restarts
+      immediately again.
+- [ ] Quit Commander while an automatic restart is pending: no service starts after the app has quit.
+- [ ] Heap recovery: a service whose V8 heap stays above 85% of its limit for three samples (one minute) logs the heap
+      size, exits with status 75 and is restarted by the app like any crash, before V8's last-resort collections stall it.
+- [ ] Live index overlay memory: keep one file changing (for example a growing log) while other files under an indexed
+      root change and settle. Once the writer commits them, settled paths leave the overlay even though the log never
+      stops changing; only still-changing paths stay in memory. The overlay keeps no per-ancestor scan epochs while
+      no observation scan is running. Watch the service's footprint in the Processes window over a long busy session:
+      it must level off instead of growing until the heap limit.
+
 ## Launcher
 
 - [ ] Upgrade a schema-3 fixture while a writer migration/first refresh is pending. Valid old files must remain
