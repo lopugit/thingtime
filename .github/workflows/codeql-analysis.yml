@@ -40,7 +40,7 @@ jobs:
     if: github.event_name == 'pull_request_target'
     uses: lopugit/thingtime/.github/workflows/codeql-pr-handoff.yml@github-actions
 
-  control-plane:
+  thingtime-github-actions:
     if: github.event_name != 'pull_request_target'
     uses: lopugit/thingtime/.github/workflows/codeql-analysis.yml@github-actions
     with:
