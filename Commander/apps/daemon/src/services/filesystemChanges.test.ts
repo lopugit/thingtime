@@ -199,6 +199,101 @@ describe('background filesystem notification delivery', () => {
     }
   });
 
+  it('keeps an app copied out of a newly mounted disk image after the mount requests full reconciliation', async () => {
+    // Regression (12 Dec 2026): opening a DMG set fullReconciliation, which
+    // cleared and then ignored every later event until the daemon took the
+    // batch. The full rescan was killed by its timeout, so the app dragged into
+    // /Applications never reached search at all.
+    const worker = new Worker(
+      `${FILE_CHANGE_WORKER_SOURCE}
+      recordChange('rename', 'Grok Build Installer', '/Volumes');
+      recordChange('rename', 'Grok Build.app', '/Applications');
+      recordChange('change', 'Grok Build.app/Contents/Info.plist', '/Applications');
+      recordChange('rename', 'notes.txt', '/fixture');
+      parentPort.postMessage({type:'done'});`,
+      { eval: true, workerData: options },
+    );
+    try {
+      await message(worker, 'done');
+      const batchPromise = message(worker, 'batch');
+      worker.postMessage({ type: 'take' });
+      const batch = await batchPromise;
+      expect(batch).toMatchObject({
+        fullReconciliation: true,
+        volumesChanged: true,
+        applicationPaths: ['/Applications/Grok Build.app'],
+        applicationsLost: false,
+      });
+      expect(batch.paths).toEqual(
+        expect.arrayContaining(['/Applications/Grok Build.app', '/fixture/notes.txt']),
+      );
+    } finally {
+      await worker.terminate();
+    }
+  });
+
+  it('notifies about a new application bundle well before the ordinary quiet window', async () => {
+    const elapsed = async (event: string) => {
+      const worker = new Worker(
+        `${FILE_CHANGE_WORKER_SOURCE}
+        parentPort.on('message', message => {
+          if (message.type === 'go') ${event};
+        });`,
+        { eval: true, workerData: options },
+      );
+      try {
+        const changed = message(worker, 'changed');
+        const started = performance.now();
+        worker.postMessage({ type: 'go' });
+        await changed;
+        return performance.now() - started;
+      } finally {
+        await worker.terminate();
+      }
+    };
+    const application = await elapsed("recordChange('rename', 'Fresh.app', '/Applications')");
+    const file = await elapsed("recordChange('rename', 'plain.txt', '/fixture')");
+    expect(application).toBeLessThan(600);
+    expect(file).toBeGreaterThanOrEqual(700);
+  });
+
+  it('asks for an application sweep instead of growing a list of changed bundles without bound', async () => {
+    const worker = new Worker(
+      `${FILE_CHANGE_WORKER_SOURCE}
+      for (let index = 0; index < 300; index++) recordChange('rename', 'App-' + index + '.app', '/Applications');
+      parentPort.postMessage({type:'done'});`,
+      { eval: true, workerData: options },
+    );
+    try {
+      await message(worker, 'done');
+      const batchPromise = message(worker, 'batch');
+      worker.postMessage({ type: 'take' });
+      expect(await batchPromise).toMatchObject({ applicationPaths: [], applicationsLost: true });
+    } finally {
+      await worker.terminate();
+    }
+  });
+
+  it('settles concurrent takes with one batch instead of stranding the first caller', async () => {
+    const observer = new FileChangeObserver(
+      options,
+      () => undefined,
+      () => undefined,
+      (source, workerOptions) =>
+        new Worker(`${source}\nrecordChange('rename', 'Joined.app', '/Applications');`, workerOptions),
+    );
+    try {
+      const first = observer.take();
+      const second = observer.take();
+      expect(second).toBe(first);
+      await expect(first).resolves.toMatchObject({ applicationPaths: ['/Applications/Joined.app'] });
+      await observer.settled();
+      await expect(observer.take()).resolves.toMatchObject({ applicationPaths: [] });
+    } finally {
+      await observer.close();
+    }
+  });
+
   it('contains a worker failure, rejects pending/future batches and never enters a restart loop', async () => {
     let starts = 0;
     const unavailable = vi.fn();

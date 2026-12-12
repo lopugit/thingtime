@@ -107,13 +107,23 @@ export class IndexOverlay {
     this.#changed();
   }
 
-  apply(configuration: IndexConfiguration, paths: string[]): Promise<void> {
+  /**
+   * Observes `paths` and, unless `descend` is false, walks every eligible
+   * directory among them. Exact-only observation is bounded by the path count,
+   * so callers can run it for an urgent change (a new application bundle)
+   * without waiting behind or adding to the descendant walks already running.
+   */
+  apply(
+    configuration: IndexConfiguration,
+    paths: string[],
+    options: { descend?: boolean } = {},
+  ): Promise<void> {
     const generation = this.#generation;
     this.#configuration = configuration;
     this.#jobs++;
     // Each new exact-path batch starts immediately. A long descendant walk
     // yields in bounded pages and never owns the queue ahead of later events.
-    return this.#scan(configuration, paths, generation).finally(() => {
+    return this.#scan(configuration, paths, generation, options.descend ?? true).finally(() => {
       this.#jobs--;
       // Subtree epochs only order scans that overlap in time. Every later scan
       // gets a larger epoch, so with none in flight they can never match again.
@@ -219,7 +229,12 @@ export class IndexOverlay {
       .slice(0, limit);
   }
 
-  async #scan(configuration: IndexConfiguration, paths: string[], generation: number): Promise<void> {
+  async #scan(
+    configuration: IndexConfiguration,
+    paths: string[],
+    generation: number,
+    descend: boolean,
+  ): Promise<void> {
     if (generation !== this.#generation) return;
     const epoch = ++this.#epoch;
     const directories: string[] = [];
@@ -292,7 +307,9 @@ export class IndexOverlay {
             }
           }
         }
-        if (observation.descend) {
+        // An exact-only pass never enumerates a container, so it must not
+        // infer that unseen children were deleted.
+        if (observation.descend && descend) {
           directories.push(observation.path);
           if (roots) completeTrees.push(observation.path);
         }

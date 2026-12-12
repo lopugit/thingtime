@@ -121,7 +121,11 @@ gate before Commander may claim a view extension works.
 The filesystem index is local device metadata, not Thingtime cloud data. It stores only path, display name, kind,
 modification time, and size in `filesystem-index.sqlite3` with owner-only file permissions; it never reads file
 contents. Commander indexes applications as a dedicated scope, then applications, files, and directories found in user-configured
-roots. Application and filesystem roots are watched for changes, with six-hour full application reconciliation. Files and directories
+roots. Application and filesystem roots are watched for changes, with six-hour full application reconciliation. A new or
+removed application bundle bypasses the ordinary quiet period (about 150 ms), is observed exactly into the live overlay
+without waiting for descendant walks or the writer, and commits in its own delta page. The standard application folders
+are also swept with a few directory reads every minute, after each watcher (re)subscription and after lost events, so an
+install with no native event still appears within a tick. Files and directories
 reconcile in the background every six hours by default, after index-setting changes, or immediately through the
 built-in Index Now commands. Hidden items are included and entry count is unlimited by default; Search Settings can
 apply an explicit machine-local cap. The status reports the live SQLite/WAL/SHM footprint.
@@ -166,7 +170,14 @@ rules and filesystem existence. Known fingerprint mismatches remain suppressed; 
 full reconciliation. This policy does not install a SQL view or replace the normal indexed query plan. Per-source counters make
 partial refresh status independent of total index size. `changedPaths` restricts traversal and generation cleanup to
 changed branches, preserving inherited ignore, package and mount boundaries. Notifications coalesce for 750 ms with
-a three-second deadline, remain queued during writes and widen to parent subtrees under a burst. Mount removal prunes
+a three-second deadline, remain queued during writes and widen to parent subtrees under a burst. A mount or unnamed
+event requests full reconciliation but never discards the exact paths reported with or after it: an app copied out of a
+just-mounted disk image is still observed and committed when that full rescan is slow, deferred or fails. A replaced
+subscription is drained before it closes. Failed path deltas are retried with bounded backoff, and a scheduled full scan
+that fails (for example one that keeps reaching a custom timeout) backs off exponentially from one minute to one hour
+instead of restarting every tick; an explicit Index command is never delayed. Each walk names its private frontier
+after its process, and the next walk removes frontiers whose process no longer exists, so a walker killed by its
+timeout cannot leak scratch files. Mount removal prunes
 inactive sources; saved settings plus effective roots fingerprint the file snapshot across restarts. Search uses a
 separate WAL reader and never starts or joins an indexing operation. Periodic reconciliation is the fallback for
 unavailable/missed notifications. The launcher uses `commander.index-status` 1.1.1 for the latest measured committed file/folder counters plus the
