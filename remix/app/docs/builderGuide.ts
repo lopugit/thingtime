@@ -149,6 +149,125 @@ export const builderGuideSections = [
 		examples: [{ title: 'Change one query key', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'query', scope: 'page', merge: true, params: { sort: 'price' } }, children: ['Cheapest first'] } }]
 	},
 	{
+		id: 'composition',
+		title: 'Child templates: props, slots and children inside a Component',
+		paragraphs: [
+			'Name parts of a Component’s template with ttTemplates and draw them with ttUse, the way a React component draws child components. ttTemplates: { name: node } sits on an element, usually the root (a saved render’s root must be an element): { tag: "section", ttTemplates: { card: … }, children: [ … ] }. It can also wrap a node: { ttTemplates: { … }, node: … }. The names reach that element, everything inside it and the templates themselves, so a template can use its siblings and itself (a tree, up to 32 levels deep). An inner ttTemplates adds names and can shadow an outer one. Names are literal: a letter or _ followed by up to 63 letters, digits, _ or -.',
+			'{ ttUse: "card", props: { title: "{item.name}", price: { ttArg: "item.price" } } } draws card. props is worked out in the caller’s scope (tokens, ttArg and ttExpr all work) and read inside the template as {props.title}. A template sees only props and the page’s own context (query, page, viewer, last, clock, itemStates), never the caller’s other names such as item or a component argument, so it draws the same wherever it is used. An unknown name draws fallback, or nothing.',
+			'Slots are React children. children: [ … ] (the default slot) and named slots: { actions: [ … ] } draw where the template puts { ttSlot: "default" } or { ttSlot: "actions", fallback: … }. Slot content is worked out in the caller’s scope, so a card used in a ttEach row can carry that row’s own buttons. A missing slot draws its fallback.',
+			'Render slots (render props): { ttSlot: "row", bind: { item: { ttArg: "item" }, n: "{n}" } } gives the slot content values from the template, read by the caller as {slot.item.name} and {slot.n} alongside its own names. Use it for a reusable list or table layout whose row markup each use chooses.',
+			'In lists. A keyed ttEach row that uses a template is memoised on everything the row and every template it can draw read, so a template reading {query.currency} redraws its row when that key changes and at no other time. Every use draws from the one definition; nothing is copied per row, and each part stays individually editable in the template.',
+			'Sharing and copies. Action references inside a template body must be literal (ttAction: "save-van"), because props are run-time values; a control the caller chooses belongs in a slot, where it is checked in the caller’s scope. Sharing checks, page copies and media copying go through template bodies, slots and fallbacks, and a media address passed as a prop is copied like one written in a src. A saved Component from another Thing is still placed with a component block (or as a tt-mapbox child); naming one inside a template is planned (docs/builder-react-parity.md).',
+			'Drawing them requires api.webpages-resolve 1.23.0 on the selected origin; saving requires api.things 1.74.0 or api.things-update 1.34.0.'
+		],
+		example: {
+			tag: 'section',
+			props: { className: 'vans' },
+			ttTemplates: {
+				card: {
+					tag: 'article', props: { className: 'card' }, children: [
+						{ tag: 'h3', children: ['{props.title}'] },
+						{ tag: 'p', children: ['{props.price}k'] },
+						{ tag: 'footer', children: [{ ttSlot: 'actions', fallback: { tag: 'span', children: ['Sold'] } }] },
+						{ ttSlot: 'default' }
+					]
+				}
+			},
+			children: [{
+				ttEach: {
+					arg: 'result.items', keyField: 'id',
+					node: {
+						ttUse: 'card',
+						props: { title: '{item.make} {item.model}', price: { ttExpr: ['round', { ttExpr: ['div', '{item.price}', 1000] }] } },
+						slots: { actions: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'selected', value: '{item.id}' }, children: ['View'] } },
+						children: [{ tag: 'p', children: ['{item.notes}'] }]
+					}
+				}
+			}]
+		},
+		examples: [
+			{ title: 'Recursive tree', value: { tag: 'ul', ttTemplates: { branch: { tag: 'li', children: ['{props.node.name}', { ttIf: { arg: 'props.node.children', op: 'exists', then: { tag: 'ul', children: [{ ttEach: { arg: 'props.node.children', node: { ttUse: 'branch', props: { node: { ttArg: 'item' } } } } }] } } }] } }, children: [{ ttEach: { arg: 'result.folders', node: { ttUse: 'branch', props: { node: { ttArg: 'item' } } } } }] } },
+			{ title: 'Render slot', value: { tag: 'div', ttTemplates: { table: { tag: 'table', children: [{ tag: 'tbody', children: [{ ttEach: { arg: 'props.rows', node: { tag: 'tr', children: [{ ttSlot: 'row', bind: { row: { ttArg: 'item' } } }] } } }] }] } }, children: [{ ttUse: 'table', props: { rows: { ttArg: 'result.items' } }, slots: { row: [{ tag: 'td', children: ['{slot.row.name}'] }, { tag: 'td', children: ['{slot.row.price}'] }] } }] } }
+		]
+	},
+	{
+		id: 'expressions',
+		title: 'Derived values: ttExpr, ttLet and ttIf.expr',
+		paragraphs: [
+			'{ ttExpr: [fn, ...args] } works out a value with the same closed function catalogue Actions use: no eval, no network, no access to object internals. Math: add sub mul div mod pow min max abs floor ceil round clamp sqrt seededInt hash. Logic: eq ne lt lte gt gte and or not if coalesce isEmpty typeof. Text: concat upper lower trim capitalize slice length len join split includes startsWith endsWith replace encodeURIComponent padStart toNumber toString. Lists: get first last filter map find findIndex some every sum avg count sortBy reverse range uniq indexOf pluck flatten append indexBy groupBy. Objects: merge set pick omit keys values entries has. Dates: dateParts dateAdd dateDiff dayOfYear isoDate civilDateRange formatDate. random, randomInt, chance and randomPick are refused, because a page must draw the same thing every time, and so are server-only function packs.',
+			'Arguments: "{path}" is the raw value at path (a list stays a list); "Text {path}" is text with tokens filled in; { ttArg: "path" } is the raw value; a nested { ttExpr: [...] } is another call; "$item", "$item.price" and "$index" are the element inside a list function’s lambda (filter, map, sortBy, sum, count, find…); "$$text" is the literal text "$text"; anything else is itself.',
+			'A result is memoised per template node on the values it reads, like useMemo: grouping five hundred vans by make runs again only when that list changes, not when someone types in an unrelated field. onError draws when the call fails or is refused (a wrong number of arguments, an unknown or refused function); without onError the node draws nothing.',
+			'{ ttLet: { bind: { cheap: { ttExpr: [...] }, heading: "{props.title}" }, node: …, onError? } } names values for node. Binds run in order, so a later one can read an earlier one. Names are a letter or _ and up to 39 letters, digits or _; query, page, viewer, itemStates and object-model names are refused. ttIf takes expr in place of arg and op: { ttIf: { expr: ["gte", "{item.year}", 2020], then: …, else: … } }.',
+			'Filter lists with where, search and sort on ttEach (they keep rows memoised and the URL in charge); use ttExpr for totals, groupings, formatted text and conditions they cannot express. Drawing requires api.webpages-resolve 1.23.0; saving requires api.things 1.74.0 or api.things-update 1.34.0.'
+		],
+		example: {
+			ttLet: {
+				bind: {
+					shown: { ttExpr: ['filter', '{result.items}', { ttExpr: ['lte', '$item.price', { ttExpr: ['toNumber', '{query.maxPrice}'] }] }] },
+					total: { ttExpr: ['sum', '{shown}', '$item.price'] }
+				},
+				node: { tag: 'p', props: { role: 'status' }, children: [{ ttExpr: ['count', '{shown}'] }, ' vans, $', { ttExpr: ['round', '{total}'] }, ' in total'] },
+				onError: { tag: 'p', children: ['Totals unavailable'] }
+			}
+		},
+		examples: [{ title: 'Condition from an expression', value: { ttIf: { expr: ['and', { ttExpr: ['gte', '{item.year}', 2020] }, { ttExpr: ['lt', '{item.km}', 100000] }], then: { tag: 'span', props: { className: 'badge' }, children: ['Low km'] } } } }]
+	},
+	{
+		id: 'effects',
+		title: 'Effects, timers, visibility and keyboard shortcuts: tt-effect',
+		paragraphs: [
+			'tt-effect runs $ui steps when something happens, the way useEffect, timers, an IntersectionObserver or a keyboard listener do in React: { tag: "tt-effect", props: { on, run, … }, children? }. run is one $ui step or a list of steps run in order. on is "mount" (once, when it first draws), "change" (when deps changes), "interval" (every intervalMs), "visible" or "hidden" (when its children scroll into or out of view) or "key" (a keyboard shortcut). It draws its children unchanged; visible, hidden and key with target "self" wrap them in one block, or a 1px marker when there are none, to watch.',
+			'change: deps is any value or binding, such as "{query.sort}" or ["{query.make}", "{query.year}"]. The steps run when it changes after the first draw (immediate: true also runs them on the first draw), and debounceMs waits for typing to settle. interval: intervalMs (default 1000, shortest one frame) and times (stop after that many runs); it pauses while the window is hidden and stops when its node leaves the page. visible and hidden: rootMargin ("400px" or "0px 0px 200px") and threshold (0–1) tune when it fires, and once: true stops after the first run, for example to show the next page before the visitor reaches the end.',
+			'key: keys is a list of shortcuts such as "Escape", "/", "mod+k" (⌘ on Apple devices, Ctrl elsewhere), "shift+?" or "ctrl+alt+ArrowUp"; esc, space, up, down, left, right, return, del and plus are accepted names. A modifier that is not named must not be held; Shift is ignored for punctuation unless named. Shortcuts do not fire while someone types in a field (Escape still does) unless inFields: true. preventDefault: true stops the browser’s own handling, and target: "self" listens only while focus is inside the effect’s children.',
+			'Effects run $ui steps only, never an Action, so nothing runs as the visitor without their own gesture. Automatic triggers (mount, change, interval, visible, hidden) skip gesture-only steps: copy, download, toast, search, back and a query navigation. A key press is the visitor’s gesture, so a key effect may run every $ui step. Effects never run in the Builder editor or a display-only preview. A change effect that keeps changing its own deps is stopped after 50 runs in a second, with a console warning.',
+			'Prefer behaviour on the control itself; page-state reads already redraw what depends on them. Requires api.webpages-resolve 1.23.0. tt-effect works in Component templates; Builder element blocks do not accept it yet.'
+		],
+		example: { tag: 'tt-effect', props: { on: 'key', keys: ['mod+k', '/'], preventDefault: true, run: { op: 'focus', target: 'search', select: true } } },
+		examples: [
+			{ title: 'Show more before the end', value: { tag: 'tt-effect', props: { on: 'visible', rootMargin: '600px', run: { op: 'set', scope: 'page', key: 'limit', value: 'all' } } } },
+			{ title: 'Scroll to results when the sort changes', value: { tag: 'tt-effect', props: { on: 'change', deps: '{query.sort}', debounceMs: 150, run: { op: 'scroll', target: 'results' } } } },
+			{ title: 'Autoplay a carousel', value: { tag: 'tt-effect', props: { on: 'interval', intervalMs: 6000, run: { op: 'slide', carousel: 'hero', by: 1 } } } }
+		]
+	},
+	{
+		id: 'element-controls',
+		title: 'Control page elements: focus, blur, media, dialogs and downloads',
+		paragraphs: [
+			'Like a React ref, a $ui step reaches an element of the page by its id. focus { target, select?, preventScroll? } and scroll (see Scroll to elements) move focus and the view. blur { target? } drops keyboard focus from that element, or from whatever has it. media { target, action: "play" | "pause" | "toggle" | "restart" | "seek" | "mute" | "unmute" | "toggleMute", time } drives an audio or video element with that id; a browser may refuse unmuted playback without a gesture, quietly. dialog { target, action: "open" | "close" | "toggle" } opens or closes a native dialog element or a tt-dialog given an id; close sends the cancel event first, so a dialog that blocks dismissal while it saves stays open. A target that the step before it is still drawing is waited for over a few frames.',
+			'tt-dialog accepts id (no spaces), so a menu item, a shortcut or an effect can open it, and trigger: false to leave out its own open button.',
+			'download { filename, text, type } saves text the page already has as a file on the visitor’s device. type is text/plain (default), text/csv, text/tab-separated-values, text/markdown, text/calendar or application/json; the file name loses folders and reserved characters and gains the extension of its type. Build the text with ttExpr in ttActionInputs. Nothing is fetched or uploaded. copy { value, toast? } puts text on the clipboard.',
+			'Each of these runs from a visitor’s click, tap or key; from an automatic effect only focus, blur, scroll, media and dialog run. Requires api.webpages-resolve 1.23.0.'
+		],
+		example: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'dialog', target: 'filters', action: 'open' }, children: ['Filters'] },
+		examples: [
+			{ title: 'Download the shown list as CSV', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'download', filename: 'vans', type: 'text/csv', text: { ttExpr: ['join', { ttExpr: ['map', '{result.items}', { ttExpr: ['concat', '$item.make', ',', '$item.model', ',', '$item.price'] }] }, '\n'] } }, children: ['Download CSV'] } },
+			{ title: 'Play a clip', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'media', target: 'walkaround', action: 'toggle' }, children: ['Play / pause'] } }
+		]
+	},
+	{
+		id: 'persisted-state',
+		title: 'Remember page state across visits, and share it across a suite',
+		paragraphs: [
+			'Add persist: "local" (kept across visits) or "session" (until the tab closes) to a page-state $ui step (set, patch, toggle, increment, cycle or reset with scope: "page", or query with scope: "page") and the keys it changes are remembered for this page, for signed-out visitors too: a sort select with ttActionInputs { op: "set", scope: "page", key: "sort", persist: "local" }. persistScope: "suite" shares them with every page of the same app suite, like a React context at app level; the default is this page only.',
+			'Once a key is remembered, every later change to it (a Clear button, a pager, a control without persist) keeps the stored copy in step, and a value cleared to empty is forgotten; persist: false on a change forgets the key. The address always wins: a value in the URL is never replaced by a stored one, so a shared link shows what it says.',
+			'Stored values are the same short page-state strings the address carries, never Action results, credentials or private records. Keys include the viewer (anon when signed out), so one account never reads another’s values, and signing out removes the signed-in copies. When a browser blocks storage, page state simply stays in memory.',
+			'Requires api.webpages-resolve 1.23.0 to apply and api.things 1.74.0 or api.things-update 1.34.0 to save. Older runtimes still change page state but remember nothing.'
+		],
+		example: { tag: 'select', props: { name: 'sort', value: '{query.sort}' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'sort', persist: 'local', persistScope: 'suite' }, children: [{ tag: 'option', props: { value: '' }, children: ['Newest'] }, { tag: 'option', props: { value: 'cheap' }, children: ['Cheapest'] }] }
+	},
+	{
+		id: 'react-equivalents',
+		title: 'React equivalents: which Builder feature to use',
+		paragraphs: [
+			'Components and props: saved Component Things placed as component blocks with args and argBindings; inside one Component, ttTemplates and ttUse with props (Child templates). children and slots: ttSlot; render props: ttSlot with bind.',
+			'useState: $ui set, toggle, increment, cycle, patch and reset without scope (this component). Per-item state: item: "{itemKey}" read as {itemState.key}. Shared state and context: scope: "page" read as {query.key}. App-level context: persistScope: "suite". localStorage and sessionStorage: persist.',
+			'useMemo: ttExpr and ttLet. memo and key: keyed ttEach rows (keyField). useTransition: automatic for every page-state change. Virtual lists: virtualize. useEffect, setInterval, IntersectionObserver and key listeners: tt-effect. useRef: $ui focus, blur, scroll, media, dialog and download by element id, and data-tt-reveal.',
+			'Data fetching: a Component source { action, inputs, refresh, intervalMs } with retainOnInputChange keeps the previous result on screen while the next loads (stale-while-revalidate); tt-collection cursor sources page through large sets. Mutations: ttAction with saved Actions and their confirmation. Forms: tt-form (identity, revision, completion) with the browser’s required and length checks. Error boundaries: each block fails alone with Try again. Suspense: one inline loading indicator per source. Overlays and portals: tt-dialog and tt-menu.',
+			'Routing: /p/<page> with page state in the query, relative ?view= links, $ui query with merge and replace, back, and #id in-page links. Styles: tt-style scoped rules with breakpoints, container queries, colour scheme, reduced motion and keyframes, plus inherited CSS custom properties from the theme.',
+			'Not yet: naming a saved Component from another Thing inside a template (use a component block), optimistic updates for Action results, field-level validation rules beyond the browser’s checks, things a signed-out visitor can write, and nested layout routes. The phased plan is in https://github.com/lopugit/thingtime/blob/main/docs/builder-react-parity.md.'
+		]
+	},
+	{
 		id: 'local-media',
 		title: 'Local image and video compression',
 		paragraphs: [
@@ -253,7 +372,8 @@ export const builderGuideSections = [
 		title: 'Inherited themes and scoped styles',
 		paragraphs: [
 			'Put shared theme values in CSS custom properties on a page container, such as --app-ink, --app-green and --app-line. Descendant Components inherit these values. Use var(--app-ink, #18392d) in saved rules to provide a fallback while keeping each page or nested container free to override its theme.',
-			'Wrap reusable markup in tt-style (Chakra Style) with rules: [{ selector, declarations, maxWidth? }]. Every selector receives an instance namespace through :where([data-tt-style]), which adds no specificity. Ordinary CSS specificity and source order still apply. Rules can style descendants inside that instance, including nested controls, without selecting siblings or the surrounding app. Inherited properties such as colour and font flow down; layout properties such as padding need their own rules.',
+			'Wrap reusable markup in tt-style (Chakra Style) with rules: [{ selector, declarations, maxWidth?, minWidth?, containerMinWidth?, containerMaxWidth?, colorScheme?, reducedMotion? }], optional keyframes and container. Every selector receives an instance namespace through :where([data-tt-style]), which adds no specificity. Ordinary CSS specificity and source order still apply. Rules can style descendants inside that instance, including nested controls, without selecting siblings or the surrounding app. Inherited properties such as colour and font flow down; layout properties such as padding need their own rules.',
+			'Rules can also carry minWidth (a mobile-first breakpoint, 200–4000px), containerMinWidth and containerMaxWidth (a container query against the nearest tt-style with container: true, whose wrapper becomes an inline-size container), colorScheme: "dark" | "light" (the device setting) and reducedMotion: true | false. Conditions combine; a rule with an invalid condition is dropped rather than applied everywhere. keyframes: { fadeIn: { from: { opacity: 0 }, to: { opacity: 1 } } } on the tt-style defines animations for this instance (offsets from, to or N%); an animation or animation-name declaration that names one is rewritten to the instance’s own name, and other names pass through. Thingtime themes set --tt-* tokens, so prefer var(--tt-…) for colours and keep colorScheme for device-specific touches. These need api.webpages-resolve 1.23.0.',
 			'A maxWidth rule provides a viewport breakpoint from 200 to 4000px. Prefer scoped rules and inherited tokens over inline styles when a parent theme should remain editable. The renderer accepts up to 220 rules with 40 declarations each and refuses resource-loading CSS, declaration injection, viewport positioning and z-index overrides. Use the dialog primitive for browser-managed overlays.'
 		],
 		example: {

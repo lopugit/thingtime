@@ -13,6 +13,7 @@ Where else this lives:
 | API clients | `/api/docs` preamble and the `api.webpages-resolve` 1.22.0, `api.things` 1.73.0, `api.things-update` 1.33.0 notes |
 | Agents in this repo | `AI_ALL.md` → *Fast Builder pages* |
 | Performance rules | [builder-performance.md](builder-performance.md) |
+| Child templates, expressions, effects, element controls, remembered state | `/docs/builder/composition`, `/docs/builder/expressions`, `/docs/builder/effects`, `/docs/builder/element-controls`, `/docs/builder/persisted-state`, `/docs/builder/react-equivalents` |
 | What is still missing | [builder-react-parity.md](builder-react-parity.md) |
 
 Versions: the Builder runtime in `api.webpages-resolve` 1.22.0 renders

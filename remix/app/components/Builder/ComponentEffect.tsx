@@ -1,0 +1,152 @@
+import React from 'react';
+import { activityInterval, clearActivityInterval } from '~/activity/activityManager';
+import { chordMatches, effectInput, effectSpec, typingTarget } from '../Actions/effectTriggers';
+import { ComponentLocalControl, NativeControlsEnabled } from './NativeComponentControls';
+
+const propsKey = (props: Record<string, unknown> | undefined): string => {
+	try {
+		return JSON.stringify(props ?? null) ?? '';
+	} catch {
+		return '';
+	}
+};
+
+const CHANGE_LOOP_RUNS = 50;
+
+const applePlatform = (): boolean => {
+	if (typeof navigator === 'undefined') return false;
+	const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || navigator.userAgent;
+	return /mac|iphone|ipad|ipod/i.test(platform);
+};
+
+/**
+ * tt-effect (see ../Actions/effectTriggers for the syntax): runs $ui steps on
+ * mount, when bound values change, on an interval, when it scrolls into or
+ * out of view, or on a key press. It renders its children unchanged; the
+ * visibility and `target: "self"` key triggers wrap them in one block (or a
+ * 1px marker when there are none) to observe.
+ */
+export function ComponentEffect({ props, children }: { props?: Record<string, unknown>; children?: React.ReactNode }) {
+	const enabled = React.useContext(NativeControlsEnabled);
+	const local = React.useContext(ComponentLocalControl);
+	const key = propsKey(props);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- props are compared by value
+	const spec = React.useMemo(() => effectSpec(props), [key]);
+	const box = React.useRef<HTMLDivElement>(null);
+	const active = enabled && !!local && !!spec;
+	// The latest steps and dispatcher, so timers and observers are not
+	// restarted each time the template redraws.
+	const run = React.useRef<() => void>(() => {});
+	run.current = () => {
+		if (spec && local) local(effectInput(spec.steps), box.current);
+	};
+	const on = spec?.on;
+
+	React.useEffect(() => {
+		if (active && on === 'mount') run.current();
+	}, [active, on]);
+
+	// A change effect that changes its own dependencies would loop forever (as
+	// a React effect that sets its own deps does). Past CHANGE_LOOP_RUNS runs in
+	// one second it stops until the page reloads.
+	const lastDeps = React.useRef<string | null>(null);
+	const recent = React.useRef<number[]>([]);
+	const looping = React.useRef(false);
+	const deps = spec?.deps;
+	const debounceMs = spec?.debounceMs ?? 0;
+	const immediate = !!spec?.immediate;
+	React.useEffect(() => {
+		if (!active || on !== 'change' || deps === undefined) return;
+		const previous = lastDeps.current;
+		lastDeps.current = deps;
+		if (looping.current || (previous === null ? !immediate : previous === deps)) return;
+		const fire = () => {
+			const now = Date.now();
+			recent.current = [...recent.current.filter((at) => now - at < 1000), now];
+			if (recent.current.length > CHANGE_LOOP_RUNS) {
+				looping.current = true;
+				console.warn('tt-effect stopped: its own steps keep changing its deps');
+				return;
+			}
+			run.current();
+		};
+		if (!debounceMs) {
+			fire();
+			return;
+		}
+		const timer = setTimeout(fire, debounceMs);
+		return () => clearTimeout(timer);
+	}, [active, on, deps, debounceMs, immediate]);
+
+	const intervalMs = spec?.intervalMs ?? 0;
+	const times = spec?.times ?? null;
+	React.useEffect(() => {
+		if (!active || on !== 'interval') return;
+		let count = 0;
+		const token = activityInterval(
+			'timer:components/Builder/ComponentEffect',
+			'Page effect',
+			() => {
+				run.current();
+				if (times !== null && ++count >= times) clearActivityInterval(token);
+			},
+			intervalMs,
+			{ local: true }
+		);
+		return () => clearActivityInterval(token);
+	}, [active, on, intervalMs, times]);
+
+	const rootMargin = spec?.rootMargin;
+	const threshold = spec?.threshold ?? 0;
+	const once = !!spec?.once;
+	React.useEffect(() => {
+		const element = box.current;
+		if (!active || (on !== 'visible' && on !== 'hidden') || !element || typeof IntersectionObserver !== 'function') return;
+		let seen = false;
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					const visible = entry.isIntersecting;
+					const fire = on === 'visible' ? visible && !seen : !visible && seen;
+					seen = visible;
+					if (!fire) continue;
+					run.current();
+					if (once) observer.disconnect();
+				}
+			},
+			{ rootMargin, threshold }
+		);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [active, on, rootMargin, threshold, once]);
+
+	const scope = spec?.scope ?? 'page';
+	const chords = spec?.keys;
+	const preventDefault = !!spec?.preventDefault;
+	const inFields = !!spec?.inFields;
+	React.useEffect(() => {
+		if (!active || on !== 'key' || !chords?.length) return;
+		const target: EventTarget | null = scope === 'self' ? box.current : typeof window === 'undefined' ? null : window;
+		if (!target) return;
+		const apple = applePlatform();
+		const listener = (event: Event) => {
+			const press = event as KeyboardEvent;
+			if (press.defaultPrevented || press.isComposing) return;
+			if (!inFields && press.key !== 'Escape' && typingTarget(press.target)) return;
+			if (!chords.some((chord) => chordMatches(chord, press, apple))) return;
+			if (preventDefault) press.preventDefault();
+			run.current();
+		};
+		target.addEventListener('keydown', listener);
+		return () => target.removeEventListener('keydown', listener);
+	}, [active, on, scope, chords, preventDefault, inFields]);
+
+	const wraps = on === 'visible' || on === 'hidden' || (on === 'key' && scope === 'self');
+	if (!wraps) return <>{children}</>;
+	const empty = children === undefined || children === null || (Array.isArray(children) && children.length === 0);
+	return (
+		<div ref={box} data-tt-effect={on} {...(empty ? { 'aria-hidden': true, style: { height: 1 } } : {})}>
+			{empty ? null : children}
+		</div>
+	);
+}

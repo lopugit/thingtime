@@ -12,11 +12,10 @@ import React from 'react';
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ContentExecutionBoundary, useContentExecutionHeld } from './ContentExecutionHold';
 import { useLocation, useNavigate } from 'react-router';
-import { componentPageHref, componentNavigationState, hasComponentBackEntry } from './componentNavigation';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi, localQueryHref } from '../Actions/localUiAction';
-import { exceedsLimit, isUnlimited } from '~/api/utils/subscriptions/featureLimits';
+import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
+import { isUnlimited } from '~/api/utils/subscriptions/featureLimits';
 import { useFeatureLimits } from './featureLimitsContext';
 import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
 import { HEAVY, KeepDrawing, drawn } from '../Kinds/KeepDrawing';
@@ -33,7 +32,7 @@ import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourc
 import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
 import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
 import { TemplateRowCache, createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
-import { batchSteps, isLocalEffect, isPageInput, runLocalEffect } from '../Actions/localUiEffects';
+import { runPageUi } from './pageUi';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -472,66 +471,7 @@ export const LiveTemplate = ({
 	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		const steps = batchSteps(input);
-		if (steps) {
-			for (const step of steps) onLocal(step, origin);
-			return;
-		}
-		if (isLocalEffect(input)) {
-			runLocalEffect(input, origin);
-			return;
-		}
-		// Page state redraws every list that reads it. The control that changed
-		// it has already painted; the redraw runs as a transition so taps,
-		// selects and typing never wait for it.
-		if (isPageInput(input)) {
-			React.startTransition(() => {
-				if (input.op === 'query') runtime.setPageQuery(input.params, input.merge === true, input.clearSelection);
-				else if (input.op === 'toggle-member' || input.op === 'clear-selection') runtime.updatePageSelection(input);
-				else runtime.updatePageState(input);
-			});
-			return;
-		}
-		if (input.op === 'slide') {
-			carousels.move(input);
-			return;
-		}
-		if (input.op === 'query' || input.op === 'back') {
-			if (input.op === 'back' && hasComponentBackEntry(runtime.pageId, location, location.state)) {
-				navigate(-1);
-				return;
-			}
-			// merge: true keeps every other query value and changes only these.
-			const params = input.op === 'query' && input.merge === true && input.params && typeof input.params === 'object' && !Array.isArray(input.params) ? { ...runtime.query, ...input.params } : input.params;
-			const href = localQueryHref(runtime.pageId, params);
-			if (href) {
-				const to = componentPageHref(runtime.pageId, location, href);
-				// replace: true swaps the history entry instead of adding one.
-				navigate(to, { state: input.op === 'query' ? componentNavigationState(runtime.pageId, location, to) : undefined, replace: input.op === 'query' && input.replace === true });
-			}
-			return;
-		}
-		if (input.op === 'copy' && typeof input.value === 'string' && !exceedsLimit(limits.copyTextChars, input.value.length)) {
-			if (!navigator.clipboard) {
-				lopu({ title: 'Clipboard unavailable', description: 'Copy is available on secure pages.', status: 'info' });
-				return;
-			}
-			navigator.clipboard
-				?.writeText(input.value)
-				.then(() => lopu({ title: 'Copied', status: 'success' }))
-				.catch(() => lopu({ title: 'Could not copy', description: 'Your browser did not allow clipboard access.', status: 'error' }));
-			return;
-		}
-		// $ui toast: the page's own short message through the Lopu notification.
-		if (input.op === 'toast' && typeof input.title === 'string' && input.title.trim()) {
-			const status = input.status === 'success' || input.status === 'error' ? input.status : 'info';
-			lopu({ title: input.title.trim().slice(0, 120), ...(typeof input.description === 'string' && input.description.trim() ? { description: input.description.trim().slice(0, 400) } : {}), status });
-			return;
-		}
-		if (input.op === 'search' && typeof input.value === 'string') {
-			navigate(`/search?q=${encodeURIComponent(input.value)}`);
-			return;
-		}
+		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits }, onLocal)) return;
 		setLocal((previous) => ({
 			...(previous.identity === identity ? previous : { identity, values: {} }),
 			values: reduceLocalUi(previous.identity === identity ? previous.values : {}, baseScope, input, limits)

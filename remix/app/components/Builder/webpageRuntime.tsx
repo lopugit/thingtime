@@ -15,6 +15,7 @@ import { FeatureLimitsContext } from './featureLimitsContext';
 import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { scrollToTarget } from '../Kinds/reveal';
+import { changedKeys, persistModeOf, readPersistedPageState, writePersistedPageState, type PersistMode, type PersistedPageState } from './persistedPageState';
 
 // The PAGE RUNTIME — what turns a composed page of component things into a
 // running app. It is deliberately tiny: a version counter every source-bound
@@ -56,7 +57,9 @@ export type WebpageRuntime = {
 	source: 'user' | 'system' | null;
 	viewer: WebpageRuntimeViewer;
 	query: Record<string, string>;
-	setPageQuery: (params: unknown, merge?: boolean, clearSelection?: unknown) => void;
+	// `persist` ({ persist, persistScope } from the $ui step) stores the keys
+	// it changes (persistedPageState.ts).
+	setPageQuery: (params: unknown, merge?: boolean, clearSelection?: unknown, persist?: Record<string, unknown>) => void;
 	// One `$ui` change with scope 'page'. Every component reads the result as
 	// {query.<name>}, so a filter in one redraws a list in another at once.
 	updatePageState: (input: Record<string, unknown>) => void;
@@ -111,6 +114,7 @@ const INERT_RUNTIME: WebpageRuntime = {
 };
 
 const WebpageRuntimeContext = React.createContext<WebpageRuntime>(INERT_RUNTIME);
+const NO_PERSISTED_STATE: PersistedPageState = { values: {}, modes: new Map() };
 
 export const useWebpageRuntime = (): WebpageRuntime => React.useContext(WebpageRuntimeContext);
 
@@ -221,7 +225,7 @@ export const WebpageRuntimeProvider = ({
 		return () => { cancelled = true; };
 	}, [enabled, hash, location.key]);
 	const runtimeSearch = pageRuntimeSearch(location.pathname, location.search);
-	const urlQuery = React.useMemo(() => queryScopeOf(runtimeSearch, limits), [runtimeSearch, limits]);
+	const addressQuery = React.useMemo(() => queryScopeOf(runtimeSearch, limits), [runtimeSearch, limits]);
 	// The bearer key participates only in this private dependency boundary.
 	// It is never a template value or a persistent cache key.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- intentional opaque access-context token
@@ -232,10 +236,37 @@ export const WebpageRuntimeProvider = ({
 	const queryIdentity = React.useMemo(() => ({}), [identity, location.key, location.pathname, location.search]);
 	const activeQueryIdentity = React.useRef(queryIdentity);
 	activeQueryIdentity.current = queryIdentity;
+	// Persisted page state fills in what the address leaves out; the address
+	// always wins. Read again on every visit so another tab's change shows.
+	const persisted = React.useMemo<PersistedPageState>(
+		() => (enabled && pageId ? readPersistedPageState(viewer.id, pageId, suiteKey) : NO_PERSISTED_STATE),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- queryIdentity is the visit
+		[queryIdentity, suiteKey]
+	);
+	const urlQuery = React.useMemo(() => {
+		if (!persisted.modes.size) return addressQuery;
+		const merged = localQueryParams({ ...persisted.values, ...addressQuery }, limits);
+		return merged ? Object.fromEntries(merged) : addressQuery;
+	}, [persisted, addressQuery, limits]);
+	const persistModes = React.useRef<{ from: PersistedPageState; modes: Map<string, PersistMode | false> }>({ from: persisted, modes: new Map(persisted.modes) });
+	if (persistModes.current.from !== persisted) persistModes.current = { from: persisted, modes: new Map(persisted.modes) };
+	const [persistTick, setPersistTick] = React.useState(0);
+	const notePersist = React.useCallback((input: Record<string, unknown>) => {
+		const mode = persistModeOf(input);
+		if (mode === null) return;
+		for (const key of changedKeys(input)) persistModes.current.modes.set(key, mode);
+		setPersistTick((tick) => tick + 1);
+	}, []);
 	const [localQuery, setLocalQuery] = React.useState<{
 		identity: object; values: Record<string, string>; manual: Set<string>;
 	} | null>(null);
 	const query = localQuery?.identity === queryIdentity ? localQuery.values : urlQuery;
+	// Keep every persisted key's stored copy in step with the page state.
+	const viewerId = viewer.id;
+	React.useEffect(() => {
+		if (!enabled || !pageId || !persistModes.current.modes.size) return;
+		writePersistedPageState(viewerId, pageId, suiteKey, persistModes.current.modes, query);
+	}, [enabled, pageId, suiteKey, viewerId, query, persistTick]);
 	const [localSelection, setLocalSelection] = React.useState<{ identity: object; values: PageSelection } | null>(null);
 	const selection = localSelection?.identity === queryIdentity ? localSelection.values : INERT_RUNTIME.selection;
 	const updatePageSelection = React.useCallback((input: Record<string, unknown>) => {
@@ -247,10 +278,11 @@ export const WebpageRuntimeProvider = ({
 			return values === previous ? current : { identity: queryIdentity, values };
 		});
 	}, [enabled, pageId, queryIdentity]);
-	const setPageQuery = React.useCallback((params: unknown, merge = false, clearSelection?: unknown) => {
+	const setPageQuery = React.useCallback((params: unknown, merge = false, clearSelection?: unknown, persist?: Record<string, unknown>) => {
 		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity) return;
 		const validated = localQueryParams(params, limits);
 		if (!validated) return;
+		if (persist) notePersist({ ...persist, op: 'query', params: Object.fromEntries(validated) });
 		const values = Object.fromEntries(validated);
 		setLocalQuery((current) => {
 			if (activeQueryIdentity.current !== queryIdentity) return current;
@@ -268,9 +300,10 @@ export const WebpageRuntimeProvider = ({
 			return { identity: queryIdentity, values: Object.fromEntries(next), manual };
 		});
 		if (isSelectionKey(clearSelection) && !merge) updatePageSelection({ op: 'clear-selection', key: clearSelection });
-	}, [enabled, pageId, queryIdentity, urlQuery, updatePageSelection, limits]);
+	}, [enabled, pageId, queryIdentity, urlQuery, updatePageSelection, limits, notePersist]);
 	const updatePageState = React.useCallback((input: Record<string, unknown>) => {
 		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity) return;
+		notePersist(input);
 		setLocalQuery((current) => {
 			if (activeQueryIdentity.current !== queryIdentity) return current;
 			const active = current?.identity === queryIdentity ? current : null;
@@ -281,7 +314,7 @@ export const WebpageRuntimeProvider = ({
 			for (const key of new Set([...Object.keys(base), ...Object.keys(values)])) if (base[key] !== values[key]) manual.add(key);
 			return { identity: queryIdentity, values, manual };
 		});
-	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
+	}, [enabled, pageId, queryIdentity, urlQuery, limits, notePersist]);
 	const applyActivationQuery = React.useCallback((params: Record<string, string | number | boolean>) => {
 		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity || !Object.keys(params).length) return;
 		setLocalQuery((current) => {
