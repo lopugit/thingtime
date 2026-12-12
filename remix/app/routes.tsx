@@ -166,6 +166,9 @@ export const router = createBrowserRouter([
       // non-admins (same idiom as the MongoDB workbench)
       { path: 'admin', lazy: lazyRoute(() => import('./routes/admin')) },
       { path: 'admin/:section', lazy: lazyRoute(() => import('./routes/admin')) },
+      // One item inside a section — today the moderation review of a flagged
+      // Thing (/admin/moderation/<thingId>); other sections fall back to their tab.
+      { path: 'admin/:section/:item', lazy: lazyRoute(() => import('./routes/admin')) },
       // browse everything each connected app stores for you — no guard: it
       // renders its own signed-out quiet state, like /settings
       { path: 'apps', lazy: lazyRoute(() => import('./routes/apps')) },
