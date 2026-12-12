@@ -3,7 +3,10 @@
 // Keep this file free of server imports: the browser bundle loads it.
 
 export const SIGN_IN_ALIASES_FEATURE = 'api.auth-sign-in-aliases';
-export const SIGN_IN_ALIASES_VERSION = '1.0.0';
+// Published contract version. 1.1 added `rename`; every other operation still
+// works against a 1.0 server, so the client requires 1.0 for those.
+export const SIGN_IN_ALIASES_VERSION = '1.1.0';
+export const SIGN_IN_ALIASES_BASE_VERSION = '1.0.0';
 export const SIGN_IN_ALIASES_PATH = '/api/v1/auth/sign-in-aliases';
 
 export const USERNAME_HYPHEN_ERROR = 'Usernames can’t contain “-”. A hyphen starts a sign-in alias, like yourname-dev.';

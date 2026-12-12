@@ -9,6 +9,7 @@ import {
 	normalizeSignInAlias,
 	passkeyUserNameFor,
 	recordSignInAliasUse,
+	renameSignInAlias,
 	resolveSignInAlias,
 	setPasskeySignInAlias,
 	signInAliasesAvailable,
@@ -57,6 +58,11 @@ const fakeThings = () => {
 		},
 		updateOne: async (filter: any, update: any) => {
 			const doc = docs.find((entry) => matches(entry, filter));
+			const nextKeys = update.$set?.uniqueKeys;
+			if (doc && nextKeys) {
+				const taken = new Set(docs.filter((other) => other !== doc).flatMap((other) => (other.uniqueKeys || []).map(keyText)));
+				if (nextKeys.some((key: unknown) => taken.has(keyText(key)))) throw Object.assign(new Error('duplicate key'), { code: 11000 });
+			}
 			if (doc) apply(doc, update);
 			return { matchedCount: doc ? 1 : 0 };
 		},
@@ -216,4 +222,64 @@ test('the newest passkey-name choice wins when two flags race', () => {
 	];
 	const aliases = toPublicSignInAliases('lopu', docs);
 	assert.deepEqual(aliases.map((alias) => [alias.signInName, alias.passkeyName]), [['lopu-dev', false], ['lopu-ios', true]]);
+});
+
+test('renaming keeps the row and passkey choice, moves the sign-in name and refuses collisions', async () => {
+	const { things, deps } = setup();
+	const dev = await createSignInAlias(lopu, 'dev', deps);
+	const ios = await createSignInAlias(lopu, 'ios', deps);
+	assert.ok(dev.ok && ios.ok);
+	await recordSignInAliasUse(dev.alias.id, deps);
+
+	const renamed = await renameSignInAlias(lopu, dev.alias.id, ' Staging ', deps);
+	assert.ok(renamed.ok);
+	assert.deepEqual(
+		{ id: renamed.alias.id, alias: renamed.alias.alias, signInName: renamed.alias.signInName, passkeyName: renamed.alias.passkeyName, lastUsedAt: renamed.alias.lastUsedAt, createdAt: renamed.alias.createdAt },
+		{ id: dev.alias.id, alias: 'staging', signInName: 'lopu-staging', passkeyName: true, lastUsedAt: null, createdAt: dev.alias.createdAt },
+		'same row, same creation date and passkey choice; the new name has not signed in yet'
+	);
+	assert.equal(passkeyUserNameFor('lopu', renamed.aliases), 'lopu-staging', 'new passkeys follow the renamed alias');
+	const doc = things.docs.find((entry) => entry.shareId === dev.alias.id);
+	assert.deepEqual(doc.uniqueKeys.map(keyText), ['signInName:lopu-staging']);
+	assert.equal(await resolveSignInAlias('lopu-dev', deps), null, 'the old name stops signing in at once');
+	assert.equal((await resolveSignInAlias('lopu-staging', deps))?.user.id, 'u1');
+	assert.equal(await signInNameClaimedByAlias('lopu-dev', deps), false, 'the old name is free again');
+
+	// Renaming to the current name changes nothing.
+	const same = await renameSignInAlias(lopu, dev.alias.id, 'STAGING', deps);
+	assert.ok(same.ok);
+	assert.equal(same.alias.signInName, 'lopu-staging');
+
+	assert.deepEqual(await renameSignInAlias(lopu, dev.alias.id, 'ios', deps), { ok: false, status: 409, error: 'You already sign in as lopu-ios' });
+	assert.deepEqual(await renameSignInAlias(lopu, dev.alias.id, 'legacy', deps), { ok: false, status: 409, error: 'lopu-legacy is already a username' });
+	assert.equal((await renameSignInAlias(lopu, dev.alias.id, 'bad name', deps) as any).status, 400);
+	assert.equal((await renameSignInAlias(lopu, '', 'x', deps) as any).status, 400);
+	assert.equal((await renameSignInAlias(lopu, 'missing', 'x', deps) as any).status, 404);
+	assert.equal((await renameSignInAlias(ada, dev.alias.id, 'mine', deps) as any).status, 404, 'another account cannot rename it');
+	assert.equal((await renameSignInAlias({ id: 's', username: 'svc', accountKind: 'service' }, dev.alias.id, 'x', deps) as any).status, 403);
+	assert.equal(things.docs.find((entry) => entry.shareId === dev.alias.id).crystal.alias, 'staging', 'refused renames leave the row alone');
+});
+
+test('a rename racing another claim or another rename surfaces as 409', async () => {
+	const { things, deps } = setup();
+	const dev = await createSignInAlias(lopu, 'dev', deps);
+	assert.ok(dev.ok);
+	// Another account's row already holds the full name (global unique key).
+	things.docs.push({ shareId: 'foreign', thingtime: ['sign-in-alias'], ownerId: 'u9', crystal: { alias: 'x' }, uniqueKeys: [toBin('signInName:lopu-taken')] });
+	assert.deepEqual(await renameSignInAlias(lopu, dev.alias.id, 'taken', deps), { ok: false, status: 409, error: 'lopu-taken is already taken' });
+
+	// The row was renamed elsewhere between the read and the write.
+	const findOwner = deps.things;
+	deps.things = async () => {
+		const collection = await findOwner();
+		return {
+			...collection,
+			updateOne: async (filter: any, update: any) => {
+				things.docs.find((entry) => entry.shareId === dev.alias.id).crystal.alias = 'elsewhere';
+				return collection.updateOne(filter, update);
+			}
+		};
+	};
+	assert.equal((await renameSignInAlias(lopu, dev.alias.id, 'next', deps) as any).status, 409);
+	assert.equal(things.docs.find((entry) => entry.shareId === dev.alias.id).crystal.alias, 'elsewhere', 'the other rename is kept');
 });

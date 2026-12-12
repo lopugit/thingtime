@@ -72,7 +72,7 @@ scope regressions; see `TESTING.md` for activity-disabled logout/relogin checks.
 | --- | --- | --- |
 | Register | `POST /api/v1/auth/register` `{ username, password, email, displayName? }` | sets the auth cookie + roster cookies; `emailVerified` starts false; new usernames cannot contain `-` |
 | Login | `POST /api/v1/login` `{ username, password }` or `{ challenge, code }` | second form finishes email 2FA; `username` may be a sign-in alias (`<username>-<alias>`) |
-| Sign-in aliases | `GET/POST /api/v1/auth/sign-in-aliases` `{ operation: create \| delete \| passkey-name }` | Settings → Security → Sign-in aliases; same-origin JSON only |
+| Sign-in aliases | `GET/POST /api/v1/auth/sign-in-aliases` `{ operation: create \| rename \| delete \| passkey-name }` | Settings → Security → Sign-in aliases; same-origin JSON only |
 | Current user | `GET /api/v1/auth/me` | |
 | Sign one roster account out | `POST /api/v1/auth/accounts/remove` `{ userId }` | revokes its session; no account deletion API exists |
 | Logout | `POST /api/v1/auth/logout` | |
@@ -109,7 +109,10 @@ tries the exact username first (`resolveLoginAccount` in `loginUser.ts`).
   globally unique through root `uniqueKeys` `signInName:<name>`). Naming rules
   shared with the browser live in `signInAliasNames.ts`.
 - Route: `routes/api/v1/auth/sign-in-aliases/_sign-in-aliases.tsx`
-  (`api.auth-sign-in-aliases`). Accounts created outside public registration
+  (`api.auth-sign-in-aliases` 1.1; rename needs 1.1, everything else 1.0).
+  A rename updates the same row in place (`renameSignInAlias`): the old name
+  stops signing in, the new one takes the same global unique key, and the
+  passkey-name choice stays with the row. Accounts created outside public registration
   (service accounts, Characters' internal ids) are refused when their name is
   already an alias (`signInNameClaimedByAlias`).
 - Passkeys: new passkeys are saved under the alias chosen in Settings (the

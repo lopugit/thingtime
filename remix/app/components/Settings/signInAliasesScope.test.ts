@@ -94,3 +94,36 @@ test('every binding in the default layout names a scope field', () => {
 	// No account data is baked into the stored layout.
 	assert.doesNotMatch(JSON.stringify(SIGN_IN_ALIAS_BLOCKS), /lopu|thingtime\.com/);
 });
+
+test('renaming one row: one editor at a time, preview, warnings and blocked saves', () => {
+	const idle = signInAliasesScope(base);
+	assert.deepEqual(idle.rows.map((row) => [row.idle, row.renaming]), [[true, false], [true, false]]);
+
+	const editing = signInAliasesScope({ ...base, renamingId: 'a', renameDraft: 'Staging' });
+	const [dev, ios] = editing.rows;
+	assert.equal(dev.renaming, true);
+	assert.equal(dev.idle, false, 'the row buttons give way to the editor');
+	assert.equal(ios.renaming, false);
+	assert.equal(ios.idle, true);
+	assert.equal(dev.renameDraft, 'Staging');
+	assert.equal(dev.renameDisabled, false);
+	assert.match(dev.renameHint, /sign in as lopu-staging/);
+	assert.match(dev.renameHint, /lopu-dev stops working right away/);
+	assert.match(dev.renameHint, /New passkeys will use the new name too/, 'the passkey-naming alias says so');
+	assert.doesNotMatch(signInAliasesScope({ ...base, renamingId: 'b', renameDraft: 'tablet' }).rows[1].renameHint, /passkeys/);
+
+	const blocked = (renameDraft: string, pattern: RegExp) => {
+		const row = signInAliasesScope({ ...base, renamingId: 'a', renameDraft }).rows[0];
+		assert.equal(row.renameDisabled, true, renameDraft);
+		assert.match(row.renameHint, pattern, renameDraft);
+	};
+	blocked('', /Type the new alias/);
+	blocked('-bad', /Use letters/);
+	blocked('DEV', /current name/);
+	blocked('ios', /lopu-ios is already one of your aliases/);
+	assert.equal(signInAliasesScope({ ...base, busy: true, renamingId: 'a', renameDraft: 'staging' }).rows[0].renameDisabled, true, 'busy blocks saving');
+
+	// A delete confirmation for the same row wins over a stale rename editor.
+	const both = signInAliasesScope({ ...base, confirmingId: 'a', renamingId: 'a', renameDraft: 'x' }).rows[0];
+	assert.deepEqual([both.confirming, both.renaming, both.idle], [true, false, false]);
+});
