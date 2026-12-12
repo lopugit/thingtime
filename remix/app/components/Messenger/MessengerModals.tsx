@@ -17,9 +17,6 @@ import {
 import { useLopu } from '../Lopu/useLopu';
 import type { Community, CommunityChannel } from './messengerTypes';
 import type { MessengerApi } from './useMessengerApi';
-import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
-import { LOPU_CONTACT, matchesLopuContact } from './lopuContact';
-import { aiProviderAvatar } from './messengerTypes';
 
 const shell = (children: React.ReactNode) => children;
 
@@ -128,18 +125,10 @@ export const NewChatModal = ({
 }) => {
   const lopu = useLopu();
   const [query, setQuery] = React.useState('');
-  const [results, setResults] = React.useState<
-    Array<{ id: string; username: string; displayName: string | null; temporary?: boolean }>
-  >([]);
-  const [picked, setPicked] = React.useState<
-    Array<{ id: string; username: string; displayName: string | null; temporary?: boolean }>
-  >([]);
+  const [results, setResults] = React.useState<{ id: string; username: string; displayName: string | null }[]>([]);
+  const [picked, setPicked] = React.useState<{ id: string; username: string; displayName: string | null }[]>([]);
   const [groupName, setGroupName] = React.useState('');
   const [busy, setBusy] = React.useState(false);
-  // Lopu is picked like a person but chats only one-to-one, so it is never
-  // mixed into a group: it is offered only while nobody else is picked.
-  const [lopuPicked, setLopuPicked] = React.useState(false);
-  const offerLopu = !groupOnly && !picked.length && !lopuPicked && matchesLopuContact(query);
 
   React.useEffect(() => {
     const q = query.trim();
@@ -159,25 +148,10 @@ export const NewChatModal = ({
     setPicked([]);
     setGroupName('');
     setBusy(false);
-    setLopuPicked(false);
   };
 
   const create = async () => {
-    if (busy) return;
-    if (lopuPicked) {
-      setBusy(true);
-      try {
-        const payload = await api.openLopuChat();
-        reset();
-        onClose();
-        onCreated(payload.chat.id);
-      } catch (err: any) {
-        lopu({ title: err?.error || err?.message || 'Could not open your chat with Lopu 😞', status: 'error' });
-        setBusy(false);
-      }
-      return;
-    }
-    if (!picked.length) return;
+    if (!picked.length || busy) return;
     setBusy(true);
     const isGroup = groupOnly || picked.length > 1;
     try {
@@ -204,24 +178,14 @@ export const NewChatModal = ({
         onClose();
       }}
       title={groupOnly ? 'New group' : 'New message'}
-      footer={shell(primaryButton(groupOnly || picked.length > 1 ? 'Create group 👥' : 'Start chat 💬', create, { loading: busy, disabled: !picked.length && !lopuPicked }))}
+      footer={shell(primaryButton(groupOnly || picked.length > 1 ? 'Create group 👥' : 'Start chat 💬', create, { loading: busy, disabled: !picked.length }))}
     >
       <Flex direction="column" gap={2}>
-        {lopuPicked ? (
-          <Flex direction="column" gap={1}>
-            <Button size="xs" variant="outline" alignSelf="flex-start" borderRadius="var(--tt-radius-pill, 999px)" onClick={() => setLopuPicked(false)} isDisabled={busy}>
-              🦄 {LOPU_CONTACT.name} ✕
-            </Button>
-            <Box fontSize="12px" color="var(--tt-muted, #9a9aa6)" whiteSpace="normal">
-              Your one-to-one chat with Lopu — it replies right there, like any conversation.
-            </Box>
-          </Flex>
-        ) : null}
         {picked.length ? (
           <Flex wrap="wrap" gap={1}>
             {picked.map((person) => (
               <Button key={person.id} size="xs" variant="outline" borderRadius="var(--tt-radius-pill, 999px)" onClick={() => setPicked((prev) => prev.filter((p) => p.id !== person.id))}>
-                {getUserDisplayName(person)} ✕
+                {person.displayName || person.username} ✕
               </Button>
             ))}
           </Flex>
@@ -231,35 +195,17 @@ export const NewChatModal = ({
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={groupOnly ? 'Search people…' : 'Search people or Lopu…'}
+          placeholder="Search people…"
           borderRadius="var(--tt-radius-md, 10px)"
         />
-        {offerLopu ? (
-          <Flex align="center" justify="space-between" gap={2} fontSize="13px" data-testid="new-message-lopu">
-            <Flex align="center" gap={2} minWidth={0}>
-              <Flex width="24px" height="24px" borderRadius="full" align="center" justify="center" flexShrink={0} fontSize="13px" background={aiProviderAvatar('lopu').background} aria-hidden>
-                {aiProviderAvatar('lopu').glyph}
-              </Flex>
-              <Box minWidth={0}>
-                {LOPU_CONTACT.name}{' '}
-                <Box as="span" color="var(--tt-muted, #9a9aa6)" fontSize="11px">
-                  {LOPU_CONTACT.detail}
-                </Box>
-              </Box>
-            </Flex>
-            <Button size="xs" onClick={() => setLopuPicked(true)} aria-label="Add Lopu">
-              Add
-            </Button>
-          </Flex>
-        ) : null}
-        {(lopuPicked ? [] : results)
+        {results
           .filter((person) => !picked.some((p) => p.id === person.id))
           .map((person) => (
             <Flex key={person.id} align="center" justify="space-between" fontSize="13px">
               <Box>
-                {getUserDisplayName(person)}{' '}
+                {person.displayName || person.username}{' '}
                 <Box as="span" color="var(--tt-muted, #9a9aa6)" fontSize="11px">
-                  {getUserIdentityDetail(person)}
+                  @{person.username}
                 </Box>
               </Box>
               <Button size="xs" onClick={() => setPicked((prev) => [...prev, person])}>
