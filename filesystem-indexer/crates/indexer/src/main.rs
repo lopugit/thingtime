@@ -161,12 +161,18 @@ fn exit_when_parent_exits() {
         .spawn(move || loop {
             std::thread::sleep(std::time::Duration::from_millis(250));
             if rustix::process::getppid() != parent {
-                eprintln!("parent_exited: the process that started commander-indexer exited");
+                // stderr usually leads to the parent that just died. Ignore a
+                // broken pipe: `eprintln!` would panic and end this watch
+                // before it exits.
+                let _ = writeln!(
+                    io::stderr(),
+                    "parent_exited: the process that started commander-indexer exited"
+                );
                 std::process::exit(1);
             }
         });
     if let Err(error) = watch {
-        eprintln!("parent_watch_unavailable: {error}");
+        let _ = writeln!(io::stderr(), "parent_watch_unavailable: {error}");
     }
 }
 

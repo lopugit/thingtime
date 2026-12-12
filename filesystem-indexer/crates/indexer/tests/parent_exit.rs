@@ -19,7 +19,7 @@ fn served_adapter_exits_when_its_parent_exits() {
         .args([
             "-c",
             r#"exec 3<&0
-"$0" serve --database "$1" <&3 >/dev/null 2>&1 &
+"$0" serve --database "$1" <&3 >/dev/null &
 adapter=$!
 while [ ! -e "$1" ]; do sleep 0.05; done
 echo "$adapter""#,
@@ -28,8 +28,12 @@ echo "$adapter""#,
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
         .expect("spawn shell");
+    // Like a crashed host, nobody reads the adapter's stderr any more, so a
+    // diagnostic it writes on the way out fails with a broken pipe.
+    drop(shell.stderr.take());
     let input = shell.stdin.take().expect("stdin");
     let mut line = String::new();
     BufReader::new(shell.stdout.take().expect("stdout"))

@@ -29,6 +29,8 @@ inside a `Map` rehash. The app then showed "Commander's service stopped (status 
 3. **First signed verify failed.** The desktop-ui emoji test failed under full-workspace load. It passes 3 of 3 runs alone, with 0.8–1.35 s for a 1 s wait. The fix is the timeout above.
 4. **Installed-app crash test exposed orphans.** `kill -ABRT` on the installed service recovered in 0.74 s with the same host process. The old service's writer indexer, though, was re-parented to launchd and kept running at about 75% CPU. A stack sample showed it in SQLite scan work. Fixed with the parent watch, plus `crates/indexer/tests/parent_exit.rs`, which fails without the fix after 5 s.
 5. **Cargo kept a stale binary.** Restoring a file with `cp` (rsync `-a` on this machine) kept its old timestamp. Cargo skipped the rebuild, and the new test briefly "failed" against a stale binary. `touch` the file before rerunning.
+6. **Auto-merge raced the last push.** #1612 merged at `57170b53`, which was a Lopu Graphify snapshot commit. The push carrying round 4's indexer fix, the emoji-test timeout and this note arrived seconds later, so none of it reached `main`. It landed in follow-up #1622, cherry-picked onto fresh `main`. Enable auto-merge only after the last change is pushed and verified, and check `git merge-base --is-ancestor <commit> origin/main` after a merge.
+7. **The first parent watch never exited live.** On the installed build, the busy writer was re-parented within 10 ms but kept running. Its `eprintln!` wrote to the dead service's stderr socket, panicked on the broken pipe and ended the watch thread before `exit`. The binary test had sent stderr to `/dev/null`. It now keeps stderr as a pipe nobody reads, which reproduced the failure, and the watch ignores that write error.
 
 ## Verification
 
@@ -39,7 +41,8 @@ inside a `Map` rehash. The app then showed "Commander's service stopped (status 
   - A crash recovered in 0.69 s.
   - Three further crashes recovered after 2.1, 5.1 and 15.9 s, matching the backoff.
 - Watchdog on the bundled Node 22 with a 1 GB heap fired at 926 MB and exited 75.
-- Signed, notarized install at `~/Applications/Commander.app`: see the PR comment for the final crash and orphan check.
+- Signed, notarized install of #1612's head: an aborted service came back in 0.74 s with the same host process. That test is what exposed the orphaned writer.
+- Signed install with the indexer fix, and the crash check during a scan: see #1622.
 
 ## Not done here
 
