@@ -32,17 +32,23 @@ function toDraft(profile: Profile, index: number): Editor {
 }
 
 export function LocalAIProxySettings() {
+	return <LocalAIProxyCapability enabled />;
+}
+
+export function LocalAIProxyCapability({ children, enabled }: { children?: React.ReactNode; enabled: boolean }) {
 	const user = useCurrentUser();
 	const dataPlane = useDataPlane();
 	const bridge = getElectronBridge();
 	const ownerId = user?.accountKind === 'user' && !user.temporary ? user.id : '';
 	const scope = `${typeof window === 'undefined' ? '' : window.location.origin}:${dataPlane ?? ''}:${ownerId}`;
-	return <ProxyScope key={scope} scope={scope} ownerId={ownerId} bridge={bridge?.platform === 'darwin' ? bridge.localAIProxy : undefined} />;
+	return <ProxyScope key={scope} scope={scope} ownerId={ownerId} bridge={bridge?.platform === 'darwin' ? bridge.localAIProxy : undefined} enabled={enabled}>{children}</ProxyScope>;
 }
 
-function ProxyScope({ scope, ownerId, bridge }: {
+function ProxyScope({ scope, ownerId, bridge, children, enabled }: {
 	scope: string;
 	ownerId: string;
+	children?: React.ReactNode;
+	enabled: boolean;
 	bridge: NonNullable<ReturnType<typeof getElectronBridge>>['localAIProxy'];
 }) {
 	const [snapshot, setSnapshot] = React.useState<Snapshot | null>(null);
@@ -65,7 +71,7 @@ function ProxyScope({ scope, ownerId, bridge }: {
 	const compatible = React.useRef(false);
 
 	const run = async (signal: AbortSignal, action: () => Promise<void>) => {
-		if (!bridge || !ownerId || signal.aborted || working.current) return;
+		if (!bridge || !ownerId || !enabled || signal.aborted || working.current) return;
 		working.current = true;
 		setBusy(true);
 		setError('');
@@ -262,6 +268,11 @@ function ProxyScope({ scope, ownerId, bridge }: {
 		}))
 	};
 
+	if (children !== undefined) {
+		return <TransientBlockHost scopeKey={scope} scope={{ proxy: view }} actions={actions} enabled={enabled}>
+			{children}
+		</TransientBlockHost>;
+	}
 	return <SettingsDocumentHost documentKey="local-ai-endpoints" defaultDocument={localAIProxyBlocks} scopeKey={scope} title="Local AI endpoints layout">
 		{({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scope} scope={{ proxy: view }} actions={actions} enabled={!editing}>
 			<WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare />
