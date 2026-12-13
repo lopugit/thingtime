@@ -67,11 +67,33 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | Form scope per row (each row its own `<form>`) | `fieldset` per form and per row; since webpages-resolve 1.25.0 a keyed `ttEach` row is also its own form scope (row fields > `ttActionInputs` > same-named fields elsewhere), in Chakra-style templates too since 1.26.0 | ✅ |
 | Controlled `<select>` with a default | `value` binding plus an All/Any first option with value `""`, `defaultValue` (1.26.0) or `ttExpr coalesce`; since 1.25.0 an unmatched value shows the first option, never a blank | ✅ |
 | `defaultValue` on fields | `defaultValue` on input, select and textarea (1.26.0): the starting value when there is no `value`; on a select with a `value`, the option shown when no option matches it | ✅ |
+| `defaultChecked` on checkboxes and radios | `defaultChecked` (1.27.0): ticks the input when there is no `checked`; a binding to a missing key leaves `checked` (and other on/off attributes) out | ✅ |
 | Multi-field rules with inline messages | Native constraint validation only | 🟡 → P2 |
 | File inputs | `tt-upload`, `tt-attachments` | ✅ |
 | `ref.focus()` / `scrollIntoView` | 🆕 `$ui focus`, 🆕 `$ui scroll`, 🆕 `data-tt-reveal` on any node | 🆕 |
 | `<dialog>` open/close | `tt-dialog` (`autoOpen`, `closeQuery`, `closeOnAction`); ✨ `$ui dialog` open/close/toggle by id, `tt-dialog` `id` and `trigger: false` | ✨ |
 | Media control, measure, download | ✨ `$ui media` (play, pause, toggle, restart, seek, mute), ✨ `$ui download` of text the page has (six text types); `$ui copy`; measuring is not offered yet | 🟡 → P2 (measure) |
+
+### React DOM prop names (1:1)
+
+Template `props` take React's prop names and behave as they do in React.
+HTML imports map HTML names (`class`, `for`, `maxlength`, `autocorrect`, …)
+to the same props.
+
+| React prop | Thingtime | Status |
+| --- | --- | --- |
+| `className`, `htmlFor`, `id`, `style` (object), `title`, `role`, `aria-*`, `tabIndex`, `hidden` | Same names | ✅ |
+| `value` / `defaultValue`, `checked` / `defaultChecked` | Same names and semantics (1.26.0 / 1.27.0); fields stay uncontrolled so typing is never blocked | ✅ |
+| `name`, `type`, `placeholder`, `disabled`, `readOnly`, `required`, `min`, `max`, `step`, `minLength`, `maxLength`, `multiple`, `size`, `rows`, `cols`, `wrap`, `accept` | Same names | ✅ |
+| `autoComplete`, `autoCapitalize`, `autoCorrect`, `spellCheck`, `inputMode`, `enterKeyHint`, `capture`, `label` on `<option>` | Same names (`autoCorrect`, `capture`, option `label` since 1.27.0) | ✅ |
+| `selected` on `<option>` | Accepted, though React prefers `value`/`defaultValue` on the select | ✅ |
+| `onClick`, `onChange`, other `on*` | Never as props: `ttAction`, `$ui` fields, `tt-change`, `tt-effect` | ✅ (by design) |
+| `key` | `keyField` on `ttEach` | ✅ |
+| `ref` | `$ui focus`, `scroll`, `blur`, `media`, `dialog` by id | ✅ |
+| `autoFocus` | `tt-effect` `on: "mount"` with a `$ui focus` step. Not a prop: Builder remounts blocks while you edit, and the prop would pull focus from its settings | 🟡 (by design) |
+| `pattern` | Refused: an author's regex runs on the visitor's main thread with no timeout. Validate with Action input descriptors, `minLength`/`maxLength`, `min`/`max` | ❌ (security) |
+| `srcSet`, `sizes`, `crossOrigin`, `referrerPolicy` on images | Refused: they skip media URL checks. Use `tt-media`, `tt-carousel` and thumbnail files | ❌ (security) |
+| `form`, `list`, `popoverTarget`, `accessKey`, `contentEditable`, `dangerouslySetInnerHTML` | Refused: they reach outside the template, hijack keys, or inject markup | ❌ (security) |
 
 ## D. Routing, query state, overlays
 

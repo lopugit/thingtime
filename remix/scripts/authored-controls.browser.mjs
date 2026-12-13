@@ -142,8 +142,11 @@ try {
 		'api.actions-run': '1.41.0',
 		'api.webpages-resolve': '1.12.0',
 		'api.maps': '1.2.0'
-	}))
-		assert.equal(manifest.features[f].version, v);
+	})) {
+		// Compatible, not pinned: same major and at least the minimum.
+		const [have, need] = [manifest.features[f].version, v].map((x) => x.split('.').map(Number));
+		assert(have[0] === need[0] && (have[1] - need[1] || have[2] - need[2]) >= 0, `${f} ${manifest.features[f].version} is not compatible with ${v}`);
+	}
 	const owner = await register();
 	assert(owner.cookie);
 	const schema = (

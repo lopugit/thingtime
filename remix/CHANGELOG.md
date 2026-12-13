@@ -12,6 +12,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: Checkbox and radio inputs accept `defaultChecked`, as in React
+  (`api.webpages-resolve` 1.27.0, template schema 1.6.0): it ticks the input
+  when there is no `checked`. In Component templates an exact binding such as
+  `checked: "{query.awd}"` to a missing value now leaves a boolean attribute
+  (`checked`, `disabled`, `hidden`, …) out, as Webpage blocks already did;
+  before, the empty result read as a present attribute, so an unset key ticked
+  the checkbox or disabled the button. Literal markup keeps its HTML meaning.
+  Inputs also take `autoCorrect` and `capture`, textareas `autoCorrect`, and
+  options `label`, by their React names; the React-parity doc lists every
+  React DOM prop and its Thingtime mapping, including the ones refused.
+  The authored-controls browser test now checks capability versions for
+  compatibility instead of pinning exact versions. **Claude (AI)**
 - 2026-12-13: The share composer (`/share`) now always has a way out. It hides
   the app's drawer and navigation, so a share reopened in the iOS app, or the
   "Shared" screen after finishing, had nothing to tap. Its heading now has a

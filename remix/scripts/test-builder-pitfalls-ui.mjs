@@ -176,6 +176,16 @@ try {
 	await settled(shown(page.locator('.body')), { value: '', label: 'Any body' }, 'an option matching value ("") wins over defaultValue');
 	assert.equal(await page.locator('.label').inputValue(), 'My van', 'a text field with no value starts with defaultValue');
 	assert.equal(await page.locator('.search').inputValue(), '', 'a text field keeps an empty value');
+	// defaultChecked (1.27.0): ticks while the key is unset; an unticked $ui
+	// checkbox stores false, so it stays unticked through redraws.
+	const awd = page.locator('.awd'), awdPlain = page.locator('.awd-plain');
+	await settled(() => Promise.all([awd.isChecked(), awdPlain.isChecked()]), [true, true], 'defaultChecked ticks a checkbox whose key is unset');
+	const manual = page.locator('.manual');
+	assert.equal(await manual.isChecked(), false, 'a checkbox bound to an unset key starts unticked');
+	await manual.check();
+	await settled(() => manual.isChecked(), true, 'ticking stores true');
+	await awd.uncheck();
+	await settled(() => Promise.all([awd.isChecked(), awdPlain.isChecked()]), [false, false], 'unticking stores false, which wins over defaultChecked');
 	await cond.selectOption('new');
 	await settled(shown(condPlain), { value: 'new', label: 'New' }, 'a chosen option replaces the default');
 	await page.locator('.body').selectOption('ute');
@@ -183,6 +193,7 @@ try {
 	await settled(shown(cond), { value: 'used', label: 'Used' }, 'after Reset the defaultValue option shows again');
 	await settled(shown(condPlain), { value: 'used', label: 'Used' });
 	await settled(shown(page.locator('.body')), { value: '', label: 'Any body' });
+	await settled(() => Promise.all([awd.isChecked(), awdPlain.isChecked(), manual.isChecked()]), [true, true, false], 'after Reset defaultChecked ticks again and an unbound checkbox is unticked');
 
 	// 2. The row trap in a Chakra-style template (1.26.0). Fresh synthetic store.
 	await page.goto(`${origin}/`);
