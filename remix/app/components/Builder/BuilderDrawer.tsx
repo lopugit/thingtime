@@ -447,6 +447,8 @@ const BlockInspector = ({
        'title',
        ...(['input', 'button', 'select', 'textarea'].includes(block.tag || '') ? ['name'] : []),
        ...(['input', 'textarea'].includes(block.tag || '') ? ['placeholder', 'value'] : []),
+       ...(block.tag === 'select' ? ['value'] : []),
+       ...(['input', 'textarea', 'select'].includes(block.tag || '') ? ['defaultvalue'] : []),
        ...(['input', 'button'].includes(block.tag || '') ? ['type'] : []),
        ...(block.tag === 'a' ? ['href'] : []),
        ...(block.tag === 'img' ? ['alt'] : []),
