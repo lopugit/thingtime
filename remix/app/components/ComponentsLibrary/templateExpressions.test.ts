@@ -41,7 +41,8 @@ test('random functions work in templates and give every draw and every row its o
 	const fraction = resolveTemplate({ ttExpr: ['random'] });
 	assert.ok(typeof fraction === 'number' && fraction >= 0 && fraction < 1);
 	assert.equal(typeof resolveTemplate({ ttExpr: ['chance', 0.5] }), 'boolean');
-	assert.ok(vans.some((van) => van.id === (resolveTemplate({ ttExpr: ['randomPick', '{items}'] }, { items: vans }) as { id: string }).id));
+	const pickedVan = resolveTemplate({ ttExpr: ['randomPick', '{items}'] }, { items: vans }) as { id: string };
+	assert.ok(vans.some((van) => van.id === pickedVan.id));
 	assert.equal(resolveTemplate({ ttExpr: ['get', { ttExpr: ['randomPick', '{items}'] }, 'body'] }, { items: [vans[0]] }), 'van', 'random nests inside other calls');
 
 	// The same template node drawn again rolls again: random is never memoised.
