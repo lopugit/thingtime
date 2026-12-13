@@ -183,6 +183,10 @@ checks the synthetic large page.
 - [ ] Totals and groupings use `ttExpr`/`ttLet` (memoised), not a filtered copy of the list per card.
 - [ ] A `tt-effect` with `on: "change"` has narrow `deps` (exact `{query.key}` paths) and a `debounceMs` for typed input.
 - [ ] Typing, selects and scrolling stay smooth at 4–6× CPU slowdown at 360 px.
+- [ ] Correctness pitfalls checked (`/docs/builder/pitfalls`): every filter select has an
+      All/Any first option with value `""` (or a `coalesce` default); each independent form and
+      each `ttEach` row with controls is its own `fieldset`; destructive Actions start with a
+      `fail` step for a missing id; `persist` sits on filter steps only, never on `pg`/`lim`.
 
 ## How the runtime does it
 

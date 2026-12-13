@@ -23,6 +23,8 @@ import { ComponentEffect } from '../Builder/ComponentEffect';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import React from 'react';
 import { HtmlTemplateField } from './HtmlTemplateField';
+import { shownFieldValue } from './selectValue';
+import { TEMPLATE_ROW_ATTRIBUTE } from '../Builder/componentFormFields';
 import { HtmlMultipleSelect, HtmlSelectOption } from './HtmlMultipleSelect';
 import { mapStyleMediaUrls } from '../Sharing/renderMediaCore';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
@@ -199,9 +201,12 @@ function HtmlBoundField({ tag, fieldProps, children }: { tag: BoundTag; fieldPro
 		last.current = bound;
 		const settled = applied === latest.current;
 		if (settled) sent.current = [];
-		if (read(element) === bound) return;
+		// A select whose bound value no option has shows its first option
+		// (selectValue.ts), never a blank.
+		const shown = checkedMode ? bound : shownFieldValue(element, bound);
+		if (read(element) === shown) return;
 		if (settled || (changed && !sent.current.includes(bound))) {
-			write(element, bound);
+			write(element, shown);
 			sent.current = [];
 		}
 	});
@@ -423,6 +428,8 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	const authored = node.props && typeof node.props === 'object' ? node.props : undefined;
 	const reveal = authored && Object.prototype.hasOwnProperty.call(authored, 'data-tt-reveal') ? authored['data-tt-reveal'] : undefined;
 	const props = fieldProps(tag, sanitizeProps(node.props, tag));
+	// A keyed ttEach row's element is that row's form scope (useTtActionClicks).
+	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = '';
 	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; }
 	if (props.style) props.style = mapStyleMediaUrls(props.style, state.mediaUrl);
 	for (const field of ['src', 'poster', 'href']) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
