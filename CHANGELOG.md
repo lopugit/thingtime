@@ -1,3 +1,13 @@
+## 2026-12-13 — Storage `recovering` is temporary; daily jobs move to production due work
+
+- The storage monitor no longer fails on `recovering`, which is resumable repair. It asks production to run due work with one signed, capability-gated GET, and waits up to two minutes for `ready`:
+  - On `ready` it reports `storage-recovered`.
+  - Otherwise it reports `pending` (`storage-recovering`).
+  - It fails only after two hours of continuous recovering (`storage-recovery-stalled`).
+- The premerge check waits up to one minute before refusing.
+- `needs-repair`, the new remediation outcome for a record an operator must fix, is blocking.
+- The hourly scheduled-jobs dispatcher hands the eight daily/weekly job paths to production's due-work engine once production advertises `api.automation-due-work` 1.1.0 and the Cloudflare scheduler reports `configured: true`. Until then it keeps dispatching them; the shared day claim makes a doubled call a 204 no-op. `recordings-run` stays dispatched as the backstop sweep.
+
 ## 2026-12-04 — Lopu keeps every PR's Graphify snapshot current
 
 - New protected lane `lopu-graphify-freshness.yml`: on each Web CI start (via the product listener's `workflow_run`) and an hourly sweep, every open same-repository PR head without a snapshot for its source tree gets a structural Graphify rebuild, pushed back as one `graphify-out/`-only commit with a lease through `CONFLICT_RESOLVER_PAT`. A `Lopu Graphify` commit status shows pending/success/error on each head.
