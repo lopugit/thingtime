@@ -25,7 +25,7 @@ a case-insensitive literal substring (outer whitespace is ignored). Keep the sam
 query on subsequent pages; restart without a cursor when it changes. Field values
 remain encrypted and are never searched. The UI cancels obsolete list requests
 and keeps prior matches visible while a new search is pending. POST requires a full, live user session and `expectedOwnerId`:
-`read`, `save`, `delete`, `export`, `catalog`, `verify-passkey`, and the `file-*` lifecycle operations. Export pages decrypt at most
+`read`, `save`, `delete`, `move`, `export`, `catalog`, `verify-passkey`, the `vault-*` and `grant-*` operations (see [Vaults and sharing](#vaults-and-sharing)), and the `file-*` lifecycle operations. Export pages decrypt at most
 50 entries using one bounded query and one account-key load. Scoped tokens, service accounts,
 temporary accounts and internal Action identities are not vault sessions.
 `catalog` returns names, usernames, exact HTTPS origins, legacy domain hints and public passkey
@@ -80,6 +80,68 @@ The standard web API refuses implicit production fallback. The installed
 Electron shell has an explicit exception: its loopback UI uses its selected
 HTTPS account endpoint, with main-frame, origin and account checks. No alternate
 endpoint is tried when a password request fails.
+
+## Vaults and sharing
+
+`api.passwords` 1.11.0 adds named vaults and sharing, similar to 1Password
+shared vaults. **Personal** items behave exactly as before. A vault has a name,
+optional description, emoji icon and colour, and holds any number of items. Its
+creator is the owner. The Passwords page lists *All items*, *Personal*, *Shared
+with me* and each vault, with item counts and role badges.
+
+Access is granted to a person or an audience group with one role:
+
+| Role | Can do |
+| --- | --- |
+| Owner | Everything, including deleting the vault. Implicit for the creator; not grantable. |
+| Manager | Add, change and remove people; rename and restyle the vault; everything an editor can. |
+| Editor (*Can edit*) | Add, edit, move into, delete and attach files to items. |
+| Viewer (*Can view*) | Open, copy, use one-time codes and AutoFill. No changes. |
+
+An individual item can also be shared from its editor with **Can edit** or
+**Can view**, without sharing a whole vault. Only a personal item's owner or a
+manager of its vault can share it. When access comes from several grants (a
+person grant and a group, or a vault and an item), the strongest role applies.
+Anyone can leave a vault or shared item by removing their own access. Group
+grants use [audience groups](feature-map/sharing-and-audiences.md); only groups
+you own or belong to can be chosen, and removing someone from the group revokes
+their access immediately. Group membership is always read from the home data
+plane. There are no invitations to accept yet: granted items appear for the
+recipient straight away.
+
+Every request re-resolves the caller's role from current records. Read, copy,
+catalog/AutoFill, one-time-code, passkey-verification and file downloads require
+view access; save, delete, move and file changes require edit access. People
+without access receive the same `404` as for a missing item. Website passkey
+approvals never authorize vault or sharing operations.
+
+**Encryption.** Each vault has its own random AES-256-GCM data key, and so does
+each individually shared item once it is first shared. These keys are wrapped by
+the deployment recovery key, so they are server-assisted like the account key:
+any authorized member's live session can use them, and a deployment
+administrator with database and recovery-key access can decrypt them. Raw keys
+never leave the server, so removing someone needs no key rotation. Unshared
+personal items stay bound to the owner's account and session keys. Moving an
+item between vaults or back to Personal re-encrypts its fields, icon and
+attachment keys in one transaction; only the person who added an item can move
+it to their Personal items. Deleting a vault (owner only) first discards its key
+and tombstones it, then removes its items, attachments and grants in resumable
+batches; repeat the delete to resume an interrupted cleanup.
+
+**Storage and limits.** Vaults and grants are protected `password-vault` and
+`password-grant` Things that generic Thing reads, writes, search, sharing,
+history and Actions cannot reach. Items keep their creator as storage owner, so
+items an editor adds to someone else's vault count toward the editor's storage.
+Every grant change also writes its vault or item, so a save racing a revocation
+fails with a conflict instead of completing after access was removed.
+There is no ownership transfer yet; to hand a vault over, make the new person a
+manager, or move items into their vault.
+
+For older clients the GET list keeps its default *personal* scope. `scope=all`,
+`shared` or a vault id selects other views; `catalog` defaults to *all* so
+AutoFill and one-time codes cover shared items, and `export` stays *personal*.
+`npm --prefix remix run test:passwords:vaults` exercises the complete flow on a
+disposable MongoDB replica.
 
 ## QR codes and transfer
 

@@ -1,13 +1,16 @@
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import { PASSWORD_VAULTS_VERSION } from './vaults';
+const PASSWORD_VAULT_OPERATIONS = new Set(['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'move']);
 // Deliberately bypasses useApi's diagnostics/history and origin fallback. The
 // current first-party session is the only credential; payloads stay in memory.
-async function requestOnce(ownerId: string, body?: Record<string, unknown>, signal?: AbortSignal, cursor?: string, query?: string, previews = false, selectedOrigin?: string) {
-  await requireThingtimeCapability('api.passwords', selectedOrigin ? '1.7.0' : previews ? '1.8.0' : '1.3.0');
+async function requestOnce(ownerId: string, body?: Record<string, unknown>, signal?: AbortSignal, cursor?: string, query?: string, previews = false, selectedOrigin?: string, scope?: string) {
+  await requireThingtimeCapability('api.passwords', scope || (body && PASSWORD_VAULT_OPERATIONS.has(String(body.operation))) || body?.scope !== undefined || body?.vaultId !== undefined ? PASSWORD_VAULTS_VERSION : selectedOrigin ? '1.7.0' : previews ? '1.8.0' : '1.3.0');
   signal?.throwIfAborted();
   const params = new URLSearchParams();
   if (cursor) params.set('cursor', cursor);
   if (query) params.set('q', query);
   if(previews)params.set('previews','1');
+  if(scope)params.set('scope',scope);
   const response = await fetch(`/api/v1/passwords${params.size ? `?${params}` : ''}`, {
     method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal,
     ...(body ? { headers: { 'Content-Type': 'application/json', ...(selectedOrigin ? {
@@ -34,9 +37,9 @@ export function nativePasswordVerificationRequest(ownerId: string, selectedOrigi
 }
 
 // Backpressure applies to file and export requests too, not only entry imports.
-export async function passwordRequest(ownerId: string, body?: Record<string, unknown>, signal?: AbortSignal, cursor?: string, query?: string, previews = false) {
+export async function passwordRequest(ownerId: string, body?: Record<string, unknown>, signal?: AbortSignal, cursor?: string, query?: string, previews = false, scope?: string) {
   for (let attempt = 0; ; attempt++) {
-    try { return await requestOnce(ownerId, body, signal, cursor, query, previews); }
+    try { return await requestOnce(ownerId, body, signal, cursor, query, previews, undefined, scope); }
     catch (error: any) {
       if (error?.status !== 429 || attempt >= 3 || signal?.aborted) throw error;
       await new Promise<void>((resolve, reject) => {

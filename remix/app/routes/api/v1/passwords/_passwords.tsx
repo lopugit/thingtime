@@ -15,9 +15,13 @@ import { ownerVaultConfigured } from '~/api/utils/auth/vaultCipher';
 import { confirmCurrentPassword } from '~/api/utils/auth/passwordConfirmation';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { StorageMutationError } from '~/api/utils/storage/storageCore';
-import { PASSWORD_STORAGE_DOCUMENT_BYTES, PasswordManagerError, listPasswords, readPassword, savePassword, deletePassword, passwordCatalog, exportPasswordPage } from '~/api/utils/passwords/passwords';
+import { PASSWORD_STORAGE_DOCUMENT_BYTES, PasswordManagerError, listPasswords, readPassword, savePassword, deletePassword, movePassword, passwordCatalog, exportPasswordPage } from '~/api/utils/passwords/passwords';
+import { listPasswordVaults, savePasswordVault, deletePasswordVault, listPasswordGrants, savePasswordGrant, revokePasswordGrant } from '~/api/utils/passwords/vaults';
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'Referrer-Policy': 'no-referrer' };
-const defaults = { resolveWebsiteIcon, passwordVerification, getCurrentUser, getAuthToken, ownerVaultConfigured, confirmCurrentPassword, enforceRateLimit, listPasswords, readPassword, savePassword, deletePassword, passwordCatalog, exportPasswordPage, passwordFileOperation };
+const defaults = { resolveWebsiteIcon, passwordVerification, getCurrentUser, getAuthToken, ownerVaultConfigured, confirmCurrentPassword, enforceRateLimit, listPasswords, readPassword, savePassword, deletePassword, movePassword, passwordCatalog, exportPasswordPage, passwordFileOperation,
+  listPasswordVaults, savePasswordVault, deletePasswordVault, listPasswordGrants, savePasswordGrant, revokePasswordGrant };
+// api.passwords 1.11 vault and sharing operations. A website passkey approval never authorizes them.
+const VAULT_OPERATIONS = ['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'move'];
 // A per-ceremony public comparison value, never an authentication credential.
 // Domain separation and the request nonce prevent stable session tracking. The
 // high-entropy bearer token remains server-only and its revocation is checked by
@@ -42,7 +46,8 @@ export function createPasswordHandler(overrides: Partial<typeof defaults> = {}) 
     }
     try {
       if (request.method === 'GET') {
-        const result = await deps.listPasswords(user.id, new URL(request.url).searchParams.get('cursor'), new URL(request.url).searchParams.get('q') || '', ...(new URL(request.url).searchParams.get('previews') === '1' ? [true] as [boolean] : []));
+        const params = new URL(request.url).searchParams, scope = params.get('scope');
+        const result = await deps.listPasswords(user.id, params.get('cursor'), params.get('q') || '', ...(params.get('previews') === '1' || scope ? [params.get('previews') === '1'] as [boolean] : []), ...(scope ? [scope] as [string] : []));
         // Icon presentation is decrypted separately; recheck the live session
         // before returning it, just as for explicit field and file reads.
         if ((await deps.getCurrentUser(request))?.id !== user.id) return json({ ok: false, error: 'Your session ended.' }, { status: 401, headers });
@@ -65,7 +70,7 @@ export function createPasswordHandler(overrides: Partial<typeof defaults> = {}) 
       const context = binding?.context !== undefined ? verificationContext(binding.context) : undefined;
       if (context && ['read', 'save', 'fill'].includes(body.operation) && body.id !== context.entryId) throw new PasswordManagerError(403, 'The selected credential changed. Start again.');
       if (context && body.operation === 'save' && (context.purpose !== 'create' || body.revision !== 0 || body.entry?.passwordType !== 'passkey' || passwordFieldValue(body.entry, 'relyingParty') !== context.rp)) throw new PasswordManagerError(403, 'This approval can only save its new passkey for the requesting website.');
-      if (context && ['export', 'delete'].includes(body.operation)) throw new PasswordManagerError(403, 'Passkey approval does not authorize that operation.');
+      if (context && ['export', 'delete', ...VAULT_OPERATIONS].includes(body.operation)) throw new PasswordManagerError(403, 'Passkey approval does not authorize that operation.');
       if (body.operation === 'verification-settings') {
         if (settingsRead) {
           const settings=await deps.passwordVerification.settingsForOwner(user.id);
@@ -133,16 +138,30 @@ export function createPasswordHandler(overrides: Partial<typeof defaults> = {}) 
         return new Response(image?Uint8Array.from(image):null,{status:image?200:204,headers:{...headers,'X-Content-Type-Options':'nosniff','X-Thingtime-Owner-Id':user.id,...(image?{'Content-Type':'image/png'}:{})}});
       }
       if (body.operation === 'read' || body.operation === 'catalog' || body.operation === 'export') {
-        const result = body.operation === 'export' ? await deps.exportPasswordPage(user.id, body.cursor) : body.operation === 'catalog' ? await deps.passwordCatalog(user.id, body.cursor) : await deps.readPassword(user.id, body.id);
+        const result = body.operation === 'export' ? await deps.exportPasswordPage(user.id, body.cursor, ...(body.scope !== undefined ? [body.scope] : [])) : body.operation === 'catalog' ? await deps.passwordCatalog(user.id, body.cursor, ...(body.scope !== undefined ? [body.scope] : [])) : await deps.readPassword(user.id, body.id);
         // Revalidate immediately before returning any decrypted fields.
         if ((await deps.getCurrentUser(request))?.id !== user.id) return json({ ok: false, error: 'Your session ended.' }, { status: 401, headers });
         await checkPasskeySession();
-        return json({ ok: true, ownerId: user.id, ...result }, { headers });
+        return json({ ...result, ok: true, ownerId: user.id }, { headers });
       }
       if (typeof body.operation === 'string' && body.operation.startsWith('file-')) {
         const result = await deps.passwordFileOperation(user.id, body, user.privateUploadsEnabled === true);
         if ((await deps.getCurrentUser(request))?.id !== user.id) return json({ ok: false, error: 'Your session ended.' }, { status: 401, headers });
         await checkPasskeySession();
+        return json({ ...result, ok: true, ownerId: user.id }, { headers });
+      }
+      if (VAULT_OPERATIONS.includes(body.operation)) {
+        const run: Record<string, () => Promise<Record<string, unknown>>> = {
+          'vault-list': () => deps.listPasswordVaults(user.id),
+          'vault-save': () => deps.savePasswordVault(user.id, body),
+          'vault-delete': () => deps.deletePasswordVault(user.id, body),
+          'grant-list': () => deps.listPasswordGrants(user.id, body),
+          'grant-save': () => deps.savePasswordGrant(user.id, body),
+          'grant-revoke': () => deps.revokePasswordGrant(user.id, body),
+          move: async () => ({ record: await deps.movePassword(user.id, body) })
+        };
+        const result = await run[body.operation]();
+        if ((await deps.getCurrentUser(request))?.id !== user.id) return json({ ok: false, error: 'Your session ended.' }, { status: 401, headers });
         return json({ ...result, ok: true, ownerId: user.id }, { headers });
       }
       if (body.operation === 'save') { const record = await deps.savePassword(user.id, body); await checkPasskeySession(); return json({ ok: true, ownerId: user.id, record }, { headers }); }

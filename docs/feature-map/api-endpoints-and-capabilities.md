@@ -873,6 +873,16 @@ so decrypted fields never enter shared client history/cache. The reusable
 Native integrations live in `apple/Passwords`, `apple/PasswordProvider`,
 `iOS/Thingtime/Web/PasswordBridge.swift` and `electron/lib/password-provider.cjs`.
 
+Vaults and sharing (`api.passwords` 1.11.0): `passwords/vaults.ts` is the shared
+role/validation contract and `vaults.client.ts` its client.
+`api/utils/passwords/access.ts` resolves the caller (user plus home-plane audience
+groups), roles, per-vault and per-item key domains and the grant fence;
+`api/utils/passwords/vaults.ts` owns vault and grant lifecycle;
+`passwords.ts` scopes listing, access-checked read/save/delete and `move`
+re-encryption, and `files.ts` applies the same roles to attachments. Vault and
+grant records are protected `password-vault`/`password-grant` Things.
+`test:passwords:vaults` is the disposable-replica integration flow.
+
 
 ## Incoming mail
 

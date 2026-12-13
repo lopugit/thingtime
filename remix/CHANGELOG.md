@@ -12,6 +12,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-13: **Password vaults and sharing** (`api.passwords` 1.11.0).
+  Create, rename, recolour and delete vaults like 1Password, and share a vault
+  or a single item with people and groups as **Can view**, **Can edit** or
+  **Manager** (vaults only). Shared logins, notes and one-time codes open, copy and
+  AutoFill for recipients; viewers get a read-only editor. Each vault and each
+  individually shared item has its own server-wrapped key, so revoking access
+  needs no re-encryption and deleting a vault shreds its key. New `move`,
+  `vault-*` and `grant-*` operations, a `scope` list/catalog filter and
+  non-secret `vaultId`/`role`/`shared` metadata; protected `password-vault`
+  and `password-grant` Things. Docs: `docs/password-manager.md` "Vaults and
+  sharing"; tests: `test:passwords:vaults`. **Claude (AI)**
 - 2026-12-13: The Builder guide has a new "Common pitfalls & best practices
   for agents" section (`/docs/builder/pitfalls`, also in `/docs/builder.md`,
   `/llms-full.txt`, docs search and Lopu's prompt, summarised in `/llms.txt`,

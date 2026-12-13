@@ -4313,7 +4313,7 @@ export const PROTECTED_THINGTIME = [
   'agent-reporting-binding', 'agent-reporting-operation',
   'file',
   'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft', 'mail-operation',
-  'password-manager-entry', 'password-verification-device',
+  'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device',
   'draft',
   // Moderator-managed references; only the subspace embeds endpoint writes them.
   'subspace-embed',
@@ -4534,6 +4534,24 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
     createdVia: '/api/v1/mail', fields: [], example: {}
   })),
 
+  { id: 'password-vault', version: 1, kind: 'crystal', collection: null, title: 'Password vault',
+    summary: 'A named, optionally shared container for password manager items.',
+    detail: 'Created only through the password manager API (api.passwords 1.11). The name, description, emoji icon and colour are private plaintext metadata like entry titles. Items in a vault are sealed with a random per-vault data key wrapped by the deployment recovery key (server-assisted encryption). The creator is the owner; people and audience groups gain manager, editor or viewer access through protected password-grant records. Deleting a vault discards its key, then removes its items, files and grants. Generic Thing reads, writes, search, sharing, history and Actions cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'name', type: 'string', required: true, description: 'Vault name.' },
+      { name: 'description', type: 'string', required: false, description: 'Optional description.' },
+      { name: 'icon', type: 'string', required: false, description: 'Emoji icon.' },
+      { name: 'color', type: 'enum', required: false, values: ['blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'purple', 'slate'], description: 'Accent colour.' }
+    ], example: { name: 'Family', description: 'Streaming, utilities and the Wi-Fi', icon: '🏡', color: 'green' } },
+  { id: 'password-grant', version: 1, kind: 'crystal', collection: null, title: 'Password access grant',
+    summary: 'Protected access for a person or audience group to a password vault or one item.',
+    detail: 'Created only through the password manager API. ownerId is the subject storage owner and targetId the principal (a user or an owned/joined audience group, resolved on the home data plane). Vault roles are manager, editor and viewer; item roles are editor and viewer. Each grant change also writes its subject so dependent writes serialize against revocation. Generic Thing reads, writes and sharing cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'subjectType', type: 'enum', required: true, values: ['vault', 'entry'], description: 'What is shared.' },
+      { name: 'subjectId', type: 'string', required: true, description: 'Vault or entry id.' },
+      { name: 'principalType', type: 'enum', required: true, values: ['user', 'group'], description: 'Who receives access.' },
+      { name: 'role', type: 'enum', required: true, values: ['manager', 'editor', 'viewer'], description: 'Granted role.' }
+    ], example: { subjectType: 'vault', subjectId: '00000000-0000-4000-8000-000000000000', principalType: 'group', role: 'viewer' } },
   { id:'password-verification-device',version:1,kind:'crystal',collection:null,title:'Password verification device trust',summary:'Private server-owned device trust.',detail:'Opaque hashed device binding and scope live in protected Binary control-plane records. Only successful current-password confirmation enrolls trust. Generic reads, writes, sharing and Actions cannot access it.',createdVia:'/api/v1/passwords',fields:[],example:{} },
   { id: 'password-manager-entry', version: 2, kind: 'crystal', collection: null, title: 'Password manager entry',
     summary: 'An encrypted, private credential with ordered custom fields.',

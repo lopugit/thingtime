@@ -17447,6 +17447,38 @@ bucket configuration. For deployed acceptance, upload a synthetic attachment,
 reload, download and compare its bytes. Inspect HTTP status/CORS errors only;
 never print the file-download JSON, encryption metadata or signed URL.
 
+### Password vaults and sharing (`api.passwords` 1.11.0)
+
+Run `npm --prefix remix run test:passwords:vaults` against a disposable replica
+set. It covers roles, groups, item sharing and re-keying, moves, leaving and
+deleting a vault, outsider 404s and the shared-read `ownerId` regression. Then,
+with three disposable local accounts (owner, collaborator, outsider), check in
+the browser at desktop and 375 px widths, scrolling each view to the bottom:
+
+- [ ] Create a vault (name, icon, colour). It appears in the vault list with a
+  toast; a new item started while it is selected defaults to **Save in** that
+  vault. Rename it and reload; the name and count persist.
+- [ ] In **Share & settings → People & groups**, add a person by @username and a
+  group you own or belong to. Change a role, then remove it. Sections start
+  collapsed and the rail summary updates without a reload.
+- [ ] As a **Can view** recipient, open a shared item: inputs are read-only,
+  reorder/remove/type controls, icon and attachment uploads are disabled, no
+  Save or Delete appears, and Copy, Show and the one-time code still work.
+  AutoFill and the extension offer the shared item for its website.
+- [ ] As a **Can edit** recipient, add an item to the shared vault; the owner
+  and other members see it. Only the creator can move it back to Personal.
+- [ ] Share one Personal item individually from its **Sharing** section; the
+  recipient sees it under **Shared with me** and can open it (regression: the
+  read response must carry the caller's `ownerId`, not the item owner's).
+- [ ] **Leave vault** asks for a second confirmation, then removes the vault and
+  its items from the recipient's lists. **Delete vault** stays disabled until
+  the exact vault name is typed, removes every item, attachment and grant, and
+  revoked members get 404 on old IDs.
+- [ ] On narrow cards, vault and Shared badges wrap onto their own row instead
+  of squeezing the username into mid-word breaks; no horizontal scrolling.
+- [ ] Against an origin that only offers `api.passwords` < 1.11 the vault rail,
+  item Sharing and Move controls stay hidden and personal items still work.
+
 ### iOS ordinary folder backup upload limits
 
 - Negotiate independent native upload-policy support and selected-origin v5
