@@ -65,11 +65,22 @@ the original trap markup on a 360px page. See the guide section for the rules.
       sentinel, a stale value) shows its first enabled option, never a blank,
       for both `$ui` and plain named selects. A `coalesce` default shows "Best
       match" when the key is missing.
+- [ ] `defaultValue` (webpages-resolve 1.26.0): a `$ui` select and a plain
+      named select bound to a missing key show their `defaultValue` option even
+      when it is not the first option, show it again after Reset, and follow a
+      chosen option in between. An option matching the value (an Any option
+      with value `""`) wins over `defaultValue`. A text input with no `value`
+      starts with its `defaultValue`; one bound to an empty key stays empty.
+      No internal fallback prop reaches the DOM.
 - [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
       sends `{ id }` for B even with text typed in a Save box beside the list.
       Trap markup (plain-div keyed rows beside a same-named Save field): Delete
       on B still deletes B (the row is its own form scope since webpages-resolve
       1.25.0), and row fields still beat the button's own `ttActionInputs`.
+      The same trap in a Chakra-style template (keyed `Card` rows beside a
+      `SelectRecords` named like the row input, still at "Choose…"): Delete on
+      B deletes B (since 1.26.0), and the Overwrite button outside the rows
+      still sends the chosen record. A template cannot set `data-tt-row` itself.
 - [ ] A destructive Action given an empty id fails visibly with its message,
       and `{last.error}` shows beside the controls.
 - [ ] An Action run in one Component refreshes a sibling Component's

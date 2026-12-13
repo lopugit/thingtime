@@ -9,6 +9,7 @@ import { ComponentMap } from '../Builder/ComponentMap';
 import { ComponentDialog, ComponentForm, ComponentCountdown } from '../Builder/NativeComponentControls';
 import { ComponentUpload } from '../Builder/ComponentUpload';
 import { ComponentDisplayOnly } from '../Builder/NativeComponentControls';
+import { TEMPLATE_ROW_ATTRIBUTE } from '../Builder/componentFormFields';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import React from 'react';
 import { mapRenderMediaProps } from '../Sharing/renderMediaCore';
@@ -152,8 +153,9 @@ const ALLOWED_COMPONENTS: Record<string, React.ElementType> = {
 // components that never take children
 const CHILDLESS_COMPONENTS = new Set(['Image', 'Divider', 'Spinner', 'Progress', 'StatArrow', 'Spacer', 'AlertIcon']);
 
-// props that reach into React/Chakra internals or swap the rendered element
-const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply']);
+// props that reach into React/Chakra internals or swap the rendered element,
+// and the internal keyed-row marker (only renderNode sets it, never a template)
+const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', TEMPLATE_ROW_ATTRIBUTE]);
 
 const URL_PROPS = new Set(['href', 'src', 'poster', 'fallbackSrc']);
 
@@ -318,6 +320,9 @@ const renderNode = (node: ChakraThingNode, key: React.Key, depth: number, state:
 	}
 
 	const props = mapRenderMediaProps(sanitizeProps(node.props), state.mediaUrl);
+	// A keyed ttEach row's element is that row's form scope (useTtActionClicks),
+	// as in HtmlThingRenderer: its buttons never send a field typed elsewhere.
+	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = '';
 	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; }
 	for (const field of URL_PROPS) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
 

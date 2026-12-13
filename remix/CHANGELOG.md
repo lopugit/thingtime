@@ -15,14 +15,26 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-13: **Password vaults and sharing** (`api.passwords` 1.11.0).
   Create, rename, recolour and delete vaults like 1Password, and share a vault
   or a single item with people and groups as **Can view**, **Can edit** or
-  **Manager** (vaults only). Shared logins, notes and one-time codes open, copy and
-  AutoFill for recipients; viewers get a read-only editor. Each vault and each
+  **Manager** (vaults only). Shared logins, notes and one-time codes open,
+  copy and AutoFill for recipients; viewers get a read-only editor. Each vault and each
   individually shared item has its own server-wrapped key, so revoking access
   needs no re-encryption and deleting a vault shreds its key. New `move`,
   `vault-*` and `grant-*` operations, a `scope` list/catalog filter and
   non-secret `vaultId`/`role`/`shared` metadata; protected `password-vault`
   and `password-grant` Things. Docs: `docs/password-manager.md` "Vaults and
   sharing"; tests: `test:passwords:vaults`. **Claude (AI)**
+- 2026-12-13: Template fields accept `defaultValue`, as in React
+  (`api.webpages-resolve` 1.26.0, template schema 1.5.0). An input, select or
+  textarea with no `value` starts with it; a select that also has a `value`
+  shows the `defaultValue` option whenever no option matches the value (a
+  missing or `""` page-state key, an older preset), instead of its first
+  option. On text fields an empty value stays empty. The Builder element
+  settings list `value` and `defaultvalue` for fields. Keyed `ttEach` rows in
+  Chakra-style templates are now their own form scope too, so a row button
+  never sends a same-named field from outside the row. The pitfalls guide,
+  template schema, `/llms.txt`, API notes, Lopu prompt and MCP instructions
+  describe both, and `test:builder-pitfalls:browser` covers them.
+  **Claude (AI)**
 - 2026-12-13: The Builder guide has a new "Common pitfalls & best practices
   for agents" section (`/docs/builder/pitfalls`, also in `/docs/builder.md`,
   `/llms-full.txt`, docs search and Lopu's prompt, summarised in `/llms.txt`,
