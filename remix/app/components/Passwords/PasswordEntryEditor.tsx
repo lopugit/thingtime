@@ -13,8 +13,11 @@ import { passwordEntryDisplay } from './passwordEntryDisplay';
 
 /** Draft values stay in this adapter and opted-in DOM controls. Builder sees
  * only the independently editable template and a deliberate display projection. */
-export function PasswordEntryEditor({ entry, scopeKey, disabled, onChange }: {
-  entry: PasswordEntry; scopeKey: string; disabled: boolean; onChange: (entry: PasswordEntry) => void;
+export function PasswordEntryEditor({ entry, scopeKey, disabled, readOnly = false, onChange }: {
+  entry: PasswordEntry; scopeKey: string; disabled: boolean;
+  /** View-only access: values can be copied and revealed, never changed. The
+   * adapter refuses edits itself, so an authored layout cannot re-enable them. */
+  readOnly?: boolean; onChange: (entry: PasswordEntry) => void;
 }) {
   const [revealed, setRevealed] = React.useState<Record<string, boolean>>({});
   const [rawFields, setRawFields] = React.useState<Record<string, boolean>>({});
@@ -52,6 +55,7 @@ export function PasswordEntryEditor({ entry, scopeKey, disabled, onChange }: {
     if (!previous || previous.shape !== shape) identities.current.set(field.id, { shape, epoch: ++epoch.current });
   }
   const display = passwordEntryDisplay(entry, revealed, copyFeedback, rawFields);
+  if (readOnly) for (const field of display.fields) { Object.assign(field, { first: true, last: true, canStructure: false }); for (const property of field.properties) property.readOnly = true; }
   const privateValues = new Map<string, string | boolean>([['entry-title', entry.title], ['entry-tags', (entry.tags || []).join('\n')]]);
   for (const field of entry.fields) {
     privateValues.set(`field-${field.id}`, field.value);
@@ -67,7 +71,7 @@ export function PasswordEntryEditor({ entry, scopeKey, disabled, onChange }: {
       privateValues.set(property.labelName, source.label);
     }
   }
-  const edit = (change: (value: PasswordEntry) => PasswordEntry) => { if (!disabled) onChange(change(latest.current)); };
+  const edit = (change: (value: PasswordEntry) => PasswordEntry) => { if (!disabled && !readOnly) onChange(change(latest.current)); };
   const fieldId = (id: unknown) => typeof id === 'string' && entry.fields.some(field => field.id === id) ? id : null;
   const move = (id: unknown, delta: number) => edit(value => {
     const from = value.fields.findIndex(field => field.id === id), to = from + delta;
@@ -87,13 +91,13 @@ export function PasswordEntryEditor({ entry, scopeKey, disabled, onChange }: {
     'field.convert': ({ inputs, value }) => { if (FIELD_TYPES.includes(value as FieldType)) edit(current => ({ ...current, fields: current.fields.map(field => field.id === inputs.id ? { ...field, type: value as FieldType } : field) })); },
     'field.property': ({ inputs, value, setValidity }) => {
       const id = fieldId(inputs.id), identity = id && identities.current.get(id);
-      if (!id || !identity || String(identity.epoch) !== String(inputs.epoch) || rawFields[id] || disabled) return;
+      if (!id || !identity || String(identity.epoch) !== String(inputs.epoch) || rawFields[id] || disabled || readOnly) return;
       try {
         const patched = patchPasswordProperty(latest.current.fields.find(field => field.id === id)!, inputs.path, value);
         setValidity?.(''); edit(current => ({ ...current, fields: current.fields.map(field => field.id === id ? patched : field) }));
       } catch { setValidity?.('Enter a value with the original property type.'); }
     },
-    'field.mode': ({ inputs }) => { const id = fieldId(inputs.id); if (id && !disabled) { identities.current.delete(id); setRawFields(previous => ({ ...previous, [id]: !previous[id] })); } },
+    'field.mode': ({ inputs }) => { const id = fieldId(inputs.id); if (id && !disabled && !readOnly) { identities.current.delete(id); setRawFields(previous => ({ ...previous, [id]: !previous[id] })); } },
     'field.copy': async ({ inputs, signal }) => {
       const id = fieldId(inputs.id), source = entry;
       if (!id || disabled || source.passwordType === 'passkey') return;
@@ -109,13 +113,13 @@ export function PasswordEntryEditor({ entry, scopeKey, disabled, onChange }: {
     'field.reveal': ({ inputs }) => { const id = fieldId(inputs.id); if (id) setRevealed(previous => ({ ...previous, [id]: !previous[id] })); },
     'field.up': ({ inputs }) => move(inputs.id, -1), 'field.down': ({ inputs }) => move(inputs.id, 1),
     'field.remove': ({ inputs }) => edit(current => ({ ...current, fields: current.fields.filter(field => field.id !== inputs.id) })),
-    'field.label': ({ value }) => setCustomLabel(String(value ?? '')),
+    'field.label': ({ value }) => { if (!readOnly) setCustomLabel(String(value ?? '')); },
     'field.type': ({ value }) => { if (FIELD_TYPES.includes(value as FieldType)) setCustomType(value as FieldType); },
     'field.add': () => { if (!customLabel.trim()) return; edit(current => ({ ...current, fields: [...current.fields, { id: crypto.randomUUID(), label: customLabel.trim(), type: customType, value: '', ...(customType === 'structured' ? { structured: true } : {}) }] })); setCustomLabel(''); },
     'field.noop': () => {},
   };
   return <SettingsDocumentHost documentKey="password-entry-editor" title="Password entry layout" defaultDocument={passwordEntryBlocks} scopeKey={scopeKey} layoutEditingDisabled={disabled}>
-    {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} scope={{ passwords: { ...display, busy: disabled, customLabel, customType, cannotAddField: disabled || !customLabel.trim() } }} actions={actions} enabled={!editing}>
+    {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} scope={{ passwords: { ...display, busy: disabled, readOnly, locked: disabled || readOnly, typeLocked: display.passkey || disabled || readOnly, editable: !readOnly, customLabel, customType, cannotAddField: disabled || readOnly || !customLabel.trim() } }} actions={actions} enabled={!editing}>
       <TransientPrivateControls scopeKey={scopeKey} readValue={name => privateValues.get(name)} enabled={!editing}>
         <WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare />
       </TransientPrivateControls>

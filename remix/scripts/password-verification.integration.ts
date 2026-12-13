@@ -116,7 +116,7 @@ export async function runPasswordVerificationIntegration({load,vite,origin,owner
   assert.ok(forbidden.status>=400,'Generic Things cannot mint device authority');
   const previews=await passwords.loader({request:new Request(origin+'/api/v1/passwords?previews=1',{headers:{Cookie:cookies()}})});assert.equal(previews.status,200);
   const previewsBody=await previews.json();
-  const preview=previewsBody.entries.find((value:any)=>value.id===id);assert.equal(preview.username,'fixture@example.invalid');assert.deepEqual(Object.keys(preview).sort(),['id','passwordType','revision','title','updatedAt','username','websiteIcon']);
+  const preview=previewsBody.entries.find((value:any)=>value.id===id);assert.equal(preview.username,'fixture@example.invalid');assert.deepEqual(Object.keys(preview).sort(),['id','ownerId','passwordType','revision','role','shared','title','updatedAt','username','vaultId','websiteIcon']);
   assert.equal(previewsBody.entries.find((value:any)=>value.id===importedId).username,importedEmail);
   if(process.env.THINGTIME_EXTENSION_ACCOUNTS_UI==='1')await(await import('./password-extension-accounts.integration')).runExtensionAccountsUI({vite,load,ownerId,username,password,invoke});
   if(process.argv.includes('--verification-ui'))await(await import('./password-verification-ui.integration')).runPasswordVerificationUI({vite,load,ownerId,username,password,invoke});
