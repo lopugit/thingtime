@@ -82,6 +82,34 @@ from `vercel-prebuilt-control`). It then re-reads health once
 (`storage-remediated` / `storage-remediation-<outcome>`). Administrators can
 POST the same endpoint from the same origin.
 
+Production no longer waits for the monitor either. When a health read
+computes `migration-required`, it announces the `required-migrations`
+due-work kind. That kind runs the same remediation pass
+(`migrations/remediateRequired.ts`) straight after the response, at most
+once per instance per 15 minutes. The hourly due-work sweep re-checks from
+the cached readiness answer. A requirement that is not automatic, or keeps
+failing, stays visible in health and the admin panel and is never retried in
+a loop.
+
+### Storage repair is its own due work
+
+Storage recovery jobs are `storage-recovery` due work
+(`api/utils/automation/dueWorkCore.ts`). They run ungated:
+- after the request that queued them;
+- at their exact `nextAttemptAt` or lease expiry (scheduler alarm);
+- on any later request that sees the wake hint has passed;
+- in the hourly sweep.
+
+They no longer depend on the `scheduled.recordings-run` notification switch or
+on the daily recordings pass. A failing provider cannot starve them.
+
+A recovery job still `running` after its 60-second lease expired is durable,
+resumable work: the request holding it died. `api.health-nitro` 1.4.0
+reports it as `recovering`, not `migration-required`, and the next due-work
+run resumes it. Only an invalid, untrusted or `blocked` job, or an
+unstamped billable row, is `migration-required`. See
+[event-driven due work](../PLAN/event-driven-due-work.md).
+
 Add a readiness source in `migrations/requiredMigrations.ts` when a new check can
 name a migration. Do not add a per-migration endpoint or controller step.
 Dedicated writers that insert Things directly (outside `newThingDoc` /

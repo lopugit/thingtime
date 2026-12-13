@@ -6305,6 +6305,16 @@ halves.
       403, non-admin or cross-origin POSTs 403; responses are `private,
       no-store`. A row stamped `storageClass: 'control'` never makes readiness
       `migration-required`.
+- [ ] Self-healing storage (event-driven due work): on a disposable replica
+      set, insert one unstamped billable row and GET `/api/v1/health/nitro`.
+      The response reports `migration-required`. Within about a minute, with no
+      administrator or controller call, a second health read reports `ready`.
+      The admin error log has no new remediation failure. Repeated health reads
+      inside 15 minutes start no second pass. Then kill a request mid-recovery,
+      or set a `running` recovery job's `leaseUntil` in the past: health reports
+      `recovering`, not `migration-required`, and the next API request, the
+      scheduler alarm or `POST /api/v1/automation/due-work` (admin) resumes it
+      to `ready`, with `scheduled.recordings-run` off.
 - [ ] Every dedicated writer that inserts Things directly (passkeys, link rows,
       plumbing) either stamps storage through the canonical writer or sets
       `storageClass: 'control'`; after using it, `/api/v1/health/nitro` still
@@ -17794,3 +17804,39 @@ and do not prove cross-device sync.
   Disable the endpoint and check requests fail. The standalone proxy remains
   on its own port. Run `cd MCP && node --import tsx --test test/live/localAIProxy.test.ts`
   for disposable independent HTTP and isolation coverage.
+
+## Event-driven due work
+
+`test:automation` (engine, route, both signature directions, scheduler Worker),
+`test:storage`, `test:migrations`, `test:storage-recovery`, `test:lopu`,
+`test:api-capabilities`. Plan: `PLAN/event-driven-due-work.md`.
+
+- [ ] With `scheduled.recordings-run` on, create a Lopu reminder for two
+      minutes ahead and leave the site idle. With the scheduler Worker
+      deployed, it is delivered within a minute of its time. Without the
+      Worker, it is delivered on the next API request after its time (one
+      request is enough). No five-minute polling appears in Vercel logs.
+- [ ] With `scheduled.recordings-run` off, creating or enabling a reminder,
+      queueing a recording or uploading from the Watch writes no wake-up
+      (`settings` key `due-work-wake` unchanged), sends nothing and runs no
+      provider work. Storage repair still runs.
+- [ ] Turning `scheduled.recordings-run` on recomputes the hint. A reminder
+      created while it was off, and already overdue, runs on the next API
+      request with no stall backoff (`due-work-wake.stalls` unchanged).
+- [ ] A reminder announced for later lowers `due-work-wake.nextDueAt` and
+      arms one wake-up. A later reminder never moves it later. A burst of
+      announcements produces one wake-up.
+- [ ] Make one kind fail (for example an unreachable transcription provider):
+      `GET /api/v1/automation/due-work` (signed) and the legacy
+      `/api/v1/lopu/recordings/run` answer 200, report only that kind id in
+      `failed` (legacy key `{ unavailable: true }`) and still run storage
+      repair and reminders. The response carries counts and kind ids only.
+- [ ] Work that stays due without progress backs off 1, 2, 4 … 60 minutes
+      (`due-work-wake.stalls`), never a wake-up every few seconds.
+- [ ] Scheduler Worker: unsigned, stale, wrong-secret, wrong-time or oversized
+      `POST /__scheduler/wake` → 401; GET → 405; unconfigured → 503;
+      `/__scheduler/health` shows only `{ ok, service, version, configured }`.
+      An alarm whose call fails throws, so Cloudflare retries it, and arms
+      nothing. Redirects are refused, never followed.
+- [ ] A preview or local deployment never sends a wake-up to production. Only
+      the production data authority with the scheduled-job secret arms.

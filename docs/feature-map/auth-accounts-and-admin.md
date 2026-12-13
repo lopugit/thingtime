@@ -385,6 +385,40 @@ current administrator, same origin. Add new readiness sources there instead of
 per-migration routes. Tests: `test:migrations` (helper and route refusals),
 `test:api-capabilities`. Runbook: `docs/storage-recovery.md`.
 
+## Event-driven due work
+
+Deferred server work runs when it is due, with no polling crons. Plan:
+`PLAN/event-driven-due-work.md`.
+
+| Part | Where |
+| --- | --- |
+| Kinds, order, switches, timing and signatures (pure) | `api/utils/automation/dueWorkCore.ts` |
+| Engine: isolated kinds, wake hint, backoff, piggyback | `dueWorkEngine.ts` |
+| Production wiring: hint store, scheduler arming, kind runners | `dueWork.ts` |
+| Writer announcements | `dueWorkSignals.ts` (`announceDueWork`, `announceDueAt`, `refreshDueWork`) |
+
+- **Route:** `api.automation-due-work` 1.0.0 (`/api/v1/automation/due-work`).
+  Signed scheduler GET; admin same-origin POST runs a full sweep.
+- **Request pipeline:** `executeApiRoute` loads the engine when Nitro passes
+  `runsDueWork`, then calls `maybeRunDueWorkAfterRequest()` after each
+  response.
+- **Writers announce work:**
+  - Lopu reminder create and enable;
+  - recording settings, todo reminders, queue and retry;
+  - Watch uploads (`requestRecordingScan`);
+  - handoffs;
+  - storage recovery jobs;
+  - health on `migration-required`.
+- **Switches:**
+  - `required-migrations` and `storage-recovery` always run;
+  - every other kind needs `scheduled.recordings-run`.
+- **Legacy route:** `/api/v1/lopu/recordings/run` (1.9.0) delegates to one
+  manual sweep.
+- **Scheduler:** `cloudflare/scheduler`, one Durable Object alarm plus an
+  hourly cron.
+- **Tests:** `test:automation`, `test:storage`, `test:migrations`,
+  `test:storage-recovery`, `test:api-capabilities`.
+
 ## Incident cleanup
 
 `api/utils/migrations/accidentalCatalogAccount.ts` registers the destructive,

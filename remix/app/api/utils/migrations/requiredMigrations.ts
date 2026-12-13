@@ -1,3 +1,4 @@
+import { announceDueWork } from '../automation/dueWorkSignals';
 import { getMigration, runMigration, type Migration } from './migrations';
 import {
 	getUserStorageAccountingReadiness,
@@ -118,4 +119,45 @@ export const remediateRequiredMigrations = async (
 		});
 	}
 	return { ok: results.every((result) => result.outcome === 'not-required' || result.outcome === 'remediated'), results };
+};
+
+/**
+ * Cheap pre-check from each source's own cache (a fresh read can scan a whole
+ * collection): whether any check currently names a migration. Remediation
+ * itself always re-reads fresh.
+ */
+export const anyRequiredMigration = async (sources: readonly RequiredMigrationSource[] = REQUIRED_MIGRATION_SOURCES) => {
+	for (const source of sources) if ((await readSafely(source))?.migrationId) return true;
+	return false;
+};
+
+/** Counts only, for the due-work run summary. */
+export const countRemediationOutcomes = (results: readonly RemediationResult[]) => {
+	const counts: Record<RemediationOutcome, number> = {
+		'not-required': 0, remediated: 0, 'still-required': 0, 'not-automatic': 0, busy: 0, failed: 0, unavailable: 0
+	};
+	for (const result of results) counts[result.outcome] += 1;
+	return {
+		remediated: counts.remediated,
+		stillRequired: counts['still-required'],
+		notAutomatic: counts['not-automatic'],
+		busy: counts.busy,
+		failed: counts.failed,
+		unavailable: counts.unavailable
+	};
+};
+
+// A health read that finds `migration-required` asks the due-work engine to
+// remediate right away instead of waiting for the release controller. At
+// most once per instance per 15 minutes: the readiness scan and the migration
+// are both heavy, and the migration lease already serializes instances. A
+// requirement that is not automatic (or keeps failing) stays visible in
+// health and the admin panel; it is never retried in a loop.
+export const REQUIRED_MIGRATION_ANNOUNCE_GAP_MS = 15 * 60_000;
+let lastAnnouncedAt = Number.NEGATIVE_INFINITY;
+export const announceRequiredMigration = (state: string, now = Date.now()): boolean => {
+	if (state !== 'migration-required' || now - lastAnnouncedAt < REQUIRED_MIGRATION_ANNOUNCE_GAP_MS) return false;
+	lastAnnouncedAt = now;
+	announceDueWork('required-migrations', new Date(now));
+	return true;
 };

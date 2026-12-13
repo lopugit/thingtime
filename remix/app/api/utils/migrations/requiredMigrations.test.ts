@@ -140,3 +140,29 @@ test('only the storage backfill opts in, and no destructive migration can', () =
 	assert.deepEqual(migrations.filter((entry) => entry.autoRemediate).map((entry) => entry.id), [USER_STORAGE_ACCOUNTING_MIGRATION_ID]);
 	assert.deepEqual(REQUIRED_MIGRATION_SOURCES.map((entry) => entry.id), ['storageAccounting']);
 });
+
+test('a health read announces remediation to the due-work engine at most once per instance per window', async () => {
+	const { installDueWorkHandler } = await import('../automation/dueWorkSignals');
+	const { announceRequiredMigration, REQUIRED_MIGRATION_ANNOUNCE_GAP_MS, countRemediationOutcomes } = await import('./requiredMigrations');
+	const notes: string[] = [];
+	installDueWorkHandler({ note: (kind) => { notes.push(kind); }, lower: () => {}, refresh: async () => {} });
+	try {
+		const start = 10 ** 12;
+		assert.equal(announceRequiredMigration('ready', start), false);
+		assert.equal(announceRequiredMigration('recovering', start), false, 'resumable recovery needs a worker, not a migration');
+		assert.equal(announceRequiredMigration('migration-required', start), true);
+		assert.equal(announceRequiredMigration('migration-required', start + 1_000), false, 'repeated health polls do not repeat a heavy pass');
+		assert.equal(announceRequiredMigration('migration-required', start + REQUIRED_MIGRATION_ANNOUNCE_GAP_MS), true);
+		assert.deepEqual(notes, ['required-migrations', 'required-migrations']);
+	} finally {
+		installDueWorkHandler(null);
+	}
+	assert.deepEqual(
+		countRemediationOutcomes([
+			{ source: 'a', migrationId: 'm', before: 'migration-required', after: 'ready', outcome: 'remediated' },
+			{ source: 'b', migrationId: 'm', before: 'migration-required', after: 'migration-required', outcome: 'busy' },
+			{ source: 'c', migrationId: null, before: 'ready', after: 'ready', outcome: 'not-required' }
+		]),
+		{ remediated: 1, stillRequired: 0, notAutomatic: 0, busy: 1, failed: 0, unavailable: 0 }
+	);
+});

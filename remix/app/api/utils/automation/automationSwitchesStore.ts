@@ -1,4 +1,6 @@
 import { getSettingsCollection } from '../mongodb/collections';
+import { SCHEDULED_WORK_SWITCH } from './dueWorkCore';
+import { refreshDueWork } from './dueWorkSignals';
 import {
 	DEFAULT_AUTOMATION_SWITCHES,
 	normalizeAutomationSwitches,
@@ -73,7 +75,16 @@ const store = createAutomationSwitchesStore({
 export const readAutomationSwitches = store.read;
 /** Strict read for the admin editor: failures throw. */
 export const readAutomationSwitchesStrict = store.readStrict;
-export const changeAutomationSwitches = store.change;
+/**
+ * Save switch changes. Turning the due-work switch on or off is itself an
+ * event: work created while it was off becomes schedulable now, so the wake
+ * hint is recomputed from the rows (after the response, never delaying it).
+ */
+export const changeAutomationSwitches: typeof store.change = async (value, updatedBy) => {
+	const saved = await store.change(value, updatedBy);
+	if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, SCHEDULED_WORK_SWITCH)) void refreshDueWork();
+	return saved;
+};
 
 export async function automationSwitchEnabled(id: string): Promise<boolean> {
 	return (await readAutomationSwitches()).switches[id] === true;

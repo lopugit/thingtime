@@ -207,6 +207,32 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-13: **Event-driven due work; storage heals itself.** Reminders,
+  scheduled Lopu messages, recording jobs, handoffs, storage repair and
+  required migrations are now due-work kinds. They run when due, never on a
+  polling cron:
+  - after the response of the request that created the work;
+  - on any later request that finds the shared wake hint overdue (one
+    settings read per instance per minute);
+  - at one exact Cloudflare Durable Object alarm (`cloudflare/scheduler`, an
+    owner deploy step);
+  - in an hourly backup sweep.
+
+  Changes:
+  - Storage repair no longer hides in the notification job, so it runs even
+    with `scheduled.recordings-run` off.
+  - A provider failure can no longer starve storage repair or reminders.
+  - A recovery job whose lease expired reports `recovering`
+    (`api.health-nitro` 1.4.0) instead of `migration-required`.
+  - A health read that finds `migration-required` starts #1601's opt-in
+    remediation itself, at most once per instance per 15 minutes.
+  - New `api.automation-due-work` 1.0.0.
+  - `api.lopu-recordings-run` 1.9.0 delegates to one sweep.
+  - `api.lopu-reminders` 1.2.1 runs at the due time.
+  - Stale "checked every five minutes" copy is corrected.
+
+  See `NOTES/scheduled-work-and-storage-readiness-2026-12-13.md` and
+  `PLAN/event-driven-due-work.md`.
 - 2026-12-13: **Builder React-parity primitives.** Components can name child
   templates (`ttTemplates` on the root element, `ttUse` with props, slots and
   children, `ttSlot` with render-slot `bind`), derive memoised values
