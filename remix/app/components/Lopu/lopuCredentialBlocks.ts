@@ -1,17 +1,8 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const stack = { display: 'grid', gap: '8px', 'min-width': '0', 'overflow-wrap': 'anywhere' };
-const field = {
-	width: '100%',
-	'min-width': '0',
-	'box-sizing': 'border-box',
-	padding: '8px',
-	border: '1px solid var(--tt-border, #ddd)',
-	'border-radius': '8px',
-	background: 'var(--tt-surface, white)',
-	color: 'inherit',
-	font: 'inherit'
-};
+const field = QUIET.field;
 const element = (
 	id: string,
 	tag: string,
@@ -152,7 +143,7 @@ export const lopuCredentialBlocks: WebpageBlock[] = [
 				'',
 				{ type: 'button', disabled: '{ai.refreshing}', ...action('ai.refresh') },
 				[element('ai-refresh-label', 'span', 'Refresh credentials and models')],
-				field
+				{ ...QUIET.buttonQuiet, width: '100%' }
 			),
 			element('ai-settings-link', 'a', 'Lopu defaults', { href: '/settings?tab=lopu' })
 		],

@@ -47,7 +47,6 @@ import { readMentionPreferences, useMentionPreferences } from './mentionPreferen
 // the public people search fills in after a short debounce. Results are cached
 // per query, so retyping or backspacing repaints immediately.
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const INK = 'var(--tt-ink, #16161a)';
 const DROPDOWN_WIDTH = 264;
@@ -625,7 +624,6 @@ const MentionAutocomplete = ({ selfId }: { selfId: string }) => {
 				width={`${DROPDOWN_WIDTH}px`}
 				zIndex={MENTION_POPUP_Z}
 				background="var(--tt-card, #ffffff)"
-				border={BORDER}
 				borderRadius="var(--tt-radius-md, 12px)"
 				boxShadow="var(--tt-shadow-popover, 0 12px 40px rgba(22, 22, 26, 0.14))"
 				paddingY={1}

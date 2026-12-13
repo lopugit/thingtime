@@ -98,13 +98,14 @@ export const makeKit = (t: Theme) => {
 		fontFamily: t.font,
 		fontSize: '13px',
 		fontWeight: 700,
-		padding: '9px 14px',
-		borderRadius: '999px',
+		padding: '10px 15px',
+		borderRadius: 'var(--tt-radius-sm, 9px)',
 		cursor: 'pointer',
 		whiteSpace: 'nowrap',
 		lineHeight: 1.2,
-		border: `1px solid ${tone === 'solid' ? t.accent : tone === 'danger' ? t.danger : tone === 'ok' ? t.ok : t.border}`,
-		background: tone === 'solid' ? t.accent : tone === 'danger' ? t.danger : tone === 'ok' ? t.ok : tone === 'soft' ? t.soft : t.surface,
+		// weights, not outlines: solid/danger/ok are fills, ghost/soft are a wash
+		border: 'none',
+		background: tone === 'solid' ? t.accent : tone === 'danger' ? t.danger : tone === 'ok' ? t.ok : t.soft,
 		color: tone === 'solid' || tone === 'danger' || tone === 'ok' ? '#ffffff' : t.ink,
 		...style
 	});
@@ -120,7 +121,7 @@ export const makeKit = (t: Theme) => {
 	const link = (content: unknown, href: string, tone: 'solid' | 'ghost' | 'soft' = 'ghost', style: Style = {}): Node =>
 		el('a', { ...buttonStyle(tone, style), textDecoration: 'none', display: 'inline-block' }, [content], { href });
 	const textLink = (content: unknown, href: string, style: Style = {}): Node => el('a', { fontFamily: t.font, color: t.ink, fontWeight: 600, fontSize: '13px', textDecoration: 'underline', textUnderlineOffset: '3px', ...style }, [content], { href });
-	const inputStyle: Style = { fontFamily: t.font, fontSize: '14px', padding: '9px 11px', border: `1px solid ${t.border}`, borderRadius: '10px', background: t.surface, color: t.ink, width: '100%', boxSizing: 'border-box' };
+	const inputStyle: Style = { fontFamily: t.font, fontSize: '14px', padding: '10px 12px', border: 'none', borderRadius: 'var(--tt-radius-sm, 9px)', background: t.soft, color: t.ink, width: '100%', boxSizing: 'border-box' };
 	const input = (name: string, props: Record<string, unknown> = {}, style: Style = {}): Node => ({ tag: 'input', props: { name, style: { ...inputStyle, ...style }, ...props } });
 	const textarea = (name: string, props: Record<string, unknown> = {}, style: Style = {}): Node => ({ tag: 'textarea', props: { name, rows: 3, style: { ...inputStyle, resize: 'vertical', ...style }, ...props } });
 	const option = (value: string, content: unknown, selected?: unknown): Node => ({ tag: 'option', props: { value, ...(selected !== undefined ? { selected } : {}) }, children: [content] });
@@ -219,7 +220,7 @@ export const navComponent = (t: Theme, options: { key?: string; brand: string; e
 			el('nav', { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', padding: '10px 0 6px', borderBottom: `1px solid ${t.border}`, marginBottom: '6px' }, [
 				el('a', { fontFamily: t.font, fontWeight: 800, fontSize: '16px', color: t.ink, textDecoration: 'none', marginRight: 'auto', whiteSpace: 'nowrap' }, [`${options.emoji} ${options.brand}`], { href: options.home }),
 				...options.links.map(([key, caption, href]) =>
-					ifEquals('active', key, kit.link(caption, href, 'solid', { padding: '6px 12px', fontSize: '12px' }), kit.link(caption, href, 'ghost', { padding: '6px 12px', fontSize: '12px' }))
+					ifEquals('active', key, kit.link(caption, href, 'solid', { padding: '7px 12px', fontSize: '12px' }), kit.link(caption, href, 'ghost', { padding: '7px 12px', fontSize: '12px', background: 'transparent' }))
 				)
 			])
 	};

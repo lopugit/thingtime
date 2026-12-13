@@ -82,8 +82,6 @@ const monoLabel = {
 };
 
 const fieldProps = {
-  background: 'var(--tt-card, #ffffff)',
-  borderColor: 'var(--tt-border, #ececef)',
   fontSize: '13px',
   size: 'sm' as const
 };
@@ -224,7 +222,6 @@ const LivePane = ({
           </Text>
           <Badge
             background="var(--tt-surface-alt, #f5f5f7)"
-            border="1px solid var(--tt-border, #ececef)"
             borderRadius="full"
             color={status === 'error' ? 'var(--tt-danger, #d6455a)' : 'var(--tt-muted, #9a9aa6)'}
             fontSize="10px"
@@ -401,7 +398,7 @@ const SourceControl = ({
           </Text>
           {suggestions.map((suggestion) => (
             <Button
-              border="1px dashed var(--tt-border, #ececef)"
+              background="var(--tt-surface-alt, #f5f5f7)"
               borderRadius="full"
               color="var(--tt-text, #33333c)"
               fontFamily="var(--tt-font-mono, monospace)"
@@ -780,8 +777,6 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
 
         {notFound && (
           <Box
-            border="1px dashed var(--tt-border, #ececef)"
-            borderRadius="var(--tt-radius-lg, 16px)"
             color="var(--tt-muted, #9a9aa6)"
             padding={10}
             textAlign="center"
@@ -798,7 +793,6 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
               </Text>
               <Badge
                 background="var(--tt-surface-alt, #f5f5f7)"
-                border="1px solid var(--tt-border, #ececef)"
                 borderRadius="full"
                 color="var(--tt-muted, #9a9aa6)"
                 fontSize="11px"
@@ -827,8 +821,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                   const attribution = isAttributionTag(tag);
                   return (
                     <Badge
-                      background={attribution ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
-                      border="1px solid var(--tt-border, #ececef)"
+                      background={attribution ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
                       borderRadius="full"
                       color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-muted, #9a9aa6)'}
                       fontSize="10px"
@@ -851,8 +844,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                   const activeDesign = source.id === active.id;
                   return (
                     <Button
-                      background={activeDesign ? 'var(--tt-ink, #16161a)' : 'var(--tt-card, #ffffff)'}
-                      border="1px solid var(--tt-border, #ececef)"
+                      background={activeDesign ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)'}
                       borderRadius="full"
                       color={activeDesign ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #33333c)'}
                       fontSize="11px"
@@ -879,7 +871,6 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                 <Text {...monoLabel}>live</Text>
                 <Badge
                   background={interactive ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)'}
-                  border="1px solid var(--tt-border, #ececef)"
                   borderRadius="full"
                   color={interactive ? 'var(--tt-card, #ffffff)' : 'var(--tt-muted, #9a9aa6)'}
                   fontSize="10px"
@@ -1001,17 +992,8 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                 </Button>
               </Flex>
               {versionOpen ? (
-                <Flex
-                  background="var(--tt-surface, #fafafb)"
-                  border="1px solid var(--tt-border, #ececef)"
-                  borderRadius="var(--tt-radius-md, 12px)"
-                  direction="column"
-                  gap={3}
-                  padding={3}
-                  data-testid="component-save-version-options"
-                >
+                <Flex direction="column" gap={3} data-testid="component-save-version-options">
                   <Input
-                    background="var(--tt-card, #ffffff)"
                     onChange={(event) => setVersionName(event.target.value)}
                     placeholder="Version name"
                     size="sm"
@@ -1194,7 +1176,7 @@ const ArgRow = ({
     ) : spec.type === 'enum' ? (
       <select
         onChange={(event) => onChange(spec, event.target.value)}
-        style={{ border: '1px solid var(--tt-border, #ececef)', borderRadius: 7, fontSize: 13, padding: '4px 8px' }}
+        style={{ background: 'var(--tt-surface-alt, #f5f5f7)', border: 0, borderRadius: 'var(--tt-radius-sm, 9px)', fontSize: 13, padding: '4px 8px' }}
         value={String(value ?? '')}
       >
         {(spec.values || []).map((option) => (
@@ -1210,8 +1192,9 @@ const ArgRow = ({
         maxLength={spec.maxLength}
         onChange={(event) => onChange(spec, event.target.value)}
         style={{
-          border: '1px solid var(--tt-border, #ececef)',
-          borderRadius: 7,
+          background: 'var(--tt-surface-alt, #f5f5f7)',
+          border: 0,
+          borderRadius: 'var(--tt-radius-sm, 9px)',
           flex: 1,
           fontSize: 13,
           minWidth: 0,

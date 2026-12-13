@@ -1,9 +1,11 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import type { SavedPasswordFile } from '~/passwords/files.client';
+import { QUIET } from '~/theme/quiet';
 
 const stack = { display: 'grid', gap: '12px', 'min-width': '0' };
 const row = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', 'min-width': '0' };
-const control = { padding: '8px 12px', 'min-height': '44px', 'min-width': '0', 'max-width': '100%', 'box-sizing': 'border-box', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', background: 'var(--tt-surface, white)', color: 'inherit', font: 'inherit' };
+const control = QUIET.buttonQuiet;
+const field = QUIET.field;
 const el = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 const text = (id: string, value: string, tag = 'p') => el(id, tag, value, {}, undefined, { margin: '0', 'overflow-wrap': 'anywhere', ...(['h1', 'h2', 'h3'].includes(tag) ? { 'font-size': tag === 'h1' ? '30px' : tag === 'h2' ? '22px' : '17px', 'font-weight': '650', 'line-height': '1.25' } : {}) });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg }, children });
@@ -11,13 +13,13 @@ const repeat = (id: string, itemsPath: string, children: WebpageBlock[]): Webpag
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, label: string, operation: string, inputs: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => el(id, 'button', '', { type: 'button', ...action(operation, inputs), ...props }, [text(`${id}-label`, label, 'span')], control);
 const privateField = (id: string, label: string, name: string, props: Record<string, unknown> = {}, multiline = false) => el(`${id}-field`, 'label', '', {}, [
-  text(`${id}-label`, label, 'span'), el(id, multiline ? 'textarea' : 'input', '', { name, readOnly: true, 'data-tt-private-control': '', ...(multiline ? { rows: 8 } : { type: 'text' }), ...props }, undefined, { ...control, width: '100%', ...(multiline ? { resize: 'vertical' } : {}) })
+  text(`${id}-label`, label, 'span'), el(id, multiline ? 'textarea' : 'input', '', { name, readOnly: true, 'data-tt-private-control': '', ...(multiline ? { rows: 8 } : { type: 'text' }), ...props }, undefined, { ...field, ...(multiline ? { padding: '10px 12px', resize: 'vertical' } : {}) })
 ], stack);
 
 export const passwordAttachmentBlocks: WebpageBlock[] = [el('password-attachments', 'section', '', {}, [
   text('attachment-heading', '{files.heading}', 'h3'),
   when('attachment-upload-visible', 'files.writable', [el('attachment-picker-label', 'label', '', {}, [
-    text('attachment-picker-text', 'Add attachment', 'span'), el('attachment-picker', 'input', '', { type: 'file', name: 'attachment', disabled: '{files.busy}', 'aria-label': 'Add password attachment', ...action('files.choose') }, undefined, { ...control, width: '100%' })
+    text('attachment-picker-text', 'Add attachment', 'span'), el('attachment-picker', 'input', '', { type: 'file', name: 'attachment', disabled: '{files.busy}', 'aria-label': 'Add password attachment', ...action('files.choose') }, undefined, { ...field, padding: '10px 12px' })
   ], stack)]),
   when('attachment-busy-visible', 'files.busy', [el('attachment-progress', 'progress', '', { 'aria-label': 'Working with encrypted attachment' }, undefined, { width: '60px', height: '4px' })]),
   repeat('attachment-list', 'files.items', [el('attachment-card', 'div', '', {}, [
@@ -37,7 +39,7 @@ export const passwordSourceBlocks: WebpageBlock[] = [el('password-source', 'sect
   when('source-account-visible', 'source.hasAccount', [privateField('source-account', 'Source account', 'sourceAccount')]),
   when('source-vault-visible', 'source.hasVault', [privateField('source-vault', 'Source vault', 'sourceVault')]),
   when('source-history-visible', 'source.hasHistory', [el('source-history', 'details', '', {}, [
-    el('source-history-summary', 'summary', '', {}, [text('source-history-heading', 'Password history ({source.historyCount})', 'span')], { 'min-height': '44px' }),
+    el('source-history-summary', 'summary', '', {}, [text('source-history-heading', 'Password history ({source.historyCount})', 'span')], QUIET.disclosure),
     repeat('source-history-items', 'source.history', [el('source-history-card', 'div', '', {}, [
       privateField('source-history-time', 'Saved at', '{item.labelName}'),
       privateField('source-history-value', 'Previous password', '{item.valueName}', { type: '{item.inputType}' }),
@@ -45,7 +47,7 @@ export const passwordSourceBlocks: WebpageBlock[] = [el('password-source', 'sect
     ], stack)])
   ])]),
   el('source-original', 'details', '', {}, [
-    el('source-original-summary', 'summary', '', {}, [text('source-original-heading', 'Original item data', 'span')], { 'min-height': '44px' }),
+    el('source-original-summary', 'summary', '', {}, [text('source-original-heading', 'Original item data', 'span')], QUIET.disclosure),
     text('source-original-about', 'Original properties, field definitions, relationships, dates, and unknown data are retained encrypted.'),
     button('source-item-reveal', '{source.itemRevealLabel}', 'source.item'),
     when('source-item-visible', 'source.showItem', [privateField('source-item-value', 'Original 1Password item', 'sourceItem', {}, true)]),

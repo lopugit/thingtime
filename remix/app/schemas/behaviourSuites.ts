@@ -175,8 +175,8 @@ const runButton = (label: string, actionKey: string, inputs: Record<string, stri
 		type: 'button',
 		style:
 			tone === 'solid'
-				? { padding: '10px 18px', borderRadius: '999px', background: INK, color: '#ffffff', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer' }
-				: { padding: '10px 18px', borderRadius: '999px', background: '#ffffff', color: INK, fontWeight: 600, fontSize: '14px', border: `1px solid ${BORDER}`, cursor: 'pointer' }
+				? { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 9px)', background: INK, color: '#ffffff', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer' }
+				: { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 9px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: INK, fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }
 	},
 	ttAction: actionKey,
 	ttActionInputs: inputs,
@@ -246,7 +246,7 @@ const suitePage = (
 				'install-hint',
 				`🧪 These controls run your own copy of the programs. Install the ${suite.title} suite from /builder/demos (Suites tab) and they come alive on your page.`,
 				14,
-				{ color: ctx.tone.ink, background: ctx.tone.soft, border: `1px solid ${ctx.tone.border}`, 'border-radius': '12px', padding: '10px 14px' }
+				{ color: ctx.tone.ink, background: ctx.tone.soft, 'border-radius': '12px', padding: '10px 14px' }
 			),
 			// a wrapping row, not a grid: each control takes at least 300px and
 			// the row folds to one column on a phone

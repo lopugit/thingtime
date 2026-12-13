@@ -216,7 +216,7 @@ function TimelineFileVersionActions({
 			}
 		}, false);
 	return (
-		<Box borderWidth="1px" borderColor="var(--tt-border)" borderRadius="lg" p={3} mt={3} minW={0}>
+		<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" pt={3} mt={3} minW={0}>
 			<Text fontWeight="600" fontSize="sm">
 				{label}
 			</Text>

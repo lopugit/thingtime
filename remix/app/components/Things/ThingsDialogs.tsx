@@ -51,7 +51,6 @@ const modalCard = {
   maxHeight: 'calc(100dvh - 48px)',
   overflowY: 'auto',
   background: 'var(--tt-card, #ffffff)',
-  border: '1px solid var(--tt-border, #ececef)',
   borderRadius: 'var(--tt-radius-lg, 16px)'
 } as const;
 
@@ -481,7 +480,7 @@ export const PreviewModal = ({
                 <Text key={tag}>#{tag}</Text>
               ))}
             </Flex>
-            <Box border="1px solid var(--tt-border, #ececef)" borderRadius="12px" overflow="hidden" padding={3}>
+            <Box overflow="hidden">
               {fileMediaReference(thing) ? <ThingFilePreview thing={thing} /> : previewAttachment ? (
                 // Post/comment attachments are Things too: quick look shows
                 // the file itself (decoded text, media or PDF), not its fields.

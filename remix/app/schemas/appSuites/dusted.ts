@@ -50,7 +50,7 @@ const filePill = (): Node => ifTruthy('item.file', k.textLink('📎 attachment',
 const taskRow = (refs: SuiteRefs, options: { done?: boolean } = {}): Node =>
 	// a fieldset per row: a control inside reads only THIS row's fields (none
 	// here — the ids ride in ttActionInputs), never the composer's
-	el('fieldset', { border: `1px solid ${T.border}`, margin: 0, padding: '10px 12px', minWidth: 0, background: T.surface, borderRadius: '12px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }, [
+	el('fieldset', { border: 'none', borderTop: `1px solid ${T.border}`, margin: 0, padding: '10px 0 0', minWidth: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }, [
 		k.button(options.done ? '↩' : '○', refs.actionKey('toggle'), { id: '{item.id}' }, options.done ? 'soft' : 'ghost', { padding: '6px 11px', fontSize: '15px', lineHeight: 1 }),
 		el('div', { display: 'grid', gap: '4px', flex: '1 1 220px', minWidth: 0 }, [
 			k.strong('{item.title}', { fontSize: '15px', ...(options.done ? { textDecoration: 'line-through', color: T.muted } : {}) }),

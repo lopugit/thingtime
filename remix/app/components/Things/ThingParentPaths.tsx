@@ -7,15 +7,16 @@ import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 import { parentPathPage, scanParentReferenceBatch, type ParentIndex, type ParentPathThing, type ParentPathSegment, type ParentPathWork } from './thingParentPathsCore';
-const button = (id: string, label: string, operation: string): WebpageBlock => ({ id, type: 'element', tag: 'button', text: label, props: { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } }, css: { 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px' } });
+const button = (id: string, label: string, operation: string): WebpageBlock => ({ id, type: 'element', tag: 'button', text: label, props: { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } }, css: { ...QUIET.buttonQuiet } });
 export const parentPathBlocks: WebpageBlock[] = [{ id: 'parent-paths', type: 'element', tag: 'section', props: { 'aria-label': 'Referenced by parent paths' }, css: { display: 'grid', gap: '12px', padding: '16px', border: '1px solid var(--tt-border, #e4e4e7)', 'border-radius': '12px', 'min-width': '0' }, children: [
   { id: 'parent-path-heading', type: 'element', tag: 'h2', text: 'Referenced by · Parent paths' },
   { id: 'parent-path-description', type: 'element', tag: 'p', text: 'Generate additional parent paths from structured references in your accessible Things. Includes file content, post Thing collections, webpage media and folder/parent/target lineage. Other accounts’ reverse references, arbitrary text and unsupported reference kinds are outside this scan.' },
   { id: 'parent-path-status', type: 'element', tag: 'p', text: '{parentPaths.status}', props: { role: 'status', 'aria-live': 'polite' } },
   { id: 'parent-path-actions', type: 'element', tag: 'div', css: { display: 'flex', gap: '8px', 'flex-wrap': 'wrap' }, children: [button('parent-path-scan', 'Scan / continue parent references', 'scan'), button('parent-path-more', 'More parent paths', 'more'), button('parent-path-cancel', 'Cancel scan', 'cancel')] },
   { id: 'parent-path-results', type: 'collection', props: { itemsPath: 'parentPaths.paths', label: 'Generated parent paths', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: '{parentPaths.empty}' }, children: [
-    { id: 'parent-path-entry', type: 'element', tag: 'article', css: { padding: '12px', border: '1px solid var(--tt-border, #e4e4e7)', 'border-radius': '8px', 'min-width': '0' }, children: [
+    { id: 'parent-path-entry', type: 'element', tag: 'article', css: { padding: '12px 0', ...QUIET.rowDivider, 'min-width': '0' }, children: [
       { id: 'parent-path-label', type: 'element', tag: 'p', text: '{item.label}' },
       { id: 'parent-path-segments', type: 'collection', props: { itemsPath: 'item.segments', label: 'Path segments', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: '' }, children: [
         { id: 'parent-path-segment', type: 'element', tag: 'span', css: { display: 'inline-flex', gap: '8px', 'align-items': 'center', 'min-width': '0' }, children: [

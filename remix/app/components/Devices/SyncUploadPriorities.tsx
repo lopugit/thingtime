@@ -1,5 +1,6 @@
 import React from 'react';
 import { openSyncJournal } from '~/fileSync/journal.client';
+import { QUIET } from '~/theme/quiet';
 import { sameSyncScope, syncPathKey, type SyncScope } from '~/fileSync/reconcile';
 import { parseUploadPriorityDraft } from '~/fileSync/uploadPriorityEditor';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
@@ -12,21 +13,20 @@ export type UploadPriorityDraftState = { saved?: Preferences; draft?: string };
 export type UploadPriorityOptions = { scope: SyncScope; excludedPaths: string[]; ignoreRules?: string; draftState?: UploadPriorityDraftState;
  transport?: { read(signal: AbortSignal): Promise<Preferences>; save(paths: string[], expectedRevision: number, signal: AbortSignal): Promise<Preferences> } };
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
-const control = { 'min-height': '40px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'max-width': '100%', 'box-sizing': 'border-box' };
 const button = (id: string, text: string, operation: string, inputs: Record<string, unknown> = {}): WebpageBlock => ({ id, type: 'element', tag: 'button', text,
- props: { type: 'button', disabled: '{priorities.disabled}', ...action(operation, inputs) }, css: control });
+ props: { type: 'button', disabled: '{priorities.disabled}', ...action(operation, inputs) }, css: QUIET.buttonQuiet });
 export const syncUploadPriorityBlocks: WebpageBlock[] = [{ id: 'sync-priorities', type: 'element', tag: 'section', props: { 'aria-label': 'Upload priorities' },
- css: { 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', 'overflow-wrap': 'anywhere' }, children: [
+ { 'min-width': '0', margin: '0', padding: '0', border: '0', 'overflow-wrap': 'anywhere' }, children: [
  { id: 'priority-title', type: 'element', tag: 'h3', text: 'Upload these first', css: { 'font-weight': '600' } },
  { id: 'priority-help', type: 'element', tag: 'p', text: 'List files or folders relative to this connection, one per line, highest priority first. A folder includes its children. The current file finishes safely before the queue changes. Required parent folders upload first; exclusions still apply.' },
  { id: 'priority-label', type: 'element', tag: 'label', text: 'Priority paths', props: { for: '{priorities.inputId}' } },
  { id: 'priority-paths', type: 'element', tag: 'textarea', props: { id: '{priorities.inputId}', 'aria-label': 'Priority paths', rows: 5, value: '{priorities.draft}', disabled: '{priorities.disabled}', ...action('edit') },
-  css: { ...control, display: 'block', width: '100%', 'font-family': 'monospace', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' } },
+  css: { ...QUIET.field, display: 'block', padding: '8px 12px', 'font-family': 'monospace', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' } },
  { id: 'priority-buttons', type: 'container', direction: 'row', gap: 8, css: { 'flex-wrap': 'wrap' }, children: [button('priority-save', 'Save upload priorities', 'save'), { ...button('priority-refresh', 'Reload saved priorities', 'reload'), props: { type: 'button', disabled: '{priorities.reloadDisabled}', ...action('reload') } }] },
  { id: 'priority-status', type: 'element', tag: 'p', text: '{priorities.message}', props: { role: 'status' }, css: { color: 'var(--tt-muted, #71717a)', 'font-size': '12px' } },
  { id: 'priority-error', type: 'element', tag: 'p', text: '{priorities.error}', props: { role: 'alert' } },
  { id: 'priority-list', type: 'collection', props: { itemsPath: 'priorities.rows', label: 'Saved upload priorities', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: 'No priority paths saved. Uploads use their normal order.' }, children: [
-  { id: 'priority-row', type: 'container', direction: 'column', gap: 6, css: { 'min-width': '0', padding: '8px 0' }, children: [
+  { id: 'priority-row', type: 'container', direction: 'column', gap: 6, css: { 'min-width': '0', padding: '8px 0', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' }, children: [
    { id: 'priority-row-label', type: 'element', tag: 'p', text: '{item.position}. {item.path}', css: { 'overflow-wrap': 'anywhere', 'font-weight': '600' } },
    { id: 'priority-row-buttons', type: 'container', direction: 'row', gap: 8, css: { 'flex-wrap': 'wrap' }, children: [
     { ...button('priority-up', 'Move up', 'up', { path: '{item.path}' }), props: { type: 'button', 'aria-label': 'Move {item.path} up', disabled: '{item.upDisabled}', ...action('up', { path: '{item.path}' }) } },

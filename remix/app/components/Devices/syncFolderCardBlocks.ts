@@ -1,14 +1,21 @@
 import type { ForegroundSyncProgress } from '~/fileSync/foregroundSync';
 import type { NativePhotoUnavailableReasons } from '~/fileSync/nativePhotoRunProgress';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET, QUIET_CHEVRON_MASK } from '~/theme/quiet';
+
+/** The one trailing line chevron, drawn with a mask so a block document can carry it. */
+export const syncChevronBlock = (id: string, transform: string): WebpageBlock => ({ id, type: 'element', tag: 'span', text: '',
+ props: { 'aria-hidden': true, style: { transform } },
+ css: { ...QUIET.chevron, display: 'inline-block', background: 'currentColor', '-webkit-mask': `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat`, mask: `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat` } });
+const quickButton = { ...QUIET.buttonQuiet, 'justify-self': 'start' };
 
 /** A shared editable summary, never inferred from a Home/name/type alias. */
 export const syncFolderCardBlocks: WebpageBlock[] = [{ id: 'folder-card-summary', type: 'element', tag: 'div', css: { display: 'grid', gap: '4px' }, children: [
  { id: 'folder-card-header', type: 'element', tag: 'div', css: { display: 'flex', gap: '8px', 'align-items': 'center' }, children: [
   { id: 'folder-card-title', type: 'element', tag: 'h4', text: '{folder.title}', css: { 'font-weight': '600', flex: '1', 'min-width': '0' } },
-  { id: 'folder-card-expand', type: 'element', tag: 'button', text: '{folder.toggleGlyph}',
+  { id: 'folder-card-expand', type: 'element', tag: 'button', text: '',
    props: { type: 'button', disabled: '{folder.disabled}', 'aria-label': '{folder.expandLabel}', 'aria-expanded': '{folder.expanded}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'expand' } },
-   css: { 'min-height': '44px', 'min-width': '44px', padding: '4px 8px', 'font-size': '20px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px' } }
+   css: { ...QUIET.buttonPlain, 'min-width': '44px', padding: '0' }, children: [syncChevronBlock('folder-card-expand-chevron', '{folder.chevronTransform}')] }
  ] },
  { id: 'folder-card-path', type: 'element', tag: 'p', text: '{folder.path}', css: { 'overflow-wrap': 'anywhere', 'font-size': '12px', color: 'var(--tt-muted, #71717a)' } },
  { id: 'folder-card-stats-row', type: 'element', tag: 'div', css: { display: 'flex', 'flex-wrap': 'wrap', gap: '4px 10px' }, children: [
@@ -48,7 +55,7 @@ const activityMetric = (id: string, label: string): WebpageBlock => ({
 const syncFolderActivityBlock: WebpageBlock = {
  id: 'folder-card-activity-state', type: 'condition', condition: { arg: 'folder.hasActivity', equals: true }, children: [
   { id: 'folder-card-activity', type: 'element', tag: 'details',
-   css: { 'margin-top': '8px', 'border-top': '1px solid var(--tt-border, #ececef)', 'min-width': '0', 'font-size': '13px' }, children: [
+   css: { 'margin-top': '8px', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)', 'min-width': '0', 'font-size': '13px' }, children: [
     { id: 'folder-card-activity-summary', type: 'element', tag: 'summary',
      css: { cursor: 'pointer', 'min-height': '44px', 'align-content': 'center', 'padding-block': '8px', 'overflow-wrap': 'anywhere' }, children: [
       activityText('title', 'span', 'Backup activity', { 'font-weight': '600' }),
@@ -74,7 +81,7 @@ const syncFolderActivityBlock: WebpageBlock = {
       hideCount: true, size: 'all', transparent: true, empty: 'No activity history reported by this iPhone yet.' },
      children: [{ id: 'folder-card-activity-event', type: 'element', tag: 'div',
       css: { display: 'flex', 'justify-content': 'space-between', 'flex-wrap': 'wrap', gap: '2px 12px', padding: '4px 0',
-       'border-top': '1px solid var(--tt-border, #ececef)' }, children: [
+       'border-top': '1px solid var(--tt-border-light, #f0f0f2)' }, children: [
        activityText('event-label', 'span', '{item.label}'),
        { ...activityText('event-time', 'span', '{item.time}', activityMuted), props: { title: '{item.at}' } }
       ] }]
@@ -175,16 +182,16 @@ export const syncFolderQuickBlocks: WebpageBlock[] = [
     ] }
   ] }
  ] },
- { id: 'folder-card-action-state', type: 'condition', condition: { arg: 'folder.hasAction', equals: true }, children: [{ id: 'folder-card-quick-action', type: 'element', tag: 'button', text: '{folder.actionLabel}', props: { type: 'button', disabled: '{folder.actionDisabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'quick' } }, css: { 'min-height': '44px', padding: '8px 12px', 'justify-self': 'start', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', background: 'var(--tt-card, #fff)' } }] },
+ { id: 'folder-card-action-state', type: 'condition', condition: { arg: 'folder.hasAction', equals: true }, children: [{ id: 'folder-card-quick-action', type: 'element', tag: 'button', text: '{folder.actionLabel}', props: { type: 'button', disabled: '{folder.actionDisabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'quick' } }, css: quickButton }] },
  { id: 'folder-card-pause-automatic-state', type: 'condition', condition: { arg: 'folder.hasPauseAction', equals: true }, children: [
   { id: 'folder-card-pause-automatic', type: 'element', tag: 'button', text: '{folder.pauseLabel}',
    props: { type: 'button', disabled: '{folder.pauseDisabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'pause-automatic' } },
-   css: { 'min-height': '44px', padding: '8px 12px', 'justify-self': 'start', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', background: 'var(--tt-card, #fff)' } }
+   css: quickButton }
  ] },
  { id: 'folder-card-background-action-state', type: 'condition', condition: { arg: 'folder.hasContinuation', equals: true }, children: [
   { id: 'folder-card-background-action', type: 'element', tag: 'button', text: '{folder.continuationLabel}',
    props: { type: 'button', disabled: '{folder.continuationDisabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'continue-background' } },
-   css: { 'min-height': '44px', padding: '8px 12px', 'justify-self': 'start', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', background: 'var(--tt-card, #fff)' } },
+   css: quickButton },
   { id: 'folder-card-background-help', type: 'element', tag: 'p', text: 'Continue this backup while using other apps. It ends when the backup is up to date. iOS can stop it sooner.',
    css: { 'font-size': '12px', 'overflow-wrap': 'anywhere' } }
  ] },
