@@ -9,6 +9,10 @@ to Post and composes the existing chat and Things surfaces behind the reusable
 `api.chats-messages-edit` 1.1.0 remove product text/attachment-count ceilings;
 existing transport, authorization, purpose, storage and moderation gates remain.
 See [incoming sharing](../incoming-sharing.md) and the matching manual checklist.
+The page hides the app shell, so its editable heading always includes a
+Close/Done exit chosen per host (`IncomingShare/incomingShareExit.ts`); keep it
+when changing `incomingShareBlocks.ts`. `npm --prefix remix run test:attachments`
+covers the host matrix and layout repair.
 
 Uncapped comment creation uses `app/api/utils/things/relatedWindows.ts` for
 identity-only preview windows, aggregate interaction counts and batched keyset

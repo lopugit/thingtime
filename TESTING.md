@@ -471,6 +471,13 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 ## iOS incoming share sheet
 
+- [ ] Reopen a saved share from the main iOS app (pending-share reminder or
+      Saved shares). Close must return home with the share still listed. Finish
+      a post and confirm the "Shared" screen shows Done, and Done returns home.
+      In the Share extension, confirm there is no in-page Close and native
+      Cancel still works. In the Mac share window, Close must close only that
+      window. Check desktop and mobile widths and that Builder edit mode selects
+      the Close block without leaving the page.
 - [ ] Share a mixed batch containing a provider that advertises a Live Photo but
       refuses its typed representation. Verify supported fallbacks, exact retained
       bytes and an explicit still-only/missing-item warning; never silently mark

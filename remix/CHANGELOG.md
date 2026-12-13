@@ -12,6 +12,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-13: The share composer (`/share`) now always has a way out. It hides
+  the app's drawer and navigation, so a share reopened in the iOS app, or the
+  "Shared" screen after finishing, had nothing to tap. Its heading now has a
+  Close button (Done once shared): home in the iOS app and browsers, closes the
+  Mac share window, hidden in the iOS Share extension which keeps its native
+  Cancel. It is an editable Builder block, and saved layouts missing it get it
+  back. The finished screen no longer says "Choose where it goes below", and
+  its "Finishing the local receipt…" status now settles. **Claude (AI)**
 - 2026-12-13: The Builder guide has a new "Common pitfalls & best practices
   for agents" section (`/docs/builder/pitfalls`, also in `/docs/builder.md`,
   `/llms-full.txt`, docs search and Lopu's prompt, summarised in `/llms.txt`,
