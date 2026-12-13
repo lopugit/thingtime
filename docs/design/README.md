@@ -5,6 +5,14 @@ Each folder is one design entry. Every entry ships a self-contained
 `*.dc.html` source, which needs `support.js` + `ds/` served from the same
 directory. Rebuild any entry's bundle with `python3 inline-dc.py <folder>`.
 
+## Rules
+
+- [`DESIGN_LANGUAGE.md`](DESIGN_LANGUAGE.md) — palette, logo, tokens and the
+  theming contract.
+- [`QUIET_SURFACES.md`](QUIET_SURFACES.md) — the low-chrome rules and recipes
+  for sheets, settings and lists: one frame, one inset, hairlines, chevrons
+  and button weights. Read it before authoring a `*Blocks.ts` surface.
+
 ## Entries
 
 - `claude-design-mockup-v1/` — launch page prototype (interactive reader/dev

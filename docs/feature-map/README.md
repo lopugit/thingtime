@@ -33,7 +33,7 @@ Maps point at the canonical sources instead of repeating them:
 | Things CRUD, folders, `/things` page, transfer/export/import | [things-and-folders.md](things-and-folders.md) |
 | Posts, comments, feed, reactions, PostCard | [posts-comments-and-feed.md](posts-comments-and-feed.md) |
 | Adding or changing an API endpoint, capability manifests, rate limits | [api-endpoints-and-capabilities.md](api-endpoints-and-capabilities.md) |
-| Thing context menu, PersistedThingMenu, Lopu toasts, icons, layering | [ui-shell-menus-and-design-system.md](ui-shell-menus-and-design-system.md) |
+| Thing context menu, PersistedThingMenu, Lopu toasts, icons, layering, quiet-surface recipes | [ui-shell-menus-and-design-system.md](ui-shell-menus-and-design-system.md) |
 | Sessions, register/login, account roster, admins, upload approval | [auth-accounts-and-admin.md](auth-accounts-and-admin.md) |
 | Worktrees, ports, PM2, env files, tests, Graphify, fixtures | [local-development-and-worktrees.md](local-development-and-worktrees.md) |
 
