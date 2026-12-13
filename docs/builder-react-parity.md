@@ -40,7 +40,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | --- | --- | --- |
 | `useMemo` filtering/sorting/counting | `where` / `search` / `sort` on `ttEach`, `tt-collection`, `ttCount`; `ttFormat` (number, percent, date, bytes, elapsed…); `ttIf` comparisons | ✅ |
 | Paging maths | 🆕 `list.page`, `totalPages`, `from`, `to`, `hasMore`… on windowed `ttEach` | 🆕 |
-| General expressions (math, string, grouping in templates) | ✨ `ttExpr` over the closed Action expression catalogue (random and server packs refused), `ttLet`, `ttIf.expr`; memoised per node on the values read | ✨ |
+| General expressions (math, string, grouping in templates) | ✨ `ttExpr` over the closed Action expression catalogue (server packs refused; random functions welcome and never memoised), `ttLet`, `ttIf.expr`; memoised per node on the values read | ✨ |
 | `React.memo` + `key` for lists | 🆕 keyed, memoised `ttEach` rows; keyed progressive rows | 🆕 |
 | Virtualized lists | 🆕 `virtualize` | 🆕 |
 | `startTransition` | 🆕 every page-state change (fields, selects, checkboxes, buttons, `tt-change queryKey`) | 🆕 |
@@ -152,8 +152,11 @@ with CPU throttling, and Builder editing as individual blocks.
   triggers (mount, change, interval, visible, hidden) also skip gesture-only
   steps: copy, download, toast, search, back and query navigation. A key
   press is the visitor's gesture, so key effects may run every `$ui` step.
-- `ttExpr` refuses `random`, `randomInt`, `chance` and `randomPick` (a page
-  must draw the same way twice) and every server-only function pack.
+- `ttExpr` refuses every server-only function pack. `random`, `randomInt`,
+  `chance` and `randomPick` are welcome (owner decision, 13 December 2026:
+  randomness is fun and encouraged on Thingtime). A call to one is worked
+  out afresh each time its node is drawn, never memoised, so each list row
+  gets its own value and a redraw rolls again (`api.webpages-resolve` 1.24.0).
 - Child-template `props` and `slot` values are run-time values: stored
   discovery visits template bodies with them unbound, so an Action reference
   inside a template must be literal. Caller-chosen controls go in slots,
