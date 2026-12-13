@@ -246,7 +246,7 @@ export const createDeviceCommand = async (
 	if (prepared.ok === false) return prepared;
 	const things = await getHomeThingsCollection();
 	const connectorId = typeof prepared.doc.crystal?.input?.connectorId === 'string' ? prepared.doc.crystal.input.connectorId : null;
-	if (!connectorId && !deviceSupportsCommand(prepared.doc.crystal.kind, device.crystal?.capabilities)) {
+	if (!connectorId && !deviceSupportsCommand(prepared.doc.crystal.kind, device.crystal?.capabilities, device.crystal?.platform)) {
 		return deviceFail(409, 'The paired device does not advertise support for this command');
 	}
 	if (connectorId) {
@@ -308,10 +308,10 @@ export const createDeviceCommand = async (
 	try {
 		await withHomeMongoTransaction(async (session) => {
 			const currentDevice = await things.findOne({ thingtime: 'device', ownerId, shareId: deviceId } as any, {
-				projection: { 'crystal.capabilities': 1, 'crystal.permissionMode': 1 },
+				projection: { 'crystal.capabilities': 1, 'crystal.permissionMode': 1, 'crystal.platform': 1 },
 				session
 			});
-			if (!currentDevice || (!connectorId && !deviceSupportsCommand(prepared.doc.crystal.kind, currentDevice.crystal?.capabilities))) {
+			if (!currentDevice || (!connectorId && !deviceSupportsCommand(prepared.doc.crystal.kind, currentDevice.crystal?.capabilities, currentDevice.crystal?.platform))) {
 				throw Object.assign(new Error('device_capability_policy_changed'), { status: 409 });
 			}
 			if(['notification.show','media.play','media.prepare'].includes(prepared.doc.crystal.kind)){
