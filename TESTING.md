@@ -52,6 +52,39 @@ for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scr
       `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
       readable HTML with `curl`, not Chrome.
 
+## Builder pitfalls: selects, form scope, refresh, remembered filters (2026-12-13)
+
+Run `test:builder-pitfalls:browser`, `test:seo`, `test:api-capabilities` and
+`test:components` from `remix/`. The browser test draws the guide's
+published examples (`/docs/builder/pitfalls`, from `builderGuide.ts`) beside
+the original trap markup on a 360px page. See the guide section for the rules.
+
+- [ ] A `$ui` select bound to `{query.key}` shows its All/Any option (value
+      `""`) on first load, after Reset and after applying a preset that lacks
+      the key. A select whose bound value matches no option (a non-empty "All"
+      sentinel, a stale value) shows its first enabled option, never a blank,
+      for both `$ui` and plain named selects. A `coalesce` default shows "Best
+      match" when the key is missing.
+- [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
+      sends `{ id }` for B even with text typed in a Save box beside the list.
+      Trap markup (plain-div keyed rows beside a same-named Save field): Delete
+      on B still deletes B (the row is its own form scope since webpages-resolve
+      1.25.0), and row fields still beat the button's own `ttActionInputs`.
+- [ ] A destructive Action given an empty id fails visibly with its message,
+      and `{last.error}` shows beside the controls.
+- [ ] An Action run in one Component refreshes a sibling Component's
+      load-refresh source (one shared request), while a `manual` source waits
+      for `$refresh`.
+- [ ] `persist: "local"` remembers filter keys only: paging with the top or
+      bottom pager never writes `pg`, Apply resets `pg` and remembers the
+      filters, Reset forgets them, `?drive=fwd` wins while a remembered `sort`
+      still applies, and "Showing X–Y of Z" matches what is drawn.
+- [ ] The bottom pager's `$ui batch` changes page and scrolls the list heading
+      into view; the top pager changes page without scrolling; one keyed
+      `ttEach` draws only the current page.
+- [ ] Logged out, `curl` `/docs/builder/pitfalls.md`, `/llms.txt` (has the
+      "Common pitfalls" summary) and `/llms-full.txt` return 200.
+
 ## Builder React-parity primitives (2026-12-13)
 
 Run `test:components`, `test:actions`, `test:webpages`, `test:editorjs`,
