@@ -13,7 +13,7 @@ import { MEDIA_ACTIONS, DOWNLOAD_TYPES } from '../components/Kinds/domEffects';
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.4.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.5.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -38,7 +38,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 	title: 'Thingtime Component render template',
 	description:
 		'crystal.render of a Component Thing (and the props of editable Webpage element blocks). A node is text, a number, an element { tag, props, children } or one wrapper object (ttArg, ttIf, ttEach, ttRepeat, ttMap, ttFormat, ttMerge, ttCount, ttExpr, ttLet, ttTemplates, ttUse, ttSlot). Strings interpolate {scope.path} tokens. ' +
-		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md; child templates ${origin}/docs/builder/composition.md; expressions ${origin}/docs/builder/expressions.md; effects ${origin}/docs/builder/effects.md; element controls ${origin}/docs/builder/element-controls.md; persisted state ${origin}/docs/builder/persisted-state.md; React equivalents ${origin}/docs/builder/react-equivalents.md; common pitfalls & best practices for agents ${origin}/docs/builder/pitfalls.md (read first). Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge; 1.23.0 adds ttExpr, ttLet, ttIf.expr, ttTemplates/ttUse/ttSlot, tt-effect, $ui blur/media/dialog/download, persist and tt-style minWidth/container/colorScheme/reducedMotion/keyframes (saving them needs api.things 1.74.0 / api.things-update 1.34.0). 1.25.0 shows a single select’s first enabled option when its bound value matches none, and makes a keyed ttEach row its own form scope for Action buttons inside it.`,
+		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md; child templates ${origin}/docs/builder/composition.md; expressions ${origin}/docs/builder/expressions.md; effects ${origin}/docs/builder/effects.md; element controls ${origin}/docs/builder/element-controls.md; persisted state ${origin}/docs/builder/persisted-state.md; React equivalents ${origin}/docs/builder/react-equivalents.md; common pitfalls & best practices for agents ${origin}/docs/builder/pitfalls.md (read first). Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge; 1.23.0 adds ttExpr, ttLet, ttIf.expr, ttTemplates/ttUse/ttSlot, tt-effect, $ui blur/media/dialog/download, persist and tt-style minWidth/container/colorScheme/reducedMotion/keyframes (saving them needs api.things 1.74.0 / api.things-update 1.34.0). 1.25.0 shows a single select’s first enabled option when its bound value matches none, and makes a keyed ttEach row its own form scope for Action buttons inside it. 1.26.0 adds the defaultValue field prop and extends the row form scope to Chakra-style templates.`,
 	version: TEMPLATE_SCHEMA_VERSION,
 	$ref: '#/$defs/node',
 	$defs: {
@@ -66,8 +66,13 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 					properties: {
 						id: { type: 'string', description: 'Target for <a href="#id"> links, $ui scroll/focus and /p/<page>#id.' },
 						value: {
-							description: 'input/select/textarea: the starting value, usually a binding such as "{query.drive}" (there is no separate defaultValue). A missing key or "" reads as "": make the All/Any option first with value "", or bind { ttExpr: ["coalesce", "{query.sort}", "best"] } for a real default. A single select whose value matches no option shows its first enabled option (api.webpages-resolve 1.25.0). Guide: /docs/builder/pitfalls.',
+							description: 'input/select/textarea: the starting value, usually a binding such as "{query.drive}". A missing key or "" reads as "": make the All/Any option first with value "", or give a real default with defaultValue (or { ttExpr: ["coalesce", "{query.sort}", "best"] }). A single select whose value matches no option shows its defaultValue option, else its first enabled option (api.webpages-resolve 1.25.0). Guide: /docs/builder/pitfalls.',
 							examples: ['{query.drive}', { ttExpr: ['coalesce', '{query.sort}', 'best'] }]
+						},
+						defaultValue: {
+							description: 'input/select/textarea (api.webpages-resolve 1.26.0), as in React: the starting value of a field with no value. On a single select that also has a value it is the option shown whenever no option matches the value (a missing key, "" with no "" option, an older preset\'s value); an option matching the value always wins. On text inputs and textareas an empty value is real (cleared) text, so defaultValue only stands in for a missing value. A multiple select takes an array of strings. Example: { "tag": "select", "props": { "value": "{query.sort}", "defaultValue": "best" } }.',
+							anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'array', items: { type: 'string' } }],
+							examples: ['best', ['awd', 'fwd']]
 						},
 						href: { type: 'string', description: '"#id" scrolls to that element on this page without navigating ("#" or "#top": page top); "?x=1" and "/path" navigate inside Thingtime.' },
 						'data-tt-reveal': { description: 'When this value changes to a selected value (non-empty text other than "false", any number, or true) the element scrolls into the nearest visible area. Not rendered as an attribute.', examples: [{ ttIf: { arg: 'item.id', op: 'eq', valueArg: 'query.selected', then: true, else: false } }] },
@@ -81,7 +86,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 					description: 'An Action key or id to run as the viewer, or "$ui" for a local operation (see $defs/uiOperation). An Action run sends ttActionInputs plus every named input, select and textarea in the control\'s form group: the nearest fieldset around it, else the whole Component. Put each independent form and each ttEach row with controls in its own fieldset. Every Action run, ok or failed, refreshes each source with refresh "load" or "interval" in every Component on the page; "manual" and "live" sources refresh only on $refresh. Guide: /docs/builder/pitfalls.'
 				},
 				ttActionInputs: {
-					description: 'Inputs for ttAction; for "$ui" one uiOperation. Precedence for Action runs: a named field in the group wins over a key here with the same name, except that inside a keyed ttEach row the row is its own form (api.webpages-resolve 1.25.0): the row\'s fields > these inputs > same-named fields elsewhere in the group. Identify rows by "{item.id}".',
+					description: 'Inputs for ttAction; for "$ui" one uiOperation. Precedence for Action runs: a named field in the group wins over a key here with the same name, except that inside a keyed ttEach row the row is its own form (api.webpages-resolve 1.25.0; Chakra-style rows 1.26.0): the row\'s fields > these inputs > same-named fields elsewhere in the group. Identify rows by "{item.id}".',
 					anyOf: [{ $ref: '#/$defs/uiOperation' }, { type: 'object' }]
 				}
 			}
