@@ -67,6 +67,20 @@ const device = (): PublicDevice => ({
 	permissionMode: 'always-allow'
 });
 
+test('display power keeps existing Mac controls visible after the first 64 capabilities', () => {
+	const mac = device();
+	mac.connectors = [];
+	mac.capabilities = [
+		...Array.from({ length: 63 }, (_, index) => `fixture.capability.${index}`),
+		'system.display.off',
+		'system.display.on',
+		'system.volume.write',
+		'system.vpn.connection.write'
+	];
+	const capabilityIds = publicDeviceToRuntime(mac).summary?.capabilities.map(({ id }) => id);
+	assert.deepEqual(capabilityIds?.slice(-4), mac.capabilities.slice(-4));
+});
+
 test('watchOS projections retain direct-sync health and created Thing provenance', () => {
 	const watch: PublicDevice = {
 		...device(),
