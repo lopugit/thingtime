@@ -39,7 +39,8 @@ test('the template schema is valid JSON', () => {
 	for (const name of ['ttExpr', 'ttLet', 'ttTemplates', 'ttUse', 'ttSlot', 'ttEffectProps', 'ttStyleProps']) assert.ok(schema.$defs[name], `$defs.${name}`);
 	const functions: string[] = schema.$defs.ttExpr.properties.ttExpr.prefixItems[0].enum;
 	assert.ok(functions.includes('sum') && functions.includes('groupBy'));
-	for (const refused of ['random', 'randomInt', 'chance', 'randomPick', 'thingmon.stats']) assert.ok(!functions.includes(refused), refused);
+	for (const random of ['random', 'randomInt', 'chance', 'randomPick']) assert.ok(functions.includes(random), `${random} is welcome in templates`);
+	assert.ok(!functions.includes('thingmon.stats'), 'server-only packs stay out of templates');
 	for (const op of ['blur', 'media', 'dialog', 'download']) assert.ok(schema.$defs.uiOperation.properties.op.enum.includes(op), op);
 	assert.ok(llmsText(origin).includes(`${origin}/docs/builder/react-equivalents.md`));
 });
