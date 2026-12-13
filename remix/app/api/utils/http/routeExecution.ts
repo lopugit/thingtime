@@ -74,10 +74,22 @@ export type ExecuteApiRouteInput = {
    * so the router can send them to a runtime that has them.
    */
   startBackgroundTask?: (request: Request, run: (request: Request) => Promise<Response>) => Promise<Response>;
+  /**
+   * The platform runtime sets this to run the due-work engine: writers'
+   * announcements start due-now work after their response, and any request may
+   * pick up overdue work (one hint read per instance per minute). Left out in
+   * isolated harnesses, where announcements are no-ops.
+   */
+  runsDueWork?: boolean;
 };
 
-export async function executeApiRoute({ request, path, method, loadModule, signal, startBackgroundTask }: ExecuteApiRouteInput): Promise<Response> {
+// These routes run due work themselves; piggybacking on them would only repeat it.
+const DUE_WORK_ROUTES = new Set(['v1/automation/due-work', 'v1/lopu/recordings/run']);
+
+export async function executeApiRoute({ request, path, method, loadModule, signal, startBackgroundTask, runsDueWork }: ExecuteApiRouteInput): Promise<Response> {
   const { getApiDocByPath } = await import('../../../docs/apiDocs');
+  // Loading the engine installs the handler behind `announceDueWork`.
+  const dueWork = runsDueWork ? await import('../automation/dueWork').catch(() => null) : null;
   return runWithMongoConnectionFeature(getApiDocByPath(path)?.group, () => withErrorLogRequest('/api/' + path, method, async () => {
   try {
   const route = await loadModule();
@@ -150,6 +162,8 @@ export async function executeApiRoute({ request, path, method, loadModule, signa
     if (!signal.aborted && !path.startsWith('v1/health') && !path.startsWith('v1/mongodb/status') && path !== 'v1/capabilities') {
       try { await publishMongoConnectionSnapshots(); } catch { /* Telemetry must never replace an API response. */ }
     }
+    // Detached and rate-limited per instance: never delays or changes the response.
+    if (dueWork && !DUE_WORK_ROUTES.has(path)) dueWork.maybeRunDueWorkAfterRequest();
   }
   }));
 }

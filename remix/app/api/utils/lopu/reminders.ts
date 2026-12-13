@@ -7,6 +7,8 @@ import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, normalizeNotificationPrefs } fro
 import { LOPU_REMINDER_KIND, nextReminderTime, parseReminderInput } from './remindersCore';
 import { accountTierAllowances } from '../subscriptions/tierAllowances';
 import { checkTierAllowances, TIER_ALLOWANCE_CODE, type TierAllowances } from '../subscriptions/tierCatalog';
+import { announceDueWork } from '../automation/dueWorkSignals';
+import { earliest, later } from '../automation/dueWorkCore';
 
 const receipt = (doc: any) => ({ id: doc.shareId, thingId: doc.targetId, ...doc.crystal, nextRunAt: doc.nextRunAt?.toISOString() ?? null });
 export const listLopuReminders = async (ownerId: string) => {
@@ -55,12 +57,29 @@ export const createLopuReminder = async (ownerId: string, raw: unknown, options:
 		afterInsert: async (doc, session) => { control.targetId = doc.shareId; await things.insertOne(control, { session }); }
 	});
 	if (result.ok === false) return result;
+	// Event trigger: a reminder due now is delivered after this response; a later
+	// one sets the scheduler's exact wake-up instead of waiting for a poll.
+	announceDueWork('lopu-reminders', control.nextRunAt);
 	return { ok: true as const, reminder: receipt(control) };
 };
 export const setLopuReminderEnabled = async (ownerId: string, id: string, enabled: boolean) => {
 	const doc = await (await getHomeThingsCollection()).findOneAndUpdate({ ownerId, shareId: id, thingtime: LOPU_REMINDER_KIND, ...(enabled ? { nextRunAt: { $type: 'date' }, 'crystal.runStatus': { $ne: 'needs-attention' } } : {}) },
 		{ $set: { 'crystal.enabled': enabled, updatedAt: new Date() }, $unset: { lease: '', leaseUntil: '' } }, { returnDocument: 'after' });
+	if (doc && enabled && doc.nextRunAt instanceof Date) announceDueWork('lopu-reminders', doc.nextRunAt);
 	return doc ? { ok: true as const, reminder: receipt(doc) } : { ok: false as const, status: 404, error: 'Reminder not found, or already completed. Create a new reminder to schedule it again.' };
+};
+
+/**
+ * When the next reminder needs a worker: its occurrence time, or later if a
+ * worker holds it or it is cooling down after a failed attempt (`leaseUntil`).
+ */
+export const nextLopuReminderDueAt = async (): Promise<Date | null> => {
+	const rows = await (await getHomeThingsCollection())
+		.find({ thingtime: LOPU_REMINDER_KIND, 'crystal.enabled': true, nextRunAt: { $type: 'date' } }, { projection: { _id: 0, nextRunAt: 1, leaseUntil: 1 }, maxTimeMS: 5_000 })
+		.sort({ nextRunAt: 1 })
+		.limit(50)
+		.toArray();
+	return earliest(rows.map((row) => later(row.nextRunAt, row.leaseUntil)));
 };
 
 export const runLopuReminders = async () => {
