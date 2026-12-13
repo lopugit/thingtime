@@ -12,6 +12,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-13: The Builder guide has a new "Common pitfalls & best practices
+  for agents" section (`/docs/builder/pitfalls`, also in `/docs/builder.md`,
+  `/llms-full.txt`, docs search and Lopu's prompt, summarised in `/llms.txt`,
+  the template schema, the API notes and the MCP instructions). It covers
+  select defaults, fieldset form scope, guarding destructive Actions, what
+  refreshes after an Action, remembered filters with presets and paging, and
+  a fast-list recipe. Every example is drawn and clicked by the new
+  `test:builder-pitfalls:browser`. Two runtime fixes ship with it
+  (`api.webpages-resolve` 1.25.0, template schema 1.4.0): a select whose
+  bound value matches no option shows its first option instead of a blank,
+  and a button inside a keyed `ttEach` row treats the row as its own form, so
+  a same-named field outside the row no longer overrides the row's id.
+  **Claude (AI)**
 - 2026-12-13: Flagged Things in `/admin/moderation` now link to their own
   review page at `/admin/moderation/<thingId>`. The page shows the Thing with
   its flag, where it is used (bound post, folder and parent lineage, plus file
