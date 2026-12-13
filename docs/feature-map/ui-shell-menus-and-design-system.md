@@ -650,3 +650,23 @@ Run `pnpm --dir remix test:passwords` and
 process and synthetic identity; it tests actual components and Builder persistence,
 not a real vault, device authenticator or provider. Keep live encrypted API/file
 and native-provider acceptance separate.
+
+## Quiet surfaces (proposed)
+
+`remix/app/theme/quiet.ts` is the one definition of the low-chrome recipes for
+sheets, settings and lists: `QUIET` (region, rows, hairline, disclosure and
+chevron, button weights, field, chip) as kebab-case declarations a
+`WebpageBlock` `css` field takes unchanged, `quietStyle`/`quietSx` for React,
+`quietStateRules` and `QUIET_MARKER_RULE` for a Component's `tt-style`, and
+`QUIET_BUDGET`. Import these instead of redefining `surface`, `control` or
+`badge` in a block file. Rules and the old-local to recipe map are in
+[quiet surfaces](../design/QUIET_SURFACES.md).
+
+The design-system entries `quiet-surfaces`, `disclosure-rows`, `button-weights`
+and `list-rows` live in `routes/docs/design-system/entries/quiet.tsx` with their
+stories beside it. `quietStoryKit.tsx` holds `PhoneFrame` and `auditSurface`,
+which count bordered boxes, frame depth, text inset and native carets from the
+rendered DOM. Run `test:theme` (includes `app/theme/quiet.test.ts`) and
+`test:quiet-surfaces:browser` (`scripts/quiet-surfaces.browser.mjs`, real
+stories in Chromium at desktop, mobile and Midnight; synthetic page, no API).
+No product surface uses the recipes yet; the adoption order is in the doc.
