@@ -2,7 +2,7 @@
 // import the same role rules so the UI never offers an action the API refuses.
 import { validPasswordId } from './model';
 
-export const PASSWORD_VAULTS_VERSION = '1.11.0';
+export const PASSWORD_VAULTS_VERSION = '1.12.0';
 export const PASSWORD_VAULT_KIND = 'password-vault';
 export const PASSWORD_GRANT_KIND = 'password-grant';
 
@@ -63,6 +63,21 @@ export type PasswordGrant = {
   subject: PasswordGrantSubject;
   principal: PasswordPrincipal & { name: string; username?: string; avatar?: string; memberCount?: number };
   role: PasswordGrantRole;
+  /** A person who has not accepted yet. Pending grants open nothing. */
+  pending?: boolean;
+  createdAt: string;
+};
+/** An invitation addressed to the caller (api.passwords 1.12). */
+export type PasswordInvite = {
+  /** The pending grant's id: accept with invite-accept, decline with grant-revoke. */
+  id: string;
+  subject: PasswordGrantSubject;
+  /** The vault name or item title. */
+  name: string;
+  icon?: string;
+  color?: string;
+  role: PasswordGrantRole;
+  from: PasswordPerson;
   createdAt: string;
 };
 

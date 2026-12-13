@@ -38,7 +38,7 @@ test('vault documents are unique, independently editable intrinsic blocks that s
 });
 
 test('every authored control is wired to an operation its adapter implements', () => {
-  assert.deepEqual([...operations(passwordVaultBlocks.nav)].sort(), ['vault.new', 'vault.reload', 'vault.select']);
+  assert.deepEqual([...operations(passwordVaultBlocks.nav)].sort(), ['invite.accept', 'invite.decline', 'vault.new', 'vault.reload', 'vault.select']);
   assert.deepEqual([...operations(passwordVaultBlocks.header)], ['vault.settings']);
   assert.deepEqual([...operations(passwordVaultBlocks.form)].sort(), ['vault.cancel', 'vault.field', 'vault.save']);
   assert.deepEqual([...operations(passwordVaultBlocks.settings)].sort(), [...ACCESS, 'section.toggle', 'vault.delete', 'vault.delete-text', 'vault.field', 'vault.save'].sort());

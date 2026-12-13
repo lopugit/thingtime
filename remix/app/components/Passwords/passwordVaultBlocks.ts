@@ -2,7 +2,7 @@ import type { WebpageBlock } from '../Builder/webpageBlocks';
 import {
   PASSWORD_ENTRY_GRANT_ROLES, PASSWORD_GRANTABLE_VAULT_ROLES, PASSWORD_ROLE_DESCRIPTIONS, PASSWORD_ROLE_LABELS, PASSWORD_VAULT_COLORS,
   canEditPasswordItems, canManagePasswordAccess,
-  type PasswordGrant, type PasswordGrantRole, type PasswordPerson, type PasswordScope, type PasswordVault, type PasswordVaultColor,
+  type PasswordGrant, type PasswordGrantRole, type PasswordInvite, type PasswordPerson, type PasswordScope, type PasswordVault, type PasswordVaultColor,
   type PasswordVaultDetails, type PasswordVaultRole
 } from '~/passwords/vaults';
 
@@ -144,8 +144,23 @@ const navRow = el('pwv-row', 'button', '', { type: 'button', 'aria-current': '{i
   text('pwv-row-count', '{item.count}', 'span', { 'font-size': '12px', 'font-weight': '600', 'font-variant-numeric': 'tabular-nums' })
 ], { display: 'flex', 'align-items': 'center', gap: '10px', width: '100%', 'min-width': '0', 'min-height': '48px', padding: '6px 8px', 'border-width': '1px', 'border-style': 'solid', 'border-radius': '10px', color: 'inherit', font: 'inherit', 'text-align': 'left', cursor: 'pointer', 'box-sizing': 'border-box' });
 
+/** Invitations addressed to the viewer. Nothing opens until they accept. */
+const inviteRow = el('pwv-invite', 'div', '', { role: 'listitem' }, [
+  tile('pwv-invite-tile', '{item.icon}', '{item.tint}'),
+  el('pwv-invite-copy', 'span', '', {}, [text('pwv-invite-name', '{item.name}', 'strong', { 'font-size': '14px' }), text('pwv-invite-meta', '{item.meta}', 'span', { 'font-size': '12px' })], { display: 'grid', flex: '1 1 140px', 'min-width': '0' }),
+  el('pwv-invite-actions', 'span', '', {}, [
+    button('pwv-invite-decline', 'Decline', 'invite.decline', { inputs: { id: '{item.id}' }, disabled: '{nav.busy}', props: { 'aria-label': 'Decline {item.name}' }, css: { border: '0', background: 'transparent' } }),
+    button('pwv-invite-accept', 'Accept', 'invite.accept', { inputs: { id: '{item.id}' }, disabled: '{nav.busy}', props: { 'aria-label': 'Accept {item.name}' }, css: { border: '0', background: 'var(--tt-card, #ffffff)', color: 'var(--tt-ink, #16161a)', 'font-weight': '650' } })
+  ], { ...row, 'flex-wrap': 'nowrap' })
+], { ...row, 'min-height': '48px', 'padding-block': '6px', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' });
+
 export const passwordVaultBlocks: Record<'nav' | 'header' | 'form' | 'settings' | 'entry', WebpageBlock[]> = {
   nav: [
+    when('pwv-invites-visible', 'nav.hasInvites', [el('pwv-invites', 'section', '', { id: 'invites', 'aria-label': 'Pending invites' }, [
+      el('pwv-invites-head', 'div', '', {}, [text('pwv-invites-heading', 'Pending invites', 'h2', { 'font-size': '15px', 'font-weight': '650', 'line-height': '1.25' }), text('pwv-invites-count', '{nav.inviteCount}', 'span', { 'font-size': '12px', 'font-weight': '600' })], { ...row, 'justify-content': 'space-between' }),
+      text('pwv-invites-help', 'Accept to see what was shared with you. Declining tells no one and can be undone only by a new invite.', 'p', { 'font-size': '13px' }),
+      el('pwv-invites-list', 'div', '', { role: 'list', 'aria-label': 'Pending invites' }, [repeat('pwv-invites-rows', 'nav.invites', [inviteRow])], { display: 'grid' })
+    ], { ...stack, gap: '6px', padding: '12px', margin: '0 0 12px', 'border-radius': '12px', background: 'var(--tt-surface-alt, #f5f5f7)' })]),
     when('pwv-rail-visible', 'nav.rail', [el('pwv-rail', 'nav', '', { 'aria-label': 'Vaults' }, [
       el('pwv-rail-head', 'div', '', {}, [text('pwv-rail-heading', 'Vaults', 'h2', { 'font-size': '15px', 'font-weight': '650', 'line-height': '1.25' }), button('pwv-rail-new', 'New vault', 'vault.new', { disabled: '{nav.busy}', css: { padding: '6px 10px', 'font-size': '13px' } })], { ...row, 'justify-content': 'space-between' }),
       repeat('pwv-rail-rows', 'nav.rows', [navRow])
@@ -252,14 +267,17 @@ export const passwordVaultAccessLabel = (vault: Pick<PasswordVault, 'role' | 'gr
   : `Shared · ${PASSWORD_ROLE_LABELS[vault.role]}`;
 export const isPasswordVaultScope = (scope: PasswordScope) => !Object.prototype.hasOwnProperty.call(BUILT_IN_SCOPES, scope);
 
-export function passwordVaultNavDisplay(input: { vaults: PasswordVault[]; sharedCount: number; scope: PasswordScope; loading: boolean; error: string; rail: boolean; busy: boolean }) {
+export function passwordVaultNavDisplay(input: { vaults: PasswordVault[]; sharedCount: number; invites?: PasswordInvite[]; scope: PasswordScope; loading: boolean; error: string; rail: boolean; busy: boolean }) {
   const item = (id: string, name: string, icon: string, color: string | null, meta: string, items: number | null) => {
     const selected = input.scope === id;
     return { id, name, icon, meta, count: items === null ? '' : items.toLocaleString(), tint: passwordVaultTint(color), current: selected ? 'true' : 'false',
       background: selected ? passwordVaultTint(color, 14) : 'transparent', border: selected ? passwordVaultTint(color, 55) : 'transparent',
       optionLabel: `${icon} ${name}${items === null ? '' : ` (${items.toLocaleString()})`}` };
   };
-  return { scope: input.scope, rail: input.rail, compact: !input.rail, loading: input.loading, error: input.error, busy: input.busy, rows: [
+  const invites = (input.invites || []).map(invite => ({ id: invite.id, name: invite.name, icon: invite.icon || (invite.subject.type === 'vault' ? '🔐' : '🔑'), tint: passwordVaultTint(invite.color ?? null),
+    meta: `${invite.subject.type === 'vault' ? 'Vault' : 'Item'} · ${PASSWORD_ROLE_LABELS[invite.role]} · from ${personDisplay(invite.from).name}` }));
+  return { scope: input.scope, rail: input.rail, compact: !input.rail, loading: input.loading, error: input.error, busy: input.busy,
+    invites, hasInvites: invites.length > 0, inviteCount: invites.length.toLocaleString(), rows: [
     item('all', BUILT_IN_SCOPES.all.name, BUILT_IN_SCOPES.all.icon, null, 'Every vault', null),
     item('personal', BUILT_IN_SCOPES.personal.name, BUILT_IN_SCOPES.personal.icon, null, 'Only you', null),
     ...input.vaults.map(vault => item(vault.id, vault.name, vault.icon, vault.color, passwordVaultAccessLabel(vault), vault.itemCount)),
@@ -329,7 +347,8 @@ export function passwordAccessDisplay(state: PasswordAccessState, input: { viewe
     grants: grants.map(grant => {
       const self = grant.principal.type === 'user' && grant.principal.id === input.viewerId, group = grant.principal.type === 'group';
       return { id: grant.id, role: grant.role, roleLabel: PASSWORD_ROLE_LABELS[grant.role], self, group,
-        ...personDisplay(grant.principal, group ? `Group${grant.principal.memberCount === undefined ? '' : ` · ${count(grant.principal.memberCount, 'member')}`}` : self ? 'You' : undefined),
+        ...personDisplay(grant.principal, group ? `Group${grant.principal.memberCount === undefined ? '' : ` · ${count(grant.principal.memberCount, 'member')}`}` : self ? 'You'
+        : grant.pending ? `${grant.principal.username ? `@${grant.principal.username} · ` : ''}Invited, not accepted yet` : undefined),
         ...(group ? { initial: '👥' } : {}),
         // Changing or removing your own access goes through Leave, never a stray click.
         editable: canManage && !self, removable: canManage && !self };

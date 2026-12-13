@@ -106,8 +106,20 @@ Anyone can leave a vault or shared item by removing their own access. Group
 grants use [audience groups](feature-map/sharing-and-audiences.md); only groups
 you own or belong to can be chosen, and removing someone from the group revokes
 their access immediately. Group membership is always read from the home data
-plane. There are no invitations to accept yet: granted items appear for the
-recipient straight away.
+plane.
+
+**Invitations** (`api.passwords` 1.12.0). Sharing a vault or item with a
+person creates a pending invite, not access. The person gets an in-app
+notification ("… invited you to …", linking to `/passwords#invites`), and the
+Passwords page shows a **Pending invites** list above the vaults with **Accept**
+and **Decline**. Until they accept, the pending grant opens nothing: the vault
+and items stay hidden and return `404`. An invite shows the vault name or item
+title, the role and who sent it, never any item contents. `vault-list` returns
+`invites`; `invite-accept` with `grantId` accepts, and `grant-revoke` with the
+same id declines. Owners and managers see **Invited, not accepted yet** next to
+the person in People & groups, and can change or withdraw the invite. Changing
+the role of a pending invite keeps it pending. Group grants apply at once,
+because the group's own membership is its consent.
 
 Every request re-resolves the caller's role from current records. Read, copy,
 catalog/AutoFill, one-time-code, passkey-verification and file downloads require

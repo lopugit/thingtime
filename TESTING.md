@@ -17511,6 +17511,11 @@ the browser at desktop and 375 px widths, scrolling each view to the bottom:
   revoked members get 404 on old IDs.
 - [ ] On narrow cards, vault and Shared badges wrap onto their own row instead
   of squeezing the username into mid-word breaks; no horizontal scrolling.
+- [ ] Invites (`api.passwords` 1.12.0): share a vault and a single item with a
+  person. The owner sees **Invited, not accepted yet**. The invitee gets a bell
+  notification, sees both under **Pending invites** and cannot open either
+  (regression: pending grants must open nothing). **Accept** shows the vault or
+  item with a toast; **Decline** removes the invite and the owner's row.
 - [ ] Against an origin that only offers `api.passwords` < 1.11 the vault rail,
   item Sharing and Move controls stay hidden and personal items still work.
 

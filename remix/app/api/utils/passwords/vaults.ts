@@ -2,16 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { deleteAccountedThing, deleteAccountedThings, insertAccountedThing, updateAccountedThing, HOME_ACCOUNTED_STORAGE_OPTIONS } from '../storage/accountedThings';
 import { findUserById } from '../auth/users';
+import { emitSystemNotification } from '../notifications/notifications';
 import { resolveProfiles } from '../things/things';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 import { PASSWORD_ENTRY_KIND, validPasswordId } from '~/passwords/model';
 import {
   PASSWORD_GRANT_KIND, PASSWORD_VAULT_KIND, canManagePasswordAccess, validatePasswordGrantRole, validatePasswordGrantSubject,
-  validatePasswordPrincipal, validatePasswordVaultDetails, type PasswordGrant, type PasswordPerson, type PasswordVault, type PasswordVaultRole
+  validatePasswordPrincipal, validatePasswordVaultDetails, type PasswordGrant, type PasswordInvite, type PasswordPerson, type PasswordVault, type PasswordVaultRole
 } from '~/passwords/vaults';
 import {
   ACCESS_BATCH, accessibleIndex, canShareEntry, createSharedKeyRegistry, entryAccess, fenceSubject, findVaultDoc, homeGroup, homeGroupMemberCount,
-  isHomeGroupMember, passwordActor, vaultRole, vaultSubject, type Actor
+  isHomeGroupMember, accessActor, vaultRole, vaultSubject, type Actor
 } from './access';
 import { PasswordManagerError, ensureShareableEntryDomain } from './passwords';
 import { deletePasswordFiles } from './files';
@@ -34,7 +35,7 @@ const projectVault = (doc: any, role: PasswordVaultRole, owner: PasswordPerson |
 });
 
 export async function listPasswordVaults(actorId: string) {
-  const actor = await passwordActor(actorId);
+  const actor = await accessActor(actorId);
   const index = await accessibleIndex(actor);
   const docs = [...index.vaults.values()];
   const profiles = await resolveProfiles([...new Set(docs.map(({ doc }) => String(doc.ownerId)))]);
@@ -46,11 +47,46 @@ export async function listPasswordVaults(actorId: string) {
   let sharedCount = 0;
   for (let offset = 0; offset < ids.length; offset += ACCESS_BATCH)
     sharedCount += await (await getHomeThingsCollection()).countDocuments({ shareId: { $in: ids.slice(offset, offset + ACCESS_BATCH) }, thingtime: PASSWORD_ENTRY_KIND, passwordDeleted: { $ne: true }, passwordGrantCount: { $gt: 0 }, ownerId: { $ne: actor.id } } as any);
-  return { vaults, sharedCount };
+  return { vaults, sharedCount, invites: await listInvites(actor.id) };
+}
+
+/** Pending invitations addressed to the caller, newest first. */
+async function listInvites(userId: string): Promise<PasswordInvite[]> {
+  const things = await getHomeThingsCollection();
+  const grants = await things.find({ thingtime: PASSWORD_GRANT_KIND, targetId: userId, 'crystal.principalType': 'user', passwordGrantPending: true } as any).sort({ createdAt: -1, shareId: 1 }).batchSize(ACCESS_BATCH).toArray();
+  const invites: PasswordInvite[] = [];
+  const profiles = await resolveProfiles([...new Set<string>(grants.map(grant => String(grant.crystal?.grantedBy || grant.ownerId)))]);
+  for (const grant of grants) {
+    const type = grant.crystal?.subjectType, kind = type === 'vault' ? PASSWORD_VAULT_KIND : type === 'entry' ? PASSWORD_ENTRY_KIND : null;
+    // Only invitations whose subject is still live and still owned by the inviter's storage owner.
+    const subject = kind && await things.findOne({ shareId: String(grant.crystal.subjectId), thingtime: kind, ownerId: String(grant.ownerId), passwordDeleted: { $ne: true } } as any, { projection: { crystal: 1 } });
+    if (!subject) continue;
+    invites.push({ id: String(grant.shareId), subject: { type, id: String(grant.crystal.subjectId) }, role: grant.crystal.role,
+      name: String(subject.crystal?.name || subject.crystal?.title || (type === 'vault' ? 'Vault' : 'Item')),
+      ...(type === 'vault' ? { icon: String(subject.crystal?.icon || '🔐'), color: subject.crystal?.color || 'blue' } : {}),
+      from: person(String(grant.crystal?.grantedBy || grant.ownerId), profiles), createdAt: new Date(grant.createdAt).toISOString() });
+  }
+  return invites;
+}
+
+/** The invitee accepts; declining is grant-revoke on the same grant id. */
+export async function acceptPasswordInvite(actorId: string, input: any) {
+  if (!validPasswordId(input?.grantId)) throw new PasswordManagerError(400, 'Choose an invitation.');
+  const things = await getHomeThingsCollection();
+  return withHomeMongoTransaction(async session => {
+    const grant = await things.findOne({ shareId: input.grantId, thingtime: PASSWORD_GRANT_KIND, 'crystal.principalType': 'user', targetId: actorId } as any, { session });
+    if (!grant) throw new PasswordManagerError(404, 'Invitation not found.');
+    if (!grant.passwordGrantPending) return { accepted: true };
+    const kind = grant.crystal?.subjectType === 'vault' ? PASSWORD_VAULT_KIND : PASSWORD_ENTRY_KIND;
+    try { await fenceSubject(kind, String(grant.crystal?.subjectId), session); }
+    catch (error) { if ((error as any)?.fenceFailed) throw new PasswordManagerError(404, 'This invitation is no longer available.'); throw error; }
+    await updateAccountedThing(things, { shareId: grant.shareId, thingtime: PASSWORD_GRANT_KIND, passwordGrantPending: true } as any, { $unset: { passwordGrantPending: '' }, $set: { updatedAt: new Date() } }, { session, ...HOME });
+    return { accepted: true };
+  });
 }
 
 export async function savePasswordVault(actorId: string, input: any) {
-  const actor = await passwordActor(actorId);
+  const actor = await accessActor(actorId);
   if (!validPasswordId(input?.id) || !validPasswordId(input?.writeId) || !Number.isSafeInteger(input?.revision) || input.revision < 0) throw new PasswordManagerError(400, 'A valid vault id, write id, and revision are required.');
   let details;
   try { details = validatePasswordVaultDetails(input.vault); } catch (error) { throw new PasswordManagerError(400, (error as Error).message); }
@@ -90,7 +126,7 @@ export async function savePasswordVault(actorId: string, input: any) {
  * access or decryption), then removes its items, files and grants in batches.
  * Re-issuing the request resumes an interrupted cleanup. */
 export async function deletePasswordVault(actorId: string, input: any) {
-  const actor = await passwordActor(actorId);
+  const actor = await accessActor(actorId);
   if (!validPasswordId(input?.id)) throw new PasswordManagerError(400, 'Choose a vault.');
   const things = await getHomeThingsCollection();
   const vault = await withHomeMongoTransaction(async session => {
@@ -152,12 +188,12 @@ async function projectGrants(docs: any[], subject: Subject): Promise<PasswordGra
     const principal = type === 'user'
       ? (() => { const p = person(id, profiles); return { type, id, name: p.name || p.username || 'Thingtime member', ...(p.username ? { username: p.username } : {}), ...(p.avatar ? { avatar: p.avatar } : {}) }; })()
       : { type, id, ...groups.get(id)! };
-    return { id: String(doc.shareId), subject, principal, role: doc.crystal.role, createdAt: new Date(doc.createdAt).toISOString() };
+    return { id: String(doc.shareId), subject, principal, role: doc.crystal.role, ...(doc.passwordGrantPending ? { pending: true } : {}), createdAt: new Date(doc.createdAt).toISOString() };
   });
 }
 
 export async function listPasswordGrants(actorId: string, input: any) {
-  const actor = await passwordActor(actorId);
+  const actor = await accessActor(actorId);
   let subject: Subject;
   try { subject = validatePasswordGrantSubject(input?.subject); } catch (error) { throw new PasswordManagerError(400, (error as Error).message); }
   const access = await subjectAccess(actor, subject);
@@ -168,7 +204,7 @@ export async function listPasswordGrants(actorId: string, input: any) {
 }
 
 export async function savePasswordGrant(actorId: string, input: any) {
-  const actor = await passwordActor(actorId);
+  const actor = await accessActor(actorId);
   let subject: Subject, principal: { type: 'user' | 'group'; id: string }, role;
   try {
     subject = validatePasswordGrantSubject(input?.subject);
@@ -185,7 +221,9 @@ export async function savePasswordGrant(actorId: string, input: any) {
     if (!group || !await isHomeGroupMember(group, actor.id)) throw new PasswordManagerError(404, 'Group not found.');
   }
   const things = await getHomeThingsCollection();
+  let invited = null as string | null;
   const doc = await withHomeMongoTransaction(async session => {
+    invited = null;
     let access = await subjectAccess(actor, subject, session);
     if (!access) throw new PasswordManagerError(404, subject.type === 'vault' ? 'Vault not found.' : 'Password entry not found.');
     if (!access.canManage) throw new PasswordManagerError(403, subject.type === 'vault' ? 'Only vault owners and managers can share this vault.' : 'Only the item owner or a vault manager can share this item.');
@@ -207,17 +245,26 @@ export async function savePasswordGrant(actorId: string, input: any) {
     }
     await fenceSubject(kind, subject.id, session, { $inc: { passwordGrantCount: 1 } });
     const grant = { shareId: randomUUID(), ownerId: access.ownerId, thingtime: [PASSWORD_GRANT_KIND], schemaVersion: COLLECTION_SCHEMA_VERSIONS.things, acl: [ACL_OWNER],
-      crystal: { subjectType: subject.type, subjectId: subject.id, principalType: principal.type, role, grantedBy: actor.id }, extended: null, tags: [], targetId: principal.id, createdAt: now, updatedAt: now };
+      crystal: { subjectType: subject.type, subjectId: subject.id, principalType: principal.type, role, grantedBy: actor.id }, extended: null, tags: [], targetId: principal.id,
+      // A person is invited and must accept; a group's own membership is its consent.
+      ...(principal.type === 'user' ? { passwordGrantPending: true } : {}), createdAt: now, updatedAt: now };
     await insertAccountedThing(things, grant, { session, ...HOME });
+    invited = principal.type === 'user' ? String(access.doc.crystal?.name || access.doc.crystal?.title || '') : null;
     return grant;
   });
+  if (invited !== null) {
+    const from = person(actor.id, await resolveProfiles([actor.id]));
+    const what = subject.type === 'vault' ? `the “${invited || 'Vault'}” vault` : `“${invited || 'an item'}”`;
+    void emitSystemNotification({ recipientId: principal.id, type: 'system-message', title: `${from.name || from.username || 'Someone'} invited you to ${what} 🔐`,
+      preview: 'Open Passwords to accept or decline.', href: '/passwords#invites' });
+  }
   return { grant: (await projectGrants([doc], subject))[0] };
 }
 
 /** Managers (or an item's owner) may remove anyone's grant; any person may
  * remove their own user grant to leave a vault or a shared item. */
 export async function revokePasswordGrant(actorId: string, input: any) {
-  const actor = await passwordActor(actorId);
+  const actor = await accessActor(actorId);
   if (!validPasswordId(input?.grantId)) throw new PasswordManagerError(400, 'Choose who to remove.');
   const things = await getHomeThingsCollection();
   return withHomeMongoTransaction(async session => {

@@ -26,8 +26,8 @@ import { PasswordEntryEditor } from './PasswordEntryEditor';
 import { emptyPasswordEntry, passwordPreviewUsername, type PasswordEntry, type PasswordMetadata } from '~/passwords/model';
 import { passwordWebsiteOrigins } from '~/passwords/icons';
 import { passwordRequest } from '~/passwords/client';
-import { listPasswordEntries, listPasswordVaults } from '~/passwords/vaults.client';
-import { canEditPasswordItems, type PasswordScope, type PasswordVault } from '~/passwords/vaults';
+import { acceptPasswordInvite, listPasswordEntries, listPasswordVaults, revokePasswordGrant } from '~/passwords/vaults.client';
+import { canEditPasswordItems, type PasswordInvite, type PasswordScope, type PasswordVault } from '~/passwords/vaults';
 import { PasswordEntryVault, PasswordVaultCreateDialog, PasswordVaultDocument, PasswordVaultSettingsDialog, passwordVaultErrorMessage } from './PasswordVaults';
 import { isPasswordVaultScope, passwordEntryReadOnly, passwordVaultHeaderDisplay, passwordVaultNavDisplay, type PasswordEntryPlacement } from './passwordVaultBlocks';
 import { previewPasswordFile, visitPasswordFile, passwordImportErrorMessage, exportPasswordBackup, type PasswordFormat, type PasswordImportPreview } from '~/passwords/transfer';
@@ -52,7 +52,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   const iconBusy = iconBusyState || moveBusy;
   // Vault selection lives in component memory only; a reload starts at All items.
   const [scope, setScope] = React.useState<PasswordScope>('all');
-  const [vaults, setVaults] = React.useState<PasswordVault[]>([]), [sharedCount, setSharedCount] = React.useState(0);
+  const [vaults, setVaults] = React.useState<PasswordVault[]>([]), [sharedCount, setSharedCount] = React.useState(0), [invites, setInvites] = React.useState<PasswordInvite[]>([]);
   const [vaultsLoading, setVaultsLoading] = React.useState(true), [vaultsReady, setVaultsReady] = React.useState(false), [vaultError, setVaultError] = React.useState('');
   // False only when the selected API predates vaults: the personal list keeps working.
   const [vaultSupport, setVaultSupport] = React.useState(true);
@@ -135,7 +135,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
       const result = await listPasswordVaults(ownerId, controller.signal);
       if (!current()) return;
       const next: PasswordVault[] = Array.isArray(result.vaults) ? result.vaults : [];
-      setVaults(next); setSharedCount(Number(result.sharedCount) || 0); setVaultError(''); setVaultSupport(true); setVaultsReady(true);
+      setVaults(next); setSharedCount(Number(result.sharedCount) || 0); setInvites(Array.isArray(result.invites) ? result.invites : []); setVaultError(''); setVaultSupport(true); setVaultsReady(true);
       // A vault that was deleted, or that this account left, is no longer a place to browse.
       if (isPasswordVaultScope(scopeRef.current) && !next.some(vault => vault.id === scopeRef.current)) changeScope('all');
       setVaultDialog(previous => previous?.kind === 'settings' && !next.some(vault => vault.id === previous.vaultId) ? null : previous);
@@ -151,7 +151,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     window.addEventListener('focus', check);
     return () => { vaultAbort.current?.abort(); window.removeEventListener('focus', check); };
   }, [loadVaults]);
-  const showError = React.useCallback((reason: any) => { if (reason?.name === 'AbortError' || !active.current) return; if (reason?.status === 401 || (reason?.status === 409 && /account/.test(reason.message))) { clear(); setRecords([]); setVaults([]); setSharedCount(0); } setError(reason instanceof Error ? reason.message : 'Please try again.'); }, [clear]);
+  const showError = React.useCallback((reason: any) => { if (reason?.name === 'AbortError' || !active.current) return; if (reason?.status === 401 || (reason?.status === 409 && /account/.test(reason.message))) { clear(); setRecords([]); setVaults([]); setSharedCount(0); setInvites([]); } setError(reason instanceof Error ? reason.message : 'Please try again.'); }, [clear]);
   React.useEffect(() => {
     const timer = setTimeout(() => refresh().catch(showError), 200);
     const check = () => { clearTimeout(timer); refresh().catch(showError); };
@@ -304,6 +304,24 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     'vault.new': () => { if (!busy && !iconBusy) setVaultDialog({ kind: 'create' }); },
     'vault.settings': () => { if (selectedVault) setVaultDialog({ kind: 'settings', vaultId: selectedVault.id }); },
     'vault.reload': () => loadVaults(),
+    'invite.accept': ({ inputs }) => {
+      const invite = invites.find(value => value.id === String(inputs.id));
+      if (invite) return run(async () => {
+        await acceptPasswordInvite(ownerId, invite.id);
+        setInvites(previous => previous.filter(value => value.id !== invite.id));
+        await loadVaults(); refresh().catch(showError);
+        if (invite.subject.type === 'vault') changeScope(invite.subject.id);
+        lopu({ title: `You joined “${invite.name}”`, status: 'success' });
+      });
+    },
+    'invite.decline': ({ inputs }) => {
+      const invite = invites.find(value => value.id === String(inputs.id));
+      if (invite) return run(async () => {
+        await revokePasswordGrant(ownerId, invite.id);
+        setInvites(previous => previous.filter(value => value.id !== invite.id));
+        lopu({ title: `Declined “${invite.name}”`, status: 'success' });
+      });
+    },
   };
   const workspaceScope = { busy: busy || iconBusy, cannotAdd: busy || iconBusy || configured === false, search, sort,
     loading: listLoading, loadingLabel: search.trim() ? 'Searching all password titles' : 'Refreshing passwords',
@@ -333,7 +351,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     'qr.file': ({ readFile }) => { const file = readFile('qr-file'); if (file) return run(async () => { const version = generation.current, result = await scanQrFile(file); if (version === generation.current) addTotp(result); }); },
   };
   const vaultNav = vaultSupport && <PasswordVaultDocument kind="nav" scopeKey={ownerId} busy={busy || iconBusy} actions={vaultActions}
-    scope={{ nav: passwordVaultNavDisplay({ vaults, sharedCount, scope, loading: vaultsLoading && !vaultsReady, error: vaultError, rail, busy: busy || iconBusy }) }} />;
+    scope={{ nav: passwordVaultNavDisplay({ vaults, sharedCount, invites, scope, loading: vaultsLoading && !vaultsReady, error: vaultError, rail, busy: busy || iconBusy }) }} />;
   const controls = (kind: React.ComponentProps<typeof PasswordWorkspaceControls>['kind']) => <PasswordWorkspaceControls kind={kind} scopeKey={ownerId} scope={workspaceScope} actions={workspaceActions} />;
   return <Box width="100%" maxWidth="1100px" mx="auto" px={{ base: 3, md: 6 }} py={6}>
     {controls('toolbar')}

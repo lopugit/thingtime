@@ -887,6 +887,9 @@ groups), roles, per-vault and per-item key domains and the grant fence;
 re-encryption, and `files.ts` applies the same roles to attachments. Vault and
 grant records are protected `password-vault`/`password-grant` Things.
 `test:passwords:vaults` is the disposable-replica integration flow.
+Invites (1.12.0): a user grant starts with root `passwordGrantPending` and
+`access.ts` `grantRole` ignores it; `vaults.ts` lists invites in `vault-list`,
+accepts with `invite-accept` and notifies through `emitSystemNotification`.
 
 
 ## Incoming mail

@@ -16,12 +16,12 @@ import { confirmCurrentPassword } from '~/api/utils/auth/passwordConfirmation';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { StorageMutationError } from '~/api/utils/storage/storageCore';
 import { PASSWORD_STORAGE_DOCUMENT_BYTES, PasswordManagerError, listPasswords, readPassword, savePassword, deletePassword, movePassword, passwordCatalog, exportPasswordPage } from '~/api/utils/passwords/passwords';
-import { listPasswordVaults, savePasswordVault, deletePasswordVault, listPasswordGrants, savePasswordGrant, revokePasswordGrant } from '~/api/utils/passwords/vaults';
+import { listPasswordVaults, savePasswordVault, deletePasswordVault, listPasswordGrants, savePasswordGrant, revokePasswordGrant, acceptPasswordInvite } from '~/api/utils/passwords/vaults';
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'Referrer-Policy': 'no-referrer' };
 const defaults = { resolveWebsiteIcon, passwordVerification, getCurrentUser, getAuthToken, ownerVaultConfigured, confirmCurrentPassword, enforceRateLimit, listPasswords, readPassword, savePassword, deletePassword, movePassword, passwordCatalog, exportPasswordPage, passwordFileOperation,
-  listPasswordVaults, savePasswordVault, deletePasswordVault, listPasswordGrants, savePasswordGrant, revokePasswordGrant };
-// api.passwords 1.11 vault and sharing operations. A website passkey approval never authorizes them.
-const VAULT_OPERATIONS = ['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'move'];
+  listPasswordVaults, savePasswordVault, deletePasswordVault, listPasswordGrants, savePasswordGrant, revokePasswordGrant, acceptPasswordInvite };
+// api.passwords 1.11+ vault, sharing and invitation operations. A website passkey approval never authorizes them.
+const VAULT_OPERATIONS = ['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'invite-accept', 'move'];
 // A per-ceremony public comparison value, never an authentication credential.
 // Domain separation and the request nonce prevent stable session tracking. The
 // high-entropy bearer token remains server-only and its revocation is checked by
@@ -158,6 +158,7 @@ export function createPasswordHandler(overrides: Partial<typeof defaults> = {}) 
           'grant-list': () => deps.listPasswordGrants(user.id, body),
           'grant-save': () => deps.savePasswordGrant(user.id, body),
           'grant-revoke': () => deps.revokePasswordGrant(user.id, body),
+          'invite-accept': () => deps.acceptPasswordInvite(user.id, body),
           move: async () => ({ record: await deps.movePassword(user.id, body) })
         };
         const result = await run[body.operation]();

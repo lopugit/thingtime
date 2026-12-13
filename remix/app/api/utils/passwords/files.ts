@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { updateAccountedThing, HOME_ACCOUNTED_STORAGE_OPTIONS } from '../storage/accountedThings';
 import { createAttachmentService } from '../attachments/attachments';
-import { entryAccess, passwordActor, withDomainKey, type Actor, type EntryAccess } from './access';
+import { entryAccess, accessActor, withDomainKey, type Actor, type EntryAccess } from './access';
 import { canEditPasswordItems } from '~/passwords/vaults';
 import { openVaultValue, sealVaultValue } from '../auth/vaultEnvelope';
 import { PASSWORD_ENTRY_KIND, validPasswordId } from '~/passwords/model';
@@ -25,7 +25,7 @@ async function fileEntry(actor: Actor, id: unknown, edit: boolean, session?: any
   return access;
 }
 export async function passwordFileOperation(actorId: string, input: any, privateUploadsEnabled = false) {
-  const actor = await passwordActor(actorId);
+  const actor = await accessActor(actorId);
   const things = await getHomeThingsCollection();
   if (input.operation === 'file-list') {
     const entryIds: string[] = Array.isArray(input.entryIds) ? [...new Set<string>(input.entryIds)] : [input.entryId];

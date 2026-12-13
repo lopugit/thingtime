@@ -12,6 +12,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: **Password sharing invites** (`api.passwords` 1.12.0). Sharing a
+  vault or item with a person now sends an invite instead of granting access
+  straight away. The invitee gets a notification and a **Pending invites** list
+  on the Passwords page with Accept and Decline; nothing opens until they
+  accept. Owners see "Invited, not accepted yet". Group grants still apply at
+  once. New `invite-accept` operation; `vault-list` returns `invites`.
+  **Claude (AI)**
 - 2026-12-13: **Password vaults and sharing** (`api.passwords` 1.11.0).
   Create, rename, recolour and delete vaults like 1Password, and share a vault
   or a single item with people and groups as **Can view**, **Can edit** or

@@ -62,6 +62,18 @@ code accounts can be shared with colleagues and family.
 - `PasswordPreviewList` adds vault and Shared badges, migrated into saved card
   layouts once. On narrow cards they wrap onto their own row.
 
+### Invites (`api.passwords` 1.12.0, follow-up request)
+
+- Sharing with a person creates a grant with root `passwordGrantPending: true`.
+  `grantRole` in `access.ts` ignores pending grants, so every access path
+  (lists, read, catalog, files) treats them as no access.
+- `vault-list` returns `invites` for the caller; `invite-accept` clears the flag
+  under the subject's access fence. Declining reuses `grant-revoke`.
+- The invitee gets a `system-message` notification linking to
+  `/passwords#invites`. The Pending invites list is a block in the vault nav
+  document; owners see "Invited, not accepted yet" in People & groups.
+- Group grants are not invites: the group's membership is the consent.
+
 ## Debugging notes
 
 - **Shared reads were rejected by the client.** The route spread `result`
@@ -104,5 +116,5 @@ code accounts can be shared with colleagues and family.
   member groups.
 - Customised saved entry-editor layouts lack the read-only bindings. The
   server still refuses viewer edits.
-- There is no ownership transfer and no invitation acceptance.
+- There is no ownership transfer. Group grants skip the invite step.
 - Items an editor adds count toward the editor's storage.

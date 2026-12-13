@@ -1,6 +1,6 @@
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { PASSWORD_VAULTS_VERSION } from './vaults';
-const PASSWORD_VAULT_OPERATIONS = new Set(['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'move']);
+const PASSWORD_VAULT_OPERATIONS = new Set(['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'invite-accept', 'move']);
 // Deliberately bypasses useApi's diagnostics/history and origin fallback. The
 // current first-party session is the only credential; payloads stay in memory.
 async function requestOnce(ownerId: string, body?: Record<string, unknown>, signal?: AbortSignal, cursor?: string, query?: string, previews = false, selectedOrigin?: string, scope?: string) {

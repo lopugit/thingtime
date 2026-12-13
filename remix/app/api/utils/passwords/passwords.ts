@@ -7,7 +7,7 @@ import { createHmac } from 'node:crypto';
 import { ensureIndexes, getHomeThingsCollection, getUsersCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { deleteAccountedThings, insertAccountedThing, updateAccountedThing, HOME_ACCOUNTED_STORAGE_OPTIONS } from '../storage/accountedThings';
 import { openVaultValue, sealVaultValue, type VaultDataKey } from '../auth/vaultEnvelope';
-import { accessibleIndex, createSharedKeyRegistry, entryAccess, entryDomain, entrySubject, fenceSubject, findVaultDoc, passwordActor, vaultDomain, vaultRole, withDomainKey, type Actor, type EntryAccess, type KeyDomain } from './access';
+import { accessibleIndex, createSharedKeyRegistry, entryAccess, entryDomain, entrySubject, fenceSubject, findVaultDoc, accessActor, vaultDomain, vaultRole, withDomainKey, type Actor, type EntryAccess, type KeyDomain } from './access';
 import { PASSWORD_GRANT_KIND, PASSWORD_VAULT_KIND, canEditPasswordItems, strongestPasswordRole, validPasswordScope, type PasswordVaultRole } from '~/passwords/vaults';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 import { PASSWORD_ENTRY_KIND, passwordPreviewUsername, isPasswordFillEntry, validatePasswordEntry, validPasswordId, type PasswordMetadata } from '~/passwords/model';
@@ -34,7 +34,7 @@ const pageMatch = (cursor?: string | null) => {
   } catch { throw new PasswordManagerError(400, 'Invalid cursor.'); }
 };
 const newestFirst = (a: any, b: any) => (new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) || (a.shareId < b.shareId ? -1 : a.shareId > b.shareId ? 1 : 0);
-const requireActor = async (actor: Actor | string) => typeof actor === 'string' ? passwordActor(actor) : actor;
+const requireActor = async (actor: Actor | string) => typeof actor === 'string' ? accessActor(actor) : actor;
 type Located = { doc: any; role: PasswordVaultRole; domain: KeyDomain };
 /** One page across every source in a scope. Each source reads its next 51
  * records from the same (createdAt, id) position through an existing index:

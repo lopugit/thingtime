@@ -63,6 +63,25 @@ export async function runPasswordVaultsIntegration({ load, origin, ownerId, cook
   // Viewer grant: read, copy-level access and autofill catalog, but no writes.
   const viewer = await post(owner, { operation: 'grant-save', subject: { type: 'vault', id: vaultId }, principal: { type: 'user', id: alice.id }, role: 'viewer' });
   assert.equal(viewer.status, 200, viewer.body.error);
+  // api.passwords 1.12: sharing with a person is an invitation that opens nothing until accepted.
+  assert.equal(viewer.body.grant.pending, true);
+  const invited = (await post(alice, { operation: 'vault-list' })).body;
+  assert.deepEqual(invited.vaults, [], 'A pending invite lists no vault');
+  assert.equal(invited.invites.length, 1); assert.equal(invited.invites[0].id, viewer.body.grant.id);
+  assert.equal(invited.invites[0].subject.id, vaultId); assert.equal(invited.invites[0].role, 'viewer'); assert.equal(invited.invites[0].from.id, owner.id);
+  assert.equal((await post(alice, { operation: 'read', id: vaultItem })).status, 404, 'Pending invites open nothing');
+  assert.equal((await list(alice, vaultId)).status, 404);
+  assert.equal((await post(bob, { operation: 'invite-accept', grantId: viewer.body.grant.id })).status, 404, 'Only the invitee can accept');
+  let notice: any = null;
+  for (let attempt = 0; attempt < 50 && !notice; attempt++) {
+    notice = await things.findOne({ thingtime: 'notification', ownerId: alice.id, 'crystal.href': '/passwords#invites' });
+    if (!notice) await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.ok(notice, 'The invitee is notified'); assert.match(notice.crystal.title, /invited you/);
+  assert.equal((await post(alice, { operation: 'invite-accept', grantId: viewer.body.grant.id })).body.accepted, true);
+  assert.equal((await post(alice, { operation: 'invite-accept', grantId: viewer.body.grant.id })).body.accepted, true, 'Accepting twice is harmless');
+  assert.equal((await post(alice, { operation: 'vault-list' })).body.invites.length, 0);
+  assert.equal((await post(owner, { operation: 'grant-list', subject: { type: 'vault', id: vaultId } })).body.grants[0].pending, undefined);
   const aliceVaults = (await post(alice, { operation: 'vault-list' })).body.vaults;
   assert.equal(aliceVaults.length, 1); assert.equal(aliceVaults[0].role, 'viewer'); assert.equal(aliceVaults[0].itemCount, 1); assert.equal(aliceVaults[0].grantCount, 1);
   const aliceRead = await post(alice, { operation: 'read', id: vaultItem });
@@ -103,6 +122,9 @@ export async function runPasswordVaultsIntegration({ load, origin, ownerId, cook
   assert.equal((await things.findOne({ shareId: personalId })).passwordItemKey, undefined, 'Unshared personal items stay on the owner key');
   const itemGrant = await post(owner, { operation: 'grant-save', subject: { type: 'entry', id: personalId }, principal: { type: 'user', id: bob.id }, role: 'viewer' });
   assert.equal(itemGrant.status, 200, itemGrant.body.error);
+  assert.equal((await post(bob, { operation: 'read', id: personalId })).status, 404, 'Item invites open nothing until accepted');
+  assert.equal((await post(bob, { operation: 'vault-list' })).body.invites[0].name, 'Personal bank');
+  assert.equal((await post(bob, { operation: 'invite-accept', grantId: itemGrant.body.grant.id })).status, 200);
   assert.ok((await things.findOne({ shareId: personalId })).passwordItemKey?.keyId, 'First share moves the item to its own key');
   assert.equal((await post(owner, { operation: 'read', id: personalId })).body.entry.fields.find((field: any) => field.id === 'password').value, personalSecret);
   assert.deepEqual(ids(await list(bob, 'shared')), new Set([personalId]));
@@ -127,7 +149,12 @@ export async function runPasswordVaultsIntegration({ load, origin, ownerId, cook
 
   // Managers manage people but never the owner or the vault's existence.
   const aliceGrant = (await post(owner, { operation: 'grant-save', subject: { type: 'vault', id: vaultId }, principal: { type: 'user', id: alice.id }, role: 'manager' })).body.grant;
-  assert.equal((await post(alice, { operation: 'grant-save', subject: { type: 'vault', id: vaultId }, principal: { type: 'user', id: bob.id }, role: 'viewer' })).status, 200);
+  const bobInvite = await post(alice, { operation: 'grant-save', subject: { type: 'vault', id: vaultId }, principal: { type: 'user', id: bob.id }, role: 'viewer' });
+  assert.equal(bobInvite.status, 200);
+  // Declining is grant-revoke by the invitee; nothing was ever opened.
+  assert.equal((await post(bob, { operation: 'grant-revoke', grantId: bobInvite.body.grant.id })).body.revoked, true);
+  assert.equal((await post(bob, { operation: 'vault-list' })).body.invites.length, 0);
+  assert.equal((await post(bob, { operation: 'invite-accept', grantId: bobInvite.body.grant.id })).status, 404, 'A declined invite cannot be accepted');
   assert.equal((await post(alice, { operation: 'grant-save', subject: { type: 'vault', id: vaultId }, principal: { type: 'user', id: owner.id }, role: 'viewer' })).status, 400);
   const vaultNow = (await post(alice, { operation: 'vault-list' })).body.vaults[0];
   assert.equal((await post(alice, { operation: 'vault-delete', id: vaultId, revision: vaultNow.revision })).status, 403);

@@ -98,14 +98,14 @@ export async function isHomeGroupMember(group: any, userId: string) {
 /** The caller plus their audience groups. Groups are resolved lazily, once per
  * request, and only when a grant could matter (never for personal items). */
 export type Actor = { id: string; principals: () => Promise<string[]> };
-export function passwordActor(userId: string): Actor {
+export function accessActor(userId: string): Actor {
   let cached: Promise<string[]> | undefined;
   return { id: userId, principals: () => (cached ??= homeGroupIdsOf(userId).then(ids => [userId, ...ids.filter(id => id !== userId)])) };
 }
 // A grant applies only when its principal kind matches the resolved principal.
 const grantRole = (actorId: string, principals: string[], grant: any): PasswordVaultRole | null => {
   const role = grant?.crystal?.role, type = grant?.crystal?.principalType, target = String(grant?.targetId);
-  if (!isPasswordVaultRole(role) || role === 'owner') return null;
+  if (!isPasswordVaultRole(role) || role === 'owner' || grant?.passwordGrantPending) return null;
   if (type === 'user' && target === actorId) return role;
   if (type === 'group' && target !== actorId && principals.includes(target)) return role;
   return null;
