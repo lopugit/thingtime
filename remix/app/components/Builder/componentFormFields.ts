@@ -28,3 +28,18 @@ export async function captureComponentFormFields(root: HTMLElement, gather: (nod
 	const saved = await flushComponentFormFields(root, current);
 	return { ...snapshot, ...saved };
 }
+
+/** Marks the element a keyed ttEach row draws as (HtmlThingRenderer). Not an
+ * authorable attribute: htmlRenderPolicy never lets a template set it. */
+export const TEMPLATE_ROW_ATTRIBUTE = 'data-tt-row';
+
+/** The keyed list row a control sits in, when that row lies inside the
+ * control's form group (a fieldset or the component) rather than around it.
+ * Such a row is the control's own form: its fields beat the control's static
+ * ttActionInputs, which beat same-named fields elsewhere in the group. So a
+ * row's Delete with `{ pname: "{item.n}" }` deletes that row, whatever is
+ * typed in a "Save as" box named pname beside the list. */
+export const rowFormScope = (control: HTMLElement, group: HTMLElement): HTMLElement | null => {
+	const row = control.closest<HTMLElement>(`[${TEMPLATE_ROW_ATTRIBUTE}]`);
+	return row && row !== group && group.contains(row) ? row : null;
+};

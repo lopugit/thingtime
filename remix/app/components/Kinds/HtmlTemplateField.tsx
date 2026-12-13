@@ -1,4 +1,5 @@
 import React from 'react';
+import { shownFieldValue } from './selectValue';
 
 /** Uncontrolled template fields adopt late defaults while preserving edits.
  * A result refresh must not overwrite a value the visitor has already changed. */
@@ -43,7 +44,9 @@ export function HtmlTemplateField({
 			baseline.current = { element, value: options.filter((option) => defaults.has(option.value)).map((option) => option.value) };
 			return;
 		}
-		const value = 'defaultValue' in fieldProps ? String(fieldProps.defaultValue ?? '') : element.value;
+		// A single select's baseline is the option it shows, so a default that no
+		// option has ("", an old preset) still follows its binding afterwards.
+		const value = 'defaultValue' in fieldProps ? shownFieldValue(element, String(fieldProps.defaultValue ?? '')) : element.value;
 		const checked = 'defaultChecked' in fieldProps ? !!fieldProps.defaultChecked : undefined;
 		if (previous && element.value === previous.value && element.type !== 'file') element.value = value;
 		if (previous && checked !== undefined && 'checked' in element && element.checked === previous.checked) element.checked = checked;
