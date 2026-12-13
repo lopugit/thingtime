@@ -2,6 +2,7 @@ import { builderDocuments } from './builderCoordinates';
 import React from 'react';
 import { Box, Flex, Input, Text } from '@chakra-ui/react';
 
+import { QuietChevron } from '../Quiet';
 import { DRAWER_POPUP_Z } from '../Nav/Drawer/useDrawer';
 import { CARD_STYLES } from '../../theme/card';
 import { blockLabel, type WebpageBlock, type WebpageContainerDirection, type BlockInsertDirection } from './webpageBlocks';
@@ -67,7 +68,7 @@ const MenuRow = ({
 		</Box>
 		{chevron ? (
 			<Box as="span" color="var(--tt-muted, #9a9aa6)" aria-hidden>
-				▸
+				<QuietChevron />
 			</Box>
 		) : null}
 	</Flex>
@@ -209,8 +210,8 @@ export const BlockContextMenu = ({
 							size="sm"
 							autoFocus
 							placeholder="Wrap with… 🔍"
-							border="1px solid"
-							borderColor="var(--tt-border, #ececef)"
+							border="0"
+							background="var(--tt-surface-alt, #f5f5f7)"
 							borderRadius="var(--tt-radius-sm, 9px)"
 							_placeholder={{ color: 'var(--tt-faint, #b6b6c0)' }}
 							value={filter}

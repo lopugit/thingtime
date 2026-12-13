@@ -89,13 +89,13 @@ export const DeviceCard = memo(
 			<Box position="relative" role="group" sx={BROWSE_CONTROLS_SX}>
 			<Box
 				_focusVisible={{ boxShadow: '0 0 0 3px var(--tt-accent-soft, rgba(244, 114, 182, 0.25))' }}
-				_hover={{ borderColor: 'var(--tt-border-strong, #d4d4d8)', transform: 'translateY(-1px)' }}
+				_hover={{ transform: 'translateY(-1px)' }}
 				aria-label={`Open ${device.name}`}
 				title="Open device page"
 				as={Link}
 				background={selected ? 'var(--tt-accent-soft, rgba(244, 114, 182, 0.08))' : 'var(--tt-card, #ffffff)'}
 				border="1px solid"
-				borderColor={selected ? 'var(--tt-accent, #f472b6)' : 'var(--tt-border, #ececef)'}
+				borderColor={selected ? 'var(--tt-accent, #f472b6)' : 'transparent'}
 				borderRadius="var(--tt-radius-lg, 16px)"
 				boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
 				color="var(--tt-ink, #17171c)"

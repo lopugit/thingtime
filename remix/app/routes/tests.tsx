@@ -350,9 +350,6 @@ export default function TestsPage() {
             <Select
               value={group}
               onChange={(event) => setGroup(event.target.value)}
-              border="1px solid"
-              borderColor="var(--tt-border, #ececef)"
-              borderRadius="var(--tt-radius-sm, 9px)"
             >
               <option value="all">All groups</option>
               {apiTestGroups.map((testGroup) => (
@@ -366,9 +363,6 @@ export default function TestsPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="route, group, or test"
-              border="1px solid"
-              borderColor="var(--tt-border, #ececef)"
-              borderRadius="var(--tt-radius-sm, 9px)"
             />
           </Box>
           <Flex align="end">
@@ -441,7 +435,7 @@ export default function TestsPage() {
                   </Button>
                 </Flex>
 
-                <Box mt={3} pl={{ base: 0, md: 14 }}>
+                <Box mt={3}>
                   <Flex gap={2} align="center" wrap="wrap">
                     <Button
                       size="xs"
@@ -471,7 +465,6 @@ export default function TestsPage() {
                         minH="128px"
                         resize="vertical"
                         bg="var(--tt-surface-alt, #f5f5f7)"
-                        borderColor="var(--tt-border, #ececef)"
                         borderRadius="var(--tt-radius-sm, 9px)"
                         whiteSpace="pre"
                         overflowX="auto"
@@ -495,7 +488,7 @@ export default function TestsPage() {
                 </Box>
 
                 {result ? (
-                  <Box mt={3} pl={{ base: 0, md: 14 }}>
+                  <Box mt={3}>
                     <Flex gap={2} wrap="wrap" align="center">
                       <Chip tone={result.status === 'pass' ? 'positive' : 'danger'}>{result.status}</Chip>
                       <Chip>HTTP {result.httpStatus ?? 'n/a'}</Chip>

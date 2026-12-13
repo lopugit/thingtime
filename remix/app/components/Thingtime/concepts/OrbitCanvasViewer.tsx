@@ -67,7 +67,6 @@ export const OrbitCanvasViewer = (props: ConceptViewerProps) => {
 	const bubbleBase = {
 		alignItems: 'center',
 		background: 'var(--tt-card, #ffffff)',
-		border: '1px solid var(--tt-border, #ececef)',
 		borderRadius: '999px',
 		boxShadow: 'var(--tt-shadow-card, 0 2px 8px rgba(20,20,40,0.08))',
 		cursor: 'pointer',
@@ -108,7 +107,6 @@ export const OrbitCanvasViewer = (props: ConceptViewerProps) => {
 				width="100%"
 				height={`${size}px`}
 				background="radial-gradient(circle at 50% 42%, var(--tt-accent-tint, #fff5fa) 0%, var(--tt-surface, #fafafb) 62%)"
-				border="1px solid var(--tt-border, #ececef)"
 				borderRadius="var(--tt-radius-lg, 16px)"
 				overflow="hidden"
 			>
@@ -209,8 +207,7 @@ export const OrbitCanvasViewer = (props: ConceptViewerProps) => {
 			{/* full child list, for busy orbits */}
 			{showAll ? (
 				<Box
-					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
+					background="var(--tt-surface-alt, #f5f5f7)"
 					borderRadius="var(--tt-radius-md, 12px)"
 					marginTop={2}
 					maxHeight="220px"
@@ -260,7 +257,6 @@ export const OrbitCanvasViewer = (props: ConceptViewerProps) => {
 			{openLeaf ? (
 				<Box
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="var(--tt-radius-lg, 16px)"
 					boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20,20,40,0.3))"
 					marginTop={2}

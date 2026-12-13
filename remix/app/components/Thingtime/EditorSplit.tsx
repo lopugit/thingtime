@@ -1021,7 +1021,6 @@ const FloatingWindowView = (props: {
 			zIndex={zIndex}
 			flexDirection="column"
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
 			borderRadius="var(--tt-radius-md, 12px)"
 			boxShadow="var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))"
 			overflow="hidden"
@@ -1963,7 +1962,8 @@ export const EditorSplit = (props: EditorSplitProps) => {
 							alignItems="center"
 							paddingX="14px"
 							height="30px"
-							border="1px dashed var(--tt-faint, #b6b6c0)"
+							background="var(--tt-surface-alt, #f5f5f7)"
+							border="0"
 							borderRadius="var(--tt-radius-sm, 9px)"
 							color="var(--tt-muted, #9a9aa6)"
 							fontSize="12.5px"

@@ -198,7 +198,7 @@ export const cardsAndSectionsStories: DesignSystemStory[] = [
 		id: 'settings-section',
 		title: 'SettingsSection + SettingRow',
 		description:
-			'The real /settings building blocks: a flat card (card bg, border, lg radius — deliberately no shadow) with a mono uppercase eyebrow and optional description, then SettingRows — label + hint left, one control pinned right with marginLeft auto. RainbowButton is the section-level primary CTA idiom, animated only through var(--tt-rainbow-anim).',
+			'The real /settings building blocks: a quiet disclosure row (no card border) with a mono uppercase eyebrow, a trailing chevron and optional description, then SettingRows separated by hairlines — label + hint left, one control pinned right with marginLeft auto. RainbowButton is the section-level primary CTA idiom, animated only through var(--tt-rainbow-anim).',
 		render: SettingsSectionStory,
 		note: 'SettingRow mirrors the settingRow helper inside UserSettingsModal — same geometry (columnGap 4, paddingY 2), so the modal and the page read as one surface.'
 	},

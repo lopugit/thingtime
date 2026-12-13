@@ -119,7 +119,7 @@ export const TierCard = ({
         {pricedPeriods.length ? (
           <SimpleGrid columns={{ base: 2, sm: Math.min(4, pricedPeriods.length) }} spacing={2}>
             {pricedPeriods.map((period) => (
-              <Box key={period} borderWidth="1px" borderRadius="md" p={2} minW={0}>
+              <Box key={period} py={1} minW={0}>
                 <Text fontSize="10px" textTransform="uppercase" letterSpacing="0.06em" opacity={0.5}>
                   {PERIOD_LABELS[period]}
                 </Text>

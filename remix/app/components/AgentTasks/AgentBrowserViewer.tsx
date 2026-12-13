@@ -42,7 +42,7 @@ export function AgentBrowserViewer({ claim, leaseId, taskId, policy }: { claim?:
 		catch (error) { setMessage(error instanceof Error ? error.message : 'The browser operation failed. Inspect the current page before retrying.'); return false; }
 		finally { setBusy(false); }
 	};
-	return <Box borderWidth="1px" borderRadius="lg" padding={4} display="grid" gap={3} minWidth={0}>
+	return <Box display="grid" gap={3} minWidth={0}>
 		<Flex wrap="wrap" justify="space-between" gap={2}><Text fontWeight="semibold">Live browser</Text><Text fontSize="sm">{agentNetworkLabels[policy.mode]} · {claim ? 'Your claim' : 'Viewing agent session'}</Text></Flex>
 		<Select aria-label="Browser tab" value={pageId} onChange={event => { setPageId(event.target.value); setFrame(null); }}>
 			{tabs.map(page => <option key={page.id} value={page.id}>{page.title || page.url || 'New tab'}</option>)}

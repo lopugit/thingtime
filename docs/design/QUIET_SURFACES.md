@@ -33,7 +33,9 @@ theme; the numbers are counted from the rendered DOM by the stories):
 
 1. **One frame.** At most one visible boundary sits between the screen edge and
    any content. A sheet, popover or modal is that frame (fill and shadow, no
-   border). A page has none. There is no container recipe: do not add a card or
+   border). Use a `--tt-shadow-card`, `-panel`, `-popover` or `-toast` token
+   for it: each carries a 1px edge, so the frame keeps a boundary on dark
+   themes where a soft shadow cannot be seen. A page has none. There is no container recipe: do not add a card or
    a wash to make something "feel like a section".
 2. **One inset.** The region applies 16px of horizontal padding. Nothing inside
    it adds more. Nested content starts on the same left edge; a label shows
@@ -193,4 +195,14 @@ Still open:
   not covered by these recipes.
 - Dense toolbars keep Chakra's `xs` and `sm` button heights. The 44px target
   applies to rows and standalone actions built from the recipes.
+- Marketing and landing pages keep the selectable `MK` trend themes, whose
+  hard borders and shadows are brand styling. Real controls on those pages
+  still follow the button weights.
+- `Builder/ServiceWorkspace/serviceWorkspaceStyles.ts` is a self-contained
+  themed workspace with its own `--sw-*` palette and has not been moved onto
+  the recipes.
+- Rendered user content (saved Webpage and Component Things, rich HTML, game
+  and demo suites) keeps the styling its author gave it.
+- There is no shared recipe for a segmented control yet. Current ones are a
+  wash track with a card-coloured active segment, written with tokens inline.
 - New work: follow the "Quiet surfaces" section of `AI_ALL.md`.

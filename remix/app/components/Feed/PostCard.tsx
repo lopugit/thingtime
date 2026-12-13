@@ -435,7 +435,7 @@ const ListingBlock = ({ post, hideImage }: { post: Pick<PublicPost, 'images' | '
   const category = MARKETPLACE_CATEGORY_META[listing.category] || MARKETPLACE_CATEGORY_META.other;
 
   return (
-    <Box border={BORDER} borderRadius={RADIUS_MD} overflow="hidden" opacity={listing.sold ? 0.6 : 1}>
+    <Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} overflow="hidden" opacity={listing.sold ? 0.6 : 1}>
       {!hideImage && post.images?.[0] && (
         <Image
           src={post.images[0]}
@@ -473,7 +473,7 @@ const ListingBlock = ({ post, hideImage }: { post: Pick<PublicPost, 'images' | '
           {listing.title}
         </Text>
         <Flex alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap" fontSize="xs" color={MUTED}>
-          <Box as="span" border={BORDER} borderRadius="999px" paddingX={2} paddingY="1px">
+          <Box as="span" background="var(--tt-surface-alt, #f5f5f7)" borderRadius="999px" paddingX={2} paddingY="1px">
             {category.emoji} {category.label}
           </Box>
           {listing.condition && <Box as="span">{listing.condition === 'new' ? 'New ✨' : 'Used ♻️'}</Box>}
@@ -605,7 +605,7 @@ const PostBody = ({
 // A shared poll shows its live tally read-only — voting happens on the
 // original's own card/page.
 const SharedPostCard = ({ post }: { post: PublicPost }) => (
-  <SharedMediaProvider inheritContext={false} linkKey={post.audience?.linkKey || post.linkKey}><Box border={BORDER} borderRadius={RADIUS_MD} padding={3}>
+  <SharedMediaProvider inheritContext={false} linkKey={post.audience?.linkKey || post.linkKey}><Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3}>
     <Flex alignItems="center" columnGap={2} marginBottom={2}>
       <AuthorAvatar author={post.author} size="22px" fontSize="10px" />
       <Text fontSize="xs" fontWeight={700} color={INK} noOfLines={1}>
@@ -1454,11 +1454,9 @@ const CommentRow = (props: {
                   <Flex columnGap={2}>
                     <Input
                       size="xs"
-                      borderRadius="999px"
-                      borderColor="var(--tt-border, #ececef)"
+                      borderRadius="var(--tt-radius-sm, 9px)"
                       color="var(--tt-ink-soft, #4f4f58)"
                       _placeholder={{ color: MUTED }}
-                      _hover={{ borderColor: MUTED }}
                       focusBorderColor={MUTED}
                       placeholder={`Reply to ${authorName(comment.author)}… 💬`}
                       value={replyText}
@@ -2422,11 +2420,11 @@ function PostCardImpl(props: PostCardProps) {
                 columnGap={1}
                 fontWeight={700}
                 color={INK}
-                border={BORDER}
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="999px"
                 paddingX={2}
                 paddingY="1px"
-                _hover={{ borderColor: post.subspace.accent || ACCENT }}
+                _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
                 onClick={(event: React.MouseEvent) => event.stopPropagation()}
                 title={post.subspace.name}
               >
@@ -2493,7 +2491,7 @@ function PostCardImpl(props: PostCardProps) {
           </Text>
         )}
         {post.subspaceMod?.removed && (
-          <Flex alignItems="center" columnGap={2} fontSize="sm" color={MUTED} border="1px dashed var(--tt-border, #ececef)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
+          <Flex alignItems="center" columnGap={2} fontSize="sm" color={MUTED} background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
             🧹 Removed by moderators{post.subspaceMod.reason ? ` — ${post.subspaceMod.reason}` : ''}
           </Flex>
         )}
@@ -2562,7 +2560,7 @@ function PostCardImpl(props: PostCardProps) {
                 alignItems="center"
                 justifyContent="center"
                 paddingY={5}
-                border="1px dashed var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="var(--tt-radius-md, 12px)"
               >
                 <Text fontSize="sm" color={MUTED}>
@@ -2890,11 +2888,9 @@ function PostCardImpl(props: PostCardProps) {
                 <Flex columnGap={2}>
                   <Input
                     size="sm"
-                    borderRadius="999px"
-                    borderColor="var(--tt-border, #ececef)"
+                    borderRadius="var(--tt-radius-sm, 9px)"
                     color="var(--tt-ink-soft, #4f4f58)"
                     _placeholder={{ color: MUTED }}
-                    _hover={{ borderColor: MUTED }}
                     focusBorderColor={MUTED}
                     placeholder="Write a comment… 💬"
                     value={commentText}

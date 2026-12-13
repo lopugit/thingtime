@@ -104,7 +104,7 @@ export const CONNECTOR_PROTECTION_BLOCKS: WebpageBlock[] = [
                     element('error', 'p', { text: '{policy.error}', props: { role: 'alert' }, css: prose }),
                     element('retry', 'button', {
                       text: 'Reload settings', props: { type: 'button', 'aria-disabled': '{policy.busy}', ...action('confirmation.reload') },
-                      css: { ...emphasis, cursor: 'pointer', padding: '8px 12px', 'min-height': '44px', border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-sm, 9px)' }
+                      css: { ...emphasis, cursor: 'pointer', padding: '8px 12px', 'min-height': '44px', border: '0', background: 'var(--tt-surface-alt, #f5f5f7)', 'border-radius': 'var(--tt-radius-sm, 9px)' }
                     })
                   ]
                 })

@@ -8,11 +8,10 @@ import { cssPropertyDefinition, cssValueOptions, htmlAttributeDefinition, htmlAt
 const EMPTY: DeclarationRecord = Object.freeze({});
 const ink = 'var(--tt-ink, #16161a)';
 const muted = 'var(--tt-muted, #666670)';
-const border = 'var(--tt-border, #dadade)';
 const mono = 'var(--tt-font-mono, ui-monospace, monospace)';
 const inputStyles = {
- size: 'sm', minHeight: { base: '44px', md: '36px' }, borderRadius: 'var(--tt-radius-xs, 7px)', borderColor: border,
- color: ink, fontFamily: mono, bg: 'var(--tt-card, #ffffff)', _focusVisible: { outline: '2px solid var(--tt-accent, #5b44cc)', outlineOffset: '1px' }
+ size: 'sm', minHeight: { base: '44px', md: '36px' }, borderRadius: 'var(--tt-radius-sm, 9px)',
+ color: ink, fontFamily: mono, bg: 'var(--tt-surface-alt, #f5f5f7)', _focusVisible: { outline: '2px solid var(--tt-accent, #5b44cc)', outlineOffset: '1px' }
 } as const;
 
 function useStandards() {
@@ -81,7 +80,7 @@ function SuggestionField({ label, id, value, options, onChange, onPick, onEnter,
     } else if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); setActive(-1); }
    }}
   />
-  {expanded && <Box mt="1" border="1px solid" borderColor={border} bg="var(--tt-card, #ffffff)" borderRadius="var(--tt-radius-xs, 7px)">
+  {expanded && <Box mt="1" bg="var(--tt-card, #ffffff)" borderRadius="var(--tt-radius-xs, 7px)" boxShadow="var(--tt-shadow-popover, 0 8px 24px -8px rgba(20,20,40,0.25))">
    <Box id={listId} role="listbox" aria-label={`${label} suggestions`} maxH="168px" overflowY="auto">
     {visible.map((option, index) => <Box key={option} id={`${listId}-${index}`} role="option" aria-selected={index === active}
      minH={{ base: "44px", md: "32px" }} px="2" py="1.5" cursor="pointer" overflowWrap="anywhere" fontSize="xs" fontFamily={mono} color={ink}
@@ -101,7 +100,7 @@ function TypedValueChoices({ label, value, options, syntax, onChange }: {
  const hex = /^#[0-9a-f]{6}$/i.test(value) ? value : /^#[0-9a-f]{3}$/i.test(value)
   ? '#' + value.slice(1).split('').map(part => part.repeat(2)).join('') : '#000000';
  if (isColor) return <Input type="color" aria-label={`Pick a color for ${label}`} size="sm" height={{ base: "44px", md: "36px" }} width="44px" p="1"
-  borderColor={border} value={hex} onChange={event => onChange(event.target.value)} title={`Pick a color for ${label}`} />;
+ value={hex} onChange={event => onChange(event.target.value)} title={`Pick a color for ${label}`} />;
  if (options.length < 2 || options.length > 12) return null;
  return <Select {...inputStyles} aria-label={`Choose a value for ${label}`} value={options.includes(value) ? value : ''}
   onChange={event => { if (event.target.value) onChange(event.target.value); }}>
@@ -208,7 +207,7 @@ function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'di
     </Text>
    </Flex>;
   })}
-  {adding ? <Flex direction="column" gap="2" minW={0} p="2" border="1px solid" borderColor={border} borderRadius="var(--tt-radius-xs, 7px)">
+  {adding ? <Flex direction="column" gap="2" minW={0} py="2">
    <Box>
     <Text as="label" htmlFor={`${titleId}-name`} fontSize="xs" fontWeight={600}>{css ? 'Property name' : 'Attribute name'}</Text>
     <SuggestionField label={css ? 'CSS property name' : 'HTML attribute name'} id={`${titleId}-name`} value={name} options={available} onChange={setName}

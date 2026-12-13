@@ -58,8 +58,6 @@ export const DeviceCommandTimeline = memo(({ deviceId, commands, now, maxItems =
 	if (!commands.length) {
 		return (
 			<Box
-				border="1px dashed var(--tt-border-strong, #d4d4d8)"
-				borderRadius="var(--tt-radius-md, 12px)"
 				color="var(--tt-muted, #71717a)"
 				fontSize="12px"
 				padding={4}

@@ -219,6 +219,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-13: **Quiet surfaces is the one design system for the web app.**
+  The Chakra theme renders `outline` buttons as a borderless wash, `solid` as
+  the ink primary and `ghost` as plain, with borderless wash fields, pill
+  badges and a 2px accent focus outline; native `<details>` shows one trailing
+  chevron; `SettingsSection` is a hairline disclosure row; and each product
+  area moved off local bordered cards, controls and caret glyphs onto the
+  `QUIET` recipes (`~/theme/quiet`) and `~/components/Quiet`. Control radius is
+  `--tt-radius-sm` (9px). The `--tt-shadow-*` frame tokens carry a 1px edge so
+  borderless menus and sheets keep a boundary on dark themes. Rules and
+  examples: `docs/design/QUIET_SURFACES.md`, `/docs/design-system` (Quiet
+  surfaces, Disclosure rows, Button weights, List rows) and the "Quiet
+  surfaces" section of `AI_ALL.md`. Details:
+  `PRs/quiet-surfaces-rollout.md`. Claude (AI)
+
 - 2026-12-13: **Builder React-parity primitives.** Components can name child
   templates (`ttTemplates` on the root element, `ttUse` with props, slots and
   children, `ttSlot` with render-slot `bind`), derive memoised values

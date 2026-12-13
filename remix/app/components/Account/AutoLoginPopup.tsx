@@ -159,7 +159,6 @@ export const AutoLoginPopup = () => {
 				maxHeight={['calc(100dvh - 176px - var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)))', 'calc(100dvh - 48px)']}
 				overflowY="auto"
 				background="var(--tt-card, #ffffff)"
-				border="1px solid var(--tt-border, #ececef)"
 				borderRadius="var(--tt-radius-lg, 16px)"
 				boxShadow="var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))"
 				padding={4}
@@ -261,7 +260,6 @@ export const AutoLoginPopup = () => {
 			maxHeight={['calc(100dvh - 176px - var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)))', 'calc(100dvh - 48px)']}
 			overflowY="auto"
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
 			borderRadius="var(--tt-radius-lg, 16px)"
 			boxShadow="var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))"
 			padding={4}

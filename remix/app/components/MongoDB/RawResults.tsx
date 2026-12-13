@@ -63,7 +63,6 @@ export const RawResults = ({ response, running, error, onClear }: Props) => {
       rowGap={4}
       minWidth={0}
       padding={{ base: 4, md: 5 }}
-      border="1px solid var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-lg, 16px)"
       background="var(--tt-card, #ffffff)"
       boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
@@ -88,8 +87,6 @@ export const RawResults = ({ response, running, error, onClear }: Props) => {
         <Box
           role="alert"
           padding={3}
-          border="1px solid"
-          borderColor="red.200"
           borderRadius="var(--tt-radius-md, 12px)"
           background="red.50"
           color="red.700"
@@ -144,7 +141,7 @@ export const RawResults = ({ response, running, error, onClear }: Props) => {
           </Flex>
 
           {view === 'table' && columns.length ? (
-            <Box overflowX="auto" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)">
+            <Box overflowX="auto">
               <Table size="sm">
                 <Thead>
                   <Tr>
@@ -196,7 +193,6 @@ export const RawResults = ({ response, running, error, onClear }: Props) => {
           justifyContent="center"
           textAlign="center"
           padding={6}
-          border="1px dashed var(--tt-border, #dcdce3)"
           borderRadius="var(--tt-radius-md, 12px)"
           background="var(--tt-surface, #fafafb)"
         >

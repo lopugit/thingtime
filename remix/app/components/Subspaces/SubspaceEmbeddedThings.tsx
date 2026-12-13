@@ -1,3 +1,4 @@
+import { QUIET } from '~/theme/quiet';
 import { PersistedThingMenu } from '../Thingtime/ContextMenu/PersistedThingMenu';
 import React from 'react';
 import { Flex } from '@chakra-ui/react';
@@ -21,13 +22,13 @@ const el = (id: string, tag: string, text = '', props: Record<string, unknown> =
 const action = (operation: string, inputs: Record<string, string> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, text: string, operation: string, inputs: Record<string, string> = {}) => el(id, 'button', text,
   { type: 'button', disabled: '{result.busy}', ...action(operation, inputs) }, undefined,
-  { padding: '6px 10px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', background: 'var(--tt-card, white)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal' });
+  { ...QUIET.buttonQuiet, 'white-space': 'normal' });
 const row = (id: string, children: WebpageBlock[]) => el(id, 'div', '', {}, children, { display: 'flex', gap: '8px', 'flex-wrap': 'wrap', 'align-items': 'center', 'min-width': '0' });
 const editorBlocks = (region: EmbedRegion): WebpageBlock[] => [el('embed-editor', 'fieldset', '', {}, [
   el('embed-title', 'legend', '{result.title}'),
   el('embed-help', 'p', 'Search and select any Thing you can view, or paste its exact Thing ID. Each visitor still needs access to read it.', {}, undefined, { 'font-size': '13px', 'white-space': 'normal', 'overflow-wrap': 'anywhere' }),
   row('embed-search-row', [el('embed-search-label', 'label', 'Search Things', { htmlFor: `${region}-embed-search` }), el('embed-search', 'input', '', { id: `${region}-embed-search`, name: 'thing-search', 'aria-label': 'Search Things to embed', placeholder: 'Search accessible Things…', ...action('embed.search') }, undefined,
-    { flex: '1', 'min-width': '140px', padding: '8px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', color: 'inherit', background: 'var(--tt-card, white)' })]),
+    { ...QUIET.field, flex: '1', width: 'auto', 'min-width': '140px' })]),
   { id: 'embed-search-results', type: 'collection', props: { itemsPath: 'result.searchResults', size: 'all', transparent: true, label: 'Search results' }, children: [row('embed-search-result', [
     el('embed-search-name', 'span', '{item.name}', {}, undefined, { flex: '1', 'min-width': '120px', 'overflow-wrap': 'anywhere' }),
     button('embed-select', 'Add this Thing', 'embed.select', { thingId: '{item.id}' })
@@ -35,7 +36,7 @@ const editorBlocks = (region: EmbedRegion): WebpageBlock[] => [el('embed-editor'
   el('embed-search-status', 'p', '{result.searchStatus}', { role: 'status' }, undefined, { 'font-size': '13px', 'white-space': 'normal' }),
   { id: 'embed-search-more-condition', type: 'condition', condition: { arg: 'result.searchHasMore', equals: true }, children: [button('embed-search-more', 'Load more search results', 'embed.search-more')] } as WebpageBlock,
   row('embed-add-row', [el('embed-id-label', 'label', 'Thing ID', { htmlFor: `${region}-embed-thing-id` }), el('embed-thing-id', 'input', '', { id: `${region}-embed-thing-id`, name: 'thing-id', 'aria-label': 'Thing ID', placeholder: 'Paste a Thing ID', disabled: '{result.busy}' }, undefined,
-    { flex: '1', 'min-width': '140px', padding: '8px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', color: 'inherit', background: 'var(--tt-card, white)' }), button('embed-add', 'Add Thing', 'embed.add')]),
+    { ...QUIET.field, flex: '1', width: 'auto', 'min-width': '140px' }), button('embed-add', 'Add Thing', 'embed.add')]),
   { id: 'embed-rows', type: 'collection', props: { itemsPath: 'result.embeds', size: 'all', transparent: true, label: 'Embedded Things' }, children: [row('embed-row', [
     el('embed-name', 'a', '{item.name}', { href: '{item.href}' }, undefined, { flex: '1', 'min-width': '120px', 'overflow-wrap': 'anywhere' }),
     button('embed-up', 'Move up', 'embed.move', { embedId: '{item.id}', direction: 'up' }),
@@ -44,7 +45,7 @@ const editorBlocks = (region: EmbedRegion): WebpageBlock[] => [el('embed-editor'
   ])] } as WebpageBlock,
   el('embed-notice', 'p', '{result.notice}', { role: 'status' }, undefined, { 'font-size': '13px', 'white-space': 'normal' }),
   { id: 'embed-more-condition', type: 'condition', condition: { arg: 'result.hasMore', equals: true }, children: [button('embed-more', 'Load more embedded Things', 'embed.more')] } as WebpageBlock
-], { border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', padding: '16px', 'min-width': '0' })];
+], { border: '0', margin: '0', padding: '0', 'min-width': '0' })];
 
 function useEmbeds(subspaceId: string, region: EmbedRegion, active = true) {
   const refreshId = React.useId();
@@ -111,7 +112,7 @@ const DISPLAY_BLOCKS: WebpageBlock[] = [el('embed-placement', 'section', '', { '
   { id: 'embed-display-rows', type: 'collection', props: { itemsPath: 'result.embeds', size: 'all', transparent: true, label: 'Embedded Things' }, children: [el('embed-card', 'article', '', {}, [
     el('embed-card-title', 'a', '{item.name}', { href: '{item.href}' }, undefined, { display: 'block', 'font-weight': '600', 'font-size': '14px', 'margin-bottom': '8px', 'overflow-wrap': 'anywhere' }),
     el('embed-card-content', 'div', '', { 'data-tt-content-slot': 'embedded-thing' }, undefined, { 'min-width': '0' })
-  ], { border: '1px solid var(--tt-border, #ececef)', 'border-radius': '12px', padding: '12px', 'min-width': '0', 'margin-bottom': '12px' })] } as WebpageBlock,
+  ], { 'min-width': '0', 'margin-bottom': '12px' })] } as WebpageBlock,
   el('embed-display-error', 'p', '{result.error}', { role: 'alert' }, undefined, { 'font-size': '13px', 'white-space': 'normal' }),
   { id: 'embed-display-more-condition', type: 'condition', condition: { arg: 'result.canLoad', equals: true }, children: [button('embed-display-more', '{result.moreLabel}', 'embed.more')] } as WebpageBlock
 ], { 'min-width': '0' })];

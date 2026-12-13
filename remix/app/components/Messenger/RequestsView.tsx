@@ -73,9 +73,7 @@ export const RequestsView = ({
             align="center"
             gap={2}
             padding={2}
-            borderRadius="var(--tt-radius-md, 10px)"
-            border="1px solid var(--tt-border-light, #f3f3f5)"
-            marginBottom={2}
+            borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
           >
             <Box flex={1} minWidth={0}>
               <Box fontWeight={600} fontSize="13.5px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">

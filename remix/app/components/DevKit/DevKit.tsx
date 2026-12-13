@@ -434,7 +434,6 @@ export const DevKit = (_props) => {
           bg="var(--tt-card, #ffffff)"
           borderRadius="var(--tt-radius-lg, 16px)"
           boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20,20,40,0.3))"
-          border="1px solid var(--tt-border, #ececef)"
           overflow="hidden"
         >
           <Flex

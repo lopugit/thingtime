@@ -393,7 +393,7 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 				'Don’t let colour carry the state alone — the mono uppercase label is part of the lockup; a bare dot is not a status.',
 				'Don’t invent new tones or tint strengths — six tones cover the vocabulary; a seventh is a design-system conversation.',
 				'Don’t put actions inside chips — chips are readouts; interactive filters and toggles are buttons or segmented controls.',
-'Don’t ring a chip with a border or an outline. A chip is a tint; block files spread QUIET.chip and override background and color for a meaning tint.',
+				'Don’t ring a chip with a border or an outline. A chip is a tint; block files spread QUIET.chip and override background and color for a meaning tint.',
 				'Don’t mix the square and round dots on one surface — square is the admin dialect, round the status/vercel dialect; pick the surface’s dialect and stay in it.',
 				'Don’t hardcode signal hexes — danger/link/warning tints are the ONLY sanctioned literals (their *-soft tokens don’t exist yet), and they wrap the default hexes the tokens fall back to.'
 			]

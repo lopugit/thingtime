@@ -65,8 +65,7 @@ export const kindOf = (name: string) => name.toLowerCase().trim().replace(/\s+/g
 
 const pillProps = (active: boolean) =>
   ({
-    background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-card, #ffffff)',
-    border: '1px solid var(--tt-border, #ececef)',
+    background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)',
     borderRadius: 'full',
     color: active ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #33333c)',
     fontSize: '12px',
@@ -151,9 +150,8 @@ export const SampleRender = ({ source }: { source: SchemaCardSource }) => {
   const thing = React.useMemo(() => ({ kind: kindOf(source.name), ...sample }), [source.name, sample]);
   return (
     <Box
-      background="var(--tt-surface, #fafafb)"
-      border="1px solid var(--tt-border, #ececef)"
-      borderRadius="var(--tt-radius-md, 12px)"
+      background="var(--tt-surface-alt, #f5f5f7)"
+      borderRadius="var(--tt-radius-sm, 9px)"
       overflow="hidden"
       padding={3}
     >
@@ -227,8 +225,8 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
   return (
     <Flex
       background="var(--tt-card, #ffffff)"
-      border="1px solid var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-lg, 16px)"
+      boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       direction="column"
       gap={3}
       padding={4}
@@ -256,7 +254,6 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
         </Text>
         <Badge
           background={source.origin === 'builtin' ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)'}
-          border="1px solid var(--tt-border, #ececef)"
           borderRadius="full"
           color="var(--tt-muted, #9a9aa6)"
           fontSize="10px"
@@ -296,7 +293,6 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
           {inherits.map((id) => (
             <Badge
               background="var(--tt-surface, #fafafb)"
-              border="1px solid var(--tt-border, #ececef)"
               borderRadius="full"
               color="var(--tt-text, #33333c)"
               fontSize="10px"
@@ -404,7 +400,6 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
             return (
               <Button
                 background={mine ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
-                border="1px solid var(--tt-border, #ececef)"
                 borderRadius="full"
                 height="26px"
                 key={token}
@@ -429,7 +424,7 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
           <Popover isLazy isOpen={pickerOpen} onClose={() => setPickerOpen(false)} placement="top-start" closeOnBlur={false}>
             <PopoverTrigger>
               <Button
-                border="1px dashed var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
                 color="var(--tt-muted, #9a9aa6)"
                 height="26px"

@@ -642,7 +642,7 @@ process and synthetic identity; it tests actual components and Builder persisten
 not a real vault, device authenticator or provider. Keep live encrypted API/file
 and native-provider acceptance separate.
 
-## Quiet surfaces (proposed)
+## Quiet surfaces
 
 `remix/app/theme/quiet.ts` is the one definition of the low-chrome recipes for
 sheets, settings and lists: `QUIET` (region, rows, hairline, disclosure and
@@ -660,4 +660,18 @@ which count bordered boxes, frame depth, text inset and native carets from the
 rendered DOM. Run `test:theme` (includes `app/theme/quiet.test.ts`) and
 `test:quiet-surfaces:browser` (`scripts/quiet-surfaces.browser.mjs`, real
 stories in Chromium at desktop, mobile and Midnight; synthetic page, no API).
-No product surface uses the recipes yet; the adoption order is in the doc.
+
+The same look reaches every screen through three entry points, all reading
+`quiet.ts`: the Chakra theme (`Providers/Chakra/Components/Button.tsx`,
+`Select.tsx`, `quiet.ts`: `outline` renders the quiet wash, `solid` the ink
+primary, `ghost` plain; Input, Textarea, Select and Badge have no border),
+the React components in `components/Quiet` (`QuietRegion`, `QuietSection`,
+`QuietRow`, `QuietRowAction`, `QuietDisclosure`, `QuietChevron`,
+`QuietButton`, `QuietChip`) and block files spreading `QUIET.*`. `theme.tsx`
+also applies `QUIET_DETAILS_RULES`, so a native `<details>` gets the trailing
+chevron (`data-native-disclosure` opts out). `theme/tokens.ts` gives each
+`--tt-shadow-card|panel|popover|toast` a 1px edge so a frame with no border
+keeps a boundary on dark themes. `Settings/SettingsSection` is the shared
+disclosure row for settings pages. Tests: `Providers/Chakra/Components/quiet.test.ts`
+and `theme/quiet.test.ts` (both in `test:theme`). The web app was swept onto
+the recipes on 13 December 2026; open items are listed under Adoption in the doc.

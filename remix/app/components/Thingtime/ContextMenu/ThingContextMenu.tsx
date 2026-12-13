@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useInRouterContext } from 'react-router';
+import { ChevronRight } from 'lucide-react';
 import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 
 import { Icon } from '../../Icon/Icon';
@@ -600,9 +601,9 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 					<Box
 						marginLeft={action.kbd || action.selected ? '6px' : 'auto'}
 						color="var(--tt-faint, #b6b6c0)"
-						fontSize="10px"
+						display="inline-flex"
 					>
-						▸
+						<ChevronRight size={14} aria-hidden="true" />
 					</Box>
 				)}
 			</Flex>
@@ -619,7 +620,6 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 			maxWidth="calc(100vw - 16px)"
 			maxHeight={menuHeight ? 'calc(100vh - 16px)' : presentation === 'modal' ? 'min(70vh, 560px)' : 'min(80vh, 480px)'}
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
 			borderRadius="var(--tt-radius-md, 12px)"
 			boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
 			position="relative"

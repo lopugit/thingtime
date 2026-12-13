@@ -26,8 +26,7 @@ const DISPLAY_NAME_MAX = 80;
 const RAINBOW_ANIM = 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)';
 
 const INPUT_STYLE = {
-  borderColor: 'var(--tt-border, #ececef)',
-  borderRadius: 'var(--tt-radius-md, 12px)',
+  borderRadius: 'var(--tt-radius-sm, 9px)',
   _focusVisible: { borderColor: 'var(--tt-rainbow-5, #a555e8)', boxShadow: 'none' }
 } as const;
 
@@ -273,9 +272,8 @@ export const EditProfileModal = (props: EditProfileModalProps) => {
           variant="outline"
           onClick={onClose}
 					isDisabled={saving}
-          borderColor="var(--tt-border, #ececef)"
           _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-          borderRadius="var(--tt-radius-md, 12px)"
+          borderRadius="var(--tt-radius-sm, 9px)"
         >
           Cancel ✖️
         </Button>
@@ -292,7 +290,7 @@ export const EditProfileModal = (props: EditProfileModalProps) => {
           backgroundSize="calc(100px + 200%)"
           sx={{ animation: RAINBOW_ANIM }}
           _hover={{ opacity: 0.9 }}
-          borderRadius="var(--tt-radius-md, 12px)"
+          borderRadius="var(--tt-radius-sm, 9px)"
         >
           Save ✨
         </Button>

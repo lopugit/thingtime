@@ -458,7 +458,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
             backgroundSize="calc(100px + 200%)"
             sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
             _hover={{ opacity: 0.9 }}
-            borderRadius="var(--tt-radius-md, 12px)"
+            borderRadius="var(--tt-radius-sm, 9px)"
           >
             Log in 🗝️ →
           </Button>
@@ -510,9 +510,8 @@ export const ProfilePage = (props: ProfilePageProps) => {
           <Button
             size="sm"
             variant="outline"
-            borderColor="var(--tt-border, #ececef)"
             _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-            borderRadius="var(--tt-radius-md, 12px)"
+            borderRadius="var(--tt-radius-sm, 9px)"
           >
             Back to the feed 🌈
           </Button>
@@ -658,7 +657,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
                 backgroundSize="calc(100px + 200%)"
                 sx={{ animation: RAINBOW_ANIM }}
                 _hover={{ opacity: 0.9 }}
-                borderRadius="var(--tt-radius-md, 12px)"
+                borderRadius="var(--tt-radius-sm, 9px)"
               >
                 {LOGIN_TO_CLAIM_LABEL}
               </Button>
@@ -667,9 +666,8 @@ export const ProfilePage = (props: ProfilePageProps) => {
               <Button
                 size="sm"
                 variant="outline"
-                borderColor="var(--tt-border, #ececef)"
                 _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-                borderRadius="var(--tt-radius-md, 12px)"
+                borderRadius="var(--tt-radius-sm, 9px)"
               >
                 Create account
               </Button>
@@ -687,7 +685,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
               backgroundSize="calc(100px + 200%)"
               sx={{ animation: RAINBOW_ANIM }}
               _hover={{ opacity: 0.9 }}
-              borderRadius="var(--tt-radius-md, 12px)"
+              borderRadius="var(--tt-radius-sm, 9px)"
             >
               Edit profile ✏️
             </Button>
@@ -695,9 +693,8 @@ export const ProfilePage = (props: ProfilePageProps) => {
               size="sm"
               variant="outline"
               onClick={() => navigate('/settings')}
-              borderColor="var(--tt-border, #ececef)"
               _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-              borderRadius="var(--tt-radius-md, 12px)"
+              borderRadius="var(--tt-radius-sm, 9px)"
             >
               All settings ⚙️
             </Button>
@@ -705,9 +702,8 @@ export const ProfilePage = (props: ProfilePageProps) => {
               size="sm"
               variant="outline"
               onClick={handleLogout}
-              borderColor="var(--tt-border, #ececef)"
               _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-              borderRadius="var(--tt-radius-md, 12px)"
+              borderRadius="var(--tt-radius-sm, 9px)"
             >
               Log out 🗝️
             </Button>
@@ -717,9 +713,8 @@ export const ProfilePage = (props: ProfilePageProps) => {
                 variant="outline"
                 onClick={handleResend}
                 color="var(--tt-rainbow-5, #a555e8)"
-                borderColor="var(--tt-border, #ececef)"
                 _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-                borderRadius="var(--tt-radius-md, 12px)"
+                borderRadius="var(--tt-radius-sm, 9px)"
               >
                 Resend verification email 📬
               </Button>
@@ -743,8 +738,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
               marginLeft="auto"
               fontWeight={600}
               color={advancedFilters.open || appliedAdvanced ? 'var(--tt-ink, #16161a)' : 'var(--tt-text, #5a5a66)'}
-              borderColor="var(--tt-border, #ececef)"
-              borderRadius="var(--tt-radius-md, 12px)"
+              borderRadius="var(--tt-radius-sm, 9px)"
               background={advancedFilters.open ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-card, #ffffff)'}
               _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
               leftIcon={<SlidersHorizontal size={12} />}

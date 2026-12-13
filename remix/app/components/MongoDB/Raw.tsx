@@ -43,7 +43,7 @@ import {
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  border: '1px solid var(--tt-border, #ececef)',
+  border: 0,
   borderRadius: 'var(--tt-radius-sm, 9px)'
 } as const;
 
@@ -70,7 +70,6 @@ const SectionCard = ({
     rowGap={4}
     minWidth={0}
     padding={{ base: 4, md: 5 }}
-    border="1px solid var(--tt-border, #ececef)"
     borderRadius="var(--tt-radius-lg, 16px)"
     background="var(--tt-card, #ffffff)"
     boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
@@ -309,7 +308,6 @@ export const Raw = () => {
         alignItems="center"
         justifyContent="center"
         padding={6}
-        border="1px solid var(--tt-border, #ececef)"
         borderRadius="var(--tt-radius-lg, 16px)"
         background="var(--tt-card, #ffffff)"
       >
@@ -432,7 +430,6 @@ export const Raw = () => {
         gap={2}
         alignItems="center"
         flexWrap="wrap"
-        border="1px solid var(--tt-border, #ececef)"
         borderRadius="var(--tt-radius-lg, 16px)"
         background="var(--tt-surface, #fafafb)"
       >

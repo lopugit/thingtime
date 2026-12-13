@@ -183,9 +183,6 @@ const DrawerDesignEntryList = React.memo(function DrawerDesignEntryList() {
           zIndex={1}
         />
         <Input
-          bg="var(--tt-card, #ffffff)"
-          borderColor="var(--tt-border, #ececef)"
-          borderRadius="var(--tt-radius-sm, 9px)"
           data-testid="design-filter-input"
           fontSize="sm"
           onChange={(event) => setQuery(event.target.value)}
@@ -221,7 +218,7 @@ const DrawerDesignEntryList = React.memo(function DrawerDesignEntryList() {
               <Flex align="center" gap={2} minW={0}>
                 <Badge
                   bg={kindColor.bg}
-                  borderRadius="sm"
+                  borderRadius="full"
                   color={kindColor.color}
                   flexShrink={0}
                   px={1.5}
@@ -368,7 +365,7 @@ const DrawerDesignSystemList = React.memo(function DrawerDesignSystemList() {
               <Flex align="center" gap={2} minW={0}>
                 <Badge
                   bg={statusColor.bg}
-                  borderRadius="sm"
+                  borderRadius="full"
                   color={statusColor.color}
                   flexShrink={0}
                   px={1.5}
@@ -445,7 +442,7 @@ const DrawerConceptList = React.memo(function DrawerConceptList() {
               <Flex align="center" gap={2} minW={0}>
                 <Badge
                   bg={statusColor.bg}
-                  borderRadius="sm"
+                  borderRadius="full"
                   color={statusColor.color}
                   flexShrink={0}
                   px={1.5}
@@ -569,7 +566,7 @@ function DocsDrawerContent({
             </Text>
             <Badge
               bg="var(--tt-docs-accent-soft, #d7f5df)"
-              borderRadius="sm"
+              borderRadius="full"
               color="var(--tt-docs-accent-ink, #0f5132)"
               px={2}
             >
@@ -661,7 +658,7 @@ function DocsDrawerContent({
                 {!isApiItem ? <Icon as={ChevronRight} boxSize={3.5} mr={3} mt={3} opacity={active ? 1 : 0.25} /> : null}
               </Flex>
               {expanded ? (
-                <Box borderLeft="1px solid" borderColor="var(--tt-border, #ececef)" ml={5} mt={3} pb={2}>
+                <Box mt={3} pb={2}>
                   <DrawerApiEndpointList />
                 </Box>
               ) : null}

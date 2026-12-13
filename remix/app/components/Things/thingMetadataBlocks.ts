@@ -1,11 +1,8 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const muted = 'var(--tt-muted, #5a5a66)';
-const border = '1px solid var(--tt-border, #ececef)';
-const buttonStyle = {
-  'min-height': '44px', padding: '0 12px', display: 'inline-flex', 'align-items': 'center',
-  border, 'border-radius': '10px', cursor: 'pointer', 'font-size': '0.875rem', 'font-weight': '600',
-};
+const buttonStyle = { ...QUIET.buttonQuiet };
 const labelStyle = { color: muted, 'font-size': '0.875rem', 'font-weight': '600' };
 const valueStyle = { 'font-size': 'clamp(1.25rem, 4vw, 1.625rem)', 'font-weight': '700', 'line-height': '1.2', 'overflow-wrap': 'anywhere', 'font-variant-numeric': 'tabular-nums' };
 
@@ -28,7 +25,7 @@ const panel = (children: WebpageBlock[]) => element('panel', 'section', {
   props: { 'aria-label': 'Thing metadata', id: 'thing-metadata' },
   css: {
     display: 'grid', gap: '14px', 'min-width': '0', padding: 'clamp(14px, 3vw, 20px)',
-    background: 'var(--tt-card, #ffffff)', border, 'border-radius': 'var(--tt-radius-lg, 16px)',
+    background: 'var(--tt-card, #ffffff)', 'border-radius': 'var(--tt-radius-lg, 16px)',
     'box-shadow': 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))',
   },
   children,

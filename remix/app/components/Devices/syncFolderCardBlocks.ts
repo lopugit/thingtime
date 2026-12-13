@@ -4,9 +4,9 @@ import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { QUIET, QUIET_CHEVRON_MASK } from '~/theme/quiet';
 
 /** The one trailing line chevron, drawn with a mask so a block document can carry it. */
-export const syncChevronBlock = (id: string, transform: string): WebpageBlock => ({ id, type: 'element', tag: 'span', text: '',
- props: { 'aria-hidden': true, style: { transform } },
- css: { ...QUIET.chevron, display: 'inline-block', background: 'currentColor', '-webkit-mask': `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat`, mask: `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat` } });
+export const syncChevronBlock = (id: string, open: boolean): WebpageBlock => ({ id, type: 'element', tag: 'span', text: '',
+ props: { 'aria-hidden': true },
+ css: { ...QUIET.chevron, ...(open ? QUIET.chevronOpen : {}), display: 'inline-block', background: 'currentColor', '-webkit-mask': `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat`, mask: `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat` } });
 const quickButton = { ...QUIET.buttonQuiet, 'justify-self': 'start' };
 
 /** A shared editable summary, never inferred from a Home/name/type alias. */
@@ -15,7 +15,9 @@ export const syncFolderCardBlocks: WebpageBlock[] = [{ id: 'folder-card-summary'
   { id: 'folder-card-title', type: 'element', tag: 'h4', text: '{folder.title}', css: { 'font-weight': '600', flex: '1', 'min-width': '0' } },
   { id: 'folder-card-expand', type: 'element', tag: 'button', text: '',
    props: { type: 'button', disabled: '{folder.disabled}', 'aria-label': '{folder.expandLabel}', 'aria-expanded': '{folder.expanded}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'expand' } },
-   css: { ...QUIET.buttonPlain, 'min-width': '44px', padding: '0' }, children: [syncChevronBlock('folder-card-expand-chevron', '{folder.chevronTransform}')] }
+   css: { ...QUIET.buttonPlain, 'min-width': '44px', padding: '0' }, children: [
+    { id: 'folder-card-expand-closed', type: 'condition', condition: { arg: 'folder.collapsed', equals: true }, children: [syncChevronBlock('folder-card-expand-chevron', false)] },
+    { id: 'folder-card-expand-open', type: 'condition', condition: { arg: 'folder.expanded', equals: true }, children: [syncChevronBlock('folder-card-expand-chevron-open', true)] }] }
  ] },
  { id: 'folder-card-path', type: 'element', tag: 'p', text: '{folder.path}', css: { 'overflow-wrap': 'anywhere', 'font-size': '12px', color: 'var(--tt-muted, #71717a)' } },
  { id: 'folder-card-stats-row', type: 'element', tag: 'div', css: { display: 'flex', 'flex-wrap': 'wrap', gap: '4px 10px' }, children: [

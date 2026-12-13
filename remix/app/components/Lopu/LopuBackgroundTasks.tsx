@@ -59,7 +59,7 @@ const TaskRow = ({ task, title }: { task: LopuDisplayTask; title?: string }) => 
 		}
 	};
 	return (
-		<Box border={LOPU_UI.border} borderRadius="16px" p={[4, 5]} bg={LOPU_UI.card} minW={0}>
+		<Box py={3} minW={0} sx={{ '&:not(:first-child)': { borderTop: LOPU_UI.border } }}>
 			<Flex gap={3} align="center" minW={0}>
 				<LopuTaskRing task={task} size={24} />
 				<Box flex={1} minW={0}>
@@ -158,7 +158,7 @@ export const LopuBackgroundTasks = () => {
 						))}
 					</Flex>
 				) : (
-					<Box border={LOPU_UI.border} borderRadius="16px" p={6}>
+					<Box py={6}>
 						<Text fontWeight={600}>
 							{filter === 'running' ? (taskState === 'ready' ? 'Nothing running right now' : 'Checking task status…') : 'No tasks here yet'}
 						</Text>

@@ -117,8 +117,8 @@ export const WatchPairingPage = () => {
 					direction="column"
 					gap={4}
 					background="var(--tt-card, #fff)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="20px"
+					boxShadow="var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))"
 					padding={{ base: 5, md: 8 }}
 					minWidth={0}
 				>
