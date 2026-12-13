@@ -86,6 +86,8 @@ const CAPABILITY_ALIASES: Record<string, string[]> = {
 	'system.policy.camera.profile.propose': ['system.policy.camera.profile.write'],
 	'system.lock': ['system.lock'],
 	'system.sleep': ['system.power.sleep'],
+	'system.display.off': ['system.display.off'],
+	'system.display.on': ['system.display.on'],
 	'system.restart': ['system.power.restart'],
 	'system.shutdown': ['system.power.shutdown'],
 	'system.logout': ['system.session.logout'],
@@ -115,6 +117,7 @@ const QUEUEABLE_CAPABILITIES = new Set([
 ]);
 
 const LOCKED_CAPABILITIES = new Set([
+	'system.display.on',
 	'session.create',
 	'session.send',
 	'ai.session.create',
@@ -227,6 +230,8 @@ const actionFromCommandKind = (kind: string): DeviceActionKind => {
 		case 'input.keyboard.shortcut': return 'send-shortcut';
 		case 'system.lock':
 			return 'lock';
+		case 'system.display.off': return 'display-off';
+		case 'system.display.on': return 'display-on';
 		case 'system.sleep':
 			return 'sleep';
 		case 'system.restart': return 'restart';
@@ -350,7 +355,7 @@ const runtimeCapabilities = (capabilities: string[]): DeviceCapability[] => {
 		ids.add(raw);
 		for (const alias of CAPABILITY_ALIASES[raw] || []) ids.add(alias);
 	}
-	return [...ids].slice(0, 64).map((id) => ({ id, ...capabilityMeta(id) }));
+	return [...ids].map((id) => ({ id, ...capabilityMeta(id) }));
 };
 
 const connectorStatus = (connector: PublicDeviceConnector): DeviceConnector['status'] => {
@@ -773,6 +778,8 @@ const commandInputForIntent = (intent: DeviceActionIntent): CreateDeviceCommandI
 		}
 		case 'hide-other-apps':
 			return { ...base, kind: 'app.hide-others', input: {} };
+		case 'display-off': return { ...base, kind: 'system.display.off', input: {} };
+		case 'display-on': return { ...base, kind: 'system.display.on', input: {} };
 		case 'sleep':
 			return { ...base, kind: 'system.sleep', input: {} };
 		case 'restart': return { ...base, kind: 'system.restart', input: {} };

@@ -56,6 +56,8 @@ export const PUBLIC_DEVICE_COMMAND_KINDS = [
 	'input.keyboard.shortcut',
 	'system.lock',
 	'system.sleep',
+	'system.display.off',
+	'system.display.on',
 	'system.restart',
 	'system.shutdown',
 	'system.logout',
@@ -363,13 +365,17 @@ export const useDeviceApi = () => {
 		[]
 	);
 	const createCommand = useCallback(
-		(body: CreateDeviceCommandInput, signal?: AbortSignal) =>
-			request<{ ok: true; command: PublicDeviceCommand; idempotent: boolean }>('/api/v1/devices/commands', {
+		async (body: CreateDeviceCommandInput, signal?: AbortSignal) => {
+			if (body.kind === 'system.display.off' || body.kind === 'system.display.on') {
+				await requireThingtimeCapability('api.devices-commands', '1.12.0');
+			}
+			return request<{ ok: true; command: PublicDeviceCommand; idempotent: boolean }>('/api/v1/devices/commands', {
 				method: 'POST',
 				body,
 				signal,
 				action: 'send that device command'
-			}),
+			});
+		},
 		[]
 	);
 	const listApprovals = useCallback(
