@@ -243,8 +243,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   - `api.lopu-reminders` 1.2.1 runs at the due time.
   - Stale "checked every five minutes" copy is corrected.
 
-  See `NOTES/scheduled-work-and-storage-readiness-2026-12-13.md` and
-  `PLAN/event-driven-due-work.md`.
+  See `NOTES/scheduled-work-and-storage-readiness-2026-12-13.md`,
+  `PLAN/event-driven-due-work.md` and [PR 1636](../PRs/1636-claude-cool-johnson-oojc6n-run-deferred-work-on-events-instead-of-polling-crons.md).
 - 2026-12-13: **Builder React-parity primitives.** Components can name child
   templates (`ttTemplates` on the root element, `ttUse` with props, slots and
   children, `ttSlot` with render-slot `bind`), derive memoised values
