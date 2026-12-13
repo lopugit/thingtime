@@ -3,12 +3,7 @@ import { withAdminPrivateResponse } from '~/api/utils/admin/adminResponse';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
 import { requireAdmin } from '~/api/utils/auth/requireAdmin';
 import { signedJobValid } from '~/api/utils/automation/scheduledDispatch';
-import { recordErrorLog } from '~/api/utils/errors/errorLogs';
-import type { MigrationFailure } from '~/api/utils/migrations/migrationFailure';
-import { getMigration, runMigration } from '~/api/utils/migrations/migrations';
-import { REQUIRED_MIGRATION_SOURCES, remediateRequiredMigrations } from '~/api/utils/migrations/requiredMigrations';
-import { withHomeIndexRecovery } from '~/api/utils/mongodb/collections';
-import { runWithMongoEndpoint } from '~/api/utils/mongodb/endpoint';
+import { runRequiredMigrationRemediation } from '~/api/utils/migrations/remediateRequired';
 
 // GET  /api/v1/admin/migrations/remediate — signed by the protected controller
 //      (the production storage monitor) with the scheduled-job HMAC.
@@ -18,33 +13,13 @@ import { runWithMongoEndpoint } from '~/api/utils/mongodb/endpoint';
 // readiness check currently names, then re-reads that check. Unlike the daily
 // scheduled jobs this is not day-claimed: the controller calls it whenever it
 // observes `migration-required`, and the migration lease serializes overlaps.
+// The due-work engine runs the same pass on its own when a health read finds
+// `migration-required` (see automation/dueWork.ts), so this route is the
+// controller's and administrator's explicit path, not the only one.
 export const REMEDIATE_PATH = '/api/v1/admin/migrations/remediate';
 const headers = { 'Cache-Control': 'private, no-store' };
 
-const remediate = () =>
-	runWithMongoEndpoint(null, () =>
-		withHomeIndexRecovery(async () => {
-			const result = await remediateRequiredMigrations({
-				sources: REQUIRED_MIGRATION_SOURCES,
-				getMigration,
-				runMigration,
-				// No administrator owns a controller run's diagnostic Thing; keep the
-				// redacted failure in the admin error log instead of the response.
-				onFailure: async (migrationId, failure) => {
-					const source = (failure as MigrationFailure).diagnosticSource;
-					if (source !== undefined) await recordErrorLog(source, { source: 'migration-remediation', status: failure.status, code: migrationId });
-				}
-			});
-			console.log(
-				JSON.stringify({
-					event: 'migration-remediation',
-					ok: result.ok,
-					results: result.results.map(({ source, migrationId, before, after, outcome }) => ({ source, migrationId, before, after, outcome }))
-				})
-			);
-			return json(result, { headers });
-		})
-	);
+const remediate = async () => json(await runRequiredMigrationRemediation(), { headers });
 
 export const loader = async ({ request }: { request: Request }) => {
 	// A controller call never carries a browser session, data-plane selection

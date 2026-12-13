@@ -128,6 +128,25 @@ export const recordingReminderWindow = (now: Date, settings: RecordingSettings) 
 	return { day: `${part('year')}-${part('month')}-${part('day')}`, due: Number(part('hour')) >= settings.reminderHour };
 };
 
+const QUARTER_HOUR_MS = 15 * 60_000;
+
+/**
+ * The next instant a recording todo's daily reminder can be due: the first
+ * quarter-hour (every real UTC offset is a multiple of 15 minutes) at or after
+ * the local reminder hour on a day other than `handledDay`. Pass the local day
+ * already reminded or deliberately skipped; pass null when today's window has
+ * not opened yet. Checking at this exact time replaces a 30-minute poll.
+ */
+export const nextRecordingReminderCheckAt = (now: Date, settings: RecordingSettings, handledDay: string | null): Date => {
+	const start = Math.ceil((now.getTime() + 1) / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
+	const horizon = now.getTime() + 49 * 60 * 60_000;
+	for (let at = start; at <= horizon; at += QUARTER_HOUR_MS) {
+		const window = recordingReminderWindow(new Date(at), settings);
+		if (window.due && window.day !== handledDay) return new Date(at);
+	}
+	return new Date(now.getTime() + 24 * 60 * 60_000);
+};
+
 export type RecordingInsight = { kind: 'todo' | 'note'; title: string; description: string; evidence: string };
 
 const boundedText = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');

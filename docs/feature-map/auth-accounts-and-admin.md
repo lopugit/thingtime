@@ -377,13 +377,59 @@ workflow save checklist in TESTING.
 ## Automatic migration remediation
 
 `app/routes/api/v1/admin/migrations/remediate/_remediate.tsx`
-(`api.admin-migrations-remediate` 1.0.0) runs only registered, non-destructive
+(`api.admin-migrations-remediate` 1.1.0) runs only registered, non-destructive
 migrations marked `autoRemediate`. They run only when a readiness source in
 `api/utils/migrations/requiredMigrations.ts` names them. Signed GET is for the
 protected storage monitor (scheduled-job HMAC, not day-claimed); POST is for a
 current administrator, same origin. Add new readiness sources there instead of
 per-migration routes. Tests: `test:migrations` (helper and route refusals),
 `test:api-capabilities`. Runbook: `docs/storage-recovery.md`.
+
+## Event-driven due work
+
+Deferred server work runs when it is due, with no polling crons. Plan:
+`PLAN/event-driven-due-work.md`.
+
+| Part | Where |
+| --- | --- |
+| Kinds, order, switches, timing and signatures (pure) | `api/utils/automation/dueWorkCore.ts` |
+| Engine: isolated kinds, wake hint, backoff, piggyback | `dueWorkEngine.ts` |
+| Production wiring: hint store, scheduler arming, kind runners | `dueWork.ts` |
+| Writer announcements | `dueWorkSignals.ts` (`announceDueWork`, `announceDueAt`, `refreshDueWork`) |
+
+- **Route:** `api.automation-due-work` 1.1.0 (`/api/v1/automation/due-work`).
+  Signed scheduler GET; admin same-origin POST runs a full sweep.
+- **Request pipeline:** `executeApiRoute` loads the engine when Nitro passes
+  `runsDueWork`, then calls `maybeRunDueWorkAfterRequest()` after each
+  response.
+- **Writers announce work:**
+  - Lopu reminder create and enable;
+  - recording settings, todo reminders, queue and retry;
+  - Watch uploads (`requestRecordingScan`);
+  - handoffs;
+  - storage recovery jobs;
+  - health on `migration-required`;
+  - push retries (`notifications/pushRetry.ts`) and email retries
+    (`email/service.ts`);
+  - job schedule and `scheduled.*` switch saves (recompute).
+- **Switches:**
+  - `required-migrations`, `storage-recovery`, `notification-deliveries` and
+    `email-outbox` always run;
+  - `scheduled-jobs` runs each job only while its own `scheduled.<job>`
+    switch is on, and only on the alarm, sweep or Run now triggers
+    (`scheduledJobsDue.ts`, with the day claim shared with the signed GET
+    paths);
+  - every other kind needs `scheduled.recordings-run`.
+- **Outbox rows:** `notification-delivery` protected control Things (one per
+  notification, home plane) and `email_messages` rows in `retrying` or
+  `sending`.
+- **Legacy route:** `/api/v1/lopu/recordings/run` (1.9.0) delegates to one
+  manual sweep.
+- **Scheduler:** `cloudflare/scheduler`, one Durable Object alarm plus an
+  hourly cron.
+- **Tests:** `test:automation` (including `deliveryAndJobs.test.ts`),
+  `test:storage`, `test:migrations`, `test:storage-recovery`,
+  `test:notifications`, `test:schemas`, `test:api-capabilities`.
 
 ## Incident cleanup
 

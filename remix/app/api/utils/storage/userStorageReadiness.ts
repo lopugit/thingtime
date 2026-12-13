@@ -50,7 +50,10 @@ export const userStorageLedgersAreReady = (ownerIds: readonly string[], ledgers:
 
 // Recovering means durable pending work, never a claim of exact accounting or
 // worker success. Invalid/blocked state takes precedence and remains explicit.
-export const userStorageLedgersState = (ownerIds: readonly string[], ledgers: readonly any[], jobs: readonly any[], now = new Date()): UserStorageAccountingReadiness['state'] => {
+// A running job whose lease expired is still durable pending work: the run
+// disappeared with its request, and the due-work engine resumes exactly those
+// jobs at lease expiry. It needs a worker, not a migration.
+export const userStorageLedgersState = (ownerIds: readonly string[], ledgers: readonly any[], jobs: readonly any[], _now = new Date()): UserStorageAccountingReadiness['state'] => {
 	if (userStorageLedgersAreReady(ownerIds, ledgers)) return 'ready';
 	const byShareId = new Map(ledgers.map(doc => [String(doc?.shareId || ''), doc]));
 	const byJobId = new Map(jobs.map(doc => [String(doc?.shareId || ''), doc]));
@@ -63,8 +66,7 @@ export const userStorageLedgersState = (ownerIds: readonly string[], ledgers: re
 			ledger.crystal.storageLedgerStatus !== USER_STORAGE_STATUS.needsReconcile ||
 			!userStorageAllowanceIsValid(ledger.crystal) || !userStoragePendingStateIsTrusted(ledger.crystal) ||
 			!Number.isSafeInteger(ledger.crystal.storageUsedBytes) || ledger.crystal.storageUsedBytes < 0 ||
-			!userStorageRecoveryJobIsTrusted(job) || !['queued', 'running', 'retry'].includes(job.crystal.status) ||
-			(job.crystal.status === 'running' && job.crystal.leaseUntil <= now)) return 'migration-required';
+			!userStorageRecoveryJobIsTrusted(job) || !['queued', 'running', 'retry'].includes(job.crystal.status)) return 'migration-required';
 	}
 	return 'recovering';
 };

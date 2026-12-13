@@ -295,6 +295,7 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/settings/connector-protections': () => import('../../../app/routes/api/v1/settings/connector-protections/_connector-protections'),
   'v1/settings/lopu-chat-defaults': () => import('../../../app/routes/api/v1/settings/lopu-chat-defaults/_lopu-chat-defaults'),
   'v1/automation/switches': () => import('../../../app/routes/api/v1/automation/switches/_switches'),
+  'v1/automation/due-work': () => import('../../../app/routes/api/v1/automation/due-work/_due-work'),
   'v1/settings/lopu-access': () => import('../../../app/routes/api/v1/settings/lopu-access/_lopu-access'),
   'v1/settings/pr-conflict-auto-resolver-model-waterfall': () =>
 		import('../../../app/routes/api/v1/settings/pr-conflict-auto-resolver-model-waterfall/_pr-conflict-auto-resolver-model-waterfall'),
@@ -528,6 +529,7 @@ const dispatchApiRequest = async (request: Request, path: string, requestSignal:
     method,
     loadModule,
     signal: requestSignal,
+    runsDueWork: true,
     startBackgroundTask: async (request, run) => {
       const { startBackgroundTask } = await import('../../../app/api/utils/lopu/backgroundTasks');
       return startBackgroundTask(request, run);
