@@ -80,12 +80,20 @@ export const CI_WEBHOOK_DETAIL_SWITCH = 'ci.webhookDetail';
 
 export const scheduledJobSwitchId = (jobId: string) => `scheduled.${jobId}`;
 
+// Reminders, scheduled Lopu messages and recordings are due work: they run
+// when due (on events, an exact scheduler wake-up or the hourly backup), not
+// only in the daily pass. This switch gates all of those triggers; storage
+// repair and required migrations run regardless (see automation/dueWorkCore.ts).
+const DUE_WORK_SWITCH_SUMMARY =
+	'Reminders, scheduled Lopu messages, recording transcription and handoffs, run when each is due, plus a daily sweep. Storage repair runs even when this is off.';
+
 const SCHEDULED_SWITCHES: readonly AutomationSwitch[] = SCHEDULED_HTTP_JOBS.map((job) => ({
 	id: scheduledJobSwitchId(job.id),
 	surface: 'server' as const,
 	title: job.name,
-	summary: job.weekday === 0 ? 'Runs once each Sunday.' : 'Runs once a day.',
-	covers: [job.path]
+	summary: job.id === 'recordings-run' ? DUE_WORK_SWITCH_SUMMARY : job.weekday === 0 ? 'Runs once each Sunday, at its scheduled hour.' : 'Runs once a day, at its scheduled hour.',
+	// Every job also runs through the due-work engine at its scheduled hour.
+	covers: [job.path, '/api/v1/automation/due-work']
 }));
 
 export const AUTOMATION_SWITCHES: readonly AutomationSwitch[] = [...CLIENT_SWITCHES, ...SCHEDULED_SWITCHES];

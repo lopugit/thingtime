@@ -244,7 +244,7 @@
     "test:file-media:production-build": "node scripts/file-media-built.browser.mjs",
     "test:share-media-previews:browser": "node scripts/share-media-previews.browser.mjs",
     "test:live-photo-playback:browser": "node scripts/live-photo-playback.browser.mjs",
-    "test:automation": "node --import tsx --test app/automation/automationSwitches.test.ts app/automation/automationSwitchesClient.test.ts app/api/utils/automation/automationSwitchesStore.test.ts app/routes/api/v1/automation/switches/switches.test.ts app/activity/automationGating.test.ts app/components/Admin/automationSwitchBlocks.test.ts"
+    "test:automation": "node --import tsx --test app/automation/automationSwitches.test.ts app/automation/automationSwitchesClient.test.ts app/api/utils/automation/automationSwitchesStore.test.ts app/routes/api/v1/automation/switches/switches.test.ts app/activity/automationGating.test.ts app/components/Admin/automationSwitchBlocks.test.ts app/api/utils/automation/dueWorkEngine.test.ts app/api/utils/automation/deliveryAndJobs.test.ts app/routes/api/v1/automation/due-work/dueWorkRoute.test.ts app/api/utils/automation/dueWorkScheduler.test.ts ../cloudflare/scheduler/test/scheduler.test.js"
   },
   "dependencies": {
     "@anthropic-ai/claude-code": "2.1.272",
