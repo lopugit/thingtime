@@ -156,3 +156,28 @@ test('Website icon operation is owner/revision/session bound and never accepts a
  const swapped=createPasswordHandler({...defaults,getAuthToken:async()=>token,readPassword:async()=>record(),resolveWebsiteIcon:async()=>{token='session-B';return Buffer.from('must not disclose');}});
  assert.equal((await swapped({request:request({},body)})).status,401);
 });
+
+test('vault, sharing and move operations dispatch as the live caller and always answer with the caller as ownerId', async () => {
+  const calls: string[] = [];
+  const record = (name: string, result: any) => async (id: string, body?: any) => { assert.equal(id, 'owner'); if (body) assert.equal(body.expectedOwnerId, 'owner'); calls.push(name); return result; };
+  const handler = createPasswordHandler({ ...defaults,
+    listPasswordVaults: record('vault-list', { vaults: [], sharedCount: 0 }),
+    savePasswordVault: record('vault-save', { vault: { id: 'v', ownerId: 'someone-else' } }),
+    deletePasswordVault: record('vault-delete', { deleted: 2 }),
+    listPasswordGrants: record('grant-list', { grants: [], role: 'viewer', canManage: false, owner: { id: 'someone-else' } }),
+    savePasswordGrant: record('grant-save', { grant: { id: 'g' } }),
+    revokePasswordGrant: record('grant-revoke', { revoked: true }),
+    movePassword: record('move', { id: 'fixture', ownerId: 'someone-else', vaultId: null }),
+    readPassword: async () => ({ id: 'fixture', ownerId: 'someone-else', role: 'viewer', entry: { title: 'Shared', fields: [] } }) as any } as any);
+  for (const operation of ['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'move', 'read']) {
+    const response = await handler({ request: request({}, { operation, expectedOwnerId: 'owner', id: 'fixture' }) });
+    assert.equal(response.status, 200, operation);
+    const body = await response.json();
+    assert.equal(body.ownerId, 'owner', `${operation}: an item or vault owner never replaces the caller (the client rejects a foreign ownerId)`);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  }
+  assert.deepEqual(calls, ['vault-list', 'vault-save', 'vault-delete', 'grant-list', 'grant-save', 'grant-revoke', 'move']);
+  let live = 0;
+  const revoked = createPasswordHandler({ ...defaults, getCurrentUser: async () => ++live === 1 ? owner : null, listPasswordGrants: async () => ({ grants: [], role: 'owner', canManage: true, owner: { id: 'owner' } }) } as any);
+  assert.equal((await revoked({ request: request({}, { operation: 'grant-list', expectedOwnerId: 'owner', subject: { type: 'vault', id: 'v' } }) })).status, 401, 'Revocation during a sharing read withholds the result');
+});
