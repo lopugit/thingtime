@@ -71,7 +71,7 @@ export const LopuPromptSettings = ({ userId, admin = false }: { userId?: string;
   return <Flex direction="column" gap={4} minW={0} id={admin ? 'lopu-base-prompt' : 'lopu-instructions'}>
     <Text fontWeight="600">{admin ? 'Lopu · Base prompt' : 'Lopu · Instructions'}</Text>
     <Text fontSize="sm">{admin ? 'Edit the public base prompt included with every AI-generated Lopu message, for everyone.' : 'The shared base prompt is included with every AI-generated Lopu message. Add private instructions below to make Lopu work your way.'} Task-specific guidance and tool permissions also apply. Canned messages do not use an AI prompt.</Text>
-    {admin ? <Textarea borderWidth="1px" borderColor="var(--tt-border, #ececef)" borderRadius="md" aria-label="Lopu base prompt" value={basePrompt} maxLength={MAX_LOPU_BASE_PROMPT_CHARS} minH="280px" resize="vertical" isDisabled={saving} onChange={event => { edit(); setBasePrompt(event.target.value); }} />
+    {admin ? <Textarea aria-label="Lopu base prompt" value={basePrompt} maxLength={MAX_LOPU_BASE_PROMPT_CHARS} minH="280px" resize="vertical" isDisabled={saving} onChange={event => { edit(); setBasePrompt(event.target.value); }} />
       : <Box as="details" minW={0}><Box as="summary" cursor="pointer" fontWeight="500">View base prompt</Box><Text mt={3} whiteSpace="pre-wrap" overflowWrap="anywhere" fontSize="sm">{basePrompt}</Text></Box>}
     {!admin && (userId ? <Flex direction="column" gap={3}>
       <Text fontWeight="500">Your custom instructions</Text>
@@ -80,7 +80,7 @@ export const LopuPromptSettings = ({ userId, admin = false }: { userId?: string;
       {instructions.map((row, index) => <Flex key={row.id} align="flex-start" gap={3} minW={0}>
         <Checkbox mt={3} flexShrink={0} sx={{ '& .chakra-checkbox__control': { borderWidth: '1px', borderColor: 'var(--tt-muted, #777)', width: '20px', height: '20px' } }} aria-label={`Enable instruction ${index + 1}`} isChecked={row.enabled} isDisabled={saving} onChange={event => { edit(); setInstructions(rows => rows.map(item => item.id === row.id ? { ...item, enabled: event.target.checked } : item)); }} />
         <Flex direction="column" flex={1} minW={0} gap={1}>
-          <Textarea borderWidth="1px" borderColor="var(--tt-border, #ececef)" borderRadius="md" aria-label={`Instruction ${index + 1}`} placeholder="For example: Use Australian English." value={row.text} maxLength={MAX_LOPU_INSTRUCTION_CHARS} minH="80px" resize="vertical" isDisabled={saving} onChange={event => { edit(); setInstructions(rows => rows.map(item => item.id === row.id ? { ...item, text: event.target.value } : item)); }} />
+          <Textarea aria-label={`Instruction ${index + 1}`} placeholder="For example: Use Australian English." value={row.text} maxLength={MAX_LOPU_INSTRUCTION_CHARS} minH="80px" resize="vertical" isDisabled={saving} onChange={event => { edit(); setInstructions(rows => rows.map(item => item.id === row.id ? { ...item, text: event.target.value } : item)); }} />
           <Button size="xs" variant="ghost" alignSelf="flex-end" isDisabled={saving} aria-label={`Remove instruction ${index + 1}`} onClick={() => { edit(); setInstructions(rows => rows.filter(item => item.id !== row.id)); }}>Remove</Button>
         </Flex>
       </Flex>)}

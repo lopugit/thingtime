@@ -103,7 +103,7 @@ const blocksFromOps = (ops: unknown): WebpageBlock[] => {
 
 // "● streaming" — a hairline pill with a dot on the rainbow.
 const StreamingPill = () => (
-	<Flex as="span" className="lopuStreamingPill" align="center" gap="6px" height="20px" px={2} borderRadius={LOPU_UI.pill} border={LOPU_UI.border} bg={LOPU_UI.surfaceAlt} flexShrink={0}>
+	<Flex as="span" className="lopuStreamingPill" align="center" gap="6px" height="20px" px={2} borderRadius={LOPU_UI.pill} bg={LOPU_UI.surfaceAlt} flexShrink={0}>
 		<Box
 			as="span"
 			width="6px"
@@ -174,7 +174,7 @@ export const LopuLivePreview = ({ activity, componentsByRef, compact = false }: 
 	if (!body) return null;
 
 	return (
-		<Box className="lopuLivePreview" data-tool={activity.name} data-streaming={streaming ? 'true' : 'false'} border={LOPU_UI.border} borderRadius={LOPU_UI.radiusMd} bg={LOPU_UI.card} overflow="hidden" minW={0}>
+		<Box className="lopuLivePreview" data-tool={activity.name} data-streaming={streaming ? 'true' : 'false'} borderRadius={LOPU_UI.radiusSm} bg={LOPU_UI.surfaceAlt} overflow="hidden" minW={0}>
 			<Flex align="center" gap={2} px={2.5} py={1} minH="30px" borderBottom={LOPU_UI.border}>
 				<Text as="span" sx={lopuEyebrowSx}>
 					{streaming ? 'Live preview' : 'Preview'}

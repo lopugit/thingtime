@@ -77,7 +77,8 @@ const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_MD = 'var(--tt-radius-md, 12px)';
+const HAIRLINE = '1px solid var(--tt-border-light, #f0f0f2)';
+const RADIUS_MD = 'var(--tt-radius-sm, 9px)';
 const RADIUS_LG = 'var(--tt-radius-lg, 16px)';
 
 const TABS = ['queue', 'requests', 'reports', 'members', 'banned', 'settings', 'rules', 'flairs', 'log', 'embeds'] as const;
@@ -90,7 +91,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
 );
 
 const Card = ({ children }: { children: React.ReactNode }) => (
-	<Flex flexDirection="column" rowGap={3} background="var(--tt-card, #ffffff)" border={BORDER} borderRadius={RADIUS_LG} padding={4}>
+	<Flex flexDirection="column" rowGap={3} paddingY={2}>
 		{children}
 	</Flex>
 );
@@ -173,10 +174,10 @@ const RequestRow = (props: { member: PublicSubspaceMember; queue: RequestQueue; 
 				</Text>
 			</Box>
 			<Flex columnGap={1} flexWrap="wrap">
-				<Button size="xs" borderRadius="999px" isDisabled={busy} onClick={() => onDecide(member, 'accept')} data-testid={queue === 'join' ? 'request-accept' : 'request-approve'}>
+				<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" isDisabled={busy} onClick={() => onDecide(member, 'accept')} data-testid={queue === 'join' ? 'request-accept' : 'request-approve'}>
 					{queue === 'join' ? 'Accept ✓' : 'Approve ✓'}
 				</Button>
-				<Button size="xs" borderRadius="999px" variant="outline" isDisabled={busy} onClick={() => onDecide(member, 'deny')} data-testid="request-deny">
+				<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" isDisabled={busy} onClick={() => onDecide(member, 'deny')} data-testid="request-deny">
 					Deny
 				</Button>
 			</Flex>
@@ -508,7 +509,7 @@ const MemberRow = (props: {
 				// the owner can always override their own flair
 				onFlair && (
 					<Flex columnGap={1} flexWrap="wrap">
-						<Button size="xs" borderRadius="999px" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
+						<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
 							{member.userFlair ? 'Flair 🏷️' : 'Set flair'}
 						</Button>
 					</Flex>
@@ -516,30 +517,30 @@ const MemberRow = (props: {
 			) : (
 				<Flex columnGap={1} flexWrap="wrap">
 					{member.banned ? (
-						<Button size="xs" borderRadius="999px" onClick={() => onAction(member, 'unban')}>
+						<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" onClick={() => onAction(member, 'unban')}>
 							Unban
 						</Button>
 					) : (
 						<>
 							{onFlair && (
-								<Button size="xs" borderRadius="999px" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
+								<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
 									{member.userFlair ? 'Flair 🏷️' : 'Set flair'}
 								</Button>
 							)}
-							<Button size="xs" borderRadius="999px" variant="outline" onClick={() => onAction(member, member.approved ? 'unapprove' : 'approve')}>
+							<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onAction(member, member.approved ? 'unapprove' : 'approve')}>
 								{member.approved ? 'Unapprove' : 'Approve poster'}
 							</Button>
 							{isOwner && (
-								<Button size="xs" borderRadius="999px" variant="outline" onClick={() => onAction(member, 'role', { role: member.role === 'moderator' ? 'member' : 'moderator' })}>
+								<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onAction(member, 'role', { role: member.role === 'moderator' ? 'member' : 'moderator' })}>
 									{member.role === 'moderator' ? 'Demote' : 'Make mod'}
 								</Button>
 							)}
 							{(isOwner || member.role !== 'moderator') && (
 								<>
-									<Button size="xs" borderRadius="999px" variant="outline" onClick={() => onAction(member, 'remove')}>
+									<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onAction(member, 'remove')}>
 										Kick
 									</Button>
-									<Button size="xs" borderRadius="999px" colorScheme="red" variant="outline" onClick={() => onBan?.(member)} data-testid="member-ban">
+									<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" colorScheme="red" variant="outline" onClick={() => onBan?.(member)} data-testid="member-ban">
 										Ban
 									</Button>
 								</>
@@ -995,7 +996,7 @@ const DangerZonePanel = ({
 	};
 
 	return (
-		<Flex flexDirection="column" rowGap={3} background="var(--tt-card, #ffffff)" border={`1px solid ${DANGER}`} borderRadius={RADIUS_LG} padding={4} data-testid="mod-danger-zone">
+		<Flex flexDirection="column" rowGap={3} paddingY={2} data-testid="mod-danger-zone">
 			<Box>
 				<Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color={DANGER}>
 					Danger zone ⚠️
@@ -1027,7 +1028,6 @@ const DangerZonePanel = ({
 						size="sm"
 						variant="outline"
 						borderRadius={RADIUS_MD}
-						borderColor={DANGER}
 						color={DANGER}
 						isDisabled={!cleanUsername || !isOwner}
 						onClick={() => setTransferOpen(true)}
@@ -1179,7 +1179,7 @@ const RulesPanel = ({ subspace, onSaved }: { subspace: PublicSubspace; onSaved: 
 		<Card>
 			<Label>Rules · {rules.length}</Label>
 			{rules.map((rule, index) => (
-				<Flex key={index} flexDirection="column" rowGap={1} border={BORDER} borderRadius={RADIUS_MD} padding={3} data-rule-index={index}>
+				<Flex key={index} flexDirection="column" rowGap={1} paddingY={3} _notFirst={{ borderTop: HAIRLINE }} data-rule-index={index}>
 					<Flex columnGap={2} alignItems="center">
 						<Text fontSize="xs" color={MUTED} width="18px">
 							{index + 1}.
@@ -1256,7 +1256,7 @@ const RemovalReasonsPanel = ({ subspace, onSaved }: { subspace: PublicSubspace; 
 			</Box>
 			<Flex flexDirection="column" rowGap={2} data-testid="mod-removal-reasons">
 				{reasons.map((reason, index) => (
-					<Flex key={index} flexDirection="column" rowGap={1} border={BORDER} borderRadius={RADIUS_MD} padding={3} data-removal-reason-index={index}>
+					<Flex key={index} flexDirection="column" rowGap={1} paddingY={3} _notFirst={{ borderTop: HAIRLINE }} data-removal-reason-index={index}>
 						{/* the title row: number · title (takes the width) · the three
 						    buttons; the id (up to 40 mono chars) sits on its own
 						    truncating line below so it never squeezes the title
@@ -1330,7 +1330,7 @@ const FlairsPanel = ({ subspace, onSaved }: { subspace: PublicSubspace; onSaved:
 		<Card>
 			<Label>Post flairs · {flairs.length}</Label>
 			{flairs.map((flair, index) => (
-				<Flex key={index} columnGap={2} rowGap={2} alignItems="center" flexWrap="wrap" border={BORDER} borderRadius={RADIUS_MD} padding={2} data-flair-index={index}>
+				<Flex key={index} columnGap={2} rowGap={2} alignItems="center" flexWrap="wrap" paddingY={2} _notFirst={{ borderTop: HAIRLINE }} data-flair-index={index}>
 					<Input size="sm" width="56px" textAlign="center" borderRadius={RADIUS_MD} placeholder="🏷️" value={flair.emoji || ''} maxLength={8} onChange={(event) => update(index, { emoji: event.target.value || null })} />
 					<Input size="sm" flex="1" minWidth="140px" borderRadius={RADIUS_MD} placeholder="Label" value={flair.label} onChange={(event) => update(index, { label: event.target.value })} />
 					<Input size="sm" width="110px" fontFamily="mono" borderRadius={RADIUS_MD} placeholder="#color" value={flair.color || ''} maxLength={32} onChange={(event) => update(index, { color: event.target.value || null })} />
@@ -1400,7 +1400,7 @@ const UserFlairsPanel = ({ subspace, onSaved }: { subspace: PublicSubspace; onSa
 			</Box>
 			<Flex flexDirection="column" rowGap={2} data-testid="mod-user-flairs">
 				{flairs.map((flair, index) => (
-					<Flex key={index} columnGap={2} rowGap={2} alignItems="center" flexWrap="wrap" border={BORDER} borderRadius={RADIUS_MD} padding={2} data-user-flair-index={index}>
+					<Flex key={index} columnGap={2} rowGap={2} alignItems="center" flexWrap="wrap" paddingY={2} _notFirst={{ borderTop: HAIRLINE }} data-user-flair-index={index}>
 						<Input size="sm" width="56px" textAlign="center" borderRadius={RADIUS_MD} placeholder="🏷️" value={flair.emoji || ''} maxLength={8} onChange={(event) => update(index, { emoji: event.target.value || null })} />
 						<Input size="sm" flex="1" minWidth="140px" borderRadius={RADIUS_MD} placeholder="Label" value={flair.label} onChange={(event) => update(index, { label: event.target.value })} />
 						<Input size="sm" width="110px" fontFamily="mono" borderRadius={RADIUS_MD} placeholder="#color" value={flair.color || ''} maxLength={32} onChange={(event) => update(index, { color: event.target.value || null })} />
@@ -1718,7 +1718,7 @@ const ReportsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCoun
 				</Text>
 				<Flex columnGap={1} data-testid="mod-reports-status">
 					{(['open', 'resolved'] as const).map((entry) => (
-						<Button key={entry} size="xs" borderRadius="999px" variant={status === entry ? 'solid' : 'outline'} background={status === entry ? INK : 'transparent'} color={status === entry ? 'var(--tt-card, #ffffff)' : INK} borderColor="var(--tt-border, #ececef)" _hover={{ opacity: 0.85 }} onClick={() => setStatus(entry)} data-status={entry}>
+						<Button key={entry} size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant={status === entry ? 'solid' : 'outline'} background={status === entry ? INK : 'transparent'} color={status === entry ? 'var(--tt-card, #ffffff)' : INK} _hover={{ opacity: 0.85 }} onClick={() => setStatus(entry)} data-status={entry}>
 							{entry === 'open' ? `Open${subspace.openReportCount ? ` · ${subspace.openReportCount}` : ''}` : 'Resolved'}
 						</Button>
 					))}
@@ -1730,7 +1730,7 @@ const ReportsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCoun
 				</Text>
 			)}
 			{empty && (
-				<Flex border={BORDER} borderRadius={RADIUS_LG} padding={6} justifyContent="center" background="var(--tt-card, #ffffff)">
+				<Flex padding={6} justifyContent="center">
 					<Text fontSize="sm" color={MUTED}>
 						{status === 'open' ? 'Nothing reported — all quiet 🕊️' : 'No settled reports yet'}
 					</Text>
@@ -1741,7 +1741,7 @@ const ReportsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCoun
 					{group.post ? (
 						<PostCard post={group.post} onChanged={handlePostChanged} />
 					) : (
-						<Flex border={BORDER} borderRadius={RADIUS_LG} padding={4} background="var(--tt-card, #ffffff)">
+						<Flex paddingY={4}>
 							<Text fontSize="sm" color={MUTED}>
 								This post is gone (deleted, or it left the subspace) — dismiss its reports to clear them.
 							</Text>
@@ -1753,7 +1753,7 @@ const ReportsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCoun
 								🚩 {group.reportCount} report{group.reportCount === 1 ? '' : 's'}
 							</Text>
 							{group.reasons.map((entry) => (
-								<Text key={entry.reason} as="span" fontSize="xs" fontWeight={600} paddingX={2} paddingY="1px" borderRadius="999px" border={BORDER} color={TEXT} whiteSpace="normal" data-testid="report-reason-chip">
+								<Text key={entry.reason} as="span" fontSize="xs" fontWeight={600} paddingX={2} paddingY="1px" borderRadius="999px" background="var(--tt-surface-alt, #f5f5f7)" color={TEXT} whiteSpace="normal" data-testid="report-reason-chip">
 									{entry.reason}
 									{entry.count > 1 ? ` ×${entry.count}` : ''}
 								</Text>
@@ -1793,11 +1793,11 @@ const ReportsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCoun
 						{status === 'open' && group.status === 'open' && (
 							<Flex columnGap={2} flexWrap="wrap" rowGap={1}>
 								{group.post && !group.post.subspaceMod?.removed && (
-									<Button size="xs" colorScheme="red" borderRadius="999px" isDisabled={busyId === group.postId} onClick={() => setRemoveTarget(group)} data-testid="report-remove">
+									<Button size="xs" colorScheme="red" borderRadius="var(--tt-radius-sm, 9px)" isDisabled={busyId === group.postId} onClick={() => setRemoveTarget(group)} data-testid="report-remove">
 										Remove 🧹
 									</Button>
 								)}
-								<Button size="xs" variant="outline" borderRadius="999px" isDisabled={busyId === group.postId} onClick={() => dismiss(group)} data-testid="report-dismiss">
+								<Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 9px)" isDisabled={busyId === group.postId} onClick={() => dismiss(group)} data-testid="report-dismiss">
 									Dismiss ✓
 								</Button>
 							</Flex>
@@ -1892,8 +1892,7 @@ export const SubspaceModPage = () => {
 						marginLeft="auto"
 						size="sm"
 						variant="outline"
-						borderRadius="999px"
-						borderColor="var(--tt-border, #ececef)"
+						borderRadius="var(--tt-radius-sm, 9px)"
 						flexShrink={0}
 						whiteSpace="nowrap"
 					>
@@ -1901,7 +1900,7 @@ export const SubspaceModPage = () => {
 					</Button>
 				</Flex>
 				{denied && (
-					<Flex border={BORDER} borderRadius={RADIUS_LG} padding={6} justifyContent="center" background="var(--tt-card, #ffffff)">
+					<Flex padding={6} justifyContent="center">
 						<Text fontSize="sm" color={MUTED}>
 							Moderators only — you need a mod hat for this page 🎩
 						</Text>

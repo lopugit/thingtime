@@ -912,7 +912,7 @@ function GenericThingPage() {
 						size="sm"
 						variant="outline"
 						leftIcon={<ArrowLeft size={15} />}
-						borderRadius="999px"
+						borderRadius="var(--tt-radius-sm, 9px)"
 						data-testid="thing-back-link"
 					>
 						{diagnosticRoute ? 'Back to migrations' : back.label}

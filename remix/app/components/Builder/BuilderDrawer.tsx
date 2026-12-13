@@ -112,8 +112,6 @@ export const InspectorReopenPill = ({ onClick }: { onClick: () => void }) => (
 		paddingX="12px"
 		paddingY="9px"
 		borderRadius="var(--tt-radius-pill, 999px)"
-		border="1px solid"
-		borderColor="var(--tt-border, #ececef)"
 		background="var(--tt-card, #ffffff)"
 		color="var(--tt-ink, #16161a)"
 		boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
@@ -158,10 +156,9 @@ const FieldPair = ({ children }: { children: React.ReactNode }) => (
 
 const inputStyles = {
 	size: 'sm' as const,
-	border: '1px solid',
-	borderColor: 'var(--tt-border, #ececef)',
+	border: 0,
 	borderRadius: 'var(--tt-radius-sm, 9px)',
-	background: 'var(--tt-card, #ffffff)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
 	// placeholders must read as hints, never as real values
 	_placeholder: { color: 'var(--tt-faint, #b6b6c0)' }
 };
@@ -395,10 +392,9 @@ const BlockInspector = ({
 							paddingX="5px"
 							paddingY="3px"
 							borderRadius="var(--tt-radius-xs, 7px)"
-							border="1px solid"
-							borderColor="var(--tt-border, #ececef)"
+							background="var(--tt-surface-alt, #f5f5f7)"
 							cursor="pointer"
-							_hover={{ color: 'var(--tt-ink, #16161a)', borderColor: 'var(--tt-muted, #9a9aa6)' }}
+							_hover={{ color: 'var(--tt-ink, #16161a)', background: 'var(--tt-surface-hover, #ececee)' }}
 							onClick={() => draft.setBlocks(moveBlockRelative(draft.blocks, block.id, delta))}
 						>
 							{delta === -1 ? '↑' : '↓'}

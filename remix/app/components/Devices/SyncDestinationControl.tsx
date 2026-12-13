@@ -9,23 +9,24 @@ import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import type { SettingsDocumentHostProps } from '../Settings/SettingsDocumentHost';
+import { QUIET } from '~/theme/quiet';
 
 const blocks: WebpageBlock[] = [{ id: 'sync-destination', type: 'element', tag: 'section', props: { 'aria-label': 'Cloud destination' }, css: { display: 'grid', gap: '8px', 'min-width': '0' }, children: [
  { id: 'sync-destination-label', type: 'element', tag: 'p', text: 'Cloud folder', css: { 'font-size': '12px', margin: '0' } },
  { id: 'sync-destination-path', type: 'element', tag: 'p', text: '{destination.path}', css: { margin: '0', 'overflow-wrap': 'anywhere' } },
- { id: 'sync-destination-change', type: 'element', tag: 'button', text: '{destination.changeLabel}', props: { type: 'button', disabled: '{destination.disabled}', 'aria-expanded': '{destination.changing}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'change' } }, css: { 'justify-self': 'start', 'min-height': '40px', padding: '6px 10px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', background: 'var(--tt-card, #fff)' } },
+ { id: 'sync-destination-change', type: 'element', tag: 'button', text: '{destination.changeLabel}', props: { type: 'button', disabled: '{destination.disabled}', 'aria-expanded': '{destination.changing}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'change' } }, css: { ...QUIET.buttonQuiet, 'justify-self': 'start' } },
  { id: 'sync-destination-picker', type: 'condition', condition: { arg: 'destination.changing', equals: true }, children: [
   { id: 'sync-destination-default', type: 'condition', condition: { arg: 'destination.newConnection', equals: true }, children: [
    { id: 'sync-destination-default-button', type: 'element', tag: 'button', text: '{destination.defaultPath} (default)', props: { type: 'button', disabled: '{destination.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'choose', id: '' } }, css: { 'min-height': '44px', 'text-align': 'left', 'overflow-wrap': 'anywhere', 'white-space': 'normal' } }
   ] },
   { id: 'sync-destination-device-options', type: 'collection', props: { itemsPath: 'destination.devices', label: 'Device folders', hideSearch: false, hideSize: false, size: 10, empty: 'No other device folders.' }, children: [
-   { id: 'sync-destination-device-option', type: 'element', tag: 'button', text: '{item.name}', props: { type: 'button', disabled: '{destination.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'choose-device', deviceId: '{item.deviceId}' } }, css: { 'min-height': '44px', width: '100%', padding: '8px 12px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', 'text-align': 'left', 'white-space': 'normal', 'overflow-wrap': 'anywhere', background: 'var(--tt-card, #fff)' } }
+   { id: 'sync-destination-device-option', type: 'element', tag: 'button', text: '{item.name}', props: { type: 'button', disabled: '{destination.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'choose-device', deviceId: '{item.deviceId}' } }, css: { ...QUIET.buttonQuiet, width: '100%', 'justify-content': 'flex-start', 'text-align': 'left', 'white-space': 'normal', 'overflow-wrap': 'anywhere' } }
   ] },
   { id: 'sync-destination-more-device-state', type: 'condition', condition: { arg: 'destination.hasMoreDevices', equals: true }, children: [
    { id: 'sync-destination-more-devices', type: 'element', tag: 'button', text: 'More devices', props: { type: 'button', disabled: '{destination.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'more-devices' } }, css: { 'min-height': '44px' } }
   ] },
   { id: 'sync-destination-options', type: 'collection', props: { itemsPath: 'destination.folders', label: 'Private cloud folders', hideSearch: false, hideSize: false, hideCount: false, size: 10, empty: 'No private folders available. New sync configs use their device folder by default.' }, children: [
-   { id: 'sync-destination-option', type: 'element', tag: 'button', text: '{item.path}', props: { type: 'button', disabled: '{destination.disabled}', 'aria-pressed': '{item.selected}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'choose', id: '{item.id}' } }, css: { 'min-height': '44px', width: '100%', padding: '8px 12px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', 'text-align': 'left', 'white-space': 'normal', 'overflow-wrap': 'anywhere', background: 'var(--tt-card, #fff)' } }
+   { id: 'sync-destination-option', type: 'element', tag: 'button', text: '{item.path}', props: { type: 'button', disabled: '{destination.disabled}', 'aria-pressed': '{item.selected}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'choose', id: '{item.id}' } }, css: { ...QUIET.buttonQuiet, width: '100%', 'justify-content': 'flex-start', 'text-align': 'left', 'white-space': 'normal', 'overflow-wrap': 'anywhere' } }
   ] }
  ] },
  { id: 'sync-destination-error', type: 'element', tag: 'p', text: '{destination.error}', props: { role: 'status' }, css: { margin: '0', 'font-size': '12px' } }

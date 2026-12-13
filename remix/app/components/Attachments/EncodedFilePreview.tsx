@@ -209,9 +209,8 @@ function EncodedFileSession({ attachment, url, actorId, characterId, plane, expe
 			role="region"
 			aria-label={`Preview of ${name}`}
 			aria-busy={state.status === 'loading' || decodingWhole === 'busy'}
-			border={BORDER}
 			borderRadius="var(--tt-radius-md, 12px)"
-			background="var(--tt-card, #ffffff)"
+			background="var(--tt-surface, #fafafb)"
 			minW={0}
 			overflow="hidden"
 		>
@@ -542,7 +541,7 @@ function DataBytes({ bytes, indent }: { bytes: Uint8Array; indent: string }) {
 			) : decoded === 'busy' ? (
 				<Spinner size="xs" label="Decoding embedded bytes" />
 			) : (
-				<Box border={BORDER} borderRadius="8px" my={1} minW={0} overflow="hidden">
+				<Box borderRadius="8px" my={1} minW={0} overflow="hidden">
 					<Text fontSize="11px" color={MUTED} px={2} py={1} borderBottom={BORDER}>
 						{decoded.kind === 'binary' ? [...decoded.layers, 'Binary data'].join(' › ') : decoded.kind === 'empty' ? 'Empty' : [...decoded.layers, decoded.format].join(' › ')}
 					</Text>

@@ -55,7 +55,7 @@ export const LocalNodeSetupCard = ({
 	});
 
 	return (
-		<Box background="var(--tt-card, #fff)" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-lg, 16px)" padding={[3, 4]}>
+		<Box>
 			<Flex align="flex-start" gap={3} wrap="wrap">
 				<Flex
 					align="center"
@@ -85,7 +85,6 @@ export const LocalNodeSetupCard = ({
 						</Text>
 						<Badge
 							borderRadius="full"
-							borderWidth={paired ? '1px' : undefined}
 							colorScheme={badge.colorScheme}
 							data-paired-account-badge={paired ? 'true' : undefined}
 							style={paired ? PASTEL_PAIRED_ACCOUNT_BADGE_STYLE : undefined}
@@ -159,7 +158,7 @@ export const LocalNodeSetupCard = ({
 				</Flex>
 			) : null}
 			{registered ? (
-				<Box borderTop="1px solid var(--tt-border, #ececef)" marginTop={3} paddingTop={3}>
+				<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" marginTop={3} paddingTop={3}>
 					<Flex align="center" justify="space-between" gap={2} wrap="wrap" marginBottom={2}>
 						<Text color="var(--tt-muted, #71717a)" fontSize="11px" role="status">
 							{state.permissionCheckError

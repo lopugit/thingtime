@@ -1,5 +1,6 @@
 import { passwordBrandingMigration } from './passwordBrandingBlocks';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const element = (id: string, tag: string, text: string, props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock =>
   ({ id: `password-passkey-${id}`, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) } as unknown as WebpageBlock);
@@ -9,7 +10,7 @@ const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock =
   ({ id: `password-passkey-${id}`, type: 'condition', condition: { arg, equals: true }, children } as unknown as WebpageBlock);
 const button = (id: string, text: string, operation: string, props: Record<string, unknown> = {}) => element(id, 'button', text,
   { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation }, ...props }, undefined,
-  { padding: '10px 14px', 'min-height': '44px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', background: 'var(--tt-card, white)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal' });
+  { ...QUIET.buttonQuiet, 'white-space': 'normal' });
 
 /** Editable presentation only. Provider authority and connection state never persist in these blocks. */
 export const migratePasskeyBranding = passwordBrandingMigration('password-passkey-title');
@@ -49,7 +50,7 @@ const PASSWORD_PASSKEY_BLOCKS_DEFAULTS: WebpageBlock[] = [
         button('close', 'Close passkey guide', 'passkey.close', { disabled: '{result.busy}' }),
       ]),
     ]),
-  ], { border: '1px solid var(--tt-border, #e6e6eb)', 'border-radius': '12px', padding: '16px', 'font-size': '14px', background: 'var(--tt-card, white)', 'min-width': '0' }),
+  ], { 'font-size': '14px', 'min-width': '0' }),
 ];
 export const PASSWORD_PASSKEY_BLOCKS = migratePasskeyBranding(PASSWORD_PASSKEY_BLOCKS_DEFAULTS);
 

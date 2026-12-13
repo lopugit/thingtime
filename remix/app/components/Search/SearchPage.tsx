@@ -1217,7 +1217,6 @@ export const SearchPage = () => {
             align="center"
             aria-label="Search result view"
             background="var(--tt-surface-alt, #f5f5f7)"
-            border="1px solid var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-sm, 9px)"
             gap={1}
             marginLeft={{ base: 0, sm: 'auto' }}

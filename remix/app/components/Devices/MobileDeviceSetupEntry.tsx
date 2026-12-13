@@ -9,7 +9,8 @@ import { MobileDeviceSetupCard } from './MobileDeviceSetupCard';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
-const blocks: WebpageBlock[] = [{ id: 'mobile-device-setup-link', type: 'element', tag: 'a', text: 'Device setup', props: { href: '/things?deviceSetup=1' }, css: { display: 'inline-flex', 'min-height': '44px', 'align-items': 'center', padding: '8px 12px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', 'text-decoration': 'none' } }];
+import { QUIET } from '~/theme/quiet';
+const blocks: WebpageBlock[] = [{ id: 'mobile-device-setup-link', type: 'element', tag: 'a', text: 'Device setup', props: { href: '/things?deviceSetup=1' }, css: QUIET.buttonQuiet }];
 export function useMobileDeviceSetupStatus(enabled = true) {
  const user = useCurrentUser();
  const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);

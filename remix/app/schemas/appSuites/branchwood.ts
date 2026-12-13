@@ -65,8 +65,8 @@ const nav = navComponent(T, {
 const choiceButton = (refs: SuiteRefs): Node =>
 	ifTruthy(
 		'item.available',
-		k.button(el('span', { display: 'grid', gap: '2px', textAlign: 'left' }, [el('span', {}, ['→ {item.label}']), ifTruthy('item.sets', el('span', { fontSize: '10px', fontWeight: 600, opacity: 0.75 }, ['takes: {item.sets}']))]), refs.actionKey('choose'), { choice: '{index}' }, 'solid', { padding: '10px 16px', borderRadius: '12px', background: T.ink, border: 'none', whiteSpace: 'normal' }),
-		el('div', { fontFamily: T.font, fontSize: '13px', color: T.muted, padding: '10px 16px', border: `1px dashed ${T.border}`, borderRadius: '12px' }, ['→ {item.label} — {item.hint}'])
+		k.button(el('span', { display: 'grid', gap: '2px', textAlign: 'left' }, [el('span', {}, ['→ {item.label}']), ifTruthy('item.sets', el('span', { fontSize: '10px', fontWeight: 600, opacity: 0.75 }, ['takes: {item.sets}']))]), refs.actionKey('choose'), { choice: '{index}' }, 'solid', { padding: '10px 16px', background: T.surface, color: T.ink, whiteSpace: 'normal' }),
+		el('div', { fontFamily: T.font, fontSize: '13px', color: T.muted, padding: '10px 16px' }, ['→ {item.label} — {item.hint}'])
 	);
 
 const scene: SuiteComponentDef = {
@@ -82,7 +82,7 @@ const scene: SuiteComponentDef = {
 				ifTruthy(
 					'result.hasRun',
 					el('div', { display: 'grid', gap: '10px' }, [
-						el('div', { display: 'grid', gap: '12px', padding: '22px 24px', borderRadius: '18px', background: pick('result.scene.mood', MOOD_BG, T.soft), border: `1px solid ${T.border}` }, [
+						el('div', { display: 'grid', gap: '12px', padding: '22px 24px', borderRadius: '18px', background: pick('result.scene.mood', MOOD_BG, T.soft) }, [
 							k.row([k.muted(pick('result.scene.mood', MOOD_EMOJI, '📖')), k.label('Step {result.steps} · {result.scene.mood}'), k.muted('carrying: {result.flagsLine}', { marginLeft: 'auto' })]),
 							k.title('{result.scene.title}', { fontSize: '28px' }),
 							k.text('{result.scene.text}', { fontSize: '17px', lineHeight: 1.65 }),
@@ -94,7 +94,7 @@ const scene: SuiteComponentDef = {
 						]),
 						k.row([k.muted('{result.pathLength} scenes so far · {result.endingsFound}/4 endings found'), k.group([k.button('Start over', refs.actionKey('begin'), {}, 'ghost', SMALL)], { marginLeft: 'auto' })])
 					]),
-					el('div', { display: 'grid', gap: '12px', padding: '22px 24px', borderRadius: '18px', background: T.soft, border: `1px solid ${T.border}` }, [
+					el('div', { display: 'grid', gap: '12px', padding: '22px 24px', borderRadius: '18px', background: T.soft }, [
 						k.label('An interactive story'),
 						k.title('{result.scene.title}', { fontSize: '28px' }),
 						k.text('{result.scene.text}', { fontSize: '17px', lineHeight: 1.65 }),

@@ -1,14 +1,16 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const element = (id: string, tag: string, text: string, props: Record<string, unknown> = {}): WebpageBlock => ({ id, type: 'element', tag, text, props });
 const action = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } });
-const control = { 'min-height': '44px', padding: '9px 12px', border: '1px solid var(--tt-border, #dedee6)', 'border-radius': '10px', background: 'var(--tt-card, white)', color: 'inherit', 'font-size': '14px', 'max-width': '100%', 'min-width': '0' };
+const control = { ...QUIET.field, width: 'auto', padding: '9px 12px', 'font-size': '14px', 'max-width': '100%' };
+const buttonControl = { ...QUIET.buttonQuiet };
 const select = (id: string, label: string, value: string, operation: string, options: string[][]): WebpageBlock => ({ id, type: 'element', tag: 'label', css: { display: 'grid', gap: '5px', 'min-width': '0', flex: '1 1 140px' }, children: [
 	element(id + '-label', 'span', label),
 	{ id: id + '-input', type: 'element', tag: 'select', props: { value, 'aria-label': label, ...action(operation) }, css: control,
 		children: options.map(([v, name]) => element(id + '-option-' + (v || 'all'), 'option', name, { value: v })) }
 ] });
-const button = (id: string, label: string, operation: string, disabled = '{debug.busy}'): WebpageBlock => ({ ...element(id, 'button', label, { type: 'button', disabled, ...action(operation) }), css: control });
+const button = (id: string, label: string, operation: string, disabled = '{debug.busy}'): WebpageBlock => ({ ...element(id, 'button', label, { type: 'button', disabled, ...action(operation) }), css: buttonControl });
 
 /** Every label, filter, event field and disclosure is an ordinary editable block.
  * Public display bindings never contain native payloads or credentials. */
@@ -32,7 +34,7 @@ export const deviceDebugBlocks: WebpageBlock[] = [{ id: 'debug-page', type: 'ele
 			button('debug-refresh', 'Refresh', 'refresh'),
 			button('debug-export', 'Export shown events', 'export', '{debug.exportDisabled}')
 		] },
-		{ id: 'debug-settings', type: 'element', tag: 'details', css: { border: '1px solid var(--tt-border, #dedee6)', 'border-radius': '12px', padding: '4px 14px' }, children: [
+		{ id: 'debug-settings', type: 'element', tag: 'details', css: {}, children: [
 			{ ...element('debug-settings-title', 'summary', 'Diagnostics settings'), css: { cursor: 'pointer', 'min-height': '44px', 'align-content': 'center' } },
 			element('debug-settings-description', 'p', '{debug.captureDescription}'),
 			button('debug-capture', '{debug.captureLabel}', 'capture', '{debug.settingsDisabled}'),
@@ -45,7 +47,7 @@ export const deviceDebugBlocks: WebpageBlock[] = [{ id: 'debug-page', type: 'ele
 		] },
 		{ id: 'debug-error-state', type: 'condition', condition: { arg: 'debug.hasError', equals: true }, children: [element('debug-error', 'p', '{debug.error}', { role: 'alert' }), button('debug-retry', 'Try again', 'refresh', '{debug.retryDisabled}')] },
 		{ id: 'debug-events', type: 'collection', props: { itemsPath: 'debug.rows', label: 'Saved device events', hideSearch: true, hideCount: true, hideSize: true, size: 'all', empty: '{debug.empty}' }, children: [
-			{ id: 'debug-event', type: 'element', tag: 'article', css: { border: '1px solid var(--tt-border, #dedee6)', 'border-radius': '12px', background: 'var(--tt-card, white)', padding: '14px 16px', 'margin-bottom': '10px', 'min-width': '0', 'overflow-wrap': 'anywhere' }, children: [
+			{ id: 'debug-event', type: 'element', tag: 'article', css: { ...QUIET.rowDivider, padding: '14px 0', 'min-width': '0', 'overflow-wrap': 'anywhere' }, children: [
 				{ id: 'debug-event-heading', type: 'element', tag: 'div', css: { display: 'flex', 'flex-wrap': 'wrap', gap: '8px 16px', 'justify-content': 'space-between', 'align-items': 'baseline' }, children: [
 					{ ...element('debug-event-title', 'h2', '{item.title}'), css: { 'font-size': '15px', 'font-weight': '650', margin: '0' } },
 					{ ...element('debug-event-time', 'span', '{item.time}', { 'aria-label': '{item.occurredAt}' }), css: { color: 'var(--tt-muted, #646474)', 'font-size': '13px' } }

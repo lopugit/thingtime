@@ -18,7 +18,7 @@ const timestamp = (value: string | null | undefined): string => {
 };
 
 const Metric = ({ label, value }: { label: string; value: string }) => (
-	<Box background="var(--tt-card, #fff)" border="1px solid var(--tt-border, #ececef)" borderRadius="10px" minWidth={0} padding={3}>
+	<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" minWidth={0} paddingY={3}>
 		<Text color="var(--tt-muted, #71717a)" fontSize="10px" fontWeight={700} textTransform="uppercase">
 			{label}
 		</Text>
@@ -52,7 +52,7 @@ export const WatchDeviceDetails = memo(({ summary, now = Date.now() }: { summary
 				<Metric label="Things created" value={String(summary.createdThingCount || 0)} />
 			</Box>
 			{health?.error ? (
-				<Flex alignItems="flex-start" background="rgba(220, 38, 38, 0.07)" border="1px solid rgba(220, 38, 38, 0.24)" borderRadius="10px" color="var(--tt-danger, #dc2626)" fontSize="11px" gap={2} marginTop={3} padding={3}>
+				<Flex alignItems="flex-start" background="rgba(220, 38, 38, 0.07)" borderRadius="10px" color="var(--tt-danger, #dc2626)" fontSize="11px" gap={2} marginTop={3} padding={3}>
 					<CircleAlert aria-hidden size={14} />
 					<Text>{health.error}</Text>
 				</Flex>
@@ -69,10 +69,9 @@ export const WatchDeviceDetails = memo(({ summary, now = Date.now() }: { summary
 				<Flex direction="column" gap={2}>
 					{things.map((thing) => (
 						<Box
-							_hover={{ borderColor: 'var(--tt-border-strong, #d4d4d8)', background: 'var(--tt-surface-hover, #f7f7f8)' }}
+							_hover={{ background: 'var(--tt-surface-hover, #f7f7f8)' }}
 							as="a"
-							border="1px solid var(--tt-border, #ececef)"
-							borderRadius="10px"
+							borderRadius="var(--tt-radius-xs, 7px)"
 							href={`/thing/${encodeURIComponent(thing.id)}`}
 							key={thing.id}
 							padding={3}
@@ -87,7 +86,7 @@ export const WatchDeviceDetails = memo(({ summary, now = Date.now() }: { summary
 					))}
 				</Flex>
 			) : (
-				<Flex alignItems="center" border="1px dashed var(--tt-border-strong, #d4d4d8)" borderRadius="10px" color="var(--tt-muted, #71717a)" fontSize="11px" gap={2} padding={4}>
+				<Flex alignItems="center" color="var(--tt-muted, #71717a)" fontSize="11px" gap={2} padding={4}>
 					{health?.batteryLevel != null && health.batteryLevel < 0.2 ? <BatteryLow aria-hidden size={15} /> : <Battery aria-hidden size={15} />}
 					No Things have been uploaded from this Watch yet.
 				</Flex>

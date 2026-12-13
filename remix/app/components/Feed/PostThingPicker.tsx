@@ -52,15 +52,15 @@ export function PostThingPicker({ value, onChange }: { value: PostThingReference
   }, [request, page, user?.id]);
   const selected = new Set(value.map(item => item.id));
   const toggle = (id: string) => onChange(selected.has(id) ? value.filter(item => item.id !== id) : [...value, { id, mode: 'interactive' }]);
-  return <Box border="1px solid var(--tt-border)" borderRadius="12px" p={3} minW={0} data-testid="post-thing-picker">
+  return <Box py={2} minW={0} data-testid="post-thing-picker">
     <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Things with Commander…" aria-label="Search Things to attach" size="sm" />
     <Flex gap={1} wrap="wrap" my={2} align="center">
       <Button size="xs" variant="ghost" onClick={() => { setQuery(''); setPath([]); }}>All my Things</Button>
       {path.map((entry, index) => <Button key={entry.id} size="xs" variant="ghost" maxW="180px" onClick={() => { setQuery(''); setPath(path.slice(0, index + 1)); }}>{entry.title}</Button>)}
       <Text fontSize="xs" color="var(--tt-muted)" ml="auto">{value.length} selected</Text>
     </Flex>
-    <Box maxH="260px" overflowY="auto" borderTop="1px solid var(--tt-border)">
-      {items.map(thing => <Flex key={thing.id} align="center" gap={2} py={2} minW={0} borderBottom="1px solid var(--tt-border)">
+    <Box maxH="260px" overflowY="auto" borderTop="1px solid var(--tt-border-light, #f0f0f2)">
+      {items.map(thing => <Flex key={thing.id} align="center" gap={2} py={2} minW={0} borderBottom="1px solid var(--tt-border-light, #f0f0f2)">
         <Checkbox size="md" minW="20px" sx={{ '.chakra-checkbox__control': { border: '2px solid var(--tt-muted, #9a9aa6)', width: '18px', height: '18px' } }} aria-label={`Attach ${thingDisplayName(thing)}`} isChecked={selected.has(thing.id)} onChange={() => toggle(thing.id)} />
         <Text flexShrink={0}>{thingIcon(thing)}</Text>
         <Button variant="ghost" size="sm" flex={1} minW={0} justifyContent="flex-start" whiteSpace="normal" height="auto" py={1} textAlign="left" onClick={() => isFolder(thing) ? (setQuery(''), setPath([...path, { id: thing.id, title: thingDisplayName(thing) }])) : toggle(thing.id)}>{thingDisplayName(thing)}{isFolder(thing) ? ' ›' : ''}</Button>

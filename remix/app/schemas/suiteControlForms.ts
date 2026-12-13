@@ -4,10 +4,10 @@ const inputStyle = {
 	width: '100%',
 	minWidth: 0,
 	boxSizing: 'border-box',
-	padding: '9px 12px',
-	border: '1px solid var(--tt-border, #ddd)',
-	borderRadius: '8px',
-	background: 'var(--tt-card, #fff)',
+	padding: '10px 12px',
+	border: '0',
+	borderRadius: 'var(--tt-radius-sm, 9px)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
 	color: 'var(--tt-ink, #16161a)'
 };
 

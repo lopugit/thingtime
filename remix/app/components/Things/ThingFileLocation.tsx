@@ -11,7 +11,7 @@ import { resolveFileLocation, type FileLocation, type LocationThing } from './fi
 
 export const fileLocationBlocks: WebpageBlock[] = [{
   id: 'file-location', type: 'element', tag: 'section', props: { 'aria-label': 'Saved file location' },
-  css: { display: 'grid', gap: '8px', padding: '16px', border: '1px solid var(--tt-border, #e4e4e7)', 'border-radius': '12px', 'min-width': '0' },
+  css: { display: 'grid', gap: '8px', 'min-width': '0' },
   children: [
     { id: 'file-location-heading', type: 'element', tag: 'h2', text: '{fileLocation.heading}' },
     { id: 'file-location-status', type: 'element', tag: 'p', text: '{fileLocation.status}', props: { role: 'status' } },

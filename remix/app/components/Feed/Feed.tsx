@@ -34,7 +34,6 @@ const EMPTY_FILTERS: FeedFiltersState = { types: [], circles: [], from: null, to
 
 const INK = 'var(--tt-ink, #16161a)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 
 // the persisted scope choice (sync localCache tier — paints on first render)
 const readCachedScope = (loggedIn: boolean): FeedScope => feedScopeOf(readLocalCache<string>(FEED_SCOPE_CACHE_KEY), loggedIn);
@@ -523,9 +522,8 @@ export const FeedPage = () => {
             alignItems="center"
             columnGap={2}
             padding="8px 12px"
-            borderRadius="var(--tt-radius-md, 12px)"
-            border="1px solid var(--tt-border, #ececef)"
-            background="var(--tt-card, #fff)"
+            borderRadius="var(--tt-radius-pill, 999px)"
+            background="var(--tt-surface-alt, #f5f5f7)"
           >
             <Text fontSize="sm" color="var(--tt-text, #5a5a66)">
               {tagApplied ? 'Posts tagged' : 'Advanced search tags override'}{' '}
@@ -565,9 +563,8 @@ export const FeedPage = () => {
             size="sm"
             variant="outline"
             fontWeight={600}
-            borderRadius={RADIUS_MD}
-            borderColor="var(--tt-border, #ececef)"
-            background={scopeOn ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-card, #ffffff)'}
+            borderRadius="var(--tt-radius-sm, 9px)"
+            background={scopeOn ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
             color={scopeOn ? INK : MUTED}
             _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', color: INK }}
             _active={{ background: 'var(--tt-surface-hover, #ececee)' }}
@@ -591,7 +588,7 @@ export const FeedPage = () => {
         </Flex>
 
         {algorithmId === 'local' && !appliedAdvanced && (
-          <Box border="1px solid var(--tt-border, #ececef)" borderRadius="12px" p={3}>
+          <Box py={2}>
             <Flex gap={2} wrap="wrap" mb={3}>
               <Button size="sm" isLoading={locating} onClick={() => {
                 if (!navigator.geolocation) { lopu({ title: 'Location is unavailable; choose a tag below', status: 'info' }); return; }

@@ -247,12 +247,10 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
 
   return (
     <Flex
-      background={depth % 2 ? 'var(--tt-surface, #fafafb)' : 'var(--tt-card, #ffffff)'}
-      border="1px solid var(--tt-border, #ececef)"
-      borderRadius="var(--tt-radius-md, 12px)"
+      borderTop="1px solid var(--tt-border-light, #f0f0f2)"
       direction="column"
       gap={2}
-      padding={2.5}
+      paddingY={2.5}
     >
       <Flex align="center" gap={2} wrap="wrap">
         {isItems ? (
@@ -351,7 +349,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
       />
 
       {draft.type === 'object' && (
-        <Flex direction="column" gap={2} paddingLeft={4}>
+        <Flex direction="column" gap={2}>
           {draft.children.map((child, index) => (
             <FieldEditor
               depth={depth + 1}
@@ -375,7 +373,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
       )}
 
       {draft.type === 'array' && draft.items && (
-        <Box paddingLeft={4}>
+        <Box>
           <FieldEditor
             depth={depth + 1}
             draft={draft.items}
@@ -462,7 +460,6 @@ export const SchemaBuilder = ({ prefill, onClose, onCreated }: SchemaBuilderProp
   return (
     <Flex
       background="var(--tt-card, #ffffff)"
-      border="1px solid var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-lg, 16px)"
       direction="column"
       gap={3}

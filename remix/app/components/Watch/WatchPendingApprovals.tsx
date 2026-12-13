@@ -113,7 +113,6 @@ export const WatchPendingApprovals = ({ user: explicitUser, embedded = false }: 
 					p={5}
 					mb={2}
 					background="var(--tt-card, white)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="16px"
 					boxShadow="lg"
 					minWidth={0}

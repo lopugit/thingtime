@@ -550,7 +550,7 @@ export const ThingsListView = ({
           {...dragSourceProps(thing, handlers)}
           {...dropTargetProps(thing, handlers)}
           {...dropHighlight(thing, handlers)}
-          borderBottom="1px solid var(--tt-border, #ececef)"
+          borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
           cursor="pointer"
           data-thing-id={thing.id}
           data-pin-id={handlers.pinControlFor?.(thing)?.pinned ? thing.id : undefined}
@@ -580,8 +580,7 @@ export const ThingsListView = ({
             {thing.tags.slice(0, 3).map((tag) => (
               <Text
                 key={tag}
-                background="var(--tt-surface, #fafafb)"
-                border="1px solid var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="999px"
                 color="var(--tt-muted, #9a9aa6)"
                 fontSize="10px"

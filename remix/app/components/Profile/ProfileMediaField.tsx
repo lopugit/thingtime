@@ -291,7 +291,7 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 			</Flex>
 
 			{uploadsNotGranted ? (
-				<Box border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={3}>
+				<Box paddingY={3}>
 					<Text fontSize="12px" color={MUTED} whiteSpace="normal">
 						🔐 {props.purpose ? 'Public branding uploads' : 'Private media uploads'} need admin approval during the beta. You can still use a public image URL, remove saved media, and clean up an existing draft.
 					</Text>
@@ -439,9 +439,7 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 					id={`${slot}-external-image-panel`}
 					flexDirection="column"
 					rowGap={1.5}
-					padding={3}
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="12px"
+					paddingY={3}
 				>
 					<Text as="label" htmlFor={`${slot}-external-image-url`} fontSize="xs" fontWeight={650}>
 						Public http(s) image URL

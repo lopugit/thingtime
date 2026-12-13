@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { componentStyleRules } from '../components/Builder/componentStyleRules';
+import { BUILTIN_THEMES, themeToCssVars } from './tokens';
 import {
 	QUIET,
 	QUIET_BUDGET,
@@ -137,4 +138,13 @@ test('state and marker rules survive the Builder tt-style sanitizer', () => {
 		assert.ok(sheet.includes(`:where([data-tt-style="quiet"]) ${selector}{`), selector);
 	assert.ok(sheet.includes('display:none'));
 	assert.ok(sheet.includes('outline:2px solid var(--tt-accent, hotpink)'));
+});
+
+test('every frame shadow carries a 1px edge, so shadow-only frames keep a boundary on dark themes', () => {
+	for (const theme of BUILTIN_THEMES) {
+		const vars = themeToCssVars(theme);
+		const edge = theme.general.shadow === 'hard' ? theme.colors.border : theme.colors.borderLight;
+		for (const token of ['--tt-shadow-card', '--tt-shadow-panel', '--tt-shadow-popover', '--tt-shadow-toast'])
+			assert.ok(vars[token].startsWith(`0 0 0 1px ${edge}, `), `${theme.name} ${token}`);
+	}
 });

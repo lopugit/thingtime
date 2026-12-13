@@ -852,8 +852,10 @@ const ComponentBlockView = ({
 						width="100%"
 						fontSize="13px"
 						padding="6px 8px"
-						border="1px solid var(--tt-border, #ececef)"
+						border="0"
 						borderRadius="var(--tt-radius-sm, 9px)"
+						background="var(--tt-surface-alt, #f5f5f7)"
+						_focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}
 						data-testid="component-arg-inline-input"
 						value={argEdit.value}
 						onChange={(event: React.ChangeEvent<HTMLInputElement>) =>

@@ -36,8 +36,6 @@ export const StatusRefreshButton = ({
       width="14px"
       height="14px"
       minWidth="14px"
-      border="1px solid"
-      borderColor="var(--tt-border, rgba(160, 174, 192, 0.45))"
       borderRadius="full"
       backgroundColor="var(--tt-surface, rgba(247, 250, 252, 0.85))"
       color="var(--tt-muted, #718096)"
@@ -49,9 +47,8 @@ export const StatusRefreshButton = ({
       lineHeight="1"
       opacity={isLoading ? 0.55 : 1}
       padding={0}
-      transition="opacity 140ms ease, transform 140ms ease, border-color 140ms ease"
+      transition="opacity 140ms ease, transform 140ms ease"
       _hover={{
-        borderColor: 'var(--tt-muted, #A0AEC0)',
         opacity: 0.8
       }}
       _active={{

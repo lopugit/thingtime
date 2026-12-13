@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 const element = (id: string, tag: string, text: string, props: Record<string, unknown> = {}): WebpageBlock => ({
 	id,
 	type: 'element',
@@ -6,19 +7,7 @@ const element = (id: string, tag: string, text: string, props: Record<string, un
 	text,
 	props
 });
-const control = {
-	display: 'inline-flex',
-	'align-items': 'center',
-	'min-height': '44px',
-	padding: '8px 14px',
-	border: '1px solid var(--tt-border, #d4d4d8)',
-	'border-radius': '10px',
-	background: 'var(--tt-card, #fff)',
-	color: 'var(--tt-ink, #18181b)',
-	cursor: 'pointer',
-	'text-decoration': 'none',
-	'font-size': '14px'
-};
+const control = QUIET.buttonQuiet;
 export const activityBlocks: WebpageBlock[] = [
 	{
 		id: 'activity-page',
@@ -41,7 +30,7 @@ export const activityBlocks: WebpageBlock[] = [
 				type: 'element',
 				tag: 'details',
 				children: [
-					element('activity-coverage-label', 'summary', 'What these controls cover'),
+					{ ...element('activity-coverage-label', 'summary', 'What these controls cover'), css: QUIET.disclosure },
 					element('activity-coverage', 'p', '{activity.coverage}')
 				]
 			},
@@ -75,11 +64,8 @@ export const activityBlocks: WebpageBlock[] = [
 						css: {
 							display: 'grid',
 							gap: '8px',
-							padding: '20px',
-							'margin-bottom': '12px',
-							border: '1px solid var(--tt-border, #e4e4e7)',
-							'border-radius': '14px',
-							background: 'var(--tt-card, #fff)',
+							padding: '16px 0',
+							...QUIET.rowDivider,
 							'min-width': '0',
 							'overflow-wrap': 'anywhere'
 						},

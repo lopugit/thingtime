@@ -187,8 +187,6 @@ function SchemaCard({ copyHref, schema }: { copyHref: string; schema: ThingtimeS
         </Text>
         {schema.fields.length ? (
           <Box
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-sm, 9px)"
             overflowX="auto"
           >

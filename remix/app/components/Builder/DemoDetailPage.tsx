@@ -112,15 +112,15 @@ const MetaRow = ({ label, children, testId }: { label: string; children: React.R
 );
 
 const Chip = ({ children }: { children: React.ReactNode }) => (
-	<Box as="span" display="inline-block" borderRadius="999px" border="1px solid var(--tt-border, #ececef)" background="var(--tt-surface-raised, #ffffff)" paddingX={2} paddingY="1px" fontSize="11px" color={TEXT} marginRight={1} marginBottom={1}>
+	<Box as="span" display="inline-block" borderRadius="999px" background="var(--tt-surface-alt, #f5f5f7)" paddingX={2} paddingY="1px" fontSize="11px" color={TEXT} marginRight={1} marginBottom={1}>
 		{children}
 	</Box>
 );
 
 const chipSx = (active: boolean) => ({
 	borderRadius: '999px',
-	border: '1px solid var(--tt-border, #ececef)',
-	background: active ? INK : 'var(--tt-surface-raised, #ffffff)',
+	border: 0,
+	background: active ? INK : 'var(--tt-surface-alt, #f5f5f7)',
 	color: active ? 'var(--tt-surface, #fafafb)' : TEXT,
 	fontSize: '13px',
 	fontWeight: 600,

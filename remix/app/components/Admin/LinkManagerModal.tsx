@@ -90,7 +90,7 @@ const SearchPicker = ({
         {searching && <Spinner size="xs" />}
       </Flex>
       {results.length > 0 && (
-        <Box mt={1} borderWidth="1px" borderRadius="md" overflow="hidden">
+        <Box mt={1} background="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 9px)" overflow="hidden">
           {results.map((row) => (
             <Button
               key={row.id}

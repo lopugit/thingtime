@@ -83,10 +83,7 @@ const AccountStorageSummary = (props: { user: NonNullable<CurrentUser> }) => {
 	return (
 		<Box
 			width="100%"
-			border="1px solid var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-md, 12px)"
-			padding={3}
-			background="var(--tt-surface-alt, #f5f5f7)"
+			py={2}
 		>
 			<Flex alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap">
 				<Text fontSize="sm" fontWeight={700}>
@@ -130,7 +127,7 @@ const AccountStorageSummary = (props: { user: NonNullable<CurrentUser> }) => {
 
 const inputStyles = {
 	background: 'var(--tt-surface-alt, #f5f5f7)',
-	border: '1px solid var(--tt-border, #ececef)',
+	border: '0',
 	borderRadius: 'var(--tt-radius-sm, 9px)'
 } as const;
 
@@ -691,7 +688,7 @@ export const SettingsContent = ({
 												minWidth="190px"
 												maxWidth="100%"
 												background="var(--tt-surface-alt, #f5f5f7)"
-												border="1px solid var(--tt-border, #ececef)"
+												border="0"
 												borderRadius="var(--tt-radius-sm, 9px)"
 												iconColor="var(--tt-muted, #9a9aa6)"
 												data-testid="view-reporting-select"

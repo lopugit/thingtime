@@ -54,12 +54,11 @@ export const FocusCardsViewer = (props: ConceptViewerProps) => {
 
 	const cardBase = {
 		background: 'var(--tt-card, #ffffff)',
-		border: '1px solid var(--tt-border, #ececef)',
 		borderRadius: 'var(--tt-radius-md, 12px)',
 		boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))',
 		padding: 3.5,
 		textAlign: 'left' as const,
-		transition: 'transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease',
+		transition: 'transform 120ms ease, box-shadow 120ms ease',
 		width: '100%'
 	};
 

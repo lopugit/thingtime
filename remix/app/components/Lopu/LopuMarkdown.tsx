@@ -71,15 +71,14 @@ const CopyButton = ({ text, label }: { text: string; label: string }) => {
 			height="22px"
 			px="7px"
 			borderRadius={LOPU_UI.radiusXs}
-			border={LOPU_UI.border}
 			bg={LOPU_UI.card}
 			color={copied ? LOPU_UI.positive : LOPU_UI.muted}
 			fontSize="11px"
 			fontWeight={600}
 			lineHeight={1}
 			cursor="pointer"
-			transition={`color ${LOPU_UI.transitionFast}, border-color ${LOPU_UI.transitionFast}`}
-			_hover={{ color: LOPU_UI.ink, borderColor: LOPU_UI.faint }}
+			transition={`color ${LOPU_UI.transitionFast}, background ${LOPU_UI.transitionFast}`}
+			_hover={{ color: LOPU_UI.ink, bg: LOPU_UI.surfaceHover }}
 			sx={lopuFocusRingSx}
 			onClick={onCopy}
 		>
@@ -101,7 +100,6 @@ const InlineRun = ({ inlines }: { inlines: LopuInline[] }) => (
 							fontFamily={LOPU_UI.fontMono}
 							fontSize="0.9em"
 							bg={LOPU_UI.surfaceAlt}
-							border={LOPU_UI.border}
 							borderRadius="6px"
 							px="4px"
 							py="1px"
@@ -165,7 +163,7 @@ export const StreamingCaret = () => (
 const CodeBlock = ({ block, caret, compact }: { block: Extract<LopuMdBlock, { kind: 'code' }>; caret: boolean; compact: boolean }) => {
 	const info = describeLopuCodeBlock(block);
 	return (
-		<Box className="lopuCode" data-lang={block.lang || undefined} border={LOPU_UI.border} borderRadius={LOPU_UI.radiusMd} bg={LOPU_UI.surfaceAlt} overflow="hidden" minW={0}>
+		<Box className="lopuCode" data-lang={block.lang || undefined} borderRadius={LOPU_UI.radiusMd} bg={LOPU_UI.surfaceAlt} overflow="hidden" minW={0}>
 			<Flex align="center" gap={2} px={2.5} py={1} borderBottom={LOPU_UI.border} minH="30px">
 				<Text as="span" sx={lopuEyebrowSx}>
 					{info.label}

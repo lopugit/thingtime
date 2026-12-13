@@ -1,12 +1,9 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { storagePlacements } from './thingStorageClient';
+import { QUIET } from '~/theme/quiet';
 
 const muted = 'var(--tt-muted, #5a5a66)';
-const border = '1px solid var(--tt-border, #ececef)';
-const buttonStyle = {
-  'min-height': '44px', padding: '0 12px', border, 'border-radius': '10px',
-  cursor: 'pointer', 'font-size': '0.875rem', 'font-weight': '650',
-};
+const buttonStyle = { ...QUIET.buttonQuiet };
 const element = (id: string, tag: string, options: Omit<WebpageBlock, 'id' | 'tag' | 'type'> = {}): WebpageBlock =>
   ({ id: `storage-${id}`, type: 'element', tag, ...options });
 const show = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock =>
@@ -30,7 +27,7 @@ const choices = storagePlacements.map(({ id, label, description }) => element(`c
   },
   css: {
     'min-height': '76px', 'min-width': '0', 'border-width': '1px', 'border-style': 'solid',
-    'border-radius': '10px', 'text-align': 'start', display: 'grid', gap: '4px', 'align-content': 'start', padding: '12px',
+    'border-radius': 'var(--tt-radius-sm, 9px)', 'text-align': 'start', display: 'grid', gap: '4px', 'align-content': 'start', padding: '12px',
     cursor: 'pointer', 'overflow-wrap': 'anywhere',
   },
   children: [
@@ -52,7 +49,7 @@ const statusRow = (id: string, label: string, value: string) => element(`status-
 export const thingStorageBlocks: WebpageBlock[] = [element('panel', 'details', {
   props: { id: 'thing-storage', open: '{open}' },
   css: {
-    background: 'var(--tt-card, #fff)', border, 'border-radius': 'var(--tt-radius-lg, 16px)',
+    background: 'var(--tt-card, #fff)', 'border-radius': 'var(--tt-radius-lg, 16px)',
     'box-shadow': 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))', 'min-width': '0',
     'scroll-margin-top': 'calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 12px)',
   },
