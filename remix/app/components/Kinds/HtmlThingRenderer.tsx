@@ -23,7 +23,7 @@ import { ComponentEffect } from '../Builder/ComponentEffect';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import React from 'react';
 import { HtmlTemplateField } from './HtmlTemplateField';
-import { shownFieldValue } from './selectValue';
+import { SELECT_FALLBACK_PROP, shownFieldValue } from './selectValue';
 import { TEMPLATE_ROW_ATTRIBUTE } from '../Builder/componentFormFields';
 import { HtmlMultipleSelect, HtmlSelectOption } from './HtmlMultipleSelect';
 import { mapStyleMediaUrls } from '../Sharing/renderMediaCore';
@@ -139,7 +139,7 @@ const sanitizeProps = (props: unknown, tag?: string): Record<string, unknown> =>
 		}
 		if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
 			out[key] = typeof value === 'string' ? authoredHtmlPropValue(key, value) : value;
-		} else if (multiple && key === 'value' && Array.isArray(value) && value.every((entry) => typeof entry === 'string')) {
+		} else if (multiple && (key === 'value' || key === 'defaultValue') && Array.isArray(value) && value.every((entry) => typeof entry === 'string')) {
 			out[key] = value;
 		}
 	});
@@ -169,7 +169,7 @@ export const deferredUiFieldAck = (element: Element | null): (() => void) | null
  * a saved profile or a navigation write it back. Before then only a value this
  * field never sent can be somebody else's. */
 function HtmlBoundField({ tag, fieldProps, children }: { tag: BoundTag; fieldProps: Record<string, any>; children?: React.ReactNode }) {
-	const { [UI_BOUND]: boundValue, [UI_CHECKED]: boundChecked, ref: forwarded, ...props } = fieldProps;
+	const { [UI_BOUND]: boundValue, [UI_CHECKED]: boundChecked, [SELECT_FALLBACK_PROP]: fallback, ref: forwarded, ...props } = fieldProps;
 	const checkedMode = boundChecked !== undefined;
 	const bound: string = checkedMode ? String(boundChecked) : boundValue;
 	const read = (element: BoundElement) => (checkedMode ? String((element as HTMLInputElement).checked) : element.value);
@@ -201,9 +201,9 @@ function HtmlBoundField({ tag, fieldProps, children }: { tag: BoundTag; fieldPro
 		last.current = bound;
 		const settled = applied === latest.current;
 		if (settled) sent.current = [];
-		// A select whose bound value no option has shows its first option
-		// (selectValue.ts), never a blank.
-		const shown = checkedMode ? bound : shownFieldValue(element, bound);
+		// A select whose bound value no option has shows its defaultValue
+		// option, else its first option (selectValue.ts), never a blank.
+		const shown = checkedMode ? bound : shownFieldValue(element, bound, fallback);
 		if (read(element) === shown) return;
 		if (settled || (changed && !sent.current.includes(bound))) {
 			write(element, shown);
@@ -220,9 +220,22 @@ function HtmlBoundField({ tag, fieldProps, children }: { tag: BoundTag; fieldPro
 // that is the option's submit value, not a field state.
 const FIELD_TAGS = new Set(['input', 'textarea', 'select']);
 
+// An authored `defaultValue` is a proxy for `value`, for people used to
+// React's prop: a field with no `value` starts with it. A single select that
+// also has a `value` shows the defaultValue option whenever no option matches
+// the value (a missing or "" page-state key, an older preset), instead of its
+// first option. On text fields an empty `value` is real text, so there the
+// defaultValue only stands in for a missing `value`.
 const fieldProps = (tag: string, props: Record<string, unknown>): Record<string, unknown> => {
 	if (!FIELD_TAGS.has(tag)) return props;
 	const out: Record<string, unknown> = { ...props };
+	const authoredDefault = out.defaultValue;
+	const hasDefault = 'defaultValue' in out;
+	delete out.defaultValue;
+	if (hasDefault && !('value' in out)) out.value = authoredDefault;
+	const fallback = hasDefault && tag === 'select' && out.multiple !== true && 'value' in out && (typeof authoredDefault === 'string' || typeof authoredDefault === 'number')
+		? { [SELECT_FALLBACK_PROP]: String(authoredDefault) }
+		: {};
 	if (tag === 'select' && out.multiple === true) {
 		// A typed array is an authored default. String query bindings stay
 		// authoritative and can explicitly clear an edited filter.
@@ -239,7 +252,7 @@ const fieldProps = (tag: string, props: Record<string, unknown>): Record<string,
 	if (out['data-tt-action'] === '$ui' && (tag === 'textarea' || tag === 'select' || (tag === 'input' && !('checked' in out) && out.type !== 'checkbox' && out.type !== 'radio'))) {
 		const { value, ...rest } = out;
 		const bound = value === undefined || value === null ? '' : String(value);
-		return { ...rest, defaultValue: bound, [UI_BOUND]: bound };
+		return { ...rest, defaultValue: bound, [UI_BOUND]: bound, ...fallback };
 	}
 	// A $ui checkbox or radio shows its own tick at once too; the page change
 	// behind it runs as a transition (LiveTemplate / PageActionSurface).
@@ -259,7 +272,7 @@ const fieldProps = (tag: string, props: Record<string, unknown>): Record<string,
 		out.defaultChecked = out.checked === true || out.checked === 'true' || out.checked === 'checked';
 		delete out.checked;
 	}
-	return out;
+	return { ...out, ...fallback };
 };
 
 export type HtmlThingNode =
