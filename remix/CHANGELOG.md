@@ -25,6 +25,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   sharing"; tests: `test:passwords:vaults`. Details:
   [PR #1635 notes](../PRs/1635-codex-password-vaults-sharing--password-vaults-and-vault-item-sharing-with-roles-and-groups.md).
   **Claude (AI)**
+- 2026-12-13: The share composer (`/share`) now always has a way out. It hides
+  the app's drawer and navigation, so a share reopened in the iOS app, or the
+  "Shared" screen after finishing, had nothing to tap. Its heading now has a
+  Close button (Done once shared): home in the iOS app and browsers, closes the
+  Mac share window, hidden in the iOS Share extension which keeps its native
+  Cancel. It is an editable Builder block, and saved layouts missing it get it
+  back. The finished screen no longer says "Choose where it goes below", and
+  its "Finishing the local receipt…" status now settles. **Claude (AI)**
 - 2026-12-13: Template fields accept `defaultValue`, as in React
   (`api.webpages-resolve` 1.26.0, template schema 1.5.0). An input, select or
   textarea with no `value` starts with it; a select that also has a `value`

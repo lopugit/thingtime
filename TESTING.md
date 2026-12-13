@@ -482,6 +482,13 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 ## iOS incoming share sheet
 
+- [ ] Reopen a saved share from the main iOS app (pending-share reminder or
+      Saved shares). Close must return home with the share still listed. Finish
+      a post and confirm the "Shared" screen shows Done, and Done returns home.
+      In the Share extension, confirm there is no in-page Close and native
+      Cancel still works. In the Mac share window, Close must close only that
+      window. Check desktop and mobile widths and that Builder edit mode selects
+      the Close block without leaving the page.
 - [ ] Share a mixed batch containing a provider that advertises a Live Photo but
       refuses its typed representation. Verify supported fallbacks, exact retained
       bytes and an explicit still-only/missing-item warning; never silently mark
@@ -8376,6 +8383,12 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       claiming detailed battery delivery is complete. Confirm the signed local
       bridge permits only the battery projection for this path while refusing
       the full device snapshot.
+- [ ] From another device, open a linked Mac in the drawer and full page at
+      desktop and mobile widths. Use Power → Display Off and confirm the
+      Mac stays reachable and the display sleeps. Use Display On and confirm
+      the display wakes even if macOS now shows its lock screen. Check the
+      command receipts, permission mode, offline state, an older Mac helper,
+      and absence of the two actions on non-Macs.
 - [ ] For iterative Electron work, start `corepack pnpm@10.12.1 --dir electron
       dev:parallel` while the signed `~/Applications/Thingtime.app` and its
       managed Node remain running. Confirm the dev window uses a separate
@@ -9502,6 +9515,17 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       webpage- shareIds are refused on generic creates (reserved prefix).
 - [ ] /docs/design-system shows the foundations/page-scaffold/brutal-button/
       builder-blocks entries with live stories; /design-system redirects there.
+- [ ] Quiet surfaces (13 December 2026): /docs/design-system lists
+      quiet-surfaces, disclosure-rows, button-weights and list-rows. In every
+      before/after story the "after" screen reads within budget on all four
+      counts (bordered boxes, frame depth, text inset, native carets) and the
+      "before" screen reads over on at least one, at desktop and narrow mobile
+      widths and after switching theme. Tapping "Leave vault" swaps the plain
+      row for a filled confirm with a plain way out; Enter/Space toggle a
+      disclosure row and show the 2px focus outline. Run
+      `pnpm --dir remix run test:theme` and
+      `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
+      stories; it does not cover the /docs shell or any product surface).
 - [ ] Demo library: /builder/demos paints the whole catalog (200–500 demos,
       `pnpm --dir remix run test:schemas` → webpageDemos asserts every demo
       clears validateThingtimeCrystal(["webpage"]) unchanged and stays under
