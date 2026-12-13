@@ -26,7 +26,6 @@ test('ttExpr computes a value from the closed catalogue and draws it like ttArg'
 test('a failing or refused expression draws onError, never throws out of the page', () => {
 	assert.equal(resolveTemplate({ ttExpr: ['div', 1, 0], onError: '—' }), '—');
 	assert.equal(resolveTemplate({ ttExpr: ['div', 1, 0] }), undefined);
-	assert.equal(resolveTemplate({ ttExpr: ['random'], onError: 'no' }), 'no', 'random is refused in templates');
 	assert.equal(resolveTemplate({ ttExpr: ['astro.today', 'x'], onError: 'no' }), 'no', 'server packs are refused');
 	assert.equal(resolveTemplate({ ttExpr: ['nope'], onError: 'no' }), 'no');
 	assert.equal(resolveTemplate({ ttExpr: ['constructor'], onError: 'no' }), 'no', 'inherited names are not functions');
@@ -34,6 +33,30 @@ test('a failing or refused expression draws onError, never throws out of the pag
 	assert.equal(resolveTemplate({ ttExpr: ['upper', '$item'], onError: 'no' }), 'no', '$item only inside a lambda');
 	assert.equal(resolveTemplate({ ttExpr: 'mul', onError: 'no' }), 'no');
 	assert.equal(resolveTemplate({ ttExpr: ['upper', '$$item'] }), '$ITEM', '$$ escapes a literal dollar');
+});
+
+test('random functions work in templates and give every draw and every row its own value', () => {
+	const roll = resolveTemplate({ ttExpr: ['randomInt', 1, 6], onError: 'no' });
+	assert.ok(Number.isInteger(roll) && (roll as number) >= 1 && (roll as number) <= 6, `randomInt draws a die roll, got ${String(roll)}`);
+	const fraction = resolveTemplate({ ttExpr: ['random'] });
+	assert.ok(typeof fraction === 'number' && fraction >= 0 && fraction < 1);
+	assert.equal(typeof resolveTemplate({ ttExpr: ['chance', 0.5] }), 'boolean');
+	assert.ok(vans.some((van) => van.id === (resolveTemplate({ ttExpr: ['randomPick', '{items}'] }, { items: vans }) as { id: string }).id));
+	assert.equal(resolveTemplate({ ttExpr: ['get', { ttExpr: ['randomPick', '{items}'] }, 'body'] }, { items: [vans[0]] }), 'van', 'random nests inside other calls');
+
+	// The same template node drawn again rolls again: random is never memoised.
+	const die = { tag: 'p', children: [{ ttExpr: ['randomInt', 1, 1_000_000_000] }] };
+	const draws = new Set(Array.from({ length: 5 }, () => (resolveTemplate(die, {}) as { children: number[] }).children[0]));
+	assert.ok(draws.size > 1, 'a redraw rolls again');
+	// Every row of a list gets its own value, even though the rows share one node.
+	const rows = resolveTemplate({ tag: 'ul', children: [{ ttEach: { arg: 'items', keyField: 'id', node: { tag: 'li', children: [{ ttExpr: ['randomInt', 1, 1_000_000_000] }] } } }] }, { items: vans }) as { children: Array<{ children: number[] }> };
+	assert.equal(new Set(rows.children.map((row) => row.children[0])).size, vans.length, 'each row rolls its own number');
+	// ttLet binds a random value once per draw, so every reader in the node agrees.
+	const pair = resolveTemplate({ ttLet: { bind: { n: { ttExpr: ['randomInt', 1, 1_000_000_000] } }, node: { tag: 'p', children: ['{n}', '=', '{n}'] } } }) as { children: string[] };
+	assert.equal(pair.children[0], pair.children[2], 'one bound roll reads the same everywhere in its node');
+	// A non-random expression next to a random one keeps its memo.
+	const memo = { ttExpr: ['concat', { ttExpr: ['upper', '{name}'] }, '!'] };
+	assert.equal(resolveTemplate(memo, { name: 'van' }), 'VAN!');
 });
 
 test('ttLet binds names in order for its node; reserved names are refused', () => {

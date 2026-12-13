@@ -44,6 +44,11 @@ audit in `docs/builder-react-parity.md`.
 the values read. `random`, `randomInt`, `chance`, `randomPick` and server-only
 packs are refused (`onError` draws instead).
 
+> **Reversed 13 December 2026 (PR #1631):** the owner wants randomness on
+> Thingtime, so the random functions now work in templates and are never
+> memoised (each draw and each list row gets its own value;
+> `api.webpages-resolve` 1.24.0). Only server-only packs stay refused.
+
 ### Effects (`ComponentEffect.tsx`, `effectTriggers.ts`)
 
 `tt-effect` runs `$ui` steps on `mount`, `change` (`deps`, `debounceMs`,
