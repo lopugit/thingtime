@@ -161,7 +161,7 @@ export const PlatformCredentials = ({
 
 				<Stack spacing={2} mt={4}>
 					{credentials.map((credential, index) => (
-						<Box key={credential.id} border="1px solid var(--tt-border, #e7e7eb)" borderRadius="md" p={3}>
+						<Box key={credential.id} py={3} _notFirst={{ borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }}>
 							<Flex align="center" gap={2} wrap="wrap">
 								<Badge variant="outline">{index + 1}</Badge>
 								<Box minW="0" flex="1" overflowWrap="anywhere">

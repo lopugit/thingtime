@@ -10,7 +10,7 @@ import { timelineDisplayChanges, timelineChangeLabel, timelineValueLabel, type T
  * and, in Compare with now, this version against the Thing today. */
 export function HistoryChangeBox({ change, labels }: { change: TimelineChange; labels: readonly [string, string] }) {
 	return (
-		<Box mb={3} p={3} borderWidth="1px" borderColor="var(--tt-border)" borderRadius="lg">
+		<Box py={3} sx={{ '& + &': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' } }}>
 			<Text fontWeight="600" mb={2} overflowWrap="anywhere">
 				{timelineChangeLabel(change.path)}
 			</Text>

@@ -542,7 +542,7 @@ const UploadApprovalsControl = ({ row, onChanged }: { row: UserRow; onChanged: (
       ) : (
         <Menu isLazy>
           <MenuButton as={Button} size="xs" variant="outline" isLoading={saving}>
-            Approve ▾
+            Approve
           </MenuButton>
           <MenuList fontSize="sm" minW="220px">
             <MenuItem onClick={() => save('public', !pub)}>{pub ? 'Withhold public uploads' : 'Enable public uploads'}</MenuItem>

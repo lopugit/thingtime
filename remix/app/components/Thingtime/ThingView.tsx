@@ -25,7 +25,6 @@ import { smarts } from '~/smarts';
 // for untrusted data, it shows the rendered form by default, with a small
 // corner icon flipping between rendered ✨ and the Thingtime 🌀 view.
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 
 // The feed shows other users' things, which the server bounds only loosely
 // (up to ~10k nodes). Mounting one interactive Thingtime node per value would
@@ -206,7 +205,6 @@ const CornerToggle = (props: { rendered: boolean; rendererTitle: string; onToggl
 				width="24px"
 				height="24px"
 				borderRadius="999px"
-				border={BORDER}
 				background="var(--tt-card, #ffffff)"
 				boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
 				fontSize="12px"
@@ -300,7 +298,6 @@ export const ThingView = (props: ThingViewProps) => {
 	return (
 		<Box position="relative" maxWidth="100%">
 			<Box
-				border={BORDER}
 				borderRadius="var(--tt-radius-md, 12px)"
 				background="var(--tt-surface, #fafafb)"
 				paddingX={3}

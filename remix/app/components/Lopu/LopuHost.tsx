@@ -194,12 +194,11 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 				paddingX={2}
 				height="24px"
 				borderRadius="999px"
-				border={LOPU_UI.border}
 				background={LOPU_UI.surfaceAlt}
 				color={LOPU_UI.muted}
 				cursor="pointer"
-				transition={`color ${LOPU_UI.transitionFast}, border-color ${LOPU_UI.transitionFast}`}
-				_hover={{ color: LOPU_UI.ink, borderColor: LOPU_UI.faint }}
+				transition={`color ${LOPU_UI.transitionFast}, background ${LOPU_UI.transitionFast}`}
+				_hover={{ color: LOPU_UI.ink, background: LOPU_UI.surfaceHover }}
 				_focusVisible={{ outline: `2px solid ${LOPU_UI.ink}`, outlineOffset: '1px' }}
 				onClick={() => setMenuOpen((prev) => !prev)}
 			>

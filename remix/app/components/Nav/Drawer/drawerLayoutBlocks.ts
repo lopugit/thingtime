@@ -1,16 +1,17 @@
 import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 // Editable template for Settings → Drawer layouts. Every heading, status line,
 // button and repeated layout row is its own block, bound to the `layouts`
 // scope that DrawerLayoutSettings supplies.
-const fieldCss = { width: '100%', 'min-width': '0', 'box-sizing': 'border-box', padding: '9px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', background: 'var(--tt-surface, white)', color: 'inherit', font: 'inherit' };
+const fieldCss = QUIET.field;
 const rowCss = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', 'min-width': '0', 'max-width': '100%', 'box-sizing': 'border-box' };
 const stackCss = { display: 'flex', 'flex-direction': 'column', gap: '12px', 'min-width': '0' };
-const cardCss = { ...stackCss, gap: '8px', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '10px' };
+const cardCss = { ...stackCss, gap: '8px', padding: '12px 0', 'border-bottom': '1px solid var(--tt-border-light, #f0f0f2)' };
 const el = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, title: string, operation: string, inputs = {}) =>
-	el(id, 'button', '', { type: 'button', disabled: '{layouts.busy}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...fieldCss, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer', 'min-height': '44px' });
+	el(id, 'button', '', { type: 'button', disabled: '{layouts.busy}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...QUIET.buttonQuiet, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer', 'min-height': '44px' });
 const repeat = (id: string, path: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'collection', props: { itemsPath: path, size: 'all', transparent: true }, children });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg }, children });
 const row = (id: string, children: WebpageBlock[]) => el(id, 'div', '', {}, children, rowCss);

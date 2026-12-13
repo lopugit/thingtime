@@ -107,7 +107,7 @@ const PeerCard = ({ peer, compact = false }: { peer: PeerExplorerRow; compact?: 
 );
 
 const PeerList = ({ peers }: { peers: PeerExplorerRow[] }) => (
-	<TableContainer borderWidth="1px" borderColor="var(--tt-border, #E2E8F0)" borderRadius="var(--tt-radius-md, 12px)">
+	<TableContainer>
 		<Table size="sm" minW="980px">
 			<Thead>
 				<Tr>
@@ -306,7 +306,7 @@ export const DeploymentPeersPage = () => {
 				</Box>
 
 				{error ? (
-					<Box borderWidth="1px" borderColor="red.200" bg="red.50" color="red.800" borderRadius="md" p={3} fontSize="sm">
+					<Box bg="red.50" color="red.800" borderRadius="md" p={3} fontSize="sm">
 						{error}
 					</Box>
 				) : null}

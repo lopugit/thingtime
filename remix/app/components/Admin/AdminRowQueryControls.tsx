@@ -286,8 +286,7 @@ export const AdminRowQueryControls = <T,>({
               <Flex
                 align="center"
                 as="fieldset"
-                borderWidth="1px"
-                borderRadius="md"
+                borderTop={index > 0 ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined}
                 gap={2}
                 key={filter.id}
                 p={2}

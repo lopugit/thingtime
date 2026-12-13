@@ -48,8 +48,7 @@ const Chip = ({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 
 		height="18px"
 		px="7px"
 		borderRadius={LOPU_UI.pill}
-		border={LOPU_UI.border}
-		bg={LOPU_UI.card}
+		bg={LOPU_UI.surfaceAlt}
 		fontSize="10px"
 		fontWeight={600}
 		letterSpacing="0.02em"
@@ -64,10 +63,9 @@ const Chip = ({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 
 const selectSx = {
 	bg: LOPU_UI.card,
 	color: LOPU_UI.ink,
-	borderColor: LOPU_UI.borderColor,
 	borderRadius: LOPU_UI.radiusSm,
-	_hover: { borderColor: LOPU_UI.faint },
-	_focusVisible: { borderColor: LOPU_UI.ink, boxShadow: 'none' }
+	_hover: { bg: LOPU_UI.surfaceHover },
+	_focusVisible: { boxShadow: `0 0 0 2px ${LOPU_UI.ink}` }
 } as const;
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -384,7 +382,6 @@ export const LopuModelsEditor = () => {
 								px={3}
 								py={2}
 								borderRadius={LOPU_UI.radiusMd}
-								border={LOPU_UI.border}
 								background={LOPU_UI.surfaceAlt}
 								data-provider-key={provider}
 								data-key-state={state}
@@ -439,7 +436,6 @@ export const LopuModelsEditor = () => {
 					<Button
 						size="xs"
 						variant="outline"
-						borderColor={LOPU_UI.borderColor}
 						color={LOPU_UI.ink}
 						borderRadius={LOPU_UI.radiusSm}
 						isLoading={probing}
@@ -492,7 +488,6 @@ export const LopuModelsEditor = () => {
 								px={3}
 								py={2}
 								borderRadius={LOPU_UI.radiusMd}
-								border={LOPU_UI.border}
 								background={LOPU_UI.surfaceAlt}
 								opacity={model.enabled ? 1 : 0.7}
 							>
@@ -541,7 +536,6 @@ export const LopuModelsEditor = () => {
 					<Button
 						size="xs"
 						variant="outline"
-						borderColor={LOPU_UI.borderColor}
 						color={LOPU_UI.ink}
 						borderRadius={LOPU_UI.radiusSm}
 						isLoading={seeding}

@@ -178,8 +178,7 @@ export const PostList = (props: PostListProps) => {
           <Button
             size="sm"
             variant="outline"
-            borderRadius="var(--tt-radius-md, 12px)"
-            borderColor="var(--tt-border, #ececef)"
+            borderRadius="var(--tt-radius-sm, 9px)"
             color="var(--tt-text, #5a5a66)"
             _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
             onClick={onLoadMore}

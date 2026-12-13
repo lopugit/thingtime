@@ -98,8 +98,7 @@ const ACCENT_CHIP_STYLES = {
 } as const;
 
 const INPUT_STYLES = {
-  bg: 'var(--tt-card, #ffffff)',
-  borderColor: 'var(--tt-border, #ececef)',
+  bg: 'var(--tt-surface-alt, #f5f5f7)',
   borderRadius: 'var(--tt-radius-sm, 9px)',
   focusBorderColor: 'var(--tt-accent, hotpink)'
 } as const;
@@ -503,7 +502,6 @@ const TierEditorModal = ({
                         width="100%"
                         height="92px"
                         objectFit="cover"
-                        border={HAIRLINE}
                         borderRadius="var(--tt-radius-md, 12px)"
                         mt={2}
                       />
@@ -560,7 +558,7 @@ const TierEditorModal = ({
                 <Text color="var(--tt-muted, #9a9aa6)" fontSize="xs" mb={3}>
                   Computed values annualize each renewal option. Choose Custom to save your own percentage.
                 </Text>
-                <Flex border={HAIRLINE} borderRadius="var(--tt-radius-md, 12px)" direction="column">
+                <Flex direction="column">
                   {TIER_DISCOUNT_COMPARISONS.map((comparison) => {
                     const input = discountInputs[comparison.key];
                     return (
@@ -850,7 +848,7 @@ const CatalogSection = ({
         ))}
       </SimpleGrid>
     ) : (
-      <Box border="1px dashed var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" p={5}>
+      <Box py={5}>
         <Text color="var(--tt-muted, #9a9aa6)" fontSize="sm">
           No tiers in this section.
         </Text>

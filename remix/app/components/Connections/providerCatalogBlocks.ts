@@ -1,5 +1,6 @@
 import { CONNECTION_ICON_FALLBACK } from '~/connections/providerIcons';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 import { cardStyle } from './shared';
 
 const element = (id: string, tag: string, text: string, props: Record<string, unknown> = {}, css: Record<string, string> = {}): WebpageBlock =>
@@ -9,13 +10,11 @@ const logo = (id: string) => element(id, 'img', '', {
   src: '{item.iconUrl}', alt: '', 'aria-hidden': true, 'data-tt-image-fallback': CONNECTION_ICON_FALLBACK,
   width: 24, height: 24,
 }, { width: '24px', height: '24px', flex: '0 0 24px', 'object-fit': 'contain' });
-const card = { background: cardStyle.background, border: cardStyle.border, 'border-radius': cardStyle.borderRadius };
+const card = { 'border-top': cardStyle.borderTop };
 const secondary = { 'font-size': '14px', color: 'var(--tt-muted, #6b7280)', 'overflow-wrap': 'anywhere' };
-const action = {
-  'border-radius': '999px', padding: '8px 12px', 'min-height': '32px', 'font-size': '14px',
-  'font-weight': '600', 'white-space': 'normal', 'overflow-wrap': 'anywhere',
-};
-const outline = { ...action, border: '1px solid var(--tt-border, #e2e8f0)' };
+const wrap = { 'white-space': 'normal', 'overflow-wrap': 'anywhere', 'text-decoration': 'none', cursor: 'pointer' };
+const action = { ...QUIET.buttonPlain, ...wrap };
+const outline = { ...QUIET.buttonQuiet, ...wrap };
 
 export const providerCatalogBlocks: WebpageBlock[] = [{
   ...element('connections-provider-grid', 'div', '', {}, {

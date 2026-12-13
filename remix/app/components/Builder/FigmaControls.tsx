@@ -12,10 +12,9 @@ import { BORDER_STYLES, collapseShorthand, expandShorthand, parseBorder, parseSh
 
 const inputStyles = {
 	size: 'sm' as const,
-	border: '1px solid',
-	borderColor: 'var(--tt-border, #ececef)',
+	border: 0,
 	borderRadius: 'var(--tt-radius-sm, 9px)',
-	background: 'var(--tt-card, #ffffff)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
 	_placeholder: { color: 'var(--tt-faint, #b6b6c0)' }
 };
 
@@ -53,9 +52,7 @@ const ModeButton = ({
 		paddingX="6px"
 		paddingY="4px"
 		borderRadius="var(--tt-radius-xs, 7px)"
-		border="1px solid"
-		borderColor={active ? 'var(--tt-muted, #9a9aa6)' : 'transparent'}
-		background={active ? 'var(--tt-surface, #fafafb)' : 'transparent'}
+		background={active ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
 		color={active ? 'var(--tt-ink, #16161a)' : 'var(--tt-faint, #b6b6c0)'}
 		cursor="pointer"
 		_hover={{ color: 'var(--tt-ink, #16161a)' }}
@@ -313,8 +310,7 @@ export const SegmentedControl = ({
 			{label}
 		</Text>
 		<Flex
-			border="1px solid"
-			borderColor="var(--tt-border, #ececef)"
+			background="var(--tt-surface-alt, #f5f5f7)"
 			borderRadius="var(--tt-radius-sm, 9px)"
 			overflow="hidden"
 			width="fit-content"

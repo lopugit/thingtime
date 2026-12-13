@@ -221,7 +221,6 @@ export const FooterStatusPanel = ({
               maxWidth="280px"
               paddingY={1}
               borderRadius="var(--tt-radius-xs, 6px)"
-              borderColor="var(--tt-border, #ececef)"
               boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
               fontSize="10px"
               lineHeight="20px"

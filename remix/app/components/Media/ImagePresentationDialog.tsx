@@ -79,7 +79,7 @@ export const ImagePresentationDialog = ({
                 w="100%" maxW={round ? { base: '140px', md: '240px' } : undefined}
                 mx="auto" aspectRatio={round ? 1 : 16 / 7}
                 borderRadius={round ? 'full' : 'var(--tt-radius-md, 12px)'} overflow="hidden"
-                background="var(--tt-surface-alt, #f5f5f7)" border="1px solid var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 data-testid="image-editor-preview"
               >
                 {failedPreview
@@ -101,7 +101,7 @@ export const ImagePresentationDialog = ({
                   <Flex direction="column" gap={3}>
                     <FormControl>
                       <FormLabel fontSize="xs" mb={1}>Image fit</FormLabel>
-                      <Select minH="44px" size="sm" _focusVisible={focusOutline} borderRadius="var(--tt-radius-md, 12px)" value={draft.fit ?? defaults.fit} onChange={(event) => { const fit = event.currentTarget.value as ImageFit; setDraft((current) => ({ ...current, fit })); }}>
+                      <Select minH="44px" size="sm" _focusVisible={focusOutline} borderRadius="var(--tt-radius-sm, 9px)" value={draft.fit ?? defaults.fit} onChange={(event) => { const fit = event.currentTarget.value as ImageFit; setDraft((current) => ({ ...current, fit })); }}>
                         <option value="cover">Crop to fill</option>
                         <option value="contain">Show whole image</option>
                         <option value="fill">Stretch to fill</option>
@@ -112,7 +112,7 @@ export const ImagePresentationDialog = ({
                         <FormControl key={key}>
                           <FormLabel fontSize="xs" mb={1}>{fieldLabel}</FormLabel>
                           <Input
-                            type="number" inputMode="decimal" step="any" size="sm" _focusVisible={focusOutline} minH="44px" borderRadius="var(--tt-radius-md, 12px)" {...limits}
+                            type="number" inputMode="decimal" step="any" size="sm" _focusVisible={focusOutline} minH="44px" borderRadius="var(--tt-radius-sm, 9px)" {...limits}
                             value={numeric[key] ?? String(draft[key] ?? defaults[key])}
                             onChange={(event) => {
                               const text = event.currentTarget.value;

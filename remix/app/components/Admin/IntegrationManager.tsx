@@ -211,8 +211,6 @@ const IntegrationManagerScope = ({ secretsOnly = false }: { secretsOnly?: boolea
 						padding={3}
 						borderRadius="var(--tt-radius-sm, 9px)"
 						background="rgba(255, 188, 72, 0.14)"
-						border="1px solid"
-						borderColor="rgba(255, 188, 72, 0.45)"
 					>
 						<Text fontSize="sm" fontWeight={600} color="var(--tt-ink, #16161a)">
 							Vault is not configured

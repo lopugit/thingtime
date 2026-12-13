@@ -107,7 +107,7 @@ export const ElectronUpdateManager = () => {
 	const releases = (catalog?.releases || []).filter((release) => !normalizedFilter || releaseSearchText(release).includes(normalizedFilter));
 
 	return (
-		<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid" borderColor="blackAlpha.100">
+		<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 			<Flex alignItems="center" columnGap={3} rowGap={2} flexWrap="wrap">
 				<Box flex="1" minWidth={0}>
 					<Text fontSize="sm">Thingtime versions & recovery</Text>
@@ -139,22 +139,22 @@ export const ElectronUpdateManager = () => {
 				</Text>
 			)}
 			{catalog?.cachedBundles.length ? (
-				<Flex flexDirection="column" rowGap={1}>
+				<Flex flexDirection="column">
 					<Text fontSize="xs" fontWeight={600} textTransform="uppercase" letterSpacing="0.06em" opacity={0.55}>Cached recovery bundles</Text>
 					{catalog.cachedBundles.map((bundle) => (
-						<Flex key={bundle.key} alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap" padding={2} borderRadius="md" background="blackAlpha.50">
+						<Flex key={bundle.key} alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap" paddingY={2} _notFirst={{ borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }}>
 							<Text fontSize="xs" flex="1" minWidth={160} wordBreak="break-word">{cacheLabel(bundle)}</Text>
 							<Button size="xs" variant="ghost" onClick={() => launchBundle(bundle)} isLoading={busyKey === `launch:${bundle.key}`}>Launch</Button>
-							<Button size="xs" variant="solid" onClick={() => installBundle(bundle)} isLoading={busyKey === `install:${bundle.key}`}>Install</Button>
+							<Button size="xs" variant="outline" onClick={() => installBundle(bundle)} isLoading={busyKey === `install:${bundle.key}`}>Install</Button>
 							<Button size="xs" variant="ghost" colorScheme="red" onClick={() => removeBundle(bundle)} isLoading={busyKey === `remove:${bundle.key}`}>Remove</Button>
 						</Flex>
 					))}
 				</Flex>
 			) : null}
 			<Box maxHeight="310px" overflowY="auto" paddingRight={1}>
-				<Flex flexDirection="column" rowGap={1}>
+				<Flex flexDirection="column">
 					{releases.map((release) => (
-						<Flex key={release.id} alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap" padding={2} borderRadius="md" border="1px solid" borderColor={release.isCurrent ? 'green.300' : 'blackAlpha.100'}>
+						<Flex key={release.id} alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap" paddingY={2} _notFirst={{ borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }}>
 							<Box flex="1" minWidth={180}>
 								<Text fontSize="xs" fontWeight={600} wordBreak="break-word">{releaseLabel(release)}{release.isCurrent ? ' · current' : ''}</Text>
 								<Text fontSize="xs" opacity={0.55} wordBreak="break-word">

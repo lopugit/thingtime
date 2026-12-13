@@ -3,7 +3,8 @@ import React from 'react';
 import { Box, Center, Flex, Text } from '@chakra-ui/react';
 import { useLocation, useMatches, useNavigate } from 'react-router';
 import { isPlainLinkClick } from '~/utils/linkNavigation';
-import { ChevronDown, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { QuietChevron } from '~/components/Quiet';
 
 import { Icon } from '../../Icon/Icon';
 import { RAINBOW } from '~/theme/rainbow';
@@ -421,8 +422,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 				marginX={2}
 				paddingX={3}
 				paddingY="6px"
-				paddingLeft={item.group ? 6 : 3}
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-xs, 7px)"
 				background={active ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
 				_hover={{ background: active ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface-hover, #ececee)' }}
 				transition="background 0.15s ease"
@@ -519,17 +519,17 @@ export const DrawerContent = (props: DrawerContentProps) => {
 							marginX={2}
 							paddingX={3}
 							paddingY="5px"
-							borderRadius="var(--tt-radius-sm, 9px)"
+							borderRadius="var(--tt-radius-xs, 7px)"
 							opacity={0.45}
 							_hover={{ opacity: 0.85, background: 'var(--tt-surface-hover, #ececee)' }}
 							transition="background 0.15s ease, opacity 0.15s ease"
 							cursor="pointer"
 							onClick={() => setShowAllTop((prev) => !prev)}
 						>
-							<Box as="span" transform={showAllTop ? 'rotate(180deg)' : 'none'} transition="transform 0.2s ease-out" display="inline-flex">
-								<ChevronDown size={13} strokeWidth={2} />
-							</Box>
 							<Text fontSize="xs">{showAllTop ? 'Less' : `More (${hiddenTopCount})`}</Text>
+							<Box as="span" marginLeft="auto" display="inline-flex">
+								<QuietChevron open={showAllTop} />
+							</Box>
 						</Flex>
 					)}
 				</Flex>
@@ -596,21 +596,13 @@ export const DrawerContent = (props: DrawerContentProps) => {
 													marginX={2}
 													paddingX={3}
 													paddingY="5px"
-													borderRadius="var(--tt-radius-sm, 9px)"
+													borderRadius="var(--tt-radius-xs, 7px)"
 													opacity={0.7}
 													_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
 													transition="background 0.15s ease, opacity 0.15s ease"
 													cursor="pointer"
 													onClick={() => toggleGroupCollapsed(groupKey)}
 												>
-													<Box
-														as="span"
-														display="inline-flex"
-														transform={collapsed ? 'rotate(-90deg)' : 'none'}
-														transition="transform 0.2s ease-out"
-													>
-														<ChevronDown size={12} strokeWidth={2} />
-													</Box>
 													<Text
 														fontFamily="mono"
 														fontSize="10px"
@@ -621,6 +613,9 @@ export const DrawerContent = (props: DrawerContentProps) => {
 													>
 														{section.group}
 													</Text>
+													<Box as="span" marginLeft="auto" display="inline-flex">
+														<QuietChevron open={!collapsed} />
+													</Box>
 												</Flex>
 												{!collapsed && (
 													<ReorderableList
@@ -654,8 +649,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 				columnGap={2}
 				paddingX={3}
 				paddingY="10px"
-				borderTop="1px solid"
-				borderColor="var(--tt-border, #ececef)"
+				borderTop="1px solid var(--tt-border-light, #f0f0f2)"
 				background="var(--tt-card, #ffffff)"
 				_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 				transition="background 0.15s ease"

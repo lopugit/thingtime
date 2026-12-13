@@ -22,7 +22,6 @@ import type { PublicPost } from './feedTypes';
 // is purely controlled.
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
 
 export type AdvancedFiltersState = {
@@ -191,7 +190,6 @@ export const AdvancedFilters = (props: AdvancedFiltersProps) => {
       flexDirection="column"
       rowGap={3}
       background="var(--tt-card, #ffffff)"
-      border={BORDER}
       borderRadius="var(--tt-radius-lg, 16px)"
       boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       padding={4}

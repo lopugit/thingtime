@@ -1,8 +1,9 @@
 import React from 'react';
 import { Box, Button, type ButtonProps, Flex, Text } from '@chakra-ui/react';
 import { useLocation } from 'react-router';
-import { FiChevronDown } from 'react-icons/fi';
+import { ChevronRight } from 'lucide-react';
 import { RAINBOW } from '~/theme/rainbow';
+import { quietStyle, quietSx } from '~/theme/quiet';
 
 // Native disclosures keep form state mounted while collapsed and provide
 // keyboard/screen-reader support without putting controls inside the trigger.
@@ -46,24 +47,16 @@ export const SettingsSection = (props: {
       data-settings-section
       width="100%"
       minW={0}
-      background="var(--tt-card, #ffffff)"
-      border="1px solid var(--tt-border, #ececef)"
-      borderRadius="var(--tt-radius-lg, 16px)"
       whiteSpace="normal"
-      sx={{ '& > summary::-webkit-details-marker': { display: 'none' }, '&[open] > summary .settings-chevron': { transform: 'rotate(180deg)' } }}
+      // Quiet surfaces: a section is a disclosure row, not a card. Sections
+      // that follow one another are separated by a single hairline.
+      sx={{
+        '& > summary::-webkit-details-marker': { display: 'none' },
+        '&[open] > summary .settings-chevron': { transform: 'rotate(90deg)' },
+        '& + &': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }
+      }}
     >
-      <Box
-        as="summary"
-        display="flex"
-        alignItems="flex-start"
-        gap={3}
-        cursor="pointer"
-        listStyleType="none"
-        padding={[4, 5]}
-        borderRadius="inherit"
-        _hover={{ background: 'var(--tt-surface-hover, #f5f5f7)' }}
-        _focusVisible={{ outline: '2px solid var(--tt-accent, #805ad5)', outlineOffset: '2px' }}
-      >
+      <Box as="summary" sx={quietSx('disclosure', { 'align-items': 'flex-start', padding: '12px 0', 'padding-inline': '8px' })}>
         <Box flex="1" minW={0}>
           <Text as="span" display="block" fontSize="sm" fontWeight={600} color="var(--tt-ink, #16161a)" overflowWrap="anywhere">
             {props.eyebrow}
@@ -79,9 +72,9 @@ export const SettingsSection = (props: {
             </Text>
           )}
         </Box>
-        <Box as={FiChevronDown} className="settings-chevron" aria-hidden="true" flexShrink={0} mt={0.5} />
+        <ChevronRight className="settings-chevron" aria-hidden="true" style={quietStyle('chevron', { 'margin-top': '2px' })} />
       </Box>
-      <Flex direction="column" gap={3} minW={0} px={[4, 5]} pb={[4, 5]} borderTop="1px solid var(--tt-border, #ececef)" pt={4}>
+      <Flex direction="column" gap={3} minW={0} pt={1} pb={4}>
         {props.children}
       </Flex>
     </Box>

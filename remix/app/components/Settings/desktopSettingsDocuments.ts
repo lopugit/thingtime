@@ -11,11 +11,11 @@ const repeat = (id: string, itemsPath: string, children: WebpageBlock[]): Webpag
 const action = (operation: string, inputs: Record<string, string> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, text: string, operation: string, props: Record<string, unknown> = {}) => element(id, 'button', text,
   { type: 'button', disabled: '{result.busy}', ...action(operation), ...props }, undefined,
-  { padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'background-color': 'var(--tt-card, white)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal' });
+  { padding: '8px 12px', 'min-height': '44px', border: '0', 'border-radius': 'var(--tt-radius-sm, 9px)', 'background-color': 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal' });
 const paragraph = (id: string, text: string, props: Record<string, unknown> = {}) => element(id, 'p', text, props, undefined, { margin: '8px 0', 'font-size': '13px', 'line-height': '1.6', 'overflow-wrap': 'anywhere' });
 const field = (id: string, label: string, props: Record<string, unknown> = {}) => element(`${id}-label`, 'label', '', {}, [
   paragraph(`${id}-caption`, label), element(id, 'input', '', { id, name: id, 'aria-label': label, disabled: '{result.busy}', autoComplete: 'off', ...props }, undefined,
-    { width: '100%', 'min-width': '0', padding: '9px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', color: 'inherit', background: 'var(--tt-card, white)' })
+    { width: '100%', 'min-width': '0', padding: '9px', border: '0', 'border-radius': 'var(--tt-radius-sm, 9px)', color: 'inherit', background: 'var(--tt-surface-alt, #f5f5f7)' })
 ]);
 const section = (id: string, title: string, children: WebpageBlock[]) => element(id, 'fieldset', '', {}, [element(`${id}-title`, 'legend', title), ...children],
   { 'min-width': '0', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '10px', padding: '12px', margin: '0 0 14px' });
@@ -76,4 +76,4 @@ export const DESKTOP_RECOVERY_BLOCKS = [element("desktop-recovery", "details", "
   element("desktop-recovery-title", "summary", "API and local runtime settings", {}, undefined, { cursor: "pointer", "font-weight": "600" }),
   paragraph("desktop-recovery-description", "Choose a reachable API, or run Thingtime on this computer. These settings do not need a cloud session."),
   ...DESKTOP_CONNECTION_BLOCKS
-], { margin: "24px 0 0", padding: "16px", border: "1px solid var(--tt-border, #ddd)", "border-radius": "10px" })];
+], { margin: "24px 0 0" })];

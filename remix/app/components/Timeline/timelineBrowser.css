@@ -88,7 +88,7 @@
 	width: 100%;
 	text-align: left;
 	border: 1px solid transparent;
-	border-radius: 12px;
+	border-radius: var(--tt-radius-xs, 7px);
 	padding: 8px;
 	gap: 10px;
 }
@@ -111,6 +111,8 @@
 .history-event:hover,
 .history-event[aria-pressed='true'] {
 	background: var(--tt-surface);
+}
+.history-event[aria-pressed='true'] {
 	border-color: var(--tt-border);
 }
 .history-rail {
@@ -146,10 +148,6 @@
 	overflow-wrap: anywhere;
 }
 .history-snapshot {
-	padding: 9px 10px;
-	border: 1px solid var(--tt-border);
-	border-radius: 10px;
-	background: var(--tt-card, var(--chakra-colors-chakra-body-bg));
 	min-width: 0;
 }
 .history-snapshot-title {
@@ -168,7 +166,7 @@
 	font-size: 12px;
 	margin-top: 9px;
 	padding-top: 8px;
-	border-top: 1px solid var(--tt-border);
+	border-top: 1px solid var(--tt-border-light, #f0f0f2);
 	max-height: 85px;
 	overflow: hidden;
 }
@@ -202,9 +200,9 @@
 	gap: 5px;
 	max-width: 100%;
 	font-size: 11px;
-	border: 1px solid var(--tt-border);
-	border-radius: 7px;
-	padding: 3px 6px;
+	border-radius: var(--tt-radius-pill, 999px);
+	padding: 3px 8px;
+	background: var(--tt-surface-alt, #f5f5f7);
 	flex-wrap: wrap;
 }
 .history-change > * {
@@ -425,7 +423,6 @@
 	line-height: 1.4;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
-	border: 1px solid var(--tt-border);
 	border-radius: 4px 12px 12px 12px;
 	padding: 7px 11px;
 	background: var(--tt-surface);

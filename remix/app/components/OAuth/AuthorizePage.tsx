@@ -6,6 +6,7 @@ import { rootIdentity } from '~/utils/rootIdentity';
 import { Box, Button, Flex, Spinner } from '@chakra-ui/react';
 
 import { Login } from '~/components/Login/Login';
+import { QuietChevron } from '~/components/Quiet';
 import { Register } from '~/components/Login/Register';
 import {
   appendDesktopAuthorizationResult,
@@ -116,7 +117,6 @@ const cardSx = {
   width: '420px',
   maxWidth: '100%',
   background: 'var(--tt-card, #ffffff)',
-  border: '1px solid var(--tt-border, #ececef)',
   borderRadius: 'var(--tt-radius-xl, 20px)',
   boxShadow: 'var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))',
   padding: 8
@@ -145,7 +145,6 @@ const SandboxChip = () => (
     padding="2px 8px"
     borderRadius="full"
     background="var(--tt-surface-alt, #f5f5f7)"
-    border="1px dashed var(--tt-border, #d8d8de)"
     color="var(--tt-muted, #9a9aa6)"
   >
     SANDBOX · NOTHING IS REALLY SHARED
@@ -866,7 +865,7 @@ export const AuthorizePage = () => {
               onClick={() => setShowExtras((open) => !open)}
               aria-expanded={showExtras}
             >
-              {showExtras ? '▾' : '▸'} Share more from your Thingtime ✨
+              Share more from your Thingtime ✨ <Box as="span" marginLeft={1} display="inline-flex" verticalAlign="middle"><QuietChevron open={showExtras} /></Box>
             </Button>
             {showExtras ? (
               <Flex flexDirection="column" gap={1} role="group" aria-label="Share more from your Thingtime">
@@ -885,7 +884,7 @@ export const AuthorizePage = () => {
         ) : null}
 
         {allThingsRead ? (
-          <Box padding={3} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface-alt, #f5f5f7)" fontSize="13px">
+          <Box fontSize="13px" color="var(--tt-muted, #9a9aa6)">
             All Things access includes your private Things, beyond the picker. Uncheck it and use “Share more” for individual permissions, or “Things you choose” for a limited selection.
           </Box>
         ) : null}
@@ -893,9 +892,6 @@ export const AuthorizePage = () => {
           <Flex
             flexDirection="column"
             gap={1}
-            padding={3}
-            borderRadius="var(--tt-radius-md, 12px)"
-            background="var(--tt-surface-alt, #f5f5f7)"
             role="group"
             aria-label="Pick things to share"
           >

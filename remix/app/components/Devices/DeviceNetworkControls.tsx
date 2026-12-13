@@ -54,7 +54,7 @@ export const DeviceNetworkControls = memo(({ deviceId, wifi, controlFor, onActio
 				variant="ghost"
 			/>
 		</Flex>
-		<Box borderTop="1px solid var(--tt-border, #ececef)" marginTop={3} paddingTop={3}>
+		<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" marginTop={3} paddingTop={3}>
 			<Flex alignItems="center" gap={1.5} marginBottom={1.5}>
 				<Network aria-hidden size={14} />
 				<Text fontSize="11px" fontWeight={700}>

@@ -1,6 +1,8 @@
 import React from 'react';
 import { Box, Button, Flex, Input, Select, Text, Textarea } from '@chakra-ui/react';
 
+import { QuietChevron } from '../../Quiet';
+
 type Value = null | boolean | number | string | Value[] | { [key: string]: Value };
 const typeOf = (value: Value) => value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
 const empty = (type: string): Value => ({ string: '', number: 0, boolean: false, null: null, array: [], object: {} }[type]);
@@ -31,7 +33,7 @@ export function DefinitionValueEditor({ value, onChange, label = 'Definition', d
  };
  return <Box minW={0} width="100%">
   <Flex gap={2} align="center" wrap="wrap" mb={2}>
-   {nested ? <Button size="xs" variant="ghost" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={`Expand ${label}`}>{expanded ? '▾' : '▸'}</Button> : null}
+   {nested ? <Button size="xs" variant="ghost" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={`Expand ${label}`}><QuietChevron open={expanded} /></Button> : null}
    <Text fontSize="sm" fontWeight="600" overflowWrap="anywhere" flex={1}>{label}{nested ? ` (${entries.length})` : ''}</Text>
    <Select size="xs" width="100px" aria-label={`${label} type`} value={type} onChange={(event) => onChange(empty(event.target.value))}>
     {['string', 'number', 'boolean', 'null', 'object', 'array'].map((name) => <option key={name}>{name}</option>)}
@@ -40,7 +42,7 @@ export function DefinitionValueEditor({ value, onChange, label = 'Definition', d
   {type === 'string' ? <Textarea aria-label={`${label} value`} value={String(value)} rows={String(value).includes('\n') ? 4 : 2} fontFamily="mono" fontSize="sm" onChange={(event) => onChange(event.target.value)} /> : null}
   {type === 'number' ? <Input type="number" aria-label={`${label} value`} defaultValue={Number(value)} key={String(value)} onBlur={(event) => { const next = Number(event.target.value); if (Number.isFinite(next)) onChange(next); }} /> : null}
   {type === 'boolean' ? <Select aria-label={`${label} value`} value={String(value)} onChange={(event) => onChange(event.target.value === 'true')}><option>false</option><option>true</option></Select> : null}
-  {nested && expanded ? <Box borderLeft="1px solid var(--tt-border, #ddd)" pl={{ base: 2, md: 4 }}>
+  {nested && expanded ? <Box>
    {entries.map(([key, item], index) => <Box key={key} mb={4}>
     <Flex justify="flex-end" gap={1} mb={1}>
      {Array.isArray(value) ? <><Button size="xs" isDisabled={index === 0} aria-label={`Move ${label} ${index + 1} up`} onClick={() => move(index, -1)}>↑</Button><Button size="xs" isDisabled={index === entries.length - 1} aria-label={`Move ${label} ${index + 1} down`} onClick={() => move(index, 1)}>↓</Button></> : null}

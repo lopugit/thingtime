@@ -33,7 +33,9 @@ theme; the numbers are counted from the rendered DOM by the stories):
 
 1. **One frame.** At most one visible boundary sits between the screen edge and
    any content. A sheet, popover or modal is that frame (fill and shadow, no
-   border). A page has none. There is no container recipe: do not add a card or
+   border). Use a `--tt-shadow-card`, `-panel`, `-popover` or `-toast` token
+   for it: each carries a 1px edge, so the frame keeps a boundary on dark
+   themes where a soft shadow cannot be seen. A page has none. There is no container recipe: do not add a card or
    a wash to make something "feel like a section".
 2. **One inset.** The region applies 16px of horizontal padding. Nothing inside
    it adds more. Nested content starts on the same left edge; a label shows
@@ -82,6 +84,36 @@ Helpers:
   rules for a Builder Component. Inline `css` cannot express `:hover`.
 - `QUIET_MARKER_RULE` hides the WebKit disclosure marker on a `<details>` that
   has to stay native.
+
+## One system, three entry points
+
+The recipes are the single definition. Everything else is a way to reach them:
+
+- **Chakra components.** `remix/app/Providers/Chakra` maps the recipes onto the
+  shared theme, so plain Chakra controls follow the rules with no local style:
+  - `<Button>` or `variant="solid"` is primary (ink fill); `colorScheme="red"`
+    makes it the danger fill.
+  - `variant="outline"` is quiet (wash, no border). The name is Chakra's; the
+    look is not an outline.
+  - `variant="ghost"` is plain; `colorScheme="red"` makes it plain danger.
+  - `<Input>`, `<Textarea>` and `<Select>` are wash fields with the accent focus
+    outline. `<Badge>` is a tinted pill; `variant="outline"` has no ring.
+  - `app/Providers/Chakra/Components/quiet.test.ts` asserts the variants use the
+    same tokens as the recipes.
+- **React components.** `remix/app/components/Quiet` exports `QuietRegion`,
+  `QuietSection`, `QuietRow`, `QuietRowAction`, `QuietCopy`, `QuietChevron`,
+  `QuietDisclosure`, `QuietButton` and `QuietChip`. The design-system stories
+  render these same components.
+- **Block files.** Spread `QUIET.*` into a block's `css`, and add
+  `quietStateRules(...)` to the Component's `tt-style` for hover and focus.
+
+Native disclosures are handled once for the whole document: the theme installs
+`QUIET_DETAILS_RULES`, which removes the browser triangle from every
+`<details>` and draws one trailing chevron that turns when open. A summary that
+renders its own chevron icon keeps that icon instead. `quietDetailsCss()` gives
+the same rules as a string for a document without the theme provider.
+`data-native-disclosure` on a `<details>` opts out; only the "before" examples
+use it.
 
 ## Using them
 
@@ -149,18 +181,28 @@ row's title, hint, chevron and chip remain separate, selectable blocks.
 
 ## Adoption
 
-Not started. In order:
+Applied across the web app on 13 December 2026:
 
-1. `remix/app/components/Passwords/passwordVaultBlocks.ts`: vault rail, vault
-   settings, leave and share sections (on the vault-sharing branch at the time
-   of writing).
-2. The other `Passwords/*Blocks.ts` files that carry a local `control`, and the
-   passwords list.
-3. `Settings/SettingsSection`: drop the per-section border and move its chevron
-   to the trailing `QUIET.chevron`.
-4. Add `quiet` to the Chakra Button theme and retire `outline` in product
-   chrome, so React and block surfaces share the weights.
+- The shared Chakra theme, `Settings/SettingsSection` and the document-level
+  disclosure rules carry the look to every screen that uses plain controls.
+- Each product area was swept for local overrides: bordered controls, a box
+  inside a box, a bordered card per list item, extra indentation, caret glyphs
+  and control radii above `--tt-radius-sm`.
 
-When a surface moves, check it at desktop and narrow mobile widths in the real
-Builder: select and edit a row's title, its chip and a button separately, save,
-reload.
+Still open:
+
+- Native shells (iOS, macOS, Android, Commander) draw their own chrome and are
+  not covered by these recipes.
+- Dense toolbars keep Chakra's `xs` and `sm` button heights. The 44px target
+  applies to rows and standalone actions built from the recipes.
+- Marketing and landing pages keep the selectable `MK` trend themes, whose
+  hard borders and shadows are brand styling. Real controls on those pages
+  still follow the button weights.
+- `Builder/ServiceWorkspace/serviceWorkspaceStyles.ts` is a self-contained
+  themed workspace with its own `--sw-*` palette and has not been moved onto
+  the recipes.
+- Rendered user content (saved Webpage and Component Things, rich HTML, game
+  and demo suites) keeps the styling its author gave it.
+- There is no shared recipe for a segmented control yet. Current ones are a
+  wash track with a card-coloured active segment, written with tokens inline.
+- New work: follow the "Quiet surfaces" section of `AI_ALL.md`.

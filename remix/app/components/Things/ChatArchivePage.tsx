@@ -59,7 +59,7 @@ export const ChatArchiveHistory = ({ archive, user }: { archive: OwnedChatArchiv
     return <Avatar size="sm" name={label(id)} src={id === group.self.id ? user.avatarUrl || undefined : avatar(id)} />;
   };
   return <Stack spacing={5} data-testid="chat-archive-history">
-    <Box as="details" borderWidth="1px" borderRadius="lg" padding={3}>
+    <Box as="details">
       <Box as="summary" cursor="pointer">{group.participants.length} participants · private historical snapshots</Box>
       <Stack paddingTop={3} spacing={2}>{group.participants.map(person => <Flex key={person.id} gap={2} align="center" minWidth={0}>
         {portrait(person.id)}
@@ -94,7 +94,7 @@ export const ChatArchiveHistory = ({ archive, user }: { archive: OwnedChatArchiv
             <Text whiteSpace="pre-wrap" fontStyle={message.crystal.deleted ? 'italic' : undefined}>{message.crystal.deleted ? 'Deleted message' : String(message.crystal.text)}</Text>
             {message.crystal.systemText && <Text fontSize="sm" whiteSpace="pre-wrap">{String(message.crystal.systemText)}</Text>}
             {!message.crystal.deleted && validArchiveToolHistory(message.crystal.toolHistory) && message.crystal.toolHistory.length > 0 &&
-              <Box as="details" marginTop={2} borderWidth="1px" borderRadius="md" padding={2}>
+              <Box as="details" marginTop={2}>
                 <Box as="summary" cursor="pointer">Historical tool activity · {message.crystal.toolHistory.length} receipts</Box>
                 <Stack spacing={2} paddingTop={2}>{message.crystal.toolHistory.map((call, index) => <Box key={index}>
                   <Text fontSize="sm" fontWeight={600}>{call.name} · {call.ok ? 'Succeeded' : 'Not completed'}</Text>
@@ -107,7 +107,7 @@ export const ChatArchiveHistory = ({ archive, user }: { archive: OwnedChatArchiv
             {attachments.length > gallery.length && <Text fontSize="sm" marginTop={2}>Some historical attachments are unavailable.</Text>}
           </Box>
           {reactions.length > 0 && <Flex gap={1} wrap="wrap" paddingTop={1} aria-label="Historical reactions">
-            {reactions.map(reaction => <Box key={reaction.id} as="span" borderWidth="1px" borderRadius="full" paddingX={2} fontSize="sm" title={`${label(String(reaction.crystal.participantId))} · historical reaction`}>
+            {reactions.map(reaction => <Box key={reaction.id} as="span" background="var(--tt-surface-alt, #f5f5f7)" borderRadius="full" paddingX={2} fontSize="sm" title={`${label(String(reaction.crystal.participantId))} · historical reaction`}>
               {customReactionEmojiId(String(reaction.crystal.emoji))
                 ? <HistoricalEmoji key={emojis.get(customReactionEmojiId(String(reaction.crystal.emoji))!)?.attachmentId || 'unavailable'} emoji={emojis.get(customReactionEmojiId(String(reaction.crystal.emoji))!)} />
                 : String(reaction.crystal.emoji)}
@@ -167,14 +167,14 @@ const OwnedArchivePage = ({ id, user }: { id: string; user: ArchiveUser }) => {
     <ChakraLink as={Link} to="/things">← Back to Things</ChakraLink>
     <Flex gap={3} wrap="wrap" align="center" justify="space-between" marginY={4}>
       <Box minWidth={0}><Heading size="md" overflowWrap="anywhere">{String(archive?.group.root.crystal.name || 'Chat archive')}</Heading><Badge marginTop={2}>Private archive · read only</Badge></Box>
-      {archive && <Flex gap={2}><ThingTransferControls id={id} canCut /><Button size="xs" variant="outline" onClick={() => { void remove(); }} isDisabled={deleting}>Delete archive</Button></Flex>}
+      {archive && <Flex gap={2}><ThingTransferControls id={id} canCut /><Button size="xs" variant="ghost" color="var(--tt-danger, #d6455a)" onClick={() => { void remove(); }} isDisabled={deleting}>Delete archive</Button></Flex>}
     </Flex>
     {archive && <Stack spacing={3} marginBottom={4}>
       <ThingMetadataPanel id={id} revision={archive.updatedAt} sourceVerified archive storageHref={thingStorageHref(id, { archive: true })} />
       <ThingStoragePanel id={id} ownerId={user.id} kind="chat-archive" revision={archive.updatedAt} sourceVerified />
     </Stack>}
     {archive?.group.root.crystal.topic && <Text marginBottom={4} whiteSpace="pre-wrap" overflowWrap="anywhere">{String(archive.group.root.crystal.topic)}</Text>}
-    {error && <Box role="alert" borderWidth="1px" borderRadius="lg" padding={3} marginBottom={4}><Text overflowWrap="anywhere">{error}</Text><Button size="sm" onClick={() => setRetry(value => value + 1)}>Retry</Button></Box>}
+    {error && <Box role="alert" marginBottom={4}><Text overflowWrap="anywhere">{error}</Text><Button size="sm" onClick={() => setRetry(value => value + 1)}>Retry</Button></Box>}
     {archive ? <ChatArchiveHistory archive={archive} user={user} /> : !error && <Text role="status">Opening private history…</Text>}
   </Box>;
 };

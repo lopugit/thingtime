@@ -47,13 +47,13 @@ const CREDIT_ENTRIES: Array<{ value: CreditEntry; label: string }> = [
 const eyebrow = lopuEyebrowSx;
 
 const inputSx = {
-	bg: LOPU_UI.card,
-	border: LOPU_UI.border,
+	border: 0,
+	bg: LOPU_UI.surfaceAlt,
 	borderRadius: LOPU_UI.radiusSm,
 	color: LOPU_UI.ink,
 	fontSize: LOPU_UI.fontSmall,
-	_hover: { borderColor: LOPU_UI.faint },
-	_focusVisible: { borderColor: LOPU_UI.ink, boxShadow: 'none' },
+	_hover: { bg: LOPU_UI.surfaceHover },
+	_focusVisible: { boxShadow: `0 0 0 2px ${LOPU_UI.ink}` },
 	_placeholder: { color: LOPU_UI.faint }
 } as const;
 
@@ -65,8 +65,7 @@ const Chip = ({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 
 		height="18px"
 		px="7px"
 		borderRadius={LOPU_UI.pill}
-		border={LOPU_UI.border}
-		bg={LOPU_UI.card}
+		bg={LOPU_UI.surfaceAlt}
 		fontSize="10px"
 		fontWeight={600}
 		letterSpacing="0.02em"
@@ -100,9 +99,8 @@ const SmallButton = (props: {
 	<Button
 		size="xs"
 		variant={props.primary ? 'solid' : 'outline'}
-		bg={props.primary ? LOPU_UI.ink : LOPU_UI.card}
+		bg={props.primary ? LOPU_UI.ink : LOPU_UI.surfaceAlt}
 		color={props.primary ? LOPU_UI.card : props.danger ? LOPU_UI.danger : LOPU_UI.ink}
-		borderColor={LOPU_UI.borderColor}
 		borderRadius={LOPU_UI.radiusSm}
 		_hover={props.primary ? { opacity: 0.9 } : { bg: LOPU_UI.surfaceHover }}
 		_disabled={{ opacity: 0.45, cursor: 'not-allowed' }}
@@ -318,7 +316,6 @@ const AccountRow = ({
 			px={3}
 			py={2}
 			borderRadius={LOPU_UI.radiusMd}
-			border={LOPU_UI.border}
 			bg={LOPU_UI.surfaceAlt}
 		>
 			<Flex align="center" gap={3} wrap="wrap">
@@ -389,7 +386,7 @@ const AccountRow = ({
 			</Flex>
 
 			{pending ? (
-				<Flex align="center" gap={2} wrap="wrap" mt={2} pt={2} borderTop={LOPU_UI.border}>
+				<Flex align="center" gap={2} wrap="wrap" mt={2} pt={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 					<Text fontSize="xs" color={LOPU_UI.ink} flex="1 1 200px" minW={0}>
 						Asks for <strong>{formatTurnCredits(pending.amountMicros)} credits</strong>
 						{pending.note ? ` — “${pending.note}”` : ''}
@@ -430,7 +427,7 @@ const AccountRow = ({
 			) : null}
 
 			{open ? (
-				<Flex align="center" gap={2} wrap="wrap" mt={2} pt={2} borderTop={LOPU_UI.border}>
+				<Flex align="center" gap={2} wrap="wrap" mt={2} pt={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 					<Input
 						size="xs"
 						type="number"
@@ -676,7 +673,6 @@ export const LopuAccountsAdmin = () => {
 					<Button
 						size="sm"
 						variant="outline"
-						borderColor={LOPU_UI.borderColor}
 						color={LOPU_UI.ink}
 						borderRadius={LOPU_UI.radiusSm}
 						isLoading={loading && !rows.length}

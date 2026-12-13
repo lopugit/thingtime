@@ -1,3 +1,4 @@
+import { QUIET } from '~/theme/quiet';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import type { ConflictReviewView } from '~/fileSync/conflictReviewController';
 import { conflictCopySides } from '~/fileSync/conflictResolution';
@@ -8,27 +9,27 @@ const element = (id: string, tag: string, text: string, props: Record<string, un
 const action = (operation: string, inputs: Record<string, unknown> = {}) =>
 	({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, text: string, operation: string, disabled: string): WebpageBlock => element(id, 'button', text,
-	{ type: 'button', disabled, ...action(operation) }, { 'min-height': '40px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px' });
+	{ type: 'button', disabled, ...action(operation) }, QUIET.buttonQuiet);
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg, equals: true }, children });
 
 /** The saved document contains only authored blocks/bindings. Paths, choices,
  * cursors and journal authority are supplied by the transient host at runtime. */
 export const syncConflictReviewBlocks: WebpageBlock[] = [{ id: 'review', type: 'element', tag: 'section',
 	props: { role: 'region', 'aria-label': 'Review sync conflicts' },
-	css: { width: '100%', 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', 'overflow-wrap': 'anywhere' }, children: [
+	css: { width: '100%', 'min-width': '0', 'overflow-wrap': 'anywhere' }, children: [
 		element('review-title', 'h3', '{review.title}', {}, { 'font-weight': '600' }),
 		element('review-help', 'p', 'Choose the version to use in both folders. No files change until you apply all choices.'),
 		element('review-recovery', 'p', 'Choices save on this device as you make them. If interrupted, retry sync to resume. Files and settings are checked again before copying.', {}, { 'font-size': '12px' }),
 		element('review-retention', 'p', '{review.retentionMessage}', {}, { color: 'var(--tt-muted, #71717a)', 'font-size': '13px' }),
 		when('review-error-state', 'review.hasError', [element('review-error', 'p', '{review.error}', { role: 'alert' }), button('review-reload', 'Reload review', 'reload', '{review.busy}')]),
 		{ id: 'review-rows', type: 'collection', props: { itemsPath: 'review.rows', label: 'Conflicts', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: 'Preparing your saved conflict review…' }, children: [
-			{ id: 'review-row', type: 'element', tag: 'div', css: { 'min-width': '0', padding: '8px 0' }, children: [
+			{ id: 'review-row', type: 'element', tag: 'div', css: { 'min-width': '0', padding: '8px 0', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' }, children: [
 				element('review-path', 'p', '{item.path}', {}, { 'font-weight': '600', 'overflow-wrap': 'anywhere' }),
 				element('review-sizes', 'p', 'Device: {item.localDescription} · Cloud: {item.remoteDescription}', {}, { 'font-size': '12px' }),
 				when('review-history-state', 'item.hasHistory', [element('review-history', 'button', 'Cloud version history', { type: 'button', disabled: '{review.busy}', ...action('history', { path: '{item.path}', revision: { ttArg: 'item.revision' } }) }, { 'min-height': '40px', 'text-decoration': 'underline' })]),
 				when('review-choice-state', 'item.selectable', [{ id: 'review-choice', type: 'element', tag: 'select',
 					props: { value: '{item.choice}', 'aria-label': 'Version to keep for {item.path}', disabled: '{review.busy}', ...action('choose', { path: '{item.path}', revision: { ttArg: 'item.revision' } }) },
-					css: { 'min-height': '40px', width: '100%', 'max-width': '100%', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px' }, children: [
+					css: QUIET.field, children: [
 						element('review-choice-empty', 'option', 'Choose a version', { value: '' }),
 						{ id: 'review-choice-options', type: 'collection', props: { itemsPath: 'item.options', transparent: true }, children: [element('review-choice-option', 'option', '{item.label}', { value: '{item.value}' })] }
 					] }]),

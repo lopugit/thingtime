@@ -392,10 +392,10 @@ export default function SeamlessPageEditor({
 							value={preset}
 							onChange={(event) => changeViewport(event.target.value)}
 							height="38px"
-							border="1px solid var(--tt-border, #ddd)"
-							borderRadius="8px"
+							border="0"
+							background="var(--tt-surface-alt, #f5f5f7)"
+							borderRadius="var(--tt-radius-sm, 9px)"
 							fontSize="sm"
-							background="var(--tt-card, #fff)"
 						>
 							{VIEWPORT_PRESETS.map((item) => (
 								<option key={item.id} value={item.id}>

@@ -1,15 +1,16 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 const element = (id: string, tag: string, text?: string, props: Record<string, unknown> = {}, children?: WebpageBlock[], css: Record<string, string> = {}): WebpageBlock => ({ id: `platform-log-${id.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, type: 'element', tag, ...(text === undefined ? {} : { text }), props, ...(children ? { children } : {}), css });
 const action = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id: `platform-log-${id.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, type: 'condition', condition: { arg: `reporting.${arg}`, equals: true }, children });
 const text = (id: string, value: string) => element(id, 'p', value, {}, undefined, { margin: '0', 'font-size': '13px', 'line-height': '1.6', color: 'var(--tt-text, #5a5a66)', 'overflow-wrap': 'anywhere' });
-const controlCss = { 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-card, #fff)', color: 'var(--tt-ink, #16161a)', 'max-width': '100%', 'min-width': '0', 'box-sizing': 'border-box' };
+const controlCss = { ...QUIET.field, 'max-width': '100%' };
 const field = (id: string, label: string, placeholder: string, help: string, operation: string): WebpageBlock => element(`${id}-field`, 'div', undefined, {}, [
   element(`${id}-label`, 'label', label, { htmlFor: `{reporting.ids.${id}}` }, undefined, { display: 'block', 'font-size': '14px', 'margin-bottom': '6px' }),
   element(`${id}-input`, 'input', undefined, { id: `{reporting.ids.${id}}`, name: id, value: `{reporting.${id}}`, placeholder, disabled: '{reporting.disabled}', 'aria-describedby': `{reporting.ids.${id}Help}`, ...action(operation) }, undefined, { ...controlCss, width: '100%' }),
   element(`${id}-help`, 'p', help, { id: `{reporting.ids.${id}Help}` }, undefined, { margin: '6px 0 0', 'font-size': '13px', 'line-height': '1.6', color: 'var(--tt-text, #5a5a66)' })
 ]);
-const button = (id: string, label: string, operation: string, disabled: string) => element(id, 'button', label, { type: 'button', disabled: `{reporting.${disabled}}`, ...action(operation) }, undefined, { ...controlCss, cursor: 'pointer', 'font-weight': '600' });
+const button = (id: string, label: string, operation: string, disabled: string) => element(id, 'button', label, { type: 'button', disabled: `{reporting.${disabled}}`, ...action(operation) }, undefined, id === 'save' ? QUIET.buttonPrimary : QUIET.buttonQuiet);
 /** Labels, controls, helper copy, options and repeated rows remain individually editable. */
 export const PLATFORM_REPORTING_SETTINGS_BLOCKS: WebpageBlock[] = [element('section', 'section', undefined, { 'aria-label': 'Private scheduled run logs', 'aria-busy': '{reporting.busy}' }, [
   element('heading', 'h2', 'Private scheduled run logs', {}, undefined, { margin: '0', 'font-size': '16px', 'font-weight': '600' }),
@@ -43,4 +44,4 @@ export const PLATFORM_REPORTING_SETTINGS_BLOCKS: WebpageBlock[] = [element('sect
     when('conflict', 'conflict', [button('reset', 'Use saved configuration', 'reporting.reset', 'disabled')]),
     when('dirty', 'dirty', [text('dirty-text', 'Unsaved changes')])
   ], { display: 'flex', gap: '12px', 'flex-wrap': 'wrap', 'align-items': 'center', 'min-width': '0' })
-], { display: 'grid', gap: '16px', 'min-width': '0', border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-lg, 16px)', background: 'var(--tt-card, #fff)', padding: '20px' })];
+], { display: 'grid', gap: '16px', 'min-width': '0' })];

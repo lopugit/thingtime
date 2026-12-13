@@ -38,12 +38,9 @@ const SURFACE_LABELS: Record<NonNullable<LopuUsageRow['surface']>, string> = { c
 
 const inputSx = {
 	bg: LOPU_UI.surfaceAlt,
-	border: LOPU_UI.border,
 	borderRadius: LOPU_UI.radiusSm,
 	color: LOPU_UI.ink,
 	fontSize: LOPU_UI.fontSmall,
-	_hover: { borderColor: LOPU_UI.faint },
-	_focusVisible: { borderColor: LOPU_UI.ink, boxShadow: 'none' },
 	_placeholder: { color: LOPU_UI.faint }
 } as const;
 
@@ -65,7 +62,7 @@ export const describeLopuVerification = (access: { verified: boolean; requireVer
 };
 
 const Stat = ({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) => (
-	<Box flex="1 1 140px" minW={0} px={3} py={2.5} borderRadius={LOPU_UI.radiusMd} border={LOPU_UI.border} bg={LOPU_UI.surfaceAlt}>
+	<Box flex="1 1 140px" minW={0} px={3} py={2.5} borderRadius={LOPU_UI.radiusSm} bg={LOPU_UI.surfaceAlt}>
 		<Text as="span" display="block" sx={lopuEyebrowSx}>
 			{label}
 		</Text>
@@ -241,7 +238,7 @@ export const LopuCreditsPanel = ({ admin = false }: { admin?: boolean }) => {
 							{formatTurnCredits(pending.amountMicros)} credits asked{pending.createdAt ? ` on ${formatWhen(pending.createdAt)}` : ''} — waiting for an admin.
 							{pending.note ? ` “${pending.note}”` : ''}
 						</Text>
-						<Button size="xs" variant="outline" borderColor={LOPU_UI.borderColor} color={LOPU_UI.ink} borderRadius={LOPU_UI.radiusSm} onClick={() => void refresh()}>
+						<Button size="xs" variant="outline" color={LOPU_UI.ink} onClick={() => void refresh()}>
 							Check again
 						</Button>
 					</Flex>
@@ -316,7 +313,7 @@ export const LopuCreditsPanel = ({ admin = false }: { admin?: boolean }) => {
 				)}
 				{nextCursor ? (
 					<Flex pt={2}>
-						<Button size="xs" variant="outline" borderColor={LOPU_UI.borderColor} color={LOPU_UI.ink} borderRadius={LOPU_UI.radiusSm} isLoading={historyBusy} onClick={() => void loadPage(nextCursor)}>
+						<Button size="xs" variant="outline" color={LOPU_UI.ink} isLoading={historyBusy} onClick={() => void loadPage(nextCursor)}>
 							Load more
 						</Button>
 					</Flex>

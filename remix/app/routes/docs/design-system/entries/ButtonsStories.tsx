@@ -84,7 +84,7 @@ const ButtonMatrixStory = () => (
 				Mint token 🪙
 			</RainbowButton>
 		</VoiceRow>
-		<VoiceRow label="Outline" meta="variant outline · bordered secondary">
+		<VoiceRow label="Quiet (outline)" meta="variant outline · quiet wash, no border">
 			<Button size="xs" variant="outline">
 				Open 🎨
 			</Button>
@@ -93,7 +93,7 @@ const ButtonMatrixStory = () => (
 				Preview
 			</Button>
 		</VoiceRow>
-		<VoiceRow label="Ghost" meta="variant ghost · quiet tertiary / dismiss">
+		<VoiceRow label="Plain (ghost)" meta="variant ghost · plain text, tertiary / dismiss">
 			<Button size="xs" variant="ghost">
 				Clear selected
 			</Button>
@@ -219,7 +219,7 @@ export const buttonsStories: DesignSystemStory[] = [
 		id: 'button-matrix',
 		title: 'The button voices',
 		description:
-			'Every button voice across sizes, rendered by the real themed Button. Default is the ttInk solid (ink fill, hover lightens to --tt-text, label in --tt-card so dark themes stay legible). Accent is the conversion CTA (--tt-accent + --tt-accent-contrast, hover opacity 0.9 — the ThingsPage Log in recipe). Rainbow is the settings commit CTA. Outline and ghost are the quiet secondary/tertiary tiers.',
+			'Every button voice across sizes, rendered by the real themed Button. Default is the ttInk solid (ink fill, hover lightens to --tt-text, label in --tt-card so dark themes stay legible). Accent is the conversion CTA (--tt-accent + --tt-accent-contrast, hover opacity 0.9 — the ThingsPage Log in recipe). Rainbow is the settings commit CTA. Outline renders the quiet wash (no border) and ghost the plain tier. One primary per region; see Button weights (button-weights) and Quiet surfaces (quiet-surfaces).',
 		render: ButtonMatrixStory,
 		note: 'No props needed for the default voice: <Button>Save</Button> IS the house button — colorScheme ttInk, size sm, variant solid come from the provider theme.'
 	},

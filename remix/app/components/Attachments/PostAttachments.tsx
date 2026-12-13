@@ -8,7 +8,8 @@ import { presentVisualMedia, type PresentedMedia } from './livePhotoPresentation
 import React from 'react';
 import { SharedMediaProvider, useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
-import { ChevronDown, ChevronRight, Download, File as FileIcon, FolderDown, Play } from 'lucide-react';
+import { Download, File as FileIcon, FolderDown, Play } from 'lucide-react';
+import { QuietChevron } from '~/components/Quiet';
 import { EncodedFilePreview, FilePreviewModeContext } from './EncodedFilePreview';
 import { useFilePreviewPreferences } from './filePreviewPreferences';
 
@@ -29,7 +30,6 @@ import { AudioAttachmentPlayer } from './AudioAttachmentPlayer';
 import type { PublicAttachment } from './attachmentTypes';
 import type { MediaLayoutSpan, PostMediaLayout } from '~/schemas/registry';
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const DANGER = 'var(--tt-danger, #e5484d)';
 
@@ -180,7 +180,6 @@ const AttachmentFileRow = ({ attachment, compact }: { attachment: PublicAttachme
 		minHeight="48px"
 		paddingX={3}
 		paddingY={2}
-		border={BORDER}
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-surface, #fafafb)"
 		_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', textDecoration: 'none' }}
@@ -233,7 +232,7 @@ const AttachmentFileItem = ({ attachment, compact, contentVersion }: { attachmen
 	const open = choice ?? (!attachment.nsfw && (mode === 'open' || preferences.expandInPosts));
 	const name = attachment.title || attachmentDisplayName(attachment);
 	return (
-		<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" minWidth={0} overflow="hidden">
+		<Box borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" minWidth={0} overflow="hidden">
 			<Flex alignItems="center" minHeight="48px" minWidth={0}>
 				<Flex
 					as="button"
@@ -268,9 +267,7 @@ const AttachmentFileItem = ({ attachment, compact, contentVersion }: { attachmen
 						</Text>
 					</Box>
 					{attachment.pending ? <PendingBadge /> : null}
-					<Box color={MUTED} flexShrink={0} aria-hidden>
-						{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-					</Box>
+					<QuietChevron open={open} />
 				</Flex>
 				<Flex
 					as="a"
@@ -533,12 +530,7 @@ const PostAttachmentsGallery = ({
 					<Button
 						size="xs"
 						variant="outline"
-						borderRadius="999px"
 						leftIcon={<FolderDown size={13} aria-hidden />}
-						color="var(--tt-ink, #16161a)"
-						borderColor="var(--tt-border, #ececef)"
-						background="var(--tt-surface, #fafafb)"
-						_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
 						title={`Every stored file in this ${archiveNoun} as one ZIP`}
 						onClick={(event) => {
 							event.preventDefault();

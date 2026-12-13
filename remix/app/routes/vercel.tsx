@@ -156,8 +156,6 @@ const sortDeployments = (deployments: VercelDeploymentSummary[], sort: Deploymen
 
 const DeploymentRow = ({ deployment }: { deployment: VercelDeploymentSummary }) => (
   <Box
-    borderWidth="1px"
-    borderColor="var(--tt-border, #ececef)"
     borderRadius="var(--tt-radius-md, 12px)"
     bg="var(--tt-card, #ffffff)"
     boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
@@ -465,7 +463,6 @@ export default function VercelPage() {
               </PopoverTrigger>
               <PopoverContent
                 w={{ base: 'calc(100vw - 32px)', sm: '320px' }}
-                borderColor="var(--tt-border, #ececef)"
                 boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
               >
                 <PopoverArrow />
@@ -533,7 +530,6 @@ export default function VercelPage() {
               </PopoverTrigger>
               <PopoverContent
                 w="260px"
-                borderColor="var(--tt-border, #ececef)"
                 boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
               >
                 <PopoverArrow />
@@ -594,7 +590,6 @@ export default function VercelPage() {
               </PopoverTrigger>
               <PopoverContent
                 w="230px"
-                borderColor="var(--tt-border, #ececef)"
                 boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
               >
                 <PopoverArrow />
@@ -650,7 +645,6 @@ export default function VercelPage() {
               </PopoverTrigger>
               <PopoverContent
                 w="190px"
-                borderColor="var(--tt-border, #ececef)"
                 boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
               >
                 <PopoverArrow />
@@ -681,8 +675,6 @@ export default function VercelPage() {
 
           {overview.error ? (
             <Box
-              borderWidth="1px"
-              borderColor="color-mix(in srgb, var(--tt-danger, #d6455a) 30%, transparent)"
               borderRadius="var(--tt-radius-md, 12px)"
               bg="color-mix(in srgb, var(--tt-danger, #d6455a) 6%, transparent)"
               color="var(--tt-danger, #d6455a)"
@@ -701,8 +693,6 @@ export default function VercelPage() {
             </Stack>
           ) : (
             <Box
-              borderWidth="1px"
-              borderColor="var(--tt-border, #ececef)"
               borderRadius="var(--tt-radius-md, 12px)"
               bg="var(--tt-card, #ffffff)"
               boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"

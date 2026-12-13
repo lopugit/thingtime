@@ -13,7 +13,7 @@ type Props = {
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  border: '1px solid var(--tt-border, #ececef)',
+  border: 0,
   borderRadius: 'var(--tt-radius-sm, 9px)'
 } as const;
 
@@ -135,9 +135,6 @@ const BsonValueEditorComponent = ({ value, onChange, depth = 0, compact = false 
         <Flex
           flexDirection="column"
           rowGap={2}
-          marginLeft={depth ? { base: 1, md: 3 } : 0}
-          paddingLeft={depth ? 2 : 0}
-          borderLeft={depth ? '2px solid var(--tt-border, #ececef)' : undefined}
           minWidth={0}
         >
           {value.entries.map((entry, index) => (

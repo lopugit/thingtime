@@ -1,14 +1,12 @@
 import React from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
-import { ChevronRight } from 'lucide-react';
 
-import { QUIET, QUIET_BUDGET, quietStyle, quietSx } from '~/theme/quiet';
-import type { QuietPart } from '~/theme/quiet';
+import { QUIET, QUIET_BUDGET, quietStyle } from '~/theme/quiet';
 
 // Shared kit for the quiet-surfaces stories: a phone-width frame that MEASURES
 // whatever is rendered inside it, the "before" style constants copied from the
-// block files the screenshots came from, and thin React wrappers over the
-// QUIET recipes. Nothing here restyles a recipe: the "after" examples are the
+// block files the screenshots came from, and re-exports of the shared
+// ~/components/Quiet components. Nothing here restyles a recipe: the "after" examples are the
 // recipes, so a change in ~/theme/quiet repaints every story.
 
 export const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
@@ -254,102 +252,19 @@ export const BEFORE = {
 	sectionBody: { display: 'grid', gap: '12px', padding: '4px 12px 14px' }
 } as const satisfies Record<string, React.CSSProperties>;
 
-// --- "after": thin wrappers over the recipes -------------------------------
+// --- "after": the shared components product code uses ----------------------
 
-type Overrides = QuietPart;
-
-export const QRegion = (props: { css?: Overrides; children: React.ReactNode }) => (
-	<div style={quietStyle('region', props.css)}>{props.children}</div>
-);
-
-export const QSection = (props: { label?: string; children: React.ReactNode }) => (
-	<section style={quietStyle('section')}>
-		{props.label && <h3 style={quietStyle('sectionLabel')}>{props.label}</h3>}
-		{props.children}
-	</section>
-);
-
-export const QCopy = (props: { title: React.ReactNode; hint?: React.ReactNode }) => (
-	<span style={quietStyle('rowCopy')}>
-		<span style={quietStyle('rowTitle')}>{props.title}</span>
-		{props.hint && <span style={quietStyle('rowHint')}>{props.hint}</span>}
-	</span>
-);
-
-/** A static row: the hairline goes on every row but the first. */
-export const QRow = (props: { first?: boolean; css?: Overrides; children: React.ReactNode }) => (
-	<div style={quietStyle('row', !props.first && 'rowDivider', props.css)}>{props.children}</div>
-);
-
-/** A pressable row. The hairline sits on the wrapper so the hover wash keeps its radius. */
-export const QRowAction = (
-	props: { first?: boolean; children: React.ReactNode } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'style'>
-) => {
-	const { first, children, ...button } = props;
-	return (
-		<div style={first ? undefined : quietStyle('rowDivider')}>
-			<Box as="button" type="button" sx={quietSx('rowAction')} {...button}>
-				{children}
-			</Box>
-		</div>
-	);
-};
-
-export const QChevron = (props: { open?: boolean }) => (
-	<ChevronRight aria-hidden="true" style={quietStyle('chevron', props.open && 'chevronOpen')} />
-);
-
-/** The disclosure row: a real button with aria-expanded, a trailing chevron, and a body with no extra inset. */
-export const QDisclosure = (props: {
-	first?: boolean;
-	title: string;
-	hint?: string;
-	defaultOpen?: boolean;
-	children: React.ReactNode;
-}) => {
-	const [open, setOpen] = React.useState(Boolean(props.defaultOpen));
-	const bodyId = React.useId();
-	return (
-		<div style={props.first ? undefined : quietStyle('rowDivider')}>
-			<Box
-				as="button"
-				type="button"
-				aria-expanded={open}
-				aria-controls={bodyId}
-				onClick={() => setOpen((value) => !value)}
-				sx={quietSx('disclosure')}
-			>
-				<QCopy title={props.title} hint={props.hint} />
-				<QChevron open={open} />
-			</Box>
-			<div id={bodyId} hidden={!open} style={open ? quietStyle('disclosureBody') : undefined}>
-				{props.children}
-			</div>
-		</div>
-	);
-};
-
-type ButtonWeight = 'buttonPrimary' | 'buttonQuiet' | 'buttonPlain' | 'buttonPlainDanger' | 'buttonDanger';
-
-export const QButton = (
-	props: { weight: ButtonWeight; css?: Overrides; children: React.ReactNode } & Omit<
-		React.ButtonHTMLAttributes<HTMLButtonElement>,
-		'style'
-	>
-) => {
-	const { weight, css, children, ...button } = props;
-	return (
-		<Box as="button" type="button" sx={quietSx(weight, css)} {...button}>
-			{children}
-		</Box>
-	);
-};
-
-export const QChip = (props: { css?: Overrides; children: React.ReactNode }) => (
-	<span data-quiet-chip style={quietStyle('chip', props.css)}>
-		{props.children}
-	</span>
-);
+export {
+	QuietButton as QButton,
+	QuietChevron as QChevron,
+	QuietChip as QChip,
+	QuietCopy as QCopy,
+	QuietDisclosure as QDisclosure,
+	QuietRegion as QRegion,
+	QuietRow as QRow,
+	QuietRowAction as QRowAction,
+	QuietSection as QSection
+} from '~/components/Quiet';
 
 /** The square icon tile both versions share, so the comparison is about chrome and not artwork. */
 export const IconTile = (props: { glyph: string; size?: number; tint?: string }) => {

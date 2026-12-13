@@ -35,7 +35,7 @@ const RouteMenu = ({
 	const selected = candidates.find((device) => device[config.selected]) || null;
 	if (!candidates.length) {
 		return (
-			<Box border="1px solid var(--tt-border, #ececef)" borderRadius="10px" padding={3}>
+			<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" paddingY={3}>
 				<Text color="var(--tt-muted, #71717a)" fontSize="10px" fontWeight={700} letterSpacing="0.04em" textTransform="uppercase">
 					{config.label}
 				</Text>
@@ -46,7 +46,7 @@ const RouteMenu = ({
 		);
 	}
 	return (
-		<Box border="1px solid var(--tt-border, #ececef)" borderRadius="10px" minWidth={0} padding={2.5}>
+		<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" minWidth={0} paddingY={2.5}>
 			<Text color="var(--tt-muted, #71717a)" fontSize="10px" fontWeight={700} letterSpacing="0.04em" textTransform="uppercase">
 				{config.label}
 			</Text>
@@ -109,7 +109,7 @@ const AudioLevelControl = ({
 	const control = controlFor?.(volumeAction, `${volumeAction}:level`);
 	const actionable = Boolean(control?.policy.allowed && control.idempotencyKey && onAction && !control.busy);
 	return (
-		<Box border="1px solid var(--tt-border, #ececef)" borderRadius="10px" minWidth={0} padding={2.5}>
+		<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" minWidth={0} paddingY={2.5}>
 			<Flex alignItems="baseline" justifyContent="space-between" gap={2}>
 				<Text color="var(--tt-muted, #71717a)" fontSize="10px" fontWeight={700} letterSpacing="0.04em" textTransform="uppercase">
 					{label}

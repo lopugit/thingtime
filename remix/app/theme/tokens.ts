@@ -459,6 +459,7 @@ export const themeToCssVars = (theme: TtTheme): Record<string, string> => {
   const w = theme.windows || THINGTIME_THEME.windows
   const r = (n: number) => px(n * g.radiusScale)
   const hard = g.shadow === 'hard'
+  const edge = `0 0 0 1px ${hard ? c.border : c.borderLight}`
   const thingsBadgePadding =
     g.thingsBadgePadding === 'custom'
       ? sanitizePaddingCssValue(g.thingsBadgeCustomPadding) || THINGS_BADGE_PADDING_PRESETS.small
@@ -517,16 +518,19 @@ export const themeToCssVars = (theme: TtTheme): Record<string, string> => {
     '--tt-border-w-bold': px(Math.max(2, g.borderWidth)),
     '--tt-border-w-chunky': '3px',
     '--tt-things-badge-padding': thingsBadgePadding,
-    '--tt-shadow-card': hard ? `3px 3px 0 ${c.ink}` : '0 1px 2px rgba(0, 0, 0, 0.05)',
+    // Quiet surfaces: a frame is fill plus shadow with no border of its own, so
+    // each frame shadow carries a 1px edge. A soft shadow alone disappears on a
+    // dark theme and would leave menus and sheets without a boundary.
+    '--tt-shadow-card': hard ? `${edge}, 3px 3px 0 ${c.ink}` : `${edge}, 0 1px 2px rgba(0, 0, 0, 0.05)`,
     '--tt-shadow-panel': hard
-      ? `8px 8px 0 ${c.ink}`
-      : '0 24px 60px -28px rgba(20, 20, 40, 0.28)',
+      ? `${edge}, 8px 8px 0 ${c.ink}`
+      : `${edge}, 0 24px 60px -28px rgba(20, 20, 40, 0.28)`,
     '--tt-shadow-popover': hard
-      ? `5px 5px 0 ${c.ink}`
-      : '0 16px 40px -12px rgba(20, 20, 40, 0.3)',
+      ? `${edge}, 5px 5px 0 ${c.ink}`
+      : `${edge}, 0 16px 40px -12px rgba(20, 20, 40, 0.3)`,
     '--tt-shadow-toast': hard
-      ? `6px 6px 0 ${c.ink}`
-      : '0 14px 38px rgba(20, 20, 40, 0.18)',
+      ? `${edge}, 6px 6px 0 ${c.ink}`
+      : `${edge}, 0 14px 38px rgba(20, 20, 40, 0.18)`,
     '--tt-shadow-hard-sm': `5px 5px 0 ${c.ink}`,
     '--tt-shadow-hard-lg': `8px 8px 0 ${c.ink}`,
     // editor window traffic lights — unset colours follow the rainbow stops

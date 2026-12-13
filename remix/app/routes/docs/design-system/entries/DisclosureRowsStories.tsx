@@ -89,7 +89,7 @@ const FoldOrShowStory = () => (
 		<PhoneFrame label="Before · three taps to read three lines">
 			<div style={{ display: 'grid', gap: '12px', padding: '16px' }}>
 				{FACTS.map((fact) => (
-					<details key={fact.label} style={BEFORE.surface}>
+					<details data-native-disclosure key={fact.label} style={BEFORE.surface}>
 						<summary style={BEFORE.summary}>
 							<strong>{fact.label}</strong>
 						</summary>
@@ -138,7 +138,7 @@ const NativeDetailsStory = () => (
 	<Compare>
 		<PhoneFrame label="Before · browser default">
 			<div style={{ display: 'grid', gap: '12px', padding: '16px' }}>
-				<details style={BEFORE.surface}>
+				<details data-native-disclosure style={BEFORE.surface}>
 					<summary style={BEFORE.summary}>
 						<strong>Password history</strong> <span style={{ fontSize: '13px' }}>4 earlier passwords</span>
 					</summary>

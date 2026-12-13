@@ -143,7 +143,6 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 					ref={contentRef}
 					width="min(320px, calc(100vw - 24px))"
 					maxWidth="calc(100vw - 24px)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="var(--tt-radius-md, 12px)"
 					boxShadow="var(--tt-shadow-popover, 0 8px 30px rgba(0,0,0,0.12))"
 					zIndex={10220}

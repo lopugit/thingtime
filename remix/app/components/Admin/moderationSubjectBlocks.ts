@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 // Default layout of the moderation review page (/admin/moderation/<thingId>).
 // Every heading, line, link and button is its own block so admins can
@@ -10,7 +11,6 @@ type Css = Record<string, string>;
 
 const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = 'var(--tt-border, #e4e4e7)';
 
 const el = (id: string, tag: string, text?: string, props: Props = {}, children?: WebpageBlock[], css: Css = {}): WebpageBlock => ({
 	id: `moderation-subject-${id}`,
@@ -30,10 +30,11 @@ const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock =
 });
 
 const eyebrow: Css = { 'font-family': MONO, 'font-size': '10px', 'font-weight': '600', 'letter-spacing': '0.08em', 'text-transform': 'uppercase', color: MUTED, margin: '0' };
-const card: Css = { display: 'grid', gap: '10px', padding: '16px', border: `1px solid ${BORDER}`, 'border-radius': '12px', background: 'var(--tt-card, #fff)' };
+// A page has no frame: sections are spacing plus a heading (Quiet surfaces rule 1).
+const card: Css = { display: 'grid', gap: '10px' };
 const row: Css = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center' };
 const link: Css = { display: 'inline-flex', 'align-items': 'center', 'min-height': '36px', 'overflow-wrap': 'anywhere', color: 'var(--tt-accent, #5b5bd6)', 'text-decoration': 'underline', 'text-underline-offset': '2px' };
-const button: Css = { 'min-height': '36px', padding: '6px 12px', border: `1px solid ${BORDER}`, 'border-radius': '8px', background: 'var(--tt-card, #fff)', color: 'inherit', 'font-size': '13px', 'font-weight': '600', cursor: 'pointer' };
+const button: Css = { ...QUIET.buttonQuiet };
 const muted: Css = { color: MUTED, 'font-size': '13px', margin: '0', 'overflow-wrap': 'anywhere' };
 const action = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } });
 
@@ -51,13 +52,13 @@ const thingRow = (prefix: string): WebpageBlock =>
 				el(`${prefix}-review`, 'a', 'Review its flag', { href: '{item.reviewHref}' }, undefined, { ...link, color: 'var(--tt-danger, #d6455a)' })
 			])
 		], { ...row, gap: '14px' })
-	], { display: 'grid', gap: '4px', padding: '12px', border: `1px solid ${BORDER}`, 'border-radius': '10px' });
+	], { display: 'grid', gap: '4px', padding: '12px 0', ...QUIET.rowDivider });
 
 const list = (id: string, itemsPath: string, label: string, empty: string, rowBlock: WebpageBlock): WebpageBlock => ({
 	id: `moderation-subject-${id}`,
 	type: 'collection',
 	props: { itemsPath, label, hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty },
-	css: { display: 'grid', gap: '8px', 'min-width': '0' },
+	css: { display: 'grid', gap: '0', 'min-width': '0' },
 	children: [rowBlock]
 });
 
@@ -101,7 +102,7 @@ export const MODERATION_SUBJECT_BLOCKS: WebpageBlock[] = [
 			el('actions', 'div', undefined, { 'aria-label': 'Review verdict' }, [
 				el('clear', 'button', 'Clear', { type: 'button', disabled: '{review.actionsDisabled}', ...action('clear') }, undefined, button),
 				el('nsfw', 'button', 'NSFW', { type: 'button', disabled: '{review.actionsDisabled}', ...action('nsfw') }, undefined, button),
-				el('block', 'button', 'Block', { type: 'button', disabled: '{review.actionsDisabled}', ...action('block') }, undefined, { ...button, color: 'var(--tt-danger, #d6455a)', 'border-color': 'rgba(214, 69, 90, 0.4)' })
+				el('block', 'button', 'Block', { type: 'button', disabled: '{review.actionsDisabled}', ...action('block') }, undefined, { ...QUIET.buttonPlainDanger })
 			], row)
 		]),
 

@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 const prefix = 'preview-retention-';
 const element = (id: string, tag: string, text?: string, props: Record<string, unknown> = {}, children?: WebpageBlock[], css: Record<string, string> = {}): WebpageBlock =>
   ({ id: prefix + id, type: 'element', tag, ...(text === undefined ? {} : { text }), props, ...(children ? { children } : {}), css });
@@ -6,7 +7,7 @@ const text = (id: string, content: string) => element(id, 'p', content, {}, unde
   { margin: '0', 'font-size': '13px', 'line-height': '1.6', color: 'var(--tt-text, #5a5a66)', 'overflow-wrap': 'anywhere' });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id: prefix + id, type: 'condition', condition: { arg, equals: true }, children });
 const action = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } });
-const inputCss = { 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-card, #fff)', color: 'var(--tt-ink, #16161a)', 'max-width': '100%', 'min-width': '0', 'box-sizing': 'border-box' };
+const inputCss = { ...QUIET.field, 'max-width': '100%' };
 const field = (id: string, label: string, property: string, minimum: number, operation: string): WebpageBlock => element(id + '-field', 'div', undefined, {}, [
   element(id + '-label', 'label', label, { htmlFor: `{retention.ids.${property}}` }, undefined, { display: 'block', 'font-size': '14px', 'margin-bottom': '6px' }),
   element(id + '-input', 'input', undefined, { id: `{retention.ids.${property}}`, name: property, type: 'number', inputmode: 'numeric', min: minimum, step: 1, value: `{retention.${property}}`, disabled: '{retention.disabled}', ...action(operation) }, undefined, { ...inputCss, width: '180px' })
@@ -27,11 +28,10 @@ const section = (id: string, title: string, description: string, summary: string
       element(id + '-title', 'span', title, {}, undefined, { display: 'block', 'font-size': '14px', 'font-weight': '600', color: 'var(--tt-ink, #16161a)' }),
       element(id + '-description', 'span', description, {}, undefined, { display: 'block', 'margin-top': '4px', 'font-size': '13px', 'line-height': '1.6', color: 'var(--tt-text, #5a5a66)' }),
       element(id + '-status', 'span', summary, {}, undefined, { display: 'block', 'margin-top': '8px', 'font-size': '12px', color: 'var(--tt-muted, #777783)' })
-    ], { 'min-width': '0', flex: '1' }),
-    element(id + '-disclosure', 'span', '⌄', { 'aria-hidden': true }, undefined, { 'font-size': '20px', 'flex-shrink': '0' })
-  ], { padding: '20px', cursor: 'pointer', display: 'flex', gap: '12px', 'align-items': 'flex-start', 'list-style': 'none' }),
-  element(id + '-contents', 'div', undefined, {}, children, { padding: '20px', 'border-top': '1px solid var(--tt-border, #ececef)', display: 'grid', gap: '16px', 'min-width': '0' })
-], { border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-lg, 16px)', background: 'var(--tt-card, #fff)', 'min-width': '0' });
+    ], { 'min-width': '0', flex: '1' })
+  ], { ...QUIET.disclosure, 'align-items': 'flex-start', 'padding-block': '12px' }),
+  element(id + '-contents', 'div', undefined, {}, children, { ...QUIET.disclosureBody, gap: '16px' })
+], { 'min-width': '0' });
 
 /** Every visual element is an ordinary editable block. Only scoped operations
  * stay in the host; saved layouts cannot add authority or external sources. */
@@ -54,12 +54,12 @@ export const PREVIEW_RETENTION_SETTINGS_BLOCKS: WebpageBlock[] = [
     element('protection', 'div', undefined, {}, [
       element('protection-title', 'h3', 'Always protected', {}, undefined, { margin: '0', 'font-size': '14px', 'font-weight': '600' }),
       text('protection-copy', 'Production, stable environment and gateway deployments, protected aliases and resources outside the configured project remain protected. An unavailable or invalid policy preserves deployments.')
-    ], { padding: '16px', 'border-radius': 'var(--tt-radius-md, 12px)', background: 'var(--tt-surface-alt, #f5f5f7)', display: 'grid', gap: '6px' }),
+    ], { display: 'grid', gap: '6px' }),
     when('error', 'retention.hasError', [element('error-text', 'p', '{retention.error}', { role: 'alert' }, undefined, { color: 'var(--tt-error, #b83232)', 'font-size': '14px', margin: '0' })]),
     element('actions', 'div', undefined, {}, [
       when('save-ready', 'retention.ready', [element('save', 'button', '{retention.saveLabel}', { type: 'button', disabled: '{retention.saveDisabled}', ...action('policy.save') }, undefined,
-        { ...inputCss, cursor: 'pointer', 'font-weight': '600', background: 'var(--tt-accent, #805ad5)', color: 'white' })]),
-      element('reload', 'button', 'Reload saved policy', { type: 'button', disabled: '{retention.reloadDisabled}', ...action('policy.reload') }, undefined, { ...inputCss, cursor: 'pointer' }),
+        QUIET.buttonPrimary)]),
+      element('reload', 'button', 'Reload saved policy', { type: 'button', disabled: '{retention.reloadDisabled}', ...action('policy.reload') }, undefined, QUIET.buttonQuiet),
       when('dirty', 'retention.dirty', [text('dirty-text', 'Unsaved changes')])
     ], { display: 'flex', gap: '12px', 'flex-wrap': 'wrap', 'align-items': 'center', 'min-width': '0' })
   ], { display: 'grid', gap: '16px', 'min-width': '0' })

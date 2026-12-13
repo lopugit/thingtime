@@ -1,9 +1,12 @@
 import { syncConnectionGlanceBlocks } from './syncConnectionGlanceBlocks';
 import { findBlock, type WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
+import { syncChevronBlock } from './syncFolderCardBlocks';
 
 const element = (id: string, tag: string, text: string, props: Record<string, unknown> = {}): WebpageBlock => ({ id, type: 'element', tag, text, props });
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
-const control = { 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'max-width': '100%', 'white-space': 'normal' };
+const control = { ...QUIET.buttonQuiet, 'white-space': 'normal' };
+const field = { ...QUIET.field, width: 'auto' };
 const button = (id: string, text: string, operation: string, disabled: string, inputs: Record<string, unknown> = {}): WebpageBlock =>
 	({ ...element(id, 'button', text, { type: 'button', disabled, ...action(operation, inputs) }), css: control });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg, equals: true }, children });
@@ -37,13 +40,15 @@ export const remoteSyncBlocks: WebpageBlock[] = [{ id: 'remote-sync', type: 'ele
 			button('remote-sync-refresh-device', 'Refresh device', 'refresh-device', '{remote.checking}'),
 			button('remote-sync-choose', 'Add folder', 'choose', '{remote.deviceDisabled}')]),
 		{ id: 'remote-sync-roots', type: 'collection', props: { itemsPath: 'remote.roots', label: 'Device folders', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: '{remote.rootsEmpty}' }, children: [
-			{ id: 'remote-sync-root', type: 'element', tag: 'details', css: { padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px' }, children: [element('remote-sync-root-name', 'summary', '{item.name}'), element('remote-sync-root-path', 'p', '{item.path}'), element('remote-sync-root-description', 'p', '{item.accessDescription}'), button('remote-sync-root-remove', 'Remove folder access', 'remove', '{remote.deviceDisabled}', { rootId: '{item.id}' })] }
+			{ id: 'remote-sync-root', type: 'element', tag: 'details', css: { 'min-width': '0' }, children: [element('remote-sync-root-name', 'summary', '{item.name}'), element('remote-sync-root-path', 'p', '{item.path}'), element('remote-sync-root-description', 'p', '{item.accessDescription}'), button('remote-sync-root-remove', 'Remove folder access', 'remove', '{remote.deviceDisabled}', { rootId: '{item.id}' })] }
 		] },
 		{ id: 'remote-sync-connections', type: 'collection', props: { itemsPath: 'remote.connections', label: 'Saved sync configs', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: '{remote.empty}' }, children: [
-			{ id: 'remote-sync-connection', type: 'element', tag: 'article', css: { display: 'grid', gap: '4px', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', 'min-width': '0' }, children: [
+			{ id: 'remote-sync-connection', type: 'element', tag: 'article', css: { display: 'grid', gap: '4px', padding: '12px 0', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)', 'min-width': '0' }, children: [
 				row('remote-sync-card-header', [
                     { ...element('remote-sync-connection-name', 'h4', '{item.name}'), css: { flex: '1', 'min-width': '0', 'font-weight': '600' } },
-                    { ...button('remote-sync-expand', '{item.toggleGlyph}', 'expand', '{remote.editDisabled}', { id: '{item.id}' }), props: { type: 'button', 'aria-label': '{item.expandLabel}', 'aria-expanded': '{item.expanded}', disabled: '{remote.editDisabled}', ...action('expand', { id: '{item.id}' }) }, css: { ...control, 'min-width': '44px', 'min-height': '44px', 'font-size': '20px', padding: '4px 8px' } }
+                    { ...button('remote-sync-expand', '', 'expand', '{remote.editDisabled}', { id: '{item.id}' }), props: { type: 'button', 'aria-label': '{item.expandLabel}', 'aria-expanded': '{item.expanded}', disabled: '{remote.editDisabled}', ...action('expand', { id: '{item.id}' }) }, css: { ...QUIET.buttonPlain, 'min-width': '44px', padding: '0' }, children: [
+                        when('remote-sync-expand-closed', 'item.collapsed', [syncChevronBlock('remote-sync-expand-chevron', false)]),
+                        when('remote-sync-expand-open', 'item.expanded', [syncChevronBlock('remote-sync-expand-chevron-open', true)])] }
                 ]),
 				{ ...element('remote-sync-connection-path', 'p', '{item.destination}'), css: { 'font-size': '12px', color: 'var(--tt-muted, #71717a)' } },
                 { ...row('remote-sync-card-stats', [element('remote-sync-connection-mode', 'span', '{item.mode}'), element('remote-sync-connection-summary', 'span', '{item.summaryStatus}', { role: 'status' }), element('remote-sync-connection-progress', 'span', '{item.quickStats}')]), css: { display: 'flex', 'flex-wrap': 'wrap', gap: '4px 10px', 'font-size': '12px', color: 'var(--tt-muted, #71717a)' } },
@@ -57,7 +62,7 @@ export const remoteSyncBlocks: WebpageBlock[] = [{ id: 'remote-sync', type: 'ele
 				element('remote-sync-automatic-status', 'p', '{item.automatic}'),
 				when('remote-sync-enrollment-supported', 'item.canEnroll', [{ id: 'remote-sync-automatic-options', type: 'element', tag: 'details', children: [element('remote-sync-automatic-summary', 'summary', 'Automatic sync'),
 				row('remote-sync-automation', [
-					{ id: 'remote-sync-interval', type: 'element', tag: 'select', props: { 'aria-label': 'Automatic sync interval for {item.name}', value: '{item.interval}', disabled: '{item.startDisabled}', ...action('interval', { id: '{item.id}' }) }, css: control,
+					{ id: 'remote-sync-interval', type: 'element', tag: 'select', props: { 'aria-label': 'Automatic sync interval for {item.name}', value: '{item.interval}', disabled: '{item.startDisabled}', ...action('interval', { id: '{item.id}' }) }, css: field,
 						children: [['60000', 'Every minute'], ['300000', 'Every 5 minutes'], ['900000', 'Every 15 minutes'], ['3600000', 'Every hour']].map(([value, label]) => element('remote-sync-interval-' + value, 'option', label, { value })) },
 					button('remote-sync-automatic-start', 'Start automatic sync', 'automatic', '{item.startDisabled}', { id: '{item.id}' })
 				])] }])
@@ -101,7 +106,7 @@ export function groupRemoteSyncBlocks(blocks: WebpageBlock[]): WebpageBlock[] {
    actions,
    { ...configs, props: { ...configs.props, itemsPath: 'item.configs', label: 'Saved sync configs', empty: '' } },
    { id: 'remote-sync-source-drafts', type: 'collection', props: { itemsPath: 'item.drafts', label: 'Sync config drafts', hideSearch: true, hideSize: true, hideCount: true, size: 'all', transparent: true, empty: '' }, children: [
-    { id: 'remote-sync-draft', type: 'element', tag: 'article', css: { 'border-top': '1px solid var(--tt-border, #ddd)', 'padding-block': '8px', 'min-width': '0' }, children: [
+    { id: 'remote-sync-draft', type: 'element', tag: 'article', css: { 'border-top': '1px solid var(--tt-border-light, #f0f0f2)', 'padding-block': '8px', 'min-width': '0' }, children: [
      element('remote-sync-draft-title', 'h4', '{item.name}'),
      button('remote-sync-draft-edit', 'Edit draft', 'edit-draft', '{remote.editDisabled}', { id: '{item.id}' }),
      element('remote-sync-draft-editor-slot', 'div', '', { id: '{item.editorSlotId}', hidden: '{item.editorHidden}' })
