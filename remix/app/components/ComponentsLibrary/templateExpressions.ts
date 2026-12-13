@@ -8,8 +8,9 @@
 // The functions are the CLOSED catalogue the Action grammar already uses
 // (schemas/actionExpressions.ts): math, logic, text, lists (filter, map,
 // groupBy, sortBy, sum…), objects and dates. There is no eval, no prototype
-// walk and no I/O. Templates refuse the random functions (a page must draw the
-// same thing twice) and the server-side domain packs.
+// walk and no I/O. The random functions (random, randomInt, chance,
+// randomPick) are welcome: dice, shuffles and surprise picks are part of the
+// fun. Templates refuse only the server-side domain packs.
 //
 // Argument values:
 //   "{path}"            the raw scope value at path (a list stays a list)
@@ -22,6 +23,9 @@
 //
 // A result is memoised per template node on the scope values it reads, so a
 // grouping over a long list is worked out again only when that list changes.
+// An expression that calls a random function is worked out afresh each time
+// its node is drawn instead: every list row gets its own value, and a redraw
+// of the row or Component rolls again (like Math.random() in a React render).
 
 import { catalogueSignature, evaluateExpression, type ExpressionContext, type ExpressionLambdaScope } from '../../schemas/actionExpressions';
 import { isUnlimited, type FeatureLimits, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
@@ -35,8 +39,8 @@ export class TemplateExpressionError extends Error {
 	}
 }
 
-/** Catalogue functions a template may not call. */
-export const TEMPLATE_REFUSED_FUNCTIONS = new Set(['random', 'randomInt', 'chance', 'randomPick']);
+/** Catalogue functions that give a fresh random value on every call. */
+export const TEMPLATE_RANDOM_FUNCTIONS = new Set(['random', 'randomInt', 'chance', 'randomPick']);
 
 /** Names ttLet may not bind: the store of per-item state, page state and the
  * object-model names no scope path may ever reach. */
@@ -93,7 +97,7 @@ export const templateExpressions = (options: TemplateExpressionOptions) => {
 		checkpoint: options.guard?.step,
 		allocate: options.guard?.allocate,
 		packs: {},
-		random: () => fail('Templates cannot use random values'),
+		random: Math.random,
 		fail
 	};
 	const call = (expression: unknown, lambda?: ExpressionLambdaScope): unknown => {
@@ -102,7 +106,6 @@ export const templateExpressions = (options: TemplateExpressionOptions) => {
 		const signature = catalogueSignature(name);
 		if (!signature) return fail(`Unknown expression function "${name.slice(0, 40)}"`);
 		if (signature.pack) return fail(`${name} runs in Actions only, not in templates`);
-		if (TEMPLATE_REFUSED_FUNCTIONS.has(name)) return fail(`${name} is not available in templates: a page must draw the same way every time`);
 		return evaluateExpression(expression, ctx, lambda);
 	};
 	const argument = (value: unknown, lambda?: ExpressionLambdaScope): unknown => {
@@ -155,14 +158,26 @@ export const expressionReads = (value: unknown, into: Set<string> = new Set(), s
 	return into;
 };
 
-type MemoEntry = { reads: readonly string[]; deps?: unknown[]; value?: unknown; failed?: TemplateExpressionError };
+/** Whether an expression calls a random function anywhere (a call is a list
+ * whose first entry names the function; nested calls sit inside ttExpr). */
+export const expressionUsesRandom = (value: unknown, seen: Set<object> = new Set()): boolean => {
+	if (!value || typeof value !== 'object' || seen.has(value)) return false;
+	seen.add(value);
+	if (Array.isArray(value)) return (typeof value[0] === 'string' && TEMPLATE_RANDOM_FUNCTIONS.has(value[0])) || value.some((entry) => expressionUsesRandom(entry, seen));
+	return Object.values(value).some((entry) => expressionUsesRandom(entry, seen));
+};
+
+type MemoEntry = { reads: readonly string[]; random: boolean; deps?: unknown[]; value?: unknown; failed?: TemplateExpressionError };
 const MEMO = new WeakMap<object, MemoEntry>();
 
 /** Evaluate with a one-entry memo per template node: the same node with the
- * same values read gives the same answer without being worked out again. */
+ * same values read gives the same answer without being worked out again. An
+ * expression that calls a random function is never memoised, so each draw
+ * (and each list row) gets its own value. */
 export const memoisedExpression = (node: object, expression: unknown, read: (path: string) => unknown, evaluate: () => unknown): unknown => {
 	let entry = MEMO.get(node);
-	if (!entry) MEMO.set(node, (entry = { reads: [...expressionReads(expression)] }));
+	if (!entry) MEMO.set(node, (entry = { reads: [...expressionReads(expression)], random: expressionUsesRandom(expression) }));
+	if (entry.random) return evaluate();
 	const deps = entry.reads.map(read);
 	if (entry.deps && entry.deps.length === deps.length && entry.deps.every((value, index) => Object.is(value, deps[index]))) {
 		if (entry.failed) throw entry.failed;
