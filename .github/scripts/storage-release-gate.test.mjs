@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
-import { checkRuntimeLogs, checkStorageManifest, checkStorageReadiness, logLimit, monitor, MONITOR_RETRY_DELAY_MS, notReadyCode, productionOrigin as origin, readinessWithOneRetry, remediateStorage, remediationCode, remediationFeature, remediationPath, remediationSignature, REMEDIATION_SETTLE_MS, requireRemediationCapability, requireStorageManifest, requireStorageReady, runtimeLogArgs, shouldPublishStatus, summarizeRuntimeLogs, waitForStorageReadiness } from './storage-release-gate.mjs';
+import { checkRuntimeLogs, checkStorageManifest, checkStorageReadiness, dueWorkFeature, dueWorkPath, logLimit, monitor, MONITOR_RETRY_DELAY_MS, notReadyCode, productionOrigin as origin, readinessWithOneRetry, RECOVERY_DRAIN_MS, RECOVERY_STALL_MS, remediateStorage, remediationCode, remediationFeature, remediationPath, remediationSignature, REMEDIATION_SETTLE_MS, requireRemediationCapability, requireStorageManifest, requireStorageReady, runProductionDueWork, runtimeLogArgs, scheduledJobSignature, shouldPublishStatus, summarizeRuntimeLogs, waitForStorageReadiness } from './storage-release-gate.mjs';
 import { createHmac } from 'node:crypto';
 
 const manifest = { schemaVersion: 1, origin, features: { 'api.health-nitro': { version: '1.3.0' }, 'api.storage-accounting': { version: '1.0.0' } }, operations: [{ feature: 'api.health-nitro', path: '/api/v1/health/nitro', methods: ['GET'] }] };
@@ -193,7 +193,7 @@ test('remediation negotiates its exact capability and echoes only closed outcome
     assert.throws(() => requireRemediationCapability(broken, origin), { message: 'Storage release gate: remediation-capability-unavailable' });
   assert.equal(remediationCode(remediated), 'storage-remediated');
   assert.equal(remediationCode({ ok: true, results: [{ outcome: 'not-required' }] }), 'storage-remediation-not-required');
-  for (const outcome of ['busy', 'failed', 'still-required', 'not-automatic', 'unavailable'])
+  for (const outcome of ['busy', 'needs-repair', 'failed', 'still-required', 'not-automatic', 'unavailable'])
     assert.throws(() => remediationCode({ ok: false, results: [{ outcome, error: 'private server text' }] }), { message: `Storage release gate: storage-remediation-${outcome}` });
   for (const body of [null, {}, { ok: true, results: [] }, { ok: true, results: [{ outcome: '<script>' }] }, { ok: true, results: [{ outcome: 'busy' }] }, { ok: false, results: [{ outcome: 'remediated' }] }])
     assert.throws(() => remediationCode(body), { message: 'Storage release gate: remediation-response-invalid' });
@@ -329,4 +329,84 @@ test('every storage gate sparse checkout carries its executable import closure',
     }
   }
   assert.equal(checked, 3, 'both premerge jobs and the production monitor must stage a runnable gate');
+});
+
+const dueWorkManifest = { ...manifest, features: { ...manifest.features, [dueWorkFeature]: { version: '1.0.0' } }, operations: [...manifest.operations, { feature: dueWorkFeature, path: dueWorkPath, methods: ['GET', 'POST'] }] };
+test('due work is one signed, credential-free GET and never fatal', async () => {
+  const calls = [];
+  const fixedNow = Date.parse('2026-12-13T02:00:00.000Z');
+  const fetcher = async (input, init = {}) => {
+    calls.push({ url: String(input), init });
+    if (new URL(input).pathname === '/.well-known/thingtime-capabilities.json') return Response.json(dueWorkManifest);
+    return Response.json({ ok: true, ran: { 'storage-recovery': { recovered: 1 } } });
+  };
+  assert.equal(await runProductionDueWork(origin, { fetcher, secret: 'synthetic-router-secret', now: () => fixedNow }), 'due-work-ran');
+  const call = calls.at(-1);
+  assert.equal(call.url, origin + dueWorkPath);
+  assert.equal(call.init.redirect, 'error');
+  assert.equal(call.init.method, undefined);
+  const timestamp = new Date(fixedNow).toISOString();
+  const expected = 'sha256=' + createHmac('sha256', 'synthetic-router-secret').update(['thingtime-scheduled-job-v1', 'GET', origin, dueWorkPath, timestamp].join('\n')).digest('hex');
+  assert.equal(call.init.headers['X-Thingtime-CI-Signature'], expected);
+  assert.equal(scheduledJobSignature('synthetic-router-secret', origin, dueWorkPath, timestamp), expected);
+  assert.deepEqual(Object.keys(call.init.headers).sort(), ['Accept', 'X-Thingtime-CI-Signature', 'X-Thingtime-Schedule-Time']);
+  assert.equal(await runProductionDueWork(origin, { fetcher, secret: '' }), 'due-work-unsigned');
+  assert.equal(await runProductionDueWork(origin, { fetcher: async () => Response.json(manifest), secret: 's' }), 'due-work-capability-unavailable');
+  assert.equal(await runProductionDueWork(origin, { fetcher: async (input) => new URL(input).pathname === dueWorkPath ? new Response('private', { status: 401 }) : Response.json(dueWorkManifest), secret: 's' }), 'due-work-http-401');
+  assert.equal(await runProductionDueWork(origin, { fetcher: async (input) => { if (new URL(input).pathname === dueWorkPath) throw new Error('private'); return Response.json(dueWorkManifest); }, secret: 's' }), 'due-work-request-unavailable');
+});
+test('the monitor treats recovering as temporary: runs due work, drains, then pending until it stalls', async () => {
+  const environment = { GITHUB_REPOSITORY: 'lopugit/thingtime', GH_TOKEN: 'synthetic-gh', VERCEL_API_TOKEN: 'synthetic-vc', VERCEL_PROJECT_ID: 'prj_test', VERCEL_TEAM_ID: 'team_test', VERCEL_TEAM_SLUG: 'authorized-team', VERCEL_CLI_PATH: '/verified/vercel', GITHUB_STEP_SUMMARY: '', THINGTIME_CI_ROUTER_SECRET: 'synthetic-router-secret' };
+  const previous = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, environment);
+  const statuses = [];
+  let clock = Date.parse('2026-12-13T00:00:00.000Z'), recoveringReads = 0, dueWorkRuns = 0, drainsOnDueWork = false, logReads = 0;
+  const recovering = { ...health, ok: false, state: 'degraded', storageAccounting: { state: 'recovering', expectedVersion: 2, pending: true } };
+  const fetcher = async (input, init = {}) => {
+    const url = new URL(input);
+    if (url.pathname === '/v4/aliases/thingtime.com') return Response.json({ deploymentId: 'dpl_test' });
+    if (url.pathname === '/v13/deployments/dpl_test') return Response.json({ id: 'dpl_test', projectId: 'prj_test', target: 'production', meta: { githubCommitRef: 'main', githubCommitSha: 'c'.repeat(40) } });
+    if (url.pathname === '/.well-known/thingtime-capabilities.json') return Response.json(dueWorkManifest);
+    if (url.pathname === '/api/v1/health/nitro') { if (recoveringReads > 0) { recoveringReads--; return Response.json(recovering); } return Response.json(health); }
+    if (url.pathname === dueWorkPath) { dueWorkRuns++; if (drainsOnDueWork) recoveringReads = 0; return Response.json({ ok: true }); }
+    if (url.pathname.endsWith('/status')) return Response.json({ statuses: [...statuses].reverse() });
+    if (url.pathname.includes('/statuses/') && init.method === 'POST') { statuses.push({ ...JSON.parse(init.body), created_at: new Date(clock).toISOString() }); return Response.json({}); }
+    throw new Error('Unexpected fixture path');
+  };
+  const runtimeLogs = async () => { logReads++; };
+  const wait = async (ms) => { clock += ms; };
+  const now = () => clock;
+  try {
+    // Production drains once its due work runs: success, never a failure.
+    recoveringReads = 1_000; drainsOnDueWork = true;
+    await monitor({ fetcher, runtimeLogs, wait, now });
+    assert.equal(dueWorkRuns, 1);
+    assert.deepEqual(statuses.map(({ state, description }) => [state, description]), [['success', 'Storage readiness + runtime logs: storage-recovered']]);
+    assert.equal(logReads, 1);
+    // Still recovering after the bounded drain: pending, the run does not fail, no runtime-log claim.
+    recoveringReads = 1_000; drainsOnDueWork = false;
+    const started = clock;
+    await monitor({ fetcher, runtimeLogs, wait, now });
+    assert.ok(clock - started >= RECOVERY_DRAIN_MS);
+    assert.deepEqual([statuses.at(-1).state, statuses.at(-1).description], ['pending', 'Storage readiness + runtime logs: storage-recovering']);
+    assert.equal(logReads, 1);
+    const pendingSince = statuses.at(-1).created_at;
+    // Unchanged pending observations are not re-posted, so the first one dates the recovery.
+    recoveringReads = 1_000;
+    await monitor({ fetcher, runtimeLogs, wait, now });
+    assert.equal(statuses.length, 2); assert.equal(statuses.at(-1).created_at, pendingSince);
+    // Pending past the stall window fails.
+    clock = Date.parse(pendingSince) + RECOVERY_STALL_MS;
+    recoveringReads = 1_000;
+    await assert.rejects(monitor({ fetcher, runtimeLogs, wait, now }), { message: 'Storage release gate: storage-recovery-stalled' });
+    assert.deepEqual([statuses.at(-1).state, statuses.at(-1).description], ['failure', 'Storage readiness + runtime logs: storage-recovery-stalled']);
+    // Ready again clears it.
+    recoveringReads = 0;
+    await monitor({ fetcher, runtimeLogs, wait, now });
+    assert.equal(statuses.at(-1).state, 'success');
+    // An older production without due work still gets the bounded drain and pending, never an immediate failure.
+    recoveringReads = 1_000; dueWorkRuns = 0;
+    await monitor({ fetcher: async (input, init) => new URL(input).pathname === '/.well-known/thingtime-capabilities.json' ? Response.json(manifest) : fetcher(input, init), runtimeLogs, wait, now });
+    assert.equal(dueWorkRuns, 0); assert.equal(statuses.at(-1).state, 'pending');
+  } finally { for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });

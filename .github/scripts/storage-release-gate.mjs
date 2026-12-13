@@ -142,7 +142,9 @@ export const remediationFeature = 'api.admin-migrations-remediate';
 export const remediationPath = '/api/v1/admin/migrations/remediate';
 // Other production instances may keep serving a cached not-ready answer for 30 s.
 export const REMEDIATION_SETTLE_MS = 35_000;
-const remediationOutcomes = new Set(['not-required', 'remediated', 'still-required', 'not-automatic', 'busy', 'failed', 'unavailable']);
+// needs-repair (api.admin-migrations-remediate 1.1): the migration refused
+// because a record must be repaired first; 1.0 reported that refusal as busy.
+const remediationOutcomes = new Set(['not-required', 'remediated', 'still-required', 'not-automatic', 'busy', 'needs-repair', 'failed', 'unavailable']);
 
 export function requireRemediationCapability(manifest, origin) {
   const version = manifest?.features?.[remediationFeature]?.version;
@@ -150,8 +152,9 @@ export function requireRemediationCapability(manifest, origin) {
     !manifest.operations.some((operation) => operation?.feature === remediationFeature && operation.path === remediationPath && Array.isArray(operation.methods) && operation.methods.includes('GET'))) throw failure('remediation-capability-unavailable');
 }
 
-export const remediationSignature = (secret, origin, timestamp) =>
-  'sha256=' + createHmac('sha256', secret).update(['thingtime-scheduled-job-v1', 'GET', origin, remediationPath, timestamp].join('\n')).digest('hex');
+export const scheduledJobSignature = (secret, origin, path, timestamp) =>
+  'sha256=' + createHmac('sha256', secret).update(['thingtime-scheduled-job-v1', 'GET', origin, path, timestamp].join('\n')).digest('hex');
+export const remediationSignature = (secret, origin, timestamp) => scheduledJobSignature(secret, origin, remediationPath, timestamp);
 
 export function remediationCode(body) {
   if (!body || typeof body !== 'object' || typeof body.ok !== 'boolean' || !Array.isArray(body.results) || !body.results.length ||
@@ -182,6 +185,41 @@ export async function remediateStorage(origin, { fetcher = fetchProtectedDeploym
   return remediationCode(body);
 }
 
+// `recovering` is production repairing itself: trusted pending accounting that
+// a durable worker drains. Production 1.4 health resumes an interrupted repair
+// on its own (api.automation-due-work); the monitor asks it to run now, waits a
+// bounded drain, and reports a still-recovering production as pending, not
+// failed. Recovery that stays pending past the stall window fails, so a worker
+// that never runs is still surfaced.
+export const dueWorkFeature = 'api.automation-due-work';
+export const dueWorkPath = '/api/v1/automation/due-work';
+export const RECOVERY_DRAIN_MS = 120_000;
+export const RECOVERY_STALL_MS = 2 * 60 * 60_000;
+
+// Best effort and never fatal: an older production, a missing secret or a
+// refused call leaves recovery to production's own triggers. Returns a closed
+// code for the step summary only.
+export async function runProductionDueWork(origin, { fetcher = fetchProtectedDeployment, secret, now = Date.now } = {}) {
+  if (!secret) return 'due-work-unsigned';
+  let manifest;
+  try { manifest = await readStorageJson(origin, '/.well-known/thingtime-capabilities.json', { fetcher }); } catch { return 'due-work-capability-unavailable'; }
+  if (manifest?.origin !== origin || !/^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(manifest?.features?.[dueWorkFeature]?.version || '') || !Array.isArray(manifest?.operations) ||
+    !manifest.operations.some((operation) => operation?.feature === dueWorkFeature && operation.path === dueWorkPath && Array.isArray(operation.methods) && operation.methods.includes('GET'))) return 'due-work-capability-unavailable';
+  const timestamp = new Date(now()).toISOString();
+  try {
+    const response = await fetcher(origin + dueWorkPath, {
+      redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(90_000),
+      headers: { Accept: 'application/json', 'X-Thingtime-Schedule-Time': timestamp, 'X-Thingtime-CI-Signature': scheduledJobSignature(secret, origin, dueWorkPath, timestamp) }
+    });
+    // Run details stay private; only the HTTP outcome is recorded.
+    await response.body?.cancel();
+    return response.ok ? 'due-work-ran' : `due-work-http-${response.status}`;
+  } catch { return 'due-work-request-unavailable'; }
+}
+
+const recoveringSince = (latest) =>
+  latest?.state === 'pending' && /: storage-recovering$/.test(latest.description || '') && Number.isFinite(Date.parse(latest.created_at)) ? Date.parse(latest.created_at) : null;
+
 export const shouldPublishStatus = (latest, next) => !latest || latest.state !== next.state || latest.description !== next.description || latest.target_url !== next.target_url;
 
 export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = checkRuntimeLogs, wait } = {}) {
@@ -201,24 +239,36 @@ export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = c
   const deployment = await vercel(`/v13/deployments/${encodeURIComponent(alias.deploymentId || '')}`);
   if (deployment.projectId !== project || deployment.target !== 'production' || deployment.meta?.githubCommitRef !== 'main' || !/^[a-f0-9]{40}$/.test(deployment.meta?.githubCommitSha || '')) throw failure('production-deployment-identity-mismatch');
   const sha = deployment.meta.githubCommitSha;
-  let code = 'ready', state = 'success', remediation = null;
+  let code = 'ready', state = 'success', remediation = null, dueWork = null, recovering = false;
   const gateCode = (error) => String(error?.message).startsWith('Storage release gate: ') ? error.message.slice(22) : 'monitor-unavailable';
   const check = () => readinessWithOneRetry(() => checkStorageReadiness(productionOrigin, { fetcher }), { wait });
+  const sleep = wait || ((ms) => new Promise((done) => setTimeout(done, ms)));
   try {
     try { await check(); }
     catch (error) {
-      if (error?.message !== 'Storage release gate: storage-not-ready-migration-required') throw error;
-      // Keep the observed state first; a refused remediation explains why it persists.
-      try { remediation = await remediateStorage(productionOrigin, { fetcher, secret: process.env.THINGTIME_CI_ROUTER_SECRET?.trim(), now }); }
-      catch (remediationError) { throw failure(`storage-not-ready-migration-required; ${gateCode(remediationError)}`); }
-      await (wait || ((ms) => new Promise((done) => setTimeout(done, ms))))(REMEDIATION_SETTLE_MS);
-      await check();
+      if (error?.message === 'Storage release gate: storage-recovering') {
+        dueWork = await runProductionDueWork(productionOrigin, { fetcher, secret: process.env.THINGTIME_CI_ROUTER_SECRET?.trim(), now });
+        try { await waitForStorageReadiness(productionOrigin, { fetcher, wait: sleep, now, timeoutMs: RECOVERY_DRAIN_MS }); }
+        catch (drainError) {
+          if (drainError?.message !== 'Storage release gate: storage-recovery-deadline') throw drainError;
+          recovering = true;
+        }
+      } else {
+        if (error?.message !== 'Storage release gate: storage-not-ready-migration-required') throw error;
+        // Keep the observed state first; a refused remediation explains why it persists.
+        try { remediation = await remediateStorage(productionOrigin, { fetcher, secret: process.env.THINGTIME_CI_ROUTER_SECRET?.trim(), now }); }
+        catch (remediationError) { throw failure(`storage-not-ready-migration-required; ${gateCode(remediationError)}`); }
+        await sleep(REMEDIATION_SETTLE_MS);
+        await check();
+      }
     }
+    if (recovering) throw failure('storage-recovering');
     const end = now();
     await runtimeLogs({ cli: required('VERCEL_CLI_PATH'), projectId: project, deploymentId: deployment.id, scope: required('VERCEL_TEAM_SLUG'), since: new Date(end - 30 * 60_000).toISOString(), until: new Date(end).toISOString() });
     if (remediation) code = remediation;
+    else if (dueWork) code = 'storage-recovered';
   } catch (error) {
-    state = 'failure';
+    state = recovering ? 'pending' : 'failure';
     code = `${remediation ? `${remediation}; ` : ''}${gateCode(error)}`;
   }
   // An alias change makes this observation stale. A later run owns the new deployment.
@@ -229,15 +279,29 @@ export async function monitor({ fetcher = fetch, now = Date.now, runtimeLogs = c
   const context = 'Production storage runtime';
   const next = { state, context, description: `Storage readiness + runtime logs: ${code}`.slice(0, 140), target_url: `https://github.com/${repo}/actions/workflows/storage-release-monitor.yml` };
   const statuses = await github(`/commits/${sha}/status`);
+  const latest = statuses.statuses?.find((row) => row.context === context);
+  // The first pending observation's status is kept (unchanged statuses are not
+  // re-posted), so its creation time says how long recovery has been pending.
+  const since = recovering ? recoveringSince(latest) : null;
+  if (since !== null && now() - since >= RECOVERY_STALL_MS) {
+    state = 'failure'; code = 'storage-recovery-stalled';
+    next.state = state; next.description = `Storage readiness + runtime logs: ${code}`;
+  }
   // Stable target URL permits repeated unchanged observations to deduplicate.
-  if (shouldPublishStatus(statuses.statuses?.find((row) => row.context === context), next)) await github(`/statuses/${sha}`, { method: 'POST', body: JSON.stringify(next) });
-  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `Storage runtime monitor: ${state} (${code}). Checks stop on failure; a success requires both readiness and a complete 30-minute runtime-log query. A migration-required observation first asks production to run its opted-in required migration, then re-reads readiness.\n`);
-  console.log(JSON.stringify({ event: 'production-storage-monitor', state, code, remediation }));
-  if (state !== 'success') throw failure(code);
+  if (shouldPublishStatus(latest, next)) await github(`/statuses/${sha}`, { method: 'POST', body: JSON.stringify(next) });
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `Storage runtime monitor: ${state} (${code}${dueWork ? `; ${dueWork}` : ''}). Checks stop on failure; a success requires both readiness and a complete 30-minute runtime-log query. A migration-required observation first asks production to run its opted-in required migration, then re-reads readiness. A recovering observation asks production to run its due work, waits up to ${RECOVERY_DRAIN_MS / 1000} s, and is reported pending (not failed) until it has stayed pending for ${RECOVERY_STALL_MS / 3_600_000} h.\n`);
+  console.log(JSON.stringify({ event: 'production-storage-monitor', state, code, remediation, dueWork }));
+  if (state === 'failure') throw failure(code);
 }
 
+// Premerge jobs hold no deployment secret and run inside a 2-minute job, so a
+// recovering production gets a shorter bounded drain there. Production repairs
+// itself on its own triggers; a merge waits only for that, never for an
+// administrator, and still never passes on anything but exact ready.
+export const PREMERGE_RECOVERY_DRAIN_MS = 60_000;
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  (process.argv.includes('--monitor') ? monitor() : checkStorageReadiness(productionOrigin)).then(() => console.log('Storage release gate passed')).catch((error) => {
+  (process.argv.includes('--monitor') ? monitor() : waitForStorageReadiness(productionOrigin, { timeoutMs: PREMERGE_RECOVERY_DRAIN_MS })).then(() => console.log('Storage release gate passed')).catch((error) => {
     console.error(error.message.startsWith('Storage release gate: ') ? error.message : 'Storage release gate: unavailable');
     process.exitCode = 1;
   });
