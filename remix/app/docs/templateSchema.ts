@@ -2,7 +2,6 @@ import { COMPONENT_BLOCK_PROPS } from '../schemas/registry';
 import { MAX_BATCH_STEPS } from '../components/Actions/localUiEffects';
 import { LIST_WINDOW_KEYS } from '../components/ComponentsLibrary/listWindow';
 import { MAX_TEMPLATE_DEPTH } from '../components/ComponentsLibrary/componentTemplate';
-import { TEMPLATE_REFUSED_FUNCTIONS } from '../components/ComponentsLibrary/templateExpressions';
 import { EXPRESSION_CATALOGUE } from '../schemas/actionExpressions';
 import { EFFECT_TRIGGERS } from '../components/Actions/effectTriggers';
 import { MEDIA_ACTIONS, DOWNLOAD_TYPES } from '../components/Kinds/domEffects';
@@ -14,14 +13,14 @@ import { MEDIA_ACTIONS, DOWNLOAD_TYPES } from '../components/Kinds/domEffects';
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.2.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.3.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
 const node = { $ref: '#/$defs/node' };
 const templateName = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,63}$' };
-/** Catalogue functions a template may call (no random, no server packs). */
-const templateFunctions = () => Object.entries(EXPRESSION_CATALOGUE).filter(([name, signature]) => !(signature as { pack?: string }).pack && !TEMPLATE_REFUSED_FUNCTIONS.has(name)).map(([name]) => name);
+/** Catalogue functions a template may call: everything except the server-only packs. */
+const templateFunctions = () => Object.entries(EXPRESSION_CATALOGUE).filter(([name, signature]) => !(signature as { pack?: string }).pack).map(([name]) => name);
 const condition = {
 	type: 'object',
 	properties: {
@@ -91,7 +90,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			type: 'object', required: ['ttExpr'],
 			description: 'A value worked out from the closed expression catalogue, memoised on the scope values it reads. Arguments: "{path}" (raw value), "text {path}", { ttArg }, a nested { ttExpr }, "$item"/"$item.path"/"$index" inside a list function lambda, "$$text" for literal "$text", anything else literal.',
 			properties: {
-				ttExpr: { type: 'array', minItems: 1, prefixItems: [{ enum: templateFunctions() }], description: 'The function name, then its arguments. random, randomInt, chance and randomPick are refused.' },
+				ttExpr: { type: 'array', minItems: 1, prefixItems: [{ enum: templateFunctions() }], description: 'The function name, then its arguments. random, randomInt, chance and randomPick give a fresh value each time the node is drawn (each list row gets its own); server-only function packs are refused.' },
 				onError: { ...node, description: 'Drawn when the call fails or is refused. Without it, nothing is drawn.' }
 			},
 			examples: [{ ttExpr: ['sum', '{result.items}', '$item.price'] }, { ttExpr: ['count', '{result.items}', { ttExpr: ['gt', '$item.price', 1000] }], onError: '—' }]
