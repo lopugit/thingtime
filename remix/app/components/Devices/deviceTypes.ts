@@ -294,6 +294,8 @@ export type DeviceActionKind =
 	| 'hide-other-apps'
 	| 'lock'
 	| 'sleep'
+	| 'display-off'
+	| 'display-on'
 	| 'restart'
 	| 'shutdown'
 	| 'logout'
