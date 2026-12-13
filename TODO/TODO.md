@@ -29,6 +29,30 @@
   (`docs/design/thingtime-history-timeline/`); spec and phases:
   `claude-todo/56-unified-thing-history-and-timeline-browser.md`.
 
+- **Finish Builder ↔ React parity: the nine remaining building blocks.**
+
+  PR #1611 shipped keyed lists, paging and scrolling; PR #1628 shipped child
+  templates, expressions, effects, element controls and remembered state.
+  Still to build, in priority order:
+
+  1. Using a saved Component from another Thing inside a template
+     (cross-Thing `tt-component`).
+  2. Builder editing for the new operators. Expanding such a component into
+     blocks currently refuses with an error rather than losing anything.
+  3. Optimistic updates.
+  4. Focus, blur and scroll triggers.
+  5. Field validation rules.
+  6. Measuring elements, and downloading attachments.
+  7. Pages that signed-out visitors can write to (needs a security review
+     first).
+  8. Nested layout routes.
+  9. Ready-made drawer, tooltip and lightbox components.
+
+  Each item ships with its validator, capability version, docs at every touch
+  point, unit tests, a 360 px CPU-throttled browser test and individual-block
+  Builder editing. Spec, contracts and acceptance:
+  [`docs/builder-react-parity.md` → Prioritized spec for the rest](../docs/builder-react-parity.md#prioritized-spec-for-the-rest).
+
 1. **~~Make true `hydrateRoot(document, ...)` merge-ready.~~ RESOLVED — obsolete
    (closed 2026-07-21).**
 

@@ -99,7 +99,8 @@ Shipped from the earlier list: P1 persisted page state, template expressions,
 effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
 `tt-component`; P2 key maps and blur, media control and download (as text),
 `tt-style` media/container/keyframes/colour scheme, and suite-level shared
-state. What remains:
+state. What remains (tracked as a Priority 1 item in
+[`TODO/TODO.md`](../TODO/TODO.md)):
 
 ### P1
 
