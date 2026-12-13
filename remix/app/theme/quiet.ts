@@ -169,8 +169,11 @@ export type QuietStyleRule = { selector: string; declarations: Record<string, st
 export const QUIET_CHEVRON_MASK =
 	"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\")";
 
-// A summary that draws its own chevron icon opts out of the generated one.
-const BARE_SUMMARY = 'details > summary:not(:has(svg))';
+// `data-native-disclosure` keeps the browser's own marker; only the design-system
+// "before" replicas use it. A summary that draws its own chevron icon opts out
+// of the generated one.
+const QUIET_DETAILS = 'details:not([data-native-disclosure])';
+const BARE_SUMMARY = 'summary:not(:has(svg))';
 
 /**
  * Document-level rules that quiet every native <details>: no browser triangle,
@@ -179,10 +182,10 @@ const BARE_SUMMARY = 'details > summary:not(:has(svg))';
  * disclosure that was never restyled still follows rule 4.
  */
 export const QUIET_DETAILS_RULES: QuietStyleRule[] = [
-	{ selector: 'details > summary', declarations: { 'list-style': 'none', cursor: 'pointer' } },
-	{ selector: 'details > summary::-webkit-details-marker', declarations: { display: 'none' } },
+	{ selector: `${QUIET_DETAILS} > summary`, declarations: { 'list-style': 'none', cursor: 'pointer' } },
+	{ selector: `${QUIET_DETAILS} > summary::-webkit-details-marker`, declarations: { display: 'none' } },
 	{
-		selector: `${BARE_SUMMARY}::before`,
+		selector: `${QUIET_DETAILS} > ${BARE_SUMMARY}::before`,
 		declarations: {
 			content: '""',
 			display: 'block',
@@ -199,7 +202,7 @@ export const QUIET_DETAILS_RULES: QuietStyleRule[] = [
 			transition: 'transform 120ms ease'
 		}
 	},
-	{ selector: `details[open] > ${BARE_SUMMARY.replace('details > ', '')}::before`, declarations: { transform: 'rotate(90deg)' } }
+	{ selector: `${QUIET_DETAILS}[open] > ${BARE_SUMMARY}::before`, declarations: { transform: 'rotate(90deg)' } }
 ];
 
 /** The same rules as one stylesheet string, for a document that has no theme provider (embeds, static shells). */
