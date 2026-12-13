@@ -8386,6 +8386,12 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       claiming detailed battery delivery is complete. Confirm the signed local
       bridge permits only the battery projection for this path while refusing
       the full device snapshot.
+- [ ] From another device, open a linked Mac in the drawer and full page at
+      desktop and mobile widths. Use Power → Display Off and confirm the
+      Mac stays reachable and the display sleeps. Use Display On and confirm
+      the display wakes even if macOS now shows its lock screen. Check the
+      command receipts, permission mode, offline state, an older Mac helper,
+      and absence of the two actions on non-Macs.
 - [ ] For iterative Electron work, start `corepack pnpm@10.12.1 --dir electron
       dev:parallel` while the signed `~/Applications/Thingtime.app` and its
       managed Node remain running. Confirm the dev window uses a separate

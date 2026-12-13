@@ -49,21 +49,24 @@ private actor DeviceCapabilityCache {
     private var menuBar = false
     private var resources = false
     private var scripts = false
+    private var displayPower = false
     func isFresh() -> Bool { checkedAt.map { Date().timeIntervalSince($0) < 300 } ?? false }
     func supportsBatteryDetails() -> Bool { batteryDetails }
     func supportsFileSyncIdentity() -> Bool { fileSyncIdentity }
     func supportsMenuBar() -> Bool { menuBar }
     func supportsResources() -> Bool { resources }
     func supportsScripts() -> Bool { scripts }
+    func supportsDisplayPower() -> Bool { displayPower }
     func accept(
         supportsBatteryDetails: Bool, supportsFileSyncIdentity: Bool, supportsMenuBar: Bool,
-        supportsResources: Bool, supportsScripts: Bool
+        supportsResources: Bool, supportsScripts: Bool, supportsDisplayPower: Bool
     ) {
         batteryDetails = supportsBatteryDetails
         fileSyncIdentity = supportsFileSyncIdentity
         menuBar = supportsMenuBar
         resources = supportsResources
         scripts = supportsScripts
+        displayPower = supportsDisplayPower
         checkedAt = Date()
     }
 }
@@ -75,7 +78,9 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
         "api.devices-node-commands": "1.9.0", "api.devices-node-live-sync": "1.0.0"
     ]
     private let capabilityCache = DeviceCapabilityCache()
-    static func compatibleManifest(_ data: Data, origin: URL) -> Bool {
+    static func compatibleManifest(
+        _ data: Data, origin: URL, requirements: [String: String] = capabilityRequirements
+    ) -> Bool {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               json["schemaVersion"] as? Int == 1, let declared = json["origin"] as? String,
               let url = URL(string: declared), url.scheme == origin.scheme, url.host == origin.host,
@@ -86,7 +91,7 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             let values = string.split(separator: ".").compactMap { Int($0) }
             return values.count == 3 ? values : nil
         }
-        return capabilityRequirements.allSatisfy { key, required in
+        return requirements.allSatisfy { key, required in
             guard let text = features[key]?["version"] as? String, let actual = semver(text), let minimum = semver(required) else { return false }
             return actual[0] == minimum[0] && (actual[1] > minimum[1] || (actual[1] == minimum[1] && actual[2] >= minimum[2]))
         }
@@ -243,7 +248,8 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             supportsFileSyncIdentity: Self.supportsFileSyncIdentity(data, origin: baseURL),
             supportsMenuBar: Self.supportsMenuBar(data, origin: baseURL),
             supportsResources: Self.supportsResources(data, origin: baseURL),
-            supportsScripts: Self.supportsScripts(data, origin: baseURL)
+            supportsScripts: Self.supportsScripts(data, origin: baseURL),
+            supportsDisplayPower: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.devices-node-commands": "1.12.0"])
         )
     }
 
@@ -658,6 +664,10 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
         guard response.ok else { throw ThingtimeAPIClientError.invalidResponse }
         guard let command = response.command else { return CommandLeaseBatch(commands: []) }
         if command.kind == "script.run", !(await capabilityCache.supportsScripts()) { throw ThingtimeAPIClientError.incompatibleCapabilities }
+        if ["system.display.off", "system.display.on"].contains(command.kind), !(await capabilityCache.supportsDisplayPower()) {
+            try await requireCapabilities(force: true)
+            guard await capabilityCache.supportsDisplayPower() else { throw ThingtimeAPIClientError.incompatibleCapabilities }
+        }
         guard let leaseID = command.leaseId,
               !leaseID.isEmpty,
               let expiresAt = Self.isoDate(command.leaseExpiresAt) else {

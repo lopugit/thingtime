@@ -82,6 +82,8 @@ const ACTION_CAPABILITY: Partial<Record<DeviceActionKind, string>> = {
 	'unhide-app': 'apps.visibility',
 	lock: 'system.lock',
 	'sleep': 'system.power.sleep',
+	'display-off': 'system.display.off',
+	'display-on': 'system.display.on',
 	restart: 'system.power.restart',
 	shutdown: 'system.power.shutdown',
 	logout: 'system.session.logout',
@@ -374,6 +376,10 @@ export const deviceActionPolicy = (
 	if (summary.pairingStatus !== 'paired') return blockedPolicy('not-paired', 'Pair this device before controlling it.');
 	if (summary.permissionMode === 'deny') {
 		return blockedPolicy('capability-disabled', 'Remote actions are denied for this account and computer.');
+	}
+
+	if ((action === 'display-off' || action === 'display-on') && summary.platform !== 'macos') {
+		return blockedPolicy('capability-unsupported', 'Display power controls require a linked Mac.');
 	}
 
 	const capabilityId = context.capabilityId || ACTION_CAPABILITY[action] || String(action);
