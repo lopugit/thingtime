@@ -56,6 +56,8 @@ export const DEVICE_COMMAND_KINDS = [
 	'system.media.chrome-youtube.volume.set',
 	'system.lock',
 	'system.sleep',
+	'system.display.off',
+	'system.display.on',
 	'system.restart',
 	'system.shutdown',
 	'system.logout',
@@ -783,6 +785,8 @@ export type DeviceCommandInputByKind = {
 	'system.media.chrome-youtube.volume.set': { level: number };
 	'system.lock': Record<string, never>;
 	'system.sleep': Record<string, never>;
+	'system.display.off': Record<string, never>;
+	'system.display.on': Record<string, never>;
 	'system.restart': Record<string, never>;
 	'system.shutdown': Record<string, never>;
 	'system.logout': Record<string, never>;
@@ -883,6 +887,8 @@ const DEVICE_COMMAND_CAPABILITY: Partial<Record<DeviceCommandKind, string>> = {
 	'system.media.chrome-youtube.volume.set': 'system.media.chrome-youtube.volume.write',
 	'system.lock': 'system.lock',
 	'system.sleep': 'system.power.sleep',
+	'system.display.off': 'system.display.off',
+	'system.display.on': 'system.display.on',
 	'system.restart': 'system.power.restart',
 	'system.shutdown': 'system.power.shutdown',
 	'system.logout': 'system.session.logout',
@@ -963,7 +969,8 @@ const DEVICE_CAPABILITY_ALIASES: Readonly<Record<string, string>> = {
  * snapshot separately; this function closes direct API calls that otherwise
  * could enqueue an effect the paired node never advertised.
  */
-export const deviceSupportsCommand = (kind: DeviceCommandKind, capabilities: unknown): boolean => {
+export const deviceSupportsCommand = (kind: DeviceCommandKind, capabilities: unknown, platform?: unknown): boolean => {
+	if ((kind === 'system.display.off' || kind === 'system.display.on') && platform !== 'macos') return false;
 	const required = DEVICE_COMMAND_CAPABILITY[kind];
 	if (!required) return true;
 	if (!Array.isArray(capabilities)) return false;
@@ -1204,6 +1211,8 @@ export const normalizeDeviceCommand = <K extends DeviceCommandKind>(
 		}
 		case 'system.lock':
 		case 'system.sleep':
+		case 'system.display.off':
+		case 'system.display.on':
 		case 'system.restart':
 		case 'system.shutdown':
 		case 'system.logout':

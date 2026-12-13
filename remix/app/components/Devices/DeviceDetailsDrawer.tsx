@@ -197,6 +197,7 @@ export const DeviceDetailsDrawer = memo(
 		const [drawerWidth, setDrawerWidth] = React.useState(DEVICE_DRAWER_DEFAULT_WIDTH);
 		const [resizing, setResizing] = React.useState(false);
 		const closeButtonRef = React.useRef<HTMLButtonElement>(null);
+		const drawerContentRef = React.useRef<HTMLDivElement>(null);
 		const resizeOrigin = React.useRef<{ pointerId: number; x: number; width: number } | null>(null);
 		const summary = state?.summary || null;
 		const isWatch = summary?.platform === 'watchos';
@@ -626,7 +627,13 @@ export const DeviceDetailsDrawer = memo(
 								</Section>
 
 								<Section advanced deviceId={state.deviceId} key={`power:${state.deviceId}`} label="Power" section="power">
-									<DevicePowerControls controlFor={controlFor} deviceId={state.deviceId} onAction={onAction} />
+									<DevicePowerControls
+									controlFor={controlFor}
+									deviceId={state.deviceId}
+									isMac={summary?.platform === 'macos'}
+									menuContainerRef={presentation === 'drawer' ? drawerContentRef : undefined}
+									onAction={onAction}
+								/>
 								</Section>
 
 								<Section
@@ -707,6 +714,7 @@ export const DeviceDetailsDrawer = memo(
 					color="var(--tt-ink, #17171c)"
 					containerProps={{ zIndex: DRAWER_MODAL_Z }}
 					data-tt-device-details="drawer"
+					ref={drawerContentRef}
 					cursor={resizing ? 'ew-resize' : undefined}
 					marginLeft="auto"
 					maxWidth="100vw"
