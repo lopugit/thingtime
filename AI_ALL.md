@@ -313,6 +313,66 @@ User guidance (12 November 2026):
   editable Builder blocks. Check collapsed, expanded, menu, loading, empty and
   error states at desktop and mobile widths, including the bottom of the page.
 
+## Quiet surfaces: one design system for every Thingtime UI
+
+Original requests (verbatim, 13 December 2026):
+
+> “Can you please come up with some design system pages and examples / docs to simplify the Thingtime design system so there aren't these heavy carets, so many indentation insets and so many borders and ugly buttons please?”
+
+> “Can you please apply these exact same design improvements and principles to all areas and parts of Thingtime please so it's all cohesive and all uses 1 design system and framework please … Also add AI_ALL Thingtime repo relative instructions for agents that they should follow these principles and look at design docs and examples when creating UI and features please”
+
+- Before creating or changing any user-visible UI, read
+  [docs/design/QUIET_SURFACES.md](docs/design/QUIET_SURFACES.md) and open the
+  matching live examples at `/docs/design-system` (**Quiet surfaces**,
+  **Disclosure rows**, **Button weights**, **List rows**; source in
+  `remix/app/routes/docs/design-system/entries/quiet.tsx` and the
+  `*Stories.tsx` files beside it). Copy the nearest example instead of
+  inventing a new look. This applies to React components, Builder blocks,
+  saved Component/Webpage Things, embeds, docs pages and native shells.
+- Thingtime has one design system. Take every surface, row, button, field,
+  chip and disclosure from the `QUIET` recipes in `remix/app/theme/quiet.ts`
+  (`quietStyle`, `quietSx`, `quietStateRules`) or from the shared Chakra theme
+  variants in `remix/app/Providers/Chakra`, which must stay in step with those
+  recipes and the `--tt-*` tokens. Do not define a local bordered `surface`, `card`,
+  `control` or `badge` object, hard-code a colour or radius, or add a second
+  styling framework. When a recipe is missing, add it to `quiet.ts` with a
+  test and a design-system example in the same change.
+- The five rules:
+  1. **One frame.** The screen, sheet or panel is the only box. Sections
+     inside it are spacing plus a small label, never another bordered or
+     filled card. No box inside a box.
+  2. **One inset.** Text starts 16px from the region edge everywhere. Nested
+     content, open disclosures and form groups do not indent again.
+  3. **Hairlines, not boxes.** Separate rows in a list with a single
+     hairline (`QUIET.rowDivider`). Do not put a border around each item.
+  4. **Chevrons, not carets.** A disclosure shows one 16px trailing chevron
+     that rotates when open. Never ship the browser's native `<details>`
+     triangle or a `▶`/`▾` text glyph.
+  5. **Weights, not outlines.** Buttons differ by fill: one primary (ink)
+     per region, quiet (wash) for other actions, plain for dismissals and
+     the resting state of a destructive action, and danger fill only on the
+     confirmation step. No outlined buttons, inputs or chips; fields and
+     chips are a wash or tint.
+- Keep the budget in `QUIET_BUDGET`: at most one frame per region, a 16px
+  text inset, one primary button per region and no outlined controls. Every
+  pressable target stays at least 44px tall and keeps the visible
+  `:focus-visible` outline from `QUIET_STATES`; removing a border must never
+  remove the focus indicator or drop non-text contrast below 3:1 for a
+  control whose boundary carries meaning (checkbox, radio, switch track).
+- Radii come from the tokens: `--tt-radius-sm` for buttons and fields,
+  `--tt-radius-xs` for the row hover wash, `--tt-radius-pill` for chips. Do
+  not use a larger radius for a control.
+- These rules work with
+  [Compact, collapsible multi-section interfaces](#compact-collapsible-multi-section-interfaces):
+  sections still fold, using the disclosure row instead of a bordered
+  `<details>` card.
+- Verify a changed surface against the budget. Run
+  `corepack pnpm --dir remix run test:theme` and
+  `corepack pnpm --dir remix run test:quiet-surfaces:browser`, then check the
+  real surface at desktop and mobile widths in light and dark themes. Update
+  the design-system examples and `QUIET_SURFACES.md` when the system itself
+  changes, so the docs stay the source that other agents copy from.
+
 ## Power users: no arbitrary product limits
 
 Thingtime is for power users and should stay simple to use at any scale. Do not
@@ -559,6 +619,8 @@ or authorization for new work.
 
 ### Verify UI behavior on every requested surface
 
+- Follow [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui)
+  for every sheet, settings surface, list, form and `*Blocks.ts` file.
 - Reuse the design system and shared modal/layer, settings and input components.
   Include meaningful customization with safe defaults; avoid implementation-only
   settings. Popup and dedicated Settings views must share category behavior and
