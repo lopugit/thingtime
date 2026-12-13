@@ -231,7 +231,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   examples: `docs/design/QUIET_SURFACES.md`, `/docs/design-system` (Quiet
   surfaces, Disclosure rows, Button weights, List rows) and the "Quiet
   surfaces" section of `AI_ALL.md`. Details:
-  `PRs/quiet-surfaces-rollout.md`. Claude (AI)
+  `PRs/1642-codex-quiet-surfaces-rollout--quiet-surfaces-apply-the-design-system-across-the-web-app.md`. Claude (AI)
 
 - 2026-12-13: **Builder React-parity primitives.** Components can name child
   templates (`ttTemplates` on the root element, `ttUse` with props, slots and
