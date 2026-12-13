@@ -12,6 +12,11 @@ privilege or business-data changes. Test `test:migrations`,
 
 # API endpoints and capabilities
 
+Device commands and node command leases 1.12.0 support empty-input display
+sleep and wake for Macs advertising the matching per-action capabilities.
+Existing owner and approval checks apply. Run `test:devices` and
+`test:api-capabilities` for the command and manifest contracts.
+
 **Cloudflare runtime (2026-11-27).** An endpoint can also run on the Cloudflare
 API Worker (`cloudflare/api`) behind the thingtime.com router
 (`cloudflare/router`). To enable one:
