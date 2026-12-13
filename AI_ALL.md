@@ -118,7 +118,69 @@ Original request (verbatim, 5 November 2026):
 - Treat existing specialized tools and duplicate registrations as migration work: consolidate their reusable behavior into the canonical integration, preserve required capabilities and saved user configuration, update callers and documentation, and provide deliberate compatibility/deprecation where needed. Do not abruptly delete working interfaces, reset credentials or expand a documentation-only task into an unrequested implementation migration.
 - Verify the resulting public tool catalogue and configured server inventory, not just names in source. Cover representative different workflows using the shared primitives, capability/version compatibility and authorization refusals. Connection or authentication failures must be repaired in the canonical integration rather than worked around by adding a second Thingtime MCP.
 
-## Discover every authorized reporting account
+## Thingtime repository agent reporting and coordination
+
+Apply this workflow to tasks working on this repository and their authorized
+subagents, including in linked worktrees and when an existing task resumes.
+An open checkout, an installed Thingtime MCP, or a mention of Thingtime in an
+unrelated task does not trigger reporting or Character setup. The purpose of the
+task determines its scope.
+
+- Follow [private MCP reporting](docs/agent-reporting.md),
+  [Agent overview](docs/agent-overview.md#saved-things-and-reporting), and the
+  [Character coordination runbook](docs/characters.md#agent-coordination).
+  Negotiate the required capabilities at `https://thingtime.com` and verify the
+  selected account and saved workspace access before acting.
+- Look up the stable chat/task identity before preparation. Reuse its distinct
+  Character and private project, task, and agent records. Create only missing
+  records and keep authorized subagents linked to their actual parent.
+- Post and update one coordination thread as the task Character in the verified
+  private **Thingtime Agents** subspace
+  (`9b76e23f-9a2d-45b3-8e59-05adf0c32de1`, slug `thingtime_agents`).
+  Read relevant replies at work checkpoints. Verify access and membership before
+  posting, use an explicit render Component, and verify the saved post ID.
+- Record meaningful progress, verification, and completion through the saved
+  Actions. Use measured values only, confirm writes by exact-record readback,
+  and preserve the original request ID and inputs if a result is uncertain.
+- Continue independent work if reporting is unavailable. Preserve the binding
+  and describe the exact access gap. Keep existing subspace visibility and
+  authorization boundaries, and keep sensitive task material and credentials
+  out of reports.
+
+### Saved reporting workspace references
+
+Use these references with the verified account and private workspace. The
+gateway checks ownership, access, and the subspace. Use the authorized runbook
+to recover changed references.
+
+| MCP workspace field | Thing ID |
+| --- | --- |
+| `pages.overview` | `32fb3708-5f40-4737-9034-491bdd0e9663` |
+| `pages.taskDetail` | `b30c26a8-bb40-42cf-99f6-1e2840d03fcf` |
+| `schemas.project` | `070469c9-8354-4e70-a2a6-d5154f2e2dd9` |
+| `schemas.agent` | `a1c202dc-209e-4e74-9819-1153d799d2e9` |
+| `schemas.question` | `43ae474e-2dcf-4de0-8df4-717cca141218` |
+| `schemas.task` | `eb67c52a-498c-48df-82a4-42459ce54823` |
+| `schemas.todo` | `dd63d95f-5f48-4675-b79e-1ad643d584a2` |
+| `schemas.progress` | `1d6caf36-8731-4df7-8572-4860ee66ad47` |
+| `actions.createProject` | `970c0cda-fb37-4824-9ae1-b35463d48c2b` |
+| `actions.createTask` | `5bb50569-01e6-4a93-8f56-4a9328f352b4` |
+| `actions.updateTask` | `a53a7965-0281-4e52-91f8-01894dc52f65` |
+| `actions.updateWorkItem` | `3aa4574f-4c7f-4707-bd67-4bb2ed68d897` |
+| `actions.createAgent` | `d7254699-37cb-4789-b01e-9c31d7fca75c` |
+| `actions.addTodo` | `13c32734-cf10-4b6e-a625-13aab2375cbd` |
+| `actions.completeTodo` | `16f423eb-e74a-43f2-b409-d21fcbbac77d` |
+| `actions.addProgress` | `944c2404-d361-4f38-b494-a21544d9d7d2` |
+| `actions.askQuestion` | `ae2f227b-1cc9-4171-822c-248fc5ece936` |
+| `actions.answerQuestion` | `bb0b47e1-30ed-4db2-a23b-ca1618239cf7` |
+| `actions.recordMeasurements` | `73a402a9-26e7-4e6d-8b65-916a58412311` |
+| `actions.recordTokenUsage` | `67c363f9-bf89-43d7-b43c-422c813901b8` |
+| `actions.recordProgressPercent` | `98a4193d-07ff-461d-b91d-406558a117d0` |
+| `actions.recordStartTime` | `698590cb-9a0b-4d5c-a3ab-a19fe9fd27f4` |
+| `actions.recordEndTime` | `e4423c7c-8d99-4af0-ad8a-ab46dd22f79b` |
+| `actions.readOverview` | `03fce0b3-e60b-4b0c-8c1b-657369c2455a` |
+
+### Discover every authorized reporting account
 
 - Use the single canonical `thingtime` MCP for both `@thingtime` and `@lopu`.
   Enumerate all connected accounts with `list_thingtime_accounts`; do not stop
