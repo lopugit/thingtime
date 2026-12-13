@@ -3,6 +3,7 @@ import { packSecure, unpackSecure } from '../auth/users';
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 import { isPrivateRecordingPost, isPrivateSavedRecording } from './recordingSources';
+import { announceDueWork } from '../automation/dueWorkSignals';
 import {
 	parseRecordingSettingsPatch,
 	recordingSettingsOf,
@@ -72,6 +73,12 @@ export const setRecordingSettings = async (ownerId: string, input: unknown) => {
 		sets.scanLeaseUntil = '$$REMOVE';
 	}
 	await things.updateOne({ shareId, ownerId, thingtime: RECORDING_SETTINGS_KIND }, [{ $set: sets }]);
+	// Reminder rows wait for their exact local window; a change to when or
+	// whether reminders happen re-plans them now instead of on a timer.
+	if (['enabled', 'dailyReminders', 'reminderHour', 'timeZone'].some((key) => key in patch)) {
+		await things.updateMany({ ownerId, thingtime: RECORDING_REMINDER_KIND, 'crystal.enabled': true }, { $set: { nextRunAt: now } });
+		announceDueWork('recording-reminders', now);
+	}
 	return getRecordingSettings(ownerId);
 };
 
@@ -163,6 +170,20 @@ export const queueRecordingPost = async (ownerId: string, postId: string) => {
 		);
 	}
 	return attachments.length;
+};
+
+/**
+ * Event trigger for a new Watch upload: make the opted-in owner's discovery due
+ * now and run it after the response. Owners who have not opted in are untouched.
+ */
+export const requestRecordingScan = async (ownerId: string) => {
+	const now = new Date();
+	const result = await (await getHomeThingsCollection()).updateOne(
+		{ shareId: recordingId('settings', ownerId), ownerId, thingtime: RECORDING_SETTINGS_KIND, 'crystal.enabled': true },
+		{ $set: { nextRunAt: now } }
+	);
+	if (result.matchedCount) announceDueWork('recording-scan', now, { ownerId });
+	return result.matchedCount > 0;
 };
 
 // Fair, bounded discovery with a durable (createdAt, shareId) cursor. The cursor
@@ -281,5 +302,6 @@ export const retryRecordingJob = async (ownerId: string, jobId: string) => {
 				...(!settings.runtimeDeviceId ? { runtimeDeviceId: '' } : {}) }
 		}
 	);
+	if (result.matchedCount > 0 && !settings.runtimeDeviceId) announceDueWork('recording-jobs', new Date());
 	return result.matchedCount > 0;
 };

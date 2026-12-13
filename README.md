@@ -7478,3 +7478,42 @@ For a second Vercel project with no configured environment variables, use the
 [parallel deployment setup](docs/environment-api-gateway.md#parallel-hobby-frontend-with-database-backed-enrollment).
 The protected GitHub publisher builds for an enrolled test alias. Its API calls
 use the project's Vercel workload identity and the existing preview authority.
+
+## Event-driven due work and the scheduler Worker
+
+Reminders, scheduled Lopu messages, recording jobs, handoffs, storage repair
+and required migrations run when they are due. They are not run by polling
+crons. See `PLAN/event-driven-due-work.md`. Due work is triggered in four ways:
+
+- the request that creates the work runs it after its response;
+- any later API request runs overdue work;
+- a Cloudflare Worker (`cloudflare/scheduler`) holds one exact wake-up;
+- an hourly backup sweep.
+
+No new Vercel environment variable is needed. The application reuses
+`THINGTIME_CI_ROUTER_SECRET`, and only the production data authority asks the
+scheduler for wake-ups.
+
+For a fork:
+
+1. Change `account_id`, the route's zone and `ORIGIN` in
+   `cloudflare/scheduler/wrangler.toml` to your own Cloudflare account, zone
+   and production origin. `ORIGIN` must equal the app's production authority
+   origin exactly.
+2. Set the Worker secret to the same value as the application's scheduled-job
+   secret. Paste it at the prompt; never pass it as an argument:
+
+   ```bash
+   cd cloudflare/scheduler
+   export CLOUDFLARE_API_TOKEN=<your-cloudflare-api-token>
+   npx wrangler@4.45.0 secret put THINGTIME_CI_ROUTER_SECRET
+   npx wrangler@4.45.0 deploy
+   curl -s https://<your-domain>/__scheduler/health   # "configured": true
+   ```
+
+3. Turn on the `scheduled.recordings-run` automation switch (the Admin
+   dashboard's automation switches) if reminders and recordings should run. Storage repair and
+   required migrations run regardless.
+
+Without the Worker, everything still runs on events and requests. Only work
+due later on an idle site waits for the next request.
