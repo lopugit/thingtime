@@ -254,9 +254,10 @@ const passiveGlobal = new Set([
 const passiveByTag: Record<string, readonly string[]> = {
  a: ['hrefLang'],
  img: ['loading', 'decoding', 'fetchPriority'],
- input: ['minLength', 'multiple', 'size'],
- textarea: ['minLength', 'wrap'],
- select: ['multiple', 'size'],
+ // defaultValue: a proxy for value (HtmlThingRenderer fieldProps), inert text
+ input: ['minLength', 'multiple', 'size', 'defaultValue'],
+ textarea: ['minLength', 'wrap', 'defaultValue'],
+ select: ['multiple', 'size', 'defaultValue'],
  ol: ['reversed', 'start'],
  th: ['colSpan', 'rowSpan', 'abbr', 'headers', 'scope'],
  td: ['colSpan', 'rowSpan', 'headers'],
@@ -275,7 +276,7 @@ const htmlToReact: Record<string, string> = {
  autocomplete: 'autoComplete', inputmode: 'inputMode', playsinline: 'playsInline', fetchpriority: 'fetchPriority',
  tabindex: 'tabIndex', spellcheck: 'spellCheck', enterkeyhint: 'enterKeyHint', autocapitalize: 'autoCapitalize',
  itemprop: 'itemProp', itemscope: 'itemScope', itemtype: 'itemType', itemid: 'itemId', itemref: 'itemRef',
- hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan',
+ hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan', defaultvalue: 'defaultValue',
  disablepictureinpicture: 'disablePictureInPicture', disableremoteplayback: 'disableRemotePlayback'
 };
 export const authoredHtmlPropName = (name: string) => Object.prototype.hasOwnProperty.call(htmlToReact, name) ? htmlToReact[name] : name;

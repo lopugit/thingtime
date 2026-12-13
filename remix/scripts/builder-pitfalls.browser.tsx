@@ -93,10 +93,41 @@ const trapManager = {
 	]
 };
 
+// defaultValue (api.webpages-resolve 1.26.0): a non-first default option, an
+// option that matches value winning over it, and text fields.
+const conditionOptions = [option('new', 'New'), option('used', 'Used'), option('any', 'Any')];
+const defaultFields = {
+	tag: 'section', props: { className: 'default-fields' }, children: [
+		{ tag: 'select', props: { 'aria-label': 'Condition', className: 'cond', value: '{query.cond}', defaultValue: 'used' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'cond' }, children: conditionOptions },
+		{ tag: 'select', props: { name: 'cond2', 'aria-label': 'Condition copy', className: 'cond-plain', value: '{query.cond}', defaultValue: 'used' }, children: conditionOptions },
+		{ tag: 'select', props: { 'aria-label': 'Body', className: 'body', value: '{query.body}', defaultValue: 'van' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'body' }, children: [option('', 'Any body'), option('van', 'Van'), option('ute', 'Ute')] },
+		{ tag: 'input', props: { name: 'label', 'aria-label': 'Label', className: 'label', defaultValue: 'My van' } },
+		{ tag: 'input', props: { 'aria-label': 'Search', className: 'search', value: '{query.q}', defaultValue: 'vans' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'q' } },
+		{ tag: 'button', props: { type: 'button', className: 'cond-reset' }, ttAction: '$ui', ttActionInputs: { op: 'reset', scope: 'page', keys: ['cond', 'body', 'q'] }, children: ['Reset condition'] }
+	]
+};
+// The row trap in a Chakra-style template: a same-named "Overwrite" select
+// beside keyed Card rows whose Delete passes the row's own name.
+const chakraManager = {
+	chakra: 'Box', props: { className: 'chakra-manager' }, children: [
+		{ chakra: 'SelectRecords', props: { name: 'pname', title: 'Overwrite preset', optionsPath: 'result.items', valuePath: 'name', labelPath: 'name', compact: true } },
+		{ chakra: 'Button', props: { className: 'overwrite', size: 'sm' }, ttAction: 'update-preset', ttActionInputs: { note: 'overwritten' }, children: ['Overwrite'] },
+		{ ttEach: {
+			arg: 'result.items', keyField: 'id',
+			node: { chakra: 'Card', props: { className: 'chakra-row', 'data-user-row': '{item.name}' }, children: [
+				{ chakra: 'Text', children: ['{item.name}:{item.note}'] },
+				{ chakra: 'Button', props: { className: 'chakra-delete', size: 'sm' }, ttAction: 'delete-preset', ttActionInputs: { pname: '{item.name}' }, children: ['Delete'] }
+			] }
+		} }
+	]
+};
+
 const blocks = [
 	...fastPageBlocksExample,
 	{ id: 'trap-selects', type: 'component', component: 'trap-selects' },
-	{ id: 'trap-manager', type: 'component', component: 'trap-manager', source: { action: 'list-presets' } }
+	{ id: 'trap-manager', type: 'component', component: 'trap-manager', source: { action: 'list-presets' } },
+	{ id: 'default-fields', type: 'component', component: 'default-fields' },
+	{ id: 'chakra-manager', type: 'component', component: 'chakra-manager', source: { action: 'list-presets' } }
 ] as any;
 const componentsByRef = Object.fromEntries(
 	Object.entries({
@@ -104,7 +135,9 @@ const componentsByRef = Object.fromEntries(
 		'van-presets': pitfallPresetManagerExample,
 		'van-list': fastListRecipeExample,
 		'trap-selects': trapSelects,
-		'trap-manager': trapManager
+		'trap-manager': trapManager,
+		'default-fields': defaultFields,
+		'chakra-manager': chakraManager
 	}).map(([id, render]) => [id, { id, crystal: { name: id, render } }])
 ) as any;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (

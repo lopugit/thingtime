@@ -12,6 +12,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-13: Template fields accept `defaultValue`, as in React
+  (`api.webpages-resolve` 1.26.0, template schema 1.5.0). An input, select or
+  textarea with no `value` starts with it; a select that also has a `value`
+  shows the `defaultValue` option whenever no option matches the value (a
+  missing or `""` page-state key, an older preset), instead of its first
+  option. On text fields an empty value stays empty. The Builder element
+  settings list `value` and `defaultvalue` for fields. Keyed `ttEach` rows in
+  Chakra-style templates are now their own form scope too, so a row button
+  never sends a same-named field from outside the row. The pitfalls guide,
+  template schema, `/llms.txt`, API notes, Lopu prompt and MCP instructions
+  describe both, and `test:builder-pitfalls:browser` covers them.
+  **Claude (AI)**
 - 2026-12-13: The Builder guide has a new "Common pitfalls & best practices
   for agents" section (`/docs/builder/pitfalls`, also in `/docs/builder.md`,
   `/llms-full.txt`, docs search and Lopu's prompt, summarised in `/llms.txt`,
