@@ -125,11 +125,12 @@ every device. Its email copy is off by default and can be muted per type.
 
 ## Feature capability scopes
 
-The token scope catalog (`remix/app/api/utils/auth/patScopes.ts`) holds every
-grantable permission: the account Things family (`things`, `things.read`, …),
-`agents.report`, and the feature capabilities `actions.run`, `lopu.chat`,
-`lopu.voice` and `lopu.recordings` (`api.tokens` 1.3.0). Capabilities are
-exact: only the literal id grants them, never `things` or a parent.
+Every grantable permission is one row of the permissions table
+(`remix/app/api/utils/auth/permissions.ts`): the account Things family
+(`things`, `things.read`, …), `agents.report`, and the feature capabilities
+`actions.run`, `lopu.chat`, `lopu.voice` and `lopu.recordings` (`api.tokens`
+1.3.0). Capabilities are exact: only the literal id grants them, never `things`
+or a parent.
 
 A PAT with a capability is accepted by the routes that check it through
 `getScopedActor` (`auth/scopedUser.ts`): Lopu chats, chat reply, update,
@@ -140,10 +141,14 @@ runs keep the token's Things fences and never prepare browser Actions. Lopu
 capabilities act as the account and are not narrowed by the Things fences or
 audience; both the minter and the popup say so.
 
-The same catalog feeds Settings → Token minter, the agent-request popup, the
-MCP connection page and the "Login with Thingtime" app scope catalog
-(`apps/scopes.ts`). Add a permission once in `patScopes.ts` and every screen
-shows it (AI_ALL.md, "Mirror permission changes into every token-creation
+Each row has a column per screen. The `token` column feeds Settings → Token
+minter, the agent-request popup, the MCP connection page and token request
+validation (`PAT_SCOPE_CATALOG` in `patScopes.ts`). The `app` column feeds
+"Login with Thingtime" consent and `/api/v1/oauth/scopes` (`APP_SCOPE_CATALOG`
+in `apps/scopes.ts`, where account permissions appear as `account.<id>`). Route
+guards accept only ids from the table. To add a permission, add a row and the
+route's guard; every screen shows it, and `permissions.test.ts` checks the
+screens and guards (AI_ALL.md, "One permissions table for every token-creation
 screen").
 
 ## Read fence (`sandboxReads`)
@@ -161,7 +166,8 @@ the same switch ("Reads only its granted things 🙈").
 | Concern | Path |
 | --- | --- |
 | `-get` contract, parsing, request rebuild | `remix/app/api/utils/http/getLayer.ts`, `getLayerContract.ts`, `getLayerServe.ts` |
-| Scope catalog and tick-box helpers | `remix/app/api/utils/auth/patScopes.ts` |
+| Permissions table (single source) | `remix/app/api/utils/auth/permissions.ts` |
+| Token scope catalog and tick-box helpers | `remix/app/api/utils/auth/patScopes.ts` |
 | Capability admission for PATs | `remix/app/api/utils/auth/scopedUser.ts`, `patTokens.ts` (`resolvePatCapabilityActor`) |
 | Request presets and parsing (pure) | `remix/app/api/utils/agents/tokenRequestCore.ts` |
 | Request storage, decisions, token issue | `remix/app/api/utils/agents/tokenRequests.ts` |
@@ -179,7 +185,8 @@ request control state".
   presets and parsing, the popup view model, and the read fence.
 - `test:api-capabilities`: every documented action has a `-get` twin except the
   refused families, and the new contracts publish independently.
-- `test:pat-scopes`: capability exactness and the tick-box helpers.
+- `test:pat-scopes`: the permissions table against every screen and guard,
+  capability exactness and the tick-box helpers.
 - `test:desktop-oauth`: PAT capability admission (`scopedUser.test.mjs`).
 - `test:notifications`, `test:things`.
 - Manual and real-API checks: TESTING.md, "`-get` layer", "Token read fence"

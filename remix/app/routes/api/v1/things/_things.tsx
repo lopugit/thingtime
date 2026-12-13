@@ -1,3 +1,4 @@
+import type { TokenPermissionId } from '~/api/utils/auth/permissions';
 import { withFoundPostBrowser, foundPostVisitIp } from '~/api/utils/things/foundPostRequest';
 import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json } from '~/api/http';
 
@@ -67,7 +68,7 @@ const rateLimitKeyFor = (body: any, accountKind: string, method = 'PATCH'): stri
 // or comment needs that specific permission, not blanket create. PUT is an
 // upsert — it can create OR replace, so it needs both. Full sessions skip
 // scope checks entirely (resolveThingsActor returns pat: null).
-const patScopeFor = (method: string, body: any): string | string[] => {
+const patScopeFor = (method: string, body: any): TokenPermissionId | TokenPermissionId[] => {
   if (method === 'POST') {
     if (Array.isArray(body?.thingtime)) {
       if (body.thingtime.includes('reaction')) return 'things.react';
@@ -287,7 +288,7 @@ export const action = async ({ request }: { request: Request }) => {
   if (preflight) return preflight;
 
   const method = request.method.toUpperCase();
-  const candidates = method === 'POST' ? ['things.create', 'things.comment', 'things.react'] : [patScopeFor(method, {})];
+  const candidates: (TokenPermissionId | TokenPermissionId[])[] = method === 'POST' ? ['things.create', 'things.comment', 'things.react'] : [patScopeFor(method, {})];
   const ingressActor = await inspectActorForBody(request, candidates);
   if (ingressActor instanceof Response) return ingressActor;
   if (ingressActor.kind === 'anonymous') return json({ ok: false, error: 'Unauthorized' }, { status: 401 });

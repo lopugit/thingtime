@@ -14,6 +14,7 @@ import { createSession, getLiveSession, REVOKED_SESSION_REAP_MS } from './sessio
 import type { SessionDoc } from './sessions';
 import { findUserById, toPublicUserWithStorage } from './users';
 import type { PublicUser } from './users';
+import type { CapabilityPermissionId, TokenPermissionId } from './permissions';
 import { getSessionsCollection } from '../mongodb/collections';
 import { getSubscription } from '../subscriptions/subscriptions';
 
@@ -538,7 +539,7 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
 // selects identities. Returns null for anything that is not an admissible PAT.
 export const resolvePatCapabilityActor = async (
   request: Request,
-  scope: string
+  scope: CapabilityPermissionId
 ): Promise<{ user: PublicUser; pat: PatContext } | null> => {
   const header = request.headers.get('Authorization');
   if (!header?.startsWith('Bearer ') || request.headers.has(CHARACTER_HEADER)) return null;
@@ -560,7 +561,7 @@ export const resolvePatCapabilityActor = async (
 // permits only that admitted request to finish; a new request still fails.
 const admittedThingsActors = new WeakMap<PatContext, { request: Request; scope: string }>();
 const scopeIdentity = (scope: string | string[]) => JSON.stringify((Array.isArray(scope) ? [...scope] : [scope]).sort());
-export const resolveThingsActor = async (request: Request, scope: string | string[]): Promise<ThingsActorResult> => {
+export const resolveThingsActor = async (request: Request, scope: TokenPermissionId | TokenPermissionId[]): Promise<ThingsActorResult> => {
   const result = await resolveThingsActorInternal(request, scope);
   if (result.ok && result.actor.pat) admittedThingsActors.set(result.actor.pat, { request, scope: scopeIdentity(scope) });
   return result;
@@ -568,10 +569,10 @@ export const resolveThingsActor = async (request: Request, scope: string | strin
 
 /** Pre-body permission check; no token use or write admission. The route must
  * resolve the exact parsed operation again before any effects. */
-export const inspectThingsActor = (request: Request, scope: string | string[]) =>
+export const inspectThingsActor = (request: Request, scope: TokenPermissionId | TokenPermissionId[]) =>
   resolveThingsActorInternal(request, scope, undefined, true);
 
-export const revalidateThingsActor = async (request: Request, scope: string | string[], admittedPat: PatContext): Promise<ThingsActorResult> => {
+export const revalidateThingsActor = async (request: Request, scope: TokenPermissionId | TokenPermissionId[], admittedPat: PatContext): Promise<ThingsActorResult> => {
   const admission = admittedThingsActors.get(admittedPat);
   if (!admission || admission.request !== request || admission.scope !== scopeIdentity(scope)) return { ok: false, status: 401, error: 'This request has no matching token admission' };
   return resolveThingsActorInternal(request, scope, admittedPat);

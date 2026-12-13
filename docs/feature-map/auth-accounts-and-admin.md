@@ -38,6 +38,7 @@ subject to their own live browser, device and run checks and expiry.
 | Admin allowlist (`isAdminDoc`, `isEnvAdmin`, `ADMIN_USERNAMES`) | `app/api/utils/auth/admin.ts` |
 | Sessions, cookies, roster (account switcher) | `app/api/utils/auth/accounts.ts` (`mergeAccountSession`, `removeAccounts`), `sessions` helpers |
 | PAT scopes / actors for Things routes | `app/api/utils/auth/patScopes.ts`, `resolveThingsActor` |
+| Permissions table (token + app consent catalogs, typed guard ids) | `app/api/utils/auth/permissions.ts`, checked by `permissions.test.ts` (`test:pat-scopes`) |
 | PAT feature capabilities (`actions.run`, `lopu.*`) | `patScopes.ts` (exact ids), `auth/scopedUser.ts` `getScopedActor` → `patTokens.ts` `resolvePatCapabilityActor` |
 | Agent token requests (ask, approve, collect) | `app/api/utils/agents/tokenRequests.ts`, `tokenRequestCore.ts`; page `app/routes/agent-requests.tsx` + `app/components/AgentRequests/*` |
 | Routes | `app/routes/api/v1/auth/*` (`register`, `me`, `logout`, `accounts/{assume,owned,remove,switch}`, `passkeys`, `password-reset`, `two-factor`, `verify-email`, `invites`, `sso-*`, `service-account`, `introspect`, `jwks`, `account-hints`), `app/routes/api/v1/login/_login.tsx`, `app/routes/api/v1/oauth/*` |

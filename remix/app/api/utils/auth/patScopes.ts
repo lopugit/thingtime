@@ -1,8 +1,10 @@
 // Personal-access-token scope catalog — a PURE module (no Mongo/server
-// imports) so both the server enforcement path (auth/patTokens.ts) and the
-// Settings token-minter permissions selector import the same source of truth.
+// imports) so both the server enforcement path (auth/patTokens.ts) and every
+// token screen import the same source of truth: the permissions table.
 // Path semantics mirror apps/scopes.ts: a scope is a dot path and an ancestor
 // covers every descendant ('things' covers 'things.create').
+
+import { PERMISSION_ROWS } from './permissions';
 
 export type PatScopeDescriptor = {
   id: string; // dot path, e.g. 'things.create' — ancestors cover descendants
@@ -19,115 +21,17 @@ export type PatScopeDescriptor = {
   capability?: true;
 };
 
-// The catalog — ordered as every token-creation screen lists them: Settings →
-// Token minter, the agent-request approval popup, the MCP connection page and
-// (for capabilities) the app consent screen. Extending the surface = adding an
-// entry here plus a gate in the route that serves it (resolveThingsActor for
-// the Things family, getScopedActor for capabilities). Every screen picks the
-// new entry up from this catalog; keep them mirrored (AI_ALL.md, "Mirror
-// permission changes into every token-creation screen").
-export const PAT_SCOPE_CATALOG: PatScopeDescriptor[] = [
-  {
-    id: 'agents.report',
-    title: 'Private agent reporting',
-    description: 'Create a task Character, share selected private workspace items with it, and save task reports and coordination posts. General account and Things access stays separate.',
-    emoji: '📋'
-  },
-  {
-    id: 'things',
-    title: 'Full things access',
-    description: 'Everything below — read, create, update, delete, comment, react, save, share.',
-    emoji: '🗝️'
-  },
-  {
-    id: 'things.read',
-    title: 'Read & scan',
-    description: 'List, get, search and browse your things, feed, and recent reactions.',
-    emoji: '🔍'
-  },
-  {
-    id: 'things.create',
-    title: 'Create',
-    description: 'Push new things — posts, data things, anything with a crystal.',
-    emoji: '✨'
-  },
-  {
-    id: 'things.update',
-    title: 'Update',
-    description: 'Edit existing things (PATCH). Upserts (PUT) also need Create.',
-    emoji: '✏️'
-  },
-  {
-    id: 'things.delete',
-    title: 'Delete',
-    description: 'Delete owned things.',
-    emoji: '🗑️'
-  },
-  {
-    id: 'things.comment',
-    title: 'Comment',
-    description: 'Comment on visible things.',
-    emoji: '💬'
-  },
-  {
-    id: 'things.react',
-    title: 'React',
-    description: 'Add and remove reactions.',
-    emoji: '❤️'
-  },
-  {
-    id: 'things.save',
-    title: 'Save',
-    description: 'Toggle library saves on visible things.',
-    emoji: '🔖'
-  },
-  {
-    id: 'things.vote',
-    title: 'Vote',
-    description: 'Cast, move, or remove poll votes on visible polls.',
-    emoji: '🗳️'
-  },
-  {
-    id: 'things.updown',
-    title: 'Upvote / downvote',
-    description: 'Upvote, downvote, or clear your vote on visible posts and comments.',
-    emoji: '🔼'
-  },
-  {
-    id: 'things.share',
-    title: 'Share',
-    description: 'Repost visible things as shares.',
-    emoji: '📣'
-  },
-  {
-    id: 'actions.run',
-    title: 'Run actions',
-    description: 'Run actions as you, including their declared writes, external calls, and usage costs.',
-    emoji: '⚡',
-    capability: true
-  },
-  {
-    id: 'lopu.chat',
-    title: 'Chat with Lopu',
-    description: 'Read, create, edit, and delete Lopu conversations and send messages using your account’s AI allowance. Includes the Lopu HTTP client (/api/v1/lopu/network).',
-    emoji: '💬',
-    capability: true
-  },
-  {
-    id: 'lopu.voice',
-    title: 'Lopu voice and transcription',
-    description: 'Start voice sessions and send speech for transcription or replies using your AI allowance.',
-    emoji: '🎙️',
-    capability: true
-  },
-  {
-    id: 'lopu.recordings',
-    title: 'Save and process recordings',
-    description: 'Read recordings, manage recording automation and todos, and request processing. Uploading audio also requires Create Things.',
-    emoji: '📼',
-    capability: true
-  }
-];
+// The token-screen catalog is the token column of the permissions table
+// (auth/permissions.ts), in table order. Settings → Token minter, the
+// agent-request popup, the MCP connection page and token request validation
+// all read it from here; never add a scope anywhere else.
+export const PAT_SCOPE_CATALOG: PatScopeDescriptor[] = PERMISSION_ROWS.flatMap((row) => row.token ? [{
+  id: row.token.id,
+  title: row.title,
+  description: row.description,
+  emoji: row.emoji ?? '',
+  ...(row.token.capability ? { capability: true as const } : {})
+}] : []);
 
 const CATALOG_BY_ID = new Map(PAT_SCOPE_CATALOG.map((scope) => [scope.id, scope]));
 

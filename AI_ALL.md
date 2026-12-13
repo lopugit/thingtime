@@ -328,27 +328,34 @@ accurately, handle it transparently where possible, and explain the concrete
 constraint rather than presenting an invented Thingtime limit. Remove existing
 arbitrary caps in the flow being changed, including hidden UI/server mismatches.
 
-## Mirror permission changes into every token-creation screen
+## One permissions table for every token-creation screen
 
 Original request (verbatim, 13 December 2026):
 
 > Can you please update Thingtime so access tokens include all possible feature scopes and all options are multi select tickable / includable please. And add a rule that all permissions based work should have mirrored updates to any sharing token creation config screens please ❤️❤️❤️❤️
 
-- Any change that adds, removes, renames or changes a permission, scope,
-  capability, grant, fence or audience must update every screen that creates
-  or configures a token or share in the same change. Current screens:
-  Settings → Token minter (`components/Settings/TokenMinter.tsx`), the
-  agent-request approval popup (`/agent-requests`,
-  `components/AgentRequests/*`), the MCP connection page
-  (`chatgpt/pluginCore.ts`), the "Login with Thingtime" app scope catalog
-  (`apps/scopes.ts`) and, for audience changes, the share and audience
-  pickers. Search for other credential or share screens before finishing and
-  add any new one to this list.
-- Keep one catalog. Grantable token permissions, the tick-box helpers and the
-  audience options live in `remix/app/api/utils/auth/patScopes.ts`. Screens and
-  app catalogs derive from it; never hard-code a second list. A route that
-  checks a new scope is not done until each screen can grant it and the route
-  accepts a token holding it.
+Follow-up request (verbatim, 13 December 2026):
+
+> Can we make it a system where permissions uses a database style config and then token generation just pulls from there so that 2 lists don't need to be kept in sync somehow? :O ❤️❤️❤️❤️❤️
+
+- The permissions table, `remix/app/api/utils/auth/permissions.ts`, is the
+  only list of grantable permissions. Each row is one permission with a column
+  per screen: `token` (Settings → Token minter, the agent-request popup
+  `/agent-requests`, the MCP connection page, token request validation) and
+  `app` ("Login with Thingtime" consent and `/api/v1/oauth/scopes`).
+  `PAT_SCOPE_CATALOG` and `APP_SCOPE_CATALOG` are derived from it. Never add a
+  scope list, scope id array or per-screen catalog anywhere else.
+- To add or change a permission: edit its row, then add or change the guard in
+  the route that serves it. Guards (`getScopedActor`, `getScopedUser`,
+  `resolveThingsActor`, `resolveActor({ thingsScope })`) only accept ids from
+  the table (`TokenPermissionId`, `CapabilityPermissionId`), so a route cannot
+  check a permission nobody can grant. `npm --prefix remix run test:pat-scopes`
+  (`permissions.test.ts`) fails when a screen does not offer exactly the
+  table's rows, when a guard checks an id outside the table, or when a
+  capability row gates no route.
+- A new screen that creates or configures a token or share must read the table
+  too, and be added to the screen checks in `permissions.test.ts`. Audience
+  changes also cover the share and audience pickers.
 - Offer every option as a tick box (multi-select). When two options cannot
   coexist, explain it inline (ticking one unticks the other) instead of
   switching to radio buttons. Presets are shortcuts that tick scopes; the owner
@@ -358,7 +365,7 @@ Original request (verbatim, 13 December 2026):
   a scope reaches past the Things fences or audience.
 - Bump the API capability features whose permissions changed, update
   `docs/agent-get-requests.md`, the feature maps and TESTING.md, and add a test
-  that grants the new scope and calls the gated route.
+  that grants the new permission and calls the gated route.
 - Example (13 December 2026): Van Hunter, a Grok bot using the Lopu HTTP
   client, asked for a token to call `POST /api/v1/lopu/network`, which needs
   `lopu.chat`. The approval popup offered only Things presets as radio
@@ -366,7 +373,8 @@ Original request (verbatim, 13 December 2026):
   401 "Sign in with a full account.". The fix put the Lopu and Actions
   capabilities in the shared catalog, let `getScopedActor` accept a token
   holding the literal scope, and made every option in the minter and popup a
-  tick box.
+  tick box. The follow-up moved both catalogs into the permissions table and
+  typed the guards against it, so this cannot recur by forgetting a screen.
 
 ## Feature maps — read the map for the domain you touch
 

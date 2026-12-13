@@ -3,6 +3,7 @@ import { resolvePatCapabilityActor, type PatContext } from './patTokens';
 import { resolveAppToken } from '../apps/appTokens';
 import { scopeCovers } from '../apps/scopes';
 import type { PublicUser } from './users';
+import type { CapabilityPermissionId } from './permissions';
 
 export type ScopedActor =
   | { user: PublicUser; kind: 'account' }
@@ -16,7 +17,7 @@ export type ScopedActor =
 // and personal access tokens cannot mint credentials, edit account security,
 // or access unrelated APIs: each only reaches routes that ask for a scope it
 // was granted.
-export const getScopedActor = async (request: Request, required: string): Promise<ScopedActor | null> => {
+export const getScopedActor = async (request: Request, required: CapabilityPermissionId): Promise<ScopedActor | null> => {
   const user = await getCurrentUser(request);
   if (user) return { user, kind: 'account' };
   const app = await resolveAppToken(request);
@@ -32,5 +33,5 @@ export const getScopedActor = async (request: Request, required: string): Promis
 
 // Preserve the existing user-only interface where full-account authority is
 // not needed. Callers that distinguish credentials must retain actor.kind.
-export const getScopedUser = async (request: Request, required: string) =>
+export const getScopedUser = async (request: Request, required: CapabilityPermissionId) =>
   (await getScopedActor(request, required))?.user ?? null;

@@ -12,6 +12,7 @@ import { appScopeOf } from '../apps/namespace';
 import type { AppNamespaceScope } from '../apps/namespace';
 import { scopeCovers } from '../apps/scopes';
 import { appAccountAllows } from '../apps/accountScopes';
+import type { TokenPermissionId } from './permissions';
 
 // Who is calling a things route? A tagged union so no call site can forget
 // the question (the danger of handing back a bare PublicUser for both paths
@@ -66,7 +67,7 @@ export const actorPat = (actor: Actor): PatContext | null => (actor.kind === 'pa
 // missing-scope 403s and exhausted-use 401s come back as ready Responses.
 const resolveActorInternal = async (
   request: Request,
-  opts: { requiredAppScope?: string; thingsScope?: string | string[] } = {},
+  opts: { requiredAppScope?: string; thingsScope?: TokenPermissionId | TokenPermissionId[] } = {},
   inspectOnly = false
 ): Promise<Actor | Response> => {
   // App tokens are Bearer-only (never a cookie), so this probe is free for
@@ -145,12 +146,12 @@ const resolveActorInternal = async (
   return { kind: 'anonymous' };
 };
 
-export const resolveActor = (request: Request, opts: { requiredAppScope?: string; thingsScope?: string | string[] } = {}) =>
+export const resolveActor = (request: Request, opts: { requiredAppScope?: string; thingsScope?: TokenPermissionId | TokenPermissionId[] } = {}) =>
   resolveActorInternal(request, opts);
 
 /** Alternatives for pre-body ingress only. The route must still resolveActor
  * with the exact parsed operation before effects, consuming one token use. */
-export const inspectActorForBody = async (request: Request, candidates: (string | string[])[]): Promise<Actor | Response> => {
+export const inspectActorForBody = async (request: Request, candidates: (TokenPermissionId | TokenPermissionId[])[]): Promise<Actor | Response> => {
   let refusal: Response | undefined;
   for (const thingsScope of candidates) {
     const actor = await resolveActorInternal(request, { thingsScope }, true);
@@ -164,7 +165,7 @@ export const inspectActorForBody = async (request: Request, candidates: (string 
 /** Reauthorize one already-admitted long-lived read. The token layer binds its
  * admission to this exact Request/object/scope; callers cannot opt out of the
  * initial atomic use consumption with a request parameter or copied actor. */
-export const revalidateActor = async (request: Request, admitted: Actor, opts: { thingsScope: string | string[] }): Promise<Actor | Response> => {
+export const revalidateActor = async (request: Request, admitted: Actor, opts: { thingsScope: TokenPermissionId | TokenPermissionId[] }): Promise<Actor | Response> => {
   if (admitted.kind !== 'pat') return resolveActor(request, opts);
   const resolved = await thingsActors.revalidateThingsActor(request, opts.thingsScope, admitted.pat);
   if (resolved.ok === false) return json({ ok: false, error: resolved.error }, { status: resolved.status, headers: actorCors(admitted) });
