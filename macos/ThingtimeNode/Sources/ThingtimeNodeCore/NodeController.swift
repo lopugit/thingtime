@@ -71,6 +71,8 @@ public actor ThingtimeNodeController {
         "device.lock.read",
         "system.lock",
         "system.power.sleep",
+        "system.display.off",
+        "system.display.on",
         "system.volume.read",
         "system.volume.write",
         "system.audio.mute.write",
@@ -898,6 +900,9 @@ public actor ThingtimeNodeController {
         case "system.lock":
             try requireOnlyKeys(input, [])
             action = SafeActionRequest(kind: .lockScreen)
+        case "system.display.off", "system.display.on":
+            try requireOnlyKeys(input, [])
+            action = SafeActionRequest(kind: command.method == "system.display.on" ? .wakeDisplay : .sleepDisplay)
         case "system.sleep":
             try requireOnlyKeys(input, [])
             action = SafeActionRequest(kind: .sleepSystem)
