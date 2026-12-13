@@ -12,6 +12,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: Checkbox and radio inputs accept `defaultChecked`, as in React
+  (`api.webpages-resolve` 1.27.0, template schema 1.6.0): it ticks the input
+  when there is no `checked`. In Component templates an exact binding such as
+  `checked: "{query.awd}"` to a missing value now leaves a boolean attribute
+  (`checked`, `disabled`, `hidden`, …) out, as Webpage blocks already did;
+  before, the empty result read as a present attribute, so an unset key ticked
+  the checkbox or disabled the button. Literal markup keeps its HTML meaning.
+  Inputs also take `autoCorrect` and `capture`, textareas `autoCorrect`, and
+  options `label`, by their React names; the React-parity doc lists every
+  React DOM prop and its Thingtime mapping, including the ones refused.
+  The authored-controls browser test now checks capability versions for
+  compatibility instead of pinning exact versions. **Claude (AI)**
 - 2026-12-13: The share composer (`/share`) now always has a way out. It hides
   the app's drawer and navigation, so a share reopened in the iOS app, or the
   "Shared" screen after finishing, had nothing to tap. Its heading now has a
@@ -241,6 +253,48 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   surfaces" section of `AI_ALL.md`. Details:
   `PRs/1642-codex-quiet-surfaces-rollout--quiet-surfaces-apply-the-design-system-across-the-web-app.md`. Claude (AI)
 
+- 2026-12-13: **Event-driven due work; storage heals itself.** Reminders,
+  scheduled Lopu messages, recording jobs, handoffs, storage repair and
+  required migrations are now due-work kinds. They run when due, never on a
+  polling cron:
+  - after the response of the request that created the work;
+  - on any later request that finds the shared wake hint overdue (one
+    settings read per instance per minute);
+  - at one exact Cloudflare Durable Object alarm (`cloudflare/scheduler`, an
+    owner deploy step);
+  - in an hourly backup sweep.
+
+  Changes:
+  - Storage repair no longer hides in the notification job, so it runs even
+    with `scheduled.recordings-run` off.
+  - A provider failure can no longer starve storage repair or reminders.
+  - A recovery job whose lease expired reports `recovering`
+    (`api.health-nitro` 1.4.0) instead of `migration-required`.
+  - A health read that finds `migration-required` starts #1601's opt-in
+    remediation itself, at most once per instance per 15 minutes.
+  - New `api.automation-due-work` 1.1.0.
+  - `api.lopu-recordings-run` 1.9.0 delegates to one sweep.
+  - **Push retries:** registrations Apple asked to retry, or whose answer was
+    lost in transit, are retried after 1, 5, 30 and 120 minutes. Each
+    notification gets one protected `notification-delivery` row. A retry is
+    skipped once the notification is read or the push muted.
+  - **Email outbox:** a throttling or server refusal of non-sensitive mail is
+    resent on the same schedule. A send with no answer is never resent, and a
+    send interrupted before the provider answered is closed as `failed` with
+    `interrupted: true`.
+  - **Scheduled jobs:** the daily and weekly jobs run at their saved hour
+    through the scheduler alarm. They share the day claim with the signed
+    GitHub dispatch, which the controller PR retires once production's
+    scheduler is configured.
+  - **Migration refusals:** each now carries a remedy
+    (`api.admin-migrations-remediate` 1.1.0). A record that needs an operator
+    reports `needs-repair` instead of `busy`, and automatic runs back off
+    from 1 to 24 hours.
+  - `api.lopu-reminders` 1.2.1 runs at the due time.
+  - Stale "checked every five minutes" copy is corrected.
+
+  See `NOTES/scheduled-work-and-storage-readiness-2026-12-13.md`,
+  `PLAN/event-driven-due-work.md` and [PR 1636](../PRs/1636-claude-cool-johnson-oojc6n-run-deferred-work-on-events-instead-of-polling-crons.md).
 - 2026-12-13: **Builder React-parity primitives.** Components can name child
   templates (`ttTemplates` on the root element, `ttUse` with props, slots and
   children, `ttSlot` with render-slot `bind`), derive memoised values

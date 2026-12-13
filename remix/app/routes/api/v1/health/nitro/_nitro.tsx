@@ -7,6 +7,7 @@ import {
   resolveStatusTarget,
   unavailableServiceStatus
 } from '~/api/utils/health/statusTarget';
+import { announceRequiredMigration } from '~/api/utils/migrations/requiredMigrations';
 import { USER_STORAGE_ACCOUNTING_VERSION } from '~/api/utils/storage/storageCore';
 import {
   getUserStorageAccountingReadiness,
@@ -17,6 +18,8 @@ const getLocalNitroStatus = async (origin: string): Promise<BasicServiceHealthSt
   try {
     const storageAccounting = await getUserStorageAccountingReadiness();
     const ready = storageAccounting.state === 'ready';
+    // Heal it now rather than wait for a controller: runs after this response.
+    announceRequiredMigration(storageAccounting.state);
     return {
       ok: ready,
       service: 'nitro',

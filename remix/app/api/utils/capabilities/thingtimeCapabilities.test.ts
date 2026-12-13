@@ -162,7 +162,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   for (const feature of ['api.oauth-desktop-authorize', 'api.oauth-token']) {
     assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.3.0' : '1.2.0');
   }
-	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.26.0');
+	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.27.0');
 
 	assert.equal(manifest.features['api.actions-run']?.version, '1.47.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.9.0');
@@ -187,7 +187,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(capabilitySatisfies('1.4.0', '1.3.0'), true);
   assert.equal(capabilitySatisfies('2.0.0', '1.3.0'), false);
   assert.equal(manifest.features['api.admin-migrations-run']?.version, '1.7.0');
-  assert.equal(manifest.features['api.admin-migrations-remediate']?.version, '1.0.0');
+  assert.equal(manifest.features['api.admin-migrations-remediate']?.version, '1.1.0');
   assert.equal(manifest.operations.some((operation) => operation.feature === 'api.admin-migrations-remediate' && operation.path === '/api/v1/admin/migrations/remediate' && operation.methods.includes('GET') && operation.methods.includes('POST')), true);
   assert.equal(manifest.features['api.admin-subscriptions']?.version, '1.3.0');
 	assert.equal(manifest.features['api.admin-ci-dispatch']?.version, '2.2.0');
@@ -198,8 +198,8 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.auth-passkeys-register-options']?.version, '1.3.0');
   assert.equal(manifest.features['api.auth-passkeys-login-options']?.version, '1.1.0');
   assert.equal(manifest.features['api.email-config']?.version, '1.0.1');
-  assert.equal(manifest.features['api.health-nitro']?.version, '1.3.2');
-  assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.8.0');
+  assert.equal(manifest.features['api.health-nitro']?.version, '1.4.0');
+  assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.9.0');
   assert.equal(manifest.features['api.health-mongodb']?.version, '1.0.4');
   for (const feature of ['api.mongodb-status', 'api.mongodb-status-data']) {
     assert.equal(manifest.features[feature]?.version, '1.0.1');
@@ -227,9 +227,9 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.things']?.version, '1.74.0');
 
 
-  assert.equal(manifest.features['api.lopu-reminders']?.version, '1.2.0'); // 1.2.0: relatedThingIds follow the reminderRelatedThings tier allowance
+  assert.equal(manifest.features['api.lopu-reminders']?.version, '1.2.1'); // 1.2.0: relatedThingIds follow the reminderRelatedThings tier allowance; 1.2.1: runs at the due time
   assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.5.0');
-  assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.8.0');
+  assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.9.0');
   assert.equal(manifest.features['api.lopu-recordings-personal']?.version, '1.1.0');
   assert.equal(manifest.features['api.notifications-test']?.version, '1.2.0');
   assert.equal(manifest.features['api.attachment-content']?.version, '1.19.0');
@@ -640,7 +640,7 @@ test('sync upload provenance clients require compatible contracts on the selecte
 test('editable media containers require compatible element storage contracts on both manifests', () => {
  const generated=createApiCapabilitiesManifest();
  const runtime=thingtimeCapabilityManifest('https://media.test');
- for(const [feature,minimum] of [['api.things','1.74.0'],['api.things-update','1.34.0'],['api.webpages-resolve','1.26.0'],['api.webpages-suites-install','1.6.0']]) {
+ for(const [feature,minimum] of [['api.things','1.74.0'],['api.things-update','1.34.0'],['api.webpages-resolve','1.27.0'],['api.webpages-suites-install','1.6.0']]) {
 
 
 

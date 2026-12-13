@@ -254,9 +254,11 @@ const passiveGlobal = new Set([
 const passiveByTag: Record<string, readonly string[]> = {
  a: ['hrefLang'],
  img: ['loading', 'decoding', 'fetchPriority'],
- // defaultValue: a proxy for value (HtmlThingRenderer fieldProps), inert text
- input: ['minLength', 'multiple', 'size', 'defaultValue'],
- textarea: ['minLength', 'wrap', 'defaultValue'],
+ // defaultValue / defaultChecked: proxies for value / checked (HtmlThingRenderer fieldProps).
+ // autoCorrect / capture: inert keyboard and camera hints, as React names them.
+ input: ['minLength', 'multiple', 'size', 'defaultValue', 'defaultChecked', 'autoCorrect', 'capture'],
+ textarea: ['minLength', 'wrap', 'defaultValue', 'autoCorrect'],
+ option: ['label'],
  select: ['multiple', 'size', 'defaultValue'],
  ol: ['reversed', 'start'],
  th: ['colSpan', 'rowSpan', 'abbr', 'headers', 'scope'],
@@ -276,7 +278,7 @@ const htmlToReact: Record<string, string> = {
  autocomplete: 'autoComplete', inputmode: 'inputMode', playsinline: 'playsInline', fetchpriority: 'fetchPriority',
  tabindex: 'tabIndex', spellcheck: 'spellCheck', enterkeyhint: 'enterKeyHint', autocapitalize: 'autoCapitalize',
  itemprop: 'itemProp', itemscope: 'itemScope', itemtype: 'itemType', itemid: 'itemId', itemref: 'itemRef',
- hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan', defaultvalue: 'defaultValue',
+ hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan', defaultvalue: 'defaultValue', defaultchecked: 'defaultChecked', autocorrect: 'autoCorrect',
  disablepictureinpicture: 'disablePictureInPicture', disableremoteplayback: 'disableRemotePlayback'
 };
 export const authoredHtmlPropName = (name: string) => Object.prototype.hasOwnProperty.call(htmlToReact, name) ? htmlToReact[name] : name;
@@ -285,9 +287,11 @@ export function authoredHtmlAttributeName(prop: string): string {
 }
 
 const booleanProps = new Set([
- 'checked', 'disabled', 'hidden', 'required', 'readOnly', 'selected', 'open', 'controls', 'loop',
+ 'checked', 'defaultChecked', 'disabled', 'hidden', 'required', 'readOnly', 'selected', 'open', 'controls', 'loop',
  'muted', 'playsInline', 'inert', 'itemScope', 'multiple', 'reversed', 'disablePictureInPicture', 'disableRemotePlayback'
 ]);
+/** A boolean HTML attribute, where "" means present (checked, disabled, …). */
+export const isBooleanHtmlProp = (name: string): boolean => booleanProps.has(name);
 export function authoredHtmlPropValue(name: string, value: string): string | boolean {
  if (!booleanProps.has(name) || (name === 'hidden' && value === 'until-found') || /^\{[^{}]+\}$/.test(value)) return value;
  return !['false', '0'].includes(value.toLowerCase());

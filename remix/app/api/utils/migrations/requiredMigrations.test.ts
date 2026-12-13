@@ -93,9 +93,12 @@ test('destructive or non-opted-in migrations are never run automatically', async
 	}
 });
 
-test('busy, failed, still-required and unreadable checks are reported, not retried', async () => {
+test('busy, needs-repair, failed, still-required and unreadable checks are reported, not retried', async () => {
 	const cases: Array<[Parameters<typeof remediateRequiredMigrations>[0], string]> = [
-		[{ sources: [source([required, required])], getMigration: () => migration(), runMigration: async () => ({ ok: false, status: 409, error: 'Another database migration is already running' }) }, 'busy'],
+		[{ sources: [source([required, required])], getMigration: () => migration(), runMigration: async () => ({ ok: false, status: 409, error: 'Another database migration is already running', remedy: 'wait' }) }, 'busy'],
+		// The same HTTP 409, but a record must be repaired first: never "busy".
+		[{ sources: [source([required, required])], getMigration: () => migration(), runMigration: async () => ({ ok: false, status: 409, error: 'A billable Thing still requires its schema migration.', outcome: 'rejected', remedy: 'repair' }) }, 'needs-repair'],
+		[{ sources: [source([required, required])], getMigration: () => migration(), runMigration: async () => ({ ok: false, status: 409, error: 'A billable Thing kept changing during storage migration.', outcome: 'unknown', remedy: 'retry' }) }, 'failed'],
 		[{ sources: [source([required, required])], getMigration: () => migration(), runMigration: async () => { throw new Error('lease lost'); } }, 'failed'],
 		[{ sources: [source([required, required])], getMigration: () => migration(), runMigration: async () => ({ ok: true, migration: 'fix-me', report: { dryRun: false, matched: 1, migrated: 0, created: 0, skipped: 1, notes: [] } }) }, 'still-required'],
 		[{ sources: [source([new Error('census timed out')])], getMigration: () => migration(), runMigration: async () => { throw new Error('must not run'); } }, 'unavailable']
@@ -139,4 +142,68 @@ test('only the storage backfill opts in, and no destructive migration can', () =
 	}
 	assert.deepEqual(migrations.filter((entry) => entry.autoRemediate).map((entry) => entry.id), [USER_STORAGE_ACCOUNTING_MIGRATION_ID]);
 	assert.deepEqual(REQUIRED_MIGRATION_SOURCES.map((entry) => entry.id), ['storageAccounting']);
+});
+
+test('a health read announces remediation to the due-work engine at most once per instance per window', async () => {
+	const { installDueWorkHandler } = await import('../automation/dueWorkSignals');
+	const { announceRequiredMigration, REQUIRED_MIGRATION_ANNOUNCE_GAP_MS, countRemediationOutcomes } = await import('./requiredMigrations');
+	const notes: string[] = [];
+	installDueWorkHandler({ note: (kind) => { notes.push(kind); }, lower: () => {}, refresh: async () => {} });
+	try {
+		const start = 10 ** 12;
+		assert.equal(announceRequiredMigration('ready', start), false);
+		assert.equal(announceRequiredMigration('recovering', start), false, 'resumable recovery needs a worker, not a migration');
+		assert.equal(announceRequiredMigration('migration-required', start), true);
+		assert.equal(announceRequiredMigration('migration-required', start + 1_000), false, 'repeated health polls do not repeat a heavy pass');
+		assert.equal(announceRequiredMigration('migration-required', start + REQUIRED_MIGRATION_ANNOUNCE_GAP_MS), true);
+		assert.deepEqual(notes, ['required-migrations', 'required-migrations']);
+	} finally {
+		installDueWorkHandler(null);
+	}
+	assert.deepEqual(
+		countRemediationOutcomes([
+			{ source: 'a', migrationId: 'm', before: 'migration-required', after: 'ready', outcome: 'remediated' },
+			{ source: 'b', migrationId: 'm', before: 'migration-required', after: 'migration-required', outcome: 'busy' },
+			{ source: 'c', migrationId: null, before: 'ready', after: 'ready', outcome: 'not-required' }
+		]),
+		{ remediated: 1, stillRequired: 0, notAutomatic: 0, busy: 1, needsRepair: 0, failed: 0, unavailable: 0 }
+	);
+});
+
+test('migration refusals carry the remedy that decides busy versus needs-repair', async () => {
+	const { MigrationOperatorError, migrationFailureResult } = await import('./migrationFailure');
+	const { failureOutcome } = await import('./requiredMigrations');
+	const failure = (code: ConstructorParameters<typeof MigrationOperatorError>[0]) => migrationFailureResult('fix-me', new MigrationOperatorError(code));
+	assert.equal(failure('schema_prerequisite').status, 409);
+	assert.equal(failureOutcome(failure('schema_prerequisite')), 'needs-repair');
+	assert.equal(failureOutcome(failure('orphan_billable_thing')), 'needs-repair');
+	assert.equal(failureOutcome(failure('billable_thing_churn')), 'failed');
+	assert.equal(failureOutcome(failure('lease_lost')), 'failed');
+	assert.equal(failureOutcome(migrationFailureResult('fix-me', new Error('socket closed'))), 'failed');
+	assert.equal(failureOutcome({ status: 409, remedy: 'wait' }), 'busy');
+	// An older result without a remedy is never guessed to be busy.
+	assert.equal(failureOutcome({ status: 409 }), 'failed');
+});
+
+test('automatic runs hold off after needs-repair, doubling to a day, and resume once it clears', async () => {
+	const { nextRepairHold, repairHoldActive, REPAIR_HOLD_FIRST_MS, REPAIR_HOLD_MAX_MS } = await import('./requiredMigrations');
+	const now = new Date('2026-12-13T00:00:00.000Z');
+	const result = (outcome: string) => [{ source: 'storageAccounting', migrationId: 'fix-me', before: 'migration-required', after: 'migration-required', outcome }] as never;
+	const hold = nextRepairHold(null, result('needs-repair'), now);
+	assert.deepEqual(hold, { until: new Date(now.getTime() + REPAIR_HOLD_FIRST_MS), failures: 1 });
+	assert.equal(repairHoldActive(hold as never, now), true);
+	assert.equal(repairHoldActive(hold as never, new Date(now.getTime() + REPAIR_HOLD_FIRST_MS)), false);
+	const spans: number[] = [];
+	let previous = null as null | { until: Date; failures: number };
+	for (let i = 0; i < 8; i++) {
+		previous = nextRepairHold(previous, result('needs-repair'), now) as { until: Date; failures: number };
+		spans.push((previous.until.getTime() - now.getTime()) / 3_600_000);
+	}
+	assert.deepEqual(spans, [1, 2, 4, 8, 16, 24, 24, 24]);
+	assert.ok(REPAIR_HOLD_MAX_MS === 24 * 3_600_000);
+	assert.equal(nextRepairHold(previous, result('busy'), now), 'keep');
+	assert.equal(nextRepairHold(previous, result('failed'), now), 'keep');
+	assert.equal(nextRepairHold(previous, result('remediated'), now), null);
+	assert.equal(nextRepairHold(previous, result('not-required'), now), null);
+	assert.equal(repairHoldActive(null, now), false);
 });

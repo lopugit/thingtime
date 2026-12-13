@@ -99,8 +99,14 @@ test('recovery health requires a trusted durable live job and never labels queue
 	for (const status of ['blocked', 'ready']) {
 		assert.equal(userStorageLedgersState(['user-1'], [one], [{ ...job, crystal: { ...job.crystal, status } }], now), 'migration-required');
 	}
+	// A run that disappeared with its request leaves a resumable lease, not a
+	// migration: the due-work engine resumes it at lease expiry.
 	const expired = { ...job, crystal: { ...job.crystal, status: 'running', leaseId: 'test', leaseUntil: now } };
-	assert.equal(userStorageLedgersState(['user-1'], [one], [expired], now), 'migration-required');
+	assert.equal(userStorageLedgersState(['user-1'], [one], [expired], now), 'recovering');
+	const live = { ...job, crystal: { ...job.crystal, status: 'running', leaseId: 'test', leaseUntil: new Date(now.getTime() + 60_000) } };
+	assert.equal(userStorageLedgersState(['user-1'], [one], [live], now), 'recovering');
+	const unleased = { ...job, crystal: { ...job.crystal, status: 'running' } };
+	assert.equal(userStorageLedgersState(['user-1'], [one], [unleased], now), 'migration-required', 'a running job without a lease is malformed');
 	assert.equal(userStorageLedgersState(['user-1', 'missing'], [one], [job], now), 'migration-required');
 	one.crystal.storageLedgerStatus = USER_STORAGE_STATUS.ready;
 	assert.equal(userStorageLedgersState(['user-1'], [one], [job], now), 'migration-required', 'queued deltas cannot coexist with an exact-ready health claim');

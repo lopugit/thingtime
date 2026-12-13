@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
 	DEFAULT_RECORDING_SETTINGS,
+	nextRecordingReminderCheckAt,
 	parseRecordingInsights,
 	parseRecordingSettingsPatch,
 	recordingReminderWindow,
@@ -45,6 +46,16 @@ test('daily reminders use local dates and wait for the preferred hour', () => {
 	assert.equal(recordingReminderWindow(new Date('2026-10-03T22:00:00Z'), settings).due, true);
 	const ny = { ...settings, timeZone: 'America/New_York', reminderHour: 1 };
 	assert.deepEqual(recordingReminderWindow(new Date('2026-11-01T05:30:00Z'), ny), recordingReminderWindow(new Date('2026-11-01T06:30:00Z'), ny));
+});
+
+test('reminders wake at the exact local reminder time instead of polling', () => {
+	const settings = { ...DEFAULT_RECORDING_SETTINGS, timeZone: 'Australia/Melbourne', reminderHour: 9 };
+	const at = (now: string, handled: string | null, value = settings) => nextRecordingReminderCheckAt(new Date(now), value, handled).toISOString();
+	assert.equal(at('2026-09-05T20:00:00Z', null), '2026-09-05T23:00:00.000Z', 'today, at 09:00 local');
+	assert.equal(at('2026-09-05T23:30:00Z', '2026-09-06'), '2026-09-06T23:00:00.000Z', 'handled today: tomorrow at 09:00');
+	assert.equal(at('2026-10-03T00:00:00Z', '2026-10-03'), '2026-10-03T22:00:00.000Z', 'daylight saving starts: 09:00 AEDT');
+	assert.equal(at('2026-09-06T00:00:00Z', null, { ...settings, timeZone: 'Asia/Kolkata' }), '2026-09-06T03:30:00.000Z', 'half-hour offsets');
+	assert.equal(at('2026-09-05T23:30:00Z', null), '2026-09-05T23:45:00.000Z', 'an unsettled open window is retried at the next quarter-hour');
 });
 
 test('personal processing is an explicit bounded selection and legacy settings preserve provider mode', () => {
