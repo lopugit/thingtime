@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { componentStyleRules } from '../components/Builder/componentStyleRules';
+import {
+	QUIET,
+	QUIET_BUDGET,
+	QUIET_MARKER_RULE,
+	QUIET_REGION_INSET,
+	QUIET_STATES,
+	QUIET_TOUCH_TARGET,
+	quietStateRules,
+	quietStyle,
+	quietSx
+} from './quiet';
+import type { QuietCss, QuietRecipe } from './quiet';
+
+const recipes = Object.entries(QUIET) as Array<[QuietRecipe, QuietCss]>;
+// the recipes as loose declaration maps, so a test can ask for a key a recipe must NOT have
+const css = (name: QuietRecipe): QuietCss => QUIET[name];
+const px = (value: string | undefined) => (value === undefined ? 0 : Number.parseFloat(value));
+
+// `padding: a b c d` → the left/right components, so a recipe cannot smuggle
+// an inset in through the shorthand.
+const horizontalPadding = (css: QuietCss) => {
+	const parts = (css.padding || '0').trim().split(/\s+/);
+	const right = parts[1] ?? parts[0];
+	const left = parts[3] ?? right;
+	return px(css['padding-inline']) || Math.max(px(left), px(right));
+};
+
+const PRESSABLE: QuietRecipe[] = [
+	'rowAction',
+	'disclosure',
+	'buttonPrimary',
+	'buttonQuiet',
+	'buttonPlain',
+	'buttonPlainDanger',
+	'buttonDanger',
+	'field'
+];
+
+test('no recipe draws an outline: the only line is the row hairline', () => {
+	assert.equal(QUIET_BUDGET.outlinedControls, 0);
+	for (const [name, declarations] of recipes) {
+		const lines = Object.keys(declarations).filter((key) => key === 'border' || key.startsWith('border-') || key === 'outline' || key === 'box-shadow');
+		for (const key of lines) {
+			if (key === 'border-radius') continue;
+			if (name === 'rowDivider' && key === 'border-top') continue;
+			assert.equal(declarations[key], '0', `${name}.${key} must stay 0`);
+		}
+	}
+	assert.deepEqual(Object.keys(QUIET.rowDivider), ['border-top']);
+	assert.match(QUIET.rowDivider['border-top'], /^1px solid var\(--tt-border-light,/);
+});
+
+test('every pressable recipe keeps a touch target without relying on a border', () => {
+	assert.equal(QUIET_TOUCH_TARGET, '44px');
+	for (const name of PRESSABLE) {
+		assert.ok(px(css(name)['min-height']) >= 44, `${name} min-height`);
+		assert.equal(css(name).border, '0', `${name} border`);
+		assert.ok(QUIET_STATES[name]?.['focus-visible']?.outline, `${name} needs a focus-visible outline`);
+	}
+});
+
+test('the region is the only recipe that indents text', () => {
+	assert.equal(QUIET.region['padding-inline'], QUIET_REGION_INSET);
+	assert.equal(px(QUIET_REGION_INSET), QUIET_BUDGET.textInsetPx);
+	for (const name of ['section', 'row', 'rowCopy', 'disclosureBody'] as QuietRecipe[]) {
+		assert.equal(horizontalPadding(css(name)), 0, `${name} must not add horizontal padding`);
+		assert.equal(css(name)['margin-inline'], undefined, `${name} must not add a horizontal margin`);
+	}
+	// a pressable row's hover wash bleeds outwards by exactly its own padding,
+	// so its text stays on the region edge
+	for (const name of ['rowAction', 'disclosure'] as QuietRecipe[]) {
+		assert.equal(px(css(name)['margin-inline']) + px(css(name)['padding-inline']), 0, name);
+		assert.equal(css(name).width, `calc(100% + ${2 * px(css(name)['padding-inline'])}px)`, name);
+	}
+});
+
+test('exactly one button weight is filled with the ink', () => {
+	const inked = recipes.filter(([name, declarations]) => name.startsWith('button') && declarations.background?.includes('--tt-ink'));
+	assert.deepEqual(
+		inked.map(([name]) => name),
+		['buttonPrimary']
+	);
+	assert.equal(QUIET_BUDGET.primaryButtonsPerRegion, 1);
+	assert.equal(QUIET.buttonPlain.background, 'transparent');
+	assert.equal(QUIET.buttonPlainDanger.background, 'transparent');
+	assert.match(QUIET.buttonPlainDanger.color, /--tt-danger/);
+	assert.match(QUIET.buttonDanger.background, /--tt-danger/);
+});
+
+test('the disclosure drops the native marker and keeps one chevron', () => {
+	assert.equal(QUIET.disclosure['list-style'], 'none');
+	assert.equal(QUIET.disclosure.display, 'flex');
+	assert.equal(QUIET.chevron.width, '16px');
+	assert.equal(QUIET.chevronOpen.transform, 'rotate(90deg)');
+	assert.equal(horizontalPadding(QUIET.disclosureBody), 0);
+	assert.equal(QUIET_MARKER_RULE.selector, 'summary::-webkit-details-marker');
+});
+
+test('every colour and radius reads a --tt-* token with a fallback', () => {
+	for (const [name, declarations] of recipes) {
+		for (const key of ['background', 'color', 'border-radius', 'border-top'] as const) {
+			const value = declarations[key];
+			if (!value || value === 'transparent' || value === 'inherit' || value === '0') continue;
+			// white on the danger fill is the one literal: no token names "text on danger"
+			if (name === 'buttonDanger' && key === 'color') continue;
+			assert.match(value, /var\(--tt-[a-z-]+, [^)]+\)/, `${name}.${key}`);
+		}
+	}
+});
+
+test('quietStyle merges in order and camelCases for React', () => {
+	const style = quietStyle('row', 'rowDivider', false, { 'min-height': '0', '--tt-x': '1' });
+	assert.equal(style.minHeight, '0');
+	assert.equal(style.alignItems, 'center');
+	assert.equal(style.borderTop, QUIET.rowDivider['border-top']);
+	assert.equal(style['--tt-x'], '1');
+	assert.equal('min-height' in style, false);
+});
+
+test('quietSx carries the interaction states inline css cannot express', () => {
+	const sx = quietSx('buttonQuiet', { padding: '0 24px' }) as Record<string, Record<string, string> | string>;
+	assert.equal(sx.padding, '0 24px');
+	assert.deepEqual(Object.keys(sx).filter((key) => key.startsWith('&')), ['&:hover:not(:disabled)', '&:focus-visible', '&:disabled']);
+	assert.equal((sx['&:focus-visible'] as Record<string, string>).outlineOffset, '2px');
+	assert.deepEqual(quietSx('row'), quietStyle('row'));
+});
+
+test('state and marker rules survive the Builder tt-style sanitizer', () => {
+	const rules = [...quietStateRules('buttonQuiet', '.pwv-new'), ...quietStateRules('disclosure', '.pwv-section'), QUIET_MARKER_RULE];
+	assert.equal(quietStateRules('row', '.x').length, 0);
+	const sheet = componentStyleRules(rules, 'quiet');
+	for (const selector of ['.pwv-new:hover:not(:disabled)', '.pwv-new:focus-visible', '.pwv-new:disabled', '.pwv-section:hover:not(:disabled)', 'summary::-webkit-details-marker'])
+		assert.ok(sheet.includes(`:where([data-tt-style="quiet"]) ${selector}{`), selector);
+	assert.ok(sheet.includes('display:none'));
+	assert.ok(sheet.includes('outline:2px solid var(--tt-accent, hotpink)'));
+});
