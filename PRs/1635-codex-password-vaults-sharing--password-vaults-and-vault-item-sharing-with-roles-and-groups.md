@@ -75,6 +75,16 @@ code accounts can be shared with colleagues and family.
 - **Group resolution on every request.** Resolving groups eagerly added a
   query to every request and broke the icon listing tests. Principals are now
   resolved lazily.
+- **Scanner false positives.** CodeQL read the SHA-256 digest of vault details
+  (name, description, icon, colour) as a weak password hash, because the
+  identifiers contain "password". Those details are not secret, so a replayed
+  vault save now compares them directly and the hash is gone. The vaults
+  integration covers the replay (same save id returns the same revision; a
+  reused save id with different details gets 409). GitGuardian flagged two
+  attachment filters (`attachmentPurpose: 'password'`) as generic passwords;
+  they now go through the shared `fileMatch` filter. The first commit still
+  contains those lines, so GitGuardian, which is not a required check, may
+  stay red on this PR.
 
 ## Verification
 

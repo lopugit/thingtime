@@ -37,8 +37,12 @@ export async function runPasswordVaultsIntegration({ load, origin, ownerId, cook
   const personalId = randomUUID(), personalSecret = 'personal-' + randomBytes(8).toString('hex');
   assert.equal((await save(owner, personalId, 0, login('Personal bank', personalSecret))).status, 200);
   const vaultId = randomUUID();
-  const created = await post(owner, { operation: 'vault-save', id: vaultId, revision: 0, writeId: randomUUID(), vault: { name: 'Family', description: 'Shared at home', icon: '🏡', color: 'green' } });
+  const vaultWrite = { operation: 'vault-save', id: vaultId, revision: 0, writeId: randomUUID(), vault: { name: 'Family', description: 'Shared at home', icon: '🏡', color: 'green' } };
+  const created = await post(owner, vaultWrite);
   assert.equal(created.status, 200, created.body.error); assert.equal(created.body.vault.role, 'owner'); assert.equal(created.body.vault.itemCount, 0);
+  const replayed = await post(owner, vaultWrite);
+  assert.equal(replayed.status, 200, 'Replaying the same vault save is idempotent'); assert.equal(replayed.body.vault.revision, created.body.vault.revision);
+  assert.equal((await post(owner, { ...vaultWrite, vault: { ...vaultWrite.vault, name: 'Other' } })).status, 409, 'A save id cannot be reused for different details');
   const vaultItem = randomUUID(), vaultSecret = 'vault-' + randomBytes(8).toString('hex');
   const savedVaultItem = await save(owner, vaultItem, 0, login('Streaming', vaultSecret), { vaultId });
   assert.equal(savedVaultItem.status, 200, savedVaultItem.body.error); assert.equal(savedVaultItem.body.record.vaultId, vaultId);

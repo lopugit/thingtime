@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { deleteAccountedThing, deleteAccountedThings, insertAccountedThing, updateAccountedThing, HOME_ACCOUNTED_STORAGE_OPTIONS } from '../storage/accountedThings';
 import { findUserById } from '../auth/users';
@@ -32,7 +32,6 @@ const projectVault = (doc: any, role: PasswordVaultRole, owner: PasswordPerson |
   grantCount: Math.max(0, doc.passwordGrantCount ?? 0), itemCount: items, revision: doc.passwordRevision ?? 1,
   createdAt: new Date(doc.createdAt).toISOString(), updatedAt: new Date(doc.updatedAt).toISOString()
 });
-const detailsDigest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64url');
 
 export async function listPasswordVaults(actorId: string) {
   const actor = await passwordActor(actorId);
@@ -55,7 +54,7 @@ export async function savePasswordVault(actorId: string, input: any) {
   if (!validPasswordId(input?.id) || !validPasswordId(input?.writeId) || !Number.isSafeInteger(input?.revision) || input.revision < 0) throw new PasswordManagerError(400, 'A valid vault id, write id, and revision are required.');
   let details;
   try { details = validatePasswordVaultDetails(input.vault); } catch (error) { throw new PasswordManagerError(400, (error as Error).message); }
-  const digest = detailsDigest(details), things = await getHomeThingsCollection();
+  const things = await getHomeThingsCollection();
   const { doc, role } = await withHomeMongoTransaction(async session => {
     const previous = await things.findOne({ shareId: input.id }, { session });
     if (previous && (previous.thingtime?.length !== 1 || previous.thingtime[0] !== PASSWORD_VAULT_KIND)) throw new PasswordManagerError(404, 'Vault not found.');
@@ -65,19 +64,20 @@ export async function savePasswordVault(actorId: string, input: any) {
       if (input.revision !== 0) throw new PasswordManagerError(404, 'Vault not found.');
       const doc = { shareId: input.id, ownerId: actor.id, thingtime: [PASSWORD_VAULT_KIND], schemaVersion: COLLECTION_SCHEMA_VERSIONS.things, acl: [ACL_OWNER],
         crystal: details, extended: null, tags: [], targetId: null, passwordVaultKey: createSharedKeyRegistry(vaultSubject(input.id)), passwordGrantCount: 0,
-        passwordRevision: 1, passwordWriteId: input.writeId, passwordWriteDigest: digest, createdAt: now, updatedAt: now };
+        passwordRevision: 1, passwordWriteId: input.writeId, createdAt: now, updatedAt: now };
       await insertAccountedThing(things, doc, { session, ...HOME });
       return { doc, role: 'owner' as PasswordVaultRole };
     }
     const role = await vaultRole(actor, previous, session);
     if (!role) throw new PasswordManagerError(404, 'Vault not found.');
     if (!canManagePasswordAccess(role)) throw new PasswordManagerError(403, 'Only vault owners and managers can change vault details.');
+    // Vault details are not secret, so a replay compares them directly.
     if (previous.passwordWriteId === input.writeId) {
-      if (previous.passwordWriteDigest !== digest) throw new PasswordManagerError(409, 'This save id was already used for different details.');
+      if (JSON.stringify(previous.crystal) !== JSON.stringify(details)) throw new PasswordManagerError(409, 'This save id was already used for different details.');
       return { doc: previous, role };
     }
     if (previous.passwordRevision !== input.revision) throw new PasswordManagerError(409, 'This vault changed elsewhere. Reopen it before saving.');
-    const set = { crystal: details, passwordRevision: previous.passwordRevision + 1, passwordWriteId: input.writeId, passwordWriteDigest: digest, updatedAt: now };
+    const set = { crystal: details, passwordRevision: previous.passwordRevision + 1, passwordWriteId: input.writeId, updatedAt: now };
     const updated = await updateAccountedThing(things, { shareId: input.id, thingtime: PASSWORD_VAULT_KIND, passwordDeleted: { $ne: true }, passwordRevision: previous.passwordRevision }, { $set: set }, { session, ...HOME });
     if (updated.matchedCount !== 1) throw new PasswordManagerError(409, 'This vault changed while saving.');
     return { doc: { ...previous, ...set }, role };
@@ -105,7 +105,7 @@ export async function deletePasswordVault(actorId: string, input: any) {
     if (role !== 'owner') throw new PasswordManagerError(403, 'Only the vault owner can delete it.');
     if (previous.passwordRevision !== input.revision) throw new PasswordManagerError(409, 'This vault changed. Reopen it before deleting.');
     const updated = await updateAccountedThing(things, { shareId: input.id, thingtime: PASSWORD_VAULT_KIND, passwordRevision: previous.passwordRevision },
-      { $set: { crystal: {}, passwordDeleted: true, passwordGrantCount: 0, passwordRevision: previous.passwordRevision + 1, updatedAt: new Date() }, $unset: { passwordVaultKey: '', passwordWriteId: '', passwordWriteDigest: '' } }, { session, ...HOME });
+      { $set: { crystal: {}, passwordDeleted: true, passwordGrantCount: 0, passwordRevision: previous.passwordRevision + 1, updatedAt: new Date() }, $unset: { passwordVaultKey: '', passwordWriteId: '' } }, { session, ...HOME });
     if (updated.matchedCount !== 1) throw new PasswordManagerError(409, 'This vault changed while deleting.');
     return previous;
   });
