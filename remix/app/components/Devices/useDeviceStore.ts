@@ -355,7 +355,7 @@ const runtimeCapabilities = (capabilities: string[]): DeviceCapability[] => {
 		ids.add(raw);
 		for (const alias of CAPABILITY_ALIASES[raw] || []) ids.add(alias);
 	}
-	return [...ids].slice(0, 64).map((id) => ({ id, ...capabilityMeta(id) }));
+	return [...ids].map((id) => ({ id, ...capabilityMeta(id) }));
 };
 
 const connectorStatus = (connector: PublicDeviceConnector): DeviceConnector['status'] => {
