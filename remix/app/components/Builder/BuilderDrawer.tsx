@@ -449,6 +449,7 @@ const BlockInspector = ({
        ...(['input', 'textarea'].includes(block.tag || '') ? ['placeholder', 'value'] : []),
        ...(block.tag === 'select' ? ['value'] : []),
        ...(['input', 'textarea', 'select'].includes(block.tag || '') ? ['defaultvalue'] : []),
+       ...(block.tag === 'input' && ['checkbox', 'radio'].includes(String(block.props?.type || '')) ? ['checked', 'defaultchecked'] : []),
        ...(['input', 'button'].includes(block.tag || '') ? ['type'] : []),
        ...(block.tag === 'a' ? ['href'] : []),
        ...(block.tag === 'img' ? ['alt'] : []),

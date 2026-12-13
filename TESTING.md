@@ -72,6 +72,12 @@ the original trap markup on a 360px page. See the guide section for the rules.
       with value `""`) wins over `defaultValue`. A text input with no `value`
       starts with its `defaultValue`; one bound to an empty key stays empty.
       No internal fallback prop reaches the DOM.
+- [ ] `defaultChecked` and unset boolean bindings (webpages-resolve 1.27.0):
+      a Component checkbox bound with `checked: "{query.x}"` starts unticked
+      while the key is missing; with `defaultChecked: true` it starts ticked.
+      Untick a `$ui` one (it stores false) and it stays unticked; Reset brings
+      back the default. A button with `disabled: "{query.busy}"` is enabled
+      while the key is missing. Imported `<input checked>` stays ticked.
 - [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
       sends `{ id }` for B even with text typed in a Save box beside the list.
       Trap markup (plain-div keyed rows beside a same-named Save field): Delete
