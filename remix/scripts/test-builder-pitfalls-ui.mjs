@@ -167,6 +167,39 @@ try {
 	await trapRow('Alpha').locator('.rename').click();
 	await settled(lastCall, { action: 'update-preset', pname: 'Alpha', note: 'edited', folder: 'archive' }, 'row fields beat static inputs; fields outside the row fill keys the row leaves unset');
 	await settled(trapRows, ['Alpha:edited:archive', 'Old preset:third:inbox']);
+
+	// 1. defaultValue (1.26.0): the default option when no option matches, an
+	// option that matches value winning over it, and text fields.
+	const cond = page.locator('.cond'), condPlain = page.locator('.cond-plain');
+	await settled(shown(cond), { value: 'used', label: 'Used' }, 'a $ui select shows its defaultValue option, not its first option');
+	await settled(shown(condPlain), { value: 'used', label: 'Used' }, 'a plain bound select shows its defaultValue option');
+	await settled(shown(page.locator('.body')), { value: '', label: 'Any body' }, 'an option matching value ("") wins over defaultValue');
+	assert.equal(await page.locator('.label').inputValue(), 'My van', 'a text field with no value starts with defaultValue');
+	assert.equal(await page.locator('.search').inputValue(), '', 'a text field keeps an empty value');
+	await cond.selectOption('new');
+	await settled(shown(condPlain), { value: 'new', label: 'New' }, 'a chosen option replaces the default');
+	await page.locator('.body').selectOption('ute');
+	await page.locator('.cond-reset').click();
+	await settled(shown(cond), { value: 'used', label: 'Used' }, 'after Reset the defaultValue option shows again');
+	await settled(shown(condPlain), { value: 'used', label: 'Used' });
+	await settled(shown(page.locator('.body')), { value: '', label: 'Any body' });
+
+	// 2. The row trap in a Chakra-style template (1.26.0). Fresh synthetic store.
+	await page.goto(`${origin}/`);
+	await loaded();
+	const chakraRows = () => page.locator('.chakra-manager .chakra-row p').allInnerTexts();
+	const chakraRow = (name) => page.locator(`.chakra-manager .chakra-row[data-user-row="${name}"]`);
+	await settled(chakraRows, ['Alpha:first', 'Beta:second', 'Old preset:third']);
+	const overwrite = page.locator('.chakra-manager select[name="pname"]');
+	assert.equal(await overwrite.isEnabled(), true, 'the same-named Overwrite select is a live form field');
+	assert.equal(await overwrite.inputValue(), '', 'and it sends "" until something is chosen');
+	await chakraRow('Beta').locator('.chakra-delete').click();
+	await settled(chakraRows, ['Alpha:first', 'Old preset:third'], 'Delete on a keyed Chakra row deletes that row, not the empty Overwrite choice');
+	assert.deepEqual(await lastCall(), { action: 'delete-preset', pname: 'Beta' }, 'the Chakra row\'s own pname is sent');
+	await overwrite.selectOption('Alpha');
+	await page.locator('.chakra-manager .overwrite').click();
+	await settled(lastCall, { action: 'update-preset', note: 'overwritten', pname: 'Alpha' }, 'a button outside the rows still sends the chosen field');
+	await settled(chakraRows, ['Alpha:overwritten', 'Old preset:third']);
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no horizontal overflow');
 
 	assert.deepEqual(errors, []);
