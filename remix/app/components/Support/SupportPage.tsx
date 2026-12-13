@@ -1,9 +1,11 @@
 import { Box, Button, Flex, Input, Text, Textarea } from '@chakra-ui/react';
 import React from 'react';
-import { Link as RouterLink } from 'react-router';
+import { Link as RouterLink, useSearchParams } from 'react-router';
 
 import { PageShell } from '~/components/Layout/PageShell';
 import { useLopu } from '~/components/Lopu/useLopu';
+
+import { GROWTH_LINKS } from '~/components/Growth/growthContent';
 
 import {
 	SUPPORT_CAMPAIGN_URL,
@@ -50,15 +52,25 @@ const SectionTitle = ({ children, id }: { children: React.ReactNode; id?: string
 	</Text>
 );
 
+const inquiryFromQuery = (value: string | null): SupportInquiryKind =>
+	value && value in SUPPORT_INQUIRIES ? (value as SupportInquiryKind) : 'setup';
+
 export const SupportPage = () => {
 	const lopu = useLopu();
-	const [kind, setKind] = React.useState<SupportInquiryKind>('setup');
+	const [params] = useSearchParams();
+	const inquiry = params.get('inquiry');
+	const [kind, setKind] = React.useState<SupportInquiryKind>(() => inquiryFromQuery(inquiry));
+	React.useEffect(() => {
+		if (inquiry && inquiry in SUPPORT_INQUIRIES) setKind(inquiry as SupportInquiryKind);
+	}, [inquiry]);
 	// Each inquiry retains its own edits when visitors switch between options.
 	// Drafts stay in this mounted page; no form contents are stored or submitted.
-	const [drafts, setDrafts] = React.useState<Record<SupportInquiryKind, { subject: string; body: string }>>(() => ({
-		setup: { subject: SUPPORT_INQUIRIES.setup.subject, body: SUPPORT_INQUIRIES.setup.body },
-		sponsorship: { subject: SUPPORT_INQUIRIES.sponsorship.subject, body: SUPPORT_INQUIRIES.sponsorship.body }
-	}));
+	const [drafts, setDrafts] = React.useState<Record<SupportInquiryKind, { subject: string; body: string }>>(() =>
+		(Object.keys(SUPPORT_INQUIRIES) as SupportInquiryKind[]).reduce((initial, key) => {
+			initial[key] = { subject: SUPPORT_INQUIRIES[key].subject, body: SUPPORT_INQUIRIES[key].body };
+			return initial;
+		}, {} as Record<SupportInquiryKind, { subject: string; body: string }>)
+	);
 	const draft = drafts[kind];
 	const subjectRef = React.useRef<HTMLInputElement>(null);
 	const messageRef = React.useRef<HTMLTextAreaElement>(null);
@@ -123,6 +135,13 @@ export const SupportPage = () => {
 			<Text color={TEXT} fontSize="13px" lineHeight="1.6" marginTop={4}>
 				Contributions support the project; they do not purchase AI credits or paid services. GoFundMe handles contributions and adds a donor fee for monthly giving. Review its fees and terms at checkout.
 			</Text>
+			<Flex as="nav" aria-label="Related support pages" gap={3} flexWrap="wrap" marginTop={5}>
+				{GROWTH_LINKS.filter((link) => link.href !== '/support').map((link) => (
+					<Box key={link.href} as={RouterLink} to={link.href} fontSize="13px" fontWeight={600} color={INK} padding="8px 12px" border={`1px solid ${BORDER}`} borderRadius="999px" background={CARD} _hover={{ borderColor: INK }} _focusVisible={FOCUS}>
+						{link.label}
+					</Box>
+				))}
+			</Flex>
 
 			<Box ref={inquiryRef} as="section" aria-labelledby="support-inquiry-title" marginTop={[12, 16]} paddingTop={[8, 10]} borderTop={`1px solid ${BORDER}`} scrollMarginTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 20px)">
 				<Flex gap={[6, 10]} direction={['column', null, 'row']}>

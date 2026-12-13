@@ -10,6 +10,7 @@ import { useLopu } from '../Lopu/useLopu';
 import { burstAtEvent } from '../Landing/confetti';
 import { motionOK, pickIncantation } from '~/eggs/eggs';
 import { LOGIN_TO_CLAIM_LABEL, getUserDisplayName, getUserMention } from '~/utils/userIdentity';
+import { GROWTH_LINKS } from '../Growth/growthContent';
 import { SUPPORT_EMAIL, SUPPORT_PATH } from '../Support/supportContent';
 import { getElectronBridge, type ThingtimeDesktopInfo } from '~/utils/electronBridge';
 
@@ -199,6 +200,11 @@ export const Footer = (props) => {
             Docs
           </Flex>
           <Link to="/legal"><Text fontSize="xs" color="var(--tt-text, #5a5a66)">Legal policies &amp; terms</Text></Link>
+          {GROWTH_LINKS.map((link) => (
+            <Link key={link.href} to={link.href}>
+              <Text fontSize="xs" color="var(--tt-text, #5a5a66)">{link.label}</Text>
+            </Link>
+          ))}
           <Link to="/docs/">
             <Text fontSize="xs" color="var(--tt-text, #5a5a66)">
               Docs home

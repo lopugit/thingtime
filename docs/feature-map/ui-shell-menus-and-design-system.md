@@ -615,6 +615,18 @@ lazy catalog is a projection of the existing standards pipeline. See
 [the inspector contract](../web-standards-builder.md#html-and-css-inspector)
 and the Builder element inspector checklist in `TESTING.md`.
 
+## Public growth pages
+
+`/start`, `/pricing`, `/partners` and `/roadmap` are signed-out product pages.
+Copy and draft rules live in `app/components/Growth/growthContent.ts`. The
+starter draft is browser session storage only; Open in Thingtime writes the
+local Thingtime tree and does not upload it. `/support?inquiry=` selects the
+matching email draft, including `partner`. Standalone `/t/:id` pages use
+`PublicShareCredit` (Made with Thingtime returns to `/p/:id`; Create your own
+goes to `/start`). A non-owner `/p/:id` visit gets the in-flow credit. Run
+`npm --prefix remix run test:growth` and the try-a-starter checklist in
+`TESTING.md`.
+
 ## Password workspace editing
 
 `PasswordWorkspaceControls` uses private settings documents for the toolbar,
