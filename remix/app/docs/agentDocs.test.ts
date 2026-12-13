@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AGENT_DOC_PATH, agentDoc, injectReadableDocs, llmsText, readableDocsHtml } from './agentDocs';
-import { builderGuideSections, type BuilderGuideSection } from './builderGuide';
-import { TEMPLATE_SCHEMA_PATH } from './templateSchema';
+import { builderGuideSections, pitfallDeleteActionExample, type BuilderGuideSection } from './builderGuide';
+import { TEMPLATE_SCHEMA_PATH, TEMPLATE_SCHEMA_VERSION } from './templateSchema';
+import { sanitizeActionCrystal } from '../schemas/registry';
 
 const origin = 'https://thingtime.example';
 const sections = builderGuideSections as BuilderGuideSection[];
@@ -60,4 +61,37 @@ test('injecting readable docs keeps replacement patterns literal', () => {
 	const readable = '<p>cost $&amp; $&#39;s $1 $$ $` $<name></p>';
 	assert.equal(injectReadableDocs(shell, readable), `<body><div id="root">${readable}</div><script src="/app.js"></script></body>`);
 	assert.equal(injectReadableDocs('<body><div id="app"></div></body>', readable), '<body><div id="app"></div></body>');
+});
+
+test('the common-pitfalls section reaches every agent doc with working examples', () => {
+	const index = sections.findIndex((section) => section.id === 'pitfalls');
+	assert.ok(index >= 0 && index < sections.findIndex((section) => section.id === 'fast-pages'), 'pitfalls comes before the performance sections');
+	const section = sections[index];
+	for (const item of ['1. Selects', '2. Row buttons', '3. What refreshes', '4. Remembered filters', '5. Fast lists']) {
+		assert.ok(section.paragraphs.some((paragraph) => paragraph.startsWith(item)), item);
+	}
+	const llms = llmsText(origin);
+	assert.ok(llms.includes('## Common pitfalls & best practices for agents (summary)'));
+	assert.ok(llms.indexOf('Common pitfalls') < llms.indexOf('## Building fast pages'), 'the summary sits above the fast-pages summary');
+	assert.ok(llms.includes(`${origin}/docs/builder/pitfalls.md`));
+	const markdown = agentDoc('/docs/builder/pitfalls.md', origin)?.body ?? '';
+	const full = agentDoc('/llms-full.txt', origin)?.body ?? '';
+	const guide = agentDoc('/docs/builder.md', origin)?.body ?? '';
+	for (const doc of [markdown, full, guide]) {
+		assert.ok(doc.includes('Common pitfalls & best practices for agents'));
+		for (const example of section.examples ?? []) assert.ok(doc.includes(JSON.stringify(example.value, null, 2).split('\n')[1].trim()), example.title);
+	}
+	// The destructive Action example is a valid Action that refuses a missing id first.
+	const sanitized = sanitizeActionCrystal(pitfallDeleteActionExample as unknown as Record<string, unknown>);
+	assert.ok(sanitized.ok, JSON.stringify(sanitized));
+	assert.deepEqual(pitfallDeleteActionExample.steps[0], { op: 'fail', when: { ttExpr: ['isEmpty', '$input.id'] }, message: 'Choose a preset to delete' });
+	// The schema states the exact precedence and default rules.
+	const schema = JSON.parse(agentDoc(TEMPLATE_SCHEMA_PATH, origin)?.body ?? '{}');
+	assert.equal(schema.version, TEMPLATE_SCHEMA_VERSION);
+	const element = schema.$defs.element.properties;
+	assert.match(element.ttActionInputs.description, /keyed ttEach row the row is its own form/);
+	assert.match(element.ttAction.description, /nearest fieldset/);
+	assert.match(element.props.properties.value.description, /coalesce/);
+	assert.match(schema.$defs.uiOperation.properties.persist.description, /never on pg\/lim/);
+	assert.ok(schema.description.includes(`${origin}/docs/builder/pitfalls.md`));
 });
