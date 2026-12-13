@@ -74,7 +74,7 @@ function MobileDeviceConnection({ ownerId, onPaired, scope, generation, showFold
 	}, [run]);
 	const isPaired = status?.state === 'paired';
 	return (
-		<Box border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-lg, 16px)" background="var(--tt-card, #fff)" padding={4}>
+		<Box>
 			<Flex align="center" justify="space-between" gap={3} wrap="wrap">
 				<Box flex="1" minWidth="180px">
 					<Text fontSize="14px" fontWeight={800}>{isPaired ? 'This device is paired to your account' : 'Add this device to Things'}</Text>

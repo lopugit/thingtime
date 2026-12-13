@@ -35,7 +35,6 @@ import type { AttachmentComposerSnapshot, AttachmentUploadPurpose, ComposerAttac
 import { useAttachmentUploads } from './useAttachmentUploads';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
 
 export type AttachmentComposerProps = {
 	ownerId: string;
@@ -321,7 +320,7 @@ const UploadFileRow = React.memo(
 		return (
 			<Box
 				padding={2}
-				border={upload.status === 'error' ? '1px solid var(--tt-danger, #e5484d)' : BORDER}
+				border={upload.status === 'error' ? '1px solid var(--tt-danger, #e5484d)' : undefined}
 				borderRadius="var(--tt-radius-md, 12px)"
 				background="var(--tt-card, #ffffff)"
 				minWidth={0}
@@ -351,7 +350,6 @@ const UploadFileRow = React.memo(
 						alignItems="center"
 						justifyContent="center"
 						boxSize="48px"
-						border={BORDER}
 						borderRadius="var(--tt-radius-sm, 9px)"
 						background="var(--tt-surface-alt, #f5f5f7)"
 						color={MUTED}
@@ -571,7 +569,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 				<Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color={MUTED}>
 					Media & files 📎
 				</Text>
-				<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={3}>
+				<Box>
 					<Text fontSize="12px" color={MUTED} whiteSpace="normal">
 						🔐 {uploadScope === 'private' ? 'Private' : 'Public'} media uploads need admin approval during the beta. After email verification, an
 						admin is notified; uploads unlock as soon as this scope is approved.
@@ -593,7 +591,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 	return (
 		<Flex flexDirection="column" rowGap={2} role="group" aria-label={ariaLabel}>
 			{uploadsNotGranted ? (
-				<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={3}>
+				<Box>
 					<Text fontSize="12px" color={MUTED} whiteSpace="normal">
 						{uploads.some((upload) => !upload.linked)
 							? '🔐 This upload scope was withheld. New files are disabled; you can still finish, retry, or remove the current draft safely.'
@@ -744,7 +742,6 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 								placeholder="https://example.com/photo.jpg"
 								aria-label="Add media by URL"
 								borderRadius="var(--tt-radius-sm, 9px)"
-								background="var(--tt-card, #ffffff)"
 								isDisabled={linkAddDisabled}
 								onChange={(event) => setLinkUrl(event.target.value)}
 								onKeyDown={(event) => {
@@ -758,7 +755,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 								size="sm"
 								minHeight="44px"
 								flexShrink={0}
-								borderRadius="var(--tt-radius-md, 12px)"
+								borderRadius="var(--tt-radius-sm, 9px)"
 								leftIcon={<Link2 size={14} />}
 								isDisabled={linkAddDisabled || !linkUrl.trim()}
 								onClick={submitLinkedUrl}

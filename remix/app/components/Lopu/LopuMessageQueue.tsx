@@ -17,7 +17,7 @@ export const LopuMessageQueue = ({
 }) => {
 	if (!items.length) return null;
 	return (
-		<Box border={LOPU_UI.border} borderRadius="14px" p={3} mb={2} bg={LOPU_UI.card}>
+		<Box borderRadius={LOPU_UI.radiusSm} p={3} mb={2} bg={LOPU_UI.surfaceAlt}>
 			<Flex align="center" justify="space-between" gap={2}>
 				<Text fontSize="sm" fontWeight="600">
 					Queued messages · {items.length}

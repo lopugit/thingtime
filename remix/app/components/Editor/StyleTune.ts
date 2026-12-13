@@ -23,7 +23,7 @@ type TuneParams = {
 };
 
 const BUTTON_BASE =
-	'display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--tt-border, #ececef);background:var(--tt-card, #ffffff);color:var(--tt-text, #5a5a66);border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;padding:3px 7px;line-height:1.2;';
+	'display:inline-flex;align-items:center;justify-content:center;border:0;background:var(--tt-surface-alt, #f5f5f7);color:var(--tt-text, #5a5a66);border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;padding:3px 7px;line-height:1.2;';
 
 const ACTIVE_RING = '0 0 0 2px var(--tt-accent-tint, #fff5fa), 0 0 0 3px var(--tt-accent, hotpink)';
 

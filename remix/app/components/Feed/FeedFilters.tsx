@@ -104,10 +104,9 @@ export const FeedFilters = (props: FeedFiltersProps) => {
         variant="outline"
         fontWeight={600}
         color={activeCount > 0 ? INK : 'var(--tt-text, #5a5a66)'}
-        borderColor={BORDER_COLOR}
-        borderRadius={RADIUS_MD}
-        background="var(--tt-card, #ffffff)"
-        _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
+        borderRadius="var(--tt-radius-sm, 9px)"
+        background="var(--tt-surface-alt, #f5f5f7)"
+        _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
         _active={{ background: 'var(--tt-surface-hover, #ececee)' }}
         leftIcon={<SlidersHorizontal size={13} />}
       >

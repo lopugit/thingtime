@@ -40,12 +40,10 @@ import {
 const PAGE_SIZE = 30;
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const CARD = 'var(--tt-card, #ffffff)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const RADIUS = 'var(--tt-radius-lg, 16px)';
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  border: BORDER,
   borderRadius: 'var(--tt-radius-sm, 9px)'
 } as const;
 
@@ -274,7 +272,7 @@ export const NotificationsPage = () => {
       {user ? (
         <>
           {/* filters — the URL is the source of truth */}
-          <Flex flexDirection="column" rowGap={3} background={CARD} border={BORDER} borderRadius={RADIUS} padding={[3, 4]}>
+          <Flex flexDirection="column" rowGap={3} background={CARD} borderRadius={RADIUS} padding={[3, 4]}>
             <Flex role="group" aria-label="Category" columnGap={1} rowGap={1} flexWrap="wrap">
               <Chip active={filters.category === 'all'} onClick={() => updateFilters(withNotificationCategory(filters, 'all'))}>
                 All
@@ -389,7 +387,6 @@ export const NotificationsPage = () => {
           <Flex
             flexDirection="column"
             background={CARD}
-            border={BORDER}
             borderRadius={RADIUS}
             padding={2}
             opacity={refreshing && !loading ? 0.6 : 1}
@@ -456,7 +453,6 @@ export const NotificationsPage = () => {
           alignItems="center"
           rowGap={2}
           paddingY={14}
-          border="1px dashed var(--tt-border, #ececef)"
           borderRadius={RADIUS}
           background={CARD}
         >

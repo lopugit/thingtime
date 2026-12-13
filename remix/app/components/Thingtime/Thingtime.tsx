@@ -20,6 +20,7 @@ import { useThingtime } from './useThingtime';
 import { useThings } from '~/hooks/useThings';
 import { getThing } from '~/smarts';
 import { safeJoin, safeSplit } from '~/utils';
+import { QuietChevron } from '~/components/Quiet';
 
 type ThingtimeProps = {
 	debugId?: string;
@@ -43,9 +44,9 @@ const numberStepButtonStyles = {
 	justifyContent: 'center',
 	width: '30px',
 	height: '30px',
-	border: '1px solid var(--tt-border, #ececef)',
+	border: '0',
 	borderRadius: 'var(--tt-radius-sm, 9px)',
-	background: 'var(--tt-card, #ffffff)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
 	color: 'var(--tt-muted, #9a9aa6)',
 	fontSize: '15px',
 	lineHeight: 1,
@@ -108,15 +109,14 @@ export const NumberValueInput = (props: { value: number; onValueChange: (value: 
 				maxWidth="100%"
 				paddingX="12px"
 				paddingY="4px"
-				border="1px solid var(--tt-border, #ececef)"
+				border="0"
 				borderRadius="var(--tt-radius-sm, 9px)"
-				background="var(--tt-card, #ffffff)"
+				background="var(--tt-surface-alt, #f5f5f7)"
 				fontSize="inherit"
 				fontFamily="inherit"
 				outline="none"
-				transition="border-color 0.15s ease, box-shadow 0.15s ease"
+				transition="box-shadow 0.15s ease"
 				_focus={{
-					borderColor: 'var(--tt-faint, #b6b6c0)',
 					boxShadow: '0 0 0 3px var(--tt-accent-tint, #fff5fa)'
 				}}
 				onFocus={() => {
@@ -767,8 +767,8 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 							<button
 								type="button"
 								style={{
-									background: 'var(--tt-card, #ffffff)',
-									border: '1px dashed var(--tt-faint, #b6b6c0)',
+									background: 'var(--tt-surface-alt, #f5f5f7)',
+									border: '0',
 									borderRadius: 'var(--tt-radius-sm, 9px)',
 									color: 'var(--tt-muted, #9a9aa6)',
 									cursor: 'pointer',
@@ -1649,7 +1649,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 												setIsCollapsed((prev) => !prev);
 											}}
 										>
-											<Icon name={isContentCollapsed ? '▸' : '▾'} lucide={isContentCollapsed ? 'chevron-right' : 'chevron-down'} size="14px" />
+											<QuietChevron open={!isContentCollapsed} />
 										</Flex>
 									)}
 									<ThingContextMenuTrigger

@@ -1,9 +1,11 @@
 import { passwordBrandingMigration } from './passwordBrandingBlocks';
+import { QUIET } from '~/theme/quiet';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
-const fieldCss = { padding: '8px 10px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', color: 'inherit', background: 'var(--tt-surface, white)', 'min-width': '0', 'box-sizing': 'border-box', font: 'inherit' };
+const fieldCss = { ...QUIET.field, padding: '8px 10px' };
 const el = (id: string, tag: string, text: string, props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, ...(text ? { text } : {}), props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
+// The exact css an older shipped layout saved: the migration matches it, so it must not be restyled.
 const legacyIconGridCss = { display: 'grid', gap: '10px', 'min-width': '0', margin: '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '10px' };
-const iconGridCss = { ...legacyIconGridCss, 'grid-template-columns': 'minmax(0, 1fr)' };
+const iconGridCss = { display: 'grid', gap: '10px', 'min-width': '0', margin: '0', padding: '0', 'grid-template-columns': 'minmax(0, 1fr)' };
 const iconUploadCss = { width: '100%', 'max-width': '100%', 'min-width': '0', 'box-sizing': 'border-box' };
 const matchesCss = (css: WebpageBlock['css'], expected: Record<string, string>) => !!css && Object.keys(css).length === Object.keys(expected).length && Object.entries(expected).every(([key, value]) => css[key] === value);
 const text = (id: string, label: string) => el(id, 'span', label);

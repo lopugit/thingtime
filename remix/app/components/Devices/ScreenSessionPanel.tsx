@@ -74,12 +74,10 @@ export const ScreenSessionPanel = memo(
 
 		return (
 			<Box
-				background="var(--tt-card, #ffffff)"
-				border="1px solid var(--tt-border, #ececef)"
 				borderRadius="var(--tt-radius-md, 12px)"
 				overflow="hidden"
 			>
-				<Flex alignItems="center" gap={2} paddingX={3} paddingY={2.5}>
+				<Flex alignItems="center" gap={2} paddingX={0} paddingY={2.5}>
 					<ScreenShare aria-hidden color="var(--tt-muted, #71717a)" size={16} />
 					<Text flex="1" fontSize="12px" fontWeight={700}>
 						Screen session
@@ -94,7 +92,6 @@ export const ScreenSessionPanel = memo(
 				<Box
 					aspectRatio="16 / 10"
 					background="#111114"
-					borderTop="1px solid var(--tt-border, #ececef)"
 					color="#d4d4d8"
 					overflow="hidden"
 					position="relative"
@@ -133,7 +130,7 @@ export const ScreenSessionPanel = memo(
 					) : null}
 				</Box>
 
-				<Box padding={3}>
+				<Box paddingY={3}>
 					<Flex alignItems="center" gap={1.5} justifyContent="flex-end" wrap="wrap">
 						{resolvedAvailability === 'available' && (status === 'inactive' || status === 'denied' || status === 'failed') ? (
 							<DevicePolicyButton

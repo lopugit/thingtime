@@ -188,7 +188,7 @@ function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: strin
 							</Text>
 						) : null}
 						{compareFrom ? (
-							<Box p={3} mb={3} borderWidth="1px" borderColor="var(--tt-border)" borderRadius="lg">
+							<Box mb={3}>
 								<Text fontWeight="600" fontSize="sm">
 									Read-only comparison
 								</Text>

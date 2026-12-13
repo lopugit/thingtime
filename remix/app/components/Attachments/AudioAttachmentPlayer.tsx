@@ -10,7 +10,6 @@ import type { PublicAttachment } from './attachmentTypes';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { RecordingTranscript } from './RecordingTranscript';
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 
 let claimedAudio: HTMLAudioElement | null = null;
@@ -137,7 +136,7 @@ export const AudioAttachmentPlayer = ({ attachments, compact = false }: { attach
 	if (!active) return null;
 
 	return (
-		<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={compact ? 2.5 : 3} minWidth={0}>
+		<Box borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={compact ? 2.5 : 3} minWidth={0}>
 			<Flex alignItems="flex-start" columnGap={2.5} minWidth={0}>
 				<Flex boxSize="32px" borderRadius="8px" background="var(--tt-card, #ffffff)" alignItems="center" justifyContent="center" color="var(--tt-link, #2f8fd6)" flexShrink={0}>
 					<ListMusic size={16} aria-hidden />

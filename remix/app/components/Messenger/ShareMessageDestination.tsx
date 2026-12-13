@@ -36,7 +36,7 @@ export const SHARE_MESSAGE_CONTROLS: WebpageBlock[] = [{
   css: { display: 'flex', padding: '12px', gap: '12px', 'align-items': 'center', 'flex-wrap': 'wrap' },
   children: [
     { id: 'share-message-heading', type: 'element', tag: 'h2', text: 'Choose a conversation', css: { flex: '1', margin: '0', 'font-size': '16px', 'font-weight': '600' } },
-    { id: 'share-message-new', type: 'element', tag: 'button', text: 'New message', props: { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'new' } }, css: { 'min-height': '44px', padding: '8px 14px', 'border-radius': '999px', border: '1px solid var(--tt-border, #ececef)' } },
+    { id: 'share-message-new', type: 'element', tag: 'button', text: 'New message', props: { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'new' } }, css: { 'min-height': '44px', padding: '8px 14px', 'border-radius': '999px', background: 'var(--tt-surface-alt, #f5f5f7)', border: '0' } },
     { id: 'share-message-status', type: 'element', tag: 'p', text: '{result.status}', props: { role: 'status' }, css: { margin: '0', width: '100%', 'white-space': 'normal' } },
     { id: 'share-message-retry', type: 'element', tag: 'button', text: 'Refresh conversations', props: { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'refresh' } }, css: { 'min-height': '44px', padding: '8px' } }
   ]

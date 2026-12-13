@@ -1,11 +1,11 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { SCHEDULED_HTTP_JOBS } from '~/api/utils/automation/scheduledJobs';
+import { QUIET } from '~/theme/quiet';
 
 type Props = Record<string, unknown>;
 function element(id: string, tag: string, text?: string, props: Props = {}, children?: WebpageBlock[]): WebpageBlock {
-  const control = tag === 'select' || tag === 'button';
-  const css: Record<string, string> = control ? { 'min-height': '44px', 'max-width': '100%', 'min-width': '0', padding: '7px 10px',
-    'border-radius': '8px', border: '1px solid var(--tt-border, #ddd)', background: 'var(--tt-card, #fff)', color: 'inherit' } : {};
+  const css: Record<string, string> = tag === 'select' ? { ...QUIET.field, width: 'auto', 'max-width': '100%' }
+    : tag === 'button' ? { ...(id === 'save' ? QUIET.buttonPrimary : QUIET.buttonQuiet), 'justify-self': 'start' } : {};
   if (tag === 'label') Object.assign(css, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '8px' });
   if (tag === 'input' && props.type === 'checkbox') Object.assign(css, { width: '20px', height: '20px', 'accent-color': 'var(--tt-accent, #805ad5)' });
   if (tag === 'h2') Object.assign(css, { 'font-size': '18px', 'font-weight': '600' });
@@ -28,5 +28,5 @@ export const JOB_SCHEDULE_BLOCKS: WebpageBlock[] = [{
     { id: 'job-schedule-loading', type: 'condition', condition: { arg: 'jobs.busy', equals: true }, children: [element('progress', 'progress', undefined, { 'aria-label': 'Updating schedule' })] },
     element('notice', 'p', '{jobs.notice}', { role: 'status' })
   ]),
-  css: { display: 'grid', gap: '12px', padding: '18px', 'min-width': '0', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px' }
+  css: { display: 'grid', gap: '12px', 'min-width': '0' }
 }];

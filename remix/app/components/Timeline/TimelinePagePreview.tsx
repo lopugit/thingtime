@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
+import { QuietChevron } from '~/components/Quiet';
 import type { TimelineEvent } from '../../timeline/contract';
 import { useCapturedComponents } from '../../timeline/useCapturedComponents';
 import { useTimelineSession } from '../../timeline/TimelineProvider';
@@ -17,7 +18,7 @@ export function TimelinePagePreview({ event }: { event: TimelineEvent }) {
 	if (!valid) return null;
 	return (
 		<Box mb={3}>
-			<Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+			<Button size="sm" variant="outline" aria-expanded={open} rightIcon={<QuietChevron open={open} />} onClick={() => setOpen((value) => !value)}>
 				{open ? 'Hide page preview' : 'Preview page'}
 			</Button>
 			{open ? <PagePreview event={event} blocks={value.crystal.blocks} /> : null}

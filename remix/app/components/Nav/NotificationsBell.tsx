@@ -143,7 +143,7 @@ export const NotificationsBell = () => {
           width="36px"
           height="36px"
           flexShrink={0}
-          borderRadius="8px"
+          borderRadius="var(--tt-radius-sm, 9px)"
           cursor="pointer"
           aria-label={unread > 0 ? `Notifications — ${unread} unread` : 'Notifications'}
           title="Notifications 🔔"

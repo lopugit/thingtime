@@ -1,10 +1,11 @@
 import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
-const fieldCss = { width: '100%', 'min-width': '0', 'box-sizing': 'border-box', padding: '9px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', background: 'var(--tt-surface, white)', color: 'inherit', font: 'inherit' };
+import { QUIET } from '~/theme/quiet';
+const fieldCss = QUIET.field;
 const rowCss = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', 'min-width': '0', 'max-width': '100%', 'box-sizing': 'border-box' };
 const stackCss = { display: 'flex', 'flex-direction': 'column', gap: '12px', 'min-width': '0' };
 const el = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
-const button = (id: string, title: string, operation: string, inputs = {}) => el(id, 'button', '', { type: 'button', disabled: '{drawer.saving}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...fieldCss, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer', 'min-height': '44px' });
+const button = (id: string, title: string, operation: string, inputs = {}) => el(id, 'button', '', { type: 'button', disabled: '{drawer.saving}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...QUIET.buttonQuiet, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer', 'min-height': '44px' });
 const repeat = (id: string, path: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'collection', props: { itemsPath: path, size: 'all', transparent: true }, children });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg }, children });
 const field = (name: string, title: string, props = {}) => el(`${name}-field`, 'label', '', {}, [el(`${name}-label`, 'span', title), el(name, 'input', '', { name, 'aria-label': title, disabled: '{drawer.saving}', autoComplete: 'off', ...props }, undefined, fieldCss)], stackCss);
@@ -39,7 +40,7 @@ export const customDrawerBlocks = (settings: boolean): WebpageBlock[] => [el('cu
   when('drawer-dialog-saving', 'drawer.saving', [el('drawer-dialog-saving-status', 'p', 'Saving item…', { role: 'status' })]),
   row('drawer-dialog-actions', [button('drawer-save', 'Save item', 'drawer.save'), button('drawer-cancel', 'Cancel', 'drawer.cancel')])
  ], { ...stackCss, border: '0', margin: '0', padding: '0' })
- ], { width: 'min(460px, calc(100vw - 32px))', 'max-height': 'calc(100dvh - 32px)', 'overflow-y': 'auto', 'box-sizing': 'border-box', margin: 'auto', padding: '20px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', background: 'var(--tt-surface, white)', color: 'var(--tt-ink, #222)' })
+ ], { width: 'min(460px, calc(100vw - 32px))', 'max-height': 'calc(100dvh - 32px)', 'overflow-y': 'auto', 'box-sizing': 'border-box', margin: 'auto', padding: '20px', border: '0', 'border-radius': 'var(--tt-radius-lg, 16px)', 'box-shadow': 'var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))', background: 'var(--tt-card, white)', color: 'var(--tt-ink, #222)' })
 ], settings ? stackCss : { ...stackCss, gap: '0', 'box-sizing': 'border-box' })];
 
 /** Upgrade known templates additively while preserving authored blocks and styles. */

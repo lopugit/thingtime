@@ -40,7 +40,7 @@ export default function DocsIndex() {
           <Flex align="center" gap={2} mb={4} wrap="wrap">
             <Badge
               bg="var(--tt-docs-accent-soft, #d7f5df)"
-              borderRadius="sm"
+              borderRadius="full"
               color="var(--tt-docs-accent-ink, #0f5132)"
               px={2}
             >

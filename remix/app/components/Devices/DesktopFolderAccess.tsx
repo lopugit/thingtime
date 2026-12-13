@@ -57,7 +57,7 @@ function DeviceFolders({ ownerId, candidates, generation, active, showResourceSu
 	const [choice, setChoice] = useState('');
 	const deviceId = candidates.length === 1 ? candidates[0] : candidates.includes(choice) ? choice : '';
 	return (
-		<Box border="1px solid var(--tt-border, #ececef)" borderRadius="12px" padding={4} minWidth={0}>
+		<Box minWidth={0}>
 			{candidates.length > 1 ? (
 				<FormControl marginTop={2}>
 					<FormLabel fontSize="12px">This Mac’s device profile</FormLabel>

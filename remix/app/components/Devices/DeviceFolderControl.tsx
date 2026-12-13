@@ -9,8 +9,9 @@ import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 const blocks: WebpageBlock[] = [{ id: 'device-folder-navigation', type: 'element', tag: 'nav', props: { 'aria-label': 'Device folder' }, css: { display: 'grid', gap: '8px', 'min-width': '0' }, children: [
- { id: 'device-folder-open', type: 'element', tag: 'button', text: 'Show Folder', props: { type: 'button', disabled: '{folder.busy}', 'aria-busy': '{folder.busy}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'open' } }, css: { 'justify-self': 'start', 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', background: 'var(--tt-card, #fff)' } },
+ { id: 'device-folder-open', type: 'element', tag: 'button', text: 'Show Folder', props: { type: 'button', disabled: '{folder.busy}', 'aria-busy': '{folder.busy}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'open' } }, css: { ...QUIET.buttonQuiet, 'justify-self': 'start' } },
  { id: 'device-folder-error', type: 'element', tag: 'p', text: '{folder.error}', props: { role: 'status' }, css: { margin: '0', 'font-size': '12px' } }
 ]}];
 /** Opening a readable cloud reference is independent of native device presence. */

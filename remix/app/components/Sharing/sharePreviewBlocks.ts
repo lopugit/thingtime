@@ -1,13 +1,14 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '../../theme/quiet';
 const action = (operation: string, inputs: Record<string, string> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': JSON.stringify({ operation, ...inputs }) });
 // Supporting copy is still readable text, not the faint decorative-label token.
 const muted = 'var(--tt-text, #5a5a66)';
-const buttonCss = { 'min-height': '44px', padding: '11px 14px', 'border-width': '1px', 'border-style': 'solid', 'border-radius': 'var(--tt-radius-sm, 10px)', cursor: 'pointer', color: 'inherit' };
+const buttonCss = { ...QUIET.buttonQuiet };
 const text = (id: string, tag: string, value: string, css = {}): WebpageBlock => ({ id, type: 'element', tag, text: value, css: { margin: '0', 'overflow-wrap': 'anywhere', ...css } });
 const choices = (kind: 'templates' | 'layouts', label: string): WebpageBlock => ({ id: `share-${kind}-section`, type: 'element', tag: 'section', css: { display: 'grid', gap: '10px' }, children: [
  text(`share-${kind}-label`, 'h3', label, { 'font-size': '14px', 'font-weight': '650' }),
  { id: `share-${kind}`, type: 'collection', props: { itemsPath: `share.${kind}`, label, hideSearch: true, hideSize: true, hideCount: true, size: 'all' }, children: [
-  { id: `share-${kind}-choice`, type: 'element', tag: 'button', props: { type: 'button', 'aria-pressed': '{item.selected}', 'aria-label': '{item.label}', style: { borderColor: '{item.border}', background: '{item.background}' }, ...action(kind, { id: '{item.id}' }) }, css: { ...buttonCss, display: 'grid', gap: '4px', width: '100%', 'text-align': 'left', 'margin-bottom': '8px' }, children: [
+  { id: `share-${kind}-choice`, type: 'element', tag: 'button', props: { type: 'button', 'aria-pressed': '{item.selected}', 'aria-label': '{item.label}', style: { borderColor: '{item.border}', background: '{item.background}' }, ...action(kind, { id: '{item.id}' }) }, css: { ...buttonCss, display: 'grid', gap: '4px', width: '100%', 'text-align': 'left', 'margin-bottom': '8px', padding: '11px 14px', 'border-width': '1px', 'border-style': 'solid' }, children: [
    ...(kind === 'templates' ? [{ id: 'share-theme-swatch', type: 'element' as const, tag: 'span', props: { 'aria-hidden': true, style: { background: '{item.swatch}' } }, css: { display: 'block', height: '22px', 'border-radius': '5px', 'margin-bottom': '4px', border: '1px solid var(--tt-border, #e8e6ec)' } }] : []),
    text(`share-${kind}-name`, 'strong', '{item.label}', { 'font-size': '14px' }), text(`share-${kind}-description`, 'span', '{item.description}', { 'font-size': '12px', color: muted, 'line-height': '1.45' })
   ] }
@@ -35,7 +36,7 @@ export const sharePreviewBlocks: WebpageBlock[] = [{ id: 'share-preview-document
  ] },
  { id: 'share-footer', type: 'element', tag: 'footer', css: { display: 'grid', gap: '14px', 'border-top': '1px solid var(--tt-border, #e8e6ec)', 'padding-top': '20px' }, children: [
   { id: 'share-link-label', type: 'element', tag: 'label', text: 'Your customised link', props: { htmlFor: 'share-custom-link' }, css: { 'font-size': '12px', color: muted, 'font-weight': '600' } },
-  { id: 'share-custom-link-block', type: 'element', tag: 'input', props: { id: 'share-custom-link', value: '{share.url}', readOnly: true, 'aria-label': 'Your customised link' }, css: { width: '100%', 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #e8e6ec)', 'border-radius': '10px', 'font-size': '13px', background: 'var(--tt-surface-alt, #f5f5f7)' } },
+  { id: 'share-custom-link-block', type: 'element', tag: 'input', props: { id: 'share-custom-link', value: '{share.url}', readOnly: true, 'aria-label': 'Your customised link' }, css: { ...QUIET.field, 'font-size': '13px' } },
   { id: 'share-actions', type: 'element', tag: 'div', css: { display: 'flex', gap: '10px', 'flex-wrap': 'wrap', 'justify-content': 'flex-end' }, children: [
    { id: 'share-native', type: 'element', tag: 'button', text: 'Share…', props: { type: 'button', style: { display: '{share.nativeDisplay}' }, ...action('native') }, css: buttonCss },
    { id: 'share-copy', type: 'element', tag: 'button', text: 'Copy customised link', props: { type: 'button', ...action('copy') }, css: { ...buttonCss, background: 'var(--tt-ink, #28252f)', color: 'var(--tt-card, #fff)', 'font-weight': '600' } }

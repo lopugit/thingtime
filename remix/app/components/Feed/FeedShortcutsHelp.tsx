@@ -54,7 +54,6 @@ export const FeedShortcutsHelp = (props: FeedShortcutsHelpProps) => {
       <ModalOverlay background="rgba(16, 16, 20, 0.45)" backdropFilter="blur(2px)" />
       <ModalContent
         background="var(--tt-card, #ffffff)"
-        border={BORDER}
         borderRadius="var(--tt-radius-lg, 16px)"
         boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
         marginX={4}

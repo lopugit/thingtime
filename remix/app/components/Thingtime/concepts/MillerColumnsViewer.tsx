@@ -223,7 +223,6 @@ export const MillerColumnsViewer = (props: ConceptViewerProps & { height?: strin
 				</Flex>
 				<Box
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="var(--tt-radius-lg, 16px)"
 					boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))"
 					padding={selectionIsLeaf ? 0 : 1}
@@ -241,7 +240,6 @@ export const MillerColumnsViewer = (props: ConceptViewerProps & { height?: strin
 			</Box>
 			<Flex
 				ref={scrollRef}
-				border="1px solid var(--tt-border, #ececef)"
 				borderRadius="var(--tt-radius-lg, 16px)"
 				background="var(--tt-card, #ffffff)"
 				boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))"

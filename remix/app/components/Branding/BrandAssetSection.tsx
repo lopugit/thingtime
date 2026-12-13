@@ -41,7 +41,7 @@ const PrimaryButton = (props: React.ComponentProps<typeof Button>) => (
     size="sm"
     height="38px"
     px={5}
-    borderRadius="11px"
+    borderRadius="var(--tt-radius-sm, 9px)"
     bg="var(--tt-ink, #16161a)"
     color="var(--tt-card, #fff)"
     fontWeight={600}
@@ -56,7 +56,7 @@ const QuietButton = (props: React.ComponentProps<typeof Button>) => (
     size="sm"
     height="38px"
     px={4}
-    borderRadius="11px"
+    borderRadius="var(--tt-radius-sm, 9px)"
     bg="transparent"
     color="var(--tt-text, #5a5a66)"
     fontWeight={600}

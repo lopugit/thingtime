@@ -106,7 +106,7 @@ export const AccountHintRow = (props: {
 				) : null}
 			</Flex>
 			{originsExpanded ? (
-				<Flex flexDirection="column" gap={1.5} marginTop={3} paddingLeft="44px">
+				<Flex flexDirection="column" gap={1.5} marginTop={3}>
 					{hint.origins.map((entry) => {
 						const source = accountHintOriginPresentation(entry.origin);
 						return (

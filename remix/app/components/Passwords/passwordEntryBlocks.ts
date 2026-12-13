@@ -1,20 +1,22 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { FIELD_TYPES } from '~/passwords/model';
+import { QUIET } from '~/theme/quiet';
 const stack = { display: 'grid', gap: '12px', 'min-width': '0' };
 const row = { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '8px', 'min-width': '0' };
 
-const control = { padding: '8px 10px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'min-width': '0', 'box-sizing': 'border-box', background: 'var(--tt-surface, white)', color: 'inherit', font: 'inherit', 'min-height': '44px' };
+const control = QUIET.buttonQuiet;
+const field = QUIET.field;
 const el = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 const text = (id: string, value: string, tag = 'p', props = {}) => el(id, tag, value, props, undefined, { margin: '0', 'overflow-wrap': 'anywhere', ...(['h1', 'h2', 'h3'].includes(tag) ? { 'font-size': tag === 'h1' ? '30px' : tag === 'h2' ? '22px' : '17px', 'font-weight': '650', 'line-height': '1.25' } : {}) });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg }, children });
 const repeat = (id: string, itemsPath: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'collection', props: { itemsPath, size: 'all', transparent: true }, children });
 const action = (operation: string, id = '{item.id}') => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, id } });
 const button = (id: string, label: string, operation: string, disabled: string | boolean = '{passwords.busy}', props = {}) => el(id, 'button', '', { type: 'button', disabled, ...action(operation), ...props }, [text(`${id}-label`, label, 'span')], { ...control, cursor: 'pointer' });
-const input = (id: string, name: string, operation: string, props: Record<string, unknown> = {}, tag = 'input') => el(id, tag, '', { name, autoComplete: 'off', spellCheck: false, disabled: '{passwords.busy}', ...action(operation), ...props }, undefined, props.type === 'checkbox' ? { ...control, padding: '0', width: '20px', height: '20px', 'min-height': '20px' } : { ...control, width: '100%' });
+const input = (id: string, name: string, operation: string, props: Record<string, unknown> = {}, tag = 'input') => el(id, tag, '', { name, autoComplete: 'off', spellCheck: false, disabled: '{passwords.busy}', ...action(operation), ...props }, undefined, props.type === 'checkbox' ? { margin: '0', width: '20px', height: '20px', 'min-height': '20px' } : { ...field, ...(tag === 'textarea' ? { padding: '10px 12px' } : {}) });
 const privateInput = (id: string, name: string, operation: string, props = {}, tag = 'input') => input(id, name, operation, { 'data-tt-private-control': '', ...props }, tag);
 const label = (id: string, caption: string, child: WebpageBlock) => el(id, 'label', '', {}, [text(`${id}-caption`, caption, 'span'), child], child.props?.type === 'checkbox' ? { ...row, 'min-height': '44px' } : stack);
 const options = (prefix: string, values: readonly string[]) => values.map(value => el(`${prefix}-${value}`, 'option', value.replace(/-/g, ' '), { value }));
-const select = (id: string, name: string, operation: string, value: string, children: WebpageBlock[], props = {}) => el(id, 'select', '', { name, value, ...action(operation), ...props }, children, control);
+const select = (id: string, name: string, operation: string, value: string, children: WebpageBlock[], props = {}) => el(id, 'select', '', { name, value, ...action(operation), ...props }, children, field);
 const propertyInput = (id: string, props = {}, tag = 'input') => privateInput(id, '{item.name}', 'field.property', { id: 'private-{item.name}', 'data-tt-action-inputs': { operation: 'field.property', id: '{item.id}', path: '{item.path}', epoch: '{item.epoch}' }, 'aria-labelledby': 'label-{item.name}', ...props }, tag);
 const propertyBlocks: WebpageBlock[] = [when('password-field-structured', 'item.structured', [repeat('password-field-properties', 'item.properties', [
   el('password-property', 'div', '', {}, [
@@ -38,7 +40,7 @@ export const passwordEntryBlocks: WebpageBlock[] = [el('password-entry-form', 'f
       repeat('password-fields', 'passwords.fields', [el('password-field', 'div', '', { 'data-tt-password-properties-version': 1 }, [
         when('password-field-section-visible', 'item.section', [text('password-field-section', '{item.section}', 'h3')]),
         el('password-field-heading', 'div', '', {}, [text('password-field-caption', '{item.label}', 'label', { htmlFor: 'private-{item.id}' }), el('password-field-actions', 'div', '', {}, [button('password-field-up', '↑', 'field.up', '{item.first}', { 'aria-label': 'Move {item.label} up' }), button('password-field-down', '↓', 'field.down', '{item.last}', { 'aria-label': 'Move {item.label} down' }), button('password-field-remove', '×', 'field.remove', '{passwords.busy}', { 'aria-label': 'Remove {item.label}' })], row)], { ...row, 'justify-content': 'space-between' }),
-        el('password-field-definition', 'details', '', {}, [text('password-field-definition-caption', 'Field settings', 'summary'),
+        el('password-field-definition', 'details', '', {}, [el('password-field-definition-caption', 'summary', 'Field settings', {}, undefined, QUIET.disclosure),
           label('password-field-label-edit', 'Field label', privateInput('password-field-label-input', 'label-{item.id}', 'field.rename', { 'aria-label': 'Label for {item.label}' })),
           label('password-field-section-edit', 'Section', privateInput('password-field-section-input', 'section-{item.id}', 'field.section', { 'aria-label': 'Section for {item.label}' })),
           label('password-field-type-edit', 'Field type', select('password-field-type-select', 'type-{item.id}', 'field.convert', '{item.type}', options('pw-type', FIELD_TYPES), { 'aria-label': 'Type for {item.label}' }))

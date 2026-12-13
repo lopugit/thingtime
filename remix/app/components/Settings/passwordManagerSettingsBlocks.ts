@@ -6,7 +6,7 @@ const element = (id: string, tag: string, text: string, props: Record<string, un
 
 const action = (id: string, text: string, operation: string) => element(id, 'button', text,
   { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } },
-  { padding: '10px 14px', 'min-height': '44px', 'border-radius': '8px', border: '1px solid var(--tt-border, #ddd)', background: 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal', 'max-width': '100%' });
+  { padding: '10px 14px', 'min-height': '44px', 'border-radius': 'var(--tt-radius-sm, 9px)', border: '0', background: 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal', 'max-width': '100%' });
 
 /** Editable presentation. Credential values and provider authority never enter layout data. */
 export const migratePasswordSettingsBranding = passwordBrandingMigration('password-settings-title');

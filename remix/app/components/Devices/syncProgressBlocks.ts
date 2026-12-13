@@ -1,6 +1,7 @@
 import { parseSyncResourceStatus } from '~/fileSync/resourceGovernor';
 import { parsePriorityReadiness } from '~/fileSync/priorityReadiness';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 import type { SyncMode } from '~/fileSync/reconcile';
 import type { ForegroundSyncProgress } from '~/fileSync/foregroundSync';
 import { syncProgressMetrics, type SyncProgressPage, type SyncProgressState, type SyncProgressTotals } from '~/fileSync/progressProjection';
@@ -10,7 +11,7 @@ const element = (id: string, tag: string, text: string, props: Record<string, un
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg, equals: true }, children });
 const button = (id: string, text: string, operation: string, inputs: Record<string, unknown> = {}, props: Record<string, unknown> = {}): WebpageBlock =>
 	element(id, 'button', text, { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs }, ...props },
-		{ 'min-height': '40px', padding: '6px 10px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'max-width': '100%' });
+		QUIET.buttonQuiet);
 
 /** Separate editable details keep operation IDs out of the ordinary status. */
 export const syncRecoveryBlocks: WebpageBlock[] = [{ id: 'sync-recovery', type: 'element', tag: 'section',
@@ -26,7 +27,7 @@ export const syncRecoveryBlocks: WebpageBlock[] = [{ id: 'sync-recovery', type: 
 /** Every label, count, progress bar, control and repeated row field remains
  * an ordinary selectable Builder block. The document stores no runtime paths. */
 export const syncProgressBlocks: WebpageBlock[] = [{ id: 'sync-progress', type: 'element', tag: 'section',
-	props: { 'aria-label': 'File sync progress' }, css: { 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', 'overflow-wrap': 'anywhere' }, children: [
+	props: { 'aria-label': 'File sync progress' }, css: { 'min-width': '0', padding: '0', border: '0', 'overflow-wrap': 'anywhere' }, children: [
 		element('sync-progress-title', 'h3', 'Sync progress', {}, { 'font-weight': '600' }),
 		element('sync-index-title', 'h4', '1. Index file structure', {}, { 'font-weight': '600', 'margin-top': '8px' }),
 		element('sync-index-description', 'p', '{sync.indexDescription}', { 'aria-live': 'polite' }),
@@ -43,7 +44,7 @@ export const syncProgressBlocks: WebpageBlock[] = [{ id: 'sync-progress', type: 
 			button('sync-folder-up', 'Parent folder', 'up', {}, { disabled: '{sync.atRoot}' })
 		] },
 		{ id: 'sync-progress-rows', type: 'collection', props: { itemsPath: 'sync.rows', label: 'File structure', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: 'The indexed hierarchy will appear here.' }, children: [
-			{ id: 'sync-progress-row', type: 'element', tag: 'div', css: { 'min-width': '0', padding: '8px 0', 'border-bottom': '1px solid var(--tt-border, #eee)' }, children: [
+			{ id: 'sync-progress-row', type: 'element', tag: 'div', css: { 'min-width': '0', padding: '8px 0', 'border-bottom': '1px solid var(--tt-border-light, #f0f0f2)' }, children: [
 				when('sync-node-state', 'item.node', [
 					{ id: 'sync-node-heading', type: 'container', direction: 'row', gap: 6, css: { 'align-items': 'center', 'min-width': '0', 'flex-wrap': 'wrap' }, children: [
 						element('sync-node-indent', 'span', '{item.indent}', { 'aria-hidden': true }, { 'white-space': 'pre', 'font-family': 'monospace', 'font-size': '12px' }),
@@ -145,7 +146,7 @@ export function syncProgressDisplay(branches: Record<string, SyncProgressBranch>
 /** Separate editable layout keeps diagnostics visible without replacing any
  * previously saved custom file-progress document. Runtime data stays in progress. */
 export const priorityReadinessBlocks: WebpageBlock[] = [{ id: 'sync-priority-readiness', type: 'element', tag: 'section',
- props: { 'aria-label': 'Upload priority readiness' }, css: { 'min-width': '0', 'margin-top': '12px', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', 'overflow-wrap': 'anywhere' }, children: [
+ props: { 'aria-label': 'Upload priority readiness' }, css: { 'min-width': '0', 'margin-top': '12px', padding: '0', border: '0', 'overflow-wrap': 'anywhere' }, children: [
  element('sync-priority-readiness-title', 'h4', 'Upload priority readiness', {}, { 'font-weight': '600' }),
  element('sync-priority-readiness-gate', 'p', '{sync.priorityGate}', {}, { 'font-size': '12px' }),
  element('sync-priority-readiness-proof', 'p', '{sync.priorityProof}', {}, { 'font-size': '12px' }),
@@ -180,7 +181,7 @@ export function priorityReadinessDisplay(progress: ForegroundSyncProgress | unde
 
 /** Separate saved document so adding resource diagnostics preserves existing
  * customized progress layouts. Each effective field is selectable in Builder. */
-export const syncResourceStatusBlocks: WebpageBlock[] = [{ id: 'sync-resource-status', type: 'element', tag: 'section', props: { 'aria-label': 'Effective sync resources' }, css: { 'min-width': '0', 'overflow-wrap': 'anywhere', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px' }, children: [
+export const syncResourceStatusBlocks: WebpageBlock[] = [{ id: 'sync-resource-status', type: 'element', tag: 'section', props: { 'aria-label': 'Effective sync resources' }, css: { 'min-width': '0', 'overflow-wrap': 'anywhere', padding: '0', border: '0' }, children: [
  element('sync-resource-status-title', 'h4', 'Effective sync resources'),
  element('sync-resource-status-cpu', 'p', '{syncResources.cpu}'),
  element('sync-resource-status-transfers', 'p', '{syncResources.transfers}'),

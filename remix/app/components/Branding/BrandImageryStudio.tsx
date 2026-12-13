@@ -51,8 +51,7 @@ const LOGO_GROUPS: Array<{ group: string; label: string }> = [
 const selectStyles = {
   size: 'sm' as const,
   height: '38px',
-  borderRadius: '11px',
-  borderColor: 'var(--tt-border, #e6e6ea)',
+  borderRadius: 'var(--tt-radius-sm, 9px)',
   bg: 'var(--tt-card, #fff)',
   color: 'var(--tt-ink, #16161a)',
   fontWeight: 600,
@@ -281,8 +280,7 @@ export const BrandImageryStudio = ({
                   <Input
                     size="sm"
                     height="38px"
-                    borderRadius="11px"
-                    borderColor="var(--tt-border, #e6e6ea)"
+                    borderRadius="var(--tt-radius-sm, 9px)"
                     fontFamily={MONO}
                     fontSize="13px"
                     inputMode="numeric"
@@ -308,7 +306,7 @@ export const BrandImageryStudio = ({
               size="sm"
               height="38px"
               px={4}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 9px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-ink, #16161a)"
               fontWeight={600}
@@ -322,7 +320,7 @@ export const BrandImageryStudio = ({
               size="sm"
               height="38px"
               px={4}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 9px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-ink, #16161a)"
               fontWeight={600}
@@ -396,8 +394,7 @@ export const BrandImageryStudio = ({
                     <Input
                       size="sm"
                       height="36px"
-                      borderRadius="11px"
-                      borderColor="var(--tt-border, #e6e6ea)"
+                      borderRadius="var(--tt-radius-sm, 9px)"
                       fontFamily={MONO}
                       fontSize="13px"
                       inputMode="numeric"
@@ -419,7 +416,7 @@ export const BrandImageryStudio = ({
               size="sm"
               height="40px"
               px={5}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 9px)"
               bg="var(--tt-ink, #16161a)"
               color="var(--tt-card, #fff)"
               fontWeight={600}
@@ -435,7 +432,7 @@ export const BrandImageryStudio = ({
               size="sm"
               height="40px"
               px={4}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 9px)"
               bg="transparent"
               color="var(--tt-text, #5a5a66)"
               fontWeight={600}

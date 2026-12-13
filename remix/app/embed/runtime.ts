@@ -44,15 +44,16 @@ const CHROME_STYLES = `
 * { box-sizing: border-box; }
 .tt-launcher { align-items:center; background:#18181b; border:0; border-radius:999px; bottom:18px; box-shadow:0 14px 40px rgba(0,0,0,.24); color:#fff; cursor:pointer; display:flex; font:700 13px/1 ui-sans-serif,system-ui; gap:8px; padding:12px 15px; position:fixed; right:18px; z-index:2147483000; }
 .tt-launcher:focus-visible,.tt-button:focus-visible { outline:3px solid #f9a8d4; outline-offset:3px; }
-.tt-window { background:#fff; border:1px solid #e4e4e7; border-radius:18px; bottom:72px; box-shadow:0 24px 80px rgba(0,0,0,.22); color:#18181b; display:flex; flex-direction:column; font:14px/1.4 ui-sans-serif,system-ui; max-height:min(720px,calc(100vh - 96px)); overflow:hidden; position:fixed; right:18px; width:min(460px,calc(100vw - 28px)); z-index:2147482999; }
+.tt-window { background:#fff; border:0; border-radius:18px; bottom:72px; box-shadow:0 24px 80px rgba(0,0,0,.22); color:#18181b; display:flex; flex-direction:column; font:14px/1.4 ui-sans-serif,system-ui; max-height:min(720px,calc(100vh - 96px)); overflow:hidden; position:fixed; right:18px; width:min(460px,calc(100vw - 28px)); z-index:2147482999; }
 .tt-window[hidden] { display:none; }
-.tt-header { align-items:center; border-bottom:1px solid #ededf0; display:flex; gap:10px; padding:14px 15px; }
+.tt-header { align-items:center; border-bottom:1px solid #f0f0f2; display:flex; gap:10px; padding:14px 15px; }
 .tt-brand { font-size:16px; font-weight:850; letter-spacing:-.02em; }
 .tt-subtitle { color:#71717a; font-size:11px; }
 .tt-spacer { flex:1; }
 .tt-actions { align-items:center; display:flex; flex-wrap:wrap; gap:7px; padding:10px 14px 0; }
-.tt-button { background:#f4f4f5; border:1px solid #e4e4e7; border-radius:9px; color:#27272a; cursor:pointer; font:700 12px/1 ui-sans-serif,system-ui; padding:8px 10px; }
-.tt-button-primary { background:#18181b; border-color:#18181b; color:#fff; }
+.tt-button { background:#f4f4f5; border:0; border-radius:9px; color:#27272a; cursor:pointer; font:700 12px/1 ui-sans-serif,system-ui; padding:8px 10px; }
+.tt-button:hover { background:#ededf0; }
+.tt-button-primary, .tt-button-primary:hover { background:#18181b; color:#fff; }
 .tt-close { background:transparent; border:0; color:#71717a; cursor:pointer; font-size:18px; padding:4px; }
 .tt-status { color:#71717a; font-size:11px; min-height:26px; padding:8px 15px 0; }
 .tt-status[data-tone="error"] { color:#b42318; }

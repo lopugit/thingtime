@@ -221,7 +221,6 @@ export const VercelStatus = (props: { chakras?: Record<string, unknown>; targetO
       height="3px"
       borderRadius="full"
       backgroundColor="var(--tt-surface-alt, rgba(237, 242, 247, 0.9))"
-      boxShadow="inset 0 0 0 1px var(--tt-border, rgba(160, 174, 192, 0.4))"
       overflow="visible"
       marginLeft="16px"
     >

@@ -33,7 +33,6 @@ const InterestChip = (props: { label: string; weight: number }) => (
     paddingY="2px"
     borderRadius="999px"
     background="var(--tt-surface-alt, #f5f5f7)"
-    border="1px solid var(--tt-border, #ececef)"
     fontSize="11px"
     color="var(--tt-text, #5a5a66)"
     whiteSpace="normal"
@@ -315,10 +314,9 @@ export const AlgorithmManager = () => {
   const rowShell = (active: boolean) => ({
     flexDirection: 'column' as const,
     rowGap: 2,
-    padding: 3,
-    borderRadius: 'var(--tt-radius-md, 12px)',
-    border: '1px solid var(--tt-border, #ececef)',
-    background: active ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'
+    paddingY: 3,
+    sx: { '* + &': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' } },
+    fontWeight: active ? 500 : undefined
   });
 
   if (loading) {
@@ -380,8 +378,7 @@ export const AlgorithmManager = () => {
                     autoFocus
                     value={renameValue}
                     maxWidth="240px"
-                    background="var(--tt-card, #ffffff)"
-                    border="1px solid var(--tt-border, #ececef)"
+                    border="0"
                     borderRadius="var(--tt-radius-sm, 9px)"
                     onChange={(e) => setRenameValue(e.target.value)}
                     onBlur={commitRename}
@@ -493,9 +490,7 @@ export const AlgorithmManager = () => {
           columnGap={2}
           rowGap={2}
           flexWrap="wrap"
-          padding={3}
-          borderRadius="var(--tt-radius-md, 12px)"
-          border="1px dashed var(--tt-border, #ececef)"
+          paddingY={3}
         >
           <Input
             size="sm"
@@ -503,8 +498,7 @@ export const AlgorithmManager = () => {
             textAlign="center"
             value={newEmoji}
             aria-label="Algorithm emoji"
-            background="var(--tt-surface-alt, #f5f5f7)"
-            border="1px solid var(--tt-border, #ececef)"
+            border="0"
             borderRadius="var(--tt-radius-sm, 9px)"
             onChange={(e) => setNewEmoji(e.target.value)}
           />
@@ -514,8 +508,7 @@ export const AlgorithmManager = () => {
             flex="1 1 160px"
             placeholder="Name this algorithm…"
             value={newName}
-            background="var(--tt-surface-alt, #f5f5f7)"
-            border="1px solid var(--tt-border, #ececef)"
+            border="0"
             borderRadius="var(--tt-radius-sm, 9px)"
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => {

@@ -212,7 +212,7 @@ const WaterfallDialog = ({
 										const endpoint = endpoints.find((item) => item.id === entry.endpointId);
 										const model = endpoint?.models.find((item) => item.id === entry.modelId);
 										return (
-											<Box key={index} role="listitem" border="1px solid" borderColor="gray.200" borderRadius="md" p={3} minW={0}>
+											<Box key={index} role="listitem" borderTop={index ? "1px solid var(--tt-border-light, #f0f0f2)" : undefined} py={3} minW={0}>
 												<Flex align="center" gap={2} wrap="wrap" mb={2}>
 													<Text fontWeight="600" flex="1">
 														{index === 0 ? 'Preferred model' : `Fallback ${index}`}

@@ -2,7 +2,7 @@ import type { WebpageBlock } from '../Builder/webpageBlocks';
 /** Shared per-connection template. Every metric, label and bar is editable. */
 export function syncConnectionGlanceBlocks(scope = 'connectionStats', prefix = 'connection-glance', uploadOnly = false): WebpageBlock[] {
  const blocks: WebpageBlock[] = [{ id: prefix, type: 'element', tag: 'section', props: { 'aria-label': 'Directional folder sync progress' }, css: { display: 'grid', 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '12px', 'min-width': '0', 'margin-top': '8px' }, children: (uploadOnly ? ['upload'] as const : ['download', 'upload'] as const).map((direction): WebpageBlock => ({
-  id: `${prefix}-${direction}`, type: 'element', tag: 'div', css: { display: 'grid', gap: '4px', padding: '10px', background: 'var(--tt-surface, #fafafb)', 'border-radius': '10px', 'min-width': '0', 'overflow-wrap': 'anywhere', 'align-content': 'start' }, children: [
+  id: `${prefix}-${direction}`, type: 'element', tag: 'div', css: { display: 'grid', gap: '4px', padding: '4px 0', 'min-width': '0', 'overflow-wrap': 'anywhere', 'align-content': 'start' }, children: [
    { id: `${prefix}-${direction}-title`, type: 'element', tag: 'h5', text: `{${scope}.${direction}.title}`, css: { 'font-size': '12px', 'font-weight': '600', 'min-height': '18px' } },
    { id: `${prefix}-${direction}-headline`, type: 'element', tag: 'div', css: { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'baseline', 'justify-content': 'space-between', gap: '4px 10px', 'min-height': '42px', 'align-content': 'start' }, children: [
     { id: `${prefix}-${direction}-rate`, type: 'element', tag: 'strong', text: `{${scope}.${direction}.rate}`, css: { 'font-size': '14px' } },

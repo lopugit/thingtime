@@ -2,7 +2,7 @@ import React from 'react';
 import { normalizeLopuLinks } from '~/utils/lopuLinks';
 import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { Link as RouterLink } from 'react-router';
-import { Check, ChevronDown, ShieldAlert, X } from 'lucide-react';
+import { Check, ChevronRight, ShieldAlert, X } from 'lucide-react';
 
 import { useIsMobileViewport } from '../Nav/Drawer/useDrawer';
 import { LOPU_UI, lopuEyebrowSx, lopuFocusRingSx } from './lopuTheme';
@@ -80,7 +80,6 @@ const RowButton = ({ onClick, title, children }: { onClick: () => void; title: s
 		height="24px"
 		px={2}
 		borderRadius={LOPU_UI.radiusXs}
-		border={LOPU_UI.border}
 		bg={LOPU_UI.card}
 		cursor="pointer"
 		lineHeight={1}
@@ -106,8 +105,7 @@ const ConfirmButton = ({ onClick, primary, disabled, mobile, children }: { onCli
 		minH={`${mobile ? LOPU_UI.touchTarget : LOPU_UI.control}px`}
 		minW={mobile ? '96px' : '84px'}
 		px={3}
-		borderRadius={LOPU_UI.pill}
-		border={primary ? `1px solid ${LOPU_UI.ink}` : LOPU_UI.border}
+		borderRadius={LOPU_UI.radiusSm}
 		bg={primary ? LOPU_UI.ink : LOPU_UI.card}
 		color={primary ? LOPU_UI.card : LOPU_UI.ink}
 		fontSize={LOPU_UI.fontSmall}
@@ -153,7 +151,7 @@ const ConfirmBlock = ({
 					</Text>
 				) : null}
 			</Text>
-			{commentText ? <Box as="blockquote" m={0} p={3} border={LOPU_UI.border} borderRadius={LOPU_UI.radiusXs} maxH="240px" overflowY="auto" whiteSpace="pre-wrap" overflowWrap="anywhere" aria-label="Comment to post">{commentText}</Box> : null}
+			{commentText ? <Box as="blockquote" m={0} p={3} bg={LOPU_UI.card} borderRadius={LOPU_UI.radiusXs} maxH="240px" overflowY="auto" whiteSpace="pre-wrap" overflowWrap="anywhere" aria-label="Comment to post">{commentText}</Box> : null}
 			{confirm.resolved === 'confirmed' ? (
 				<Text fontSize={LOPU_UI.fontSmall} color={LOPU_UI.muted}>
 					Confirmed — Lopu is on it.
@@ -206,7 +204,6 @@ const DetailsBlock = ({ title, text }: { title: string; text: string }) => (
 			lineHeight="1.5"
 			color={LOPU_UI.ink}
 			bg={LOPU_UI.card}
-			border={LOPU_UI.border}
 			borderRadius={LOPU_UI.radiusSm}
 			whiteSpace="pre-wrap"
 			overflowWrap="anywhere"
@@ -218,7 +215,6 @@ const DetailsBlock = ({ title, text }: { title: string; text: string }) => (
 
 const rowFrame = {
 	className: 'lopuToolRow',
-	border: LOPU_UI.border,
 	borderRadius: LOPU_UI.radiusSm,
 	bg: LOPU_UI.surfaceAlt,
 	minW: 0,
@@ -299,7 +295,7 @@ export const LopuToolCard = ({
 						sx={lopuFocusRingSx}
 						onClick={() => setOpen((prev) => !prev)}
 					>
-						<ChevronDown size={14} strokeWidth={2} aria-hidden style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 120ms ease-out' }} />
+						<ChevronRight size={16} strokeWidth={2} aria-hidden style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 120ms ease-out' }} />
 					</Box>
 				) : null}
 			</Flex>

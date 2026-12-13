@@ -119,9 +119,8 @@ const LOCAL_DEVICE_ACTIONS = new Set<DeviceActionKind>([
 
 const pillProps = (active: boolean) =>
   ({
-    background: active ? 'var(--tt-accent-soft, rgba(244, 114, 182, 0.12))' : 'transparent',
-    border: '1px solid',
-    borderColor: active ? 'var(--tt-accent, #f472b6)' : 'var(--tt-border, #ececef)',
+    background: active ? 'var(--tt-accent-soft, rgba(244, 114, 182, 0.12))' : 'var(--tt-surface-alt, #f5f5f7)',
+    border: '0',
     borderRadius: '999px',
     color: 'var(--tt-text, #26262b)',
     fontSize: '12px',
@@ -1924,7 +1923,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     devicePinControlFor: (state: DeviceRuntimeState) => pinControl(state.deviceId, state.summary?.name || 'Device'),
 		devices: visibleDevices,
     deviceFooter: (state: DeviceRuntimeState) => mobileSetupStatus && mobileSetupStatus.state !== 'paired' && mobileSetupStatus.deviceId === state.deviceId ? <Box padding={3}><MobileDeviceSetupEntry /></Box> : null,
-    deviceSetup: devicesEnabled && !folderId && !searchMode && kindFilter === 'all' && mobileSetupStatus && mobileSetupStatus.state !== 'paired' && !visibleDevices.some(state => state.deviceId === mobileSetupStatus.deviceId) ? <Box border="1px solid var(--tt-border, #ececef)" borderRadius="16px" padding={3}><Text fontWeight={600} marginBottom={2}>This device</Text><MobileDeviceSetupEntry /></Box> : null,
+    deviceSetup: devicesEnabled && !folderId && !searchMode && kindFilter === 'all' && mobileSetupStatus && mobileSetupStatus.state !== 'paired' && !visibleDevices.some(state => state.deviceId === mobileSetupStatus.deviceId) ? <Box><Text fontWeight={600} marginBottom={2}>This device</Text><MobileDeviceSetupEntry /></Box> : null,
 		deviceCounts: deviceStore.countsById,
 		selectedDeviceId: deviceParam || selectedDevice,
 		deviceMenuId: deviceMenu.open ? menuDeviceId : null,
@@ -2209,7 +2208,6 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           <Flex
             alignItems="center"
             background="var(--tt-accent-soft, rgba(244, 114, 182, 0.08))"
-            border="1px solid var(--tt-accent, #f472b6)"
             borderRadius="12px"
             gap={2}
             paddingX={3}
@@ -2425,8 +2423,6 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 						{canPaintContent && !displayItems.length && !pinCandidates.length && !visibleDevices.length && !allVisibleDevices.length && !searching && !deviceSurfaceLoading && (
               <Flex
                 alignItems="center"
-                border="1px dashed var(--tt-border, #ececef)"
-                borderRadius="var(--tt-radius-lg, 16px)"
                 color="var(--tt-muted, #9a9aa6)"
                 direction="column"
                 gap={2}
