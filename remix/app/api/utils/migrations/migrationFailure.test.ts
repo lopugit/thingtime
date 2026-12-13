@@ -19,7 +19,8 @@ test('migration failures preserve explicitly authored operator guidance', () => 
         status: 503,
         error:
           'Migration backfill-app-storage-allowances stopped before completion: Storage accounting is unavailable or still being initialized. Refresh status before retrying.',
-        outcome: 'unknown'
+        outcome: 'unknown',
+        remedy: 'retry'
       }
     );
 
@@ -28,7 +29,8 @@ test('migration failures preserve explicitly authored operator guidance', () => 
       status: 500,
       error:
         'Migration backfill-app-namespace-fields stopped before completion: Repair the legacy app record first. Refresh migration status before retrying.',
-      outcome: 'unknown'
+      outcome: 'unknown',
+      remedy: 'retry'
     });
   } finally {
     console.error = originalConsoleError;
