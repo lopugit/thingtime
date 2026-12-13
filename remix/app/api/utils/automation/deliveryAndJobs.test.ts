@@ -117,14 +117,17 @@ test('scheduled jobs: due jobs are claimed and run in order; claims refused or f
 	assert.equal((await nextScheduledJobDueAt(deps))?.getTime(), clock);
 });
 
+// Escapes every regular-expression metacharacter, backslash included.
+const escapeRegExp = (value: string) => value.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
+
 test('scheduled jobs: each in-process job loads the same route module the API serves for its path', async () => {
 	const { readFile } = await import('node:fs/promises');
 	const routes = await readFile(new URL('../../../../server/routes/api/[...].ts', import.meta.url), 'utf8');
 	const due = await readFile(new URL('./scheduledJobsDue.ts', import.meta.url), 'utf8');
 	for (const job of DUE_WORK_SCHEDULED_JOBS) {
 		const key = job.path.replace(/^\/api\//, '');
-		const served = routes.match(new RegExp(`'${key.replace(/[/.-]/g, '\\$&')}': \\(\\) => import\\('\\.\\./\\.\\./\\.\\./app/routes/([^']+)'\\)`))?.[1];
-		const loaded = due.match(new RegExp(`'${job.id}': \\(\\) => import\\('\\.\\./\\.\\./\\.\\./routes/([^']+)'\\)`))?.[1];
+		const served = routes.match(new RegExp(`'${escapeRegExp(key)}': \\(\\) => import\\('\\.\\./\\.\\./\\.\\./app/routes/([^']+)'\\)`))?.[1];
+		const loaded = due.match(new RegExp(`'${escapeRegExp(job.id)}': \\(\\) => import\\('\\.\\./\\.\\./\\.\\./routes/([^']+)'\\)`))?.[1];
 		assert.ok(served, `${job.path} is in the API import map`);
 		assert.equal(loaded, served, `${job.id} loads ${served}`);
 	}
