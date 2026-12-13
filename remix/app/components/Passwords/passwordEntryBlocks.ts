@@ -12,11 +12,13 @@ const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock =
 const repeat = (id: string, itemsPath: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'collection', props: { itemsPath, size: 'all', transparent: true }, children });
 const action = (operation: string, id = '{item.id}') => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, id } });
 const button = (id: string, label: string, operation: string, disabled: string | boolean = '{passwords.busy}', props = {}) => el(id, 'button', '', { type: 'button', disabled, ...action(operation), ...props }, [text(`${id}-label`, label, 'span')], { ...control, cursor: 'pointer' });
-const input = (id: string, name: string, operation: string, props: Record<string, unknown> = {}, tag = 'input') => el(id, tag, '', { name, autoComplete: 'off', spellCheck: false, disabled: '{passwords.busy}', ...action(operation), ...props }, undefined, props.type === 'checkbox' ? { margin: '0', width: '20px', height: '20px', 'min-height': '20px' } : { ...field, ...(tag === 'textarea' ? { padding: '10px 12px' } : {}) });
+/** Text controls stay focusable and copyable for view-only access (`readOnly`);
+ * checkboxes and selects have no read-only state, so they follow `locked`. */
+const input = (id: string, name: string, operation: string, props: Record<string, unknown> = {}, tag = 'input') => el(id, tag, '', { name, autoComplete: 'off', spellCheck: false, ...(props.type === 'checkbox' ? { disabled: '{passwords.locked}' } : { disabled: '{passwords.busy}', readOnly: '{passwords.readOnly}' }), ...action(operation), ...props }, undefined, props.type === 'checkbox' ? { margin: '0', width: '20px', height: '20px', 'min-height': '20px' } : { ...field, ...(tag === 'textarea' ? { padding: '10px 12px' } : {}) });
 const privateInput = (id: string, name: string, operation: string, props = {}, tag = 'input') => input(id, name, operation, { 'data-tt-private-control': '', ...props }, tag);
 const label = (id: string, caption: string, child: WebpageBlock) => el(id, 'label', '', {}, [text(`${id}-caption`, caption, 'span'), child], child.props?.type === 'checkbox' ? { ...row, 'min-height': '44px' } : stack);
 const options = (prefix: string, values: readonly string[]) => values.map(value => el(`${prefix}-${value}`, 'option', value.replace(/-/g, ' '), { value }));
-const select = (id: string, name: string, operation: string, value: string, children: WebpageBlock[], props = {}) => el(id, 'select', '', { name, value, ...action(operation), ...props }, children, field);
+const select = (id: string, name: string, operation: string, value: string, children: WebpageBlock[], props = {}) => el(id, 'select', '', { name, value, disabled: '{passwords.locked}', ...action(operation), ...props }, children, field);
 const propertyInput = (id: string, props = {}, tag = 'input') => privateInput(id, '{item.name}', 'field.property', { id: 'private-{item.name}', 'data-tt-action-inputs': { operation: 'field.property', id: '{item.id}', path: '{item.path}', epoch: '{item.epoch}' }, 'aria-labelledby': 'label-{item.name}', ...props }, tag);
 const propertyBlocks: WebpageBlock[] = [when('password-field-structured', 'item.structured', [repeat('password-field-properties', 'item.properties', [
   el('password-property', 'div', '', {}, [
@@ -28,18 +30,18 @@ const propertyBlocks: WebpageBlock[] = [when('password-field-structured', 'item.
   ], stack)
 ])])];
 
-const propertyModeBlock = when('password-field-mode-visible', 'item.canStructure', [button('password-field-mode', '{item.modeLabel}', 'field.mode')]);
+const propertyModeBlock = when('password-field-mode-visible', 'item.canStructure', [button('password-field-mode', '{item.modeLabel}', 'field.mode', '{passwords.locked}')]);
 
 export const passwordEntryBlocks: WebpageBlock[] = [el('password-entry-form', 'fieldset', '', { 'aria-label': 'Password entry fields' }, [
       label('password-title-label', 'Title', privateInput('password-title', 'entry-title', 'entry.title', { required: true })),
-      label('password-type-label', 'Password type', select('password-type', 'entry-type', 'entry.type', '{passwords.type}', [repeat('password-types', 'passwords.types', [el('password-type-option', 'option', '{item.label}', { value: '{item.value}' })])], { disabled: '{passwords.passkey}' })),
+      label('password-type-label', 'Password type', select('password-type', 'entry-type', 'entry.type', '{passwords.type}', [repeat('password-types', 'passwords.types', [el('password-type-option', 'option', '{item.label}', { value: '{item.value}' })])], { disabled: '{passwords.typeLocked}' })),
       when('password-passkey-visible', 'passwords.passkey', [text('password-passkey-help', 'This passkey was created by the native Thingtime provider. Keep its signing fields intact to continue signing in.')]),
       when('password-reference-visible', 'passwords.passkeyReference', [text('password-reference-help', 'Record the site and where an existing passkey is stored. This reference does not contain a passkey. New passkeys use the native credential provider.')]),
       el('password-entry-flags', 'div', '', {}, [label('password-favorite-label', 'Favourite', input('password-favorite', 'favorite', 'entry.favorite', { type: 'checkbox', checked: '{passwords.favorite}' })), label('password-archived-label', 'Archived', input('password-archived', 'archived', 'entry.archived', { type: 'checkbox', checked: '{passwords.archived}' }))], row),
       label('password-tags-label', 'Tags (one per line)', privateInput('password-tags', 'entry-tags', 'entry.tags', { rows: 2 }, 'textarea')),
       repeat('password-fields', 'passwords.fields', [el('password-field', 'div', '', { 'data-tt-password-properties-version': 1 }, [
         when('password-field-section-visible', 'item.section', [text('password-field-section', '{item.section}', 'h3')]),
-        el('password-field-heading', 'div', '', {}, [text('password-field-caption', '{item.label}', 'label', { htmlFor: 'private-{item.id}' }), el('password-field-actions', 'div', '', {}, [button('password-field-up', '↑', 'field.up', '{item.first}', { 'aria-label': 'Move {item.label} up' }), button('password-field-down', '↓', 'field.down', '{item.last}', { 'aria-label': 'Move {item.label} down' }), button('password-field-remove', '×', 'field.remove', '{passwords.busy}', { 'aria-label': 'Remove {item.label}' })], row)], { ...row, 'justify-content': 'space-between' }),
+        el('password-field-heading', 'div', '', {}, [text('password-field-caption', '{item.label}', 'label', { htmlFor: 'private-{item.id}' }), el('password-field-actions', 'div', '', {}, [button('password-field-up', '↑', 'field.up', '{item.first}', { 'aria-label': 'Move {item.label} up' }), button('password-field-down', '↓', 'field.down', '{item.last}', { 'aria-label': 'Move {item.label} down' }), button('password-field-remove', '×', 'field.remove', '{passwords.locked}', { 'aria-label': 'Remove {item.label}' })], row)], { ...row, 'justify-content': 'space-between' }),
         el('password-field-definition', 'details', '', {}, [el('password-field-definition-caption', 'summary', 'Field settings', {}, undefined, QUIET.disclosure),
           label('password-field-label-edit', 'Field label', privateInput('password-field-label-input', 'label-{item.id}', 'field.rename', { 'aria-label': 'Label for {item.label}' })),
           label('password-field-section-edit', 'Section', privateInput('password-field-section-input', 'section-{item.id}', 'field.section', { 'aria-label': 'Section for {item.label}' })),
@@ -50,7 +52,7 @@ export const passwordEntryBlocks: WebpageBlock[] = [el('password-entry-form', 'f
         when('password-field-copy-feedback-visible', 'item.copyFeedback', [text('password-field-copy-feedback', '{item.copyFeedback}', 'p', { role: 'status', 'aria-live': 'polite', 'aria-atomic': true })]),
         when('password-field-totp', 'item.totp', [privateInput('password-totp-code', 'totp-{item.id}', 'field.noop', { readOnly: true, 'aria-label': 'Current verification code', 'aria-live': 'off' })])
       ], stack)]),
-      el('password-custom-field', 'div', '', {}, [label('password-custom-label', 'Custom field label', input('password-custom-name', 'custom-label', 'field.label', { value: '{passwords.customLabel}' })), label('password-custom-type-label', 'Custom field type', select('password-custom-type', 'custom-type', 'field.type', '{passwords.customType}', options('password-field-type', FIELD_TYPES))), button('password-custom-add', 'Add custom field', 'field.add', '{passwords.cannotAddField}')], row),
+      when('password-custom-visible', 'passwords.editable', [el('password-custom-field', 'div', '', {}, [label('password-custom-label', 'Custom field label', input('password-custom-name', 'custom-label', 'field.label', { value: '{passwords.customLabel}' })), label('password-custom-type-label', 'Custom field type', select('password-custom-type', 'custom-type', 'field.type', '{passwords.customType}', options('password-field-type', FIELD_TYPES))), button('password-custom-add', 'Add custom field', 'field.add', '{passwords.cannotAddField}')], row)]),
 ], { ...stack, border: '0', padding: '0', margin: '0' })];
 
 export const passwordTransferBlocks: WebpageBlock[] = [el('password-transfer-form', 'fieldset', '', {}, [

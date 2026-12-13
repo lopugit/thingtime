@@ -12,6 +12,26 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: **Password sharing invites** (`api.passwords` 1.12.0). Sharing a
+  vault or item with a person now sends an invite instead of granting access
+  straight away. The invitee gets a notification and a **Pending invites** list
+  on the Passwords page with Accept and Decline; nothing opens until they
+  accept. Owners see "Invited, not accepted yet". Group grants still apply at
+  once. New `invite-accept` operation; `vault-list` returns `invites`.
+  **Claude (AI)**
+- 2026-12-13: **Password vaults and sharing** (`api.passwords` 1.11.0).
+  Create, rename, recolour and delete vaults like 1Password, and share a vault
+  or a single item with people and groups as **Can view**, **Can edit** or
+  **Manager** (vaults only). Shared logins, notes and one-time codes open,
+  copy and AutoFill for recipients; viewers get a read-only editor. Each vault and each
+  individually shared item has its own server-wrapped key, so revoking access
+  needs no re-encryption and deleting a vault shreds its key. New `move`,
+  `vault-*` and `grant-*` operations, a `scope` list/catalog filter and
+  non-secret `vaultId`/`role`/`shared` metadata; protected `password-vault`
+  and `password-grant` Things. Docs: `docs/password-manager.md` "Vaults and
+  sharing"; tests: `test:passwords:vaults`. Details:
+  [PR #1635 notes](../PRs/1635-codex-password-vaults-sharing--password-vaults-and-vault-item-sharing-with-roles-and-groups.md).
+  **Claude (AI)**
 - 2026-12-14: Checkbox and radio inputs accept `defaultChecked`, as in React
   (`api.webpages-resolve` 1.27.0, template schema 1.6.0): it ticks the input
   when there is no `checked`. In Component templates an exact binding such as
