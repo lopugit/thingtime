@@ -6,11 +6,22 @@ import { StorageMutationError } from '../storage/storageCore';
 const safeMigrationId = (value: unknown): string =>
   typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,127}$/.test(value) ? value : 'requested-migration';
 
+/**
+ * What a failed run needs before it can succeed, so automation can tell a
+ * busy lease from a record an administrator must repair (HTTP 409 covers both):
+ * - `wait`: another migration holds the shared lease; run again later.
+ * - `retry`: concurrent writes or a transient read got in the way; run again.
+ * - `repair`: stored data or configuration must be fixed first; rerunning
+ *   alone repeats the same refusal.
+ */
+export type MigrationRemedy = 'wait' | 'retry' | 'repair';
+
 export type MigrationFailure = {
 	ok: false;
 	status: number;
 	error: string;
 	outcome: 'rejected' | 'unknown';
+	remedy: MigrationRemedy;
 	// Non-enumerable: runMigration returns this source only after its finally
 	// has released the lease. The route captures/persists it afterward, while
 	// spreading/JSON-stringifying a failure can never leak the original error.
@@ -54,6 +65,34 @@ export type MigrationOperatorCode =
   | 'app_counter_owner_invalid'
   | 'subscription_init_failed'
   | 'pending_storage_records';
+
+// Exhaustive by type: every new operator code must say whether a rerun alone
+// can succeed.
+const OPERATOR_REMEDY: Readonly<Record<MigrationOperatorCode, MigrationRemedy>> = {
+	lease_lost: 'retry',
+	legacy_source_changed: 'retry',
+	subscription_envelope_invalid: 'repair',
+	subscription_envelope_changed: 'retry',
+	lease_required: 'repair',
+	prerequisite_unresolved: 'retry',
+	prerequisite_reappeared: 'retry',
+	orphan_billable_thing: 'repair',
+	invalid_sandbox_marker: 'repair',
+	invalid_attachment_envelope: 'repair',
+	schema_prerequisite: 'repair',
+	unknown_owner_change: 'repair',
+	billable_thing_churn: 'retry',
+	app_counter_owner_invalid: 'repair',
+	subscription_init_failed: 'retry',
+	pending_storage_records: 'retry'
+};
+
+const STORAGE_MUTATION_REMEDY: Readonly<Record<StorageMutationError['code'], MigrationRemedy>> = {
+	quota_exceeded: 'repair',
+	accounting_unavailable: 'retry',
+	storage_conflict: 'retry',
+	storage_invariant: 'repair'
+};
 
 type MigrationOperatorOptions = {
   internalMessage?: string;
@@ -166,6 +205,7 @@ const operatorPresentation = (code: MigrationOperatorCode, options: MigrationOpe
 export class MigrationOperatorError extends Error {
   readonly code: MigrationOperatorCode;
   readonly status: number;
+  readonly remedy: MigrationRemedy;
   readonly publicMessage: string;
 	readonly #diagnosticObjectIds: readonly string[];
 
@@ -175,6 +215,7 @@ export class MigrationOperatorError extends Error {
     this.name = 'MigrationOperatorError';
     this.code = code;
     this.status = presentation.status;
+    this.remedy = OPERATOR_REMEDY[code];
     this.publicMessage = presentation.message;
 		this.#diagnosticObjectIds = Array.isArray(options.diagnosticObjectIds)
 			? [...new Set(options.diagnosticObjectIds.filter((value) => typeof value === 'string' && /^[0-9a-f]{24}$/i.test(value)).map((value) => value.toLowerCase()))].slice(
@@ -210,7 +251,7 @@ const storageMutationPresentation = (error: StorageMutationError): { status: num
 export const migrationFailureResult = (migrationId: unknown, error: unknown, outcome: MigrationFailure['outcome'] = 'unknown'): MigrationFailure => {
 	const id = safeMigrationId(migrationId);
   if (error instanceof AclWriteFenceError) {
-    return withDiagnosticSource({ ok: false, status: 503, error: error.message, outcome }, error);
+    return withDiagnosticSource({ ok: false, status: 503, error: error.message, outcome, remedy: 'retry' }, error);
   }
   if (error instanceof StorageMutationError) {
 		console.error(`[migration ${id}]`, error);
@@ -220,7 +261,8 @@ export const migrationFailureResult = (migrationId: unknown, error: unknown, out
 				ok: false,
 				status: presentation.status,
 				error: `Migration ${id} stopped before completion: ${presentation.message}`,
-				outcome
+				outcome,
+				remedy: STORAGE_MUTATION_REMEDY[error.code] ?? 'retry'
 			},
 			error
 		);
@@ -233,7 +275,8 @@ export const migrationFailureResult = (migrationId: unknown, error: unknown, out
       ok: false,
       status: error.status,
       error: `Migration ${id} stopped before completion: ${error.publicMessage}`,
-      outcome
+      outcome,
+      remedy: error.remedy
 			},
 			error
 		);
@@ -244,7 +287,8 @@ export const migrationFailureResult = (migrationId: unknown, error: unknown, out
     ok: false,
     status: 500,
     error: `Migration ${id} stopped before completion: ${detail}. Refresh migration status before retrying.`,
-    outcome
+    outcome,
+    remedy: 'retry'
 		},
 		error
 	);
