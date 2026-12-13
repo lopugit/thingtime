@@ -16,7 +16,6 @@ import { DRAWER_POPUP_Z } from '~/components/Nav/Drawer/useDrawer';
 // fires onQuickTap); `content` renders inside the popover and receives
 // close() so picking an emoji can dismiss it.
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 
 const LONG_PRESS_MS = 400;
 const HOVER_OPEN_MS = 150;
@@ -172,7 +171,6 @@ export const ReactionControl = (props: ReactionControlProps) => {
       <PopoverContent
         rootProps={{ zIndex: DRAWER_POPUP_Z }}
         width="auto"
-        border={BORDER}
         borderRadius="var(--tt-radius-lg, 16px)"
         boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
         zIndex={DRAWER_POPUP_Z}

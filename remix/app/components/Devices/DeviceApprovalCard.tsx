@@ -51,11 +51,11 @@ export const DeviceApprovalCard = memo(({ approval, now = Date.now(), controlFor
 
 	return (
 		<Box
-			background={approval.status === 'pending' ? 'rgba(217, 119, 6, 0.055)' : 'var(--tt-card, #ffffff)'}
-			border="1px solid"
-			borderColor={approval.status === 'pending' ? 'rgba(217, 119, 6, 0.35)' : 'var(--tt-border, #ececef)'}
-			borderRadius="var(--tt-radius-md, 12px)"
-			padding={3}
+			background={approval.status === 'pending' ? 'rgba(217, 119, 6, 0.055)' : undefined}
+			borderRadius="var(--tt-radius-sm, 9px)"
+			borderTop={approval.status === 'pending' ? undefined : '1px solid var(--tt-border-light, #f0f0f2)'}
+			paddingX={approval.status === 'pending' ? 3 : 0}
+			paddingY={3}
 		>
 			<Flex alignItems="flex-start" gap={2.5}>
 				<Flex

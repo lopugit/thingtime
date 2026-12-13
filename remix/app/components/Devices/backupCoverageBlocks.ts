@@ -1,3 +1,4 @@
+import { QUIET } from '~/theme/quiet';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import type { NativeScanSkip, NativeSkippedPage } from '~/fileSync/nativeInventory';
 
@@ -5,17 +6,17 @@ const text = (id: string, tag: string, content: string, props: Record<string, un
 	({ id, type: 'element', tag, text: content, props, css: { 'overflow-wrap': 'anywhere', 'min-width': '0' } });
 const button = (id: string, label: string, operation: string, disabled: string): WebpageBlock => ({
 	...text(id, 'button', label, { type: 'button', disabled, 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } }),
-	css: { 'min-height': '40px', padding: '6px 10px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px' }
+	css: QUIET.buttonQuiet
 });
 export const backupCoverageBlocks: WebpageBlock[] = [{ id: 'backup-coverage', type: 'element', tag: 'section',
-	props: { 'aria-label': 'Backup coverage' }, css: { 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px' }, children: [
+	props: { 'aria-label': 'Backup coverage' }, css: { 'min-width': '0', margin: '0', padding: '0', border: '0' }, children: [
 		text('backup-coverage-title', 'h3', 'Backup coverage'),
 		text('backup-coverage-status', 'p', '{coverage.status}', { role: 'status' }),
 		text('backup-coverage-help', 'p', 'This backup observes each file separately, so files can come from different moments. Skipped items are not saved by this run. Existing cloud copies are kept; future checks retry eligible items.'),
 		text('backup-coverage-error', 'p', '{coverage.error}', { role: 'alert' }),
 		text('backup-coverage-range', 'p', '{coverage.range}'),
 		{ id: 'backup-skips', type: 'collection', props: { itemsPath: 'coverage.rows', label: 'Skipped items', hideSearch: true, hideSize: true, hideCount: true, size: 'all', empty: 'No skipped items on this page.' }, children: [
-			{ id: 'backup-skip-row', type: 'container', direction: 'column', gap: 4, css: { padding: '8px 0', 'min-width': '0', 'border-bottom': '1px solid var(--tt-border, #ddd)' }, children: [
+			{ id: 'backup-skip-row', type: 'container', direction: 'column', gap: 4, css: { padding: '8px 0', 'min-width': '0', 'border-bottom': '1px solid var(--tt-border-light, #f0f0f2)' }, children: [
 				text('backup-skip-path', 'p', '{item.path}'), text('backup-skip-reason', 'p', '{item.reason}'), text('backup-skip-scope', 'p', '{item.scope}')
 			] }
 		] },

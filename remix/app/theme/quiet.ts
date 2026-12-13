@@ -165,6 +165,52 @@ export const QUIET_MARKER_RULE = { selector: 'summary::-webkit-details-marker', 
 
 export type QuietStyleRule = { selector: string; declarations: Record<string, string> };
 
+/** The 16px line chevron as a CSS mask, for places that cannot render the icon component. */
+export const QUIET_CHEVRON_MASK =
+	"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\")";
+
+// `data-native-disclosure` keeps the browser's own marker; only the design-system
+// "before" replicas use it. A summary that draws its own chevron icon opts out
+// of the generated one.
+const QUIET_DETAILS = 'details:not([data-native-disclosure])';
+const BARE_SUMMARY = 'summary:not(:has(svg))';
+
+/**
+ * Document-level rules that quiet every native <details>: no browser triangle,
+ * and one trailing line chevron that turns when open. `float` places it on a
+ * block summary and `order` + the auto margin place it on a flex summary, so a
+ * disclosure that was never restyled still follows rule 4.
+ */
+export const QUIET_DETAILS_RULES: QuietStyleRule[] = [
+	{ selector: `${QUIET_DETAILS} > summary`, declarations: { 'list-style': 'none', cursor: 'pointer' } },
+	{ selector: `${QUIET_DETAILS} > summary::-webkit-details-marker`, declarations: { display: 'none' } },
+	{
+		selector: `${QUIET_DETAILS} > ${BARE_SUMMARY}::before`,
+		declarations: {
+			content: '""',
+			display: 'block',
+			float: 'right',
+			order: '99',
+			flex: '0 0 16px',
+			width: '16px',
+			height: '16px',
+			'margin-block-start': '0.2em',
+			'margin-inline-start': 'auto',
+			background: 'currentColor',
+			'-webkit-mask': `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat`,
+			mask: `${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat`,
+			transition: 'transform 120ms ease'
+		}
+	},
+	{ selector: `${QUIET_DETAILS}[open] > ${BARE_SUMMARY}::before`, declarations: { transform: 'rotate(90deg)' } }
+];
+
+/** The same rules as one stylesheet string, for a document that has no theme provider (embeds, static shells). */
+export const quietDetailsCss = () =>
+	QUIET_DETAILS_RULES.map(
+		(rule) => `${rule.selector} { ${Object.entries(rule.declarations).map(([key, value]) => `${key}: ${value};`).join(' ')} }`
+	).join('\n');
+
 /**
  * The state rules for one recipe as `tt-style` rules, scoped to the selector
  * the author gave the element: `quietStateRules('buttonQuiet', '.pwv-new')`.

@@ -1236,8 +1236,8 @@ function Connections({
 			{[...groups].map(([id, { root, saved, drafts }]) => {
 				const hasConfigs = !!(saved.length || drafts.length);
 				const nativeDisabled = !!folderManagement?.busy || !!folderManagement?.transferring || viewBusy;
-				return <Box key={id} as="section" aria-label={root?.name || 'Folder access unavailable'} minW={0} padding={3} marginTop={3}
-					border="1px solid var(--tt-border, #ececef)" borderRadius="12px" overflowWrap="anywhere">
+				return <Box key={id} as="section" aria-label={root?.name || 'Folder access unavailable'} minW={0} paddingY={3}
+					borderTop="1px solid var(--tt-border-light, #f0f0f2)" overflowWrap="anywhere">
 					<SyncEditorBlocks documentKey="file-sync-source" title="Device folder" blocks={syncSourceBlocks}
 						scopeKey={`${key}:${id}`} accountTransport={reviewTransport} scope={{ source: {
 							name: root?.name || (saved[0]?.configuration.sourceKind === 'photos' ? 'Photo Library' : 'Folder access unavailable'),
@@ -1288,7 +1288,7 @@ function Connections({
 				/></SyncDetailsSection>
 			)}
 			{[...retainedDrafts.current.values()].map(draft => (
-				<SyncEditorPlacement key={draft.id} targetId={`${editorPrefix}-${draft.id}`}><Box hidden={selectedId !== draft.id} marginTop={4} border="1px solid var(--tt-border, #ececef)" borderRadius="12px" padding={3}>
+				<SyncEditorPlacement key={draft.id} targetId={`${editorPrefix}-${draft.id}`}><Box hidden={selectedId !== draft.id} marginTop={4}>
 					<SyncConfigurationForm uploadPolicySupported={supportsNativeUploadPolicy(capabilities)} photoAutomation={photoAutomation} iosManagedResources={iosManagedSyncResources(capabilities)} sourcePathsAvailable={supportsNativeSourcePaths(capabilities)} draft={draft} roots={roots} folders={folders} disabled={viewBusy || isConfigRunning(draft.id) || draft.pending || !ready} lockSource={roots.some(root => root.id === draft.configuration.localRootId)} scopeKey={`${key}:${generation}:${draft.id}`} accountTransport={reviewTransport} onChange={edit} onResourceDraftChange={resourceDraft => { const latest = retainedDrafts.current.get(draft.id); if (latest) edit({ ...latest, resourceDraft }); }} onResourceValidityChange={valid => { resourceValidity.current.set(draft.id, valid); if (selectedId === draft.id) setResourceDraftValid(valid); }} />
 					{conflict?.latest && (
 						<Box as="details" marginTop={3}>

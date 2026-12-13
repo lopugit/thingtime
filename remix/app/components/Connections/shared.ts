@@ -27,9 +27,7 @@ export type Connection = {
 };
 
 export const cardStyle = {
-  background: 'var(--tt-card, #ffffff)',
-  border: '1px solid var(--tt-border, #ececef)',
-  borderRadius: 'var(--tt-radius-lg, 16px)'
+  borderTop: '1px solid var(--tt-border-light, #f0f0f2)'
 } as const;
 
 // --- the /connections OAuth landing ---

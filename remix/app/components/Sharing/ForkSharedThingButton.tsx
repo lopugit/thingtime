@@ -32,5 +32,5 @@ export const ForkSharedThingButton = ({ id, linkKey, webpage = false }: { id: st
 			lopu({ title: 'Could not finish the copy', description: error instanceof Error ? error.message : 'Please try again.', status: 'error' });
 		} finally { inFlight.current = false; setBusy(false); }
 	};
-	return <Button size="xs" variant="outline" maxWidth="100%" whiteSpace="normal" height="auto" minHeight={6} background="white" color="gray.700" borderColor="gray.300" _hover={{ background: 'gray.50' }} onClick={copy} isLoading={busy} data-testid="fork-shared-thing">Copy to my {webpage ? 'Builder' : 'Things'}</Button>;
+	return <Button size="xs" variant="outline" maxWidth="100%" whiteSpace="normal" height="auto" minHeight={6} onClick={copy} isLoading={busy} data-testid="fork-shared-thing">Copy to my {webpage ? 'Builder' : 'Things'}</Button>;
 };

@@ -78,7 +78,7 @@ export function TimelineVersionComparison({
 			{conflicts.map((conflict) => {
 				const key = JSON.stringify(conflict.path);
 				return (
-					<Box key={key} p={3} mb={3} borderWidth="1px" borderRadius="lg" borderColor="var(--tt-border)">
+					<Box key={key} py={3} sx={{ '& + &': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' } }}>
 						<Text fontWeight="600" overflowWrap="anywhere">
 							Both versions changed {pathLabel(conflict.path)}
 						</Text>

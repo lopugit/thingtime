@@ -31,7 +31,6 @@ const card = (name: MetricKey): WebpageBlock => {
 			gap: '8px',
 			'min-width': '0',
 			padding: 'clamp(8px, 2.5vw, 16px)',
-			border: '1px solid var(--tt-border, #ececef)',
 			'text-align': 'center',
 			'border-radius': 'var(--tt-radius-lg, 16px)',
 			background: 'var(--tt-surface-alt, #f7f7f8)'

@@ -46,7 +46,7 @@ export function PersonalRecordingSetup({ ownerId, username, disabled }: { ownerI
 	return <Box mt={3} minW={0}>
 		<Button size="sm" variant="outline" isDisabled={disabled} onClick={() => { if (open) clear(); setOpen(!open); setError(null); setExpired(false); }}
 			aria-expanded={open} aria-controls="personal-recording-setup">{open ? 'Hide and clear setup' : 'Pair a Mac for recordings'}</Button>
-		{open ? <Box id="personal-recording-setup" mt={3} p={[3, 4]} borderWidth="1px" borderRadius="12px" minW={0}>
+		{open ? <Box id="personal-recording-setup" mt={3} minW={0}>
 			<Text as="h3" fontWeight="semibold">Connect your own Mac to @{username}</Text>
 			<Text mt={2} fontSize="sm">Your Mac transcribes audio locally and sends only transcript text to its signed-in Claude Code account. Keep the worker running when you want it to process recordings.</Text>
 			<Text mt={2} fontSize="sm">First configure the Mac worker’s Whisper model, ffmpeg and native Claude Code paths. Run <Code>npm run recordings:worker -- --help</Code> for setup commands.</Text>

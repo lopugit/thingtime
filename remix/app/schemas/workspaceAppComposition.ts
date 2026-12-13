@@ -20,7 +20,7 @@ const equal = (name: string, value: Json, then: Json, otherwise?: Json): Json =>
 const each = (name: string, node: Json, empty: Json = 'No matching records.'): Json => ({ ttEach: { arg: name, max: 40, node, empty } });
 const grid = { display: 'grid', gap: '12px', minWidth: 0 };
 const row = { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' };
-const inputStyle = { width: '100%', minWidth: 0, padding: '10px', border: '1px solid #cbd5cd', borderRadius: '8px', boxSizing: 'border-box' };
+const inputStyle = { width: '100%', minWidth: 0, padding: '10px', border: '0', background: 'var(--tt-surface-alt, #f5f5f7)', borderRadius: 'var(--tt-radius-sm, 9px)', boxSizing: 'border-box' };
 const cardStyle = { ...grid, padding: '18px', border: '1px solid #dce5df', borderRadius: '14px', background: '#fff', overflowWrap: 'anywhere' };
 const link = (label: string, href: string, className?: string): Json =>
 	e('a', [label], {

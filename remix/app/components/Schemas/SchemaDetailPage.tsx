@@ -436,7 +436,6 @@ export const SchemaDetailPage = () => {
               </Text>
               <Badge
                 background={source.origin === 'builtin' ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)'}
-                border="1px solid var(--tt-border, #ececef)"
                 borderRadius="full"
                 color="var(--tt-muted, #9a9aa6)"
                 fontSize="10px"
@@ -501,7 +500,6 @@ export const SchemaDetailPage = () => {
                 {inherits.map((id) => (
                   <Badge
                     background="var(--tt-surface, #fafafb)"
-                    border="1px solid var(--tt-border, #ececef)"
                     borderRadius="full"
                     color="var(--tt-text, #33333c)"
                     fontSize="10px"
@@ -533,7 +531,6 @@ export const SchemaDetailPage = () => {
                     borderRadius="var(--tt-radius-xs, 7px)"
                     gap={2}
                     key={field.path}
-                    marginLeft={Math.min(field.depth, 6) * 4}
                     minWidth={0}
                     opacity={system ? 0.75 : 1}
                     paddingX={2.5}

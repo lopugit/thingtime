@@ -1,3 +1,5 @@
+import { QUIET_CHEVRON_MASK } from '~/theme/quiet';
+
 import { parseThingPath, type JsonValue } from './json';
 
 export type SafeMountOptions = {
@@ -20,12 +22,13 @@ const STYLES = `
 .tt-key { color: #71717a; font: 600 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .tt-type { background: #f4f4f5; border-radius: 999px; color: #71717a; font-size: 10px; margin-left: 6px; padding: 2px 7px; }
 .tt-value { color: #18181b; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.tt-input { background: #fff; border: 1px solid #d4d4d8; border-radius: 8px; color: #18181b; font: inherit; min-width: 0; outline: none; padding: 6px 9px; width: 100%; }
-.tt-input:focus { border-color: #a1a1aa; box-shadow: 0 0 0 3px rgba(24,24,27,.08); }
+.tt-input { background: var(--tt-surface-alt, #f5f5f7); border: 0; border-radius: var(--tt-radius-sm, 9px); color: #18181b; font: inherit; min-width: 0; outline: none; padding: 6px 9px; width: 100%; }
+.tt-input:hover { background: var(--tt-surface-hover, #ececee); }
+.tt-input:focus-visible { outline: 2px solid var(--tt-accent, hotpink); outline-offset: 2px; }
 .tt-summary { align-items: center; cursor: pointer; display: flex; list-style: none; min-height: 30px; user-select: none; }
 .tt-summary::-webkit-details-marker { display: none; }
-.tt-summary::before { color: #a1a1aa; content: "▾"; font-size: 11px; margin-right: 7px; transform-origin: center; }
-details:not([open]) > .tt-summary::before { transform: rotate(-90deg); }
+.tt-summary::after { background: #71717a; content: ""; flex: 0 0 16px; height: 16px; margin-left: auto; -webkit-mask: ${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat; mask: ${QUIET_CHEVRON_MASK} center / 16px 16px no-repeat; transition: transform 120ms ease; width: 16px; }
+details[open] > .tt-summary::after { transform: rotate(90deg); }
 .tt-empty { color: #a1a1aa; font-style: italic; padding: 7px 0; }
 .tt-boolean { accent-color: #18181b; height: 17px; width: 17px; }
 @media (max-width: 520px) { .tt-row { grid-template-columns: minmax(64px, .42fr) minmax(0, 1fr); } }

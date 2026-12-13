@@ -19,7 +19,7 @@ export function AgentNetworkSettings({ value, onChange, disabled = false, prefix
 		{value.mode === 'restricted' && <Box display="grid" gap={3}>
 			{value.rules.map((rule, index) => {
 				const update = (patch: Partial<typeof rule>) => onChange({ ...value, rules: value.rules.map((entry, i) => i === index ? { ...entry, ...patch } : entry) });
-				return <Flex key={index} gap={2} align="end" wrap="wrap" padding={3} borderWidth="1px" borderRadius="md">
+				return <Flex key={index} gap={2} align="end" wrap="wrap" paddingY={3} borderTop={index > 0 ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined}>
 					<FormControl flex="2 1 190px"><FormLabel fontSize="xs">IP address or CIDR range</FormLabel>
 						<Input aria-label={`Allowed address ${index + 1}`} placeholder="192.0.2.10/32" value={rule.address} isDisabled={disabled} onChange={event => update({ address: event.target.value })} />
 					</FormControl>

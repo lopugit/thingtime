@@ -239,6 +239,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-13: **Quiet surfaces is the one design system for the web app.**
+  The Chakra theme renders `outline` buttons as a borderless wash, `solid` as
+  the ink primary and `ghost` as plain, with borderless wash fields, pill
+  badges and a 2px accent focus outline; native `<details>` shows one trailing
+  chevron; `SettingsSection` is a hairline disclosure row; and each product
+  area moved off local bordered cards, controls and caret glyphs onto the
+  `QUIET` recipes (`~/theme/quiet`) and `~/components/Quiet`. Control radius is
+  `--tt-radius-sm` (9px). The `--tt-shadow-*` frame tokens carry a 1px edge so
+  borderless menus and sheets keep a boundary on dark themes. Rules and
+  examples: `docs/design/QUIET_SURFACES.md`, `/docs/design-system` (Quiet
+  surfaces, Disclosure rows, Button weights, List rows) and the "Quiet
+  surfaces" section of `AI_ALL.md`. Details:
+  `PRs/1642-codex-quiet-surfaces-rollout--quiet-surfaces-apply-the-design-system-across-the-web-app.md`. Claude (AI)
+
 - 2026-12-13: **Event-driven due work; storage heals itself.** Reminders,
   scheduled Lopu messages, recording jobs, handoffs, storage repair and
   required migrations are now due-work kinds. They run when due, never on a

@@ -2,7 +2,7 @@ import { FilesystemThingsBrowser } from '../Things/FilesystemThingsBrowser';
 import React, { memo } from 'react';
 
 import { Box, Button, Drawer, DrawerBody, DrawerCloseButton, DrawerContent, DrawerHeader, DrawerOverlay, Flex, Text } from '@chakra-ui/react';
-import { ChevronDown, CircleAlert, LockKeyhole, Maximize2, MoreHorizontal, WifiOff } from 'lucide-react';
+import { ChevronRight, CircleAlert, LockKeyhole, Maximize2, MoreHorizontal, WifiOff } from 'lucide-react';
 import { Link as RouterLink } from 'react-router';
 
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
@@ -66,7 +66,7 @@ const Section = ({
 	}, [deviceId, section]);
 
 	return (
-		<Box borderTop="1px solid var(--tt-border, #ececef)" marginTop={2}>
+		<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" marginTop={2}>
 			<Flex
 				alignItems="center"
 				aria-controls={panelId}
@@ -100,11 +100,11 @@ const Section = ({
 					aria-hidden
 					color="var(--tt-muted, #71717a)"
 					flexShrink={0}
-					transform={expanded ? 'rotate(0deg)' : 'rotate(-90deg)'}
+					transform={expanded ? 'rotate(90deg)' : 'rotate(0deg)'}
 					transition="transform 140ms ease"
 					sx={{ '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }}
 				>
-					<ChevronDown size={15} strokeWidth={2} />
+					<ChevronRight size={16} strokeWidth={2} />
 				</Box>
 			</Flex>
 			<Box hidden={!expanded} id={panelId}>
@@ -133,8 +133,6 @@ const Notice = ({ icon, children, danger = false, neutral = false }: { icon: Rea
 	<Flex
 		alignItems="flex-start"
 		background={neutral ? 'var(--tt-surface-alt, #f2f2f5)' : danger ? 'rgba(220, 38, 38, 0.07)' : 'rgba(217, 119, 6, 0.08)'}
-		border="1px solid"
-		borderColor={neutral ? 'var(--tt-border, #ececef)' : danger ? 'rgba(220, 38, 38, 0.25)' : 'rgba(217, 119, 6, 0.26)'}
 		borderRadius="var(--tt-radius-md, 12px)"
 		color={neutral ? 'var(--tt-muted, #71717a)' : danger ? 'var(--tt-danger, #dc2626)' : 'var(--tt-warning, #b45309)'}
 		fontSize="11px"
@@ -347,7 +345,7 @@ export const DeviceDetailsDrawer = memo(
 			<>
 					<DetailHeader
 						onContextMenu={state && onContextMenu ? (event: React.MouseEvent) => onContextMenu(state.deviceId, event) : undefined}
-						borderBottom="1px solid var(--tt-border, #ececef)"
+						borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
 						paddingBottom={3}
 						paddingLeft={{ base: 4, sm: 5 }}
 						paddingRight={presentation === 'drawer' ? '120px' : '24px'}
@@ -387,8 +385,6 @@ export const DeviceDetailsDrawer = memo(
 					>
 						{!state || !summary ? (
 							<Box
-								border="1px dashed var(--tt-border-strong, #d4d4d8)"
-								borderRadius="var(--tt-radius-md, 12px)"
 								color="var(--tt-muted, #71717a)"
 								fontSize="12px"
 								padding={6}
@@ -503,12 +499,7 @@ export const DeviceDetailsDrawer = memo(
 								</Section>
 
 								<Section advanced deviceId={state.deviceId} key={`node:${state.deviceId}`} label="Node & pairing" section="node">
-									<Box
-										background="var(--tt-surface-alt, #f7f7f8)"
-										border="1px solid var(--tt-border, #ececef)"
-										borderRadius="var(--tt-radius-md, 12px)"
-										padding={3}
-									>
+									<Box>
 										<Flex alignItems="center" gap={1.5} wrap="wrap">
 											<DeviceStatusPill
 												{...deviceServicePresentation(summary.serviceStatus, summary.lastSeenAt, now)}
@@ -552,12 +543,7 @@ export const DeviceDetailsDrawer = memo(
 								</Section>
 
 								<Section advanced deviceId={state.deviceId} key={`permissions:${state.deviceId}`} label="Action permissions" section="permissions">
-									<Box
-										background="var(--tt-surface-alt, #f7f7f8)"
-										border="1px solid var(--tt-border, #ececef)"
-										borderRadius="var(--tt-radius-md, 12px)"
-										padding={3}
-									>
+									<Box>
 										<Flex alignItems="center" gap={1.5} wrap="wrap">
 											<Text fontSize="12px" fontWeight={700}>
 												This account on this computer
@@ -584,19 +570,10 @@ export const DeviceDetailsDrawer = memo(
 																	: option.mode === 'deny'
 																	? 'rgba(220, 38, 38, 0.1)'
 																	: 'rgba(217, 119, 6, 0.12)'
-																: 'var(--tt-card, #fff)'
+																: 'var(--tt-surface-alt, #f5f5f7)'
 														}
-														border="1px solid"
-														borderColor={
-															selected
-																? option.mode === 'always-allow'
-																	? 'rgba(22, 163, 74, 0.38)'
-																	: option.mode === 'deny'
-																	? 'rgba(220, 38, 38, 0.3)'
-																	: 'rgba(217, 119, 6, 0.34)'
-																: 'var(--tt-border, #ececef)'
-														}
-														borderRadius="10px"
+														borderRadius="var(--tt-radius-sm, 9px)"
+														minHeight="44px"
 														color={
 															selected
 																? option.mode === 'always-allow'
@@ -615,7 +592,7 @@ export const DeviceDetailsDrawer = memo(
 														sx={{ WebkitAppRegion: 'no-drag' }}
 														title={option.detail}
 														type="button"
-														_hover={{ borderColor: selected ? undefined : 'var(--tt-border-strong, #d4d4d8)' }}
+																_hover={{ background: selected ? undefined : 'var(--tt-surface-hover, #ececee)' }}
 														_focusVisible={{ boxShadow: '0 0 0 2px var(--tt-accent, #ec4899)' }}
 													>
 														{option.label}
@@ -698,8 +675,8 @@ export const DeviceDetailsDrawer = memo(
 		);
 
 		if (presentation === 'page') return (
-			<Box data-tt-device-details="page" background="var(--tt-card, #ffffff)" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-lg, 16px)" color="var(--tt-ink, #17171c)" marginX="auto" maxWidth="1280px" minWidth={0} width="100%">
-				<Flex borderBottom="1px solid var(--tt-border, #ececef)" justifyContent="flex-end" padding={3}>
+			<Box data-tt-device-details="page" color="var(--tt-ink, #17171c)" marginX="auto" maxWidth="1280px" minWidth={0} width="100%">
+				<Flex borderBottom="1px solid var(--tt-border-light, #f0f0f2)" justifyContent="flex-end" padding={3}>
 					<Button as={RouterLink} size="sm" to="/things" variant="outline">Back to Things</Button>
 				</Flex>
 				{details}

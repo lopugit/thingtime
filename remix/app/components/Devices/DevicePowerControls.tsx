@@ -17,7 +17,7 @@ export type DevicePowerControlsProps = {
 };
 
 export const DevicePowerControls = memo(({ deviceId, isMac, controlFor, menuContainerRef, onAction }: DevicePowerControlsProps) => (
-	<Flex alignItems="center" background="var(--tt-surface-alt, #f7f7f8)" border="1px solid var(--tt-border, #ececef)" borderRadius="12px" gap={3} padding={3}>
+	<Flex alignItems="center" gap={3} paddingY={3}>
 		<Flex alignItems="center" background="var(--tt-card, #fff)" borderRadius="10px" color="var(--tt-muted, #71717a)" height="32px" justifyContent="center" width="32px">
 			<Power aria-hidden size={16} />
 		</Flex>

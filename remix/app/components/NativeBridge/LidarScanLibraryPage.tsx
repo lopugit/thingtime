@@ -13,12 +13,12 @@ import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '../../theme/quiet';
 
 const saveButton: WebpageBlock = { id: 'scan-save', type: 'element', tag: 'button', text: 'Save to Thingtime',
 	props: { type: 'button', disabled: '{scan.disabled}', 'aria-haspopup': 'menu', 'aria-expanded': '{scan.menuOpen}',
 		'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'choose' } },
-	css: { 'min-height': '44px', padding: '6px 10px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px',
-		background: 'var(--tt-card, white)', color: 'inherit', 'font-size': '12px', 'max-width': '100%', 'white-space': 'normal' } };
+	css: { ...QUIET.buttonQuiet, padding: '6px 10px', 'font-size': '12px', 'white-space': 'normal' } };
 const saveBlocks: WebpageBlock[] = [{ id: 'scan-card-controls', type: 'container', direction: 'column', gap: 4, children: [
 	{ id: 'scan-placement', type: 'element', tag: 'p', text: '{scan.summary}', css: { margin: '0', 'font-size': '11px', color: 'var(--tt-muted)', 'text-align': 'center' } },
 	{ id: 'scan-detail', type: 'element', tag: 'p', text: '{scan.detail}', css: { margin: '0', 'font-size': '11px', 'overflow-wrap': 'anywhere' } },
@@ -42,7 +42,7 @@ function ScanSaveButton({ scan, busy, save, scopeKey }: { scan: LidarScanItem; b
 	</Box>;
 }
 
-const controlCss = { 'min-height': '44px', padding: '8px 10px', border: '1px solid var(--tt-border, #d4d4d8)', 'border-radius': '8px', background: 'var(--tt-card, white)', color: 'inherit', 'min-width': '0', 'max-width': '100%' };
+const controlCss = { ...QUIET.field, width: 'auto', 'max-width': '100%' };
 const binding = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } });
 const choice = (id: string, value: string, text: string): WebpageBlock => ({ id, type: 'element', tag: 'option', props: { value }, text });
 const libraryBlocks: WebpageBlock[] = [
@@ -55,7 +55,7 @@ const libraryBlocks: WebpageBlock[] = [
 		{ id: 'lidar-library-search', type: 'element', tag: 'input', props: { 'aria-label': 'Search LiDAR scans', placeholder: 'Search scans', value: '{library.query}', ...binding('search') }, css: { ...controlCss, flex: '1 1 180px' } },
 		{ id: 'lidar-library-filter', type: 'element', tag: 'select', props: { 'aria-label': 'Scan storage', value: '{library.filter}', ...binding('filter') }, css: controlCss, children: [choice('scan-filter-all', 'all', 'All scans'), choice('scan-filter-unsaved', 'unsaved', 'Not saved to Thingtime'), choice('scan-filter-device', 'device', 'Device only'), choice('scan-filter-cloud', 'cloud', 'Cloud')] },
 		{ id: 'lidar-library-view', type: 'element', tag: 'select', props: { 'aria-label': 'Scan view', value: '{library.view}', ...binding('view') }, css: controlCss, children: [choice('scan-view-grid', 'grid', 'Grid'), choice('scan-view-list', 'list', 'List')] },
-		{ id: 'lidar-library-refresh-visible', type: 'condition', condition: { arg: 'library.canRefresh', equals: true }, children: [{ id: 'lidar-library-refresh', type: 'element', tag: 'button', text: 'Refresh scans', props: { type: 'button', disabled: '{library.busy}', ...binding('refresh') }, css: controlCss }] },
+		{ id: 'lidar-library-refresh-visible', type: 'condition', condition: { arg: 'library.canRefresh', equals: true }, children: [{ id: 'lidar-library-refresh', type: 'element', tag: 'button', text: 'Refresh scans', props: { type: 'button', disabled: '{library.busy}', ...binding('refresh') }, css: { ...QUIET.buttonQuiet } }] },
 		{ id: 'lidar-library-count', type: 'element', tag: 'span', text: '{library.count}', css: { 'font-size': '12px', color: 'var(--tt-muted)' } }
 	] }
 ];

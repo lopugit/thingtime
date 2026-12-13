@@ -295,7 +295,7 @@ function LoginButtonPreview() {
         </Box>
         <Badge
           bg="var(--tt-docs-accent-soft, #d7f5df)"
-          borderRadius="sm"
+          borderRadius="full"
           color="var(--tt-docs-accent-ink, #0f5132)"
           flexShrink={0}
           px={2}
@@ -374,7 +374,7 @@ export default function DocsEmbed() {
         <Flex align="center" gap={2} mb={4} wrap="wrap">
           <Badge
             bg="var(--tt-docs-accent-soft, #d7f5df)"
-            borderRadius="sm"
+            borderRadius="full"
             color="var(--tt-docs-accent-ink, #0f5132)"
             px={2}
           >

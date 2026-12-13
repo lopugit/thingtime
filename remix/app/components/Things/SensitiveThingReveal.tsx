@@ -238,13 +238,13 @@ const SensitiveThingRevealScope = ({
 					</Box>
 				</Flex>
 
-				<Stack spacing={3}>
-					{revealables.map((descriptor) => {
+				<Stack spacing={0}>
+					{revealables.map((descriptor, index) => {
 						const visible = revealed?.reference === descriptor.reference && revealed.kind === descriptor.kind;
 						const visibleValue = visible ? revealed?.value : null;
 						const revealButtonKey = `${descriptor.reference}:${descriptor.kind}`;
 						return (
-							<Box key={revealButtonKey} borderWidth="1px" borderRadius="var(--tt-radius-lg, 14px)" p={3} minW={0}>
+							<Box key={revealButtonKey} borderTop={index ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined} py={3} minW={0}>
 								<Flex align={{ base: 'stretch', sm: 'center' }} justify="space-between" gap={3} direction={{ base: 'column', sm: 'row' }}>
 									<Box minW={0}>
 										<Flex align="center" gap={2} wrap="wrap">

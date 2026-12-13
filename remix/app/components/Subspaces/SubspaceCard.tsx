@@ -99,11 +99,10 @@ export const SubspaceCard = (props: {
 				<Button
 					size="xs"
 					flexShrink={0}
-					borderRadius="999px"
+					borderRadius="var(--tt-radius-sm, 9px)"
 					variant={subspace.viewer.member || subspace.viewer.pending ? 'outline' : 'solid'}
 					background={subspace.viewer.member || subspace.viewer.pending ? 'transparent' : subspaceAccent(subspace)}
 					color={subspace.viewer.member || subspace.viewer.pending ? INK : 'white'}
-					borderColor="var(--tt-border, #ececef)"
 					_hover={{ opacity: 0.85 }}
 					isLoading={busy}
 					isDisabled={subspace.viewer.banned}

@@ -19,7 +19,7 @@ type Props = {
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  border: '1px solid var(--tt-border, #ececef)',
+  border: 0,
   borderRadius: 'var(--tt-radius-sm, 9px)'
 } as const;
 
@@ -137,10 +137,6 @@ const FilterBuilderComponent = ({ value, onChange, depth = 0 }: Props) => {
     <Flex
       flexDirection="column"
       rowGap={3}
-      padding={depth ? { base: 2, md: 3 } : 0}
-      border={depth ? '1px solid var(--tt-border, #ececef)' : undefined}
-      borderRadius={depth ? 'var(--tt-radius-md, 12px)' : undefined}
-      background={depth ? 'var(--tt-card, #ffffff)' : undefined}
       minWidth={0}
     >
       <Flex alignItems="center" gap={2} flexWrap="wrap">
@@ -169,10 +165,8 @@ const FilterBuilderComponent = ({ value, onChange, depth = 0 }: Props) => {
           key={child.id}
           flexDirection="column"
           rowGap={2}
-          padding={3}
-          border="1px solid var(--tt-border, #ececef)"
-          borderRadius="var(--tt-radius-md, 12px)"
-          background={child.kind === 'group' ? 'var(--tt-surface, #fafafb)' : 'var(--tt-card, #ffffff)'}
+          paddingY={3}
+          _notFirst={{ borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }}
           minWidth={0}
         >
           <Flex justifyContent="flex-end" gap={1} flexWrap="wrap">

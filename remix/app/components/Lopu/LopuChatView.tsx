@@ -130,7 +130,6 @@ export const LopuAssistantRow = ({
 				<Box
 					className="lopuBubble"
 					bg={LOPU_UI.lopuBubble.background}
-					border={LOPU_UI.lopuBubble.border}
 					borderRadius={LOPU_UI.lopuBubble.borderRadius}
 					borderTopLeftRadius={first ? '4px' : '18px'}
 					px={compact ? 3 : 3.5}
@@ -488,7 +487,7 @@ const MessageBubble = React.memo(function MessageBubble({
 // ——— states ————————————————————————————————————————————————————————————————
 
 const SuggestionChip = ({ label, onPick, mobile }: { label: string; onPick: () => void; mobile: boolean }) => (
-	<Box as="button" type="button" onClick={onPick} sx={{ ...lopuChipSx, height: `${mobile ? 36 : LOPU_UI.control}px`, background: LOPU_UI.card, fontWeight: 500, paddingInline: '14px' }}>
+	<Box as="button" type="button" onClick={onPick} sx={{ ...lopuChipSx, height: `${mobile ? 36 : LOPU_UI.control}px`, fontWeight: 500, paddingInline: '14px' }}>
 		{label}
 	</Box>
 );
@@ -525,7 +524,7 @@ const SignedOutState = ({ compact }: { compact: boolean }) => (
 			alignItems="center"
 			height={`${LOPU_UI.control}px`}
 			px={4}
-			borderRadius={LOPU_UI.pill}
+			borderRadius={LOPU_UI.radiusSm}
 			bg={LOPU_UI.ink}
 			color={LOPU_UI.card}
 			fontSize={LOPU_UI.fontSmall}
@@ -967,7 +966,7 @@ export const LopuChatView = ({
 			{showConversations ? (
 				<Flex align="center" gap={2} px={compact ? 2 : 0} py={1.5} borderBottom={LOPU_UI.border} flexShrink={0} minW={0}>
 					<Menu isLazy>
-						<MenuButton as={Box} data-lopu-control sx={{ ...lopuChipSx, height: '26px', maxWidth: 'calc(100% - 44px)', background: 'transparent', border: '1px solid transparent', _hover: { background: LOPU_UI.surfaceHover } }} title="Switch conversation">
+						<MenuButton as={Box} data-lopu-control sx={{ ...lopuChipSx, height: '26px', maxWidth: 'calc(100% - 44px)', background: 'transparent', _hover: { background: LOPU_UI.surfaceHover } }} title="Switch conversation">
 							<Flex as="span" align="center" gap={1.5} minW={0}>
 								<Text as="span" isTruncated minW={0}>
 									{activeName}

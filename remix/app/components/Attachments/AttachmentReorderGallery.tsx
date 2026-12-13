@@ -14,7 +14,6 @@ import type { PublicAttachment } from './attachmentTypes';
 import { VideoPreview } from './VideoPreview';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
 
 // Edit-mode "Media & files": the post's EXISTING attachments as reorderable
 // tiles. Attachments bind atomically at create time, so an edit can only
@@ -222,7 +221,6 @@ export const AttachmentReorderGallery = (props: AttachmentReorderGalleryProps) =
 							<Box
 								key={attachment.id}
 								padding={2}
-								border={BORDER}
 								borderRadius="var(--tt-radius-md, 12px)"
 								background="var(--tt-card, #ffffff)"
 								minWidth={0}
@@ -252,7 +250,6 @@ export const AttachmentReorderGallery = (props: AttachmentReorderGalleryProps) =
 										alignItems="center"
 										justifyContent="center"
 										boxSize="48px"
-										border={BORDER}
 										borderRadius="var(--tt-radius-sm, 9px)"
 										background="var(--tt-surface-alt, #f5f5f7)"
 										color={MUTED}

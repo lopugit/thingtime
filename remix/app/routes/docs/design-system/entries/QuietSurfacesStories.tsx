@@ -46,7 +46,7 @@ const VaultSettingsBefore = () => (
 			</div>
 			<span style={BEFORE.badge}>Can view</span>
 		</div>
-		<details style={BEFORE.surface}>
+		<details data-native-disclosure style={BEFORE.surface}>
 			<summary style={BEFORE.summary}>
 				<strong>Details</strong> <span style={{ fontSize: '13px' }}>Work tools</span>
 			</summary>
@@ -56,7 +56,7 @@ const VaultSettingsBefore = () => (
 				<p style={{ margin: 0, fontSize: '13px' }}>Only the owner and managers can change the name, icon and colour.</p>
 			</div>
 		</details>
-		<details style={BEFORE.surface}>
+		<details data-native-disclosure style={BEFORE.surface}>
 			<summary style={BEFORE.summary}>
 				<strong>People &amp; groups</strong> <span style={{ fontSize: '13px' }}>1 person or group</span>
 			</summary>
@@ -64,7 +64,7 @@ const VaultSettingsBefore = () => (
 				<p style={{ margin: 0 }}>Alice · Owner</p>
 			</div>
 		</details>
-		<details open style={BEFORE.surface}>
+		<details data-native-disclosure open style={BEFORE.surface}>
 			<summary style={BEFORE.summary}>
 				<strong>Leave vault</strong> <span style={{ fontSize: '13px' }}>Remove your own access</span>
 			</summary>

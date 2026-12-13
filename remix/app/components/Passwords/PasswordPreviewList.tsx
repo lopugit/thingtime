@@ -5,11 +5,12 @@ import {SettingsDocumentHost} from '../Settings/SettingsDocumentHost';
 import {TransientBlockHost} from '../Builder/TransientBlockHost';
 import {WebpageBlocksRenderer} from '../Builder/WebpageBlocksRenderer';
 import type {WebpageBlock} from '../Builder/webpageBlocks';
+import {QUIET} from '~/theme/quiet';
 import {PASSWORD_BRAND_ICON, PASSWORD_PREVIEW_ICON_CSS, migratePasswordPreviewContrast} from './passwordBrandingBlocks';
 const text=(id:string,tag:string,value:string,css:Record<string,string>={}):WebpageBlock=>({id:`pp-${id}`,type:'element',tag,text:value,css:{'min-width':'0','overflow-wrap':'anywhere','line-height':'1.5',...css}} as WebpageBlock);
 export const PASSWORD_PREVIEW_BLOCKS:WebpageBlock[]=[{id:'pp-list',type:'collection',props:{itemsPath:'result.entries',size:'all',transparent:true},children:[{
  id:'pp-card',type:'element',tag:'button',props:{type:'button',disabled:'{result.disabled}','data-tt-action':'$transient','data-tt-action-inputs':{operation:'password.open',id:'{item.id}'}},
- css:{display:'flex',gap:'12px','align-items':'center','text-align':'left',width:'100%','min-width':'0',padding:'16px',margin:'0 0 8px',border:'1px solid var(--tt-border, #ddd)','border-radius':'12px',background:'var(--tt-card, white)',color:'inherit',font:'inherit'},children:[
+ css:{...QUIET.rowAction,'padding-block':'12px'},children:[
  {id:'pp-icon',type:'element',tag:'img',props:{src:'{item.image}',alt:'','aria-hidden':true,width:32,height:32},css:PASSWORD_PREVIEW_ICON_CSS} as WebpageBlock,
  {id:'pp-copy',type:'element',tag:'span',css:{display:'flex','flex-direction':'column','min-width':'0'},children:[text('title','strong','{item.title}'),text('username','span','{item.usernameLabel}',{'font-size':'14px',color:'inherit'}),text('type','span','{item.typeLabel}',{'font-size':'12px',color:'inherit'})]} as WebpageBlock,
  ]} as WebpageBlock]} as unknown as WebpageBlock];
@@ -38,6 +39,8 @@ export function PasswordPreviewList({ownerId,entries,disabled,onOpen}:{ownerId:s
  },[ownerId,scope,iconEntries]);
  return <div ref={root} className="tt-password-preview-list"><style>{`
   .tt-password-preview-list button[data-tt-action="$transient"]:enabled { cursor: pointer; }
+  .tt-password-preview-list button[data-tt-action="$transient"]:hover:enabled { background: var(--tt-surface-alt, #f5f5f7) !important; }
+  .tt-password-preview-list [data-block-id="pp-card"] ~ [data-block-id="pp-card"] { box-shadow: inset 0 1px 0 var(--tt-border-light, #f0f0f2); }
   .tt-password-preview-list button[data-tt-action="$transient"]:focus-visible { outline: 2px solid var(--tt-accent, currentColor); outline-offset: 2px; }
  `}</style><SettingsDocumentHost documentKey="password-preview-cards" title="Saved password card layout" defaultDocument={PASSWORD_PREVIEW_BLOCKS} migrateBlocks={migratePasswordPreviewContrast} scopeKey={ownerId} layoutEditingDisabled={disabled}>
  {({blocks,chrome,editing})=><TransientBlockHost scopeKey={ownerId} enabled={!editing} actions={{'password.open':({inputs})=>{if(disabled)return;const entry=entries.find(value=>value.id===inputs.id);const active=document.activeElement;const trigger=active instanceof HTMLElement&&root.current?.contains(active)?active:null;if(entry)onOpen(entry,trigger);}}} scope={{result:{disabled,entries:entries.map(entry=>({...entry,image:(images.scope===scope?images.urls[entry.id]:undefined)||PASSWORD_BRAND_ICON,usernameLabel:entry.username||'No username or email saved',typeLabel:entry.passwordType.replace(/-/g,' ')}))}}}>

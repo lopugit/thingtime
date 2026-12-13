@@ -86,7 +86,7 @@ export function CatalogImporter({ onPublished }: { onPublished: () => void }) {
   };
 
   return (
-    <Box as="details" border="1px solid var(--tt-border, #ddd)" borderRadius="12px" p={4} minWidth={0}>
+    <Box as="details" minWidth={0}>
       <Box as="summary" cursor="pointer" fontWeight={600}>Import component catalog · Admin</Box>
       <Flex direction="column" gap={3} mt={4} minWidth={0}>
         <Text fontSize="sm">Publish component definitions to the public platform library. Matching system components are updated; user-owned components are preserved.</Text>
