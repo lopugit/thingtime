@@ -67,13 +67,30 @@ that as a failed release gate, so every PR into `main` failed its gate.
 
 ## Open questions
 
-- The storage release monitor on the `github-actions` branch fails on
-  `recovering` as well as `migration-required`. `recovering` is transient once
-  a worker runs. Should the monitor wait (bounded) for `recovering` rather than
-  fail? That change is on the controller branch, outside product PRs.
+- ~~The storage release monitor on the `github-actions` branch fails on
+  `recovering` as well as `migration-required`.~~ Answered on 13 December
+  2026 (controller PR against `github-actions`):
+  - The monitor now treats `recovering` as temporary. It asks production to
+    run due work, waits up to two minutes, and reports `pending` rather than
+    failure.
+  - It fails with `storage-recovery-stalled` only after two hours of
+    continuous `recovering`.
+  - The premerge check waits up to one minute before refusing.
+- ~~#1601 reports a refusal that needs an operator as `busy`.~~ Answered in
+  #1636:
+  - Every migration refusal now carries a remedy, which is `wait`, `retry` or
+    `repair`.
+  - Remediation reports `needs-repair` for the last.
+  - Automatic runs hold off for 1 hour, doubling up to 24 hours, until the
+    outcome changes.
 - Should reminders and recordings stay behind one switch
   (`scheduled.recordings-run`)? Reminders cost nothing external; transcription
   spends provider credits.
-- Notification delivery (push and email) has no durable retry: a delivery lost
-  with its `waitUntil` is not retried. A delivery outbox could become another
-  due-work kind (see the plan's third milestone).
+- ~~Notification delivery (push and email) has no durable retry.~~ Answered
+  in #1636: push retries and the email outbox are due-work kinds (plan
+  milestone 3).
+  - A push lost together with its whole `waitUntil`, before Apple answered
+    anything, is still not retried. The first attempt has no durable record
+    until Apple refuses or the connection fails.
+  - Recording every push before sending it would add a write to every
+    notification. That has not been measured.

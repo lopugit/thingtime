@@ -156,6 +156,7 @@ export const CONTROL_PLANE_STORAGE_THINGTIMES = [
 	// minted by dedicated home-plane state machines, never generic user CRUD.
 	'friend',
 	'notification',
+	'notification-delivery',
 	// Poll votes are bounded engagement plumbing: one tiny fixed-shape doc per
 	// (user, poll), minted only by POST /api/v1/things/vote (no generic
 	// sanitizer). Direct-inserted without a storage stamp, so they must stay

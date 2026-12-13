@@ -13,9 +13,11 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  *   write never announced;
  * - **manual**: an administrator's Run now.
  *
- * Correctness kinds (storage repair, required migrations) have no external
- * cost and always run; reminder and recording kinds keep their administrator
- * switch because they send notifications and spend provider credits.
+ * Correctness kinds (storage repair, required migrations) and the retry of
+ * deliveries already sent once (push, email) always run; reminder and
+ * recording kinds keep their administrator switch because they send new
+ * notifications and spend provider credits; each daily or weekly scheduled
+ * job keeps its own switch, checked with its day claim.
  *
  * This module is pure: policies, timing rules and the wake-up signature.
  * `dueWorkEngine.ts` runs it; `dueWork.ts` wires production dependencies.
@@ -27,9 +29,12 @@ export type DueWorkKindId =
 	| 'storage-recovery'
 	| 'lopu-reminders'
 	| 'recording-reminders'
+	| 'notification-deliveries'
+	| 'email-outbox'
 	| 'recording-scan'
 	| 'recording-jobs'
-	| 'recording-handoffs';
+	| 'recording-handoffs'
+	| 'scheduled-jobs';
 
 /** Master switch for reminders, recordings and scheduled Lopu work. */
 export const SCHEDULED_WORK_SWITCH = 'scheduled.recordings-run';
@@ -50,6 +55,13 @@ export type DueWorkKindPolicy = {
 	 * their own events and in the hourly sweep instead.
 	 */
 	wakes: boolean;
+	/**
+	 * Triggers this kind may run on; all when unset. Long jobs leave out the
+	 * request and event triggers so they never run inside someone's request:
+	 * there they stay due, the run arms the scheduler for now, and the alarm
+	 * runs them in an invocation of their own.
+	 */
+	triggers?: readonly DueWorkTrigger[];
 };
 
 // Order matters: correctness first, then time-sensitive notifications, then
@@ -61,9 +73,16 @@ export const DUE_WORK_KINDS: readonly DueWorkKindPolicy[] = [
 	{ id: 'storage-recovery', title: 'Storage accounting repair', switchId: null, wakes: true },
 	{ id: 'lopu-reminders', title: 'Lopu reminders and scheduled messages', switchId: SCHEDULED_WORK_SWITCH, wakes: true },
 	{ id: 'recording-reminders', title: 'Recording todo reminders', switchId: SCHEDULED_WORK_SWITCH, wakes: true },
+	// Delivery of notifications and mail the product already sent once: the
+	// retry of a provider refusal is part of that send, not new automation.
+	{ id: 'notification-deliveries', title: 'Retry push notifications', switchId: null, wakes: true },
+	{ id: 'email-outbox', title: 'Retry and close email deliveries', switchId: null, wakes: true },
 	{ id: 'recording-scan', title: 'Find new Watch recordings', switchId: SCHEDULED_WORK_SWITCH, wakes: false },
 	{ id: 'recording-jobs', title: 'Transcribe and organize recordings', switchId: SCHEDULED_WORK_SWITCH, wakes: true },
-	{ id: 'recording-handoffs', title: 'Hand recordings to Lopu chat', switchId: SCHEDULED_WORK_SWITCH, wakes: true }
+	{ id: 'recording-handoffs', title: 'Hand recordings to Lopu chat', switchId: SCHEDULED_WORK_SWITCH, wakes: true },
+	// Daily and weekly jobs. Each keeps its own administrator switch, checked
+	// with its schedule and day claim inside the kind (automation/jobSchedules.ts).
+	{ id: 'scheduled-jobs', title: 'Daily and weekly scheduled jobs', switchId: null, wakes: true, triggers: ['alarm', 'sweep', 'manual'] }
 ];
 
 export const isDueWorkKindId = (value: unknown): value is DueWorkKindId =>

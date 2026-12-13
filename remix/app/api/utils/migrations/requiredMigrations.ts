@@ -36,6 +36,7 @@ export type RemediationOutcome =
 	| 'still-required'
 	| 'not-automatic'
 	| 'busy'
+	| 'needs-repair'
 	| 'failed'
 	| 'unavailable';
 
@@ -71,6 +72,13 @@ const readSafely = async (source: RequiredMigrationSource) => {
 	}
 };
 
+// HTTP 409 means both "another migration holds the lease" and "a stored record
+// must be repaired first"; the run's remedy tells them apart. Only the first
+// is busy. A refusal that needs repair repeats on every rerun, so it is
+// reported as needs-repair and automatic runs hold off (see nextRepairHold).
+export const failureOutcome = (run: { status: number; remedy?: unknown }): RemediationOutcome =>
+	run.remedy === 'wait' ? 'busy' : run.remedy === 'repair' ? 'needs-repair' : 'failed';
+
 // `ok` is true only when every source ends ready or was never blocked. A busy
 // lease, a refused or failed run, or a still-required check is reported so the
 // controller can retry later or surface it; nothing here retries in a loop.
@@ -100,7 +108,7 @@ export const remediateRequiredMigrations = async (
 		if (!run) {
 			run = await dependencies
 				.runMigration(migration.id, { dryRun: false })
-				.catch((): RunResult => ({ ok: false, status: 500, error: `Migration ${migration.id} stopped before completion` }));
+				.catch((): RunResult => ({ ok: false, status: 500, error: `Migration ${migration.id} stopped before completion`, remedy: 'retry' }));
 			attempted.set(migration.id, run);
 			if (run.ok === false) await Promise.resolve(dependencies.onFailure?.(migration.id, run)).catch(() => {});
 		}
@@ -108,7 +116,7 @@ export const remediateRequiredMigrations = async (
 		const after = await readSafely(source);
 		const base = { source: source.id, migrationId: migration.id, before: before.state, after: after?.state ?? null };
 		if (run.ok === false) {
-			results.push({ ...base, outcome: run.status === 409 ? 'busy' : 'failed', status: run.status, error: run.error });
+			results.push({ ...base, outcome: failureOutcome(run), status: run.status, error: run.error });
 			continue;
 		}
 		const { matched, migrated, created, skipped } = run.report;
@@ -134,7 +142,7 @@ export const anyRequiredMigration = async (sources: readonly RequiredMigrationSo
 /** Counts only, for the due-work run summary. */
 export const countRemediationOutcomes = (results: readonly RemediationResult[]) => {
 	const counts: Record<RemediationOutcome, number> = {
-		'not-required': 0, remediated: 0, 'still-required': 0, 'not-automatic': 0, busy: 0, failed: 0, unavailable: 0
+		'not-required': 0, remediated: 0, 'still-required': 0, 'not-automatic': 0, busy: 0, 'needs-repair': 0, failed: 0, unavailable: 0
 	};
 	for (const result of results) counts[result.outcome] += 1;
 	return {
@@ -142,6 +150,7 @@ export const countRemediationOutcomes = (results: readonly RemediationResult[]) 
 		stillRequired: counts['still-required'],
 		notAutomatic: counts['not-automatic'],
 		busy: counts.busy,
+		needsRepair: counts['needs-repair'],
 		failed: counts.failed,
 		unavailable: counts.unavailable
 	};
@@ -161,3 +170,24 @@ export const announceRequiredMigration = (state: string, now = Date.now()): bool
 	announceDueWork('required-migrations', new Date(now));
 	return true;
 };
+
+// Automatic runs (health announcements, the hourly sweep) hold off after a
+// refusal that needs repair: rerunning a whole-collection migration cannot fix
+// a malformed record and only repeats the cost. The hold doubles from one hour
+// to a day. An administrator's Run now or the controller always runs, and any
+// pass that leaves nothing needing repair clears the hold.
+export type RepairHold = { until: Date; failures: number };
+export const REPAIR_HOLD_FIRST_MS = 60 * 60_000;
+export const REPAIR_HOLD_MAX_MS = 24 * 60 * 60_000;
+
+export const nextRepairHold = (previous: RepairHold | null, results: readonly RemediationResult[], now: Date): RepairHold | null | 'keep' => {
+	if (results.some((result) => result.outcome === 'needs-repair')) {
+		const failures = Math.min(30, (previous?.failures ?? 0) + 1);
+		return { until: new Date(now.getTime() + Math.min(REPAIR_HOLD_MAX_MS, REPAIR_HOLD_FIRST_MS * 2 ** (failures - 1))), failures };
+	}
+	// Busy, failed or unreadable passes say nothing about the repair: keep it.
+	if (results.some((result) => result.outcome === 'busy' || result.outcome === 'failed' || result.outcome === 'unavailable')) return 'keep';
+	return null;
+};
+
+export const repairHoldActive = (hold: RepairHold | null, now: Date) => Boolean(hold && hold.until.getTime() > now.getTime());

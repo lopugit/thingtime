@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { getSettingsCollection } from '../mongodb/collections';
 import { SCHEDULED_HTTP_JOBS, defaultPolicy, type Job, type JobPolicy } from './scheduledJobs';
 import { automationSwitchEnabled } from './automationSwitchesStore';
+import { refreshDueWork } from './dueWorkSignals';
 import { scheduledJobSwitchId } from '../../../automation/automationSwitches';
 
 const keyFor = (job: Job) => 'scheduled-job:' + job.id;
@@ -25,7 +26,10 @@ export async function saveJobSchedule(actor: string, job: Job, input: JobPolicy)
   try {
     const r = await db.updateOne({ _id: idFor(job), key: keyFor(job), revision: input.revision },
       { $set: { revision, enabled: input.enabled, hour: input.hour, updatedBy: actor } }, { upsert: input.revision === null });
-    return r.matchedCount + r.upsertedCount > 0;
+    const saved = r.matchedCount + r.upsertedCount > 0;
+    // A new hour or an enabled job moves the scheduled-jobs wake-up.
+    if (saved) void refreshDueWork();
+    return saved;
   } catch (e) { if (duplicate(e)) return false; throw e; }
 }
 export function due(job: Job, settings: JobPolicy, now: Date) {
@@ -50,4 +54,36 @@ export async function claimScheduledDay(job: Job, now: Date) {
       { $set: { lastDay: day } }, { upsert: saved.revision === null });
     return r.matchedCount + r.upsertedCount > 0;
   } catch (e) { if (duplicate(e)) return false; throw e; }
+}
+
+/**
+ * When a job's next daily (or weekly) claim opens: now if today's slot has
+ * passed and today is not yet claimed, otherwise the next slot. Null when the
+ * administrator's switch or the job's own schedule is off. Mirrors `due()` and
+ * the `lastDay` claim exactly, so the due-work engine wakes only for a claim
+ * that `claimScheduledDay` would grant.
+ */
+export function nextScheduledJobSlot(job: Job, settings: JobPolicy, lastDay: unknown, switchOn: boolean, now: Date): Date | null {
+  if (!switchOn || !settings.enabled) return null;
+  const claimed = typeof lastDay === 'string' ? lastDay : '';
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  for (let offset = 0; offset <= 7; offset++) {
+    const day = new Date(today + offset * 86_400_000);
+    if (job.weekday !== null && day.getUTCDay() !== job.weekday) continue;
+    if (claimed >= day.toISOString().slice(0, 10)) continue;
+    const slot = new Date(day.getTime() + settings.hour * 3_600_000);
+    return slot.getTime() <= now.getTime() ? now : slot;
+  }
+  return null;
+}
+
+/** Each job's next slot from one settings read; unreadable schedules count as off. */
+export async function scheduledJobSlots(jobs: readonly Job[], switches: Readonly<Record<string, boolean>>, now: Date) {
+  const rows = await (await getSettingsCollection()).find({ key: { $in: jobs.map(keyFor) } }, { projection: { _id: 0, key: 1, revision: 1, enabled: 1, hour: 1, lastDay: 1 } }).toArray();
+  return jobs.map((job) => {
+    const row = rows.find((entry) => entry.key === keyFor(job));
+    let settings: JobPolicy;
+    try { settings = policy(job, row); } catch { return { job, at: null }; }
+    return { job, at: nextScheduledJobSlot(job, settings, row?.lastDay, switches[scheduledJobSwitchId(job.id)] === true, now) };
+  });
 }

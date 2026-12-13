@@ -1,6 +1,6 @@
 import type { EmailProvider, EmailStream } from './config';
 
-export type EmailStatus = 'queued' | 'sent' | 'logged' | 'skipped' | 'failed';
+export type EmailStatus = 'queued' | 'sending' | 'retrying' | 'sent' | 'logged' | 'skipped' | 'failed';
 
 export type EmailSendInput = {
   to: string | string[];

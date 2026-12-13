@@ -131,9 +131,9 @@ const kinds: DueWorkKindRunner[] = [
 			// The cached readiness answer gates the heavy pass: a sweep on a ready
 			// system costs one cached (or one fresh) read, never a migration.
 			if (!(await required.anyRequiredMigration())) return { checked: 1 };
-			const { runRequiredMigrationRemediation } = await import('../migrations/remediateRequired');
-			const result = await runRequiredMigrationRemediation();
-			return { checked: 1, ...required.countRemediationOutcomes(result.results) };
+			const pass = await (await import('../migrations/remediateRequired')).runAutomaticRequiredMigrationRemediation();
+			if (pass.held) return { checked: 1, held: 1 };
+			return { checked: 1, ...required.countRemediationOutcomes(pass.result.results) };
 		}
 	},
 	{
@@ -151,6 +151,16 @@ const kinds: DueWorkKindRunner[] = [
 		policy: policy('recording-reminders'),
 		nextDueAt: async () => (await import('../lopu/recordingsReminders')).nextRecordingReminderDueAt(),
 		drain: async () => (await import('../lopu/recordingsReminders')).sendRecordingReminders()
+	},
+	{
+		policy: policy('notification-deliveries'),
+		nextDueAt: async () => (await import('../notifications/pushRetry')).nextPushRetryDueAt(),
+		drain: async ({ deadlineAt }) => (await import('../notifications/pushRetry')).drainPushRetries({ deadlineAt })
+	},
+	{
+		policy: policy('email-outbox'),
+		nextDueAt: async () => (await import('../email/service')).nextEmailOutboxDueAt(),
+		drain: async ({ deadlineAt }) => (await import('../email/service')).drainEmailOutbox({ deadlineAt })
 	},
 	{
 		policy: policy('recording-scan'),
@@ -174,6 +184,11 @@ const kinds: DueWorkKindRunner[] = [
 		policy: policy('recording-handoffs'),
 		nextDueAt: async () => (await import('../lopu/recordingHandoff')).nextRecordingHandoffDueAt(),
 		drain: async () => (await import('../lopu/recordingHandoff')).runRecordingHandoffs()
+	},
+	{
+		policy: policy('scheduled-jobs'),
+		nextDueAt: async () => (await import('./scheduledJobsDue')).nextScheduledJobDueAt(),
+		drain: async ({ deadlineAt }) => (await import('./scheduledJobsDue')).runDueScheduledJobs({ deadlineAt })
 	}
 ];
 

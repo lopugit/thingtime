@@ -76,13 +76,15 @@ export const readAutomationSwitches = store.read;
 /** Strict read for the admin editor: failures throw. */
 export const readAutomationSwitchesStrict = store.readStrict;
 /**
- * Save switch changes. Turning the due-work switch on or off is itself an
+ * Save switch changes. Turning a scheduled switch on or off is itself an
  * event: work created while it was off becomes schedulable now, so the wake
  * hint is recomputed from the rows (after the response, never delaying it).
  */
 export const changeAutomationSwitches: typeof store.change = async (value, updatedBy) => {
 	const saved = await store.change(value, updatedBy);
-	if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, SCHEDULED_WORK_SWITCH)) void refreshDueWork();
+	// Every scheduled.* switch gates due work (the recordings switch its kinds,
+	// each job switch its scheduled job), so any of them moves the wake-up.
+	if (value && typeof value === 'object' && Object.keys(value).some((id) => id === SCHEDULED_WORK_SWITCH || id.startsWith('scheduled.'))) void refreshDueWork();
 	return saved;
 };
 

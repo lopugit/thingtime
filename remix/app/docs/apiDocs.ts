@@ -1061,7 +1061,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		id: 'lopu-recordings-run', contractVersion: '1.9.0', featureVersion: '1.9.0', group: 'lopu', title: 'Run recording automation',
 		endpoint: '/api/v1/lopu/recordings/run', methods: ['GET', 'POST'],
 		summary: 'Protected scheduler/admin entry point for durable Watch recording jobs and due daily reminders.',
-		detail: 'Version 1.9 delegates to the due-work engine (api.automation-due-work): one full sweep of every due kind, each isolated so a provider failure never stops storage repair or reminders. Storage repair runs even while the scheduled.recordings-run switch is off. A kind that failed reports { unavailable: true } under its legacy key, and the response adds dueWork { failed, skipped, nextDueAt }. Writers now start due work themselves, so this route is a manual or legacy backstop rather than the only driver. Authenticated scheduled invocations optionally publish private lifecycle posts through the configured platform Character and administrator audience group. HTTP completion does not claim separately dispatched work finished. ' + 'Version 1.6 also drains durable account-storage recovery jobs before provider-dependent work, with lease fencing, bounded retries and a storageRecovery result containing only aggregate outcomes. Version 1.5 processes explicitly queued standalone recording Things through the same owner-selected processor, privacy fences and relational output writer. Automatic discovery remains limited to Watch posts. Version 1.4 excludes every device-assigned personal job from the hosted provider worker, including offline and expired leases. Version 1.3 adds scheduled chat messages and read-only AI updates, with separate run Things and ambiguous-run stop protection. It also runs leased one-time/repeating Lopu reminders and at-most-once recording handoffs through normal Lopu chat. Response adds scheduledReminders and handoffs counts. GET requires the exact CRON_SECRET bearer credential; POST requires a current administrator and same-origin request. Home data plane only. Bounded discovery, leased processing, private comment/Thing creation and once-per-local-day reminder delivery. Each job uses only its owner’s selected credential waterfalls, with at most four 20-second attempts per stage. The run request accepts no provider hosts, credentials, owner ids, prompts or execution commands. Retries resume checkpoints instead of duplicating content. Response contains counts and status labels only, never recordings, transcripts, credentials or account ids. providerConfigured describes the claimed job’s selected connection configuration, or the default audio connection if no job is claimed; it does not prove provider health or quota.',
+		detail: 'Version 1.9 delegates to the due-work engine (api.automation-due-work): one full sweep of every due kind, each isolated so a provider failure never stops storage repair or reminders. Storage repair runs even while the scheduled.recordings-run switch is off. A kind that failed reports { unavailable: true } under its legacy key, and the response adds dueWork { failed, skipped, nextDueAt }. Writers now start due work themselves, so this route is a manual or legacy backstop rather than the only driver. Authenticated scheduled invocations optionally publish private lifecycle posts through the configured platform Character and administrator audience group. HTTP completion does not claim separately dispatched work finished. Version 1.6 also drains durable account-storage recovery jobs before provider-dependent work, with lease fencing, bounded retries and a storageRecovery result containing only aggregate outcomes. Version 1.5 processes explicitly queued standalone recording Things through the same owner-selected processor, privacy fences and relational output writer. Automatic discovery remains limited to Watch posts. Version 1.4 excludes every device-assigned personal job from the hosted provider worker, including offline and expired leases. Version 1.3 adds scheduled chat messages and read-only AI updates, with separate run Things and ambiguous-run stop protection. It also runs leased one-time/repeating Lopu reminders and at-most-once recording handoffs through normal Lopu chat. Response adds scheduledReminders and handoffs counts. GET requires the exact CRON_SECRET bearer credential; POST requires a current administrator and same-origin request. Home data plane only. Bounded discovery, leased processing, private comment/Thing creation and once-per-local-day reminder delivery. Each job uses only its owner’s selected credential waterfalls, with at most four 20-second attempts per stage. The run request accepts no provider hosts, credentials, owner ids, prompts or execution commands. Retries resume checkpoints instead of duplicating content. Response contains counts and status labels only, never recordings, transcripts, credentials or account ids. providerConfigured describes the claimed job’s selected connection configuration, or the default audio connection if no job is claimed; it does not prove provider health or quota.',
 		auth: { mode: 'session-or-bearer', description: 'GET: scheduler secret only. POST: current administrator only.' },
 		steps: ['Configure CRON_SECRET and platform API keys or owner-selected Secure Vault API connections.', 'Version 1.4 excludes personally assigned recording jobs from cloud processing, including expired/offline devices. Paired personal workers process those jobs separately.', 'Vercel invokes the registered cron automatically; an administrator can POST for a bounded manual run.'],
 		requestExamples: [{ name: 'Run scheduler', description: 'Administrator-only manual run.', method: 'POST', body: {} }],
@@ -1200,14 +1200,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Everything off.', body: { ok: true, switches: { 'web.timeline': false, 'mac.node': false, 'scheduled.invites-expire': false }, updatedAt: null } }]
   }),
   endpoint({
-    id: 'automation-due-work', contractVersion: '1.0.0', featureVersion: '1.0.0', group: 'admin',
+    id: 'automation-due-work', contractVersion: '1.1.0', featureVersion: '1.1.0', group: 'admin',
     title: 'Run due work', endpoint: '/api/v1/automation/due-work', methods: ['GET', 'POST'],
-    summary: 'Runs deferred work that is due now (storage repair, Lopu reminders, recording reminders and jobs, handoffs) and returns when anything is next due.',
-    detail: 'The event-driven replacement for polling crons. Writers announce work when they create or reschedule it; due-now work runs right after their response, and later work arms one exact scheduler wake-up. GET is that wake-up (or, with X-Thingtime-Due-Work: sweep, the hourly backup sweep): signed with the scheduled-job identity over the domain-separated method, exact HTTPS origin, path and a fresh ISO timestamp in X-Thingtime-Schedule-Time and X-Thingtime-CI-Signature; no query string; ±60 s skew. POST is an administrator Run now (same-origin session) and runs a full sweep. Storage repair always runs; reminders, recordings and handoffs run only while the scheduled.recordings-run automation switch is on. Each kind is isolated, so one failing kind never stops the others. Response: { ok, trigger: alarm|sweep|manual, nextDueAt: ISO|null, ran: { <kind>: counts }, failed: [kind], skipped: [kind] }. It carries counts and kind ids only, never account ids, content, provider errors or credentials. The scheduler arms its next one-shot wake-up from nextDueAt; repeated runs that make no progress back off exponentially up to an hour.',
+    summary: 'Runs deferred work that is due now (storage repair, reminders, recordings, handoffs, push and email retries, and the daily scheduled jobs) and returns when anything is next due.',
+    detail: 'The event-driven replacement for polling crons. Writers announce work when they create or reschedule it; due-now work runs right after their response, and later work arms one exact scheduler wake-up. GET is that wake-up (or, with X-Thingtime-Due-Work: sweep, the hourly backup sweep): signed with the scheduled-job identity over the domain-separated method, exact HTTPS origin, path and a fresh ISO timestamp in X-Thingtime-Schedule-Time and X-Thingtime-CI-Signature; no query string; ±60 s skew. POST is an administrator Run now (same-origin session) and runs a full sweep. Storage repair always runs; reminders, recordings and handoffs run only while the scheduled.recordings-run automation switch is on. Version 1.1 adds three kinds: notification-deliveries retries push registrations Apple asked to retry (1, 5, 30 and 120 minutes, only while the notification is unread and the push is still on); email-outbox resends mail the provider refused with throttling or a server error on the same schedule, never resends sensitive mail, and marks a send interrupted before the provider answered failed rather than resending it; scheduled-jobs runs each daily or weekly scheduled job in process at its saved hour, while its scheduled.<job> switch is on, sharing the once-a-day claim with the scheduled GET routes so a job never runs twice in a day. Each kind is isolated, so one failing kind never stops the others. Response: { ok, trigger: alarm|sweep|manual, nextDueAt: ISO|null, ran: { <kind>: counts }, failed: [kind], skipped: [kind] }. It carries counts and kind ids only, never account ids, content, provider errors or credentials. The scheduler arms its next one-shot wake-up from nextDueAt; repeated runs that make no progress back off exponentially up to an hour.',
     auth: { mode: 'session-or-bearer', description: 'GET: scheduled-job signature only. POST: current administrator, same origin.' },
-    steps: ['Negotiate api.automation-due-work 1.0.0 on the selected origin.', 'Scheduler: sign the GET, run, then arm a one-shot wake-up at nextDueAt.', 'Administrator: POST to run everything that is due now.'],
+    steps: ['Negotiate api.automation-due-work 1.1.0 on the selected origin (1.0.0 for storage repair, reminders and recordings only).', 'Scheduler: sign the GET, run, then arm a one-shot wake-up at nextDueAt.', 'Administrator: POST to run everything that is due now.'],
     requestExamples: [{ name: 'Run now', description: 'Administrator-only full sweep.', method: 'POST', body: {} }],
-    responseExamples: [{ status: 200, description: 'Ran what was due.', body: { ok: true, trigger: 'manual', nextDueAt: '2026-12-06T09:15:00.000Z', ran: { 'storage-recovery': { completed: 1 } }, failed: [], skipped: [] } }, { status: 401, description: 'Missing or stale scheduler signature.', body: { ok: false, error: 'Unauthorized scheduler.' } }]
+    responseExamples: [{ status: 200, description: 'Ran what was due.', body: { ok: true, trigger: 'manual', nextDueAt: '2026-12-06T09:15:00.000Z', ran: { 'storage-recovery': { completed: 1 }, 'notification-deliveries': { delivered: 1, retrying: 0, abandoned: 0, muted: 0, failed: 0 }, 'scheduled-jobs': { completed: 2, failed: 0 } }, failed: [], skipped: [] } }, { status: 401, description: 'Missing or stale scheduler signature.', body: { ok: false, error: 'Unauthorized scheduler.' } }]
   }),
   endpoint({
     id: 'admin-automation-switches', contractVersion: '1.0.0', featureVersion: '1.0.0', group: 'admin',
@@ -15181,8 +15181,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-migrations-remediate',
-    contractVersion: '1.0.0',
-    featureVersion: '1.0.0',
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
     group: 'admin',
     title: 'Remediate required migrations',
     endpoint: '/api/v1/admin/migrations/remediate',
@@ -15192,7 +15192,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'When it reports a required migration, that registered migration runs for real only if it is non-destructive and opts in with autoRemediate ' +
       '(today: backfill-user-storage-accounting). Others are reported as not-automatic and stay an administrator decision. The migration runs under ' +
       'the shared migration lease, so overlapping calls return busy instead of racing. The source is re-read afterwards. Results use closed outcomes ' +
-      '(not-required, remediated, still-required, not-automatic, busy, failed, unavailable) plus report counts. Migration notes and raw exception text ' +
+      '(not-required, remediated, still-required, not-automatic, busy, needs-repair, failed, unavailable) plus report counts. Version 1.1 adds needs-repair: ' +
+      'the migration refused because a stored record must be fixed first (for example a billable Thing that still needs its schema migration). ' +
+      'Version 1.0 reported that refusal as busy because both are HTTP 409; busy now means only that another migration holds the lease. Automatic runs ' +
+      '(health reads and the due-work sweep) then hold off for 1 hour, doubling to 24 hours, until a pass leaves nothing needing repair; this endpoint always runs. ' +
+      'Treat every outcome other than not-required and remediated as blocking, including any added later. Migration notes and raw exception text ' +
       'are never returned: failures carry only the bounded summary the run endpoint gives, and the redacted diagnostic goes to the admin error log. ' +
       'Home database only. Unlike scheduled jobs it is ' +
       'not claimed once per day: the production storage monitor calls it whenever it observes migration-required.',
@@ -15205,7 +15209,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: [
       'Negotiate api.admin-migrations-remediate >= 1.0.0 on the selected origin.',
       'Controller: GET with X-Thingtime-Schedule-Time and X-Thingtime-CI-Signature; administrator: POST from the same origin.',
-      'Treat ok: true as every source ready or never blocked. Retry busy later; surface failed, still-required and not-automatic.',
+      'Treat ok: true as every source ready or never blocked. Retry busy and failed later; surface needs-repair, still-required and not-automatic to an administrator.',
       'Re-check /api/v1/health/nitro afterwards: other instances may serve a cached readiness answer for up to 30 seconds.'
     ],
     requestExamples: [{ name: 'Administrator remediation', description: 'Run whatever automatic migration readiness currently requires.', method: 'POST' }],
@@ -15246,6 +15250,25 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
               outcome: 'busy',
               status: 409,
               error: 'Another database migration is already running; wait for it to finish and refresh'
+            }
+          ]
+        }
+      },
+      {
+        status: 200,
+        description: 'The backfill refused because a record must be repaired first; rerunning alone would repeat the refusal.',
+        body: {
+          ok: false,
+          results: [
+            {
+              source: 'storageAccounting',
+              migrationId: 'backfill-user-storage-accounting',
+              before: 'migration-required',
+              after: 'migration-required',
+              outcome: 'needs-repair',
+              status: 409,
+              error:
+                'Migration backfill-user-storage-accounting stopped before completion: A billable Thing still requires its schema migration. Ledgers remain fenced. Run the pending schema migration, then rerun backfill-user-storage-accounting.'
             }
           ]
         }

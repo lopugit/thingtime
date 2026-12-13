@@ -17,6 +17,7 @@ import {
 } from './dueWorkCore';
 import { createDueWorkEngine, type DueWorkHint, type DueWorkKindRunner } from './dueWorkEngine';
 import { AUTOMATION_SWITCHES, scheduledJobSwitchId } from '../../../automation/automationSwitches';
+import { SCHEDULED_HTTP_JOBS } from './scheduledJobs';
 
 const policy = (id: DueWorkKindId) => DUE_WORK_KINDS.find((kind) => kind.id === id)!;
 
@@ -91,7 +92,13 @@ const world = (options: {
 
 test('policies run correctness first and keep notification switches on everything that costs money', () => {
 	assert.deepEqual(DUE_WORK_KINDS.slice(0, 2).map((kind) => [kind.id, kind.switchId]), [['required-migrations', null], ['storage-recovery', null]]);
-	for (const kind of DUE_WORK_KINDS.slice(2)) assert.equal(kind.switchId, SCHEDULED_WORK_SWITCH, kind.id);
+	// Retrying a delivery already sent once is part of that send; each scheduled
+	// job keeps its own switch inside the kind.
+	const ungated = ['required-migrations', 'storage-recovery', 'notification-deliveries', 'email-outbox', 'scheduled-jobs'];
+	assert.deepEqual(DUE_WORK_KINDS.filter((kind) => kind.switchId === null).map((kind) => kind.id), ungated);
+	for (const kind of DUE_WORK_KINDS.filter((entry) => !ungated.includes(entry.id))) assert.equal(kind.switchId, SCHEDULED_WORK_SWITCH, kind.id);
+	assert.equal(DUE_WORK_KINDS.at(-1)?.id, 'scheduled-jobs', 'long daily jobs never delay reminders or deliveries');
+	for (const job of SCHEDULED_HTTP_JOBS) assert.ok(AUTOMATION_SWITCHES.find((entry) => entry.id === scheduledJobSwitchId(job.id))?.covers.includes('/api/v1/automation/due-work'), job.id);
 	assert.deepEqual(DUE_WORK_KINDS.filter((kind) => !kind.wakes).map((kind) => kind.id), ['required-migrations', 'recording-scan']);
 	assert.equal(SCHEDULED_WORK_SWITCH, scheduledJobSwitchId('recordings-run'), 'gated by the registered administrator switch');
 	assert.ok(AUTOMATION_SWITCHES.find((entry) => entry.id === SCHEDULED_WORK_SWITCH)?.covers.includes('/api/v1/automation/due-work'));
@@ -99,7 +106,7 @@ test('policies run correctness first and keep notification switches on everythin
 
 test('a sweep runs every enabled kind in policy order and isolates a failing kind by id only', async () => {
 	// Registered out of order on purpose: the policy table decides.
-	const w = world({ register: ['recording-jobs', 'storage-recovery', 'lopu-reminders', 'required-migrations', 'recording-scan', 'recording-reminders', 'recording-handoffs'], fail: ['recording-jobs'] });
+	const w = world({ register: ['scheduled-jobs', 'recording-jobs', 'email-outbox', 'storage-recovery', 'lopu-reminders', 'required-migrations', 'recording-scan', 'notification-deliveries', 'recording-reminders', 'recording-handoffs'], fail: ['recording-jobs'] });
 	const result = await w.engine.runDueWork({ trigger: 'sweep' });
 	assert.deepEqual(w.ran.map((entry) => entry.id), DUE_WORK_KINDS.map((kind) => kind.id));
 	assert.deepEqual(result.failed, ['recording-jobs']);
@@ -112,7 +119,7 @@ test('switched-off kinds never run, never set the wake-up, and correctness work 
 	for (const switches of [{}, 'throws'] as const) {
 		const w = world({ switches, due: { 'storage-recovery': 0, 'lopu-reminders': 0, 'recording-jobs': 0 } });
 		const result = await w.engine.runDueWork({ trigger: 'sweep' });
-		assert.deepEqual(w.ran.map((entry) => entry.id), ['required-migrations', 'storage-recovery']);
+		assert.deepEqual(w.ran.map((entry) => entry.id), ['required-migrations', 'storage-recovery', 'notification-deliveries', 'email-outbox', 'scheduled-jobs']);
 		assert.equal(result.nextDueAt, null, 'disabled reminders do not wake the system');
 	}
 	const w = world({ switches: {}, due: { 'lopu-reminders': 0 } });
@@ -216,6 +223,19 @@ test('work that was not attempted stays due now and is never counted as a stall'
 	const budget = await w.engine.runDueWork({ trigger: 'alarm', deadlineAt: w.now });
 	assert.deepEqual(budget.skipped.includes('lopu-reminders'), true);
 	assert.equal(budget.nextDueAt?.getTime(), 1_000_000 - 60_000, 'a kind skipped for time is resumed promptly');
+});
+
+test('scheduled jobs never run inside a request or event: they stay due and the alarm runs them', async () => {
+	assert.deepEqual(policy('scheduled-jobs').triggers, ['alarm', 'sweep', 'manual']);
+	const w = world({ due: { 'scheduled-jobs': 1_000_000 - 1_000, 'notification-deliveries': 1_000_000 - 1_000 }, hint: { nextDueAt: new Date(1_000_000 - 1_000), revision: 1, stalls: 0 } });
+	const piggyback = await w.engine.runDueWork({ trigger: 'request' });
+	assert.deepEqual(w.ran.map((entry) => entry.id), ['notification-deliveries'], 'other due work still runs on the request');
+	assert.equal(piggyback.nextDueAt?.getTime(), 1_000_000 - 1_000, 'the job stays due now, so the run arms the alarm for it');
+	assert.equal(w.hint.stalls, 0, 'waiting for its trigger is not a stall');
+	const named = await w.engine.runDueWork({ trigger: 'event', kinds: ['scheduled-jobs'] });
+	assert.equal(named.ran['scheduled-jobs'], undefined);
+	await w.engine.runDueWork({ trigger: 'alarm' });
+	assert.deepEqual(w.ran.map((entry) => entry.id), ['notification-deliveries', 'scheduled-jobs']);
 });
 
 test('core timing and signature rules', () => {

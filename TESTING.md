@@ -17851,3 +17851,41 @@ and do not prove cross-device sync.
       nothing. Redirects are refused, never followed.
 - [ ] A preview or local deployment never sends a wake-up to production. Only
       the production data authority with the scheduled-job secret arms.
+- [ ] Push retries (`notification-deliveries`). With a synthetic APNs stub
+      that answers 503 for one registration and 200 for another, a
+      notification writes one `notification-delivery` row (unique per
+      notification) naming only the 503 registration.
+  - The retries run after 1, 5, 30 and 120 minutes and go only to that
+    registration, with the same collapse id. After the fifth attempt the row
+    is deleted.
+  - `BadDeviceToken` and `Unregistered` are never retried.
+  - Muting the type, or reading the notification on another device, before a
+    retry deletes the row without sending.
+  - A second retry request for the same notification never makes a second
+    row.
+- [ ] Email outbox (`email-outbox`). A provider error with HTTP 429 or 5xx on
+      a non-sensitive send leaves the row `retrying` with `attempts` and
+      `nextAttemptAt`, and is resent on the same schedule.
+  - A timeout or dropped connection (no provider status), a 4xx such as
+    `MessageRejected`, sensitive mail (OTP, reset) and fail-closed
+    configuration stay `failed` and are never resent.
+  - A row left `queued` for 15 minutes becomes `failed` with
+    `interrupted: true` and is not resent.
+  - A recipient who unsubscribed between tries is skipped on the resend.
+- [ ] Scheduled jobs (`scheduled-jobs`). With `scheduled.invites-expire` on
+      and its hour in the past, the next scheduler alarm or sweep runs it once,
+      in process, with a platform run report.
+  - The signed GitHub dispatch of the same path that day answers 204 (the
+    shared day claim), and so does a second alarm.
+  - With the switch off, or the schedule disabled, nothing runs and no
+    wake-up is armed.
+  - Saving a new hour moves `due-work-wake.nextDueAt`.
+  - A user request after the hour never runs the job itself. It leaves the
+    job due and arms the alarm.
+- [ ] Required migrations. A refusal that needs an operator (for example an
+      invalid subscription envelope) reports `needs-repair`, not `busy`.
+  - Automatic due-work runs then hold off: `settings` key
+    `required-migration-hold` waits 1 hour, doubling to 24.
+  - An administrator `POST /api/v1/admin/migrations/remediate` still runs,
+    and clears the hold once the outcome is no longer `needs-repair`.
+  - A held lease still reports `busy`.

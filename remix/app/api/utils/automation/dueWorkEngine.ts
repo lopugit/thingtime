@@ -114,6 +114,8 @@ export const createDueWorkEngine = (dependencies: DueWorkEngineDependencies) => 
 			if (now() >= deadlineAt) { result.skipped.push(kind.policy.id); continue; }
 			// Discovery kinds run when asked for by name or in a sweep, never on a
 			// plain wake-up; everything else runs only when actually due.
+			// A kind limited to other triggers waits, still due, for its alarm.
+			if (kind.policy.triggers && !kind.policy.triggers.includes(input.trigger)) continue;
 			const named = Boolean(input.kinds?.includes(kind.policy.id));
 			if (!kind.policy.wakes && !named && !sweep) continue;
 			if (kind.policy.wakes && !sweep && !named) {

@@ -91,8 +91,9 @@ const SCHEDULED_SWITCHES: readonly AutomationSwitch[] = SCHEDULED_HTTP_JOBS.map(
 	id: scheduledJobSwitchId(job.id),
 	surface: 'server' as const,
 	title: job.name,
-	summary: job.id === 'recordings-run' ? DUE_WORK_SWITCH_SUMMARY : job.weekday === 0 ? 'Runs once each Sunday.' : 'Runs once a day.',
-	covers: job.id === 'recordings-run' ? [job.path, '/api/v1/automation/due-work'] : [job.path]
+	summary: job.id === 'recordings-run' ? DUE_WORK_SWITCH_SUMMARY : job.weekday === 0 ? 'Runs once each Sunday, at its scheduled hour.' : 'Runs once a day, at its scheduled hour.',
+	// Every job also runs through the due-work engine at its scheduled hour.
+	covers: [job.path, '/api/v1/automation/due-work']
 }));
 
 export const AUTOMATION_SWITCHES: readonly AutomationSwitch[] = [...CLIENT_SWITCHES, ...SCHEDULED_SWITCHES];

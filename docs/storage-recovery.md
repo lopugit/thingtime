@@ -64,14 +64,29 @@ or credentials are retained in the summary.
 
 Release readiness and every accounted write fail closed while storage reports
 `migration-required`, so production must not wait for an administrator.
-`api.admin-migrations-remediate` **1.0.0**
+`api.admin-migrations-remediate` **1.1.0**
 (`/api/v1/admin/migrations/remediate`) re-reads each readiness source without
 its cache. It runs the registered migration that source names only when the
 migration opts in with `autoRemediate` and is not destructive. Today that is
 `backfill-user-storage-accounting`. It then re-reads the source and returns
 closed outcomes: `not-required`, `remediated`, `still-required`,
-`not-automatic`, `busy`, `failed` or `unavailable`. The shared migration lease
-serializes overlapping calls (`busy`). A failed controller run records its
+`not-automatic`, `busy`, `needs-repair`, `failed` or `unavailable`.
+
+Since **1.1.0** every migration refusal carries a remedy
+(`migrations/migrationFailure.ts`), and the outcome follows it:
+
+| Remedy | Outcome | Meaning |
+| --- | --- | --- |
+| `wait` | `busy` | Another run holds the shared migration lease. |
+| `retry` | `failed` | Transient: a lost lease, a concurrent change, unavailable accounting. The next run can succeed. |
+| `repair` | `needs-repair` | A record no retry can fix: an invalid subscription envelope, an orphan billable Thing, an invalid sandbox marker or attachment envelope, a quota or invariant failure. An operator must repair the named record, then run remediation again. |
+
+After a `needs-repair` outcome, automatic due-work runs hold off: the
+`settings` key `required-migration-hold` waits 1 hour, doubling up to 24
+hours, until a run no longer needs repair. A `busy` or `failed` pass keeps the
+hold as it is. Administrator and controller calls always run and update the
+hold. Monitors treat every outcome except `remediated` and `not-required` as
+blocking. A failed controller run records its
 redacted diagnostic in the admin error log; migration notes and raw errors are
 never returned. Signed GET calls are not claimed once per day, unlike the
 scheduled jobs.

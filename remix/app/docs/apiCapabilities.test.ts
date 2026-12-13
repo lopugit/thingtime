@@ -1437,7 +1437,7 @@ test('every Builder authoring endpoint carries the fast-pages guidance', () => {
 test('event-driven due work publishes its run contract and the legacy run route delegates to it', () => {
   const source = createApiCapabilitiesManifest(Object.keys(routeModules));
   const runtime = thingtimeCapabilityManifest('https://due-work.example');
-  for (const [feature, version] of Object.entries({ 'api.automation-due-work': '1.0.0', 'api.lopu-recordings-run': '1.9.0', 'api.health-nitro': '1.4.0' })) {
+  for (const [feature, version] of Object.entries({ 'api.automation-due-work': '1.1.0', 'api.lopu-recordings-run': '1.9.0', 'api.health-nitro': '1.4.0' })) {
     assert.equal(source.features[feature], version, feature);
     assert.equal(runtime.features[feature]?.version, version, feature);
   }

@@ -238,8 +238,24 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
     (`api.health-nitro` 1.4.0) instead of `migration-required`.
   - A health read that finds `migration-required` starts #1601's opt-in
     remediation itself, at most once per instance per 15 minutes.
-  - New `api.automation-due-work` 1.0.0.
+  - New `api.automation-due-work` 1.1.0.
   - `api.lopu-recordings-run` 1.9.0 delegates to one sweep.
+  - **Push retries:** registrations Apple asked to retry, or whose answer was
+    lost in transit, are retried after 1, 5, 30 and 120 minutes. Each
+    notification gets one protected `notification-delivery` row. A retry is
+    skipped once the notification is read or the push muted.
+  - **Email outbox:** a throttling or server refusal of non-sensitive mail is
+    resent on the same schedule. A send with no answer is never resent, and a
+    send interrupted before the provider answered is closed as `failed` with
+    `interrupted: true`.
+  - **Scheduled jobs:** the daily and weekly jobs run at their saved hour
+    through the scheduler alarm. They share the day claim with the signed
+    GitHub dispatch, which the controller PR retires once production's
+    scheduler is configured.
+  - **Migration refusals:** each now carries a remedy
+    (`api.admin-migrations-remediate` 1.1.0). A record that needs an operator
+    reports `needs-repair` instead of `busy`, and automatic runs back off
+    from 1 to 24 hours.
   - `api.lopu-reminders` 1.2.1 runs at the due time.
   - Stale "checked every five minutes" copy is corrected.
 

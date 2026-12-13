@@ -95,10 +95,60 @@ See the PR description for the full list. In summary:
 2. Confirm that `/__scheduler/health` reports `configured: true`.
 3. Turn on `scheduled.recordings-run` if reminders should be sent.
 
-## Follow-ups
+## Follow-ups, delivered in this PR (13 December 2026)
 
-- The release monitor on `github-actions` should treat `recovering` as
-  transient.
-- #1601's 409 `schema_prerequisite` should not be reported as `busy`.
-- Phase 3: notification delivery outbox.
-- Phase 4: fold the daily GitHub-dispatched jobs into due-work kinds.
+The owner asked for all four follow-ups.
+
+1. **Migration remedies.** Each refusal carries `wait`, `retry` or `repair`.
+   - `busy` now means only a held lease.
+   - A record an operator must fix reports `needs-repair`.
+   - Automatic runs hold off 1 hour, doubling to 24, through the
+     `required-migration-hold` setting
+     (`api.admin-migrations-remediate` 1.1.0).
+   - The old 409 `schema_prerequisite` case is `needs-repair`.
+2. **Push retries** (`notification-deliveries`, `api.automation-due-work`
+   1.1.0) and the **email outbox** (`email-outbox`). See plan milestone 3.
+3. **Scheduled jobs** (`scheduled-jobs`): eight daily and weekly jobs run in
+   process at their saved hour. They share the day claim and never run
+   inside a request. See plan milestone 4.
+4. **Release monitor** (separate PR against `github-actions`).
+   - `recovering` runs due work and drains for 2 minutes, then reports
+     `pending`. It fails only after 2 hours (`storage-recovery-stalled`).
+   - The premerge check waits up to 1 minute.
+   - The scheduled-jobs dispatcher stops calling the job paths once
+     production advertises due work 1.1.0 and the scheduler reports
+     `configured: true`.
+
+### Debugging rounds for the follow-ups
+
+- The first live drain picked up rows left by the explain-plan fixture. Those
+  rows had no stored registrations, which exposed a real gap: such a row
+  would have been retried to every device of its owner. Fix: a row that names
+  no registration is dropped without sending, and a regression test covers
+  it.
+- A piggyback request could have started a backup or peer sync inside
+  someone's request. Fix: kinds can name their triggers, and
+  `scheduled-jobs` runs only on the alarm, the sweep or Run now. A regression
+  test covers it.
+
+### Verification of the follow-ups
+
+- **Unit tests:**
+  - `test:automation` 47/47 (adds `deliveryAndJobs.test.ts`)
+  - `test:migrations` 82/82
+  - `test:notifications` 58 + 12
+  - `test:schemas` 335/335
+  - `test:storage` 41/41
+  - `test:api-capabilities` 227/227
+  - typecheck clean
+- **`test:platform-reporting`:** 10 failures, identical on the base. A
+  module mock lacks `registerGatewayDrain`.
+- **Live, on a disposable MongoDB 7.0 replica set:**
+  - 13/13 outbox checks: unique row, stored-registration-only retries, 5
+    minute reschedule, read-notification drop, refusal resend, interrupted
+    close, sensitive never resent.
+  - 7/7 scheduled-job checks: switch gating, once per day, shared HTTP claim,
+    next slot.
+  - One real job (`invites-expire`) ran in process through its own loader,
+    authorized by the verified invocation alone.
+  - Index plans are recorded in the plan's milestone 3.
