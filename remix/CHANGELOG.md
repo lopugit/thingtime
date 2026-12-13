@@ -12,6 +12,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: Checkbox and radio inputs accept `defaultChecked`, as in React
+  (`api.webpages-resolve` 1.27.0, template schema 1.6.0): it ticks the input
+  when there is no `checked`. In Component templates an exact binding such as
+  `checked: "{query.awd}"` to a missing value now leaves a boolean attribute
+  (`checked`, `disabled`, `hidden`, …) out, as Webpage blocks already did;
+  before, the empty result read as a present attribute, so an unset key ticked
+  the checkbox or disabled the button. Literal markup keeps its HTML meaning.
+  The authored-controls browser test now checks capability versions for
+  compatibility instead of pinning exact versions. **Claude (AI)**
 - 2026-12-13: Template fields accept `defaultValue`, as in React
   (`api.webpages-resolve` 1.26.0, template schema 1.5.0). An input, select or
   textarea with no `value` starts with it; a select that also has a `value`

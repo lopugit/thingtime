@@ -7,6 +7,7 @@ import { listLength, selectListItems } from './listSelection';
 import { listKeys, listWindow, paginates, virtualOptionsOf, type VirtualOptions } from './listWindow';
 import { itemStateOf, listIdOf, markRow, rowDeps, sameDeps, templateReads, type RowEntry, type TemplateRowCache } from './templateRows';
 import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions } from './templateExpressions';
+import { isBooleanHtmlProp } from '../Kinds/htmlRenderPolicy';
 
 export { TemplateRowCache, rowKeyOf } from './templateRows';
 
@@ -163,6 +164,14 @@ const scalarText = (value: unknown): string => {
 	// nested values never interpolate as "[object Object]" — a template that
 	// wants structure uses ttEach / ttArg, not a token
 	return '';
+};
+
+const EXACT_TOKEN = new RegExp(`^${TOKEN_PATTERN.source}$`);
+const unboundExactToken = (template: string, scope: ComponentScope): boolean => {
+	const name = EXACT_TOKEN.exec(template)?.[1];
+	if (name === undefined) return false;
+	const value = argValue(scope, name);
+	return value === undefined || value === null;
 };
 
 const substitute = (template: string, scope: ComponentScope, budget: ResolveBudget): string => {
@@ -837,6 +846,9 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		// ttAction/ttActionInputs are interactive-intent markers, folded into
 		// allowlisted data-* props below — never copied through as node keys
 		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs') continue;
+		// An exact binding to a missing value leaves a boolean attribute out, as
+		// Webpage blocks do: "" would read as present (checked, disabled, hidden).
+		if (typeof value === 'string' && !budget.preserveUnboundTokens && isBooleanHtmlProp(key) && unboundExactToken(value, scope)) continue;
 		let resolved: unknown;
 		if (key === 'props' && typeof template.tag === 'string' && template.tag.toLowerCase() === 'tt-web-platform' && isPlainObject(value)) {
 			// Charge the props container and each key on the same shared budget.

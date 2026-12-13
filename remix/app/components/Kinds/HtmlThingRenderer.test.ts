@@ -217,6 +217,32 @@ test('defaultValue is a proxy for value on template fields', () => {
 	assert.doesNotMatch(draw({ tag: 'div', props: { defaultValue: 'x' } }), /x|defaultvalue/i);
 });
 
+test('defaultChecked is a proxy for checked; unset boolean bindings are left out', async () => {
+	const { resolveTemplate } = await import('../ComponentsLibrary/componentTemplate');
+	const draw = (node: unknown, query?: Record<string, unknown>) =>
+		renderToStaticMarkup(React.createElement(HtmlThingRenderer, { node: (query ? resolveTemplate(node, { query }) : node) as never }));
+	const box = (props: Record<string, unknown>, query?: Record<string, unknown>, ui = false) =>
+		draw({ tag: 'input', props: { type: 'checkbox', name: 'awd', ...props }, ...(ui ? { ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'awd' } } : {}) }, query);
+	// No checked: defaultChecked ticks it, as in React.
+	assert.match(box({ defaultChecked: true }), /checked=""/);
+	assert.match(draw({ tag: 'input', props: { type: 'radio', name: 'size', value: 'm', defaultChecked: 'true' } }), /checked=""/);
+	assert.doesNotMatch(box({ defaultChecked: false }), /checked/);
+	// A binding to an unset page-state key leaves checked out, so the default applies.
+	for (const ui of [false, true]) {
+		assert.match(box({ checked: '{query.awd}', defaultChecked: true }, {}, ui), /checked=""/);
+		assert.doesNotMatch(box({ checked: '{query.awd}' }, {}, ui), /checked/, 'an unset binding no longer reads as a present checked attribute');
+		assert.doesNotMatch(box({ checked: '{query.awd}', defaultChecked: true }, { awd: false }, ui), /checked/, 'an unticked $ui checkbox stores false, which wins');
+		assert.match(box({ checked: '{query.awd}', defaultChecked: false }, { awd: true }, ui), /checked=""/);
+	}
+	// Literal markup keeps HTML meaning: <input checked> imports as checked: "".
+	assert.match(box({ checked: '' }), /checked=""/);
+	// The same for other boolean attributes.
+	assert.doesNotMatch(draw({ tag: 'button', props: { disabled: '{query.busy}' }, children: ['Go'] }, {}), /disabled/);
+	assert.match(draw({ tag: 'button', props: { disabled: '{query.busy}' }, children: ['Go'] }, { busy: true }), /disabled=""/);
+	// Only inputs take defaultChecked.
+	assert.doesNotMatch(draw({ tag: 'select', props: { name: 's', defaultChecked: true } }), /checked/i);
+});
+
 test('keyed ttEach rows are their own form scope in Chakra-style templates too', async () => {
 	const { resolveTemplate } = await import('../ComponentsLibrary/componentTemplate');
 	const { TEMPLATE_ROW_ATTRIBUTE } = await import('../Builder/componentFormFields');
