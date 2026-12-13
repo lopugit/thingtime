@@ -22,7 +22,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `vault-*` and `grant-*` operations, a `scope` list/catalog filter and
   non-secret `vaultId`/`role`/`shared` metadata; protected `password-vault`
   and `password-grant` Things. Docs: `docs/password-manager.md` "Vaults and
-  sharing"; tests: `test:passwords:vaults`. **Claude (AI)**
+  sharing"; tests: `test:passwords:vaults`. Details:
+  [PR #1635 notes](../PRs/1635-codex-password-vaults-sharing--password-vaults-and-vault-item-sharing-with-roles-and-groups.md).
+  **Claude (AI)**
 - 2026-12-13: Template fields accept `defaultValue`, as in React
   (`api.webpages-resolve` 1.26.0, template schema 1.5.0). An input, select or
   textarea with no `value` starts with it; a select that also has a `value`

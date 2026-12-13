@@ -9,7 +9,8 @@ import { PASSWORD_ENTRY_KIND, validPasswordId } from '~/passwords/model';
 import { passwordFileCipherSize, validatePasswordFile } from '~/passwords/fileCrypto';
 import { PasswordManagerError, PASSWORD_STORAGE_DOCUMENT_BYTES } from './passwords';
 const entryMatch = (ownerId: string, id: string) => ({ ownerId, shareId: id, thingtime: PASSWORD_ENTRY_KIND, passwordDeleted: { $ne: true } });
-const fileMatch = (ownerId: string, id?: string) => ({ ownerId, thingtime: 'attachment', attachmentPurpose: 'password', ...(id ? { shareId: id } : {}) });
+/** The canonical filter for password attachment Things, optionally by id. */
+export const fileMatch = (ownerId: string, id?: string) => ({ ownerId, thingtime: 'attachment', attachmentPurpose: 'password', ...(id ? { shareId: id } : {}) });
 const service = createAttachmentService({ passwordVault: true, canViewTarget: async (viewer, doc) => !!viewer?.id && !!doc.targetId && !!await (await getHomeThingsCollection()).findOne(entryMatch(viewer.id, doc.targetId), { projection: { _id: 1 } }) });
 const checked = <T extends { ok: boolean; status?: number; error?: string }>(result: T): T => { if (!result.ok) throw new PasswordManagerError(result.status || 503, result.error || 'File unavailable.'); return result; };
 // Files belong to their entry's storage owner and are sealed in the entry's key

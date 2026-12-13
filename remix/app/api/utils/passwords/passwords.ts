@@ -1,7 +1,7 @@
 import { passwordWebsiteOrigins } from '~/passwords/icons';
 import { passwordAutofillOrigins } from '~/passwords/websites';
 import { openPasswordIcon, sealPasswordIcon } from './icons';
-import { deletePasswordFiles } from './files';
+import { deletePasswordFiles, fileMatch as passwordFileMatch } from './files';
 import { BSON, ObjectId } from 'mongodb';
 import { createHmac } from 'node:crypto';
 import { ensureIndexes, getHomeThingsCollection, getUsersCollection, withHomeMongoTransaction } from '../mongodb/collections';
@@ -269,7 +269,7 @@ export async function deletePassword(actorInput: Actor | string, input: any) {
  * already sealed with per-file keys and are never rewritten. */
 export async function resealPasswordEntry(doc: any, from: KeyDomain, to: KeyDomain, session: any) {
   const things = await getHomeThingsCollection();
-  const files = await things.find({ ownerId: String(doc.ownerId), thingtime: 'attachment', attachmentPurpose: 'password', passwordFileParent: doc.shareId, passwordFileEnvelope: { $exists: true } }, { session, projection: { shareId: 1, passwordFileEnvelope: 1 } }).toArray();
+  const files = await things.find({ ...passwordFileMatch(String(doc.ownerId)), passwordFileParent: doc.shareId, passwordFileEnvelope: { $exists: true } }, { session, projection: { shareId: 1, passwordFileEnvelope: 1 } }).toArray();
   const opened = await withDomainKey(from, (key, subject) => ({
     value: openVaultValue(subject, key, doc.shareId, 'secret', doc.crystal.encryptedValue, PASSWORD_STORAGE_DOCUMENT_BYTES),
     icon: openPasswordIcon(subject, key, doc.shareId, doc.crystal.encryptedIcon, PASSWORD_STORAGE_DOCUMENT_BYTES),
@@ -281,7 +281,7 @@ export async function resealPasswordEntry(doc: any, from: KeyDomain, to: KeyDoma
     files: opened.files.map(file => ({ id: file.id, envelope: sealVaultValue(subject, key, file.id, 'secret', file.value, PASSWORD_STORAGE_DOCUMENT_BYTES) }))
   }));
   for (const file of sealed.files) {
-    const updated = await updateAccountedThing(things, { ownerId: String(doc.ownerId), shareId: file.id, thingtime: 'attachment', attachmentPurpose: 'password', passwordFileParent: doc.shareId }, { $set: { passwordFileEnvelope: file.envelope } }, { session, ...HOME_ACCOUNTED_STORAGE_OPTIONS });
+    const updated = await updateAccountedThing(things, { ...passwordFileMatch(String(doc.ownerId), file.id), passwordFileParent: doc.shareId }, { $set: { passwordFileEnvelope: file.envelope } }, { session, ...HOME_ACCOUNTED_STORAGE_OPTIONS });
     if (updated.matchedCount !== 1) throw new PasswordManagerError(409, 'An attachment changed while moving. Try again.');
   }
   const { encryptedIcon: _old, ...crystal } = doc.crystal;
