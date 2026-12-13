@@ -10,11 +10,13 @@ import { DevicePolicyMenuItem } from './DeviceStateGrid';
 
 export type DevicePowerControlsProps = {
 	deviceId: string;
+	isMac: boolean;
+	menuContainerRef?: React.RefObject<HTMLElement | null>;
 	controlFor?: DeviceControlResolver;
 	onAction?: DeviceActionHandler;
 };
 
-export const DevicePowerControls = memo(({ deviceId, controlFor, onAction }: DevicePowerControlsProps) => (
+export const DevicePowerControls = memo(({ deviceId, isMac, controlFor, menuContainerRef, onAction }: DevicePowerControlsProps) => (
 	<Flex alignItems="center" gap={3} paddingY={3}>
 		<Flex alignItems="center" background="var(--tt-card, #fff)" borderRadius="10px" color="var(--tt-muted, #71717a)" height="32px" justifyContent="center" width="32px">
 			<Power aria-hidden size={16} />
@@ -27,12 +29,18 @@ export const DevicePowerControls = memo(({ deviceId, controlFor, onAction }: Dev
 				Restart, shutdown, and log out are fixed macOS System Events—not shell commands—and always require a fresh approval. Their final outcome is reconciled after the node reconnects.
 			</Text>
 		</Box>
-		<Menu placement="bottom-end">
+		<Menu placement="bottom-end" strategy="fixed">
 			<MenuButton as={Button} rightIcon={<ChevronDown size={14} />} size="sm" variant="outline">
 				Power
 			</MenuButton>
-			<Portal>
+			<Portal containerRef={menuContainerRef}>
 				<MenuList fontSize="12px" zIndex={DRAWER_POPUP_Z}>
+					{isMac && (
+						<>
+							<DevicePolicyMenuItem action="display-off" controlFor={controlFor} deviceId={deviceId} label="Display Off" onAction={onAction} />
+							<DevicePolicyMenuItem action="display-on" controlFor={controlFor} deviceId={deviceId} label="Display On" onAction={onAction} />
+						</>
+					)}
 					<DevicePolicyMenuItem action="sleep" controlFor={controlFor} deviceId={deviceId} label="Sleep" onAction={onAction} />
 					<DevicePolicyMenuItem action="logout" controlFor={controlFor} deviceId={deviceId} label="Log out…" onAction={onAction} />
 					<DevicePolicyMenuItem action="restart" controlFor={controlFor} deviceId={deviceId} label="Restart…" onAction={onAction} />

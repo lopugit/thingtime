@@ -326,6 +326,14 @@ test('device-wide commands require the capability from the signed pairing claim'
 	assert.equal(deviceSupportsCommand('input.pointer.move', ['input.keyboard.write']), false);
 	assert.equal(deviceSupportsCommand('system.sleep', ['system.power.sleep']), true);
 	assert.equal(deviceSupportsCommand('system.sleep', ['system.lock']), false);
+	for (const kind of ['system.display.off', 'system.display.on'] as const) {
+		assert.equal(deviceSupportsCommand(kind, [kind], 'macos'), true);
+		assert.equal(deviceSupportsCommand(kind, ['system.display.read'], 'macos'), false);
+		assert.equal(deviceSupportsCommand(kind, [kind], 'windows'), false);
+		assert.equal(deviceSupportsCommand(kind, [kind]), false);
+		assert.equal(normalizeDeviceCommand(kind, {}).ok, true);
+		assert.equal(normalizeDeviceCommand(kind, { command: 'pmset' }).ok, false);
+	}
 	assert.equal(deviceSupportsCommand('screen.start', ['screen.view']), true);
 	assert.equal(deviceSupportsCommand('screen.start', ['screen.control']), false);
 	// Connector-scoped commands are authorized against their fresh connector
@@ -384,6 +392,8 @@ test('command vocabulary is closed and every input envelope is kind-specific', (
 		'system.media.chrome-youtube.volume.set',
 		'system.lock',
 		'system.sleep',
+		'system.display.off',
+		'system.display.on',
 		'system.restart',
 		'system.shutdown',
 		'system.logout',
