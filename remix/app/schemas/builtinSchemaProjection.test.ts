@@ -20,6 +20,8 @@ const fieldNames = (crystal: Record<string, unknown>): string[] => (crystal.fiel
 const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   file: ['name', 'trashed', 'content', 'symbolicLink'],
   'password-manager-entry': ['title', 'passwordType', 'icon', 'fields'],
+  'password-vault': ['name', 'description', 'icon', 'color'],
+  'password-grant': ['subjectType', 'subjectId', 'principalType', 'role'],
   'password-verification-device': [], // Private device proofs never enter the public crystal projection.
   'backup-job': [], // Coordinator authority is never public schema data.
   'backup-job-event': [],
