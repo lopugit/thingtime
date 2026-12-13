@@ -6,10 +6,15 @@ assert.match(origin, /^http:\/\/127\.0\.0\.1:/, 'Use a task-owned local Vite she
 const playwrightModule = process.env.PLAYWRIGHT_MODULE;
 assert.ok(playwrightModule, 'Set PLAYWRIGHT_MODULE to the installed Playwright entry file');
 const { chromium } = await import(pathToFileURL(playwrightModule).href);
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
 
 try {
-  for (const [width, ios] of [[1280, false], [390, true], [375, true], [320, true]]) {
+  for (const [width, host, signedIn] of [
+    [1280, 'web', false], [1280, 'macOS', false], [920, 'macOS', true],
+    [390, 'iOS', false], [375, 'iOS', true], [320, 'iOS', true], [320, 'web', true]
+  ]) {
+    const ios = host === 'iOS';
+    const user = signedIn ? { id: 'nav-fixture', username: 'navigation', displayName: 'Navigation Test Account' } : null;
     const context = await browser.newContext({ viewport: { width, height: 840 }, hasTouch: ios });
     try {
       // Let NativeBridgeHost apply its real WebView class as it does on iOS.
@@ -18,12 +23,15 @@ try {
           window.thingtimeNativeBridge = { isNativeWebView: true, postMessage() {} };
         });
       }
+      if (host === 'macOS') {
+        await context.addInitScript(() => { window.thingtimeDesktop = { platform: 'darwin' }; });
+      }
       await context.route(`${origin}/api/**`, route => {
         const { pathname } = new URL(route.request().url());
         if (pathname === '/api/root-data') {
-          return route.fulfill({ json: { user: null, dataPlane: 'home', envFromCookie: {}, devKitEnv: {} } });
+          return route.fulfill({ json: { user, dataPlane: 'home', envFromCookie: {}, devKitEnv: {} } });
         }
-        if (pathname === '/api/v1/auth/me') return route.fulfill({ json: { user: null } });
+        if (pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } });
         return route.fulfill({ status: 503, json: {} });
       });
 
@@ -34,11 +42,16 @@ try {
       const forward = nav.getByRole('button', { name: 'Forward', exact: true });
       const refresh = nav.getByRole('button', { name: 'Refresh', exact: true });
       const menu = page.getByRole('button', { name: 'Open menu', exact: true });
-      const search = nav.getByRole('button', { name: 'Open Commander search', exact: true }).filter({ visible: true });
-      const login = nav.getByRole('link', { name: /login/i }).filter({ visible: true });
+      const search = nav.getByRole('button', { name: 'Open Commander search', exact: true });
+      const login = nav.getByRole('link', { name: /login/i });
+      const home = nav.getByRole('link', { name: 'Home', exact: true });
+      const account = signedIn ? nav.getByRole('link', { name: user.displayName }) : login;
+      const bell = nav.getByRole('button', { name: 'Notifications', exact: true });
+      const lopu = nav.getByRole('button', { name: 'Talk to Lopu' });
+      if (host === 'macOS') await page.locator('html.thingtime-electron-desktop').waitFor();
       if (ios) await page.locator('html.thingtime-native-webview').waitFor();
 
-      const boxes = await Promise.all([menu, back, forward, refresh, search, login].map(async control => {
+      const boxes = await Promise.all([menu, back, forward, refresh, home, search, account, ...(signedIn ? [bell] : []), lopu].map(async control => {
         await control.waitFor();
         return control.boundingBox();
       }));
@@ -48,8 +61,9 @@ try {
       }
 
       const press = control => ios ? control.tap() : control.click();
-      await press(login);
-      await page.waitForURL(`${origin}/login`);
+      const path = signedIn ? '/profile' : '/login';
+      await press(account);
+      await page.waitForURL(`${origin}${path}`);
       if (ios) await back.tap();
       else {
         await back.focus();
@@ -57,10 +71,15 @@ try {
       }
       await page.waitForURL(`${origin}/`);
       await press(forward);
-      await page.waitForURL(`${origin}/login`);
+      await page.waitForURL(`${origin}${path}`);
       const timeOrigin = await page.evaluate(() => performance.timeOrigin);
       await Promise.all([page.waitForEvent('load'), press(refresh)]);
-      assert.equal(page.url(), `${origin}/login`);
+      assert.equal(page.url(), `${origin}${path}`);
+      await account.waitFor();
+      await press(back);
+      await page.waitForURL(`${origin}/`);
+      await press(forward);
+      await page.waitForURL(`${origin}${path}`);
       assert.ok(await page.evaluate(previous => performance.timeOrigin > previous, timeOrigin));
       assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload');
 
@@ -77,9 +96,9 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (process.env.NAVBAR_EVIDENCE_DIR) {
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.screenshot({ path: `${process.env.NAVBAR_EVIDENCE_DIR}/navbar-${width}.png` });
+        await page.screenshot({ path: `${process.env.NAVBAR_EVIDENCE_DIR}/navbar-${host}-${width}.png` });
       }
-      console.log(`${width}px ${ios ? 'iOS bridge' : 'desktop web'}: navigation, reload, drawer and search passed`);
+      console.log(`${width}px ${host}, ${signedIn ? 'signed in' : 'signed out'}: navigation, reload, drawer and search passed`);
     } finally {
       await context.close();
     }

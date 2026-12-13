@@ -74,14 +74,14 @@ const NavAccountLink = (props: { claimedUser: ReturnType<typeof useCurrentUser> 
 	);
 };
 
-const navigationIcons = { Back: ArrowLeft, Forward: ArrowRight, Refresh: RotateCw };
+const navigationIcons = { Back: ArrowLeft, Forward: ArrowRight, Refresh: RotateCw, 'Open Commander search': Search };
 
 const NavNavigationButton = ({ label, onClick }: { label: keyof typeof navigationIcons; onClick: () => void }) => {
 	const ButtonIcon = navigationIcons[label];
 
 	return (
 		<Center
-			className={label === 'Refresh' ? 'nav-navigation-button nav-refresh-button' : 'nav-navigation-button electron-titlebar-navigation-button'}
+			className="nav-navigation-button"
 			as="button"
 			type="button"
 			flexShrink={0}
@@ -96,8 +96,7 @@ const NavNavigationButton = ({ label, onClick }: { label: keyof typeof navigatio
 			_focusVisible={{ opacity: 1, outline: '2px solid currentColor', outlineOffset: '-2px' }}
 			sx={{
 				WebkitTapHighlightColor: 'transparent',
-				touchAction: 'manipulation',
-				'html.thingtime-electron-desktop &.nav-refresh-button': { display: 'none' }
+				touchAction: 'manipulation'
 			}}
 			onClick={onClick}
 		>
@@ -184,10 +183,8 @@ export const Nav = (props) => {
 		[pathname, navigate]
 	);
 
-	const onElectronSearchClick = React.useCallback(
-		(event: React.MouseEvent) => {
-			event.preventDefault();
-			event.stopPropagation();
+	const onSearchClick = React.useCallback(
+		() => {
 			openSearch();
 		},
 		[openSearch]
@@ -242,28 +239,20 @@ export const Nav = (props) => {
 					paddingY={0}
 					sx={{
 						'@media (max-width: 47.99em)': {
-							'html:not(.thingtime-electron-desktop) &': {
-								paddingLeft: '48px',
-								paddingRight: '8px',
-								'& .nav-left-section': { minWidth: 0, flexShrink: 1 },
-								'& .nav-navigation-button': { minWidth: '28px', flexShrink: 1 },
-								'& .nav-right-section': { columnGap: '4px' }
-							}
+							paddingLeft: '48px',
+							paddingRight: '8px',
+							'& .nav-navigation-button, & .nav-home-link': { width: '36px' },
+							'& .nav-right-section': { columnGap: '4px' }
 						},
 						'@media (max-width: 400px)': {
-							'html:not(.thingtime-electron-desktop) &': {
-								'& .nav-right-section': { columnGap: '2px' },
-								'& .nav-right-account-button': {
-									paddingInline: 0,
-									'& a > div': { gap: '4px' },
-									'& .nav-account-name': { maxWidth: '4ch' }
-								}
-							}
+							'& .nav-navigation-button, & .nav-home-link': { width: '28px' },
+							'& .nav-right-section': { columnGap: '2px' },
+							'& .nav-account-link': { paddingInline: 0 },
+							'& .nav-account-link a > div': { gap: '4px' },
+							'& .nav-account-name': { maxWidth: '4ch' }
 						},
 						'@media (max-width: 340px)': {
-							'html:not(.thingtime-electron-desktop) & .nav-right-account-button .nav-account-name': {
-								display: 'none'
-							}
+							'& .nav-account-name': { display: 'none' }
 						}
 					}}
 					// bg='white'
@@ -281,59 +270,28 @@ export const Nav = (props) => {
 						// leave room for the fixed drawer trigger button at the top
 						// left of the screen — needed unless the drawer is pinned
 						// on the left (then the nav starts right of the trigger)
-						paddingLeft={{ base: 0, md: direction === 'left' && desktopOpen ? 0 : 'var(--thingtime-electron-titlebar-nav-start, 34px)' }}
-						sx={{
-							'@media (max-width: 47.99em)': {
-								'& > :not(.nav-navigation-button)': { display: 'none' },
-								'html.thingtime-electron-desktop &': { display: 'none' }
-							}
-						}}
+						paddingLeft={{ base: 0, md: direction === 'left' && desktopOpen ? 0 : '34px' }}
 					>
 						<NavNavigationButton label="Back" onClick={navigateBack} />
 						<NavNavigationButton label="Forward" onClick={navigateForward} />
 						<NavNavigationButton label="Refresh" onClick={() => window.location.reload()} />
 						<Center
-							className="electron-titlebar-home-button"
+							as={Link}
+							to="/"
+							aria-label="Home"
+							title="Home"
+							className="nav-home-link"
 							borderRadius="8px"
-							cursor="pointer"
-							height="36px"
+							height={{ base: '44px', md: '36px' }}
+							width="36px"
 							onClick={onLogoClick}
 							sx={gallopSx}
-							transform="scaleX(-100%)"
-							width="36px"
 						>
-							<Link to="/">
-								<Icon size="12px" name="🦄"></Icon>
-							</Link>
+							<Icon transform="scaleX(-100%)" size="12px" name="🦄" />
 						</Center>
-						<Center
-							className="electron-titlebar-search-button"
-							as="button"
-							type="button"
-							display={['none', 'flex']}
-							width="36px"
-							height="36px"
-							borderRadius="8px"
-							opacity={0.74}
-							cursor="pointer"
-							title="Open Commander search"
-							aria-label="Open Commander search"
-							_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
-							sx={{
-								WebkitTapHighlightColor: 'transparent',
-								touchAction: 'manipulation',
-								'html.thingtime-electron-desktop &': { display: 'flex' }
-							}}
-							onClick={onElectronSearchClick}
-						>
-							<Search size={16} strokeWidth={1.9} />
-						</Center>
-						<NavAccountLink className="electron-titlebar-account-button" claimedUser={claimedUser} />
-						{claimedUser && !isMobile ? (
-							<Center className="electron-titlebar-notifications-button" height="36px">
-								<NotificationsBell />
-							</Center>
-						) : null}
+						<NavNavigationButton label="Open Commander search" onClick={onSearchClick} />
+						<NavAccountLink className="nav-account-link" claimedUser={claimedUser} />
+						{claimedUser ? <NotificationsBell /> : null}
 					</Center>
 					<CommanderV2 key={user?.id || "anonymous"} global id="nav" />
 					{/* relative + above the commander host (zIndex 9999): the centered
@@ -342,7 +300,7 @@ export const Nav = (props) => {
 				<Center
 					className="nav-right-section"
 					flexShrink={0}
-					columnGap={[2, 8]}
+					columnGap={{ base: 2, md: 8 }}
 					height="100%"
 					marginLeft="auto"
 					position="relative"
@@ -351,10 +309,6 @@ export const Nav = (props) => {
 						{/* 🦄 Lopu opener — toggles the floating chat window (hidden on
 						/lopu*, where the page is the chat); the same ring as the launcher */}
 						<LopuNavButton />
-						<Center as="button" type="button" display={{ base: 'flex', md: 'none' }} width="36px" height="36px"
-							aria-label="Open Commander search" title="Search" onClick={onElectronSearchClick}>
-							<Search size={18} />
-						</Center>
 						{inEditMode && (
 							<Center
 								// transform="scaleX(-100%)"
@@ -381,17 +335,6 @@ export const Nav = (props) => {
 								></Icon>
 							</Center>
 						)}
-						{isMobile ? <NavAccountLink className="nav-right-account-button" claimedUser={claimedUser} /> : null}
-						{claimedUser && isMobile ? (
-							<Center>
-								<NotificationsBell />
-							</Center>
-						) : null}
-						<Center display={['flex', 'none']} cursor="pointer" onClick={onLogoClick} sx={gallopSx}>
-							<Link to="/">
-								<Icon size="12px" name="🦄"></Icon>
-							</Link>
-						</Center>
 					</Center>
 				</Flex>
 			</Box>
