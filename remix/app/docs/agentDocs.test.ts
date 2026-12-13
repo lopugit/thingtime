@@ -92,6 +92,11 @@ test('the common-pitfalls section reaches every agent doc with working examples'
 	assert.match(element.ttActionInputs.description, /keyed ttEach row the row is its own form/);
 	assert.match(element.ttAction.description, /nearest fieldset/);
 	assert.match(element.props.properties.value.description, /coalesce/);
+	assert.match(element.props.properties.defaultValue.description, /as in React/);
+	assert.match(element.props.properties.defaultValue.description, /"defaultValue": "best"/);
+	assert.match(element.ttActionInputs.description, /Chakra-style rows/);
+	assert.ok(llms.includes('"defaultValue": "best"'), 'the llms.txt summary shows the defaultValue example');
+	for (const doc of [markdown, full, guide]) assert.ok(doc.includes('"defaultValue": "best"'), 'the select example uses defaultValue');
 	assert.match(schema.$defs.uiOperation.properties.persist.description, /never on pg\/lim/);
 	assert.ok(schema.description.includes(`${origin}/docs/builder/pitfalls.md`));
 });
