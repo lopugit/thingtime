@@ -1,0 +1,343 @@
+import type { DesignSystemEntry } from '../entries';
+import { buttonWeightsStories } from './ButtonWeightsStories';
+import { disclosureRowsStories } from './DisclosureRowsStories';
+import { listRowsStories } from './ListRowsStories';
+import { quietSurfacesStories } from './QuietSurfacesStories';
+
+// Quiet group: the simplification pass over sheets, settings and lists. One
+// rule set (Quiet surfaces) and the three patterns that carry it: disclosure
+// rows instead of native carets, button weights instead of outlines, and list
+// rows instead of a card per item. All four read their styles from
+// ~/theme/quiet, and all are Proposed until the block files adopt the recipes.
+
+const QUIET_SOURCE = 'remix/app/theme/quiet.ts';
+
+export const quietEntries: DesignSystemEntry[] = [
+	{
+		slug: 'quiet-surfaces',
+		title: 'Quiet surfaces',
+		status: 'Proposed',
+		summary:
+			'The rule set for sheets, settings and lists: content sits on its region, not in a box inside it. One frame at most between the screen and any content, one 16px inset applied once, one hairline between rows, one chevron for disclosure, and no outlined controls. The recipes live in ~/theme/quiet as plain CSS declarations, so a Builder block file and a React component spread the same object.',
+		notes:
+			'Why this exists: each feature’s block file (components/Passwords/*Blocks.ts and its siblings) defines its own `surface` (a bordered card) and `control` (a bordered button or field) and folds sections in a native <details>. Composed, a sheet becomes a bordered card holding bordered cards holding bordered buttons, and every layer adds padding, so a section title on a 360px screen starts 58px in. The vault settings story measures exactly that: 7 bordered boxes, 2 frames deep, 3 native carets, against 0, 1 and 0 for the same content on the recipes. The recipes are the replacement for those locals. Nothing ships differently yet: this entry is the target, and the Adoption tab lists the files to move.',
+		anatomy: [
+			'Region (QUIET.region): the body of a screen, sheet or panel. It applies the 16px horizontal inset. Nothing inside a region adds horizontal padding of its own.',
+			'Section (QUIET.section + QUIET.sectionLabel): a labelled run of rows. No border, no fill, no padding. The label and the hairlines do the grouping.',
+			'Row (QUIET.row, QUIET.rowAction): 48px minimum, text on the region’s left edge. A pressable row bleeds its hover wash 8px past the text instead of pushing the text in.',
+			'Hairline (QUIET.rowDivider): 1px of --tt-border-light on every row but the first. It is the only line inside a region.',
+			'Frame: the single boundary a surface is allowed. A sheet, popover or modal is its own frame (fill plus shadow, no border) because it floats over something. A page has none, and there is deliberately no container recipe to add one.',
+			'Controls: QUIET.button* for the three weights, QUIET.field for inputs and selects, QUIET.chip for statuses. All borderless, all 44px or taller when pressable.'
+		],
+		stories: quietSurfacesStories,
+		propTables: [
+			{
+				title: 'QUIET recipes',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'region', type: 'QuietCss', description: 'Grid, 24px gap, padding-inline 16px. The only horizontal padding on a surface.' },
+					{ name: 'section · sectionLabel', type: 'QuietCss', description: 'A run of rows and its 13px/600 label in --tt-text. No box.' },
+					{ name: 'row · rowAction', type: 'QuietCss', description: 'Static row, and the whole-row button variant with the 8px hover bleed and --tt-radius-xs.' },
+					{ name: 'rowDivider', type: 'QuietCss', description: 'border-top 1px --tt-border-light. On a static row directly; on the wrapper of a pressable row.' },
+					{ name: 'rowCopy · rowTitle · rowHint', type: 'QuietCss', description: 'Title over hint: 15px/500 --tt-ink over 13px --tt-text. The hint is --tt-text, not --tt-muted, so it passes AA on a card.' },
+					{ name: 'disclosure · chevron · chevronOpen · disclosureBody', type: 'QuietCss', description: 'See Disclosure rows.' },
+					{ name: 'buttonPrimary · buttonQuiet · buttonPlain · buttonPlainDanger · buttonDanger', type: 'QuietCss', description: 'See Button weights.' },
+					{ name: 'field', type: 'QuietCss', description: 'Input, search and select: --tt-surface-alt wash, no border, 44px, --tt-radius-sm.' },
+					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' }
+				]
+			},
+			{
+				title: 'Helpers',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'quietStyle(...parts)', type: '(recipe name | QuietCss | falsy)[] → style object', description: 'Merges recipes and overrides into a camelCased React style object. Later arguments win.' },
+					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible and disabled states.' },
+					{ name: 'quietStateRules(recipe, selector)', type: '→ { selector, declarations }[]', description: 'The same states as tt-style rules for a Builder Component, scoped to the selector you give the element.' },
+					{ name: 'QUIET_MARKER_RULE', type: '{ selector, declarations }', description: 'summary::-webkit-details-marker { display: none } for a native <details> that has to stay.' },
+					{ name: 'QUIET_BUDGET', type: 'const', description: 'framesPerRegion 1 · textInsetPx 16 · primaryButtonsPerRegion 1 · outlinedControls 0. The stories measure against it and quiet.test.ts asserts the recipes against it.' }
+				]
+			}
+		],
+		guidelines: {
+			intro:
+				'Before adding a border, a fill or padding, ask what it separates. A row is already separated from its neighbour by a hairline and from the page by the region inset. A second boundary tells the reader nothing new and moves the text further from the edge.',
+			dos: [
+				'Put rows directly on the region. Group them with a section label and hairlines.',
+				'Apply horizontal padding once, on the region. Let everything inside start on that edge.',
+				'Let a sheet be the frame: card fill, top radius, panel shadow, flush to the screen edges on mobile.',
+				'Write an empty state or a prompt as words and one button on the region.',
+				'Spread the recipes: `css: QUIET.rowAction` in a block file, `quietStyle(…)` or `quietSx(…)` in React.',
+				'Check a new surface in a PhoneFrame story. If a number is over budget, remove the layer that caused it.'
+			],
+			donts: [
+				'Don’t put a bordered card inside a bordered sheet, or a card around each row.',
+				'Don’t give a nested section its own padding. Indentation is not hierarchy; the label is.',
+				'Don’t outline buttons, inputs, selects or chips. A wash or plain text carries the same meaning with no line.',
+				'Don’t redefine `surface`, `control` or `badge` in a block file. Import the recipe so one change reaches every screen.',
+				'Don’t add a wash or a card to make a block “feel like a section”. A label does that with no box.',
+				'Don’t separate rows with --tt-border. That token is for the one frame; rows use --tt-border-light.'
+			]
+		},
+		accessibility: [
+			'Removing borders does not remove targets: every pressable recipe keeps min-height 44px, and rowAction is 48px.',
+			'Focus is a 2px --tt-accent outline with a 2px offset on every recipe, so it stays visible where there is no border to thicken.',
+			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 2.8:1 and stays for decoration only.',
+			'A visible label that only repeats its control (“Search passwords” above a search field) becomes an aria-label. The accessible name does not change.',
+			'Hairlines and washes are decoration. Grouping is carried by real headings (QUIET.sectionLabel on an h3) and list semantics, so it survives high-contrast modes that drop backgrounds.'
+		],
+		keyboard: [
+			{ keys: 'Tab / Shift+Tab', action: 'Moves between pressable rows, buttons and fields in visual order.' },
+			{ keys: 'Enter / Space', action: 'Activates a pressable row or button.' }
+		],
+		tokens: [
+			{ token: '--tt-border-light', usedFor: 'The hairline between rows', preview: 'color' },
+			{ token: '--tt-surface-alt', usedFor: 'Quiet buttons, fields, neutral chips, row hover', preview: 'color' },
+			{ token: '--tt-surface-hover', usedFor: 'Hover step for quiet buttons and fields', preview: 'color' },
+			{ token: '--tt-card', usedFor: 'Sheet fill and the label on a primary button', preview: 'color' },
+			{ token: '--tt-ink', usedFor: 'Row titles and the primary button fill', preview: 'color' },
+			{ token: '--tt-text', usedFor: 'Hints, section labels and the disclosure chevron', preview: 'color' },
+			{ token: '--tt-accent', usedFor: 'Focus outline', preview: 'color' },
+			{ token: '--tt-danger', usedFor: 'Destructive text and the confirming fill', preview: 'color' },
+			{ token: '--tt-radius-xs', usedFor: 'Row hover wash', preview: 'radius' },
+			{ token: '--tt-radius-sm', usedFor: 'Buttons and fields', preview: 'radius' },
+			{ token: '--tt-radius-xl', usedFor: 'The sheet’s top corners', preview: 'radius' },
+			{ token: '--tt-shadow-panel', usedFor: 'The sheet’s own frame', preview: 'shadow' }
+		],
+		adoption: [
+			'Done: ~/theme/quiet.ts holds the recipes, state rules and budget; quiet.test.ts (in test:theme) fails if a recipe gains a border, drops below a 44px target or indents.',
+			'Done: these stories measure real DOM, and test:quiet-surfaces:browser asserts every “after” screen is inside the budget at desktop, mobile and in the Midnight theme.',
+			'Reference: docs/design/QUIET_SURFACES.md is the same rule set as a page for authors, with the old-local to recipe map.',
+			'Next: components/Passwords/passwordVaultBlocks.ts (vault rail, vault settings, leave and share sections). Replace `surface`, `control`, `badge` and `section` with QUIET.region, row, disclosure, button* and chip.',
+			'Next: components/Passwords/passwordPanelBlocks.ts, passwordEntryBlocks.ts, passwordPasskeyBlocks.ts and the other *Blocks.ts files that carry a local `control`. Same swap; the list becomes rows.',
+			'Next: Settings/SettingsSection. It already has a chevron; drop the per-section border and stack sections as rows on one region.',
+			'Later: fold QUIET.button* into the Chakra Button theme as variants, so `<Button variant="quiet">` and a block’s css stay one definition.'
+		]
+	},
+	{
+		slug: 'disclosure-rows',
+		title: 'Disclosure rows',
+		status: 'Proposed',
+		summary:
+			'How a section opens and closes: a whole-row button with aria-expanded, title and hint on the left, and one 16px line chevron in the hint colour on the right that turns a quarter when open. It replaces the browser’s filled triangle and the bordered card around each section. The body starts on the title’s left edge, so opening a row never indents.',
+		notes:
+			'The heavy carets in the vault settings sheet are the browser’s default <summary> marker: a filled triangle at text size, to the left of a bold title, inside a bordered box. Three stacked reads as three warnings. Settings/SettingsSection already swaps the marker for a chevron in React; this entry makes that the rule everywhere and gives block files the same recipe. Prefer a button with aria-expanded and a conditionally rendered body. Keep a native <details> only when its behaviour is the point.',
+		anatomy: [
+			'Trigger: a <button type="button"> with aria-expanded and aria-controls, styled with QUIET.disclosure. The whole row is the target.',
+			'Copy: title (QUIET.rowTitle) over an optional hint (QUIET.rowHint). The hint says what is inside (“1 person or group”), so many rows never need opening.',
+			'Chevron: one chevron-right at 16px in --tt-text, trailing. A thin line, not a filled shape. QUIET.chevronOpen rotates it 90° over 120ms.',
+			'Body: a sibling of the trigger, hidden when closed, styled with QUIET.disclosureBody: 4px above, 16px below, zero horizontal padding.',
+			'Divider: QUIET.rowDivider on the wrapper around trigger and body, on every disclosure but the first.'
+		],
+		stories: disclosureRowsStories,
+		propTables: [
+			{
+				title: 'Disclosure recipes',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'disclosure', type: 'QuietCss', description: 'rowAction plus list-style: none. Display is flex, so a <summary> styled with it draws no marker in Chromium and Firefox.' },
+					{ name: 'chevron', type: 'QuietCss', defaultValue: '16px · --tt-text', description: 'flex-shrink 0, 120ms transform transition.' },
+					{ name: 'chevronOpen', type: 'QuietCss', defaultValue: 'rotate(90deg)', description: 'Added when the row is open.' },
+					{ name: 'disclosureBody', type: 'QuietCss', defaultValue: 'padding 4px 0 16px', description: 'Grid with a 12px gap. No horizontal padding.' },
+					{ name: 'QUIET_MARKER_RULE', type: '{ selector, declarations }', description: 'For a native <details>: hides the WebKit marker pseudo-element, which inline css cannot reach.' }
+				]
+			}
+		],
+		guidelines: {
+			intro:
+				'A disclosure is a trade: it shortens the screen and hides the answer behind a tap. Make the trade only when the body is long or rarely needed, and when you do, make the affordance as light as the decision.',
+			dos: [
+				'Use a real button with aria-expanded and render the body conditionally.',
+				'Write a hint that summarises the body, so the row is useful closed.',
+				'Start the body on the title’s left edge.',
+				'Show three lines or fewer as static rows instead of folding them.',
+				'Keep a native <details> when mounted form state or find-in-page matters, and style its summary with QUIET.disclosure plus QUIET_MARKER_RULE.'
+			],
+			donts: [
+				'Don’t leave the browser’s triangle on a <summary>.',
+				'Don’t put the chevron on the left, or use a filled caret. One trailing chevron is the whole vocabulary.',
+				'Don’t wrap each disclosure in a border or a fill.',
+				'Don’t fold a destructive action. Give it its own plain-danger row and confirm on press.',
+				'Don’t nest disclosures. A second level is a new screen or sheet.'
+			]
+		},
+		accessibility: [
+			'aria-expanded on the trigger announces open and closed; aria-controls points at the body’s id.',
+			'The chevron is aria-hidden: the state is in the attribute, not the icon. It still uses --tt-text (6.8:1 on the default card) because sighted readers rely on it; --tt-faint is 2:1 and too light for an affordance.',
+			'A closed body uses the hidden attribute, so it is out of the tab order and the accessibility tree.',
+			'The rotation is 120ms and purely decorative. Themes with motion off can drop the transition without losing meaning.',
+			'A native <details> keeps its built-in semantics; the recipe only changes how the summary looks.'
+		],
+		keyboard: [
+			{ keys: 'Tab', action: 'Moves to the next disclosure row; an open body’s controls follow their row.' },
+			{ keys: 'Enter / Space', action: 'Opens or closes the focused row.' }
+		],
+		tokens: [
+			{ token: '--tt-ink', usedFor: 'Row title', preview: 'color' },
+			{ token: '--tt-text', usedFor: 'Row hint and chevron', preview: 'color' },
+			{ token: '--tt-surface-alt', usedFor: 'Hover wash on the row', preview: 'color' },
+			{ token: '--tt-border-light', usedFor: 'Hairline between disclosures', preview: 'color' },
+			{ token: '--tt-radius-xs', usedFor: 'Hover wash radius', preview: 'radius' }
+		],
+		adoption: [
+			'Done: Settings/SettingsSection hides the native marker and uses a chevron (React only).',
+			'Next: the `section()` helper in components/Passwords/passwordVaultBlocks.ts. It is already state-driven (`section.toggle`), so the <details>/<summary> pair becomes a button with aria-expanded and a `when` body with no behaviour change.',
+			'Next: passwordPanelBlocks.ts “Password history” and “Original item data”. These hold form fields, so they stay <details> and take QUIET.disclosure plus the marker rule in the Component’s tt-style.',
+			'Next: move SettingsSection’s chevron to the trailing 16px QUIET.chevron so React and block surfaces match.'
+		]
+	},
+	{
+		slug: 'button-weights',
+		title: 'Button weights',
+		status: 'Proposed',
+		summary:
+			'Three weights and no outline tier. Primary is filled ink and appears once per region. Quiet is a wash for every other action that should look pressable. Plain is text only, for cancel, dismiss, navigation and a destructive action at rest. A destructive action becomes a filled danger button only on its confirming press.',
+		notes:
+			'The Buttons entry documents the themed Chakra Button and its outline and ghost tiers. Block-authored surfaces do not use it: they give every button the same bordered `control`, which is why “Leave vault”, “Keep my access”, “Set up passkeys” and “New vault” all look the same. This entry is the weight vocabulary for those surfaces, expressed as css recipes. Chakra’s solid ink default already matches Primary and ghost matches Plain; Quiet replaces outline.',
+		anatomy: [
+			'Shared chassis: inline-flex, 44px minimum height, 16px horizontal padding, --tt-radius-sm, 14px/600 label, no border.',
+			'Primary (QUIET.buttonPrimary): --tt-ink fill with a --tt-card label, the same pairing as the Chakra default, so it re-themes in dark themes.',
+			'Quiet (QUIET.buttonQuiet): --tt-surface-alt fill with an --tt-ink label. Hover steps to --tt-surface-hover.',
+			'Plain (QUIET.buttonPlain): no fill, --tt-ink label, 8px horizontal padding so the label can align with text beside it. Hover shows the wash.',
+			'Plain danger (QUIET.buttonPlainDanger): Plain with a --tt-danger label. The resting state of anything destructive.',
+			'Danger (QUIET.buttonDanger): --tt-danger fill, white label. Only on the confirmation step, paired with a Plain way out.'
+		],
+		stories: buttonWeightsStories,
+		propTables: [
+			{
+				title: 'Button recipes',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'buttonPrimary', type: 'QuietCss', description: 'Filled ink. At most one per region (QUIET_BUDGET.primaryButtonsPerRegion).' },
+					{ name: 'buttonQuiet', type: 'QuietCss', description: 'Washed. Replaces the outlined secondary button.' },
+					{ name: 'buttonPlain', type: 'QuietCss', description: 'Text only. Cancel, dismiss, navigate.' },
+					{ name: 'buttonPlainDanger', type: 'QuietCss', description: 'Text only in the danger colour. Opens a confirmation, never acts on its own.' },
+					{ name: 'buttonDanger', type: 'QuietCss', description: 'Filled danger. The confirming press.' },
+					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
+				]
+			}
+		],
+		guidelines: {
+			intro:
+				'Give each button the weight of its consequence, and let position do the rest. When two buttons look the same, the reader has to read both labels to choose; when one is filled and one is plain, the choice is made before reading.',
+			dos: [
+				'Use one Primary per region, for the action the region exists for. Many regions need none.',
+				'Use Quiet for optional and secondary actions, and for the single action in a row’s trailing slot.',
+				'Use Plain for the way out of a confirmation, and place it after the confirming button.',
+				'Confirm destructive actions in place: the plain-danger row is replaced by a sentence, a Danger button and a Plain button.',
+				'Name the action in the label (“Leave vault”, “Keep my access”) rather than “OK” and “Cancel”.'
+			],
+			donts: [
+				'Don’t outline a button. Two outlined buttons side by side are indistinguishable, and an outlined button beside a field reads as a second field.',
+				'Don’t fill a destructive button at rest. A red block that is always visible trains people to ignore it.',
+				'Don’t show two Primary buttons in one region. If both feel primary, the region is doing two jobs.',
+				'Don’t shrink the target to make a button feel lighter. Weight is fill, not size.',
+				'Don’t colour a Plain button with the accent unless it navigates like a link.'
+			]
+		},
+		accessibility: [
+			'Every weight keeps a 44px minimum height. Plain keeps the same target with less padding.',
+			'Primary is --tt-card on --tt-ink and Quiet is --tt-ink on --tt-surface-alt; both exceed 7:1 in the default theme.',
+			'Danger text on a card and white on the danger fill are 4.3:1 in the default theme. That clears the 3:1 bar for a control boundary but is under 4.5:1 for body text, so the label is always 14px/600 and never the only signal: the sentence above the button says what will happen.',
+			'Focus is the same 2px accent outline on every weight.',
+			'Disabled is half opacity with the default cursor. A disabled button still needs a visible reason nearby.'
+		],
+		keyboard: [
+			{ keys: 'Enter / Space', action: 'Activates the focused button.' },
+			{ keys: 'Tab', action: 'In a confirmation, reaches the confirming button first, then the way out.' }
+		],
+		tokens: [
+			{ token: '--tt-ink', usedFor: 'Primary fill; Quiet and Plain label', preview: 'color' },
+			{ token: '--tt-card', usedFor: 'Primary label', preview: 'color' },
+			{ token: '--tt-text', usedFor: 'Primary hover fill', preview: 'color' },
+			{ token: '--tt-surface-alt', usedFor: 'Quiet fill; Plain hover', preview: 'color' },
+			{ token: '--tt-surface-hover', usedFor: 'Quiet hover', preview: 'color' },
+			{ token: '--tt-danger', usedFor: 'Plain danger label; Danger fill', preview: 'color' },
+			{ token: '--tt-accent', usedFor: 'Focus outline', preview: 'color' },
+			{ token: '--tt-radius-sm', usedFor: 'Button radius', preview: 'radius' }
+		],
+		adoption: [
+			'Done: recipes and states in ~/theme/quiet.ts, with a test that no button recipe carries a border.',
+			'Next: replace the shared `button()` helper’s `control` css in the Passwords block files with a weight argument defaulting to buttonQuiet.',
+			'Next: vault leave and remove-access confirmations use buttonDanger with a buttonPlain way out.',
+			'Later: add `quiet` to the Chakra Button theme and retire `outline` in product chrome, so both authoring paths share the weights.'
+		]
+	},
+	{
+		slug: 'list-rows',
+		title: 'List rows',
+		status: 'Proposed',
+		summary:
+			'A list is rows on the region, not a card per item. Each row is a leading tile, a title over one hint line, and a single trailing slot that holds a chip, a chevron, a quiet button or a value. The controls above the list collapse to a heading that is also the switcher and one line of search and sort. Status chips are tints with no ring.',
+		notes:
+			'The passwords screen stacks a bordered card for the passkeys prompt, a labelled select, a second heading, a labelled search, a labelled sort and then a bordered card per item, each with 16px of padding. On a phone that is one and a half items per screen. As rows, the same content fits in under half the height, and the measured bordered-box count goes from 11 to 0.',
+		anatomy: [
+			'Heading as switcher: the current vault name as a Plain button at heading size with a small chevron. It replaces a “Vault” label, a select and a repeated heading.',
+			'Tools line: a search field (QUIET.field, flex 1) and a sort select (QUIET.field, auto width) on one line. Their names move to aria-label.',
+			'Row (QUIET.rowAction): 36px tile, title, one hint line, trailing slot. The whole row opens the item.',
+			'Trailing slot: exactly one of chip, chevron, quiet button or value.',
+			'Chip (QUIET.chip): 12px/600 on a wash, pill radius, no border. Neutral by default; a meaning tint is passed as an override.',
+			'Prompt row: an optional setup prompt is the last row with a quiet button, not a card above the list.'
+		],
+		stories: listRowsStories,
+		propTables: [
+			{
+				title: 'Row and chip recipes',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'rowAction', type: 'QuietCss', defaultValue: 'min-height 48px', description: 'Whole-row button. Hover wash bleeds 8px so text stays on the region edge.' },
+					{ name: 'row', type: 'QuietCss', description: 'Static row for label and value pairs, and for a row whose only control is its trailing button.' },
+					{ name: 'rowCopy · rowTitle · rowHint', type: 'QuietCss', description: 'Title over one hint line. Long values wrap (overflow-wrap: anywhere).' },
+					{ name: 'chip', type: 'QuietCss', description: 'Borderless status label. Override background and color for a meaning tint.' },
+					{ name: 'field', type: 'QuietCss', description: 'Search and sort. Width 100% by default; pass width: auto for the sort select.' }
+				]
+			}
+		],
+		guidelines: {
+			intro:
+				'A list is for scanning. Everything that is the same on every row is noise, and everything that frames a row separately slows the scan. Keep what differs, align it, and let the hairline do the separating.',
+			dos: [
+				'Make the whole row the target and open the item on press.',
+				'Keep one hint line. Pick the field that tells items apart (the account), not the one they share (the type).',
+				'Put search and sort on one line and name them with aria-label.',
+				'Use the current view’s name as the heading and make it the switcher.',
+				'Use a neutral chip for facts and a tint only when the colour carries meaning.',
+				'Put a setup prompt at the end of the list as a row.'
+			],
+			donts: [
+				'Don’t wrap each item in a bordered or filled card.',
+				'Don’t put two things in the trailing slot. A chip and a chevron together means the row is doing two jobs.',
+				'Don’t repeat a value on every row (“login”). Show it only where it differs.',
+				'Don’t give a status chip a border. A ring looks pressable.',
+				'Don’t stack a visible label above a control whose placeholder says the same thing.',
+				'Don’t put a promotional card above the list. It pushes the content the screen is for below the fold.'
+			]
+		},
+		accessibility: [
+			'Rows are buttons (or links when they navigate), so each is one tab stop with the title and hint as its name.',
+			'Use a list (ul/li or role="list") around the rows so screen readers announce the count.',
+			'Chips are text, not colour alone: the label carries the meaning and the tint only supports it.',
+			'aria-label on the search field and sort select replaces the visible labels one for one.',
+			'Row height is 48px with a 36px tile, so the target is taller than the content and never depends on a card’s padding.'
+		],
+		keyboard: [
+			{ keys: 'Tab', action: 'Heading switcher, New vault, search, sort, then each row in order.' },
+			{ keys: 'Enter / Space', action: 'Opens the focused row.' }
+		],
+		tokens: [
+			{ token: '--tt-border-light', usedFor: 'Hairline between rows', preview: 'color' },
+			{ token: '--tt-surface-alt', usedFor: 'Tile, field and neutral chip wash; row hover', preview: 'color' },
+			{ token: '--tt-positive-soft', usedFor: 'Positive chip tint', preview: 'color' },
+			{ token: '--tt-accent-tint', usedFor: 'Accent chip tint', preview: 'color' },
+			{ token: '--tt-ink', usedFor: 'Title and chip text on a tint', preview: 'color' },
+			{ token: '--tt-text', usedFor: 'Hint and neutral chip text', preview: 'color' },
+			{ token: '--tt-radius-pill', usedFor: 'Chip radius', preview: 'radius' },
+			{ token: '--tt-radius-sm', usedFor: 'Field radius', preview: 'radius' }
+		],
+		adoption: [
+			'Done: recipes in ~/theme/quiet.ts and the measured before and after on this page.',
+			'Next: the passwords list (PasswordPreviewList and passwordPanelBlocks.ts). Item cards become rowAction rows; the passkeys card becomes the last row.',
+			'Next: the vault rail in passwordVaultBlocks.ts. “Vaults” heading, select and “New vault” become the heading switcher.',
+			'Next: other card-per-item lists, as they are touched.'
+		]
+	}
+];

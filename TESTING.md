@@ -9514,6 +9514,17 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       webpage- shareIds are refused on generic creates (reserved prefix).
 - [ ] /docs/design-system shows the foundations/page-scaffold/brutal-button/
       builder-blocks entries with live stories; /design-system redirects there.
+- [ ] Quiet surfaces (13 December 2026): /docs/design-system lists
+      quiet-surfaces, disclosure-rows, button-weights and list-rows. In every
+      before/after story the "after" screen reads within budget on all four
+      counts (bordered boxes, frame depth, text inset, native carets) and the
+      "before" screen reads over on at least one, at desktop and narrow mobile
+      widths and after switching theme. Tapping "Leave vault" swaps the plain
+      row for a filled confirm with a plain way out; Enter/Space toggle a
+      disclosure row and show the 2px focus outline. Run
+      `pnpm --dir remix run test:theme` and
+      `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
+      stories; it does not cover the /docs shell or any product surface).
 - [ ] Demo library: /builder/demos paints the whole catalog (200–500 demos,
       `pnpm --dir remix run test:schemas` → webpageDemos asserts every demo
       clears validateThingtimeCrystal(["webpage"]) unchanged and stays under
