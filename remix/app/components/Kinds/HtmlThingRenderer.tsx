@@ -225,10 +225,17 @@ const FIELD_TAGS = new Set(['input', 'textarea', 'select']);
 // also has a `value` shows the defaultValue option whenever no option matches
 // the value (a missing or "" page-state key, an older preset), instead of its
 // first option. On text fields an empty `value` is real text, so there the
-// defaultValue only stands in for a missing `value`.
+// defaultValue only stands in for a missing `value`. `defaultChecked` does the
+// same for `checked`: it applies when there is no `checked` (a binding to an
+// unset page-state key leaves it out); an unticked `$ui` checkbox stores false.
 const fieldProps = (tag: string, props: Record<string, unknown>): Record<string, unknown> => {
 	if (!FIELD_TAGS.has(tag)) return props;
 	const out: Record<string, unknown> = { ...props };
+	if ('defaultChecked' in out) {
+		const authoredChecked = out.defaultChecked;
+		delete out.defaultChecked;
+		if (tag === 'input' && !('checked' in out)) out.checked = authoredChecked;
+	}
 	const authoredDefault = out.defaultValue;
 	const hasDefault = 'defaultValue' in out;
 	delete out.defaultValue;
