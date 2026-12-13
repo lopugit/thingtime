@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box } from '@chakra-ui/react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useApi } from '~/hooks/useApi';
 import { matchesCommittedPostCreate } from '~/components/Attachments/attachmentUiCore';
@@ -14,7 +14,8 @@ import { TransientBlockHost } from '~/components/Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '~/components/Builder/WebpageBlocksRenderer';
 import { ContextActionToolbar } from '~/components/IncomingShare/ContextActionToolbar';
 import { contextLayoutHeight } from '~/components/IncomingShare/contextViewport';
-import { incomingShareBlocks } from '~/components/IncomingShare/incomingShareBlocks';
+import { INCOMING_SHARE_CLOSE_OPERATION, incomingShareBlocks, migrateIncomingShareBlocks } from '~/components/IncomingShare/incomingShareBlocks';
+import { incomingShareCloseLabel, incomingShareExit, incomingShareHost } from '~/components/IncomingShare/incomingShareExit';
 import { incomingShareRequestId, incomingShareEditorDocument, readIncomingShare, type IncomingShareDraft, type IncomingShareSubmission } from '~/components/IncomingShare/incomingShare';
 export default function IncomingShareRoute() {
  const user = useCurrentUser(), location = useLocation(), plane = useDataPlane();
@@ -24,7 +25,11 @@ export default function IncomingShareRoute() {
 }
 function IncomingShareSession({ identity, requestId, accountId, origin }: { identity: string; requestId: string | null; accountId: string | null; origin: string }) {
  const [draft, setDraft] = React.useState<IncomingShareDraft | null>(null), [mode, setMode] = React.useState('post');
- const api = useApi();
+ const api = useApi(), navigate = useNavigate();
+ const [exit] = React.useState(() => incomingShareExit(incomingShareHost(window)));
+ // The route hides the app shell; this is the page's only way out in hosts
+ // without native chrome. The saved share stays available to reopen.
+ const close = () => { if (exit === 'close-window') window.close(); else if (exit === 'home') navigate('/', { replace: true }); };
  const apiRef = React.useRef(api); apiRef.current = api;
  const [submission, setSubmission] = React.useState<IncomingShareSubmission | null>(null);
  const submissionRef = React.useRef<IncomingShareSubmission | null>(null);
@@ -78,6 +83,7 @@ function IncomingShareSession({ identity, requestId, accountId, origin }: { iden
      if (stored.outcomeIds?.length) {
       setComplete(true); setStatus('Shared successfully. Finishing the local receipt…');
       await window.thingtimeShare!.request({ method: 'complete', requestId: incoming.id, accountId: incoming.accountId });
+      if (!controller.signal.aborted) setStatus('Shared successfully.');
       return;
      }
      if (stored.destination === 'post' && stored.recoveryPayload) {
@@ -119,13 +125,13 @@ function IncomingShareSession({ identity, requestId, accountId, origin }: { iden
  const actions = React.useMemo(() => [{ id: 'post', label: 'Post', glyph: '↗', run: () => choose('post') }, { id: 'message', label: 'Message', glyph: '↔', run: () => choose('message') }, { id: 'save', label: 'Save as Thing / file', glyph: '⊞', run: () => choose('save') }], []);
  const compactViewport = !!window.visualViewport && (window.visualViewport.height < layoutHeight || window.visualViewport.height < 480);
  const title = complete ? 'Shared' : mode === 'message' ? 'New message' : mode === 'save' ? 'Save to Things' : 'New post';
- const summary = draft ? `${draft.files.length ? `${draft.files.length} shared ${draft.files.length === 1 ? 'file' : 'files'} · ` : ''}${draft.directories.length ? `${draft.directories.length} shared ${draft.directories.length === 1 ? 'folder' : 'folders'} · ` : ''}Your content is ready. Choose where it goes below.` : 'Your shared text, links and files stay together.';
+ const summary = complete ? 'Your shared content is in Thingtime now.' : draft ? `${draft.files.length ? `${draft.files.length} shared ${draft.files.length === 1 ? 'file' : 'files'} · ` : ''}${draft.directories.length ? `${draft.directories.length} shared ${draft.directories.length === 1 ? 'folder' : 'folders'} · ` : ''}Your content is ready. Choose where it goes below.` : 'Your shared text, links and files stay together.';
  const message = [status || (!accountId ? 'Sign in to choose an account for this share.' : !requestId || !window.thingtimeShare ? 'Open Thingtime from the system Share menu to receive content.' : !draft ? 'Opening shared content…' : ''), ...(complete ? [] : draft?.warnings || [])].filter(Boolean).join(' ');
  return <Box ref={surface} as="main" data-testid="incoming-share" maxW="900px" mx="auto" width="100%" minH="100dvh" px={{ base: '16px', md: '28px' }} pt="24px" pb={`${toolbarHeight + 48}px`} minW={0} sx={{ 'input, textarea, button, [contenteditable="true"]': { scrollMarginBottom: 'calc(var(--tt-context-toolbar-height, 120px) + 24px)' } }} style={{ '--tt-context-toolbar-height': `${toolbarHeight}px`, '--tt-context-card-gap': compactViewport ? '8px' : '12px', '--tt-context-card-padding': compactViewport ? '8px' : '16px', '--tt-context-secondary-display': compactViewport ? 'none' : 'block' } as React.CSSProperties}>
   <Box ref={heading}>
    {accountId && <Box display="flex" justifyContent="flex-end"><CurrentPageBuilderToggle /></Box>}
-   <SettingsDocumentHost showLayoutControls={!!accountId} documentKey="incoming-share-intro" defaultDocument={incomingShareBlocks} scopeKey={identity} title="Incoming share heading" clearMobileLaunchers>
-   {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={identity} scope={{ share: { title, summary, status: message, signedOut: !accountId, loginDisplay: accountId ? 'none' : 'inline-flex', loginHref: `/login?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}` } }} enabled={!editing} actions={{}}><WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} /></TransientBlockHost>}
+   <SettingsDocumentHost showLayoutControls={!!accountId} documentKey="incoming-share-intro" defaultDocument={incomingShareBlocks} migrateBlocks={migrateIncomingShareBlocks} scopeKey={identity} title="Incoming share heading" clearMobileLaunchers>
+   {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={identity} scope={{ share: { title, summary, status: message, signedOut: !accountId, loginDisplay: accountId ? 'none' : 'inline-flex', loginHref: `/login?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}`, closeAvailable: exit !== 'none', closeLabel: incomingShareCloseLabel(complete) } }} enabled={!editing} actions={{ [INCOMING_SHARE_CLOSE_OPERATION]: close }}><WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} /></TransientBlockHost>}
   </SettingsDocumentHost></Box>
   {draft && !complete && <>
    {visited.has('post') && <Box hidden={mode !== 'post'}><PostComposer initialSubmission={recoveredPost} beforeSubmit={pending => begin('post', pending.shareId, undefined, JSON.stringify({ ...pending, unknownOutcome: true }))} incomingShareActive={mode === 'post'} incomingShareToolbarHeight={toolbarVisibleHeight} initialDraft={{ id: draft.id, text: draft.text, richText: incomingShareEditorDocument(draft.text), files: draft.files }} onPosted={post => void finish(draft, [post.id])} /></Box>}
