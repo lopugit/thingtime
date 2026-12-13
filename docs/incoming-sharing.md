@@ -10,6 +10,22 @@ website data store, without copying app cookies. A pending share can also be
 continued from the main app. Both hosts bind the source to the exact selected
 origin and account.
 
+## Leaving the composer
+
+`/share` hides the app drawer and navigation, so its heading carries its own
+exit: an editable **Close** button that reads **Done** once the share is
+finished. Each host gets the right exit (`components/IncomingShare/incomingShareExit.ts`):
+
+- Main iOS app (a reopened saved share), browsers and PWAs: go home, replacing
+  the composer entry. An unfinished share stays in Saved shares to reopen.
+- Mac app share window: close that window. Its navigation guard keeps other
+  app routes out, and the share stays under **File → Resume shared content**.
+- iOS Share extension: no in-page button, because the native **Cancel** is
+  always shown above the web view.
+
+Builder may restyle or move the Close block. Layouts saved before it existed,
+or that removed it, get it back on load (`migrateIncomingShareBlocks`).
+
 ## Files and destinations
 
 `ShareItemImporter` preserves representations supplied by the sending app in a
