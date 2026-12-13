@@ -328,6 +328,46 @@ accurately, handle it transparently where possible, and explain the concrete
 constraint rather than presenting an invented Thingtime limit. Remove existing
 arbitrary caps in the flow being changed, including hidden UI/server mismatches.
 
+## Mirror permission changes into every token-creation screen
+
+Original request (verbatim, 13 December 2026):
+
+> Can you please update Thingtime so access tokens include all possible feature scopes and all options are multi select tickable / includable please. And add a rule that all permissions based work should have mirrored updates to any sharing token creation config screens please ❤️❤️❤️❤️
+
+- Any change that adds, removes, renames or changes a permission, scope,
+  capability, grant, fence or audience must update every screen that creates
+  or configures a token or share in the same change. Current screens:
+  Settings → Token minter (`components/Settings/TokenMinter.tsx`), the
+  agent-request approval popup (`/agent-requests`,
+  `components/AgentRequests/*`), the MCP connection page
+  (`chatgpt/pluginCore.ts`), the "Login with Thingtime" app scope catalog
+  (`apps/scopes.ts`) and, for audience changes, the share and audience
+  pickers. Search for other credential or share screens before finishing and
+  add any new one to this list.
+- Keep one catalog. Grantable token permissions, the tick-box helpers and the
+  audience options live in `remix/app/api/utils/auth/patScopes.ts`. Screens and
+  app catalogs derive from it; never hard-code a second list. A route that
+  checks a new scope is not done until each screen can grant it and the route
+  accepts a token holding it.
+- Offer every option as a tick box (multi-select). When two options cannot
+  coexist, explain it inline (ticking one unticks the other) instead of
+  switching to radio buttons. Presets are shortcuts that tick scopes; the owner
+  can still tick or untick each scope.
+- Least privilege still applies: new scopes start unticked, capability scopes
+  are exact (no parent or broad grant implies them), and each screen says when
+  a scope reaches past the Things fences or audience.
+- Bump the API capability features whose permissions changed, update
+  `docs/agent-get-requests.md`, the feature maps and TESTING.md, and add a test
+  that grants the new scope and calls the gated route.
+- Example (13 December 2026): Van Hunter, a Grok bot using the Lopu HTTP
+  client, asked for a token to call `POST /api/v1/lopu/network`, which needs
+  `lopu.chat`. The approval popup offered only Things presets as radio
+  buttons and tokens could not hold `lopu.chat`, so the approved token got
+  401 "Sign in with a full account.". The fix put the Lopu and Actions
+  capabilities in the shared catalog, let `getScopedActor` accept a token
+  holding the literal scope, and made every option in the minter and popup a
+  tick box.
+
 ## Feature maps — read the map for the domain you touch
 
 `docs/feature-map/` holds one short map per domain (attachments and media,

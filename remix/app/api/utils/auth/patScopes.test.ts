@@ -69,3 +69,52 @@ test('an ancestor scope covers its descendants but never a sibling prefix', () =
   assert.equal(patScopeCovers(['things'], 'thingsomething'), false);
   assert.equal(patScopeCovers([], 'things.read'), false);
 });
+
+test('feature capabilities are in the catalog and only their literal grant covers them', async () => {
+  const { PAT_CAPABILITY_SCOPE_CATALOG, PAT_ACCOUNT_SCOPE_CATALOG } = await import('./patScopes.ts');
+  assert.deepEqual(PAT_CAPABILITY_SCOPE_CATALOG.map((scope) => scope.id), ['actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']);
+  assert.equal(PAT_ACCOUNT_SCOPE_CATALOG.some((scope) => scope.capability), false);
+  for (const id of ['actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']) {
+    assert.equal(isKnownPatScope(id), true, id);
+    assert.equal(patScopeCovers([id], id), true, id);
+    // no broad grant, sibling or invented parent reaches a capability
+    for (const other of [['things'], ['things', 'agents.report'], ['lopu'], ['actions'], ['lopu.chat.extra']]) assert.equal(patScopeCovers(other, id), false, `${other} → ${id}`);
+  }
+  assert.equal(patScopeCovers(['lopu.chat'], 'lopu.voice'), false);
+  assert.equal(isKnownPatScope('lopu'), false);
+});
+
+test('tick-box selection helpers keep families independent', async () => {
+  const { ALL_PAT_SCOPES, normalizePatScopes, togglePatScope, patScopeSelected, patScopesIncludeCapability } = await import('./patScopes.ts');
+  assert.deepEqual([...ALL_PAT_SCOPES], ['agents.report', 'things', 'actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings'], 'select all = every top-level entry');
+  assert.deepEqual(normalizePatScopes(['lopu.chat', 'things.read', 'things', 'nope', 'things']), ['things', 'lopu.chat']);
+  // ticking Things keeps other families
+  assert.deepEqual(togglePatScope(['agents.report', 'lopu.chat'], 'things'), ['agents.report', 'things', 'lopu.chat']);
+  // unticking a leaf under Things expands only the Things family
+  const narrowed = togglePatScope(['things', 'lopu.chat'], 'things.delete');
+  assert.equal(narrowed.includes('things'), false);
+  assert.equal(narrowed.includes('things.delete'), false);
+  assert.ok(narrowed.includes('things.read') && narrowed.includes('lopu.chat'));
+  assert.equal(narrowed.includes('agents.report'), false, 'never grants an unrelated family');
+  // unticking Things removes the whole family and nothing else
+  assert.deepEqual(togglePatScope(['things.read', 'things.create', 'lopu.voice'], 'things', false), ['lopu.voice']);
+  assert.equal(patScopeSelected(['things'], 'things.vote'), true);
+  assert.equal(patScopesIncludeCapability(['things']), false);
+  assert.equal(patScopesIncludeCapability(['things', 'actions.run']), true);
+  // unknown ids are ignored, not granted
+  assert.deepEqual(togglePatScope(['things.read'], 'root'), ['things.read']);
+});
+
+test('audience tick boxes map onto the one stored visibility fence', async () => {
+  const { patAudiencesOfVisibility, togglePatAudience } = await import('./patScopes.ts');
+  assert.deepEqual(patAudiencesOfVisibility('all'), ['public', 'private']);
+  assert.deepEqual(patAudiencesOfVisibility(undefined), ['public', 'private']);
+  assert.deepEqual(patAudiencesOfVisibility('hidden'), ['hidden']);
+  assert.equal(togglePatAudience('all', 'public'), 'private');
+  assert.equal(togglePatAudience('all', 'private'), 'public');
+  assert.equal(togglePatAudience('public', 'private'), 'all');
+  assert.equal(togglePatAudience('public', 'public'), null, 'never empty');
+  assert.equal(togglePatAudience('all', 'hidden'), 'hidden');
+  assert.equal(togglePatAudience('hidden', 'hidden'), 'all');
+  assert.equal(togglePatAudience('hidden', 'public'), 'public');
+});

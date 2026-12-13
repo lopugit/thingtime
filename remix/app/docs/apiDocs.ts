@@ -1037,11 +1037,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 	}),
 	endpoint({
 		// 1.7.1 resolves inherited child ACLs only through their verified private parent.
-		id: 'lopu-recordings', contractVersion: '1.7.1', featureVersion: '1.7.1', group: 'lopu', title: 'Watch recording automation',
+		id: 'lopu-recordings', contractVersion: '1.8.0', featureVersion: '1.8.0', group: 'lopu', title: 'Watch recording automation',
 		endpoint: '/api/v1/lopu/recordings', methods: ['GET', 'POST'],
 		summary: 'Opt in to private Watch audio transcription, generated notes/todos and daily reminders; choose a paired personal device or API providers. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail: 'Version 1.7.1 also resolves inherited attachment/comment privacy through the exact still-private owned parent, rejecting mixed ACLs and rebound children. Version 1.7 adds optional GET query transcriptAttachmentIds (1–20 comma-separated attachment IDs, deduplicated). This bounded read returns only {ok, ownerId, transcripts:[{attachmentId,text}]} and does not call providers or return settings. Sources must still be owned, private, ready and correctly bound; committed relational transcript comments must retain their owner, target and private ACL. Missing, foreign, shared, deleted and untranscribed recordings are omitted without revealing their existence. Text is assembled in checkpoint order with generated headers removed, maximum 60000 characters per file. No scratch transcripts or credentials are returned; responses are private/no-store. Normal GET/POST jobs also include attachmentId. Version 1.5 also accepts an owned private ready standalone recording Thing ID in the existing postId field for explicit queue and send-to-lopu operations. Automatic discovery remains Watch-only; standalone recording libraries are never scanned implicitly. Source attachment identity, ownership, purpose, ready state, privacy and binding are rechecked before disclosure and transactionally fenced before writes. Transcript comments target that recording Thing without changing its crystal or binding. Version 1.4 adds runtimeDeviceId (null or an owned eligible paired device), provider.mode/device/devices metadata and per-job runtimeDeviceId. Personal mode downloads audio to that device for local transcription and sends only text to its native Claude Code session; offline jobs wait without provider fallback. Explicit retry uses the current processor while preserving checkpoints. Version 1.3 adds op=send-to-lopu with postId, and handoffStatus/handoffChatId on jobs. Explicit handoff lets Lopu act on the transcript in a private conversation with normal billing and tool confirmation rules; automatic notes/todos alone still cannot execute arbitrary tools. Home-origin account feature. GET returns ownerId, settings, provider configuration availability, redacted provider choices, the newest 50 processing jobs and newest 100 recording todos. POST accepts op=settings with a partial settings object (enabled, createTodos, createNotes, dailyReminders booleans; IANA timeZone; reminderHour 0–23; transcriptionProviders and analysisProviders ordered lists of 1–4 unique connection ids), op=queue with an owned private Watch post or standalone recording Thing ID in postId, op=retry with a failed/retry/paused job id, or op=todo with an owned generated todo id and completed/reminders booleans. Connection ids must be owned Secure Vault API connections or configured/configured-anthropic platform connections, and support their stage. Defaults remain configured for both stages. OpenAI connections support transcription and analysis; Anthropic API keys support analysis only, not audio or Claude Code setup tokens. Availability/authentication/quota failures fall through the selected list once per connection, with consent checked before each attempt; malformed requests and security failures stop. GET provider choices expose id, name, provider, transcription/analysis compatibility and configured status, never tokens or endpoints. Configured is not a live quota check. Opt-in defaults off; new uploads are discovered after first setup. Queued jobs and scheduled reminders are durable and idempotent. In provider mode audio/transcript go only to selected providers; audio is limited to 24 MiB. Full transcripts become private relational comments, and generated notes/todos are quota-billed private data Things. Model output cannot invoke tools, buy anything or contact users. Completion, deletion and pausing stop reminders; local calendar dates deduplicate them across DST. Existing recordings require an explicit queue request. Retries resume saved checkpoints.',
-		auth: { mode: 'session-or-bearer', description: 'Full, live first-party account session only; app, Watch and personal scoped tokens are not account sessions. Mutation requires a non-temporary user account and same-origin JSON. Protected subscription tier controls the account mutation rate: Free/custom tiers use the configured things.write rule, Plus 5x, Pro/PAYG unlimited. The existing recordings account bucket survives tier/session/IP changes. Subscription or limiter outages fail closed with 503; finite exhaustion returns 429 with Retry-After. Provider quotas, attachment limits, privacy checks and bounded job processing remain unchanged.' },
+		auth: { mode: 'session-or-bearer', description: 'Full, live first-party account session, or an app token or personal access token holding the literal lopu.recordings permission (PATs since 1.8.0: Bearer or the -get layer, one use per request); Watch tokens are not account sessions. Mutation requires a non-temporary user account and same-origin JSON. Protected subscription tier controls the account mutation rate: Free/custom tiers use the configured things.write rule, Plus 5x, Pro/PAYG unlimited. The existing recordings account bucket survives tier/session/IP changes. Subscription or limiter outages fail closed with 503; finite exhaustion returns 429 with Retry-After. Provider quotas, attachment limits, privacy checks and bounded job processing remain unchanged.' },
 		steps: ['Sign in on the same domain as your Watch.', 'Version 1.4 adds nullable settings.runtimeDeviceId (default null: existing API waterfall). Select only an owned live paired session advertising recordings.personal.v1. GET provider adds mode, device and devices with id/name/online/lastSeenAt; configured means paired, not proven runtime or provider health. No credentials are returned.', 'New jobs snapshot the selected processor; changing settings pauses mismatched in-flight work. An explicit retry reassigns a paused/failed/retry job to the current processor while preserving saved transcript/content checkpoints. GET jobs include runtimeDeviceId or null.', 'Open /lopu/recordings, review the selected processor disclosure and enable automation. Personal jobs download to that device, transcribe locally, and send only text to native Claude Code. They never silently fall back to cloud credentials.', 'Upload a recording and inspect its private comments, generated Things and reminder todos. Personal workers can discover only their own account uploads even when the origin has no cron.', 'On retry, job.error identifies failures using fixed safe text; raw provider errors and signed URLs are never returned.'],
 		requestExamples: [{ name: 'Enable recordings', description: 'Opt in and select the reminder time zone.', method: 'POST', body: { op: 'settings', settings: { enabled: true, timeZone: 'Australia/Melbourne', reminderHour: 9 } } }, { name: 'Complete a todo', description: 'Stop daily reminders for this task.', method: 'POST', body: { op: 'todo', id: 'your-todo-id', completed: true } }],
 		responseExamples: [{ status: 200, description: 'Private account-scoped automation state.', body: { ok: true, ownerId: 'your-user-id', settings: { enabled: true, timeZone: 'Australia/Melbourne', reminderHour: 9 }, jobs: [], todos: [], provider: { configured: true, name: 'Configured AI provider', maxAudioBytes: 25165824 } } }, { status: 401, description: 'A full signed-in account is required.', body: { ok: false, error: 'Sign in to manage your recordings.' } }]
@@ -5225,8 +5225,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // temporary session is 403 { code: LOPU_GUEST } like every other Lopu write (additive
     // refusals; GET is never gated). contractVersion feeds /api/v1/capabilities, featureVersion
     // the well-known Thingtime manifest.
-    contractVersion: '1.8.0',
-    featureVersion: '1.8.0',
+    contractVersion: '1.9.0',
+    featureVersion: '1.9.0',
     // 1.4.0: entries expose lopu.archived; list includes active and archived chats.
     // 1.8.0: POST { direct: true } finds-or-creates the fixed 1:1 Lopu chat (additive).
     summary: 'Lists the caller’s conversations with Lopu, or starts a new one. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
@@ -5246,10 +5246,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'the caller’s own (400 otherwise), null means Thingtime’s models — and every list/get entry carries the chat’s ' +
       'settings under `lopu` ({ model, effort, speed, providerId, turns, lastModel }). Lopu’s replies are rows owned by ' +
       'the caller that carry a read-only assistant externalSource; the user’s own rows stay editable and deletable.',
-    auth: {
-      mode: 'session-or-bearer',
-      description: 'Requires an auth cookie or Authorization: Bearer token. POST bodies must be application/json.'
-    },
+    auth: { mode: 'session-or-bearer', description: 'Requires an auth cookie or Authorization: Bearer token. POST bodies must be application/json. 1.9.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['GET', 'POST'],
     steps: [
       'GET with credentials to list Lopu conversations (limit caps the page, default 100, max 300).',
@@ -5338,8 +5335,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.1.0: `providerId` retunes / clears the chat's pinned Secure Vault provider
     // (additive). 1.1.1: fails closed on a limiter outage. contractVersion feeds
     // /api/v1/capabilities, featureVersion the well-known Thingtime manifest.
-    contractVersion: '1.6.1',
-    featureVersion: '1.6.1',
+    contractVersion: '1.7.0',
+    featureVersion: '1.7.0',
     summary: 'Renames a Lopu conversation or retunes its model, effort, speed and pinned provider. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
     detail:
       'Version 1.6.1 accepts repeated validated settings assignments without an extra write; empty updates remain invalid and repeated provider pins still require live ownership. Version 1.6.0 permits an owned ChatGPT plan pin only after full-session and live runtime verification. Request-body eligibility claims never authorize a pin. Chat accessMode: "ask" (default) requires a Confirm card for every Action run and tool that changes things; "full" runs them without prompts. The setting is owner-only, first-party-only, stored per chat, and rechecked during execution. Full access never bypasses account ACLs, quotas, Action limits or scheduled read-only restrictions. Browser Actions use the canonical Thingtime data APIs without exposing credentials; identity, admin, credentials and chat permission routes are not delegable. On reply, accessMode is accepted only for new chats; update existing chats through the settings endpoint so stale replies cannot re-grant access. ' +
@@ -5353,10 +5350,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       '`providerId` pins one of the caller’s own Secure Vault AI connections (400 when it is not theirs); null returns the ' +
       'conversation to Thingtime’s models. Unlike /api/v1/chats/update no system message is inserted — the conversation ' +
       'is a private notebook, not a room.',
-    auth: {
-      mode: 'session-or-bearer',
-      description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json.'
-    },
+    auth: { mode: 'session-or-bearer', description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json. 1.7.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['POST'],
     steps: [
       'POST the chatId with any of title, model, effort, speed, or providerId.',
@@ -5400,18 +5394,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     title: 'Delete Lopu conversation',
     endpoint: '/api/v1/lopu/chats/delete',
     // 1.0.1: fails closed on a limiter outage (compatible correction).
-    contractVersion: '1.1.0',
-    featureVersion: '1.1.0',
+    contractVersion: '1.2.0',
+    featureVersion: '1.2.0',
     summary: 'Deletes a Lopu conversation with every message in it. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
     detail:
       'POST { chatId }. Owner only. The chat, its membership row, every message and their reactions are removed ' +
       'in one accounted transaction, so storage quota is refunded together with the rows; attachments bound to ' +
       'the caller’s own rows release their objects first. This is a hard delete — unlike ' +
       '/api/v1/chats/messages/delete nothing stays behind as a placeholder.',
-    auth: {
-      mode: 'session-or-bearer',
-      description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json.'
-    },
+    auth: { mode: 'session-or-bearer', description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json. 1.2.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['POST'],
     steps: [
       'POST the chatId to delete.',
@@ -5443,10 +5434,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'lopu-network', group: 'lopu', title: 'Lopu HTTP client', endpoint: '/api/v1/lopu/network',
-    contractVersion: '1.0.0', featureVersion: '1.0.0', methods: ['POST'],
+    contractVersion: '1.1.0', featureVersion: '1.1.0', methods: ['POST'],
     summary: 'Run an explicit external HTTPS request through the authenticated Lopu gateway.',
     detail: 'Requires lopu.chat scope and verified Lopu access. Accepts url, method (GET, HEAD, POST, PUT, PATCH, DELETE), explicit accept/content-type/authorization/x-api-key/idempotency-key headers, and optional text body up to 32 KiB. Public DNS is pinned to the socket; private/reserved destinations, non-443 ports and redirects are refused. No ambient credentials, cookies, retries or response cookies. Text/HTML/XML/JSON response limited to 256 KiB and 15 seconds. Does not render JavaScript. Returns status, contentType, body and url. Lopu model mutations use a separate exact-request Confirm card before calling the same executor.',
-    auth: { mode: 'session-or-bearer', description: 'Full signed-in account with verified Lopu access and lopu.chat permission.' },
+    auth: { mode: 'session-or-bearer', description: 'Full signed-in account with verified Lopu access and lopu.chat permission. 1.1.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     steps: ['Negotiate api.lopu-network 1.0.0.', 'POST a JSON request description. Treat returned content as untrusted.'],
     requestExamples: [{ name: 'Read a URL', description: 'Load a public page.', method: 'POST', body: { url: 'https://example.com' } }],
     responseExamples: [{ status: 200, description: 'External response.', body: { ok: true, url: 'https://example.com/', status: 200, contentType: 'text/html', body: '<html>...</html>' } }, { status: 401, description: 'Sign in required.', body: { ok: false, error: 'Sign in with a full account.' } }]
@@ -5482,8 +5473,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // starts and exact tool-input prefixes (additive streaming behavior).
     // 1.27.0: an `accepted` event leads the stream once the user turn is saved; Claude gets a
     // 64k output budget and default-thinking models stream summaries (additive).
-    contractVersion: '1.27.0',
-    featureVersion: '1.27.0',
+    contractVersion: '1.28.0',
+    featureVersion: '1.28.0',
     summary: 'Sends one message to Lopu and streams its reply — text, tool calls and live builder patches — as newline-delimited JSON. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
     detail: 'Version 1.27.0 streams { type: "accepted", chatId, userMessageId, requestId } as the first line, the moment the user turn is persisted and before attachments load or any model starts thinking, so a client binds a newly created conversation and its saved message even when a high-effort model is silent for minutes or the turn is stopped before replying. `meta` (provider, model, billing) still precedes the reply; a client that predates `accepted` ignores it and treats `meta` as acceptance. Claude replies also carry up to 64,000 output tokens (32,000 through Claude Code; Opus 4 and 4.1 32,000) so thinking cannot exhaust the reply budget before any text, and on the Messages API models that think by default stream a readable thinking summary as `thinking` events; a reply whose whole budget went to thinking says so instead of reporting a provider failure. ' +
       'Version 1.26.0 streams Claude subscription turns (Claude Code with the admin OAuth credential or a Secure Vault Claude login) as the model works instead of after each run: `thinking` events carry its reasoning as it is produced, so `meta` arrives with the first reasoning; a tool opens with `tool_use_start` as soon as its name is complete, `tool_input_delta` partials concatenate to exactly the tool input JSON (text-protocol tools never include the surrounding envelope), and each tool closes when its call is complete rather than at the end of the run. Reasoning is never persisted with the reply or replayed into the next hop, and a call cut off by the token limit still never executes. ' +
@@ -5544,10 +5535,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'failure of the caller’s provider surfaces as an error event with a friendly message followed by the canned line — the ' +
       'server keys are never used as a fallback for a vault turn. No task-wide hop, tool-execution or elapsed-time cap; ' +
       'individual tool inputs retain the 96KB payload bound.',
-    auth: {
-      mode: 'session',
-      description: 'Requires an auth cookie for a full (non-temporary) account. Bodies must be application/json (415 otherwise — the CSRF fence, checked before the rate limit) and at most 256KB.'
-    },
+    auth: { mode: 'session', description: 'Requires an auth cookie for a full (non-temporary) account. Bodies must be application/json (415 otherwise — the CSRF fence, checked before the rate limit) and at most 256KB. 1.28.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['POST'],
     steps: [
       'POST { text, requestId } (plus chatId to continue a conversation) with Content-Type: application/json.',
@@ -5701,15 +5689,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		// unless Thingtime.LopuAccess.allowByoUnverified; transcribe mode is not gated) and are
 		// recorded as lopu-usage rows — meta carries billing "byo", done carries the provider's
 		// usage, billing and the list-price costMicros (never debited) — compatible additions.
-		contractVersion: '1.5.0',
-		featureVersion: '1.5.0',
+		contractVersion: '1.6.0',
+		featureVersion: '1.6.0',
 		group: 'lopu',
 		title: 'Lopu voice turn',
 		endpoint: '/api/v1/lopu/voice/reply',
 		summary: 'Streams one Lopu conversation turn or persists one private transcription page. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail: 'Version 1.5.0 supports the explicit anthropic-api-key saved-provider kind for Console-billed native Anthropic Messages requests; existing anthropic connections retain their Claude Code OAuth mode. No implicit mode or billing fallback. ' +
 			'Optional background transport: negotiate api.lopu-background-tasks 1.0.0 and send X-Thingtime-Background-Id plus X-Thingtime-Task-Owner; HTTP 202 returns an idempotent task for polling its original response. Conversation mode decrypts only the selected owner-scoped provider token in server memory, calls the fixed provider endpoint through the shared SSRF fence, and streams NDJSON text deltas. The model is the connection’s own, else the kind’s first catalog model, else the optional `model` in the body; optional `effort` and `speed` must be supported by that model. Version 1.3 transcribe mode accepts chatId and requestId, persists the transcript in the same Lopu conversation and as a linked owner-private data Thing, and returns meta.chatId, quote.page and done.messages. Stable request IDs deduplicate chat/page/turn writes. Transcription makes no provider call and is limited to 12000 characters per utterance.',
-		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise).' },
+		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise). 1.6.0: PAT capability scope: a personal access token holding the literal lopu.voice permission is also accepted (Bearer or the -get layer; one use per request).' },
 		methods: ['POST'],
 		steps: [
 			'Choose one provider entry for conversation mode, or enable transcribeMode.',
@@ -5727,12 +5715,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		]
 	}),
   endpoint({
-		id: 'lopu-voice-capture', contractVersion: '1.1.0', featureVersion: '1.1.0',
+		id: 'lopu-voice-capture', contractVersion: '1.2.0', featureVersion: '1.2.0',
 		group: 'lopu', title: 'Save a completed direct-voice transcript',
 		endpoint: '/api/v1/lopu/voice/capture', methods: ['POST'],
 		summary: 'Save a device-reported user or assistant transcript into the same owned Lopu chat without another AI call. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail: 'Requires ownerId matching the authenticated user to reject queued captures after an account switch. Accepts sessionId and eventId (1–128 letters/digits/underscore/dash/dot/colon), optional chatId, role user or assistant, and text (1–12000 characters). A new chat is deterministic within the owner/session. Stable event IDs deduplicate exact retries; changed text under the same ID is rejected. Assistant captures are explicitly labelled device-reported transcripts, not verified provider output or tool execution. No supplied billing, recipient, credentials or tool metadata is accepted. Writes are pinned to the home account database and use normal transactional storage accounting.',
-		auth: { mode: 'session', description: 'Full first-party user; same-origin JSON; subscription-tier recording mutation limit, with fail-closed entitlement lookup.' },
+		auth: { mode: 'session', description: 'Full first-party user; same-origin JSON; subscription-tier recording mutation limit, with fail-closed entitlement lookup. 1.2.0: PAT capability scope: a personal access token holding the literal lopu.voice permission is also accepted (Bearer or the -get layer; one use per request).' },
 		steps: ['Negotiate api.lopu-voice-capture 1.0.0 on the selected origin before starting direct voice.', 'Save each final transcript with stable session/event IDs; retain failed saves for retry.', 'Reconcile using returned chatId and canonical messages; never replay inference to retry storage.'],
 		requestExamples: [{ name: 'Save spoken text', description: 'First final transcript in a new voice session.', method: 'POST', body: { ownerId: 'your-user-id', sessionId: 'voice-session-1', eventId: 'utterance-1', role: 'user', text: 'Remember the meeting.' } }],
 		responseExamples: [{ status: 200, description: 'Saved or exact replay, with canonical Messenger message projections.', body: { ok: true, ownerId: 'your-user-id', chatId: 'lopu-chat-id', messages: [{ id: 'message-id', text: 'Remember the meeting.' }], existing: false } }, { status: 409, description: 'An event ID cannot be reused for changed text, or the signed-in account changed.', body: { ok: false, error: 'That message request id is already in use' } }]
@@ -5741,15 +5729,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		id: 'lopu-voice-session',
 		// 1.1.0: the verified-access gate (a byo turn: 403 LOPU_UNVERIFIED unless
 		// allowByoUnverified) and one lopu-usage row per minted session — compatible additions.
-		contractVersion: '1.2.0',
-		featureVersion: '1.2.0',
+		contractVersion: '1.3.0',
+		featureVersion: '1.3.0',
 		group: 'lopu',
 		title: 'Lopu direct voice session',
 		endpoint: '/api/v1/lopu/voice/session',
 		summary: 'Mints a short-lived provider credential for a direct (realtime speech-to-speech) Lopu voice session. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail:
 			'Direct voice streams the microphone straight to one of the caller’s own Secure Vault providers that offers realtime speech (xAI Grok Voice today: the kind’s catalog lists the model with audioInput "realtime"). The server decrypts the selected owner-scoped token in memory, exchanges it through the shared SSRF fence (allowlist, fresh public DNS, redirects refused, bounded timeout and response) for a five-minute ephemeral client secret, and returns that secret with the fixed realtime WebSocket URL. The long-lived token never reaches the browser or the native app; a credential that echoes it is refused. `model` is optional (the kind’s first realtime model, or the connection’s own when that is one); `effort` must be one the model lists; `textResponse` asks the client to show the reply without playing audio.',
-		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise).' },
+		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise). 1.3.0: PAT capability scope: a personal access token holding the literal lopu.voice permission is also accepted (Bearer or the -get layer; one use per request).' },
 		methods: ['POST'],
 		steps: [
 			'Pick a Secure Vault connection whose kind lists a realtime model (GET /api/v1/ai/models → vaultProviders[].realtimeModels).',
@@ -12446,13 +12434,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     // 1.2.0: sandboxReads (the token read fence) — additive, default off.
-    id: 'tokens', contractVersion: '1.2.0', featureVersion: '1.2.0',
+    // 1.3.0: the scope catalog adds the feature capabilities actions.run,
+    // lopu.chat, lopu.voice and lopu.recordings (exact: no ancestor covers them),
+    // accepted by the routes that require them — additive.
+    id: 'tokens', contractVersion: '1.3.0', featureVersion: '1.3.0',
     group: 'tokens',
     title: 'Personal access tokens',
     endpoint: '/api/v1/tokens',
     summary: 'Mint and list scoped API tokens — hand one to an AI or script so it can work your things.',
     detail:
-      'Personal access tokens (minted in Settings → Token minter, or here) are scoped, revocable Bearer credentials for the things API — made to hand to an AI agent or script so it can push new things, update things, and scan your things without your password. GET lists your tokens plus the scope and visibility catalogs; POST mints one: { name?, scopes: string[], expiresInMs?: number|null, maxUses?: number|null, onlyCreatedThings?: boolean, sandboxReads?: boolean, visibility?: "all"|"public"|"private"|"hidden", allowGet?: boolean }. allowGet tokens also work through the -get layer: every documented /api/v1/<endpoint> answers as GET /api/v1/<endpoint>-get?payload={"token":"…",…}. Scopes are dot paths with ancestor coverage — "things" covers every "things.*" leaf (read, create, update, delete, comment, react, save, share); upserts (PUT /api/v1/things) need BOTH things.create and things.update. Lifetime is two independent dials: expiresInMs from 1 (one millisecond) to null (never expires), and maxUses from 1 to null (unlimited) — each successfully authenticated request consumes one use; a missing-scope 403 consumes nothing. onlyCreatedThings: true sandboxes the token to its granted things — every thing it creates carries its tt:token/<token id> entry in the thing’s tokenAcl grant list, and its updates, deletes, comments, reactions, saves and shares only work on things whose tokenAcl carries its entry (403 anywhere else; reads still follow things.read unless sandboxReads is set). sandboxReads: true (version 1.2.0) fences READS the same way: the token only sees things carrying its tt:token grant — what it created plus what you granted it — and everything else in your account is invisible to it (lists, search, reads, counts and inherited reads alike; unproven reads fail closed). Grants layer: put several tokens’ entries on one thing (tokenAcl on create, or replace it whole via PATCH/PUT /api/v1/things) and those sandboxed tokens overlap on it. visibility fences the token to one audience of things: "hidden" means it lives entirely in hidden link-key things (its creates are born hidden and mint their secret link), "public" means it only sees and touches world-visible things (acl tt:all — your private things stay invisible to it, and everything it creates or edits must stay public), "private" means it only sees and touches non-public things (it cannot read the public feed, publish, or engage publicly; its standalone creations default to acl ["tt:user"]), and "all" (the default) applies no fence. The fence covers reads AND writes, resolves inherited audiences through the target chain (a comment is as public as its post), and 403s with a clear message when a mutation crosses it. The token string is returned ONCE and never shown again (only the revocable session record is kept). Tokens work on the routes named by their granted scopes plus /api/v1/tokens/self. The independent agents.report scope permits the closed private reporting gateway, including task Character delegation, selected private workspace grants and coordination posts; things does not include it. Reporting refuses creation-only sandboxes and public/hidden visibility tokens. Tokens cannot manage tokens or change general auth settings.',
+      'Personal access tokens (minted in Settings → Token minter, or here) are scoped, revocable Bearer credentials for the things API — made to hand to an AI agent or script so it can push new things, update things, and scan your things without your password. Since 1.3.0 the scope catalog also holds the feature capabilities actions.run, lopu.chat, lopu.voice and lopu.recordings: a token holding one is accepted by the Actions and Lopu routes that require it (exact — only the literal scope grants it, and it acts as you through that feature, outside the Things fences). GET lists your tokens plus the scope and visibility catalogs; POST mints one: { name?, scopes: string[], expiresInMs?: number|null, maxUses?: number|null, onlyCreatedThings?: boolean, sandboxReads?: boolean, visibility?: "all"|"public"|"private"|"hidden", allowGet?: boolean }. allowGet tokens also work through the -get layer: every documented /api/v1/<endpoint> answers as GET /api/v1/<endpoint>-get?payload={"token":"…",…}. Scopes are dot paths with ancestor coverage — "things" covers every "things.*" leaf (read, create, update, delete, comment, react, save, share); upserts (PUT /api/v1/things) need BOTH things.create and things.update. Lifetime is two independent dials: expiresInMs from 1 (one millisecond) to null (never expires), and maxUses from 1 to null (unlimited) — each successfully authenticated request consumes one use; a missing-scope 403 consumes nothing. onlyCreatedThings: true sandboxes the token to its granted things — every thing it creates carries its tt:token/<token id> entry in the thing’s tokenAcl grant list, and its updates, deletes, comments, reactions, saves and shares only work on things whose tokenAcl carries its entry (403 anywhere else; reads still follow things.read unless sandboxReads is set). sandboxReads: true (version 1.2.0) fences READS the same way: the token only sees things carrying its tt:token grant — what it created plus what you granted it — and everything else in your account is invisible to it (lists, search, reads, counts and inherited reads alike; unproven reads fail closed). Grants layer: put several tokens’ entries on one thing (tokenAcl on create, or replace it whole via PATCH/PUT /api/v1/things) and those sandboxed tokens overlap on it. visibility fences the token to one audience of things: "hidden" means it lives entirely in hidden link-key things (its creates are born hidden and mint their secret link), "public" means it only sees and touches world-visible things (acl tt:all — your private things stay invisible to it, and everything it creates or edits must stay public), "private" means it only sees and touches non-public things (it cannot read the public feed, publish, or engage publicly; its standalone creations default to acl ["tt:user"]), and "all" (the default) applies no fence. The fence covers reads AND writes, resolves inherited audiences through the target chain (a comment is as public as its post), and 403s with a clear message when a mutation crosses it. The token string is returned ONCE and never shown again (only the revocable session record is kept). Tokens work on the routes named by their granted scopes plus /api/v1/tokens/self. The independent agents.report scope permits the closed private reporting gateway, including task Character delegation, selected private workspace grants and coordination posts; things does not include it. Reporting refuses creation-only sandboxes and public/hidden visibility tokens. Tokens cannot manage tokens or change general auth settings.',
     auth: {
       mode: 'session',
       description: 'Full session (cookie or service-account Bearer) required — a personal access token can never mint or list tokens.'
@@ -12682,13 +12673,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'user-request-token', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    // 1.1.0: ask with several presets (presets: [...]) and extra catalog scopes
+    // (scopes: ["lopu.chat", …]) to pre-tick them in the owner's popup — additive.
+    id: 'user-request-token', contractVersion: '1.1.0', featureVersion: '1.1.0',
     group: 'tokens',
     title: 'Ask a user for a token (agents)',
     endpoint: '/api/v1/user-request-token',
     summary: 'An agent asks an account owner for an access token; the owner approves or denies from a notification on their devices.',
     detail:
-      'For agents that have no credential yet — and especially agents that can only open URLs. POST { user: "<username>", name?: "<agent name>", reason?: "<why>", preset?: "create"|"read-write-all"|"read-write-new"|"specific-things", things?: [<thing id>…], expiresInMs?, maxUses?, secret? }, or the same as a plain GET through the -get layer: /api/v1/user-request-token-get?payload={"user":"<username>","name":"My agent"}. The owner gets an agent-request notification on every device ("Agent request — please click here to approve or deny request."); tapping it opens the approval popup, where they deny, pick a rule (can create new data · can read and write all user data · can read and write only new data · select specific things), customise it, or hand over one of their existing tokens. What you ask for only pre-fills the popup — the owner decides. The reply carries requestId, a poll secret and a ready-to-open statusUrl; poll /api/v1/user-request-token-status until status is approved (the reply then carries the token) or denied. Every token issued this way is enabled for GET links, so it works with every <endpoint>-get URL. Pass your own random secret (24+ URL-safe characters) to make an uncertain ask safely retryable: the same secret returns the same request without notifying twice. Pending asks expire after 24 hours; answers stay collectable for 24 hours after the decision. Only ordinary permanent accounts accept agent requests; unknown usernames answer 404. Rate limited per caller and per target account (both fail closed).',
+      'For agents that have no credential yet — and especially agents that can only open URLs. POST { user: "<username>", name?: "<agent name>", reason?: "<why>", preset?: "create"|"read-write-all"|"read-write-new"|"specific-things", presets?: [<preset>…] (1.1.0, any combination), scopes?: [<scope>…] (1.1.0, any catalog scope such as "lopu.chat" or "actions.run"; unknown names fail with 400), things?: [<thing id>…], expiresInMs?, maxUses?, secret? }, or the same as a plain GET through the -get layer: /api/v1/user-request-token-get?payload={"user":"<username>","name":"My agent"}. The owner gets an agent-request notification on every device ("Agent request — please click here to approve or deny request."); tapping it opens the approval popup, where they deny, pick a rule (can create new data · can read and write all user data · can read and write only new data · select specific things), customise it, or hand over one of their existing tokens. What you ask for only pre-fills the popup — the owner decides. The reply carries requestId, a poll secret and a ready-to-open statusUrl; poll /api/v1/user-request-token-status until status is approved (the reply then carries the token) or denied. Every token issued this way is enabled for GET links, so it works with every <endpoint>-get URL. Pass your own random secret (24+ URL-safe characters) to make an uncertain ask safely retryable: the same secret returns the same request without notifying twice. Pending asks expire after 24 hours; answers stay collectable for 24 hours after the decision. Only ordinary permanent accounts accept agent requests; unknown usernames answer 404. Rate limited per caller and per target account (both fail closed).',
     auth: { mode: 'none', description: 'Anonymous — the agent has no credential yet. The account owner authorises the result.' },
     methods: ['POST'],
     steps: [
@@ -12752,13 +12745,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'tokens-requests', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    // 1.1.0: approvals tick any combination — token.presets: [...] plus explicit
+    // catalog scopes and fences; GET carries every catalog scope — additive.
+    id: 'tokens-requests', contractVersion: '1.1.0', featureVersion: '1.1.0',
     group: 'tokens',
     title: 'Approve or deny agent requests',
     endpoint: '/api/v1/tokens/requests',
     summary: 'The owner side of agent token requests: list them and approve (new or existing token) or deny.',
     detail:
-      'GET [?request=<id>] lists your open and recently decided agent requests (newest first) with the rule presets and the scope/visibility catalogs the approval popup renders. POST { requestId, decision: "deny" } denies. POST { requestId, decision: "approve", token: { preset?, scopes?, visibility?, expiresInMs? (default 30 days, null = never), maxUses?, onlyCreatedThings?, sandboxReads?, name? }, things? } mints a new GET-enabled token from a preset (create · read-write-all · read-write-new · specific-things) or custom scopes, then grants it each selected thing (tt:token grants, the same as PATCH /api/v1/things/acl with family token). POST { requestId, decision: "approve", tokenId, things? } hands over one of your existing live tokens instead — approving turns on its GET links. Decisions are atomic: a competing tab or device gets 409, a failed approval undoes its minted token and grants and leaves the request pending, and repeating a decision that already landed returns it unchanged. The token string is never returned here; only the agent can collect it with its secret.',
+      'GET [?request=<id>] lists your open and recently decided agent requests (newest first) with the rule presets and the scope/visibility catalogs the approval popup renders. POST { requestId, decision: "deny" } denies. POST { requestId, decision: "approve", token: { preset?, presets? (1.1.0: any combination of rules), scopes? (explicit catalog scopes win over the union of the presets), visibility?, expiresInMs? (default 30 days, null = never), maxUses?, onlyCreatedThings?, sandboxReads?, name? }, things? } mints a new GET-enabled token from a preset (create · read-write-all · read-write-new · specific-things) or custom scopes, then grants it each selected thing (tt:token grants, the same as PATCH /api/v1/things/acl with family token). POST { requestId, decision: "approve", tokenId, things? } hands over one of your existing live tokens instead — approving turns on its GET links. Decisions are atomic: a competing tab or device gets 409, a failed approval undoes its minted token and grants and leaves the request pending, and repeating a decision that already landed returns it unchanged. The token string is never returned here; only the agent can collect it with its secret.',
     auth: { mode: 'session', description: 'Full session only — a personal access token can never approve requests or mint tokens.' },
     methods: ['GET', 'POST'],
     steps: ['GET to load the request (the notification links to /agent-requests?request=<id>).', 'POST a decision.', 'The agent collects the token on its next poll.'],
@@ -12766,6 +12761,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       { name: 'List', description: 'Open and recent requests.', method: 'GET' },
       { name: 'Approve with a preset', description: 'Read and write only new data.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { preset: 'read-write-new' } } },
       { name: 'Approve specific things', description: 'Only these things.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { preset: 'specific-things' }, things: ['<thing id>'] } },
+      { name: 'Approve several rules plus Lopu chat', description: 'Only new data, plus the Lopu HTTP client and chats (1.1.0).', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { presets: ['read-write-new'], scopes: ['things', 'lopu.chat'], onlyCreatedThings: true, sandboxReads: true } } },
       { name: 'Approve with an existing token', description: 'Hand over a token you already minted.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', tokenId: 'jti-uuid' } },
       { name: 'Deny', description: 'The agent sees status denied.', method: 'POST', body: { requestId: 'request-uuid', decision: 'deny' } }
     ],
@@ -14130,8 +14126,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'actions-run',
     // 1.34.0 adds owned XPath evaluator, compiled expression and result objects.
     // 1.34.1 retains trusted mutation provenance; 1.35.0 adds native traversal and reusable synchronous data callbacks.
-    featureVersion: '1.47.0',
-    contractVersion: '1.47.0',
+    featureVersion: '1.48.0',
+    contractVersion: '1.48.0',
 
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
@@ -14186,10 +14182,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'and creates no persistent run record or notification; its shared-run id is ephemeral. Explicit stored same-author data dependencies ' +
       'inherit the root audience; dynamic ids retain ordinary anonymous read access. Search schema definitions resolve through the current action’s stored composition edge, while the search itself retains ordinary anonymous/public/system data boundaries. Every ordinary completed run also stores an action-run ' +
       'notification, including successful component runs (quiet delivery).',
-    auth: {
-      mode: 'optional',
-      description: 'A session is required for ordinary runs. Shared read-only runs require access to sharedRoot, with its key or group membership when applicable. PATs and app tokens do not grant execution authority.'
-    },
+    auth: { mode: 'optional', description: 'A session is required for ordinary runs. Shared read-only runs require access to sharedRoot, with its key or group membership when applicable. Without a session, only an app token or a personal access token holding the literal actions.run permission grants execution authority (1.48.0 adds PATs: Bearer or the -get layer, one use per request). A PAT runs inside its own Things fences (onlyCreatedThings, sandboxReads, audience); neither credential can prepare a browser Action or page activation.' },
     methods: ['POST'],
     steps: [
       'POST { action: "<shareId or your actionKey>", inputs: { ... } }.',

@@ -7237,8 +7237,8 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       them. Grants made later are honoured; revoked tokens fail closed.
       Minter switch "Reads only its granted things 🙈" and the row badge
       round-trip.
-- [ ] Agent token requests (`api.user-request-token`,
-      `api.user-request-token-status`, `api.tokens-requests` 1.0.0): an
+- [ ] Agent token requests (`api.user-request-token` 1.1.0,
+      `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
       returns 201 with `requestId`, `secret` and a `statusUrl` built from the
       PUBLIC origin (not the internal Nitro port); retrying with the same
@@ -7246,11 +7246,20 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       `agent-request` notification ("please click here to approve or deny
       request", href `/agent-requests?request=<id>`) on every device. Opening
       it pops the approval dialog (pending only; decided or expired asks show
-      a notice). Check each rule: create-only, read and write all,
-      read and write only new data, specific things (picker searches only the
-      owner's things, at least one required), and an existing token (turns
-      its GET links on). Customise (collapsed by default) sets expiry, max
-      uses, audience and the read fence. Approve and Deny close the dialog,
+      a notice). Every option is a tick box. Check each rule alone and in
+      combination: create-only (shown "Included by" under the broader rules),
+      read and write all, read and write only new data (ticking one of these
+      two unticks the other), specific things (picker searches only the
+      owner's things, at least one required), and an existing token
+      (exclusive; turns its GET links on). An ask with
+      `scopes:["lopu.chat"]` pre-ticks Lopu chat; Permissions (collapsed)
+      lists every catalog scope with Tick all / Untick all, and approving
+      🧸 + `lopu.chat` mints a token whose `tokens/self-get` lists both and
+      which `lopu/network-get` accepts while a token without `lopu.chat`
+      gets 401. Customise (collapsed by default) sets expiry, max uses,
+      audience tick boxes (the last one cannot be unticked) and the write and
+      read fences. Settings → Token minter shows the same scopes and
+      audience tick boxes, with the capability warning. Approve and Deny close the dialog,
       show a Lopu toast and update the card; repeating the same decision is a
       no-op and the opposite one 409s. The status link returns pending, then
       the token once approved (the owner reply never contains it), then

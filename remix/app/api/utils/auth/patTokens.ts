@@ -530,6 +530,29 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
   return { ok: true, actor: { user, pat: null } };
 };
 
+// Capability routes (auth/scopedUser.ts getScopedActor: Lopu chat/voice/
+// recordings, Actions) admit a PAT only when it holds the literal capability
+// scope (patScopeCovers treats capabilities as exact). Same Bearer-only rule,
+// liveness, owner binding, atomic use consumption and account checks as the
+// Things path; a Character selection header is refused because a PAT never
+// selects identities. Returns null for anything that is not an admissible PAT.
+export const resolvePatCapabilityActor = async (
+  request: Request,
+  scope: string
+): Promise<{ user: PublicUser; pat: PatContext } | null> => {
+  const header = request.headers.get('Authorization');
+  if (!header?.startsWith('Bearer ') || request.headers.has(CHARACTER_HEADER)) return null;
+  const token = header.slice(7).trim();
+  if (!token) return null;
+  const claims = await verifyJwt(token);
+  if (!claims) return null;
+  const session = await getLiveSession(claims.jti);
+  if (!session || session.purpose !== 'pat' || String(session.userId) !== claims.sub) return null;
+  const resolved = await resolvePatSessionActor(session as SessionDoc, claims.sub, scope);
+  if (!resolved || resolved.ok === false || !resolved.actor.user || !resolved.actor.pat) return null;
+  return { user: resolved.actor.user, pat: resolved.actor.pat };
+};
+
 // Admission is an in-memory capability for this exact server Request and
 // resolved object. It cannot be reconstructed from JSON, a header or another
 // request. A stream spends one use on admission, then rechecks live revocation,

@@ -11,20 +11,29 @@ import { TransientBlockHost, type TransientBlockActions } from '~/components/Bui
 import { WebpageBlocksRenderer } from '~/components/Builder/WebpageBlocksRenderer';
 import { commanderSearchResults } from '~/components/Search/commanderSearch';
 import type { SearchResponse } from '~/components/Search/searchTypes';
-import { AGENT_TOKEN_PRESETS, agentTokenPreset, type AgentTokenPresetId, type PublicAgentRequest } from '~/api/utils/agents/tokenRequestCore';
-import { PAT_VISIBILITY_CATALOG } from '~/api/utils/auth/patScopes';
-import { agentRequestBlocks } from './agentRequestBlocks';
+import type { PublicAgentRequest } from '~/api/utils/agents/tokenRequestCore';
+import { ALL_PAT_SCOPES } from '~/api/utils/auth/patScopes';
+import { agentRequestBlocks, migrateAgentRequestBlocks } from './agentRequestBlocks';
 import {
   AGENT_EXPIRY_OPTIONS,
   agentRequestExampleUrl,
   agentRequestRow,
   agentRequestTitle,
   approvalPayload,
-  draftSandboxReads,
+  draftAudienceRows,
+  draftCapabilityNote,
+  draftPicksThings,
+  draftPresetRows,
+  draftScopeRows,
+  draftScopeSummary,
   draftShowsThings,
   draftThingsHeading,
   initialApprovalDraft,
   relativeTime,
+  setDraftFence,
+  toggleDraftAudience,
+  toggleDraftScope,
+  togglePreset,
   type AgentApprovalDraft
 } from './agentRequestView';
 
@@ -151,7 +160,7 @@ function AgentRequestsScope({ scopeKey, origin, signedIn, userId, username }: { 
 
   // Existing tokens load lazily, only when the owner chooses that option.
   React.useEffect(() => {
-    if (!dialogId || draft.mode !== 'existing' || tokens) return;
+    if (!dialogId || !draft.useExisting || tokens) return;
     let cancelled = false;
     setTokensLoading(true);
     apiRef.current.v1.tokens.list()
@@ -159,7 +168,7 @@ function AgentRequestsScope({ scopeKey, origin, signedIn, userId, username }: { 
       .catch(() => { if (!cancelled) { setTokens([]); setDialogError('Your tokens could not be loaded. Pick a rule instead, or try again.'); } })
       .finally(() => { if (!cancelled) setTokensLoading(false); });
     return () => { cancelled = true; };
-  }, [dialogId, draft.mode, tokens]);
+  }, [dialogId, draft.useExisting, tokens]);
 
   // Search only the owner's own things (others' things cannot be granted).
   React.useEffect(() => {
@@ -239,18 +248,31 @@ function AgentRequestsScope({ scopeKey, origin, signedIn, userId, username }: { 
       setNotice(`Denied ${agentRequestTitle(request)}.`);
       lopu({ title: 'Request denied 🙅', description: `${agentRequestTitle(request)} will not get a token.`, status: 'info', duration: 6000 });
     },
-    'agent.preset': ({ inputs }) => {
-      const preset = agentTokenPreset(inputs.id);
-      if (!preset) return;
-      setDraft(previous => ({ ...previous, mode: 'preset', presetId: preset.id as AgentTokenPresetId, sandboxReads: null }));
+    'agent.preset': ({ inputs, value }) => {
+      setDraft(previous => togglePreset(previous, inputs.id, typeof value === 'boolean' ? value : undefined));
       setDialogError('');
     },
-    'agent.existing': () => { setDraft(previous => ({ ...previous, mode: 'existing' })); setDialogError(''); },
+    'agent.scope': ({ inputs, value }) => {
+      setDraft(previous => toggleDraftScope(previous, inputs.id, typeof value === 'boolean' ? value : undefined));
+      setDialogError('');
+    },
+    'agent.scopes-all': () => { setDraft(previous => ({ ...previous, scopes: [...ALL_PAT_SCOPES] })); setDialogError(''); },
+    'agent.scopes-none': () => { setDraft(previous => ({ ...previous, scopes: [] })); setDialogError(''); },
+    'agent.existing': ({ value }) => {
+      setDraft(previous => ({ ...previous, useExisting: typeof value === 'boolean' ? value : !previous.useExisting }));
+      setDialogError('');
+    },
     'agent.token': ({ value }) => setDraft(previous => ({ ...previous, tokenId: typeof value === 'string' ? value : '' })),
     'agent.expiry': ({ value }) => setDraft(previous => ({ ...previous, expiry: typeof value === 'string' ? value : previous.expiry })),
     'agent.max-uses': ({ value }) => setDraft(previous => ({ ...previous, maxUses: typeof value === 'string' ? value : '' })),
-    'agent.visibility': ({ value }) => setDraft(previous => ({ ...previous, visibility: typeof value === 'string' && value ? value : 'all' })),
-    'agent.sandbox-reads': ({ value }) => setDraft(previous => ({ ...previous, sandboxReads: value === true })),
+    'agent.audience': ({ inputs }) => {
+      const next = toggleDraftAudience(draft, inputs.id);
+      if (next === draft) { setDialogError('Keep at least one audience ticked.'); return; }
+      setDraft(next);
+      setDialogError('');
+    },
+    'agent.only-created': ({ value }) => setDraft(previous => setDraftFence(previous, 'onlyCreatedThings', value === true)),
+    'agent.sandbox-reads': ({ value }) => setDraft(previous => setDraftFence(previous, 'sandboxReads', value === true)),
     'agent.search': ({ value }) => setQuery(typeof value === 'string' ? value : ''),
     'agent.thing-add': ({ inputs }) => {
       const found = results.find(result => result.id === inputs.id);
@@ -273,13 +295,12 @@ function AgentRequestsScope({ scopeKey, origin, signedIn, userId, username }: { 
   };
 
   const rows = (requests || []).map(request => agentRequestRow(request, now));
-  const selectedPreset = draft.mode === 'preset' ? draft.presetId : null;
   const dialogMeta = dialogRequest
     ? [`Asked ${relativeTime(dialogRequest.createdAt, now)}`, `expires ${relativeTime(dialogRequest.expiresAt, now)}`, dialogRequest.agent?.userAgent].filter(Boolean).join(' · ')
     : '';
-  const approveDisabled = busy || !dialogRequest || (draft.mode === 'existing'
+  const approveDisabled = busy || !dialogRequest || (draft.useExisting
     ? !draft.tokenId
-    : agentTokenPreset(draft.presetId)?.needsThings === true && !draft.things.length);
+    : !draft.scopes.length || (draftPicksThings(draft) && !draft.things.length));
   const scope = {
     agent: {
       busy,
@@ -297,9 +318,12 @@ function AgentRequestsScope({ scopeKey, origin, signedIn, userId, username }: { 
       dialog: dialogRequest
         ? { id: dialogRequest.id, title: `${agentRequestTitle(dialogRequest)} wants an access token`, reason: dialogRequest.agent?.reason || '', meta: dialogMeta }
         : { id: '', title: '', reason: '', meta: '' },
-      presets: AGENT_TOKEN_PRESETS.map(preset => ({ id: preset.id, emoji: preset.emoji, title: preset.title, description: preset.description, selected: selectedPreset === preset.id })),
-      isPreset: draft.mode === 'preset',
-      isExisting: draft.mode === 'existing',
+      presets: draftPresetRows(draft).map(row => ({ ...row, locked: busy || row.locked })),
+      isNew: !draft.useExisting,
+      isExisting: draft.useExisting,
+      scopes: draftScopeRows(draft),
+      scopeSummary: draftScopeSummary(draft),
+      capabilityNote: draftCapabilityNote(draft),
       tokensLoading,
       hasTokens: !!tokens && tokens.length > 0,
       noTokens: !!tokens && tokens.length === 0 && !tokensLoading,
@@ -315,16 +339,16 @@ function AgentRequestsScope({ scopeKey, origin, signedIn, userId, username }: { 
       expiry: draft.expiry,
       expiryOptions: AGENT_EXPIRY_OPTIONS,
       maxUses: draft.maxUses,
-      visibility: draft.visibility,
-      visibilities: PAT_VISIBILITY_CATALOG.map(mode => ({ id: mode.id, label: `${mode.emoji} ${mode.title}` })),
-      sandboxReads: draftSandboxReads(draft),
+      audiences: draftAudienceRows(draft),
+      onlyCreatedThings: draft.onlyCreatedThings,
+      sandboxReads: draft.sandboxReads,
       dialogError,
       approveDisabled
     }
   };
 
   return <SettingsDocumentHost documentKey="agent-requests" title="Agent requests layout" editLayoutLabel="Edit agent requests layout"
-    defaultDocument={agentRequestBlocks} scopeKey={scopeKey} layoutEditingDisabled={busy || !!dialogRequest}>
+    defaultDocument={agentRequestBlocks} migrateBlocks={migrateAgentRequestBlocks} scopeKey={scopeKey} layoutEditingDisabled={busy || !!dialogRequest}>
     {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} scope={scope} actions={actions} enabled={!editing}
       onError={() => setError('Restore the default layout if a control is unavailable.')}>
       <WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} bare />

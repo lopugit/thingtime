@@ -5,10 +5,11 @@ POST, PATCH or DELETE. Two features let them use Thingtime anyway:
 
 1. **The `-get` layer** (`api.get-layer` 1.0.0). Every documented
    `/api/v1/<endpoint>` also answers `GET /api/v1/<endpoint>-get?payload=…`.
-2. **Agent token requests** (`api.user-request-token`,
-   `api.user-request-token-status`, `api.tokens-requests` 1.0.0). An agent asks
-   a user for a token with one link. The user gets a notification on every
-   device, chooses what the token may do, and the agent collects the token.
+2. **Agent token requests** (`api.user-request-token` 1.1.0,
+   `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0). An
+   agent asks a user for a token with one link. The user gets a notification
+   on every device, ticks what the token may do, and the agent collects the
+   token.
 
 Both sit on the existing personal access token (PAT) system, scopes,
 `onlyCreatedThings` sandbox, visibility fence, use accounting and rate limits.
@@ -31,13 +32,18 @@ No separate credential type or authorization path exists.
    GET /api/v1/tokens/self-get?payload={"token":"<token>"}
    GET /api/v1/things-get?payload={"token":"<token>","thingtime":"data"}
    GET /api/v1/things-get?payload={"token":"<token>","method":"POST","body":{"thingtime":["data"],"crystal":{"note":"hi"}}}
+   GET /api/v1/lopu/network-get?payload={"token":"<token>","method":"POST","body":{…}}   (needs lopu.chat)
 ```
 
 Optional ask fields: `secret` (at least 24 URL-safe characters; send your own
 so a retry after a lost reply returns the same request instead of a second
-one), `preset` (`create`, `read-write-all`, `read-write-new`,
-`specific-things`), `things` (thing ids), `expiresInMs` and `maxUses`. The ask
-only pre-fills the owner's popup; the owner decides. Keep `secret` private:
+one), `presets` (any of `create`, `read-write-all`, `read-write-new`,
+`specific-things`; the 1.0.0 single `preset` still works), `scopes` (exact
+permissions from the token scope catalog, for example
+`["things.read","lopu.chat"]`; unknown ids are refused), `things` (thing ids),
+`expiresInMs` and `maxUses`. Ask for every permission the job needs: an agent
+that will call Lopu should include `lopu.chat`. The ask only pre-fills the
+owner's popup; the owner decides. Keep `secret` private:
 anyone holding it can collect the token once it is approved. A pending ask
 expires after 24 hours, and a decided one is removed 24 hours after the
 decision.
@@ -86,7 +92,8 @@ twin.
 
 The notification ("Agent request — please click here to approve or deny
 request.") opens `/agent-requests?request=<id>`, which pops the approval dialog.
-Choose one rule:
+Every option is a tick box. Tick as many rules as the agent needs; the token
+gets the union of their scopes:
 
 | Rule | Scopes | Read fence |
 | --- | --- | --- |
@@ -96,14 +103,48 @@ Choose one rule:
 | 🎯 Select specific things | `things.read`, `things.update` | `onlyCreatedThings` + `sandboxReads`, plus grants on the picked things |
 | 🔑 Use an existing token | unchanged | unchanged; its GET links are turned on |
 
+A broader rule shows a narrower one as "Included by …" (✨ under 🗝️ or 🧸).
+🗝️ and 🧸 contradict on the fence, so ticking one unticks the other. 🔑 is
+exclusive: it reuses a token instead of minting one.
+
+**Permissions** (collapsed, "Permissions · …") lists every scope in the shared
+catalog as a tick box, with Tick all and Untick all. Ticking a rule ticks its
+scopes; ticking or unticking a scope adjusts the result directly, so the owner
+can add `lopu.chat` to 🧸 or narrow 🗝️ to `things.read`. Explicit ticks are
+what the token gets.
+
 **Customise** (collapsed) sets expiry (default 30 days), maximum uses, audience
-(all, public or private) and the read fence. The page and dialog are editable
+tick boxes (public, private, or private-only/hidden; at least one stays ticked)
+and the write and read fences as tick boxes. The page and dialog are editable
 Builder blocks (`components/AgentRequests/agentRequestBlocks.ts`). Revoke a token
 at any time in Settings → Token minter; the status link then reports
 `tokenStatus: 'revoked'` and returns no token.
 
 Notification type `agent-request` (category system) is delivered urgently to
 every device. Its email copy is off by default and can be muted per type.
+
+## Feature capability scopes
+
+The token scope catalog (`remix/app/api/utils/auth/patScopes.ts`) holds every
+grantable permission: the account Things family (`things`, `things.read`, …),
+`agents.report`, and the feature capabilities `actions.run`, `lopu.chat`,
+`lopu.voice` and `lopu.recordings` (`api.tokens` 1.3.0). Capabilities are
+exact: only the literal id grants them, never `things` or a parent.
+
+A PAT with a capability is accepted by the routes that check it through
+`getScopedActor` (`auth/scopedUser.ts`): Lopu chats, chat reply, update,
+delete and network (`lopu.chat`), voice session, capture and reply
+(`lopu.voice`), recordings (`lopu.recordings`) and Action runs
+(`actions.run`). Bearer or `-get` only; each request consumes one use. Action
+runs keep the token's Things fences and never prepare browser Actions. Lopu
+capabilities act as the account and are not narrowed by the Things fences or
+audience; both the minter and the popup say so.
+
+The same catalog feeds Settings → Token minter, the agent-request popup, the
+MCP connection page and the "Login with Thingtime" app scope catalog
+(`apps/scopes.ts`). Add a permission once in `patScopes.ts` and every screen
+shows it (AI_ALL.md, "Mirror permission changes into every token-creation
+screen").
 
 ## Read fence (`sandboxReads`)
 
@@ -120,6 +161,8 @@ the same switch ("Reads only its granted things 🙈").
 | Concern | Path |
 | --- | --- |
 | `-get` contract, parsing, request rebuild | `remix/app/api/utils/http/getLayer.ts`, `getLayerContract.ts`, `getLayerServe.ts` |
+| Scope catalog and tick-box helpers | `remix/app/api/utils/auth/patScopes.ts` |
+| Capability admission for PATs | `remix/app/api/utils/auth/scopedUser.ts`, `patTokens.ts` (`resolvePatCapabilityActor`) |
 | Request presets and parsing (pure) | `remix/app/api/utils/agents/tokenRequestCore.ts` |
 | Request storage, decisions, token issue | `remix/app/api/utils/agents/tokenRequests.ts` |
 | Routes | `routes/api/v1/user-request-token/`, `user-request-token-status/`, `tokens/requests/` |
@@ -136,6 +179,8 @@ request control state".
   presets and parsing, the popup view model, and the read fence.
 - `test:api-capabilities`: every documented action has a `-get` twin except the
   refused families, and the new contracts publish independently.
-- `test:notifications`, `test:pat-scopes`, `test:things`.
+- `test:pat-scopes`: capability exactness and the tick-box helpers.
+- `test:desktop-oauth`: PAT capability admission (`scopedUser.test.mjs`).
+- `test:notifications`, `test:things`.
 - Manual and real-API checks: TESTING.md, "`-get` layer", "Token read fence"
   and "Agent token requests".

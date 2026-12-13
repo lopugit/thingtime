@@ -1,4 +1,4 @@
-import { PAT_SCOPE_CATALOG } from '../auth/patScopes';
+import { PAT_ACCOUNT_SCOPE_CATALOG, PAT_CAPABILITY_SCOPE_CATALOG } from '../auth/patScopes';
 
 // Permission scopes for "Login with Thingtime" grants — path-based and
 // extensible. A scope is a dot path over the user's data ('profile',
@@ -38,7 +38,7 @@ export type AppScopeDescriptor = {
 export const APP_SCOPE_CATALOG: AppScopeDescriptor[] = [
   // Account-wide access is a separate namespace from the legacy `things`
   // picker. Existing grants never gain it through ancestor matching.
-  ...PAT_SCOPE_CATALOG.map((scope): AppScopeDescriptor => ({
+  ...PAT_ACCOUNT_SCOPE_CATALOG.map((scope): AppScopeDescriptor => ({
     id: `account.${scope.id}`,
     title: scope.id === 'things' ? 'All Things — full access'
       : scope.id === 'things.create' ? 'Create Things'
@@ -48,22 +48,12 @@ export const APP_SCOPE_CATALOG: AppScopeDescriptor[] = [
       : scope.description + ' Applies to your account, beyond individually selected Things.',
     kind: 'capability'
   })),
-  {
-    id: 'actions.run', title: 'Run actions', kind: 'capability', exact: true,
-    description: 'Run actions as you, including their declared writes, external calls, and usage costs.'
-  },
-  {
-    id: 'lopu.chat', title: 'Chat with Lopu', kind: 'capability', exact: true,
-    description: 'Read, create, edit, and delete Lopu conversations and send messages using your account’s AI allowance.'
-  },
-  {
-    id: 'lopu.voice', title: 'Lopu voice and transcription', kind: 'capability', exact: true,
-    description: 'Start voice sessions and send speech for transcription or replies using your AI allowance.'
-  },
-  {
-    id: 'lopu.recordings', title: 'Save and process recordings', kind: 'capability', exact: true,
-    description: 'Read recordings, manage recording automation and todos, and request processing. Uploading audio also requires Create Things.'
-  },
+  // Feature capabilities (Run actions, Lopu chat/voice/recordings) come from
+  // the shared PAT catalog under the same id, so app consent, the token
+  // minter and the agent-request popup always offer the same set.
+  ...PAT_CAPABILITY_SCOPE_CATALOG.map((scope): AppScopeDescriptor => ({
+    id: scope.id, title: scope.title, description: scope.description, kind: 'capability', exact: true
+  })),
   {
     id: 'profile',
     title: 'Full public profile',

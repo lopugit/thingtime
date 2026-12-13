@@ -38,6 +38,7 @@ subject to their own live browser, device and run checks and expiry.
 | Admin allowlist (`isAdminDoc`, `isEnvAdmin`, `ADMIN_USERNAMES`) | `app/api/utils/auth/admin.ts` |
 | Sessions, cookies, roster (account switcher) | `app/api/utils/auth/accounts.ts` (`mergeAccountSession`, `removeAccounts`), `sessions` helpers |
 | PAT scopes / actors for Things routes | `app/api/utils/auth/patScopes.ts`, `resolveThingsActor` |
+| PAT feature capabilities (`actions.run`, `lopu.*`) | `patScopes.ts` (exact ids), `auth/scopedUser.ts` `getScopedActor` → `patTokens.ts` `resolvePatCapabilityActor` |
 | Agent token requests (ask, approve, collect) | `app/api/utils/agents/tokenRequests.ts`, `tokenRequestCore.ts`; page `app/routes/agent-requests.tsx` + `app/components/AgentRequests/*` |
 | Routes | `app/routes/api/v1/auth/*` (`register`, `me`, `logout`, `accounts/{assume,owned,remove,switch}`, `passkeys`, `password-reset`, `two-factor`, `verify-email`, `invites`, `sso-*`, `service-account`, `introspect`, `jwks`, `account-hints`), `app/routes/api/v1/login/_login.tsx`, `app/routes/api/v1/oauth/*` |
 | Admin routes | `app/routes/api/v1/admin/*` (users/public-uploads, ci, integrations, error-logs, moderation, migrations) |
@@ -771,8 +772,9 @@ An agent that can only open links asks a user for a personal access token at
 `GET /api/v1/user-request-token-get?payload={"user":"<username>"}`. Only
 ordinary accounts are targets (not temporary or Character accounts). The owner
 receives an `agent-request` notification on every device that opens
-`/agent-requests?request=<id>`. There they approve with one of four rules or an
-existing token, or deny. Deciding requires a full session (`getCurrentUser`);
+`/agent-requests?request=<id>`. There they approve with any combination of
+the four rules plus individually ticked scopes from the shared catalog, or an
+existing token, or deny. Every option is a tick box. Deciding requires a full session (`getCurrentUser`);
 PATs, including through `-get`, get 401. Approval mints an allowGet PAT
 (`createdVia: 'agent-request'`) or turns GET links on for the chosen existing
 token. Selected things are granted through `grantThingAclEntries` with
