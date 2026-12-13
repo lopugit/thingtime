@@ -254,9 +254,11 @@ const passiveGlobal = new Set([
 const passiveByTag: Record<string, readonly string[]> = {
  a: ['hrefLang'],
  img: ['loading', 'decoding', 'fetchPriority'],
- // defaultValue / defaultChecked: proxies for value / checked (HtmlThingRenderer fieldProps)
- input: ['minLength', 'multiple', 'size', 'defaultValue', 'defaultChecked'],
- textarea: ['minLength', 'wrap', 'defaultValue'],
+ // defaultValue / defaultChecked: proxies for value / checked (HtmlThingRenderer fieldProps).
+ // autoCorrect / capture: inert keyboard and camera hints, as React names them.
+ input: ['minLength', 'multiple', 'size', 'defaultValue', 'defaultChecked', 'autoCorrect', 'capture'],
+ textarea: ['minLength', 'wrap', 'defaultValue', 'autoCorrect'],
+ option: ['label'],
  select: ['multiple', 'size', 'defaultValue'],
  ol: ['reversed', 'start'],
  th: ['colSpan', 'rowSpan', 'abbr', 'headers', 'scope'],
@@ -276,7 +278,7 @@ const htmlToReact: Record<string, string> = {
  autocomplete: 'autoComplete', inputmode: 'inputMode', playsinline: 'playsInline', fetchpriority: 'fetchPriority',
  tabindex: 'tabIndex', spellcheck: 'spellCheck', enterkeyhint: 'enterKeyHint', autocapitalize: 'autoCapitalize',
  itemprop: 'itemProp', itemscope: 'itemScope', itemtype: 'itemType', itemid: 'itemId', itemref: 'itemRef',
- hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan', defaultvalue: 'defaultValue', defaultchecked: 'defaultChecked',
+ hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan', defaultvalue: 'defaultValue', defaultchecked: 'defaultChecked', autocorrect: 'autoCorrect',
  disablepictureinpicture: 'disablePictureInPicture', disableremoteplayback: 'disableRemotePlayback'
 };
 export const authoredHtmlPropName = (name: string) => Object.prototype.hasOwnProperty.call(htmlToReact, name) ? htmlToReact[name] : name;

@@ -62,7 +62,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				ttTemplates: { type: 'object', propertyNames: templateName, additionalProperties: node, description: 'Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
 				props: {
 					type: 'object',
-					description: 'Allowlisted attributes (style as an object, className, href, src, id, aria-*, data-user-*, …). Event handlers and script URLs are stripped.',
+					description: 'Allowlisted attributes, by their React names (style as an object, className, htmlFor, href, src, id, aria-*, data-user-*, autoComplete, autoCorrect, …), with React semantics. Event handlers, script URLs, pattern, srcSet, form, list, popoverTarget and autoFocus are stripped (autoFocus: use tt-effect on: "mount" with a $ui focus step).',
 					properties: {
 						id: { type: 'string', description: 'Target for <a href="#id"> links, $ui scroll/focus and /p/<page>#id.' },
 						value: {

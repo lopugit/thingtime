@@ -243,6 +243,29 @@ test('defaultChecked is a proxy for checked; unset boolean bindings are left out
 	assert.doesNotMatch(draw({ tag: 'select', props: { name: 's', defaultChecked: true } }), /checked/i);
 });
 
+test('React DOM prop names map 1:1; props that reach outside the template stay out', () => {
+	const draw = (node: unknown) => renderToStaticMarkup(React.createElement(HtmlThingRenderer, { node: node as never }));
+	const markup = draw({ tag: 'div', children: [
+		{ tag: 'label', props: { htmlFor: 'q', className: 'field' }, children: ['Search'] },
+		{ tag: 'input', props: { id: 'q', name: 'q', autoCorrect: 'off', autoComplete: 'off', spellCheck: false, inputMode: 'search', maxLength: 40, readOnly: true } },
+		{ tag: 'input', props: { name: 'photo', type: 'file', accept: 'image/*', capture: 'environment' } },
+		{ tag: 'textarea', props: { name: 'notes', autoCorrect: 'on', rows: 3 } },
+		{ tag: 'select', props: { name: 's' }, children: [{ tag: 'option', props: { value: 'a', label: 'Alpha' } }] }
+	] });
+	for (const attribute of ['for="q"', 'class="field"', 'autoCorrect="off"', 'autoComplete="off"', 'spellCheck="false"', 'inputMode="search"', 'maxLength="40"', 'readOnly=""', 'capture="environment"', 'autoCorrect="on"', 'label="Alpha"'])
+		assert.ok(markup.includes(attribute), `${attribute} renders`);
+	// Refused on purpose: an author regex can wedge the tab (pattern); srcSet
+	// skips media URL checks; form/list/popoverTarget reach outside the
+	// template; autoFocus would pull focus from Builder's settings on remount
+	// (use tt-effect on: "mount" with a $ui focus step instead).
+	const refused = draw({ tag: 'div', children: [
+		{ tag: 'input', props: { name: 'x', pattern: '(a+)+$', autoFocus: true, form: 'other', list: 'ids' } },
+		{ tag: 'img', props: { src: 'https://example.com/a.png', srcSet: 'javascript:alert(1) 1x', alt: '' } },
+		{ tag: 'button', props: { popoverTarget: 'menu' }, children: ['Open'] }
+	] });
+	assert.doesNotMatch(refused, /pattern=|autofocus|form="other"|list="ids"|srcset|popovertarget/i);
+});
+
 test('keyed ttEach rows are their own form scope in Chakra-style templates too', async () => {
 	const { resolveTemplate } = await import('../ComponentsLibrary/componentTemplate');
 	const { TEMPLATE_ROW_ATTRIBUTE } = await import('../Builder/componentFormFields');

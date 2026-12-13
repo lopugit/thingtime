@@ -19,6 +19,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (`checked`, `disabled`, `hidden`, …) out, as Webpage blocks already did;
   before, the empty result read as a present attribute, so an unset key ticked
   the checkbox or disabled the button. Literal markup keeps its HTML meaning.
+  Inputs also take `autoCorrect` and `capture`, textareas `autoCorrect`, and
+  options `label`, by their React names; the React-parity doc lists every
+  React DOM prop and its Thingtime mapping, including the ones refused.
   The authored-controls browser test now checks capability versions for
   compatibility instead of pinning exact versions. **Claude (AI)**
 - 2026-12-13: Template fields accept `defaultValue`, as in React
