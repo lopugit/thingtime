@@ -16,7 +16,7 @@ const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ '
 const button = (id: string, text: string, operation: string, inputs: Record<string, unknown> = {}): WebpageBlock => ({ id, type: 'element', tag: 'button', text,
  props: { type: 'button', disabled: '{priorities.disabled}', ...action(operation, inputs) }, css: QUIET.buttonQuiet });
 export const syncUploadPriorityBlocks: WebpageBlock[] = [{ id: 'sync-priorities', type: 'element', tag: 'section', props: { 'aria-label': 'Upload priorities' },
- { 'min-width': '0', margin: '0', padding: '0', border: '0', 'overflow-wrap': 'anywhere' }, children: [
+ css: { 'min-width': '0', margin: '0', padding: '0', border: '0', 'overflow-wrap': 'anywhere' }, children: [
  { id: 'priority-title', type: 'element', tag: 'h3', text: 'Upload these first', css: { 'font-weight': '600' } },
  { id: 'priority-help', type: 'element', tag: 'p', text: 'List files or folders relative to this connection, one per line, highest priority first. A folder includes its children. The current file finishes safely before the queue changes. Required parent folders upload first; exclusions still apply.' },
  { id: 'priority-label', type: 'element', tag: 'label', text: 'Priority paths', props: { for: '{priorities.inputId}' } },

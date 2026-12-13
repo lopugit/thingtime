@@ -57,7 +57,7 @@ function speed(name: 'upload' | 'download', label: string): WebpageBlock {
  { id: `${name}-unit`, type: 'element', tag: 'select', props: { id: `{resources.ids.${name}Unit}`, name: `${name}Unit`, value: `{resources.${name}Unit}`, disabled: '{resources.disabled}', 'aria-label': `${label} unit`, ...syncResourceAction(`${name}Unit`) }, css: syncResourceControlStyle,
  children: Object.keys(SYNC_SPEED_UNITS).map(unit => text(`${name}-${unit.toLowerCase()}`, 'option', unit, { value: unit })) } ] };
 }
-export const syncResourceControlsBlocks: WebpageBlock[] = [{ id: 'sync-resources', type: 'element', tag: 'fieldset', props: { 'aria-label': 'Sync resource limits' }, { 'min-width': '0', margin: '0', padding: '0', border: '0', display: 'grid', gap: '8px' }, children: [
+export const syncResourceControlsBlocks: WebpageBlock[] = [{ id: 'sync-resources', type: 'element', tag: 'fieldset', props: { 'aria-label': 'Sync resource limits' }, css: { 'min-width': '0', margin: '0', padding: '0', border: '0', display: 'grid', gap: '8px' }, children: [
  text('resources-title', 'legend', 'Resource limits'),
  text('resources-help', 'p', 'Optional ceilings apply to this sync config across all its files and folders. Leave a field blank for unlimited speed or the existing concurrency and CPU defaults.'),
  speed('upload', 'Upload speed'), speed('download', 'Download speed'),
