@@ -158,9 +158,9 @@ export const passwordVaultBlocks: Record<'nav' | 'header' | 'form' | 'settings' 
   nav: [
     when('pwv-invites-visible', 'nav.hasInvites', [el('pwv-invites', 'section', '', { id: 'invites', 'aria-label': 'Pending invites' }, [
       el('pwv-invites-head', 'div', '', {}, [text('pwv-invites-heading', 'Pending invites', 'h2', { 'font-size': '15px', 'font-weight': '650', 'line-height': '1.25' }), text('pwv-invites-count', '{nav.inviteCount}', 'span', { 'font-size': '12px', 'font-weight': '600' })], { ...row, 'justify-content': 'space-between' }),
-      text('pwv-invites-help', 'Accept to see what was shared with you. Declining tells no one and can be undone only by a new invite.', 'p', { 'font-size': '13px' }),
+      text('pwv-invites-help', 'Nothing opens until you accept. If you decline, the sender can invite you again.', 'p', { 'font-size': '13px' }),
       el('pwv-invites-list', 'div', '', { role: 'list', 'aria-label': 'Pending invites' }, [repeat('pwv-invites-rows', 'nav.invites', [inviteRow])], { display: 'grid' })
-    ], { ...stack, gap: '6px', padding: '12px', margin: '0 0 12px', 'border-radius': '12px', background: 'var(--tt-surface-alt, #f5f5f7)' })]),
+    ], { ...stack, gap: '6px', padding: '12px', margin: '0 0 12px', 'border-radius': '12px', background: 'var(--tt-surface-alt, #f5f5f7)', 'scroll-margin-top': 'calc(var(--tt-nav-clearance, 54px) + 12px)' })]),
     when('pwv-rail-visible', 'nav.rail', [el('pwv-rail', 'nav', '', { 'aria-label': 'Vaults' }, [
       el('pwv-rail-head', 'div', '', {}, [text('pwv-rail-heading', 'Vaults', 'h2', { 'font-size': '15px', 'font-weight': '650', 'line-height': '1.25' }), button('pwv-rail-new', 'New vault', 'vault.new', { disabled: '{nav.busy}', css: { padding: '6px 10px', 'font-size': '13px' } })], { ...row, 'justify-content': 'space-between' }),
       repeat('pwv-rail-rows', 'nav.rows', [navRow])

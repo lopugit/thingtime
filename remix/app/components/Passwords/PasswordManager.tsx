@@ -52,6 +52,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   const iconBusy = iconBusyState || moveBusy;
   // Vault selection lives in component memory only; a reload starts at All items.
   const [scope, setScope] = React.useState<PasswordScope>('all');
+  const invitesShown = React.useRef(false);
   const [vaults, setVaults] = React.useState<PasswordVault[]>([]), [sharedCount, setSharedCount] = React.useState(0), [invites, setInvites] = React.useState<PasswordInvite[]>([]);
   const [vaultsLoading, setVaultsLoading] = React.useState(true), [vaultsReady, setVaultsReady] = React.useState(false), [vaultError, setVaultError] = React.useState('');
   // False only when the selected API predates vaults: the personal list keeps working.
@@ -135,7 +136,8 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
       const result = await listPasswordVaults(ownerId, controller.signal);
       if (!current()) return;
       const next: PasswordVault[] = Array.isArray(result.vaults) ? result.vaults : [];
-      setVaults(next); setSharedCount(Number(result.sharedCount) || 0); setInvites(Array.isArray(result.invites) ? result.invites : []); setVaultError(''); setVaultSupport(true); setVaultsReady(true);
+      setVaults(next); setSharedCount(Number(result.sharedCount) || 0); setInvites(Array.isArray(result.invites) ? result.invites : []); setVaultError('');
+      setVaultSupport(true); setVaultsReady(true);
       // A vault that was deleted, or that this account left, is no longer a place to browse.
       if (isPasswordVaultScope(scopeRef.current) && !next.some(vault => vault.id === scopeRef.current)) changeScope('all');
       setVaultDialog(previous => previous?.kind === 'settings' && !next.some(vault => vault.id === previous.vaultId) ? null : previous);
@@ -151,6 +153,22 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     window.addEventListener('focus', check);
     return () => { vaultAbort.current?.abort(); window.removeEventListener('focus', check); };
   }, [loadVaults]);
+  // The notification links to #invites, which exists only after the vault blocks render.
+  // The rail scrolls on its own, so show its top, then bring the rail below the top bar.
+  React.useEffect(() => {
+    if (invitesShown.current || !invites.length || window.location.hash !== '#invites') return;
+    invitesShown.current = true;
+    let frame = 0, tries = 0;
+    const show = () => {
+      const rail = document.getElementById('invites')?.closest('aside');
+      if (!rail) { if (++tries < 120) frame = requestAnimationFrame(show); return; }
+      rail.scrollTop = 0;
+      window.scrollTo({ top: Math.max(0, rail.getBoundingClientRect().top + window.scrollY - 66) });
+    };
+    // A late native anchor jump would win over an immediate scroll.
+    const timer = setTimeout(show, 150);
+    return () => { clearTimeout(timer); cancelAnimationFrame(frame); };
+  }, [invites]);
   const showError = React.useCallback((reason: any) => { if (reason?.name === 'AbortError' || !active.current) return; if (reason?.status === 401 || (reason?.status === 409 && /account/.test(reason.message))) { clear(); setRecords([]); setVaults([]); setSharedCount(0); setInvites([]); } setError(reason instanceof Error ? reason.message : 'Please try again.'); }, [clear]);
   React.useEffect(() => {
     const timer = setTimeout(() => refresh().catch(showError), 200);
