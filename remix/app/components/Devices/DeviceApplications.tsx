@@ -24,8 +24,6 @@ export const DeviceApplications = memo(
 		if (!applications.length) {
 			return (
 				<Box
-					border="1px dashed var(--tt-border-strong, #d4d4d8)"
-					borderRadius="var(--tt-radius-md, 12px)"
 					color="var(--tt-muted, #71717a)"
 					fontSize="12px"
 					padding={4}
@@ -43,8 +41,8 @@ export const DeviceApplications = memo(
 		});
 
 		return (
-			<Box border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" overflow="hidden">
-				<Flex alignItems="center" borderBottom="1px solid var(--tt-border, #ececef)" justifyContent="space-between" paddingX={3} paddingY={2}>
+			<Box overflow="hidden">
+				<Flex alignItems="center" borderBottom="1px solid var(--tt-border-light, #f0f0f2)" justifyContent="space-between" paddingX={0} paddingY={2}>
 					<Text fontSize="11px" fontWeight={700} textTransform="uppercase">
 						Applications
 					</Text>
@@ -95,9 +93,9 @@ export const DeviceApplications = memo(
 						null;
 					return (
 						<Box
-							borderTop={index > 0 || locked ? '1px solid var(--tt-border, #ececef)' : undefined}
+							borderTop={index > 0 || locked ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined}
 							key={application.bundleId}
-							paddingX={3}
+							paddingX={0}
 							paddingY={2.5}
 						>
 							<Flex alignItems="center" gap={2.5} minWidth={0}>

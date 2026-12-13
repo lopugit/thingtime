@@ -1,5 +1,6 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { settingsDocumentBlocks } from '../Settings/settingsDocument';
+import { QUIET } from '~/theme/quiet';
 const stack = { display: 'grid', gap: '12px', 'min-width': '0' };
 const row = { display: 'flex', 'flex-wrap': 'wrap', gap: '12px', 'align-items': 'center', 'min-width': '0' };
 const input = { 'min-height': '44px', padding: '8px 12px', 'min-width': '0', 'max-width': '100%', 'box-sizing': 'border-box', border: '1px solid var(--tt-border, #ddd)', 'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-card, white)', color: 'var(--tt-ink, #16161a)', font: 'inherit' };
@@ -45,18 +46,22 @@ const LEGACY_MONGO_CONNECTION_INVENTORY_BLOCKS: WebpageBlock[] = [el('root', 'se
  ])
 ], stack)];
 
-const card = { ...stack, padding: '20px', border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-lg, 16px)', background: 'var(--tt-card, white)' };
-const summary = (id: string, label: string) => el(id, 'summary', label, {}, undefined, { cursor: 'pointer', 'min-height': '44px', 'line-height': '1.5', padding: '12px 0' });
+// The legacy layout above stays byte-identical so migrateMongoInventoryBlocks can recognise it.
+// The current layout follows Quiet surfaces: rows and hairlines on the page, wash fields, no cards.
+const card = { ...stack, padding: '16px 0', ...QUIET.rowDivider };
+const fieldCss = { ...QUIET.field, 'max-width': '100%' };
+const quietButton = (id: string, label: string, operation: string) => el(id, 'button', label, { type: 'button', disabled: '{inventory.busy}', ...action(operation) }, undefined, { ...QUIET.buttonQuiet });
+const summary = (id: string, label: string) => el(id, 'summary', label, {}, undefined, { ...QUIET.disclosure, 'line-height': '1.5' });
 const metric = (id: string, label: string, value: string) => el(id, 'div', '', {}, [text(`${id}-label`, label, 'dt'), el(`${id}-value`, 'dd', value, {}, undefined, { margin: '0', 'font-size': '30px', 'font-weight': '600', 'line-height': '1.3' })], { ...stack, gap: '4px', flex: '1 1 135px' });
 /** Every metric, disclosure, control and repeated field remains a Builder block. */
 export const MONGO_CONNECTION_INVENTORY_BLOCKS: WebpageBlock[] = [el('root', 'section', '', { 'aria-label': 'MongoDB connections' }, [
  text('heading', 'MongoDB connections', 'h2'),
  text('intro', 'See the connections each Thingtime deployment recently observed, and why they add up.'),
- el('database', 'div', '', {}, [text('database-heading', 'What MongoDB reports', 'h3'), text('server-total', '{inventory.serverSummary}'), text('server-note', '{inventory.serverNote}')], { ...card, background: 'var(--tt-surface-alt, #f5f5f7)' }),
+ el('database', 'div', '', {}, [text('database-heading', 'What MongoDB reports', 'h3'), text('server-total', '{inventory.serverSummary}'), text('server-note', '{inventory.serverNote}')], stack),
  el('toolbar', 'div', '', {}, [
-  el('search-label', 'label', '', {}, [text('search-copy', 'Search loaded deployments', 'span'), el('search', 'input', '', { type: 'search', value: '{inventory.query}', placeholder: 'Branch, deployment, feature or host', 'aria-label': 'Search loaded connection sources', ...action('inventory.search') }, undefined, input)], { ...stack, flex: '1 1 240px' }),
-  el('freshness-label', 'label', '', {}, [text('freshness-copy', 'Snapshot freshness', 'span'), el('freshness', 'select', '', { value: '{inventory.freshness}', 'aria-label': 'Filter snapshot freshness', ...action('inventory.filter') }, [el('all', 'option', 'All snapshots', { value: 'all' }), el('current', 'option', 'Current runtime', { value: 'current' }), el('recent', 'option', 'Recent', { value: 'recent' }), el('stale', 'option', 'Stale', { value: 'stale' })], input)], stack),
-  button('refresh', '{inventory.refreshLabel}', 'inventory.refresh')
+  el('search-label', 'label', '', {}, [text('search-copy', 'Search loaded deployments', 'span'), el('search', 'input', '', { type: 'search', value: '{inventory.query}', placeholder: 'Branch, deployment, feature or host', 'aria-label': 'Search loaded connection sources', ...action('inventory.search') }, undefined, fieldCss)], { ...stack, flex: '1 1 240px' }),
+  el('freshness-label', 'label', '', {}, [text('freshness-copy', 'Snapshot freshness', 'span'), el('freshness', 'select', '', { value: '{inventory.freshness}', 'aria-label': 'Filter snapshot freshness', ...action('inventory.filter') }, [el('all', 'option', 'All snapshots', { value: 'all' }), el('current', 'option', 'Current runtime', { value: 'current' }), el('recent', 'option', 'Recent', { value: 'recent' }), el('stale', 'option', 'Stale', { value: 'stale' })], fieldCss)], stack),
+  quietButton('refresh', '{inventory.refreshLabel}', 'inventory.refresh')
  ], { ...row, 'align-items': 'flex-end' }),
  el('freshness-status', 'p', '{inventory.status}', { role: 'status', 'aria-live': 'polite' }, undefined, { margin: '0', color: 'var(--tt-muted, #777783)', 'font-size': '13px' }),
  when('error', 'inventory.error', [el('error-copy', 'p', '{inventory.error}', { role: 'alert' })]),
@@ -81,12 +86,12 @@ export const MONGO_CONNECTION_INVENTORY_BLOCKS: WebpageBlock[] = [el('root', 'se
      el('source-details', 'details', '', {}, [summary('source-summary', 'Runtime and pool details'),
       el('source-fields', 'dl', '', {}, [field('creator', 'Created by', '{item.createdBy}'), field('purpose', 'Purpose', '{item.purpose}'), field('reason', 'Why this client exists', '{item.reason}'), field('runtime', 'Runtime', '{item.runtimeId}'), field('started', 'Started', '{item.startedAt}'), field('commit', 'Commit', '{item.commit}')], { ...stack, margin: '0' }),
       text('monitoring', '{item.monitoringLabel}'),
-      repeat('pools', 'item.poolRows', [el('pool-card', 'div', '', {}, [text('pool-host', '{item.address}', 'strong'), text('pool-state', '{item.state}'), text('pool-counts', '{item.counts}'), text('pool-settings', '{item.settings}'), text('pool-lifecycle', '{item.lifecycle}')], { ...stack, padding: '12px', background: 'var(--tt-surface-alt, #f5f5f7)', 'border-radius': 'var(--tt-radius-sm, 9px)' })])
+      repeat('pools', 'item.poolRows', [el('pool-card', 'div', '', {}, [text('pool-host', '{item.address}', 'strong'), text('pool-state', '{item.state}'), text('pool-counts', '{item.counts}'), text('pool-settings', '{item.settings}'), text('pool-lifecycle', '{item.lifecycle}')], { ...stack, gap: '4px', padding: '12px 0', ...QUIET.rowDivider })])
      ])
-    ], { ...stack, padding: '16px 0', 'border-top': '1px solid var(--tt-border, #ececef)' })])
+    ], { ...stack, padding: '16px 0', ...QUIET.rowDivider })])
    ])
   ], card)]),
-  when('more', 'inventory.hasMore', [button('load-more', 'Load more observations (partial coverage)', 'inventory.more')]),
+  when('more', 'inventory.hasMore', [quietButton('load-more', 'Load more observations (partial coverage)', 'inventory.more')]),
   el('coverage', 'details', '', {}, [summary('coverage-summary', 'Coverage and measurement details'), text('scope', 'Selected origin: {inventory.origin}'), repeat('coverage-notes', 'inventory.notes', [text('coverage-note', '{item.text}')])])
  ])
 ], stack)];

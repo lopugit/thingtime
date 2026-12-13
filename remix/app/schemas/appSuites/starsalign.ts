@@ -26,6 +26,8 @@ const FAINT = '#7d7870';
 const HAIR = 'rgba(255, 255, 255, 0.12)';
 const HAIR_STRONG = 'rgba(255, 255, 255, 0.22)';
 const ACCENT = '#c9b9ff';
+// the quiet wash for chips and secondary buttons on the night background
+const WASH = 'rgba(255, 255, 255, 0.08)';
 const ACCENT_DIM = 'rgba(201, 185, 255, 0.17)';
 const GOLD = '#e8c98a';
 const DANGER = '#ff9d9d';
@@ -46,7 +48,7 @@ const eyebrow = (content: string): Record<string, unknown> =>
 const card = (children: unknown[], style: Record<string, unknown> = {}): Record<string, unknown> =>
 	el('div', { background: CARD, border: `1px solid ${HAIR}`, borderRadius: '16px', padding: '22px 22px 18px', display: 'grid', gap: '10px', ...style }, children);
 const chip = (children: unknown[], style: Record<string, unknown> = {}): Record<string, unknown> =>
-	el('span', { display: 'inline-flex', alignItems: 'center', gap: '6px', border: `1px solid ${HAIR}`, borderRadius: '999px', padding: '4px 12px', fontSize: '0.8rem', color: DIM, whiteSpace: 'nowrap', fontFamily: SANS, ...style }, children);
+	el('span', { display: 'inline-flex', alignItems: 'center', gap: '6px', background: WASH, borderRadius: '999px', padding: '4px 12px', fontSize: '0.8rem', color: DIM, whiteSpace: 'nowrap', fontFamily: SANS, ...style }, children);
 const glyph = (content: string): Record<string, unknown> => el('span', { color: GOLD, fontSize: '1.05em' }, [content]);
 const link = (label: unknown, href: string, style: Record<string, unknown> = {}): Record<string, unknown> =>
 	el('a', { color: DIM, textDecoration: 'none', fontFamily: SANS, fontSize: '0.95rem', ...style }, [label], { href });
@@ -58,12 +60,13 @@ const button = (label: string, action: string, inputs: Record<string, unknown> =
 			fontFamily: SANS,
 			fontSize: '0.95rem',
 			fontWeight: 600,
-			borderRadius: '999px',
-			padding: '11px 22px',
+			borderRadius: 'var(--tt-radius-sm, 9px)',
+			padding: '12px 23px',
 			cursor: 'pointer',
-			background: tone === 'primary' ? INK : 'transparent',
+			// weights, not outlines: primary fill, ghost wash, danger plain text
+			background: tone === 'primary' ? INK : tone === 'ghost' ? WASH : 'transparent',
 			color: tone === 'primary' ? BG : tone === 'danger' ? DANGER : DIM,
-			border: `1px solid ${tone === 'danger' ? DANGER : tone === 'primary' ? INK : HAIR_STRONG}`
+			border: 'none'
 		}
 	},
 	ttAction: action,
@@ -78,12 +81,11 @@ const linkButton = (label: string, href: string, primary = false): Record<string
 			fontFamily: SANS,
 			fontSize: '0.95rem',
 			fontWeight: 600,
-			borderRadius: '999px',
-			padding: '11px 22px',
+			borderRadius: 'var(--tt-radius-sm, 9px)',
+			padding: '12px 23px',
 			textDecoration: 'none',
-			background: primary ? INK : 'transparent',
-			color: primary ? BG : DIM,
-			border: `1px solid ${primary ? INK : HAIR_STRONG}`
+			background: primary ? INK : WASH,
+			color: primary ? BG : DIM
 		},
 		[label],
 		{ href }
@@ -92,7 +94,7 @@ const row = (children: unknown[], style: Record<string, unknown> = {}): Record<s
 	el('div', { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', ...style }, children);
 const field = (label: string, control: Record<string, unknown>): Record<string, unknown> =>
 	el('label', { display: 'grid', gap: '6px' }, [el('span', { fontFamily: SANS, fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase', color: FAINT }, [label]), control]);
-const INPUT_STYLE = { width: '100%', boxSizing: 'border-box', background: RAISED, color: INK, border: `1px solid ${HAIR_STRONG}`, borderRadius: '999px', padding: '11px 18px', fontFamily: SANS, fontSize: '0.95rem' };
+const INPUT_STYLE = { width: '100%', boxSizing: 'border-box', background: RAISED, color: INK, border: 'none', borderRadius: 'var(--tt-radius-sm, 9px)', padding: '12px 18px', fontFamily: SANS, fontSize: '0.95rem' };
 const input = (name: string, props: Record<string, unknown> = {}): Record<string, unknown> => ({ tag: 'input', props: { name, style: INPUT_STYLE, ...props } });
 const spinner = (label: string): Record<string, unknown> => text(`✶ ${label}`, { color: FAINT });
 // a FORM GROUP: a control reads the named fields of its closest fieldset
@@ -375,7 +377,7 @@ const entryComponent: SuiteComponentDef = {
 						row([each('result.entry.chips', chip(['{item}']), { max: 6 })]),
 						text('{result.entry.keywordsLine}', { fontSize: '0.75rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: FAINT }),
 						each('result.entry.short', text('{item}', { color: INK }), { max: 3 }),
-						el('div', { borderTop: `1px dashed ${HAIR_STRONG}`, paddingTop: '14px', display: 'grid', gap: '12px' }, [eyebrow('The deep dive'), each('result.entry.deep', text('{item}'), { max: 8 })])
+						el('div', { borderTop: `1px solid ${HAIR}`, paddingTop: '14px', display: 'grid', gap: '12px' }, [eyebrow('The deep dive'), each('result.entry.deep', text('{item}'), { max: 8 })])
 					]),
 					card([text('That entry isn’t on any shelf.', { color: DANGER }), link('← The School', '/p/starsalign-school', { color: ACCENT })])
 				)

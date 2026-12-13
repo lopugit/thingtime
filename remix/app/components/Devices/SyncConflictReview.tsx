@@ -24,7 +24,7 @@ export function SyncConflictReview({
 		pages = Math.ceil(conflicts.length / pageSize);
 	const blocked = conflicts.some((conflict) => !conflictCopySides(conflict, mode).length);
 	return (
-		<Box role="region" aria-label="Review sync conflicts" width="100%" border="1px solid var(--tt-border, #ececef)" borderRadius="12px" padding={3}>
+		<Box role="region" aria-label="Review sync conflicts" width="100%">
 			<Stack spacing={3}>
 				<Text fontWeight={600}>
 					Review {conflicts.length} sync conflict{conflicts.length === 1 ? '' : 's'}

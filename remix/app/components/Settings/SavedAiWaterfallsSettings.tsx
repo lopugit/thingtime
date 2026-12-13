@@ -21,8 +21,8 @@ export const SavedAiWaterfallsSettings = ({ userId }: { userId: string }) => {
 			</Button>
 			{library.error && <Text role="status">{library.error}</Text>}
 			{!library.items.length && <Text fontSize="sm">No saved waterfalls yet.</Text>}
-			{library.items.map((row) => (
-				<Box key={row.id} borderWidth="1px" borderRadius="md" p={3} minW={0}>
+			{library.items.map((row, rowIndex) => (
+				<Box key={row.id} borderTop={rowIndex > 0 ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined} py={3} minW={0}>
 					<Flex gap={3} align="center" justify="space-between" wrap="wrap">
 						<Text fontWeight="600" overflowWrap="anywhere">
 							{row.name}

@@ -103,7 +103,10 @@ const defaultFields = {
 		{ tag: 'select', props: { 'aria-label': 'Body', className: 'body', value: '{query.body}', defaultValue: 'van' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'body' }, children: [option('', 'Any body'), option('van', 'Van'), option('ute', 'Ute')] },
 		{ tag: 'input', props: { name: 'label', 'aria-label': 'Label', className: 'label', defaultValue: 'My van' } },
 		{ tag: 'input', props: { 'aria-label': 'Search', className: 'search', value: '{query.q}', defaultValue: 'vans' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'q' } },
-		{ tag: 'button', props: { type: 'button', className: 'cond-reset' }, ttAction: '$ui', ttActionInputs: { op: 'reset', scope: 'page', keys: ['cond', 'body', 'q'] }, children: ['Reset condition'] }
+		{ tag: 'input', props: { type: 'checkbox', 'aria-label': 'AWD only', className: 'awd', checked: '{query.awd}', defaultChecked: true }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'awd' } },
+		{ tag: 'input', props: { type: 'checkbox', name: 'awd2', 'aria-label': 'AWD copy', className: 'awd-plain', checked: '{query.awd}', defaultChecked: true } },
+		{ tag: 'input', props: { type: 'checkbox', 'aria-label': 'Manual only', className: 'manual', checked: '{query.manual}' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'manual' } },
+		{ tag: 'button', props: { type: 'button', className: 'cond-reset' }, ttAction: '$ui', ttActionInputs: { op: 'reset', scope: 'page', keys: ['cond', 'body', 'q', 'awd', 'manual'] }, children: ['Reset condition'] }
 	]
 };
 // The row trap in a Chakra-style template: a same-named "Overwrite" select

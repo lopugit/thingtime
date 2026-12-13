@@ -193,12 +193,10 @@ export const BlockInsertMenu = (props: {
 						paddingX={sheet ? '13px' : '9px'}
 						paddingY={sheet ? '10px' : '6px'}
 						borderRadius="var(--tt-radius-pill, 999px)"
-						border="1px solid"
-						borderColor="var(--tt-border, #ececef)"
-						background="var(--tt-surface, #fafafb)"
+						background="var(--tt-surface-alt, #f5f5f7)"
 						color="var(--tt-ink, #16161a)"
 						cursor="pointer"
-						_hover={{ borderColor: 'var(--tt-accent, hotpink)', color: 'var(--tt-accent, hotpink)' }}
+						_hover={{ background: 'var(--tt-surface-hover, #ececee)', color: 'var(--tt-accent, hotpink)' }}
 						onClick={() => onPick({ block: quick.make(existingIds) })}
 					>
 						<span aria-hidden>{quick.icon}</span> {quick.label}
@@ -211,8 +209,8 @@ export const BlockInsertMenu = (props: {
 				onChange={(event) => setQuery(event.target.value)}
 				placeholder="Search components… 🧩"
 				size="sm"
-				border="1px solid"
-				borderColor="var(--tt-border, #ececef)"
+				border="0"
+				background="var(--tt-surface-alt, #f5f5f7)"
 				borderRadius="var(--tt-radius-sm, 9px)"
 				marginBottom={2}
 			/>}

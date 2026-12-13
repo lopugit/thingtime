@@ -23,7 +23,7 @@ function BranchEditor({ target, onClose, connection }: Props & { connection: Non
 	const draft = useTimelineBranchDraft(target, connection);
 	const [error, setError] = React.useState('');
 	return (
-		<Box role="region" aria-label="Edit branch" p={3} my={3} borderWidth="1px" borderColor="var(--tt-border)" borderRadius="lg" minW={0}>
+		<Box role="region" aria-label="Edit branch" py={3} my={3} borderTop="1px solid var(--tt-border-light, #f0f0f2)" minW={0}>
 			<Heading size="sm" overflowWrap="anywhere">
 				Edit {target.branch.name}
 			</Heading>

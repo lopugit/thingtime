@@ -219,7 +219,7 @@ export function GmailComposer({
 				</Flex>
 			)}
 			{review && (
-				<Flex direction="column" gap={2} p={3} border="1px solid var(--tt-border)">
+				<Flex direction="column" gap={2} pt={3} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 					<Text overflowWrap="anywhere">
 						Send “{draft.subject || '(No subject)'}” from {account.address} to {draft.to || '(no To recipients)'}
 						{draft.cc ? `; Cc: ${draft.cc}` : ''}

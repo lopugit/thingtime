@@ -53,8 +53,8 @@ export const LOPU_UI = {
 		borderRadius: '18px 18px 4px 18px'
 	},
 	lopuBubble: {
-		background: 'var(--tt-card, #ffffff)',
-		border: '1px solid var(--tt-border, #e4e4e7)',
+		// The bubble is the one frame around a reply: a wash fill, no outline.
+		background: 'var(--tt-surface-alt, #f5f5f7)',
 		borderRadius: '4px 18px 18px 18px'
 	},
 	// motion
@@ -122,7 +122,7 @@ export const lopuRainbowTextSx = {
 	...lopuReducedMotionSx
 } as const;
 
-// Hairline pill chip used for the composer's model / context chips and the
+// Tinted pill chip (no outline) used for the composer's model / context chips and the
 // empty-state suggestions.
 export const lopuChipSx = {
 	display: 'inline-flex',
@@ -131,7 +131,7 @@ export const lopuChipSx = {
 	height: `${LOPU_UI.controlCompact}px`,
 	paddingInline: '10px',
 	borderRadius: LOPU_UI.pill,
-	border: LOPU_UI.border,
+	border: 0,
 	background: LOPU_UI.surfaceAlt,
 	color: LOPU_UI.ink,
 	fontSize: LOPU_UI.fontSmall,
@@ -148,8 +148,8 @@ export const lopuChipSx = {
 	cursor: 'pointer',
 	WebkitTapHighlightColor: 'transparent',
 	touchAction: 'manipulation',
-	transition: `border-color ${LOPU_UI.transitionFast}, background ${LOPU_UI.transitionFast}, color ${LOPU_UI.transitionFast}`,
-	_hover: { borderColor: LOPU_UI.faint, background: LOPU_UI.surfaceHover },
+	transition: `background ${LOPU_UI.transitionFast}, color ${LOPU_UI.transitionFast}`,
+	_hover: { background: LOPU_UI.surfaceHover },
 	_disabled: { opacity: 0.5, cursor: 'not-allowed' },
 	...lopuFocusRingSx
 } as const;

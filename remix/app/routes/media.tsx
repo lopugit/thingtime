@@ -235,7 +235,6 @@ export const MediaPage = () => {
 						flexDirection="column"
 						rowGap={2}
 						padding={3}
-						border="1px solid var(--tt-border, #ececef)"
 						borderRadius="var(--tt-radius-md, 12px)"
 						background="var(--tt-card, #ffffff)"
 					>
@@ -282,7 +281,7 @@ export const MediaPage = () => {
 					<Flex alignItems="center" columnGap={2} flexWrap="wrap">
 						{parentId && (
 							<Link to={sharedThingPath(sharePathForThing(data!.parent!), post?.audience?.linkKey || linkKey, sharedRoot)}>
-								<Button size="xs" variant="outline" borderRadius="999px" leftIcon={<ArrowLeft size={12} />}>
+								<Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 9px)" leftIcon={<ArrowLeft size={12} />}>
 									View the post this media lives in 📌
 								</Button>
 							</Link>
@@ -296,7 +295,7 @@ export const MediaPage = () => {
 								{...(attachment.url ? { target: '_blank', rel: 'noopener noreferrer' } : { download: attachment.name })}
 								size="xs"
 								variant="ghost"
-								borderRadius="999px"
+								borderRadius="var(--tt-radius-sm, 9px)"
 								leftIcon={<Download size={12} />}
 							>
 								Download
@@ -306,7 +305,7 @@ export const MediaPage = () => {
 							<Button
 								size="xs"
 								variant="ghost"
-								borderRadius="999px"
+								borderRadius="var(--tt-radius-sm, 9px)"
 								leftIcon={<FolderDown size={12} />}
 								title="Every stored file of the post this media lives in, as one ZIP"
 								onClick={() => void archive.download(gallery.id, 'gallery')}
@@ -329,7 +328,7 @@ export const MediaPage = () => {
 							{error || 'This media is missing or private 🌫️'}
 						</Text>
 						<Link to="/feed">
-							<Button size="sm" variant="outline" borderRadius="999px">
+							<Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 9px)">
 								Back to the feed 📰
 							</Button>
 						</Link>

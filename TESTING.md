@@ -72,6 +72,12 @@ the original trap markup on a 360px page. See the guide section for the rules.
       with value `""`) wins over `defaultValue`. A text input with no `value`
       starts with its `defaultValue`; one bound to an empty key stays empty.
       No internal fallback prop reaches the DOM.
+- [ ] `defaultChecked` and unset boolean bindings (webpages-resolve 1.27.0):
+      a Component checkbox bound with `checked: "{query.x}"` starts unticked
+      while the key is missing; with `defaultChecked: true` it starts ticked.
+      Untick a `$ui` one (it stores false) and it stays unticked; Reset brings
+      back the default. A button with `disabled: "{query.busy}"` is enabled
+      while the key is missing. Imported `<input checked>` stays ticked.
 - [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
       sends `{ id }` for B even with text typed in a Save box beside the list.
       Trap markup (plain-div keyed rows beside a same-named Save field): Delete
@@ -9536,6 +9542,21 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `pnpm --dir remix run test:theme` and
       `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
       stories; it does not cover the /docs shell or any product surface).
+- [ ] Quiet surfaces across the app (13 December 2026): on /settings (every
+      tab), /passwords, /things (grid, list and a card's context menu), /feed,
+      /s, /connections, /profile, /lopu and /docs, at desktop and 375px, in the
+      default theme and Midnight: no outlined button, input, select or chip;
+      no bordered card inside a card, sheet or panel; list rows separated by
+      one hairline; every disclosure shows one trailing chevron and no native
+      triangle or caret glyph; no horizontal scroll. In Midnight every menu,
+      popover, modal and floating window still shows an edge (the
+      `--tt-shadow-*` tokens carry it; a frame styled with a literal shadow and
+      no border disappears). Tick boxes and explanatory text on the token
+      minter, OAuth consent and approval cards are all still present.
+- [ ] Block files after a styling edit: every style object is still under a
+      `css:` key (a dropped key is a syntax error only `typecheck` reports)
+      and a block that binds its look to scope data (for example a chevron
+      that depends on `collapsed`) has that field supplied by its host.
 - [ ] Demo library: /builder/demos paints the whole catalog (200–500 demos,
       `pnpm --dir remix run test:schemas` → webpageDemos asserts every demo
       clears validateThingtimeCrystal(["webpage"]) unchanged and stays under

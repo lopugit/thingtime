@@ -159,7 +159,7 @@ export function LibraryDemo({ example, initialInput }: { example: LibraryExample
 				/>
 			</FormControl>
 			{(example.request?.auth || example.sdk) && (
-				<Box mt={4} p={4} border="1px solid var(--tt-border, #e5e5e9)" borderRadius="12px">
+				<Box mt={4} minW={0}>
 					<FormControl>
 						<FormLabel htmlFor={`key-${example.id}`} fontSize="sm">
 							{example.credentialLabel || `${example.provider} API key`} {example.provider === 'Stripe' ? '(test mode)' : ''}

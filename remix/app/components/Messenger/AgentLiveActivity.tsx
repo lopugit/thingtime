@@ -33,7 +33,6 @@ export const AgentLiveActivity = ({
 			marginX={3}
 			marginBottom={1}
 			padding={3}
-			border="1px solid var(--tt-border-light, #ececef)"
 			borderRadius="var(--tt-radius-md, 12px)"
 			background="var(--tt-surface-alt, #f7f7f9)"
 			aria-live="polite"

@@ -104,9 +104,6 @@ export function DocsSearch({ query, setQuery }: DocsSearchProps) {
         />
         <Input
           aria-label="Search docs"
-          bg="var(--tt-card, #ffffff)"
-          borderColor="var(--tt-border, #ececef)"
-          borderRadius="var(--tt-radius-sm, 9px)"
           data-testid="docs-search-input"
           fontSize="sm"
           onChange={(event) => setQuery(event.target.value)}
@@ -174,7 +171,7 @@ export function DocsSearch({ query, setQuery }: DocsSearchProps) {
                   transition="background 140ms ease, border-color 140ms ease"
                 >
                   <Flex align="center" gap={2} minW={0}>
-                    <Badge bg={areaColor.bg} borderRadius="sm" color={areaColor.color} flexShrink={0} px={1.5}>
+                    <Badge bg={areaColor.bg} borderRadius="full" color={areaColor.color} flexShrink={0} px={1.5}>
                       {result.doc.area}
                     </Badge>
                     <Text fontSize="sm" fontWeight={active ? '700' : '650'} isTruncated minW={0}>

@@ -259,9 +259,7 @@ export const AiConnectionsModal = ({
 							</Flex>
 							{!devices.length ? (
 								<Box
-									padding={3}
-									border="1px solid var(--tt-border, #ececef)"
-									borderRadius="var(--tt-radius-md, 10px)"
+									paddingY={3}
 									fontSize="12px"
 									whiteSpace="normal"
 								>
@@ -293,7 +291,7 @@ export const AiConnectionsModal = ({
 												'ai.session.read'
 											);
 											return (
-												<Box key={connectorKey} padding={3} border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 10px)">
+												<Box key={connectorKey} paddingY={3} sx={{ '&:not(:first-of-type)': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' } }}>
 													<Flex align="center" justify="space-between" gap={2} wrap="wrap">
 														<Box minWidth={0}>
 															<Box fontSize="13px" fontWeight={700}>
@@ -395,9 +393,7 @@ export const AiConnectionsModal = ({
 
             {!bridge?.discoverAiSources ? (
               <Box
-                padding={4}
-                border="1px solid var(--tt-border, #ececef)"
-                borderRadius="var(--tt-radius-md, 10px)"
+                paddingY={4}
                 fontSize="13px"
                 whiteSpace="normal"
               >
@@ -413,7 +409,7 @@ export const AiConnectionsModal = ({
                 const connected = connections.find((entry) => entry.sourceId === source.sourceId) || null;
                 const busy = busySource === source.sourceId;
                 return (
-									<Box key={source.sourceId} padding={3} border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 10px)">
+									<Box key={source.sourceId} paddingY={3} sx={{ '&:not(:first-of-type)': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' } }}>
                     <Flex align="flex-start" justify="space-between" gap={3}>
                       <Box minWidth={0}>
                         <Flex align="center" gap={2} wrap="wrap">

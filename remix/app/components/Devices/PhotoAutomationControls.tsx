@@ -1,4 +1,5 @@
 import React from 'react';
+import { QUIET } from '~/theme/quiet';
 import { DEFAULT_PHOTO_AUTOMATION, type FileSyncConfiguration } from '~/fileSync/configuration';
 import type { ConfigurationDraft } from '~/fileSync/configurationEditor';
 import { TransientBlockHost } from '../Builder/TransientBlockHost';
@@ -74,7 +75,7 @@ const units = (key: 'speedUnit' | 'dataUnit', label: string, values: string[]): 
 const blocks: WebpageBlock[] = [{
 	id: 'photo-backup-limits', type: 'element', tag: 'fieldset',
 	props: { 'aria-label': 'Photos upload limits and notifications' },
-	css: { display: 'grid', gap: '8px', 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', 'overflow-wrap': 'anywhere' },
+	css: { display: 'grid', gap: '8px', 'min-width': '0', margin: '0', padding: '0', border: '0', 'overflow-wrap': 'anywhere' },
 	children: [
 		text('photo-backup-limits-heading', 'legend', 'Photos upload limits and notifications'),
 		text('photo-backup-availability', 'p', '{resources.availability}'),
@@ -196,6 +197,6 @@ export const photoUploadSaveBlocks: WebpageBlock[] = [{ id: 'photo-limit-save-ro
  css: { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', 'margin-top': '8px' }, children: [
  { id: 'photo-limit-save', type: 'element', tag: 'button', text: '{limits.label}',
   props: { type: 'button', disabled: '{limits.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'save' } },
-  css: { ...syncResourceControlStyle, 'min-height': '44px' } },
+  css: QUIET.buttonQuiet },
  { id: 'photo-limit-save-status', type: 'element', tag: 'span', text: '{limits.status}', props: { role: 'status' } }
 ] }];

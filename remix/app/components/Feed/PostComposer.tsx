@@ -926,7 +926,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
         onDragOverCapture={handleComposerDragOver}
         onDropCapture={handleComposerDrop}
         background="var(--tt-card, #ffffff)"
-        border={BORDER}
         borderRadius="var(--tt-radius-lg, 16px)"
         boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
         padding={3}
@@ -961,7 +960,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
       flexDirection="column"
       rowGap={3}
       background="var(--tt-card, #ffffff)"
-      border={BORDER}
       borderRadius="var(--tt-radius-lg, 16px)"
       boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       padding={4}
@@ -1150,7 +1148,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
             textAlign="left"
             width="100%"
             minHeight="88px"
-            border={BORDER}
             borderRadius={RADIUS_MD}
             background="var(--tt-surface, #fafafb)"
             padding={3}
@@ -1469,7 +1466,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
             fontSize="xs"
             fontWeight={700}
             color={INK}
-            border={BORDER}
+            background="var(--tt-surface-alt, #f5f5f7)"
             borderRadius="999px"
             paddingX={2}
             height="32px"

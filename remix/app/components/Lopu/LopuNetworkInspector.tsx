@@ -171,7 +171,6 @@ const rawBlockSx = {
 	overflowWrap: 'anywhere',
 	wordBreak: 'break-word',
 	background: LOPU_UI.surfaceAlt,
-	border: LOPU_UI.border,
 	borderRadius: LOPU_UI.radiusSm,
 	padding: '8px 10px',
 	color: LOPU_UI.ink
@@ -228,7 +227,7 @@ const FullView = ({ exchanges, lines }: { exchanges: readonly LopuHttpExchange[]
 // ——— panel —————————————————————————————————————————————————————————————————
 
 const ViewToggle = ({ view, onView }: { view: LopuNetworkInspectorView; onView: (view: LopuNetworkInspectorView) => void }) => (
-	<Flex role="group" aria-label="Inspector detail" bg={LOPU_UI.surfaceAlt} border={LOPU_UI.border} borderRadius={LOPU_UI.pill} p="2px" flexShrink={0}>
+	<Flex role="group" aria-label="Inspector detail" bg={LOPU_UI.surfaceAlt} borderRadius={LOPU_UI.pill} p="2px" flexShrink={0}>
 		{(['short', 'full'] as const).map((option) => (
 			<Box
 				key={option}

@@ -38,7 +38,7 @@ type RecordingData = {
 	todos: Array<{ id: string; title: string; completed: boolean; reminders: boolean; sourcePostId: string }>;
 };
 
-const panel = { border: '1px solid var(--tt-border, #ececef)', borderRadius: '16px', background: 'var(--tt-card, white)', p: [4, 6] };
+const panel = { borderTop: '1px solid var(--tt-border-light, #f0f0f2)', py: [4, 5] };
 const jsonRequest = async (path: string, body?: unknown) => {
 	// Some supported WebViews (and the app's fetch polyfill) have AbortController
 	// but not AbortSignal.timeout. Keep the timeout without relying on that static.

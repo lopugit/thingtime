@@ -11,10 +11,10 @@ const fieldStyle = {
 	minWidth: 0,
 	boxSizing: 'border-box',
 	fontSize: '14px',
-	padding: '10px 12px',
-	border: '1px solid #d4d4d8',
-	borderRadius: '8px',
-	background: '#fff',
+	padding: '11px 12px',
+	border: '0',
+	borderRadius: 'var(--tt-radius-sm, 9px)',
+	background: '#f4f4f5',
 	color: '#18181b'
 };
 const each = (arg: string, node: unknown, max = 40) => ({ ttEach: { arg, node, max } });
@@ -23,7 +23,7 @@ const button = (label: string, ttAction: string, ttActionInputs: unknown, solid 
 	tag: 'button',
 	props: {
 		type: 'button',
-		style: { ...fieldStyle, width: 'auto', cursor: 'pointer', background: solid ? '#18181b' : '#fff', color: solid ? '#fff' : '#18181b' }
+		style: { ...fieldStyle, width: 'auto', cursor: 'pointer', background: solid ? '#18181b' : '#f4f4f5', color: solid ? '#fff' : '#18181b' }
 	},
 	ttAction,
 	ttActionInputs,

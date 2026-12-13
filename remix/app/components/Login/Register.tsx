@@ -110,9 +110,8 @@ export const Register = (props) => {
         gap={4}
         width={embedded ? '100%' : '340px'}
         maxWidth="100%"
-        background="var(--tt-card, #ffffff)"
-        border="1px solid var(--tt-border, #ececef)"
-        borderRadius={embedded ? 'var(--tt-radius-md, 12px)' : 'var(--tt-radius-xl, 20px)'}
+        background={embedded ? 'transparent' : 'var(--tt-card, #ffffff)'}
+        borderRadius={embedded ? '0' : 'var(--tt-radius-xl, 20px)'}
         boxShadow={embedded ? 'none' : 'var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))'}
         padding={embedded ? 5 : 9}
       >
@@ -204,7 +203,7 @@ export const Register = (props) => {
           fontWeight="600"
           background={RAINBOW}
           backgroundSize="calc(100px + 200%)"
-          borderRadius="var(--tt-radius-md, 12px)"
+          borderRadius="var(--tt-radius-sm, 9px)"
           _hover={{ opacity: 0.9 }}
           cursor="pointer"
           transition="all 150ms ease-in-out"

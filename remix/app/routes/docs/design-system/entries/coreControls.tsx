@@ -13,7 +13,7 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 		title: 'Buttons',
 		status: 'Adopted',
 		summary:
-			'The themed Chakra Button and its four voices: the ttInk solid default (ink fill, card-coloured label, sm size — configured once in the provider so <Button> with no props IS the house button), the accent conversion CTA (--tt-accent fill from the ThingsPage Log in recipe), the animated RainbowButton commit CTA from settings, and the quiet outline/ghost tiers. Loading rides Chakra isLoading scoped by the busyId pattern.',
+			'The themed Chakra Button and its four voices: the ttInk solid default (ink fill, card-coloured label, sm size — configured once in the provider so <Button> with no props IS the house button), the accent conversion CTA (--tt-accent fill from the ThingsPage Log in recipe), the animated RainbowButton commit CTA from settings, and the quiet and plain tiers (variant outline renders the quiet wash with no border, variant ghost is plain text; colorScheme red is danger). Every button uses --tt-radius-sm and a 2px accent focus-visible outline. Loading rides Chakra isLoading scoped by the busyId pattern.',
 		notes:
 			'Live everywhere product chrome renders a button: the provider defaults come from Providers/Chakra/Components/Button.tsx + the ttInk palette in Providers/Chakra/colors.tsx, so every plain <Button> in settings, tests, admin, vercel, and the thing editors speaks the same voice. RainbowButton ships on /settings (Save), TokenMinter (Mint), and PasskeysManager; the accent CTA on logged-out walls like /things. Marketing surfaces use BrutalButton instead — see that entry.',
 		anatomy: [
@@ -21,7 +21,8 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 			'Label colour — the theme’s solid variant sets color: var(--tt-card, #ffffff), NOT white: in dark themes --tt-ink is near-white, and the card token keeps the label legible where a hardcoded white would vanish.',
 			'Accent CTA — background var(--tt-accent), color var(--tt-accent-contrast), _hover opacity 0.9, over the normal chassis. The conversion voice: log in / sign up / primary destination CTAs (ThingsPage logged-out state).',
 			'Rainbow CTA — RainbowButton: the RAINBOW gradient as fill (backgroundSize calc(100px + 200%)), animated via var(--tt-rainbow-anim), heading font at 600, radius --tt-radius-md, white label. The “commit” button of settings surfaces.',
-			'Quiet tiers — variant outline for bordered secondary actions (Run Auth, Preview, Open 🎨), variant ghost for tertiary/dismiss (Clear selected, Cancel). Sizes xs/sm cover almost all product chrome.',
+			'Quiet and plain tiers — variant outline is the quiet button: a --tt-surface-alt wash with no border, hovering to --tt-surface-hover, for secondary actions (Run Auth, Preview, Open 🎨). Variant ghost is plain text for tertiary and dismiss (Clear selected, Cancel). No button has an outline. Sizes xs/sm cover almost all product chrome.',
+			'Danger — colorScheme="red": plain danger text on variant ghost at rest, the danger fill on variant solid only on the confirming step.',
 			'Tinted signal buttons — positive-soft or danger-tint fill with the matching signal token as label (TierManager POSITIVE_BUTTON_STYLES / DANGER_BUTTON_STYLES), hover darkening the tint one step.',
 			'Loading — isLoading swaps the label for a spinner without a width jump; the busyId pattern (one busy string compared per action id) keeps exactly the clicked button spinning while siblings disable.',
 			'Link duality — navigating buttons render as={RouterLink} or as="a" (ThingsPage CTA, vercel Preview) so middle-click, copy-link, and new-tab semantics survive the button styling.'
@@ -48,7 +49,7 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 						name: 'defaultProps.variant',
 						type: 'string',
 						defaultValue: "'solid'",
-						description: 'Solid ink is the default voice; outline and ghost are the opt-in quiet tiers.'
+						description: 'Solid ink is the primary voice, one per region. outline is the quiet wash (no border) and ghost is plain text; both are opt-in steps down.'
 					},
 					{
 						name: 'variants.solid.color',
@@ -129,28 +130,29 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 		],
 		guidelines: {
 			intro:
-				'One chassis, four voices, and the theme owns the defaults. A plain <Button> is already correct — the provider gives it the ink solid voice — so button code should mostly be children plus a handler. Escalate deliberately: outline/ghost to step down, accent or rainbow to step up, and never more than one stepped-up CTA per surface. Product chrome only: marketing CTAs are BrutalButton’s job.',
+				'One chassis, four voices, and the theme owns the defaults. A plain <Button> is already correct — the provider gives it the ink solid voice — so button code should mostly be children plus a handler. Escalate deliberately: quiet (variant outline, a wash) or plain (variant ghost) to step down, accent or rainbow to step up, and never more than one stepped-up CTA per surface. Product chrome only: marketing CTAs are BrutalButton’s job.',
 			dos: [
 				'Reach for a bare <Button> first — the ttInk sm solid default is the house button; add props only to change voice or size.',
 				'Use the accent CTA recipe (accent bg, accent-contrast text, opacity hover) for conversion moments: log in, sign up, the one action a logged-out wall exists for.',
 				'Use RainbowButton for the committing action of a settings-style surface (Save, Mint, Add a passkey) — and import it from ~/components/Settings/SettingsSection rather than rebuilding the gradient.',
-				'Step down with variant="outline" for secondary actions and variant="ghost" for tertiary/dismiss, keeping one visual anchor per row.',
+				'Step down with variant="outline" (the quiet wash, no border) for secondary actions and variant="ghost" (plain) for tertiary/dismiss, keeping one primary per region.',
 				'Wire async actions with isLoading plus a busyId string compared per action id, so only the clicked button spins and its siblings disable.',
 				'Render navigating buttons as={RouterLink} / as="a" — link semantics (middle-click, copy link) survive the styling.',
-				'Style destructive buttons with the danger-tint recipe (tint fill + --tt-danger text), positioned last with a quiet escape hatch beside them.'
+				'Show a destructive action as plain danger (variant="ghost" colorScheme="red") at rest and the danger fill (colorScheme="red") only on the confirming step, positioned last with a quiet escape hatch beside it.'
 			],
 			donts: [
 				'Don’t hardcode white button text — the theme already pairs solid ink with var(--tt-card); a literal white breaks dark themes.',
-				'Don’t use Chakra palette colorSchemes (blue, red, green) on product buttons — fills come from ttInk or the token recipes; colorScheme="red" confirms are legacy to migrate.',
+				'Don’t use Chakra palette colorSchemes (blue, green) on product buttons — fills come from ttInk or the token recipes. colorScheme="red" is the one exception: it is the danger weight.',
 				'Don’t stack two stepped-up CTAs (accent, rainbow) in one view — primary means singular.',
 				'Don’t animate a gradient button outside var(--tt-rainbow-anim) — the theme motion switch must be able to stop it.',
 				'Don’t ship BrutalButton inside product chrome — the hard marketing chassis has its own entry and its own territory.',
-				'Don’t fake loading by swapping children — isLoading preserves width and disables the button correctly.'
+				'Don’t fake loading by swapping children — isLoading preserves width and disables the button correctly.',
+				'Don’t add a border or borderColor to a button. Outlined buttons are gone; a wash or plain text carries the same weight.'
 			]
 		},
 		accessibility: [
 			'Every voice renders a native <button> (or <a> when navigating) — focus order, Enter/Space activation, and disabled semantics come from the platform.',
-			'The global theme strips default focus rings (button:focus boxShadow none in theme.tsx) — bespoke button-like controls must supply their own focus-visible voice; the CIControlDashboard idiom is outline 2px solid var(--tt-accent) with outlineOffset -2px.',
+			'The theme replaces Chakra’s focus ring with one 2px var(--tt-accent) outline at a 2px offset on :focus-visible for every Button variant. Bespoke button-like controls use quietSx(…) from ~/theme/quiet to get the same outline.',
 			'isLoading renders Chakra’s spinner and disables interaction — paired with busyId, sibling actions disable too, so double-submits are structurally prevented.',
 			'Accent labels ride --tt-accent-contrast, a token tuned against the accent fill, rather than assumed white.',
 			'Danger buttons pair colour with wording and position (last in the row) — colour is never the only signal.',
@@ -171,14 +173,17 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 			{ token: '--tt-danger', usedFor: 'Danger tinted-button label', preview: 'color' },
 			{ token: '--tt-gradient-rainbow', usedFor: 'RainbowButton fill (via RAINBOW)', preview: 'color' },
 			{ token: '--tt-rainbow-anim', usedFor: 'RainbowButton gradient motion (none when motion is off)' },
+			{ token: '--tt-surface-alt', usedFor: 'Quiet button wash (variant outline)', preview: 'color' },
+			{ token: '--tt-surface-hover', usedFor: 'Quiet button hover', preview: 'color' },
+			{ token: '--tt-radius-sm', usedFor: 'Button corner radius (theme baseStyle)', preview: 'radius' },
 			{ token: '--tt-radius-md', usedFor: 'RainbowButton corner radius', preview: 'radius' },
 			{ token: '--tt-font-heading', usedFor: 'RainbowButton label type', preview: 'font' }
 		],
 		adoption: [
 			'Done — the provider defaults (ttInk / sm / solid + card-coloured label) ship app-wide; a bare <Button> is the house button everywhere.',
 			'Done — RainbowButton is the commit CTA on /settings, TokenMinter, and PasskeysManager; the accent recipe carries logged-out conversion walls (/things).',
-			'Done — quiet tiers in production: outline/ghost across /tests, /vercel, and settings rows; tinted signal buttons across the admin tier manager.',
-			'Ongoing — legacy colorScheme="red" confirms (e.g. PasskeysManager delete) migrate to the danger-tint recipe as they are touched.',
+			'Done — the quiet tiers ship from the Button theme: variant outline renders the borderless wash and ghost the plain tier across /tests, /vercel, and settings rows; tinted signal buttons across the admin tier manager.',
+			'Ongoing — destructive actions move to plain danger at rest with the colorScheme="red" fill only on the confirming step (e.g. PasskeysManager delete) as they are touched.',
 			'Next — extract the accent CTA and tinted recipes into shared exports once a third surface needs them; today they are three-prop recipes copied per call site.'
 		]
 	},
@@ -187,18 +192,18 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 		title: 'Inputs & forms',
 		status: 'Adopted',
 		summary:
-			'The form vocabulary: Chakra Input/Select/Textarea/Switch/NumberInput re-voiced by the provider theme — every default focus ring is stripped, Select goes borderless for inline value editing, NumberInput is unstyled and replaced by the house number editor, and a checked Switch paints its track var(--tt-rainbow-3). Form surfaces re-dress fields with the tokened recipe: 1px --tt-border, radius --tt-radius-sm, card fill, accent focus.',
+			'The form vocabulary: Chakra Input/Select/Textarea/Switch/NumberInput re-voiced by the provider theme. Input, Textarea and Select render as a wash field: --tt-surface-alt fill, no border, radius --tt-radius-sm, hover --tt-surface-hover and a 2px --tt-accent outline on focus-visible. NumberInput is unstyled and replaced by the house number editor, and a checked Switch paints its track var(--tt-rainbow-3).',
 		notes:
-			'Two field dialects share the primitives. Inline editing (the Thingtime tree) wants invisible chrome: borderless Select, unstyled NumberInput, no focus ring — the value IS the interface. Form surfaces (admin, /tests, the builder drawer, /settings) want visible chrome and re-add it with the tokened recipe plus mono uppercase micro-labels. The theme overrides live in Providers/Chakra/theme.tsx; the recipe recurs in TierManager INPUT_STYLES, BuilderDrawer inputStyles, and the /tests filter bar.',
+			'One field look everywhere: a wash, not an outline (Quiet surfaces, rule 5). The provider theme gives every default Input, Textarea and Select that look, so a bare <Input> is already correct and form surfaces (admin, /tests, the builder drawer, /settings) need no local field recipe. Block files use QUIET.field from ~/theme/quiet, which holds the same values. The theme overrides live in Providers/Chakra/Components/quiet.ts and Select.tsx.',
 		anatomy: [
-			'Focus strip — theme.tsx styles.global zeroes boxShadow and borderColor on input/textarea/select/button focus: Chakra’s blue ring never renders. Each surface answers with its own focus voice instead.',
-			'Tokened field recipe — 1px solid var(--tt-border), borderRadius var(--tt-radius-sm, 9px), background var(--tt-card), plus a focus voice: focusBorderColor var(--tt-accent) (TierManager) or border --tt-faint with a 3px --tt-accent-tint halo (number editor).',
+			'Focus — theme.tsx zeroes Chakra’s blue focus ring, and the field theme answers with one 2px var(--tt-accent) outline at a 2px offset on :focus-visible. An invalid field shows a 2px --tt-danger outline instead.',
+			'Wash field — background var(--tt-surface-alt), no border, borderRadius var(--tt-radius-sm, 9px), --tt-ink text with a --tt-muted placeholder, hover var(--tt-surface-hover). QUIET_FIELD_SX in the provider and QUIET.field for block files.',
 			'Micro-label — mono 10–11px, 600, tracked 0.12em, uppercase, --tt-muted, sitting 4px above the field (tests.tsx filter bar); SettingRow instead puts a sm ink label + xs muted hint beside the control.',
-			'Select, two dialects — the theme strips Select to a borderless inline picker (focusBorderColor transparent, no border, padding-inline-end 24px, 14px chevron) for in-place value editing; form selects re-add the tokened recipe border.',
+			'Select — the same wash field as Input with 12px start and 32px end padding and a 14px --tt-text chevron. The native <select> stays for keyboard, touch and assistive-technology behaviour.',
 			'Switch — track rides grays.medium (the --tt-faint alias) and flips to var(--tt-rainbow-3, #58ca70) when checked; the theme renders the wrapper as="div" so it nests safely inside label-bearing rows.',
 			'NumberInput — Chakra variant unstyled with borderless steppers; the real editor is NumberValueInput (Thingtime.tsx): content-width input (ch-sized), − / + step buttons, a local draft so partial input (“-”, “1.”) never fights the committed value, arrow-key stepping.',
-			'Textarea — form textareas take the tokened recipe; code/payload textareas switch to mono type on the --tt-surface-alt wash with whiteSpace pre and horizontal scroll (tests.tsx payload editor).',
-			'Row layout — SettingRow: label + hint on the left (minWidth 0), control pushed right with marginLeft auto, inside a SettingsSection card with its mono eyebrow.'
+			'Textarea — the same wash field; code/payload textareas add mono type with whiteSpace pre and horizontal scroll (tests.tsx payload editor).',
+			'Row layout — SettingRow: label + hint on the left (minWidth 0), control pushed right with marginLeft auto, as a row in a SettingsSection disclosure (no card border; rows are separated by a hairline).'
 		],
 		stories: inputsAndFormsStories,
 		propTables: [
@@ -209,7 +214,7 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 					{
 						name: 'styles.global (focus strip)',
 						type: 'global CSS',
-						description: 'input/textarea/select/button/div/a/span :focus get boxShadow: none and borderColor: transparent (!important) — the app-wide removal of Chakra’s focus ring. Surfaces must bring their own focus voice.'
+						description: 'input/textarea/select/button/div/a/span :focus get boxShadow: none and borderColor: transparent (!important) — the app-wide removal of Chakra’s focus ring. Field and Button themes put back one 2px accent outline on :focus-visible.'
 					},
 					{
 						name: 'Switch.baseStyle.track',
@@ -223,9 +228,9 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 						description: 'Renders the wrapper as a div so a Switch can sit inside rows/labels without nested-label DOM issues.'
 					},
 					{
-						name: 'Select.defaultProps',
-						type: 'props',
-						description: 'focusBorderColor transparent, border none, paddingInlineStart 0, paddingInlineEnd 24px, 14px chevron — the borderless inline value picker of the thing editor. Form selects re-add the tokened border per-instance.'
+						name: 'Input · Textarea · Select (variant outline)',
+						type: 'style',
+						description: 'Chakra’s default variant renders QUIET_FIELD_SX: wash fill, no border, radius-sm, hover wash, 2px accent focus-visible outline, 2px danger outline when invalid (Components/quiet.ts, Components/Select.tsx).'
 					},
 					{
 						name: 'NumberInput.defaultProps.variant',
@@ -241,21 +246,21 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 				]
 			},
 			{
-				title: 'The tokened field recipe',
-				source: 'remix/app/components/Admin/TierManager.tsx (INPUT_STYLES) · remix/app/components/Builder/BuilderDrawer.tsx (inputStyles) · remix/app/routes/tests.tsx',
+				title: 'The field recipe (QUIET.field / QUIET_FIELD_SX)',
+				source: 'remix/app/theme/quiet.ts · remix/app/Providers/Chakra/Components/quiet.ts',
 				rows: [
-					{ name: 'border', type: 'string', defaultValue: "'1px solid'", description: 'Visible chrome for form dialects — the same hairline weight as cards.' },
-					{ name: 'borderColor', type: 'string', defaultValue: "'var(--tt-border, #ececef)'", description: 'The standard control border token.' },
-					{ name: 'borderRadius', type: 'string', defaultValue: "'var(--tt-radius-sm, 9px)'", description: 'Inputs sit on the sm radius step — one below buttons/cards (md).' },
-					{ name: 'bg', type: 'string', defaultValue: "'var(--tt-card, #ffffff)'", description: 'Fields are raised card surfaces; payload/code textareas swap to --tt-surface-alt to read as inset machine text.' },
-					{ name: 'focusBorderColor', type: 'string', defaultValue: "'var(--tt-accent, hotpink)'", description: 'The focus voice replacing the stripped ring (TierManager). The number editor uses the second voice: border --tt-faint + 0 0 0 3px var(--tt-accent-tint) halo.' }
+					{ name: 'border', type: 'string', defaultValue: "'0'", description: 'No border. The wash is the affordance.' },
+					{ name: 'background', type: 'string', defaultValue: "'var(--tt-surface-alt, #f5f5f7)'", description: 'The wash; hover steps to var(--tt-surface-hover, #ececee).' },
+					{ name: 'borderRadius', type: 'string', defaultValue: "'var(--tt-radius-sm, 9px)'", description: 'The control radius, shared with buttons.' },
+					{ name: 'min-height', type: 'string', defaultValue: "'44px'", description: 'QUIET.field keeps a 44px target; Chakra sizes set the height for React fields.' },
+					{ name: ':focus-visible', type: 'style', defaultValue: "'2px solid var(--tt-accent)'", description: 'The one focus voice: an outline at a 2px offset, never a border or a glow.' }
 				]
 			},
 			{
 				title: '<SettingsSection/> + <SettingRow/>',
 				source: 'remix/app/components/Settings/SettingsSection.tsx',
 				rows: [
-					{ name: 'SettingsSection.eyebrow', type: 'string', description: 'Mono 10px uppercase tracked section label on the card (card bg, 1px --tt-border, radius-lg).' },
+					{ name: 'SettingsSection.eyebrow', type: 'string', description: 'The section’s label on its disclosure row (no card border; a trailing chevron opens it).' },
 					{ name: 'SettingsSection.description', type: 'string', description: 'Optional xs --tt-text paragraph under the eyebrow.' },
 					{ name: 'SettingRow.label / hint', type: 'ReactNode / string', description: 'sm ink label with an optional xs muted hint underneath — the left column of the row.' },
 					{ name: 'SettingRow.children', type: 'ReactNode', description: 'The control, pushed right (marginLeft auto, flexShrink 0): Switch, Select, xs Button, stepper cluster.' }
@@ -268,34 +273,34 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 					{ name: 'value', type: 'number', description: 'The committed value. A focused field keeps its local draft; the committed value only rewrites the draft when the field is not focused.' },
 					{ name: 'onValueChange', type: '(value: number) => void', description: 'Fired on every valid parse — typing, stepping, and blur-commit all funnel through one commit path.' },
 					{ name: 'draft behaviour', type: 'internal', description: 'Partial input (“-”, “1.”, empty) stays in the draft without committing NaN; an emptied field steps from the committed value, not from Number("") === 0.' },
-					{ name: 'steppers', type: 'internal', description: '30px − / + buttons (1px --tt-border, radius-sm, card bg, surface-hover hover, scale 0.94 active) — the design-mockup replacement for Chakra’s stacked steppers.' },
+					{ name: 'steppers', type: 'internal', description: '30px − / + buttons (radius-sm, surface-hover hover, scale 0.94 active) — the design-mockup replacement for Chakra’s stacked steppers.' },
 					{ name: 'width', type: 'internal', description: 'Content-sized: max(draft length, 1) + 3ch, min 5ch — the field grows with the number instead of reserving a column.' }
 				]
 			}
 		],
 		guidelines: {
 			intro:
-				'Two dialects, one set of primitives. Inline editing strips chrome so a value reads as content until touched — that is what the provider overrides buy globally. Form surfaces put chrome back on with one recipe (border token, sm radius, card fill, accent focus) and one micro-label, so every admin panel, test bench, and builder drawer form looks like the same hand built it. Because the theme deleted the default focus ring, a focus voice is not optional: every field must visibly answer focus.',
+				'One field look, owned by the theme. A bare <Input>, <Textarea> or <Select> is already a wash with the 2px accent focus outline, so form code should not restyle fields. Every admin panel, test bench and builder drawer form looks like the same hand built it because none of them adds its own chrome.',
 			dos: [
-				'Dress form fields with the tokened recipe — 1px --tt-border, radius-sm, card bg — and give them a focus voice (focusBorderColor accent, or the faint-border + accent-tint halo).',
-				'Label form fields with the mono uppercase micro-label above, or use SettingRow’s label + hint when the control sits in a settings card.',
-				'Use the borderless Select as-is for inline value editing; re-add the recipe border whenever the select is part of a visible form.',
+				'Use the themed field as-is: wash fill, no border, radius-sm, 2px accent focus outline. In block files spread QUIET.field.',
+				'Label form fields with the mono uppercase micro-label above, or use SettingRow’s label + hint when the control sits in a settings row.',
+				'Use the themed Select as-is, inline or in a form. It is the same wash field as Input.',
 				'Use NumberValueInput (or its recipe) for numbers — draft state, ch-sized width, − / + steppers, arrow stepping — never the raw bordered Chakra NumberInput.',
-				'Put code and payload text in mono textareas on --tt-surface-alt with whiteSpace pre — inset wash means machine text.',
+				'Put code and payload text in mono textareas with whiteSpace pre.',
 				'Keep Switch for instant-apply booleans (settings toggles); its rainbow-3 checked track is the system-wide ON signal.',
 				'Compose settings forms from SettingsSection + SettingRow so label/hint/control geometry stays uniform.'
 			],
 			donts: [
-				'Don’t rely on Chakra’s default focus ring — the global theme deleted it; an undressed field silently loses visible focus.',
-				'Don’t hand a focus voice to one field and not its neighbours — the recipe applies per-surface, not per-favourite-field.',
-				'Don’t use Chakra grey borders (gray.200) or palette focus colours on fields — border and focus are token reads.',
+				'Don’t add a border, borderColor or focusBorderColor to a field. Outlined fields are gone; the wash and the accent focus outline come from the theme.',
+				'Don’t remove the focus outline from a field, or replace it with a glow or a border colour.',
+				'Don’t use Chakra greys (gray.200) or palette colours on fields — fill and focus are token reads.',
 				'Don’t use the raw Chakra NumberInput chrome — the theme unstyled it on purpose; the house editor owns numbers.',
 				'Don’t wire a Switch to a deferred submit — a switch flips state now; use a checkbox + save button when commitment is deferred (tests.tsx “Include mutating tests”).',
 				'Don’t invent new label typography — the micro-label (mono, 10–11px, tracked, uppercase, muted) is the one form-label voice.'
 			]
 		},
 		accessibility: [
-			'The stripped focus ring is a deliberate trade: every field MUST re-supply visible focus (accent border or accent-tint halo). A tokened field without a focus voice is an accessibility bug, not a style choice.',
+			'Every field shows a 2px --tt-accent outline on :focus-visible, from the theme. A bespoke field that removes it is an accessibility bug, not a style choice.',
 			'Micro-labels are visual; wire them to controls with htmlFor/id or aria-label — the number editor sets aria-label="Number value" because its visible label is the thing path, not a <label>.',
 			'Switch renders Chakra’s internal checkbox input, so Space toggling and aria-checked come from the platform even with the as="div" wrapper.',
 			'The number editor accepts keyboard-only operation: type to draft, Enter to commit and blur, ArrowUp/ArrowDown to step (Shift ×10) — the − / + buttons are pointer sugar, not the only path.',
@@ -310,25 +315,22 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 			{ keys: '↑ / ↓ / Enter', action: 'Native select option navigation (platform behaviour)' }
 		],
 		tokens: [
-			{ token: '--tt-border', usedFor: 'Field borders (form dialect)', preview: 'color' },
 			{ token: '--tt-radius-sm', usedFor: 'Field corner radius', preview: 'radius' },
-			{ token: '--tt-card', usedFor: 'Field fill', preview: 'color' },
-			{ token: '--tt-surface-alt', usedFor: 'Code/payload textarea wash', preview: 'color' },
-			{ token: '--tt-surface-hover', usedFor: 'Stepper hover fill', preview: 'color' },
-			{ token: '--tt-accent', usedFor: 'Focus border voice', preview: 'color' },
-			{ token: '--tt-accent-tint', usedFor: 'Focus halo voice (0 0 0 3px)', preview: 'color' },
-			{ token: '--tt-faint', usedFor: 'Focused number-editor border; resting Switch track', preview: 'color' },
+			{ token: '--tt-surface-alt', usedFor: 'Field wash', preview: 'color' },
+			{ token: '--tt-surface-hover', usedFor: 'Field and stepper hover fill', preview: 'color' },
+			{ token: '--tt-accent', usedFor: 'Focus outline (2px)', preview: 'color' },
+			{ token: '--tt-danger', usedFor: 'Invalid field outline', preview: 'color' },
+			{ token: '--tt-faint', usedFor: 'Resting Switch track', preview: 'color' },
 			{ token: '--tt-rainbow-3', usedFor: 'Checked Switch track', preview: 'color' },
 			{ token: '--tt-muted', usedFor: 'Micro-labels, hints, stepper glyphs', preview: 'color' },
 			{ token: '--tt-ink', usedFor: 'Row labels, field text', preview: 'color' },
 			{ token: '--tt-font-mono', usedFor: 'Micro-labels, code textareas', preview: 'font' }
 		],
 		adoption: [
-			'Done — the provider overrides (focus strip, borderless Select, unstyled NumberInput, rainbow-3 Switch) ship app-wide from Providers/Chakra/theme.tsx.',
-			'Done — the tokened recipe is live in the admin tier manager (INPUT_STYLES with accent focus), the builder drawer (inputStyles), and the /tests filter bar; the settings idiom (SettingsSection/SettingRow) carries /settings.',
+			'Done — the provider overrides (wash Input/Textarea/Select with the accent focus outline, unstyled NumberInput, rainbow-3 Switch) ship app-wide from Providers/Chakra.',
+			'Done — the settings idiom (SettingsSection/SettingRow) carries /settings as disclosure rows.',
 			'Done — NumberValueInput is the number editor of the Thingtime tree and its concept viewers.',
-			'Ongoing — recipe call sites predate a shared export: TierManager, BuilderDrawer, and tests.tsx each declare the same object; extract to one module when next touched.',
-			'Next — a first-class focus-voice helper (accent border vs accent-tint halo) so new fields cannot forget that the default ring is gone.'
+			'Ongoing — local field recipes that still add a border (TierManager INPUT_STYLES, BuilderDrawer inputStyles, tests.tsx) drop it and fall back to the theme field as they are touched.'
 		]
 	},
 	{
@@ -391,6 +393,7 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 				'Don’t let colour carry the state alone — the mono uppercase label is part of the lockup; a bare dot is not a status.',
 				'Don’t invent new tones or tint strengths — six tones cover the vocabulary; a seventh is a design-system conversation.',
 				'Don’t put actions inside chips — chips are readouts; interactive filters and toggles are buttons or segmented controls.',
+				'Don’t ring a chip with a border or an outline. A chip is a tint; block files spread QUIET.chip and override background and color for a meaning tint.',
 				'Don’t mix the square and round dots on one surface — square is the admin dialect, round the status/vercel dialect; pick the surface’s dialect and stay in it.',
 				'Don’t hardcode signal hexes — danger/link/warning tints are the ONLY sanctioned literals (their *-soft tokens don’t exist yet), and they wrap the default hexes the tokens fall back to.'
 			]

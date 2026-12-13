@@ -198,7 +198,7 @@ export const LinkedImageGallery = React.memo((props: LinkedImageGalleryProps) =>
 						size="sm"
 						minHeight="44px"
 						flexShrink={0}
-						borderRadius="var(--tt-radius-md, 12px)"
+						borderRadius="var(--tt-radius-sm, 9px)"
 						leftIcon={<Link2 size={14} />}
 						isDisabled={disabled || !input.trim()}
 						onClick={addLinkedImages}
@@ -221,8 +221,7 @@ export const LinkedImageGallery = React.memo((props: LinkedImageGalleryProps) =>
 						variant="outline"
 						leftIcon={<Link2 size={14} />}
 						minHeight="44px"
-						borderRadius="var(--tt-radius-md, 12px)"
-						borderColor="var(--tt-border, #ececef)"
+						borderRadius="var(--tt-radius-sm, 9px)"
 						isDisabled={disabled}
 						aria-expanded={adding}
 						aria-controls={panelId}
@@ -239,8 +238,8 @@ export const LinkedImageGallery = React.memo((props: LinkedImageGalleryProps) =>
 					flexDirection="column"
 					rowGap={2}
 					padding={3}
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-md, 12px)"
+					borderRadius="var(--tt-radius-sm, 9px)"
+					background="var(--tt-surface, #fafafb)"
 				>
 					<Text as="label" htmlFor={`${panelId}-input`} fontSize="xs" fontWeight={650} color="var(--tt-text, #5a5a66)">
 						{inputLabel}

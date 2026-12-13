@@ -32,6 +32,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   sharing"; tests: `test:passwords:vaults`. Details:
   [PR #1635 notes](../PRs/1635-codex-password-vaults-sharing--password-vaults-and-vault-item-sharing-with-roles-and-groups.md).
   **Claude (AI)**
+- 2026-12-14: Checkbox and radio inputs accept `defaultChecked`, as in React
+  (`api.webpages-resolve` 1.27.0, template schema 1.6.0): it ticks the input
+  when there is no `checked`. In Component templates an exact binding such as
+  `checked: "{query.awd}"` to a missing value now leaves a boolean attribute
+  (`checked`, `disabled`, `hidden`, …) out, as Webpage blocks already did;
+  before, the empty result read as a present attribute, so an unset key ticked
+  the checkbox or disabled the button. Literal markup keeps its HTML meaning.
+  Inputs also take `autoCorrect` and `capture`, textareas `autoCorrect`, and
+  options `label`, by their React names; the React-parity doc lists every
+  React DOM prop and its Thingtime mapping, including the ones refused.
+  The authored-controls browser test now checks capability versions for
+  compatibility instead of pinning exact versions. **Claude (AI)**
 - 2026-12-13: The share composer (`/share`) now always has a way out. It hides
   the app's drawer and navigation, so a share reopened in the iOS app, or the
   "Shared" screen after finishing, had nothing to tap. Its heading now has a
@@ -246,6 +258,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 ---
 
 ## [Unreleased]
+
+- 2026-12-13: **Quiet surfaces is the one design system for the web app.**
+  The Chakra theme renders `outline` buttons as a borderless wash, `solid` as
+  the ink primary and `ghost` as plain, with borderless wash fields, pill
+  badges and a 2px accent focus outline; native `<details>` shows one trailing
+  chevron; `SettingsSection` is a hairline disclosure row; and each product
+  area moved off local bordered cards, controls and caret glyphs onto the
+  `QUIET` recipes (`~/theme/quiet`) and `~/components/Quiet`. Control radius is
+  `--tt-radius-sm` (9px). The `--tt-shadow-*` frame tokens carry a 1px edge so
+  borderless menus and sheets keep a boundary on dark themes. Rules and
+  examples: `docs/design/QUIET_SURFACES.md`, `/docs/design-system` (Quiet
+  surfaces, Disclosure rows, Button weights, List rows) and the "Quiet
+  surfaces" section of `AI_ALL.md`. Details:
+  `PRs/1642-codex-quiet-surfaces-rollout--quiet-surfaces-apply-the-design-system-across-the-web-app.md`. Claude (AI)
 
 - 2026-12-13: **Event-driven due work; storage heals itself.** Reminders,
   scheduled Lopu messages, recording jobs, handoffs, storage repair and

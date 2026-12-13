@@ -1,5 +1,6 @@
 import { deviceResourceWindows, historyResourceMetrics } from './deviceSyncResourceDisplay';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 const text = (id: string, tag: string, value: string, props: Record<string, unknown> = {}): WebpageBlock => ({ id, type: 'element', tag, text: value, props });
 const meter = (name: string, label: string): WebpageBlock => ({ id: `device-sync-${name}`, type: 'element', tag: 'div', css: { display: 'grid', 'grid-template-rows': 'auto 1fr 8px', gap: '6px', 'min-width': '0' }, children: [
  text(`${name}-label`, 'span', label), text(`${name}-reading`, 'strong', `{deviceResources.${name}Text}`),
@@ -10,7 +11,8 @@ const meter = (name: string, label: string): WebpageBlock => ({ id: `device-sync
 const row = (id: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'element', tag: 'div', css: { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '6px' }, children });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg, equals: true }, children });
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
-const control = { 'min-height': '44px', padding: '8px 10px', border: '1px solid var(--tt-border, #dedee5)', 'border-radius': '9px', 'max-width': '100%', color: 'inherit', 'font-size': '14px', 'box-sizing': 'border-box' };
+const control = QUIET.buttonQuiet;
+const field = { ...QUIET.field, width: 'auto', 'max-width': '100%' };
 const quiet = { 'font-size': '13px', color: 'var(--tt-muted, #62626e)', margin: '0' };
 const button = (id: string, label: string, operation: string, props: Record<string, unknown> = {}, inputs: Record<string, unknown> = {}): WebpageBlock =>
  ({ ...text(id, 'button', label, { type: 'button', ...action(operation, inputs), ...props }), css: control });
@@ -20,7 +22,7 @@ const windowControls = { ...row('device-history-window-controls', [
    'aria-pressed': '{deviceResources.history.pressed.' + id + '}', disabled: '{deviceResources.history.disabled}',
    style: { background: '{deviceResources.history.backgrounds.' + id + '}' }
   }, { id }),
-  css: { ...control, 'font-weight': '600' }
+  css: { ...control }
  })),
  button('device-history-refresh', '{deviceResources.history.refreshLabel}', 'refresh-resources', { 'aria-disabled': '{deviceResources.history.refreshDisabled}' }),
  { ...text('device-history-working', 'span', '{deviceResources.history.workingLabel}', { role: 'status' }), css: quiet }
@@ -35,7 +37,7 @@ const customDates = when('device-history-custom', 'deviceResources.history.showC
     { id: 'device-history-date-input-' + key, type: 'element' as const, tag: 'input', props: {
      id: '{deviceResources.history.id}-' + key, name: 'device-history-' + key, 'aria-label': key === 'from' ? 'From' : 'To', type: 'datetime-local', value: '{deviceResources.history.custom.' + key + '}',
      ...action('history-' + key), disabled: '{deviceResources.history.disabled}'
-    }, css: control }
+    }, css: field }
    ]
   })),
   button('device-history-apply', 'Apply dates', 'history-apply', { disabled: '{deviceResources.history.disabled}' })
@@ -47,7 +49,7 @@ const trends = { id: 'device-history-trends', type: 'element', tag: 'div', css: 
  const key = 'device-history-' + metric.toLowerCase();
  const path = 'deviceResources.history.series.' + metric;
  return { id: key, type: 'element', tag: 'div', css: {
-  display: 'grid', gap: '5px', padding: '10px', border: '1px solid var(--tt-border, #dedee5)', 'border-radius': '10px', 'min-width': '0',
+  display: 'grid', gap: '5px', 'min-width': '0',
   ...(metric === 'memoryBytes' ? { 'grid-column': '1 / -1' } : {})
  }, children: [
   text(key + '-label', 'strong', label),
@@ -109,7 +111,7 @@ export function migrateDeviceSyncResourceBlocks(blocks: WebpageBlock[]): Webpage
  const migrated = blocks.map(visit);
  return contains(migrated) ? migrated : [...migrated, historyControls];
 }
-export const deviceSyncResourceBlocks: WebpageBlock[] = migrateDeviceSyncResourceBlocks([{ id: 'device-sync-resource-dashboard', type: 'element', tag: 'section', props: { 'aria-label': 'Total device sync resource usage' }, css: { padding: '16px', border: '1px solid var(--tt-border, #dedee5)', 'border-radius': '16px', background: 'var(--tt-panel, #fff)', display: 'grid', gap: '12px', 'min-width': '0', 'overflow-wrap': 'anywhere', 'margin-bottom': '16px' }, children: [
+export const deviceSyncResourceBlocks: WebpageBlock[] = migrateDeviceSyncResourceBlocks([{ id: 'device-sync-resource-dashboard', type: 'element', tag: 'section', props: { 'aria-label': 'Total device sync resource usage' }, css: { display: 'grid', gap: '12px', 'min-width': '0', 'overflow-wrap': 'anywhere', 'margin-bottom': '16px' }, children: [
  text('device-resource-title', 'h2', 'Total Sync & Backup usage'),
  { ...text('device-resource-status', 'p', '{deviceResources.status}'), css: { 'min-height': '1.5em' } },
  { id: 'device-resource-bars', type: 'element', tag: 'div', css: { display: 'grid', 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '16px' }, children: [meter('transfer', 'Upload + download'), meter('scan', 'File-content scan'), meter('cpu', 'Sync CPU'), meter('memory', 'Indexer memory')] },
@@ -117,8 +119,8 @@ export const deviceSyncResourceBlocks: WebpageBlock[] = migrateDeviceSyncResourc
  text('device-resource-scope', 'p', '{deviceResources.policyDescription}'),
  { id: 'device-resource-settings', type: 'element', tag: 'details', props: { hidden: '{deviceResources.targetsUnavailable}' }, children: [text('device-resource-settings-summary', 'summary', 'Device resource targets'),
  ...(['transfer', 'scan', 'cpu'] as const).flatMap(name => [text(`${name}-target-label`, 'label', name === 'cpu' ? 'CPU target (%)' : name === 'scan' ? 'Scan budget (Mbps)' : 'Shared transfer budget (Mbps)', { for: `{deviceResources.${name}Id}` }),
- { id: `${name}-target-input`, type: 'element', tag: 'input', props: { id: `{deviceResources.${name}Id}`, name, type: 'number', min: name === 'cpu' ? 1 : '0.000001', ...(name === 'cpu' ? { max: 100 } : {}), step: name === 'cpu' ? 1 : 'any', value: `{deviceResources.${name}Target}`, disabled: '{deviceResources.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: `target-${name}` }, 'aria-label': name === 'cpu' ? 'CPU target (%)' : `${name} budget (Mbps)` }, css: { display: 'block', width: '100%', 'box-sizing': 'border-box', 'min-width': '0', 'min-height': '40px', padding: '8px', 'margin-bottom': '8px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px' } } as WebpageBlock]),
- { ...text('device-resource-save', 'button', 'Save device targets', { type: 'button', disabled: '{deviceResources.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'save-targets' } }), css: { 'min-height': '44px', padding: '10px 16px', background: 'var(--tt-accent, #7864d9)', color: '#fff', 'border-radius': '8px', 'font-weight': '600', cursor: 'pointer', 'justify-self': 'start' } },
+ { id: `${name}-target-input`, type: 'element', tag: 'input', props: { id: `{deviceResources.${name}Id}`, name, type: 'number', min: name === 'cpu' ? 1 : '0.000001', ...(name === 'cpu' ? { max: 100 } : {}), step: name === 'cpu' ? 1 : 'any', value: `{deviceResources.${name}Target}`, disabled: '{deviceResources.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: `target-${name}` }, 'aria-label': name === 'cpu' ? 'CPU target (%)' : `${name} budget (Mbps)` }, css: { ...QUIET.field, display: 'block', 'margin-bottom': '8px' } } as WebpageBlock]),
+ { ...text('device-resource-save', 'button', 'Save device targets', { type: 'button', disabled: '{deviceResources.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'save-targets' } }), css: { ...QUIET.buttonPrimary, 'justify-self': 'start' } },
  text('device-resource-persistence', 'p', 'Saved for this device, account and server. Lower connection limits still apply. Transfer changes apply to subsequent chunks; active scan and CPU capture budgets update when the next capture starts. No paused connection is resumed.'),
  text('device-resource-error', 'p', '{deviceResources.error}', { role: 'status' }) ] }
 ]}]);

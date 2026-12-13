@@ -10,7 +10,7 @@ const extra = `
 .service-workspace {border:0;border-radius:0;margin:0;max-width:none;overflow:visible}
 .service-workspace .sw-nav a {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 10px;border:1px solid transparent;border-radius:9px;font-size:13px;font-weight:500;text-decoration:none;color:var(--sw-muted)}
 .service-workspace .sw-nav a[aria-current="page"] {background:#eaf1e7;color:var(--sw-green);font-weight:650}
-.service-workspace .sw-link-button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid var(--sw-line);border-radius:9px;background:#fff;color:var(--sw-ink);font-size:13px;font-weight:600;text-decoration:none}
+.service-workspace .sw-link-button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 12px;border:0;border-radius:9px;background:var(--tt-surface-alt,#f5f5f7);color:var(--sw-ink);font-size:13px;font-weight:600;text-decoration:none}
 .service-workspace a.sw-primary {background:var(--sw-green);color:#fff;border-color:var(--sw-green);padding:10px 16px}
 .service-workspace a.sw-record-main {display:flex;align-items:center;text-decoration:none;color:var(--sw-ink);font-weight:600}
 .service-workspace .sw-stats a {display:flex;flex-direction:column;align-items:flex-start;padding:18px;font-weight:500}

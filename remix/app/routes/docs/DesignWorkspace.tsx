@@ -170,7 +170,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
             <Flex align="center" gap={2} minW={0}>
               <Badge
                 bg={selectedKindColor.bg}
-                borderRadius="sm"
+                borderRadius="full"
                 color={selectedKindColor.color}
                 flexShrink={0}
                 px={1.5}
@@ -199,7 +199,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
                 >
                   <Badge
                     bg={entryKindColor.bg}
-                    borderRadius="sm"
+                    borderRadius="full"
                     color={entryKindColor.color}
                     flexShrink={0}
                     mt={0.5}
@@ -277,7 +277,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
                 <Flex align="center" gap={2}>
                   <Badge
                     bg={selectedKindColor.bg}
-                    borderRadius="sm"
+                    borderRadius="full"
                     color={selectedKindColor.color}
                     px={1.5}
                   >

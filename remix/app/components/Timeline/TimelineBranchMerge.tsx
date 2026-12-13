@@ -133,7 +133,7 @@ function BranchMergeReview({
 		}
 	};
 	return (
-		<Box p={3} my={3} borderWidth="1px" borderColor="var(--tt-border)" borderRadius="lg" role="region" aria-label="Review branch merge">
+		<Box py={3} my={3} borderTop="1px solid var(--tt-border-light, #f0f0f2)" role="region" aria-label="Review branch merge">
 			<Heading size="sm" overflowWrap="anywhere">
 				Merge into {target.branch.name}
 			</Heading>
