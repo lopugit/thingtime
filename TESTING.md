@@ -74,7 +74,10 @@ Browser tests find Playwright in `MCP/node_modules` or at
       copies rewrite Actions and media inside template bodies, slots and
       fallbacks, and a media address passed as a prop is copied.
 - [ ] `ttExpr` totals update when the list changes and not when an unrelated
-      field is typed in; `random` is refused and draws `onError`.
+      field is typed in. `randomInt` draws a value in range, each list row
+      rolls its own, a redraw (for example a `$ui increment` the Component
+      reads) rolls again, and a `ttLet`-bound roll reads the same everywhere
+      in its node.
 - [ ] `tt-effect`: `mod+k` focuses search (not while typing in a field;
       Escape still fires); `visible` with `rootMargin` shows more before the
       end; an `interval` carousel pauses in a hidden tab; a `change` effect

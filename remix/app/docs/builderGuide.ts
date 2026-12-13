@@ -194,11 +194,11 @@ export const builderGuideSections = [
 		id: 'expressions',
 		title: 'Derived values: ttExpr, ttLet and ttIf.expr',
 		paragraphs: [
-			'{ ttExpr: [fn, ...args] } works out a value with the same closed function catalogue Actions use: no eval, no network, no access to object internals. Math: add sub mul div mod pow min max abs floor ceil round clamp sqrt seededInt hash. Logic: eq ne lt lte gt gte and or not if coalesce isEmpty typeof. Text: concat upper lower trim capitalize slice length len join split includes startsWith endsWith replace encodeURIComponent padStart toNumber toString. Lists: get first last filter map find findIndex some every sum avg count sortBy reverse range uniq indexOf pluck flatten append indexBy groupBy. Objects: merge set pick omit keys values entries has. Dates: dateParts dateAdd dateDiff dayOfYear isoDate civilDateRange formatDate. random, randomInt, chance and randomPick are refused, because a page must draw the same thing every time, and so are server-only function packs.',
+			'{ ttExpr: [fn, ...args] } works out a value with the same closed function catalogue Actions use: no eval, no network, no access to object internals. Math: add sub mul div mod pow min max abs floor ceil round clamp sqrt seededInt hash. Logic: eq ne lt lte gt gte and or not if coalesce isEmpty typeof. Text: concat upper lower trim capitalize slice length len join split includes startsWith endsWith replace encodeURIComponent padStart toNumber toString. Lists: get first last filter map find findIndex some every sum avg count sortBy reverse range uniq indexOf pluck flatten append indexBy groupBy. Objects: merge set pick omit keys values entries has. Dates: dateParts dateAdd dateDiff dayOfYear isoDate civilDateRange formatDate. Random: random randomInt chance randomPick, for dice, shuffles, surprise picks and games; seededInt gives the same number for the same seed. Server-only function packs are refused.',
 			'Arguments: "{path}" is the raw value at path (a list stays a list); "Text {path}" is text with tokens filled in; { ttArg: "path" } is the raw value; a nested { ttExpr: [...] } is another call; "$item", "$item.price" and "$index" are the element inside a list function’s lambda (filter, map, sortBy, sum, count, find…); "$$text" is the literal text "$text"; anything else is itself.',
-			'A result is memoised per template node on the values it reads, like useMemo: grouping five hundred vans by make runs again only when that list changes, not when someone types in an unrelated field. onError draws when the call fails or is refused (a wrong number of arguments, an unknown or refused function); without onError the node draws nothing.',
+			'A result is memoised per template node on the values it reads, like useMemo: grouping five hundred vans by make runs again only when that list changes, not when someone types in an unrelated field. Random calls are the exception, like Math.random() in a React render: an expression that calls random, randomInt, chance or randomPick is worked out afresh each time its node is drawn, so every list row gets its own value and a redraw rolls again. A keyed row keeps its roll until that row redraws; to roll on demand, have the Component or row read a value a button changes (for example a $ui increment of rolls shown as "Roll {rolls}"), and bind the roll with ttLet when several places must show the same one. onError draws when the call fails or is refused (a wrong number of arguments, an unknown or refused function); without onError the node draws nothing.',
 			'{ ttLet: { bind: { cheap: { ttExpr: [...] }, heading: "{props.title}" }, node: …, onError? } } names values for node. Binds run in order, so a later one can read an earlier one. Names are a letter or _ and up to 39 letters, digits or _; query, page, viewer, itemStates and object-model names are refused. ttIf takes expr in place of arg and op: { ttIf: { expr: ["gte", "{item.year}", 2020], then: …, else: … } }.',
-			'Filter lists with where, search and sort on ttEach (they keep rows memoised and the URL in charge); use ttExpr for totals, groupings, formatted text and conditions they cannot express. Drawing requires api.webpages-resolve 1.23.0; saving requires api.things 1.74.0 or api.things-update 1.34.0.'
+			'Filter lists with where, search and sort on ttEach (they keep rows memoised and the URL in charge); use ttExpr for totals, groupings, formatted text and conditions they cannot express. Drawing requires api.webpages-resolve 1.23.0 (1.24.0 for the random functions); saving requires api.things 1.74.0 or api.things-update 1.34.0.'
 		],
 		example: {
 			ttLet: {
@@ -210,7 +210,13 @@ export const builderGuideSections = [
 				onError: { tag: 'p', children: ['Totals unavailable'] }
 			}
 		},
-		examples: [{ title: 'Condition from an expression', value: { ttIf: { expr: ['and', { ttExpr: ['gte', '{item.year}', 2020] }, { ttExpr: ['lt', '{item.km}', 100000] }], then: { tag: 'span', props: { className: 'badge' }, children: ['Low km'] } } } }]
+		examples: [
+			{ title: 'Condition from an expression', value: { ttIf: { expr: ['and', { ttExpr: ['gte', '{item.year}', 2020] }, { ttExpr: ['lt', '{item.km}', 100000] }], then: { tag: 'span', props: { className: 'badge' }, children: ['Low km'] } } } },
+			{ title: 'Roll a die and pick a surprise van', value: { tag: 'div', children: [
+				{ tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'increment', key: 'rolls' }, children: ['Roll again'] },
+				{ ttLet: { bind: { roll: { ttExpr: ['randomInt', 1, 6] }, pick: { ttExpr: ['randomPick', '{result.items}'] } }, node: { tag: 'p', children: ['Roll {rolls}: you rolled {roll}. Try the ', { ttArg: 'pick.title' }, '!'] } } }
+			] } }
+		]
 	},
 	{
 		id: 'effects',

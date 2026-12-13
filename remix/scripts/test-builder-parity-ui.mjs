@@ -80,10 +80,18 @@ try {
 	await page.locator('.card .pick').nth(2).click();
 	await settled(text('.picked'), 'picked:van-2', 'a slot control runs with the caller\'s item');
 
-	// ttLet / ttExpr / ttIf.expr, and random refused.
+	// ttLet / ttExpr / ttIf.expr, and random values.
 	await settled(text('.total'), `30 vans, ${fixture.total}`, 'ttLet binds memoised ttExpr totals');
 	assert.equal(await page.locator('.many').count(), 1, 'ttIf.expr');
-	assert.equal(await page.locator('.random').innerText(), 'refused', 'random functions are refused in templates');
+	const firstRoll = /^roll\d*:(\d+)$/.exec(await page.locator('.random').innerText());
+	assert.ok(firstRoll && Number(firstRoll[1]) >= 1 && Number(firstRoll[1]) <= 1e9, 'randomInt draws a value in range');
+	const rowRolls = await page.locator('.card .roll').allInnerTexts();
+	assert.equal(rowRolls.length, 6, 'every card draws a roll');
+	assert.equal(new Set(rowRolls).size, 6, 'each list row rolls its own number');
+	await page.locator('[data-user-test="reroll"]').click();
+	await settled(async () => (await text('.random')()).startsWith('roll1:'), true, 'a $ui increment the Component reads redraws it');
+	assert.notEqual((await page.locator('.random').innerText()).split(':')[1], firstRoll[1], 'a redraw rolls again');
+	assert.deepEqual(await page.locator('.card .roll').allInnerTexts(), rowRolls, 'keyed rows keep their roll until the row redraws');
 
 	// A page-state key read only inside the template redraws memoised rows in place.
 	await page.evaluate(() => document.querySelectorAll('.card').forEach((card) => { card.__mark = card.getAttribute('data-user-id'); }));

@@ -75,7 +75,8 @@ const list = {
 				node: { tag: 'p', props: { className: 'total' }, children: ['{count} vans, {total}'] }
 			} },
 			{ ttIf: { expr: ['gt', { ttExpr: ['count', '{result.items}'] }, 10], then: { tag: 'p', props: { className: 'many' }, children: ['Many vans'] } } },
-			{ tag: 'p', props: { className: 'random' }, children: [{ ttExpr: ['randomInt', 1, 6], onError: 'refused' }] },
+			{ tag: 'button', props: { type: 'button', 'data-user-test': 'reroll' }, ttAction: '$ui', ttActionInputs: { op: 'increment', key: 'rolls' }, children: ['Roll again'] },
+			{ tag: 'p', props: { className: 'random' }, children: ['roll{rolls}:', { ttExpr: ['randomInt', 1, 1000000000], onError: 'refused' }] },
 			{ tag: 'button', props: { type: 'button', 'data-user-test': 'download' }, ttAction: '$ui', ttActionInputs: {
 				op: 'download', filename: 'vans', type: 'text/csv',
 				text: { ttExpr: ['join', { ttExpr: ['map', '{result.items}', { ttExpr: ['concat', '$item.id', ',', '$item.price'] }] }, '\n'] }
@@ -87,7 +88,7 @@ const list = {
 					ttUse: 'card',
 					props: { id: '{item.id}', title: '{item.make} {item.id}', price: '{item.price}' },
 					slots: { actions: { tag: 'button', props: { type: 'button', className: 'pick' }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'picked', value: '{item.id}' }, children: ['Pick'] } },
-					children: [{ tag: 'small', props: { className: 'caller' }, children: ['{item.id}'] }]
+					children: [{ tag: 'small', props: { className: 'caller' }, children: ['{item.id}'] }, { tag: 'small', props: { className: 'roll' }, children: [{ ttExpr: ['randomInt', 1, 1000000000] }] }]
 				}
 			} }] },
 			{ tag: 'p', props: { className: 'picked' }, children: ['picked:{query.picked}'] }
