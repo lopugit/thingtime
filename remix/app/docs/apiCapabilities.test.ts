@@ -564,8 +564,8 @@ test('admin preview dispatch publishes its protected-controller contract version
 
 test('storage-aware health and the corrected email environment gate publish their contract updates', () => {
 	const manifest = createApiCapabilitiesManifest();
-	assert.equal(manifest.features['api.health-nitro'], '1.3.2');
-	assert.equal(manifest.features['api.lopu-recordings-run'], '1.8.0');
+	assert.equal(manifest.features['api.health-nitro'], '1.4.0');
+	assert.equal(manifest.features['api.lopu-recordings-run'], '1.9.0');
 	assert.equal(manifest.features['api.email-config'], '1.0.1');
 });
 
@@ -757,8 +757,8 @@ test('run chat advertises both origin-scoped contracts and rejects incompatible 
 test('agent testing and task installation negotiate their additive contracts', () => {
   const legacy = createApiCapabilitiesManifest(), manifest = thingtimeCapabilityManifest('https://thingtime.test');
   for (const [feature, minimum, previous] of [
-    ['api.health-nitro', '1.3.2', '1.2.0'],
-    ['api.lopu-recordings-run', '1.8.0', '1.5.0'],
+    ['api.health-nitro', '1.4.0', '1.2.0'],
+    ['api.lopu-recordings-run', '1.9.0', '1.5.0'],
     ['api.webpages-suites-install', '1.6.0', '1.4.0']
   ]) {
     assert.equal(legacy.features[feature], minimum);
@@ -1379,7 +1379,7 @@ test('post view stats: the author viewer list and view-reporting preference nego
 test('health protection diagnostics use compatible corrective versions on both manifests', () => {
   const docs = createApiCapabilitiesManifest(Object.keys(routeModules));
   const runtime = thingtimeCapabilityManifest('https://health.test');
-  for (const [feature, version] of Object.entries({ 'api.health-frontend': '1.0.2', 'api.health-mongodb': '1.0.4', 'api.health-nitro': '1.3.2', 'api.health-vercel': '1.0.2' })) {
+  for (const [feature, version] of Object.entries({ 'api.health-frontend': '1.0.2', 'api.health-mongodb': '1.0.4', 'api.health-nitro': '1.4.0', 'api.health-vercel': '1.0.2' })) {
     assert.equal(docs.features[feature], version);
     assert.equal(runtime.features[feature].version, version);
 
@@ -1392,7 +1392,7 @@ test('private platform reporting registers scheduled lifecycle and chosen Charac
   const runtime = thingtimeCapabilityManifest('https://reporting.example');
   const versions = {
     'api.admin-job-schedules': '1.0.0', 'api.admin-platform-reporting': '1.0.0', 'api.auth-characters': '1.4.0',
-    'api.auth-invites-expire': '1.2.0', 'api.lopu-recordings-run': '1.8.0',
+    'api.auth-invites-expire': '1.2.0', 'api.lopu-recordings-run': '1.9.0',
     'api.attachment-cleanup': '1.5.0', 'api.moderation-sweep': '1.3.0',
     'api.peers-sync': '1.2.0', 'api.notifications-email-weekly-summary': '1.2.0',
     'api.ai-models-sync': '1.4.0', 'api.backup-dispatch': '1.2.0',
@@ -1432,4 +1432,17 @@ test('every Builder authoring endpoint carries the fast-pages guidance', () => {
   for (const phrase of ['{query.key}', 'retainOnInputChange', 'where/search/sort', 'docs/builder-performance.md']) assert.ok(BUILDER_FAST_PAGES_NOTE.includes(phrase), phrase);
   assert.ok(renderApiDocsMarkdown().includes(`**Building Builder pages:** ${BUILDER_FAST_PAGES_NOTE}`));
   assert.ok(builderGuideSections.some((section) => section.id === 'fast-pages'), '/docs/builder/fast-pages exists');
+});
+
+test('event-driven due work publishes its run contract and the legacy run route delegates to it', () => {
+  const source = createApiCapabilitiesManifest(Object.keys(routeModules));
+  const runtime = thingtimeCapabilityManifest('https://due-work.example');
+  for (const [feature, version] of Object.entries({ 'api.automation-due-work': '1.1.0', 'api.lopu-recordings-run': '1.9.0', 'api.health-nitro': '1.4.0' })) {
+    assert.equal(source.features[feature], version, feature);
+    assert.equal(runtime.features[feature]?.version, version, feature);
+  }
+  assert.ok(Object.keys(routeModules).includes('v1/automation/due-work'), 'registered in the Nitro import map');
+  const operation = runtime.operations.find((row: { feature: string }) => row.feature === 'api.automation-due-work');
+  assert.ok(operation, 'runtime operation');
+  assert.deepEqual([...operation.methods].sort(), ['GET', 'POST']);
 });

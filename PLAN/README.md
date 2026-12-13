@@ -1,5 +1,7 @@
 # Thingtime plans
 
+[Event-driven due work](event-driven-due-work.md) — reminders, recordings, storage repair and required migrations run when due (events, request piggyback, one exact Cloudflare alarm, hourly backup) instead of on polling crons (active, 2026-12-13).
+
 [Cloudflare Workers migration](cloudflare-workers-migration.md) — run the API on CPU-billed Workers beside Vercel with a one-click route table; MongoDB driver spike, native-module blockers, phases and costs (proposed, 2026-11-27).
 
 [Vercel memory and CI webhooks](vercel-memory-and-ci-webhooks.md) — why 2 GB is the floor, skipping CI detail webhooks, batching CI state, and cutting time in flight (active, 2026-11-26).

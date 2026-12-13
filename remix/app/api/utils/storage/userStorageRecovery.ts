@@ -1,12 +1,15 @@
 // Durable, home-plane recovery. The queue/fence transaction creates this job;
-// waitUntil only reduces latency. The existing five-minute scheduler resumes
-// jobs after a request/process disappears, without holding customer writes open.
+// waitUntil only reduces latency. Every lease and retry lowers the shared
+// due-work wake hint (automation/dueWork.ts), so a run that disappears with its
+// request is resumed at lease expiry by the next request, the scheduler's exact
+// wake-up or the hourly sweep. Customer writes are never held open.
 import { createHash, randomUUID } from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, STORAGE_RECOVERY_THINGTIME } from '../../../schemas/registry';
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { runWithHomeMongoEndpoint } from '../mongodb/endpoint';
 import { withGatewayWork } from '../deployment/environmentGateway';
+import { announceDueAt, refreshDueWork } from '../automation/dueWorkSignals';
 import { subscriptionThingMatch, userSubscriptionLedgerEnvelopeIsTrusted } from '../subscriptions/subscriptionIdentity';
 import { USER_STORAGE_ACCOUNTING_VERSION, USER_STORAGE_STATUS } from './storageCore';
 
@@ -44,11 +47,14 @@ type RecoveryDependencies = {
   now: () => Date;
   leaseId: () => string;
   recover: (ownerId: string, options: { assertLease: (session: any) => Promise<void>; maxDocuments: number; deadlineAt: number; afterShareId?: string }) => Promise<RecoveryResult>;
+  /** Announce when this job next needs a worker (a lease expiry or a retry). */
+  noteDue?: (at: Date) => void;
 };
 class RecoveryLeaseLost extends Error {}
 
 export const createUserStorageRecoveryWorker = (dependencies: RecoveryDependencies) => {
   const { collection, now, leaseId, recover } = dependencies;
+  const noteDue = (at: Date) => { try { dependencies.noteDue?.(at); } catch { /* Announcing is best effort. */ } };
   const ensure = async (ownerId: string, session: any) => {
     if (!session || (typeof session.inTransaction === 'function' && !session.inTransaction())) throw new Error('Storage recovery scheduling requires a transaction');
     if (!ownerId || ownerId.startsWith('sandbox:')) return;
@@ -74,12 +80,14 @@ export const createUserStorageRecoveryWorker = (dependencies: RecoveryDependenci
         ...(reset ? { $unset: { 'crystal.afterShareId': '', 'crystal.lastReason': '' } } : {})
       }, { session });
       if (updated.matchedCount !== 1) throw new Error('Storage recovery scheduling conflicted');
+      if (reset) noteDue(stamp);
       return;
     }
     await things.insertOne({ ...identity(ownerId), schemaVersion: COLLECTION_SCHEMA_VERSIONS.things, acl: [ACL_OWNER],
       storageClass: 'control', tags: [], targetId: null, createdAt: stamp, updatedAt: stamp,
       crystal: { quotaKind: STORAGE_RECOVERY_THINGTIME, status: 'queued', attempts: 0, generation: 1, revision: 0, nextAttemptAt: stamp, ...(baseline ? { baselineReconciledAt: baseline } : {}) }
     }, { session });
+    noteDue(stamp);
   };
   const run = async (ownerId: string, deadlineAt?: number): Promise<'ready' | 'pending' | 'blocked' | 'skipped'> => {
     const things = await collection();
@@ -99,6 +107,8 @@ export const createUserStorageRecoveryWorker = (dependencies: RecoveryDependenci
       $inc: { 'crystal.attempts': 1 }
     }, { returnDocument: 'after' });
     if (!job) return 'skipped';
+    // If this run disappears with its request, the job is resumable at lease expiry.
+    noteDue(job.crystal.leaseUntil);
     const leased = () => ({ ...identity(ownerId), 'crystal.status': 'running', 'crystal.leaseId': token, 'crystal.leaseUntil': { $gt: now() } });
     const assertLease = async (session: any) => {
       if (!session) throw new RecoveryLeaseLost();
@@ -115,22 +125,26 @@ export const createUserStorageRecoveryWorker = (dependencies: RecoveryDependenci
       if (!current) return 'skipped';
       const changed = current.crystal.generation !== job.crystal.generation;
       const status = result.state === 'ready' && changed ? 'queued' : result.state === 'pending' ? 'queued' : result.state;
+      const nextAttemptAt = new Date(now().getTime() + (status === 'queued' ? 1_000 : 0));
       const finished = await things.updateOne({ ...leased(), 'crystal.generation': current.crystal.generation }, {
-        $set: { 'crystal.status': status, 'crystal.attempts': 0, 'crystal.nextAttemptAt': new Date(now().getTime() + (status === 'queued' ? 1_000 : 0)), updatedAt: now(),
+        $set: { 'crystal.status': status, 'crystal.attempts': 0, 'crystal.nextAttemptAt': nextAttemptAt, updatedAt: now(),
           ...(result.state === 'pending' && result.afterShareId ? { 'crystal.afterShareId': result.afterShareId } : {}),
           ...(result.state === 'blocked' ? { 'crystal.lastReason': REASONS.includes(result.reason || '') ? result.reason : 'recovery-failed' } : {}) },
         $unset: { 'crystal.leaseId': '', 'crystal.leaseUntil': '',
           ...(!(result.state === 'pending' && result.afterShareId) ? { 'crystal.afterShareId': '' } : {}),
           ...(result.state !== 'blocked' ? { 'crystal.lastReason': '' } : {}) }
       });
+      if (finished.matchedCount === 1 && status === 'queued') noteDue(nextAttemptAt);
       return finished.matchedCount === 1 ? status === 'queued' ? 'pending' : status : 'skipped';
     } catch (error) {
       if (error instanceof RecoveryLeaseLost) return 'skipped';
       const exhausted = job.crystal.attempts >= MAX_ATTEMPTS;
-      await things.updateOne(leased(), { $set: {
+      const retryAt = new Date(now().getTime() + Math.min(60 * 60_000, 30_000 * 2 ** (job.crystal.attempts - 1)));
+      const retried = await things.updateOne(leased(), { $set: {
         'crystal.status': exhausted ? 'blocked' : 'retry', 'crystal.lastReason': exhausted ? 'retry-exhausted' : 'recovery-failed',
-        'crystal.nextAttemptAt': new Date(now().getTime() + Math.min(60 * 60_000, 30_000 * 2 ** (job.crystal.attempts - 1))), updatedAt: now()
+        'crystal.nextAttemptAt': retryAt, updatedAt: now()
       }, $unset: { 'crystal.leaseId': '', 'crystal.leaseUntil': '' } });
+      if (!exhausted && retried.matchedCount === 1) noteDue(retryAt);
       // Persist only a fixed reason. Driver/provider errors can contain secrets.
       return exhausted ? 'blocked' : 'pending';
     }
@@ -139,22 +153,54 @@ export const createUserStorageRecoveryWorker = (dependencies: RecoveryDependenci
 };
 
 const worker = createUserStorageRecoveryWorker({ collection: getHomeThingsCollection, now: () => new Date(), leaseId: randomUUID,
-  recover: async (ownerId, options) => (await import('./userStorage')).recoverUserStorageAccounting(ownerId, options)
+  recover: async (ownerId, options) => (await import('./userStorage')).recoverUserStorageAccounting(ownerId, options),
+  noteDue: announceDueAt
 });
 export const ensureUserStorageRecoveryJob = worker.ensure;
 
+// The writer's own request starts its account's repair right away (event
+// trigger). When it actually ran a job, recompute the shared wake hint so a
+// finished repair does not leave a wake-up behind.
 export const scheduleUserStorageRecovery = (ownerId: string): void => {
   if (!ownerId || ownerId.startsWith('sandbox:')) return;
-  const work = withGatewayWork(() => runWithHomeMongoEndpoint(() => worker.run(ownerId))).catch(() => undefined);
+  const work = withGatewayWork(() => runWithHomeMongoEndpoint(() => worker.run(ownerId)))
+    .then(async (outcome) => { if (outcome !== 'skipped') await refreshDueWork(); })
+    .catch(() => undefined);
   waitUntil(work);
 };
 
-// No new timer/process: the existing authenticated five-minute automation route
-// resumes durable jobs. A bounded census also discovers pre-deployment fences.
-export const runUserStorageRecovery = () => withGatewayWork(() => runWithHomeMongoEndpoint(async () => {
-  const deadlineAt = Date.now() + SCHEDULER_BUDGET_MS;
+/**
+ * When the next storage repair needs a worker: a queued or retrying job's
+ * attempt time, or a running job's lease expiry (a run that disappeared with its
+ * request is resumable then). Blocked jobs need an operator and never wake.
+ */
+export const nextUserStorageRecoveryDueAt = async (): Promise<Date | null> => {
   const things = await getHomeThingsCollection();
-  const ledgers = await things.aggregate([
+  const jobs = await things.find({ thingtime: STORAGE_RECOVERY_THINGTIME, 'crystal.status': { $in: ['queued', 'retry', 'running'] } },
+    { projection: { _id: 0, crystal: 1 }, maxTimeMS: 5_000 }).limit(1_000).toArray();
+  let next: Date | null = null;
+  for (const job of jobs) {
+    const c = job?.crystal;
+    const at = c?.status === 'running' ? c.leaseUntil : c?.nextAttemptAt;
+    if (validDate(at) && (!next || at < next)) next = at;
+  }
+  return next;
+};
+
+/**
+ * Due-work drain for storage repair. `ownerId` runs one account's job (the
+ * writer's own event); `discover` adds the bounded census of fenced ledgers that
+ * never got a job (historical fences), which only the hourly sweep needs.
+ */
+export const runUserStorageRecovery = (options: { discover?: boolean; deadlineAt?: number; ownerId?: string } = {}) => withGatewayWork(() => runWithHomeMongoEndpoint(async () => {
+  const deadlineAt = Math.min(options.deadlineAt ?? Infinity, Date.now() + SCHEDULER_BUDGET_MS);
+  if (options.ownerId) {
+    const summary = { ready: 0, pending: 0, blocked: 0, skipped: 0 };
+    try { summary[await worker.run(options.ownerId, deadlineAt)]++; } catch { summary.skipped++; }
+    return summary;
+  }
+  const things = await getHomeThingsCollection();
+  const ledgers = options.discover === false ? [] : await things.aggregate([
     { $match: { thingtime: 'subscription', 'crystal.storageAccountingVersion': USER_STORAGE_ACCOUNTING_VERSION,
       'crystal.storageLedgerStatus': USER_STORAGE_STATUS.needsReconcile } },
     { $lookup: { from: things.collectionName, let: { owner: '$ownerId' }, pipeline: [

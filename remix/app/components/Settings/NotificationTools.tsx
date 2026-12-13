@@ -80,7 +80,7 @@ export function NotificationTools({ ownerId }: { ownerId: string }) {
       </Flex>
     </Box>
     <Flex mt={6} gap={3} align="center" justify="space-between"><Text as="h3" fontWeight="semibold">Lopu reminders</Text><Button size="sm" variant="outline" isDisabled={busy} onClick={() => void refresh()}>Refresh</Button></Flex>
-    <Text fontSize="sm" color="var(--tt-muted)" mt={1}>Ask Lopu to remind you once or at a repeating interval. The server checks every five minutes, even while this page is closed. Late runs do not send a backlog.</Text>
+    <Text fontSize="sm" color="var(--tt-muted)" mt={1}>Ask Lopu to remind you once or at a repeating interval. The server runs each one at its time, even while this page is closed. Late runs do not send a backlog.</Text>
     {ready && !reminders.length && <Text fontSize="sm" mt={3}>No saved reminders yet.</Text>}
     {reminders.map((row) => <Flex key={row.id} gap={3} align="center" mt={4}>
       <Box flex="1" minWidth={0}><Text overflowWrap="anywhere">{row.thingId ? <Link to={`/thing/${encodeURIComponent(row.thingId)}`}>{row.title} ↗</Link> : row.title}</Text><Text fontSize="xs" color="var(--tt-muted)">{row.runStatus === 'needs-attention' ? 'Needs attention' : !row.nextRunAt ? 'Completed' : !row.enabled ? 'Paused' : `Next: ${new Date(row.nextRunAt).toLocaleString()}`}{row.cron ? ` · ${row.cron} (${row.timeZone})` : row.everyMinutes ? ` · Every ${row.everyMinutes} min` : ' · Once'}</Text></Box>
