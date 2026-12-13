@@ -1,0 +1,215 @@
+// Quiet surfaces: the one definition of Thingtime's low-chrome recipes.
+//
+// Sheets, settings and lists used to be assembled from a local `surface`
+// (bordered card), `control` (bordered button/field) and a native `<details>`
+// in every block file, so a screen stacked a border on a border on a border,
+// each one adding its own inset. These recipes replace those locals: rows on
+// the region itself, one hairline between rows, a trailing chevron instead of
+// a native marker, and three button weights with no outline tier. There is no
+// container recipe on purpose: a sheet, popover or modal is the only frame.
+//
+// Recipes are plain CSS declarations (kebab-case keys), which is the shape a
+// WebpageBlock `css` field takes, so a Builder block file spreads them
+// directly: `el(id, 'button', '', props, children, QUIET.buttonQuiet)`.
+// React callers use `quietStyle()` / `quietSx()` to get the same values.
+// Docs: /docs/design-system?component=quiet-surfaces · docs/design/QUIET_SURFACES.md
+
+export type QuietCss = Readonly<Record<string, string>>;
+
+const INK = 'var(--tt-ink, #16161a)';
+const TEXT = 'var(--tt-text, #5a5a66)';
+const CARD = 'var(--tt-card, #ffffff)';
+const HAIRLINE = 'var(--tt-border-light, #f0f0f2)';
+const WASH = 'var(--tt-surface-alt, #f5f5f7)';
+const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
+const DANGER = 'var(--tt-danger, #d6455a)';
+const ACCENT = 'var(--tt-accent, hotpink)';
+
+/** Every pressable recipe clears this, so a thumb never needs a border to find the target. */
+export const QUIET_TOUCH_TARGET = '44px';
+/** The single horizontal inset a region applies. Nothing inside adds another. */
+export const QUIET_REGION_INSET = '16px';
+
+const row = {
+	display: 'flex',
+	'align-items': 'center',
+	gap: '12px',
+	width: '100%',
+	'min-width': '0',
+	'min-height': '48px',
+	margin: '0',
+	padding: '8px 0',
+	border: '0',
+	background: 'transparent',
+	color: 'inherit',
+	font: 'inherit',
+	'text-align': 'left',
+	'box-sizing': 'border-box'
+} as const;
+
+// A pressable row keeps its text on the region's edge: the hover wash bleeds
+// 8px past the text on both sides instead of pushing the text inwards.
+const rowAction = {
+	...row,
+	width: 'calc(100% + 16px)',
+	'margin-inline': '-8px',
+	'padding-inline': '8px',
+	'border-radius': 'var(--tt-radius-xs, 7px)',
+	cursor: 'pointer'
+} as const;
+
+const button = {
+	display: 'inline-flex',
+	'align-items': 'center',
+	'justify-content': 'center',
+	gap: '8px',
+	'min-width': '0',
+	'max-width': '100%',
+	'min-height': QUIET_TOUCH_TARGET,
+	margin: '0',
+	padding: '0 16px',
+	border: '0',
+	'border-radius': 'var(--tt-radius-sm, 9px)',
+	font: 'inherit',
+	'font-size': '14px',
+	'font-weight': '600',
+	'line-height': '20px',
+	'text-decoration': 'none',
+	cursor: 'pointer',
+	'box-sizing': 'border-box'
+} as const;
+
+export const QUIET = {
+	/** A screen, sheet or panel body. The only place horizontal padding is applied. */
+	region: { display: 'grid', gap: '24px', 'min-width': '0', 'padding-inline': QUIET_REGION_INSET, 'box-sizing': 'border-box' },
+	/** A labelled run of rows. No border, no fill, no padding: the label and the hairlines do the grouping. */
+	section: { display: 'grid', gap: '2px', 'min-width': '0', margin: '0', padding: '0', border: '0' },
+	sectionLabel: { margin: '0', 'font-size': '13px', 'font-weight': '600', 'line-height': '20px', color: TEXT },
+	/** A static row: text left, value or control right. */
+	row,
+	/** A row the whole of which is pressable (drill-in, disclosure, list item). */
+	rowAction,
+	/** Added to every row after the first. The only line inside a region. */
+	rowDivider: { 'border-top': `1px solid ${HAIRLINE}` },
+	rowCopy: { display: 'grid', gap: '2px', flex: '1 1 0', 'min-width': '0' },
+	rowTitle: { margin: '0', 'font-size': '15px', 'font-weight': '500', 'line-height': '22px', color: INK, 'overflow-wrap': 'anywhere' },
+	rowHint: { margin: '0', 'font-size': '13px', 'font-weight': '400', 'line-height': '18px', color: TEXT, 'overflow-wrap': 'anywhere' },
+	/** A disclosure trigger. `list-style: none` drops the native marker; Safari also needs QUIET_MARKER_RULE. */
+	disclosure: { ...rowAction, 'list-style': 'none' },
+	/** The one disclosure affordance: a 16px trailing chevron in the hint colour (3:1 or better on a card; --tt-faint is not). */
+	chevron: { 'flex-shrink': '0', width: '16px', height: '16px', color: TEXT, transition: 'transform 120ms ease' },
+	chevronOpen: { transform: 'rotate(90deg)' },
+	/** Body of an open disclosure. Aligned to the row text: zero extra inset. */
+	disclosureBody: { display: 'grid', gap: '12px', 'min-width': '0', padding: '4px 0 16px' },
+	/** One per region: the action the screen exists for. */
+	buttonPrimary: { ...button, background: INK, color: CARD },
+	/** Everything else that still needs to look like a button. */
+	buttonQuiet: { ...button, background: WASH, color: INK },
+	/** Dismissals, secondary navigation and the resting state of a destructive action. */
+	buttonPlain: { ...button, padding: '0 8px', background: 'transparent', color: INK },
+	buttonPlainDanger: { ...button, padding: '0 8px', background: 'transparent', color: DANGER },
+	/** Only on the confirmation step of a destructive action. */
+	buttonDanger: { ...button, background: DANGER, color: '#ffffff' },
+	/** Text input, search and select: a wash, not an outline. */
+	field: {
+		width: '100%',
+		'min-width': '0',
+		'min-height': QUIET_TOUCH_TARGET,
+		margin: '0',
+		padding: '0 12px',
+		border: '0',
+		'border-radius': 'var(--tt-radius-sm, 9px)',
+		background: WASH,
+		color: INK,
+		font: 'inherit',
+		'font-size': '15px',
+		'line-height': '22px',
+		'box-sizing': 'border-box'
+	},
+	/** Status and role labels: a tint, not a ring. Set the tint with `background`/`color` when the meaning is not neutral. */
+	chip: {
+		display: 'inline-flex',
+		'align-items': 'center',
+		gap: '4px',
+		'flex-shrink': '0',
+		padding: '2px 8px',
+		border: '0',
+		'border-radius': 'var(--tt-radius-pill, 999px)',
+		background: WASH,
+		color: TEXT,
+		'font-size': '12px',
+		'font-weight': '600',
+		'line-height': '18px',
+		'white-space': 'nowrap'
+	}
+} as const satisfies Record<string, QuietCss>;
+
+export type QuietRecipe = keyof typeof QUIET;
+
+const FOCUS: QuietCss = { outline: `2px solid ${ACCENT}`, 'outline-offset': '2px' };
+
+/** Interaction states. Inline `css` cannot express these, so they ship as rules. */
+export const QUIET_STATES: Partial<Record<QuietRecipe, Readonly<Record<'hover' | 'focus-visible' | 'disabled', QuietCss | undefined>>>> = {
+	rowAction: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	disclosure: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	buttonPrimary: { hover: { background: TEXT }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	buttonQuiet: { hover: { background: WASH_HOVER }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	buttonPlain: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	buttonPlainDanger: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	buttonDanger: { hover: { opacity: '0.9' }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	field: { hover: { background: WASH_HOVER }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } }
+};
+
+/** Hides the native disclosure triangle where `list-style: none` alone does not (older WebKit). */
+export const QUIET_MARKER_RULE = { selector: 'summary::-webkit-details-marker', declarations: { display: 'none' } } as const;
+
+export type QuietStyleRule = { selector: string; declarations: Record<string, string> };
+
+/**
+ * The state rules for one recipe as `tt-style` rules, scoped to the selector
+ * the author gave the element: `quietStateRules('buttonQuiet', '.pwv-new')`.
+ */
+export const quietStateRules = (recipe: QuietRecipe, selector: string): QuietStyleRule[] => {
+	const states = QUIET_STATES[recipe];
+	if (!states) return [];
+	const rules: QuietStyleRule[] = [];
+	if (states.hover) rules.push({ selector: `${selector}:hover:not(:disabled)`, declarations: { ...states.hover } });
+	if (states['focus-visible']) rules.push({ selector: `${selector}:focus-visible`, declarations: { ...states['focus-visible'] } });
+	if (states.disabled) rules.push({ selector: `${selector}:disabled`, declarations: { ...states.disabled } });
+	return rules;
+};
+
+const camel = (key: string) => (key.startsWith('--') ? key : key.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase()));
+const camelise = (css: QuietCss) => Object.fromEntries(Object.entries(css).map(([key, value]) => [camel(key), value]));
+
+/** A recipe name, raw declarations, or a falsy value so `condition && 'rowDivider'` can be passed straight in. */
+export type QuietPart = QuietRecipe | QuietCss | false | '' | 0 | null | undefined;
+
+/** Merge recipes (and overrides) into a React `style` object. Later arguments win. */
+export const quietStyle = (...parts: QuietPart[]): Record<string, string> =>
+	Object.assign({}, ...parts.filter(Boolean).map((part) => camelise(typeof part === 'string' ? QUIET[part as QuietRecipe] : (part as QuietCss))));
+
+/** A recipe with its interaction states, for Chakra's `sx`. Overrides merge over the resting declarations. */
+export const quietSx = (recipe: QuietRecipe, ...overrides: QuietPart[]): Record<string, unknown> => {
+	const states = QUIET_STATES[recipe];
+	return {
+		...quietStyle(recipe, ...overrides),
+		...(states?.hover ? { '&:hover:not(:disabled)': camelise(states.hover) } : {}),
+		...(states?.['focus-visible'] ? { '&:focus-visible': camelise(states['focus-visible']) } : {}),
+		...(states?.disabled ? { '&:disabled': camelise(states.disabled) } : {})
+	};
+};
+
+// The rules the recipes exist to hold. `quiet.test.ts` asserts them against
+// QUIET, and the design-system stories measure rendered examples against the
+// same numbers, so the documentation cannot drift from the recipes.
+export const QUIET_BUDGET = {
+	/** Visible boundaries (border, fill or shadow) between the region edge and any piece of content. */
+	framesPerRegion: 1,
+	/** Distance from the region edge to the start of any text, in px. */
+	textInsetPx: 16,
+	/** Filled (primary) buttons per region. */
+	primaryButtonsPerRegion: 1,
+	/** Outlined buttons, native disclosure markers and bordered chips. */
+	outlinedControls: 0
+} as const;
