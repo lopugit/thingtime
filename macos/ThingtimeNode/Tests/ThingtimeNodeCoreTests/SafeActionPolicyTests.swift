@@ -14,6 +14,23 @@ final class SafeActionPolicyTests: XCTestCase {
         }
     }
 
+    func testDisplayWakeAllowsLockedSessionAndRetainsApprovalAndInputChecks() {
+        let locked = SafeActionContext(origin: .remoteAccount, sessionLocked: true, userApproved: true)
+        let unapproved = SafeActionContext(origin: .remoteAccount, sessionLocked: true, userApproved: false)
+        let wake = SafeActionRequest(kind: .wakeDisplay)
+        XCTAssertEqual(policy.evaluate(action: wake, context: locked), .allow)
+        guard case .requireApproval = policy.evaluate(action: wake, context: unapproved) else {
+            return XCTFail("Expected display wake to retain approval checks")
+        }
+        guard case .deny = policy.evaluate(action: SafeActionRequest(kind: .sleepDisplay), context: locked) else {
+            return XCTFail("Expected only display wake to be allowed while locked")
+        }
+        let invalid = SafeActionRequest(kind: .wakeDisplay, parameters: ["command": .string("caffeinate")])
+        guard case .deny = policy.evaluate(action: invalid, context: locked) else {
+            return XCTFail("Expected display wake to reject parameters")
+        }
+    }
+
     func testLockedSessionDeniesMutationEvenWhenApproved() {
         let decision = policy.evaluate(
             action: SafeActionRequest(kind: .launchApplication, parameters: [

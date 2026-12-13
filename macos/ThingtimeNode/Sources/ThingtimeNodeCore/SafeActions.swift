@@ -53,6 +53,8 @@ public enum SafeActionKind: String, Codable, Equatable, Sendable {
     case hideOtherApplications = "application.hide-others"
     case lockScreen = "system.lock"
     case sleepSystem = "system.sleep"
+    case sleepDisplay = "system.display.off"
+    case wakeDisplay = "system.display.on"
     case restartSystem = "system.restart"
     case shutDownSystem = "system.shutdown"
     case logOutSession = "system.logout"
@@ -99,7 +101,8 @@ public struct SafeActionPolicy: Sendable {
         if action.kind == .refreshTelemetry {
             return .allow
         }
-        if context.sessionLocked {
+        // Waking the display can show the lock screen without unlocking the session.
+        if context.sessionLocked, action.kind != .wakeDisplay {
             return .deny(reason: "Remote computer control is disabled while the user session is locked.")
         }
         if (context.origin == .remoteAccount || action.kind == .runScript), !context.userApproved {
@@ -116,7 +119,7 @@ public struct SafeActionPolicy: Sendable {
             return RemoteFilesystem.validate(action.parameters)
         case .refreshTelemetry:
             return action.parameters.isEmpty ? nil : "telemetry.refresh does not accept parameters."
-        case .lockScreen, .sleepSystem, .restartSystem, .shutDownSystem, .logOutSession, .hideOtherApplications:
+        case .lockScreen, .sleepDisplay, .wakeDisplay, .sleepSystem, .restartSystem, .shutDownSystem, .logOutSession, .hideOtherApplications:
             return action.parameters.isEmpty ? nil : "The requested system power action does not accept parameters."
         case .setOutputVolume, .setInputVolume, .setSoundEffectsOutputVolume:
             guard let volume = action.parameters["volume"]?.numberValue, (0 ... 1).contains(volume) else {
@@ -645,6 +648,10 @@ public final class SafeActionExecutor {
             // The shortcut was posted, but macOS never exposed the resulting
             // lock state. Do not turn an ambiguous device effect into success.
             throw ThingtimeNodeError.commandOutcomeUncertain
+        case .sleepDisplay, .wakeDisplay:
+            let wake = action.kind == .wakeDisplay
+            try await SystemPower.setDisplayAwake(wake)
+            return .object(["displayWakeRequested": .bool(wake)])
         case .sleepSystem:
             try SystemPower.sleep()
             return .object(["sleepRequested": .bool(true)])
@@ -705,6 +712,28 @@ public enum SystemSession {
 }
 
 public enum SystemPower {
+    public static func setDisplayAwake(_ wake: Bool) async throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: wake ? "/usr/bin/caffeinate" : "/usr/bin/pmset")
+        process.arguments = wake ? ["-u", "-t", "5"] : ["displaysleepnow"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            process.terminationHandler = { child in
+                if child.terminationReason == .exit, child.terminationStatus == 0 {
+                    continuation.resume()
+                } else {
+                    continuation.resume(throwing: ThingtimeNodeError.policyDenied("macOS did not accept the display power request."))
+                }
+            }
+            do {
+                try process.run()
+            } catch {
+                continuation.resume(throwing: error)
+            }
+        }
+    }
+
     public static func sleep() throws {
         let connection = IOPMFindPowerManagement(kIOMainPortDefault)
         guard connection != 0 else {

@@ -197,3 +197,42 @@ test('private hydration markers are inert names and cannot introduce an image so
   assert.match(markup, /data-tt-private-control=""/);
   assert.doesNotMatch(markup, /value=/);
 });
+
+test('defaultValue is a proxy for value on template fields', () => {
+	const draw = (node: unknown) => renderToStaticMarkup(React.createElement(HtmlThingRenderer, { node: node as never }));
+	// No value: defaultValue is the starting value, as in React.
+	assert.match(draw({ tag: 'input', props: { name: 'pname', defaultValue: 'My preset' } }), /<input name="pname" value="My preset"\/>/);
+	assert.match(draw({ tag: 'textarea', props: { name: 'notes', defaultValue: 'Hello' } }), /<textarea name="notes">Hello<\/textarea>/);
+	const options = ['best', 'cheap'].map((value) => ({ tag: 'option', props: { value }, children: [value] }));
+	assert.match(draw({ tag: 'select', props: { name: 'sort', defaultValue: 'cheap' }, children: options }), /<option value="cheap" selected="">/);
+	// A value wins; text fields keep an empty value; the select fallback never reaches the DOM.
+	assert.match(draw({ tag: 'input', props: { name: 'q', value: '', defaultValue: 'vans' } }), /<input name="q" value=""\/>/);
+	assert.match(draw({ tag: 'input', props: { name: 'q', value: 'utes', defaultValue: 'vans' } }), /value="utes"/);
+	const bound = draw({ tag: 'select', props: { value: '', defaultValue: 'cheap' }, ttAction: '$ui', ttActionInputs: { op: 'set', key: 'sort' }, children: options });
+	assert.doesNotMatch(bound, /fallback/i);
+	assert.doesNotMatch(draw({ tag: 'select', props: { name: 'sort', value: 'best', defaultValue: 'cheap' }, children: options }), /fallback|defaultvalue/i);
+	// A multiple select takes an array; other tags never get the prop.
+	const topics = ['html', 'css'].map((value) => ({ tag: 'option', props: { value }, children: [value] }));
+	assert.match(draw({ tag: 'select', props: { name: 'topics', multiple: true, defaultValue: ['css'] }, children: topics }), /<option value="css" selected="">/);
+	assert.doesNotMatch(draw({ tag: 'div', props: { defaultValue: 'x' } }), /x|defaultvalue/i);
+});
+
+test('keyed ttEach rows are their own form scope in Chakra-style templates too', async () => {
+	const { resolveTemplate } = await import('../ComponentsLibrary/componentTemplate');
+	const { TEMPLATE_ROW_ATTRIBUTE } = await import('../Builder/componentFormFields');
+	const items = [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }];
+	const template = (keyField: string | false) => ({
+		chakra: 'Box',
+		children: [{ ttEach: { arg: 'items', ...(keyField === false ? { key: false } : { keyField }), node: { chakra: 'Card', props: { 'data-tt-row': 'forged' }, children: [{ chakra: 'Button', ttAction: 'delete-preset', ttActionInputs: { pname: '{item.name}' }, children: ['Delete'] }] } } }]
+	});
+	const draw = (keyField: string | false) => renderToStaticMarkup(React.createElement(ChakraThingRenderer, { node: resolveTemplate(template(keyField), { items }) as never }));
+	const keyed = draw('id');
+	assert.equal(keyed.split(`${TEMPLATE_ROW_ATTRIBUTE}=""`).length - 1, 2, 'each keyed row element carries the row marker');
+	assert.doesNotMatch(keyed, /forged/, 'a template can never set the marker itself');
+	assert.match(keyed, /data-tt-action-inputs="\{&quot;pname&quot;:&quot;Beta&quot;\}"/);
+	assert.doesNotMatch(draw(false), new RegExp(TEMPLATE_ROW_ATTRIBUTE), 'unkeyed rows are not form scopes');
+	// The same marker on HTML rows, for parity.
+	const html = renderToStaticMarkup(React.createElement(HtmlThingRenderer, { node: resolveTemplate({ tag: 'ul', children: [{ ttEach: { arg: 'items', node: { tag: 'li', props: { 'data-tt-row': 'forged' }, children: ['{item.name}'] } } }] }, { items }) as never }));
+	assert.equal(html.split(`${TEMPLATE_ROW_ATTRIBUTE}=""`).length - 1, 2);
+	assert.doesNotMatch(html, /forged/);
+});
