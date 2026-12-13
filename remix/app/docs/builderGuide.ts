@@ -41,6 +41,145 @@ export const builderLookupExample = {
 		{ op: 'return', value: '$step.1' }
 	]
 };
+// ── Common pitfalls & best practices for agents (/docs/builder/pitfalls) ────
+// Each example below is drawn and exercised by scripts/builder-pitfalls.browser.tsx
+// (npm run test:builder-pitfalls:browser), so the documented markup is the tested markup.
+const pitfallOption = (value: string, label: string) => ({ tag: 'option', props: { value }, children: [label] });
+
+/** Pitfall 1: filter selects that show a readable default when their key is missing or "". */
+export const pitfallFilterSelectsExample = {
+	tag: 'section',
+	props: { className: 'van-filters' },
+	children: [
+		{
+			tag: 'select',
+			props: { 'aria-label': 'Drive', value: '{query.drive}' },
+			ttAction: '$ui',
+			ttActionInputs: { op: 'set', scope: 'page', key: 'drive', persist: 'local' },
+			children: [pitfallOption('', 'Any drive'), pitfallOption('awd', 'AWD'), pitfallOption('fwd', 'FWD')]
+		},
+		{
+			tag: 'select',
+			props: { 'aria-label': 'Sort', value: { ttExpr: ['coalesce', '{query.sort}', 'best'] } },
+			ttAction: '$ui',
+			ttActionInputs: { op: 'set', scope: 'page', key: 'sort', persist: 'local' },
+			children: [pitfallOption('best', 'Best match'), pitfallOption('cheap', 'Cheapest')]
+		},
+		{ tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'reset', scope: 'page', keys: ['drive', 'sort', 'pg', 'lim'] }, children: ['Reset'] }
+	]
+};
+
+/** Pitfalls 2–4: a preset manager. The Save form and every row are separate fieldsets,
+ * the Apply pills live beside the Save/Delete controls that change them, and Apply
+ * writes every filter key (an older preset's missing key becomes "") without remembering pg. */
+export const pitfallPresetManagerExample = {
+	tag: 'section',
+	props: { className: 'van-presets' },
+	children: [
+		{
+			tag: 'fieldset',
+			children: [
+				{ tag: 'legend', children: ['Save these filters'] },
+				{ tag: 'input', props: { name: 'pname', 'aria-label': 'Preset name', required: true } },
+				{ tag: 'button', props: { type: 'button' }, ttAction: 'save-preset', ttActionInputs: { drive: '{query.drive}', sort: '{query.sort}' }, children: ['Save'] }
+			]
+		},
+		{
+			ttEach: {
+				arg: 'result.items',
+				keyField: 'id',
+				node: {
+					tag: 'fieldset',
+					props: { className: 'preset' },
+					children: [
+						{ tag: 'legend', children: ['{item.name}'] },
+						{
+							tag: 'button',
+							props: { type: 'button' },
+							ttAction: '$ui',
+							ttActionInputs: { op: 'batch', steps: [{ op: 'patch', scope: 'page', values: { drive: '{item.drive}', sort: '{item.sort}' }, persist: 'local' }, { op: 'reset', scope: 'page', keys: ['pg'] }] },
+							children: ['Apply']
+						},
+						{ tag: 'button', props: { type: 'button' }, ttAction: 'save-preset', ttActionInputs: { id: '{item.id}', pname: '{item.name}', drive: '{query.drive}', sort: '{query.sort}' }, children: ['Overwrite'] },
+						{ tag: 'button', props: { type: 'button' }, ttAction: 'delete-preset', ttActionInputs: { id: '{item.id}' }, children: ['Delete'] }
+					]
+				},
+				empty: { tag: 'p', children: ['No saved presets yet'] }
+			}
+		},
+		{ tag: 'p', props: { role: 'status' }, children: ['{last.result.message}{last.error}'] }
+	]
+};
+
+/** Pitfall 2: a destructive Action that refuses a missing identifier instead of succeeding. */
+export const pitfallDeleteActionExample = {
+	name: 'Delete filter preset',
+	actionKey: 'delete-preset',
+	inputs: [{ name: 'id', type: 'string', required: true }],
+	capabilities: [{ capability: 'things.delete', schemas: ['FilterPreset'] }],
+	steps: [
+		{ op: 'fail', when: { ttExpr: ['isEmpty', '$input.id'] }, message: 'Choose a preset to delete' },
+		{ op: 'things.delete', id: '$input.id' },
+		{ op: 'return', value: { message: 'Preset deleted' } }
+	]
+};
+
+const pagerButton = (label: string, enabled: string, page: string, scroll: boolean) => ({
+	tag: 'button',
+	props: { type: 'button', disabled: { ttIf: { arg: enabled, then: false, else: true } } },
+	ttAction: '$ui',
+	ttActionInputs: scroll
+		? { op: 'batch', steps: [{ op: 'query', scope: 'page', merge: true, params: { pg: page } }, { op: 'scroll', target: 'van-list' }] }
+		: { op: 'query', scope: 'page', merge: true, params: { pg: page } },
+	children: [label]
+});
+
+/** Pitfall 5: the fast-list recipe. One keyed ttEach paged by pg/lim; the top pager changes
+ * only pg/lim, the bottom pager also scrolls back to the list heading. */
+export const fastListRecipeExample = {
+	tag: 'section',
+	props: { className: 'van-list' },
+	children: [
+		{ tag: 'h2', props: { id: 'van-list' }, children: ['Vans'] },
+		{
+			ttEach: {
+				arg: 'result.items',
+				keyField: 'id',
+				max: 24,
+				maxArg: 'query.lim',
+				pageArg: 'query.pg',
+				where: [{ path: 'drive', valueArg: 'query.drive' }],
+				sort: { valueArg: 'query.sort', options: { cheap: { path: 'price' } }, default: { path: 'score', dir: 'desc' } },
+				before: {
+					tag: 'nav',
+					props: { 'aria-label': 'Pages', className: 'pager-top' },
+					children: [
+						{ tag: 'p', props: { role: 'status' }, children: ['Showing {list.from}–{list.to} of {list.total} (', { ttCount: { arg: 'result.items' } }, ' in all)'] },
+						pagerButton('Previous', 'list.hasPrevious', '{list.previousPage}', false),
+						pagerButton('Next', 'list.hasMore', '{list.nextPage}', false),
+						{ tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'query', scope: 'page', merge: true, params: { lim: 'all', pg: '' } }, children: ['Show all'] }
+					]
+				},
+				node: { tag: 'article', props: { className: 'card' }, children: [{ tag: 'h3', children: ['{item.title}'] }, { tag: 'p', children: ['{item.price}'] }] },
+				after: {
+					tag: 'nav',
+					props: { 'aria-label': 'More pages', className: 'pager-bottom' },
+					children: [pagerButton('Previous', 'list.hasPrevious', '{list.previousPage}', true), 'Page {list.page} of {list.totalPages}', pagerButton('Next', 'list.hasMore', '{list.nextPage}', true)]
+				},
+				empty: { tag: 'p', children: ['No vans match these filters.'] }
+			}
+		}
+	]
+};
+
+/** The page: filters, presets and the list are separate Components, so typing a preset
+ * name or changing a filter never redraws more than it must. */
+export const fastPageBlocksExample = [
+	{ id: 'filters', type: 'component', component: 'van-filters' },
+	{ id: 'presets', type: 'component', component: 'van-presets', source: { action: 'list-presets' } },
+	{ id: 'list', type: 'component', component: 'van-list', source: { action: 'list-vans' } }
+];
+
 export const builderGuideSections = [
 	{
 		id: 'authored-rich-text-and-context-menus',
@@ -69,6 +208,27 @@ export const builderGuideSections = [
 			'With tools available, use browse_components to find reusable controls, list_demos to discover installable suites, get_demo with the returned slug to inspect a suite, and get_thing with /render or /steps plus pagination to read a saved definition. Use list_actions and inspect_action for Action inputs, permissions and runtime. Do not invent a tool or operation. Tool availability, selected-origin capability contracts, sign-in/permissions and device/browser support are separate checks.',
 			'Web standards (/p/web-standards) exposes the versioned inventory and explicit interactive/inspection/context coverage. tt-web-platform accepts a version: 1 program with JSON document, styles, parameters, declarative steps and registered DOM bindings. Its opaque sandbox and terminable workers keep authored programs outside account authority. It does not accept raw JavaScript strings, arbitrary imports or network destinations. Inspect the exact current example before composing a new program; a standards entry does not imply a fully ported API.',
 			'When a building block is missing, identify the exact absent adapter or unavailable browser codec and explain what is needed. Say what was checked and what remains unverified. Never infer that Thingtime cannot perform long-running local work merely because server Actions have short budgets. Keep application layout and settings in editable Component/Page data and reuse registered native functionality.'
+		]
+	},
+	{
+		id: 'pitfalls',
+		title: 'Common pitfalls & best practices for agents',
+		paragraphs: [
+			'Read this before authoring or editing a Webpage, Component or Action. Every item came from a real bug on a production interactive page. Each example below is valid against /docs/template-schema.json and is drawn and clicked by the Builder pitfalls browser test, so the markup shown is the markup that works.',
+			'1. Selects whose page-state key is missing or "". A select bound with value "{query.key}" shows the option whose value matches. On a first visit, after Reset, or when an older saved preset has no value for a key, the bound value is "". Make the All/Any option the first option and give it value "": missing, "" and Reset then all mean "no filter", where and search skip the condition, and the select always shows its label (Any, All). When a filter must use a non-empty sentinel such as "All" or "0", list it in the condition’s any: { path: "drive", valueArg: "query.drive", any: ["All"] }. When the default is a real choice such as sort "best", bind value: { ttExpr: ["coalesce", "{query.sort}", "best"] } (coalesce treats missing and "" alike) and give the ttEach sort the same default. There is no separate defaultValue prop: a template’s value is already the field’s starting value, so the default goes in value. Since api.webpages-resolve 1.25.0 a single select whose bound value matches no option shows its first enabled option instead of a blank, as browsers do on first draw; older runtimes drew it blank after Reset or a preset load.',
+			'2. Row buttons beside a field with the same name (critical). When a ttAction control is clicked, Thingtime sends its ttActionInputs plus every named input, select and textarea in its form group: the nearest fieldset around the control, else the whole Component. A named field wins over a ttActionInputs key with the same name. The failure: a Component has a "Save as" <input name="pname"> and a ttEach of rows in plain divs whose Delete passes ttActionInputs { pname: "{item.n}" }. Clicking Delete on row B sent whatever was typed in the Save box instead of B’s name; the run reported Action ran ✓ and deleted the wrong item, or nothing. Since api.webpages-resolve 1.25.0 a keyed ttEach row is its own form scope inside the group: the row’s own fields beat the control’s ttActionInputs, which beat same-named fields elsewhere in the group, and fields outside the row only fill keys the button leaves unset (a shared "Move to" select still works). Still put every independent action group in its own fieldset: the Save input with its button, and each ttEach row node. That works on every runtime, keeps other rows’ fields and unrelated inputs out of the Action (Actions refuse inputs they do not declare), and makes Enter submit the right button. Identify rows by their Thing id ({item.id}), not a display name.',
+			'Guard destructive Actions. Declare the identifier as a required input and start with { op: "fail", when: { ttExpr: ["isEmpty", "$input.id"] }, message } so an empty or missing id fails visibly instead of succeeding. When rows are entries in one Thing’s list, fail when no entry matches rather than writing the list back unchanged or appending an empty or phantom entry. Show {last.result.message} and {last.error} next to the controls, and never treat a click as proof: wait for the run status and read back.',
+			'3. What refreshes after an Action. Every ttAction run on a live page, whether it succeeds or fails, refreshes every block whose source refreshes automatically (refresh "load", the default, or "interval") in every Component on the page, not only the one clicked; blocks with the same source action and inputs share one request. What does not refresh: sources with refresh "manual" or "live" (a $refresh control refetches every source on the page, including manual and live ones), values copied into page state, $ui component state or remembered state (they are not source data), $ui steps (they never reach the server), and other pages or tabs. Best practice: keep the controls that change a Thing and the list, pills or badges that show it in one Component with one source, so one request feeds both, they redraw together, and {last} reports the result beside the controls. When they must be separate Components, give both the same source binding and the default refresh.',
+			'4. Remembered filters (persist: "local") and presets. A key is remembered as soon as any step with persist changes it, and from then on every change keeps the stored copy in step. So put persist only on filter steps, never on the pager: a remembered pg or lim reopens the list on a later page or in Show all mode after a reload or a filter change. Apply a preset with a batch that patches every filter key with persist and resets pg without it. Bind each key from the preset ({item.drive}); a preset saved before a key existed resolves it to "", which falls back to the default (rule 1) instead of filtering out every row. Add each new filter key to the Apply patch and to Reset when you add the filter. The address wins key by key: a key in the URL replaces the remembered value, and remembered keys the URL does not mention still apply, so a shared link can look filtered. Show what is applied, for example "Showing {list.from}–{list.to} of {list.total} (…in all)" with a ttCount of the unfiltered result, and offer a one-click Reset with { op: "reset", scope: "page", keys: [every filter key, "pg", "lim"] }; a key reset to "" is also forgotten from storage.',
+			'5. Fast lists and pagination. Use one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg" instead of copying the card into ttMap branches per page. Put a pager in before that changes only pg or lim with { op: "query", scope: "page", merge: true, params: { pg: "{list.nextPage}" } } and does not scroll, and a pager in after that runs a $ui batch of the same query merge and { op: "scroll", target: "<list heading id>" }, so paging from the bottom lands at the top of the list. Keep text inputs such as a preset or profile name in their own Component (or a fieldset outside the list Component): a plain named input changes nothing until its button runs, and a list Component that reads only exact {query.key} paths is not redrawn while someone types.',
+			'Checklist before saving: every select has a readable default for "" and missing; every independent form and every ttEach row with controls is its own fieldset; destructive Actions refuse a missing id; the controls and the display of the same Thing share a Component or a source; persist sits only on filter steps; one keyed ttEach pages with maxArg/pageArg; and the page passes a 360px check with a 4–6× CPU slowdown (see Keep pages fast).'
+		],
+		example: fastListRecipeExample,
+		examples: [
+			{ title: 'Filter selects with readable defaults (pitfall 1)', value: pitfallFilterSelectsExample },
+			{ title: 'Preset manager: fieldsets per form and per row, Apply without remembering pg (pitfalls 2–4)', value: pitfallPresetManagerExample },
+			{ title: 'Delete Action that refuses a missing id (pitfall 2)', value: pitfallDeleteActionExample },
+			{ title: 'Page blocks: filters, presets and the list as separate Components (pitfall 5)', value: fastPageBlocksExample }
 		]
 	},
 	{
@@ -255,7 +415,7 @@ export const builderGuideSections = [
 		title: 'Remember page state across visits, and share it across a suite',
 		paragraphs: [
 			'Add persist: "local" (kept across visits) or "session" (until the tab closes) to a page-state $ui step (set, patch, toggle, increment, cycle or reset with scope: "page", or query with scope: "page") and the keys it changes are remembered for this page, for signed-out visitors too: a sort select with ttActionInputs { op: "set", scope: "page", key: "sort", persist: "local" }. persistScope: "suite" shares them with every page of the same app suite, like a React context at app level; the default is this page only.',
-			'Once a key is remembered, every later change to it (a Clear button, a pager, a control without persist) keeps the stored copy in step, and a value cleared to empty is forgotten; persist: false on a change forgets the key. The address always wins: a value in the URL is never replaced by a stored one, so a shared link shows what it says.',
+			'Once a key is remembered, every later change to it (a Clear button, a pager, a control without persist) keeps the stored copy in step, and a value cleared to empty is forgotten; persist: false on a change forgets the key. So put persist on filter steps only, never on a pager’s pg or lim: a remembered page number reopens the list on a later page. The address wins key by key: a value in the URL is never replaced by a stored one, and remembered keys the URL does not mention still apply, so a shared link can still look filtered; show what is applied and offer a Reset (see Common pitfalls).',
 			'Stored values are the same short page-state strings the address carries, never Action results, credentials or private records. Keys include the viewer (anon when signed out), so one account never reads another’s values, and signing out removes the signed-in copies. When a browser blocks storage, page state simply stays in memory.',
 			'Requires api.webpages-resolve 1.23.0 to apply and api.things 1.74.0 or api.things-update 1.34.0 to save. Older runtimes still change page state but remember nothing.'
 		],
@@ -318,13 +478,13 @@ export const builderGuideSections = [
 		id: 'forms',
 		title: 'Form inputs and saving',
 		paragraphs: [
-			'Use HTML input, select and textarea nodes with a name matching an action input descriptor. Put each independent form or editable row in a fieldset; its button collects only that group. Without a fieldset, the whole component is the group. Use one name per field, except radio groups.',
+			'Use HTML input, select and textarea nodes with a name matching an action input descriptor. Put each independent form or editable row in a fieldset; its button collects only that group. Without a fieldset, the whole component is the group, and a button inside a keyed ttEach row treats that row as its own form: row fields beat the button’s ttActionInputs, which beat same-named fields elsewhere (api.webpages-resolve 1.25.0; see Common pitfalls). Use one name per field, except radio groups.',
 			'An HTML select with multiple: true displays its editable option children as a checkbox dropdown. An option with value "" clears all choices. The named field submits an array of strings to an Action with a JSON input descriptor. A $ui query form encodes selections as a JSON array string and uses [] to clear them.',
-			'ttAction names an action you own. ttActionInputs supplies static values such as the record id; current named fields win. Text remains text, including phone numbers with leading zeros. Checkboxes send booleans, radios send the checked option. Declare number inputs as number in the action for server conversion.',
+			'ttAction names an action you own. ttActionInputs supplies static values such as the record id; current named fields in the button’s group win, except fields outside the button’s own keyed list row. Text remains text, including phone numbers with leading zeros. Checkboxes send booleans, radios send the checked option. Declare number inputs as number in the action for server conversion.',
 			'Explicit empty text clears a saved value instead of restoring a default. Missing inputs may use descriptor defaults. Disabled, password and raw file inputs are excluded. Required/min/max/maxLength constraints run before submission; server validation remains authoritative. Oversized input fails visibly rather than silently truncating.',
 			'For workspace tabs, filters and search that must stay on the page, use $ui {op: "query", scope: "page", params: {view: "places"}}. It replaces the in-memory query object used by {query.*} bindings without changing the URL, navigation history or current drafts. Omit scope for intentional URL navigation. Real navigation and account, Character or data-plane changes clear local selection; obsolete async results cannot restore it.',
 			'For a local draft, bind value to { ttArg: "draftName", fallback: "result.record.name" }. The fallback is another safe scope path used only when the draft is undefined; empty text, false, zero and null stay deliberate values. A $ui set binding updates the draft. Its optional clear list empties related draft fields, such as a place ID when the address is typed. A $ui patch with values updates several scalar fields atomically. Both obey the same 32-key instance limit and cannot replace viewer, result or other runtime authority. Source refreshes retain drafts; explicit URL-query navigation starts a new instance.',
-			'Pending uploads block saving until Use file finishes. Repeated clicks while a run is pending are ignored. Drafts stay in place on success or failure. A successful action refreshes bound lists. A network failure may have completed a write: read back before retrying a create, and inspect the action run history.',
+			'Pending uploads block saving until Use file finishes. Repeated clicks while a run is pending are ignored. Drafts stay in place on success or failure. Every Action run refreshes each automatically refreshing source on the page, in every Component (manual and live sources need $refresh). A network failure may have completed a write: read back before retrying a create, and inspect the action run history.',
 			'For edits declare an id input, pass ttActionInputs: { id: "{item.id}" }, and use { op: "things.update", id: "$input.id", values: { notes: "$input.notes" } } with things.update capability. Updates merge supplied fields; omit fields you are not editing.'
 		],
 		example: builderFormExample
