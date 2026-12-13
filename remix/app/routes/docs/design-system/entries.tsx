@@ -5,6 +5,7 @@ import { surfacesEntries } from './entries/surfaces';
 import { navigationEntries } from './entries/navigation';
 import { identityEntries } from './entries/identity';
 import { practicesEntries } from './entries/practices';
+import { quietEntries } from './entries/quiet';
 import { brutalButtonStories } from './BrutalButtonStories';
 import { builderBlocksStories } from './BuilderBlocksStories';
 import { foundationsStories } from './FoundationsStories';
@@ -312,6 +313,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 			'Ongoing — remaining hand-rolled pages migrate to the scaffold as they are touched; any clearance value that is not PAGE_TOP_CLEARANCE is a bug to fix on sight.'
 		]
 	},
+	...quietEntries,
 	...coreControlsEntries,
 	...surfacesEntries,
 	...navigationEntries,
