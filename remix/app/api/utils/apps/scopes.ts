@@ -1,4 +1,4 @@
-import { PAT_SCOPE_CATALOG } from '../auth/patScopes';
+import { PERMISSION_ROWS, type PermissionAppKind } from '../auth/permissions';
 
 // Permission scopes for "Login with Thingtime" grants — path-based and
 // extensible. A scope is a dot path over the user's data ('profile',
@@ -14,7 +14,7 @@ import { PAT_SCOPE_CATALOG } from '../auth/patScopes';
 // selection is stored on the app session (meta.scopes) and enforced
 // server-side on every app-token request.
 
-export type AppScopeKind = 'namespace' | 'field' | 'capability' | 'picker';
+export type AppScopeKind = PermissionAppKind;
 
 export type AppScopeDescriptor = {
   id: string; // dot path, e.g. 'profile.avatar'
@@ -32,111 +32,17 @@ export type AppScopeDescriptor = {
   exact?: boolean;
 };
 
-// The catalog — ordered as the consent screen lists them. Extending the
-// permission surface = adding an entry here plus (for fields) a gate where
-// the data is served; nothing else needs to change.
-export const APP_SCOPE_CATALOG: AppScopeDescriptor[] = [
-  // Account-wide access is a separate namespace from the legacy `things`
-  // picker. Existing grants never gain it through ancestor matching.
-  ...PAT_SCOPE_CATALOG.map((scope): AppScopeDescriptor => ({
-    id: `account.${scope.id}`,
-    title: scope.id === 'things' ? 'All Things — full access'
-      : scope.id === 'things.create' ? 'Create Things'
-        : `${scope.title} Things`,
-    description: scope.id === 'things'
-      ? 'Read, create, update, delete, comment, react, save, vote, and share Things in your account, including private Things.'
-      : scope.description + ' Applies to your account, beyond individually selected Things.',
-    kind: 'capability'
-  })),
-  {
-    id: 'actions.run', title: 'Run actions', kind: 'capability', exact: true,
-    description: 'Run actions as you, including their declared writes, external calls, and usage costs.'
-  },
-  {
-    id: 'lopu.chat', title: 'Chat with Lopu', kind: 'capability', exact: true,
-    description: 'Read, create, edit, and delete Lopu conversations and send messages using your account’s AI allowance.'
-  },
-  {
-    id: 'lopu.voice', title: 'Lopu voice and transcription', kind: 'capability', exact: true,
-    description: 'Start voice sessions and send speech for transcription or replies using your AI allowance.'
-  },
-  {
-    id: 'lopu.recordings', title: 'Save and process recordings', kind: 'capability', exact: true,
-    description: 'Read recordings, manage recording automation and todos, and request processing. Uploading audio also requires Create Things.'
-  },
-  {
-    id: 'profile',
-    title: 'Full public profile',
-    description: 'Everything public on your profile — username, display name, avatar, bio, banner.',
-    kind: 'namespace'
-  },
-  {
-    id: 'profile.username',
-    title: 'Username',
-    description: 'Your @username — the login identity itself.',
-    kind: 'field',
-    baseline: true
-  },
-  {
-    id: 'profile.displayName',
-    title: 'Display name',
-    description: 'The name shown on your profile.',
-    kind: 'field'
-  },
-  {
-    id: 'profile.avatar',
-    title: 'Avatar',
-    description: 'Your profile picture.',
-    kind: 'field'
-  },
-  {
-    id: 'profile.bio',
-    title: 'Bio',
-    description: 'The short bio on your profile.',
-    kind: 'field'
-  },
-  {
-    id: 'profile.banner',
-    title: 'Banner',
-    description: 'Your profile banner image.',
-    kind: 'field'
-  },
-  {
-    id: 'profile.birthday',
-    title: 'Birthday',
-    description: 'Your date of birth — private on Thingtime, shared only if you approve it here.',
-    kind: 'field',
-    // The birthday is NOT public profile data, so a plain `profile` grant
-    // (including every legacy token) must never silently include it.
-    exact: true
-  },
-  {
-    id: 'email',
-    title: 'Email address',
-    description: 'The email address on your Thingtime account.',
-    kind: 'field'
-  },
-  {
-    id: 'app-data',
-    title: 'App storage',
-    description: 'Store its own data for you in your Thingtime account — only its own, nothing else.',
-    kind: 'capability'
-  },
-  {
-    id: 'app-data.shared',
-    title: 'Shared app storage',
-    description:
-      'Other people using this app can see entries the app marks as shared — you opt in per entry; never other apps, never the public web.',
-    kind: 'capability',
-    exact: true
-  },
-  {
-    id: 'things',
-    title: 'Things you choose',
-    description: 'Read-only access to specific things you hand-pick from your Thingtime — just those, nothing else.',
-    kind: 'picker'
-  }
-];
+// The consent catalog is the app column of the permissions table
+// (auth/permissions.ts), in table order. Extending the permission surface =
+// adding a row there plus (for fields) a gate where the data is served.
+export const APP_SCOPE_CATALOG: AppScopeDescriptor[] = PERMISSION_ROWS.flatMap((row) => row.app ? [{
+  id: row.app.id,
+  title: row.app.title ?? row.title,
+  description: row.app.description ?? row.description,
+  kind: row.app.kind,
+  ...(row.app.baseline ? { baseline: true } : {}),
+  ...(row.app.exact ? { exact: true } : {})
+}] : []);
 
 const CATALOG_BY_ID = new Map(APP_SCOPE_CATALOG.map((scope) => [scope.id, scope]));
 

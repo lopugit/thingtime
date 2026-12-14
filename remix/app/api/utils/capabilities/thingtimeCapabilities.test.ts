@@ -164,7 +164,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   }
 	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.27.0');
 
-	assert.equal(manifest.features['api.actions-run']?.version, '1.47.0');
+	assert.equal(manifest.features['api.actions-run']?.version, '1.48.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.9.0');
 	assert.equal(manifest.features['api.things-import']?.version, '1.15.0');
 	assert.equal(manifest.features['api.things-export']?.version, '1.18.0');
@@ -228,7 +228,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
 
 
   assert.equal(manifest.features['api.lopu-reminders']?.version, '1.2.1'); // 1.2.0: relatedThingIds follow the reminderRelatedThings tier allowance; 1.2.1: runs at the due time
-  assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.5.0');
+  assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.6.0');
   assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.9.0');
   assert.equal(manifest.features['api.lopu-recordings-personal']?.version, '1.1.0');
   assert.equal(manifest.features['api.notifications-test']?.version, '1.2.0');
@@ -359,9 +359,9 @@ test('the Lopu catalog family publishes its verified-provider-key minor updates'
   // then the verified-access gate + accounting fields (create 1.2.0, reply 1.3.0),
   // and reply 1.4.0 = the in-flight cap (429 LOPU_TURN_IN_FLIGHT past three billed turns at once)
   // 1.8.0: POST { direct: true } opens the fixed 1:1 Lopu chat
-  assert.equal(manifest.features['api.lopu-chats']?.version, '1.8.0');
-  assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.6.1');
-  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.27.0');
+  assert.equal(manifest.features['api.lopu-chats']?.version, '1.9.0');
+  assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.7.0');
+  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.28.0');
   // verified access + credits (design note "Lopu verified access, usage accounting and credits")
   for (const feature of ['api.admin-users-lopu-access', 'api.settings-lopu-access', 'api.lopu-account', 'api.lopu-account-history', 'api.lopu-account-topup-request', 'api.admin-lopu-accounts', 'api.admin-lopu-credits']) {
     // history 1.1.0: usage rows may carry surface model-check (additive)
@@ -374,7 +374,7 @@ test('historical Lopu receipts advertise a compatible reply patch on both manife
     thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version,
     createApiCapabilitiesManifest().features['api.lopu-chats-reply']
   ]) {
-    assert.equal(version, '1.27.0');
+    assert.equal(version, '1.28.0');
     assert.equal(capabilitySatisfies(version, '1.6.0'), true);
     assert.equal(capabilitySatisfies(version, '1.6.1'), true);
     assert.equal(capabilitySatisfies('1.6.0', '1.6.1'), false);
@@ -454,8 +454,8 @@ test('algorithm discovery and geographic clients negotiate additive features', (
 
 test('Lopu network SDK contract exists on both manifests and refuses missing/breaking origins', () => {
   const manifest = thingtimeCapabilityManifest('https://thingtime.test');
-  assert.equal(manifest.features['api.lopu-network'].version, '1.0.0');
-  assert.equal(createApiCapabilitiesManifest().features['api.lopu-network'], '1.0.0');
+  assert.equal(manifest.features['api.lopu-network'].version, '1.1.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.lopu-network'], '1.1.0');
   assert.ok(manifest.operations.some(operation => operation.path === '/api/v1/lopu/network' && operation.methods.includes('POST')));
   assert.equal(capabilitySatisfies('1.0.1', '1.0.0'), true);
   assert.equal(capabilitySatisfies('', '1.0.0'), false);
@@ -525,7 +525,7 @@ test('functional demo capabilities advertise compatible catalog and install cont
 
 test('native animation programs require compatible playback lifecycle support', () => {
   for (const manifest of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://animation.test').features).map(([key, value]) => [key, value.version]))]) {
-    assert.equal(manifest['api.actions-run'], '1.47.0');
+    assert.equal(manifest['api.actions-run'], '1.48.0');
 
   }
   for (const version of ['1.32.0', '1.32.1', '1.33.1']) assert.equal(capabilitySatisfies(version, '1.32.0'), true);
@@ -534,7 +534,7 @@ test('native animation programs require compatible playback lifecycle support', 
 
 test('XPath programs require owned synchronous query support', () => {
   const current = createApiCapabilitiesManifest().features['api.actions-run'];
-  assert.equal(current, '1.47.0');
+  assert.equal(current, '1.48.0');
 
   assert.equal(capabilitySatisfies(current, '1.34.0'), true);
   for (const version of ['', '1.33.1', '1.33.1', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.34.0'), false);
@@ -545,7 +545,7 @@ test('native traversal requires bounded synchronous callback support on both man
     createApiCapabilitiesManifest().features['api.actions-run'],
     thingtimeCapabilityManifest('https://traversal.test').features['api.actions-run'].version
   ]) {
-    assert.equal(current, '1.47.0');
+    assert.equal(current, '1.48.0');
 
     assert.equal(capabilitySatisfies(current, '1.35.1'), true);
     for (const old of ['', '1.34.0', '1.34.1', '2.0.0']) assert.equal(capabilitySatisfies(old, '1.35.1'), false);
@@ -555,7 +555,7 @@ test('native traversal requires bounded synchronous callback support on both man
 
 test('server Action outcomes are discoverable in both capability manifests', () => {
   for (const features of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://outcomes.test').features).map(([id, feature]) => [id, feature.version]))]) {
-    assert.equal(features['api.actions-run'], '1.47.0');
+    assert.equal(features['api.actions-run'], '1.48.0');
 
     assert.equal(features['api.timeline'], '1.20.0');
     assert.equal(capabilitySatisfies('1.36.0', '1.38.0'), false);
@@ -739,7 +739,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.74.0', '1.49.2'], ['api.things-update', '1.34.0', '1.18.1'], ['api.things-import', '1.15.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.47.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.1', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.74.0', '1.49.2'], ['api.things-update', '1.34.0', '1.18.1'], ['api.things-import', '1.15.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.48.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.1', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 
@@ -989,12 +989,12 @@ test('agent token request endpoints publish independent contracts', () => {
     ['api.user-request-token-status', '/api/v1/user-request-token-status', ['GET', 'POST']],
     ['api.tokens-requests', '/api/v1/tokens/requests', ['GET', 'POST']]
   ] as const) {
-    assert.equal(manifest.features[feature]?.version, '1.0.0', feature);
+    assert.equal(manifest.features[feature]?.version, feature === 'api.user-request-token-status' ? '1.0.0' : '1.1.0', feature);
     const operation = manifest.operations.find(entry => entry.feature === feature && entry.path === path);
     assert.ok(operation, feature);
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
   }
-  assert.equal(manifest.features['api.tokens']?.version, '1.2.0');
+  assert.equal(manifest.features['api.tokens']?.version, '1.3.0');
 });
 
 test('sign-in aliases publish one contract the Settings client requires', () => {
