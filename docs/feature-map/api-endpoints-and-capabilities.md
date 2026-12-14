@@ -890,6 +890,9 @@ grant records are protected `password-vault`/`password-grant` Things.
 Invites (1.12.0): a user grant starts with root `passwordGrantPending` and
 `access.ts` `grantRole` ignores it; `vaults.ts` lists invites in `vault-list`,
 accepts with `invite-accept` and notifies through `emitSystemNotification`.
+Field dates (1.13.0): `model.ts` `validatePasswordEntry` accepts an optional
+`fields[].addedAt` ISO 8601 UTC timestamp; `totp.ts` `totpField` sets it on every
+new verification code field.
 
 
 ## Incoming mail
