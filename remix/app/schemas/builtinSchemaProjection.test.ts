@@ -19,7 +19,7 @@ const fieldNames = (crystal: Record<string, unknown>): string[] => (crystal.fiel
 // a new registry field should appear (except a reserved name) and the pin updated in the same change.
 const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   file: ['name', 'trashed', 'content', 'symbolicLink'],
-  'password-manager-entry': ['title', 'passwordType', 'icon', 'fields'],
+  'password-manager-entry': ['title', 'passwordType', 'icon', 'fields', 'tags', 'favorite', 'archived'],
   'password-vault': ['name', 'description', 'icon', 'color'],
   'password-grant': ['subjectType', 'subjectId', 'principalType', 'role'],
   'password-verification-device': [], // Private device proofs never enter the public crystal projection.

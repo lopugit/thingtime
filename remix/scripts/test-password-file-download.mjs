@@ -75,7 +75,6 @@ try {
     try {
       await page.goto(origin + '/passwords');
       await page.getByRole('button', { name: /Imported fixture/ }).click();
-      const editor = page.locator('[data-settings-document="password-entry-editor"]');
       const attachments = page.locator('[data-settings-document="password-attachments"]');
       await attachments.getByText('fixture-document.txt', {exact:true}).waitFor();
       permitGet = false;

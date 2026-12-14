@@ -618,11 +618,14 @@ and the Builder element inspector checklist in `TESTING.md`.
 ## Password workspace editing
 
 `PasswordWorkspaceControls` uses private settings documents for the toolbar,
-filters, loading/results controls, entry heading/actions and authenticator input.
+filters, loading/results controls, entry heading/actions, the entry Edit/Cancel
+bar (`entry-mode`) and authenticator input.
 `PasswordPreviewList` retains its existing separately editable card template,
-metadata identity, icon lifecycle and focus return. `PasswordEntryEditor` exposes
-ordinary editable nested field and property templates; values and imported property
-names hydrate only into opted-in live controls through `TransientPrivateControls`.
+metadata identity, icon lifecycle and focus return. `PasswordEntryEditor` no longer
+keeps a block template of its own: the entry fields are drawn by the shared
+`ThingFields` renderer from the `password-manager-entry` schema (see the
+**Field rows** design-system page), so a saved `password-entry-editor` layout is
+not read. Values stay in the controlled draft and never enter Builder scope.
 Generic Actions and Builder history never receive the decrypted draft.
 `PasswordPanelDocument` applies the same boundary to source history/raw originals
 and attachment upload, download, retry, and removal templates.
