@@ -50,6 +50,8 @@ export const ReorderableList = (props: ReorderableListProps) => {
 	idsRef.current = ids;
 
 	const itemRefs = React.useRef(new Map<string, HTMLDivElement>());
+	const touchMoveCleanups = React.useRef(new Map<string, () => void>());
+	const itemRefCallbacks = React.useRef(new Map<string, (el: HTMLDivElement | null) => void>());
 	const sessionRef = React.useRef<any>(null);
 	const suppressClickRef = React.useRef(false);
 
@@ -88,7 +90,6 @@ export const ReorderableList = (props: ReorderableListProps) => {
 		window.removeEventListener('pointermove', session.onPointerMove);
 		window.removeEventListener('pointerup', session.onPointerUp);
 		window.removeEventListener('pointercancel', session.onPointerCancel);
-		window.removeEventListener('touchmove', session.onTouchMove);
 
 		try {
 			document.body.style.userSelect = '';
@@ -266,13 +267,6 @@ export const ReorderableList = (props: ReorderableListProps) => {
 				cleanupSession();
 			};
 
-			// non-passive so we can stop touch scrolling once the drag is armed
-			session.onTouchMove = (e: TouchEvent) => {
-				if (session.armed) {
-					e.preventDefault();
-				}
-			};
-
 			session.holdTimer = setTimeout(() => {
 				if (sessionRef.current === session) {
 					armDrag(session);
@@ -284,7 +278,6 @@ export const ReorderableList = (props: ReorderableListProps) => {
 			window.addEventListener('pointermove', session.onPointerMove);
 			window.addEventListener('pointerup', session.onPointerUp);
 			window.addEventListener('pointercancel', session.onPointerCancel);
-			window.addEventListener('touchmove', session.onTouchMove, { passive: false });
 		},
 		[disabled, handleOnly, armDrag, cleanupSession, computeOrder]
 	);
@@ -304,6 +297,70 @@ export const ReorderableList = (props: ReorderableListProps) => {
 			event.preventDefault();
 		}
 	}, []);
+
+	// Android Chrome opens the link context menu on long press, which cancels
+	// the pointer stream mid-drag.
+	const onItemContextMenuCapture = React.useCallback((event: React.MouseEvent) => {
+		if (sessionRef.current) {
+			event.preventDefault();
+		}
+	}, []);
+
+	// iOS decides whether a touch may scroll when the touch starts, so a
+	// touchmove listener added after pointerdown is too late: the drawer
+	// scrolled and sent pointercancel instead of moving the held row. Each row
+	// keeps a non-passive listener that blocks scrolling only while armed.
+	const setItemRef = React.useCallback((id: string, el: HTMLDivElement | null) => {
+		touchMoveCleanups.current.get(id)?.();
+		touchMoveCleanups.current.delete(id);
+
+		if (!el) {
+			itemRefs.current.delete(id);
+			return;
+		}
+
+		itemRefs.current.set(id, el);
+		const onTouchMove = (e: TouchEvent) => {
+			if (sessionRef.current?.armed) {
+				e.preventDefault();
+			}
+		};
+		el.addEventListener('touchmove', onTouchMove, { passive: false });
+		touchMoveCleanups.current.set(id, () => el.removeEventListener('touchmove', onTouchMove));
+	}, []);
+
+	// stable per-id ref so re-renders during a drag don't re-bind listeners
+	const itemRef = (id: string) => {
+		let callback = itemRefCallbacks.current.get(id);
+		if (!callback) {
+			callback = (el: HTMLDivElement | null) => setItemRef(id, el);
+			itemRefCallbacks.current.set(id, callback);
+		}
+		return callback;
+	};
+
+	// Touch long-press on a link starts iOS's own link drag (the floating URL
+	// preview) or callout and cancels our pointer stream. Long-press means
+	// reorder on touch, so turn those off there; desktop keeps native link drag.
+	const touchSx = React.useMemo(() => {
+		const noNativeHold = {
+			WebkitUserDrag: 'none',
+			WebkitTouchCallout: 'none',
+			userSelect: 'none',
+			WebkitUserSelect: 'none'
+		};
+
+		return {
+			touchAction: 'pan-y',
+			...(disabled
+				? {}
+				: {
+						'@media (pointer: coarse)': handleOnly
+							? { '& [data-reorder-handle], & [data-reorder-handle] *': noNativeHold }
+							: { ...noNativeHold, '& a, & img': noNativeHold }
+					})
+		};
+	}, [disabled, handleOnly]);
 
 	const session = sessionRef.current;
 
@@ -344,16 +401,10 @@ export const ReorderableList = (props: ReorderableListProps) => {
 				return (
 					<Box
 						key={item.id}
-						ref={(el: HTMLDivElement | null) => {
-							if (el) {
-								itemRefs.current.set(item.id, el);
-							} else {
-								itemRefs.current.delete(item.id);
-							}
-						}}
+						ref={itemRef(item.id)}
 						position="relative"
 						zIndex={isActive ? 1 : undefined}
-						sx={{ touchAction: 'pan-y' }}
+						sx={touchSx}
 						borderRadius="var(--tt-radius-sm, 8px)"
 						transform={transform}
 						transition={transition}
@@ -363,6 +414,7 @@ export const ReorderableList = (props: ReorderableListProps) => {
 						cursor={isActive ? 'grabbing' : undefined}
 						onClickCapture={onItemClickCapture}
 						onDragStartCapture={onItemDragStartCapture}
+						onContextMenuCapture={onItemContextMenuCapture}
 						onPointerDown={(e) => onItemPointerDown(e, item.id)}
 					>
 						{item.node}
