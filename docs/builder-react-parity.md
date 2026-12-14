@@ -90,10 +90,30 @@ to the same props.
 | `onClick`, `onChange`, other `on*` | Never as props: `ttAction`, `$ui` fields, `tt-change`, `tt-effect` | ✅ (by design) |
 | `key` | `keyField` on `ttEach` | ✅ |
 | `ref` | `$ui focus`, `scroll`, `blur`, `media`, `dialog` by id | ✅ |
-| `autoFocus` | `tt-effect` `on: "mount"` with a `$ui focus` step. Not a prop: Builder remounts blocks while you edit, and the prop would pull focus from its settings | 🟡 (by design) |
+| `autoFocus`, `autoPlay` (video, audio) | Same names (1.28.0). They act only on a live page: not in previews, cards or display-only embeds, and not while editing in the Builder (see below) | ✅ |
 | `pattern` | Refused: an author's regex runs on the visitor's main thread with no timeout. Validate with Action input descriptors, `minLength`/`maxLength`, `min`/`max` | ❌ (security) |
 | `srcSet`, `sizes`, `crossOrigin`, `referrerPolicy` on images | Refused: they skip media URL checks. Use `tt-media`, `tt-carousel` and thumbnail files | ❌ (security) |
 | `form`, `list`, `popoverTarget`, `accessKey`, `contentEditable`, `dangerouslySetInnerHTML` | Refused: they reach outside the template, hijack keys, or inject markup | ❌ (security) |
+
+#### Builder edit mode
+
+Renderers take a mode: `live` (the page and Builder View), `edit` (the Builder
+canvas while editing) or `static` (previews, cards, display-only embeds). In
+`edit` these props stay saved and show in block settings with an "Off while
+you edit here" note, but are not applied (`BUILDER_EDIT_INERT_PROPS` in
+`htmlRenderPolicy.ts`):
+
+| Prop | Why it is off while editing |
+| --- | --- |
+| `autoFocus` | Would take focus from the settings panel each time a block redraws |
+| `autoPlay` | Would start media while you arrange the page |
+| `inert` | Clicks would pass through, so the block could not be selected |
+| `draggable` | Would start a native drag instead of a selection or text edit |
+
+`autoFocus` and `autoPlay` are also off in `static`. Edit mode already shows
+`hidden` blocks, opens `details` and dialogs, and runs no `tt-effect` or
+`data-tt-reveal` scrolling. To add a prop that should only act on the live page,
+add it to that list.
 
 ## D. Routing, query state, overlays
 

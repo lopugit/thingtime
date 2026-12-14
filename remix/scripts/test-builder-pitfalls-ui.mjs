@@ -213,6 +213,32 @@ try {
 	await settled(chakraRows, ['Alpha:overwritten', 'Old preset:third']);
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no horizontal overflow');
 
+	// 3. Builder edit mode (1.28.0): autoFocus, autoPlay, inert and draggable
+	// apply on the live page; while editing they stay saved and shown in the
+	// block's settings but are not applied.
+	const focused = () => page.evaluate(() => [...new Set(window.pitfallsFixture.focused)].filter(Boolean).sort());
+	const attributes = (selector) => page.locator(selector).evaluate((element) => ({ inert: element.hasAttribute('inert'), draggable: element.getAttribute('draggable') }));
+	await page.goto(`${origin}/?builder=live`);
+	await page.locator('.edit-mode').waitFor();
+	await settled(focused, ['block-focus', 'component-focus'], 'live page: each autoFocus field takes focus as it mounts');
+	assert.deepEqual(await attributes('.inert-block'), { inert: true, draggable: 'true' });
+	assert.deepEqual(await attributes('.inert-inner'), { inert: true, draggable: 'true' });
+	await page.goto(`${origin}/?builder=edit`);
+	await page.locator('.edit-mode').waitFor();
+	await page.waitForTimeout(300);
+	assert.deepEqual(await focused(), [], 'editing: nothing takes focus on its own');
+	assert.deepEqual(await attributes('.inert-block'), { inert: false, draggable: null });
+	assert.deepEqual(await attributes('.inert-inner'), { inert: false, draggable: null });
+	// An inert block still selects; its settings keep the saved props and say when they apply.
+	await page.locator('.inert-block').click();
+	await settled(text('.selected'), 'inert-block', 'an inert block can be selected while editing');
+	for (const name of ['inert', 'draggable']) await settled(text(`[data-testid="html-note-${name}"]`), 'Off while you edit here. It applies in View and on the live page.');
+	// The settings drawer covers the canvas on a phone.
+	await page.locator('.block-focus').dispatchEvent('click');
+	await settled(text('.selected'), 'block-focus');
+	await settled(text('[data-testid="html-note-autofocus"]'), 'Off while you edit here. It applies in View and on the live page.');
+	assert.equal(await page.getByLabel('Element autofocus').inputValue(), 'true', 'autoFocus stays saved and editable');
+
 	assert.deepEqual(errors, []);
 	console.log(JSON.stringify({ ok: true }));
 } finally {

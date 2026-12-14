@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
+import { BuilderDrawer } from '../app/components/Builder/BuilderDrawer';
 import { fastListRecipeExample, fastPageBlocksExample, pitfallFilterSelectsExample, pitfallPresetManagerExample } from '../app/docs/builderGuide';
 
 // Synthetic, account-independent page for the guide's "Common pitfalls & best
@@ -62,7 +63,12 @@ const run = async ({ action, inputs }: { action: string; inputs: Record<string, 
 	}
 	return { status: 'error', error: `Unknown action ${action}` };
 };
-(window as any).pitfallsFixture = { store, api: { v1: { actions: { run } } } };
+// ?builder=live or ?builder=edit adds the edit-mode blocks below; focusin
+// records which fields took focus on their own.
+const builder = new URLSearchParams(location.search).get('builder');
+const focused: string[] = [];
+document.addEventListener('focusin', (event) => focused.push((event.target as Element).className));
+(window as any).pitfallsFixture = { store, api: { v1: { actions: { run } } }, focused };
 
 const option = (value: string, label = value) => ({ tag: 'option', props: { value }, children: [label] });
 
@@ -125,8 +131,22 @@ const chakraManager = {
 	]
 };
 
+// Builder edit mode (api.webpages-resolve 1.28.0): autoFocus, autoPlay, inert
+// and draggable are saved and apply on the live page, not while editing.
+const editModeTemplate = {
+	tag: 'section', props: { className: 'edit-mode' }, children: [
+		{ tag: 'input', props: { 'aria-label': 'Component focus', className: 'component-focus', autoFocus: true } },
+		{ tag: 'div', props: { className: 'inert-inner', inert: true, draggable: true }, children: ['Inert inside a Component'] }
+	]
+};
+const editModeBlocks = [
+	{ id: 'block-focus', type: 'element', tag: 'input', props: { 'aria-label': 'Block focus', className: 'block-focus', autoFocus: true } },
+	{ id: 'inert-block', type: 'element', tag: 'div', props: { className: 'inert-block', inert: true, draggable: true }, text: 'Inert block' },
+	{ id: 'edit-mode', type: 'component', component: 'edit-mode' }
+];
+
 const blocks = [
-	...fastPageBlocksExample,
+	...(builder ? editModeBlocks : fastPageBlocksExample),
 	{ id: 'trap-selects', type: 'component', component: 'trap-selects' },
 	{ id: 'trap-manager', type: 'component', component: 'trap-manager', source: { action: 'list-presets' } },
 	{ id: 'default-fields', type: 'component', component: 'default-fields' },
@@ -140,14 +160,23 @@ const componentsByRef = Object.fromEntries(
 		'trap-selects': trapSelects,
 		'trap-manager': trapManager,
 		'default-fields': defaultFields,
-		'chakra-manager': chakraManager
+		'chakra-manager': chakraManager,
+		'edit-mode': editModeTemplate
 	}).map(([id, render]) => [id, { id, crystal: { name: id, render } }])
 ) as any;
-const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
-	<ChakraProvider>
+function Page() {
+	const [selectedId, setSelected] = React.useState<string | null>(null);
+	const chrome = builder === 'edit' ? { seamlessMode: 'builder' as const, hoverId: null, selectedId, onHover: () => {}, onSelect: setSelected, onInsert: () => {}, onMove: () => {} } : null;
+	const draft = { blocks, setBlocks() {}, componentsByRef, dirty: false, editorScope: 'synthetic-pitfalls', resolved: { source: 'user', page: { id: 'pitfalls-page' } }, branch: null,
+		save: async () => ({ ok: true }), discardDraft() {}, resetToDefault: async () => ({ ok: true }) } as any;
+	return <ChakraProvider>
 		<WebpageRuntimeProvider pageId="pitfalls-page" pageKey={null} suiteKey={null} source="user">
-			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive /></PageActionSurface>
+			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive chrome={chrome as any} /></PageActionSurface>
+			<p className="selected">{selectedId}</p>
+			{chrome && selectedId ? <BuilderDrawer title="Block settings" draft={draft} selectedId={selectedId} onDeselect={() => setSelected(null)} onClose={() => setSelected(null)}
+				mode="page" pageName="Pitfalls" onPageName={() => {}} audienceAcl={['tt:user']} onAudienceAcl={() => {}} hideTransfer /> : null}
 		</WebpageRuntimeProvider>
-	</ChakraProvider>
-) }], { initialEntries: [`/p/pitfalls-page${location.search}`] });
+	</ChakraProvider>;
+}
+const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: <Page /> }], { initialEntries: [`/p/pitfalls-page${location.search}`] });
 createRoot(document.getElementById('root')!).render(<RouterProvider router={router} />);
