@@ -143,7 +143,7 @@ const KeyframeChip = (props: { label: string; children: React.ReactNode }) => (
 			alignItems="center"
 			justifyContent="center"
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius="var(--tt-radius-md, 12px)"
 		>
 			{props.children}
@@ -177,7 +177,7 @@ const KeyframesStory = () => {
 						fontWeight={600}
 						color="var(--tt-ink, #16161a)"
 						background="var(--tt-surface-alt, #f5f5f7)"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 					>
 						Saved ✨
 					</Box>
@@ -234,13 +234,13 @@ const KeyframesStory = () => {
 					fontWeight={600}
 					color="var(--tt-ink, #16161a)"
 					background="var(--tt-surface-alt, #f5f5f7)"
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					cursor="pointer"
 				>
 					Replay enters
 				</Box>
-				<Text fontFamily={MONO} fontSize="10px" color="var(--tt-muted, #9a9aa6)">
+				<Text fontFamily={MONO} fontSize="10px" color="var(--tt-text, #5a5a66)">
 					looping chips are gated on the motion switch; enter animations always play (they are feedback, not
 					decoration)
 				</Text>

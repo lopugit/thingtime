@@ -40,7 +40,7 @@ import { hasNativePasswordProvider } from '~/passwords/native.client';
 type Draft = { id: string; revision: number; entry: PasswordEntry; placement: PasswordEntryPlacement };
 const placementOf = (record: Partial<PasswordMetadata>): PasswordEntryPlacement => ({ vaultId: record.vaultId ?? null, ...(record.role ? { role: record.role } : {}), ...(record.ownerId ? { ownerId: record.ownerId } : {}), ...(record.shared ? { shared: true } : {}) });
 const changed = () => window.dispatchEvent(new Event('thingtime:passwords-changed'));
-const card = { border: '1px solid var(--tt-border, #e6e6eb)', borderRadius: '12px', p: 4, background: 'var(--tt-card, #fff)' };
+const card = { borderRadius: '12px', p: 4, background: 'var(--tt-card, #fff)', boxShadow: 'var(--tt-shadow-card)' };
 export function PasswordManager() {
   const user = useCurrentUser(), location = useLocation(), plane = useDataPlane();
   return <Box width="100%" pt="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))">{user && !user.temporary ? <PasswordManagerScope key={`${user.id}:${plane}:${location.key}`} ownerId={user.id} /> : <Box p={6}><Flex alignItems="center" gap={3}><PasswordBrandMark /><Heading size="md">Password manager</Heading></Flex><Text mt={3}>Sign in to unlock your password manager.</Text><Button as={Link} to="/login" mt={3}>Sign in</Button></Box>}</Box>;

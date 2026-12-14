@@ -97,7 +97,7 @@ export function EditorHistoryControls({
 						<Text fontSize="sm" mb={3}>
 							This editing session keeps every branch. Restore a point, or revert/reapply just one change without discarding other events.
 						</Text>
-						<Box as="fieldset" border="1px solid" borderColor="gray.200" borderRadius="md" p={3} mb={4}>
+						<Box as="fieldset" border="0" background="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" p={3} mb={4}>
 							<Box as="legend" fontSize="sm">
 								Carry whole-block styles when changing type
 							</Box>

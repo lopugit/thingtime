@@ -90,7 +90,7 @@ export const DrawerTrigger = () => {
 				left="calc(var(--thingtime-electron-titlebar-left-inset, 0px) + 8px)"
 				width="36px"
 				height="36px"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				background="transparent"
 				_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 				opacity={0.75}
@@ -123,8 +123,6 @@ export const DrawerTrigger = () => {
 					display="flex"
 					flexDirection="column"
 					background="var(--tt-card, #ffffff)"
-					border="1px solid"
-					borderColor="var(--tt-border, #ececef)"
 					borderRadius="var(--tt-radius-lg, 16px)"
 					boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
 					overflow="hidden"

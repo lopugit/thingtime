@@ -178,7 +178,7 @@ const reactionDisplayEmojis = (entries: Array<[string, number]>, viewerSet: Set<
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
 const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 const ACCENT = 'var(--tt-accent, #7c5cff)';
 
@@ -473,7 +473,7 @@ const ListingBlock = ({ post, hideImage }: { post: Pick<PublicPost, 'images' | '
           {listing.title}
         </Text>
         <Flex alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap" fontSize="xs" color={MUTED}>
-          <Box as="span" background="var(--tt-surface-alt, #f5f5f7)" borderRadius="999px" paddingX={2} paddingY="1px">
+          <Box as="span" color="var(--tt-text, #5a5a66)" background="var(--tt-surface-alt, #f5f5f7)" borderRadius="999px" paddingX={2} paddingY="1px">
             {category.emoji} {category.label}
           </Box>
           {listing.condition && <Box as="span">{listing.condition === 'new' ? 'New ✨' : 'Used ♻️'}</Box>}
@@ -643,7 +643,7 @@ const QuickReactionRow = (props: { viewerSet: Set<string>; recent: string[]; onP
       minHeight="44px"
       padding={1}
       fontSize="lg"
-      borderRadius="var(--tt-radius-sm, 9px)"
+      borderRadius="var(--tt-radius-sm, 8px)"
       background={viewerSet.has(emoji) ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
       boxShadow={viewerSet.has(emoji) ? 'inset 0 0 0 1.5px var(--tt-accent, #7c5cff)' : 'none'}
       _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
@@ -664,8 +664,8 @@ const QuickReactionRow = (props: { viewerSet: Set<string>; recent: string[]; onP
             type="button"
             minWidth="44px"
             height="44px"
-            borderRadius="var(--tt-radius-sm, 9px)"
-            color={MUTED}
+            borderRadius="var(--tt-radius-sm, 8px)"
+            color="var(--tt-text, #5a5a66)"
             background="var(--tt-surface-alt, #f5f5f7)"
             _hover={{ background: 'var(--tt-surface-hover, #ececee)', color: INK }}
             aria-label="Choose a custom emoji"
@@ -710,7 +710,7 @@ const AnchoredEmojiPicker = (props: {
       rootProps={{ zIndex: DRAWER_POPUP_Z }}
       ref={props.contentRef as any}
       width="auto"
-      border={BORDER}
+      border="none"
       borderRadius="var(--tt-radius-lg, 16px)"
       background="var(--tt-card, #fff)"
       boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
@@ -1454,9 +1454,9 @@ const CommentRow = (props: {
                   <Flex columnGap={2}>
                     <Input
                       size="xs"
-                      borderRadius="var(--tt-radius-sm, 9px)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       color="var(--tt-ink-soft, #4f4f58)"
-                      _placeholder={{ color: MUTED }}
+                      _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                       focusBorderColor={MUTED}
                       placeholder={`Reply to ${authorName(comment.author)}… 💬`}
                       value={replyText}
@@ -2318,7 +2318,6 @@ function PostCardImpl(props: PostCardProps) {
     <ReplyFocusContext.Provider value={replyFocus}>
     <Box
       background="var(--tt-card, #ffffff)"
-      border={BORDER}
       borderRadius="var(--tt-radius-lg, 16px)"
       boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       padding={[4, 5]}
@@ -2491,7 +2490,7 @@ function PostCardImpl(props: PostCardProps) {
           </Text>
         )}
         {post.subspaceMod?.removed && (
-          <Flex alignItems="center" columnGap={2} fontSize="sm" color={MUTED} background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
+          <Flex alignItems="center" columnGap={2} fontSize="sm" color="var(--tt-text, #5a5a66)" background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
             🧹 Removed by moderators{post.subspaceMod.reason ? ` — ${post.subspaceMod.reason}` : ''}
           </Flex>
         )}
@@ -2517,7 +2516,7 @@ function PostCardImpl(props: PostCardProps) {
               size="sm"
               rows={3}
               resize="vertical"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               placeholder="Say something… ✨"
               autoFocus
               value={editText}
@@ -2563,7 +2562,7 @@ function PostCardImpl(props: PostCardProps) {
                 background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="var(--tt-radius-md, 12px)"
               >
-                <Text fontSize="sm" color={MUTED}>
+                <Text fontSize="sm" color="var(--tt-text, #5a5a66)">
                   Original post unavailable 🌫️
                 </Text>
               </Flex>
@@ -2653,7 +2652,7 @@ function PostCardImpl(props: PostCardProps) {
                 <PopoverContent
                   ref={quoteContentRef as any}
                   width="260px"
-                  border={BORDER}
+                  border="none"
                   borderRadius={RADIUS_MD}
                   boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
                   zIndex={10}
@@ -2666,14 +2665,14 @@ function PostCardImpl(props: PostCardProps) {
                       size="sm"
                       rows={2}
                       resize="none"
-                      borderRadius="var(--tt-radius-sm, 9px)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       placeholder="Add your thoughts…"
                       value={quoteText}
                       onChange={(event) => setQuoteText(event.target.value)}
                     />
                     <Select
                       size="sm"
-                      borderRadius="var(--tt-radius-sm, 9px)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       value={quoteVisibility}
                       onChange={(event) => setQuoteVisibility(event.target.value as PostVisibility)}
                     >
@@ -2888,9 +2887,9 @@ function PostCardImpl(props: PostCardProps) {
                 <Flex columnGap={2}>
                   <Input
                     size="sm"
-                    borderRadius="var(--tt-radius-sm, 9px)"
+                    borderRadius="var(--tt-radius-sm, 8px)"
                     color="var(--tt-ink-soft, #4f4f58)"
-                    _placeholder={{ color: MUTED }}
+                    _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                     focusBorderColor={MUTED}
                     placeholder="Write a comment… 💬"
                     value={commentText}

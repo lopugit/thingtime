@@ -52,7 +52,7 @@ const StateDot = ({ on }: { on: boolean }) => (
 );
 
 const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (
-	<Box px={3} py={2} background="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 9px)" minWidth="120px">
+	<Box px={3} py={2} background="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" minWidth="120px">
 		<Text {...eyebrow}>{label}</Text>
 		<Text fontWeight={700} fontSize="15px" color="var(--tt-ink, #16161a)" marginTop={0.5}>
 			{value}

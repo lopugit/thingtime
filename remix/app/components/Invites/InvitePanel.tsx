@@ -95,7 +95,7 @@ export const InvitePanel = () => {
 				</Button>
 			</form>
 			{url && (
-				<Box ref={linkRef} mt={5} p={4} border="1px solid var(--tt-border)" borderRadius="12px" minW={0}>
+				<Box ref={linkRef} mt={5} p={4} bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="12px" minW={0}>
 					<Text fontWeight={600}>Your invite link</Text>
 					<Text fontSize="xs" my={2}>
 						Anyone with this link can claim the gift. You can show it again from Your invites.
@@ -126,7 +126,7 @@ export const InvitePanel = () => {
 				<Box mt={6}>
 					<Text fontWeight={600}>Your invites</Text>
 					{invites.map((invite) => (
-						<Flex key={invite.id} py={3} gap={3} align="center" flexWrap="wrap" borderBottom="1px solid var(--tt-border)" minW={0}>
+						<Flex key={invite.id} py={3} gap={3} align="center" flexWrap="wrap" borderBottom="1px solid var(--tt-border-light, #f0f0f2)" minW={0}>
 							<Box flex={1} minW={0}>
 								<Text overflowWrap="anywhere">
 									{invite.displayName || 'Invite'} · {invite.credits} credits

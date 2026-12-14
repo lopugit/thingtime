@@ -354,7 +354,7 @@ export const ReorderableList = (props: ReorderableListProps) => {
 						position="relative"
 						zIndex={isActive ? 1 : undefined}
 						sx={{ touchAction: 'pan-y' }}
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						transform={transform}
 						transition={transition}
 						boxShadow={isActive ? 'var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))' : undefined}

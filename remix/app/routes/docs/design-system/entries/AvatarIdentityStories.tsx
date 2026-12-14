@@ -87,7 +87,7 @@ const AuthorRowsStory = () => (
 	<Flex flexDirection="column" rowGap={4} maxWidth="440px">
 		<Box
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius="var(--tt-radius-md, 12px)"
 			padding={3}
 		>
@@ -168,7 +168,7 @@ const NavIdentityStory = () => (
 			paddingX={4}
 			paddingY="10px"
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius="var(--tt-radius-md, 12px)"
 		>
 			<Icon chakras={{ opacity: 0.3 }} size="12px" name="👀"></Icon>
@@ -188,7 +188,7 @@ const NavIdentityStory = () => (
 			paddingX={4}
 			paddingY="10px"
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius="var(--tt-radius-md, 12px)"
 		>
 			<Flex flexDir="row" gap={2} alignItems="center" cursor="pointer">

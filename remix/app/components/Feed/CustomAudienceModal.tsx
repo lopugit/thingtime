@@ -46,7 +46,7 @@ const BASELINES: Array<{ id: Baseline; label: string; hint: string }> = [
 ];
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
 
 const capSuffix = (cap: Cap): string => (cap === 'read' ? '' : `/${cap}`);
 

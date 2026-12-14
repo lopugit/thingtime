@@ -33,7 +33,7 @@ const ClearanceDiagramStory = () => {
 				position="relative"
 				height="320px"
 				overflow="hidden"
-				border="1px solid var(--tt-border, #ececef)"
+				boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 				borderRadius="var(--tt-radius-md, 12px)"
 				background="var(--tt-surface, #fafafb)"
 				sx={{ '--thingtime-safe-area-top': notch ? '34px' : '0px' }}
@@ -104,7 +104,7 @@ const MiniPage = (props: { fullBleed?: boolean }) => (
 		position="relative"
 		height="230px"
 		overflow="hidden"
-		border="1px solid var(--tt-border, #ececef)"
+		boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-surface, #fafafb)"
 	>
@@ -142,7 +142,7 @@ const MiniPage = (props: { fullBleed?: boolean }) => (
 					))}
 				</Box>
 				<Flex paddingX={3} paddingY={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)" background="var(--tt-card, #ffffff)">
-					<Text fontFamily={MONO} fontSize="10px" color="var(--tt-faint, #b6b6c0)">
+					<Text fontFamily={MONO} fontSize="10px" color="var(--tt-text, #5a5a66)">
 						message… (composer pinned — no footer, no tail spacer)
 					</Text>
 				</Flex>
@@ -156,8 +156,8 @@ const MiniPage = (props: { fullBleed?: boolean }) => (
 							height="44px"
 							marginBottom={2}
 							background="var(--tt-card, #ffffff)"
-							border="1px solid var(--tt-border, #ececef)"
-							borderRadius="var(--tt-radius-sm, 9px)"
+							boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
+							borderRadius="var(--tt-radius-sm, 8px)"
 						/>
 					))}
 					<Flex height="52px" alignItems="center" justifyContent="center" borderTop="1px solid var(--tt-border-light, #f0f0f2)">
@@ -208,7 +208,7 @@ const PreWrapGotchaStory = () => (
 				<Text fontFamily={MONO} fontSize="10px" fontWeight={600} letterSpacing="0.14em" textTransform="uppercase" color="var(--tt-danger, #e5484d)" marginBottom="8px" whiteSpace="normal">
 					Inherited pre-wrap — source formatting leaks in
 				</Text>
-				<Box background="var(--tt-card, #ffffff)" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" padding={4}>
+				<Box background="var(--tt-card, #ffffff)" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" borderRadius="var(--tt-radius-md, 12px)" padding={4}>
 					<Text fontSize="12.5px" lineHeight="1.6" color="var(--tt-text, #5a5a66)">{JSX_SNIPPET}</Text>
 				</Box>
 				<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" marginTop="6px" whiteSpace="normal">
@@ -220,7 +220,7 @@ const PreWrapGotchaStory = () => (
 				<Text fontFamily={MONO} fontSize="10px" fontWeight={600} letterSpacing="0.14em" textTransform="uppercase" color="var(--tt-positive, #2f9e63)" marginBottom="8px" whiteSpace="normal">
 					PageShell’s reset — whiteSpace normal on the column
 				</Text>
-				<Box background="var(--tt-card, #ffffff)" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" padding={4} sx={{ '&, & *': { whiteSpace: 'normal' } }}>
+				<Box background="var(--tt-card, #ffffff)" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" borderRadius="var(--tt-radius-md, 12px)" padding={4} sx={{ '&, & *': { whiteSpace: 'normal' } }}>
 					<Text fontSize="12.5px" lineHeight="1.6" color="var(--tt-text, #5a5a66)">{JSX_SNIPPET}</Text>
 				</Box>
 				<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" marginTop="6px" whiteSpace="normal">

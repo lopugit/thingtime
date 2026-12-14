@@ -79,7 +79,6 @@ const RowButton = ({
               top={`${menuPos.y}px`}
               zIndex={10260}
               background="var(--tt-card, #ffffff)"
-              border="1px solid var(--tt-border, #ececef)"
               borderRadius="var(--tt-radius-md, 10px)"
               boxShadow="var(--tt-shadow-popover, 0 8px 30px rgba(0,0,0,0.12))"
               paddingY={1}
@@ -188,7 +187,7 @@ export const SlackSidebar = (props: SlackSidebarProps) => {
             variant="ghost"
             borderRadius="var(--tt-radius-md, 10px)"
             background="var(--tt-surface-alt, #f5f5f7)"
-            color="var(--tt-muted, #9a9aa6)"
+            color="var(--tt-text, #5a5a66)"
             flexShrink={0}
           >
             +

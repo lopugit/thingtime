@@ -227,7 +227,7 @@ export function MigrationsPanel() {
           ) : null}
 
           <Box {...CARD_STYLES} overflow="hidden">
-            <Box borderBottom="1px solid" borderColor="var(--tt-border, #ececef)" px={5} py={4}>
+            <Box borderBottom="1px solid" borderColor="var(--tt-border-light, #f0f0f2)" px={5} py={4}>
               <Heading as="h4" fontSize="md">
                 Collections census
               </Heading>
@@ -279,7 +279,7 @@ export function MigrationsPanel() {
           </Box>
 
           <Box {...CARD_STYLES} overflow="hidden">
-            <Box borderBottom="1px solid" borderColor="var(--tt-border, #ececef)" px={5} py={4}>
+            <Box borderBottom="1px solid" borderColor="var(--tt-border-light, #f0f0f2)" px={5} py={4}>
               <Heading as="h4" fontSize="md">
                 Storage generations
               </Heading>

@@ -113,7 +113,7 @@ export function ApiPlayground({ doc }: { doc: ApiEndpointDoc }) {
 
 	return (
 		<Box
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius="var(--tt-radius-md, 12px)"
 			mt={6}
 			overflow="hidden"
@@ -122,7 +122,7 @@ export function ApiPlayground({ doc }: { doc: ApiEndpointDoc }) {
 				<Text fontFamily="mono" fontSize="12px" fontWeight="800" letterSpacing="0.06em">
 					RUN IT ▶
 				</Text>
-				<Text color="var(--tt-muted, #9a9aa6)" fontSize="xs">
+				<Text color="var(--tt-text, #5a5a66)" fontSize="xs">
 					live, with your session cookie
 				</Text>
 				<Flex align="center" gap={2} ml="auto">

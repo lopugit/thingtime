@@ -35,7 +35,7 @@ export const ThemePreviewCard = React.memo(({ theme, active }: { theme: TtTheme;
 	const vars = React.useMemo(() => themeToCssVars(theme), [theme]);
 	return (
 		<Box
-			border={active ? '2px solid var(--tt-accent, hotpink)' : '1px solid var(--tt-border, #ececef)'}
+			border={active ? '2px solid var(--tt-accent, hotpink)' : '2px solid transparent'}
 			borderRadius={vars['--tt-radius-md']}
 			overflow="hidden"
 			background={vars['--tt-page-bg']}
@@ -117,7 +117,7 @@ const FontSelect = ({ value, onChange }: { value: string; onChange: (v: string) 
 		onChange={(e: any) => onChange(e.target.value)}
 		background="var(--tt-surface-alt, #f5f5f7)"
 		border="none"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		fontSize="13px"
 		padding="6px 10px"
 		cursor="pointer"
@@ -137,7 +137,7 @@ const StepControl = ({ value, onChange, min, max, step = 1, format = (v: number)
 			onClick={() => onChange(Math.max(min, Math.round((value - step) * 100) / 100))}
 			width="26px"
 			height="26px"
-			borderRadius="var(--tt-radius-xs, 7px)"
+			borderRadius="var(--tt-radius-xs, 6px)"
 			border="none"
 			background="var(--tt-surface-alt, #f5f5f7)"
 			color="var(--tt-text, #5a5a66)"
@@ -153,7 +153,7 @@ const StepControl = ({ value, onChange, min, max, step = 1, format = (v: number)
 			onClick={() => onChange(Math.min(max, Math.round((value + step) * 100) / 100))}
 			width="26px"
 			height="26px"
-			borderRadius="var(--tt-radius-xs, 7px)"
+			borderRadius="var(--tt-radius-xs, 6px)"
 			border="none"
 			background="var(--tt-surface-alt, #f5f5f7)"
 			color="var(--tt-text, #5a5a66)"
@@ -169,7 +169,7 @@ const PillButton = ({ active, onClick, children, ...props }: any) => (
 		as="button"
 		onClick={onClick}
 		padding="7px 13px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		border="none"
 		background={active ? 'var(--tt-card, #fff)' : 'transparent'}
 		color={active ? 'var(--tt-ink, #16161a)' : 'var(--tt-muted, #9a9aa6)'}
@@ -189,7 +189,7 @@ const ActionButton = ({ onClick, children, tone = 'default', ...props }: any) =>
 		as="button"
 		onClick={onClick}
 		padding="7px 12px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		border="none"
 		background="var(--tt-surface-alt, #f5f5f7)"
 		color={tone === 'danger' ? 'var(--tt-danger, #d6455a)' : 'var(--tt-text, #5a5a66)'}
@@ -431,7 +431,7 @@ export const ThemeStudio = () => {
 					<Row label="Rainbow" hint="the five brand stops" customKey="color.rainbow">
 						<Flex gap="6px">
 							{theme.colors.rainbow.map((stop, index) => (
-								<Box key={index} position="relative" width="28px" height="28px" borderRadius="var(--tt-radius-xs, 7px)" overflow="hidden" border="1px solid var(--tt-border, #ececef)">
+								<Box key={index} position="relative" width="28px" height="28px" borderRadius="var(--tt-radius-xs, 6px)" overflow="hidden" border="1px solid var(--tt-border, #ececef)">
 									<Box position="absolute" inset={0} background={stop} />
 									<Input
 										type="color"
@@ -448,7 +448,7 @@ export const ThemeStudio = () => {
 								</Box>
 							))}
 						</Flex>
-						<Box borderRadius="var(--tt-radius-xs, 7px)" width="80px" height="16px" background={RAINBOW} />
+						<Box borderRadius="var(--tt-radius-xs, 6px)" width="80px" height="16px" background={RAINBOW} />
 					</Row>
 				</Box>
 
@@ -591,7 +591,7 @@ export const ThemeStudio = () => {
 						size="sm"
 						background="var(--tt-surface-alt, #f5f5f7)"
 						border="none"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 					/>
 					<Flex alignItems="center" gap="6px">
 						<Switch size="sm" isChecked={savePublic} onChange={(e) => setSavePublic(e.target.checked)} />

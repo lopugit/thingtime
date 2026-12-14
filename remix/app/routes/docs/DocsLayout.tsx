@@ -585,7 +585,6 @@ function DocsDrawerContent({
             data-testid={closeTestId}
             icon={<Icon as={closeIcon} boxSize={5} />}
             onClick={onDismiss}
-            size="md"
             type="button"
             variant="ghost"
           />
@@ -869,8 +868,6 @@ export default function DocsLayout() {
       <Flex
         align="center"
         bg="var(--tt-card, #ffffff)"
-        border="1px solid"
-        borderColor="var(--tt-border, #ececef)"
         borderRadius="999px"
         bottom="max(14px, env(safe-area-inset-bottom))"
         boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"

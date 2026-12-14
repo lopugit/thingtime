@@ -52,7 +52,7 @@ const ReferenceRow = ({ reference }: { reference: PublicPost }) => {
 			py={3}
 			px={2}
 			mx={-2}
-			borderRadius="var(--tt-radius-xs, 7px)"
+			borderRadius="var(--tt-radius-xs, 6px)"
 			_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', textDecoration: 'none' }}
 		>
 			<Box color={MUTED} flexShrink={0} aria-hidden>

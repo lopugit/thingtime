@@ -129,7 +129,7 @@ export function GmailComposer({
 	}
 	const locked = busy || !!draft.sendWriteId || !!draft.saveWriteId || !!failure.current;
 	return (
-		<Flex direction="column" gap={3} border="1px solid var(--tt-border)" borderRadius="12px" p={4} minW={0}>
+		<Flex direction="column" gap={3} minW={0}>
 			<Text fontWeight="600" overflowWrap="anywhere">
 				Compose · {account.address}
 			</Text>
