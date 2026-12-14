@@ -78,6 +78,13 @@ the original trap markup on a 360px page. See the guide section for the rules.
       Untick a `$ui` one (it stores false) and it stays unticked; Reset brings
       back the default. A button with `disabled: "{query.busy}"` is enabled
       while the key is missing. Imported `<input checked>` stays ticked.
+- [ ] Builder edit mode (webpages-resolve 1.28.0): on the live page an input
+      with `autoFocus` takes focus on load, an `inert` block is inert and a
+      `disabled` button is disabled. In the Builder canvas none of that
+      applies: nothing takes focus on its own, the inert block and the
+      disabled button can be clicked and selected, and settings still show
+      `autofocus`/`inert` with the "Off while you edit here" note. Switch to
+      View and they apply again. A preview or card never autofocuses.
 - [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
       sends `{ id }` for B even with text typed in a Save box beside the list.
       Trap markup (plain-div keyed rows beside a same-named Save field): Delete

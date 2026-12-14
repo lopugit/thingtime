@@ -51,6 +51,7 @@ export const llmsText = (origin: string): string =>
 		'- Refresh: every Action run refreshes every automatically refreshing source on the page, in every Component; manual and live sources need $refresh, and copied page or $ui state never refreshes. Keep controls and the display of the same Thing in one Component with one source.',
 		'- persist: put it on filter steps only, never on pg/lim (a remembered key stays in step with every later change). Apply presets by patching every filter key ("" for keys an older preset lacks) and resetting pg; the URL wins key by key and unmentioned remembered keys still apply; show "Showing {list.from}–{list.to} of {list.total}" and a Reset.',
 		'- Lists: one keyed ttEach with keyField, max, maxArg "query.lim" and pageArg "query.pg"; a before pager with { op: "query", scope: "page", merge: true, params: { pg } }; an after pager with a $ui batch of that query and { op: "scroll", target: "<heading id>" }; text inputs in their own Component.',
+		'- Builder edit mode: autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder; check them in View or on the live page.',
 		`- Full section with copy-paste examples: ${origin}/docs/builder/pitfalls.md`,
 		'',
 		'## Building fast pages (summary)',
