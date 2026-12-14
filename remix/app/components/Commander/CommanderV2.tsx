@@ -3,7 +3,8 @@ import { Box, Flex, Input, Spinner, Text, Modal, ModalOverlay, ModalContent, Mod
 import { useLocation, useNavigate } from 'react-router';
 import Fuse from 'fuse.js';
 
-import { Thingtime } from '../Thingtime/Thingtime';
+// The tree only: Commander ships in the embed bundle, which must not carry the fields renderer.
+import { ThingtimeTree as Thingtime } from '../Thingtime/Thingtime';
 import { useThingtime } from '../Thingtime/useThingtime';
 import { useLopu } from '../Lopu/useLopu';
 

@@ -166,7 +166,9 @@ export const Thingtime = (args: ThingtimeComponentProps = {}) => args.mods?.layo
   ? <ThingFields thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} copyable={args.copyable !== false}
       locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} onChange={args.onChange} />
   : <ThingtimeTree {...args} />;
-const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
+// Exported so the embed bundle can draw the tree without carrying the fields
+// renderer: every third-party host page downloads that bundle.
+export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 	const props = {
 		...args
 	};
@@ -741,7 +743,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 						}
 
 						return (
-							<Thingtime
+							<ThingtimeTree
 								key={idx}
 								seen={nextSeen}
 								edit={editMode}
@@ -764,7 +766,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 								// gutter for the whole tree, not just the root
 								pathPl={props?.pathPl}
 								safeEmbed={safeEmbed}
-							></Thingtime>
+							></ThingtimeTree>
 						);
 					})}
 					{isLoading && (

@@ -6477,6 +6477,14 @@ halves.
       to `remix/public/embed/` (the client build copies it into `dist/embed/`
       before the embed build runs) must not fail it; a real second chunk or a
       `.map` still must.
+- [ ] The embed carries the JSON tree only. Code that ships in the embed
+      (`app/embed/bridge.tsx`, both Commanders) imports `ThingtimeTree`, not the
+      `Thingtime` wrapper, so the fields renderer (`ThingFields.tsx`: drag
+      reorder, menus, icons, password helpers) stays out. After changing
+      `Thingtime.tsx`, `ThingFields.tsx` or anything the tree imports, run
+      `pnpm --dir remix run build:embed`; the gzip budget in `verify:embed`
+      fails when the renderer is pulled back in (`grep -c "Move or change"
+      dist/embed/thingtime.min.js` must print 0).
 - [ ] `/embed/demo.html` reaches `✓ Host globals untouched` (`data-passed="true"`
       on `#host-integrity`) when served under the **production** CSP, not just on
       the dev server. Deployed paths get `script-src 'self'` with no
