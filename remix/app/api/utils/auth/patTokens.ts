@@ -14,6 +14,7 @@ import { createSession, getLiveSession, REVOKED_SESSION_REAP_MS } from './sessio
 import type { SessionDoc } from './sessions';
 import { findUserById, toPublicUserWithStorage } from './users';
 import type { PublicUser } from './users';
+import type { CapabilityPermissionId, TokenPermissionId } from './permissions';
 import { getSessionsCollection } from '../mongodb/collections';
 import { getSubscription } from '../subscriptions/subscriptions';
 
@@ -530,6 +531,29 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
   return { ok: true, actor: { user, pat: null } };
 };
 
+// Capability routes (auth/scopedUser.ts getScopedActor: Lopu chat/voice/
+// recordings, Actions) admit a PAT only when it holds the literal capability
+// scope (patScopeCovers treats capabilities as exact). Same Bearer-only rule,
+// liveness, owner binding, atomic use consumption and account checks as the
+// Things path; a Character selection header is refused because a PAT never
+// selects identities. Returns null for anything that is not an admissible PAT.
+export const resolvePatCapabilityActor = async (
+  request: Request,
+  scope: CapabilityPermissionId
+): Promise<{ user: PublicUser; pat: PatContext } | null> => {
+  const header = request.headers.get('Authorization');
+  if (!header?.startsWith('Bearer ') || request.headers.has(CHARACTER_HEADER)) return null;
+  const token = header.slice(7).trim();
+  if (!token) return null;
+  const claims = await verifyJwt(token);
+  if (!claims) return null;
+  const session = await getLiveSession(claims.jti);
+  if (!session || session.purpose !== 'pat' || String(session.userId) !== claims.sub) return null;
+  const resolved = await resolvePatSessionActor(session as SessionDoc, claims.sub, scope);
+  if (!resolved || resolved.ok === false || !resolved.actor.user || !resolved.actor.pat) return null;
+  return { user: resolved.actor.user, pat: resolved.actor.pat };
+};
+
 // Admission is an in-memory capability for this exact server Request and
 // resolved object. It cannot be reconstructed from JSON, a header or another
 // request. A stream spends one use on admission, then rechecks live revocation,
@@ -537,7 +561,7 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
 // permits only that admitted request to finish; a new request still fails.
 const admittedThingsActors = new WeakMap<PatContext, { request: Request; scope: string }>();
 const scopeIdentity = (scope: string | string[]) => JSON.stringify((Array.isArray(scope) ? [...scope] : [scope]).sort());
-export const resolveThingsActor = async (request: Request, scope: string | string[]): Promise<ThingsActorResult> => {
+export const resolveThingsActor = async (request: Request, scope: TokenPermissionId | TokenPermissionId[]): Promise<ThingsActorResult> => {
   const result = await resolveThingsActorInternal(request, scope);
   if (result.ok && result.actor.pat) admittedThingsActors.set(result.actor.pat, { request, scope: scopeIdentity(scope) });
   return result;
@@ -545,10 +569,10 @@ export const resolveThingsActor = async (request: Request, scope: string | strin
 
 /** Pre-body permission check; no token use or write admission. The route must
  * resolve the exact parsed operation again before any effects. */
-export const inspectThingsActor = (request: Request, scope: string | string[]) =>
+export const inspectThingsActor = (request: Request, scope: TokenPermissionId | TokenPermissionId[]) =>
   resolveThingsActorInternal(request, scope, undefined, true);
 
-export const revalidateThingsActor = async (request: Request, scope: string | string[], admittedPat: PatContext): Promise<ThingsActorResult> => {
+export const revalidateThingsActor = async (request: Request, scope: TokenPermissionId | TokenPermissionId[], admittedPat: PatContext): Promise<ThingsActorResult> => {
   const admission = admittedThingsActors.get(admittedPat);
   if (!admission || admission.request !== request || admission.scope !== scopeIdentity(scope)) return { ok: false, status: 401, error: 'This request has no matching token admission' };
   return resolveThingsActorInternal(request, scope, admittedPat);

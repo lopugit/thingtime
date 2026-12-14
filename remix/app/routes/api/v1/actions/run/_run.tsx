@@ -87,10 +87,14 @@ export const action = async ({ request }: { request: Request }) => {
 			...result, ...(scheduleChangedDuringRun ? { reason: 'activation-schedule-changed' } : {})
 		}, { headers });
 	}
-	const viewer = await withFriendIds(withLinkKeys(user ? viewerOf(user) : null, [typeof body?.key === 'string' ? body.key : '']));
+	// A personal access token runs Actions inside its own fences: its pat
+	// context rides the viewer so onlyCreatedThings, sandboxReads and the
+	// audience fence apply to every Thing the Action reads or writes.
+	const pat = actor?.kind === 'pat' ? actor.pat : null;
+	const viewer = await withFriendIds(withLinkKeys(user ? viewerOf(user, pat) : null, [typeof body?.key === 'string' ? body.key : '']));
 	const shared = sharedRoot ? await resolveSharedComposition(viewer, sharedRoot, { contentRoot: true }) : undefined;
 	if (isFail(shared)) return json({ ok: false, error: shared.error }, { status: shared.status });
-	const result = await runAction(user ? viewerOf(user) : null, { action: body?.action, inputs: body?.inputs, source: body?.source, execution: body?.execution, executionVersion: body?.executionVersion }, shared, { firstPartyActorId: actor?.kind === 'account' ? user?.id : undefined });
+	const result = await runAction(user ? viewerOf(user, pat) : null, { action: body?.action, inputs: body?.inputs, source: body?.source, execution: body?.execution, executionVersion: body?.executionVersion }, shared, { firstPartyActorId: actor?.kind === 'account' ? user?.id : undefined });
 	if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
 	return json(result, { headers: { 'Cache-Control': 'private, no-store' } });
 };

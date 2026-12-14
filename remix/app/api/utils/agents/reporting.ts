@@ -17,9 +17,10 @@ import { hasRelationalAclEntries } from '../things/relationalAcl';
 import { StorageMutationError } from '../storage/storageCore';
 import { runAction, type ActionOperationPolicy } from '../actions/execute';
 import { REPORT_ACTION_ROLES, privateReportingAcl, reportingDigest, reportingUuid, validReportingWorkspace, type ReportAction, type ReportingWorkspace } from './reportingCore';
+import type { TokenPermissionId } from '../auth/permissions';
 
 const fail = (status: number, error: string) => ({ ok: false as const, status, error });
-const scope = 'agents.report';
+const scope: TokenPermissionId = 'agents.report';
 const ref = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
 const safeBinding = (binding: any) => ({ id: binding.shareId, externalTaskId: binding.crystal.externalTaskId,
   characterId: binding.crystal.characterId, parentTaskId: binding.crystal.parent?.taskId || null, sharedTaskId: binding.crystal.parent?.sharedTaskId || binding.crystal.records?.taskId || null, coordinationPostId: binding.crystal.coordinationPostId || null, workspace: binding.crystal.workspace, records: binding.crystal.records || {} });
