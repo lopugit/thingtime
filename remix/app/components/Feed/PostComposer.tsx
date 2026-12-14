@@ -627,6 +627,17 @@ const AccountPostComposer = (props: PostComposerProps) => {
   // Trash beside Close: first press arms a danger confirm, the second deletes
   // the account draft and leaves a blank composer open for a new post.
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  const discardConfirmRef = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!confirmDiscard) return;
+    // Cancel on a press anywhere else, not on blur: WebKit (iOS, Safari) does
+    // not focus a tapped button, so it blurs the confirm before its click lands.
+    const cancel = (event: PointerEvent) => {
+      if (!discardConfirmRef.current?.contains(event.target as Node)) setConfirmDiscard(false);
+    };
+    document.addEventListener('pointerdown', cancel, true);
+    return () => document.removeEventListener('pointerdown', cancel, true);
+  }, [confirmDiscard]);
   const discardDraft = async () => {
     setConfirmDiscard(false);
     try {
@@ -1107,7 +1118,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
             _hover={{ bg: DANGER, opacity: 0.9 }}
             _active={{ bg: DANGER }}
             isDisabled={posting}
-            onBlur={() => setConfirmDiscard(false)}
+            ref={discardConfirmRef}
+            onBlur={(event) => { if (event.relatedTarget) setConfirmDiscard(false); }}
             onKeyDown={(event) => { if (event.key === 'Escape') setConfirmDiscard(false); }}
             onClick={() => { void discardDraft(); }}
           >
