@@ -3,7 +3,7 @@ import { passwordFieldIsSecret, passwordProperties } from '~/passwords/structure
 
 /** Deliberate display projection: decrypted values, source archives and field
  * source paths are excluded before any ComponentDataScope is created. */
-export function passwordEntryDisplay(entry: PasswordEntry | undefined, revealed: Record<string, boolean> = {}, copyFeedback: Record<string, string> = {}, rawFields: Record<string, boolean> = {}) {
+export function passwordEntryDisplay(entry: PasswordEntry | undefined, revealed: Record<string, boolean> = {}, copyFeedback: Record<string, string> = {}, rawFields: Record<string, boolean> = {}, highlightFieldId: string | null = null) {
   return {
     type: entry?.passwordType || 'login',
     passkey: entry?.passwordType === 'passkey', passkeyReference: entry?.passwordType === 'passkey-reference',
@@ -29,7 +29,8 @@ export function passwordEntryDisplay(entry: PasswordEntry | undefined, revealed:
         copyable: entry?.passwordType !== 'passkey', copyLabel: field.type === 'totp' ? 'Copy verification code' : 'Copy', copyAccessibleLabel: field.type === 'totp' ? 'Copy current verification code' : `Copy ${field.label}`, copyFeedback: copyFeedback[field.id] || '',
         secret: secret || Boolean(properties?.some(property => property.secret)), multiline: !structured && multiline, single: !structured && !multiline, inputType: secret && !revealed[field.id] ? 'password' : 'text',
         inputMode: field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : 'text',
-        revealLabel: revealed[field.id] ? 'Hide' : 'Show', first: index === 0, last: index === fields.length - 1, totp: field.type === 'totp' };
+        revealLabel: revealed[field.id] ? 'Hide' : 'Show', first: index === 0, last: index === fields.length - 1, totp: field.type === 'totp',
+        highlighted: field.id === highlightFieldId, addedLabel: field.addedAt ? `Added ${new Date(field.addedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '' };
     })
   };
 }

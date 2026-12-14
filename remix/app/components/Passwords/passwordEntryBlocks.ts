@@ -30,6 +30,11 @@ const propertyBlocks: WebpageBlock[] = [when('password-field-structured', 'item.
   ], stack)
 ])])];
 
+/** Hooks for the field-group glow: `data-tt-selected` marks the field just added. */
+// The field a scan just added is selected (accent glow) and revealed (scrolled to the middle of the view).
+const FIELD_GROUP_PROPS = { 'data-tt-selected': '{item.highlighted}', 'data-tt-reveal': '{item.highlighted}', 'data-tt-reveal-block': 'center', 'data-tt-reveal-behavior': 'smooth' };
+const fieldAddedBlock = when('password-field-added-visible', 'item.addedLabel', [text('password-field-added', '{item.addedLabel}', 'strong')]);
+
 const propertyModeBlock = when('password-field-mode-visible', 'item.canStructure', [button('password-field-mode', '{item.modeLabel}', 'field.mode', '{passwords.locked}')]);
 
 export const passwordEntryBlocks: WebpageBlock[] = [el('password-entry-form', 'fieldset', '', { 'aria-label': 'Password entry fields' }, [
@@ -39,9 +44,10 @@ export const passwordEntryBlocks: WebpageBlock[] = [el('password-entry-form', 'f
       when('password-reference-visible', 'passwords.passkeyReference', [text('password-reference-help', 'Record the site and where an existing passkey is stored. This reference does not contain a passkey. New passkeys use the native credential provider.')]),
       el('password-entry-flags', 'div', '', {}, [label('password-favorite-label', 'Favourite', input('password-favorite', 'favorite', 'entry.favorite', { type: 'checkbox', checked: '{passwords.favorite}' })), label('password-archived-label', 'Archived', input('password-archived', 'archived', 'entry.archived', { type: 'checkbox', checked: '{passwords.archived}' }))], row),
       label('password-tags-label', 'Tags (one per line)', privateInput('password-tags', 'entry-tags', 'entry.tags', { rows: 2 }, 'textarea')),
-      repeat('password-fields', 'passwords.fields', [el('password-field', 'div', '', { 'data-tt-password-properties-version': 1 }, [
+      repeat('password-fields', 'passwords.fields', [el('password-field', 'div', '', { 'data-tt-password-properties-version': 1, ...FIELD_GROUP_PROPS }, [
         when('password-field-section-visible', 'item.section', [text('password-field-section', '{item.section}', 'h3')]),
         el('password-field-heading', 'div', '', {}, [text('password-field-caption', '{item.label}', 'label', { htmlFor: 'private-{item.id}' }), el('password-field-actions', 'div', '', {}, [button('password-field-up', '↑', 'field.up', '{item.first}', { 'aria-label': 'Move {item.label} up' }), button('password-field-down', '↓', 'field.down', '{item.last}', { 'aria-label': 'Move {item.label} down' }), button('password-field-remove', '×', 'field.remove', '{passwords.locked}', { 'aria-label': 'Remove {item.label}' })], row)], { ...row, 'justify-content': 'space-between' }),
+        fieldAddedBlock,
         el('password-field-definition', 'details', '', {}, [el('password-field-definition-caption', 'summary', 'Field settings', {}, undefined, QUIET.disclosure),
           label('password-field-label-edit', 'Field label', privateInput('password-field-label-input', 'label-{item.id}', 'field.rename', { 'aria-label': 'Label for {item.label}' })),
           label('password-field-section-edit', 'Section', privateInput('password-field-section-input', 'section-{item.id}', 'field.section', { 'aria-label': 'Section for {item.label}' })),
@@ -51,7 +57,7 @@ export const passwordEntryBlocks: WebpageBlock[] = [el('password-entry-form', 'f
         ...propertyBlocks, propertyModeBlock,
         when('password-field-copy-feedback-visible', 'item.copyFeedback', [text('password-field-copy-feedback', '{item.copyFeedback}', 'p', { role: 'status', 'aria-live': 'polite', 'aria-atomic': true })]),
         when('password-field-totp', 'item.totp', [privateInput('password-totp-code', 'totp-{item.id}', 'field.noop', { readOnly: true, 'aria-label': 'Current verification code', 'aria-live': 'off' })])
-      ], stack)]),
+      ], QUIET.fieldGroup)]),
       when('password-custom-visible', 'passwords.editable', [el('password-custom-field', 'div', '', {}, [label('password-custom-label', 'Custom field label', input('password-custom-name', 'custom-label', 'field.label', { value: '{passwords.customLabel}' })), label('password-custom-type-label', 'Custom field type', select('password-custom-type', 'custom-type', 'field.type', '{passwords.customType}', options('password-field-type', FIELD_TYPES))), button('password-custom-add', 'Add custom field', 'field.add', '{passwords.cannotAddField}')], row)]),
 ], { ...stack, border: '0', padding: '0', margin: '0' })];
 
@@ -61,3 +67,22 @@ export const passwordTransferBlocks: WebpageBlock[] = [el('password-transfer-for
     when('password-transfer-progress-visible', 'passwords.progress', [text('password-transfer-progress', '{passwords.progress}', 'p', { role: 'status' })]), when('password-transfer-error-visible', 'passwords.error', [text('password-transfer-error', '{passwords.error}', 'p', { role: 'alert' })]),
     el('password-transfer-actions', 'div', '', {}, [button('password-transfer-cancel', 'Cancel', 'password.close', false), button('password-transfer-confirm', '{passwords.transferAction}', 'transfer.confirm', '{passwords.cannotTransfer}')], row)
 ], { ...stack, border: '0', margin: '0', padding: '0' })];
+
+/** Saved layouts predate the field-group glow and the date-added line: add
+ * them once to the `password-field` block, keeping every authored change. */
+export function migratePasswordEntryBlocks(blocks: WebpageBlock[]): WebpageBlock[] {
+  const visit = (items: WebpageBlock[]): WebpageBlock[] => {
+    const next = items.map(block => {
+      const children = block.children && visit(block.children);
+      let result = children !== block.children ? { ...block, children } : block;
+      if (block.id === 'password-field' && block.props?.['data-tt-selected'] === undefined) {
+        const list = result.children || [], heading = list.findIndex(child => child.id === 'password-field-heading');
+        result = { ...result, props: { ...result.props, ...FIELD_GROUP_PROPS }, css: { ...QUIET.fieldGroup, ...result.css },
+          children: list.some(child => child.id === fieldAddedBlock.id) ? list : [...list.slice(0, heading + 1), fieldAddedBlock, ...list.slice(heading + 1)] };
+      }
+      return result;
+    });
+    return next.every((block, index) => block === items[index]) ? items : next;
+  };
+  return visit(blocks);
+}
