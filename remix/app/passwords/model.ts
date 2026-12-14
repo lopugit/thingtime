@@ -6,7 +6,9 @@ export const PASSWORD_TYPES = ['login', 'password', 'api-key', 'secure-note', 'p
 export const FIELD_TYPES = ['text', 'password', 'url', 'email', 'notes', 'totp', 'address', 'credit-card-number', 'credit-card-type', 'date', 'gender', 'menu', 'month-year', 'phone', 'reference', 'ssh-key', 'structured'] as const;
 export type PasswordType = typeof PASSWORD_TYPES[number];
 export type FieldType = typeof FIELD_TYPES[number];
-export type PasswordField = { id: string; label: string; type: FieldType; value: string; section?: string; concealed?: boolean; multiline?: boolean; structured?: boolean; sourcePath?: (string | number)[] };
+export type PasswordField = { id: string; label: string; type: FieldType; value: string; section?: string;
+  /** When the field was added (ISO 8601, UTC). Set on new verification code fields. */
+  addedAt?: string; concealed?: boolean; multiline?: boolean; structured?: boolean; sourcePath?: (string | number)[] };
 export type PasswordEntry = { verificationWindow?: EntryVerificationWindow; icon?: PasswordIcon; title: string; passwordType: PasswordType; fields: PasswordField[]; onePassword?: string; onePasswordContext?: string; categoryId?: string; tags?: string[]; archived?: boolean; favorite?: boolean; importArchiveId?: string };
 export type PasswordMetadata = { websiteIcon?: boolean; username?: string; icon?: PasswordIcon; id: string; title: string; passwordType: PasswordType; revision: number; updatedAt: string;
   /** api.passwords 1.11: containing vault (null = personal), the caller's effective role,
@@ -36,6 +38,7 @@ export function validatePasswordEntry(value: unknown): PasswordEntry {
     const extra: Partial<PasswordField> = {};
     for (const key of ['concealed', 'multiline', 'structured'] as const) if (field[key] !== undefined) { if (typeof field[key] !== 'boolean') throw new Error('Invalid field presentation.'); extra[key] = field[key]; }
     if (field.section !== undefined) { if (typeof field.section !== 'string') throw new Error('Invalid section.'); extra.section = field.section; }
+    if (field.addedAt !== undefined) { if (typeof field.addedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(field.addedAt) || Number.isNaN(Date.parse(field.addedAt))) throw new Error('Invalid field date.'); extra.addedAt = field.addedAt; }
     if (field.structured) { try { JSON.parse(field.value || 'null'); } catch { throw new Error('Structured fields must contain valid JSON.'); } }
     if (field.sourcePath !== undefined) {
       if (!Array.isArray(field.sourcePath) || !field.sourcePath.length || field.sourcePath.some(key => !((typeof key === 'string' && !['__proto__', 'constructor', 'prototype'].includes(key)) || (Number.isSafeInteger(key) && Number(key) >= 0)))) throw new Error('Invalid imported field path.');
