@@ -12,6 +12,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: **Desktop releases work again and ship web changes.** Every
+  `Electron App Release` run had failed since the Password AutoFill helper
+  joined the build (the runner lacked `xcodegen`, then had no way to provision
+  the helper for Developer ID). The protected controller now installs
+  `xcodegen` and provisions manual Developer ID profiles through the App Store
+  Connect API; `build-native-passwords.mjs` adds the secure timestamp that
+  manual Developer ID builds otherwise miss. The `main` listener also triggers
+  on `remix/**`, `apple/**` and `iOS/ShareSupport/**`, with one release running
+  and only the newest merge queued, so web-only merges reach the desktop
+  app's updater. **Claude (AI)**
 - 2026-12-14: **Password sharing invites** (`api.passwords` 1.12.0). Sharing a
   vault or item with a person now sends an invite instead of granting access
   straight away. The invitee gets a notification and a **Pending invites** list

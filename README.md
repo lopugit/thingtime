@@ -6806,7 +6806,10 @@ signing identity (it may fall back to `THINGTIME_NODE_SIGNING_IDENTITY`) and
 `APPLE_TEAM_ID` or `DEVELOPMENT_TEAM` to your team. When using manual provisioning,
 set both `THINGTIME_PASSWORD_HOST_PROFILE` and
 `THINGTIME_PASSWORD_PROVIDER_PROFILE`; use profile names, never credential
-contents. Optional `THINGTIME_PASSWORD_REGISTER_DEVICE=1` enables Xcode device
+contents. Manual provisioning needs manually managed profiles: `xcodebuild`
+rejects Xcode-managed ones. With a Developer ID identity the build adds a
+secure timestamp for notarization; the release CI uses this path (see
+`electron/PRODUCTION_RELEASE.md`). Optional `THINGTIME_PASSWORD_REGISTER_DEVICE=1` enables Xcode device
 registration. Keep signing assets in Keychain/Xcode's supported stores. The
 helper host and extension need their stable bundle identifiers, the shared
 Keychain group and AutoFill entitlements provisioned for the same team.
