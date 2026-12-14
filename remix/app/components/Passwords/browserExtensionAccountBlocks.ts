@@ -9,7 +9,7 @@ export const BROWSER_EXTENSION_ACCOUNT_BLOCKS=passwordBrandingMigration('ea-head
  ]}
 ] as WebpageBlock[]);
 export const BROWSER_EXTENSION_ACCOUNT_FOOTER:WebpageBlock[]=[
-  {id:'ea-return-action',type:'element',tag:'button',text:'Return to Thingtime workspace',props:{type:'button','data-tt-action':'$transient','data-tt-action-inputs':{operation:'accounts.return'}},css:{...QUIET.buttonQuiet,padding:'12px 16px',margin:'16px 0'}},
+  {id:'ea-return-action',type:'element',tag:'button',text:'Return to Thingtime workspace',props:{type:'button','data-tt-action':'$transient','data-tt-action-inputs':{operation:'accounts.return'}},css:{...QUIET.buttonQuiet,margin:'16px 0'}},
   {id:'ea-return-status',type:'element',tag:'p',text:'{result.returnStatus}',props:{role:'status'}},
   {id:'ea-return',type:'element',tag:'p',text:'Return to the browser workspace after signing in. Your saved opening size and text size are unchanged.',css:{margin:'24px 0','line-height':'1.5'}}
 ];

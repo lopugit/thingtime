@@ -190,7 +190,7 @@ const DeploymentRow = ({ deployment }: { deployment: VercelDeploymentSummary }) 
           >
             <Box width="7px" height="7px" borderRadius="full" bg={statusDot(deployment.state)} flexShrink={0} />
             <Text
-              color="var(--tt-muted, #9a9aa6)"
+              color="var(--tt-text, #5a5a66)"
               fontFamily="mono"
               fontSize="10px"
               fontWeight={600}
@@ -401,7 +401,7 @@ export default function VercelPage() {
             <Flex gap={2} wrap="wrap" justifyContent="center">
               <Box
                 bg={overview.configured ? 'var(--tt-positive-soft, rgba(88, 202, 112, 0.14))' : 'var(--tt-surface-alt, #f5f5f7)'}
-                color={overview.configured ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-muted, #9a9aa6)'}
+                color={overview.configured ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-text, #5a5a66)'}
                 borderRadius="var(--tt-radius-pill, 999px)"
                 px={3}
                 py={1}
@@ -424,7 +424,7 @@ export default function VercelPage() {
               {overview.projectName ? (
                 <Box
                   bg="var(--tt-surface-alt, #f5f5f7)"
-                  color="var(--tt-muted, #9a9aa6)"
+                  color="var(--tt-text, #5a5a66)"
                   borderRadius="var(--tt-radius-pill, 999px)"
                   px={3}
                   py={1}
@@ -517,7 +517,7 @@ export default function VercelPage() {
                     <Text>Status</Text>
                     <Box
                       bg="var(--tt-surface-alt, #f5f5f7)"
-                      color="var(--tt-muted, #9a9aa6)"
+                      color="var(--tt-text, #5a5a66)"
                       borderRadius="var(--tt-radius-pill, 999px)"
                       px={2}
                       fontSize="xs"

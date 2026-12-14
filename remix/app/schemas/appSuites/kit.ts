@@ -99,7 +99,7 @@ export const makeKit = (t: Theme) => {
 		fontSize: '13px',
 		fontWeight: 700,
 		padding: '10px 15px',
-		borderRadius: 'var(--tt-radius-sm, 9px)',
+		borderRadius: 'var(--tt-radius-sm, 8px)',
 		cursor: 'pointer',
 		whiteSpace: 'nowrap',
 		lineHeight: 1.2,
@@ -121,7 +121,7 @@ export const makeKit = (t: Theme) => {
 	const link = (content: unknown, href: string, tone: 'solid' | 'ghost' | 'soft' = 'ghost', style: Style = {}): Node =>
 		el('a', { ...buttonStyle(tone, style), textDecoration: 'none', display: 'inline-block' }, [content], { href });
 	const textLink = (content: unknown, href: string, style: Style = {}): Node => el('a', { fontFamily: t.font, color: t.ink, fontWeight: 600, fontSize: '13px', textDecoration: 'underline', textUnderlineOffset: '3px', ...style }, [content], { href });
-	const inputStyle: Style = { fontFamily: t.font, fontSize: '14px', padding: '10px 12px', border: 'none', borderRadius: 'var(--tt-radius-sm, 9px)', background: t.soft, color: t.ink, width: '100%', boxSizing: 'border-box' };
+	const inputStyle: Style = { fontFamily: t.font, fontSize: '14px', padding: '10px 12px', border: 'none', borderRadius: 'var(--tt-radius-sm, 8px)', background: t.soft, color: t.ink, width: '100%', boxSizing: 'border-box' };
 	const input = (name: string, props: Record<string, unknown> = {}, style: Style = {}): Node => ({ tag: 'input', props: { name, style: { ...inputStyle, ...style }, ...props } });
 	const textarea = (name: string, props: Record<string, unknown> = {}, style: Style = {}): Node => ({ tag: 'textarea', props: { name, rows: 3, style: { ...inputStyle, resize: 'vertical', ...style }, ...props } });
 	const option = (value: string, content: unknown, selected?: unknown): Node => ({ tag: 'option', props: { value, ...(selected !== undefined ? { selected } : {}) }, children: [content] });

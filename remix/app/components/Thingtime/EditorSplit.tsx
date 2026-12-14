@@ -414,7 +414,7 @@ const toolbarButtonStyles = {
 	justifyContent: 'center',
 	width: '24px',
 	height: '24px',
-	borderRadius: 'var(--tt-radius-xs, 7px)',
+	borderRadius: 'var(--tt-radius-xs, 6px)',
 	color: 'var(--tt-muted, #9a9aa6)',
 	cursor: 'pointer',
 	flexShrink: 0,
@@ -522,7 +522,7 @@ const ContentModeToggle = (props: { mode: EditorContentMode; onChange: (mode: Ed
 		columnGap="2px"
 		padding="2px"
 		background="var(--tt-surface-alt, #f5f5f7)"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 	>
 		{(['reader', 'code'] as EditorContentMode[]).map((mode) => {
 			const active = props.mode === mode;
@@ -732,7 +732,7 @@ const EditorWindow = (props: {
 					maxWidth="55%"
 					flexShrink={1}
 					background="transparent"
-					borderRadius="var(--tt-radius-xs, 7px)"
+					borderRadius="var(--tt-radius-xs, 6px)"
 					_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 				/>
 				{/* free drag area; pushes the controls to the right edge */}
@@ -1964,8 +1964,8 @@ export const EditorSplit = (props: EditorSplitProps) => {
 							height="30px"
 							background="var(--tt-surface-alt, #f5f5f7)"
 							border="0"
-							borderRadius="var(--tt-radius-sm, 9px)"
-							color="var(--tt-muted, #9a9aa6)"
+							borderRadius="var(--tt-radius-sm, 8px)"
+							color="var(--tt-text, #26262b)"
 							fontSize="12.5px"
 							fontWeight={600}
 							cursor="pointer"

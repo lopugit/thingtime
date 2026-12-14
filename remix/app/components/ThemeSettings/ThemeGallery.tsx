@@ -30,7 +30,7 @@ const CardButton = ({ onClick, children, ...props }: any) => (
 		as="button"
 		onClick={onClick}
 		padding="6px 10px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		background="var(--tt-surface-alt, #f5f5f7)"
 		color="var(--tt-text, #5a5a66)"
 		fontSize="12px"

@@ -121,7 +121,7 @@ const ShapeChip = ({ children, dim }: { children: React.ReactNode; dim?: boolean
   <Flex
     align="center"
     background="var(--tt-surface-alt, #f5f5f7)"
-    borderRadius="var(--tt-radius-xs, 7px)"
+    borderRadius="var(--tt-radius-xs, 6px)"
     gap={1.5}
     opacity={dim ? 0.66 : 1}
     paddingX={2}
@@ -334,7 +334,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
   return (
     <Flex
       background="var(--tt-card, #ffffff)"
-      border="1px solid var(--tt-border, #ececef)"
+      boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
       borderRadius="var(--tt-radius-lg, 16px)"
       direction="column"
       gap={3}
@@ -357,7 +357,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
         <Badge
           background="var(--tt-surface-alt, #f5f5f7)"
           borderRadius="full"
-          color="var(--tt-muted, #9a9aa6)"
+          color="var(--tt-text, #5a5a66)"
           fontSize="10px"
           paddingX={2}
           textTransform="none"
@@ -402,7 +402,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
               <Button
                 background={activeDesign ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)'}
                 borderRadius="full"
-                color={activeDesign ? 'var(--tt-card, #ffffff)' : 'var(--tt-muted, #9a9aa6)'}
+                color={activeDesign ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #5a5a66)'}
                 fontSize="10px"
                 fontWeight={600}
                 height="22px"
@@ -534,7 +534,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
                   <Flex
                     align="center"
                     background="var(--tt-surface-alt, #f5f5f7)"
-                    borderRadius="var(--tt-radius-xs, 7px)"
+                    borderRadius="var(--tt-radius-xs, 6px)"
                     gap={1.5}
                     key={spec.name}
                     paddingX={2}
@@ -579,7 +579,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
                 as="pre"
                 background="var(--tt-card, #ffffff)"
                 border="1px solid var(--tt-border, #ececef)"
-                borderRadius="var(--tt-radius-xs, 7px)"
+                borderRadius="var(--tt-radius-xs, 6px)"
                 color="var(--tt-text, #33333c)"
                 fontFamily="var(--tt-font-mono, monospace)"
                 fontSize="11px"
@@ -640,7 +640,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
               <Button
                 background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #5a5a66)"
                 height="26px"
                 onClick={(event) => {
                   stop(event);
@@ -655,7 +655,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
                 </Flex>
               </Button>
             </PopoverTrigger>
-            <PopoverContent ref={pickerContentRef as any} border="1px solid var(--tt-border, #ececef)" width="320px">
+            <PopoverContent ref={pickerContentRef as any} border="0" boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))" width="320px">
               <PopoverBody padding={2}>
                 <EmojiPicker
                   activeTokens={entry.viewerReactions}
@@ -682,7 +682,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
                 align="center"
                 background={attribution ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
                 borderRadius="full"
-                color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-muted, #9a9aa6)'}
+                color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-text, #5a5a66)'}
                 fontWeight={attribution ? 600 : 400}
                 gap={1}
                 key={tag}
@@ -1086,7 +1086,7 @@ export const ComponentsBrowsePage = () => {
         <form onSubmit={submit}>
           <Center position="relative" width="100%">
             <Center
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               height="56px"
               overflow="hidden"
               padding="2px"
@@ -1097,7 +1097,7 @@ export const ComponentsBrowsePage = () => {
               <Flex
                 align="center"
                 background="var(--tt-card, #ffffff)"
-                borderRadius="var(--tt-radius-xs, 7px)"
+                borderRadius="var(--tt-radius-xs, 6px)"
                 gap={2}
                 height="100%"
                 position="relative"

@@ -292,7 +292,7 @@ export default function EmbeddedLibraryExample({ exampleId, inputJson }: { examp
 	const example = typeof exampleId === 'string' ? getLibraryExample(exampleId) : undefined;
 	if (!example) return <Text>Choose a valid library example.</Text>;
 	return (
-		<Box p={3} minW={0} border="1px solid var(--tt-border, #e5e5e9)" borderRadius="12px">
+		<Box p={3} minW={0} background="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-md, 12px)">
 			<Text fontWeight={700} mb={3}>
 				{example.provider} · {example.title}
 			</Text>

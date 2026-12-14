@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 import {
   PASSWORD_ENTRY_GRANT_ROLES, PASSWORD_GRANTABLE_VAULT_ROLES, PASSWORD_ROLE_DESCRIPTIONS, PASSWORD_ROLE_LABELS, PASSWORD_VAULT_COLORS,
   canEditPasswordItems, canManagePasswordAccess,
@@ -21,28 +22,30 @@ const hue = (color?: string | null) => PASSWORD_VAULT_COLOR_VALUES[color as Pass
 export const passwordVaultTint = (color?: string | null, strength = 20) => `color-mix(in srgb, ${hue(color)} ${strength}%, transparent)`;
 export const PASSWORD_VAULT_ICON_CHOICES = ['🔐', '🏠', '👨‍👩‍👧', '💼', '💳', '🧾', '🛠️', '🌐', '🎮', '✈️', '❤️', '📱'] as const;
 
+type Css = Record<string, string>;
 const stack = { display: 'grid', gap: '12px', 'min-width': '0' };
 const row = { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '8px', 'min-width': '0' };
-const control = { padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', background: 'var(--tt-surface, white)', color: 'inherit', font: 'inherit', 'min-width': '0', 'max-width': '100%', 'min-height': '44px', 'box-sizing': 'border-box' };
-const surface = { border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', background: 'var(--tt-card, white)', 'min-width': '0' };
+const control: Css = QUIET.buttonQuiet;
+const input: Css = { ...QUIET.field, 'max-width': '100%' };
+// A folding section is a row on the page: one hairline above, no frame and no extra inset.
+const surface = { ...QUIET.rowDivider, 'min-width': '0' };
 const danger = { color: 'var(--tt-danger, #b42318)' };
 
-type Css = Record<string, string>;
 const el = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Css): WebpageBlock => ({ id, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 const text = (id: string, value: string, tag = 'p', css: Css = {}, props: Record<string, unknown> = {}) => el(id, tag, value, props, undefined, { margin: '0', 'overflow-wrap': 'anywhere', 'min-width': '0', ...css });
 const when = (id: string, arg: string, children: WebpageBlock[], negate = false): WebpageBlock => ({ id, type: 'condition', condition: { arg, ...(negate ? { negate: true } : {}) }, children });
 const repeat = (id: string, itemsPath: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'collection', props: { itemsPath, size: 'all', transparent: true }, children });
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, label: string, operation: string, options: { inputs?: Record<string, unknown>; disabled?: string | boolean; props?: Record<string, unknown>; css?: Css } = {}) =>
-  el(id, 'button', '', { type: 'button', disabled: options.disabled ?? false, ...action(operation, options.inputs), ...options.props }, [text(`${id}-label`, label, 'span')], { ...control, cursor: 'pointer', ...options.css });
+  el(id, 'button', '', { type: 'button', disabled: options.disabled ?? false, ...action(operation, options.inputs), ...options.props }, [text(`${id}-label`, label, 'span')], { ...control, ...options.css });
 const label = (id: string, caption: string, child: WebpageBlock, css: Css = {}) => el(id, 'label', '', {}, [text(`${id}-caption`, caption, 'span', { 'font-size': '13px', 'font-weight': '600' }), child], { ...stack, gap: '4px', ...css });
 const field = (id: string, name: string, operation: string, value: string, props: Record<string, unknown> = {}, tag = 'input', inputs: Record<string, unknown> = {}) =>
-  el(id, tag, '', { name, value, autoComplete: 'off', ...action(operation, inputs), ...props }, undefined, { ...control, width: '100%' });
+  el(id, tag, '', { name, value, autoComplete: 'off', ...action(operation, inputs), ...props }, undefined, tag === 'textarea' ? { ...input, padding: '8px 12px' } : input);
 const select = (id: string, name: string, operation: string, value: string, children: WebpageBlock[], props: Record<string, unknown> = {}, inputs: Record<string, unknown> = {}) =>
-  el(id, 'select', '', { name, value, ...action(operation, inputs), ...props }, children, control);
+  el(id, 'select', '', { name, value, ...action(operation, inputs), ...props }, children, { ...input, width: 'auto' });
 const tile = (id: string, icon: string, tint: string, size = 32) => el(id, 'span', icon, { 'aria-hidden': true, style: { background: tint } }, undefined,
   { display: 'grid', 'place-items': 'center', width: `${size}px`, height: `${size}px`, 'flex-shrink': '0', 'border-radius': `${Math.round(size * 0.28)}px`, 'font-size': `${Math.round(size * 0.55)}px`, 'line-height': '1' });
-const badge = (id: string, value: string, css: Css = {}) => text(id, value, 'span', { padding: '2px 8px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '999px', 'font-size': '12px', 'font-weight': '600', 'line-height': '18px', 'white-space': 'nowrap', ...css });
+const badge = (id: string, value: string, css: Css = {}) => text(id, value, 'span', { ...QUIET.chip, ...css });
 const progress = (id: string, labelText: string) => el(id, 'progress', '', { 'aria-label': labelText }, undefined, { width: '60px', height: '4px' });
 const alert = (id: string, value: string) => text(id, value, 'p', danger, { role: 'alert' });
 /** A compact section that starts closed. The adapter owns `open`, so hidden
@@ -50,8 +53,8 @@ const alert = (id: string, value: string) => text(id, value, 'p', danger, { role
 const section = (id: string, key: string, title: string, hint: string, children: WebpageBlock[]) => el(id, 'details', '', { open: `{sections.${key}}` }, [
   el(`${id}-summary`, 'summary', '', action('section.toggle', { section: key }), [
     text(`${id}-title`, title, 'span', { 'font-weight': '650' }), text(`${id}-hint`, hint, 'span', { 'font-size': '13px', 'margin-left': '8px' })
-  ], { 'min-height': '44px', padding: '10px 12px', cursor: 'pointer', 'box-sizing': 'border-box', 'line-height': '24px', 'overflow-wrap': 'anywhere' }),
-  el(`${id}-body`, 'div', '', {}, children, { ...stack, padding: '4px 12px 14px' })
+  ], { 'min-height': '48px', padding: '12px 0', cursor: 'pointer', 'box-sizing': 'border-box', 'line-height': '24px', 'overflow-wrap': 'anywhere' }),
+  el(`${id}-body`, 'div', '', {}, children, { ...stack, padding: '4px 0 16px' })
 ], surface);
 
 // ---------------------------------------------------------------------------
@@ -60,7 +63,7 @@ const section = (id: string, key: string, title: string, hint: string, children:
 const avatar = (id: string, path: string) => el(id, 'span', '', { 'aria-hidden': true }, [
   when(`${id}-image-visible`, `${path}.avatar`, [el(`${id}-image`, 'img', '', { src: `{${path}.avatar}`, alt: '', width: 32, height: 32, loading: 'lazy' }, undefined, { width: '32px', height: '32px', 'border-radius': '50%', 'object-fit': 'cover', display: 'block' })]),
   when(`${id}-initial-visible`, `${path}.avatar`, [text(`${id}-initial`, `{${path}.initial}`, 'span', { 'font-weight': '650', 'font-size': '14px' })], true)
-], { display: 'grid', 'place-items': 'center', width: '32px', height: '32px', 'flex-shrink': '0', 'border-radius': '50%', background: 'var(--tt-surface, #f1f1f4)', border: '1px solid var(--tt-border, #ddd)', overflow: 'hidden', 'box-sizing': 'border-box' });
+], { display: 'grid', 'place-items': 'center', width: '32px', height: '32px', 'flex-shrink': '0', 'border-radius': '50%', background: 'var(--tt-surface-alt, #f5f5f7)', overflow: 'hidden', 'box-sizing': 'border-box' });
 const person = (id: string, path: string) => el(id, 'span', '', {}, [text(`${id}-name`, `{${path}.name}`, 'strong', { 'font-size': '14px' }), text(`${id}-detail`, `{${path}.detail}`, 'span', { 'font-size': '12px' })],
   { display: 'grid', flex: '1 1 120px', 'min-width': '0' });
 
@@ -72,8 +75,8 @@ const vaultFormFields = (p: string): WebpageBlock[] => [
   el(`${p}-icon-group`, 'div', '', {}, [
     label(`${p}-icon-label`, 'Icon (emoji)', field(`${p}-icon`, 'vault-icon', 'vault.field', '{form.icon}', { type: 'text', maxLength: 16, 'aria-label': 'Vault icon emoji', disabled: '{form.busy}' }, 'input', { field: 'icon' }), { width: '120px' }),
     el(`${p}-icon-choices`, 'div', '', { role: 'group', 'aria-label': 'Suggested icons' }, [repeat(`${p}-icons`, 'form.icons', [
-      el(`${p}-icon-choice`, 'button', '{item.icon}', { type: 'button', 'aria-label': 'Use {item.icon} as the vault icon', 'aria-pressed': '{item.selected}', disabled: '{form.busy}', style: { borderColor: '{item.border}' }, ...action('vault.field', { field: 'icon', choice: '{item.icon}' }) },
-        undefined, { width: '44px', height: '44px', padding: '0', 'border-width': '1px', 'border-style': 'solid', 'border-radius': '10px', background: 'var(--tt-surface, white)', 'font-size': '20px', 'line-height': '1', cursor: 'pointer' })
+      el(`${p}-icon-choice`, 'button', '{item.icon}', { type: 'button', 'aria-label': 'Use {item.icon} as the vault icon', 'aria-pressed': '{item.selected}', disabled: '{form.busy}', style: { background: '{item.background}' }, ...action('vault.field', { field: 'icon', choice: '{item.icon}' }) },
+        undefined, { width: '44px', height: '44px', padding: '0', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', 'font-size': '20px', 'line-height': '1', cursor: 'pointer' })
     ])], { ...row, gap: '6px' })
   ], stack),
   el(`${p}-color-group`, 'div', '', { role: 'group', 'aria-label': 'Vault colour' }, [
@@ -90,10 +93,10 @@ const roleOptions = (p: string, roles: readonly PasswordGrantRole[]) => roles.ma
 /** Leaving is the one access change anyone may make for themselves. */
 const leaveBlocks = (p: string, caption: string): WebpageBlock[] => [
   when(`${p}-leave-available`, 'access.canLeave', [
-    when(`${p}-leave-start-visible`, 'access.leaveConfirm', [button(`${p}-leave-start`, caption, 'access.leave', { disabled: '{access.busy}', css: danger })], true),
+    when(`${p}-leave-start-visible`, 'access.leaveConfirm', [button(`${p}-leave-start`, caption, 'access.leave', { disabled: '{access.busy}', css: QUIET.buttonPlainDanger })], true),
     when(`${p}-leave-confirm-visible`, 'access.leaveConfirm', [
       text(`${p}-leave-question`, '{access.leaveQuestion}'),
-      el(`${p}-leave-actions`, 'div', '', {}, [button(`${p}-leave-confirm`, '{access.leaveConfirmLabel}', 'access.leave-confirm', { disabled: '{access.busy}', css: danger }), button(`${p}-leave-cancel`, 'Keep my access', 'access.leave-cancel')], row)
+      el(`${p}-leave-actions`, 'div', '', {}, [button(`${p}-leave-confirm`, '{access.leaveConfirmLabel}', 'access.leave-confirm', { disabled: '{access.busy}', css: QUIET.buttonPlainDanger }), button(`${p}-leave-cancel`, 'Keep my access', 'access.leave-cancel')], row)
     ])
   ]),
   when(`${p}-leave-group-visible`, 'access.leaveViaGroup', [text(`${p}-leave-group`, 'You have access through a group, so there is no personal access to remove here. A manager can remove the group, or you can leave the group itself.')])
@@ -122,7 +125,7 @@ const accessBlocks = (p: string, roles: readonly PasswordGrantRole[]): WebpageBl
     el(`${p}-results`, 'div', '', { role: 'group', 'aria-label': 'People found' }, [repeat(`${p}-result-rows`, 'access.results', [
       el(`${p}-result`, 'button', '', { type: 'button', disabled: '{access.busy}', 'aria-label': 'Add {item.name} {item.detail}', ...action('access.add-user', { id: '{item.id}' }) }, [
         avatar(`${p}-result-avatar`, 'item'), person(`${p}-result-copy`, 'item'), text(`${p}-result-add`, 'Add', 'span', { 'font-size': '13px', 'font-weight': '600' })
-      ], { ...control, ...row, 'flex-wrap': 'nowrap', width: '100%', 'text-align': 'left', cursor: 'pointer' })
+      ], { ...QUIET.rowAction, gap: '8px' })
     ])], { ...stack, gap: '6px' }),
     when(`${p}-no-results-visible`, 'access.noResults', [text(`${p}-no-results`, 'No one found. Check the spelling of their name or username.', 'p', { 'font-size': '14px' })]),
     when(`${p}-groups-visible`, 'access.hasGroups', [el(`${p}-group-row`, 'div', '', {}, [
@@ -132,25 +135,25 @@ const accessBlocks = (p: string, roles: readonly PasswordGrantRole[]): WebpageBl
       button(`${p}-group-add`, 'Add group', 'access.add-group', { disabled: '{access.cannotAddGroup}' })
     ], { ...row, 'align-items': 'end' })]),
     when(`${p}-no-groups-visible`, 'access.noGroups', [text(`${p}-no-groups`, 'You have no groups to add yet. Save a group from any audience picker to share with it here.', 'p', { 'font-size': '13px' })])
-  ], { ...stack, border: '0', 'border-top': '1px solid var(--tt-border, #ddd)', padding: '12px 0 0', margin: '0' })]),
+  ], { ...stack, border: '0', ...QUIET.rowDivider, padding: '12px 0 0', margin: '0' })]),
   when(`${p}-status-visible`, 'access.status', [text(`${p}-status`, '{access.status}', 'p', { 'font-size': '14px' }, { role: 'status' })])
 ];
 
 // ---------------------------------------------------------------------------
 // Documents
-const navRow = el('pwv-row', 'button', '', { type: 'button', 'aria-current': '{item.current}', style: { background: '{item.background}', borderColor: '{item.border}' }, ...action('vault.select', { id: '{item.id}' }) }, [
+const navRow = el('pwv-row', 'button', '', { type: 'button', 'aria-current': '{item.current}', style: { background: '{item.background}' }, ...action('vault.select', { id: '{item.id}' }) }, [
   tile('pwv-row-tile', '{item.icon}', '{item.tint}'),
   el('pwv-row-copy', 'span', '', {}, [text('pwv-row-name', '{item.name}', 'strong', { 'font-size': '14px' }), text('pwv-row-meta', '{item.meta}', 'span', { 'font-size': '12px' })], { display: 'grid', flex: '1 1 auto', 'min-width': '0' }),
   text('pwv-row-count', '{item.count}', 'span', { 'font-size': '12px', 'font-weight': '600', 'font-variant-numeric': 'tabular-nums' })
-], { display: 'flex', 'align-items': 'center', gap: '10px', width: '100%', 'min-width': '0', 'min-height': '48px', padding: '6px 8px', 'border-width': '1px', 'border-style': 'solid', 'border-radius': '10px', color: 'inherit', font: 'inherit', 'text-align': 'left', cursor: 'pointer', 'box-sizing': 'border-box' });
+], { display: 'flex', 'align-items': 'center', gap: '10px', width: '100%', 'min-width': '0', 'min-height': '48px', padding: '6px 8px', border: '0', 'border-radius': 'var(--tt-radius-xs, 6px)', color: 'inherit', font: 'inherit', 'text-align': 'left', cursor: 'pointer', 'box-sizing': 'border-box' });
 
 /** Invitations addressed to the viewer. Nothing opens until they accept. */
 const inviteRow = el('pwv-invite', 'div', '', { role: 'listitem' }, [
   tile('pwv-invite-tile', '{item.icon}', '{item.tint}'),
   el('pwv-invite-copy', 'span', '', {}, [text('pwv-invite-name', '{item.name}', 'strong', { 'font-size': '14px' }), text('pwv-invite-meta', '{item.meta}', 'span', { 'font-size': '12px' })], { display: 'grid', flex: '1 1 140px', 'min-width': '0' }),
   el('pwv-invite-actions', 'span', '', {}, [
-    button('pwv-invite-decline', 'Decline', 'invite.decline', { inputs: { id: '{item.id}' }, disabled: '{nav.busy}', props: { 'aria-label': 'Decline {item.name}' }, css: { border: '0', background: 'transparent' } }),
-    button('pwv-invite-accept', 'Accept', 'invite.accept', { inputs: { id: '{item.id}' }, disabled: '{nav.busy}', props: { 'aria-label': 'Accept {item.name}' }, css: { border: '0', background: 'var(--tt-card, #ffffff)', color: 'var(--tt-ink, #16161a)', 'font-weight': '650' } })
+    button('pwv-invite-decline', 'Decline', 'invite.decline', { inputs: { id: '{item.id}' }, disabled: '{nav.busy}', props: { 'aria-label': 'Decline {item.name}' }, css: QUIET.buttonPlain }),
+    button('pwv-invite-accept', 'Accept', 'invite.accept', { inputs: { id: '{item.id}' }, disabled: '{nav.busy}', props: { 'aria-label': 'Accept {item.name}' }, css: { background: 'var(--tt-card, #ffffff)' } })
   ], { ...row, 'flex-wrap': 'nowrap' })
 ], { ...row, 'min-height': '48px', 'padding-block': '6px', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' });
 
@@ -162,9 +165,9 @@ export const passwordVaultBlocks: Record<'nav' | 'header' | 'form' | 'settings' 
       el('pwv-invites-list', 'div', '', { role: 'list', 'aria-label': 'Pending invites' }, [repeat('pwv-invites-rows', 'nav.invites', [inviteRow])], { display: 'grid' })
     ], { ...stack, gap: '6px', padding: '12px', margin: '0 0 12px', 'border-radius': '12px', background: 'var(--tt-surface-alt, #f5f5f7)', 'scroll-margin-top': 'calc(var(--tt-nav-clearance, 54px) + 12px)' })]),
     when('pwv-rail-visible', 'nav.rail', [el('pwv-rail', 'nav', '', { 'aria-label': 'Vaults' }, [
-      el('pwv-rail-head', 'div', '', {}, [text('pwv-rail-heading', 'Vaults', 'h2', { 'font-size': '15px', 'font-weight': '650', 'line-height': '1.25' }), button('pwv-rail-new', 'New vault', 'vault.new', { disabled: '{nav.busy}', css: { padding: '6px 10px', 'font-size': '13px' } })], { ...row, 'justify-content': 'space-between' }),
+      el('pwv-rail-head', 'div', '', {}, [text('pwv-rail-heading', 'Vaults', 'h2', { 'font-size': '15px', 'font-weight': '650', 'line-height': '1.25' }), button('pwv-rail-new', 'New vault', 'vault.new', { disabled: '{nav.busy}' })], { ...row, 'justify-content': 'space-between' }),
       repeat('pwv-rail-rows', 'nav.rows', [navRow])
-    ], { ...surface, display: 'grid', gap: '4px', padding: '12px' })]),
+    ], { display: 'grid', gap: '4px', 'min-width': '0' })]),
     when('pwv-compact-visible', 'nav.compact', [el('pwv-compact', 'div', '', {}, [
       label('pwv-compact-label', 'Vault', select('pwv-compact-select', 'vault-scope', 'vault.select', '{nav.scope}', [repeat('pwv-compact-options', 'nav.rows', [el('pwv-compact-option', 'option', '{item.optionLabel}', { value: '{item.id}' })])], { 'aria-label': 'Choose a vault' }), { flex: '1 1 160px' }),
       button('pwv-compact-new', 'New vault', 'vault.new', { disabled: '{nav.busy}' })
@@ -183,7 +186,7 @@ export const passwordVaultBlocks: Record<'nav' | 'header' | 'form' | 'settings' 
     ...vaultFormFields('pwv-form'),
     when('pwv-form-error-visible', 'form.error', [alert('pwv-form-error', '{form.error}')]),
     when('pwv-form-busy-visible', 'form.busy', [progress('pwv-form-busy', 'Saving vault')]),
-    el('pwv-form-actions', 'div', '', {}, [button('pwv-form-cancel', 'Cancel', 'vault.cancel'), button('pwv-form-save', '{form.saveLabel}', 'vault.save', { disabled: '{form.cannotSave}', css: { 'font-weight': '650' } })], { ...row, 'justify-content': 'flex-end' })
+    el('pwv-form-actions', 'div', '', {}, [button('pwv-form-cancel', 'Cancel', 'vault.cancel'), button('pwv-form-save', '{form.saveLabel}', 'vault.save', { disabled: '{form.cannotSave}', css: QUIET.buttonPrimary })], { ...row, 'justify-content': 'flex-end' })
   ], { ...stack, border: '0', padding: '0', margin: '0' })],
   settings: [el('pwv-settings', 'div', '', {}, [
     el('pwv-settings-hero', 'div', '', {}, [
@@ -197,7 +200,7 @@ export const passwordVaultBlocks: Record<'nav' | 'header' | 'form' | 'settings' 
         ...vaultFormFields('pwv-set'),
         when('pwv-set-error-visible', 'form.error', [alert('pwv-set-error', '{form.error}')]),
         when('pwv-set-busy-visible', 'form.busy', [progress('pwv-set-busy', 'Saving vault details')]),
-        el('pwv-set-actions', 'div', '', {}, [button('pwv-set-save', '{form.saveLabel}', 'vault.save', { disabled: '{form.cannotSave}', css: { 'font-weight': '650' } })], { ...row, 'justify-content': 'flex-end' })
+        el('pwv-set-actions', 'div', '', {}, [button('pwv-set-save', '{form.saveLabel}', 'vault.save', { disabled: '{form.cannotSave}', css: QUIET.buttonPrimary })], { ...row, 'justify-content': 'flex-end' })
       ], { ...stack, border: '0', padding: '0', margin: '0' })]),
       when('pwv-details-view', 'settings.canEdit', [
         when('pwv-details-description-visible', 'settings.description', [text('pwv-details-description', '{settings.description}')]),
@@ -218,7 +221,7 @@ export const passwordVaultBlocks: Record<'nav' | 'header' | 'form' | 'settings' 
       text('pwv-delete-warning', '{settings.deleteWarning}', 'p', { 'font-size': '14px', ...danger }),
       label('pwv-delete-label', 'Type the vault name to confirm', field('pwv-delete-text', 'vault-delete-name', 'vault.delete-text', '{settings.deleteText}', { type: 'text', placeholder: '{settings.name}', disabled: '{settings.busy}', spellCheck: false })),
       when('pwv-delete-busy-visible', 'settings.deleting', [progress('pwv-delete-busy', 'Deleting vault')]),
-      button('pwv-delete-confirm', '{settings.deleteLabel}', 'vault.delete', { disabled: '{settings.cannotDelete}', css: { ...danger, 'font-weight': '650', 'justify-self': 'start' } })
+      button('pwv-delete-confirm', '{settings.deleteLabel}', 'vault.delete', { disabled: '{settings.cannotDelete}', css: { ...QUIET.buttonDanger, 'justify-self': 'start' } })
     ])])
   ], stack)],
   entry: [el('pwv-entry', 'section', '', { 'aria-label': 'Vault and sharing' }, [
@@ -271,7 +274,7 @@ export function passwordVaultNavDisplay(input: { vaults: PasswordVault[]; shared
   const item = (id: string, name: string, icon: string, color: string | null, meta: string, items: number | null) => {
     const selected = input.scope === id;
     return { id, name, icon, meta, count: items === null ? '' : items.toLocaleString(), tint: passwordVaultTint(color), current: selected ? 'true' : 'false',
-      background: selected ? passwordVaultTint(color, 14) : 'transparent', border: selected ? passwordVaultTint(color, 55) : 'transparent',
+      background: selected ? passwordVaultTint(color, 20) : 'transparent',
       optionLabel: `${icon} ${name}${items === null ? '' : ` (${items.toLocaleString()})`}` };
   };
   const invites = (input.invites || []).map(invite => ({ id: invite.id, name: invite.name, icon: invite.icon || (invite.subject.type === 'vault' ? '🔐' : '🔑'), tint: passwordVaultTint(invite.color ?? null),
@@ -296,7 +299,7 @@ export function passwordVaultHeaderDisplay(input: { vaults: PasswordVault[]; sco
 
 export function passwordVaultFormDisplay(form: PasswordVaultDetails, state: { busy: boolean; error: string; saveLabel: string; unchanged?: boolean }) {
   return { name: form.name, description: form.description, icon: form.icon, tint: passwordVaultTint(form.color), previewName: form.name.trim() || 'New vault',
-    icons: PASSWORD_VAULT_ICON_CHOICES.map(icon => ({ icon, selected: icon === form.icon.trim(), border: icon === form.icon.trim() ? PASSWORD_VAULT_COLOR_VALUES[form.color] : 'var(--tt-border, #ddd)' })),
+    icons: PASSWORD_VAULT_ICON_CHOICES.map(icon => ({ icon, selected: icon === form.icon.trim(), background: icon === form.icon.trim() ? passwordVaultTint(form.color, 28) : 'var(--tt-surface-alt, #f5f5f7)' })),
     colors: PASSWORD_VAULT_COLORS.map(id => ({ id, label: `${id[0].toUpperCase()}${id.slice(1)}`, value: PASSWORD_VAULT_COLOR_VALUES[id], selected: id === form.color,
       ring: id === form.color ? `0 0 0 2px var(--tt-card, #fff), 0 0 0 4px ${PASSWORD_VAULT_COLOR_VALUES[id]}` : 'none' })),
     busy: state.busy, error: state.error, saveLabel: state.saveLabel, cannotSave: state.busy || !form.name.trim() || state.unchanged === true };

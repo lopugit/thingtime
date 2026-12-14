@@ -15,15 +15,15 @@ import { RAINBOW_TEXT } from '~/theme/rainbow';
 const inputSx = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: '1px solid transparent',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   outline: 'none',
   transition: 'background 150ms ease, border-color 150ms ease',
   '&::placeholder': {
-    color: 'var(--tt-muted, #9a9aa6)'
+    color: 'var(--tt-text, #5a5a66)'
   },
   '&:focus': {
     background: 'var(--tt-card, #ffffff)',
-    borderColor: 'var(--tt-border, #ececef)'
+    boxShadow: 'var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))'
   }
 };
 
@@ -111,7 +111,6 @@ export default function ResetPassword() {
         width="380px"
         maxWidth="100%"
         background="var(--tt-card, #ffffff)"
-        border="1px solid var(--tt-border, #ececef)"
         borderRadius="var(--tt-radius-xl, 20px)"
         boxShadow="var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))"
         padding={9}

@@ -78,7 +78,7 @@ const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const BORDER = '1px solid var(--tt-border, #ececef)';
 const HAIRLINE = '1px solid var(--tt-border-light, #f0f0f2)';
-const RADIUS_MD = 'var(--tt-radius-sm, 9px)';
+const RADIUS_MD = 'var(--tt-radius-sm, 8px)';
 const RADIUS_LG = 'var(--tt-radius-lg, 16px)';
 
 const TABS = ['queue', 'requests', 'reports', 'members', 'banned', 'settings', 'rules', 'flairs', 'log', 'embeds'] as const;
@@ -174,10 +174,10 @@ const RequestRow = (props: { member: PublicSubspaceMember; queue: RequestQueue; 
 				</Text>
 			</Box>
 			<Flex columnGap={1} flexWrap="wrap">
-				<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" isDisabled={busy} onClick={() => onDecide(member, 'accept')} data-testid={queue === 'join' ? 'request-accept' : 'request-approve'}>
+				<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" isDisabled={busy} onClick={() => onDecide(member, 'accept')} data-testid={queue === 'join' ? 'request-accept' : 'request-approve'}>
 					{queue === 'join' ? 'Accept ✓' : 'Approve ✓'}
 				</Button>
-				<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" isDisabled={busy} onClick={() => onDecide(member, 'deny')} data-testid="request-deny">
+				<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" variant="outline" isDisabled={busy} onClick={() => onDecide(member, 'deny')} data-testid="request-deny">
 					Deny
 				</Button>
 			</Flex>
@@ -509,7 +509,7 @@ const MemberRow = (props: {
 				// the owner can always override their own flair
 				onFlair && (
 					<Flex columnGap={1} flexWrap="wrap">
-						<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
+						<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
 							{member.userFlair ? 'Flair 🏷️' : 'Set flair'}
 						</Button>
 					</Flex>
@@ -517,30 +517,30 @@ const MemberRow = (props: {
 			) : (
 				<Flex columnGap={1} flexWrap="wrap">
 					{member.banned ? (
-						<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" onClick={() => onAction(member, 'unban')}>
+						<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => onAction(member, 'unban')}>
 							Unban
 						</Button>
 					) : (
 						<>
 							{onFlair && (
-								<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
+								<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" variant="outline" onClick={() => onFlair(member)} data-testid="member-set-flair">
 									{member.userFlair ? 'Flair 🏷️' : 'Set flair'}
 								</Button>
 							)}
-							<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onAction(member, member.approved ? 'unapprove' : 'approve')}>
+							<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" variant="outline" onClick={() => onAction(member, member.approved ? 'unapprove' : 'approve')}>
 								{member.approved ? 'Unapprove' : 'Approve poster'}
 							</Button>
 							{isOwner && (
-								<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onAction(member, 'role', { role: member.role === 'moderator' ? 'member' : 'moderator' })}>
+								<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" variant="outline" onClick={() => onAction(member, 'role', { role: member.role === 'moderator' ? 'member' : 'moderator' })}>
 									{member.role === 'moderator' ? 'Demote' : 'Make mod'}
 								</Button>
 							)}
 							{(isOwner || member.role !== 'moderator') && (
 								<>
-									<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant="outline" onClick={() => onAction(member, 'remove')}>
+									<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" variant="outline" onClick={() => onAction(member, 'remove')}>
 										Kick
 									</Button>
-									<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" colorScheme="red" variant="outline" onClick={() => onBan?.(member)} data-testid="member-ban">
+									<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" colorScheme="red" variant="outline" onClick={() => onBan?.(member)} data-testid="member-ban">
 										Ban
 									</Button>
 								</>
@@ -1718,7 +1718,7 @@ const ReportsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCoun
 				</Text>
 				<Flex columnGap={1} data-testid="mod-reports-status">
 					{(['open', 'resolved'] as const).map((entry) => (
-						<Button key={entry} size="xs" borderRadius="var(--tt-radius-sm, 9px)" variant={status === entry ? 'solid' : 'outline'} background={status === entry ? INK : 'transparent'} color={status === entry ? 'var(--tt-card, #ffffff)' : INK} _hover={{ opacity: 0.85 }} onClick={() => setStatus(entry)} data-status={entry}>
+						<Button key={entry} size="xs" borderRadius="var(--tt-radius-sm, 8px)" variant={status === entry ? 'solid' : 'outline'} background={status === entry ? INK : 'transparent'} color={status === entry ? 'var(--tt-card, #ffffff)' : INK} _hover={{ opacity: 0.85 }} onClick={() => setStatus(entry)} data-status={entry}>
 							{entry === 'open' ? `Open${subspace.openReportCount ? ` · ${subspace.openReportCount}` : ''}` : 'Resolved'}
 						</Button>
 					))}
@@ -1793,11 +1793,11 @@ const ReportsPanel = ({ subspace, onCounts }: { subspace: PublicSubspace; onCoun
 						{status === 'open' && group.status === 'open' && (
 							<Flex columnGap={2} flexWrap="wrap" rowGap={1}>
 								{group.post && !group.post.subspaceMod?.removed && (
-									<Button size="xs" colorScheme="red" borderRadius="var(--tt-radius-sm, 9px)" isDisabled={busyId === group.postId} onClick={() => setRemoveTarget(group)} data-testid="report-remove">
+									<Button size="xs" colorScheme="red" borderRadius="var(--tt-radius-sm, 8px)" isDisabled={busyId === group.postId} onClick={() => setRemoveTarget(group)} data-testid="report-remove">
 										Remove 🧹
 									</Button>
 								)}
-								<Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 9px)" isDisabled={busyId === group.postId} onClick={() => dismiss(group)} data-testid="report-dismiss">
+								<Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 8px)" isDisabled={busyId === group.postId} onClick={() => dismiss(group)} data-testid="report-dismiss">
 									Dismiss ✓
 								</Button>
 							</Flex>
@@ -1892,7 +1892,7 @@ export const SubspaceModPage = () => {
 						marginLeft="auto"
 						size="sm"
 						variant="outline"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						flexShrink={0}
 						whiteSpace="nowrap"
 					>

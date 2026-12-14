@@ -160,9 +160,6 @@ export const NavDrawer = (props: NavDrawerProps) => {
 			right={direction === 'right' ? 0 : undefined}
 			width={drawerWidthCss(shownWidth)}
 			background="var(--tt-card, #ffffff)"
-			borderRight={direction === 'left' ? '1px solid' : undefined}
-			borderLeft={direction === 'right' ? '1px solid' : undefined}
-			borderColor="var(--tt-border, #ececef)"
 			boxShadow={open ? 'var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))' : 'none'}
 			transform={open ? 'translateX(0)' : closedTransform}
 			// while closed the off-screen panel must not be focusable/tabbable;

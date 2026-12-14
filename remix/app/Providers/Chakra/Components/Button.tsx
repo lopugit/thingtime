@@ -32,7 +32,7 @@ export const ChakraButton = {
     variant: 'solid'
   } as ButtonProps,
   baseStyle: {
-    borderRadius: 'var(--tt-radius-sm, 9px)',
+    borderRadius: 'var(--tt-radius-sm, 8px)',
     fontWeight: 600,
     _focusVisible: QUIET_FOCUS_SX
   },

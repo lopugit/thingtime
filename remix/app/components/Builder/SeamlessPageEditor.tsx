@@ -357,8 +357,8 @@ export default function SeamlessPageEditor({
 					overflowY="auto"
 					borderRadius="16px"
 					background="var(--tt-card, #fff)"
-					boxShadow="0 8px 40px #0002"
-					border="1px solid var(--tt-border, #ddd)"
+					boxShadow="var(--tt-shadow-popover, 0 8px 40px #0002)"
+					border="0"
 				>
 					<PopoverCloseButton aria-label="Close viewport controls" />
 					<PopoverBody padding={4}>
@@ -394,7 +394,7 @@ export default function SeamlessPageEditor({
 							height="38px"
 							border="0"
 							background="var(--tt-surface-alt, #f5f5f7)"
-							borderRadius="var(--tt-radius-sm, 9px)"
+							borderRadius="var(--tt-radius-sm, 8px)"
 							fontSize="sm"
 						>
 							{VIEWPORT_PRESETS.map((item) => (
@@ -501,9 +501,9 @@ export default function SeamlessPageEditor({
 							padding="8px"
 							gap="3px"
 							background="var(--tt-card, #fff)"
-							border="1px solid var(--tt-border, #ddd)"
+							border="0"
 							borderRadius="20px"
-							boxShadow="0 4px 24px #0002"
+							boxShadow="var(--tt-shadow-popover, 0 4px 24px #0002)"
 							flexWrap="wrap"
 							justifyContent="center"
 						>

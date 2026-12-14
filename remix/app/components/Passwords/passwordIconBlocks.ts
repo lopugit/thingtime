@@ -1,7 +1,7 @@
 import { passwordBrandingMigration } from './passwordBrandingBlocks';
 import { QUIET } from '~/theme/quiet';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
-const fieldCss = { ...QUIET.field, padding: '8px 10px' };
+const fieldCss = QUIET.field;
 const el = (id: string, tag: string, text: string, props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, ...(text ? { text } : {}), props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 // The exact css an older shipped layout saved: the migration matches it, so it must not be restyled.
 const legacyIconGridCss = { display: 'grid', gap: '10px', 'min-width': '0', margin: '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '10px' };
@@ -10,7 +10,7 @@ const iconUploadCss = { width: '100%', 'max-width': '100%', 'min-width': '0', 'b
 const matchesCss = (css: WebpageBlock['css'], expected: Record<string, string>) => !!css && Object.keys(css).length === Object.keys(expected).length && Object.entries(expected).every(([key, value]) => css[key] === value);
 const text = (id: string, label: string) => el(id, 'span', label);
 const action = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } });
-const button = (id: string, label: string, operation: string, disabled = '{icon.busy}') => el(id, 'button', '', { type: 'button', disabled, ...action(operation) }, [text(`${id}-label`, label)], { ...fieldCss, cursor: 'pointer', 'min-height': '44px' });
+const button = (id: string, label: string, operation: string, disabled = '{icon.busy}') => el(id, 'button', '', { type: 'button', disabled, ...action(operation) }, [text(`${id}-label`, label)], QUIET.buttonQuiet);
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg }, children });
 /** Layout only: icon URLs and file contents never enter a saved document. */
 const brandIconHeading=passwordBrandingMigration('icon-heading');

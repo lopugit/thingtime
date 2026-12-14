@@ -20,7 +20,7 @@ const SYNC_MODES: { id: PublicDeploymentLink['syncMode']; label: string; hint: s
 const inputStyles = {
   background: 'var(--tt-surface-alt)',
   border: '0',
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const rowShell = {

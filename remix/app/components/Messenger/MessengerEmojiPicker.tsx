@@ -103,7 +103,7 @@ export const MessengerEmojiPicker = ({
                 padding={0}
                 borderRadius="var(--tt-radius-md, 10px)"
                 background="var(--tt-surface-alt, #f5f5f7)"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #5a5a66)"
                 title="Upload a custom emoji or gif"
               >
                 +

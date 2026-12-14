@@ -79,7 +79,7 @@ const EntryCard = ({
             {id}
           </Box>
         ))}
-        <Box {...CHIP_STYLES} background="var(--tt-surface-alt, #f5f5f7)" color="var(--tt-muted, #9a9aa6)">
+        <Box {...CHIP_STYLES} background="var(--tt-surface-alt, #f5f5f7)" color="var(--tt-text, #5a5a66)">
           {audience}
         </Box>
         {thing.author && !mine && (
@@ -264,7 +264,7 @@ export const AppsDataPage = () => {
               mx={-2}
               py={3}
               cursor="pointer"
-              borderRadius="var(--tt-radius-xs, 7px)"
+              borderRadius="var(--tt-radius-xs, 6px)"
               background={selected === app.appId ? 'var(--tt-surface-alt, #f5f5f7)' : undefined}
               _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
               _notFirst={{ borderTop: ROW_HAIRLINE }}

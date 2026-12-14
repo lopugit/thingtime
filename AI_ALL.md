@@ -355,13 +355,21 @@ Original requests (verbatim, 13 December 2026):
      chips are a wash or tint.
 - Keep the budget in `QUIET_BUDGET`: at most one frame per region, a 16px
   text inset, one primary button per region and no outlined controls. Every
-  pressable target stays at least 44px tall and keeps the visible
+  button and page control is one size: 32px tall with 12px horizontal padding
+  (`QUIET_CONTROL_HEIGHT`, Chakra `size="sm"`, the theme default); fields are
+  36px and rows 48px. Do not pass `size="md"`/`size="lg"` or set a height or
+  padding on a button outside a landing-page hero. Every pressable target keeps the visible
   `:focus-visible` outline from `QUIET_STATES`; removing a border must never
   remove the focus indicator or drop non-text contrast below 3:1 for a
   control whose boundary carries meaning (checkbox, radio, switch track).
 - Radii come from the tokens: `--tt-radius-sm` for buttons and fields,
   `--tt-radius-xs` for the row hover wash, `--tt-radius-pill` for chips. Do
-  not use a larger radius for a control.
+  not use a larger radius for a control. `--tt-radius-sm` is 8px at the
+  default radius scale.
+- Text on a wash (`--tt-surface-alt`, `--tt-surface-hover`) is `--tt-ink` or
+  `--tt-text`, never `--tt-muted` or `--tt-faint`; a placeholder is `--tt-text`
+  at regular weight. A one-of-many switch uses `QUIET.segmented` with
+  `segment`/`segmentOn`: the chosen option is a card-colour fill in ink.
 - These rules work with
   [Compact, collapsible multi-section interfaces](#compact-collapsible-multi-section-interfaces):
   sections still fold, using the disclosure row instead of a bordered

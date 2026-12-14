@@ -50,7 +50,7 @@ const NavAccountLink = (props: { claimedUser: ReturnType<typeof useCurrentUser> 
 	const { claimedUser, className } = props;
 
 	return (
-		<Center className={className} borderRadius="var(--tt-radius-sm, 9px)" cursor="pointer" display="flex" height="36px" paddingX={2} whiteSpace="nowrap">
+		<Center className={className} borderRadius="var(--tt-radius-sm, 8px)" cursor="pointer" display="flex" height="36px" paddingX={2} whiteSpace="nowrap">
 			{claimedUser ? (
 				<Link to="/profile" aria-label={getUserDisplayName(claimedUser)} title={getUserDisplayName(claimedUser)}>
 					<Flex flexDir="row" gap={2} alignItems="center">
@@ -87,7 +87,7 @@ const NavNavigationButton = ({ label, onClick }: { label: keyof typeof navigatio
 			flexShrink={0}
 			width={{ base: '44px', md: '36px' }}
 			height={{ base: '44px', md: '36px' }}
-			borderRadius="var(--tt-radius-sm, 9px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			opacity={0.74}
 			cursor="pointer"
 			title={label}
@@ -213,7 +213,7 @@ export const Nav = (props) => {
 				transform={mobileOpen ? (direction === 'left' ? `translateX(${drawerCssWidth})` : `translateX(calc(-1 * ${drawerCssWidth}))`) : 'none'}
 				transition={loading || resizing ? 'none' : 'left 0.28s ease-out, right 0.28s ease-out, transform 0.28s ease-out'}
 				background="color-mix(in srgb, var(--tt-card, #ffffff) 78%, transparent)"
-				borderBottom="1px solid var(--tt-border, #ececef)"
+				borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
 				sx={{
 					backdropFilter: 'blur(14px)',
 					WebkitBackdropFilter: 'blur(14px)',
@@ -294,7 +294,7 @@ export const Nav = (props) => {
 						<NavNavigationButton label="Refresh" onClick={() => window.location.reload()} />
 						<Center
 							className="electron-titlebar-home-button"
-							borderRadius="var(--tt-radius-sm, 9px)"
+							borderRadius="var(--tt-radius-sm, 8px)"
 							cursor="pointer"
 							height="36px"
 							onClick={onLogoClick}
@@ -313,7 +313,7 @@ export const Nav = (props) => {
 							display={['none', 'flex']}
 							width="36px"
 							height="36px"
-							borderRadius="var(--tt-radius-sm, 9px)"
+							borderRadius="var(--tt-radius-sm, 8px)"
 							opacity={0.74}
 							cursor="pointer"
 							title="Open Commander search"

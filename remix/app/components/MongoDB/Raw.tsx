@@ -44,7 +44,7 @@ import {
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: 0,
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const sensitiveCollections = new Set<string>(MONGO_SENSITIVE_QUERY_COLLECTIONS);

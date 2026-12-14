@@ -25,8 +25,10 @@ const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const DANGER = 'var(--tt-danger, #d6455a)';
 const ACCENT = 'var(--tt-accent, hotpink)';
 
-/** Every pressable recipe clears this, so a thumb never needs a border to find the target. */
-export const QUIET_TOUCH_TARGET = '44px';
+/** The one height for buttons and other page controls. Rows stay 48px; WCAG 2.2 asks for 24px. */
+export const QUIET_CONTROL_HEIGHT = '32px';
+/** Fields are a step taller so typed text has room. */
+export const QUIET_FIELD_HEIGHT = '36px';
 /** The single horizontal inset a region applies. Nothing inside adds another. */
 export const QUIET_REGION_INSET = '16px';
 
@@ -54,7 +56,7 @@ const rowAction = {
 	width: 'calc(100% + 16px)',
 	'margin-inline': '-8px',
 	'padding-inline': '8px',
-	'border-radius': 'var(--tt-radius-xs, 7px)',
+	'border-radius': 'var(--tt-radius-xs, 6px)',
 	cursor: 'pointer'
 } as const;
 
@@ -65,11 +67,11 @@ const button = {
 	gap: '8px',
 	'min-width': '0',
 	'max-width': '100%',
-	'min-height': QUIET_TOUCH_TARGET,
+	'min-height': QUIET_CONTROL_HEIGHT,
 	margin: '0',
-	padding: '0 16px',
+	padding: '0 12px',
 	border: '0',
-	'border-radius': 'var(--tt-radius-sm, 9px)',
+	'border-radius': 'var(--tt-radius-sm, 8px)',
 	font: 'inherit',
 	'font-size': '14px',
 	'font-weight': '600',
@@ -114,11 +116,11 @@ export const QUIET = {
 	field: {
 		width: '100%',
 		'min-width': '0',
-		'min-height': QUIET_TOUCH_TARGET,
+		'min-height': QUIET_FIELD_HEIGHT,
 		margin: '0',
 		padding: '0 12px',
 		border: '0',
-		'border-radius': 'var(--tt-radius-sm, 9px)',
+		'border-radius': 'var(--tt-radius-sm, 8px)',
 		background: WASH,
 		color: INK,
 		font: 'inherit',
@@ -126,6 +128,10 @@ export const QUIET = {
 		'line-height': '22px',
 		'box-sizing': 'border-box'
 	},
+	/** A one-of-many switch (sort, filter): a wash track, text-colour options, and the chosen one lifted onto the card colour in ink. */
+	segmented: { display: 'inline-flex', gap: '2px', 'max-width': '100%', padding: '2px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH, 'box-sizing': 'border-box' },
+	segment: { ...button, 'min-height': '28px', padding: '0 10px', 'border-radius': 'var(--tt-radius-xs, 6px)', background: 'transparent', color: TEXT, 'font-weight': '500' },
+	segmentOn: { ...button, 'min-height': '28px', padding: '0 10px', 'border-radius': 'var(--tt-radius-xs, 6px)', background: CARD, color: INK },
 	/**
 	 * A group of related controls (one field of a form, with its label and actions).
 	 * At rest it has no boundary; QUIET_STATES gives it a thin accent glow while
@@ -140,7 +146,7 @@ export const QUIET = {
 		'margin-inline': '-8px',
 		padding: '8px',
 		'padding-inline': '8px',
-		'border-radius': 'var(--tt-radius-sm, 9px)',
+		'border-radius': 'var(--tt-radius-sm, 8px)',
 		'scroll-margin-block': 'calc(var(--tt-nav-clearance, 54px) + 12px)',
 		transition: 'box-shadow 160ms ease, background-color 160ms ease'
 	},
@@ -189,6 +195,8 @@ export const QUIET_STATES: Partial<Record<QuietRecipe, Readonly<Partial<Record<Q
 	buttonPlainDanger: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	buttonDanger: { hover: { opacity: '0.9' }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	field: { hover: { background: WASH_HOVER }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	segment: { hover: { color: INK }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	segmentOn: { hover: undefined, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	// Later states win: a selected group keeps its full glow while hovered or focused.
 	// The transparent outline shows the selection in forced-colours mode, which drops shadows.
 	fieldGroup: {

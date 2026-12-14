@@ -22,7 +22,7 @@ import type { PublicPost } from './feedTypes';
 // is purely controlled.
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 export type AdvancedFiltersState = {
   q: string;
@@ -201,7 +201,7 @@ export const AdvancedFilters = (props: AdvancedFiltersProps) => {
           <Flex
             align="center"
             background="var(--tt-card, #ffffff)"
-            borderRadius="var(--tt-radius-xs, 7px)"
+            borderRadius="var(--tt-radius-xs, 6px)"
             columnGap={2}
             height="100%"
             position="relative"
@@ -211,7 +211,7 @@ export const AdvancedFilters = (props: AdvancedFiltersProps) => {
           >
             <SearchIcon color={MUTED} size={16} />
             <Input
-              _placeholder={{ color: MUTED }}
+              _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
               border="none"
               fontSize="sm"
               height="100%"

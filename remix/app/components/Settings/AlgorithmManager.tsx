@@ -379,7 +379,7 @@ export const AlgorithmManager = () => {
                     value={renameValue}
                     maxWidth="240px"
                     border="0"
-                    borderRadius="var(--tt-radius-sm, 9px)"
+                    borderRadius="var(--tt-radius-sm, 8px)"
                     onChange={(e) => setRenameValue(e.target.value)}
                     onBlur={commitRename}
                     onKeyDown={(e) => {
@@ -499,7 +499,7 @@ export const AlgorithmManager = () => {
             value={newEmoji}
             aria-label="Algorithm emoji"
             border="0"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             onChange={(e) => setNewEmoji(e.target.value)}
           />
           <Input
@@ -509,7 +509,7 @@ export const AlgorithmManager = () => {
             placeholder="Name this algorithm…"
             value={newName}
             border="0"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleCreate();

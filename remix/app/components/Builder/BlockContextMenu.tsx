@@ -48,7 +48,7 @@ const MenuRow = ({
 		paddingX={3}
 		paddingY="8px"
 		minHeight="44px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		color={danger ? 'var(--tt-danger, #d6455a)' : 'var(--tt-ink, #16161a)'}
 		fontSize="13px"
 		cursor="pointer"
@@ -172,11 +172,11 @@ export const BlockContextMenu = ({
 						['left', '←', 'Insert block beside left'], ['right', '→', 'Insert block beside right']
 					] as const).map(([direction, icon, label]) => <MenuRow key={direction} icon={icon} label={label}
 						testId={`ctx-insert-${direction}`} onClick={event => onInsert(direction, event.currentTarget)} />)}
-					<Box borderTop="1px solid var(--tt-border, #ececef)" my={1} />
+					<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" my={1} />
 					{([
 						['page', 'Show block structure for page'], ['parent', 'Show block structure up to parent'], ['block', 'Show block structure for this block']
 					] as const).map(([scope, label]) => <MenuRow key={scope} icon="☷" label={label} testId={`ctx-structure-${scope}`} onClick={() => onShowStructure(scope)} />)}
-					<Box borderTop="1px solid var(--tt-border, #ececef)" my={1} />
+					<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" my={1} />
 					{block.type === 'text' && onOpenRichEditor ? (
 						<MenuRow icon="📝" label="Advanced rich editor…" testId="ctx-rich-editor" onClick={onOpenRichEditor} />
 					) : null}
@@ -212,8 +212,8 @@ export const BlockContextMenu = ({
 							placeholder="Wrap with… 🔍"
 							border="0"
 							background="var(--tt-surface-alt, #f5f5f7)"
-							borderRadius="var(--tt-radius-sm, 9px)"
-							_placeholder={{ color: 'var(--tt-faint, #b6b6c0)' }}
+							borderRadius="var(--tt-radius-sm, 8px)"
+							_placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
 							value={filter}
 							onChange={(event) => setFilter(event.target.value)}
 							data-testid="ctx-wrap-filter"

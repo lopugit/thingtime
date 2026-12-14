@@ -1265,7 +1265,7 @@ function Connections({
 					</SyncFolderCard>)}
 				</Box>;
 			})}
-			{connectionCursor && <Button size="sm" minHeight="44px" isDisabled={viewBusy} onClick={() => void run(() => load('connections', connectionCursor).then(() => {}))}>
+			{connectionCursor && <Button size="sm" isDisabled={viewBusy} onClick={() => void run(() => load('connections', connectionCursor).then(() => {}))}>
 				More sync configs
 			</Button>}
 			{scope.dataPlane === 'home' && supportsMobileTrashRecovery(capabilities) && roots.some(root => root.sourceKind !== 'photos' && supportsMobileFolderPublication(root, capabilities)) && (

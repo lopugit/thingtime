@@ -52,7 +52,7 @@ export const DeviceApprovalCard = memo(({ approval, now = Date.now(), controlFor
 	return (
 		<Box
 			background={approval.status === 'pending' ? 'rgba(217, 119, 6, 0.055)' : undefined}
-			borderRadius="var(--tt-radius-sm, 9px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			borderTop={approval.status === 'pending' ? undefined : '1px solid var(--tt-border-light, #f0f0f2)'}
 			paddingX={approval.status === 'pending' ? 3 : 0}
 			paddingY={3}
@@ -62,7 +62,7 @@ export const DeviceApprovalCard = memo(({ approval, now = Date.now(), controlFor
 					alignItems="center"
 					background="var(--tt-surface-alt, #f2f2f5)"
 					borderRadius="9px"
-					color="var(--tt-muted, #71717a)"
+					color="var(--tt-text, #26262b)"
 					flexShrink={0}
 					height="32px"
 					justifyContent="center"

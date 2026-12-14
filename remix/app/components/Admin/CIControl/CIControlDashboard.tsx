@@ -135,7 +135,7 @@ const STATUS_CHIP_STYLES: Record<StatusTone, { bg: string; color: string }> = {
   active: { bg: 'rgba(47, 143, 214, 0.12)', color: 'var(--tt-link, #2f8fd6)' },
   positive: { bg: 'var(--tt-positive-soft, rgba(88, 202, 112, 0.14))', color: 'var(--tt-positive, #2f8f4f)' },
   warning: { bg: 'rgba(255, 188, 72, 0.18)', color: 'var(--tt-warning, #ffbc48)' },
-  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-muted, #9a9aa6)' }
+  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-text, #5a5a66)' }
 };
 
 const STATUS_DOT_COLORS: Record<StatusTone, string> = {
@@ -324,7 +324,7 @@ const FeatureDetail = ({
               fontSize="xs"
               px={2}
               py="2px"
-              borderRadius="var(--tt-radius-xs, 7px)"
+              borderRadius="var(--tt-radius-xs, 6px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-text, #5a5a66)"
               maxW="100%"
@@ -341,7 +341,7 @@ const FeatureDetail = ({
               fontSize="xs"
               px={2}
               py="2px"
-              borderRadius="var(--tt-radius-xs, 7px)"
+              borderRadius="var(--tt-radius-xs, 6px)"
               bg="var(--tt-accent-tint, #fff5fa)"
               color="var(--tt-accent, hotpink)"
               whiteSpace="nowrap"
@@ -355,7 +355,7 @@ const FeatureDetail = ({
               fontSize="xs"
               px={2}
               py="2px"
-              borderRadius="var(--tt-radius-xs, 7px)"
+              borderRadius="var(--tt-radius-xs, 6px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-text, #5a5a66)"
               whiteSpace="nowrap"
@@ -2172,7 +2172,7 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
       <Grid templateColumns={{ base: '1fr', lg: 'minmax(0, 1.65fr) minmax(320px, 0.85fr)' }} gap={4}>
         <Box {...CARD_STYLES} overflow="hidden">
           <Flex p={3} gap={2} borderBottom="1px solid var(--tt-border-light, #f0f0f2)" direction={{ base: 'column', sm: 'row' }}>
-            <Flex align="center" gap={2} flex="1" bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 9px)" px={3}>
+            <Flex align="center" gap={2} flex="1" bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" px={3}>
               <FiSearch opacity={0.45} />
 							<Input
 								value={query}
