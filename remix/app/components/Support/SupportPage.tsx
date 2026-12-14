@@ -15,7 +15,7 @@ import {
 
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
-const BORDER = 'var(--tt-border, #e5e5eb)';
+const BORDER = 'var(--tt-border-light, #f0f0f2)';
 const CARD = 'var(--tt-card, #fff)';
 const SURFACE = 'var(--tt-surface-alt, #f5f5f7)';
 const FOCUS = { outline: `2px solid ${INK}`, outlineOffset: '3px' };
@@ -104,7 +104,7 @@ export const SupportPage = () => {
 
 			<Box as="section" aria-label="Ways to support Thingtime" display="grid" gridTemplateColumns={['1fr', null, 'repeat(3, minmax(0, 1fr))']} gap={4}>
 				{SUPPORT_OPTIONS.map((option) => (
-					<Flex key={option.key} direction="column" alignItems="flex-start" minWidth={0} background={CARD} border={`1px solid ${BORDER}`} borderRadius="16px" padding={[6, 7]}>
+					<Flex key={option.key} direction="column" alignItems="flex-start" minWidth={0} background={CARD} boxShadow="var(--tt-shadow-card)" borderRadius="16px" padding={[6, 7]}>
 						<Text fontFamily="mono" fontSize="12px" color={TEXT} marginBottom={6}>{option.number}</Text>
 						<Text as="h2" color={INK} fontSize="21px" fontWeight={700} letterSpacing="-0.03em" lineHeight="1.3">{option.title}</Text>
 						<Text color={TEXT} fontSize="15px" lineHeight="1.65" marginTop={3} marginBottom={7}>{option.copy}</Text>
@@ -136,7 +136,7 @@ export const SupportPage = () => {
 							<Box as="a" href={`mailto:${SUPPORT_EMAIL}`} color={INK} textDecoration="underline" overflowWrap="anywhere" _focusVisible={FOCUS}>{SUPPORT_EMAIL}</Box>.
 						</Text>
 					</Box>
-					<Flex flex="1" minWidth={0} direction="column" gap={5} background={CARD} border={`1px solid ${BORDER}`} borderRadius="16px" padding={[5, 7]}>
+					<Flex flex="1" minWidth={0} direction="column" gap={5} background={CARD} boxShadow="var(--tt-shadow-card)" borderRadius="16px" padding={[5, 7]}>
 						<Box as="fieldset" border={0} minWidth={0}>
 							<Text as="legend" fontSize="13px" color={INK} fontWeight={600} marginBottom={3}>I’m interested in</Text>
 							<Flex gap={2} flexWrap="wrap">

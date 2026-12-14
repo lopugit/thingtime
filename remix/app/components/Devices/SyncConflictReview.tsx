@@ -109,18 +109,17 @@ export function SyncConflictReview({
 				</Text>
 				<Flex gap={2} wrap="wrap">
 					<Button
-						minHeight="40px"
 						isDisabled={blocked || choices.size !== conflicts.length}
 						onClick={() => onApply([...choices].map(([path, from]) => ({ path, from })))}
 					>
 						Apply choices and sync
 					</Button>
 					{onRetain && (
-						<Button minHeight="40px" variant="outline" isDisabled={!canRetainFileConflicts(conflicts)} onClick={onRetain}>
+						<Button variant="outline" isDisabled={!canRetainFileConflicts(conflicts)} onClick={onRetain}>
 							Save versions and ignore
 						</Button>
 					)}
-					<Button minHeight="40px" variant="outline" onClick={onCancel}>
+					<Button variant="outline" onClick={onCancel}>
 						Cancel review
 					</Button>
 				</Flex>

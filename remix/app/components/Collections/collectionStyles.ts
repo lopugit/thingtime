@@ -30,7 +30,7 @@ export const collectionStyles = `
 .tt-collection-pagination select {
 	min-height: 36px;
 	border: 0;
-	border-radius: var(--tt-radius-sm, 9px);
+	border-radius: var(--tt-radius-sm, 8px);
 	padding: 7px 9px;
 	background: var(--tt-surface-alt, #f5f5f7);
 	color: inherit;
@@ -66,7 +66,7 @@ export const collectionStyles = `
 .tt-collection-more > button {
 	min-height: 36px;
 	border: 0;
-	border-radius: var(--tt-radius-sm, 9px);
+	border-radius: var(--tt-radius-sm, 8px);
 	padding: 7px 10px;
 	background: var(--tt-surface-alt, #f5f5f7);
 	color: inherit;

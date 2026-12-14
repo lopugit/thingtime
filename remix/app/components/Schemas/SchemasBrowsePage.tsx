@@ -97,7 +97,7 @@ export const ShapeChip = ({ children, dim }: { children: React.ReactNode; dim?: 
   <Flex
     align="center"
     background="var(--tt-surface-alt, #f5f5f7)"
-    borderRadius="var(--tt-radius-xs, 7px)"
+    borderRadius="var(--tt-radius-xs, 6px)"
     gap={1.5}
     opacity={dim ? 0.66 : 1}
     paddingX={2}
@@ -151,7 +151,7 @@ export const SampleRender = ({ source }: { source: SchemaCardSource }) => {
   return (
     <Box
       background="var(--tt-surface-alt, #f5f5f7)"
-      borderRadius="var(--tt-radius-sm, 9px)"
+      borderRadius="var(--tt-radius-sm, 8px)"
       overflow="hidden"
       padding={3}
     >
@@ -255,7 +255,7 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
         <Badge
           background={source.origin === 'builtin' ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)'}
           borderRadius="full"
-          color="var(--tt-muted, #9a9aa6)"
+          color="var(--tt-text, #5a5a66)"
           fontSize="10px"
           paddingX={2}
           textTransform="none"
@@ -316,7 +316,7 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
               <Flex
                 align="center"
                 background="var(--tt-surface-alt, #f5f5f7)"
-                borderRadius="var(--tt-radius-xs, 7px)"
+                borderRadius="var(--tt-radius-xs, 6px)"
                 gap={1.5}
                 key={field.path}
                 opacity={system ? 0.7 : 1}
@@ -426,7 +426,7 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
               <Button
                 background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #5a5a66)"
                 height="26px"
                 onClick={(event) => {
                   stop(event);
@@ -441,7 +441,7 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
                 </Flex>
               </Button>
             </PopoverTrigger>
-            <PopoverContent ref={pickerContentRef as any} border="1px solid var(--tt-border, #ececef)" width="320px">
+            <PopoverContent ref={pickerContentRef as any} border="0" boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))" width="320px">
               <PopoverBody padding={2}>
                 <EmojiPicker
                   activeTokens={entry.viewerReactions}
@@ -856,7 +856,7 @@ export const SchemasBrowsePage = () => {
         <form onSubmit={submit}>
           <Center position="relative" width="100%">
             <Center
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               height="56px"
               overflow="hidden"
               padding="2px"
@@ -867,7 +867,7 @@ export const SchemasBrowsePage = () => {
               <Flex
                 align="center"
                 background="var(--tt-card, #ffffff)"
-                borderRadius="var(--tt-radius-xs, 7px)"
+                borderRadius="var(--tt-radius-xs, 6px)"
                 gap={2}
                 height="100%"
                 position="relative"

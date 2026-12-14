@@ -87,7 +87,7 @@ const HeaderIconButton = (props: { label: string; onClick: () => void; children:
 			flexShrink={0}
 			borderRadius="999px"
 			bg={LOPU_UI.surfaceAlt}
-			color={LOPU_UI.muted}
+			color="var(--tt-text, #5a5a66)"
 			cursor="pointer"
 			transition={`background ${LOPU_UI.transitionFast}, color ${LOPU_UI.transitionFast}`}
 			_hover={{ bg: LOPU_UI.surfaceHover, color: LOPU_UI.ink }}
@@ -281,7 +281,7 @@ export const LopuPage = (props: { mode?: LopuPageMode }) => {
 			display="flex"
 			flexDirection="column"
 			bg={isMobile ? 'transparent' : LOPU_UI.card}
-			border={isMobile ? 'none' : LOPU_UI.border}
+			boxShadow={isMobile ? 'none' : LOPU_UI.shadowCard}
 			borderRadius={isMobile ? 0 : LOPU_UI.radiusXl}
 			px={isMobile ? 0 : 4}
 			py={isMobile ? 0 : 3}

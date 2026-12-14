@@ -22,7 +22,7 @@ const cacheKeyForUser = (userId: string) => `tt-passkeys:${userId}`;
 const inputSx = {
 	background: 'var(--tt-surface-alt, #f5f5f7)',
 	border: '0',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
 	'&:focus': { background: 'var(--tt-surface-hover, #ececee)' }
 };
 

@@ -175,8 +175,8 @@ const runButton = (label: string, actionKey: string, inputs: Record<string, stri
 		type: 'button',
 		style:
 			tone === 'solid'
-				? { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 9px)', background: INK, color: '#ffffff', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer' }
-				: { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 9px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: INK, fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }
+				? { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 8px)', background: INK, color: '#ffffff', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer' }
+				: { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 8px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: INK, fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }
 	},
 	ttAction: actionKey,
 	ttActionInputs: inputs,

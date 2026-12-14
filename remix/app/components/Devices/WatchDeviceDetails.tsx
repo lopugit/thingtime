@@ -71,7 +71,7 @@ export const WatchDeviceDetails = memo(({ summary, now = Date.now() }: { summary
 						<Box
 							_hover={{ background: 'var(--tt-surface-hover, #f7f7f8)' }}
 							as="a"
-							borderRadius="var(--tt-radius-xs, 7px)"
+							borderRadius="var(--tt-radius-xs, 6px)"
 							href={`/thing/${encodeURIComponent(thing.id)}`}
 							key={thing.id}
 							padding={3}

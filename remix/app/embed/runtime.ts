@@ -51,7 +51,7 @@ const CHROME_STYLES = `
 .tt-subtitle { color:#71717a; font-size:11px; }
 .tt-spacer { flex:1; }
 .tt-actions { align-items:center; display:flex; flex-wrap:wrap; gap:7px; padding:10px 14px 0; }
-.tt-button { background:#f4f4f5; border:0; border-radius:9px; color:#27272a; cursor:pointer; font:700 12px/1 ui-sans-serif,system-ui; padding:8px 10px; }
+.tt-button { background:#f4f4f5; border:0; border-radius:8px; color:#18181b; cursor:pointer; font:600 14px/20px ui-sans-serif,system-ui; min-height:32px; padding:0 12px; }
 .tt-button:hover { background:#ededf0; }
 .tt-button-primary, .tt-button-primary:hover { background:#18181b; color:#fff; }
 .tt-close { background:transparent; border:0; color:#71717a; cursor:pointer; font-size:18px; padding:4px; }

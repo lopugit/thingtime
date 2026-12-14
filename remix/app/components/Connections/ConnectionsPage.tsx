@@ -517,7 +517,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             filters layered on top.
           </Text>
         </Box>
-        <Button as={Link} to="/connections/feed" size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 9px)">
+        <Button as={Link} to="/connections/feed" size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
           Open connected feed 📡
         </Button>
       </Flex>
@@ -529,10 +529,10 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             Connections belong to your account — log in or register to start linking.
           </Text>
           <Flex justifyContent="center" columnGap={3} marginTop={4}>
-            <Button as={Link} to="/login" size="sm" borderRadius="var(--tt-radius-sm, 9px)">
+            <Button as={Link} to="/login" size="sm" borderRadius="var(--tt-radius-sm, 8px)">
               Log in 🗝️
             </Button>
-            <Button as={Link} to="/register" size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 9px)">
+            <Button as={Link} to="/register" size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
               Register ➕
             </Button>
           </Flex>
@@ -631,10 +631,10 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             </Box>
           ))}
           <Flex columnGap={2}>
-            <Button size="sm" borderRadius="var(--tt-radius-sm, 9px)" onClick={submitConnect} isLoading={busy}>
+            <Button size="sm" borderRadius="var(--tt-radius-sm, 8px)" onClick={submitConnect} isLoading={busy}>
               Link account
             </Button>
-            <Button size="sm" variant="ghost" borderRadius="var(--tt-radius-sm, 9px)" onClick={() => setConnecting(null)}>
+            <Button size="sm" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => setConnecting(null)}>
               Cancel
             </Button>
           </Flex>
@@ -657,7 +657,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
               <Text flex="1" fontWeight="500">
                 {channel.title}
               </Text>
-              <Button size="xs" variant="ghost" borderRadius="var(--tt-radius-sm, 9px)" onClick={() => unsubscribeChannel(channel)}>
+              <Button size="xs" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => unsubscribeChannel(channel)}>
                 Unsubscribe
               </Button>
             </Flex>
@@ -673,7 +673,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
                 if (event.key === 'Enter') searchChannels();
               }}
             />
-            <Button size="sm" borderRadius="var(--tt-radius-sm, 9px)" onClick={searchChannels} isLoading={ytBusy}>
+            <Button size="sm" borderRadius="var(--tt-radius-sm, 8px)" onClick={searchChannels} isLoading={ytBusy}>
               Search
             </Button>
           </Flex>
@@ -681,7 +681,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             <Flex key={channel.id} {...cardStyle} padding={3} alignItems="center" columnGap={3}>
               {channel.thumbnail ? <Image src={channel.thumbnail} alt="" boxSize="28px" borderRadius="full" /> : <Text fontSize="lg">📺</Text>}
               <Text flex="1">{channel.title}</Text>
-              <Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" onClick={() => subscribeChannel(channel)} isLoading={ytBusy}>
+              <Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => subscribeChannel(channel)} isLoading={ytBusy}>
                 Subscribe ➕
               </Button>
             </Flex>
@@ -711,7 +711,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
                 {filter.prompt}
               </Text>
             </Box>
-            <Button size="sm" variant="ghost" borderRadius="var(--tt-radius-sm, 9px)" onClick={() => removeFilter(filter)}>
+            <Button size="sm" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => removeFilter(filter)}>
               Remove
             </Button>
           </Flex>
@@ -731,7 +731,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
               onChange={(event) => setFilterPrompt(event.target.value)}
               rows={2}
             />
-            <Button size="sm" borderRadius="var(--tt-radius-sm, 9px)" alignSelf="flex-start" onClick={createFilter}>
+            <Button size="sm" borderRadius="var(--tt-radius-sm, 8px)" alignSelf="flex-start" onClick={createFilter}>
               Add filter
             </Button>
           </Box>

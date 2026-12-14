@@ -20,9 +20,9 @@ const STYLES = `
 .tt-node { border-left: 1px solid #e4e4e7; margin: 4px 0 4px 7px; padding-left: 10px; min-width: 0; }
 .tt-row { align-items: center; display: grid; gap: 8px; grid-template-columns: minmax(80px, .55fr) minmax(0, 1fr); min-height: 34px; }
 .tt-key { color: #71717a; font: 600 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
-.tt-type { background: #f4f4f5; border-radius: 999px; color: #71717a; font-size: 10px; margin-left: 6px; padding: 2px 7px; }
+.tt-type { background: #f4f4f5; border-radius: 999px; color: #52525b; font-size: 10px; margin-left: 6px; padding: 2px 7px; }
 .tt-value { color: #18181b; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.tt-input { background: var(--tt-surface-alt, #f5f5f7); border: 0; border-radius: var(--tt-radius-sm, 9px); color: #18181b; font: inherit; min-width: 0; outline: none; padding: 6px 9px; width: 100%; }
+.tt-input { background: var(--tt-surface-alt, #f5f5f7); border: 0; border-radius: var(--tt-radius-sm, 8px); color: #18181b; font: inherit; min-height: 36px; min-width: 0; outline: none; padding: 0 12px; width: 100%; }
 .tt-input:hover { background: var(--tt-surface-hover, #ececee); }
 .tt-input:focus-visible { outline: 2px solid var(--tt-accent, hotpink); outline-offset: 2px; }
 .tt-summary { align-items: center; cursor: pointer; display: flex; list-style: none; min-height: 30px; user-select: none; }

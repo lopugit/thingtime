@@ -350,7 +350,7 @@ export const navigationEntries: DesignSystemEntry[] = [
 		},
 		accessibility: [
 			'The pill is a real text input, so focus, IME composition, paste, and screen-reader text editing all behave natively; focusing it is what opens the surface.',
-			'Placeholder contrast rides --tt-muted on --tt-surface-alt; the input never relies on placeholder text alone once the user types.',
+			'Placeholder contrast rides --tt-text on --tt-surface-alt; the input never relies on placeholder text alone once the user types.',
 			'Row highlight is shared between hover and arrow keys (one hoveredSuggestion state), so pointer and keyboard users see the same selection; arrow keys are inert while the dropdown is hidden, preventing invisible-selection surprises.',
 			'Closing Commander only blurs its own input — an outside click that focused another control never has that focus stolen back.',
 			'Escape closes from anywhere while the input is focused; selection and execution paths all reset input state so the pill never reopens stale.',
@@ -390,7 +390,7 @@ export const navigationEntries: DesignSystemEntry[] = [
 			'Shipped as ADMIN_TAB_STYLES in AdminDashboard.tsx (lines 182–197), driving the seven admin sections (Users · Apps · Moderation · Tiers · CI Control · External integrations · System) with isLazy + lazyBehavior="keepMounted" so heavy panels mount once and stay mounted. The recipe is deliberately a module-local style object, not a component: adopters copy the two style objects onto stock Chakra parts, so behaviour can never fork from Chakra’s tested Tabs.',
 		anatomy: [
 			'Rail — TabList: background --tt-surface-alt, radius-pill, padding 3px, gap 2px; width fit-content with maxWidth 100% and flexWrap so a crowded rail wraps to extra rows instead of scrolling.',
-			'Segment — Tab: radius-pill, --tt-font-mono 12px weight 600, px 3 / py 1.5, whiteSpace nowrap; --tt-muted at rest.',
+			'Segment — Tab: radius-pill, --tt-font-mono 12px weight 600, px 3 / py 1.5, whiteSpace nowrap; --tt-text at rest.',
 			'Hover — text sharpens to --tt-ink; no background change (the rail stays calm until selection).',
 			'Selected — _selected lifts the segment: --tt-card fill + --tt-shadow-card + --tt-ink text. The 3px rail padding is what makes the lifted pill read as sitting inside the groove.',
 			'Behaviour — stock Chakra Tabs (variant="unstyled" size="sm"): roving focus, arrow keys, tablist/tab/tabpanel roles. The admin instance adds isLazy + lazyBehavior="keepMounted".',
@@ -444,7 +444,7 @@ export const navigationEntries: DesignSystemEntry[] = [
 			'Selection is never colour-alone: the selected segment changes fill, elevation, AND text colour, so it reads in forced-colors and low-vision contexts.',
 			'Focus is roving per the tabs pattern — one tab stop for the rail, arrows move within it, Tab leaves to the active panel.',
 			'keepMounted panels preserve in-panel state (filters, scroll, form input) across switches — no destroyed context for assistive tech either.',
-			'Labels are real text at 12px/600 mono on --tt-muted → --tt-ink; the rest state stays above contrast on the --tt-surface-alt rail in the builtin themes.'
+			'Labels are real text at 12px/600 mono on --tt-text → --tt-ink; the rest state stays above contrast on the --tt-surface-alt rail in the builtin themes.'
 		],
 		keyboard: [
 			{ keys: 'Tab', action: 'Move focus into the rail (the selected segment), then on to the active panel' },
@@ -457,7 +457,7 @@ export const navigationEntries: DesignSystemEntry[] = [
 			{ token: '--tt-card', usedFor: 'Selected segment fill', preview: 'color' },
 			{ token: '--tt-shadow-card', usedFor: 'Selected segment lift', preview: 'shadow' },
 			{ token: '--tt-radius-pill', usedFor: 'Rail and segments', preview: 'radius' },
-			{ token: '--tt-muted', usedFor: 'Resting segment labels', preview: 'color' },
+			{ token: '--tt-text', usedFor: 'Resting segment labels', preview: 'color' },
 			{ token: '--tt-ink', usedFor: 'Hover + selected labels', preview: 'color' },
 			{ token: '--tt-font-mono', usedFor: 'Segment labels (12px, 600)', preview: 'font' }
 		],

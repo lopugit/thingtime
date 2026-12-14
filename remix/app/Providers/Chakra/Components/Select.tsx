@@ -17,10 +17,10 @@ export const ChakraSelect = {
     icon: { width: '14px', color: 'tt.text' }
   },
   sizes: {
-    xs: { field: { borderRadius: 'var(--tt-radius-xs, 7px)' } },
-    sm: { field: { borderRadius: 'var(--tt-radius-sm, 9px)' } },
-    md: { field: { borderRadius: 'var(--tt-radius-sm, 9px)' } },
-    lg: { field: { borderRadius: 'var(--tt-radius-sm, 9px)' } }
+    xs: { field: { borderRadius: 'var(--tt-radius-xs, 6px)' } },
+    sm: { field: { borderRadius: 'var(--tt-radius-sm, 8px)' } },
+    md: { field: { borderRadius: 'var(--tt-radius-sm, 8px)' } },
+    lg: { field: { borderRadius: 'var(--tt-radius-sm, 8px)' } }
   },
   variants: {
     // Named "outline" because that is Chakra's default variant; it renders the

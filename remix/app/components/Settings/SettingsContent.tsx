@@ -128,7 +128,7 @@ const AccountStorageSummary = (props: { user: NonNullable<CurrentUser> }) => {
 const inputStyles = {
 	background: 'var(--tt-surface-alt, #f5f5f7)',
 	border: '0',
-	borderRadius: 'var(--tt-radius-sm, 9px)'
+	borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const FieldLabel = (props: { children: React.ReactNode }) => (
@@ -270,7 +270,7 @@ const ProfileSettingsForm = (props: { user: NonNullable<CurrentUser> }) => {
 			</Flex>
 
 			<Box>
-				<RainbowButton size="sm" minHeight="44px" isLoading={saving} isDisabled={avatarMedia.blocking || bannerMedia.blocking} onClick={handleSave}>
+				<RainbowButton size="sm" isLoading={saving} isDisabled={avatarMedia.blocking || bannerMedia.blocking} onClick={handleSave}>
 					Save changes ✨
 				</RainbowButton>
 			</Box>
@@ -689,7 +689,7 @@ export const SettingsContent = ({
 												maxWidth="100%"
 												background="var(--tt-surface-alt, #f5f5f7)"
 												border="0"
-												borderRadius="var(--tt-radius-sm, 9px)"
+												borderRadius="var(--tt-radius-sm, 8px)"
 												iconColor="var(--tt-muted, #9a9aa6)"
 												data-testid="view-reporting-select"
 											>

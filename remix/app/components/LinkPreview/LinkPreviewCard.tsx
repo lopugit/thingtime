@@ -186,7 +186,7 @@ export const MediaPlayer = ({ href, media, meta }: { href: string; media: MediaE
 		return (
 			<Flex className="tt-link-preview" data-tt-link-preview="facade" data-provider={media.provider} alignItems="center" columnGap={3} padding={3} {...cardShell}>
 				{thumbnail ? (
-					<Box as="img" src={thumbnail} alt="" width="64px" height="64px" borderRadius="var(--tt-radius-sm, 9px)" objectFit="cover" flexShrink={0} loading="lazy" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} />
+					<Box as="img" src={thumbnail} alt="" width="64px" height="64px" borderRadius="var(--tt-radius-sm, 8px)" objectFit="cover" flexShrink={0} loading="lazy" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} />
 				) : null}
 				<Box flex="1" minWidth={0}>
 					<SiteLine meta={meta} host={previewUrlHost(href)} provider={media.providerName} />
@@ -206,7 +206,7 @@ export const MediaPlayer = ({ href, media, meta }: { href: string; media: MediaE
 							aria-label={`${media.kind === 'audio' ? 'Play' : 'Show'} ${meta.title || title} from ${media.providerName}`}
 							background="var(--tt-ink, #16161a)"
 							color="var(--tt-surface, #fff)"
-							borderRadius="var(--tt-radius-sm, 9px)"
+							borderRadius="var(--tt-radius-sm, 8px)"
 							fontSize="xs"
 							fontWeight={700}
 							paddingX={3}

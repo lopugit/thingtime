@@ -267,7 +267,7 @@ export const MemoriesCard = () => {
           fontSize="14px"
           lineHeight={1}
           color={MUTED}
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           background="transparent"
           padding="6px 8px"
           cursor="pointer"
@@ -285,7 +285,7 @@ export const MemoriesCard = () => {
             to={`/post/${tile.id}`}
             flexShrink={0}
             width="200px"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             background="var(--tt-surface-alt, #f5f5f7)"
             padding={3}
             _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}

@@ -211,7 +211,7 @@ export const BlockInsertMenu = (props: {
 				size="sm"
 				border="0"
 				background="var(--tt-surface-alt, #f5f5f7)"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				marginBottom={2}
 			/>}
 			{searching && !entries.length ? (
@@ -239,7 +239,7 @@ export const BlockInsertMenu = (props: {
 							width="100%"
 							paddingX={sheet ? 3 : 2}
 							paddingY={sheet ? '13px' : '7px'}
-							borderRadius="var(--tt-radius-sm, 9px)"
+							borderRadius="var(--tt-radius-sm, 8px)"
 							cursor="pointer"
 							_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 							onClick={() => onPick({ block: componentBlockFor(ref, existingIds), component: entry })}

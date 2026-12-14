@@ -1,4 +1,5 @@
 import React from 'react';
+import { quietStyle } from '~/theme/quiet';
 import { WorkGuardError } from '../../utils/workGuard';
 
 /** Shown when data that must be worked out in one go has held the tab for a few
@@ -7,7 +8,7 @@ export function KeepDrawing({ onContinue }: { onContinue: () => void }) {
 	return (
 		<div role="note" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '10px 0' }}>
 			<span>This part is taking a while to work out.</span>
-			<button type="button" onClick={(event) => { event.stopPropagation(); onContinue(); }} style={{ minHeight: 44, padding: '0 14px', border: '1px solid var(--tt-border, #ddd)', borderRadius: 10 }}>Keep drawing</button>
+			<button type="button" onClick={(event) => { event.stopPropagation(); onContinue(); }} style={quietStyle('buttonQuiet')}>Keep drawing</button>
 		</div>
 	);
 }

@@ -243,7 +243,7 @@ function CrystalPreview({ crystal }: { crystal: Record<string, any> }) {
           key={key}
           align="baseline"
           bg="var(--tt-surface-alt, #f5f5f7)"
-          borderRadius="var(--tt-radius-xs, 7px)"
+          borderRadius="var(--tt-radius-xs, 6px)"
           fontFamily="mono"
           fontSize="12px"
           gap={1}
@@ -955,7 +955,7 @@ export const SearchPage = () => {
         <form onSubmit={submit}>
           <Center position="relative" width="100%">
             <Center
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               height="56px"
               overflow="hidden"
               padding="2px"
@@ -967,7 +967,7 @@ export const SearchPage = () => {
               <Flex
                 align="center"
                 background="var(--tt-card, #ffffff)"
-                borderRadius="var(--tt-radius-xs, 7px)"
+                borderRadius="var(--tt-radius-xs, 6px)"
                 gap={2}
                 height="100%"
                 position="relative"
@@ -977,7 +977,7 @@ export const SearchPage = () => {
               >
                 <SearchIcon color="var(--tt-muted, #9a9aa6)" size={18} />
                 <Input
-                  _placeholder={{ color: 'var(--tt-muted, #9a9aa6)' }}
+                  _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                   border="none"
                   fontSize="md"
                   height="100%"
@@ -1217,7 +1217,7 @@ export const SearchPage = () => {
             align="center"
             aria-label="Search result view"
             background="var(--tt-surface-alt, #f5f5f7)"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             gap={1}
             marginLeft={{ base: 0, sm: 'auto' }}
             p={1}

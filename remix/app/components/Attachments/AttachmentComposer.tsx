@@ -303,7 +303,6 @@ const UploadVisualTile = React.memo(
 						type="button"
 						size="xs"
 						width="100%"
-						minHeight="44px"
 						marginTop={1.5}
 						variant="ghost"
 						leftIcon={<RotateCcw size={13} />}
@@ -788,7 +787,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 								value={linkUrl}
 								placeholder="https://example.com/photo.jpg"
 								aria-label="Add media by URL"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								isDisabled={linkAddDisabled}
 								onChange={(event) => setLinkUrl(event.target.value)}
 								onKeyDown={(event) => {
@@ -800,9 +799,8 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 							<Button
 								type="button"
 								size="sm"
-								minHeight="44px"
 								flexShrink={0}
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								leftIcon={<Link2 size={14} />}
 								isDisabled={linkAddDisabled || !linkUrl.trim()}
 								onClick={submitLinkedUrl}

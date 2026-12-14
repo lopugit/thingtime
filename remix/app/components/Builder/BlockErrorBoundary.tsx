@@ -28,7 +28,7 @@ export class BlockErrorBoundary extends React.Component<
 			<div
 				role="alert"
 				data-tt-block-error={this.props.name}
-				style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '10px 12px', border: '1px solid var(--tt-border, #ececef)', borderRadius: 'var(--tt-radius-md, 12px)', color: 'var(--tt-muted, #5a5a66)', fontSize: 14 }}
+				style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '10px 12px', background: 'var(--tt-surface-alt, #f5f5f7)', borderRadius: 'var(--tt-radius-md, 12px)', color: 'var(--tt-text, #5a5a66)', fontSize: 14 }}
 			>
 				<span>This part of the page could not be shown.</span>
 				<button type="button" onClick={() => this.setState({ error: null })} style={{ textDecoration: 'underline', background: 'none', border: 0, padding: 0, color: 'inherit', cursor: 'pointer', font: 'inherit' }}>

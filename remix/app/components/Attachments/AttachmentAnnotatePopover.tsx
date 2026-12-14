@@ -24,7 +24,7 @@ import { attachmentDisplayName, normalizePublicAttachment } from './attachmentUi
 import type { PublicAttachment } from './attachmentTypes';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 // Pencil affordance on a READY attachment tile: a compact popover editing the
 // owner-authored title/description, saved through attachments/annotate (empty

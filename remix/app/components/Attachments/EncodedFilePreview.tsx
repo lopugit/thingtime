@@ -15,7 +15,7 @@ import { useFilePreviewPreferences, writeFilePreviewPreferences } from './filePr
 import type { PublicAttachment } from './attachmentTypes';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
 const MONO = 'var(--chakra-fonts-mono, ui-monospace, SFMono-Regular, Menlo, monospace)';
 // Presentation batches: how much each "Show more" reveals, never a cap.
 const TEXT_PAGE_BYTES = 64 * 1024;

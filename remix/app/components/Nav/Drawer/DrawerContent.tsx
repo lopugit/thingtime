@@ -42,7 +42,7 @@ export const UserAvatarCircle = (props: { size?: string; fontSize?: string }) =>
 	// a set avatar always wins — the rainbow initial is only the fallback
 	if (user?.avatarUrl) {
 		return (
-			<Box width={props?.size || '28px'} height={props?.size || '28px'} borderRadius="999px" overflow="hidden" flexShrink={0} border="1px solid var(--tt-border, #ececef)">
+			<Box width={props?.size || '28px'} height={props?.size || '28px'} borderRadius="999px" overflow="hidden" flexShrink={0}>
 				<PresentedImage src={user.avatarUrl} alt={getUserDisplayName(user)} presentation={user.avatarPresentation} />
 			</Box>
 		);
@@ -422,7 +422,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 				marginX={2}
 				paddingX={3}
 				paddingY="6px"
-				borderRadius="var(--tt-radius-xs, 7px)"
+				borderRadius="var(--tt-radius-xs, 6px)"
 				background={active ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
 				_hover={{ background: active ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface-hover, #ececee)' }}
 				transition="background 0.15s ease"
@@ -438,7 +438,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					{item.label}
 				</Text>
 			</Flex>
-   <Box as="button" type="button" aria-label={`Open submenu for ${item.label}`} title={`Open submenu for ${item.label}`} onClick={() => openChildren(item.id)} padding="6px 10px" marginRight="8px" borderRadius="var(--tt-radius-sm, 9px)" _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}>›</Box>
+   <Box as="button" type="button" aria-label={`Open submenu for ${item.label}`} title={`Open submenu for ${item.label}`} onClick={() => openChildren(item.id)} padding="6px 10px" marginRight="8px" borderRadius="var(--tt-radius-sm, 8px)" _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}>›</Box>
    </Flex>
 		);
 	};
@@ -469,7 +469,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					marginLeft="-8px"
 					paddingX={2}
 					paddingY="4px"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 					transition="background 0.15s ease"
 					cursor="pointer"
@@ -487,7 +487,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					marginLeft="auto"
 					width="30px"
 					height="30px"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					opacity={0.6}
 					_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
 					transition="background 0.15s ease, opacity 0.15s ease"
@@ -519,7 +519,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 							marginX={2}
 							paddingX={3}
 							paddingY="5px"
-							borderRadius="var(--tt-radius-xs, 7px)"
+							borderRadius="var(--tt-radius-xs, 6px)"
 							opacity={0.45}
 							_hover={{ opacity: 0.85, background: 'var(--tt-surface-hover, #ececee)' }}
 							transition="background 0.15s ease, opacity 0.15s ease"
@@ -596,7 +596,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 													marginX={2}
 													paddingX={3}
 													paddingY="5px"
-													borderRadius="var(--tt-radius-xs, 7px)"
+													borderRadius="var(--tt-radius-xs, 6px)"
 													opacity={0.7}
 													_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
 													transition="background 0.15s ease, opacity 0.15s ease"
@@ -672,7 +672,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					marginLeft="auto"
 					width="26px"
 					height="26px"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					opacity={0.4}
 					_hover={{ opacity: 1, background: 'var(--tt-surface-alt, #f5f5f7)' }}
 					transition="background 0.15s ease, opacity 0.15s ease"
