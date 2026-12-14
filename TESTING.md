@@ -3803,6 +3803,11 @@ email whose link points at the attacker.
 - [ ] Publish a draft: it leaves the picker. Reload during/after cleanup: the
       completed draft does not reopen. If another device has a newer revision,
       cleanup preserves that newer draft. Failed posts retain their draft.
+- [ ] Resume a saved post draft. The grey trash beside Close turns red on
+      hover; a blank composer shows no trash. Click it: a red "Discard draft"
+      confirm appears, and Escape or clicking elsewhere cancels it. Confirm:
+      the composer stays open and blank, the draft leaves the picker, and a
+      reload does not bring it back. Typing again saves a new draft.
 - [ ] Save an existing post from its menu as a template. Load it twice, change
       text, then publish. The original template stays unchanged and selectable.
       Existing media, audience, tags, listing and layout survive the copy.
