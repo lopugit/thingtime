@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyPasswordEntry, validatePasswordEntry } from './model';
-import { decodeBase32, parseTotp, totpCode } from './totp';
+import { decodeBase32, parseTotp, totpCode, totpField } from './totp';
 import { exportPasswords, exportPasswordBackup, import1Pux, importPasswordCsv, parsePasswordCsv } from './transfer';
 import { moveThingField } from '../components/Thingtime/thingMods';
 const fixture = () => { const entry = emptyPasswordEntry(); entry.title = 'Quoted "login", ☁'; entry.fields[0].value = 'owner@example.test'; entry.fields[1].value = ' =exact,"secret"\r\nno trim '; entry.fields[2].value = 'https://example.test/'; entry.fields.push({ id: 'notes', label: 'Notes', type: 'notes', value: 'first\nsecond' }, { id: 'otp', label: 'Authenticator', type: 'totp', value: 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' }); return entry; };
@@ -35,6 +35,24 @@ test('TOTP RFC 6238 SHA1 vectors including times beyond 2038', async () => {
   for (const [seconds, code] of [[59, '94287082'], [1111111109, '07081804'], [1111111111, '14050471'], [1234567890, '89005924'], [2000000000, '69279037'], [20000000000, '65353130']] as const) {
     assert.equal((await totpCode('otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8', seconds * 1000)).code, code);
   }
+});
+test('TOTP Xero-style setup: 26-character secret, digits option and no period', async () => {
+  // Xero QR codes carry a 130-bit Base32 secret (26 characters, 16 bytes plus two zero bits).
+  const xero = 'otpauth://totp/Xero:owner@example.test?secret=JBSWY3DPEHPK3PXPJBSWY3DPEA&issuer=Xero&digits=6';
+  assert.deepEqual({ ...parseTotp(xero), secret: '' }, { secret: '', algorithm: 'SHA-1', digits: 6, period: 30, issuer: 'Xero', account: 'Xero:owner@example.test' });
+  for (const [seconds, code] of [[59, '709517'], [1765686990, '961771'], [2000000000, '386295']] as const) assert.equal((await totpCode(xero, seconds * 1000)).code, code);
+});
+test('each scanned setup QR is its own verification code field with the date it was added', async () => {
+  // Some services allow several authenticators, so a rescan never replaces an existing field.
+  const setup = 'otpauth://totp/Xero:owner@example.test?secret=JBSWY3DPEHPK3PXPJBSWY3DPEA&issuer=Xero&digits=6';
+  const first = totpField(setup, 'first', '2026-12-14T04:16:30.000Z'), second = totpField(setup, 'second');
+  assert.deepEqual(first, { id: 'first', label: 'Verification code', type: 'totp', value: setup, addedAt: '2026-12-14T04:16:30.000Z' });
+  assert.match(second.addedAt!, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  const entry = { ...emptyPasswordEntry(), title: 'Xero', fields: [first, second] };
+  assert.deepEqual(validatePasswordEntry(entry).fields.map(field => [field.id, field.addedAt]), [['first', first.addedAt], ['second', second.addedAt]]);
+  assert.deepEqual((await import1Pux(exportPasswords([entry], '1pux').bytes)).entries[0].fields.map(field => field.addedAt), [first.addedAt, second.addedAt]);
+  for (const addedAt of ['yesterday', '2026-12-14', '2026-13-40T99:00:00Z', 5]) assert.throws(() => validatePasswordEntry({ ...entry, fields: [{ ...first, addedAt }] }), /Invalid field date/);
+  assert.equal('addedAt' in validatePasswordEntry({ ...entry, fields: [{ id: 'old', label: 'Verification code', type: 'totp', value: setup }] }).fields[0], false);
 });
 test('TOTP parsing rejects handoff QR, HOTP, duplicate options and invalid parameters', () => {
   for (const value of ['FIDO:/123456', 'otpauth://hotp/Test?secret=GEZDGNBVGY3TQOJQ', 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&digits=5', 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&period=0', 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&secret=GEZDGNBVGY3TQOJQ']) assert.throws(() => parseTotp(value));
