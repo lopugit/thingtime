@@ -155,6 +155,10 @@ jobs:
       - name: Install release dependencies
         run: |
           set -euo pipefail
+          # The Password AutoFill helper's Xcode project is generated at build
+          # time; hosted macOS images do not ship xcodegen.
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          xcodegen --version
           corepack pnpm --dir remix install --frozen-lockfile
           # MCP is deliberately npm-managed and commits package-lock.json rather
           # than a pnpm lockfile. Keep this deterministic so PR release builds
@@ -325,6 +329,31 @@ jobs:
             echo "APPLE_API_ISSUER=${APPLE_API_ISSUER}"
             echo "APPLE_TEAM_ID=${APPLE_TEAM_ID}"
           } >> "${GITHUB_ENV}"
+
+      # CI has no Xcode account, so automatic signing cannot provision the
+      # Password AutoFill helper, and xcodebuild refuses Xcode-managed
+      # profiles under manual signing. The trusted helper comes from this
+      # protected ref, is checked out only after the untrusted source checks,
+      # and finds or creates one manual Developer ID profile per bundle ID for
+      # the imported certificate.
+      - name: Check out release control-plane helpers
+        if: steps.existing_release.outputs.exists != 'true' && steps.distribution.outputs.distribution == 'signed'
+        uses: actions/checkout@v4
+        with:
+          ref: github-actions
+          path: .thingtime-control
+          sparse-checkout: .github/scripts
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Provision Password AutoFill Developer ID profiles
+        if: steps.existing_release.outputs.exists != 'true' && steps.distribution.outputs.distribution == 'signed'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node .thingtime-control/.github/scripts/developer-id-profiles.mjs \
+            com.thingtime.passwords=THINGTIME_PASSWORD_HOST_PROFILE \
+            com.thingtime.passwords.provider=THINGTIME_PASSWORD_PROVIDER_PROFILE
 
       - name: Build signed and notarized Electron release
         if: steps.existing_release.outputs.exists != 'true' && steps.distribution.outputs.distribution == 'signed'

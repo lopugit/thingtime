@@ -147,6 +147,7 @@ jobs:
         run: |
           node .github/scripts/electron-pr-release-contract.mjs
           node --test .github/scripts/electron-release-gates.test.mjs
+          node --test .github/scripts/developer-id-profiles.test.mjs
 
       - name: Validate signed Commander release gates
         run: node --test .github/scripts/commander-release.test.mjs
