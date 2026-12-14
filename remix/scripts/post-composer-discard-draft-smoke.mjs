@@ -25,7 +25,7 @@ for (const pass of passes) {
 		const press = (locator) => (pass.touch ? locator.tap() : locator.click());
 		await page.goto(origin + '/feed');
 		const status = await page.evaluate(async () => {
-			const username = 'discard' + Math.random().toString(36).slice(2, 8);
+			const username = 'discard' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
 			const body = { username, email: username + '@example.test', password: crypto.randomUUID() + 'Aa1!' };
 			return (await fetch('/api/v1/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).status;
 		});
