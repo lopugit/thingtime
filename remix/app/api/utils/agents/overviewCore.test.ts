@@ -337,6 +337,7 @@ test('pageSize sets the response batch without capping records; rows carry prior
 	assert.equal(all.nextCursor, null);
 	assert.equal(all.coverage.pageSize, 500);
 	assert.deepEqual(all.rows.slice(0, 3).map(row => [row.priority, row.dueAt, row.projectTitle]), [[1, '2026-12-20T00:00:00.000Z', 'Builder'], [null, null, 'Builder'], [null, null, 'Builder']]);
+	assert.deepEqual(all.rows.slice(0, 3).map(row => row.priorityRank), [1, 9, 9]);
 	// A smaller batch continues by cursor, and the next request may ask for a different size.
 	const first = read('pageSize=3');
 	assert.deepEqual(first.rows.map(row => row.id), ['task-0', 'task-1', 'task-2']);

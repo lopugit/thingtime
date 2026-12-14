@@ -47,7 +47,8 @@ default 50) sets how many rows one response carries. It is a transport batch,
 not a limit on records: `nextCursor` continues from the last row, and the next
 request may ask for a different size. `coverage.pageSize` reports the size
 used. Task rows also carry `priority` (a number where 1 is highest, or `null`
-when the task has none), `dueAt` and `projectTitle`, the title of the task's
+when the task has none), `priorityRank` (the priority, or 9 when unset, so an
+ascending sort keeps unprioritised tasks last), `dueAt` and `projectTitle`, the title of the task's
 authorized project. A board built for speed asks for one large page, keeps
 `pageSize`, `taskLevels` and `archive` as its only changing source inputs, and
 applies status, project, priority, search and sort with `where`, `search` and

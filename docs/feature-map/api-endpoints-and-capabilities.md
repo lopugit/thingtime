@@ -213,7 +213,7 @@ includes archive selection. See [the overview adapter](../agent-overview.md).
 
 `api.agent-overview` 2.3.0 adds optional `pageSize` (1 to 500, default 50; a
 response batch that `nextCursor` continues, never a record limit) and
-allowlisted task-row `priority`, `dueAt` and `projectTitle`. Saved pages may
+allowlisted task-row `priority`, `priorityRank`, `dueAt` and `projectTitle`. Saved pages may
 name 2.3.0 in a live source (`remix/app/schemas/liveSources.ts`). Run
 `test:agent-overview` and `test:api-capabilities`.
 

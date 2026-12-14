@@ -121,6 +121,7 @@ export function overviewRow(thing: OverviewThing, role: OverviewRole) {
 	const usage = measurement(c.tokenUsage ?? c.totalTokens);
 	const progress = measurement(c.progress);
 	const startedAt = date(c.startedAt), endedAt = date(c.endedAt ?? c.completedAt);
+	const priority = measurement(c.priority) || null;
 	return { id: thing.id, title: text(c.title) || text(c.name), description: text(c.description) || text(c.body), body: text(c.body), answer: text(c.answer),
 		chatUrl: chatHref(c.chatUrl), externalId: text(c.externalId), model: text(c.model), reasoningEffort: text(c.reasoningEffort),
 		recordType: text(c.recordType) || (role === 'agent' ? 'agent' : `agent-${role}`), status: text(c.status), statusGroup: 'other' as StatusGroup, done: typeof c.done === 'boolean' ? c.done : null,
@@ -128,7 +129,8 @@ export function overviewRow(thing: OverviewThing, role: OverviewRole) {
 		lastActivityAt: null as string | null, relatedRecordsComplete: false, questions: [] as InlineQuestion[], openQuestions: [] as InlineQuestion[], openQuestionCount: 0,
 		projectId: text(c.projectId), parentId: text(c.parentId), agentId: text(c.agentId), taskId: text(c.taskId) || text(c.parentId),
 		hierarchyParentId: text(c.parentId) || (role === 'agent' ? text(c.taskId) || text(c.projectId) : role === 'task' ? text(c.projectId) : ''),
-		priority: measurement(c.priority) || null, dueAt: date(c.dueAt), projectTitle: '',
+		// priorityRank sorts ascending with unprioritised rows last; templates cannot order nulls.
+		priority, priorityRank: priority ?? 9, dueAt: date(c.dueAt), projectTitle: '',
 		progress, tokenUsage: usage, startedAt, endedAt, createdAt: date(c.createdAt ?? thing.createdAt), updatedAt: date(thing.updatedAt),
 		hasTokenUsage: usage !== null, hasProgress: progress !== null, hasStartedAt: startedAt !== null, hasEndedAt: endedAt !== null,
 		depth: 0, orphan: false, unresolvedParent: false, cycle: false, questionCount: 0, reportCount: 0 };
