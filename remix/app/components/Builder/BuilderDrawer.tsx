@@ -15,7 +15,7 @@ import { DRAWER_Z } from '../Nav/Drawer/useDrawer';
 import { sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { BorderControl, CornersControl, SegmentedControl, ShadowControl, SidesControl } from './FigmaControls';
 import { CssPropertyEditor, HtmlAttributeEditor, HtmlSourceEditor } from '~/components/ElementInspector/ElementInspector';
-import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName } from '~/components/Kinds/htmlRenderPolicy';
+import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName, BUILDER_EDIT_INERT_PROPS } from '~/components/Kinds/htmlRenderPolicy';
 import {
 	blockLabel,
 	findBlock,
@@ -454,6 +454,7 @@ const BlockInspector = ({
       inputLabelPrefix="Element"
       showRestricted
       isAllowed={canEditAttribute}
+      note={name => BUILDER_EDIT_INERT_PROPS.includes(authoredHtmlPropName(name)) ? 'Off while you edit here. It applies in View and on the live page.' : undefined}
       value={elementAttributeValues}
       onChange={next => {
        const props = { ...block.props };

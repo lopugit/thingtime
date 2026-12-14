@@ -27,7 +27,7 @@ import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 import { isExternalHref, isSafeUrl } from '../Kinds/safeUrl';
 import { HtmlThingRenderer, HtmlBlockElement } from '../Kinds/HtmlThingRenderer';
 import { ComponentUploadEnabled } from './ComponentUpload';
-import { NativeControlsEnabled } from './NativeComponentControls';
+import { BuilderEditing, NativeControlsEnabled } from './NativeComponentControls';
 import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { LiveTemplate, useThingSource } from './liveComponent';
@@ -1021,6 +1021,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const slot = contentSlot(props.contentSlots, attributes['data-tt-content-slot']);
  const text = block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
+  mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
   markerContent={block.tag === 'tt-mapbox' && block.children?.length ? children : undefined}>
   {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
@@ -1451,14 +1452,17 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
 
 export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  const held = useContentExecutionHeld();
+ const outerEditing = React.useContext(BuilderEditing);
  const elements = React.useMemo(() => new Map<string, HTMLElement>(), []);
  const register = React.useCallback((id: string, element: HTMLElement | null) => {
   if (element) elements.set(id, element);
   return () => { if (elements.get(id) === element) elements.delete(id); };
  }, [elements]);
  const content = <BlockList {...props} interactive={!!props.interactive && !held} renderNative={held ? undefined : props.renderNative} containerId={null} />;
+ const drawn = props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>;
  return <BlockChromeElements.Provider value={register}>
-  {props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>}
+  {/* Always mounted, so switching Edit and View does not remount the page. */}
+  <BuilderEditing.Provider value={outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view')}>{drawn}</BuilderEditing.Provider>
   {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} />}
  </BlockChromeElements.Provider>;
 };

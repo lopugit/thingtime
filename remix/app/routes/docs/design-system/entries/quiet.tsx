@@ -46,7 +46,8 @@ export const quietEntries: DesignSystemEntry[] = [
 					{ name: 'buttonPrimary · buttonQuiet · buttonPlain · buttonPlainDanger · buttonDanger', type: 'QuietCss', description: 'See Button weights.' },
 					{ name: 'field', type: 'QuietCss', description: 'Input, search and select: --tt-surface-alt wash, no border, 36px tall, 8px radius (--tt-radius-sm).' },
 					{ name: 'segmented · segment · segmentOn', type: 'QuietCss', description: 'One-of-many switch: wash track, text-colour options at weight 500, and the chosen option as a card-colour fill in ink at 600.' },
-					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' }
+					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' },
+					{ name: 'fieldGroup', type: 'QuietCss', description: 'A field with its label, value and actions. No boundary at rest; a thin accent glow when hovered, focused or selected (data-tt-selected="true"). Bleeds 8px like rowAction.' }
 				]
 			},
 			{
@@ -54,7 +55,7 @@ export const quietEntries: DesignSystemEntry[] = [
 				source: QUIET_SOURCE,
 				rows: [
 					{ name: 'quietStyle(...parts)', type: '(recipe name | QuietCss | falsy)[] → style object', description: 'Merges recipes and overrides into a camelCased React style object. Later arguments win.' },
-					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible and disabled states.' },
+					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible, focus-within, selected and disabled states.' },
 					{ name: 'quietStateRules(recipe, selector)', type: '→ { selector, declarations }[]', description: 'The same states as tt-style rules for a Builder Component, scoped to the selector you give the element.' },
 					{ name: 'QUIET_MARKER_RULE', type: '{ selector, declarations }', description: 'summary::-webkit-details-marker { display: none } for a native <details> that has to stay.' },
 					{ name: 'QUIET_BUDGET', type: 'const', description: 'framesPerRegion 1 · textInsetPx 16 · primaryButtonsPerRegion 1 · outlinedControls 0. The stories measure against it and quiet.test.ts asserts the recipes against it.' }
@@ -217,7 +218,7 @@ export const quietEntries: DesignSystemEntry[] = [
 					{ name: 'buttonPlain', type: 'QuietCss', description: 'Text only. Cancel, dismiss, navigate.' },
 					{ name: 'buttonPlainDanger', type: 'QuietCss', description: 'Text only in the danger colour. Opens a confirmation, never acts on its own.' },
 					{ name: 'buttonDanger', type: 'QuietCss', description: 'Filled danger. The confirming press.' },
-					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
+					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, focus-within, selected, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
 				]
 			}
 		],

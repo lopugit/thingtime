@@ -119,9 +119,11 @@ type RecordEditorProps = {
  primaryAttributes?: string[];
  inputLabelPrefix?: string;
  showRestricted?: boolean;
+ // A short note under a saved or new entry, such as when it applies.
+ note?: (name: string) => string | undefined;
 };
 
-function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'div', testId, isAllowed, primaryAttributes, inputLabelPrefix, showRestricted, mode }: RecordEditorProps & { mode: 'css' | 'html' }) {
+function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'div', testId, isAllowed, primaryAttributes, inputLabelPrefix, showRestricted, note, mode }: RecordEditorProps & { mode: 'css' | 'html' }) {
  const css = mode === 'css';
  const noun = css ? 'property' : 'attribute';
  const title = css ? 'CSS properties' : `HTML attributes · <${tagName}>`;
@@ -205,6 +207,7 @@ function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'di
     <Text id={`${inputId}-syntax`} fontSize="xs" color={muted} noOfLines={2}>
      {syntax}
     </Text>
+    {note?.(property) && <Text fontSize="xs" color={muted} data-testid={`${mode}-note-${property}`}>{note(property)}</Text>}
    </Flex>;
   })}
   {adding ? <Flex direction="column" gap="2" minW={0} py="2">
@@ -227,6 +230,7 @@ function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'di
     <Box id={`${titleId}-value-help`} mt="1" fontSize="xs" color={muted} overflowWrap="anywhere">
      {newHint && <Text>{newHint.origin}: <code>{newHint.value}</code>. Applied only if selected or typed.</Text>}
      {newDefinition && <Text noOfLines={2} title={newDefinition}>{css ? 'Syntax: ' : 'Accepts: '}{newDefinition}</Text>}
+     {key && note?.(key) && <Text>{note(key)}</Text>}
      {supportMessage && <Text role="status">{supportMessage}</Text>}
     </Box>
    </Box>

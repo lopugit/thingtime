@@ -78,6 +78,13 @@ the original trap markup on a 360px page. See the guide section for the rules.
       Untick a `$ui` one (it stores false) and it stays unticked; Reset brings
       back the default. A button with `disabled: "{query.busy}"` is enabled
       while the key is missing. Imported `<input checked>` stays ticked.
+- [ ] Builder edit mode (webpages-resolve 1.28.0): on the live page an input
+      with `autoFocus` takes focus on load, an `inert` block is inert and a
+      `disabled` button is disabled. In the Builder canvas none of that
+      applies: nothing takes focus on its own, the inert block and the
+      disabled button can be clicked and selected, and settings still show
+      `autofocus`/`inert` with the "Off while you edit here" note. Switch to
+      View and they apply again. A preview or card never autofocuses.
 - [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
       sends `{ id }` for B even with text typed in a Save box beside the list.
       Trap markup (plain-div keyed rows beside a same-named Save field): Delete
@@ -3803,6 +3810,11 @@ email whose link points at the attacker.
 - [ ] Publish a draft: it leaves the picker. Reload during/after cleanup: the
       completed draft does not reopen. If another device has a newer revision,
       cleanup preserves that newer draft. Failed posts retain their draft.
+- [ ] Resume a saved post draft. The grey trash beside Close turns red on
+      hover; a blank composer shows no trash. Click it: a red "Discard draft"
+      confirm appears, and Escape or clicking elsewhere cancels it. Confirm:
+      the composer stays open and blank, the draft leaves the picker, and a
+      reload does not bring it back. Typing again saves a new draft.
 - [ ] Save an existing post from its menu as a template. Load it twice, change
       text, then publish. The original template stays unchanged and selectable.
       Existing media, audience, tags, listing and layout survive the copy.
@@ -12456,6 +12468,15 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Upload a synthetic TOTP QR; compare rotating codes to RFC 6238 vectors.
   Screen scan uses the selected screen/tab and stops all tracks afterwards.
   Invalid images, oversized images, HOTP and FIDO handoff codes fail clearly.
+- [ ] Scan two setup QR codes into one entry: each becomes its own Verification
+  code field with a bold "Added <date>" line, and both survive save and reload.
+  After each scan the page scrolls to the new field, which keeps an accent glow
+  (selected); other field groups glow only on hover and focus. A green message
+  under the scan controls and a success toast appear; an unreadable image shows
+  a red message with the reason and an error toast. Dismiss removes the message;
+  cancelling the screen picker shows no toast. A Xero-style 26-character secret
+  matches an independent authenticator. Check desktop, 390px phone, light and
+  dark themes.
 - [ ] Preview/import 1Password 1PUX/CSV, Chrome CSV and Apple CSV; test quoted,
   multiline and whitespace-sensitive passwords, Unicode, custom fields, TOTP,
   cancellation, malformed ZIP, CRC failures, and bounded working memory. Export acknowledgement
