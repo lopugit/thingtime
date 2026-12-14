@@ -41,6 +41,19 @@ selection arrays alongside the original scalar fields. Use `availableStatuses`
 and `projects` to populate filter choices from all authorized scanned records
 regardless of the current selection.
 
+Pages that filter, search, sort or group in the template negotiate
+`api.agent-overview` **2.3.0**. `pageSize` (a whole number from 1 to 500,
+default 50) sets how many rows one response carries. It is a transport batch,
+not a limit on records: `nextCursor` continues from the last row, and the next
+request may ask for a different size. `coverage.pageSize` reports the size
+used. Task rows also carry `priority` (a number where 1 is highest, or `null`
+when the task has none), `dueAt` and `projectTitle`, the title of the task's
+authorized project. A board built for speed asks for one large page, keeps
+`pageSize`, `taskLevels` and `archive` as its only changing source inputs, and
+applies status, project, priority, search and sort with `where`, `search` and
+`sort` on a keyed `ttEach`, so changing a filter needs no request (see
+[Fast Builder pages](builder-performance.md)).
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task

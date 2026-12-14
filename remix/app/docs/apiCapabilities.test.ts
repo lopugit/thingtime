@@ -1034,7 +1034,7 @@ test('local ChatGPT plan capabilities cover both manifests and reject unsupporte
 test('live overview and saved source contracts exist on both origin manifests', () => {
   const route = createApiCapabilitiesManifest().features;
   const origin = thingtimeCapabilityManifest('https://thingtime.test').features;
-  for (const [feature, minimum] of [['api.agent-overview', '2.2.0'], ['api.things', '1.38.0'], ['api.things-update', '1.13.0'], ['api.webpages-resolve', '1.18.0']]) {
+  for (const [feature, minimum] of [['api.agent-overview', '2.3.0'], ['api.things', '1.38.0'], ['api.things-update', '1.13.0'], ['api.webpages-resolve', '1.18.0']]) {
     assert.equal(route[feature], feature === 'api.things' ? '1.74.0' : feature === 'api.things-update' ? '1.34.0' : feature === 'api.webpages-resolve' ? '1.28.0' : minimum);
     assert.equal(origin[feature].version, feature === 'api.things' ? '1.74.0' : feature === 'api.things-update' ? '1.34.0' : feature === 'api.webpages-resolve' ? '1.28.0' : minimum);
 

@@ -879,6 +879,13 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
 - [ ] Author the dashboard page, components, schema references and write
       Actions as saved Things in Thingtime. Confirm no account-specific Thing
       definitions or credentials are committed with the reusable adapter.
+- [ ] Agent overview page size and priority (`api.agent-overview` 2.3.0):
+      read `/api/v1/agent-overview` with `pageSize=500` and confirm every
+      matching task arrives in one response with `coverage.pageSize` 500, that
+      a smaller `pageSize` still continues through `nextCursor`, and that
+      `pageSize=0`, `501` or text is refused with 400. Set `priority` and
+      `dueAt` on a task through a saved Action and confirm the row carries
+      them, with `projectTitle`, while a task without them reads `null`.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the

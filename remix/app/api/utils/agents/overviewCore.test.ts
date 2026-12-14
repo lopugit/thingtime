@@ -323,3 +323,27 @@ test('iterative hierarchy tolerates deep nesting without dropping data', () => {
 	const result = hierarchyRows(rows);
 	assert.equal(result.length, 15_000); assert.equal(result.at(-1)?.depth, 14_999);
 });
+
+test('pageSize sets the response batch without capping records; rows carry priority, dueAt and projectTitle', () => {
+	const data = records();
+	data.project.push(thing('project', { title: 'Builder' }));
+	for (let i = 0; i < 7; i++) data.task.push(thing(`task-${i}`, { title: `Task ${i}`, projectId: 'project', status: 'todo' }));
+	data.task[0].crystal = { ...data.task[0].crystal, priority: 1, dueAt: '2026-12-20T00:00:00.000Z' };
+	data.task[1].crystal = { ...data.task[1].crystal, priority: 'urgent', dueAt: 'soon' };
+	data.task[2].crystal = { ...data.task[2].crystal, priority: 0 };
+	const read = (query: string) => buildOverview(parseOverviewInput(new URLSearchParams(`taskSchema=tasks&projectSchema=projects&view=kanban&${query}`)), data, true, '2026-01-01T00:00:00Z');
+	const all = read('pageSize=500');
+	assert.equal(all.rows.length, 7);
+	assert.equal(all.nextCursor, null);
+	assert.equal(all.coverage.pageSize, 500);
+	assert.deepEqual(all.rows.slice(0, 3).map(row => [row.priority, row.dueAt, row.projectTitle]), [[1, '2026-12-20T00:00:00.000Z', 'Builder'], [null, null, 'Builder'], [null, null, 'Builder']]);
+	// A smaller batch continues by cursor, and the next request may ask for a different size.
+	const first = read('pageSize=3');
+	assert.deepEqual(first.rows.map(row => row.id), ['task-0', 'task-1', 'task-2']);
+	const rest = read(`pageSize=500&cursor=${encodeURIComponent(first.nextCursor!)}`);
+	assert.deepEqual(rest.rows.map(row => row.id), ['task-3', 'task-4', 'task-5', 'task-6']);
+	assert.equal(read('').coverage.pageSize, 50);
+	assert.equal(read('pageSize=').coverage.pageSize, 50);
+	for (const bad of ['0', '501', '2.5', 'all', '-1']) assert.throws(() => read(`pageSize=${bad}`), error => (error as any).status === 400 && /pageSize/.test((error as Error).message));
+	assert.throws(() => read('pageSize=10&pageSize=20'), error => (error as any).status === 400);
+});
