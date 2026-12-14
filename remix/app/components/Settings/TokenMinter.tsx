@@ -43,7 +43,7 @@ const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: '0',
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const FieldLabel = (props: { children: React.ReactNode }) => (
@@ -152,7 +152,7 @@ const summarizeScopes = (scopes: string[]): string =>
 
 const STATUS_STYLES: Record<PatTokenRow['status'], { label: string; color: string; bg: string }> = {
   active: { label: 'Active', color: '#1a7f37', bg: 'rgba(26, 127, 55, 0.08)' },
-  expired: { label: 'Expired', color: 'var(--tt-muted, #9a9aa6)', bg: 'var(--tt-surface-alt, #f5f5f7)' },
+  expired: { label: 'Expired', color: 'var(--tt-text, #5a5a66)', bg: 'var(--tt-surface-alt, #f5f5f7)' },
   exhausted: { label: 'Out of uses', color: '#9a6700', bg: 'rgba(154, 103, 0, 0.08)' },
   revoked: { label: 'Revoked', color: '#cf222e', bg: 'rgba(207, 34, 46, 0.08)' }
 };
@@ -625,7 +625,7 @@ export const TokenMinter = (props: { userId: string }) => {
             fontSize="11px"
             fontFamily={MONO}
             padding={2}
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             background="var(--tt-surface-alt, #f5f5f7)"
             overflowX="auto"
             whiteSpace="pre"

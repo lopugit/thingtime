@@ -71,7 +71,6 @@ export function NativeFileRecovery({
 					</FormLabel>
 					<Select
 						id={`${id}-root`}
-						minHeight="40px"
 						value={rootId}
 						isDisabled={busy}
 						onChange={(event) => {
@@ -90,7 +89,7 @@ export function NativeFileRecovery({
 					</Select>
 				</FormControl>
 				{!versions && (
-					<Button size="sm" minHeight="40px" isDisabled={busy || !currentRoot} onClick={() => void load()}>
+					<Button size="sm" isDisabled={busy || !currentRoot} onClick={() => void load()}>
 						Find retained files
 					</Button>
 				)}
@@ -115,7 +114,6 @@ export function NativeFileRecovery({
 							</Box>
 							<Button
 								size="sm"
-								minHeight="40px"
 								variant="outline"
 								isDisabled={busy || item.kind === 'other'}
 								onClick={() =>
@@ -144,7 +142,7 @@ export function NativeFileRecovery({
 						<Text fontSize="12px">No retained files on this page.{page.nextCursor ? ' Check the next page for more records.' : ''}</Text>
 					)}
 					{page.nextCursor && (
-						<Button size="sm" minHeight="40px" alignSelf="start" isDisabled={busy} onClick={() => void load(page.nextCursor!)}>
+						<Button size="sm" alignSelf="start" isDisabled={busy} onClick={() => void load(page.nextCursor!)}>
 							Next page
 						</Button>
 					)}
@@ -161,7 +159,6 @@ export function NativeFileRecovery({
 						</FormLabel>
 						<Input
 							id={`${id}-path`}
-							minHeight="40px"
 							value={review.restore.path}
 							isDisabled={busy || review.pending}
 							onChange={(event) => setReview({ ...review, restore: { ...review.restore, path: event.target.value } })}
@@ -174,7 +171,6 @@ export function NativeFileRecovery({
 					</Text>
 					<Button
 						size="sm"
-						minHeight="40px"
 						alignSelf="start"
 						isDisabled={busy || !validNativeRestore(review.restore, review.item.request.operation.mutation.path)}
 						onClick={() =>
@@ -288,7 +284,7 @@ function NativeVersionRecovery({
 		});
 	return (
 		<Stack spacing={2} marginTop={3} minWidth={0}>
-			<Button alignSelf="start" size="sm" minHeight="40px" isDisabled={busy} onClick={() => void load()}>
+			<Button alignSelf="start" size="sm" isDisabled={busy} onClick={() => void load()}>
 				Find replaced versions
 			</Button>
 			<Text fontSize="12px" color="var(--tt-muted, #71717a)">
@@ -302,14 +298,14 @@ function NativeVersionRecovery({
 							{item.entry.size.toLocaleString()} bytes · {item.capturedAt === null ? 'Earlier version' : new Date(item.capturedAt).toLocaleString()}
 						</Text>
 					</Box>
-					<Button size="sm" minHeight="40px" variant="outline" isDisabled={busy} onClick={() => void inspect(item)}>
+					<Button size="sm" variant="outline" isDisabled={busy} onClick={() => void inspect(item)}>
 						Review version
 					</Button>
 				</Flex>
 			))}
 			{page?.items.length === 0 && <Text fontSize="12px">No replaced versions on this page.</Text>}
 			{page?.nextCursor && (
-				<Button size="sm" alignSelf="start" minHeight="40px" isDisabled={busy} onClick={() => void load(page.nextCursor!)}>
+				<Button size="sm" alignSelf="start" isDisabled={busy} onClick={() => void load(page.nextCursor!)}>
 					Next page
 				</Button>
 			)}
@@ -324,7 +320,6 @@ function NativeVersionRecovery({
 						</FormLabel>
 						<Input
 							id={`${id}-path`}
-							minHeight="40px"
 							value={review.restore.path}
 							isDisabled={busy || review.pending}
 							onChange={(e) => setReview({ ...review, restore: { ...review.restore, path: e.target.value } })}
@@ -336,14 +331,13 @@ function NativeVersionRecovery({
 							: 'Choose an unused path. Your device will ask you to confirm.'}
 					</Text>
 					{review.pending && (
-						<Button alignSelf="start" size="sm" minHeight="40px" variant="outline" isDisabled={busy} onClick={() => void changeDestination()}>
+						<Button alignSelf="start" size="sm" variant="outline" isDisabled={busy} onClick={() => void changeDestination()}>
 							Check restore before changing destination
 						</Button>
 					)}
 					<Button
 						alignSelf="start"
 						size="sm"
-						minHeight="40px"
 						isDisabled={busy || !validNativeRestore(review.restore, review.restore.expected.path)}
 						onClick={() => void restore()}
 					>

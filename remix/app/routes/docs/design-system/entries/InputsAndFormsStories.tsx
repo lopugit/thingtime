@@ -125,9 +125,9 @@ const stepButtonStyles = {
 	justifyContent: 'center',
 	width: '30px',
 	height: '30px',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
 	background: 'var(--tt-surface-alt, #f5f5f7)',
-	color: 'var(--tt-muted, #9a9aa6)',
+	color: 'var(--tt-text, #5a5a66)',
 	fontSize: '15px',
 	lineHeight: 1,
 	cursor: 'pointer',
@@ -167,7 +167,7 @@ const NumberEditorStory = () => {
 					paddingX="12px"
 					paddingY="4px"
 					border="0"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					background="var(--tt-surface-alt, #f5f5f7)"
 					fontSize="inherit"
 					fontFamily="inherit"

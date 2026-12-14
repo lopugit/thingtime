@@ -60,7 +60,7 @@ const button = (label: string, action: string, inputs: Record<string, unknown> =
 			fontFamily: SANS,
 			fontSize: '0.95rem',
 			fontWeight: 600,
-			borderRadius: 'var(--tt-radius-sm, 9px)',
+			borderRadius: 'var(--tt-radius-sm, 8px)',
 			padding: '12px 23px',
 			cursor: 'pointer',
 			// weights, not outlines: primary fill, ghost wash, danger plain text
@@ -81,7 +81,7 @@ const linkButton = (label: string, href: string, primary = false): Record<string
 			fontFamily: SANS,
 			fontSize: '0.95rem',
 			fontWeight: 600,
-			borderRadius: 'var(--tt-radius-sm, 9px)',
+			borderRadius: 'var(--tt-radius-sm, 8px)',
 			padding: '12px 23px',
 			textDecoration: 'none',
 			background: primary ? INK : WASH,
@@ -94,7 +94,7 @@ const row = (children: unknown[], style: Record<string, unknown> = {}): Record<s
 	el('div', { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', ...style }, children);
 const field = (label: string, control: Record<string, unknown>): Record<string, unknown> =>
 	el('label', { display: 'grid', gap: '6px' }, [el('span', { fontFamily: SANS, fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase', color: FAINT }, [label]), control]);
-const INPUT_STYLE = { width: '100%', boxSizing: 'border-box', background: RAISED, color: INK, border: 'none', borderRadius: 'var(--tt-radius-sm, 9px)', padding: '12px 18px', fontFamily: SANS, fontSize: '0.95rem' };
+const INPUT_STYLE = { width: '100%', boxSizing: 'border-box', background: RAISED, color: INK, border: 'none', borderRadius: 'var(--tt-radius-sm, 8px)', padding: '12px 18px', fontFamily: SANS, fontSize: '0.95rem' };
 const input = (name: string, props: Record<string, unknown> = {}): Record<string, unknown> => ({ tag: 'input', props: { name, style: INPUT_STYLE, ...props } });
 const spinner = (label: string): Record<string, unknown> => text(`✶ ${label}`, { color: FAINT });
 // a FORM GROUP: a control reads the named fields of its closest fieldset

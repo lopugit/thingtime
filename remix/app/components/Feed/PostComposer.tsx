@@ -71,8 +71,8 @@ import { composerContextOf, type PublicSubspace, type SubspaceComposerContext } 
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 
 const CURRENCIES = ['AUD', 'USD', 'EUR'];
@@ -943,7 +943,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
           paddingX={4}
           paddingY={2}
           fontSize="sm"
-          color={MUTED}
+          color="var(--tt-text, #5a5a66)"
           _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
           onClick={() => setExpanded(true)}
         >

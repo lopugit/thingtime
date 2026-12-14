@@ -36,7 +36,6 @@ import type { EngagementEvent, PublicAlgorithm } from './feedTypes';
 
 const INK = 'var(--tt-ink, #16161a)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER_COLOR = 'var(--tt-border, #ececef)';
 const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 
 export type AlgorithmMenuProps = {
@@ -347,7 +346,7 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
           variant="outline"
           fontWeight={600}
           color={INK}
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           background="var(--tt-surface-alt, #f5f5f7)"
           _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
           _active={{ background: 'var(--tt-surface-hover, #ececee)' }}
@@ -379,7 +378,7 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
             )}
           </Flex>
         </MenuButton>
-        <MenuList zIndex={DRAWER_POPUP_Z} maxHeight="min(70vh, 560px)" overflowY="auto" maxWidth="calc(100vw - 32px)" minWidth="250px" borderRadius={RADIUS_MD} borderColor={BORDER_COLOR}>
+        <MenuList zIndex={DRAWER_POPUP_Z} maxHeight="min(70vh, 560px)" overflowY="auto" maxWidth="calc(100vw - 32px)" minWidth="250px" borderRadius={RADIUS_MD} border="none">
           <MenuItem fontSize="sm" onClick={() => handleSelect(null)}>
             <Flex alignItems="center" columnGap={2} width="100%">
               <Box as="span">⏱️ Latest</Box>

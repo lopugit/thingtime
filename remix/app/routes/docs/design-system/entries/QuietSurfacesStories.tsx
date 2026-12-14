@@ -113,7 +113,7 @@ const VaultSettingsAfter = () => {
 						hint="3 items · Shared"
 					/>
 					<QChip>Can view</QChip>
-					<QButton weight="buttonPlain" aria-label="Close vault settings" css={{ width: '44px', padding: '0' }}>
+					<QButton weight="buttonPlain" aria-label="Close vault settings" css={{ width: '32px', padding: '0' }}>
 						<X aria-hidden="true" size={18} />
 					</QButton>
 				</div>

@@ -155,7 +155,7 @@ row's title, hint, chevron and chip remain separate, selectable blocks.
 ## Checking a surface
 
 - `npm --prefix remix run test:theme` runs `app/theme/quiet.test.ts`: no recipe
-  has a border, pressable recipes keep a 44px target and a focus outline, only
+  has a border, pressable recipes keep at least a 24px target and a focus outline, only
   the region indents, and the state rules pass the `tt-style` sanitizer.
 - `npm --prefix remix run test:quiet-surfaces:browser` renders the real stories
   in Chromium at desktop, mobile and mobile with the Midnight theme. It asserts
@@ -169,8 +169,14 @@ row's title, hint, chevron and chip remain separate, selectable blocks.
 
 ## Accessibility notes
 
-- Removing a border never removes a target: pressable recipes are 44px or
-  taller, and focus is a 2px accent outline on all of them.
+- Removing a border never removes a target: buttons are 32px, fields 36px and
+  rows 48px (WCAG 2.2 asks for 24px), and focus is a 2px accent outline on all
+  of them.
+- Text on a wash is `--tt-ink` or `--tt-text`, never `--tt-muted` or
+  `--tt-faint`. A placeholder uses `--tt-text` at regular weight. In a segmented
+  switch (`QUIET.segmented`) the chosen option is a card-colour fill in ink at
+  600 (`segmentOn`); the others are `--tt-text` at 500 (`segment`). Colour is
+  never the only signal: the chosen option also changes fill and weight.
 - Hints use `--tt-text` (6.8:1 on the default card). `--tt-muted` is 2.8:1 and
   `--tt-faint` 2:1; neither carries information.
 - The chevron uses `--tt-text`. It is `aria-hidden` because the state is in
@@ -178,6 +184,21 @@ row's title, hint, chevron and chip remain separate, selectable blocks.
 - Danger text on a card, and white on the danger fill, are 4.3:1 in the default
   theme. Keep those labels at 14px/600 and say what will happen in the sentence
   above the button.
+
+## One control size
+
+Added 14 December 2026 at the owner's request ("prefer the smaller button size
+like on things filters and settings button nav for all page controls").
+
+- Buttons, chips that act and other page controls are 32px tall with 12px
+  horizontal padding and a 14px/600 label (`QUIET_CONTROL_HEIGHT`, Chakra
+  `size="sm"`, the theme default). Do not pass `size="md"` or `size="lg"`, and
+  do not set a height or padding on a button.
+- Fields and selects are 36px (`QUIET_FIELD_HEIGHT`).
+- Rows stay 48px. A hero call to action on a landing or empty screen may be
+  larger; nothing else is.
+- Control radius is 8px (`--tt-radius-sm`) and the row wash 6px
+  (`--tt-radius-xs`) at the default radius scale.
 
 ## Adoption
 
@@ -193,8 +214,7 @@ Still open:
 
 - Native shells (iOS, macOS, Android, Commander) draw their own chrome and are
   not covered by these recipes.
-- Dense toolbars keep Chakra's `xs` and `sm` button heights. The 44px target
-  applies to rows and standalone actions built from the recipes.
+- Dense toolbars keep Chakra's `xs` button height.
 - Marketing and landing pages keep the selectable `MK` trend themes, whose
   hard borders and shadows are brand styling. Real controls on those pages
   still follow the button weights.

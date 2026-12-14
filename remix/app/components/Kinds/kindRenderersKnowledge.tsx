@@ -83,7 +83,7 @@ const WeatherRenderer = ({ value }: { value: WeatherValue; context: KindRenderCo
 		{value.forecast.length ? (
 			<Grid gap={2} marginTop={3} templateColumns={`repeat(${Math.min(value.forecast.length, 5)}, 1fr)`}>
 				{value.forecast.slice(0, 5).map((day) => (
-					<Flex key={day.day} alignItems="center" background="var(--tt-surface, #fafafb)" borderRadius="var(--tt-radius-sm, 9px)" flexDirection="column" paddingY={2} rowGap={0.5}>
+					<Flex key={day.day} alignItems="center" background="var(--tt-surface, #fafafb)" borderRadius="var(--tt-radius-sm, 8px)" flexDirection="column" paddingY={2} rowGap={0.5}>
 						<Text color="var(--tt-muted, #9a9aa6)" fontSize="10px" fontWeight={800} textTransform="uppercase">
 							{day.day}
 						</Text>

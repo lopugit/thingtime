@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 export const INCOMING_SHARE_CLOSE_ID = 'incoming-share-close';
 export const INCOMING_SHARE_CLOSE_OPERATION = 'share.close';
@@ -7,7 +8,7 @@ export const INCOMING_SHARE_CLOSE_OPERATION = 'share.close';
  * Hosts that already show a native Cancel (the iOS Share extension) hide it. */
 export const incomingShareCloseBlock = (): WebpageBlock => ({ id: 'incoming-share-close-when', type: 'condition', condition: { arg: 'share.closeAvailable', equals: true }, children: [
  { id: INCOMING_SHARE_CLOSE_ID, type: 'element', tag: 'button', text: '{share.closeLabel}', props: { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: INCOMING_SHARE_CLOSE_OPERATION } },
-  css: { 'justify-self': 'end', 'min-height': '44px', 'min-width': '44px', padding: '0 16px', border: '1px solid var(--tt-border, #d6d6de)', 'border-radius': '999px', background: 'transparent', color: 'inherit', font: 'inherit', 'font-size': '14px', 'font-weight': '600', cursor: 'pointer' } }
+  css: { ...QUIET.buttonQuiet, 'justify-self': 'end' } }
 ]});
 
 /** Thingtime colour blocks are separate editable elements, including each pixel. */

@@ -14,7 +14,7 @@ import { LibraryDemo } from './LibraryDemo';
 const SIZE = 24;
 const kinds = { component: 'Components', action: 'Actions', thing: 'API Things' };
 const providers = [...new Set(LIBRARY_EXAMPLES.map((x) => x.provider))];
-const panel = { border: '1px solid var(--tt-border, #e5e5e9)', borderRadius: '16px', background: 'var(--tt-surface-raised, white)' };
+const panel = { boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))', borderRadius: '16px', background: 'var(--tt-card, #ffffff)' };
 
 function Detail({ example }: { example: LibraryExample }) {
 	const api = useApi();
@@ -334,8 +334,8 @@ export default function LibraryPage() {
 								{...panel}
 								p={5}
 								minW={0}
-								transition="border-color 0.15s"
-								_hover={{ borderColor: 'var(--tt-muted, #73737d)', textDecoration: 'none' }}
+								transition="background 0.15s"
+								_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', textDecoration: 'none' }}
 								_focusVisible={{ outline: '2px solid #6366f1', outlineOffset: 2 }}
 							>
 								<Flex justifyContent="space-between" gap={2} mb={5}>

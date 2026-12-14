@@ -149,14 +149,14 @@ export const PostPage = () => {
           <Flex alignItems="center" columnGap={3} flexWrap="wrap">
             {parentId && (
               <Link to={parentPath(data!.parent!)}>
-                <Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 9px)" leftIcon={<ArrowLeft size={12} />}>
+                <Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 8px)" leftIcon={<ArrowLeft size={12} />}>
                   {parentId === rootId ? 'View full conversation 🧵' : 'View parent comment 💬'}
                 </Button>
               </Link>
             )}
             {rootId && rootId !== parentId && (
               <Link to={parentPath(data!.root!)}>
-                <Button size="xs" variant="ghost" borderRadius="var(--tt-radius-sm, 9px)">
+                <Button size="xs" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)">
                   Go to the top of the thread 🧵
                 </Button>
               </Link>
@@ -181,7 +181,7 @@ export const PostPage = () => {
               {error || 'This thing has no post view 🌫️'}
             </Text>
             <Link to="/feed">
-              <Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 9px)">
+              <Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
                 Back to the feed 📰
               </Button>
             </Link>

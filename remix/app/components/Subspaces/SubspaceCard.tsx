@@ -12,7 +12,6 @@ import { ACCESS_META, subspaceAccent, type PublicSubspace } from './subspaceType
 
 const INK = 'var(--tt-ink, #16161a)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const RADIUS_LG = 'var(--tt-radius-lg, 16px)';
 
 export const SubspaceIcon = (props: { subspace: Pick<PublicSubspace, 'branding' | 'name' | 'slug'>; size?: string; fontSize?: string }) => {
@@ -57,7 +56,7 @@ export const SubspaceCard = (props: {
 			columnGap={3}
 			padding={compact ? 3 : 4}
 			background="var(--tt-card, #ffffff)"
-			border={BORDER}
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius={RADIUS_LG}
 			_hover={{ borderColor: subspaceAccent(subspace) }}
 			transition="border-color 0.15s ease"
@@ -99,7 +98,7 @@ export const SubspaceCard = (props: {
 				<Button
 					size="xs"
 					flexShrink={0}
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					variant={subspace.viewer.member || subspace.viewer.pending ? 'outline' : 'solid'}
 					background={subspace.viewer.member || subspace.viewer.pending ? 'transparent' : subspaceAccent(subspace)}
 					color={subspace.viewer.member || subspace.viewer.pending ? INK : 'white'}

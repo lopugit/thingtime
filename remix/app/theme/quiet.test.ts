@@ -9,7 +9,7 @@ import {
 	QUIET_MARKER_RULE,
 	QUIET_REGION_INSET,
 	QUIET_STATES,
-	QUIET_TOUCH_TARGET,
+	QUIET_CONTROL_HEIGHT,
 	quietStateRules,
 	quietStyle,
 	quietSx
@@ -56,9 +56,9 @@ test('no recipe draws an outline: the only line is the row hairline', () => {
 });
 
 test('every pressable recipe keeps a touch target without relying on a border', () => {
-	assert.equal(QUIET_TOUCH_TARGET, '44px');
+	assert.equal(QUIET_CONTROL_HEIGHT, '32px');
 	for (const name of PRESSABLE) {
-		assert.ok(px(css(name)['min-height']) >= 44, `${name} min-height`);
+		assert.ok(px(css(name)['min-height']) >= 24, `${name} min-height (WCAG 2.2 target size)`);
 		assert.equal(css(name).border, '0', `${name} border`);
 		assert.ok(QUIET_STATES[name]?.['focus-visible']?.outline, `${name} needs a focus-visible outline`);
 	}

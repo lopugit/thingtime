@@ -41,7 +41,7 @@ const inputSx = {
 	borderRadius: LOPU_UI.radiusSm,
 	color: LOPU_UI.ink,
 	fontSize: LOPU_UI.fontSmall,
-	_placeholder: { color: LOPU_UI.faint }
+	_placeholder: { color: 'var(--tt-text, #5a5a66)' }
 } as const;
 
 const formatWhen = (iso: string | null): string => {

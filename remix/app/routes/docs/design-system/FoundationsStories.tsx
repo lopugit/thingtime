@@ -29,8 +29,8 @@ const Swatch = (props: { token: string; role: string }) => (
 	<Box minWidth={0}>
 		<Box
 			height="44px"
-			borderRadius="var(--tt-radius-sm, 9px)"
-			border="1px solid var(--tt-border, #ececef)"
+			borderRadius="var(--tt-radius-sm, 8px)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			background={`var(${props.token})`}
 		/>
 		<Text marginTop="6px" fontFamily={MONO} fontSize="11px" fontWeight={600} color="var(--tt-ink, #16161a)" overflowWrap="anywhere">
@@ -199,7 +199,7 @@ const TypographyStory = () => (
 					fontSize="11px"
 					padding="2px 6px"
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
+					boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 					borderRadius="6px"
 					color="var(--tt-text, #5a5a66)"
 				>
@@ -316,7 +316,6 @@ const DialectsStory = () => (
 			<GroupLabel>Prism — soft chrome (product UI)</GroupLabel>
 			<Box
 				background="var(--tt-card, #ffffff)"
-				border="1px solid var(--tt-border, #ececef)"
 				borderRadius="16px"
 				boxShadow="0 24px 60px -28px rgba(20, 20, 40, 0.28)"
 				padding={5}

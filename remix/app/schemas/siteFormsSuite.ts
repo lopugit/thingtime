@@ -8,7 +8,7 @@ const fieldStyle = {
 	minWidth: 0,
 	padding: '11px 12px',
 	border: '0',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
 	background: 'var(--tt-surface-alt, #f5f5f7)',
 	color: 'var(--tt-ink, #16161a)',
 	boxSizing: 'border-box'

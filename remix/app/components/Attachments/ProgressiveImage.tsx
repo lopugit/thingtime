@@ -141,7 +141,7 @@ function ImageContent({ src, alt, sizes = '(max-width: 640px) 100vw, 680px', loa
 			</Box> : null}
 			{failed ? <Box position="absolute" inset={0} display="flex" flexDirection="column" alignItems="center" justifyContent="center" gap={2} padding={2}>
 				<Text role="status" fontSize="sm" textAlign="center">{retryControl ? 'Image unavailable' : 'Image unavailable. Open to retry.'}</Text>
-				{retryControl ? <Button size="sm" minHeight="44px" aria-label={`Retry ${alt || 'image'}`} onClick={event => { event.preventDefault(); event.stopPropagation(); retry(); }}>Retry image</Button> : null}
+				{retryControl ? <Button size="sm" aria-label={`Retry ${alt || 'image'}`} onClick={event => { event.preventDefault(); event.stopPropagation(); retry(); }}>Retry image</Button> : null}
 			</Box> : null}
 		</Box>
 	);

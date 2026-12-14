@@ -17,7 +17,6 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 // The full, searchable history lives at /notifications ("See all").
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const POLL_MS = 15_000;
 
 
@@ -143,7 +142,7 @@ export const NotificationsBell = () => {
           width="36px"
           height="36px"
           flexShrink={0}
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           cursor="pointer"
           aria-label={unread > 0 ? `Notifications — ${unread} unread` : 'Notifications'}
           title="Notifications 🔔"
@@ -176,9 +175,9 @@ export const NotificationsBell = () => {
         maxWidth="calc(100vw - 24px)"
         maxHeight="70vh"
         overflowY="auto"
-        border={BORDER}
+        border="none"
         borderRadius="var(--tt-radius-lg, 16px)"
-        boxShadow="0 12px 40px rgba(22, 22, 26, 0.14)"
+        boxShadow="var(--tt-shadow-popover, 0 12px 40px rgba(22, 22, 26, 0.14))"
         background="var(--tt-card, #ffffff)"
         _focusVisible={{ outline: 'none' }}
       >

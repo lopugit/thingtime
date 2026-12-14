@@ -24,7 +24,6 @@ const HintAvatar = (props: { hint: AccountHint }) => {
 				borderRadius="999px"
 				objectFit="cover"
 				flexShrink={0}
-				border="1px solid var(--tt-border, #ececef)"
 			/>
 		);
 	}
@@ -60,7 +59,7 @@ export const AccountHintRow = (props: {
 	return (
 		<Box
 			padding={2}
-			borderRadius="var(--tt-radius-sm, 9px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			transition="background 150ms ease"
 			_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
 		>

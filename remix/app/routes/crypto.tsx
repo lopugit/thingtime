@@ -406,7 +406,7 @@ export default function CryptoPage() {
                 <Box
                   bg="rgba(214, 69, 90, 0.12)"
                   color="var(--tt-danger, #d6455a)"
-                  borderRadius="var(--tt-radius-sm, 9px)"
+                  borderRadius="var(--tt-radius-sm, 8px)"
                   px={3}
                   py={2}
                   fontSize="sm"
@@ -494,7 +494,7 @@ export default function CryptoPage() {
                 <Box
                   bg="rgba(214, 69, 90, 0.12)"
                   color="var(--tt-danger, #d6455a)"
-                  borderRadius="var(--tt-radius-sm, 9px)"
+                  borderRadius="var(--tt-radius-sm, 8px)"
                   px={3}
                   py={2}
                   fontSize="sm"
@@ -557,7 +557,7 @@ export default function CryptoPage() {
                 <Box
                   bg="rgba(214, 69, 90, 0.12)"
                   color="var(--tt-danger, #d6455a)"
-                  borderRadius="var(--tt-radius-sm, 9px)"
+                  borderRadius="var(--tt-radius-sm, 8px)"
                   px={3}
                   py={2}
                   fontSize="sm"
@@ -598,7 +598,7 @@ export default function CryptoPage() {
                 <Box
                   bg="rgba(214, 69, 90, 0.12)"
                   color="var(--tt-danger, #d6455a)"
-                  borderRadius="var(--tt-radius-sm, 9px)"
+                  borderRadius="var(--tt-radius-sm, 8px)"
                   px={3}
                   py={2}
                   fontSize="sm"
@@ -679,7 +679,7 @@ export default function CryptoPage() {
                 <Box
                   bg="rgba(214, 69, 90, 0.12)"
                   color="var(--tt-danger, #d6455a)"
-                  borderRadius="var(--tt-radius-sm, 9px)"
+                  borderRadius="var(--tt-radius-sm, 8px)"
                   px={3}
                   py={2}
                   fontSize="sm"

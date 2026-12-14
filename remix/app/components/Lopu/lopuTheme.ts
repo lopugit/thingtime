@@ -13,20 +13,21 @@ export const LOPU_UI = {
 	surfaceHover: 'var(--tt-surface-hover, #ededf0)',
 	// lines + text
 	borderColor: 'var(--tt-border, #e4e4e7)',
-	border: '1px solid var(--tt-border, #e4e4e7)',
+	// The one line Lopu draws: a hairline between rows. Frames use the shadow tokens, which carry their own edge.
+	border: '1px solid var(--tt-border-light, #f0f0f2)',
 	ink: 'var(--tt-ink, #18181b)',
 	muted: 'var(--tt-muted, #71717a)',
 	faint: 'var(--tt-faint, #a1a1aa)',
 	// radii (match --tt-radius-* used across the app)
-	radiusXs: 'var(--tt-radius-xs, 7px)',
-	radiusSm: 'var(--tt-radius-sm, 9px)',
+	radiusXs: 'var(--tt-radius-xs, 6px)',
+	radiusSm: 'var(--tt-radius-sm, 8px)',
 	radiusMd: 'var(--tt-radius-md, 12px)',
 	radiusLg: 'var(--tt-radius-lg, 16px)',
 	radiusXl: 'var(--tt-radius-xl, 20px)',
 	pill: '999px',
 	// elevation
-	shadowCard: '0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px rgba(24, 24, 27, 0.06)',
-	shadowFloating: '0 18px 60px rgba(24, 24, 27, 0.18), 0 2px 8px rgba(24, 24, 27, 0.08)',
+	shadowCard: 'var(--tt-shadow-card, 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px rgba(24, 24, 27, 0.06))',
+	shadowFloating: 'var(--tt-shadow-panel, 0 18px 60px rgba(24, 24, 27, 0.18), 0 2px 8px rgba(24, 24, 27, 0.08))',
 	// Lopu's identity: one restrained rainbow, used for the avatar ring, the
 	// streaming caret and the primary send action only. The theme's own brand
 	// gradient (--tt-gradient-rainbow, re-themed live) with the same fallback
@@ -157,7 +158,7 @@ export const lopuChipSx = {
 // Floating chrome (popovers, sheets) — the only place Lopu casts a shadow.
 export const lopuPopoverSx = {
 	background: LOPU_UI.card,
-	border: LOPU_UI.border,
+	border: 'none',
 	borderRadius: LOPU_UI.radiusLg,
 	boxShadow: LOPU_UI.shadowPopover,
 	color: LOPU_UI.ink,

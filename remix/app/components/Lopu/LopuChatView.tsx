@@ -974,7 +974,7 @@ export const LopuChatView = ({
 								<ChevronDown size={12} strokeWidth={2.2} aria-hidden style={{ flexShrink: 0, opacity: 0.7 }} />
 							</Flex>
 						</MenuButton>
-						<MenuList fontSize={LOPU_UI.fontCompact} maxH="320px" overflowY="auto" zIndex={20} bg={LOPU_UI.card} borderColor={LOPU_UI.borderColor} borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} py={1}>
+						<MenuList fontSize={LOPU_UI.fontCompact} maxH="320px" overflowY="auto" zIndex={20} bg={LOPU_UI.card} border="none" borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} py={1}>
 							<MenuItem onClick={() => chat.selectChat(null)} fontWeight={600} bg={LOPU_UI.card} _hover={{ bg: LOPU_UI.surfaceHover }} _focus={{ bg: LOPU_UI.surfaceHover }}>
 								New chat
 							</MenuItem>

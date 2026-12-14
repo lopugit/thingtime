@@ -819,7 +819,7 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 					background: 'var(--tt-ink, #16161a)',
 					color: '#e6e6ea',
 					border: 'none',
-					borderRadius: 'var(--tt-radius-sm, 9px)',
+					borderRadius: 'var(--tt-radius-sm, 8px)',
 					fontFamily: 'var(--tt-font-mono, monospace)',
 					fontSize: '12.5px',
 					minHeight: '80px'
@@ -1019,9 +1019,9 @@ const EditableLongTextEditor = React.forwardRef<LongTextEditorHandle, LongTextEd
 				role="note"
 				width="100%"
 				padding="12px"
-				border="1px solid var(--tt-border, #ececef)"
+				background="var(--tt-surface-alt, #f5f5f7)"
 				borderRadius="var(--tt-radius-md, 12px)"
-				color="var(--tt-muted, #9a9aa6)"
+				color="var(--tt-text, #5a5a66)"
 				fontSize="13px"
 			>
 				This rich-text document contains unsupported values or exceeds the stored document nesting format. Its complete value is preserved.

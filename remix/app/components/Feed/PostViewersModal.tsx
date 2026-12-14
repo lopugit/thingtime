@@ -57,7 +57,7 @@ type ViewersState = { summary: ViewersSummary | null; viewers: ViewerRow[]; next
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
 const ACCENT = 'var(--tt-accent, #7c5cff)';
 
 const SORTS: Array<{ id: ViewerSort; label: string }> = [
@@ -250,7 +250,7 @@ export const PostViewersModal = ({
                 columnGap={3}
                 padding={2}
                 borderRadius="8px"
-                border={BORDER}
+                background="var(--tt-surface-alt, #f5f5f7)"
                 fontSize="sm"
                 role="alert"
               >

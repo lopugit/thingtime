@@ -219,7 +219,7 @@ const compileDrafts = (drafts: DraftField[], depth: number, path: string): Compi
 const inputSx = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: '1px solid transparent',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   fontSize: '13px',
   height: '30px',
   paddingX: 2.5,
@@ -271,7 +271,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
           aria-label="Field type"
           background="var(--tt-surface-alt, #f5f5f7)"
           border="1px solid transparent"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           fontSize="13px"
           height="30px"
           maxWidth="120px"
@@ -491,7 +491,7 @@ export const SchemaBuilder = ({ prefill, onClose, onCreated }: SchemaBuilderProp
         <Textarea
           background="var(--tt-surface-alt, #f5f5f7)"
           border="1px solid transparent"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           flex={1}
           fontSize="13px"
           minHeight="30px"

@@ -19,7 +19,7 @@ export default function BuilderDocs() {
 				Connect inputs, private files, saved Things and external lookups. These examples also guide Lopu when it builds for you.
 			</Text>
 			<Flex as="nav" aria-label="Builder documentation" gap={2} wrap="wrap" my={6}>
-				<Link as={RouterLink} to="/docs/builder" p={2} borderWidth="1px" borderRadius="md">
+				<Link as={RouterLink} to="/docs/builder" px={3} minH="32px" display="inline-flex" alignItems="center" bg="var(--tt-surface-alt, #f5f5f7)" color="var(--tt-ink, #16161a)" borderRadius="var(--tt-radius-sm, 8px)">
 					Overview
 				</Link>
 				{builderGuideSections.map((entry) => (
@@ -28,9 +28,13 @@ export default function BuilderDocs() {
 						key={entry.id}
 						to={`/docs/builder/${entry.id}`}
 						aria-current={section === entry.id ? 'page' : undefined}
-						p={2}
-						borderWidth="1px"
-						borderRadius="md"
+						px={3}
+						minH="32px"
+						display="inline-flex"
+						alignItems="center"
+						bg="var(--tt-surface-alt, #f5f5f7)"
+						color="var(--tt-ink, #16161a)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						fontWeight={section === entry.id ? 700 : 400}
 					>
 						{entry.title}

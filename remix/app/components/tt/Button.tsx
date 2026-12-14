@@ -17,7 +17,7 @@ export const Button = (props: any = {}) => {
       userSelect={'none'}
       px={6}
       py={3}
-      borderRadius={'var(--tt-radius-sm, 9px)'}
+      borderRadius={'var(--tt-radius-sm, 8px)'}
       bg="var(--tt-surface-alt, #f5f5f7)"
       color="var(--tt-ink, #16161a)"
       fontWeight={600}

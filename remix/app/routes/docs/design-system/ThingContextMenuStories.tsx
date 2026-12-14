@@ -26,15 +26,15 @@ const StoryActionLog = ({ value }: { value: string | null }) => (
 		paddingX="10px"
 		paddingY="6px"
 		background="var(--tt-surface-alt, #f5f5f7)"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		fontFamily="var(--tt-font-mono, monospace)"
 		fontSize="11px"
-		color="var(--tt-muted, #9a9aa6)"
+		color="var(--tt-text, #5a5a66)"
 	>
 		<Text fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" fontSize="9px">
 			onAction
 		</Text>
-		<Text color={value ? 'var(--tt-ink, #16161a)' : 'var(--tt-faint, #b6b6c0)'} noOfLines={1}>
+		<Text color={value ? 'var(--tt-ink, #16161a)' : 'var(--tt-text, #5a5a66)'} noOfLines={1}>
 			{value || 'nothing fired yet'}
 		</Text>
 	</Flex>
@@ -178,7 +178,7 @@ const ZonesStory = () => {
 				width={`${box.width + pad * 2}px`}
 				height={`${box.height + pad * 2}px`}
 				border={`1.5px ${dashed ? 'dashed' : 'solid'} ${color}`}
-				borderRadius="var(--tt-radius-xs, 7px)"
+				borderRadius="var(--tt-radius-xs, 6px)"
 				pointerEvents="none"
 			/>
 		);
@@ -238,7 +238,7 @@ const ModalStory = () => {
 
 	return (
 		<Box>
-			<Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 9px)" onClick={menu.openModal}>
+			<Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)" onClick={menu.openModal}>
 				<Flex alignItems="center" columnGap="7px">
 					<Icon name="wizard" size="12px"></Icon>
 					Open thing options
