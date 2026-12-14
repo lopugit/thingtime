@@ -403,6 +403,7 @@ until an admin enables them (`POST /api/v1/admin/users/public-uploads`).
 | Surface | Path |
 | --- | --- |
 | Composer uploads (XHR PUT to signed part URLs, retries, drafts) | `app/components/Attachments/useAttachmentUploads.ts`, `AttachmentComposer.tsx` |
+| Composer gallery order: ⠿ drag grips, Reverse order, select circles, ⋯/right-click group move and delete, Delete all | `app/components/Media/useMediaReorder.ts`, `MediaArrange.tsx`, `mediaArrangeCore.ts` (pure, tested); used by `AttachmentComposer.tsx` and `AttachmentReorderGallery.tsx` |
 | Editable Component draft uploads and media | `app/components/Builder/ComponentAttachments.tsx`: `tt-attachments` reuses the composer; the saved Action commits. `tt-media` reuses `PostAttachments` with authorized source metadata. |
 | Rendering a post's gallery, file rows, NSFW shield, download-all pill | `app/components/Attachments/PostAttachments.tsx` |
 | Lightbox and bounded image pinch/pan | `app/components/Attachments/MediaLightbox.tsx`, `ZoomableImage.tsx`, `imageZoomCore.ts` |
