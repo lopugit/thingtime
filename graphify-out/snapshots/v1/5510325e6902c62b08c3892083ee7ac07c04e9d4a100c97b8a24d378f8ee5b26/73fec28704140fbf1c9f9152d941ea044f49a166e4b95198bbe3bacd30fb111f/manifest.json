@@ -12042,9 +12042,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Attachments/MediaLightbox.tsx": {
-    "mtime": 1797224392.6169665,
-    "seen": 1797225012.8204632,
-    "ast_hash": "452b502387485499f528cb4809c280b7",
+    "mtime": 1797225535.284571,
+    "seen": 1797225930.850274,
+    "ast_hash": "61e3fd03be6d81145e1fc5b943569e81",
     "semantic_hash": ""
   },
   "remix/app/components/Attachments/PostAttachments.tsx": {
@@ -12192,15 +12192,15 @@
     "semantic_hash": "dbf66b0a053fc5c4eef6ba651398c9d3"
   },
   "remix/app/components/Attachments/mediaGalleryCore.test.ts": {
-    "mtime": 1797224456.6295156,
-    "seen": 1797225012.821905,
-    "ast_hash": "074e88c0f2a236056ab04758befe024c",
+    "mtime": 1797225547.0674565,
+    "seen": 1797225930.851292,
+    "ast_hash": "77708cff30d929d88e42a73758e71a72",
     "semantic_hash": ""
   },
   "remix/app/components/Attachments/mediaGalleryCore.ts": {
-    "mtime": 1797224327.8946712,
-    "seen": 1797225012.821907,
-    "ast_hash": "c7cef9f616b9a91b8d05e19f2855cf8d",
+    "mtime": 1797225512.954613,
+    "seen": 1797225930.851292,
+    "ast_hash": "9325a92d31762a212b0736c261d59a7a",
     "semantic_hash": ""
   },
   "remix/app/components/Attachments/recordingTranscriptClient.test.ts": {
@@ -19656,10 +19656,10 @@
     "semantic_hash": "feb10b8daa77e056724cc024863f6c5c"
   },
   "remix/app/routes.tsx": {
-    "mtime": 1797224017.9707565,
-    "seen": 1797224225.729297,
-    "ast_hash": "07edd255a201cc9a22724d62538a9d76",
-    "semantic_hash": "07edd255a201cc9a22724d62538a9d76"
+    "mtime": 1797225516.9146826,
+    "seen": 1797225930.898835,
+    "ast_hash": "d5c8fe67df3812c0ebd7871688aca69a",
+    "semantic_hash": ""
   },
   "remix/app/routes/$.tsx": {
     "mtime": 1797224016.062733,
@@ -29094,9 +29094,9 @@
     "semantic_hash": "5935a79a6033f4540a084131c4badb54"
   },
   "TESTING.md": {
-    "mtime": 1797224778.8186855,
-    "seen": 1797225012.969771,
-    "ast_hash": "8289be7cd25e22320874389d703facab",
+    "mtime": 1797225557.3058805,
+    "seen": 1797225930.957799,
+    "ast_hash": "06cbddfc9853594214f798d94e1a8f5c",
     "semantic_hash": ""
   },
   "TODO/TODO.md": {
@@ -29898,9 +29898,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/attachments-and-media.md": {
-    "mtime": 1797224778.8190894,
-    "seen": 1797225012.975161,
-    "ast_hash": "90b6aa0fc7aa5eb7b24075e6e215d19d",
+    "mtime": 1797225557.306432,
+    "seen": 1797225930.9617221,
+    "ast_hash": "1db6274d39d3cf412e0b5d8b57272f58",
     "semantic_hash": ""
   },
   "docs/feature-map/auth-accounts-and-admin.md": {
