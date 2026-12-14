@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { galleryDeeplinkPosition, gallerySharePath, mediaPageLink, withGalleryDeeplink } from './mediaGalleryCore';
+import { galleryDeeplinkPosition, galleryRedirectPath, gallerySharePath, mediaPageLink, withGalleryDeeplink } from './mediaGalleryCore';
 import { attachmentCountLimit } from '../../schemas/attachmentLimits';
 import { planAttachmentReorder, planAttachmentSync } from '../../api/utils/attachments/attachmentCore';
 
@@ -61,4 +61,18 @@ test('gallery share links open the Thing\'s own page and never carry a secret ke
 	assert.equal(gallerySharePath('/post/post-1?key=secret&sharedRoot=root-1', 'post-1', 2), '/post/post-1?image=3&sharedRoot=root-1');
 	assert.equal(gallerySharePath('/post/post-1?sharedRoot=root-1', 'comment-1', 1), '/post/comment-1?image=2');
 	assert.equal(gallerySharePath('/feed', 'a/b', 0), '/post/a%2Fb?image=1');
+});
+
+test('a gallery deeplink on a fresh page load moves to the Thing\'s own post page', () => {
+	assert.equal(galleryRedirectPath('https://thingtime.com/feed?gallery=post-1&image=4'), '/post/post-1?image=4');
+	assert.equal(galleryRedirectPath('/s/space?sort=new&gallery=post-1&image=2#x'), '/post/post-1?image=2');
+	assert.equal(galleryRedirectPath('/feed?gallery=a%2Fb&image=1'), '/post/a%2Fb?image=1');
+	// post pages stay: a comment's gallery renders on its parent's page
+	assert.equal(galleryRedirectPath('/post/post-1?gallery=comment-1&image=2'), null);
+	assert.equal(galleryRedirectPath('/post/post-1?image=2'), null);
+	for (const href of ['/feed', '/feed?image=2', '/feed?gallery=post-1', '/feed?gallery=post-1&image=0', '/feed?gallery=&image=1']) {
+		assert.equal(galleryRedirectPath(href), null, href);
+	}
+	// where it lands, the Thing's own gallery opens at the same position
+	assert.equal(galleryDeeplinkPosition(galleryRedirectPath('/feed?gallery=post-1&image=4') || '', 'post-1'), 3);
 });

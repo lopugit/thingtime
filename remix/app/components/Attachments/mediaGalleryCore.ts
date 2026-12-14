@@ -70,3 +70,18 @@ export const gallerySharePath = (href: string, galleryId: string, position: numb
 	if (sharedRoot) params.set('sharedRoot', sharedRoot);
 	return `/post/${encodeURIComponent(galleryId)}?${params}`;
 };
+
+/**
+ * Where a page load should move a gallery deeplink, or null to stay. A link
+ * such as /feed?gallery=<id>&image=<n> moves to the Thing's own post page: the
+ * Thing may not be on that feed, and closing the popup then leaves the viewer
+ * on the post instead of an unrelated page. Post pages stay, because a
+ * comment's gallery renders on its parent's page.
+ */
+export const galleryRedirectPath = (href: string): string | null => {
+	const url = new URL(href, 'https://thingtime.invalid');
+	const gallery = url.searchParams.get(GALLERY_PARAM);
+	if (!gallery || url.pathname.startsWith('/post/')) return null;
+	const position = galleryDeeplinkPosition(href, gallery);
+	return position === null ? null : gallerySharePath(href, gallery, position);
+};

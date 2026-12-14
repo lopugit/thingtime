@@ -21,8 +21,9 @@ import { LivePhoto } from './LivePhoto';
 // buttons move through the gallery, "Open" deeplinks to the media's own
 // /media/:id Thing page (comments + reactions live there), and Download uses
 // the stable authenticated content URL. Images and videos share navigation.
-// When the host passes shareLink, the caption's link and Copy link share the
-// gallery itself, opened at the current image (see gallerySharePath).
+// When the host passes shareLink, the caption shows the gallery's own link,
+// opened at the current image (see gallerySharePath), with "Copy gallery link"
+// beside "Copy image link" (the single /media/:id page).
 
 const MUTED = 'rgba(255, 255, 255, 0.72)';
 
@@ -82,7 +83,12 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 
 	const pageLink = mediaPageLink(attachment.id, mediaUrl(attachmentContentUrl(attachment.id)));
 	const galleryLink = shareLink?.(shown) || null;
-	const copyLink = galleryLink || pageLink;
+	const shownLink = galleryLink || pageLink;
+	const noun = attachment.mediaKind === 'video' ? 'video' : 'image';
+	const copy = async (link: string, copied: string, fallback: string) => {
+		try { await navigator.clipboard.writeText(new URL(link, window.location.origin).href); lopu({ title: copied, status: 'success' }); }
+		catch { lopu({ title: `Could not copy the link. ${fallback}`, status: 'error' }); }
+	};
 	return (
 		<Modal isOpen={isOpen} onClose={onClose} size="full" motionPreset="none" autoFocus={false} allowPinchZoom>
 			<ModalOverlay background="rgba(10, 10, 14, 0.92)" />
@@ -249,16 +255,18 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 						marginX="auto"
 						onClick={(event) => event.stopPropagation()}
 					>
-						<Flex gap={2} align="center" minWidth={0}>
-							<Text as={Link} to={copyLink} color={MUTED} fontSize="xs" noOfLines={1} flex="1" minWidth={0} textDecoration="underline">
-								{typeof window === 'undefined' ? copyLink : `${window.location.origin}${copyLink}`}
+						<Flex columnGap={2} rowGap={1.5} align="center" minWidth={0} flexWrap="wrap">
+							<Text as={Link} to={shownLink} color={MUTED} fontSize="xs" noOfLines={1} flex="1 1 180px" minWidth={0} textDecoration="underline">
+								{typeof window === 'undefined' ? shownLink : `${window.location.origin}${shownLink}`}
 							</Text>
-							<Button size="xs" flexShrink={0} leftIcon={<Copy size={12} />}
-								title={galleryLink ? 'Copy a link that opens this gallery at this image' : 'Copy the media page link'}
-								onClick={async () => {
-									try { await navigator.clipboard.writeText(new URL(copyLink, window.location.origin).href); lopu({ title: galleryLink ? 'Gallery link copied' : 'Media link copied', status: 'success' }); }
-									catch { lopu({ title: 'Could not copy the link. Select the link text beside the button and copy it.', status: 'error' }); }
-								}}>Copy link</Button>
+							<Flex gap={2} flexShrink={0}>
+								{galleryLink ? (
+									<Button size="xs" leftIcon={<Copy size={12} />} title={`Copy a link that opens this gallery at this ${noun}`}
+										onClick={() => copy(galleryLink, 'Gallery link copied', 'Select the link text and copy it.')}>Copy gallery link</Button>
+								) : null}
+								<Button size="xs" leftIcon={<Copy size={12} />} title={`Copy the link to this ${noun}'s own page`}
+									onClick={() => copy(pageLink, `${noun === 'video' ? 'Video' : 'Image'} link copied`, `Open the ${noun}'s page with the button at the top and copy its address.`)}>Copy {noun} link</Button>
+							</Flex>
 						</Flex>
 
 						{attachment.description ? (

@@ -4327,12 +4327,17 @@ email whose link points at the attacker.
       open a broken lightbox.
 - [ ] Gallery deeplinks: open a post's image from the feed and step with the
       arrows. The address bar follows as `?gallery=<post id>&image=<n>`
-      (1-based) and closing the popup removes both. Copy link copies
-      `/post/<id>?image=<n>`; open it signed out (public post) and signed in,
-      and the post opens with that image already in the popup. Reload the feed
-      and the post page with the popup open and the same image reopens; Back
-      from the post page reopens the feed's popup. `image=0`, `image=99` and a
-      `gallery` naming another Thing open nothing. Stepping writes no
+      (1-based) and closing the popup removes both. Copy gallery link copies
+      `/post/<id>?image=<n>` and Copy image link copies `/media/<id>`; open the
+      gallery link signed out (public post) and signed in, and the post opens
+      with that image already in the popup. Reloading the feed with the popup
+      open, or pasting a `/feed?gallery=<id>&image=<n>` address into a new tab
+      (even for a post outside that viewer's feed), lands on
+      `/post/<id>?image=<n>` with the popup open, and closing it shows the
+      post. Reload the post page with the popup open and the same image
+      reopens; Back from the post page reopens the feed's popup without
+      leaving the feed. `image=0`, `image=99` and a `gallery` naming another
+      Thing open nothing. Stepping writes no
       `/api/root-data` request (the address uses `history.replaceState`, not a
       router navigation). A deeplink to NSFW media the viewer has not revealed
       never opens it, and a Thing shown twice on one page (its card and a
