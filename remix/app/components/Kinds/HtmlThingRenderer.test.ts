@@ -255,15 +255,40 @@ test('React DOM prop names map 1:1; props that reach outside the template stay o
 	for (const attribute of ['for="q"', 'class="field"', 'autoCorrect="off"', 'autoComplete="off"', 'spellCheck="false"', 'inputMode="search"', 'maxLength="40"', 'readOnly=""', 'capture="environment"', 'autoCorrect="on"', 'label="Alpha"'])
 		assert.ok(markup.includes(attribute), `${attribute} renders`);
 	// Refused on purpose: an author regex can wedge the tab (pattern); srcSet
-	// skips media URL checks; form/list/popoverTarget reach outside the
-	// template; autoFocus would pull focus from Builder's settings on remount
-	// (use tt-effect on: "mount" with a $ui focus step instead).
+	// skips media URL checks; form/list/popoverTarget reach outside the template.
 	const refused = draw({ tag: 'div', children: [
-		{ tag: 'input', props: { name: 'x', pattern: '(a+)+$', autoFocus: true, form: 'other', list: 'ids' } },
+		{ tag: 'input', props: { name: 'x', pattern: '(a+)+$', form: 'other', list: 'ids' } },
 		{ tag: 'img', props: { src: 'https://example.com/a.png', srcSet: 'javascript:alert(1) 1x', alt: '' } },
 		{ tag: 'button', props: { popoverTarget: 'menu' }, children: ['Open'] }
 	] });
-	assert.doesNotMatch(refused, /pattern=|autofocus|form="other"|list="ids"|srcset|popovertarget/i);
+	assert.doesNotMatch(refused, /pattern=|form="other"|list="ids"|srcset|popovertarget/i);
+});
+
+test('autoFocus and autoPlay apply on a live page; the Builder keeps them, disabled, inert and draggable saved but off while editing', async () => {
+	const { BuilderEditing } = await import('../Builder/NativeComponentControls');
+	const node = { tag: 'div', children: [
+		{ tag: 'input', props: { name: 'q', autoFocus: true } },
+		{ tag: 'video', props: { src: '/demo.mp4', autoPlay: 'true', muted: true } },
+		{ tag: 'div', props: { inert: true, draggable: true }, children: ['Box'] },
+		{ tag: 'button', props: { type: 'button', disabled: true }, children: ['Off'] }
+	] };
+	const draw = (live: boolean, editing: boolean) => renderToStaticMarkup(React.createElement(BuilderEditing.Provider, { value: editing },
+		React.createElement(NativeControlsEnabled.Provider, { value: live }, React.createElement(HtmlThingRenderer, { node: node as never }))));
+	const has = (markup: string) => ['autofocus=""', 'autoPlay=""', 'inert=""', 'draggable="true"', 'disabled=""'].filter((attribute) => markup.includes(attribute));
+	assert.deepEqual(has(draw(true, false)), ['autofocus=""', 'autoPlay=""', 'inert=""', 'draggable="true"', 'disabled=""'], 'live page: all apply');
+	// Previews, cards and display-only embeds: no focus theft or playback.
+	assert.deepEqual(has(draw(false, false)), ['inert=""', 'draggable="true"', 'disabled=""'], 'static render');
+	assert.deepEqual(has(draw(true, true)), [], 'Builder edit mode');
+	// Webpage blocks: the caller says whether the page is live.
+	const block = (mode: 'live' | 'edit' | 'static' | undefined, editing = false) => renderToStaticMarkup(React.createElement(BuilderEditing.Provider, { value: editing },
+		React.createElement(HtmlBlockElement, { tag: 'video', attributes: { src: '/demo.mp4', autoPlay: true, inert: true }, mode })));
+	assert.deepEqual(has(block('live')), ['autoPlay=""', 'inert=""']);
+	assert.deepEqual(has(block(undefined)), ['inert=""'], 'unknown surface: static');
+	assert.deepEqual(has(block('edit')), []);
+	assert.deepEqual(has(block('live', true)), [], 'inside the Builder canvas');
+	// HTML import names map to the React props.
+	const { authoredHtmlPropName, authoredHtmlPropValue } = await import('./htmlRenderPolicy');
+	assert.deepEqual([authoredHtmlPropName('autofocus'), authoredHtmlPropName('autoplay'), authoredHtmlPropValue('autoFocus', '')], ['autoFocus', 'autoPlay', true]);
 });
 
 test('keyed ttEach rows are their own form scope in Chakra-style templates too', async () => {
