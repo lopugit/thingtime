@@ -29,8 +29,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   joined the build (the runner lacked `xcodegen`, then had no way to provision
   the helper for Developer ID). The protected controller now installs
   `xcodegen` and provisions manual Developer ID profiles through the App Store
-  Connect API; `build-native-passwords.mjs` adds the secure timestamp that
-  manual Developer ID builds otherwise miss. The `main` listener also triggers
+  Connect API; `build-native-passwords.mjs` adds the secure timestamp and
+  drops the debug-only `get-task-allow` entitlement that a plain manual
+  Developer ID build otherwise has (notarization rejected it). The `main` listener also triggers
   on `remix/**`, `apple/**` and `iOS/ShareSupport/**`, with one release running
   and only the newest merge queued, so web-only merges reach the desktop
   app's updater. **Claude (AI)**
