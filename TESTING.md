@@ -3825,7 +3825,11 @@ email whose link points at the attacker.
       hover; a blank composer shows no trash. Click it: a red "Discard draft"
       confirm appears, and Escape or clicking elsewhere cancels it. Confirm:
       the composer stays open and blank, the draft leaves the picker, and a
-      reload does not bring it back. Typing again saves a new draft.
+      reload does not bring it back. Typing again saves a new draft. Repeat
+      by tapping on an iPhone and clicking in Safari: WebKit does not focus a
+      pressed button, so a confirm that cancels on blur never gets its click.
+      `remix/scripts/post-composer-discard-draft-smoke.mjs` covers touch
+      WebKit, Safari and Chromium against a local stack.
 - [ ] Save an existing post from its menu as a template. Load it twice, change
       text, then publish. The original template stays unchanged and selectable.
       Existing media, audience, tags, listing and layout survive the copy.
