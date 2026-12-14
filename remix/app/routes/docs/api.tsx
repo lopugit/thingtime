@@ -223,7 +223,6 @@ function PlatformExamples({ platforms }: { platforms: Array<[string, string]> })
                 fontSize={{ base: '13px', md: '15px' }}
                 fontWeight="800"
                 key={platform}
-                minH="44px"
                 onClick={() => setActive(platform)}
                 px={{ base: 3, md: 4 }}
                 role="tab"

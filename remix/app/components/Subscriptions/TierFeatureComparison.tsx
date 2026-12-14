@@ -59,7 +59,7 @@ export function TierFeatureComparison() {
 			{tiers.length ? (
 				<SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={3}>
 					{tiers.map((tier) => (
-						<Box key={tier.versionId} borderWidth="1px" borderRadius="md" padding={3} minW={0}>
+						<Box key={tier.versionId} boxShadow="var(--tt-shadow-card)" borderRadius="md" padding={3} minW={0}>
 							<Text fontWeight={600} overflowWrap="anywhere">
 								{tier.emoji} {tier.title}
 							</Text>

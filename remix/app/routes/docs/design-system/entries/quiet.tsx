@@ -87,7 +87,7 @@ export const quietEntries: DesignSystemEntry[] = [
 		accessibility: [
 			'Removing borders does not remove targets: buttons are 32px tall and fields 36px, above the 24px WCAG 2.2 target size, and rowAction is 48px.',
 			'Focus is a 2px --tt-accent outline with a 2px offset on every recipe, so it stays visible where there is no border to thicken.',
-			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 2.8:1 and stays for decoration only. Text and placeholders on a wash (--tt-surface-alt, --tt-surface-hover) are --tt-ink or --tt-text, never --tt-muted or --tt-faint.',
+			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 4.9:1 and --tt-faint 4:1 there, for counts, timestamps and small section labels. Text and placeholders on a wash (--tt-surface-alt, --tt-surface-hover) are --tt-ink or --tt-text, never --tt-muted or --tt-faint.',
 			'A visible label that only repeats its control (“Search passwords” above a search field) becomes an aria-label. The accessible name does not change.',
 			'Hairlines and washes are decoration. Grouping is carried by real headings (QUIET.sectionLabel on an h3) and list semantics, so it survives high-contrast modes that drop backgrounds.'
 		],

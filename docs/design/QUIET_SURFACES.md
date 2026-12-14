@@ -180,8 +180,11 @@ row's title, hint, chevron and chip remain separate, selectable blocks.
   switch (`QUIET.segmented`) the chosen option is a card-colour fill in ink at
   600 (`segmentOn`); the others are `--tt-text` at 500 (`segment`). Colour is
   never the only signal: the chosen option also changes fill and weight.
-- Hints use `--tt-text` (6.8:1 on the default card). `--tt-muted` is 2.8:1 and
-  `--tt-faint` 2:1; neither carries information.
+- Hints use `--tt-text` (6.8:1 on the default card). Since 14 December 2026
+  `--tt-muted` is at least 4.5:1 on a card and 4:1 on the wash in every built-in
+  theme, and `--tt-faint` at least 3.5:1 on the wash (`quiet.test.ts` checks
+  this). Faint is for timestamps, counts and small section labels, never body
+  text.
 - The chevron uses `--tt-text`. It is `aria-hidden` because the state is in
   `aria-expanded`, but sighted readers depend on it, so it is not faint.
 - Danger text on a card, and white on the danger fill, are 4.3:1 in the default
