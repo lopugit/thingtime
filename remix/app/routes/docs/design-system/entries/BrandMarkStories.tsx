@@ -103,8 +103,7 @@ const TitlePrefixStory = () => (
 					paddingY="6px"
 					minWidth="240px"
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-sm, 9px) var(--tt-radius-sm, 9px) 0 0"
+					borderRadius="var(--tt-radius-sm, 8px) var(--tt-radius-sm, 8px) 0 0"
 					borderBottom="none"
 					boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
 				>

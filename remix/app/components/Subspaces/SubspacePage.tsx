@@ -48,8 +48,7 @@ const SubspaceMessagesPanel = React.lazy(() => import('./SubspaceMessagesPanel')
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_MD = 'var(--tt-radius-sm, 9px)';
+const RADIUS_MD = 'var(--tt-radius-sm, 8px)';
 const RADIUS_LG = 'var(--tt-radius-lg, 16px)';
 
 type CachedSubspace = { at: number; subspace: PublicSubspace; posts: PublicPost[]; sort: SubspaceFeedSort };
@@ -62,7 +61,7 @@ const Eyebrow = ({ children }: { children: React.ReactNode }) => (
 );
 
 const SidebarCard = ({ title, children }: { title: string; children: React.ReactNode }) => (
-	<Flex flexDirection="column" rowGap={2} background="var(--tt-card, #ffffff)" border={BORDER} borderRadius={RADIUS_LG} padding={4}>
+	<Flex flexDirection="column" rowGap={2} background="var(--tt-card, #ffffff)" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" borderRadius={RADIUS_LG} padding={4}>
 		<Eyebrow>{title}</Eyebrow>
 		{children}
 	</Flex>
@@ -120,7 +119,7 @@ const UserFlairCard = ({ subspace, onViewerFlair }: { subspace: PublicSubspace; 
 				</Text>
 				{current && <AuthorFlairChip flair={current} />}
 				{current && (
-					<Button size="xs" variant="ghost" borderRadius="var(--tt-radius-sm, 9px)" color={MUTED} isDisabled={busy} onClick={() => apply({ flairId: null, text: '' }, null)} data-testid="user-flair-clear">
+					<Button size="xs" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)" color={MUTED} isDisabled={busy} onClick={() => apply({ flairId: null, text: '' }, null)} data-testid="user-flair-clear">
 						Take it off ✕
 					</Button>
 				)}
@@ -134,7 +133,7 @@ const UserFlairCard = ({ subspace, onViewerFlair }: { subspace: PublicSubspace; 
 								key={flair.id}
 								size="xs"
 								variant="outline"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								fontWeight={600}
 								color={flair.color || TEXT}
 								background={active ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
@@ -158,7 +157,7 @@ const UserFlairCard = ({ subspace, onViewerFlair }: { subspace: PublicSubspace; 
 				<Flex columnGap={2} alignItems="center">
 					<Input
 						size="xs"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						placeholder="Your own words…"
 						value={custom}
 						onChange={(event) => setCustom(event.target.value)}
@@ -167,7 +166,7 @@ const UserFlairCard = ({ subspace, onViewerFlair }: { subspace: PublicSubspace; 
 						}}
 						data-testid="user-flair-custom"
 					/>
-					<Button size="xs" borderRadius="var(--tt-radius-sm, 9px)" flexShrink={0} isDisabled={busy || (!custom.trim() && !(current && !current.id))} onClick={saveCustom} data-testid="user-flair-custom-save">
+					<Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" flexShrink={0} isDisabled={busy || (!custom.trim() && !(current && !current.id))} onClick={saveCustom} data-testid="user-flair-custom-save">
 						Wear it
 					</Button>
 				</Flex>
@@ -541,7 +540,7 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 			the posts under the `lg` breakpoint). Gutters scale with the viewport. */}
 			<Flex flexDirection="column" rowGap={4} width="100%" paddingX={[3, 4, 6, 8]} paddingTop={[3, 4, 5]}>
 				{/* banner + identity */}
-				<Box background="var(--tt-card, #ffffff)" border={BORDER} borderRadius={RADIUS_LG} overflow="hidden" data-testid="subspace-header">
+				<Box background="var(--tt-card, #ffffff)" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" borderRadius={RADIUS_LG} overflow="hidden" data-testid="subspace-header">
 					<Box
 						height={['96px', '140px']}
 						background={`linear-gradient(120deg, ${accent}, var(--tt-surface-alt, #f5f5f7))`}
@@ -586,7 +585,7 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 									to={openRequests > 0 ? `/s/${slug}/mod?tab=requests` : modQueue > 0 ? `/s/${slug}/mod?tab=reports` : `/s/${slug}/mod`}
 									size="sm"
 									variant="outline"
-									borderRadius="var(--tt-radius-sm, 9px)"
+									borderRadius="var(--tt-radius-sm, 8px)"
 									color={INK}
 									data-testid="subspace-mod-tools"
 									data-open-requests={openRequests}
@@ -603,7 +602,7 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 							{subspace && viewer && !isOwner && (
 								<Button
 									size="sm"
-									borderRadius="var(--tt-radius-sm, 9px)"
+									borderRadius="var(--tt-radius-sm, 8px)"
 									variant={viewer.member || viewerPending ? 'outline' : 'solid'}
 									background={viewer.member || viewerPending ? 'transparent' : accent}
 									color={viewer.member || viewerPending ? INK : 'white'}
@@ -635,7 +634,7 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 									<Button
 										key={entry.id}
 										size="xs"
-										borderRadius="var(--tt-radius-sm, 9px)"
+										borderRadius="var(--tt-radius-sm, 8px)"
 										variant="ghost"
 										background={active ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
 										color={active ? INK : MUTED}
@@ -649,7 +648,7 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 								);
 							})}
 							{(sort === 'top' || sort === 'controversial') && (
-								<Select size="xs" width="130px" borderRadius="var(--tt-radius-sm, 9px)" marginLeft="auto" value={range} onChange={(event) => setParam('t', event.target.value === 'all' ? null : event.target.value)} aria-label="Time range">
+								<Select size="xs" width="130px" borderRadius="var(--tt-radius-sm, 8px)" marginLeft="auto" value={range} onChange={(event) => setParam('t', event.target.value === 'all' ? null : event.target.value)} aria-label="Time range">
 									{TOP_RANGES.map((entry) => (
 										<option key={entry.id} value={entry.id}>
 											{entry.label}
@@ -674,7 +673,7 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 								</Text>
 								<Button
 									size="xs"
-									borderRadius="var(--tt-radius-sm, 9px)"
+									borderRadius="var(--tt-radius-sm, 8px)"
 									variant="outline"
 									color={INK}
 									onClick={() => lopu({ title: `Log in to post in s/${subspace.slug} 🗝️`, status: 'info', duration: 6000 })}
@@ -702,7 +701,7 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 								{subspace.access === 'restricted' && viewer.member && (
 									<Button
 										size="xs"
-										borderRadius="var(--tt-radius-sm, 9px)"
+										borderRadius="var(--tt-radius-sm, 8px)"
 										variant={viewer.approvalRequested ? 'ghost' : 'outline'}
 										color={viewer.approvalRequested ? MUTED : INK}
 										isDisabled={viewer.approvalRequested}

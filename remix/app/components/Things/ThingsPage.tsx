@@ -2087,12 +2087,12 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         </Flex>}
 
         {/* search — the same rainbow-ringed input /search uses, page-sized */}
-        <Box borderRadius="var(--tt-radius-sm, 9px)" height="48px" overflow="hidden" padding="2px" position="relative" width="100%">
+        <Box borderRadius="var(--tt-radius-sm, 8px)" height="48px" overflow="hidden" padding="2px" position="relative" width="100%">
           <Rainbow instant opacity={0.6} position="absolute" repeats={2} thickness={10} />
           <Flex
             alignItems="center"
             background="var(--tt-card, #ffffff)"
-            borderRadius="var(--tt-radius-xs, 7px)"
+            borderRadius="var(--tt-radius-xs, 6px)"
             gap={2}
             height="100%"
             paddingX={3}
@@ -2296,7 +2296,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 
           <Box flex={1} minHeight="45vh" minWidth={0} onContextMenu={onBackgroundContextMenu}>
             {!builderMode && !locationPicker && !archiveOnly && !folderId && !searchMode && kindFilter === 'all' && user && !user.temporary && user.accountKind !== 'service' && (
-              <Button as={RouterLink} to="/things?mail=1" leftIcon={<FolderOpen size={18} />} variant="outline" justifyContent="start" minH={11} mb={4}>
+              <Button as={RouterLink} to="/things?mail=1" leftIcon={<FolderOpen size={18} />} variant="outline" justifyContent="start" mb={4}>
                 Mail
               </Button>
             )}

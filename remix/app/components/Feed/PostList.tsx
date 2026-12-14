@@ -29,7 +29,7 @@ export type PostListProps = {
 const SkeletonCard = () => (
   <Box
     background="var(--tt-card, #ffffff)"
-    border="1px solid var(--tt-border, #ececef)"
+    boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
     borderRadius="var(--tt-radius-lg, 16px)"
     padding={[4, 5]}
   >
@@ -178,7 +178,7 @@ export const PostList = (props: PostListProps) => {
           <Button
             size="sm"
             variant="outline"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             color="var(--tt-text, #5a5a66)"
             _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
             onClick={onLoadMore}

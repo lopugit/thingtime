@@ -22,19 +22,19 @@ const button = (id: string, label: string, operation: string, disabled: string, 
 const choices = storagePlacements.map(({ id, label, description }) => element(`choice-${id}`, 'button', {
   props: {
     type: 'button', 'aria-pressed': `{choices.${id}.selected}`, 'aria-disabled': `{choices.${id}.disabled}`,
-    style: { borderColor: `{choices.${id}.border}`, background: `{choices.${id}.background}` },
+    style: { background: `{choices.${id}.background}` },
     ...action('choose', { choice: id }),
   },
   css: {
-    'min-height': '76px', 'min-width': '0', 'border-width': '1px', 'border-style': 'solid',
-    'border-radius': 'var(--tt-radius-sm, 9px)', 'text-align': 'start', display: 'grid', gap: '4px', 'align-content': 'start', padding: '12px',
+    'min-height': '76px', 'min-width': '0', border: '0',
+    'border-radius': 'var(--tt-radius-sm, 8px)', 'text-align': 'start', display: 'grid', gap: '4px', 'align-content': 'start', padding: '12px',
     cursor: 'pointer', 'overflow-wrap': 'anywhere',
   },
   children: [
     element(`choice-${id}-label`, 'span', { text: label, css: { 'font-size': '0.9375rem', 'font-weight': '650' } }),
-    element(`choice-${id}-description`, 'span', { text: description, css: hint }),
+    element(`choice-${id}-description`, 'span', { text: description, css: { ...hint, color: 'var(--tt-text, #44444f)' } }),
     show(`choice-${id}-notice-visible`, `choices.${id}.notice`, [
-      element(`choice-${id}-notice`, 'span', { text: `{choices.${id}.notice}`, css: hint }),
+      element(`choice-${id}-notice`, 'span', { text: `{choices.${id}.notice}`, css: { ...hint, color: 'var(--tt-text, #44444f)' } }),
     ]),
   ],
 }));

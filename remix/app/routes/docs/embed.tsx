@@ -279,10 +279,9 @@ function LoginButtonPreview() {
         <WindowTrafficLights />
         <Box
           bg="var(--tt-surface, #ffffff)"
-          border="1px solid"
-          borderColor="var(--tt-border, #ececef)"
+          boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
           borderRadius="full"
-          color="var(--tt-muted, #9a9aa6)"
+          color="var(--tt-text, #5a5a66)"
           flex="1"
           fontFamily="var(--tt-font-mono, ui-monospace, Menlo, monospace)"
           fontSize="12px"

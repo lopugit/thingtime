@@ -239,7 +239,7 @@ export const MediaSelectFileIcon = (props: { label: string; selected?: boolean; 
 			alignItems="center"
 			justifyContent="center"
 			boxSize="48px"
-			borderRadius="var(--tt-radius-sm, 9px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			background="var(--tt-surface-alt, #f5f5f7)"
 			color={MUTED}
 			flexShrink={0}
@@ -263,13 +263,12 @@ export const MediaArrangeBar = ({ arrange }: { arrange: MediaArrange }) => {
 	if (count < 2) return null;
 	return (
 		<Flex alignItems="center" columnGap={2} rowGap={2} flexWrap="wrap" paddingBottom={2}>
-			<Button type="button" size="sm" minHeight="44px" variant="outline" leftIcon={<ArrowDownUp size={14} />} isDisabled={disabled} onClick={arrange.reverse}>
+			<Button type="button" size="sm" variant="outline" leftIcon={<ArrowDownUp size={14} />} isDisabled={disabled} onClick={arrange.reverse}>
 				Reverse order
 			</Button>
 			<Button
 				type="button"
 				size="sm"
-				minHeight="44px"
 				variant="ghost"
 				isDisabled={disabled}
 				onClick={selected.size === count ? arrange.clear : arrange.selectAll}
@@ -307,13 +306,12 @@ export const MediaArrangeBar = ({ arrange }: { arrange: MediaArrange }) => {
 			<Flex marginLeft="auto" columnGap={1} alignItems="center">
 				{arrange.confirmingAll ? (
 					<>
-						<Button type="button" size="sm" minHeight="44px" variant="ghost" onClick={() => arrange.setConfirmingAll(false)}>
+						<Button type="button" size="sm" variant="ghost" onClick={() => arrange.setConfirmingAll(false)}>
 							Cancel
 						</Button>
 						<Button
 							type="button"
 							size="sm"
-							minHeight="44px"
 							colorScheme="red"
 							leftIcon={<Trash2 size={14} />}
 							isDisabled={disabled}
@@ -326,7 +324,6 @@ export const MediaArrangeBar = ({ arrange }: { arrange: MediaArrange }) => {
 					<Button
 						type="button"
 						size="sm"
-						minHeight="44px"
 						variant="ghost"
 						colorScheme="red"
 						leftIcon={<Trash2 size={14} />}

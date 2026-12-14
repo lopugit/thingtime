@@ -56,7 +56,7 @@ export type SchemaThingFormBodyProps = {
 const inputSx = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: '1px solid transparent',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   fontSize: '13px',
   height: '32px',
   paddingX: 2.5,
@@ -120,7 +120,7 @@ const LeafInput = ({ field, value, onChange }: LeafInputProps) => {
         <Select
           background="var(--tt-surface-alt, #f5f5f7)"
           border="1px solid transparent"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           fontSize="13px"
           maxWidth="240px"
           onChange={(event) => onChange(event.target.value || undefined)}

@@ -167,7 +167,7 @@ export const NotificationSettingsSection = (props: { user: NonNullable<CurrentUs
           </Button>
         </RowShell>
 
-        <Divider marginY={1} borderColor="var(--tt-border, #ececef)" />
+        <Divider marginY={1} borderColor="var(--tt-border-light, #f0f0f2)" />
 
         <Flex alignItems="center" columnGap={3} paddingBottom={1}>
           <Box minWidth={0} flex="1" />
@@ -192,7 +192,7 @@ export const NotificationSettingsSection = (props: { user: NonNullable<CurrentUs
           />
         </RowShell>
 
-        <Divider marginY={1} borderColor="var(--tt-border, #ececef)" />
+        <Divider marginY={1} borderColor="var(--tt-border-light, #f0f0f2)" />
 
         {PREF_ROWS.map((row) => (
           <RowShell key={row.type} label={row.label} hint={row.hint}>

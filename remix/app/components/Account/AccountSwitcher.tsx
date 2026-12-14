@@ -23,7 +23,7 @@ const RowAvatar = (props: { user: SwitcherAccountUser }) => {
 
   if (user?.avatarUrl) {
     return (
-      <Box width="32px" height="32px" borderRadius="999px" overflow="hidden" flexShrink={0} border="1px solid var(--tt-border, #ececef)">
+      <Box width="32px" height="32px" borderRadius="999px" overflow="hidden" flexShrink={0}>
         <PresentedImage src={user.avatarUrl} presentation={user.avatarPresentation} alt={getUserDisplayName(user)} />
       </Box>
     );
@@ -156,7 +156,7 @@ export const AccountSwitcher = (props: { onNavigate?: () => void; stayOnPage?: b
             borderRadius="999px"
             flexShrink={0}
             background="var(--tt-surface-alt, #f5f5f7)"
-            color="var(--tt-muted, #9a9aa6)"
+            color="var(--tt-text, #5a5a66)"
             fontSize="md"
           >
             {loading ? <Spinner size="sm" /> : '👤'}
@@ -185,7 +185,7 @@ export const AccountSwitcher = (props: { onNavigate?: () => void; stayOnPage?: b
               alignItems="center"
               columnGap={3}
               padding={2}
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               background={account.active ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
               cursor={account.active ? 'default' : 'pointer'}
               transition="background 150ms ease"
@@ -253,7 +253,7 @@ export const AccountSwitcher = (props: { onNavigate?: () => void; stayOnPage?: b
               alignItems="center"
               columnGap={3}
               padding={2}
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               cursor="pointer"
               transition="background 150ms ease"
               _hover={{ background: 'var(--tt-surface-hover, var(--tt-surface-alt, #f5f5f7))' }}

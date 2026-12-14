@@ -13,7 +13,7 @@ const fieldStyle = {
 	fontSize: '14px',
 	padding: '11px 12px',
 	border: '0',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
 	background: '#f4f4f5',
 	color: '#18181b'
 };

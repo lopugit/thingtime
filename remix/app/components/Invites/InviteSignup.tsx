@@ -38,7 +38,7 @@ export const InviteSignup = () => {
 	}, [token]);
 	return (
 		<Flex minH="100vh" w="100%" justify="center" align="center" px={4} py={12} bg="var(--tt-surface)">
-			<Box w="100%" maxW="480px" p={{ base: 5, md: 8 }} bg="var(--tt-card)" border="1px solid var(--tt-border)" borderRadius="20px">
+			<Box w="100%" maxW="480px" p={{ base: 5, md: 8 }} bg="var(--tt-card)" boxShadow="var(--tt-shadow-card)" borderRadius="20px">
 				<Text as="h1" fontSize="2xl" fontWeight={700}>
 					You’re invited 🎁
 				</Text>

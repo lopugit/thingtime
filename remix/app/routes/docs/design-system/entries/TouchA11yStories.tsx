@@ -56,7 +56,7 @@ const TapTarget = (props: { size: number; pass: boolean }) => {
 					width="44px"
 					height="44px"
 					border="1px dashed var(--tt-faint, #b6b6c0)"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					pointerEvents="none"
 				/>
 				<Flex
@@ -71,7 +71,7 @@ const TapTarget = (props: { size: number; pass: boolean }) => {
 					color={props.pass ? 'var(--tt-accent-contrast, #ffffff)' : 'var(--tt-text, #5a5a66)'}
 					border="1px solid"
 					borderColor={props.pass ? 'var(--tt-accent, hotpink)' : 'var(--tt-border, #ececef)'}
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					fontSize="13px"
 					cursor="pointer"
 					sx={CHROME_TOUCH_SX}
@@ -116,7 +116,7 @@ const BigHitSmallGlyph = () => {
 					width="44px"
 					height="44px"
 					border="1px dashed var(--tt-positive, #2f9e63)"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					pointerEvents="none"
 				/>
 				<Flex
@@ -126,7 +126,7 @@ const BigHitSmallGlyph = () => {
 					justifyContent="center"
 					background="var(--tt-surface-alt, #f5f5f7)"
 					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-xs, 7px)"
+					borderRadius="var(--tt-radius-xs, 6px)"
 					fontSize="11px"
 					color="var(--tt-text, #5a5a66)"
 				>
@@ -137,7 +137,7 @@ const BigHitSmallGlyph = () => {
 				<Text fontFamily={MONO} fontSize="11px" fontWeight={700} color="var(--tt-positive, #2f9e63)">
 					22px glyph ✓
 				</Text>
-				<Text fontFamily={MONO} fontSize="10px" color="var(--tt-muted, #9a9aa6)">
+				<Text fontFamily={MONO} fontSize="10px" color="var(--tt-text, #5a5a66)">
 					{count} hit{count === 1 ? '' : 's'} · 44px hit box
 				</Text>
 			</Box>
@@ -208,7 +208,7 @@ const ChromeTouchStory = () => (
 			marginTop={4}
 			padding="10px 14px"
 			background="var(--tt-surface-alt, #f5f5f7)"
-			borderRadius="var(--tt-radius-sm, 9px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			fontFamily={MONO}
 			fontSize="11px"
 			lineHeight="1.7"
@@ -256,7 +256,7 @@ const AffordanceRow = (props: { alwaysVisible: boolean; label: string }) => (
 		minHeight="48px"
 		background="var(--tt-card, #ffffff)"
 		border="1px solid var(--tt-border, #ececef)"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		role="group"
 	>
 		<Text fontSize="13px" color="var(--tt-ink, #16161a)">
@@ -270,7 +270,7 @@ const AffordanceRow = (props: { alwaysVisible: boolean; label: string }) => (
 			justifyContent="center"
 			width="34px"
 			height="34px"
-			borderRadius="var(--tt-radius-xs, 7px)"
+			borderRadius="var(--tt-radius-xs, 6px)"
 			background="var(--tt-surface-alt, #f5f5f7)"
 			fontSize="13px"
 			cursor="pointer"
@@ -331,7 +331,7 @@ const SheetOption = (props: { icon: string; label: string }) => (
 		width="100%"
 		minHeight="44px"
 		paddingX="10px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		background="transparent"
 		cursor="pointer"
 		_hover={{ background: 'var(--tt-surface-hover, #f2f2f5)' }}

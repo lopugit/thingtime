@@ -46,7 +46,7 @@ function EmailSettingsScope({ ownerId }: { ownerId: string }) {
 				<GoogleMailConnect ownerId={ownerId} onConnected={mail.refresh} />
 				{!mail.data.state.accounts.length && <Text fontSize="sm">Your connected accounts will appear here.</Text>}
 				{mail.data.state.accounts.map((account) => (
-					<Flex key={account.id} direction="column" gap={2} py={3} borderBottom="1px solid var(--tt-border, #ececef)">
+					<Flex key={account.id} direction="column" gap={2} py={3} borderBottom="1px solid var(--tt-border-light, #f0f0f2)">
 						<Text fontWeight="600" overflowWrap="anywhere">
 							{account.name}
 						</Text>

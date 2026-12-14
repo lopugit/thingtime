@@ -30,7 +30,7 @@ const cellSx = {
   whiteSpace: 'normal',
   overflowWrap: 'anywhere',
   padding: '0 6px',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   fontSize: '20px',
   lineHeight: '1.4',
   cursor: 'pointer',
@@ -155,7 +155,7 @@ export const EmojiPicker = (props: EmojiPickerProps) => {
           sx={{
             background: 'var(--tt-surface-alt, #f5f5f7)',
             border: '1px solid transparent',
-            borderRadius: 'var(--tt-radius-sm, 9px)'
+            borderRadius: 'var(--tt-radius-sm, 8px)'
           }}
         />
         {typedToken && (
@@ -165,7 +165,7 @@ export const EmojiPicker = (props: EmojiPickerProps) => {
             minHeight="44px"
             paddingX={3}
             paddingY={1}
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             fontSize="sm"
             fontWeight={600}
             color="white"
@@ -190,7 +190,7 @@ export const EmojiPicker = (props: EmojiPickerProps) => {
             width="100%"
             textAlign="left"
             padding={2}
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             background="var(--tt-surface-alt, #f5f5f7)"
             _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
             cursor="pointer"
@@ -270,7 +270,7 @@ export const EmojiPicker = (props: EmojiPickerProps) => {
                       fontSize="17px"
                       lineHeight="1"
                       padding="5px"
-                      borderRadius="var(--tt-radius-sm, 9px)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       opacity={activeGroup === group.slug ? 1 : 0.55}
                       background={activeGroup === group.slug ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
                       _hover={{ opacity: 1 }}

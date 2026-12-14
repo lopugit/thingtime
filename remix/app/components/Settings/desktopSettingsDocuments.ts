@@ -11,14 +11,14 @@ const repeat = (id: string, itemsPath: string, children: WebpageBlock[]): Webpag
 const action = (operation: string, inputs: Record<string, string> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, text: string, operation: string, props: Record<string, unknown> = {}) => element(id, 'button', text,
   { type: 'button', disabled: '{result.busy}', ...action(operation), ...props }, undefined,
-  { padding: '8px 12px', 'min-height': '44px', border: '0', 'border-radius': 'var(--tt-radius-sm, 9px)', 'background-color': 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal' });
+  { padding: '0 12px', 'min-height': '32px', 'font-size': '14px', 'font-weight': '600', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', 'background-color': 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', cursor: 'pointer', 'white-space': 'normal' });
 const paragraph = (id: string, text: string, props: Record<string, unknown> = {}) => element(id, 'p', text, props, undefined, { margin: '8px 0', 'font-size': '13px', 'line-height': '1.6', 'overflow-wrap': 'anywhere' });
 const field = (id: string, label: string, props: Record<string, unknown> = {}) => element(`${id}-label`, 'label', '', {}, [
   paragraph(`${id}-caption`, label), element(id, 'input', '', { id, name: id, 'aria-label': label, disabled: '{result.busy}', autoComplete: 'off', ...props }, undefined,
-    { width: '100%', 'min-width': '0', padding: '9px', border: '0', 'border-radius': 'var(--tt-radius-sm, 9px)', color: 'inherit', background: 'var(--tt-surface-alt, #f5f5f7)' })
+    { width: '100%', 'min-width': '0', 'min-height': '36px', padding: '0 12px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', color: 'inherit', background: 'var(--tt-surface-alt, #f5f5f7)' })
 ]);
 const section = (id: string, title: string, children: WebpageBlock[]) => element(id, 'fieldset', '', {}, [element(`${id}-title`, 'legend', title), ...children],
-  { 'min-width': '0', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '10px', padding: '12px', margin: '0 0 14px' });
+  { 'min-width': '0', border: '0', padding: '0', margin: '0 0 14px' });
 const row = (id: string, children: WebpageBlock[]) => element(id, 'div', '', {}, children, { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', margin: '8px 0' });
 
 export const DESKTOP_SESSION_BLOCKS: WebpageBlock[] = [condition('session-present', 'result.sessionPresent', [section('desktop-session', 'Desktop session workspace', [

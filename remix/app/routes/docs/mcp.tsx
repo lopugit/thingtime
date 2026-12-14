@@ -69,16 +69,14 @@ const ScenarioButton = ({ scenario, selected, onSelect }: { scenario: McpDemoSce
     aria-pressed={selected}
     as="button"
     bg={selected ? 'var(--tt-card, #ffffff)' : 'var(--tt-surface-alt, #f5f5f7)'}
-    border="1px solid"
-    borderColor={selected ? 'var(--tt-docs-accent, #008060)' : 'transparent'}
-    borderRadius="var(--tt-radius-sm, 9px)"
-    boxShadow={selected ? '0 0 0 3px color-mix(in srgb, var(--tt-docs-accent, #008060) 10%, transparent)' : 'none'}
+    borderRadius="var(--tt-radius-sm, 8px)"
+    boxShadow={selected ? 'var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))' : 'none'}
     cursor="pointer"
     data-testid={`mcp-scenario-${scenario.id}`}
     onClick={onSelect}
     p={4}
     textAlign="left"
-    transition="border-color 140ms ease, box-shadow 140ms ease, background 140ms ease"
+    transition="box-shadow 140ms ease, background 140ms ease"
     type="button"
     w="100%"
   >
@@ -226,7 +224,7 @@ export default function McpDemoPage() {
           <Button
             as={ChakraLink}
             bg="var(--tt-docs-accent, #008060)"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             color="white"
             href={MANIFEST_PATH}
             isExternal
@@ -238,7 +236,7 @@ export default function McpDemoPage() {
           </Button>
           <Button
             as={ChakraLink}
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             href="/docs/api/integrations/chatgpt-mcp"
             size="sm"
             variant="outline"
@@ -251,8 +249,8 @@ export default function McpDemoPage() {
 
       <SimpleGrid columns={{ base: 2, md: 3, xl: 6 }} spacing={3}>
         {statItems(snapshot).map((item) => (
-          <Box key={item.label} bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 9px)" p={4}>
-            <Text color="var(--tt-muted, #9a9aa6)" fontFamily="mono" fontSize="10px" letterSpacing="0.08em" textTransform="uppercase">
+          <Box key={item.label} bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" p={4}>
+            <Text color="var(--tt-text, #5a5a66)" fontFamily="mono" fontSize="10px" letterSpacing="0.08em" textTransform="uppercase">
               {item.label}
             </Text>
             <Text color="var(--tt-ink, #16161a)" fontSize={{ base: 'md', md: 'lg' }} fontWeight="750" mt={1}>
@@ -301,7 +299,7 @@ export default function McpDemoPage() {
                 {copied ? 'Copied' : 'Copy'}
               </Button>
             </Flex>
-            <Text bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 9px)" color="var(--tt-text, #5a5a66)" fontFamily="mono" fontSize="sm" lineHeight="1.65" mt={5} p={4} whiteSpace="pre-wrap">
+            <Text bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" color="var(--tt-text, #5a5a66)" fontFamily="mono" fontSize="sm" lineHeight="1.65" mt={5} p={4} whiteSpace="pre-wrap">
               {selected.prompt}
             </Text>
             <Flex align="flex-start" gap={2.5} mt={4}>
@@ -336,7 +334,7 @@ export default function McpDemoPage() {
         </Stack>
 
         <Box minW={0} position={{ xl: 'sticky' }} top={{ xl: 5 }}>
-          <Flex align="flex-start" bg="#f4fbf6" borderRadius="var(--tt-radius-sm, 9px)" gap={3} mb={3} p={4}>
+          <Flex align="flex-start" bg="#f4fbf6" borderRadius="var(--tt-radius-sm, 8px)" gap={3} mb={3} p={4}>
             <Icon as={ShieldCheck} boxSize={5} color="#17633a" flexShrink={0} />
             <Box>
               <Text color="#174d2f" fontSize="sm" fontWeight="700">The real shipped MCP App, in demo mode</Text>
@@ -347,7 +345,7 @@ export default function McpDemoPage() {
           </Flex>
 
           {reviewHtml ? (
-            <Box bg="var(--tt-card, #ffffff)" border="1px solid" borderColor="var(--tt-border, #ececef)" borderRadius="20px" overflow="hidden">
+            <Box bg="var(--tt-card, #ffffff)" borderRadius="20px" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" overflow="hidden">
               <Box borderBottom="1px solid" borderColor="var(--tt-border, #ececef)" px={4} py={3}>
                 <Flex align="center" justify="space-between" gap={3}>
                   <Flex align="center" gap={2}>
@@ -371,7 +369,7 @@ export default function McpDemoPage() {
               />
             </Box>
           ) : (
-            <Flex align="center" bg="var(--tt-card, #ffffff)" border="1px solid" borderColor="var(--tt-border, #ececef)" borderRadius="20px" color="var(--tt-muted, #9a9aa6)" direction="column" h="360px" justify="center" px={6} textAlign="center">
+            <Flex align="center" bg="var(--tt-card, #ffffff)" borderRadius="20px" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" color="var(--tt-text, #5a5a66)" direction="column" h="360px" justify="center" px={6} textAlign="center">
               <Icon as={ShieldCheck} boxSize={7} mb={3} />
               <Text fontSize="sm">The release contract is available above. The live embedded resource could not be loaded in this browser session.</Text>
             </Flex>

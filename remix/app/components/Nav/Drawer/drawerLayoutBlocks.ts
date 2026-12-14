@@ -11,7 +11,7 @@ const cardCss = { ...stackCss, gap: '8px', padding: '12px 0', 'border-bottom': '
 const el = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, title: string, operation: string, inputs = {}) =>
-	el(id, 'button', '', { type: 'button', disabled: '{layouts.busy}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...QUIET.buttonQuiet, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer', 'min-height': '44px' });
+	el(id, 'button', '', { type: 'button', disabled: '{layouts.busy}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...QUIET.buttonQuiet, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer' });
 const repeat = (id: string, path: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'collection', props: { itemsPath: path, size: 'all', transparent: true }, children });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg }, children });
 const row = (id: string, children: WebpageBlock[]) => el(id, 'div', '', {}, children, rowCss);

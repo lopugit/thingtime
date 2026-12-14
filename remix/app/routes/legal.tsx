@@ -6,7 +6,7 @@ import { useLopu } from '~/components/Lopu/useLopu';
 import { legalDocuments, legalDocumentPath, legalDocumentText, resolveLegalDocument } from '~/legal/documents';
 import type { LegalDocument } from '~/legal/documents';
 
-const card = { border: '1px solid var(--tt-border, #e4e4e7)', borderRadius: '16px', background: 'var(--tt-card, white)', padding: [4, 6] };
+const card = { boxShadow: 'var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))', borderRadius: '16px', background: 'var(--tt-card, white)', padding: [4, 6] };
 const DocumentLink = ({ doc }: { doc: LegalDocument }) => (
 	<Link as={RouterLink} to={legalDocumentPath(doc)} fontWeight={600}>
 		{doc.title}
