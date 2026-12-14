@@ -21,6 +21,9 @@ import { LivePhoto } from './LivePhoto';
 // buttons move through the gallery, "Open" deeplinks to the media's own
 // /media/:id Thing page (comments + reactions live there), and Download uses
 // the stable authenticated content URL. Images and videos share navigation.
+// When the host passes shareLink, the caption shows the gallery's own link,
+// opened at the current image (see gallerySharePath), with "Copy gallery link"
+// beside "Copy image link" (the single /media/:id page).
 
 const MUTED = 'rgba(255, 255, 255, 0.72)';
 
@@ -32,9 +35,13 @@ export type MediaLightboxProps = {
 	// present when this lightbox browses a multi-file gallery: one click saves
 	// every stored file of the parent post as a ZIP (see useAttachmentArchive)
 	onDownloadAll?: () => void;
+	// told the new index whenever the viewer steps to another item
+	onIndexChange?: (index: number) => void;
+	// the link that reopens this gallery at an index; null falls back to the media page
+	shareLink?: (index: number) => string | null;
 };
 
-export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadAll }: MediaLightboxProps) => {
+export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadAll, onIndexChange, shareLink }: MediaLightboxProps) => {
 	const mediaUrl = useSharedMediaUrl();
 	const lopu = useLopu();
 	const [videoFailed, setVideoFailed] = React.useState(false);
@@ -44,7 +51,8 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 	}, [isOpen, index]);
 
 	const count = attachments.length;
-	const entry = attachments[Math.min(Math.max(current, 0), Math.max(count - 1, 0))];
+	const shown = Math.min(Math.max(current, 0), Math.max(count - 1, 0));
+	const entry = attachments[shown];
 	const attachment = entry?.attachment;
 
 	React.useEffect(() => setVideoFailed(false), [attachment?.id, isOpen]);
@@ -52,9 +60,11 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 	const step = React.useCallback(
 		(delta: number) => {
 			if (count < 2) return;
-			setCurrent((value) => (value + delta + count) % count);
+			const next = (shown + delta + count) % count;
+			setCurrent(next);
+			onIndexChange?.(next);
 		},
-		[count]
+		[count, shown, onIndexChange]
 	);
 
 	React.useEffect(() => {
@@ -72,6 +82,13 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 	if (!attachment) return null;
 
 	const pageLink = mediaPageLink(attachment.id, mediaUrl(attachmentContentUrl(attachment.id)));
+	const galleryLink = shareLink?.(shown) || null;
+	const shownLink = galleryLink || pageLink;
+	const noun = attachment.mediaKind === 'video' ? 'video' : 'image';
+	const copy = async (link: string, copied: string, fallback: string) => {
+		try { await navigator.clipboard.writeText(new URL(link, window.location.origin).href); lopu({ title: copied, status: 'success' }); }
+		catch { lopu({ title: `Could not copy the link. ${fallback}`, status: 'error' }); }
+	};
 	return (
 		<Modal isOpen={isOpen} onClose={onClose} size="full" motionPreset="none" autoFocus={false} allowPinchZoom>
 			<ModalOverlay background="rgba(10, 10, 14, 0.92)" />
@@ -99,7 +116,7 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 							_hover={{ color: 'white' }}
 						>
 							{attachmentDisplayName(attachment)}
-							{count > 1 ? ` · ${Math.min(current, count - 1) + 1} of ${count}` : ''}
+							{count > 1 ? ` · ${shown + 1} of ${count}` : ''}
 						</Text>
 						<IconButton
 							as={Link}
@@ -238,14 +255,18 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 						marginX="auto"
 						onClick={(event) => event.stopPropagation()}
 					>
-						<Flex gap={2} align="center" minWidth={0}>
-							<Text as={Link} to={pageLink} color={MUTED} fontSize="xs" noOfLines={1} flex="1" minWidth={0} textDecoration="underline">
-								{typeof window === 'undefined' ? pageLink : `${window.location.origin}${pageLink}`}
+						<Flex columnGap={2} rowGap={1.5} align="center" minWidth={0} flexWrap="wrap">
+							<Text as={Link} to={shownLink} color={MUTED} fontSize="xs" noOfLines={1} flex="1 1 180px" minWidth={0} textDecoration="underline">
+								{typeof window === 'undefined' ? shownLink : `${window.location.origin}${shownLink}`}
 							</Text>
-							<Button size="xs" flexShrink={0} leftIcon={<Copy size={12} />} onClick={async () => {
-								try { await navigator.clipboard.writeText(new URL(pageLink, window.location.origin).href); lopu({ title: 'Media link copied', status: 'success' }); }
-								catch { lopu({ title: 'Could not copy the link. Open the media page to share its address.', status: 'error' }); }
-							}}>Copy link</Button>
+							<Flex gap={2} flexShrink={0}>
+								{galleryLink ? (
+									<Button size="xs" leftIcon={<Copy size={12} />} title={`Copy a link that opens this gallery at this ${noun}`}
+										onClick={() => copy(galleryLink, 'Gallery link copied', 'Select the link text and copy it.')}>Copy gallery link</Button>
+								) : null}
+								<Button size="xs" leftIcon={<Copy size={12} />} title={`Copy the link to this ${noun}'s own page`}
+									onClick={() => copy(pageLink, `${noun === 'video' ? 'Video' : 'Image'} link copied`, `Open the ${noun}'s page with the button at the top and copy its address.`)}>Copy {noun} link</Button>
+							</Flex>
 						</Flex>
 
 						{attachment.description ? (
