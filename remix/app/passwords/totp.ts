@@ -47,16 +47,7 @@ export async function totpCode(value: string, time = Date.now()): Promise<{ code
     return { code: String(number % (10 ** config.digits)).padStart(config.digits, '0'), remaining: config.period - Math.floor(time / 1000) % config.period, period: config.period };
   } finally { secret.fill(0); }
 }
-/** Adds a scanned setup QR to an entry. Services issue a new secret each time
- * setup restarts, so a rescan of the same account replaces its old secret
- * instead of leaving a stale duplicate whose codes the service now rejects. */
-export function addTotpField(fields: PasswordField[], value: string, id: string): PasswordField[] {
-  const next = parseTotp(value);
-  const index = fields.findIndex(field => {
-    if (field.type !== 'totp') return false;
-    try { const old = parseTotp(field.value); return old.secret === next.secret || (!!next.account && old.issuer === next.issuer && old.account === next.account); }
-    catch { return false; }
-  });
-  if (index < 0) return [...fields, { id, label: 'Verification code', type: 'totp', value }];
-  return fields.map((field, i) => i === index ? { ...field, value } : field);
-}
+/** A new verification code field. Each setup QR gets its own field, since some
+ * services allow several authenticators; `addedAt` tells them apart. */
+export const totpField = (value: string, id: string = crypto.randomUUID(), addedAt = new Date().toISOString()): PasswordField =>
+  ({ id, label: 'Verification code', type: 'totp', value, addedAt });

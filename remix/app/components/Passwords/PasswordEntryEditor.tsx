@@ -1,4 +1,6 @@
 import React from 'react';
+import { Box } from '@chakra-ui/react';
+import { quietSx } from '~/theme/quiet';
 import type { PasswordEntry, FieldType } from '~/passwords/model';
 import { FIELD_TYPES, PASSWORD_TYPES } from '~/passwords/model';
 import { passwordPropertyShape, passwordPropertyValues, patchPasswordProperty } from '~/passwords/structuredFields';
@@ -8,13 +10,18 @@ import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost, type TransientBlockActions } from '../Builder/TransientBlockHost';
 import { TransientPrivateControls } from '../Builder/TransientPrivateControls';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
-import { passwordEntryBlocks } from './passwordEntryBlocks';
+import { migratePasswordEntryBlocks, passwordEntryBlocks } from './passwordEntryBlocks';
 import { passwordEntryDisplay } from './passwordEntryDisplay';
 
 /** Draft values stay in this adapter and opted-in DOM controls. Builder sees
  * only the independently editable template and a deliberate display projection. */
-export function PasswordEntryEditor({ entry, scopeKey, disabled, readOnly = false, onChange }: {
+/** Field groups glow on hover and focus, and the field just added stays selected. */
+const FIELD_GROUP_SX = { '& [data-tt-selected]': quietSx('fieldGroup') };
+
+export function PasswordEntryEditor({ entry, scopeKey, disabled, readOnly = false, highlightFieldId = null, onChange }: {
   entry: PasswordEntry; scopeKey: string; disabled: boolean;
+  /** The field just added (a scanned QR code): scrolled into view and shown selected. */
+  highlightFieldId?: string | null;
   /** View-only access: values can be copied and revealed, never changed. The
    * adapter refuses edits itself, so an authored layout cannot re-enable them. */
   readOnly?: boolean; onChange: (entry: PasswordEntry) => void;
@@ -54,7 +61,7 @@ export function PasswordEntryEditor({ entry, scopeKey, disabled, readOnly = fals
     const shape = passwordPropertyShape(field), previous = identities.current.get(field.id);
     if (!previous || previous.shape !== shape) identities.current.set(field.id, { shape, epoch: ++epoch.current });
   }
-  const display = passwordEntryDisplay(entry, revealed, copyFeedback, rawFields);
+  const display = passwordEntryDisplay(entry, revealed, copyFeedback, rawFields, highlightFieldId);
   if (readOnly) for (const field of display.fields) { Object.assign(field, { first: true, last: true, canStructure: false }); for (const property of field.properties) property.readOnly = true; }
   const privateValues = new Map<string, string | boolean>([['entry-title', entry.title], ['entry-tags', (entry.tags || []).join('\n')]]);
   for (const field of entry.fields) {
@@ -115,14 +122,14 @@ export function PasswordEntryEditor({ entry, scopeKey, disabled, readOnly = fals
     'field.remove': ({ inputs }) => edit(current => ({ ...current, fields: current.fields.filter(field => field.id !== inputs.id) })),
     'field.label': ({ value }) => { if (!readOnly) setCustomLabel(String(value ?? '')); },
     'field.type': ({ value }) => { if (FIELD_TYPES.includes(value as FieldType)) setCustomType(value as FieldType); },
-    'field.add': () => { if (!customLabel.trim()) return; edit(current => ({ ...current, fields: [...current.fields, { id: crypto.randomUUID(), label: customLabel.trim(), type: customType, value: '', ...(customType === 'structured' ? { structured: true } : {}) }] })); setCustomLabel(''); },
+    'field.add': () => { if (!customLabel.trim()) return; edit(current => ({ ...current, fields: [...current.fields, { id: crypto.randomUUID(), label: customLabel.trim(), type: customType, value: '', ...(customType === 'structured' ? { structured: true } : {}), ...(customType === 'totp' ? { addedAt: new Date().toISOString() } : {}) }] })); setCustomLabel(''); },
     'field.noop': () => {},
   };
-  return <SettingsDocumentHost documentKey="password-entry-editor" title="Password entry layout" defaultDocument={passwordEntryBlocks} scopeKey={scopeKey} layoutEditingDisabled={disabled}>
+  return <Box sx={FIELD_GROUP_SX}><SettingsDocumentHost documentKey="password-entry-editor" title="Password entry layout" defaultDocument={passwordEntryBlocks} migrateBlocks={migratePasswordEntryBlocks} scopeKey={scopeKey} layoutEditingDisabled={disabled}>
     {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} scope={{ passwords: { ...display, busy: disabled, readOnly, locked: disabled || readOnly, typeLocked: display.passkey || disabled || readOnly, editable: !readOnly, customLabel, customType, cannotAddField: disabled || readOnly || !customLabel.trim() } }} actions={actions} enabled={!editing}>
       <TransientPrivateControls scopeKey={scopeKey} readValue={name => privateValues.get(name)} enabled={!editing}>
         <WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare />
       </TransientPrivateControls>
     </TransientBlockHost>}
-  </SettingsDocumentHost>;
+  </SettingsDocumentHost></Box>;
 }

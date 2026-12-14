@@ -12443,11 +12443,15 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Upload a synthetic TOTP QR; compare rotating codes to RFC 6238 vectors.
   Screen scan uses the selected screen/tab and stops all tracks afterwards.
   Invalid images, oversized images, HOTP and FIDO handoff codes fail clearly.
-- [ ] Scan the same setup QR twice: the entry keeps one Verification code field.
-  Scan a reissued QR for the same issuer and account (services such as Xero
-  issue a new secret whenever setup restarts): the existing field takes the new
-  secret instead of keeping a stale duplicate. A Xero-style 26-character secret
-  matches an independent authenticator.
+- [ ] Scan two setup QR codes into one entry: each becomes its own Verification
+  code field with a bold "Added <date>" line, and both survive save and reload.
+  After each scan the page scrolls to the new field, which keeps an accent glow
+  (selected); other field groups glow only on hover and focus. A green message
+  under the scan controls and a success toast appear; an unreadable image shows
+  a red message with the reason and an error toast. Dismiss removes the message;
+  cancelling the screen picker shows no toast. A Xero-style 26-character secret
+  matches an independent authenticator. Check desktop, 390px phone, light and
+  dark themes.
 - [ ] Preview/import 1Password 1PUX/CSV, Chrome CSV and Apple CSV; test quoted,
   multiline and whitespace-sensitive passwords, Unicode, custom fields, TOTP,
   cancellation, malformed ZIP, CRC failures, and bounded working memory. Export acknowledgement

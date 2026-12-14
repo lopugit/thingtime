@@ -163,6 +163,18 @@ Images are decoded locally and discarded; streams stop after the capture.
 screen-capture permission/picker is controlled by the browser/OS. On devices
 without screen capture, upload a screenshot instead.
 
+Each scanned setup QR becomes its own **Verification code** field, because some
+services allow several authenticators. The field records `addedAt` (ISO 8601,
+UTC; `api.passwords` 1.13.0) and shows it in bold as "Added <date>", so codes
+from different setups can be told apart. After a scan the editor scrolls to the
+new field (the Builder `data-tt-reveal` binding) and marks it selected
+(`data-tt-selected`, an inert attribute in the HTML render allowlist), which
+gives it the `QUIET.fieldGroup` accent glow; every field group also glows on
+hover and focus.
+The scan result appears under the scan controls (green on success, red with
+the reason on failure) until dismissed, plus a Lopu toast. Cancelling the
+screen picker is silent.
+
 ### Native companion keyboard editing
 
 The accessory companion installs a standard AppKit Edit menu so Command-V,
