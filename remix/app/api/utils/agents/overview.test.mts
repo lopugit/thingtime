@@ -46,7 +46,20 @@ test('abort fences delayed search completion and prevents additional queries', a
 	const controller = new AbortController(); let calls = 0;
 	const result = readAgentOverview({ id: 'owner' }, input(), null, { signal: controller.signal, search: async () => { calls++; await new Promise(resolve => setTimeout(resolve, 30)); return page([]); } });
 	controller.abort(new Error('stopped'));
-	await assert.rejects(result, /stopped/); assert.equal(calls, 1);
+	// One in-flight read per source (tasks and agents here), and none after the abort.
+	await assert.rejects(result, /stopped/); assert.equal(calls, 2);
+});
+
+test('sources are read side by side while each source keeps its own page order', async () => {
+	let open = 0, widest = 0; const order: string[] = [];
+	const result = await readAgentOverview({ id: 'owner' }, input(), null, { search: async (_viewer, query) => {
+		const role = (query.conditions as any)[0].conditions[0].value;
+		order.push(role + ':' + (query.cursor || 'first')); widest = Math.max(widest, ++open);
+		await new Promise(resolve => setTimeout(resolve, 5)); open--;
+		return page([thing(role + (query.cursor || 'first'))], role === 'tasks' && !query.cursor ? 'second' : null);
+	} });
+	assert.equal(widest, 2); assert.equal(result.coverage.complete, true); assert.equal(result.stats.tasks, 2);
+	assert.ok(order.indexOf('tasks:first') < order.indexOf('tasks:second'));
 });
 
 const request = (stream = false, signal?: AbortSignal) => new Request(`https://thingtime.test/api/v1/agent-overview?taskSchema=tasks${stream ? '&stream=1' : ''}`, { signal });
