@@ -484,7 +484,7 @@ test("composer sessions seed and clear only their own tab-local branch", () => {
   const composer = readFileSync(path.join(appDir, 'components/Feed/PostComposer.tsx'), 'utf8');
   assert.doesNotMatch(composer, /setThingtime\(\s*DRAFT_TMP_KEY,/, 'seeding must never replace sibling composers');
   const writes = [...composer.matchAll(/setThingtime\(`\$\{DRAFT_TMP_KEY\}\.\$\{draftSessionId\}`[\s\S]*?\);/g)];
-  assert.equal(writes.length, 2, 'seed and publish cleanup both target the owned session');
+  assert.equal(writes.length, 3, 'seed, publish cleanup and draft discard all target the owned session');
   for (const [write] of writes) {
     assert.match(write, /tabLocal: true/);
     assert.match(write, /namespace: 'default'/);
