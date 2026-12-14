@@ -13,7 +13,7 @@ import { MEDIA_ACTIONS, DOWNLOAD_TYPES } from '../components/Kinds/domEffects';
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.6.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.7.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -38,7 +38,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 	title: 'Thingtime Component render template',
 	description:
 		'crystal.render of a Component Thing (and the props of editable Webpage element blocks). A node is text, a number, an element { tag, props, children } or one wrapper object (ttArg, ttIf, ttEach, ttRepeat, ttMap, ttFormat, ttMerge, ttCount, ttExpr, ttLet, ttTemplates, ttUse, ttSlot). Strings interpolate {scope.path} tokens. ' +
-		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md; child templates ${origin}/docs/builder/composition.md; expressions ${origin}/docs/builder/expressions.md; effects ${origin}/docs/builder/effects.md; element controls ${origin}/docs/builder/element-controls.md; persisted state ${origin}/docs/builder/persisted-state.md; React equivalents ${origin}/docs/builder/react-equivalents.md; common pitfalls & best practices for agents ${origin}/docs/builder/pitfalls.md (read first). Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge; 1.23.0 adds ttExpr, ttLet, ttIf.expr, ttTemplates/ttUse/ttSlot, tt-effect, $ui blur/media/dialog/download, persist and tt-style minWidth/container/colorScheme/reducedMotion/keyframes (saving them needs api.things 1.74.0 / api.things-update 1.34.0). 1.25.0 shows a single select’s first enabled option when its bound value matches none, and makes a keyed ttEach row its own form scope for Action buttons inside it. 1.26.0 adds the defaultValue field prop and extends the row form scope to Chakra-style templates. 1.27.0 adds defaultChecked on checkbox and radio inputs, and an exact binding to a missing value leaves a boolean attribute (checked, disabled, hidden, …) out instead of reading as present.`,
+		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md; child templates ${origin}/docs/builder/composition.md; expressions ${origin}/docs/builder/expressions.md; effects ${origin}/docs/builder/effects.md; element controls ${origin}/docs/builder/element-controls.md; persisted state ${origin}/docs/builder/persisted-state.md; React equivalents ${origin}/docs/builder/react-equivalents.md; common pitfalls & best practices for agents ${origin}/docs/builder/pitfalls.md (read first). Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge; 1.23.0 adds ttExpr, ttLet, ttIf.expr, ttTemplates/ttUse/ttSlot, tt-effect, $ui blur/media/dialog/download, persist and tt-style minWidth/container/colorScheme/reducedMotion/keyframes (saving them needs api.things 1.74.0 / api.things-update 1.34.0). 1.25.0 shows a single select’s first enabled option when its bound value matches none, and makes a keyed ttEach row its own form scope for Action buttons inside it. 1.26.0 adds the defaultValue field prop and extends the row form scope to Chakra-style templates. 1.27.0 adds defaultChecked on checkbox and radio inputs, and an exact binding to a missing value leaves a boolean attribute (checked, disabled, hidden, …) out instead of reading as present. 1.28.0 adds autoFocus and autoPlay; while editing in the Builder, autoFocus, autoPlay, disabled, inert and draggable stay saved but are not applied.`,
 	version: TEMPLATE_SCHEMA_VERSION,
 	$ref: '#/$defs/node',
 	$defs: {
@@ -62,7 +62,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				ttTemplates: { type: 'object', propertyNames: templateName, additionalProperties: node, description: 'Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
 				props: {
 					type: 'object',
-					description: 'Allowlisted attributes, by their React names (style as an object, className, htmlFor, href, src, id, aria-*, data-user-*, autoComplete, autoCorrect, …), with React semantics. Event handlers, script URLs, pattern, srcSet, form, list, popoverTarget and autoFocus are stripped (autoFocus: use tt-effect on: "mount" with a $ui focus step).',
+					description: 'Allowlisted attributes, by their React names (style as an object, className, htmlFor, href, src, id, aria-*, data-user-*, autoComplete, autoCorrect, …), with React semantics. Event handlers, script URLs, pattern, srcSet, form, list and popoverTarget are stripped. autoFocus, autoPlay, disabled, inert and draggable stay saved but are not applied while editing in the Builder; they apply in View and on the live page (api.webpages-resolve 1.28.0).',
 					properties: {
 						id: { type: 'string', description: 'Target for <a href="#id"> links, $ui scroll/focus and /p/<page>#id.' },
 						value: {
@@ -77,6 +77,16 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 						defaultChecked: {
 							description: 'checkbox and radio inputs (api.webpages-resolve 1.27.0), as in React: ticks the input when there is no checked. A binding such as "{query.awd}" to a missing value (first visit, after Reset) leaves checked out, so defaultChecked applies; a real false or true wins, and an unticked $ui checkbox stores false, so it stays unticked. Example: { "tag": "input", "props": { "type": "checkbox", "checked": "{query.awd}", "defaultChecked": true } }.',
 							anyOf: [{ type: 'boolean' }, { enum: ['true', 'false', 'checked'] }],
+							examples: [true]
+						},
+						autoFocus: {
+							description: 'Any focusable element (api.webpages-resolve 1.28.0), as in React: takes focus when it mounts. Only on a live page: not in previews, cards or display-only embeds, and not while editing in the Builder (it applies in View). For focus after mount or on a key, use tt-effect with a $ui focus step.',
+							anyOf: [{ type: 'boolean' }, { enum: ['true', 'false', 'autofocus'] }],
+							examples: [true]
+						},
+						autoPlay: {
+							description: 'video and audio (api.webpages-resolve 1.28.0), as in React. Only on a live page, and not while editing in the Builder. Browsers start sound only after a visitor interacts, so add muted for a video that should play on arrival.',
+							anyOf: [{ type: 'boolean' }, { enum: ['true', 'false', 'autoplay'] }],
 							examples: [true]
 						},
 						href: { type: 'string', description: '"#id" scrolls to that element on this page without navigating ("#" or "#top": page top); "?x=1" and "/path" navigate inside Thingtime.' },
