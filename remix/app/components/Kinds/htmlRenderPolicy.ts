@@ -241,7 +241,9 @@ export const ALLOWED_PROPS = new Set([
 	'data-tt-private-control',
 	'data-tt-private-text',
 	// Inert editor address, validated against the authored template before editing.
-	'data-tt-label-key'
+	'data-tt-label-key',
+	// Inert state flag ("true"/"false") read only by the QUIET selected-state styles.
+	'data-tt-selected'
 ]);
 
 // These standard attributes express local element semantics. Attributes

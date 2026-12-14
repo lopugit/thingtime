@@ -72,14 +72,17 @@ shape of a `WebpageBlock`'s `css` field.
 | `buttonPrimary`, `buttonQuiet`, `buttonPlain`, `buttonPlainDanger`, `buttonDanger` | The button weights. |
 | `field` | Input, search and select. |
 | `chip` | Status label. Override `background` and `color` for a meaning tint. |
+| `fieldGroup` | A field with its label, value and actions. No boundary at rest; a thin accent glow when hovered, focused or selected. Bleeds 8px like `rowAction`. |
 
 Helpers:
 
 - `quietStyle(...parts)` merges recipes and overrides into a React `style`
   object. A falsy part is skipped, so `quietStyle('row', !first && 'rowDivider')`
   works.
-- `quietSx(recipe, ...overrides)` adds hover, focus-visible and disabled states
-  for Chakra's `sx`.
+- `quietSx(recipe, ...overrides)` adds hover, focus-visible, focus-within,
+  selected and disabled states for Chakra's `sx`. The selected state matches
+  `data-tt-selected="true"`, which the owner sets on the element (the password
+  editor sets it on the field a scanned QR code just added).
 - `quietStateRules(recipe, selector)` returns the same states as `tt-style`
   rules for a Builder Component. Inline `css` cannot express `:hover`.
 - `QUIET_MARKER_RULE` hides the WebKit disclosure marker on a `<details>` that
