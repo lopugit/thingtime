@@ -40,7 +40,7 @@ export function NativeFileRecovery({
 			setNotice('');
 		});
 	return (
-		<Box marginTop={4} borderTop="1px solid var(--tt-border, #ececef)" paddingTop={3} minWidth={0}>
+		<Box marginTop={4} borderTop="1px solid var(--tt-border-light, #f0f0f2)" paddingTop={3} minWidth={0}>
 			<Text fontSize="13px" fontWeight={700}>
 				Recover device files
 			</Text>

@@ -20,6 +20,7 @@ import {
 import { BookOpen, Braces, Columns3, LayoutGrid, Library, Plus, Rows3, Save, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 
+import { QuietChevron } from '~/components/Quiet';
 import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { ChakraThingRenderer, HtmlThingRenderer, isChakraThingNode } from '~/components/Kinds';
 import type { ChakraThingNode, HtmlThingNode } from '~/components/Kinds';
@@ -92,8 +93,8 @@ type CachedComponents = {
 
 const pillProps = (active: boolean) =>
   ({
-    background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-card, #ffffff)',
-    border: '1px solid var(--tt-border, #ececef)',
+    background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)',
+    border: 0,
     borderRadius: 'full',
     color: active ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #33333c)',
     fontSize: '12px',
@@ -144,7 +145,6 @@ const ComponentPreview = ({ source, values }: { source: ComponentCardSource; val
   return (
     <Center
       background={background}
-      border="1px solid var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-md, 12px)"
       minHeight="96px"
       overflow="hidden"
@@ -175,8 +175,6 @@ const ArgInput = ({
 }) => {
   const label = spec.label || spec.name;
   const inputProps = {
-    background: 'var(--tt-card, #ffffff)',
-    borderColor: 'var(--tt-border, #ececef)',
     fontSize: '13px',
     size: 'sm' as const
   };
@@ -358,7 +356,6 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
         </Text>
         <Badge
           background="var(--tt-surface-alt, #f5f5f7)"
-          border="1px solid var(--tt-border, #ececef)"
           borderRadius="full"
           color="var(--tt-muted, #9a9aa6)"
           fontSize="10px"
@@ -403,8 +400,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
             const activeDesign = design.id === active.id;
             return (
               <Button
-                background={activeDesign ? 'var(--tt-ink, #16161a)' : 'var(--tt-card, #ffffff)'}
-                border="1px solid var(--tt-border, #ececef)"
+                background={activeDesign ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)'}
                 borderRadius="full"
                 color={activeDesign ? 'var(--tt-card, #ffffff)' : 'var(--tt-muted, #9a9aa6)'}
                 fontSize="10px"
@@ -453,25 +449,20 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
             alignSelf="flex-start"
             color="var(--tt-muted, #9a9aa6)"
             fontSize="12px"
+            aria-expanded={argsOpen}
             leftIcon={<SlidersHorizontal size={13} />}
             onClick={(event) => {
               stop(event);
               setArgsOpen((open) => !open);
             }}
+            rightIcon={<QuietChevron open={argsOpen} />}
             size="xs"
             variant="ghost"
           >
-            Args ({source.args.length}) {argsOpen ? '▾' : '▸'}
+            Args ({source.args.length})
           </Button>
           {argsOpen && (
-            <Flex
-              background="var(--tt-surface, #fafafb)"
-              border="1px solid var(--tt-border, #ececef)"
-              borderRadius="var(--tt-radius-md, 12px)"
-              direction="column"
-              gap={2}
-              padding={3}
-            >
+            <Flex direction="column" gap={2}>
               {source.args.map((spec) => (
                 <ArgInput key={spec.name} onChange={onArgChange} spec={spec} value={values[spec.name]} />
               ))}
@@ -496,30 +487,24 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
           alignSelf="flex-start"
           color="var(--tt-faint, #b6b6c0)"
           fontSize="12px"
+          aria-expanded={schemaOpen}
           leftIcon={<Braces size={13} />}
           onClick={(event) => {
             stop(event);
             setSchemaOpen((open) => !open);
           }}
+          rightIcon={<QuietChevron open={schemaOpen} />}
           size="xs"
           variant="ghost"
         >
-          Schema {schemaOpen ? '▾' : '▸'}
+          Schema
         </Button>
         {schemaOpen && (
-          <Flex
-            background="var(--tt-surface, #fafafb)"
-            border="1px solid var(--tt-border, #ececef)"
-            borderRadius="var(--tt-radius-md, 12px)"
-            direction="column"
-            gap={2.5}
-            padding={3}
-          >
+          <Flex direction="column" gap={2.5}>
             <Flex align="center" gap={1.5} wrap="wrap">
               <Text {...monoLabel}>inherits</Text>
               <Badge
-                background="var(--tt-surface, #fafafb)"
-                border="1px solid var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
                 color="var(--tt-text, #33333c)"
                 fontSize="10px"
@@ -530,8 +515,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
                 {getThingtimeSchema('thing')?.title || 'thing'}
               </Badge>
               <Badge
-                background="var(--tt-surface, #fafafb)"
-                border="1px solid var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
                 color="var(--tt-text, #33333c)"
                 fontSize="10px"
@@ -629,8 +613,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
             const mine = entry.viewerReactions.includes(token);
             return (
               <Button
-                background={mine ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
-                border="1px solid var(--tt-border, #ececef)"
+                background={mine ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
                 borderRadius="full"
                 height="26px"
                 key={token}
@@ -655,7 +638,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
           <Popover isLazy isOpen={pickerOpen} onClose={() => setPickerOpen(false)} placement="top-start" closeOnBlur={false}>
             <PopoverTrigger>
               <Button
-                border="1px dashed var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
                 color="var(--tt-muted, #9a9aa6)"
                 height="26px"
@@ -697,8 +680,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
             return (
               <Flex
                 align="center"
-                background={attribution ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
-                border="1px solid var(--tt-border, #ececef)"
+                background={attribution ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
                 borderRadius="full"
                 color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-muted, #9a9aa6)'}
                 fontWeight={attribution ? 600 : 400}
@@ -747,18 +729,8 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
       </Flex>
 
       {versionOpen && (
-        <Flex
-          align="center"
-          background="var(--tt-surface, #fafafb)"
-          border="1px solid var(--tt-border, #ececef)"
-          borderRadius="var(--tt-radius-md, 12px)"
-          gap={2}
-          padding={3}
-          wrap="wrap"
-        >
+        <Flex align="center" gap={2} wrap="wrap">
           <Input
-            background="var(--tt-card, #ffffff)"
-            borderColor="var(--tt-border, #ececef)"
             flex={1}
             fontSize="13px"
             minWidth="180px"
@@ -1224,8 +1196,6 @@ export const ComponentsBrowsePage = () => {
 
         {!sources.length && !loading && (
           <Box
-            border="1px dashed var(--tt-border, #ececef)"
-            borderRadius="var(--tt-radius-lg, 16px)"
             color="var(--tt-muted, #9a9aa6)"
             padding={10}
             textAlign="center"

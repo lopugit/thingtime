@@ -42,7 +42,7 @@ const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  border: '1px solid var(--tt-border, #ececef)',
+  border: '0',
   borderRadius: 'var(--tt-radius-sm, 9px)'
 } as const;
 
@@ -595,10 +595,7 @@ export const TokenMinter = (props: { userId: string }) => {
         <Flex
           flexDirection="column"
           rowGap={2}
-          padding={4}
-          borderRadius="var(--tt-radius-md, 12px)"
-          border="1px dashed var(--tt-accent, #16161a)"
-          background="var(--tt-surface-alt, #f5f5f7)"
+          paddingY={3}
         >
           <Text fontSize="sm" fontWeight={600}>
             Here’s your token — copy it now 🤫
@@ -629,8 +626,7 @@ export const TokenMinter = (props: { userId: string }) => {
             fontFamily={MONO}
             padding={2}
             borderRadius="var(--tt-radius-sm, 9px)"
-            border="1px solid var(--tt-border, #ececef)"
-            background="var(--tt-card, #ffffff)"
+            background="var(--tt-surface-alt, #f5f5f7)"
             overflowX="auto"
             whiteSpace="pre"
           >
@@ -665,7 +661,7 @@ export const TokenMinter = (props: { userId: string }) => {
             }
             meta.push(lastUsed ? `last used ${lastUsed}` : 'never used');
             return (
-              <Flex key={token.id} alignItems="center" columnGap={3} paddingY={2} borderTop="1px solid var(--tt-border, #ececef)">
+              <Flex key={token.id} alignItems="center" columnGap={3} paddingY={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
                 <Box minWidth={0}>
                   <Flex alignItems="center" columnGap={2}>
                     <Text fontSize="sm" color="var(--tt-ink, #16161a)" noOfLines={1}>

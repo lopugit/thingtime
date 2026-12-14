@@ -347,10 +347,9 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
           variant="outline"
           fontWeight={600}
           color={INK}
-          borderColor={BORDER_COLOR}
-          borderRadius={RADIUS_MD}
-          background="var(--tt-card, #ffffff)"
-          _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
+          borderRadius="var(--tt-radius-sm, 9px)"
+          background="var(--tt-surface-alt, #f5f5f7)"
+          _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
           _active={{ background: 'var(--tt-surface-hover, #ececee)' }}
           rightIcon={<ChevronDown size={13} />}
           maxWidth="220px"

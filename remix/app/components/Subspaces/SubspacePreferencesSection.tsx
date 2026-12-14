@@ -25,7 +25,7 @@ export const SubspacePreferencesSection = () => {
 				/>
 			</SettingRow>
 			<SettingRow label="Default subspace sort" hint="The sort a subspace opens on when the link doesn't say.">
-				<Select size="sm" width="170px" borderRadius="var(--tt-radius-md, 12px)" value={prefs.defaultSort} onChange={(event) => setPrefs({ defaultSort: event.target.value as SubspaceFeedSort })} aria-label="Default subspace sort">
+				<Select size="sm" width="170px" borderRadius="var(--tt-radius-sm, 9px)" value={prefs.defaultSort} onChange={(event) => setPrefs({ defaultSort: event.target.value as SubspaceFeedSort })} aria-label="Default subspace sort">
 					{SUBSPACE_SORTS.map((sort) => (
 						<option key={sort.id} value={sort.id}>
 							{sort.emoji} {sort.label}

@@ -94,8 +94,8 @@ export const SystemEnvironment = () => {
 				Refresh variables
 			</Button>
 			<Flex direction="column" gap={2} mt={3}>
-				{(snapshot?.entries || []).map((entry) => (
-					<Box key={entry.id} p={3} border="1px solid var(--tt-border, #e7e7eb)" borderRadius="8px">
+				{(snapshot?.entries || []).map((entry, index) => (
+					<Box key={entry.id} py={3} borderTop={index > 0 ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined}>
 						<Flex gap={2} align="center" wrap="wrap">
 							<Box flex={{ base: '1 0 100%', md: '1' }} minW={0} overflowWrap="anywhere">
 								<Text fontWeight={600} fontSize="sm">

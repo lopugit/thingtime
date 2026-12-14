@@ -174,7 +174,7 @@
     "test:thing-metadata": "node --import tsx --test app/api/utils/things/thingMetadataCore.test.ts app/components/Things/thingMetadataClient.test.ts",
     "test:thing-metadata:integration": "node scripts/test-thing-metadata.mjs",
     "test:things": "node --import tsx --test app/api/utils/things/*Transfer.test.ts app/api/utils/things/ownerLibraryQuery.test.ts app/api/utils/things/renameLibraryThing.test.ts app/api/utils/things/postLinkedThings.test.ts app/api/utils/things/emojiSearch.test.ts app/api/utils/things/relatedProjection.test.ts app/api/utils/things/patVisibility.test.ts app/api/utils/things/foundPosts.test.ts app/api/utils/things/subspaceProtected.test.ts app/routes/api/v1/things/sharedThingRead.test.ts app/components/Sharing/*.test.ts app/components/Things/thingAttachmentDetailCore.test.ts app/components/Things/fileMediaPresentation.test.ts app/components/Attachments/pdfPresentation.test.ts app/components/Things/thingFileLocation.test.ts app/components/Things/thingParentPathsCore.test.ts app/components/Things/thingDetailSectionsCore.test.ts app/components/Things/thingDatabaseIdentity.test.ts app/components/Things/thingIcon.test.ts app/components/Things/thingsCore.test.ts app/components/Things/thingPathPins.test.ts app/components/Things/thingsMenuModel.test.ts app/routes/api/v1/things/pins/pins.test.ts app/components/Things/browseInteraction.test.ts app/components/Things/thingEntityMenu.test.ts app/components/Things/thingsLocation.test.ts app/components/Builder/builderAppEntryPoint.test.ts app/routes/api/v1/things/actions/actions.test.ts app/utils/thingTransfer/*.test.ts app/components/Things/filesystemTransfer.test.ts app/components/Things/filesystemClient.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/things/commentProjection.test.mts",
-    "test:theme": "node --import tsx --test app/components/Profile/themeTryOnCore.test.ts app/theme/tokens.test.ts app/theme/quiet.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/themes/themesRoute.test.mts",
+    "test:theme": "node --import tsx --test app/components/Profile/themeTryOnCore.test.ts app/theme/tokens.test.ts app/theme/quiet.test.ts app/Providers/Chakra/Components/quiet.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/themes/themesRoute.test.mts",
     "test:typecheck-ratchet": "node --test scripts/typecheck-ratchet.test.mjs",
     "test:smarts": "node --import tsx --test app/smarts/index.test.ts",
     "test:vercel-status": "node --import tsx --test app/api/utils/vercel/*.test.ts",
@@ -215,7 +215,7 @@
     "build:draft": "vite build --config vite.draft.config.ts",
     "test:draft": "node --import tsx --test app/draftPreview/*.test.ts",
     "test:passwords:editor-ui": "node scripts/test-password-editor.mjs",
-    "test:passwords": "node --experimental-test-module-mocks --import tsx --test app/passwords/*.test.ts app/components/Passwords/passwordEntryBlocks.test.ts app/routes/api/v1/passwords/*.test.ts app/api/utils/connections/vaultEnvelope.test.ts app/api/utils/connections/vaultKeys.test.mts scripts/worktree-ports.test.cjs",
+    "test:passwords": "node --experimental-test-module-mocks --import tsx --test app/passwords/*.test.ts app/components/Passwords/passwordEntryBlocks.test.ts app/components/Passwords/passwordVaultBlocks.test.ts app/routes/api/v1/passwords/*.test.ts app/api/utils/connections/vaultEnvelope.test.ts app/api/utils/connections/vaultKeys.test.mts scripts/worktree-ports.test.cjs",
     "test:mail": "node --import tsx --test app/mail/*.test.ts app/api/utils/mail/*.test.ts app/routes/api/v1/mail/*.test.ts",
     "mail:connector": "node --import tsx scripts/mail-connector.mts",
     "test:mail:transport": "node --import tsx app/api/utils/mail/transport.integration.mts",
@@ -232,6 +232,7 @@
     "test:passwords:verification-ui": "node --import tsx scripts/storage-recovery.integration.mts --password-verification --verification-ui",
     "test:passwords:verification": "node --import tsx scripts/storage-recovery.integration.mts --password-verification",
     "test:passwords:record-storage": "node --import tsx scripts/storage-recovery.integration.mts --password-records",
+    "test:passwords:vaults": "node --import tsx scripts/storage-recovery.integration.mts --password-vaults",
     "test:backups:engine": "node scripts/test-account-profile-backup.mjs backup-engine",
     "test:backups:restore-steps": "node scripts/test-account-profile-backup.mjs restore-steps",
     "test:backups:workspace": "NITRO_PRESET=node_middleware npm run build:server && node scripts/test-account-profile-backup.mjs backup-workspace",
@@ -243,7 +244,7 @@
     "test:file-media:production-build": "node scripts/file-media-built.browser.mjs",
     "test:share-media-previews:browser": "node scripts/share-media-previews.browser.mjs",
     "test:live-photo-playback:browser": "node scripts/live-photo-playback.browser.mjs",
-    "test:automation": "node --import tsx --test app/automation/automationSwitches.test.ts app/automation/automationSwitchesClient.test.ts app/api/utils/automation/automationSwitchesStore.test.ts app/routes/api/v1/automation/switches/switches.test.ts app/activity/automationGating.test.ts app/components/Admin/automationSwitchBlocks.test.ts"
+    "test:automation": "node --import tsx --test app/automation/automationSwitches.test.ts app/automation/automationSwitchesClient.test.ts app/api/utils/automation/automationSwitchesStore.test.ts app/routes/api/v1/automation/switches/switches.test.ts app/activity/automationGating.test.ts app/components/Admin/automationSwitchBlocks.test.ts app/api/utils/automation/dueWorkEngine.test.ts app/api/utils/automation/deliveryAndJobs.test.ts app/routes/api/v1/automation/due-work/dueWorkRoute.test.ts app/api/utils/automation/dueWorkScheduler.test.ts ../cloudflare/scheduler/test/scheduler.test.js"
   },
   "dependencies": {
     "@anthropic-ai/claude-code": "2.1.272",

@@ -6,8 +6,8 @@ import { useFilePreviewPreferences } from '../Attachments/filePreviewPreferences
 import { ProgressiveImage } from '~/components/Attachments/ProgressiveImage';
 import React from 'react';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
-import { Box, Button, Flex, Heading, Stack, Text } from '@chakra-ui/react';
-import { ChevronDown, ChevronUp, Download, ExternalLink, EyeOff, Image as ImageIcon } from 'lucide-react';
+import { Box, Button, Flex, Heading, Stack, StackDivider, Text } from '@chakra-ui/react';
+import { Download, ExternalLink, EyeOff, Image as ImageIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import {
@@ -21,6 +21,7 @@ import type { PublicAttachment } from '~/components/Attachments/attachmentTypes'
 import { AudioAttachmentPlayer } from '~/components/Attachments/AudioAttachmentPlayer';
 import type { PublicPost } from '~/components/Feed/feedTypes';
 import { CARD_STYLES } from '~/theme/card';
+import { QuietChevron } from '~/components/Quiet';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 
@@ -48,10 +49,10 @@ const ReferenceRow = ({ reference }: { reference: PublicPost }) => {
 			align="center"
 			gap={3}
 			minW={0}
-			p={3}
-			border="1px solid var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-md, 12px)"
-			background="var(--tt-surface, #fafafb)"
+			py={3}
+			px={2}
+			mx={-2}
+			borderRadius="var(--tt-radius-xs, 7px)"
 			_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', textDecoration: 'none' }}
 		>
 			<Box color={MUTED} flexShrink={0} aria-hidden>
@@ -183,14 +184,14 @@ export const ThingAttachmentDetail = ({ attachment, references }: { attachment: 
 							variant="outline"
 							aria-expanded={referencesOpen}
 							onClick={() => setReferencesOpen((open) => !open)}
-							rightIcon={referencesOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+							rightIcon={<QuietChevron open={referencesOpen} />}
 						>
 							{referencesOpen ? 'Hide reference' : 'Show reference'}
 						</Button>
 					) : null}
 				</Flex>
 				{referencesOpen ? (
-					<Stack mt={4} spacing={2}>
+					<Stack mt={4} spacing={0} divider={<StackDivider borderColor="var(--tt-border-light, #f0f0f2)" />}>
 						{references.map((reference) => (
 							<ReferenceRow key={reference.id} reference={reference} />
 						))}

@@ -230,9 +230,9 @@ export const AddChildButton = (props: { onClick: () => void; label?: string }) =
 	<Box
 		as="button"
 		type="button"
-		border="1px dashed var(--tt-faint, #b6b6c0)"
+		border="0"
 		borderRadius="var(--tt-radius-sm, 9px)"
-		background="transparent"
+		background="var(--tt-surface-alt, #f5f5f7)"
 		color="var(--tt-muted, #9a9aa6)"
 		cursor="pointer"
 		fontSize="12.5px"
@@ -242,7 +242,7 @@ export const AddChildButton = (props: { onClick: () => void; label?: string }) =
 		transition="all 150ms ease"
 		width="fit-content"
 		onClick={props.onClick}
-		_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-ink, #16161a)' }}
+		_hover={{ background: 'var(--tt-surface-hover, #ececee)', color: 'var(--tt-ink, #16161a)' }}
 	>
 		🌱 {props.label || 'Grow something new'}
 	</Box>

@@ -3059,7 +3059,7 @@ const emailMessageSchema: ThingtimeSchema = {
   kind: 'collection',
   collection: 'email_messages',
   title: 'Email message (outbox)',
-  summary: 'One row per email send — queued, then sent/logged/skipped/failed.',
+  summary: 'One row per email send — queued, then sent/logged/skipped/failed, or retrying through the email outbox.',
   detail:
     'The owned email layer writes every send here before delivery (SES or console), then stamps ' +
     'the outcome. Satellite collections back deliverability: email_events (provider events), ' +
@@ -3071,7 +3071,7 @@ const emailMessageSchema: ThingtimeSchema = {
       name: 'stream',
       type: 'enum',
       required: true,
-      values: ['transactional', 'newsletter'],
+      values: ['transactional', 'newsletter', 'notification'],
       description: 'Send stream — picks the from-address and unsubscribe rules.'
     },
     { name: 'templateKey', type: 'string', required: false, description: 'Dotted template id, e.g. auth.password_reset.' },
@@ -3079,8 +3079,9 @@ const emailMessageSchema: ThingtimeSchema = {
       name: 'status',
       type: 'enum',
       required: true,
-      values: ['queued', 'sent', 'logged', 'skipped', 'failed'],
-      description: 'Delivery lifecycle state.'
+      values: ['queued', 'sending', 'retrying', 'sent', 'logged', 'skipped', 'failed'],
+      description:
+        'Delivery lifecycle state. retrying: the provider refused with a throttling or server error and the due-work email outbox resends the stored message at nextAttemptAt (attempts counts tries; sensitive mail is never resent). sending: an outbox resend holds the row until leaseUntil. A row interrupted before the provider answered is marked failed with interrupted: true and never resent, because it may have been delivered.'
     },
     { name: 'from', type: 'string', required: true, description: 'From address used.' },
     { name: 'replyTo', type: 'string', required: false, description: 'Reply-to address (null when unset).' },
@@ -4313,7 +4314,7 @@ export const PROTECTED_THINGTIME = [
   'agent-reporting-binding', 'agent-reporting-operation',
   'file',
   'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft', 'mail-operation',
-  'password-manager-entry', 'password-verification-device',
+  'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device',
   'draft',
   // Moderator-managed references; only the subspace embeds endpoint writes them.
   'subspace-embed',
@@ -4327,6 +4328,9 @@ export const PROTECTED_THINGTIME = [
 	'lopu-recording-job',
 	'lopu-recording-reminder',
 	'lopu-reminder',
+	// Pending push retries (api/utils/notifications/pushRetry.ts): only the
+	// notification emitter and the due-work drain write them.
+	'notification-delivery',
 	ATTACHMENT_THINGTIME,
   'user',
   'theme',
@@ -4534,6 +4538,24 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
     createdVia: '/api/v1/mail', fields: [], example: {}
   })),
 
+  { id: 'password-vault', version: 1, kind: 'crystal', collection: null, title: 'Password vault',
+    summary: 'A named, optionally shared container for password manager items.',
+    detail: 'Created only through the password manager API (api.passwords 1.11). The name, description, emoji icon and colour are private plaintext metadata like entry titles. Items in a vault are sealed with a random per-vault data key wrapped by the deployment recovery key (server-assisted encryption). The creator is the owner; people and audience groups gain manager, editor or viewer access through protected password-grant records. Deleting a vault discards its key, then removes its items, files and grants. Generic Thing reads, writes, search, sharing, history and Actions cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'name', type: 'string', required: true, description: 'Vault name.' },
+      { name: 'description', type: 'string', required: false, description: 'Optional description.' },
+      { name: 'icon', type: 'string', required: false, description: 'Emoji icon.' },
+      { name: 'color', type: 'enum', required: false, values: ['blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'purple', 'slate'], description: 'Accent colour.' }
+    ], example: { name: 'Family', description: 'Streaming, utilities and the Wi-Fi', icon: '🏡', color: 'green' } },
+  { id: 'password-grant', version: 1, kind: 'crystal', collection: null, title: 'Password access grant',
+    summary: 'Protected access for a person or audience group to a password vault or one item.',
+    detail: 'Created only through the password manager API. ownerId is the subject storage owner and targetId the principal (a user or an owned/joined audience group, resolved on the home data plane). Vault roles are manager, editor and viewer; item roles are editor and viewer. Each grant change also writes its subject so dependent writes serialize against revocation. Generic Thing reads, writes and sharing cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'subjectType', type: 'enum', required: true, values: ['vault', 'entry'], description: 'What is shared.' },
+      { name: 'subjectId', type: 'string', required: true, description: 'Vault or entry id.' },
+      { name: 'principalType', type: 'enum', required: true, values: ['user', 'group'], description: 'Who receives access.' },
+      { name: 'role', type: 'enum', required: true, values: ['manager', 'editor', 'viewer'], description: 'Granted role.' }
+    ], example: { subjectType: 'vault', subjectId: '00000000-0000-4000-8000-000000000000', principalType: 'group', role: 'viewer' } },
   { id:'password-verification-device',version:1,kind:'crystal',collection:null,title:'Password verification device trust',summary:'Private server-owned device trust.',detail:'Opaque hashed device binding and scope live in protected Binary control-plane records. Only successful current-password confirmation enrolls trust. Generic reads, writes, sharing and Actions cannot access it.',createdVia:'/api/v1/passwords',fields:[],example:{} },
   { id: 'password-manager-entry', version: 2, kind: 'crystal', collection: null, title: 'Password manager entry',
     summary: 'An encrypted, private credential with ordered custom fields.',
@@ -4606,6 +4628,10 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
 		detail: 'Managed by the Lopu recording API. Bounded operational state; private processing scratch is in secure BinData, never indexed or projected. Transcript comments and generated Things use ordinary quota-billed content writes.',
 		createdVia: id === 'lopu-reminder' ? 'POST /api/v1/lopu/reminders' : 'POST /api/v1/lopu/recordings', fields: [], example: {}
 	})),
+	{ id: 'notification-delivery', version: 1, kind: 'crystal', collection: null, title: 'Notification delivery',
+		summary: 'A pending push retry for one notification.',
+		detail: 'Home control Thing linked to its notification by parentId, at most one per notification (uniqueKeys). Holds the registrations Apple asked to retry or whose answer was lost, the attempt count and the notification envelope. The due-work drain retries it at nextRunAt (1, 5, 30 and 120 minutes after the first attempt), re-checks the recipient’s push preferences and that the notification is still unread, and deletes the row when every registration is delivered, refused for good, or out of attempts. Never projected or user-editable.',
+		createdVia: 'Server-side notification push (sendNotificationPush)', fields: [], example: {} },
   rootThingSchema,
   postSchema,
 	attachmentSchema,

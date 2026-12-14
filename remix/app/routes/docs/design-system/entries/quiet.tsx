@@ -8,7 +8,8 @@ import { quietSurfacesStories } from './QuietSurfacesStories';
 // rule set (Quiet surfaces) and the three patterns that carry it: disclosure
 // rows instead of native carets, button weights instead of outlines, and list
 // rows instead of a card per item. All four read their styles from
-// ~/theme/quiet, and all are Proposed until the block files adopt the recipes.
+// ~/theme/quiet. The Chakra theme variants, ~/components/Quiet and the block
+// files all take their look from those recipes.
 
 const QUIET_SOURCE = 'remix/app/theme/quiet.ts';
 
@@ -16,11 +17,11 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'quiet-surfaces',
 		title: 'Quiet surfaces',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'The rule set for sheets, settings and lists: content sits on its region, not in a box inside it. One frame at most between the screen and any content, one 16px inset applied once, one hairline between rows, one chevron for disclosure, and no outlined controls. The recipes live in ~/theme/quiet as plain CSS declarations, so a Builder block file and a React component spread the same object.',
 		notes:
-			'Why this exists: each feature’s block file (components/Passwords/*Blocks.ts and its siblings) defines its own `surface` (a bordered card) and `control` (a bordered button or field) and folds sections in a native <details>. Composed, a sheet becomes a bordered card holding bordered cards holding bordered buttons, and every layer adds padding, so a section title on a 360px screen starts 58px in. The vault settings story measures exactly that: 7 bordered boxes, 2 frames deep, 3 native carets, against 0, 1 and 0 for the same content on the recipes. The recipes are the replacement for those locals. Nothing ships differently yet: this entry is the target, and the Adoption tab lists the files to move.',
+			'Why this exists: before 13 December 2026 each feature’s block file (components/Passwords/*Blocks.ts and its siblings) defined its own `surface` (a bordered card) and `control` (a bordered button or field) and folded sections in a native <details>. Composed, a sheet became a bordered card holding bordered cards holding bordered buttons, and every layer adds padding, so a section title on a 360px screen starts 58px in. The vault settings story measures exactly that: 7 bordered boxes, 2 frames deep, 3 native carets, against 0, 1 and 0 for the same content on the recipes. The recipes replaced those locals across the web app on 13 December 2026: the Chakra theme variants, ~/components/Quiet and the block files now read them. The Before stories keep the old look only as a comparison.',
 		anatomy: [
 			'Region (QUIET.region): the body of a screen, sheet or panel. It applies the 16px horizontal inset. Nothing inside a region adds horizontal padding of its own.',
 			'Section (QUIET.section + QUIET.sectionLabel): a labelled run of rows. No border, no fill, no padding. The label and the hairlines do the grouping.',
@@ -116,7 +117,7 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'disclosure-rows',
 		title: 'Disclosure rows',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'How a section opens and closes: a whole-row button with aria-expanded, title and hint on the left, and one 16px line chevron in the hint colour on the right that turns a quarter when open. It replaces the browser’s filled triangle and the bordered card around each section. The body starts on the title’s left edge, so opening a row never indents.',
 		notes:
@@ -188,7 +189,7 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'button-weights',
 		title: 'Button weights',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'Three weights and no outline tier. Primary is filled ink and appears once per region. Quiet is a wash for every other action that should look pressable. Plain is text only, for cancel, dismiss, navigation and a destructive action at rest. A destructive action becomes a filled danger button only on its confirming press.',
 		notes:
@@ -265,7 +266,7 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'list-rows',
 		title: 'List rows',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'A list is rows on the region, not a card per item. Each row is a leading tile, a title over one hint line, and a single trailing slot that holds a chip, a chevron, a quiet button or a value. The controls above the list collapse to a heading that is also the switcher and one line of search and sort. Status chips are tints with no ring.',
 		notes:

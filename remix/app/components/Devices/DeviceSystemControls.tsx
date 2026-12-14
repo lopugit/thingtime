@@ -10,7 +10,7 @@ import type { DeviceActionHandler, DeviceControlResolver } from './DeviceStateGr
 import { DevicePolicyButton, DevicePolicyMenuItem } from './DeviceStateGrid';
 
 const Card = ({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) => (
-	<Box border="1px solid var(--tt-border, #ececef)" borderRadius="10px" minWidth={0} padding={2.5}>
+	<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" minWidth={0} paddingY={2.5}>
 		<Flex alignItems="center" color="var(--tt-muted, #71717a)" gap={1.5} marginBottom={2}>
 			{icon}
 			<Text fontSize="10px" fontWeight={800} letterSpacing="0.04em" textTransform="uppercase">{label}</Text>

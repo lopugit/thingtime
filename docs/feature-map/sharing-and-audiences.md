@@ -114,3 +114,11 @@ This keeps private Character-authored platform logs readable by the administrato
 who owns their audience group and rejects orphaned memberships after deletion.
 Run `socialLimits.test.mts` and the built `platform-reporting-acceptance.mjs`
 fixture for the owner/member/stranger and group-removal boundaries.
+
+## Password vault sharing
+
+Password vaults and individual password items are shared through their own
+protected `password-grant` records, not the generic Thing ACL or share links.
+Grants target a person or an audience group (owned or joined, resolved on the
+home data plane) with Manager, Can edit or Can view roles. See
+[Vaults and sharing](../password-manager.md#vaults-and-sharing).

@@ -104,7 +104,7 @@ export const LopuSegmented = ({
 	onChange: (value: string) => void;
 	label: string;
 }) => (
-	<Flex role="radiogroup" aria-label={label} bg={LOPU_UI.surfaceAlt} border={LOPU_UI.border} borderRadius="15px" p="2px" gap="2px" flexWrap="wrap">
+	<Flex role="radiogroup" aria-label={label} bg={LOPU_UI.surfaceAlt} borderRadius={LOPU_UI.radiusSm} p="2px" gap="2px" flexWrap="wrap">
 		{options.map((option) => {
 			const selected = option.value === value;
 			return (
@@ -118,8 +118,7 @@ export const LopuSegmented = ({
 					minW="fit-content"
 					height="26px"
 					px={2.5}
-					borderRadius={LOPU_UI.pill}
-					border={selected ? LOPU_UI.border : '1px solid transparent'}
+					borderRadius={LOPU_UI.radiusXs}
 					bg={selected ? LOPU_UI.card : 'transparent'}
 					color={selected ? LOPU_UI.ink : LOPU_UI.muted}
 					fontSize={LOPU_UI.fontSmall}
@@ -342,6 +341,8 @@ export const LopuModelPicker = ({ models, vaultProviders, vault, value, defaults
 							disabled={disabled}
 							sx={{
 								...lopuChipSx,
+								// a tint on the composer's wash
+								background: LOPU_UI.card,
 								height: `${compact ? 26 : LOPU_UI.controlCompact}px`,
 								maxWidth: compact ? '160px' : '240px',
 								position: 'relative',
@@ -388,9 +389,8 @@ export const LopuModelPicker = ({ models, vaultProviders, vault, value, defaults
 											flexShrink={0}
 											height="24px"
 											px={2.5}
-											borderRadius={LOPU_UI.pill}
-											border={LOPU_UI.border}
-											bg={LOPU_UI.card}
+											borderRadius={LOPU_UI.radiusSm}
+											bg={LOPU_UI.surfaceAlt}
 											color={checks.running ? LOPU_UI.muted : LOPU_UI.ink}
 											fontSize="11px"
 											fontWeight={600}
@@ -516,13 +516,9 @@ export const LopuProviderSelect = (props: LopuProviderSelectProps) => {
 			isDisabled={props.disabled}
 			aria-label={props['aria-label'] || 'Model or provider'}
 			maxW={props.maxWidth || '260px'}
-			bg={LOPU_UI.card}
 			color={LOPU_UI.ink}
-			borderColor={LOPU_UI.borderColor}
 			borderRadius={LOPU_UI.radiusSm}
 			fontSize={props.compact ? LOPU_UI.fontSmall : LOPU_UI.fontCompact}
-			_hover={{ borderColor: LOPU_UI.faint }}
-			_focusVisible={{ borderColor: LOPU_UI.ink, boxShadow: 'none' }}
 			onChange={(event) => {
 				const nextKey = event.target.value;
 				const parsed = parseLopuProviderChoiceKey(nextKey) ?? { model: null, providerId: null };

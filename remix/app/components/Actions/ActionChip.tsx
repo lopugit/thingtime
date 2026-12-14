@@ -43,7 +43,6 @@ export const ActionChip = ({
 		<Flex
 			align="center"
 			background="var(--tt-surface-alt, #f5f5f7)"
-			border="1px solid var(--tt-border, #ececef)"
 			borderRadius="var(--tt-radius-pill, 999px)"
 			display="inline-flex"
 			gap="6px"

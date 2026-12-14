@@ -209,8 +209,6 @@ export function ApiTryIt({ doc, example }: { doc: ApiEndpointDoc; example: ApiRe
   return (
     <Box
       bg="var(--tt-surface-alt, #f7f7f9)"
-      border="1px solid"
-      borderColor="var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-sm, 9px)"
       mt={2}
       p={3}

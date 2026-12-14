@@ -20,6 +20,8 @@ const fieldNames = (crystal: Record<string, unknown>): string[] => (crystal.fiel
 const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   file: ['name', 'trashed', 'content', 'symbolicLink'],
   'password-manager-entry': ['title', 'passwordType', 'icon', 'fields'],
+  'password-vault': ['name', 'description', 'icon', 'color'],
+  'password-grant': ['subjectType', 'subjectId', 'principalType', 'role'],
   'password-verification-device': [], // Private device proofs never enter the public crystal projection.
   'backup-job': [], // Coordinator authority is never public schema data.
   'backup-job-event': [],
@@ -39,6 +41,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "lopu-recording-job": [],
   "lopu-recording-reminder": [],
   "lopu-reminder": [],
+  "notification-delivery": [], // Pending push retries are server-owned delivery state.
   "thing": ["shareId", "schemaVersion", "thingtime", "crystal", "geo", "extended", "ownerId", "sourceDeviceId", "acl", "aclRevision", "tokenAcl", "tokenAclGeneration", "tokenAclRevision", "tokenAclEntryCount", "tokenGrantFence", "aclBaseline", "aclBaselineVersion", "aclWriteFenceAfter", "aclGeneration", "aclEntryCount", "aclLegacyRevision", "targetId", "tags", "sizeBytes", "storageClass", "storageAccountingVersion", "attachmentEnvelopeVersion", "attachmentState", "objectSizeBytes", "objectKey", "objectVersionId", "attachmentRequestFingerprint", "attachmentFileSyncOrigin", "attachmentPurpose", "passwordFileEnvelope", "passwordFileParent", "attachmentProfileSlot", "moderation", "subspaceMod", "subspacePrivate", "attachmentFinalizationLeaseId", "attachmentPartsIssuedAt", "attachmentObjectlessDelete", "attachmentMpuEmptyVerifiedAt", "uploadId", "attachmentExpiresAt", "expiresAt", "avatarAttachmentId", "bannerAttachmentId", "iconAttachmentId", "subspaceMediaDeleting", "emojiAttachmentId", "createdAt", "updatedAt"],
   "post": ["type", "text", "richText", "images", "listing", "thing", "title", "subspaceId", "flairId"],
   "attachment": ["name", "filenamePreview", "title", "description", "size", "contentType", "mediaKind", "detectedContentType"],

@@ -340,7 +340,6 @@ export const ChatDetailsDrawer = ({
               size="sm"
               variant="outline"
               color="var(--tt-danger, #e5484d)"
-              borderColor="var(--tt-danger, #e5484d)"
               marginTop={6}
               width="100%"
               onClick={leave}

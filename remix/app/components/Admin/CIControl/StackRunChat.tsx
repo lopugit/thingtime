@@ -101,7 +101,7 @@ export function StackRunChat({ runId }: { runId: string }) {
 		? 'Responder online'
 		: 'Responder offline';
 	return (
-		<Box mt={4} p={4} border="1px solid var(--tt-border, #e7e7eb)" borderRadius="lg" bg="var(--tt-card, #fff)">
+		<Box mt={4}>
 			<Button variant="ghost" size="sm" px={0} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls={`stack-chat-${runId}`}>
 				<Heading size="xs">Ask Lopu about this run {open ? '−' : '+'}</Heading>
 			</Button>
@@ -150,7 +150,7 @@ export function StackRunChat({ runId }: { runId: string }) {
 							</Text>
 						) : (
 							data.messages.map((message) => (
-								<Box key={message.id} borderBottom="1px solid var(--tt-border, #e7e7eb)" pb={3}>
+								<Box key={message.id} borderBottom="1px solid var(--tt-border-light, #f0f0f2)" pb={3}>
 									<Text fontSize="xs" fontWeight="bold">
 										Admin · {new Date(message.createdAt).toLocaleTimeString()}
 									</Text>

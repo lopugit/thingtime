@@ -61,7 +61,7 @@ export const ColorControl = ({ value, onChange, label = 'Theme colour' }: { valu
 				fontFamily={MONO}
 				fontSize="12px"
 				background="var(--tt-surface-alt, #f5f5f7)"
-				border="1px solid var(--tt-border, #ececef)"
+				border="none"
 				borderRadius="var(--tt-radius-sm, 9px)"
 			/>
 		</Flex>
@@ -120,8 +120,8 @@ export const ThingsBadgePaddingControl = ({
 						size="sm"
 						fontFamily={MONO}
 						fontSize="12px"
-						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
+						background="var(--tt-surface-alt, #f5f5f7)"
+						border="none"
 						borderRadius="var(--tt-radius-sm, 9px)"
 					/>
 					<Text
@@ -186,10 +186,6 @@ export const CustomisePanel = ({ targetKey }: { targetKey: string }) => {
 
 	return (
 		<Box
-			border="1px solid var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-md, 12px)"
-			background="var(--tt-surface, #fafafb)"
-			padding="12px"
 			marginBottom="10px"
 		>
 			<Flex alignItems="center" justifyContent="space-between" gap="8px" marginBottom="8px">
@@ -222,8 +218,8 @@ export const CustomisePanel = ({ targetKey }: { targetKey: string }) => {
 						size="sm"
 						fontFamily={MONO}
 						fontSize="12px"
-						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
+						background="var(--tt-surface-alt, #f5f5f7)"
+						border="none"
 						borderRadius="var(--tt-radius-sm, 9px)"
 					/>
 				</Box>
@@ -246,8 +242,8 @@ export const CustomisePanel = ({ targetKey }: { targetKey: string }) => {
 				size="sm"
 				fontFamily={MONO}
 				fontSize="12px"
-				background="var(--tt-card, #ffffff)"
-				border="1px solid var(--tt-border, #ececef)"
+				background="var(--tt-surface-alt, #f5f5f7)"
+				border="none"
 				borderRadius="var(--tt-radius-sm, 9px)"
 				resize="vertical"
 			/>

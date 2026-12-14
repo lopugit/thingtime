@@ -90,7 +90,7 @@ export const DrawerTrigger = () => {
 				left="calc(var(--thingtime-electron-titlebar-left-inset, 0px) + 8px)"
 				width="36px"
 				height="36px"
-				borderRadius="8px"
+				borderRadius="var(--tt-radius-sm, 9px)"
 				background="transparent"
 				_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 				opacity={0.75}

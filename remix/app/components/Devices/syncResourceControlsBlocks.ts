@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 import type { FileSyncResourceLimits } from '~/fileSync/configuration';
 export const SYNC_SPEED_UNITS = { Kbps: 125, Mbps: 125000, Gbps: 125000000 } as const;
 export type SyncSpeedUnit = keyof typeof SYNC_SPEED_UNITS;
@@ -44,7 +45,7 @@ export function parseSyncResourceDraft(draft: SyncResourceDraft): FileSyncResour
 }
 export const syncResourceOperation = (name: string) => name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
 export const syncResourceAction = (name: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: syncResourceOperation(name) } });
-export const syncResourceControlStyle = { 'min-height': '40px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'max-width': '100%', 'box-sizing': 'border-box', 'min-width': '0' };
+export const syncResourceControlStyle: Record<string, string> = { ...QUIET.field, width: 'auto', 'max-width': '100%' };
 const text = (id: string, tag: string, content: string, props: Record<string, unknown> = {}): WebpageBlock => ({ id, type: 'element', tag, text: content, props });
 export function syncResourceField(name: string, label: string, placeholder: string, inputMode = name === 'upload' || name === 'download' ? 'decimal' : 'numeric'): WebpageBlock[] {
  const id = name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
@@ -56,7 +57,7 @@ function speed(name: 'upload' | 'download', label: string): WebpageBlock {
  { id: `${name}-unit`, type: 'element', tag: 'select', props: { id: `{resources.ids.${name}Unit}`, name: `${name}Unit`, value: `{resources.${name}Unit}`, disabled: '{resources.disabled}', 'aria-label': `${label} unit`, ...syncResourceAction(`${name}Unit`) }, css: syncResourceControlStyle,
  children: Object.keys(SYNC_SPEED_UNITS).map(unit => text(`${name}-${unit.toLowerCase()}`, 'option', unit, { value: unit })) } ] };
 }
-export const syncResourceControlsBlocks: WebpageBlock[] = [{ id: 'sync-resources', type: 'element', tag: 'fieldset', props: { 'aria-label': 'Sync resource limits' }, css: { 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', display: 'grid', gap: '8px' }, children: [
+export const syncResourceControlsBlocks: WebpageBlock[] = [{ id: 'sync-resources', type: 'element', tag: 'fieldset', props: { 'aria-label': 'Sync resource limits' }, css: { 'min-width': '0', margin: '0', padding: '0', border: '0', display: 'grid', gap: '8px' }, children: [
  text('resources-title', 'legend', 'Resource limits'),
  text('resources-help', 'p', 'Optional ceilings apply to this sync config across all its files and folders. Leave a field blank for unlimited speed or the existing concurrency and CPU defaults.'),
  speed('upload', 'Upload speed'), speed('download', 'Download speed'),

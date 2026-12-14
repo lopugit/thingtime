@@ -3,6 +3,7 @@ import { findUserById, toPublicUserWithStorage } from '../auth/users';
 import { createLopuChat } from '../messenger/lopuChats';
 import { RECORDING_JOB_KIND } from './recordingsCore';
 import { getRecordingSettings, queueRecordingPost, recordingJobState, recordingSource } from './recordingsStore';
+import { announceDueWork } from '../automation/dueWorkSignals';
 
 export async function requestRecordingHandoff(ownerId: string, postId: string) {
 	if (!(await getRecordingSettings(ownerId)).enabled) return { ok: false as const, status: 409, error: 'Enable recording AI in Thingtime’s recording settings first, then Send to Lopu.' };
@@ -10,12 +11,23 @@ export async function requestRecordingHandoff(ownerId: string, postId: string) {
 	const things = await getHomeThingsCollection();
 	await things.updateMany({ ownerId, targetId: postId, thingtime: RECORDING_JOB_KIND, 'crystal.handoffStatus': { $exists: false } },
 		{ $set: { 'crystal.handoffStatus': 'queued', updatedAt: new Date() } });
+	// Event trigger: transcribe now; the handoff follows once the job is done.
+	announceDueWork('recording-jobs', new Date());
 	return { ok: true as const, message: 'Queued for Lopu. Once the transcript is ready, Lopu will act on it in a private conversation. Check Lopu for results or confirmation requests.' };
 }
 
 // An at-most-once dispatch marker precedes tool execution. After an ambiguous
 // interruption, never silently rerun actions: the saved conversation is the
 // recovery surface. This is separate from automatic notes/todos opt-in.
+/** A finished recording waiting for its Lopu handoff is due now. */
+export const nextRecordingHandoffDueAt = async (): Promise<Date | null> => {
+	const waiting = await (await getHomeThingsCollection()).findOne(
+		{ thingtime: RECORDING_JOB_KIND, 'crystal.status': 'done', 'crystal.handoffStatus': 'queued' },
+		{ projection: { _id: 1 }, maxTimeMS: 5_000 }
+	);
+	return waiting ? new Date() : null;
+};
+
 export async function runRecordingHandoffs() {
 	const things = await getHomeThingsCollection();
 	const jobs = await things.find({ thingtime: RECORDING_JOB_KIND, 'crystal.status': 'done', 'crystal.handoffStatus': 'queued' }).sort({ updatedAt: 1 }).limit(10).toArray();

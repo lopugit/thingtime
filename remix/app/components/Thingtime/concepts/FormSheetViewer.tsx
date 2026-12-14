@@ -113,7 +113,6 @@ export const FormSheetViewer = (props: ConceptViewerProps) => {
 				{rootLeaves.length ? (
 					<Box
 						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
 						borderRadius="var(--tt-radius-lg, 16px)"
 						boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))"
 						padding={4}
@@ -133,7 +132,6 @@ export const FormSheetViewer = (props: ConceptViewerProps) => {
 						<Box
 							key={String(key)}
 							background="var(--tt-card, #ffffff)"
-							border="1px solid var(--tt-border, #ececef)"
 							borderRadius="var(--tt-radius-lg, 16px)"
 							boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))"
 							padding={4}

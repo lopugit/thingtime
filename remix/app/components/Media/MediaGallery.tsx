@@ -1,7 +1,6 @@
 import React from 'react';
 import { Box, Button, Flex, Grid } from '@chakra-ui/react';
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 
 export type MediaGalleryGridProps = {
 	children: React.ReactNode;
@@ -44,7 +43,8 @@ export const MediaGalleryTile = (props: MediaGalleryTileProps) => (
 		aria-label={props.ariaLabel}
 		flexDirection="column"
 		minWidth={0}
-		border={props.invalid ? '1px solid var(--tt-danger, #e5484d)' : BORDER}
+		border={props.invalid ? '1px solid var(--tt-danger, #e5484d)' : undefined}
+		boxShadow={props.invalid ? undefined : 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.06))'}
 		borderRadius="var(--tt-radius-md, 12px)"
 		overflow="hidden"
 		background="var(--tt-card, #ffffff)"

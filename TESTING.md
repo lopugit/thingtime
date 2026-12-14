@@ -72,6 +72,12 @@ the original trap markup on a 360px page. See the guide section for the rules.
       with value `""`) wins over `defaultValue`. A text input with no `value`
       starts with its `defaultValue`; one bound to an empty key stays empty.
       No internal fallback prop reaches the DOM.
+- [ ] `defaultChecked` and unset boolean bindings (webpages-resolve 1.27.0):
+      a Component checkbox bound with `checked: "{query.x}"` starts unticked
+      while the key is missing; with `defaultChecked: true` it starts ticked.
+      Untick a `$ui` one (it stores false) and it stays unticked; Reset brings
+      back the default. A button with `disabled: "{query.busy}"` is enabled
+      while the key is missing. Imported `<input checked>` stays ticked.
 - [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
       sends `{ id }` for B even with text typed in a Save box beside the list.
       Trap markup (plain-div keyed rows beside a same-named Save field): Delete
@@ -6323,6 +6329,16 @@ halves.
       403, non-admin or cross-origin POSTs 403; responses are `private,
       no-store`. A row stamped `storageClass: 'control'` never makes readiness
       `migration-required`.
+- [ ] Self-healing storage (event-driven due work): on a disposable replica
+      set, insert one unstamped billable row and GET `/api/v1/health/nitro`.
+      The response reports `migration-required`. Within about a minute, with no
+      administrator or controller call, a second health read reports `ready`.
+      The admin error log has no new remediation failure. Repeated health reads
+      inside 15 minutes start no second pass. Then kill a request mid-recovery,
+      or set a `running` recovery job's `leaseUntil` in the past: health reports
+      `recovering`, not `migration-required`, and the next API request, the
+      scheduler alarm or `POST /api/v1/automation/due-work` (admin) resumes it
+      to `ready`, with `scheduled.recordings-run` off.
 - [ ] Every dedicated writer that inserts Things directly (passkeys, link rows,
       plumbing) either stamps storage through the canonical writer or sets
       `storageClass: 'control'`; after using it, `/api/v1/health/nitro` still
@@ -9535,6 +9551,21 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `pnpm --dir remix run test:theme` and
       `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
       stories; it does not cover the /docs shell or any product surface).
+- [ ] Quiet surfaces across the app (13 December 2026): on /settings (every
+      tab), /passwords, /things (grid, list and a card's context menu), /feed,
+      /s, /connections, /profile, /lopu and /docs, at desktop and 375px, in the
+      default theme and Midnight: no outlined button, input, select or chip;
+      no bordered card inside a card, sheet or panel; list rows separated by
+      one hairline; every disclosure shows one trailing chevron and no native
+      triangle or caret glyph; no horizontal scroll. In Midnight every menu,
+      popover, modal and floating window still shows an edge (the
+      `--tt-shadow-*` tokens carry it; a frame styled with a literal shadow and
+      no border disappears). Tick boxes and explanatory text on the token
+      minter, OAuth consent and approval cards are all still present.
+- [ ] Block files after a styling edit: every style object is still under a
+      `css:` key (a dropped key is a syntax error only `typecheck` reports)
+      and a block that binds its look to scope data (for example a chevron
+      that depends on `collapsed`) has that field supplied by its host.
 - [ ] Demo library: /builder/demos paints the whole catalog (200–500 demos,
       `pnpm --dir remix run test:schemas` → webpageDemos asserts every demo
       clears validateThingtimeCrystal(["webpage"]) unchanged and stays under
@@ -17491,6 +17522,43 @@ bucket configuration. For deployed acceptance, upload a synthetic attachment,
 reload, download and compare its bytes. Inspect HTTP status/CORS errors only;
 never print the file-download JSON, encryption metadata or signed URL.
 
+### Password vaults and sharing (`api.passwords` 1.11.0)
+
+Run `npm --prefix remix run test:passwords:vaults` against a disposable replica
+set. It covers roles, groups, item sharing and re-keying, moves, leaving and
+deleting a vault, outsider 404s and the shared-read `ownerId` regression. Then,
+with three disposable local accounts (owner, collaborator, outsider), check in
+the browser at desktop and 375 px widths, scrolling each view to the bottom:
+
+- [ ] Create a vault (name, icon, colour). It appears in the vault list with a
+  toast; a new item started while it is selected defaults to **Save in** that
+  vault. Rename it and reload; the name and count persist.
+- [ ] In **Share & settings → People & groups**, add a person by @username and a
+  group you own or belong to. Change a role, then remove it. Sections start
+  collapsed and the rail summary updates without a reload.
+- [ ] As a **Can view** recipient, open a shared item: inputs are read-only,
+  reorder/remove/type controls, icon and attachment uploads are disabled, no
+  Save or Delete appears, and Copy, Show and the one-time code still work.
+  AutoFill and the extension offer the shared item for its website.
+- [ ] As a **Can edit** recipient, add an item to the shared vault; the owner
+  and other members see it. Only the creator can move it back to Personal.
+- [ ] Share one Personal item individually from its **Sharing** section; the
+  recipient sees it under **Shared with me** and can open it (regression: the
+  read response must carry the caller's `ownerId`, not the item owner's).
+- [ ] **Leave vault** asks for a second confirmation, then removes the vault and
+  its items from the recipient's lists. **Delete vault** stays disabled until
+  the exact vault name is typed, removes every item, attachment and grant, and
+  revoked members get 404 on old IDs.
+- [ ] On narrow cards, vault and Shared badges wrap onto their own row instead
+  of squeezing the username into mid-word breaks; no horizontal scrolling.
+- [ ] Invites (`api.passwords` 1.12.0): share a vault and a single item with a
+  person. The owner sees **Invited, not accepted yet**. The invitee gets a bell
+  notification, sees both under **Pending invites** and cannot open either
+  (regression: pending grants must open nothing). **Accept** shows the vault or
+  item with a toast; **Decline** removes the invite and the owner's row.
+- [ ] Against an origin that only offers `api.passwords` < 1.11 the vault rail,
+  item Sharing and Move controls stay hidden and personal items still work.
+
 ### iOS ordinary folder backup upload limits
 
 - Negotiate independent native upload-policy support and selected-origin v5
@@ -17838,3 +17906,77 @@ and do not prove cross-device sync.
   Disable the endpoint and check requests fail. The standalone proxy remains
   on its own port. Run `cd MCP && node --import tsx --test test/live/localAIProxy.test.ts`
   for disposable independent HTTP and isolation coverage.
+
+## Event-driven due work
+
+`test:automation` (engine, route, both signature directions, scheduler Worker),
+`test:storage`, `test:migrations`, `test:storage-recovery`, `test:lopu`,
+`test:api-capabilities`. Plan: `PLAN/event-driven-due-work.md`.
+
+- [ ] With `scheduled.recordings-run` on, create a Lopu reminder for two
+      minutes ahead and leave the site idle. With the scheduler Worker
+      deployed, it is delivered within a minute of its time. Without the
+      Worker, it is delivered on the next API request after its time (one
+      request is enough). No five-minute polling appears in Vercel logs.
+- [ ] With `scheduled.recordings-run` off, creating or enabling a reminder,
+      queueing a recording or uploading from the Watch writes no wake-up
+      (`settings` key `due-work-wake` unchanged), sends nothing and runs no
+      provider work. Storage repair still runs.
+- [ ] Turning `scheduled.recordings-run` on recomputes the hint. A reminder
+      created while it was off, and already overdue, runs on the next API
+      request with no stall backoff (`due-work-wake.stalls` unchanged).
+- [ ] A reminder announced for later lowers `due-work-wake.nextDueAt` and
+      arms one wake-up. A later reminder never moves it later. A burst of
+      announcements produces one wake-up.
+- [ ] Make one kind fail (for example an unreachable transcription provider):
+      `GET /api/v1/automation/due-work` (signed) and the legacy
+      `/api/v1/lopu/recordings/run` answer 200, report only that kind id in
+      `failed` (legacy key `{ unavailable: true }`) and still run storage
+      repair and reminders. The response carries counts and kind ids only.
+- [ ] Work that stays due without progress backs off 1, 2, 4 … 60 minutes
+      (`due-work-wake.stalls`), never a wake-up every few seconds.
+- [ ] Scheduler Worker: unsigned, stale, wrong-secret, wrong-time or oversized
+      `POST /__scheduler/wake` → 401; GET → 405; unconfigured → 503;
+      `/__scheduler/health` shows only `{ ok, service, version, configured }`.
+      An alarm whose call fails throws, so Cloudflare retries it, and arms
+      nothing. Redirects are refused, never followed.
+- [ ] A preview or local deployment never sends a wake-up to production. Only
+      the production data authority with the scheduled-job secret arms.
+- [ ] Push retries (`notification-deliveries`). With a synthetic APNs stub
+      that answers 503 for one registration and 200 for another, a
+      notification writes one `notification-delivery` row (unique per
+      notification) naming only the 503 registration.
+  - The retries run after 1, 5, 30 and 120 minutes and go only to that
+    registration, with the same collapse id. After the fifth attempt the row
+    is deleted.
+  - `BadDeviceToken` and `Unregistered` are never retried.
+  - Muting the type, or reading the notification on another device, before a
+    retry deletes the row without sending.
+  - A second retry request for the same notification never makes a second
+    row.
+- [ ] Email outbox (`email-outbox`). A provider error with HTTP 429 or 5xx on
+      a non-sensitive send leaves the row `retrying` with `attempts` and
+      `nextAttemptAt`, and is resent on the same schedule.
+  - A timeout or dropped connection (no provider status), a 4xx such as
+    `MessageRejected`, sensitive mail (OTP, reset) and fail-closed
+    configuration stay `failed` and are never resent.
+  - A row left `queued` for 15 minutes becomes `failed` with
+    `interrupted: true` and is not resent.
+  - A recipient who unsubscribed between tries is skipped on the resend.
+- [ ] Scheduled jobs (`scheduled-jobs`). With `scheduled.invites-expire` on
+      and its hour in the past, the next scheduler alarm or sweep runs it once,
+      in process, with a platform run report.
+  - The signed GitHub dispatch of the same path that day answers 204 (the
+    shared day claim), and so does a second alarm.
+  - With the switch off, or the schedule disabled, nothing runs and no
+    wake-up is armed.
+  - Saving a new hour moves `due-work-wake.nextDueAt`.
+  - A user request after the hour never runs the job itself. It leaves the
+    job due and arms the alarm.
+- [ ] Required migrations. A refusal that needs an operator (for example an
+      invalid subscription envelope) reports `needs-repair`, not `busy`.
+  - Automatic due-work runs then hold off: `settings` key
+    `required-migration-hold` waits 1 hour, doubling to 24.
+  - An administrator `POST /api/v1/admin/migrations/remediate` still runs,
+    and clears the hold once the outcome is no longer `needs-repair`.
+  - A held lease still reports `busy`.

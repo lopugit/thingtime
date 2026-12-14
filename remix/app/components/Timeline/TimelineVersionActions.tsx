@@ -139,7 +139,7 @@ export function TimelineVersionActions({ event, onApplied }: { event: TimelineEv
 		? preview.conflicts.some((conflict) => !choices[JSON.stringify(conflict.path)])
 		: components?.conflicts.some((conflict) => !componentChoices[JSON.stringify(conflict.path)]);
 	return (
-		<Box mt={4} borderTopWidth="1px" borderColor="var(--tt-border)" pt={4}>
+		<Box mt={4} borderTop="1px solid var(--tt-border-light, #f0f0f2)" pt={4}>
 			{saved ? (
 				<Text role="status" fontSize="sm">
 					{saved === 'undo' ? 'Undid this change. Every version is still in your Timeline.' : 'Version saved. The previous versions are still in your Timeline.'}

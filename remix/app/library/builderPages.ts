@@ -78,9 +78,8 @@ export function integrationBuilderSeeds(): IntegrationSeed[] {
 					libraryBuilderHref(libraryServicePageId(provider))
 				),
 				css: {
-					padding: '16px 20px',
-					border: '1px solid var(--tt-border, #e5e5e9)',
-					'border-radius': '12px',
+					padding: '16px 0',
+					'border-top': '1px solid var(--tt-border-light, #f0f0f2)',
 					'font-weight': '600',
 					'overflow-wrap': 'anywhere'
 				}

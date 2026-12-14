@@ -86,8 +86,7 @@ export const UpdownControl = (props: UpdownControlProps) => {
 			paddingX={size === 'sm' ? 0.5 : 1}
 			height={size === 'sm' ? '24px' : '32px'}
 			borderRadius="999px"
-			border="1px solid var(--tt-border, #ececef)"
-			background="var(--tt-card, #ffffff)"
+			background="var(--tt-surface-alt, #f5f5f7)"
 			flexShrink={0}
 			data-testid="updown-control"
 			title={scoreKnown ? `${votes.up} up · ${votes.down} down` : undefined}

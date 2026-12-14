@@ -37,7 +37,7 @@ const button = (id: string, label: string, operation: string, disabled: string, 
 		props: { type: 'button', disabled, ...action(operation, inputs) },
 		css: { ...control, 'font-size': '13px', 'font-weight': '600', cursor: 'pointer', ...css }
 	});
-const card = { ...stack, gap: '6px', padding: '12px', border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-md, 12px)' };
+const card = { ...stack, gap: '6px', padding: '12px 0', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' };
 
 /** Reusable platform defaults. Saved per-account layouts are private Things. */
 export const SIGN_IN_ALIAS_BLOCKS: WebpageBlock[] = [

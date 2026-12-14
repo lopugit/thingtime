@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 // The agent-requests page and its approval popup, authored as ordinary Builder
 // blocks: every heading, line, button, preset row, token option, selected
@@ -16,27 +17,27 @@ const muted = 'var(--tt-text, #5a5a66)';
 const lineCss = { margin: '0', 'font-size': '13px', 'line-height': '1.55', color: muted, 'overflow-wrap': 'anywhere', 'min-width': '0' };
 const rowCss = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', 'min-width': '0' };
 const stackCss = { display: 'grid', gap: '12px', 'min-width': '0' };
-const controlCss = { 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-card, #fff)', color: 'inherit', font: 'inherit', 'max-width': '100%', 'min-width': '0', 'box-sizing': 'border-box' };
+const fieldCss = { ...QUIET.field, 'font-size': '14px' };
+const hairline = QUIET.rowDivider;
 const line = (id: string, text: string, props: Record<string, unknown> = {}) => el(id, 'p', text, props, undefined, lineCss);
 const button = (id: string, label: string, operation: string, inputs: Record<string, unknown> = {}, primary = false, disabled: string | null = '{agent.busy}') =>
 	el(id, 'button', label, { type: 'button', ...(disabled ? { disabled } : {}), ...action(operation, inputs) }, undefined, {
-		...controlCss, cursor: 'pointer', 'font-size': '13px', 'font-weight': '600', 'white-space': 'normal', 'overflow-wrap': 'anywhere',
-		...(primary ? { background: 'var(--tt-ink, #16161a)', color: 'var(--tt-card, #fff)', 'border-color': 'transparent' } : {})
+		...(primary ? QUIET.buttonPrimary : QUIET.buttonQuiet), 'font-size': '13px', 'white-space': 'normal', 'overflow-wrap': 'anywhere'
 	});
 const progress = (id: string, arg: string, label: string) => when(id, arg, [
 	el(`${id}-indicator`, 'progress', '', { 'aria-label': label }, undefined, { width: '72px', height: '4px', 'accent-color': 'var(--tt-accent, #805ad5)' })
 ]);
 const details = (id: string, summary: string, children: WebpageBlock[]) => el(id, 'details', '', {}, [
-	el(`${id}-summary`, 'summary', summary, {}, undefined, { cursor: 'pointer', 'font-weight': '600', 'font-size': '14px', 'min-height': '32px' }),
-	el(`${id}-body`, 'div', '', {}, children, { ...stackCss, 'padding-top': '8px' })
-], { border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius, 12px)', padding: '10px 14px', 'min-width': '0' });
+	el(`${id}-summary`, 'summary', summary, {}, undefined, { ...QUIET.disclosure, 'font-weight': '600', 'font-size': '14px' }),
+	el(`${id}-body`, 'div', '', {}, children, QUIET.disclosureBody)
+], { 'min-width': '0' });
 const selectField = (id: string, caption: string, value: string, operation: string, options: WebpageBlock[]) => el(`${id}-field`, 'label', '', {}, [
 	el(`${id}-caption`, 'span', caption, {}, undefined, { 'font-size': '13px', 'font-weight': '600' }),
-	el(id, 'select', '', { name: id, 'aria-label': caption, value, disabled: '{agent.busy}', ...action(operation) }, options, { ...controlCss, width: '100%' })
+	el(id, 'select', '', { name: id, 'aria-label': caption, value, disabled: '{agent.busy}', ...action(operation) }, options, fieldCss)
 ], { display: 'grid', gap: '6px', 'min-width': '0' });
 const option = (id: string, label: string, value: string) => el(id, 'option', label, { value });
 const tickCss = { width: '20px', height: '20px', margin: '2px 0 0', 'accent-color': 'var(--tt-accent, #805ad5)', 'flex-shrink': '0' };
-const tickRowCss = { display: 'flex', gap: '10px', 'align-items': 'flex-start', padding: '10px', border: '1px solid var(--tt-border, #ececef)', 'border-radius': '10px', cursor: 'pointer', 'min-height': '44px', 'min-width': '0' };
+const tickRowCss = { display: 'flex', gap: '10px', 'align-items': 'flex-start', padding: '10px 0', cursor: 'pointer', 'min-height': '44px', 'min-width': '0', ...hairline };
 // Inline tick rows (audience, fences): box beside its label at every width.
 const inlineTickRowCss = { display: 'flex', 'flex-wrap': 'nowrap', gap: '10px', 'align-items': 'flex-start', 'min-height': '44px', 'min-width': '0', padding: '10px 0', cursor: 'pointer' };
 const inlineTickTextCss = { flex: '1 1 auto', 'min-width': '0', 'font-size': '13px', 'line-height': '20px', 'overflow-wrap': 'anywhere' };
@@ -64,17 +65,17 @@ export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'se
 		el('agent-request-card-header', 'div', '', {}, [
 			el('agent-request-emoji', 'span', '🤖', { 'aria-hidden': true }),
 			el('agent-request-title', 'h2', '{item.title}', {}, undefined, { margin: '0', 'font-size': '16px', 'font-weight': '600', 'overflow-wrap': 'anywhere', 'min-width': '0' }),
-			el('agent-request-status', 'span', '{item.statusLabel}', {}, undefined, { 'font-size': '12px', padding: '2px 8px', 'border-radius': '999px', border: '1px solid var(--tt-border, #ddd)' })
+			el('agent-request-status', 'span', '{item.statusLabel}', {}, undefined, QUIET.chip)
 		], rowCss),
 		when('agent-request-reason-visible', 'item.reason', [line('agent-request-reason', '“{item.reason}”', {})]),
 		line('agent-request-meta', '{item.meta}'),
 		when('agent-request-ask-visible', 'item.askLabel', [line('agent-request-ask', 'Asked for: {item.askLabel}')]),
 		when('agent-request-grant-visible', 'item.grantLabel', [line('agent-request-grant', '{item.grantLabel}')]),
 		when('agent-request-actions-visible', 'item.pending', [el('agent-request-actions', 'div', '', {}, [
-			button('agent-request-review', 'Review & approve', 'agent.open', { id: '{item.id}' }, true),
+			button('agent-request-review', 'Review & approve', 'agent.open', { id: '{item.id}' }),
 			button('agent-request-deny', 'Deny', 'agent.deny', { id: '{item.id}' })
 		], rowCss)])
-	], { ...stackCss, gap: '8px', padding: '16px', border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-lg, 16px)', background: 'var(--tt-card, #fff)' })]),
+	], { ...stackCss, gap: '8px', padding: '16px 0', ...hairline })]),
 	details('agent-requests-how', 'How agents ask', [
 		line('agent-requests-how-text', 'An agent opens one link — no headers, no POST:'),
 		el('agent-requests-how-url', 'code', '{agent.exampleUrl}', {}, undefined, { display: 'block', 'font-size': '12px', padding: '8px', 'border-radius': '8px', background: 'var(--tt-surface, #f6f6f8)', 'overflow-wrap': 'anywhere', 'white-space': 'pre-wrap' }),
@@ -114,7 +115,7 @@ export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'se
 						el('agent-request-scope-title', 'span', '{item.emoji} {item.title}', {}, undefined, { ...tickTitleCss, 'font-size': '13px' }),
 						el('agent-request-scope-description', 'span', '{item.description}', {}, undefined, tickDescriptionCss)
 					], { 'min-width': '0' })
-				], { ...tickRowCss, padding: '8px' })])
+				], { ...tickRowCss, padding: '8px 0' })])
 			])]),
 			when('agent-request-capability-note-visible', 'agent.capabilityNote', [line('agent-request-capability-note', '⚠️ {agent.capabilityNote}', { role: 'note' })]),
 			when('agent-request-existing-visible', 'agent.isExisting', [
@@ -134,18 +135,18 @@ export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'se
 				when('agent-request-no-things', 'agent.noSelectedThings', [line('agent-request-no-things-text', 'No things selected yet.')]),
 				el('agent-request-thing-search-field', 'label', '', {}, [
 					el('agent-request-thing-search-caption', 'span', 'Search your things', {}, undefined, { 'font-size': '13px' }),
-					el('agent-request-thing-search', 'input', '', { type: 'search', name: 'agent-request-thing-search', 'aria-label': 'Search your things', value: '{agent.query}', autoComplete: 'off', ...action('agent.search') }, undefined, { ...controlCss, width: '100%' })
+					el('agent-request-thing-search', 'input', '', { type: 'search', name: 'agent-request-thing-search', 'aria-label': 'Search your things', value: '{agent.query}', autoComplete: 'off', ...action('agent.search') }, undefined, fieldCss)
 				], { display: 'grid', gap: '6px', 'min-width': '0' }),
 				when('agent-request-search-status-visible', 'agent.searchMessage', [line('agent-request-search-status', '{agent.searchMessage}', { role: 'status' })]),
 				repeat('agent-request-results', 'agent.results', [button('agent-request-result', '+ {item.icon} {item.title}', 'agent.thing-add', { id: '{item.id}' })])
-			], { ...stackCss, gap: '8px', padding: '10px', border: '1px dashed var(--tt-border, #ddd)', 'border-radius': '10px' })]),
+			], { ...stackCss, gap: '8px' })]),
 			when('agent-request-customise-visible', 'agent.isNew', [details('agent-request-customise', 'Customise', [
 				selectField('agent-request-expiry', 'Expires', '{agent.expiry}', 'agent.expiry', [
 					repeat('agent-request-expiry-options', 'agent.expiryOptions', [option('agent-request-expiry-option', '{item.label}', '{item.value}')])
 				]),
 				el('agent-request-uses-field', 'label', '', {}, [
 					el('agent-request-uses-caption', 'span', 'Maximum uses (empty = unlimited)', {}, undefined, { 'font-size': '13px', 'font-weight': '600' }),
-					el('agent-request-uses', 'input', '', { type: 'number', min: '1', step: '1', inputMode: 'numeric', name: 'agent-request-uses', 'aria-label': 'Maximum uses', value: '{agent.maxUses}', placeholder: 'Unlimited', ...action('agent.max-uses') }, undefined, { ...controlCss, width: '100%' })
+					el('agent-request-uses', 'input', '', { type: 'number', min: '1', step: '1', inputMode: 'numeric', name: 'agent-request-uses', 'aria-label': 'Maximum uses', value: '{agent.maxUses}', placeholder: 'Unlimited', ...action('agent.max-uses') }, undefined, fieldCss)
 				], { display: 'grid', gap: '6px', 'min-width': '0' }),
 				el('agent-request-audience', 'fieldset', '', {}, [
 					el('agent-request-audience-caption', 'legend', 'Audience it may see', {}, undefined, { 'font-size': '13px', 'font-weight': '600', padding: '0' }),

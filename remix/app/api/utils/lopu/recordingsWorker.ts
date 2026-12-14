@@ -25,6 +25,7 @@ import {
 import { analyzeRecording, recordingProviderStatus, transcribeRecording } from './recordingsProvider';
 import { recordingConnectionStatus } from './recordingsConnections';
 import { assertPersonalRecordingJob, PersonalRecordingUnavailable } from './personalRecordingAuth';
+import { earliest, later } from '../automation/dueWorkCore';
 
 class RecordingPaused extends Error {}
 
@@ -254,9 +255,28 @@ export const processRecordingJob = async (
 	}
 };
 
-export const runRecordingAutomation = async () =>
+/**
+ * When the next hosted recording job needs a worker: its attempt time, or the
+ * expiry of a worker's lease. Device-assigned personal jobs never wake the
+ * hosted worker (they must not fall through to a cloud credential).
+ */
+export const nextRecordingJobDueAt = async (): Promise<Date | null> => {
+	const rows = await (await getHomeThingsCollection())
+		.find(
+			{ thingtime: RECORDING_JOB_KIND, runtimeDeviceId: { $exists: false }, nextRunAt: { $type: 'date' }, 'crystal.status': { $in: ['queued', 'retry', 'processing'] } },
+			{ projection: { _id: 0, nextRunAt: 1, leaseUntil: 1 }, maxTimeMS: 5_000 }
+		)
+		.sort({ nextRunAt: 1, shareId: 1 })
+		.limit(50)
+		.toArray();
+	return earliest(rows.map((row) => later(row.nextRunAt, row.leaseUntil)));
+};
+
+// `discover: false` leaves finding new Watch uploads to the due-work engine's
+// own recording-scan kind (run on upload events and in the hourly sweep).
+export const runRecordingAutomation = async (options: { discover?: boolean } = {}) =>
 	runWithMongoEndpoint(null, async () => {
-		const queued = await discoverRecordingUploads();
+		const queued = options.discover === false ? 0 : await discoverRecordingUploads();
 		// Each job resolves only its owner's selected connections. An operator's
 		// missing default key must not block a user with their own API credentials.
 		const things = await getHomeThingsCollection();
