@@ -5,6 +5,13 @@ let browserUser = null;
 let context = null;
 mock.module('./getCurrentUser.ts', { namedExports: { getCurrentUser: async () => browserUser } });
 mock.module('../apps/appTokens.ts', { namedExports: { resolveAppToken: async () => context } });
+// Personal access tokens: the double grants only the literal scope list, like the real resolver.
+let patGrant = null;
+const patCalls = [];
+mock.module('./patTokens.ts', { namedExports: { resolvePatCapabilityActor: async (_request, scope) => {
+  patCalls.push(scope);
+  return patGrant && patGrant.scopes.includes(scope) ? { user: patGrant.user, pat: patGrant.pat } : null;
+} } });
 const { getScopedUser, getScopedActor } = await import('./scopedUser.ts');
 const user = { id: 'synthetic-owner', username: 'test' };
 const request = (origin) => new Request('https://thingtime.test/api/v1/actions/run', {
@@ -47,16 +54,41 @@ test('Action preparation can distinguish full account sessions from scoped app g
   assert.equal(await getScopedActor(request('https://another.test'), 'actions.run'), null);
 });
 
+test('a personal access token with the literal capability scope is a PAT actor', async () => {
+  browserUser = null; context = null;
+  const pat = { tokenId: 'synthetic-pat', scopes: ['lopu.chat'], onlyCreatedThings: true };
+  patGrant = { user, pat, scopes: ['lopu.chat'] };
+  assert.deepEqual(await getScopedActor(request(), 'lopu.chat'), { user, kind: 'pat', pat });
+  assert.equal(await getScopedUser(request(), 'lopu.chat'), user);
+  for (const other of ['actions.run', 'lopu.voice', 'lopu.recordings']) assert.equal(await getScopedActor(request(), other), null);
+  patGrant = null;
+  assert.equal(await getScopedActor(request(), 'lopu.chat'), null);
+});
+
+test('an app token decides alone: a rejected app grant never falls through to PAT resolution', async () => {
+  browserUser = null;
+  patGrant = { user, pat: { tokenId: 'synthetic-pat', scopes: ['actions.run'] }, scopes: ['actions.run'] };
+  context = { user, scopes: ['actions.run'], origin: 'https://client.test' };
+  patCalls.length = 0;
+  assert.equal(await getScopedActor(request('https://another.test'), 'actions.run'), null);
+  context = { user, scopes: ['actions.run'], sandbox: true };
+  assert.equal(await getScopedActor(request(), 'actions.run'), null);
+  assert.deepEqual(patCalls, []);
+  context = null; patGrant = null;
+});
+
 let runContext;
-mock.module('../actions/execute.ts', { namedExports: { runAction: async (_viewer, _request, _shared, authority) => {
+let runViewer;
+mock.module('../actions/execute.ts', { namedExports: { runAction: async (viewer, _request, _shared, authority) => {
   runContext = authority;
+  runViewer = viewer;
   return { ok: true, status: 'ok' };
 } } });
 mock.module('../rateLimit/enforce.ts', { namedExports: {
   enforceRateLimit: async () => ({ allowed: true }), rateLimitedResponseInit: () => ({ status: 429 })
 } });
 mock.module('../things/things.ts', { namedExports: {
-  isFail: (value) => value?.ok === false, viewerOf: (value) => value,
+  isFail: (value) => value?.ok === false, viewerOf: (value, pat) => (pat ? { ...value, pat } : value),
   withFriendIds: async (value) => value, withLinkKeys: (value) => value
 } });
 mock.module('../actions/sharedComposition.ts', { namedExports: { resolveSharedComposition: async () => undefined } });
@@ -75,4 +107,22 @@ test('run route derives browser authority from credentials, never request fields
   assert.equal(runContext.firstPartyActorId, undefined, 'App grant may run server Actions but cannot prepare a browser Action');
   context = null;
   assert.equal((await invoke()).status, 401);
+});
+
+test('run route threads PAT fences into the viewer and never grants browser preparation', async () => {
+  const pat = { tokenId: 'synthetic-pat', scopes: ['actions.run'], onlyCreatedThings: true };
+  browserUser = null; context = null; patGrant = { user, pat, scopes: ['actions.run'] };
+  const response = await runRoute({ request: new Request('https://thingtime.test/api/v1/actions/run', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer synthetic-test-token' },
+    body: JSON.stringify({ action: 'test-action', execution: 'browser', firstPartyActorId: user.id })
+  }) });
+  assert.equal(response.status, 200);
+  assert.deepEqual(runViewer.pat, pat, 'PAT fences reach the Action viewer');
+  assert.equal(runContext.firstPartyActorId, undefined);
+  patGrant = { user, pat, scopes: ['lopu.chat'] };
+  const refused = await runRoute({ request: new Request('https://thingtime.test/api/v1/actions/run', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'test-action' })
+  }) });
+  assert.equal(refused.status, 401, 'a PAT without actions.run cannot run Actions');
+  patGrant = null;
 });

@@ -1356,11 +1356,15 @@ documented; add its prefix to `GET_LAYER_REFUSED_PREFIXES` only when its
 request carries passwords, secrets or a sign-in ceremony.
 
 Agents ask a user for a token with the anonymous
-`user-request-token` (`api.user-request-token` 1.0.0), poll
-`user-request-token-status` (`api.user-request-token-status` 1.0.0), and the
-owner decides through `tokens/requests` (`api.tokens-requests` 1.0.0, full
-session only). `api.tokens` 1.2.0 adds `sandboxReads`; notifications 1.10.0 add
-the `agent-request` type. Logic is in `api/utils/agents/tokenRequestCore.ts`
+`user-request-token` (`api.user-request-token` 1.1.0: `presets` and `scopes`
+lists), poll `user-request-token-status` (`api.user-request-token-status`
+1.0.0), and the owner decides through `tokens/requests` (`api.tokens-requests`
+1.1.0: any combination of rules plus explicit scopes, full session only).
+`api.tokens` 1.2.0 adds `sandboxReads` and 1.3.0 the feature capability scopes
+(`actions.run`, `lopu.chat`, `lopu.voice`, `lopu.recordings`); notifications
+1.10.0 add the `agent-request` type. Routes gated by `getScopedActor` accept a
+PAT holding the literal capability, so the Lopu chat, voice and recordings
+features and `actions-run` took a minor bump. Logic is in `api/utils/agents/tokenRequestCore.ts`
 (pure) and `tokenRequests.ts`, with rate limits under `agent-requests.*`.
 Status and usage links use `resolvePublicOrigin(request)`, never the internal
 Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
