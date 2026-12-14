@@ -14,7 +14,7 @@ type Props = {
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: 0,
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const placeholderFor = (type: MongoBsonValueType) => {
@@ -144,7 +144,7 @@ const BsonValueEditorComponent = ({ value, onChange, depth = 0, compact = false 
               alignItems="flex-start"
               flexDirection={{ base: 'column', md: 'row' }}
               padding={2}
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               background="var(--tt-surface, #fafafb)"
               minWidth={0}
             >

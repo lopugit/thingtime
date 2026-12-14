@@ -16,7 +16,7 @@ type Props = {
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: 0,
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const PipelineBuilderComponent = ({ value, onChange }: Props) => {

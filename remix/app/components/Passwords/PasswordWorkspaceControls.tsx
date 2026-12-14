@@ -30,10 +30,30 @@ export const passwordWorkspaceBlocks: Record<'toolbar' | 'filters' | 'status' | 
     when('setup-pending', 'workspace.setupPending', [text('setup-heading', 'Authenticator setup received', 'h2'), text('setup-help', 'Choose an entry below or create a new one. Your existing draft stays unchanged until you choose Add to current draft. Review the account before saving.'), el('setup-actions', 'div', '', {}, [button('setup-create', 'Create new entry', 'setup.create', '{workspace.setupCannotCreate}'), button('setup-attach', 'Add to current draft', 'setup.attach', '{workspace.setupCannotAttach}'), button('setup-cancel', 'Cancel setup', 'setup.cancel', false)], row)]),
     when('setup-message-visible', 'workspace.setupMessage', [el('setup-message', 'p', '{workspace.setupMessage}', { role: 'status' }, undefined, { margin: '0', 'overflow-wrap': 'anywhere' }), button('setup-retry', 'Retry setup', 'setup.retry')]),
   ], { display: 'grid', gap: '12px', margin: '20px 0', 'min-width': '0' })],
-  authenticator: [el('authenticator', 'section', '', {}, [text('authenticator-heading', 'Authenticator setup', 'h3'), text('authenticator-help', 'Import a TOTP setup QR code. Screen scanning asks you to choose the screen or tab to capture; images are processed on this device.'), el('authenticator-actions', 'div', '', {}, [button('scan', 'Scan QR code on screen', 'qr.screen'), el('qr-file-label', 'label', '', {}, [text('qr-file-caption', 'Upload QR code', 'span'), el('qr-file', 'input', '', { name: 'qr-file', type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Upload QR code', disabled: '{workspace.busy}', ...action('qr.file') }, undefined, { ...field, padding: '10px 12px' })], { 'min-width': '0', flex: '1 1 200px' })], row)], { display: 'grid', gap: '8px', margin: '20px 0 0', 'min-width': '0' })],
+  authenticator: [el('authenticator', 'section', '', {}, [text('authenticator-heading', 'Authenticator setup', 'h3'), text('authenticator-help', 'Import a TOTP setup QR code. Screen scanning asks you to choose the screen or tab to capture; images are processed on this device.'), el('authenticator-actions', 'div', '', {}, [button('scan', 'Scan QR code on screen', 'qr.screen'), el('qr-file-label', 'label', '', {}, [text('qr-file-caption', 'Upload QR code', 'span'), el('qr-file', 'input', '', { name: 'qr-file', type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Upload QR code', disabled: '{workspace.busy}', ...action('qr.file') }, undefined, { ...field, padding: '10px 12px' })], { 'min-width': '0', flex: '1 1 200px' })], row),
+    when('qr-feedback', 'workspace.qrMessage', [el('qr-feedback-row', 'div', '', {}, [
+      when('qr-success', 'workspace.qrOk', [el('qr-success-text', 'p', '{workspace.qrMessage}', { role: 'status' }, undefined, { margin: '0', flex: '1 1 200px', 'min-width': '0', 'overflow-wrap': 'anywhere', 'font-weight': '600', color: 'var(--tt-positive, #2f8f4f)' })]),
+      when('qr-error', 'workspace.qrFailed', [el('qr-error-text', 'p', '{workspace.qrMessage}', { role: 'alert' }, undefined, { margin: '0', flex: '1 1 200px', 'min-width': '0', 'overflow-wrap': 'anywhere', 'font-weight': '600', color: 'var(--tt-danger, #d6455a)' })]),
+      weighted({ ...button('qr-dismiss', 'Dismiss', 'qr.dismiss', false), props: { type: 'button', 'aria-label': 'Dismiss QR code message', ...action('qr.dismiss') } }, QUIET.buttonPlain)
+    ], row)])], { display: 'grid', gap: '8px', margin: '20px 0 0', 'min-width': '0' })],
 };
+/** Saved authenticator layouts predate the QR result message: add it once,
+ * after the scan and upload controls, keeping every authored change. */
+export function migrateAuthenticatorBlocks(blocks: WebpageBlock[]): WebpageBlock[] {
+  const has = (items: WebpageBlock[]): boolean => items.some(block => block.id === 'pw-qr-feedback' || (!!block.children && has(block.children)));
+  if (has(blocks)) return blocks;
+  const feedback = passwordWorkspaceBlocks.authenticator[0].children!.find(block => block.id === 'pw-qr-feedback')!;
+  let placed = false;
+  const visit = (items: WebpageBlock[]): WebpageBlock[] => {
+    const at = items.findIndex(block => block.id === 'pw-authenticator-actions');
+    if (at >= 0) { placed = true; return [...items.slice(0, at + 1), feedback, ...items.slice(at + 1)]; }
+    return items.map(block => !placed && block.children ? { ...block, children: visit(block.children) } : block);
+  };
+  const result = visit(blocks);
+  return placed ? result : blocks;
+}
 export function PasswordWorkspaceControls({ kind, scopeKey, scope, actions, headingRef }: { kind: keyof typeof passwordWorkspaceBlocks; scopeKey: string; scope: Record<string, unknown>; actions: TransientBlockActions; headingRef?: React.RefObject<HTMLDivElement | null> }) {
-  return <div ref={headingRef}><SettingsDocumentHost documentKey={`password-workspace-${kind}`} title={`Password ${kind} layout`} defaultDocument={passwordWorkspaceBlocks[kind]} scopeKey={scopeKey} layoutEditingDisabled={scope.busy === true}>
+  return <div ref={headingRef}><SettingsDocumentHost documentKey={`password-workspace-${kind}`} title={`Password ${kind} layout`} defaultDocument={passwordWorkspaceBlocks[kind]} migrateBlocks={kind === 'authenticator' ? migrateAuthenticatorBlocks : undefined} scopeKey={scopeKey} layoutEditingDisabled={scope.busy === true}>
     {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} scope={{ workspace: scope }} actions={actions} enabled={!editing}><WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare /></TransientBlockHost>}
   </SettingsDocumentHost></div>;
 }

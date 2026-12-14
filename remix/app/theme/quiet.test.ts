@@ -9,7 +9,7 @@ import {
 	QUIET_MARKER_RULE,
 	QUIET_REGION_INSET,
 	QUIET_STATES,
-	QUIET_TOUCH_TARGET,
+	QUIET_CONTROL_HEIGHT,
 	quietStateRules,
 	quietStyle,
 	quietSx
@@ -56,9 +56,9 @@ test('no recipe draws an outline: the only line is the row hairline', () => {
 });
 
 test('every pressable recipe keeps a touch target without relying on a border', () => {
-	assert.equal(QUIET_TOUCH_TARGET, '44px');
+	assert.equal(QUIET_CONTROL_HEIGHT, '32px');
 	for (const name of PRESSABLE) {
-		assert.ok(px(css(name)['min-height']) >= 44, `${name} min-height`);
+		assert.ok(px(css(name)['min-height']) >= 24, `${name} min-height (WCAG 2.2 target size)`);
 		assert.equal(css(name).border, '0', `${name} border`);
 		assert.ok(QUIET_STATES[name]?.['focus-visible']?.outline, `${name} needs a focus-visible outline`);
 	}
@@ -147,4 +147,17 @@ test('every frame shadow carries a 1px edge, so shadow-only frames keep a bounda
 		for (const token of ['--tt-shadow-card', '--tt-shadow-panel', '--tt-shadow-popover', '--tt-shadow-toast'])
 			assert.ok(vars[token].startsWith(`0 0 0 1px ${edge}, `), `${theme.name} ${token}`);
 	}
+});
+
+test('a field group glows only in its states, and the selected state wins', () => {
+	assert.equal(css('fieldGroup')['box-shadow'], undefined, 'no boundary at rest');
+	assert.equal(px(css('fieldGroup')['margin-inline']) + px(css('fieldGroup')['padding-inline']), 0, 'the glow bleeds; the text stays on the region edge');
+	const rules = quietStateRules('fieldGroup', '.field');
+	assert.deepEqual(rules.map((rule) => rule.selector), ['.field:hover:not(:disabled)', '.field:focus-within', '.field[data-tt-selected="true"]']);
+	for (const rule of rules) assert.match(rule.declarations['box-shadow'], /^0 0 0 1px color-mix\(in srgb, var\(--tt-accent, hotpink\) \d+%, transparent\), 0 0 \d+px /);
+	assert.equal(rules[2].declarations.outline, '1px solid transparent', 'forced-colours mode still shows the selection');
+	const sx = quietSx('fieldGroup');
+	assert.deepEqual(Object.keys(sx).filter((key) => key.startsWith('&')), ['&:hover:not(:disabled)', '&:focus-within', '&[data-tt-selected="true"]']);
+	const sheet = componentStyleRules(rules, 'quiet');
+	assert.ok(sheet.includes(':where([data-tt-style="quiet"]) .field[data-tt-selected="true"]{'), sheet);
 });

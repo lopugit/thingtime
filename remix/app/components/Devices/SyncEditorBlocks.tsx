@@ -4,6 +4,7 @@ import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { TransientBlockActions } from '../Builder/transientBlockActions';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 export const syncElement = (id: string, tag: string, text: string, props?: Record<string, unknown>, css?: Record<string, string>): WebpageBlock =>
 	({ id, type: 'element', tag, text, props, css });
@@ -13,7 +14,7 @@ const present = (id: string, arg: string, child: WebpageBlock): WebpageBlock =>
 	({ id, type: 'condition', condition: { arg }, children: [child] });
 export const syncAction = (operation: string, inputs: Record<string, unknown> = {}) =>
 	({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
-export const syncControlStyle = { 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'max-width': '100%', 'box-sizing': 'border-box', 'white-space': 'normal', background: 'var(--tt-card, #fff)' };
+export const syncControlStyle: Record<string, string> = { ...QUIET.buttonQuiet, 'white-space': 'normal' };
 const muted = { color: 'var(--tt-muted, #71717a)', 'font-size': '12px' };
 export const syncButton = (id: string, label: string, operation: string, disabled: string, inputs?: Record<string, unknown>): WebpageBlock =>
 	syncElement(id, 'button', label, { type: 'button', disabled, ...syncAction(operation, inputs) }, syncControlStyle);
@@ -85,7 +86,7 @@ export const syncConfigEditBlocks: WebpageBlock[] = [syncRow('config-edit-action
 const label = (name: string, text: string) => syncElement(`config-${name}-label`, 'label', text, { for: `{form.ids.${name}}` }, muted);
 const field = (name: string, tag: string, props: Record<string, unknown> = {}, children?: WebpageBlock[]): WebpageBlock => ({
 	id: `config-${name}`, type: 'element', tag, props: { id: `{form.ids.${name}}`, name, value: `{form.${name}}`, disabled: '{form.disabled}', ...syncAction(name), ...props },
-	css: { ...syncControlStyle, width: '100%', 'min-width': '0' }, children
+	css: { ...QUIET.field }, children
 });
 const options = (name: string, values: readonly (readonly [string, string])[]) =>
 	values.map(([value, text]) => syncElement(`config-${name}-${value}`, 'option', text, { value }));

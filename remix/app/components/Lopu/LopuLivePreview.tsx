@@ -179,7 +179,7 @@ export const LopuLivePreview = ({ activity, componentsByRef, compact = false }: 
 				<Text as="span" sx={lopuEyebrowSx}>
 					{streaming ? 'Live preview' : 'Preview'}
 				</Text>
-				<Text as="span" fontSize="11px" color={LOPU_UI.muted} isTruncated minW={0}>
+				<Text as="span" fontSize="11px" color="var(--tt-text, #5a5a66)" isTruncated minW={0}>
 					{caption}
 				</Text>
 				<Box flex={1} />

@@ -3,7 +3,7 @@ export const drawerRowStyles = `
 .tt-drawer-row {
  display: flex; align-items: center; gap: 8px; box-sizing: border-box;
  width: calc(100% - 16px); min-width: 0; margin: 0 8px; padding: 7px 12px;
- border: 0; border-radius: var(--tt-radius-xs, 7px); background: transparent;
+ border: 0; border-radius: var(--tt-radius-xs, 6px); background: transparent;
  color: inherit; font-family: inherit; font-size: var(--chakra-fontSizes-sm, 14px); line-height: 1.5;
  text-align: left; text-decoration: none; cursor: pointer; transition: background .15s ease;
 }

@@ -47,9 +47,9 @@ const numberStepButtonStyles = {
 	width: '30px',
 	height: '30px',
 	border: '0',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
 	background: 'var(--tt-surface-alt, #f5f5f7)',
-	color: 'var(--tt-muted, #9a9aa6)',
+	color: 'var(--tt-text, #26262b)',
 	fontSize: '15px',
 	lineHeight: 1,
 	cursor: 'pointer',
@@ -112,7 +112,7 @@ export const NumberValueInput = (props: { value: number; onValueChange: (value: 
 				paddingX="12px"
 				paddingY="4px"
 				border="0"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				background="var(--tt-surface-alt, #f5f5f7)"
 				fontSize="inherit"
 				fontFamily="inherit"
@@ -164,7 +164,7 @@ type ThingtimeComponentProps = ThingtimeProps & any;
 // persistent caches.
 export const Thingtime = (args: ThingtimeComponentProps = {}) => args.mods?.layout === 'fields'
   ? <ThingFields thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} copyable={args.copyable !== false}
-      locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} onChange={args.onChange} />
+      locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} selectedId={args.selectedId} onChange={args.onChange} />
   : <ThingtimeTree {...args} />;
 // Exported so the embed bundle can draw the tree without carrying the fields
 // renderer: every third-party host page downloads that bundle.
@@ -549,9 +549,9 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 						as="span"
 						paddingX="8px"
 						paddingY="2px"
-						borderRadius="var(--tt-radius-xs, 7px)"
+						borderRadius="var(--tt-radius-xs, 6px)"
 						background={thing ? 'var(--tt-positive-soft, rgba(88,202,112,0.14))' : 'var(--tt-surface-alt, #f5f5f7)'}
-						color={thing ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-muted, #9a9aa6)'}
+						color={thing ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-text, #26262b)'}
 						fontFamily="var(--tt-font-mono, monospace)"
 						fontSize="15px"
 					>
@@ -776,8 +776,8 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 								style={{
 									background: 'var(--tt-surface-alt, #f5f5f7)',
 									border: '0',
-									borderRadius: 'var(--tt-radius-sm, 9px)',
-									color: 'var(--tt-muted, #9a9aa6)',
+									borderRadius: 'var(--tt-radius-sm, 8px)',
+									color: 'var(--tt-text, #26262b)',
 									cursor: 'pointer',
 									fontFamily: 'var(--tt-font-body, inherit)',
 									fontSize: '12.5px',
@@ -1542,11 +1542,11 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 										bottom="100%"
 										left={0}
 										zIndex={2}
-										color="var(--tt-muted, #9a9aa6)"
+										color="var(--tt-text, #26262b)"
 										fontFamily="mono"
 										fontSize="12px"
 										background="var(--tt-surface-alt, #f5f5f7)"
-										borderRadius="var(--tt-radius-xs, 7px)"
+										borderRadius="var(--tt-radius-xs, 6px)"
 										pointerEvents="none"
 										whiteSpace="nowrap"
 										maxWidth="min(80vw, 560px)"
@@ -1583,7 +1583,7 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 									paddingY="1px"
 									background="var(--tt-surface-alt, #f5f5f7)"
 									borderRadius="999px"
-									color="var(--tt-muted, #9a9aa6)"
+									color="var(--tt-text, #26262b)"
 									fontFamily="var(--tt-font-mono, monospace)"
 									fontSize="11px"
 									whiteSpace="nowrap"
@@ -1607,7 +1607,7 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 									paddingY="1px"
 									background="var(--tt-surface-alt, #f5f5f7)"
 									borderRadius="999px"
-									color="var(--tt-muted, #9a9aa6)"
+									color="var(--tt-text, #26262b)"
 									fontFamily="var(--tt-font-mono, monospace)"
 									fontSize="11px"
 									whiteSpace="nowrap"
@@ -1642,7 +1642,7 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 											width="20px"
 											height="20px"
 											flexShrink={0}
-											borderRadius="var(--tt-radius-xs, 7px)"
+											borderRadius="var(--tt-radius-xs, 6px)"
 											color="var(--tt-muted, #9a9aa6)"
 											cursor="pointer"
 											opacity={showContextIcon ? 1 : 0}
@@ -1738,11 +1738,11 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 									bottom="100%"
 									left={0}
 									display={showFullPathContext ? 'flex' : 'none'}
-									color="var(--tt-muted, #9a9aa6)"
+									color="var(--tt-text, #26262b)"
 									fontFamily="mono"
 									fontSize="12px"
 									background="var(--tt-surface-alt, #f5f5f7)"
-									borderRadius="var(--tt-radius-xs, 7px)"
+									borderRadius="var(--tt-radius-xs, 6px)"
 									pointerEvents="none"
 									paddingX={3}
 									paddingY={1}

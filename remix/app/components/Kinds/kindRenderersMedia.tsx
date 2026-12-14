@@ -730,7 +730,7 @@ export const RichTextBlocks = ({ blocks, bodyFontSize = 'sm' }: { blocks: RichTe
 						key={idx}
 						as="pre"
 						background="var(--tt-ink, #16161a)"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						color="#e6e6ea"
 						fontFamily="var(--tt-font-mono, monospace)"
 						fontSize="12.5px"

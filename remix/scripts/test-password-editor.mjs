@@ -109,6 +109,10 @@ try {
       assert.equal(entry.fields[2].value, 'fixture-member');
       // Cancel returns to the saved copy.
       await edit();
+      // A new one-time password field is dated, so several authenticators can be told apart.
+      await editor.getByRole('button', { name: /add another field/ }).click();
+      await page.getByRole('menuitem', { name: 'One-Time Password', exact: true }).click();
+      await editor.getByText(/^Added /).waitFor();
       await editor.getByLabel('Title', { exact: true }).fill('Discarded title');
       await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await viewing();
       await editor.getByRole('heading', { name: 'Imported fixture', exact: true }).waitFor();

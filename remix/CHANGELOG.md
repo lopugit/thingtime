@@ -12,6 +12,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: Builder templates accept `autoFocus` (any focusable element)
+  and `autoPlay` (video, audio) by their React names, and HTML imports map
+  `autofocus` and `autoplay` (`api.webpages-resolve` 1.28.0, template schema
+  1.7.0). They act only on a live page, never in previews, cards or
+  display-only embeds. A render-mode flag (`live`, `edit`, `static`) now drops
+  props a surface must not apply: while you edit in the Builder, `autoFocus`,
+  `autoPlay`, `disabled`, `inert` and `draggable` stay saved and appear in
+  block settings with an "Off while you edit here" note, but are not applied,
+  so a field can no longer take focus from the settings panel and a disabled
+  or inert block can still be selected (before, clicking a disabled button in
+  the canvas did nothing). They apply in View and on the live page.
+  **Claude (AI)**
 - 2026-12-14: **Password entries read and edit like a compact field list.**
   The Thing fields renderer (`mods.layout=fields`, `ThingFields.tsx`) now draws
   any schema-backed Thing as flush label-over-value rows in view mode and as
@@ -21,7 +33,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (version 3) into that renderer instead of keeping its own form: entries open
   in view mode, **Edit** / **Cancel** / **Save entry** switch modes, and the
   generator, confirmation, icon and authenticator tools fold into disclosure
-  rows. New Quiet recipes `fieldLabel`, `fieldValue` and `fieldGroup` and a
+  rows. New Quiet recipes `fieldLabel`, `fieldValue` and `fieldRows` and a
   **Field rows** design-system page. The JSON tree's add row reads "add another
   field". Removed the unused `CopyPasswordButton` and its fixture. No API
   change. **Claude (AI)**
@@ -283,6 +295,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
 - 2026-12-13: **Quiet surfaces is the one design system for the web app.**
   The Chakra theme renders `outline` buttons as a borderless wash, `solid` as
   the ink primary and `ghost` as plain, with borderless wash fields, pill

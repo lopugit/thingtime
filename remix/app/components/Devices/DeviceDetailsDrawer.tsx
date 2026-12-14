@@ -134,7 +134,7 @@ const Notice = ({ icon, children, danger = false, neutral = false }: { icon: Rea
 		alignItems="flex-start"
 		background={neutral ? 'var(--tt-surface-alt, #f2f2f5)' : danger ? 'rgba(220, 38, 38, 0.07)' : 'rgba(217, 119, 6, 0.08)'}
 		borderRadius="var(--tt-radius-md, 12px)"
-		color={neutral ? 'var(--tt-muted, #71717a)' : danger ? 'var(--tt-danger, #dc2626)' : 'var(--tt-warning, #b45309)'}
+		color={neutral ? 'var(--tt-text, #26262b)' : danger ? 'var(--tt-danger, #dc2626)' : 'var(--tt-warning, #b45309)'}
 		fontSize="11px"
 		gap={2}
 		lineHeight="1.45"
@@ -367,7 +367,7 @@ export const DeviceDetailsDrawer = memo(
 									{presence === 'online' && summary.serviceStatus !== 'degraded' ? ` · ${formatDeviceLastSeen(summary.lastSeenAt, now)}` : null}
 								</Text>
 							</Box>
-							{state && onContextMenu ? <Button aria-label="Device actions" title="Device actions" aria-haspopup="menu" minWidth="44px" height="44px" padding={0} variant="ghost" flexShrink={0} onClick={(event) => onContextMenu(state.deviceId, event)}><MoreHorizontal aria-hidden size={18} /></Button> : null}
+							{state && onContextMenu ? <Button aria-label="Device actions" title="Device actions" aria-haspopup="menu" minWidth="32px" padding={0} variant="ghost" flexShrink={0} onClick={(event) => onContextMenu(state.deviceId, event)}><MoreHorizontal aria-hidden size={18} /></Button> : null}
 							</Flex>
 						) : (
 							<Text as="h2" fontSize="15px" fontWeight={800}>
@@ -426,10 +426,10 @@ export const DeviceDetailsDrawer = memo(
 
 								<Section deviceId={state.deviceId} key={`sync:${state.deviceId}`} label="Folders & sync configs" section="sync">
 									<Flex gap={2} wrap="wrap">
-										<Button as={RouterLink} to={deviceSyncPageHref(state.deviceId)} variant="outline" minHeight="44px" whiteSpace="normal">
+										<Button as={RouterLink} to={deviceSyncPageHref(state.deviceId)} variant="outline" whiteSpace="normal">
 											Manage folders &amp; sync configs
 										</Button>
-										<Button as={RouterLink} to="/things?activity=1" variant="ghost" minHeight="44px">Activity manager</Button>
+										<Button as={RouterLink} to="/things?activity=1" variant="ghost">Activity manager</Button>
 									</Flex>
 								</Section>
 								<Section deviceId={state.deviceId} key={`files:${state.deviceId}`} label="Live device filesystem" section="files">
@@ -572,8 +572,8 @@ export const DeviceDetailsDrawer = memo(
 																	: 'rgba(217, 119, 6, 0.12)'
 																: 'var(--tt-surface-alt, #f5f5f7)'
 														}
-														borderRadius="var(--tt-radius-sm, 9px)"
-														minHeight="44px"
+														borderRadius="var(--tt-radius-sm, 8px)"
+														minHeight="32px"
 														color={
 															selected
 																? option.mode === 'always-allow'
@@ -588,7 +588,7 @@ export const DeviceDetailsDrawer = memo(
 														key={option.mode}
 														onClick={() => void onPermissionModeChange?.(state.deviceId, option.mode)}
 														paddingX={2.5}
-														paddingY={2}
+														paddingY={1}
 														sx={{ WebkitAppRegion: 'no-drag' }}
 														title={option.detail}
 														type="button"

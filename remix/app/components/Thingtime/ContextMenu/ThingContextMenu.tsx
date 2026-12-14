@@ -535,7 +535,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 				marginX="6px"
 				paddingX="8px"
 				paddingY="6px"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				opacity={action.disabled ? 0.4 : 1}
 				color={action.danger ? 'var(--tt-danger, #d6455a)' : 'inherit'}
 				background={action.selected ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
@@ -670,7 +670,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 								paddingX="5px"
 								paddingY="1px"
 								background="var(--tt-accent-tint, #fff5fa)"
-								borderRadius="var(--tt-radius-xs, 7px)"
+								borderRadius="var(--tt-radius-xs, 6px)"
 								fontFamily="var(--tt-font-mono, monospace)"
 								fontSize="9px"
 								fontWeight={600}

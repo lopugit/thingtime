@@ -17,11 +17,11 @@ import type { PublicProfile } from '~/components/Feed/feedTypes';
 // server answers; counts seed from localCache so revisits never flash empty.
 
 const RAINBOW_ANIM = 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)';
-const BORDER = 'var(--tt-border, #ececef)';
+const BORDER = 'var(--tt-border-light, #f0f0f2)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const INK = 'var(--tt-ink, #16161a)';
-const RADIUS = 'var(--tt-radius-sm, 9px)';
+const RADIUS = 'var(--tt-radius-sm, 8px)';
 
 type FriendState = 'none' | 'pending-outgoing' | 'pending-incoming' | 'friends';
 

@@ -94,7 +94,7 @@ export const namedConnectionBlocks: WebpageBlock[] = [
     element('named-consumer-label', 'label', 'Connection', { htmlFor: 'named-use-select' }),
     { id: 'named-consumer-select', type: 'element', tag: 'select', props: { id: 'named-use-select', 'aria-label': 'Connection', value: '{named.active}',
       'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'select' } },
-      css: { width: '100%', 'min-width': '0', 'max-width': '100%', 'min-height': '44px' },
+      css: { width: '100%', 'min-width': '0', 'max-width': '100%', 'min-height': '36px' },
       children: [collection('named-consumer-options', 'named.rows', [element('named-consumer-option', 'option', '{item.name}', { value: '{item.id}' })], true)] },
     element('named-consumer-selected-name', 'p', '{named.activeName}', {}, { 'overflow-wrap': 'anywhere', 'font-size': '14px' }),
     collection('named-consumer-operations', 'named.operations', serviceOperationBlocks(), true),

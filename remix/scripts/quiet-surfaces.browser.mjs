@@ -99,12 +99,12 @@ try {
    assert.equal(find(audits, 'fold-or-show', /^Before/).nativeMarkers, 3);
    assert.equal(find(audits, 'quiet-details', /^Before/).nativeMarkers, 1);
 
-   // every control on an "after" screen keeps a 44px target with no border to lean on
+   // every control on an "after" screen keeps at least the 28px segment height with no border to lean on
    const small = await page.evaluate(pattern => [...document.querySelectorAll('[data-quiet-screen]')]
     .filter(screen => new RegExp(pattern).test(screen.parentElement.firstElementChild.textContent))
     .flatMap(screen => [...screen.querySelectorAll('button, summary, input, select')])
     .map(control => ({ text: (control.textContent || control.getAttribute('aria-label') || control.tagName).trim().slice(0, 40), height: Math.round(control.getBoundingClientRect().height), border: getComputedStyle(control).borderTopWidth }))
-    .filter(control => control.height < 44 || control.border !== '0px'), QUIET_LABEL.source);
+    .filter(control => control.height < 28 || control.border !== '0px'), QUIET_LABEL.source);
    assert.deepEqual(small, []);
 
    // destructive action: plain row at rest, filled only on the confirming step, and still inside the budget

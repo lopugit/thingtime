@@ -563,7 +563,7 @@ export const FeedPage = () => {
             size="sm"
             variant="outline"
             fontWeight={600}
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             background={scopeOn ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
             color={scopeOn ? INK : MUTED}
             _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', color: INK }}

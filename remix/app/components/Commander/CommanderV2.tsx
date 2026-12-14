@@ -714,7 +714,7 @@ export const CommanderV2 = (props) => {
 						aria-controls="commander-suggestions"
 						aria-autocomplete="list"
 						aria-activedescendant={hoveredSuggestion === null ? undefined : `commander-option-${hoveredSuggestion}`}
-						height="44px"
+						height="36px"
 						background="var(--tt-surface-alt, #f5f5f7)"
 					/>
 					<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" marginY={2}>

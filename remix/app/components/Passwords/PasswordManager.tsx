@@ -33,6 +33,7 @@ import { PasswordEntryVault, PasswordVaultCreateDialog, PasswordVaultDocument, P
 import { isPasswordVaultScope, passwordEntryReadOnly, passwordVaultHeaderDisplay, passwordVaultNavDisplay, type PasswordEntryPlacement } from './passwordVaultBlocks';
 import { previewPasswordFile, visitPasswordFile, passwordImportErrorMessage, exportPasswordBackup, type PasswordFormat, type PasswordImportPreview } from '~/passwords/transfer';
 import { scanQrFile, scanQrScreen } from '~/passwords/qr.client';
+import { totpField } from '~/passwords/totp';
 import { hasNativePasswordProvider } from '~/passwords/native.client';
 
 /** `placement` is where the item lives and what this account may do with it.
@@ -40,7 +41,7 @@ import { hasNativePasswordProvider } from '~/passwords/native.client';
 type Draft = { id: string; revision: number; entry: PasswordEntry; placement: PasswordEntryPlacement };
 const placementOf = (record: Partial<PasswordMetadata>): PasswordEntryPlacement => ({ vaultId: record.vaultId ?? null, ...(record.role ? { role: record.role } : {}), ...(record.ownerId ? { ownerId: record.ownerId } : {}), ...(record.shared ? { shared: true } : {}) });
 const changed = () => window.dispatchEvent(new Event('thingtime:passwords-changed'));
-const card = { border: '1px solid var(--tt-border, #e6e6eb)', borderRadius: '12px', p: 4, background: 'var(--tt-card, #fff)' };
+const card = { borderRadius: '12px', p: 4, background: 'var(--tt-card, #fff)', boxShadow: 'var(--tt-shadow-card)' };
 export function PasswordManager() {
   const user = useCurrentUser(), location = useLocation(), plane = useDataPlane();
   return <Box width="100%" pt="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))">{user && !user.temporary ? <PasswordManagerScope key={`${user.id}:${plane}:${location.key}`} ownerId={user.id} /> : <Box p={6}><Flex alignItems="center" gap={3}><PasswordBrandMark /><Heading size="md">Password manager</Heading></Flex><Text mt={3}>Sign in to unlock your password manager.</Text><Button as={Link} to="/login" mt={3}>Sign in</Button></Box>}</Box>;
@@ -48,6 +49,9 @@ export function PasswordManager() {
 function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   const lopu = useLopu();
   const [records, setRecords] = React.useState<PasswordMetadata[]>([]), [cursor, setCursor] = React.useState<string | null>(null);
+  // Both belong to one draft, so opening another entry hides them without an effect.
+  const [qrFeedback, setQrFeedback] = React.useState<{ draftId: string; ok: boolean; message: string } | null>(null);
+  const [highlight, setHighlight] = React.useState<{ draftId: string; fieldId: string } | null>(null);
   const [configured, setConfigured] = React.useState<boolean | null>(null), [busy, setBusy] = React.useState(false), [error, setError] = React.useState('');
   const [iconBusyState, setIconBusy] = React.useState(false), [moveBusy, setMoveBusy] = React.useState(false);
   const iconBusy = iconBusyState || moveBusy;
@@ -200,7 +204,24 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     return { id: crypto.randomUUID(), revision: 0, entry: emptyPasswordEntry(), placement: vault && canEditPasswordItems(vault.role) ? { vaultId: vault.id, role: vault.role, ownerId: vault.ownerId } : { vaultId: null, role: 'owner', ownerId } };
   };
   const updateEntry = (entry: PasswordEntry) => setDraft(prev => prev ? { ...prev, entry } : prev);
-  const addTotp = (value: string) => setDraft(prev => prev ? { ...prev, entry: { ...prev.entry, fields: [...prev.entry.fields, { id: crypto.randomUUID(), label: 'Verification code', type: 'totp', value }] } } : prev);
+  /** Each scan adds its own field: some services allow several authenticators. */
+  const addTotp = (value: string) => { const field = totpField(value); setDraft(prev => prev ? { ...prev, entry: { ...prev.entry, fields: [...prev.entry.fields, field] } } : prev); return field; };
+  /** Scans a setup QR into the open draft, then selects the new field and reports the result beside the scan controls and as a toast. */
+  const scanQr = (scan: (signal: AbortSignal) => Promise<string>) => { const draftId = draft?.id; if (draftId) return run(async () => {
+    const version = generation.current, controller = new AbortController(); controllers.current.add(controller); setQrFeedback(null);
+    try {
+      const value = await scan(controller.signal); if (version !== generation.current) return;
+      const field = addTotp(value); setHighlight({ draftId, fieldId: field.id });
+      const message = 'Verification code added. It is highlighted below; save the entry to keep it.';
+      setQrFeedback({ draftId, ok: true, message }); lopu({ title: 'Verification code added', description: 'Save the entry to keep it.', status: 'success' });
+    } catch (reason) {
+      const name = (reason as Error | undefined)?.name;
+      if (name === 'AbortError' || version !== generation.current) return;
+      const message = name === 'NotAllowedError' ? 'Screen capture was cancelled or not allowed. Try again, or upload a screenshot of the QR code.' : reason instanceof Error ? reason.message : 'The QR code could not be read. Try again.';
+      setQrFeedback({ draftId, ok: false, message });
+      if (name !== 'NotAllowedError') lopu({ title: 'QR code not added', description: message, status: 'error' });
+    } finally { controllers.current.delete(controller); }
+  }); };
   const save = () => {
     if (!editing) return;
     for (const field of editorControls.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select') || []) if (!field.disabled && !field.reportValidity()) return;
@@ -348,6 +369,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
       });
     },
   };
+  const qrResult = qrFeedback && qrFeedback.draftId === draft?.id ? qrFeedback : null;
   const workspaceScope = { busy: busy || iconBusy, cannotAdd: busy || iconBusy || configured === false, search, sort,
     loading: listLoading, loadingLabel: search.trim() ? 'Searching all password titles' : 'Refreshing passwords',
     empty: !listLoading && settledSearch === search && !visible.length,
@@ -355,7 +377,8 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
       : selectedVault ? (canEditPasswordItems(selectedVault.role) ? 'This vault is empty. Add a login, API key, secure note or authenticator.' : 'This vault is empty.') : 'Add a login, API key, secure note or authenticator.',
     hasMore: Boolean(cursor && settledSearch === search), cannotLoadMore: listLoading || busy || iconBusy, canRetry: Boolean(error && !listLoading),
     entryTitle: draft?.revision ? (editing ? 'Edit entry' : 'View entry') : 'New entry', saved: Boolean(draft?.revision), deleteConfirm,
-    editing, canEdit: Boolean(draft && !editing && !readOnly) };
+    editing, canEdit: Boolean(draft && !editing && !readOnly),
+    qrMessage: qrResult?.message || '', qrOk: qrResult?.ok === true, qrFailed: qrResult?.ok === false };
   const workspaceActions: TransientBlockActions = {
     'password.add': () => { if (busy || iconBusy || configured === false) return; clearAndRefresh(); setDraft(newDraft()); setEditing(true); setOpenCount(value => value + 1); },
     'password.import': () => { if (!busy && !iconBusy) { clearAndRefresh(); setTransfer('import'); } },
@@ -380,8 +403,9 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     'entry.delete': () => { if (!busy && !iconBusy && draft?.revision && !readOnly) setDeleteConfirm(true); },
     'entry.keep': () => setDeleteConfirm(false),
     'entry.confirm-delete': () => run(async () => { if (!draft || !deleteConfirm || readOnly) return; await request({ operation: 'delete', id: draft.id, revision: draft.revision }); setRecords(prev => prev.filter(record => record.id !== draft.id)); changed(); clearAndRefresh(); if (draft.placement.vaultId) void loadVaults(); }),
-    'qr.screen': () => run(async () => { const version = generation.current, controller = new AbortController(); controllers.current.add(controller); try { const result = await scanQrScreen(controller.signal); if (version === generation.current) addTotp(result); } finally { controllers.current.delete(controller); } }),
-    'qr.file': ({ readFile }) => { const file = readFile('qr-file'); if (file) return run(async () => { const version = generation.current, result = await scanQrFile(file); if (version === generation.current) addTotp(result); }); },
+    'qr.screen': () => scanQr(signal => scanQrScreen(signal)),
+    'qr.file': ({ readFile }) => { const file = readFile('qr-file'); if (file) return scanQr(signal => scanQrFile(file, signal)); },
+    'qr.dismiss': () => setQrFeedback(null),
   };
   const vaultNav = vaultSupport && <PasswordVaultDocument kind="nav" scopeKey={ownerId} busy={busy || iconBusy} actions={vaultActions}
     scope={{ nav: passwordVaultNavDisplay({ vaults, sharedCount, invites, scope, loading: vaultsLoading && !vaultsReady, error: vaultError, rail, busy: busy || iconBusy }) }} />;
@@ -390,7 +414,8 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     {controls('toolbar')}
     <PasswordAuthenticatorSetup ownerId={ownerId} draft={draft} busy={busy || iconBusy} configured={configured} onSetup={(value, previous) => {
       const base: Draft = previous ? { placement: draft?.id === previous.id ? draft.placement : newDraft().placement, ...previous } : newDraft();
-      setDraft({ ...base, entry: { ...base.entry, fields: [...base.entry.fields, { id: crypto.randomUUID(), label: 'Verification code', type: 'totp', value }] } });
+      const field = totpField(value);
+      setDraft({ ...base, entry: { ...base.entry, fields: [...base.entry.fields, field] } }); setHighlight({ draftId: base.id, fieldId: field.id });
       setBaseline(current => previous ? (draft?.id === previous.id && current ? current : previous.entry) : null); setEditing(true);
       setOpenCount(count => count + 1);
     }} />
@@ -433,7 +458,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
             setRecords(previous => previous.map(item => item.id === draft.id ? { ...item, shared } : item));
           }}
           onLeft={() => { setRecords(previous => previous.filter(item => item.id !== draft.id)); changed(); clearAndRefresh(); void loadVaults(); lopu({ title: 'Your access was removed', status: 'success' }); }} />}
-        <PasswordEntryEditor key={`password-fields:${draft.id}`} ownerId={ownerId} entryId={draft.id} entry={draft.entry} editing={editing && !readOnly} disabled={busy || iconBusy} onChange={updateEntry} />
+        <PasswordEntryEditor key={`password-fields:${draft.id}`} ownerId={ownerId} entryId={draft.id} entry={draft.entry} editing={editing && !readOnly} disabled={busy || iconBusy} selectedFieldId={highlight?.draftId === draft.id ? highlight.fieldId : null} onChange={updateEntry} />
         {/* Tools an owner reaches for now and then stay folded, so the fields lead. Folded bodies stay mounted and keep their state. */}
         {editing && !readOnly && <Box mt={4} minWidth={0} data-password-entry-tools>
           {draft.entry.passwordType !== 'passkey' && <QuietDisclosure first title="Generate a password"><PasswordGenerator key={`password-generator:${draft.id}`} ownerId={ownerId} origin={window.location.origin} targets={draft.entry.fields.filter(field => field.type === 'password').map(({ id, label }) => ({ id, label }))} disabled={busy || iconBusy} onGenerate={(value, fieldId) => setDraft(current => current?.id === draft.id && current.entry.passwordType !== 'passkey' ? { ...current, entry: { ...current.entry, fields: current.entry.fields.map(field => field.id === fieldId && field.type === 'password' ? { ...field, value } : field) } } : current)} /></QuietDisclosure>}

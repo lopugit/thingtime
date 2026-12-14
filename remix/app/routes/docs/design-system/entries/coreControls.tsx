@@ -197,7 +197,7 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 			'One field look everywhere: a wash, not an outline (Quiet surfaces, rule 5). The provider theme gives every default Input, Textarea and Select that look, so a bare <Input> is already correct and form surfaces (admin, /tests, the builder drawer, /settings) need no local field recipe. Block files use QUIET.field from ~/theme/quiet, which holds the same values. The theme overrides live in Providers/Chakra/Components/quiet.ts and Select.tsx.',
 		anatomy: [
 			'Focus — theme.tsx zeroes Chakra’s blue focus ring, and the field theme answers with one 2px var(--tt-accent) outline at a 2px offset on :focus-visible. An invalid field shows a 2px --tt-danger outline instead.',
-			'Wash field — background var(--tt-surface-alt), no border, borderRadius var(--tt-radius-sm, 9px), --tt-ink text with a --tt-muted placeholder, hover var(--tt-surface-hover). QUIET_FIELD_SX in the provider and QUIET.field for block files.',
+			'Wash field — background var(--tt-surface-alt), no border, borderRadius var(--tt-radius-sm, 8px), --tt-ink text with a --tt-muted placeholder, hover var(--tt-surface-hover). QUIET_FIELD_SX in the provider and QUIET.field for block files.',
 			'Micro-label — mono 10–11px, 600, tracked 0.12em, uppercase, --tt-muted, sitting 4px above the field (tests.tsx filter bar); SettingRow instead puts a sm ink label + xs muted hint beside the control.',
 			'Select — the same wash field as Input with 12px start and 32px end padding and a 14px --tt-text chevron. The native <select> stays for keyboard, touch and assistive-technology behaviour.',
 			'Switch — track rides grays.medium (the --tt-faint alias) and flips to var(--tt-rainbow-3, #58ca70) when checked; the theme renders the wrapper as="div" so it nests safely inside label-bearing rows.',
@@ -251,8 +251,8 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 				rows: [
 					{ name: 'border', type: 'string', defaultValue: "'0'", description: 'No border. The wash is the affordance.' },
 					{ name: 'background', type: 'string', defaultValue: "'var(--tt-surface-alt, #f5f5f7)'", description: 'The wash; hover steps to var(--tt-surface-hover, #ececee).' },
-					{ name: 'borderRadius', type: 'string', defaultValue: "'var(--tt-radius-sm, 9px)'", description: 'The control radius, shared with buttons.' },
-					{ name: 'min-height', type: 'string', defaultValue: "'44px'", description: 'QUIET.field keeps a 44px target; Chakra sizes set the height for React fields.' },
+					{ name: 'borderRadius', type: 'string', defaultValue: "'var(--tt-radius-sm, 8px)'", description: 'The control radius, shared with buttons.' },
+					{ name: 'min-height', type: 'string', defaultValue: "'36px'", description: 'QUIET.field is 36px tall; Chakra sizes set the height for React fields.' },
 					{ name: ':focus-visible', type: 'style', defaultValue: "'2px solid var(--tt-accent)'", description: 'The one focus voice: an outline at a 2px offset, never a border or a glow.' }
 				]
 			},
@@ -356,7 +356,7 @@ export const coreControlsEntries: DesignSystemEntry[] = [
 				title: 'Chip tone maps',
 				source: 'remix/app/routes/tests.tsx (CHIP_TONES) · remix/app/components/Admin/AdminDashboard.tsx (CHIP_TONE_STYLES)',
 				rows: [
-					{ name: 'neutral', type: 'tone', description: 'bg var(--tt-surface-alt) · color var(--tt-muted). Counts, meta, default state (“3 visible”).' },
+					{ name: 'neutral', type: 'tone', description: 'bg var(--tt-surface-alt) · color var(--tt-text). Counts, meta, default state (“3 visible”).' },
 					{ name: 'positive', type: 'tone', description: 'bg var(--tt-positive-soft) · color var(--tt-positive). Passed, ready, configured.' },
 					{ name: 'danger', type: 'tone', description: 'bg rgba(214, 69, 90, 0.12) · color var(--tt-danger). Failed, error, blocked. The tint is a literal — no --tt-danger-soft token exists yet.' },
 					{ name: 'accent', type: 'tone', description: 'bg var(--tt-accent-tint) · color var(--tt-accent). Selection, ownership, featured.' },

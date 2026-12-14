@@ -47,7 +47,7 @@ const EditingStory = () => {
 
 const RecipesStory = () => (
 	<Box display="grid" gridTemplateColumns="repeat(auto-fit, minmax(min(100%, 260px), 1fr))" gap={6} alignItems="start" color="var(--tt-ink, #16161a)">
-		{(['fieldLabel', 'fieldValue', 'fieldGroup'] as const).map((recipe) => (
+		{(['fieldLabel', 'fieldValue', 'fieldRows'] as const).map((recipe) => (
 			<Box key={recipe}>
 				<span style={quietStyle('sectionLabel')}>{recipe}</span>
 				<RecipeTable recipe={recipe} />

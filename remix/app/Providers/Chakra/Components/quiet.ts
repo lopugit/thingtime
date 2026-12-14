@@ -1,9 +1,9 @@
 // Shared pieces of the quiet-surface look for the Chakra component themes.
 // The values mirror QUIET.field / QUIET.chip / QUIET_STATES in ~/theme/quiet;
-// `quietTheme.test.ts` asserts the two stay in step.
+// `quiet.test.ts` asserts the two stay in step.
 
 const INK = 'var(--tt-ink, #16161a)';
-const MUTED = 'var(--tt-muted, #9a9aa6)';
+const TEXT = 'var(--tt-text, #5a5a66)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const DANGER = 'var(--tt-danger, #d6455a)';
@@ -19,10 +19,11 @@ export const QUIET_FOCUS_SX = {
 export const QUIET_FIELD_SX = {
   border: '0px solid',
   borderColor: 'transparent',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   bg: WASH,
   color: INK,
-  _placeholder: { color: MUTED },
+  // Text on a wash is never the muted grey: a placeholder uses the body text colour, at regular weight.
+  _placeholder: { color: TEXT, opacity: 1, fontWeight: 400 },
   _hover: { bg: WASH_HOVER },
   _focus: { borderColor: 'transparent', boxShadow: 'none' },
   _focusVisible: { ...QUIET_FOCUS_SX, bg: WASH, borderColor: 'transparent' },
@@ -45,6 +46,11 @@ export const ChakraTextarea = {
     outline: QUIET_FIELD_SX
   }
 };
+
+// A tick box or radio has no fill until chosen, so its edge must be visible (3:1) on a card.
+const CONTROL_EDGE = { control: { borderColor: TEXT } };
+export const ChakraCheckbox = { baseStyle: CONTROL_EDGE };
+export const ChakraRadio = { baseStyle: CONTROL_EDGE };
 
 // Status and role labels: a tint, not a ring.
 export const ChakraBadge = {

@@ -380,7 +380,7 @@ export const MessageRow = (props: MessageRowProps) => {
                   paddingX="6px"
                   borderRadius="var(--tt-radius-pill, 999px)"
                   background="var(--tt-surface-alt, #f2f2f5)"
-                  color="var(--tt-muted, #777782)"
+                  color="var(--tt-text, #5a5a66)"
                 >
                   {isLopuAiSource(message.externalSource) ? 'assistant' : 'imported'}
                 </Box>

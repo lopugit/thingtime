@@ -33,7 +33,7 @@ export function selectionOptions(data: unknown, valuePath = 'id', labelPath = 't
 		return [{ value: String(id), label: typeof title === 'string' || typeof title === 'number' ? String(title) : String(id) }];
 	});
 }
-const choiceFieldStyle: React.CSSProperties = { width: '100%', minWidth: 0, padding: '9px 11px', boxSizing: 'border-box', border: '1px solid var(--tt-border, #e4e4e7)', borderRadius: 10, background: 'var(--tt-bg, white)', color: 'inherit', font: 'inherit' };
+const choiceFieldStyle: React.CSSProperties = { width: '100%', minWidth: 0, minHeight: 36, padding: '7px 12px', boxSizing: 'border-box', border: 0, borderRadius: 'var(--tt-radius-sm, 8px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-ink, #16161a)', font: 'inherit' };
 
 export function ComponentSelect({
 	name,

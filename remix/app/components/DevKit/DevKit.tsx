@@ -125,7 +125,7 @@ const DevAction = ({ onClick, children }: { onClick: () => void; children: React
     width="100%"
     px={3}
     py={2}
-    borderRadius="var(--tt-radius-sm, 9px)"
+    borderRadius="var(--tt-radius-sm, 8px)"
     fontSize="sm"
     _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
     transition="background 140ms ease"
@@ -552,7 +552,7 @@ export const DevKit = (_props) => {
                     gap={2}
                     px={3}
                     py="3px"
-                    borderRadius="var(--tt-radius-sm, 9px)"
+                    borderRadius="var(--tt-radius-sm, 8px)"
                     textAlign="left"
                     title={`${entry.method} ${entry.url} — copy as curl`}
                     _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}

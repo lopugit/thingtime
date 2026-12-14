@@ -145,7 +145,7 @@ const SandboxChip = () => (
     padding="2px 8px"
     borderRadius="full"
     background="var(--tt-surface-alt, #f5f5f7)"
-    color="var(--tt-muted, #9a9aa6)"
+    color="var(--tt-text, #5a5a66)"
   >
     SANDBOX · NOTHING IS REALLY SHARED
   </Box>
@@ -164,7 +164,7 @@ const ScopeRow = ({ scope, checked, locked, onChange }: ScopeRowProps) => (
     gap={3}
     alignItems="flex-start"
     padding={2}
-    borderRadius="var(--tt-radius-sm, 9px)"
+    borderRadius="var(--tt-radius-sm, 8px)"
     cursor={locked ? 'default' : 'pointer'}
     _hover={locked ? undefined : { background: 'var(--tt-surface-alt, #f5f5f7)' }}
   >

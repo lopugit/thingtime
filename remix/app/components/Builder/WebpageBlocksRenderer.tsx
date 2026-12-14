@@ -27,7 +27,7 @@ import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 import { isExternalHref, isSafeUrl } from '../Kinds/safeUrl';
 import { HtmlThingRenderer, HtmlBlockElement } from '../Kinds/HtmlThingRenderer';
 import { ComponentUploadEnabled } from './ComponentUpload';
-import { NativeControlsEnabled } from './NativeComponentControls';
+import { BuilderEditing, NativeControlsEnabled } from './NativeComponentControls';
 import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { LiveTemplate, useThingSource } from './liveComponent';
@@ -530,7 +530,7 @@ const BlockFrame = ({
 				content: '""',
 				position: 'absolute',
 				inset: chrome.seamlessMode ? '0px' : '-4px',
-				borderRadius: 'var(--tt-radius-xs, 7px)',
+				borderRadius: 'var(--tt-radius-xs, 6px)',
 				border: dropTarget ? `2px dashed ${tone}` : selected ? `2px solid ${tone}` : hovered ? `1px dashed ${tone}` : '1px dashed transparent',
 				pointerEvents: 'none',
 				zIndex: 5
@@ -840,8 +840,6 @@ const ComponentBlockView = ({
 					zIndex={10200}
 					padding="6px"
 					borderRadius="var(--tt-radius-md, 12px)"
-					border="1px solid"
-					borderColor="var(--tt-border, #ececef)"
 					background="var(--tt-card, #ffffff)"
 					boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))"
 				>
@@ -853,7 +851,7 @@ const ComponentBlockView = ({
 						fontSize="13px"
 						padding="6px 8px"
 						border="0"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						background="var(--tt-surface-alt, #f5f5f7)"
 						_focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}
 						data-testid="component-arg-inline-input"
@@ -1023,6 +1021,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const slot = contentSlot(props.contentSlots, attributes['data-tt-content-slot']);
  const text = block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
+  mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
   markerContent={block.tag === 'tt-mapbox' && block.children?.length ? children : undefined}>
   {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
@@ -1453,14 +1452,17 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
 
 export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  const held = useContentExecutionHeld();
+ const outerEditing = React.useContext(BuilderEditing);
  const elements = React.useMemo(() => new Map<string, HTMLElement>(), []);
  const register = React.useCallback((id: string, element: HTMLElement | null) => {
   if (element) elements.set(id, element);
   return () => { if (elements.get(id) === element) elements.delete(id); };
  }, [elements]);
  const content = <BlockList {...props} interactive={!!props.interactive && !held} renderNative={held ? undefined : props.renderNative} containerId={null} />;
+ const drawn = props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>;
  return <BlockChromeElements.Provider value={register}>
-  {props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>}
+  {/* Always mounted, so switching Edit and View does not remount the page. */}
+  <BuilderEditing.Provider value={outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view')}>{drawn}</BuilderEditing.Provider>
   {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} />}
  </BlockChromeElements.Provider>;
 };

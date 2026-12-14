@@ -300,7 +300,7 @@ export const PlatformCredentials = ({
 											</MenuItemOption>
 										))}
 									</MenuOptionGroup>
-									<Flex mt={2} pt={2} borderTop="1px solid var(--tt-border, #e7e7eb)" gap={2} onClick={(event) => event.stopPropagation()}>
+									<Flex mt={2} pt={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)" gap={2} onClick={(event) => event.stopPropagation()}>
 										<Input
 											size="sm"
 											value={customPlatform}

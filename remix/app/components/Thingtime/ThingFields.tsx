@@ -5,7 +5,7 @@ import { Reorder, useDragControls } from 'framer-motion';
 import { ChevronDown, CircleMinus, ExternalLink, Eye, EyeOff, Menu as Handle, Plus } from 'lucide-react';
 import { totpCode } from '~/passwords/totp';
 import { passwordFieldIsSecret, passwordProperties, passwordPropertyValues, patchPasswordProperty } from '~/passwords/structuredFields';
-import { quietStyle, quietSx } from '~/theme/quiet';
+import { QUIET_STATES, quietStyle, quietSx } from '~/theme/quiet';
 import { THING_FIELD_TYPES, shiftThingField, thingFieldSections, thingFieldsShape, type ThingField, type ThingFieldType, type ThingFieldsSchema } from './thingMods';
 
 // The fields layout of the Thingtime primitive: a Thing plus its schema, drawn as
@@ -29,6 +29,8 @@ export type ThingFieldsProps = {
   labels?: Record<string, string>;
   /** Shown beside the heading, for example the Thing's icon. */
   leading?: React.ReactNode;
+  /** A field id to bring into view and show selected, such as one just added by a scan. */
+  selectedId?: string | null;
   onChange?: (next: Thing) => void;
 };
 
@@ -45,9 +47,12 @@ const valueInputSx = quietStyle(bareInput, 'fieldValue');
 const sectionCaps = quietStyle('sectionLabel', { 'font-size': '11px', 'font-weight': '700', 'line-height': '16px', 'letter-spacing': '0.05em', 'text-transform': 'uppercase', margin: '16px 0 2px' });
 const iconButton = quietSx('buttonPlain', { padding: '0', width: '32px', 'min-width': '32px', 'flex-shrink': '0', color: 'var(--tt-text, #5a5a66)' });
 // One row of a group in edit mode: the row lights up, not the input inside it.
-const editRowSx = { display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0, minHeight: '48px', padding: '0 4px 0 2px', borderRadius: 'var(--tt-radius-sm, 9px)', '&:focus-within': { background: CARD, outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '-2px' } };
+const editRowSx = { display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0, minHeight: '48px', padding: '0 4px 0 2px', borderRadius: 'var(--tt-radius-sm, 8px)', '&:focus-within': { background: CARD, outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '-2px' } };
 const rowCopy = { display: 'grid', flex: '1 1 0', minWidth: 0, padding: '5px 0', cursor: 'text' };
 const hint = quietStyle('rowHint');
+/** The row just added from outside (a scanned QR code) keeps the field-group selection glow until the entry closes. */
+const selectedSx = { '&[data-tt-selected="true"]': { ...QUIET_STATES.fieldGroup?.selected, 'border-radius': 'var(--tt-radius-sm, 8px)' } };
+const added = (field: ThingField) => field.addedAt ? `Added ${new Date(field.addedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '';
 const chip = quietStyle('chip');
 const menuList = { minWidth: '200px', maxHeight: 'min(60vh, 420px)', overflowY: 'auto', fontSize: '14px', zIndex: 'popover' } as const;
 
@@ -80,7 +85,7 @@ function TypeMenu({ types, onPick }: { types: ThingFieldType[]; onPick: (type: T
   return <>{main.map(item)}{main.length > 0 && more.length > 0 && <MenuDivider />}{more.map(item)}</>;
 }
 
-function FieldView({ field, revealed, copyable, copied, onCopy, onReveal }: { field: ThingField; revealed: boolean; copyable: boolean; copied: string; onCopy: () => void; onReveal: () => void }) {
+function FieldView({ field, revealed, selected, copyable, copied, onCopy, onReveal }: { field: ThingField; revealed: boolean; selected: boolean; copyable: boolean; copied: string; onCopy: () => void; onReveal: () => void }) {
   const { properties, structured, secret, masked } = describe(field, revealed, false);
   const code = useOneTimeCode(field.type === 'totp' ? field.value : undefined);
   const link = field.type === 'url' ? webUrl(field.value) : '';
@@ -97,9 +102,10 @@ function FieldView({ field, revealed, copyable, copied, onCopy, onReveal }: { fi
   const copy = <>
     <Box as="span" sx={quietStyle('fieldLabel')}>{field.label}</Box>
     <Box as="span" sx={quietStyle('fieldValue', { 'white-space': 'pre-wrap' }, link ? { color: 'var(--tt-link, #2f8fd6)' } : false, masked && !structured ? { 'letter-spacing': '0.08em' } : false)}>{value}</Box>
+    {field.addedAt && <Box as="span" sx={{ ...hint, 'font-weight': '700' }}>{added(field)}</Box>}
   </>;
   const body = { display: 'grid', flex: '1 1 0', width: 'auto', gap: '0', padding: '5px 8px', 'margin-inline': '-8px 0', 'min-height': '48px', 'align-content': 'center', position: 'relative' } as const;
-  return <Box sx={quietStyle('row', { padding: '0', gap: '4px' })} data-thing-field={field.id}>
+  return <Box sx={{ ...quietStyle('row', { padding: '0', gap: '4px' }), ...selectedSx }} data-thing-field={field.id} data-tt-selected={selected ? 'true' : undefined}>
     {copyable
       ? <Box as="button" type="button" sx={quietSx('rowAction', body)} aria-label={`Copy ${field.label}`} title="Copy" onClick={onCopy}>
         {copy}{copied && <Box as="span" aria-hidden sx={{ ...chip, position: 'absolute', top: '6px', right: '8px' }}>{copied}</Box>}
@@ -110,8 +116,8 @@ function FieldView({ field, revealed, copyable, copied, onCopy, onReveal }: { fi
   </Box>;
 }
 
-function FieldEdit({ field, divided, first, last, types, disabled, revealed, raw, autoFocus, onPatch, onShift, onRemove, onReveal, onRaw }: {
-  field: ThingField; divided: boolean; first: boolean; last: boolean; types: ThingFieldType[]; disabled: boolean; revealed: boolean; raw: boolean; autoFocus: boolean;
+function FieldEdit({ field, selected, divided, first, last, types, disabled, revealed, raw, autoFocus, onPatch, onShift, onRemove, onReveal, onRaw }: {
+  field: ThingField; selected: boolean; divided: boolean; first: boolean; last: boolean; types: ThingFieldType[]; disabled: boolean; revealed: boolean; raw: boolean; autoFocus: boolean;
   onPatch: (next: ThingField) => void; onShift: (delta: -1 | 1) => void; onRemove: () => void; onReveal: () => void; onRaw: () => void;
 }) {
   const controls = useDragControls(), dragged = React.useRef(false), valueRef = React.useRef<any>(null);
@@ -131,7 +137,7 @@ function FieldEdit({ field, divided, first, last, types, disabled, revealed, raw
     } catch { control.setCustomValidity('Enter a value with the original property type.'); setDrafts(previous => ({ ...previous, [path]: String(input) })); }
   };
   return <Reorder.Item as="div" value={field.id} dragListener={false} dragControls={controls} onDragStart={() => { dragged.current = true; }} style={{ position: 'relative', ...(divided ? quietStyle('rowDivider') : {}) }}>
-    <Box sx={editRowSx} data-thing-field={field.id}>
+    <Box sx={{ ...editRowSx, ...selectedSx }} data-thing-field={field.id} data-tt-selected={selected ? 'true' : undefined}>
       <Menu isLazy placement="bottom-start">
         <MenuButton type="button" disabled={disabled} aria-label={`Move or change ${name}`} title="Drag to reorder, or open for more" sx={{ ...iconButton, cursor: 'grab', touchAction: 'none' }}
           onPointerDown={(event: React.PointerEvent) => { dragged.current = false; if (!disabled) controls.start(event); }}
@@ -165,6 +171,7 @@ function FieldEdit({ field, divided, first, last, types, disabled, revealed, raw
           ? <Box as="textarea" ref={valueRef} rows={Math.min(12, Math.max(2, field.value.split('\n').length))} {...common} />
           : <Box as="input" ref={valueRef} type={masked ? 'password' : 'text'} inputMode={THING_FIELD_TYPES[field.type].inputMode || 'text'} {...common} />}
         {field.type === 'totp' && field.value && <Box as="span" sx={hint} aria-live="off">{code === 'invalid' ? 'Enter a valid TOTP secret or setup link' : code ? `${spaced(code.code)} · ${code.remaining}s` : '—'}</Box>}
+        {field.addedAt && <Box as="span" sx={{ ...hint, 'font-weight': '700' }}>{added(field)}</Box>}
         {properties && <Box as="button" type="button" disabled={disabled} onClick={onRaw} sx={quietSx('buttonPlain', { 'justify-self': 'start', 'font-size': '13px', 'margin-left': '-8px' })}>{structured ? 'Edit JSON' : 'Edit individual properties'}</Box>}
       </Box>
       {secret && <Box as="button" type="button" sx={iconButton} aria-label={`${revealed ? 'Hide' : 'Show'} ${name}`} aria-pressed={revealed} onClick={onReveal}>{revealed ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}</Box>}
@@ -184,7 +191,7 @@ function SectionTitle({ value, disabled, onCommit }: { value: string; disabled: 
   </Box>;
 }
 
-export function ThingFields({ thing, schema, edit = false, disabled = false, copyable = true, locked, options, labels, leading, onChange }: ThingFieldsProps) {
+export function ThingFields({ thing, schema, edit = false, disabled = false, copyable = true, locked, options, labels, leading, selectedId, onChange }: ThingFieldsProps) {
   const shape = React.useMemo(() => thingFieldsShape(schema), [schema]);
   const listName = shape.list?.name, types = shape.list?.types || [];
   const fields: ThingField[] = listName && Array.isArray(thing[listName]) ? thing[listName] : [];
@@ -203,6 +210,13 @@ export function ThingFields({ thing, schema, edit = false, disabled = false, cop
   // Leaving edit mode hides what was revealed while editing.
   React.useEffect(() => { mask(); setRaw({}); setFocusId(''); }, [edit, mask]);
   React.useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(null), 2000); return () => clearTimeout(timer); }, [copied]);
+  // A field added from outside (a scanned QR code) is brought to the centre once, in whichever mode is showing.
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!selectedId) return;
+    const row = [...(rootRef.current?.querySelectorAll('[data-thing-field]') || [])].find(node => node.getAttribute('data-thing-field') === selectedId);
+    row?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [selectedId, edit]);
 
   const change = (patch: (current: Thing) => Thing) => { if (!edit || disabled || !onChange) return; const next = patch(latest.current); latest.current = next; onChange(next); };
   const changeList = (patch: (current: ThingField[]) => ThingField[]) => { if (listName) change(current => ({ ...current, [listName]: patch(Array.isArray(current[listName]) ? current[listName] : []) })); };
@@ -219,7 +233,7 @@ export function ThingFields({ thing, schema, edit = false, disabled = false, cop
   };
   const addField = (at: number, type: ThingFieldType, section: string) => {
     const id = crypto.randomUUID();
-    changeList(current => [...current.slice(0, at), { id, label: '', type, value: '', ...(section ? { section } : {}), ...(type === 'structured' ? { structured: true } : {}) }, ...current.slice(at)]);
+    changeList(current => [...current.slice(0, at), { id, label: '', type, value: '', ...(section ? { section } : {}), ...(type === 'structured' ? { structured: true } : {}), ...(type === 'totp' ? { addedAt: new Date().toISOString() } : {}) }, ...current.slice(at)]);
     setFocusId(id);
   };
   const addSection = () => {
@@ -231,7 +245,7 @@ export function ThingFields({ thing, schema, edit = false, disabled = false, cop
   const label = (name: string) => labels?.[name] || words(name);
   const title = shape.title ? String(thing[shape.title] ?? '') : '';
   const groups = thingFieldSections(fields);
-  const root = { className: 'thing thing-mod-fields', 'data-thing-fields': edit ? 'edit' : 'view', display: 'grid', minWidth: 0,
+  const root = { ref: rootRef, className: 'thing thing-mod-fields', 'data-thing-fields': edit ? 'edit' : 'view', display: 'grid', minWidth: 0,
     onKeyDown: (event: React.KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && ['z', 'y'].includes(event.key.toLowerCase())) event.stopPropagation(); } };
   const heading = { margin: '0', 'font-size': '20px', 'font-weight': '700', 'line-height': '28px' };
 
@@ -254,7 +268,7 @@ export function ThingFields({ thing, schema, edit = false, disabled = false, cop
       {shown.map((group, at) => <Box as="section" key={group.fields[0].id} sx={quietStyle('section', { gap: '0' }, at && !group.section ? { 'margin-top': '16px' } : false)} aria-label={group.section || undefined}>
         {group.section && <Box as="h4" sx={sectionCaps}>{group.section}</Box>}
         {group.fields.map((field, index) => <Box key={field.id} sx={index ? quietStyle('rowDivider') : undefined}>
-          <FieldView field={field} revealed={!!revealed[field.id]} copyable={copyable} copied={copied?.id === field.id ? copied.message : ''} onCopy={() => { void copy(field); }} onReveal={() => setRevealed(previous => ({ ...previous, [field.id]: !previous[field.id] }))} />
+          <FieldView field={field} revealed={!!revealed[field.id]} selected={field.id === selectedId} copyable={copyable} copied={copied?.id === field.id ? copied.message : ''} onCopy={() => { void copy(field); }} onReveal={() => setRevealed(previous => ({ ...previous, [field.id]: !previous[field.id] }))} />
         </Box>)}
       </Box>)}
       {!shown.length && <Box as="p" sx={hint}>No saved values yet.</Box>}
@@ -271,7 +285,7 @@ export function ThingFields({ thing, schema, edit = false, disabled = false, cop
     </Box>}
     {(groups.length ? groups : [{ section: '', start: 0, fields: [] as ThingField[] }]).map((group, at) => {
       const end = group.start + group.fields.length;
-      return <Box as="section" key={group.fields[0]?.id || 'empty'} sx={quietStyle('fieldGroup')} aria-label={group.section || 'Fields'}>
+      return <Box as="section" key={group.fields[0]?.id || 'empty'} sx={quietStyle('fieldRows')} aria-label={group.section || 'Fields'}>
         {(group.section || at > 0) && <SectionTitle value={group.section} disabled={disabled} onCommit={next => changeList(current => current.map((field, index) => {
           if (index < group.start || index >= end) return field;
           const { section: _section, ...rest } = field;
@@ -284,7 +298,7 @@ export function ThingFields({ thing, schema, edit = false, disabled = false, cop
         })}>
           {group.fields.map((field, offset) => {
             const index = group.start + offset;
-            return <FieldEdit key={field.id} field={field} divided={offset > 0} first={index === 0} last={index === fields.length - 1} types={types} disabled={disabled} revealed={!!revealed[field.id]} raw={!!raw[field.id]} autoFocus={field.id === focusId}
+            return <FieldEdit key={field.id} field={field} selected={field.id === selectedId} divided={offset > 0} first={index === 0} last={index === fields.length - 1} types={types} disabled={disabled} revealed={!!revealed[field.id]} raw={!!raw[field.id]} autoFocus={field.id === focusId}
               onPatch={next => changeList(current => current.map(item => item.id === field.id ? next : item))}
               onShift={delta => changeList(current => shiftThingField(current, current.findIndex(item => item.id === field.id), delta))}
               onRemove={() => changeList(current => current.filter(item => item.id !== field.id))}
@@ -301,7 +315,7 @@ export function ThingFields({ thing, schema, edit = false, disabled = false, cop
       </Box>;
     })}
     {types.length > 0 && <Box as="button" type="button" disabled={disabled} onClick={addSection} sx={quietSx('buttonPlain', { 'justify-self': 'start', 'font-size': '13px' })}><Plus size={16} aria-hidden />add another section</Box>}
-    {shape.scalars.length > 0 && <Box as="section" sx={quietStyle('fieldGroup')} aria-label="Details">
+    {shape.scalars.length > 0 && <Box as="section" sx={quietStyle('fieldRows')} aria-label="Details">
       {shape.scalars.map(scalar => {
         const off = disabled || !!locked?.[scalar.name], value = thing[scalar.name];
         if (scalar.type === 'boolean') return <Box as="label" key={scalar.name} sx={{ ...scalarRow, justifyContent: 'space-between', cursor: off ? 'default' : 'pointer' }}>

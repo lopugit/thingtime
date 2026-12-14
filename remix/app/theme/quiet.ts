@@ -27,8 +27,10 @@ const ACCENT = 'var(--tt-accent, hotpink)';
 // The link colour deepened with ink: tinted like a link, and 4.5:1 or better at 12px on a card.
 const FIELD_LABEL = 'color-mix(in srgb, var(--tt-link, #2f8fd6) 70%, var(--tt-ink, #16161a))';
 
-/** Every pressable recipe clears this, so a thumb never needs a border to find the target. */
-export const QUIET_TOUCH_TARGET = '44px';
+/** The one height for buttons and other page controls. Rows stay 48px; WCAG 2.2 asks for 24px. */
+export const QUIET_CONTROL_HEIGHT = '32px';
+/** Fields are a step taller so typed text has room. */
+export const QUIET_FIELD_HEIGHT = '36px';
 /** The single horizontal inset a region applies. Nothing inside adds another. */
 export const QUIET_REGION_INSET = '16px';
 
@@ -56,7 +58,7 @@ const rowAction = {
 	width: 'calc(100% + 16px)',
 	'margin-inline': '-8px',
 	'padding-inline': '8px',
-	'border-radius': 'var(--tt-radius-xs, 7px)',
+	'border-radius': 'var(--tt-radius-xs, 6px)',
 	cursor: 'pointer'
 } as const;
 
@@ -67,11 +69,11 @@ const button = {
 	gap: '8px',
 	'min-width': '0',
 	'max-width': '100%',
-	'min-height': QUIET_TOUCH_TARGET,
+	'min-height': QUIET_CONTROL_HEIGHT,
 	margin: '0',
-	padding: '0 16px',
+	padding: '0 12px',
 	border: '0',
-	'border-radius': 'var(--tt-radius-sm, 9px)',
+	'border-radius': 'var(--tt-radius-sm, 8px)',
 	font: 'inherit',
 	'font-size': '14px',
 	'font-weight': '600',
@@ -116,11 +118,11 @@ export const QUIET = {
 	field: {
 		width: '100%',
 		'min-width': '0',
-		'min-height': QUIET_TOUCH_TARGET,
+		'min-height': QUIET_FIELD_HEIGHT,
 		margin: '0',
 		padding: '0 12px',
 		border: '0',
-		'border-radius': 'var(--tt-radius-sm, 9px)',
+		'border-radius': 'var(--tt-radius-sm, 8px)',
 		background: WASH,
 		color: INK,
 		font: 'inherit',
@@ -131,8 +133,30 @@ export const QUIET = {
 	/** A labelled value (the Thing fields layout): a small tinted label stacked over its value. */
 	fieldLabel: { margin: '0', 'font-size': '12px', 'font-weight': '500', 'line-height': '16px', color: FIELD_LABEL, 'overflow-wrap': 'anywhere' },
 	fieldValue: { margin: '0', 'font-size': '15px', 'font-weight': '400', 'line-height': '22px', color: INK, 'overflow-wrap': 'anywhere' },
-	/** Edit mode: a run of labelled values shares one wash, so no row needs a box of its own. */
-	fieldGroup: { display: 'grid', 'min-width': '0', margin: '0', padding: '0', border: '0', 'border-radius': 'var(--tt-radius-sm, 9px)', background: WASH },
+	/** Edit mode: a run of labelled value rows shares one wash, so no row needs a box of its own. */
+	fieldRows: { display: 'grid', 'min-width': '0', margin: '0', padding: '0', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH },
+	/** A one-of-many switch (sort, filter): a wash track, text-colour options, and the chosen one lifted onto the card colour in ink. */
+	segmented: { display: 'inline-flex', gap: '2px', 'max-width': '100%', padding: '2px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH, 'box-sizing': 'border-box' },
+	segment: { ...button, 'min-height': '28px', padding: '0 10px', 'border-radius': 'var(--tt-radius-xs, 6px)', background: 'transparent', color: TEXT, 'font-weight': '500' },
+	segmentOn: { ...button, 'min-height': '28px', padding: '0 10px', 'border-radius': 'var(--tt-radius-xs, 6px)', background: CARD, color: INK },
+	/**
+	 * A group of related controls (one field of a form, with its label and actions).
+	 * At rest it has no boundary; QUIET_STATES gives it a thin accent glow while
+	 * hovered, focused or selected. The glow bleeds 8px past the text, like a
+	 * row's hover wash, so the text stays on the region edge.
+	 */
+	fieldGroup: {
+		display: 'grid',
+		gap: '12px',
+		'min-width': '0',
+		margin: '0',
+		'margin-inline': '-8px',
+		padding: '8px',
+		'padding-inline': '8px',
+		'border-radius': 'var(--tt-radius-sm, 8px)',
+		'scroll-margin-block': 'calc(var(--tt-nav-clearance, 54px) + 12px)',
+		transition: 'box-shadow 160ms ease, background-color 160ms ease'
+	},
 	/** Status and role labels: a tint, not a ring. Set the tint with `background`/`color` when the meaning is not neutral. */
 	chip: {
 		display: 'inline-flex',
@@ -154,9 +178,22 @@ export const QUIET = {
 export type QuietRecipe = keyof typeof QUIET;
 
 const FOCUS: QuietCss = { outline: `2px solid ${ACCENT}`, 'outline-offset': '2px' };
+/** A thin accent edge plus a soft halo: `strength` is the edge's accent mix in percent. */
+const glow = (strength: number, blur: number) =>
+	`0 0 0 1px color-mix(in srgb, ${ACCENT} ${strength}%, transparent), 0 0 ${blur}px color-mix(in srgb, ${ACCENT} ${Math.round(strength / 2.5)}%, transparent)`;
+
+type QuietState = 'hover' | 'focus-visible' | 'focus-within' | 'selected' | 'disabled';
+/** The selector suffix for each state. `selected` is set by the owner with `data-tt-selected="true"`. */
+const STATE_SELECTORS: Record<QuietState, string> = {
+	hover: ':hover:not(:disabled)',
+	'focus-visible': ':focus-visible',
+	'focus-within': ':focus-within',
+	selected: '[data-tt-selected="true"]',
+	disabled: ':disabled'
+};
 
 /** Interaction states. Inline `css` cannot express these, so they ship as rules. */
-export const QUIET_STATES: Partial<Record<QuietRecipe, Readonly<Record<'hover' | 'focus-visible' | 'disabled', QuietCss | undefined>>>> = {
+export const QUIET_STATES: Partial<Record<QuietRecipe, Readonly<Partial<Record<QuietState, QuietCss>>>>> = {
 	rowAction: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	disclosure: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	buttonPrimary: { hover: { background: TEXT }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
@@ -164,7 +201,16 @@ export const QUIET_STATES: Partial<Record<QuietRecipe, Readonly<Record<'hover' |
 	buttonPlain: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	buttonPlainDanger: { hover: { background: WASH }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
 	buttonDanger: { hover: { opacity: '0.9' }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
-	field: { hover: { background: WASH_HOVER }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } }
+	field: { hover: { background: WASH_HOVER }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	segment: { hover: { color: INK }, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	segmentOn: { hover: undefined, 'focus-visible': FOCUS, disabled: { opacity: '0.5', cursor: 'default' } },
+	// Later states win: a selected group keeps its full glow while hovered or focused.
+	// The transparent outline shows the selection in forced-colours mode, which drops shadows.
+	fieldGroup: {
+		hover: { 'box-shadow': glow(45, 12) },
+		'focus-within': { 'box-shadow': glow(75, 16) },
+		selected: { 'box-shadow': glow(100, 22), background: `color-mix(in srgb, ${ACCENT} 6%, transparent)`, outline: '1px solid transparent' }
+	}
 };
 
 /** Hides the native disclosure triangle where `list-style: none` alone does not (older WebKit). */
@@ -225,11 +271,9 @@ export const quietDetailsCss = () =>
 export const quietStateRules = (recipe: QuietRecipe, selector: string): QuietStyleRule[] => {
 	const states = QUIET_STATES[recipe];
 	if (!states) return [];
-	const rules: QuietStyleRule[] = [];
-	if (states.hover) rules.push({ selector: `${selector}:hover:not(:disabled)`, declarations: { ...states.hover } });
-	if (states['focus-visible']) rules.push({ selector: `${selector}:focus-visible`, declarations: { ...states['focus-visible'] } });
-	if (states.disabled) rules.push({ selector: `${selector}:disabled`, declarations: { ...states.disabled } });
-	return rules;
+	return (Object.keys(STATE_SELECTORS) as QuietState[]).flatMap((state) =>
+		states[state] ? [{ selector: `${selector}${STATE_SELECTORS[state]}`, declarations: { ...states[state] } }] : []
+	);
 };
 
 const camel = (key: string) => (key.startsWith('--') ? key : key.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase()));
@@ -247,9 +291,9 @@ export const quietSx = (recipe: QuietRecipe, ...overrides: QuietPart[]): Record<
 	const states = QUIET_STATES[recipe];
 	return {
 		...quietStyle(recipe, ...overrides),
-		...(states?.hover ? { '&:hover:not(:disabled)': camelise(states.hover) } : {}),
-		...(states?.['focus-visible'] ? { '&:focus-visible': camelise(states['focus-visible']) } : {}),
-		...(states?.disabled ? { '&:disabled': camelise(states.disabled) } : {})
+		...Object.fromEntries(
+			(Object.keys(STATE_SELECTORS) as QuietState[]).flatMap((state) => (states?.[state] ? [[`&${STATE_SELECTORS[state]}`, camelise(states[state]!)]] : []))
+		)
 	};
 };
 

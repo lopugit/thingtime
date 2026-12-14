@@ -39,7 +39,7 @@ const MONO_FONT = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
 const CHIP_TONES = {
   neutral: {
     bg: 'var(--tt-surface-alt, #f5f5f7)',
-    color: 'var(--tt-muted, #9a9aa6)'
+    color: 'var(--tt-text, #5a5a66)'
   },
   positive: {
     bg: 'var(--tt-positive-soft, rgba(88, 202, 112, 0.14))',
@@ -59,7 +59,7 @@ const CHIP_TONES = {
   },
   warning: {
     bg: 'var(--tt-surface-alt, #f5f5f7)',
-    color: 'var(--tt-muted, #9a9aa6)',
+    color: 'var(--tt-text, #5a5a66)',
     dot: 'var(--tt-warning, #ffbc48)'
   }
 } as const;
@@ -465,7 +465,7 @@ export default function TestsPage() {
                         minH="128px"
                         resize="vertical"
                         bg="var(--tt-surface-alt, #f5f5f7)"
-                        borderRadius="var(--tt-radius-sm, 9px)"
+                        borderRadius="var(--tt-radius-sm, 8px)"
                         whiteSpace="pre"
                         overflowX="auto"
                       />
@@ -474,9 +474,9 @@ export default function TestsPage() {
                         as="pre"
                         mt={2}
                         p={3}
-                        borderRadius="var(--tt-radius-xs, 7px)"
+                        borderRadius="var(--tt-radius-xs, 6px)"
                         bg="var(--tt-surface-alt, #f5f5f7)"
-                        color="var(--tt-muted, #9a9aa6)"
+                        color="var(--tt-text, #5a5a66)"
                         fontFamily={MONO_FONT}
                         fontSize="xs"
                         overflowX="auto"
@@ -500,7 +500,7 @@ export default function TestsPage() {
                         as="pre"
                         mt={2}
                         p={3}
-                        borderRadius="var(--tt-radius-xs, 7px)"
+                        borderRadius="var(--tt-radius-xs, 6px)"
                         bg="var(--tt-surface-alt, #f5f5f7)"
                         color="var(--tt-text, #5a5a66)"
                         fontFamily={MONO_FONT}

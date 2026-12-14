@@ -151,7 +151,7 @@ export function DesktopSettings() {
 				>
 					<DesktopConnectionSettings desktopInfo={desktopInfo} onInfo={setDesktopInfo} />
 					<DesktopNodeControls active={true} />
-					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid" borderColor="blackAlpha.100">
+					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 						<Text fontSize="sm">Thingtime Node menu bar icon</Text>
 						<Select
 							size="sm"
@@ -174,7 +174,7 @@ export function DesktopSettings() {
 							</Text>
 						</Flex>
 					</Flex>
-					<Flex alignItems="center" columnGap={4} paddingTop={2} borderTop="1px solid" borderColor="blackAlpha.100">
+					<Flex alignItems="center" columnGap={4} paddingTop={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 						<Box minWidth={0}>
 							<Text fontSize="sm">Auto-start node on Thingtime launch</Text>
 							<Text fontSize="xs" opacity={0.55}>
@@ -189,7 +189,7 @@ export function DesktopSettings() {
 							onChange={(event) => handleNodeAutoStartChange(event.target.checked)}
 						/>
 					</Flex>
-					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid" borderColor="blackAlpha.100">
+					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 						<Flex alignItems="center" columnGap={4}>
 							<Box minWidth={0}>
 								<Text fontSize="sm">Automatic update checks</Text>

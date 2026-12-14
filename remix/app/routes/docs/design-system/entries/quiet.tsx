@@ -29,7 +29,8 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Row (QUIET.row, QUIET.rowAction): 48px minimum, text on the region’s left edge. A pressable row bleeds its hover wash 8px past the text instead of pushing the text in.',
 			'Hairline (QUIET.rowDivider): 1px of --tt-border-light on every row but the first. It is the only line inside a region.',
 			'Frame: the single boundary a surface is allowed. A sheet, popover or modal is its own frame (fill plus shadow, no border) because it floats over something. A page has none, and there is deliberately no container recipe to add one.',
-			'Controls: QUIET.button* for the three weights, QUIET.field for inputs and selects, QUIET.chip for statuses. All borderless, all 44px or taller when pressable.'
+			'Controls: QUIET.button* for the three weights, QUIET.field for inputs and selects, QUIET.chip for statuses. All borderless. Buttons are 32px tall with 12px horizontal padding, fields are 36px, both on the 8px control radius (--tt-radius-sm); the row hover wash uses 6px (--tt-radius-xs).',
+			'Segmented switch (QUIET.segmented, QUIET.segment, QUIET.segmentOn): a wash track for a one-of-many choice such as sort or filter. The chosen option is a card-colour fill in ink; the others are text colour at weight 500.'
 		],
 		stories: quietSurfacesStories,
 		propTables: [
@@ -39,13 +40,15 @@ export const quietEntries: DesignSystemEntry[] = [
 				rows: [
 					{ name: 'region', type: 'QuietCss', description: 'Grid, 24px gap, padding-inline 16px. The only horizontal padding on a surface.' },
 					{ name: 'section · sectionLabel', type: 'QuietCss', description: 'A run of rows and its 13px/600 label in --tt-text. No box.' },
-					{ name: 'row · rowAction', type: 'QuietCss', description: 'Static row, and the whole-row button variant with the 8px hover bleed and --tt-radius-xs.' },
+					{ name: 'row · rowAction', type: 'QuietCss', description: 'Static row, and the whole-row button variant with the 8px hover bleed and the 6px wash radius (--tt-radius-xs).' },
 					{ name: 'rowDivider', type: 'QuietCss', description: 'border-top 1px --tt-border-light. On a static row directly; on the wrapper of a pressable row.' },
 					{ name: 'rowCopy · rowTitle · rowHint', type: 'QuietCss', description: 'Title over hint: 15px/500 --tt-ink over 13px --tt-text. The hint is --tt-text, not --tt-muted, so it passes AA on a card.' },
 					{ name: 'disclosure · chevron · chevronOpen · disclosureBody', type: 'QuietCss', description: 'See Disclosure rows.' },
 					{ name: 'buttonPrimary · buttonQuiet · buttonPlain · buttonPlainDanger · buttonDanger', type: 'QuietCss', description: 'See Button weights.' },
-					{ name: 'field', type: 'QuietCss', description: 'Input, search and select: --tt-surface-alt wash, no border, 44px, --tt-radius-sm.' },
-					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' }
+					{ name: 'field', type: 'QuietCss', description: 'Input, search and select: --tt-surface-alt wash, no border, 36px tall, 8px radius (--tt-radius-sm).' },
+					{ name: 'segmented · segment · segmentOn', type: 'QuietCss', description: 'One-of-many switch: wash track, text-colour options at weight 500, and the chosen option as a card-colour fill in ink at 600.' },
+					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' },
+					{ name: 'fieldGroup', type: 'QuietCss', description: 'A field with its label, value and actions. No boundary at rest; a thin accent glow when hovered, focused or selected (data-tt-selected="true"). Bleeds 8px like rowAction.' }
 				]
 			},
 			{
@@ -53,7 +56,7 @@ export const quietEntries: DesignSystemEntry[] = [
 				source: QUIET_SOURCE,
 				rows: [
 					{ name: 'quietStyle(...parts)', type: '(recipe name | QuietCss | falsy)[] → style object', description: 'Merges recipes and overrides into a camelCased React style object. Later arguments win.' },
-					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible and disabled states.' },
+					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible, focus-within, selected and disabled states.' },
 					{ name: 'quietStateRules(recipe, selector)', type: '→ { selector, declarations }[]', description: 'The same states as tt-style rules for a Builder Component, scoped to the selector you give the element.' },
 					{ name: 'QUIET_MARKER_RULE', type: '{ selector, declarations }', description: 'summary::-webkit-details-marker { display: none } for a native <details> that has to stay.' },
 					{ name: 'QUIET_BUDGET', type: 'const', description: 'framesPerRegion 1 · textInsetPx 16 · primaryButtonsPerRegion 1 · outlinedControls 0. The stories measure against it and quiet.test.ts asserts the recipes against it.' }
@@ -69,6 +72,8 @@ export const quietEntries: DesignSystemEntry[] = [
 				'Let a sheet be the frame: card fill, top radius, panel shadow, flush to the screen edges on mobile.',
 				'Write an empty state or a prompt as words and one button on the region.',
 				'Spread the recipes: `css: QUIET.rowAction` in a block file, `quietStyle(…)` or `quietSx(…)` in React.',
+				'Text on a wash is ink or text colour, never muted; a placeholder uses the text colour at regular weight; in a segmented switch the chosen option is a card-colour fill in ink, the others are text colour at weight 500.',
+				'Keep one control size: buttons 32px tall with 12px horizontal padding, fields 36px, both with the 8px control radius.',
 				'Check a new surface in a PhoneFrame story. If a number is over budget, remove the layer that caused it.'
 			],
 			donts: [
@@ -81,9 +86,9 @@ export const quietEntries: DesignSystemEntry[] = [
 			]
 		},
 		accessibility: [
-			'Removing borders does not remove targets: every pressable recipe keeps min-height 44px, and rowAction is 48px.',
+			'Removing borders does not remove targets: buttons are 32px tall and fields 36px, above the 24px WCAG 2.2 target size, and rowAction is 48px.',
 			'Focus is a 2px --tt-accent outline with a 2px offset on every recipe, so it stays visible where there is no border to thicken.',
-			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 2.8:1 and stays for decoration only.',
+			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 2.8:1 and stays for decoration only. Text and placeholders on a wash (--tt-surface-alt, --tt-surface-hover) are --tt-ink or --tt-text, never --tt-muted or --tt-faint.',
 			'A visible label that only repeats its control (“Search passwords” above a search field) becomes an aria-label. The accessible name does not change.',
 			'Hairlines and washes are decoration. Grouping is carried by real headings (QUIET.sectionLabel on an h3) and list semantics, so it survives high-contrast modes that drop backgrounds.'
 		],
@@ -100,13 +105,13 @@ export const quietEntries: DesignSystemEntry[] = [
 			{ token: '--tt-text', usedFor: 'Hints, section labels and the disclosure chevron', preview: 'color' },
 			{ token: '--tt-accent', usedFor: 'Focus outline', preview: 'color' },
 			{ token: '--tt-danger', usedFor: 'Destructive text and the confirming fill', preview: 'color' },
-			{ token: '--tt-radius-xs', usedFor: 'Row hover wash', preview: 'radius' },
-			{ token: '--tt-radius-sm', usedFor: 'Buttons and fields', preview: 'radius' },
+			{ token: '--tt-radius-xs', usedFor: 'Row hover wash (6px)', preview: 'radius' },
+			{ token: '--tt-radius-sm', usedFor: 'Buttons and fields (8px)', preview: 'radius' },
 			{ token: '--tt-radius-xl', usedFor: 'The sheet’s top corners', preview: 'radius' },
 			{ token: '--tt-shadow-panel', usedFor: 'The sheet’s own frame', preview: 'shadow' }
 		],
 		adoption: [
-			'Done: ~/theme/quiet.ts holds the recipes, state rules and budget; quiet.test.ts (in test:theme) fails if a recipe gains a border, drops below a 44px target or indents.',
+			'Done: ~/theme/quiet.ts holds the recipes, state rules and budget; quiet.test.ts (in test:theme) fails if a recipe gains a border, leaves the 32px control height (36px for fields) or indents.',
 			'Done: these stories measure real DOM, and test:quiet-surfaces:browser asserts every “after” screen is inside the budget at desktop, mobile and in the Midnight theme.',
 			'Reference: docs/design/QUIET_SURFACES.md is the same rule set as a page for authors, with the old-local to recipe map.',
 			'Next: components/Passwords/passwordVaultBlocks.ts (vault rail, vault settings, leave and share sections). Replace `surface`, `control`, `badge` and `section` with QUIET.region, row, disclosure, button* and chip.',
@@ -196,7 +201,7 @@ export const quietEntries: DesignSystemEntry[] = [
 		notes:
 			'The Buttons entry documents the themed Chakra Button and its outline and ghost tiers. Block-authored surfaces do not use it: they give every button the same bordered `control`, which is why “Leave vault”, “Keep my access”, “Set up passkeys” and “New vault” all look the same. This entry is the weight vocabulary for those surfaces, expressed as css recipes. Chakra’s solid ink default already matches Primary and ghost matches Plain; Quiet replaces outline.',
 		anatomy: [
-			'Shared chassis: inline-flex, 44px minimum height, 16px horizontal padding, --tt-radius-sm, 14px/600 label, no border.',
+			'Shared chassis: inline-flex, 32px minimum height, 12px horizontal padding, 8px radius (--tt-radius-sm), 14px/600 label, no border.',
 			'Primary (QUIET.buttonPrimary): --tt-ink fill with a --tt-card label, the same pairing as the Chakra default, so it re-themes in dark themes.',
 			'Quiet (QUIET.buttonQuiet): --tt-surface-alt fill with an --tt-ink label. Hover steps to --tt-surface-hover.',
 			'Plain (QUIET.buttonPlain): no fill, --tt-ink label, 8px horizontal padding so the label can align with text beside it. Hover shows the wash.',
@@ -214,7 +219,7 @@ export const quietEntries: DesignSystemEntry[] = [
 					{ name: 'buttonPlain', type: 'QuietCss', description: 'Text only. Cancel, dismiss, navigate.' },
 					{ name: 'buttonPlainDanger', type: 'QuietCss', description: 'Text only in the danger colour. Opens a confirmation, never acts on its own.' },
 					{ name: 'buttonDanger', type: 'QuietCss', description: 'Filled danger. The confirming press.' },
-					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
+					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, focus-within, selected, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
 				]
 			}
 		],
@@ -237,7 +242,7 @@ export const quietEntries: DesignSystemEntry[] = [
 			]
 		},
 		accessibility: [
-			'Every weight keeps a 44px minimum height. Plain keeps the same target with less padding.',
+			'Every weight is 32px tall, above the 24px WCAG 2.2 target size. Plain keeps the same height with 8px padding.',
 			'Primary is --tt-card on --tt-ink and Quiet is --tt-ink on --tt-surface-alt; both exceed 7:1 in the default theme.',
 			'Danger text on a card and white on the danger fill are 4.3:1 in the default theme. That clears the 3:1 bar for a control boundary but is under 4.5:1 for body text, so the label is always 14px/600 and never the only signal: the sentence above the button says what will happen.',
 			'Focus is the same 2px accent outline on every weight.',
@@ -355,7 +360,7 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Reading row (QUIET.rowAction): QUIET.fieldLabel over QUIET.fieldValue, 48px tall. Pressing it copies the value and shows a “Copied” chip.',
 			'Trailing controls: an eye for a secret, an open-link button for a web address. 32px wide, 44px tall, no fill.',
 			'Hairline (QUIET.rowDivider) between rows; a named section gets a small caps label above its rows.',
-			'Editing group (QUIET.fieldGroup): one wash behind a run of rows. It marks what is editable, the way QUIET.field does for one input.',
+			'Editing group (QUIET.fieldRows): one wash behind a run of rows. It marks what is editable, the way QUIET.field does for one input.',
 			'Editing row: handle, label input, value input, optional eye, remove. The handle drags to reorder and opens a menu with Move up, Move down and the field type.',
 			'Add row: “add another field” with a chevron, the last row of each group. It opens the type list; choosing one adds the row and focuses its label.'
 		],
@@ -367,7 +372,7 @@ export const quietEntries: DesignSystemEntry[] = [
 				rows: [
 					{ name: 'fieldLabel', type: 'QuietCss', defaultValue: '12px / 500', description: 'The name of a field. Link colour mixed towards the ink, so it keeps 4.5:1 on a card and on a wash.' },
 					{ name: 'fieldValue', type: 'QuietCss', defaultValue: '15px / 400', description: 'The value. Long values wrap (overflow-wrap: anywhere).' },
-					{ name: 'fieldGroup', type: 'QuietCss', description: 'One wash behind a set of editable rows. Edit mode only; never around reading rows.' }
+					{ name: 'fieldRows', type: 'QuietCss', description: 'One wash behind a set of editable rows. Edit mode only; never around reading rows.' }
 				]
 			},
 			{

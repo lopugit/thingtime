@@ -10,7 +10,7 @@ const ink = 'var(--tt-ink, #16161a)';
 const muted = 'var(--tt-muted, #666670)';
 const mono = 'var(--tt-font-mono, ui-monospace, monospace)';
 const inputStyles = {
- size: 'sm', minHeight: { base: '44px', md: '36px' }, borderRadius: 'var(--tt-radius-sm, 9px)',
+ size: 'sm', minHeight: { base: '44px', md: '36px' }, borderRadius: 'var(--tt-radius-sm, 8px)',
  color: ink, fontFamily: mono, bg: 'var(--tt-surface-alt, #f5f5f7)', _focusVisible: { outline: '2px solid var(--tt-accent, #5b44cc)', outlineOffset: '1px' }
 } as const;
 
@@ -80,7 +80,7 @@ function SuggestionField({ label, id, value, options, onChange, onPick, onEnter,
     } else if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); setActive(-1); }
    }}
   />
-  {expanded && <Box mt="1" bg="var(--tt-card, #ffffff)" borderRadius="var(--tt-radius-xs, 7px)" boxShadow="var(--tt-shadow-popover, 0 8px 24px -8px rgba(20,20,40,0.25))">
+  {expanded && <Box mt="1" bg="var(--tt-card, #ffffff)" borderRadius="var(--tt-radius-xs, 6px)" boxShadow="var(--tt-shadow-popover, 0 8px 24px -8px rgba(20,20,40,0.25))">
    <Box id={listId} role="listbox" aria-label={`${label} suggestions`} maxH="168px" overflowY="auto">
     {visible.map((option, index) => <Box key={option} id={`${listId}-${index}`} role="option" aria-selected={index === active}
      minH={{ base: "44px", md: "32px" }} px="2" py="1.5" cursor="pointer" overflowWrap="anywhere" fontSize="xs" fontFamily={mono} color={ink}
@@ -119,9 +119,11 @@ type RecordEditorProps = {
  primaryAttributes?: string[];
  inputLabelPrefix?: string;
  showRestricted?: boolean;
+ // A short note under a saved or new entry, such as when it applies.
+ note?: (name: string) => string | undefined;
 };
 
-function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'div', testId, isAllowed, primaryAttributes, inputLabelPrefix, showRestricted, mode }: RecordEditorProps & { mode: 'css' | 'html' }) {
+function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'div', testId, isAllowed, primaryAttributes, inputLabelPrefix, showRestricted, note, mode }: RecordEditorProps & { mode: 'css' | 'html' }) {
  const css = mode === 'css';
  const noun = css ? 'property' : 'attribute';
  const title = css ? 'CSS properties' : `HTML attributes · <${tagName}>`;
@@ -198,13 +200,14 @@ function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'di
        describedBy={`${inputId}-syntax`} placeholder={knownDefault(property)?.value} />
        : <Input {...inputStyles} id={inputId} aria-label={`${property} value (locked)`} value={content} isReadOnly />}
      </Box>
-     {editable && Object.prototype.hasOwnProperty.call(value, property) && <Button type="button" size="sm" minH={{ base: "44px", md: "36px" }} minW={{ base: "44px", md: "36px" }} variant="ghost" aria-label={`Remove ${property}`} onClick={() => remove(property)}>×</Button>}
+     {editable && Object.prototype.hasOwnProperty.call(value, property) && <Button type="button" size="sm" minW={{ base: "44px", md: "36px" }} variant="ghost" aria-label={`Remove ${property}`} onClick={() => remove(property)}>×</Button>}
     </Flex>
     {editable && <TypedValueChoices label={property} syntax={css ? syntax : undefined} value={content} options={typedOptions(property)}
      onChange={next => onChange({ ...value, [property]: next })} />}
     <Text id={`${inputId}-syntax`} fontSize="xs" color={muted} noOfLines={2}>
      {syntax}
     </Text>
+    {note?.(property) && <Text fontSize="xs" color={muted} data-testid={`${mode}-note-${property}`}>{note(property)}</Text>}
    </Flex>;
   })}
   {adding ? <Flex direction="column" gap="2" minW={0} py="2">
@@ -227,16 +230,17 @@ function RecordEditor({ value = EMPTY, onChange, defaults = EMPTY, tagName = 'di
     <Box id={`${titleId}-value-help`} mt="1" fontSize="xs" color={muted} overflowWrap="anywhere">
      {newHint && <Text>{newHint.origin}: <code>{newHint.value}</code>. Applied only if selected or typed.</Text>}
      {newDefinition && <Text noOfLines={2} title={newDefinition}>{css ? 'Syntax: ' : 'Accepts: '}{newDefinition}</Text>}
+     {key && note?.(key) && <Text>{note(key)}</Text>}
      {supportMessage && <Text role="status">{supportMessage}</Text>}
     </Box>
    </Box>
    <Flex gap="2" flexWrap="wrap">
-    <Button type="button" size="sm" minH={{ base: "44px", md: "36px" }} variant="outline" isDisabled={cannotAdd} onClick={add}>Add {noun}</Button>
-    <Button type="button" size="sm" minH={{ base: "44px", md: "36px" }} variant="ghost" onClick={() => { setAdding(false); setName(''); setNewValue(''); setChecked(undefined); }}>Cancel</Button>
+    <Button type="button" size="sm" variant="outline" isDisabled={cannotAdd} onClick={add}>Add {noun}</Button>
+    <Button type="button" size="sm" variant="ghost" onClick={() => { setAdding(false); setName(''); setNewValue(''); setChecked(undefined); }}>Cancel</Button>
    </Flex>
    {loading && <Spinner role="status" aria-label="Loading suggestions" size="xs" color={muted} alignSelf="start" />}
   </Flex> : <Flex gap="2" align="center">
-   <Button type="button" size="sm" minH={{ base: "44px", md: "36px" }} variant="outline" alignSelf="start" onClick={() => { setAdding(true); request(); }}>Add {noun}</Button>
+   <Button type="button" size="sm" variant="outline" alignSelf="start" onClick={() => { setAdding(true); request(); }}>Add {noun}</Button>
    {loading && <Spinner role="status" aria-label="Loading suggestions" size="xs" color={muted} />}
   </Flex>}
 

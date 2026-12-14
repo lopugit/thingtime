@@ -20,7 +20,7 @@ type Props = {
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: 0,
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const ROOT_OPERATORS = new Set(['$expr', '$jsonSchema', '$text']);
@@ -85,10 +85,10 @@ const RuleEditor = ({ value, onChange }: { value: FilterRule; onChange: (value: 
           width={{ base: '100%', lg: '190px' }}
           flexShrink={0}
           paddingX={3}
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           background="var(--tt-surface-alt, #f5f5f7)"
         >
-          <Text fontSize="xs" fontWeight={600} color="var(--tt-muted, #777783)">
+          <Text fontSize="xs" fontWeight={600} color="var(--tt-text, #5a5a66)">
             Whole document
           </Text>
         </Flex>

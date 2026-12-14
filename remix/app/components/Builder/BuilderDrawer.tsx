@@ -15,7 +15,7 @@ import { DRAWER_Z } from '../Nav/Drawer/useDrawer';
 import { sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { BorderControl, CornersControl, SegmentedControl, ShadowControl, SidesControl } from './FigmaControls';
 import { CssPropertyEditor, HtmlAttributeEditor, HtmlSourceEditor } from '~/components/ElementInspector/ElementInspector';
-import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName } from '~/components/Kinds/htmlRenderPolicy';
+import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName, BUILDER_EDIT_INERT_PROPS } from '~/components/Kinds/htmlRenderPolicy';
 import {
 	blockLabel,
 	findBlock,
@@ -157,10 +157,10 @@ const FieldPair = ({ children }: { children: React.ReactNode }) => (
 const inputStyles = {
 	size: 'sm' as const,
 	border: 0,
-	borderRadius: 'var(--tt-radius-sm, 9px)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
 	background: 'var(--tt-surface-alt, #f5f5f7)',
 	// placeholders must read as hints, never as real values
-	_placeholder: { color: 'var(--tt-faint, #b6b6c0)' }
+	_placeholder: { color: 'var(--tt-text, #5a5a66)' }
 };
 
 const ALIGN_OPTIONS: Array<WebpageBlockAlign | ''> = ['', 'start', 'center', 'end', 'stretch'];
@@ -391,7 +391,7 @@ const BlockInspector = ({
 							lineHeight="1"
 							paddingX="5px"
 							paddingY="3px"
-							borderRadius="var(--tt-radius-xs, 7px)"
+							borderRadius="var(--tt-radius-xs, 6px)"
 							background="var(--tt-surface-alt, #f5f5f7)"
 							cursor="pointer"
 							_hover={{ color: 'var(--tt-ink, #16161a)', background: 'var(--tt-surface-hover, #ececee)' }}
@@ -454,6 +454,7 @@ const BlockInspector = ({
       inputLabelPrefix="Element"
       showRestricted
       isAllowed={canEditAttribute}
+      note={name => BUILDER_EDIT_INERT_PROPS.includes(authoredHtmlPropName(name)) ? 'Off while you edit here. It applies in View and on the live page.' : undefined}
       value={elementAttributeValues}
       onChange={next => {
        const props = { ...block.props };
@@ -899,8 +900,6 @@ export const BuilderDrawer = (props: {
 			zIndex={DRAWER_Z}
 			flexDirection="column"
 			background="var(--tt-card, #ffffff)"
-			borderLeft="1px solid"
-			borderColor="var(--tt-border, #ececef)"
 			boxShadow="var(--tt-shadow-panel, -8px 0 24px rgba(0, 0, 0, 0.06))"
 			paddingTop="calc(var(--thingtime-safe-area-top, 0px) + 12px)"
 		>

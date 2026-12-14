@@ -14,11 +14,11 @@ import { Icon } from '../Icon/Icon';
 const inputSx = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: '1px solid transparent',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   outline: 'none',
   transition: 'background 150ms ease, border-color 150ms ease',
   '&::placeholder': {
-    color: 'var(--tt-muted, #9a9aa6)'
+    color: 'var(--tt-text, #5a5a66)'
   },
   '&:focus': {
     background: 'var(--tt-card, #ffffff)',
@@ -203,7 +203,7 @@ export const Register = (props) => {
           fontWeight="600"
           background={RAINBOW}
           backgroundSize="calc(100px + 200%)"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           _hover={{ opacity: 0.9 }}
           cursor="pointer"
           transition="all 150ms ease-in-out"
