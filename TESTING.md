@@ -4325,6 +4325,18 @@ email whose link points at the attacker.
       Esc, and backdrop close. Those toolbar controls sit below the persistent
       navigation at desktop and 375px mobile widths. Error-state tiles never
       open a broken lightbox.
+- [ ] Gallery deeplinks: open a post's image from the feed and step with the
+      arrows. The address bar follows as `?gallery=<post id>&image=<n>`
+      (1-based) and closing the popup removes both. Copy link copies
+      `/post/<id>?image=<n>`; open it signed out (public post) and signed in,
+      and the post opens with that image already in the popup. Reload the feed
+      and the post page with the popup open and the same image reopens; Back
+      from the post page reopens the feed's popup. `image=0`, `image=99` and a
+      `gallery` naming another Thing open nothing. Stepping writes no
+      `/api/root-data` request (the address uses `history.replaceState`, not a
+      router navigation). A deeplink to NSFW media the viewer has not revealed
+      never opens it, and a Thing shown twice on one page (its card and a
+      share) opens one popup only.
 - [ ] Opening an image attachment's generic `/thing/:id` permalink shows the
       raw, safe image in an attachment card — never a blank post-shaped card.
       Its expandable "Referenced by" section stays compact and links to the
