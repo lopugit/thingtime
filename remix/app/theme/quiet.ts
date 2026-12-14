@@ -24,6 +24,8 @@ const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const DANGER = 'var(--tt-danger, #d6455a)';
 const ACCENT = 'var(--tt-accent, hotpink)';
+// The link colour deepened with ink: tinted like a link, and 4.5:1 or better at 12px on a card.
+const FIELD_LABEL = 'color-mix(in srgb, var(--tt-link, #2f8fd6) 70%, var(--tt-ink, #16161a))';
 
 /** The one height for buttons and other page controls. Rows stay 48px; WCAG 2.2 asks for 24px. */
 export const QUIET_CONTROL_HEIGHT = '32px';
@@ -128,6 +130,11 @@ export const QUIET = {
 		'line-height': '22px',
 		'box-sizing': 'border-box'
 	},
+	/** A labelled value (the Thing fields layout): a small tinted label stacked over its value. */
+	fieldLabel: { margin: '0', 'font-size': '12px', 'font-weight': '500', 'line-height': '16px', color: FIELD_LABEL, 'overflow-wrap': 'anywhere' },
+	fieldValue: { margin: '0', 'font-size': '15px', 'font-weight': '400', 'line-height': '22px', color: INK, 'overflow-wrap': 'anywhere' },
+	/** Edit mode: a run of labelled value rows shares one wash, so no row needs a box of its own. */
+	fieldRows: { display: 'grid', 'min-width': '0', margin: '0', padding: '0', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH },
 	/** A one-of-many switch (sort, filter): a wash track, text-colour options, and the chosen one lifted onto the card colour in ink. */
 	segmented: { display: 'inline-flex', gap: '2px', 'max-width': '100%', padding: '2px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH, 'box-sizing': 'border-box' },
 	segment: { ...button, 'min-height': '28px', padding: '0 10px', 'border-radius': 'var(--tt-radius-xs, 6px)', background: 'transparent', color: TEXT, 'font-weight': '500' },
