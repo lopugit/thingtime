@@ -32,6 +32,7 @@ import { PasswordEntryVault, PasswordVaultCreateDialog, PasswordVaultDocument, P
 import { isPasswordVaultScope, passwordEntryReadOnly, passwordVaultHeaderDisplay, passwordVaultNavDisplay, type PasswordEntryPlacement } from './passwordVaultBlocks';
 import { previewPasswordFile, visitPasswordFile, passwordImportErrorMessage, exportPasswordBackup, type PasswordFormat, type PasswordImportPreview } from '~/passwords/transfer';
 import { scanQrFile, scanQrScreen } from '~/passwords/qr.client';
+import { addTotpField } from '~/passwords/totp';
 import { hasNativePasswordProvider } from '~/passwords/native.client';
 
 /** `placement` is where the item lives and what this account may do with it.
@@ -196,7 +197,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     return { id: crypto.randomUUID(), revision: 0, entry: emptyPasswordEntry(), placement: vault && canEditPasswordItems(vault.role) ? { vaultId: vault.id, role: vault.role, ownerId: vault.ownerId } : { vaultId: null, role: 'owner', ownerId } };
   };
   const updateEntry = (entry: PasswordEntry) => setDraft(prev => prev ? { ...prev, entry } : prev);
-  const addTotp = (value: string) => setDraft(prev => prev ? { ...prev, entry: { ...prev.entry, fields: [...prev.entry.fields, { id: crypto.randomUUID(), label: 'Verification code', type: 'totp', value }] } } : prev);
+  const addTotp = (value: string) => setDraft(prev => prev ? { ...prev, entry: { ...prev.entry, fields: addTotpField(prev.entry.fields, value, crypto.randomUUID()) } } : prev);
   const save = () => {
     for (const field of editorControls.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select') || []) if (!field.disabled && !field.reportValidity()) return;
     return run(async () => {

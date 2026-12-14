@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyPasswordEntry, validatePasswordEntry } from './model';
-import { decodeBase32, parseTotp, totpCode } from './totp';
+import { addTotpField, decodeBase32, parseTotp, totpCode } from './totp';
 import { exportPasswords, exportPasswordBackup, import1Pux, importPasswordCsv, parsePasswordCsv } from './transfer';
 import { moveThingField } from '../components/Thingtime/thingMods';
 const fixture = () => { const entry = emptyPasswordEntry(); entry.title = 'Quoted "login", ☁'; entry.fields[0].value = 'owner@example.test'; entry.fields[1].value = ' =exact,"secret"\r\nno trim '; entry.fields[2].value = 'https://example.test/'; entry.fields.push({ id: 'notes', label: 'Notes', type: 'notes', value: 'first\nsecond' }, { id: 'otp', label: 'Authenticator', type: 'totp', value: 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' }); return entry; };
@@ -35,6 +35,25 @@ test('TOTP RFC 6238 SHA1 vectors including times beyond 2038', async () => {
   for (const [seconds, code] of [[59, '94287082'], [1111111109, '07081804'], [1111111111, '14050471'], [1234567890, '89005924'], [2000000000, '69279037'], [20000000000, '65353130']] as const) {
     assert.equal((await totpCode('otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8', seconds * 1000)).code, code);
   }
+});
+test('TOTP Xero-style setup: 26-character secret, digits option and no period', async () => {
+  // Xero QR codes carry a 130-bit Base32 secret (26 characters, 16 bytes plus two zero bits).
+  const xero = 'otpauth://totp/Xero:owner@example.test?secret=JBSWY3DPEHPK3PXPJBSWY3DPEA&issuer=Xero&digits=6';
+  assert.deepEqual({ ...parseTotp(xero), secret: '' }, { secret: '', algorithm: 'SHA-1', digits: 6, period: 30, issuer: 'Xero', account: 'Xero:owner@example.test' });
+  for (const [seconds, code] of [[59, '709517'], [1765686990, '961771'], [2000000000, '386295']] as const) assert.equal((await totpCode(xero, seconds * 1000)).code, code);
+});
+test('rescanning a setup QR replaces the same account instead of adding a stale duplicate', () => {
+  const first = 'otpauth://totp/Xero:owner@example.test?secret=JBSWY3DPEHPK3PXPJBSWY3DPEA&issuer=Xero&digits=6';
+  const reissued = 'otpauth://totp/Xero:owner@example.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Xero&digits=6';
+  const other = 'otpauth://totp/Other:owner@example.test?secret=GEZDGNBVGY3TQOJQ&issuer=Other';
+  const base = [{ id: 'username', label: 'Username', type: 'text' as const, value: 'owner@example.test' }];
+  const once = addTotpField(base, first, 'a');
+  assert.deepEqual(once.map(field => field.id), ['username', 'a']);
+  assert.deepEqual(addTotpField(once, first, 'b'), once);
+  const replaced = addTotpField(once, reissued, 'b');
+  assert.deepEqual(replaced.map(field => [field.id, field.value]), [['username', 'owner@example.test'], ['a', reissued]]);
+  assert.deepEqual(addTotpField(replaced, other, 'c').map(field => field.id), ['username', 'a', 'c']);
+  assert.deepEqual(addTotpField([{ id: 'x', label: 'Verification code', type: 'totp', value: 'not valid' }], first, 'a').map(field => field.id), ['x', 'a']);
 });
 test('TOTP parsing rejects handoff QR, HOTP, duplicate options and invalid parameters', () => {
   for (const value of ['FIDO:/123456', 'otpauth://hotp/Test?secret=GEZDGNBVGY3TQOJQ', 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&digits=5', 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&period=0', 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&secret=GEZDGNBVGY3TQOJQ']) assert.throws(() => parseTotp(value));
