@@ -359,8 +359,11 @@ and needs explicit macOS approval before first launch.
 ## GitHub Releases
 
 `.github/workflows/electron-release.yml` is the event-entry shim on `main`. It
-runs after a push changing `electron/**`, `MCP/**`, `macos/**`, or the workflow
-itself, then delegates without running repository code to the protected
+runs after a push changing `electron/**`, `MCP/**`, `macos/**`,
+`filesystem-indexer/**`, `remix/**` (the bundled web UI), `apple/**`,
+`iOS/ShareSupport/**`, or the workflow itself. One release runs at a time and
+only the newest waiting merge stays queued, so a burst of merges produces one
+follow-up release. It then delegates without running repository code to the protected
 `github-actions` control plane. That protected workflow must
 type-check/test/bundle MCP, test and release-build both Swift executables, and
 run the Electron bridge tests before packaging. It creates a tag like

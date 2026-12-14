@@ -8119,6 +8119,15 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 
 ## Thingtime desktop mesh packaging (`electron/`, `MCP/`, `macos/ThingtimeNode/`)
 
+- [ ] Desktop release pipeline: after a merge to `main` (web-only included),
+      the `Electron App Release` run succeeds and publishes a new
+      `electron-v*` release with the desktop ZIP and Recovery ZIP. Its signed
+      lane builds the Password AutoFill helper with the manual Developer ID
+      profiles from `developer-id-profiles.mjs`; the helper inside the
+      released app shows a Developer ID authority, a secure timestamp and an
+      embedded profile. A newly added nested helper with restricted
+      entitlements needs the same CI provisioning, not only a local Xcode
+      account (2026-12-14: every release failed for weeks on this).
 - [ ] Idle Mac node cost: leave the installed app paired and unused for 5
       minutes. Vercel Observability for `devices/node/commands` shows short
       claims (no 20 s long-poll) about every 30 s, and the device still reads
