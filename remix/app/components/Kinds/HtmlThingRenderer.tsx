@@ -17,7 +17,7 @@ import { ComponentAttachments, ComponentMedia } from '../Builder/ComponentAttach
 import { ComponentDiscussion } from '../Builder/ComponentDiscussion';
 import { ComponentMap } from '../Builder/ComponentMap';
 import { ComponentMapbox } from '../Builder/Maps/ComponentMapbox';
-import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly } from '../Builder/NativeComponentControls';
+import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly, BuilderEditing } from '../Builder/NativeComponentControls';
 import { ComponentUpload } from '../Builder/ComponentUpload';
 import { ComponentEffect } from '../Builder/ComponentEffect';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
@@ -42,7 +42,7 @@ import { PreloadingImage, type ImagePreload } from './PreloadingImage';
 import { ProgressiveRows } from './ProgressiveRows';
 
 import { applyNoOpener, isEventHandlerProp, isSafeCssText, isSafeUrl } from './safeUrl';
-import { allowsAuthoredHtmlAttribute, authoredHtmlPropValue } from './htmlRenderPolicy';
+import { allowsAuthoredHtmlAttribute, applyRenderMode, authoredHtmlPropValue, type HtmlRenderMode } from './htmlRenderPolicy';
 import { LinkPreviewCard } from '../LinkPreview/LinkPreviewCard';
 
 
@@ -303,6 +303,8 @@ type RenderState = {
 	rootRef?: (element: Element | null) => void;
 	// Live and interactive: data-tt-reveal may scroll.
 	live?: boolean;
+	// In the Builder canvas while editing.
+	editing?: boolean;
 };
 
 // `preload` on an image: how many neighbours, or which addresses, to load next.
@@ -451,6 +453,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	// A keyed ttEach row's element is that row's form scope (useTtActionClicks).
 	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = '';
 	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; }
+	applyRenderMode(props, state.editing ? 'edit' : state.live && !state.displayOnly ? 'live' : 'static');
 	if (props.style) props.style = mapStyleMediaUrls(props.style, state.mediaUrl);
 	for (const field of ['src', 'poster', 'href']) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
 	if (tag === 'option') return <HtmlSelectOption key={key} props={props}>{renderChildren(node.children, depth + 1, state)}</HtmlSelectOption>;
@@ -517,7 +520,8 @@ const KeyedRow = React.memo(
 	(before, after) =>
 		before.node === after.node && before.depth === after.depth && before.state.budget.unlimited && after.state.budget.unlimited &&
 		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl &&
-		before.state.neighbour === after.state.neighbour && before.state.rootRef === after.state.rootRef && before.state.live === after.state.live
+		before.state.neighbour === after.state.neighbour && before.state.rootRef === after.state.rootRef && before.state.live === after.state.live &&
+		before.state.editing === after.state.editing
 );
 
 // Plain text of authored children (a tt-link-preview's description).
@@ -593,12 +597,13 @@ export const HtmlThingRenderer = React.memo(function HtmlThingRenderer({ node }:
 	const held = useContentExecutionHeld();
 	const displayOnly = React.useContext(ComponentDisplayOnly) || held;
 	const live = React.useContext(NativeControlsEnabled);
+	const editing = React.useContext(BuilderEditing);
 	const mediaUrl = useSharedMediaUrl();
 	const limits = useFeatureLimits();
 	return React.useMemo(() => {
 		const budget = new DrawBudget(limits);
-		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly, live })}</>;
-	}, [node, displayOnly, mediaUrl, limits, live]);
+		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly, live, editing })}</>;
+	}, [node, displayOnly, mediaUrl, limits, live, editing]);
 });
 
 // Authored images may keep a local fallback while a source loads or fails.
@@ -616,9 +621,12 @@ function HtmlBlockImage({ elementProps, fallback }: { elementProps: Record<strin
 }
 
 /** Individual Builder elements share the exact HTML allowlist and URL policy. */
-export function HtmlBlockElement({ tag, attributes, editorProps, children, markerContent }: {
+export function HtmlBlockElement({ tag, attributes, editorProps, children, markerContent, mode }: {
  tag: string; attributes?: Record<string, unknown>; editorProps?: Record<string, any>; children?: React.ReactNode; markerContent?: React.ReactNode;
+ // Defaults to static: autoFocus and autoPlay need a caller that knows the page is live.
+ mode?: HtmlRenderMode;
 }) {
+ const editing = React.useContext(BuilderEditing);
  const mediaUrl = useSharedMediaUrl();
  const pdfBinding = usePdfElementBinding(attributes, children);
  attributes = pdfBinding.attributes; children = pdfBinding.children;
@@ -635,7 +643,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (tag === 'tt-menu') return <div {...editorProps}><ComponentMenu {...attributes}>{children}</ComponentMenu></div>;
  if (tag === 'tt-change') return <span {...editorProps}><ComponentChange {...attributes}>{children}</ComponentChange></span>;
  const safeTag = ALLOWED_TAGS.has(tag) && !tag.startsWith('tt-') ? tag : 'div';
- const props = fieldProps(safeTag, sanitizeProps(attributes, safeTag));
+ const props = applyRenderMode(fieldProps(safeTag, sanitizeProps(attributes, safeTag)), editing ? 'edit' : mode ?? 'static');
  if (props.style) props.style = mapStyleMediaUrls(props.style, mediaUrl);
  for (const key of ['src', 'poster', 'href']) if (typeof props[key] === 'string') props[key] = mediaUrl(props[key]);
  const merged = { ...props, ...editorProps, style: { ...(props.style as React.CSSProperties), ...editorProps?.style } };
