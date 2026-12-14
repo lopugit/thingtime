@@ -100,6 +100,23 @@ function assertPrReleaseContract() {
   assert.match(workflow, /APPLE_API_KEY_BASE64: \$\{\{ secrets\.APPLE_API_KEY_BASE64 \}\}/u, "notarization key remains a release-only secret");
   assert.match(workflow, /Thingtime-Recovery-App-Release-\*/u, "release publishes the companion Recovery asset");
   assert.match(workflow, /--prerelease/u, "PR artifacts are never published as stable releases");
+
+  assert.match(workflow, /brew install xcodegen/u, "the runner installs xcodegen for the Password AutoFill helper project");
+  const controlCheckout = workflow.indexOf("      - name: Check out release control-plane helpers\n");
+  const provision = workflow.indexOf("      - name: Provision Password AutoFill Developer ID profiles\n");
+  const signedBuild = workflow.indexOf("      - name: Build signed and notarized Electron release\n");
+  assert.ok(
+    importCredentials < controlCheckout && controlCheckout < provision && provision < signedBuild,
+    "trusted helpers are checked out after untrusted checks and profiles are provisioned before the signed build",
+  );
+  const helperCheckout = workflow.slice(controlCheckout, provision);
+  assert.match(helperCheckout, /ref: github-actions/u, "profile helper comes from the protected control-plane ref");
+  assert.match(helperCheckout, /persist-credentials: false/u, "helper checkout never persists a GitHub token");
+  assert.match(
+    workflow.slice(provision, signedBuild),
+    /developer-id-profiles\.mjs[\s\S]*THINGTIME_PASSWORD_HOST_PROFILE[\s\S]*THINGTIME_PASSWORD_PROVIDER_PROFILE/u,
+    "both Password AutoFill bundles receive a manual Developer ID profile",
+  );
 }
 
 assertPrReleaseContract();
