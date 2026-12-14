@@ -36,8 +36,16 @@ const selectField = (id: string, caption: string, value: string, operation: stri
 	el(id, 'select', '', { name: id, 'aria-label': caption, value, disabled: '{agent.busy}', ...action(operation) }, options, fieldCss)
 ], { display: 'grid', gap: '6px', 'min-width': '0' });
 const option = (id: string, label: string, value: string) => el(id, 'option', label, { value });
+const tickCss = { width: '20px', height: '20px', margin: '2px 0 0', 'accent-color': 'var(--tt-accent, #805ad5)', 'flex-shrink': '0' };
+const tickRowCss = { display: 'flex', gap: '10px', 'align-items': 'flex-start', padding: '10px 0', cursor: 'pointer', 'min-height': '44px', 'min-width': '0', ...hairline };
+// Inline tick rows (audience, fences): box beside its label at every width.
+const inlineTickRowCss = { display: 'flex', 'flex-wrap': 'nowrap', gap: '10px', 'align-items': 'flex-start', 'min-height': '44px', 'min-width': '0', padding: '10px 0', cursor: 'pointer' };
+const inlineTickTextCss = { flex: '1 1 auto', 'min-width': '0', 'font-size': '13px', 'line-height': '20px', 'overflow-wrap': 'anywhere' };
+const tickTitleCss = { display: 'block', 'font-weight': '600', 'font-size': '14px', 'overflow-wrap': 'anywhere' };
+const tickDescriptionCss = { display: 'block', 'font-size': '12px', color: muted, 'line-height': '1.5', 'overflow-wrap': 'anywhere' };
 
-export const AGENT_REQUESTS_TEMPLATE_VERSION = '1';
+// 2: every rule, permission and audience is an independent tick box.
+export const AGENT_REQUESTS_TEMPLATE_VERSION = '2';
 
 export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'section', '', { 'aria-label': 'Agent requests', 'aria-busy': '{agent.busy}', 'data-tt-agent-requests-version': AGENT_REQUESTS_TEMPLATE_VERSION }, [
 	el('agent-requests-header', 'div', '', {}, [
@@ -79,21 +87,37 @@ export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'se
 			el('agent-request-dialog-title', 'legend', '{agent.dialog.title}', {}, undefined, { 'font-size': '17px', 'font-weight': '650', padding: '0', 'margin-bottom': '4px', 'overflow-wrap': 'anywhere' }),
 			when('agent-request-dialog-reason-visible', 'agent.dialog.reason', [line('agent-request-dialog-reason', '“{agent.dialog.reason}”')]),
 			line('agent-request-dialog-meta', '{agent.dialog.meta}'),
-			line('agent-request-dialog-choose', 'Choose what this agent may do'),
+			line('agent-request-dialog-choose', 'Choose what this agent may do — tick as many as it needs'),
 			repeat('agent-request-presets', 'agent.presets', [el('agent-request-preset', 'label', '', {}, [
-				el('agent-request-preset-input', 'input', '', { type: 'radio', name: 'agent-request-rule', value: '{item.id}', checked: '{item.selected}', 'aria-label': '{item.title}', ...action('agent.preset', { id: '{item.id}' }) }, undefined, { width: '20px', height: '20px', margin: '2px 0 0', 'accent-color': 'var(--tt-accent, #805ad5)', 'flex-shrink': '0' }),
+				el('agent-request-preset-input', 'input', '', { type: 'checkbox', name: 'agent-request-rule', value: '{item.id}', checked: '{item.selected}', disabled: '{item.locked}', 'aria-label': '{item.title}', ...action('agent.preset', { id: '{item.id}' }) }, undefined, tickCss),
 				el('agent-request-preset-text', 'span', '', {}, [
-					el('agent-request-preset-title', 'span', '{item.emoji} {item.title}', {}, undefined, { display: 'block', 'font-weight': '600', 'font-size': '14px' }),
-					el('agent-request-preset-description', 'span', '{item.description}', {}, undefined, { display: 'block', 'font-size': '12px', color: muted, 'line-height': '1.5' })
+					el('agent-request-preset-title', 'span', '{item.emoji} {item.title}', {}, undefined, tickTitleCss),
+					el('agent-request-preset-description', 'span', '{item.description}', {}, undefined, tickDescriptionCss),
+					when('agent-request-preset-included-visible', 'item.includedBy', [el('agent-request-preset-included', 'span', '{item.includedBy}', {}, undefined, { ...tickDescriptionCss, 'font-style': 'italic' })])
 				], { 'min-width': '0' })
-			], { display: 'flex', gap: '10px', 'align-items': 'flex-start', padding: '10px 0', cursor: 'pointer', 'min-height': '44px', ...hairline })]),
+			], tickRowCss)]),
 			el('agent-request-existing', 'label', '', {}, [
-				el('agent-request-existing-input', 'input', '', { type: 'radio', name: 'agent-request-rule', value: 'existing', checked: '{agent.isExisting}', 'aria-label': 'Use an existing token', ...action('agent.existing') }, undefined, { width: '20px', height: '20px', margin: '2px 0 0', 'accent-color': 'var(--tt-accent, #805ad5)', 'flex-shrink': '0' }),
+				el('agent-request-existing-input', 'input', '', { type: 'checkbox', name: 'agent-request-existing', value: 'existing', checked: '{agent.isExisting}', 'aria-label': 'Use an existing token', ...action('agent.existing') }, undefined, tickCss),
 				el('agent-request-existing-text', 'span', '', {}, [
-					el('agent-request-existing-title', 'span', '🔑 Use an existing token', {}, undefined, { display: 'block', 'font-weight': '600', 'font-size': '14px' }),
-					el('agent-request-existing-description', 'span', 'Hand over a token you already minted. Its rules stay as they are and its GET links are turned on.', {}, undefined, { display: 'block', 'font-size': '12px', color: muted, 'line-height': '1.5' })
+					el('agent-request-existing-title', 'span', '🔑 Use an existing token', {}, undefined, tickTitleCss),
+					el('agent-request-existing-description', 'span', 'Hand over a token you already minted instead of a new one. Its rules stay as they are and its GET links are turned on.', {}, undefined, tickDescriptionCss)
 				], { 'min-width': '0' })
-			], { display: 'flex', gap: '10px', 'align-items': 'flex-start', padding: '10px 0', cursor: 'pointer', 'min-height': '44px', ...hairline }),
+			], tickRowCss),
+			when('agent-request-permissions-visible', 'agent.isNew', [details('agent-request-permissions', 'Permissions · {agent.scopeSummary}', [
+				line('agent-request-permissions-intro', 'Every permission a token can hold. Rules above tick these for you; tick or untick any of them.'),
+				el('agent-request-permissions-actions', 'div', '', {}, [
+					button('agent-request-permissions-all', 'Tick all', 'agent.scopes-all'),
+					button('agent-request-permissions-none', 'Untick all', 'agent.scopes-none')
+				], rowCss),
+				repeat('agent-request-scopes', 'agent.scopes', [el('agent-request-scope', 'label', '', {}, [
+					el('agent-request-scope-input', 'input', '', { type: 'checkbox', name: 'agent-request-scope', value: '{item.id}', checked: '{item.selected}', disabled: '{agent.busy}', 'aria-label': '{item.title}', ...action('agent.scope', { id: '{item.id}' }) }, undefined, tickCss),
+					el('agent-request-scope-text', 'span', '', {}, [
+						el('agent-request-scope-title', 'span', '{item.emoji} {item.title}', {}, undefined, { ...tickTitleCss, 'font-size': '13px' }),
+						el('agent-request-scope-description', 'span', '{item.description}', {}, undefined, tickDescriptionCss)
+					], { 'min-width': '0' })
+				], { ...tickRowCss, padding: '8px 0' })])
+			])]),
+			when('agent-request-capability-note-visible', 'agent.capabilityNote', [line('agent-request-capability-note', '⚠️ {agent.capabilityNote}', { role: 'note' })]),
 			when('agent-request-existing-visible', 'agent.isExisting', [
 				progress('agent-request-tokens-loading', 'agent.tokensLoading', 'Loading your tokens'),
 				when('agent-request-tokens-available', 'agent.hasTokens', [selectField('agent-request-token', 'Token', '{agent.tokenId}', 'agent.token', [
@@ -116,7 +140,7 @@ export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'se
 				when('agent-request-search-status-visible', 'agent.searchMessage', [line('agent-request-search-status', '{agent.searchMessage}', { role: 'status' })]),
 				repeat('agent-request-results', 'agent.results', [button('agent-request-result', '+ {item.icon} {item.title}', 'agent.thing-add', { id: '{item.id}' })])
 			], { ...stackCss, gap: '8px' })]),
-			when('agent-request-customise-visible', 'agent.isPreset', [details('agent-request-customise', 'Customise', [
+			when('agent-request-customise-visible', 'agent.isNew', [details('agent-request-customise', 'Customise', [
 				selectField('agent-request-expiry', 'Expires', '{agent.expiry}', 'agent.expiry', [
 					repeat('agent-request-expiry-options', 'agent.expiryOptions', [option('agent-request-expiry-option', '{item.label}', '{item.value}')])
 				]),
@@ -124,13 +148,21 @@ export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'se
 					el('agent-request-uses-caption', 'span', 'Maximum uses (empty = unlimited)', {}, undefined, { 'font-size': '13px', 'font-weight': '600' }),
 					el('agent-request-uses', 'input', '', { type: 'number', min: '1', step: '1', inputMode: 'numeric', name: 'agent-request-uses', 'aria-label': 'Maximum uses', value: '{agent.maxUses}', placeholder: 'Unlimited', ...action('agent.max-uses') }, undefined, fieldCss)
 				], { display: 'grid', gap: '6px', 'min-width': '0' }),
-				selectField('agent-request-visibility', 'Audience it may see', '{agent.visibility}', 'agent.visibility', [
-					repeat('agent-request-visibility-options', 'agent.visibilities', [option('agent-request-visibility-option', '{item.label}', '{item.id}')])
-				]),
+				el('agent-request-audience', 'fieldset', '', {}, [
+					el('agent-request-audience-caption', 'legend', 'Audience it may see', {}, undefined, { 'font-size': '13px', 'font-weight': '600', padding: '0' }),
+					repeat('agent-request-audiences', 'agent.audiences', [el('agent-request-audience-option', 'label', '', {}, [
+						el('agent-request-audience-input', 'input', '', { type: 'checkbox', name: 'agent-request-audience', value: '{item.id}', checked: '{item.selected}', disabled: '{agent.busy}', 'aria-label': '{item.label}', ...action('agent.audience', { id: '{item.id}' }) }, undefined, { ...tickCss, margin: '0' }),
+						el('agent-request-audience-text', 'span', '{item.label}', { title: '{item.description}' }, undefined, inlineTickTextCss)
+					], inlineTickRowCss)])
+				], { border: '0', margin: '0', padding: '0', display: 'grid', gap: '2px', 'min-width': '0' }),
+				el('agent-request-write-fence', 'label', '', {}, [
+					el('agent-request-write-fence-input', 'input', '', { type: 'checkbox', checked: '{agent.onlyCreatedThings}', 'aria-label': 'Only let it change things it created or was given', ...action('agent.only-created') }, undefined, { ...tickCss, margin: '0' }),
+					el('agent-request-write-fence-text', 'span', 'Only let it change things it created or was given', {}, undefined, inlineTickTextCss)
+				], inlineTickRowCss),
 				el('agent-request-fence', 'label', '', {}, [
-					el('agent-request-fence-input', 'input', '', { type: 'checkbox', checked: '{agent.sandboxReads}', 'aria-label': 'Only let it read things it created or was given', ...action('agent.sandbox-reads') }, undefined, { width: '20px', height: '20px', margin: '0', 'accent-color': 'var(--tt-accent, #805ad5)' }),
-					el('agent-request-fence-text', 'span', 'Only let it read things it created or was given', {}, undefined, { 'font-size': '13px' })
-				], { ...rowCss, 'min-height': '44px', cursor: 'pointer' }),
+					el('agent-request-fence-input', 'input', '', { type: 'checkbox', checked: '{agent.sandboxReads}', 'aria-label': 'Only let it read things it created or was given', ...action('agent.sandbox-reads') }, undefined, { ...tickCss, margin: '0' }),
+					el('agent-request-fence-text', 'span', 'Only let it read things it created or was given', {}, undefined, inlineTickTextCss)
+				], inlineTickRowCss),
 				line('agent-request-get-note', 'Tokens issued to agents always work through GET links, so treat a shared link like the token itself.')
 			])]),
 			when('agent-request-dialog-error', 'agent.dialogError', [line('agent-request-dialog-error-text', '{agent.dialogError}', { role: 'alert' })]),
@@ -143,3 +175,31 @@ export const agentRequestBlocks: WebpageBlock[] = [el('agent-requests-root', 'se
 		], { ...stackCss, border: '0', margin: '0', padding: '0', 'min-width': '0' })
 	], { width: 'min(520px, calc(100vw - 24px))', 'max-height': 'calc(100dvh - 24px)', 'overflow-y': 'auto', 'box-sizing': 'border-box', margin: 'auto', padding: '20px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': 'var(--tt-radius-lg, 16px)', background: 'var(--tt-surface, #fff)', color: 'var(--tt-ink, #222)' })
 ], { ...stackCss, gap: '16px' })];
+
+const findBlock = (blocks: WebpageBlock[], id: string): WebpageBlock | null => {
+	for (const block of blocks) {
+		if (block.id === id) return block;
+		const found = block.children ? findBlock(block.children, id) : null;
+		if (found) return found;
+	}
+	return null;
+};
+
+const replaceBlock = (blocks: WebpageBlock[], id: string, next: WebpageBlock): WebpageBlock[] => blocks.map(block =>
+	block.id === id ? next : block.children ? { ...block, children: replaceBlock(block.children, id, next) } : block);
+
+/** Saved layouts from template 1 hold the radio-button dialog. Swap in the
+ * current dialog (its controls and operations changed) and keep every other
+ * authored block — page headings, cards and their edits — as it was. */
+export const migrateAgentRequestBlocks = (blocks: WebpageBlock[]): WebpageBlock[] => {
+	const root = findBlock(blocks, 'agent-requests-root');
+	if (root?.props?.['data-tt-agent-requests-version'] === AGENT_REQUESTS_TEMPLATE_VERSION) return blocks;
+	const dialog = findBlock(agentRequestBlocks, 'agent-request-dialog')!;
+	let next = findBlock(blocks, 'agent-request-dialog') ? replaceBlock(blocks, 'agent-request-dialog', dialog) : blocks;
+	if (root) next = replaceBlock(next, 'agent-requests-root', { ...findBlock(next, 'agent-requests-root')!, props: { ...root.props, 'data-tt-agent-requests-version': AGENT_REQUESTS_TEMPLATE_VERSION } });
+	if (!findBlock(next, 'agent-request-dialog') && root) {
+		const current = findBlock(next, 'agent-requests-root')!;
+		next = replaceBlock(next, 'agent-requests-root', { ...current, children: [...(current.children ?? []), dialog] });
+	}
+	return next;
+};

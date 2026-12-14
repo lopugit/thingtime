@@ -58,6 +58,7 @@ import { requireActiveThingtimeCapability, requireThingtimeCapability, type Capa
 import { FEATURE_LIMIT_FIELDS } from '~/api/utils/subscriptions/featureLimits';
 import { TIER_ALLOWANCE_FIELDS } from '~/api/utils/subscriptions/tierCatalog';
 import { requireSubspaceImagePresentation } from '~/utils/subspaceMediaCapabilities';
+import { patScopesIncludeCapability } from '~/api/utils/auth/patScopes';
 import { AI_COMPLETION_REQUIREMENTS, type AiCompletionInput } from '~/api/utils/ai/completionCore';
 import { AI_MODEL_CHECK_REQUIREMENTS, type AiModelCheckOutcome, type AiModelCheckTarget } from '~/api/utils/ai/modelCheckCore';
 
@@ -1991,6 +1992,8 @@ export function useApi() {
           // The read fence is a 1.2.0 addition: never let an older origin
           // silently mint a token that reads more than the owner chose.
           if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
+          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition.
+          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', '1.3.0');
           return asyncFetcher.submit(
             {
               name: args?.name,
@@ -2016,7 +2019,8 @@ export function useApi() {
           return getJson(`/api/v1/tokens/requests${query}`, args?.signal ? { signal: args.signal } : undefined);
         }, [getJson]),
         decide: useCallback(async (args: Record<string, unknown>) => {
-          await requireThingtimeCapability('api.tokens-requests', '1.0.0');
+          // Approvals send ticked rule and scope lists (1.1.0); a deny works on any 1.x.
+          await requireThingtimeCapability('api.tokens-requests', args?.decision === 'approve' ? '1.1.0' : '1.0.0');
           return asyncFetcher.submit(args, { action: '/api/v1/tokens/requests' });
         }, [asyncFetcher])
       }
