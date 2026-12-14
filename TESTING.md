@@ -6506,6 +6506,14 @@ halves.
       to `remix/public/embed/` (the client build copies it into `dist/embed/`
       before the embed build runs) must not fail it; a real second chunk or a
       `.map` still must.
+- [ ] The embed carries the JSON tree only. Code that ships in the embed
+      (`app/embed/bridge.tsx`, both Commanders) imports `ThingtimeTree`, not the
+      `Thingtime` wrapper, so the fields renderer (`ThingFields.tsx`: drag
+      reorder, menus, icons, password helpers) stays out. After changing
+      `Thingtime.tsx`, `ThingFields.tsx` or anything the tree imports, run
+      `pnpm --dir remix run build:embed`; the gzip budget in `verify:embed`
+      fails when the renderer is pulled back in (`grep -c "Move or change"
+      dist/embed/thingtime.min.js` must print 0).
 - [ ] `/embed/demo.html` reaches `✓ Host globals untouched` (`data-passed="true"`
       on `#host-integrity`) when served under the **production** CSP, not just on
       the dev server. Deployed paths get `script-src 'self'` with no
@@ -12279,18 +12287,34 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   the actual-manager `scripts/password-tools.browser.html` regression in addition
   to the isolated fields fixture. Its keyboard/focus/Copy assertions cover the
   real PasswordManager → Thingtime wrapper → ThingFields path.
-- [ ] Password copy: in an authorized synthetic entry, activate **Copy Password**
-  by mouse and keyboard while masked and shown. Verify the exact current draft
-  is written, the visibility state and edit/save state are unchanged, and only
-  secret-free status appears. Check multiple/custom password fields and empty
-  values. Deny clipboard access and test an unavailable Clipboard API: show a
-  safe error without the exception text or password, then retry successfully.
-  Mask/close/edit/switch entries while a write is pending: stale status must not
-  appear in the next draft. Passkey signing fields have no Copy control. Check
-  desktop and 390px top-to-bottom, long labels, failure wrapping and focus.
-  `scripts/password-copy.browser.html` exercises the actual shared fields
-  renderer with synthetic controlled drafts and exact-write/failure/fencing
-  regressions; it is not real vault or native-provider acceptance.
+- [ ] Password entry view and edit (field rows): open a synthetic entry. It
+  starts in view mode: title, type/tag chips, one row per non-empty field with
+  the label above the value, hairlines between rows and no boxes. A secret
+  shows dots and its value is not in the DOM until **Show**; blur the window
+  and it masks again. A one-time password row shows the live code and seconds.
+  Press **Edit**: rows gain a handle, an inline label, the value and a remove
+  button; **add another field** opens the schema's type list and focuses the
+  new row's label; the handle menu moves a row up/down and changes its type;
+  drag reorders inside a section; **add another section** names a group. The
+  four tool rows (Generate a password, Confirmation for this entry, Change
+  icon, Scan an authenticator QR code) start folded. **Cancel** restores the
+  entry as opened; **Save entry** returns to view mode with the new order and
+  fields after reload. A viewer-role or passkey entry shows no Edit or no
+  type change respectively. Check 1440px and 390px top to bottom, light and
+  Midnight, no horizontal scroll. Automated:
+  `node remix/scripts/test-password-editor.mjs <evidence-dir>` (set
+  `THINGTIME_TEST_PLAYWRIGHT_MODULE=<dir>/node_modules/playwright/index.mjs`
+  when Playwright is not installed in the repo) and the `field-rows` screens
+  in `test:quiet-surfaces:browser`.
+- [ ] Password copy: in an authorized synthetic entry in view mode, press a
+  field row (**Copy <label>**) by mouse and keyboard while masked and shown.
+  Verify the exact current value is written, the visibility state is unchanged
+  and only secret-free status appears. Check multiple/custom password fields.
+  Deny clipboard access and test an unavailable Clipboard API: show a safe
+  error without the exception text or password, then retry successfully.
+  Switch entries while a write is pending: stale status must not appear on the
+  next entry. Passkey entries have no Copy control. Edit mode has no Copy
+  control. Check desktop and 390px top-to-bottom, long labels and focus.
 
 - [ ] Browser workspace: toolbar opens one resizable window; rapid repeated clicks
   focus it and update the website target. Apply saved size near a screen edge and
