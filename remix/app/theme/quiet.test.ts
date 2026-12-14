@@ -148,3 +148,16 @@ test('every frame shadow carries a 1px edge, so shadow-only frames keep a bounda
 			assert.ok(vars[token].startsWith(`0 0 0 1px ${edge}, `), `${theme.name} ${token}`);
 	}
 });
+
+test('a field group glows only in its states, and the selected state wins', () => {
+	assert.equal(css('fieldGroup')['box-shadow'], undefined, 'no boundary at rest');
+	assert.equal(px(css('fieldGroup')['margin-inline']) + px(css('fieldGroup')['padding-inline']), 0, 'the glow bleeds; the text stays on the region edge');
+	const rules = quietStateRules('fieldGroup', '.field');
+	assert.deepEqual(rules.map((rule) => rule.selector), ['.field:hover:not(:disabled)', '.field:focus-within', '.field[data-tt-selected="true"]']);
+	for (const rule of rules) assert.match(rule.declarations['box-shadow'], /^0 0 0 1px color-mix\(in srgb, var\(--tt-accent, hotpink\) \d+%, transparent\), 0 0 \d+px /);
+	assert.equal(rules[2].declarations.outline, '1px solid transparent', 'forced-colours mode still shows the selection');
+	const sx = quietSx('fieldGroup');
+	assert.deepEqual(Object.keys(sx).filter((key) => key.startsWith('&')), ['&:hover:not(:disabled)', '&:focus-within', '&[data-tt-selected="true"]']);
+	const sheet = componentStyleRules(rules, 'quiet');
+	assert.ok(sheet.includes(':where([data-tt-style="quiet"]) .field[data-tt-selected="true"]{'), sheet);
+});
