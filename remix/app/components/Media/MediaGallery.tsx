@@ -34,6 +34,8 @@ export type MediaGalleryTileProps = {
 	// hovered drop position outlines so the pending order reads clearly
 	dragging?: boolean;
 	dropTarget?: boolean;
+	// multi-select: an accent ring marks the tile as part of the selection
+	selected?: boolean;
 	containerProps?: React.ComponentProps<typeof Flex>;
 };
 
@@ -44,7 +46,9 @@ export const MediaGalleryTile = (props: MediaGalleryTileProps) => (
 		flexDirection="column"
 		minWidth={0}
 		border={props.invalid ? '1px solid var(--tt-danger, #e5484d)' : undefined}
-		boxShadow={props.invalid ? undefined : 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.06))'}
+		boxShadow={
+			props.selected ? '0 0 0 2px var(--tt-accent, #7c5cff)' : props.invalid ? undefined : 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.06))'
+		}
 		borderRadius="var(--tt-radius-md, 12px)"
 		overflow="hidden"
 		background="var(--tt-card, #ffffff)"
