@@ -64,7 +64,7 @@ const TopNavGlassStory = () => (
 		position="relative"
 		height="240px"
 		overflow="hidden"
-		border="1px solid var(--tt-border, #ececef)"
+		boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-surface, #fafafb)"
 	>
@@ -79,7 +79,7 @@ const TopNavGlassStory = () => (
 						height="52px"
 						paddingX={4}
 						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
+						boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 						borderRadius="var(--tt-radius-md, 12px)"
 					>
 						<Box width="18px" height="18px" flexShrink={0} borderRadius="999px" background={`var(--tt-rainbow-${n}, #b8b8c2)`} />
@@ -107,9 +107,9 @@ const TopNavGlassStory = () => (
 				height="30px"
 				paddingX={3}
 				background="var(--tt-surface-alt, #f5f5f7)"
-				borderRadius="var(--tt-radius-xs, 7px)"
+				borderRadius="var(--tt-radius-xs, 6px)"
 			>
-				<Text fontSize="12px" color="var(--tt-muted, #9a9aa6)">
+				<Text fontSize="12px" color="var(--tt-text, #5a5a66)">
 					Imagine..
 				</Text>
 			</Center>
@@ -153,7 +153,7 @@ const TopNavDrawerShiftStory = () => {
 				position="relative"
 				height="190px"
 				overflow="hidden"
-				border="1px solid var(--tt-border, #ececef)"
+				boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 				borderRadius="var(--tt-radius-md, 12px)"
 				background="var(--tt-surface, #fafafb)"
 			>
@@ -200,9 +200,9 @@ const TopNavDrawerShiftStory = () => {
 						width="130px"
 						height="24px"
 						background="var(--tt-surface-alt, #f5f5f7)"
-						borderRadius="var(--tt-radius-xs, 7px)"
+						borderRadius="var(--tt-radius-xs, 6px)"
 					>
-						<Text fontSize="10px" color="var(--tt-muted, #9a9aa6)">
+						<Text fontSize="10px" color="var(--tt-text, #5a5a66)">
 							Imagine..
 						</Text>
 					</Center>
@@ -243,7 +243,7 @@ const DrawerRow = (props: {
 		paddingX={3}
 		paddingY={props.sub ? '6px' : '7px'}
 		paddingLeft={props.grouped ? 6 : 3}
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		background={
 			props.selected ? 'var(--tt-surface-alt, #f5f5f7)' : props.forceHover ? 'var(--tt-surface-hover, #ececee)' : 'transparent'
 		}
@@ -296,7 +296,6 @@ const DrawerPanelStory = () => {
 				maxWidth="100%"
 				height="430px"
 				background="var(--tt-card, #ffffff)"
-				border="1px solid var(--tt-border, #ececef)"
 				borderRadius="var(--tt-radius-md, 12px)"
 				boxShadow="var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))"
 				overflow="hidden"
@@ -310,7 +309,7 @@ const DrawerPanelStory = () => {
 						columnGap={2}
 						paddingX={2}
 						paddingY="4px"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 						cursor="pointer"
 					>
@@ -325,7 +324,7 @@ const DrawerPanelStory = () => {
 						marginLeft="auto"
 						width="30px"
 						height="30px"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						opacity={0.6}
 						_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
 						cursor="pointer"
@@ -356,7 +355,7 @@ const DrawerPanelStory = () => {
 								marginX={2}
 								paddingX={3}
 								paddingY="5px"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								opacity={0.45}
 								_hover={{ opacity: 0.85, background: 'var(--tt-surface-hover, #ececee)' }}
 								cursor="pointer"
@@ -375,7 +374,7 @@ const DrawerPanelStory = () => {
 								marginX={2}
 								paddingX={3}
 								paddingY="5px"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								opacity={0.45}
 								_hover={{ opacity: 0.85, background: 'var(--tt-surface-hover, #ececee)' }}
 								cursor="pointer"
@@ -440,7 +439,7 @@ const DrawerPanelStory = () => {
 						marginLeft="auto"
 						width="26px"
 						height="26px"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						opacity={0.4}
 						_hover={{ opacity: 1, background: 'var(--tt-surface-alt, #f5f5f7)' }}
 						cursor="pointer"
@@ -468,7 +467,7 @@ const DrawerPanelStory = () => {
 
 const DrawerRowRecipeStory = () => (
 	<Flex flexDirection="column" maxWidth="320px">
-		<Box paddingY={1} background="var(--tt-card, #ffffff)" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)">
+		<Box paddingY={1} background="var(--tt-card, #ffffff)" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" borderRadius="var(--tt-radius-md, 12px)">
 			<DrawerRow icon="📰" label="Resting row" />
 			<DrawerRow icon="🔍" label="Hovered row" forceHover />
 			<DrawerRow icon="📦" label="Selected row" selected />
@@ -537,7 +536,7 @@ const DrawerTriggerPreviewStory = () => {
 			position="relative"
 			height="260px"
 			overflow="hidden"
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius="var(--tt-radius-md, 12px)"
 			background="var(--tt-surface, #fafafb)"
 		>
@@ -591,7 +590,6 @@ const DrawerTriggerPreviewStory = () => {
 					width="200px"
 					maxHeight="190px"
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="var(--tt-radius-lg, 16px)"
 					boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
 					overflow="hidden"
@@ -625,8 +623,7 @@ const DrawerWidthStory = () => (
 					alignItems="center"
 					paddingX={3}
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
 					fontFamily={MONO}
 					fontSize="10px"
@@ -653,20 +650,20 @@ const DrawerWidthStory = () => (
 
 const CommanderPillStory = () => (
 	<Flex flexDirection="column" maxWidth="400px">
-		<Center overflow="hidden" width="100%" height="48px" padding="1px" borderRadius="var(--tt-radius-sm, 9px)">
+		<Center overflow="hidden" width="100%" height="48px" padding="1px" borderRadius="var(--tt-radius-sm, 8px)">
 			<Input
 				aria-label="Commander demo input"
-				sx={{ '&::placeholder': { color: 'var(--tt-muted, #9a9aa6)' } }}
+				sx={{ '&::placeholder': { color: 'var(--tt-text, #5a5a66)' } }}
 				width="100%"
 				height="100%"
 				background="var(--tt-surface-alt, #f5f5f7)"
 				border="none"
-				borderRadius="var(--tt-radius-xs, 7px)"
+				borderRadius="var(--tt-radius-xs, 6px)"
 				placeholder="Imagine.."
 			/>
 		</Center>
 		<SpecLine>
-			bg --tt-surface-alt · radius-xs input inside a 1px radius-sm shell · placeholder --tt-muted · desktop width 400px, mobile calc(100vw
+			bg --tt-surface-alt · radius-xs input inside a 1px radius-sm shell · placeholder --tt-text · desktop width 400px, mobile calc(100vw
 			− 200px) to clear the drawer trigger + right nav icons
 		</SpecLine>
 	</Flex>
@@ -814,7 +811,7 @@ const SegmentedTabsStory = () => (
 						marginTop={2}
 						padding={4}
 						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
+						boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 						borderRadius="var(--tt-radius-lg, 16px)"
 					>
 						<Text fontSize="sm" color="var(--tt-text, #5a5a66)">

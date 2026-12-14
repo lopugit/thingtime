@@ -66,7 +66,7 @@ export function NotificationTools({ ownerId }: { ownerId: string }) {
     } catch (error) { if (sequence === epoch.current) setStatus(error instanceof Error ? error.message : 'Please retry.'); }
     finally { if (sequence === epoch.current) { mutating.current = false; setBusy(false); } }
   };
-  return <Box mt={6} pt={5} borderTop="1px solid var(--tt-border, #ececef)">
+  return <Box mt={6} pt={5} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
     <NativePushSettings ownerId={ownerId} />
     <Text as="h3" fontWeight="semibold" mt={5}>Test your notifications</Text>
     <Text fontSize="sm" color="var(--tt-muted)" mt={1}>Send only to your account. Your notification preferences and device permissions still apply. Urgent uses time-sensitive delivery, not Apple Critical alerts. Rich text and images appear in Thingtime; system banners use a plain-text fallback.</Text>

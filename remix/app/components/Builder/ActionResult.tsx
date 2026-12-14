@@ -50,7 +50,7 @@ export const ActionResult = ({ outcome }: { outcome: ControlResult }) => {
 			aria-live="polite"
 			marginTop="12px"
 			padding="12px"
-			border="1px solid var(--tt-border, #ddd)"
+			background="var(--tt-surface-alt, #f5f5f7)"
 			borderRadius="10px"
 			maxWidth="100%"
 			overflowWrap="anywhere"

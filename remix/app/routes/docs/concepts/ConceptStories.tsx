@@ -439,9 +439,9 @@ const BlockPickerStory = ({ edit }: ConceptStoryArgs) => {
 							as="button"
 							type="button"
 							background={enabled ? 'var(--tt-positive-tint, #e4f6ea)' : 'var(--tt-surface-alt, #f5f5f7)'}
-							border={enabled ? '1px solid var(--tt-positive, #2f8f4f)' : '1px solid var(--tt-border, #ececef)'}
+							border="0"
 							borderRadius="999px"
-							color={enabled ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-muted, #9a9aa6)'}
+							color={enabled ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-text, #5a5a66)'}
 							cursor="pointer"
 							data-testid={`block-toggle-${tool}`}
 							fontSize="12px"

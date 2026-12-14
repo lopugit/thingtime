@@ -437,7 +437,7 @@ export const SchemaDetailPage = () => {
               <Badge
                 background={source.origin === 'builtin' ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)'}
                 borderRadius="full"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #5a5a66)"
                 fontSize="10px"
                 paddingX={2}
                 textTransform="none"
@@ -528,7 +528,7 @@ export const SchemaDetailPage = () => {
                   <Flex
                     align="baseline"
                     background="var(--tt-surface-alt, #f5f5f7)"
-                    borderRadius="var(--tt-radius-xs, 7px)"
+                    borderRadius="var(--tt-radius-xs, 6px)"
                     gap={2}
                     key={field.path}
                     minWidth={0}

@@ -171,7 +171,7 @@ const CouponRenderer = ({ value }: { value: CouponValue; context: KindRenderCont
 					{value.expiresAt ? <MutedMono>· expires {value.expiresAt}</MutedMono> : null}
 				</Flex>
 			</Box>
-			<Box background="var(--tt-card, #ffffff)" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-sm, 9px)" paddingX={3} paddingY={2}>
+			<Box background="var(--tt-card, #ffffff)" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-sm, 8px)" paddingX={3} paddingY={2}>
 				<Text color="var(--tt-ink, #16161a)" fontFamily="var(--tt-font-mono, monospace)" fontSize="md" fontWeight={800} letterSpacing="0.08em">
 					{value.code}
 				</Text>

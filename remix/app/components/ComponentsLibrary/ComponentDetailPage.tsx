@@ -223,7 +223,7 @@ const LivePane = ({
           <Badge
             background="var(--tt-surface-alt, #f5f5f7)"
             borderRadius="full"
-            color={status === 'error' ? 'var(--tt-danger, #d6455a)' : 'var(--tt-muted, #9a9aa6)'}
+            color={status === 'error' ? 'var(--tt-danger, #d6455a)' : 'var(--tt-text, #5a5a66)'}
             fontSize="10px"
             paddingX={2}
             textTransform="none"
@@ -794,7 +794,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
               <Badge
                 background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #5a5a66)"
                 fontSize="11px"
                 paddingX={2}
                 textTransform="none"
@@ -823,7 +823,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                     <Badge
                       background={attribution ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
                       borderRadius="full"
-                      color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-muted, #9a9aa6)'}
+                      color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-text, #5a5a66)'}
                       fontSize="10px"
                       fontWeight={attribution ? 600 : 400}
                       key={tag}
@@ -872,7 +872,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                 <Badge
                   background={interactive ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)'}
                   borderRadius="full"
-                  color={interactive ? 'var(--tt-card, #ffffff)' : 'var(--tt-muted, #9a9aa6)'}
+                  color={interactive ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #5a5a66)'}
                   fontSize="10px"
                   paddingX={2}
                   textTransform="none"
@@ -954,7 +954,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
             {/* ----------------------------- tester ---------------------------- */}
             <Flex
               background="var(--tt-card, #ffffff)"
-              border="1px solid var(--tt-border, #ececef)"
+              boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
               borderRadius="var(--tt-radius-md, 12px)"
               direction="column"
               gap={3}
@@ -1084,7 +1084,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                   as="pre"
                   background="var(--tt-card, #ffffff)"
                   border="1px solid var(--tt-border, #ececef)"
-                  borderRadius="var(--tt-radius-xs, 7px)"
+                  borderRadius="var(--tt-radius-xs, 6px)"
                   color="var(--tt-text, #33333c)"
                   fontFamily="var(--tt-font-mono, monospace)"
                   fontSize="11px"
@@ -1116,7 +1116,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                   as="pre"
                   background="var(--tt-card, #ffffff)"
                   border="1px solid var(--tt-border, #ececef)"
-                  borderRadius="var(--tt-radius-xs, 7px)"
+                  borderRadius="var(--tt-radius-xs, 6px)"
                   color="var(--tt-text, #33333c)"
                   fontFamily="var(--tt-font-mono, monospace)"
                   fontSize="11px"
@@ -1176,7 +1176,7 @@ const ArgRow = ({
     ) : spec.type === 'enum' ? (
       <select
         onChange={(event) => onChange(spec, event.target.value)}
-        style={{ background: 'var(--tt-surface-alt, #f5f5f7)', border: 0, borderRadius: 'var(--tt-radius-sm, 9px)', fontSize: 13, padding: '4px 8px' }}
+        style={{ background: 'var(--tt-surface-alt, #f5f5f7)', border: 0, borderRadius: 'var(--tt-radius-sm, 8px)', fontSize: 13, padding: '4px 8px' }}
         value={String(value ?? '')}
       >
         {(spec.values || []).map((option) => (
@@ -1194,7 +1194,7 @@ const ArgRow = ({
         style={{
           background: 'var(--tt-surface-alt, #f5f5f7)',
           border: 0,
-          borderRadius: 'var(--tt-radius-sm, 9px)',
+          borderRadius: 'var(--tt-radius-sm, 8px)',
           flex: 1,
           fontSize: 13,
           minWidth: 0,

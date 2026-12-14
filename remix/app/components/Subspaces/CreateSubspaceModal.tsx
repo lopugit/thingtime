@@ -14,7 +14,7 @@ import { ACCESS_META, type PublicSubspace, type SubspaceAccess } from './subspac
 const INK = 'var(--tt-ink, #16161a)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_MD = 'var(--tt-radius-sm, 9px)';
+const RADIUS_MD = 'var(--tt-radius-sm, 8px)';
 
 export const previewSlug = (value: string) =>
 	value

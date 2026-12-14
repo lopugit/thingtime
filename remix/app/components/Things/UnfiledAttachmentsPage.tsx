@@ -1,6 +1,7 @@
 import React from 'react';
 import { isUnfiledAttachment } from './fileLocationCore';
 import { Box, Flex } from '@chakra-ui/react';
+import { QUIET } from '~/theme/quiet';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { rootIdentity } from '~/utils/rootIdentity';
@@ -15,7 +16,7 @@ export const unfiledAttachmentBlocks: WebpageBlock[] = [{ id: 'unfiled-files', t
   { id: 'unfiled-heading', type: 'element', tag: 'h1', text: 'Unfiled files', css: { 'font-size': '28px', 'font-weight': '650' } },
   { id: 'unfiled-description', type: 'element', tag: 'p', text: 'Files and recordings without a published file location. Some legacy uploads have no recorded original folder. Open a file to inspect its saved location or original sync source. This is a recovery collection, not a folder on your device.' },
   { id: 'unfiled-status', type: 'element', tag: 'p', text: '{unfiled.status}', props: { role: 'status' } },
-  { id: 'unfiled-load-more', type: 'element', tag: 'button', text: '{unfiled.loadLabel}', props: { type: 'button', disabled: '{unfiled.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'more' } }, css: { 'min-height': '44px', padding: '8px 12px', 'justify-self': 'start' } },
+  { id: 'unfiled-load-more', type: 'element', tag: 'button', text: '{unfiled.loadLabel}', props: { type: 'button', disabled: '{unfiled.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'more' } }, css: { ...QUIET.buttonQuiet, 'justify-self': 'start' } },
   { id: 'unfiled-list', type: 'collection', props: { itemsPath: 'unfiled.items', label: 'Unfiled files', size: 'all', hideSize: true, empty: 'No unfiled files are available.' }, children: [
     { id: 'unfiled-item', type: 'element', tag: 'article', css: { padding: '16px 0', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)', 'min-width': '0' }, children: [
       { id: 'unfiled-item-name', type: 'element', tag: 'a', text: '{item.name}', props: { href: '{item.href}' }, css: { display: 'inline-flex', 'min-height': '44px', 'align-items': 'center', 'overflow-wrap': 'anywhere' } },

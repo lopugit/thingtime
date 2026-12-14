@@ -101,7 +101,7 @@ export const ImagePresentationDialog = ({
                   <Flex direction="column" gap={3}>
                     <FormControl>
                       <FormLabel fontSize="xs" mb={1}>Image fit</FormLabel>
-                      <Select minH="44px" size="sm" _focusVisible={focusOutline} borderRadius="var(--tt-radius-sm, 9px)" value={draft.fit ?? defaults.fit} onChange={(event) => { const fit = event.currentTarget.value as ImageFit; setDraft((current) => ({ ...current, fit })); }}>
+                      <Select size="sm" _focusVisible={focusOutline} borderRadius="var(--tt-radius-sm, 8px)" value={draft.fit ?? defaults.fit} onChange={(event) => { const fit = event.currentTarget.value as ImageFit; setDraft((current) => ({ ...current, fit })); }}>
                         <option value="cover">Crop to fill</option>
                         <option value="contain">Show whole image</option>
                         <option value="fill">Stretch to fill</option>
@@ -112,7 +112,7 @@ export const ImagePresentationDialog = ({
                         <FormControl key={key}>
                           <FormLabel fontSize="xs" mb={1}>{fieldLabel}</FormLabel>
                           <Input
-                            type="number" inputMode="decimal" step="any" size="sm" _focusVisible={focusOutline} minH="44px" borderRadius="var(--tt-radius-sm, 9px)" {...limits}
+                            type="number" inputMode="decimal" step="any" size="sm" _focusVisible={focusOutline} borderRadius="var(--tt-radius-sm, 8px)" {...limits}
                             value={numeric[key] ?? String(draft[key] ?? defaults[key])}
                             onChange={(event) => {
                               const text = event.currentTarget.value;
@@ -144,10 +144,10 @@ export const ImagePresentationDialog = ({
           )}
         </ModalBody>
         <ModalFooter justifyContent="space-between" flexWrap="wrap" gap={2} px={{ base: 4, md: 6 }} pt={2}>
-          <Button size="sm" variant="ghost" minH="44px" type="button" leftIcon={<RotateCcw size={14} />} onClick={() => { setDraft({}); setNumeric({}); }}>Reset</Button>
+          <Button size="sm" variant="ghost" type="button" leftIcon={<RotateCcw size={14} />} onClick={() => { setDraft({}); setNumeric({}); }}>Reset</Button>
           <Flex gap={2}>
-            <Button size="sm" variant="ghost" minH="44px" type="button" onClick={onClose}>Cancel</Button>
-            <Button size="sm" colorScheme="purple" minH="44px" type="button" isDisabled={preview === undefined || invalidNumbers} onClick={() => { if (preview !== undefined && !invalidNumbers) onApply(preview); }}>Apply</Button>
+            <Button size="sm" variant="ghost" type="button" onClick={onClose}>Cancel</Button>
+            <Button size="sm" colorScheme="purple" type="button" isDisabled={preview === undefined || invalidNumbers} onClick={() => { if (preview !== undefined && !invalidNumbers) onApply(preview); }}>Apply</Button>
           </Flex>
         </ModalFooter>
       </ModalContent>

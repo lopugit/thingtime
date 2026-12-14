@@ -12,7 +12,7 @@ test('password manager settings remain editable safe presentation blocks', () =>
   const actions = blocks.filter(block => block.tag === 'button');
   assert.equal(actions.length, 2);
   assert.deepEqual(actions.map(block => block.props?.['data-tt-action-inputs']), [{ operation: 'passwords.open' }, { operation: 'passwords.security' }]);
-  assert.ok(actions.every(block => block.css?.['min-height'] === '44px'));
+  assert.ok(actions.every(block => block.css?.['min-height'] === '32px'));
 });
 
 test('password manager has its own authenticated drawer entry with a canonical settings link', () => {

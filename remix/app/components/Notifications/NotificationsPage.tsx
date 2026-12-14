@@ -44,7 +44,7 @@ const RADIUS = 'var(--tt-radius-lg, 16px)';
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 type HistoryPage = {

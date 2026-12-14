@@ -88,7 +88,7 @@ const CHIP_STYLES = {
 const NEUTRAL_CHIP_STYLES = {
   ...CHIP_STYLES,
   bg: 'var(--tt-surface-alt, #f5f5f7)',
-  color: 'var(--tt-muted, #9a9aa6)'
+  color: 'var(--tt-text, #5a5a66)'
 } as const;
 
 const ACCENT_CHIP_STYLES = {
@@ -99,7 +99,7 @@ const ACCENT_CHIP_STYLES = {
 
 const INPUT_STYLES = {
   bg: 'var(--tt-surface-alt, #f5f5f7)',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   focusBorderColor: 'var(--tt-accent, hotpink)'
 } as const;
 

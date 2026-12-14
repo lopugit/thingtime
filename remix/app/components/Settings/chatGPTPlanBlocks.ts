@@ -1,6 +1,6 @@
 import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
 
-const fieldCss = { width: '100%', 'min-width': '0', 'box-sizing': 'border-box', padding: '8px 10px', border: '0', 'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', font: 'inherit' };
+const fieldCss = { width: '100%', 'min-width': '0', 'box-sizing': 'border-box', padding: '8px 10px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', font: 'inherit' };
 const cardCss = { padding: '0', 'min-width': '0' };
 const stackCss = { display: 'flex', 'flex-direction': 'column', gap: '12px', 'min-width': '0' };
 const rowCss = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center' };

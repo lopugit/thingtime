@@ -225,7 +225,7 @@ export const OrbitCanvasViewer = (props: ConceptViewerProps) => {
 								as="button"
 								type="button"
 								alignItems="center"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								columnGap={2}
 								cursor="pointer"
 								paddingX={2}

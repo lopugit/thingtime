@@ -530,7 +530,7 @@ const BlockFrame = ({
 				content: '""',
 				position: 'absolute',
 				inset: chrome.seamlessMode ? '0px' : '-4px',
-				borderRadius: 'var(--tt-radius-xs, 7px)',
+				borderRadius: 'var(--tt-radius-xs, 6px)',
 				border: dropTarget ? `2px dashed ${tone}` : selected ? `2px solid ${tone}` : hovered ? `1px dashed ${tone}` : '1px dashed transparent',
 				pointerEvents: 'none',
 				zIndex: 5
@@ -840,8 +840,6 @@ const ComponentBlockView = ({
 					zIndex={10200}
 					padding="6px"
 					borderRadius="var(--tt-radius-md, 12px)"
-					border="1px solid"
-					borderColor="var(--tt-border, #ececef)"
 					background="var(--tt-card, #ffffff)"
 					boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))"
 				>
@@ -853,7 +851,7 @@ const ComponentBlockView = ({
 						fontSize="13px"
 						padding="6px 8px"
 						border="0"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						background="var(--tt-surface-alt, #f5f5f7)"
 						_focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}
 						data-testid="component-arg-inline-input"

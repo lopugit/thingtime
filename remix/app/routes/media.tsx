@@ -33,7 +33,7 @@ import type { PostChange, PublicPost } from '~/components/Feed/feedTypes';
 // media is bound to. The lightbox and file rows deeplink here.
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 type MediaResponse = {
 	attachment: PublicAttachment;
@@ -281,7 +281,7 @@ export const MediaPage = () => {
 					<Flex alignItems="center" columnGap={2} flexWrap="wrap">
 						{parentId && (
 							<Link to={sharedThingPath(sharePathForThing(data!.parent!), post?.audience?.linkKey || linkKey, sharedRoot)}>
-								<Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 9px)" leftIcon={<ArrowLeft size={12} />}>
+								<Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 8px)" leftIcon={<ArrowLeft size={12} />}>
 									View the post this media lives in 📌
 								</Button>
 							</Link>
@@ -295,7 +295,7 @@ export const MediaPage = () => {
 								{...(attachment.url ? { target: '_blank', rel: 'noopener noreferrer' } : { download: attachment.name })}
 								size="xs"
 								variant="ghost"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								leftIcon={<Download size={12} />}
 							>
 								Download
@@ -305,7 +305,7 @@ export const MediaPage = () => {
 							<Button
 								size="xs"
 								variant="ghost"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								leftIcon={<FolderDown size={12} />}
 								title="Every stored file of the post this media lives in, as one ZIP"
 								onClick={() => void archive.download(gallery.id, 'gallery')}
@@ -328,7 +328,7 @@ export const MediaPage = () => {
 							{error || 'This media is missing or private 🌫️'}
 						</Text>
 						<Link to="/feed">
-							<Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 9px)">
+							<Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
 								Back to the feed 📰
 							</Button>
 						</Link>

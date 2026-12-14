@@ -21,7 +21,7 @@ const ViewportFrame = (props: { children: React.ReactNode; height?: string; nav?
 		position="relative"
 		height={props.height || '440px'}
 		overflow="hidden"
-		border="1px solid var(--tt-border, #ececef)"
+		boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-surface, #fafafb)"
 	>
@@ -122,7 +122,7 @@ const InkHeaderStory = () => (
 					<Flex
 						alignItems="center"
 						padding="3px 10px"
-						border="1px solid var(--tt-border, #ececef)"
+						boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 						borderRadius="var(--tt-radius-pill, 999px)"
 						background="var(--tt-card, #ffffff)"
 						fontFamily={MONO}
@@ -193,8 +193,7 @@ const WidthScaleStory = () => (
 					alignItems="center"
 					paddingX={3}
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
 					fontFamily={MONO}
 					fontSize="10px"

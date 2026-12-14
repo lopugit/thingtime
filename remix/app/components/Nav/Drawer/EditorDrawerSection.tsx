@@ -32,7 +32,7 @@ const rowStyles = {
 	marginX: 2,
 	paddingX: 3,
 	paddingY: '5px',
-	borderRadius: 'var(--tt-radius-xs, 7px)',
+	borderRadius: 'var(--tt-radius-xs, 6px)',
 	_hover: { background: 'var(--tt-surface-hover, #ececee)' },
 	_focusVisible: { outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '-2px' },
 	transition: 'background 0.15s ease',

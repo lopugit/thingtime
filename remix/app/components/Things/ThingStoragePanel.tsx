@@ -407,8 +407,7 @@ function StorageSession({
   const selected = draft ?? (snapshot ? selectedStoragePlacement(snapshot) : null);
   const choices = Object.fromEntries(storagePlacements.map(({ id: placement }) => [placement, {
     selected: selected === placement, disabled: busy || needsRefresh || (placement === 'local' && localPausedNative),
-    border: selected === placement ? 'var(--tt-accent, #e24697)' : 'var(--tt-border, #ececef)',
-    background: selected === placement ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)',
+    background: selected === placement ? 'var(--tt-accent-soft, rgba(226, 70, 151, 0.14))' : 'var(--tt-surface-alt, #f5f5f7)',
     notice: placement === 'local' && localPausedNative ? 'Keep a verified copy on this iPhone first.' : '',
   }]));
   const desired = snapshot ? desiredLocalOperation(snapshot) : null;
