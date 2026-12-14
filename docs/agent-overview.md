@@ -55,6 +55,11 @@ applies status, project, priority, search and sort with `where`, `search` and
 `sort` on a keyed `ttEach`, so changing a filter needs no request (see
 [Fast Builder pages](builder-performance.md)).
 
+The adapter reads its schema sources (tasks, projects, agents, questions,
+progress and todos) side by side. Each source still pages in its own order
+through the canonical search, so one response waits for the longest source
+rather than for all of them added together.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task

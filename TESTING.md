@@ -886,6 +886,10 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       `pageSize=0`, `501` or text is refused with 400. Set `priority` and
       `dueAt` on a task through a saved Action and confirm the row carries
       them, with `projectTitle`, while a task without them reads `null`.
+- [ ] Agent overview read time: on a workspace with all six sources in use,
+      time one `/api/v1/agent-overview` read. The sources are read side by
+      side, so the read takes about as long as its largest source, not the
+      sum of all six; `coverage.complete` stays true.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the
