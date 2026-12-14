@@ -65,5 +65,6 @@ back to the normal expiry/reaper lifecycle, preserving files already published.
 
 `test:drafts`, `test:autosave`, `test:feed`, `test:editorjs`, `test:schemas`,
 `test:attachments`, `test:api-capabilities`; real API
-`verify-account-drafts.mjs <ignored local fixture.json> --media` and the
+`verify-account-drafts.mjs <ignored local fixture.json> --media`,
+`post-composer-discard-draft-smoke.mjs` (local stack, WebKit + Chromium) and the
 [account draft checklist](../../TESTING.md#account-drafts-and-reusable-post-templates).
