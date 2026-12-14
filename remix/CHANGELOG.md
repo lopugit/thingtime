@@ -12,6 +12,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: **Password entries read and edit like a compact field list.**
+  The Thing fields renderer (`mods.layout=fields`, `ThingFields.tsx`) now draws
+  any schema-backed Thing as flush label-over-value rows in view mode and as
+  grouped rows with a reorder handle, inline label, value and remove button in
+  edit mode, with "add another field" opening the schema's field types. The
+  password manager feeds each entry and the `password-manager-entry` schema
+  (version 3) into that renderer instead of keeping its own form: entries open
+  in view mode, **Edit** / **Cancel** / **Save entry** switch modes, and the
+  generator, confirmation, icon and authenticator tools fold into disclosure
+  rows. New Quiet recipes `fieldLabel`, `fieldValue` and `fieldGroup` and a
+  **Field rows** design-system page. The JSON tree's add row reads "add another
+  field". Removed the unused `CopyPasswordButton` and its fixture. No API
+  change. **Claude (AI)**
 - 2026-12-14: **Desktop releases work again and ship web changes.** Every
   `Electron App Release` run had failed since the Password AutoFill helper
   joined the build (the runner lacked `xcodegen`, then had no way to provision

@@ -24,6 +24,8 @@ const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const DANGER = 'var(--tt-danger, #d6455a)';
 const ACCENT = 'var(--tt-accent, hotpink)';
+// The link colour deepened with ink: tinted like a link, and 4.5:1 or better at 12px on a card.
+const FIELD_LABEL = 'color-mix(in srgb, var(--tt-link, #2f8fd6) 70%, var(--tt-ink, #16161a))';
 
 /** Every pressable recipe clears this, so a thumb never needs a border to find the target. */
 export const QUIET_TOUCH_TARGET = '44px';
@@ -126,6 +128,11 @@ export const QUIET = {
 		'line-height': '22px',
 		'box-sizing': 'border-box'
 	},
+	/** A labelled value (the Thing fields layout): a small tinted label stacked over its value. */
+	fieldLabel: { margin: '0', 'font-size': '12px', 'font-weight': '500', 'line-height': '16px', color: FIELD_LABEL, 'overflow-wrap': 'anywhere' },
+	fieldValue: { margin: '0', 'font-size': '15px', 'font-weight': '400', 'line-height': '22px', color: INK, 'overflow-wrap': 'anywhere' },
+	/** Edit mode: a run of labelled values shares one wash, so no row needs a box of its own. */
+	fieldGroup: { display: 'grid', 'min-width': '0', margin: '0', padding: '0', border: '0', 'border-radius': 'var(--tt-radius-sm, 9px)', background: WASH },
 	/** Status and role labels: a tint, not a ring. Set the tint with `background`/`color` when the meaning is not neutral. */
 	chip: {
 		display: 'inline-flex',

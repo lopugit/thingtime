@@ -2,18 +2,39 @@
 
 `/passwords` is an account-private credential library. Each account can own many
 independent entries for the same service. Entries use the protected
-`password-manager-entry` Thing schema and the reusable Thing `mods.layout=fields`
-editor, with ordered fields, masked secrets and extensible custom fields. The
-ordinary Thing tree is unchanged; controlled field mods do not persist values
-through global Thing state, local caches, editor history or request diagnostics.
+`password-manager-entry` Thing schema and are drawn by the reusable Thing
+`mods.layout=fields` renderer (`ThingFields.tsx`): the entry is the Thing, the
+schema says which fields and field types it has, and the renderer draws it.
+The password manager adds no field markup of its own. Controlled field mods do
+not persist values through global Thing state, local caches, editor history or
+request diagnostics. The JSON tree for ordinary Things keeps its behaviour; its
+add row now reads "add another field".
 
-Password fields in an open entry have an explicit **Copy** control. Copy writes
-that field's current draft value to the browser clipboard without revealing it,
-saving an edit, or recording a notification/history event. Empty values cannot
-be copied. Success and clipboard refusal use secret-free inline status. The
-control requires the ordinary authorized entry read; it adds no retrieval API
-or verification bypass. Native passkey entries do not enable copying signing
-fields. The shared fields renderer enables this only with `copyPasswords`.
+An opened entry starts in **view mode**: the title, type and tag chips, then one
+flush row per field with a small label above the value and a hairline between
+rows. Empty fields are hidden. Secret values are masked and are not in the page
+until **Show**; one-time password fields show the current code and seconds left.
+Website rows have an open-link button. **Edit** switches to **edit mode** and is
+offered only to someone who may change the entry; **Cancel** restores the entry
+as it was opened and **Save entry** returns to view mode.
+
+In edit mode each section is one group of rows. A row has a handle (drag to
+reorder inside the section; its menu offers Move up, Move down and Field type),
+the field label, the value and a remove button. **add another field** opens the
+type list from the schema (Text, URL, Email, Address, Date, One-Time Password,
+Password, Phone, Notes and the structured card and identity types); the new row
+is focused on its label so a custom name and value can be typed straight away.
+**add another section** starts a named group. Type, tags, favourite and archived
+sit in a details group below the fields. The generator, per-entry confirmation,
+icon and authenticator QR tools are folded disclosure rows under the fields and
+start closed; their state survives folding.
+
+Every row in view mode copies its value when pressed (**Copy <label>**). Copy
+writes that field's current value to the browser clipboard without revealing it,
+saving an edit, or recording a notification/history event. Success and clipboard
+refusal use secret-free inline status. The control requires the ordinary
+authorized entry read; it adds no retrieval API or verification bypass. Native
+passkey entries are not copyable (`copyable={false}`) and keep their type.
 Clipboard contents are left to the user and operating system; the application
 never reads them or schedules a later clipboard overwrite.
 
@@ -284,7 +305,7 @@ All export files contain unencrypted secrets; the UI requires acknowledgement.
 
 ## Password generator and entry icons
 
-The entry editor offers an editable password generator for each password field.
+In edit mode, **Generate a password** opens an editable password generator for each password field.
 Length, uppercase, lowercase, digits, allowed symbols, ambiguous characters and
 explicit exclusions are configurable. WebCrypto supplies randomness with unbiased
 index selection; required classes are shuffled. The default is 20 characters.
@@ -306,7 +327,7 @@ referrer and no redirects; the image host must permit anonymous CORS. A failed o
 unsupported image shows a generic icon and the upload alternative. There is no
 server proxy or third-party favicon lookup. Uploads use the existing encrypted
 password attachment lifecycle and require a saved entry and private-upload access.
-Icons appear in the list and editor. Removing an icon clears its presentation
+Icons appear in the list and beside the entry title. Removing an icon clears its presentation
 reference without deleting the underlying attachment.
 
 The full icon descriptor remains in the encrypted entry. A separate authenticated

@@ -74,7 +74,7 @@ try {
    await page.goto(origin + (theme ? `?theme=${theme}` : ''));
    await page.getByText('End of fixture', { exact: true }).waitFor();
    let audits = await readAudits(page);
-   assert.equal(audits.length, 11);
+   assert.equal(audits.length, 12);
    if (process.env.TT_QUIET_SURFACES_PRINT) console.log(name, JSON.stringify(audits));
 
    // every "after" screen is inside the budget; every "before" screen is over it somewhere
@@ -197,7 +197,18 @@ try {
    assert.equal(await sections.first().evaluate(node => node.open), true);
    await page.locator('[data-testid="quiet-theme"]').screenshot({ path: join(evidence, `${name}-shared-theme.png`) });
 
-   for (const id of ['vault-settings', 'empty-state', 'recipe-sheet', 'disclosure-row', 'fold-or-show', 'quiet-details', 'weights', 'moments', 'states', 'password-list', 'row-anatomy', 'chips']) {
+   // field rows: a secret is not in the page until revealed; edit mode adds a typed field from one row
+   const reading = story(page, 'field-rows-reading'), editing = story(page, 'field-rows-editing');
+   assert.equal((await reading.innerText()).includes('synthetic-sample-only'), false);
+   await reading.getByRole('button', { name: 'Show password', exact: true }).click();
+   await reading.getByText('synthetic-sample-only', { exact: true }).waitFor();
+   await reading.getByRole('button', { name: 'Hide password', exact: true }).click();
+   await editing.getByRole('button', { name: /add another field/ }).first().click();
+   await page.getByRole('menuitem', { name: 'Email', exact: true }).click();
+   await editing.getByLabel('Field label', { exact: true }).fill('recovery email');
+   assert.equal(await editing.getByLabel('recovery email', { exact: true }).count(), 1);
+
+   for (const id of ['vault-settings', 'empty-state', 'recipe-sheet', 'disclosure-row', 'fold-or-show', 'quiet-details', 'weights', 'moments', 'states', 'password-list', 'row-anatomy', 'chips', 'field-rows-reading', 'field-rows-editing']) {
     await story(page, id).scrollIntoViewIfNeeded();
     await story(page, id).screenshot({ path: join(evidence, `${name}-${id}.png`) });
    }

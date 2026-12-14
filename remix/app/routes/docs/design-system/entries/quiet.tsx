@@ -1,6 +1,7 @@
 import type { DesignSystemEntry } from '../entries';
 import { buttonWeightsStories } from './ButtonWeightsStories';
 import { disclosureRowsStories } from './DisclosureRowsStories';
+import { fieldRowsStories } from './FieldRowsStories';
 import { listRowsStories } from './ListRowsStories';
 import { quietSurfacesStories } from './QuietSurfacesStories';
 
@@ -109,7 +110,7 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Done: these stories measure real DOM, and test:quiet-surfaces:browser asserts every “after” screen is inside the budget at desktop, mobile and in the Midnight theme.',
 			'Reference: docs/design/QUIET_SURFACES.md is the same rule set as a page for authors, with the old-local to recipe map.',
 			'Next: components/Passwords/passwordVaultBlocks.ts (vault rail, vault settings, leave and share sections). Replace `surface`, `control`, `badge` and `section` with QUIET.region, row, disclosure, button* and chip.',
-			'Next: components/Passwords/passwordPanelBlocks.ts, passwordEntryBlocks.ts, passwordPasskeyBlocks.ts and the other *Blocks.ts files that carry a local `control`. Same swap; the list becomes rows.',
+			'Next: components/Passwords/passwordPanelBlocks.ts, passwordPasskeyBlocks.ts and the other *Blocks.ts files that carry a local `control`. Same swap; the list becomes rows.',
 			'Next: Settings/SettingsSection. It already has a chevron; drop the per-section border and stack sections as rows on one region.',
 			'Later: fold QUIET.button* into the Chakra Button theme as variants, so `<Button variant="quiet">` and a block’s css stay one definition.'
 		]
@@ -339,6 +340,93 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Next: the passwords list (PasswordPreviewList and passwordPanelBlocks.ts). Item cards become rowAction rows; the passkeys card becomes the last row.',
 			'Next: the vault rail in passwordVaultBlocks.ts. “Vaults” heading, select and “New vault” become the heading switcher.',
 			'Next: other card-per-item lists, as they are touched.'
+		]
+	},
+	{
+		slug: 'field-rows',
+		title: 'Field rows',
+		status: 'Adopted',
+		summary:
+			'How a Thing’s fields are read and edited: one compact row per field, a small tinted label over the value. Reading rows copy on press and reveal secrets with an eye. Editing rows sit on one wash with a drag handle, plain inputs for label and value, a remove button, and an “add another field” row that offers the field types the schema allows. The Thingtime fields layout draws all of it from a Thing and its schema.',
+		notes:
+			'The password entry editor was a form: a bordered select and input per field, Up, Down and Remove buttons on every row, and a separate “Field type” select plus “Add field” button. One entry filled three phone screens. The fields layout (components/Thingtime/ThingFields.tsx, reached with <Thingtime mods={{ layout: "fields" }} schema thing />) replaces it and is not specific to passwords: any schema with an ordered list of { label, type, value } entries gets the same rows. Opened items start in reading mode; Edit switches the same rows to edit mode and Cancel restores the saved copy.',
+		anatomy: [
+			'Heading: the schema’s required title at 20px/700. Choices, switches and tags from the schema are chips under it while reading and one “details” group while editing.',
+			'Reading row (QUIET.rowAction): QUIET.fieldLabel over QUIET.fieldValue, 48px tall. Pressing it copies the value and shows a “Copied” chip.',
+			'Trailing controls: an eye for a secret, an open-link button for a web address. 32px wide, 44px tall, no fill.',
+			'Hairline (QUIET.rowDivider) between rows; a named section gets a small caps label above its rows.',
+			'Editing group (QUIET.fieldGroup): one wash behind a run of rows. It marks what is editable, the way QUIET.field does for one input.',
+			'Editing row: handle, label input, value input, optional eye, remove. The handle drags to reorder and opens a menu with Move up, Move down and the field type.',
+			'Add row: “add another field” with a chevron, the last row of each group. It opens the type list; choosing one adds the row and focuses its label.'
+		],
+		stories: fieldRowsStories,
+		propTables: [
+			{
+				title: 'Field recipes',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'fieldLabel', type: 'QuietCss', defaultValue: '12px / 500', description: 'The name of a field. Link colour mixed towards the ink, so it keeps 4.5:1 on a card and on a wash.' },
+					{ name: 'fieldValue', type: 'QuietCss', defaultValue: '15px / 400', description: 'The value. Long values wrap (overflow-wrap: anywhere).' },
+					{ name: 'fieldGroup', type: 'QuietCss', description: 'One wash behind a set of editable rows. Edit mode only; never around reading rows.' }
+				]
+			},
+			{
+				title: 'Thingtime fields layout',
+				source: 'remix/app/components/Thingtime/ThingFields.tsx',
+				rows: [
+					{ name: 'thing · schema', type: 'object · ThingtimeSchema', description: 'The data and the registered schema that describes it. The layout reads the heading, the field list and its allowed types, and the detail rows from the schema.' },
+					{ name: 'edit', type: 'boolean', defaultValue: 'false', description: 'Reading rows when false, editing rows when true. The host owns Save and Cancel.' },
+					{ name: 'copyable', type: 'boolean', defaultValue: 'true', description: 'False when values must not leave the page, for example passkey signing material.' },
+					{ name: 'locked · options · labels', type: 'records by field name', description: 'Per-field limits the schema cannot express: a control that is shown but fixed, a narrower list of choices, and display names.' },
+					{ name: 'onChange', type: '(thing) => void', description: 'The next whole Thing. Values stay in the host’s React state.' }
+				]
+			}
+		],
+		guidelines: {
+			intro:
+				'A field is a name and a value. Everything else on the row is there only while it is needed: the eye on a secret, the handle and the minus while editing.',
+			dos: [
+				'Feed the Thing and its schema to the Thingtime fields layout instead of writing a form by hand.',
+				'Open an item in reading mode and make editing a deliberate step.',
+				'Let the whole reading row copy its value.',
+				'Keep a secret out of the page until it is revealed, and mask it again when the window loses focus.',
+				'Offer new fields from one “add another field” row, with the type chosen first.'
+			],
+			donts: [
+				'Don’t put a border around each field or around the group.',
+				'Don’t give every row its own Up, Down and Remove buttons. The handle and the minus carry those.',
+				'Don’t show empty fields while reading.',
+				'Don’t put the wash group behind reading rows; it means “editable”.',
+				'Don’t add a second primary button inside the rows. Save belongs to the host region.'
+			]
+		},
+		accessibility: [
+			'A reading row is a button named “Copy <label>”; a polite status region announces “Copied” or “Could not copy”.',
+			'The eye is a toggle button with aria-pressed, named “Show <label>” or “Hide <label>”.',
+			'Each editing input has its own name: “Label for <label>” and the label itself for the value.',
+			'Reordering never needs a drag: the handle is a menu button with Move up and Move down.',
+			'The editing row shows a 2px focus outline whenever a control inside it has focus.',
+			'The label and value inputs share one 48px row; clicking anywhere on the row focuses the value. Buttons on the row are 44px tall.'
+		],
+		keyboard: [
+			{ keys: 'Tab', action: 'Reading: each row, then its eye or link. Editing: handle, label, value, eye, remove, row by row.' },
+			{ keys: 'Enter / Space', action: 'Copies a reading row, toggles the eye, opens the handle or “add another field” menu.' },
+			{ keys: 'Arrow keys', action: 'Move through an open menu; Escape closes it and returns focus to its button.' }
+		],
+		tokens: [
+			{ token: '--tt-link', usedFor: 'Field label tint and web address values', preview: 'color' },
+			{ token: '--tt-ink', usedFor: 'Field values and the heading', preview: 'color' },
+			{ token: '--tt-surface-alt', usedFor: 'Editing group wash and row hover', preview: 'color' },
+			{ token: '--tt-card', usedFor: 'The focused editing row', preview: 'color' },
+			{ token: '--tt-border-light', usedFor: 'Hairline between rows', preview: 'color' },
+			{ token: '--tt-danger', usedFor: 'The remove button', preview: 'color' },
+			{ token: '--tt-radius-sm', usedFor: 'Editing group and focused row', preview: 'radius' }
+		],
+		adoption: [
+			'Done: the password manager entry view and editor (components/Passwords/PasswordEntryEditor.tsx) feed the entry and the password-manager-entry schema to the fields layout.',
+			'Done: thingMods.test.ts (in test:passwords) reads the layout’s shape from the registered schema; test:passwords:editor-ui exercises view, edit, cancel, add field and reorder at desktop and phone widths.',
+			'Next: other Things whose schema has an ordered { label, type, value } list.',
+			'Later: nested objects and open records, which still use the JSON tree.'
 		]
 	}
 ];

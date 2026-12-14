@@ -23,6 +23,7 @@ import { passwordTransferBlocks } from './passwordEntryBlocks';
 import { PasswordWorkspaceControls } from './PasswordWorkspaceControls';
 import type { TransientBlockActions } from '../Builder/TransientBlockHost';
 import { PasswordEntryEditor } from './PasswordEntryEditor';
+import { QuietDisclosure } from '../Quiet';
 import { emptyPasswordEntry, passwordPreviewUsername, type PasswordEntry, type PasswordMetadata } from '~/passwords/model';
 import { passwordWebsiteOrigins } from '~/passwords/icons';
 import { passwordRequest } from '~/passwords/client';
@@ -66,6 +67,9 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   }, []);
   const vaultEpoch = React.useRef(0), vaultAbort = React.useRef<AbortController | null>(null), scopeRef = React.useRef(scope); scopeRef.current = scope;
   const [draft, setDraft] = React.useState<Draft | null>(null);
+  // An opened entry is read first, like any saved Thing; Edit switches the same
+  // renderer to edit mode and Cancel returns to the last saved copy.
+  const [editing, setEditing] = React.useState(false), [baseline, setBaseline] = React.useState<PasswordEntry | null>(null);
   const editorHeading = React.useRef<HTMLDivElement>(null);
   const editorControls = React.useRef<HTMLDivElement>(null);
   const returnFocus = React.useRef<HTMLElement | null>(null);
@@ -89,7 +93,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   const retry = React.useRef<{ payload: string; writeId: string } | null>(null), importSource = React.useRef<{ file: File; count: number; saved: number; archive?: { id: string; writeId: string; saved: boolean }; filesSaved?: number; entryIds?: Map<number, string>; restoredIds?: Map<string, string>; iconFiles?: Map<number, string>; pendingIcon?: { id: string; revision: number; writeId: string; entry: PasswordEntry }; pendingFile?: PasswordFile; pending?: { id: string; writeId: string; entry: PasswordEntry } } | null>(null);
   const clear = React.useCallback(() => {
     listEpoch.current++; setListLoading(false); generation.current++; controllers.current.forEach(controller => controller.abort()); controllers.current.clear();
-    returnFocus.current = null; setDraft(null); setIconBusy(false); setMoveBusy(false); setVaultDialog(null); setImported(null); importSource.current = null; importRead.current?.abort(); importRead.current = null; setReadingImport(false); retry.current = null; setTransfer(null); setBusy(false); setDeleteConfirm(false); setAcknowledged(false); setProgress('');
+    returnFocus.current = null; setDraft(null); setEditing(false); setBaseline(null); setIconBusy(false); setMoveBusy(false); setVaultDialog(null); setImported(null); importSource.current = null; importRead.current?.abort(); importRead.current = null; setReadingImport(false); retry.current = null; setTransfer(null); setBusy(false); setDeleteConfirm(false); setAcknowledged(false); setProgress('');
   }, []);
   React.useEffect(() => {
     active.current = true;
@@ -198,6 +202,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   const updateEntry = (entry: PasswordEntry) => setDraft(prev => prev ? { ...prev, entry } : prev);
   const addTotp = (value: string) => setDraft(prev => prev ? { ...prev, entry: { ...prev.entry, fields: [...prev.entry.fields, { id: crypto.randomUUID(), label: 'Verification code', type: 'totp', value }] } } : prev);
   const save = () => {
+    if (!editing) return;
     for (const field of editorControls.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select') || []) if (!field.disabled && !field.reportValidity()) return;
     return run(async () => {
     if (!draft || passwordEntryReadOnly(draft.placement, vaults)) return;
@@ -206,6 +211,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     const payload = JSON.stringify([body, vaultId]); if (retry.current?.payload !== payload) retry.current = { payload, writeId: crypto.randomUUID() };
     const result = await request({ operation: 'save', ...body, writeId: retry.current.writeId, ...(vaultId ? { vaultId } : {}) });
     retry.current = null; setDraft(prev => prev?.id === draft.id ? { ...prev, revision: result.record.revision, placement: placementOf({ ...prev.placement, ...result.record }) } : prev);
+    setBaseline(draft.entry); setEditing(false); setDeleteConfirm(false);
     const username = passwordPreviewUsername(draft.entry);
     const record = { ...placement, ...result.record, ...(username ? { username } : {}), ...(!result.record.icon && passwordWebsiteOrigins(draft.entry).length ? { websiteIcon: true } : {}) };
     setRecords(prev => prev.some(item => item.id === record.id) || inScope(record) ? [...prev.filter(item => item.id !== record.id), record] : prev); changed(); lopu({ title: 'Password entry saved', status: 'success' });
@@ -217,6 +223,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     // The response's top-level ownerId is the signed-in account, so the storage owner comes from the listed record.
     setDraft({ id: result.id, revision: result.revision, entry: result.entry, placement: placementOf({ ...record, ...(result.vaultId !== undefined ? { vaultId: result.vaultId } : {}), ...(result.role ? { role: result.role } : {}), ...(result.shared !== undefined ? { shared: result.shared } : {}) }) });
     retry.current = null;
+    setBaseline(result.entry); setEditing(false);
     setDeleteConfirm(false);
     setOpenCount(value => value + 1);
   });
@@ -347,9 +354,10 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     emptyLabel: search.trim() ? 'No matching password titles.' : scope === 'shared' ? 'Nothing has been shared directly with you yet.'
       : selectedVault ? (canEditPasswordItems(selectedVault.role) ? 'This vault is empty. Add a login, API key, secure note or authenticator.' : 'This vault is empty.') : 'Add a login, API key, secure note or authenticator.',
     hasMore: Boolean(cursor && settledSearch === search), cannotLoadMore: listLoading || busy || iconBusy, canRetry: Boolean(error && !listLoading),
-    entryTitle: draft?.revision ? (readOnly ? 'View entry' : 'Edit entry') : 'New entry', saved: Boolean(draft?.revision), deleteConfirm };
+    entryTitle: draft?.revision ? (editing ? 'Edit entry' : 'View entry') : 'New entry', saved: Boolean(draft?.revision), deleteConfirm,
+    editing, canEdit: Boolean(draft && !editing && !readOnly) };
   const workspaceActions: TransientBlockActions = {
-    'password.add': () => { if (busy || iconBusy || configured === false) return; clearAndRefresh(); setDraft(newDraft()); setOpenCount(value => value + 1); },
+    'password.add': () => { if (busy || iconBusy || configured === false) return; clearAndRefresh(); setDraft(newDraft()); setEditing(true); setOpenCount(value => value + 1); },
     'password.import': () => { if (!busy && !iconBusy) { clearAndRefresh(); setTransfer('import'); } },
     'password.export': () => { if (!busy && !iconBusy) { clearAndRefresh(); setTransfer('export'); } },
     'password.close': closeEntry,
@@ -362,6 +370,13 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     'transfer.acknowledge': ({ value }) => setAcknowledged(value === true),
     'transfer.confirm': () => { if (busy || iconBusy || (transfer === 'import' ? readingImport || !imported || (!imported.count && !imported.fileCount) : !acknowledged)) return; return transfer === 'import' ? commitImport() : download(); },
     'entry.save': save,
+    'entry.edit': () => { if (draft && !readOnly && !busy && !iconBusy) setEditing(true); },
+    // A new entry has nothing to return to, so Cancel closes it.
+    'entry.cancel': () => {
+      if (busy || iconBusy) return;
+      if (!draft?.revision || !baseline) return closeEntry();
+      retry.current = null; setDraft(current => current ? { ...current, entry: baseline } : current); setEditing(false); setDeleteConfirm(false);
+    },
     'entry.delete': () => { if (!busy && !iconBusy && draft?.revision && !readOnly) setDeleteConfirm(true); },
     'entry.keep': () => setDeleteConfirm(false),
     'entry.confirm-delete': () => run(async () => { if (!draft || !deleteConfirm || readOnly) return; await request({ operation: 'delete', id: draft.id, revision: draft.revision }); setRecords(prev => prev.filter(record => record.id !== draft.id)); changed(); clearAndRefresh(); if (draft.placement.vaultId) void loadVaults(); }),
@@ -376,6 +391,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
     <PasswordAuthenticatorSetup ownerId={ownerId} draft={draft} busy={busy || iconBusy} configured={configured} onSetup={(value, previous) => {
       const base: Draft = previous ? { placement: draft?.id === previous.id ? draft.placement : newDraft().placement, ...previous } : newDraft();
       setDraft({ ...base, entry: { ...base.entry, fields: [...base.entry.fields, { id: crypto.randomUUID(), label: 'Verification code', type: 'totp', value }] } });
+      setBaseline(current => previous ? (draft?.id === previous.id && current ? current : previous.entry) : null); setEditing(true);
       setOpenCount(count => count + 1);
     }} />
     {configured === false && <Text mt={4}>Password encryption needs deployment configuration before you can save entries.</Text>}
@@ -396,6 +412,7 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
       </Box>
       {draft && <Box ref={editorControls} {...card} gridArea="editor" mt={{ base: 5, md: 0 }} minWidth={0}>
         <PasswordWorkspaceControls kind="entry-heading" scopeKey={ownerId} scope={workspaceScope} actions={workspaceActions} headingRef={editorHeading} />
+        {controls('entry-mode')}
         {vaultSupport && <PasswordEntryVault ownerId={ownerId} entryId={draft.id} revision={draft.revision} placement={draft.placement} vaults={vaults} busy={busy || iconBusyState}
           onBusyChange={setMoveBusy}
           onChoose={vaultId => setDraft(current => {
@@ -416,15 +433,18 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
             setRecords(previous => previous.map(item => item.id === draft.id ? { ...item, shared } : item));
           }}
           onLeft={() => { setRecords(previous => previous.filter(item => item.id !== draft.id)); changed(); clearAndRefresh(); void loadVaults(); lopu({ title: 'Your access was removed', status: 'success' }); }} />}
-        <PasswordEntryEditor key={`password-fields:${draft.id}`} entry={draft.entry} scopeKey={`${ownerId}:${draft.id}`} disabled={busy || iconBusy} readOnly={readOnly} onChange={updateEntry} />
-        {!readOnly && draft.entry.passwordType !== 'passkey' && <PasswordGenerator key={`password-generator:${draft.id}`} ownerId={ownerId} origin={window.location.origin} targets={draft.entry.fields.filter(field => field.type === 'password').map(({ id, label }) => ({ id, label }))} disabled={busy || iconBusy} onGenerate={(value, fieldId) => setDraft(current => current?.id === draft.id && current.entry.passwordType !== 'passkey' ? { ...current, entry: { ...current.entry, fields: current.entry.fields.map(field => field.id === fieldId && field.type === 'password' ? { ...field, value } : field) } } : current)} />}
-        {!readOnly && <PasswordVerificationSettings key={draft.id} ownerId={ownerId} entryWindow={draft.entry.verificationWindow ?? 'global'} onEntryChange={value=>updateEntry({...draft.entry,verificationWindow:value})} />}
-        <PasswordIconEditor ownerId={ownerId} entryId={draft.id} saved={draft.revision > 0} icon={draft.entry.icon} website={draft.entry.fields.find(field => field.type === 'url')?.value} disabled={busy || moveBusy || readOnly} onBusyChange={setIconBusy} onChange={icon => setDraft(current => current?.id === draft.id ? { ...current, entry: { ...current.entry, icon } } : current)} />
+        <PasswordEntryEditor key={`password-fields:${draft.id}`} ownerId={ownerId} entryId={draft.id} entry={draft.entry} editing={editing && !readOnly} disabled={busy || iconBusy} onChange={updateEntry} />
+        {/* Tools an owner reaches for now and then stay folded, so the fields lead. Folded bodies stay mounted and keep their state. */}
+        {editing && !readOnly && <Box mt={4} minWidth={0} data-password-entry-tools>
+          {draft.entry.passwordType !== 'passkey' && <QuietDisclosure first title="Generate a password"><PasswordGenerator key={`password-generator:${draft.id}`} ownerId={ownerId} origin={window.location.origin} targets={draft.entry.fields.filter(field => field.type === 'password').map(({ id, label }) => ({ id, label }))} disabled={busy || iconBusy} onGenerate={(value, fieldId) => setDraft(current => current?.id === draft.id && current.entry.passwordType !== 'passkey' ? { ...current, entry: { ...current.entry, fields: current.entry.fields.map(field => field.id === fieldId && field.type === 'password' ? { ...field, value } : field) } } : current)} /></QuietDisclosure>}
+          <QuietDisclosure first={draft.entry.passwordType === 'passkey'} title="Confirmation for this entry"><PasswordVerificationSettings key={draft.id} ownerId={ownerId} entryWindow={draft.entry.verificationWindow ?? 'global'} onEntryChange={value=>updateEntry({...draft.entry,verificationWindow:value})} /></QuietDisclosure>
+          <QuietDisclosure title="Change icon"><PasswordIconEditor ownerId={ownerId} entryId={draft.id} saved={draft.revision > 0} icon={draft.entry.icon} website={draft.entry.fields.find(field => field.type === 'url')?.value} disabled={busy || moveBusy || readOnly} onBusyChange={setIconBusy} onChange={icon => setDraft(current => current?.id === draft.id ? { ...current, entry: { ...current.entry, icon } } : current)} /></QuietDisclosure>
+          <QuietDisclosure title="Scan an authenticator QR code">{controls('authenticator')}</QuietDisclosure>
+        </Box>}
         {draft.entry.onePassword && <PasswordSource ownerId={ownerId} entryId={draft.id} entry={draft.entry} />}
-        {draft.revision > 0 ? <PasswordAttachments key={`password-files:${draft.id}`} ownerId={ownerId} entryId={draft.id} locked={readOnly} /> : <Text mt={5} fontSize="sm">Save this entry to add attachments.</Text>}
+        {draft.revision > 0 ? <PasswordAttachments key={`password-files:${draft.id}`} ownerId={ownerId} entryId={draft.id} locked={readOnly || !editing} /> : <Text mt={5} fontSize="sm">Save this entry to add attachments.</Text>}
         {draft.entry.importArchiveId && <PasswordAttachments key={`password-source-files:${draft.entry.importArchiveId}`} ownerId={ownerId} entryId={draft.entry.importArchiveId} sourceItem={draft.entry.onePassword} readOnly />}
-        {!readOnly && controls('authenticator')}
-        {!readOnly && controls('entry-actions')}
+        {editing && !readOnly && controls('entry-actions')}
       </Box>}
     </Grid>
     <PasswordVaultCreateDialog ownerId={ownerId} isOpen={vaultDialog?.kind === 'create'} onClose={() => setVaultDialog(null)} onCreated={vault => {

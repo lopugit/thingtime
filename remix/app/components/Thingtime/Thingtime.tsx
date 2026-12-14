@@ -10,6 +10,8 @@ import { CommanderV2 } from '../Commander/CommanderV2';
 import { blocksToText, getEditorJsDoc, LongTextEditor, textToBlocks } from '../Editor/LongTextEditor';
 import { isExplicitEditorJsDocSafeToEdit, parseExplicitEditorJsDocString } from '../Editor/editorJsValue';
 import { Icon } from '../Icon/Icon';
+import { Plus } from 'lucide-react';
+import { quietStyle } from '~/theme/quiet';
 import { RichTextBlocks } from '../Kinds/kindRenderersMedia';
 import { useLopu } from '../Lopu/useLopu';
 import { MagicInput } from '../MagicInput/MagicInput';
@@ -156,10 +158,13 @@ export const NumberValueInput = (props: { value: number; onValueChange: (value: 
 
 // join any with ThingtimeProps
 type ThingtimeComponentProps = ThingtimeProps & any;
-// Controlled fields mods keep sensitive editors out of the global Thing store,
-// context-menu exports, window.meta, undo history and persistent caches.
+// The fields mod draws a Thing through its schema as labelled rows (see
+// ThingFields). It is controlled, which keeps sensitive editors out of the
+// global Thing store, context-menu exports, window.meta, undo history and
+// persistent caches.
 export const Thingtime = (args: ThingtimeComponentProps = {}) => args.mods?.layout === 'fields'
-  ? <ThingFields thing={args.thing ?? args.value ?? {}} mods={args.mods} onChange={args.onChange} onModsChange={args.onModsChange} />
+  ? <ThingFields thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} copyable={args.copyable !== false}
+      locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} onChange={args.onChange} />
   : <ThingtimeTree {...args} />;
 const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 	const props = {
@@ -1742,20 +1747,25 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 								>
 									{safeJoin(fullPath)}
 								</Flex>
-								<Icon
-									_focus={{
-										outline: 'none !important',
-										textShadow: '0px 0px 10px var(--tt-positive, #2f8f4f)'
-									}}
-									onKeyDown={(e) => {
+								{/* The same "add another field" row the fields layout ends each group with. */}
+								<Flex
+									as="span"
+									role="button"
+									aria-label="Add another field"
+									alignItems="center"
+									gap="6px"
+									sx={quietStyle('fieldLabel', { 'font-size': '13px', 'line-height': '20px' })}
+									_focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}
+									onKeyDown={(e: React.KeyboardEvent) => {
 										if (e?.key === 'Enter') {
-											addNewChild();
+											addNewChild({});
 										}
 									}}
-									tabIndex={0}
-									size={10}
-									name="seedling"
-								></Icon>
+									tabIndex={editMode ? 0 : -1}
+								>
+									<Plus size={14} aria-hidden />
+									add another field
+								</Flex>
 								<Flex
 									marginLeft={2}
 									onClick={(e) => {
