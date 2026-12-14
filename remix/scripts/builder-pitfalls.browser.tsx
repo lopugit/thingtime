@@ -131,8 +131,8 @@ const chakraManager = {
 	]
 };
 
-// Builder edit mode (api.webpages-resolve 1.28.0): autoFocus, autoPlay, inert
-// and draggable are saved and apply on the live page, not while editing.
+// Builder edit mode (api.webpages-resolve 1.28.0): autoFocus, autoPlay,
+// disabled, inert and draggable are saved and apply on the live page, not while editing.
 const editModeTemplate = {
 	tag: 'section', props: { className: 'edit-mode' }, children: [
 		{ tag: 'input', props: { 'aria-label': 'Component focus', className: 'component-focus', autoFocus: true } },
@@ -142,7 +142,8 @@ const editModeTemplate = {
 const editModeBlocks = [
 	{ id: 'block-focus', type: 'element', tag: 'input', props: { 'aria-label': 'Block focus', className: 'block-focus', autoFocus: true } },
 	{ id: 'inert-block', type: 'element', tag: 'div', props: { className: 'inert-block', inert: true, draggable: true }, text: 'Inert block' },
-	{ id: 'edit-mode', type: 'component', component: 'edit-mode' }
+	{ id: 'edit-mode', type: 'component', component: 'edit-mode' },
+	{ id: 'off-button', type: 'element', tag: 'button', props: { type: 'button', className: 'off-button', disabled: true }, text: 'Disabled button' }
 ];
 
 const blocks = [

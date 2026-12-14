@@ -107,6 +107,7 @@ you edit here" note, but are not applied (`BUILDER_EDIT_INERT_PROPS` in
 | --- | --- |
 | `autoFocus` | Would take focus from the settings panel each time a block redraws |
 | `autoPlay` | Would start media while you arrange the page |
+| `disabled` | A disabled control (or a disabled fieldset's fields) swallows the click, so it could not be selected |
 | `inert` | Clicks would pass through, so the block could not be selected |
 | `draggable` | Would start a native drag instead of a selection or text edit |
 

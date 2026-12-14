@@ -299,8 +299,9 @@ export type HtmlRenderMode = 'live' | 'edit' | 'static';
 const LIVE_ONLY_PROPS = ['autoFocus', 'autoPlay'];
 /** Kept, saved and shown in Builder settings, but not applied while editing:
  * they would take focus, play media, or stop the Builder selecting, dragging
- * or text-editing a block. */
-export const BUILDER_EDIT_INERT_PROPS: readonly string[] = [...LIVE_ONLY_PROPS, 'inert', 'draggable'];
+ * or text-editing a block (a disabled control, or a disabled fieldset's
+ * fields, swallow the click that selects them). */
+export const BUILDER_EDIT_INERT_PROPS: readonly string[] = [...LIVE_ONLY_PROPS, 'disabled', 'inert', 'draggable'];
 /** Drops the props a render mode does not apply. Mutates and returns props. */
 export function applyRenderMode<T extends Record<string, unknown>>(props: T, mode: HtmlRenderMode): T {
  if (mode !== 'live') for (const name of mode === 'edit' ? BUILDER_EDIT_INERT_PROPS : LIVE_ONLY_PROPS) delete props[name];

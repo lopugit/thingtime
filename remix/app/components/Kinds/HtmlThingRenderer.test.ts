@@ -264,19 +264,20 @@ test('React DOM prop names map 1:1; props that reach outside the template stay o
 	assert.doesNotMatch(refused, /pattern=|form="other"|list="ids"|srcset|popovertarget/i);
 });
 
-test('autoFocus and autoPlay apply on a live page; the Builder keeps them, inert and draggable saved but off while editing', async () => {
+test('autoFocus and autoPlay apply on a live page; the Builder keeps them, disabled, inert and draggable saved but off while editing', async () => {
 	const { BuilderEditing } = await import('../Builder/NativeComponentControls');
 	const node = { tag: 'div', children: [
 		{ tag: 'input', props: { name: 'q', autoFocus: true } },
 		{ tag: 'video', props: { src: '/demo.mp4', autoPlay: 'true', muted: true } },
-		{ tag: 'div', props: { inert: true, draggable: true }, children: ['Box'] }
+		{ tag: 'div', props: { inert: true, draggable: true }, children: ['Box'] },
+		{ tag: 'button', props: { type: 'button', disabled: true }, children: ['Off'] }
 	] };
 	const draw = (live: boolean, editing: boolean) => renderToStaticMarkup(React.createElement(BuilderEditing.Provider, { value: editing },
 		React.createElement(NativeControlsEnabled.Provider, { value: live }, React.createElement(HtmlThingRenderer, { node: node as never }))));
-	const has = (markup: string) => ['autofocus=""', 'autoPlay=""', 'inert=""', 'draggable="true"'].filter((attribute) => markup.includes(attribute));
-	assert.deepEqual(has(draw(true, false)), ['autofocus=""', 'autoPlay=""', 'inert=""', 'draggable="true"'], 'live page: all apply');
+	const has = (markup: string) => ['autofocus=""', 'autoPlay=""', 'inert=""', 'draggable="true"', 'disabled=""'].filter((attribute) => markup.includes(attribute));
+	assert.deepEqual(has(draw(true, false)), ['autofocus=""', 'autoPlay=""', 'inert=""', 'draggable="true"', 'disabled=""'], 'live page: all apply');
 	// Previews, cards and display-only embeds: no focus theft or playback.
-	assert.deepEqual(has(draw(false, false)), ['inert=""', 'draggable="true"'], 'static render');
+	assert.deepEqual(has(draw(false, false)), ['inert=""', 'draggable="true"', 'disabled=""'], 'static render');
 	assert.deepEqual(has(draw(true, true)), [], 'Builder edit mode');
 	// Webpage blocks: the caller says whether the page is live.
 	const block = (mode: 'live' | 'edit' | 'static' | undefined, editing = false) => renderToStaticMarkup(React.createElement(BuilderEditing.Provider, { value: editing },

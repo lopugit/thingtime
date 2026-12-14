@@ -213,7 +213,7 @@ try {
 	await settled(chakraRows, ['Alpha:overwritten', 'Old preset:third']);
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no horizontal overflow');
 
-	// 3. Builder edit mode (1.28.0): autoFocus, autoPlay, inert and draggable
+	// 3. Builder edit mode (1.28.0): autoFocus, autoPlay, disabled, inert and draggable
 	// apply on the live page; while editing they stay saved and shown in the
 	// block's settings but are not applied.
 	const focused = () => page.evaluate(() => [...new Set(window.pitfallsFixture.focused)].filter(Boolean).sort());
@@ -223,6 +223,7 @@ try {
 	await settled(focused, ['block-focus', 'component-focus'], 'live page: each autoFocus field takes focus as it mounts');
 	assert.deepEqual(await attributes('.inert-block'), { inert: true, draggable: 'true' });
 	assert.deepEqual(await attributes('.inert-inner'), { inert: true, draggable: 'true' });
+	assert.equal(await page.locator('.off-button').isDisabled(), true);
 	await page.goto(`${origin}/?builder=edit`);
 	await page.locator('.edit-mode').waitFor();
 	await page.waitForTimeout(300);
@@ -233,6 +234,12 @@ try {
 	await page.locator('.inert-block').click();
 	await settled(text('.selected'), 'inert-block', 'an inert block can be selected while editing');
 	for (const name of ['inert', 'draggable']) await settled(text(`[data-testid="html-note-${name}"]`), 'Off while you edit here. It applies in View and on the live page.');
+	// Real clicks: a disabled control swallows them, and the drawer covers the canvas on a phone.
+	await page.getByLabel('Close builder').click();
+	assert.equal(await page.locator('.off-button').isDisabled(), false);
+	await page.locator('.off-button').click();
+	await settled(text('.selected'), 'off-button', 'a disabled button can be selected while editing');
+	await settled(text('[data-testid="html-note-disabled"]'), 'Off while you edit here. It applies in View and on the live page.');
 	// The settings drawer covers the canvas on a phone.
 	await page.locator('.block-focus').dispatchEvent('click');
 	await settled(text('.selected'), 'block-focus');

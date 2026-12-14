@@ -18,10 +18,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   1.7.0). They act only on a live page, never in previews, cards or
   display-only embeds. A render-mode flag (`live`, `edit`, `static`) now drops
   props a surface must not apply: while you edit in the Builder, `autoFocus`,
-  `autoPlay`, `inert` and `draggable` stay saved and appear in block settings
-  with an "Off while you edit here" note, but are not applied, so a field can
-  no longer take focus from the settings panel and an inert block can still be
-  selected. They apply in View and on the live page. **Claude (AI)**
+  `autoPlay`, `disabled`, `inert` and `draggable` stay saved and appear in
+  block settings with an "Off while you edit here" note, but are not applied,
+  so a field can no longer take focus from the settings panel and a disabled
+  or inert block can still be selected (before, clicking a disabled button in
+  the canvas did nothing). They apply in View and on the live page.
+  **Claude (AI)**
 - 2026-12-14: **Desktop releases work again and ship web changes.** Every
   `Electron App Release` run had failed since the Password AutoFill helper
   joined the build (the runner lacked `xcodegen`, then had no way to provision
