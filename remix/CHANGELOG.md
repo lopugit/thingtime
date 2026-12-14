@@ -12,6 +12,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-14: **Holding a drawer row and dragging it reorders it on iPhone
+  again.** On iOS a long press on a drawer link started Safari's own link drag
+  (a floating URL bubble) and the drawer scrolled instead of the row moving,
+  because the scroll-blocking touch listener was added after the touch began.
+  Each reorderable row now keeps that listener from the start and only blocks
+  scrolling once a hold arms the drag. On touch screens, rows switch off native
+  link dragging, the long-press callout, text selection and the Android
+  context menu during a hold; desktop link dragging is unchanged.
+  **Claude (AI)**
 - 2026-12-14: Builder templates accept `autoFocus` (any focusable element)
   and `autoPlay` (video, audio) by their React names, and HTML imports map
   `autofocus` and `autoplay` (`api.webpages-resolve` 1.28.0, template schema
