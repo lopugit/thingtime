@@ -7,7 +7,9 @@ supplies its own signing, notarization, or publishing steps.
 Two centrally maintained workflows serve different release lanes:
 
 - `electron-release.yml` builds the ordinary stable Electron release after a
-  `main` change.
+  `main` change, including web-only (`remix/**`) changes because the app
+  bundles the web UI. Runs are serialized: one release builds while only the
+  newest waiting merge stays queued.
 - `electron-pr-release.yml` builds a reviewable signed prerelease for an
   explicitly approved PR and also attaches the independent Thingtime Recovery
   application.
@@ -67,6 +69,23 @@ the worker stops: a partially configured release must never be mislabelled as
 either trusted or unsigned. UNSIGNED means no Developer ID certificate and no
 notarization; the bundles use only ad-hoc signatures so their nested macOS code
 can execute after the user has explicitly approved macOS's warning.
+
+## Password AutoFill helper provisioning
+
+The bundled `Thingtime Passwords.app` host and its AutoFill extension carry
+restricted entitlements, so each needs an embedded Developer ID provisioning
+profile. CI runners have no Xcode account, so Xcode's automatic signing cannot
+create one, and `xcodebuild` refuses Xcode-managed profiles under manual
+signing. After importing the Developer ID certificate, the signed lane runs
+the controller helper `.github/scripts/developer-id-profiles.mjs` from the
+protected `github-actions` ref. It uses the App Store Connect API key to find
+(or create once) one manually managed `MAC_APP_DIRECT` profile per bundle ID,
+named `Thingtime Developer ID <bundle-id> <certificate-id>`, installs both, and
+exports `THINGTIME_PASSWORD_HOST_PROFILE` and
+`THINGTIME_PASSWORD_PROVIDER_PROFILE`. `build-native-passwords.mjs` then builds
+with manual signing and a secure timestamp. Profiles are tied to the
+certificate, so a renewed Developer ID certificate gets fresh profiles
+automatically. The runner also installs `xcodegen` for this helper.
 
 ## Desktop and Recovery artifacts
 
