@@ -4109,6 +4109,18 @@ email whose link points at the attacker.
       step, Home/End jump to the edges. Tiles reorder live while dragging, a
       tile drag never triggers the panel's file-drop styling, and the posted
       card renders images and files in exactly the chosen order after reload.
+- [ ] With three or more uploads (some images, one file), **Reverse order**
+      flips the media grid and the file list separately; a second click
+      restores the original order. Tick two or three select circles (a file
+      row's icon is its select control), then use the ⋯ button and a
+      right-click on a tile: Move to start, Move earlier, Move later and Move
+      to end move the whole selection together and never swap an image with
+      a file. Right-clicking an unselected tile selects only that tile.
+      Delete N selected… and Delete all… both ask once (menu drill-down or
+      the bar's red **Delete all N**) and Cancel keeps everything. Repeat in
+      Edit on a published post's existing attachments, then publish/save and
+      confirm the post shows the arranged order after reload. Check the bar,
+      the select circle beside the ⠿ grip and the menu at 360px width.
 - [ ] Composer type badges are additive toggles: Text stays selected while
       Photos, Marketplace, and 📦 Things each switch their field group on and
       off independently (Things + Marketplace + Photos can all be live at
