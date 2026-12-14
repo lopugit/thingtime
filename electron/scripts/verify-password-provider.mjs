@@ -56,6 +56,7 @@ export async function verifyPasswordProvider(app, { unsigned = false, teamIdenti
     }
     const entitlements = plist(run('/usr/bin/codesign', ['--display', '--entitlements', ':-', bundle]));
     if (!entitlements['com.apple.developer.authentication-services.autofill-credential-provider']) throw new Error('Password provider AutoFill entitlement missing.');
+    if (signingIdentity?.startsWith('Developer ID Application:') && entitlements['com.apple.security.get-task-allow']) throw new Error('Password provider requests get-task-allow, which notarization rejects.');
     const team = entitlements['com.apple.developer.team-identifier'];
     if (!team || teamIdentifier && team !== teamIdentifier) throw new Error('Password provider signing team mismatch.');
     const groups = entitlements['keychain-access-groups'];
