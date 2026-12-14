@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client';
 
 import { ThingtimeProvider } from '~/Providers/ThingtimeProvider';
 import { theme } from '~/Providers/Chakra/theme';
-import { Thingtime } from '~/components/Thingtime/Thingtime';
+// The tree only: the fields renderer stays out of the embed bundle's weight.
+import { ThingtimeTree as Thingtime } from '~/components/Thingtime/Thingtime';
 import { useThingtime } from '~/components/Thingtime/useThingtime';
 import { useLopu } from '~/components/Lopu/useLopu';
 

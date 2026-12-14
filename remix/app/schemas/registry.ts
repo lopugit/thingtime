@@ -4557,9 +4557,9 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
       { name: 'role', type: 'enum', required: true, values: ['manager', 'editor', 'viewer'], description: 'Granted role.' }
     ], example: { subjectType: 'vault', subjectId: '00000000-0000-4000-8000-000000000000', principalType: 'group', role: 'viewer' } },
   { id:'password-verification-device',version:1,kind:'crystal',collection:null,title:'Password verification device trust',summary:'Private server-owned device trust.',detail:'Opaque hashed device binding and scope live in protected Binary control-plane records. Only successful current-password confirmation enrolls trust. Generic reads, writes, sharing and Actions cannot access it.',createdVia:'/api/v1/passwords',fields:[],example:{} },
-  { id: 'password-manager-entry', version: 2, kind: 'crystal', collection: null, title: 'Password manager entry',
+  { id: 'password-manager-entry', version: 3, kind: 'crystal', collection: null, title: 'Password manager entry',
     summary: 'An encrypted, private credential with ordered custom fields.',
-    detail: 'Created only through the password manager API. The title, password type, ordered fields and field types form an extensible document; field values are encrypted together with the account vault key. Generic Thing CRUD, search, sharing and history cannot disclose the entry. The Thing fields mod supplies sectioned and typed field editors. Imported source JSON, account/vault attributes, flags, tags, and password history are encrypted alongside the fields; private encrypted files are relational attachment Things.',
+    detail: 'Created only through the password manager API. The title, password type, ordered fields and field types form an extensible document; field values are encrypted together with the account vault key. Generic Thing CRUD, search, sharing and history cannot disclose the entry. The password manager draws and edits an entry by passing it with this schema to the Thingtime fields layout: the title is the heading, the ordered fields are labelled rows whose type menu is the field type list below, and the remaining choices, switches and tags are detail rows. Imported source JSON, account/vault attributes, flags, tags, and password history are encrypted alongside the fields; private encrypted files are relational attachment Things.',
     createdVia: '/api/v1/passwords', fields: [
       { name: 'title', type: 'string', required: true, description: 'Entry title.' },
       { name: 'passwordType', type: 'enum', required: true, values: [...PASSWORD_TYPES], description: 'Credential category. Native passkeys hold encrypted signing material.' },
@@ -4575,8 +4575,12 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
         { name: 'value', type: 'string', required: false, description: 'Encrypted field value. The password manager has no character-count cap.' },
         { name: 'section', type: 'string', required: false, description: 'Section heading.' },
         { name: 'concealed', type: 'boolean', required: false, description: 'Hide the value until revealed.' },
+        { name: 'multiline', type: 'boolean', required: false, description: 'Edit the value across several lines.' },
         { name: 'structured', type: 'boolean', required: false, description: 'Preserve the original JSON type of structured values.' }
-      ], description: 'Ordered fields in the encrypted document: id, label, type and value. Defaults are username, password and website.' }
+      ], description: 'Ordered fields in the encrypted document: id, label, type and value. Defaults are username, password and website.' },
+      { name: 'tags', type: 'string[]', required: false, description: 'Owner-chosen tags, encrypted with the fields.' },
+      { name: 'favorite', type: 'boolean', required: false, description: 'Marked as a favourite.' },
+      { name: 'archived', type: 'boolean', required: false, description: 'Kept but set aside.' }
     ], example: { title: 'Example login', passwordType: 'login', fields: [{ id: 'username', label: 'Username', type: 'text', value: '' }, { id: 'password', label: 'Password', type: 'password', value: '' }] } },
   ...['sync-source-index', 'sync-source-observation'].map(id => ({ id, version: 1, kind: 'crystal' as const, collection: null,
     title: id === 'sync-source-index' ? 'Sync source index' : 'Sync source observation',

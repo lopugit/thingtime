@@ -223,11 +223,20 @@ See `password-manager.md` for packaging, separate sign-in and acceptance, Swift
 `AuthenticatorSetupTests`, web `authenticatorSetup*.test.ts` and the isolated
 `test-authenticator-setup-ui.mjs` browser regression.
 
-The controlled `ThingFields.tsx` password rows opt into `CopyPasswordButton.tsx`
-only for non-passkey manager entries. Copy uses an already-authorized draft and
-browser Clipboard API with secret-free inline status; it never reads clipboard
-contents or logs/notifies the value. `scripts/password-copy.browser.html` checks
-exact synthetic writes, rejection/unavailability, masking and stale completions.
+`PasswordEntryEditor.tsx` is a thin adapter: it hands the entry and the
+`password-manager-entry` schema to `<Thingtime mods={{ layout: 'fields' }}>`, and
+`Thingtime/ThingFields.tsx` draws view mode (flush rows, press a row to copy) and
+edit mode (handle, label, value, remove, "add another field", sections).
+`Thingtime/thingMods.ts` derives the shape (title, field list, field types,
+scalars) from the schema; adding a field type or scalar is a schema change in
+`schemas/registry.ts`, not a renderer change. `PasswordManager.tsx` owns the
+view/edit/cancel state and folds the generator, confirmation, icon and
+authenticator tools into `QuietDisclosure` rows. Copy uses the already-authorized
+entry and the browser Clipboard API with secret-free inline status; it never
+reads clipboard contents or logs/notifies the value, and passkey entries pass
+`copyable={false}`. Tests: `thingMods.test.ts` (in `test:passwords`),
+`scripts/test-password-editor.mjs` (desktop and phone) and the manual
+`scripts/password-tools.browser.html` fixture.
 
 `PasswordGenerator.tsx`, `PasswordIcon.tsx` and `PasswordPasskeySetup.tsx` compose
 editable settings blocks; secret output stays in the controlled entry draft.
