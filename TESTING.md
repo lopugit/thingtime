@@ -12537,7 +12537,8 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   a red message with the reason and an error toast. Dismiss removes the message;
   cancelling the screen picker shows no toast. A Xero-style 26-character secret
   matches an independent authenticator. Check desktop, 390px phone, light and
-  dark themes.
+  dark themes. `remix/scripts/test-authenticator-setup-ui.mjs` asserts the one
+  selected row, its date, its glow and that it is scrolled into view.
 - [ ] Preview/import 1Password 1PUX/CSV, Chrome CSV and Apple CSV; test quoted,
   multiline and whitespace-sensitive passwords, Unicode, custom fields, TOTP,
   cancellation, malformed ZIP, CRC failures, and bounded working memory. Export acknowledgement
