@@ -1033,6 +1033,28 @@ points, not the individual files.
   app. Build stable releases from verified `main` source; never use unmerged
   feature-branch/worktree changes or treat a newer timestamp alone as a release.
   This installation condition grants no permission to merge or push `main`.
+- Replace the stable app only through the guarded installers:
+  `corepack pnpm@10.12.1 --dir electron run install:local` for a clean build of
+  freshly fetched `origin/main`, or the in-app updater / Thingtime Recovery for
+  a notarized main release. They read the commit recorded in the signed bundle
+  and refuse anything else. Never copy a bundle over `Thingtime.app` with
+  `ditto`, `cp` or a hand-written script, and never bypass a refusal. Install
+  every other build (a branch, PR prerelease, unsigned release or worktree
+  build) as a separate app: `install:local --separate[=<name>]` or **Install as
+  separate app**. That gives it its own name, bundle identifier, profile,
+  ports and no system-wide helpers, beside the stable app. See
+  `electron/README.md` (Stable app: main only; Separate apps).
+- Incident (13 December 2026): the Codex chat "Add Mac display on/off controls"
+  ran a hand-written `/tmp/thingtime-display-install.sh` that copied its
+  `codex/linked-mac-display-power` build (PR #1639) over
+  `~/Applications/Thingtime.app` 18 minutes before that PR merged. The stable app
+  was then 98 commits behind `main`, without the Quiet surfaces redesign or
+  password vaults, until another session reinstalled it from `main` on
+  14 December. The branch commit became an ancestor of `main` after the merge,
+  so "is it in main?" is not the test; "is it exactly freshly fetched
+  `origin/main`, built clean?" is. The correct path was
+  `install:local --separate` for testing and the guarded stable install only
+  after the merge.
 - For an eligible stable update, run canonical verification, signing and
   installation checks before replacement; preserve the known-good app on
   failure. Use `ditto` or the canonical installer to preserve signatures and

@@ -8188,6 +8188,17 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 
 ## Thingtime desktop mesh packaging (`electron/`, `MCP/`, `macos/ThingtimeNode/`)
 
+- [ ] Stable app is main only (2026-12-15, after a branch build replaced it on
+      13 December): build a branch and run `install:local`. It must refuse and
+      name the branch and commit, and `~/Applications/Thingtime.app` must keep
+      its signature, `metadata.json` commit and running process. Then run
+      `install:local --separate`: `Thingtime (<name>).app` opens beside the
+      stable app with its own bundle identifier, profile under
+      `Thingtime Separate Apps/<name>/`, ports and no Node helper or Share
+      extension, while the stable app keeps running on 28630-28632. In
+      Settings → Desktop and Thingtime Recovery, a PR or unsigned release shows
+      **Install as separate app** and no **Install**; Recovery's installer
+      refuses `installDesktop` for it. A main release still shows **Install**.
 - [ ] Desktop release pipeline: after a merge to `main` (web-only included),
       the `Electron App Release` run succeeds and publishes a new
       `electron-v*` release with the desktop ZIP and Recovery ZIP. Its signed
