@@ -135,6 +135,9 @@ export type PublicPost = {
   attachmentsTruncated?: boolean;
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// owner-chosen feed width: 'full' spans the page's content area so an
+	// interactive Thing or wide media can take any resolution; null = column
+	width?: 'full' | null;
   listing: MarketplaceListing | null;
   // thingtime posts: the free-form structured thing (crystal.thing)
   thing: Record<string, any> | null;
