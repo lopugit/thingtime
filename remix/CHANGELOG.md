@@ -12,6 +12,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-15: **A post can span the whole page.** The author picks "Show full
+  width" in the post's ⋯ menu (`crystal.width: 'full'`, `api.things` 1.75.0,
+  `api.things-update` 1.35.0). In feeds, profiles, subspaces and on the post's
+  own page the card then breaks out of the 680px column to the edges of the
+  content area, so an attached interactive Thing, a game or wide media gets
+  the whole window. The text, actions and comments stay in the reading column.
+  Settings → Things → Post width turns it off for one browser.
+  **Claude (AI)**
 - 2026-12-14: **Holding a drawer row and dragging it reorders it on iPhone
   again.** On iOS a long press on a drawer link started Safari's own link drag
   (a floating URL bubble) and the drawer scrolled instead of the row moving,

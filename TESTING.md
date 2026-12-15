@@ -5310,6 +5310,25 @@ email whose link points at the attacker.
 - [ ] No ⌘D keyboard shortcut (that's the browser bookmark chord) — Duplicate
       is context-menu only.
 
+## Full-width posts (`remix/app/components/Feed/postWidth.ts`, `PostCard.tsx`)
+
+- [ ] On your own post, ⋯ → **Show full width**: the card spans the content
+  area at once (edge to edge, no rounded corners), the text, action row and
+  comments stay in a centred 680px column aligned with the cards above and
+  below, and an attached interactive Thing, photo or gallery reaches both
+  edges. Reload: it is still full width. ⋯ → **Show at column width** returns
+  it to the column with no leftover margin or width.
+- [ ] Check `/feed`, `/profile/<name>`, `/post/<id>` and a subspace (the card
+  stops at the post column and never slides under the sidebar), at 1440px and
+  360px, with the drawer pinned open and closed. The page never scrolls
+  sideways (`document.documentElement.scrollWidth` equals the content width).
+- [ ] Settings → Things → **Post width** → turn off **Show full-width posts**:
+  every post returns to the column without a reload; turn it on again.
+- [ ] `POST /api/v1/things` with `width: 'wide'` answers 400 "width must be
+  full or column"; `width: 'column'` or `null` stores nothing; comments and
+  another person's post show no width item in the ⋯ menu.
+- [ ] Editing the post's text in the composer keeps its width.
+
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
 - [ ] COMMENTS OPEN BY DEFAULT (`Feed/commentPreferences.ts`): on `/feed`,
