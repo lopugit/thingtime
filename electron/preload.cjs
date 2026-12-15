@@ -47,6 +47,12 @@ if (process.argv?.includes('--thingtime-native-password-approval')) {
 	launchCachedRelease: (request) => ipcRenderer.invoke('thingtime-desktop:launch-cached-release', request),
 	removeCachedRelease: (request) => ipcRenderer.invoke('thingtime-desktop:remove-cached-release', request),
 	revealUpdateCache: () => ipcRenderer.invoke('thingtime-desktop:reveal-update-cache'),
+	// 1.0.0: list, install (from a cached release), launch and remove separate apps.
+	separateAppsVersion: process.platform === 'darwin' ? '1.0.0' : undefined,
+	listSeparateApps: () => ipcRenderer.invoke('thingtime-desktop:list-separate-apps'),
+	installSeparateApp: (request) => ipcRenderer.invoke('thingtime-desktop:install-separate-app', request),
+	launchSeparateApp: (request) => ipcRenderer.invoke('thingtime-desktop:launch-separate-app', request),
+	removeSeparateApp: (request) => ipcRenderer.invoke('thingtime-desktop:remove-separate-app', request),
 	getInfo: () => ipcRenderer.invoke('thingtime-desktop:get-info'),
 	getNodePanelPreference: (request) => ipcRenderer.invoke('thingtime-desktop:get-node-panel-preference', request),
 	setNodePanelPreference: (request) => ipcRenderer.invoke('thingtime-desktop:set-node-panel-preference', request),

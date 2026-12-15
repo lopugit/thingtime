@@ -3,7 +3,7 @@ import Testing
 @testable import ThingtimeRecoveryCore
 @testable import ThingtimeRecovery
 
-private func makeAdHocDesktopBundle(at appURL: URL) throws {
+func makeAdHocDesktopBundle(at appURL: URL) throws {
     let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
     let executable = contents.appendingPathComponent("MacOS/Thingtime")
     try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)

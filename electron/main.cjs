@@ -53,7 +53,7 @@ const {
 	releaseCatalog
 } = require('./lib/release-cache.cjs');
 const { migrateLegacyReleaseCache, sharedReleaseCacheRoot } = require('./lib/shared-release-cache.cjs');
-const { isMainReleaseVersion, readBundleSource, stableRefusal, stableSourceVerdict } = require('./lib/separate-apps.cjs');
+const { readBundleSource, stableRefusal, stableSourceVerdict } = require('./lib/separate-apps.cjs');
 const {
 	fetchGithubReleaseCatalog: fetchAllGithubReleasePages,
 	isAllowedGithubReleaseAssetUrl,

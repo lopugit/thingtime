@@ -21,6 +21,7 @@
 		"dist": "node scripts/build-production-app.mjs",
 		"dist:unsigned": "node scripts/build-unsigned-release.mjs",
 		"install:local": "node scripts/install-local-app.mjs",
+		"separate-app": "node scripts/separate-app.mjs",
 		"start": "electron .",
 		"test": "node --test test/**/*.test.cjs",
 		"verify:window-zoom": "node scripts/test-window-zoom.mjs",
@@ -52,6 +53,7 @@
 			"preload.cjs",
 			"scripts/install-cached-release.mjs",
 			"scripts/install-local-app.mjs",
+			"scripts/separate-app.mjs",
 			"scripts/verify-signed-app.mjs",
 			"package.json",
 			"scripts/verify-share-extension.mjs"
