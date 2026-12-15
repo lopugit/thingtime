@@ -36,6 +36,14 @@ try {
       await create.click();
       await page.getByText('Setup added to this draft.', { exact: false }).waitFor();
       assert.equal(await page.getByLabel('Verification code', { exact: true }).getAttribute('type'), 'password');
+      // The scanned field is the one selected row: glowing, dated and scrolled into the viewport.
+      const scanned = page.locator('[data-thing-field][data-tt-selected="true"]');
+      assert.equal(await scanned.count(), 1);
+      await scanned.getByText(/^Added /).waitFor();
+      await page.waitForFunction(() => { const box = document.querySelector('[data-tt-selected="true"]').getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; });
+      const glow = await scanned.evaluate(node => { const style = getComputedStyle(node); return { shadow: style.boxShadow, background: style.backgroundColor, radius: style.borderRadius }; });
+      assert.notEqual(glow.shadow, 'none', 'the scanned field must show the selected glow');
+      await page.screenshot({ path: join(evidence, `${label}-selected.png`) });
       assert.deepEqual(await page.evaluate(() => window.nativeSetupFixture.snapshot()), { saves: 0, totpEntries: 0 });
       await page.getByLabel('Title', { exact: true }).fill('Synthetic reviewed authenticator');
       // A later warm intake leaves the existing editable draft intact.
