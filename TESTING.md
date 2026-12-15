@@ -8197,6 +8197,26 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       embedded profile. A newly added nested helper with restricted
       entitlements needs the same CI provisioning, not only a local Xcode
       account (2026-12-14: every release failed for weeks on this).
+- [ ] Automatic app update (`electron/lib/app-auto-update.cjs`): run
+      `node --test electron/test/app-auto-update.test.cjs
+      electron/test/install-cached-release.test.cjs
+      electron/test/packaged-files.test.cjs`. Then rehearse with the
+      development app. Put an older signed main release in a scratch folder
+      and start `dev:parallel` with
+      `THINGTIME_DESKTOP_AUTO_UPDATE_TEST_TARGET=<folder>`. Within about two
+      minutes `<folder>/release-cache/auto-update.json` must stage the newest
+      main release. Quit normally: the scratch `Thingtime.app` becomes that
+      release, `codesign --verify --deep --strict` passes on it, and
+      `auto-update-result.json` reports `ok`. Relaunch: the staged entry
+      clears. The real `~/Applications/Thingtime.app`, its LaunchAgent and the
+      AutoFill provider must be untouched. A PR prerelease, a team mismatch or
+      a metadata mismatch must never be staged. Run this inside Electron, not
+      only in `node --test`: Electron's `fs` treats `app.asar` as a folder,
+      and before the cache switched to `original-fs`, deleting an extracted
+      bundle failed with `ENOTEMPTY`. (2026-12-15: the packaged verifier also
+      lacked `verify-password-provider.mjs`, and the detached installer
+      counted its own PID as a running Thingtime, so no in-app install could
+      have succeeded.)
 - [ ] Idle Mac node cost: leave the installed app paired and unused for 5
       minutes. Vercel Observability for `devices/node/commands` shows short
       claims (no 20 s long-poll) about every 30 s, and the device still reads
