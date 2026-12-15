@@ -46,7 +46,8 @@ function readBundleSource(appPath) {
 	}
 	return {
 		branch: boundedText(metadata.gitBranch),
-		commit: /^[0-9a-f]{40}$/u.test(metadata.gitCommit || '') ? metadata.gitCommit : null,
+		// Older CI releases recorded a 7-character commit; local builds record all 40.
+		commit: /^[0-9a-f]{7,40}$/u.test(metadata.gitCommit || '') ? metadata.gitCommit : null,
 		dirty: typeof metadata.gitDirty === 'boolean' ? metadata.gitDirty : null,
 		releaseVersion: boundedText(metadata.desktopRelease?.version),
 		separateApps: Number.isSafeInteger(metadata.separateApps) ? metadata.separateApps : 0
@@ -63,7 +64,7 @@ function stableSourceVerdict(source, { originMain = null, notarized = false } = 
 		const releaseCommit = source.releaseVersion.match(MAIN_RELEASE_VERSION)?.[1];
 		if (!releaseCommit) return { allowed: false, reason: `release ${source.releaseVersion} is not a main release` };
 		if (!notarized) return { allowed: false, reason: 'a main release must pass Developer ID and notarization verification' };
-		if (source.commit && !source.commit.startsWith(releaseCommit)) {
+		if (!source.commit || !(source.commit.startsWith(releaseCommit) || releaseCommit.startsWith(source.commit))) {
 			return { allowed: false, reason: 'its recorded commit does not match its release version' };
 		}
 		return { allowed: true, kind: 'main-release' };

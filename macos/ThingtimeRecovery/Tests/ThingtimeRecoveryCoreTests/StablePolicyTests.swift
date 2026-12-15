@@ -28,6 +28,10 @@ func stablePolicyAcceptsOnlyMainReleases() throws {
     #expect(unsigned?.contains("unsigned release") == true)
     let pullRequest = RecoveryStablePolicy.stableRefusal(entry: CacheManifestEntry(key: "release-3", pullRequestNumber: 1639, tag: "t"), appURL: app)
     #expect(pullRequest?.contains("pull request #1639") == true)
+
+    // Older CI releases recorded a 7-character commit from a detached HEAD.
+    try writeMetadata(app, branch: "HEAD", commit: "f194e9b", releaseVersion: "0.1.2+build.128.gf194e9bed46d")
+    #expect(RecoveryStablePolicy.stableRefusal(entry: CacheManifestEntry(key: "release-4", tag: "t"), appURL: app) == nil)
 }
 
 @Test("branch builds, PR versions and mismatched commits never replace the stable desktop app")

@@ -45,6 +45,9 @@ test('releases replace the stable app only when they are notarized main releases
 	assert.equal(separate.stableSourceVerdict(pr, { notarized: true }).allowed, false);
 	const unsigned = localBuild({ releaseVersion: '0.1.2+build.128.gf194e9bed46d.unsigned' });
 	assert.equal(separate.stableSourceVerdict(unsigned, { notarized: true }).allowed, false);
+	// Older CI releases recorded a 7-character commit.
+	assert.equal(separate.stableSourceVerdict(localBuild({ commit: 'f194e9b', releaseVersion: '0.1.2+build.128.gf194e9bed46d' }), { notarized: true }).allowed, true);
+	assert.equal(separate.stableSourceVerdict(localBuild({ commit: null, releaseVersion: '0.1.2+build.128.gf194e9bed46d' }), { notarized: true }).allowed, false);
 	const mismatched = localBuild({ commit: BRANCH, releaseVersion: '0.1.2+build.128.gf194e9bed46d' });
 	assert.equal(separate.stableSourceVerdict(mismatched, { notarized: true }).allowed, false);
 	assert.equal(separate.isMainReleaseVersion('0.1.2+build.128.gf194e9bed46d'), true);

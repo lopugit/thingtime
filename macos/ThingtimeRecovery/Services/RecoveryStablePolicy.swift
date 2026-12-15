@@ -32,7 +32,8 @@ public enum RecoveryStablePolicy {
                 .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
             let release = metadata?["desktopRelease"] as? [String: Any]
             branch = metadata?["gitBranch"] as? String
-            commit = (metadata?["gitCommit"] as? String).flatMap { $0.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil ? $0 : nil }
+            // Older CI releases recorded a 7-character commit; local builds record all 40.
+            commit = (metadata?["gitCommit"] as? String).flatMap { $0.range(of: "^[0-9a-f]{7,40}$", options: .regularExpression) != nil ? $0 : nil }
             releaseVersion = release?["version"] as? String
             separateApps = metadata?["separateApps"] as? Int ?? 0
         }
@@ -50,7 +51,8 @@ public enum RecoveryStablePolicy {
             reason = "it records no main release version"
         } else if !isMainReleaseVersion(source.releaseVersion) {
             reason = "its version is not a main release"
-        } else if let releaseCommit = mainReleaseCommit(source.releaseVersion), source.commit?.hasPrefix(releaseCommit) != true {
+        } else if let releaseCommit = mainReleaseCommit(source.releaseVersion),
+                  !(source.commit.map { $0.hasPrefix(releaseCommit) || releaseCommit.hasPrefix($0) } ?? false) {
             reason = "its recorded commit does not match its release version"
         } else {
             reason = nil
