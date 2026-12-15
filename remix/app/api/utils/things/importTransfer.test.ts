@@ -361,6 +361,29 @@ test('a portable webpage imports without its automatic Action opt-in', async () 
   assert.deepEqual(manifest.things.find(thing => thing.id === 'page')?.crystal.activationAction, activationAction);
 });
 
+test('an imported Builder app opens at its imported entry page', async () => {
+  const { writes, deps } = harness();
+  const manifest = fixture();
+  manifest.things.push({ id: 'page', folderId: 'folder', thingtime: ['webpage'], crystal: { name: 'Entry', blocks: [{ id: 'title', type: 'text', text: 'Entry' }] } });
+  const folder = manifest.things.find(thing => thing.id === 'folder')!;
+  folder.crystal = { name: 'App', builderApp: true, metadata: { entryPointThingId: 'page', note: 'kept' } };
+
+  const result = await importTransfer({ id: 'recipient' }, { manifest }, undefined, deps);
+  assert.equal(result.ok, true);
+  const page = writes.find(row => row.input.thingtime.includes('webpage'));
+  const app = writes.find(row => row.input.thingtime.includes('folder'));
+  assert.deepEqual(app?.input.crystal.metadata, { entryPointThingId: page?.input.shareId, note: 'kept' });
+  assert.notEqual(page?.input.shareId, 'page');
+  assert.deepEqual(folder.crystal.metadata, { entryPointThingId: 'page', note: 'kept' });
+
+  // An entry page that is not part of the import is left as it was written.
+  const outside = harness();
+  const other = fixture();
+  other.things.find(thing => thing.id === 'folder')!.crystal = { name: 'App', builderApp: true, metadata: { entryPointThingId: 'elsewhere' } };
+  assert.equal((await importTransfer({ id: 'recipient' }, { manifest: other }, undefined, outside.deps)).ok, true);
+  assert.deepEqual(outside.writes.find(row => row.input.thingtime.includes('folder'))?.input.crystal.metadata, { entryPointThingId: 'elsewhere' });
+});
+
 test('imports past the old 1,000-Thing cap on every tier; a finite tier setting refuses before any write', async () => {
   const many = (): ThingTransfer => {
     const manifest = fixture();

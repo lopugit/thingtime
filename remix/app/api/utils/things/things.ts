@@ -376,6 +376,8 @@ export type PublicComment = {
 	attachments: AttachmentPublicMetadata[];
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// owner-chosen feed width: 'full' spans the content area, null = reading column
+	width?: 'full' | null;
   listing: MarketplaceListing | null;
   thing: Record<string, any> | null;
   tags: string[];
@@ -430,6 +432,8 @@ export type PublicPost = {
 	attachments: AttachmentPublicMetadata[];
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// owner-chosen feed width: 'full' spans the content area, null = reading column
+	width?: 'full' | null;
   listing: MarketplaceListing | null;
   // thingtime posts: the free-form structured thing under crystal.thing
   thing: Record<string, any> | null;
@@ -1180,6 +1184,8 @@ const crystalOf = (doc: ThingDoc): Record<string, any> => {
 };
 
 // crystal.mediaLayout is sanitized on write; surface it as-is (null = masonry)
+// crystal.width is sanitized on write: 'full' or absent (the reading column)
+const postWidthOf = (crystal: Record<string, any>): 'full' | null => (crystal.width === 'full' ? 'full' : null);
 const mediaLayoutOf = (crystal: Record<string, any>): PostMediaLayout | null =>
 	crystal.mediaLayout && typeof crystal.mediaLayout === 'object' && !Array.isArray(crystal.mediaLayout)
 		? (crystal.mediaLayout as PostMediaLayout)
@@ -2091,6 +2097,7 @@ export type CreatePostInput = {
   listing?: unknown;
   thing?: unknown;
 	mediaLayout?: unknown;
+	width?: unknown;
   // subspace vocabulary (api/utils/subspaces): headline, destination, flair
   title?: unknown;
   subspaceId?: unknown;
@@ -2128,6 +2135,7 @@ export const createPost = async (
 			listing: input.listing,
 			thing: input.thing,
 			mediaLayout: input.mediaLayout,
+			width: input.width,
 			title: input.title,
 			subspaceId: input.subspaceId,
 			flairId: input.flairId
@@ -2843,6 +2851,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
       images: redacted ? [] : (crystal.images as string[]) || [],
 			attachments: redacted ? [] : attachmentsByTarget.get(doc.shareId) || [],
 			mediaLayout: mediaLayoutOf(crystal),
+			width: redacted ? null : postWidthOf(crystal),
       listing: redacted ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !redacted && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
       ...(postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(reference => ({ ...reference, thing: redacted ? null : linkedById.get(reference.id) || null })) } : {}),
@@ -2951,7 +2960,7 @@ const toPublicDiscussionPage = async (
       text: hidden ? '' : String(crystal.text || ''),
       richText: !hidden && crystal.richText && typeof crystal.richText === 'object' && !Array.isArray(crystal.richText) ? crystal.richText as Record<string, any> : null,
       images: hidden ? [] : (crystal.images as string[]) || [], attachments: thing.attachments,
-      mediaLayout: hidden ? null : mediaLayoutOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
+      mediaLayout: hidden ? null : mediaLayoutOf(crystal), width: hidden ? null : postWidthOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !hidden && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? crystal.thing as Record<string, any> : null,
       ...(!hidden && postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(ref => ({ ...ref, thing: linked.get(ref.id) || null })) } : {}),
       tags: hidden ? [] : thing.tags, title: !hidden && typeof crystal.title === 'string' ? crystal.title : null,
@@ -5082,6 +5091,7 @@ export const addComment = async (
     images: (crystal.images as string[]) || [],
 		attachments: options.attachments || [],
 		mediaLayout: mediaLayoutOf(crystal),
+		width: postWidthOf(crystal),
     listing: (crystal.listing as MarketplaceListing) || null,
     thing: crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
     tags: doc.tags || [],
