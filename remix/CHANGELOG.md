@@ -12,6 +12,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-15: **A post can span the whole page.** The author picks "Show full
+  width" in the post's ⋯ menu (`crystal.width: 'full'`, `api.things` 1.75.0,
+  `api.things-update` 1.35.0). In feeds, profiles, subspaces and on the post's
+  own page the card then breaks out of the 680px column to the edges of the
+  content area, so an attached interactive Thing, a game or wide media gets
+  the whole window. The text, actions and comments stay in the reading column.
+  Settings → Things → Post width turns it off for one browser.
+  **Claude (AI)**
 - 2026-12-14: **Holding a drawer row and dragging it reorders it on iPhone
   again.** On iOS a long press on a drawer link started Safari's own link drag
   (a floating URL bubble) and the drawer scrolled instead of the row moving,
@@ -304,6 +312,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-15: Importing a Builder app keeps it launchable. `POST /api/v1/things/import` now points an imported app folder's `metadata.entryPointThingId` at the imported copy of its entry page instead of the source ID, which the importer cannot read (`api.things-import` 1.15.1).
 - 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
 - 2026-12-13: **Quiet surfaces is the one design system for the web app.**
   The Chakra theme renders `outline` buttons as a borderless wash, `solid` as

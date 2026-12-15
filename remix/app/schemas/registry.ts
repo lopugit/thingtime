@@ -5011,6 +5011,14 @@ const sanitizePostCrystal = (
 	const layout = sanitizeMediaLayout(input.mediaLayout);
 	if (layout.ok === false) return layout;
 
+	// Feed width. 'full' lets the card span the whole content area (an
+	// interactive Thing or wide media at any resolution); 'column', null and ''
+	// all mean the reading column and drop the key.
+	if (input.width !== undefined && input.width !== null && input.width !== '' && input.width !== 'column' && input.width !== 'full') {
+		return fail(400, 'width must be full or column');
+	}
+	const width = input.width === 'full' ? 'full' : null;
+
 	// Subspace vocabulary (title / subspaceId / flairId). Shape-only here — the
 	// registry is pure; whether the author may post into that subspace with
 	// that flair is decided by api/utils/subspaces/gate.ts on every write.
@@ -5046,6 +5054,7 @@ const sanitizePostCrystal = (
 			listing,
 			thing,
 			...(layout.mediaLayout ? { mediaLayout: layout.mediaLayout } : {}),
+			...(width ? { width } : {}),
 			...(title ? { title } : {}),
 			...(subspaceId ? { subspaceId } : {}),
 			...(flairId ? { flairId } : {})

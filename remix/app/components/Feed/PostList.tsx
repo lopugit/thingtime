@@ -94,7 +94,7 @@ const PostRow = React.memo(function PostRow({
     >
       {/* onPostChanged already takes the post id, so the row passes it straight
       through — no per-row wrapper closure to break PostCard's memo. */}
-      <PostCard post={post} onChanged={onPostChanged} onEngagement={onEngagement} expandAllComments={expandAllComments} />
+      <PostCard post={post} onChanged={onPostChanged} onEngagement={onEngagement} expandAllComments={expandAllComments} allowFullWidth />
     </Box>
   );
 });
