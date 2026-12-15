@@ -77,8 +77,8 @@ test('shared deferred accounting contract is independently negotiated on both ma
 test('archive import clients reject missing, pre-archive and breaking contracts on both manifests', () => {
   for (const version of ['1.9.1', '1.9.2', '1.10.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), true);
   for (const version of ['', '1.8.0', '1.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), false);
-  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.15.0');
-  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.15.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.15.1');
+  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.15.1');
 });
 
 test('owner archive deletion requires the additive Things capability at the chosen origin', () => {
@@ -166,7 +166,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
 
 	assert.equal(manifest.features['api.actions-run']?.version, '1.48.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.9.0');
-	assert.equal(manifest.features['api.things-import']?.version, '1.15.0');
+	assert.equal(manifest.features['api.things-import']?.version, '1.15.1');
 	assert.equal(manifest.features['api.things-export']?.version, '1.18.0');
 	assert.equal(manifest.features['api.devices-node-state']?.version, '1.15.2');
 
@@ -338,7 +338,7 @@ test('capability negotiation accepts compatible updates and rejects missing or b
 test('AI archive clients require the presentation contract before import, export and history reads', () => {
   const manifest = thingtimeCapabilityManifest('https://archive.test');
   for (const [feature, required, previous] of [['api.things-export', '1.18.0', '1.12.0'],
-    ['api.things-import', '1.15.0', '1.9.1'], ['api.things', '1.75.0', '1.16.1']]) {
+    ['api.things-import', '1.15.1', '1.9.1'], ['api.things', '1.75.0', '1.16.1']]) {
 
 
 
@@ -739,7 +739,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.75.0', '1.49.2'], ['api.things-update', '1.35.0', '1.18.1'], ['api.things-import', '1.15.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.48.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.1', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.75.0', '1.49.2'], ['api.things-update', '1.35.0', '1.18.1'], ['api.things-import', '1.15.1', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.48.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.1', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 

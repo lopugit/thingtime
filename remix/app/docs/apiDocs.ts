@@ -14097,10 +14097,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.9.0: atomic private chat archives with importer identity substitution.
     // 1.9.1: accept canonical stored-upload custom emoji IDs in archives.
     // 1.15.0: Things, files and bytes per import are tier settings, unlimited on every tier.
-    featureVersion: '1.15.0',
-    contractVersion: '1.15.0',
+    // 1.15.1: an imported Builder app folder opens at its imported entry page.
+    featureVersion: '1.15.1',
+    contractVersion: '1.15.1',
     notes: [
       'Imported webpages preserve editable content and omit any optional automatic Action opt-in.',
+      'In 1.15.1, a folder whose metadata.entryPointThingId (or entryPageId) names a Thing in the same import points at the fresh copy, so an imported Builder app opens at its own page. An entry outside the import keeps its ID and stays subject to the reader\'s normal access check.',
       'Historical participants may carry avatarPreset lopu, chatgpt or claude instead of avatarFileId, never on self. Messages may carry toolHistory with at most 20 display-only {name, ok, summary} receipts (80/240 character limits). Extra fields and deleted-message receipts are rejected. These fields survive private storage and re-export; they never authorize tools or resolve live accounts.',
       'Chat archive records use only chat-archive, chat-archive-participant, chat-archive-message and chat-archive-reaction kinds. A root contains name, topic, chatType (dm/group/channel), createdAt and selfParticipantId. Participants target the root and contain username, displayName, nickname, joinedAt and optional avatarFileId. Messages target the root and contain participantId, text, createdAt, deleted and optional editedAt, replyToId, threadRootId and systemText. Reactions target a message and contain participantId, emoji and createdAt. Dates are canonical millisecond UTC ISO strings; all participant, reply and thread references must stay inside the same archive.',
       'The importer replaces the self participant. Other participants are archived snapshots, never live user accounts. Only roots can have folderId; archive records cannot carry extended fields, tags, roles, source user IDs or ACLs. File avatars require one fresh stored PNG/JPEG/GIF/WebP file; deleted message tombstones cannot carry text or media. Custom reaction tokens require an included custom-emoji definition. Each complete archive is inserted and file-bound atomically on the home plane after its folders and emoji dependencies. No memberships, messages to real recipients, invitations or notifications are created.',

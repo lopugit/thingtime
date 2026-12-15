@@ -5329,6 +5329,13 @@ email whose link points at the attacker.
   another person's post show no width item in the ⋯ menu.
 - [ ] Editing the post's text in the composer keeps its width.
 
+## Importing a Builder app (`remix/app/api/utils/things/importTransfer.ts`)
+
+- [ ] Export a Builder app with an entry page, then Builder → **Import…** the
+  file as another account. Open the imported app from its card: it opens the
+  imported page, not "The app entry point could not be read". The folder's
+  `metadata.entryPointThingId` is the imported page's ID.
+
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
 - [ ] COMMENTS OPEN BY DEFAULT (`Feed/commentPreferences.ts`): on `/feed`,
