@@ -9,6 +9,7 @@ import { MediaCacheSettings } from './MediaCacheSettings';
 import { FilePreviewSettings } from './FilePreviewSettings';
 import { MentionSettings } from './MentionSettings';
 import { CommentSettings } from './CommentSettings';
+import { PostWidthSettings } from './PostWidthSettings';
 import { LinkPreviewSettings } from './LinkPreviewSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
@@ -729,6 +730,8 @@ export const SettingsContent = ({
 						{user && <MentionSettings />}
 						{/* post conversations open by default + first page size (per-browser) */}
 						<CommentSettings />
+						{/* full-width posts — let a post span the page (per-browser) */}
+						<PostWidthSettings />
 						{/* subspaces — vote pills + default sort (per-browser preferences) */}
 						<SubspacePreferencesSection />
 						{/* 3 · feed algorithms (auth only) */}
