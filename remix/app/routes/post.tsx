@@ -190,7 +190,7 @@ export const PostPage = () => {
 
         {!loading && post && (
           <Box ref={(element: HTMLDivElement | null) => observeView(element, post.id)}>
-            <PostCard post={post} onChanged={handleChanged} defaultCommentsOpen />
+            <PostCard post={post} onChanged={handleChanged} defaultCommentsOpen allowFullWidth />
           </Box>
         )}
       </Flex>

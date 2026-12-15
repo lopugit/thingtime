@@ -93,3 +93,9 @@ test('unified typed post and comment creation transport explicit presentation me
     assert.deepEqual(payload.thingtime, thingtime);
   }
 });
+
+test('post creation carries the full-width choice', () => {
+	const payload = JSON.parse(JSON.stringify(buildThingCreateRequestPayload({ type: 'text', text: 'A wide game', width: 'full' })));
+	assert.equal(payload.width, 'full');
+	assert.equal('width' in JSON.parse(JSON.stringify(buildThingCreateRequestPayload({ type: 'text', text: 'A post' }))), false);
+});

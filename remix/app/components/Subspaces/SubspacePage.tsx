@@ -622,8 +622,9 @@ const SubspacePageSession = ({ slug }: { slug: string }) => {
 				</Box>
 
 				<Flex columnGap={[4, 4, 6, 8]} rowGap={4} alignItems="flex-start" flexDirection={['column', 'column', 'column', 'row']}>
-					{/* main column — full width, no max */}
-					<Flex flexDirection="column" rowGap={3} flex="1" minWidth={0} width="100%">
+					{/* main column — full width, no max. data-tt-post-bleed stops a
+					full-width post at this column so it never slides under the sidebar */}
+					<Flex flexDirection="column" rowGap={3} flex="1" minWidth={0} width="100%" data-tt-post-bleed="">
 						{subspace && <SubspaceViewControls prefs={view.prefs} onChange={view.update} scopeKey={view.scopeKey} />}
 						<Flex flexDirection="column" rowGap={3} display={view.prefs.mode === 'posts' ? 'flex' : 'none'} data-testid="subspace-posts">
 						{/* sort tabs */}
