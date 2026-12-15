@@ -12,6 +12,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
+  from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
+  launch and then every four hours for a newer release built from `main`. It
+  downloads and verifies the release in the background: Developer ID
+  signature, notarization, the installed app's signing team, and the build
+  named in the release. The update installs the next time Thingtime quits,
+  without a prompt, and nothing is force-quit. **Thingtime → Restart to
+  Update** applies it now. **Settings → Thingtime desktop → Install app
+  updates automatically** turns this off; it is on by default. Three bugs also
+  stopped in-app installs from working: the packaged signature checker was
+  missing a file it imports; the detached installer counted its own process
+  as a running copy of Thingtime; and Electron's `fs` treats `app.asar` as a
+  folder, so deleting an extracted bundle failed with `ENOTEMPTY`. The
+  release cache now uses `original-fs`. See `electron/README.md` →
+  Automatic app updates. **Claude (AI)**
 - 2026-12-15: **A post can span the whole page.** The author picks "Show full
   width" in the post's ⋯ menu (`crystal.width: 'full'`, `api.things` 1.75.0,
   `api.things-update` 1.35.0). In feeds, profiles, subspaces and on the post's
