@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useInRouterContext } from 'react-router';
 import { ChevronRight } from 'lucide-react';
-import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
+import { Box, Flex, Spinner, Text, type SystemStyleObject } from '@chakra-ui/react';
 
 import { Icon } from '../../Icon/Icon';
 import type { ThingContextAction, ThingContextMenuModel, ThingContextSection } from './contextMenuModel';
@@ -65,6 +65,10 @@ export interface ThingContextMenuProps {
 	onSurfaceMouseLeave?: () => void;
 	width?: number;
 	zIndex?: number;
+	// rendered before the header path (e.g. a small mark for the surface)
+	headerLead?: React.ReactNode;
+	// extra styles for the menu surface (accent strip, entrance animation)
+	surfaceSx?: SystemStyleObject;
 	// popover only: keep the legacy in-flow absolute rendering instead of the
 	// body portal — for statically-open surfaces (design-system anatomy
 	// stories) that lay the menu out inside a reserved canvas
@@ -635,6 +639,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 			onMouseEnter={onSurfaceMouseEnter}
 			onMouseLeave={onSurfaceMouseLeave}
 			onContextMenu={(e) => e.preventDefault()}
+			sx={props.surfaceSx}
 		>
 			{/* header: thing path + type + pin/close; drag handle for the surface */}
 			<Flex
@@ -652,6 +657,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 				title="Drag to move"
 				onPointerDown={startDrag}
 			>
+				{props.headerLead}
 				<Box minWidth={0}>
 					<Flex alignItems="center" columnGap="6px" minWidth={0}>
 						<Text
