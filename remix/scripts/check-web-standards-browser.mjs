@@ -104,6 +104,15 @@ try {
   await target.click();
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await editor.waitFor();
+  // View resolves the page and then redraws the block once. A Run sent before
+  // that is lost with the old node, so wait until one Run button has lasted a
+  // full second.
+  for (let attempt = 0; ; attempt++) {
+   assert.ok(attempt < 20, 'the block kept being redrawn in View');
+   const handle = await runButton.elementHandle();
+   await page.waitForTimeout(1000);
+   if (await handle.evaluate(node => node.isConnected)) break;
+  }
  };
  const feature = inventory.find(f => f.language === 'javascript' && f.name === 'Array.prototype.at ( index )');
  await openProgram(installed.pageIds.home, page.locator('[data-block-id$="-workbench"] h2').first(), '&feature=' + encodeURIComponent(feature.id));
