@@ -94,7 +94,7 @@ test("a page's registered actions lead the menu and replace a route action with 
 
 test('every action id is unique within its menu, on every kind of page', () => {
 	for (const pathname of ['/', '/feed', '/builder', '/builder/docs', '/builder/demos/x', '/p/a', '/things', '/things/a', '/edit/a', '/editor/a', '/post/1', '/profile', '/settings', '/themes', '/lopu', '/lopu/abc', '/messages', '/notifications', '/s', '/s/fun', '/components', '/components/card', '/schemas/x', '/docs/api', '/passwords', '/connections', '/admin/ai', '/unknown/page']) {
-		const all = ids(buildNavPageMenu({ pathname, search: '?page=1', signedIn: true, admin: true, canShare: true, username: 'lopu' }));
+		const all = ids(buildNavPageMenu({ pathname, search: '?page=1', signedIn: true, admin: true, canShare: true }));
 		assert.equal(new Set(all).size, all.length, pathname);
 	}
 });

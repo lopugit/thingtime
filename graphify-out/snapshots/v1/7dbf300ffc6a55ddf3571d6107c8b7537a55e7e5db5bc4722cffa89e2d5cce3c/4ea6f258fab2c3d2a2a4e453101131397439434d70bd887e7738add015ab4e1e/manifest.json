@@ -47136,9 +47136,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Nav/navLogoMenu.test.ts": {
-    "mtime": 1797390633.813203,
-    "seen": 1797391107.355733,
-    "ast_hash": "f5e3d3aea3b8523d300c77afea85bb83",
+    "mtime": 1797391231.3754597,
+    "seen": 1797391298.882755,
+    "ast_hash": "2fcfc12c108b5a672e2a80b23c7234dd",
     "semantic_hash": ""
   },
   "remix/app/components/Nav/navPageActions.ts": {
