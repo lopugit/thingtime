@@ -15160,6 +15160,28 @@ separate from deterministic discovery/lease tests.
 - [ ] Enter an isolated Mongo URI, save through the native adapter and confirm the input clears. Saved block documents, preview caches and Action history must contain no URI/token/file values. Switch account/API during an operation; stale results cannot change the new workspace or leave it busy.
 - [ ] Against the intended API, personalize a private settings page, reload it, create a competing edit in another window, and verify the conflict. Capability negotiation and expected-actor/data-plane guards must fail closed after account/backend changes. Offline recovery remains usable with the API unreachable.
 
+## Navigation logo and page menu (`remix/app/components/Nav/NavLogoMenu.tsx`, `navPageMenu.ts`)
+
+- [x] 2026-12-16: Local isolated stack, signed out and signed in, at 1024, 375
+      and 340 px. The four-square SVG logo is the last navbar control, follows
+      `--tt-accent` (Thingtime pink, Prism purple) and reads correctly on
+      Midnight. No horizontal page scroll at 340 px.
+- [ ] Click the logo: the menu opens under it, stays inside the viewport and
+      lists actions for the current page (Builder editor: Open live page; your
+      own `/p/<id>` page: Edit in Builder; signed out: Log in, no Settings).
+      ArrowDown opens it; Escape, an outside click and navigation close it and
+      Escape returns focus to the logo.
+- [ ] Copy link shows "Link copied" (and the URL in the toast when the browser
+      refuses clipboard access). "Edit this page's layout" toggles to "Stop
+      editing this page" and is absent on `/builder?page=` and `/p/` pages.
+- [ ] Settings → Appearance → Navigation logo: recolour a square, Save logo, and
+      confirm the navbar updates at once and after reload. Use theme colour
+      returns a square to the theme. Reset to default is disabled on an
+      untouched logo. Edit in the Builder → Edit logo blocks → select one square
+      and change its `fill`, Save layout, and confirm the navbar follows.
+- [x] 2026-12-16: An ordinary page load makes no `webpages/resolve` request
+      for the logo (`id=settings-nav-logo`); the first menu open does.
+
 ## ChatGPT plan connections (local/self-hosted)
 
 - [ ] In the installed desktop app, keep the selected production API and existing

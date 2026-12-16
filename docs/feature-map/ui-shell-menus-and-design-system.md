@@ -285,6 +285,43 @@ Mobile native presence is owned by `Devices/MobileDevicePresenceBootstrap` in th
 6. Verify mouse, keyboard (arrow/Enter/Escape), touch, desktop and 375 px, and
    that menus stay clickable (no drag start) and reachable under the nav.
 
+## Navigation logo and page menu
+
+The last control in the navbar is the Thingtime four-square logo
+(`Nav/NavLogoMenu.tsx`, mounted by `Nav/Nav.tsx`). It is an editable Builder
+document, not a bundled image: `Nav/navLogoBlocks.ts` defines one `svg` element
+block with four `rect` children, each filled with `var(--tt-accent, hotpink)`
+so the logo follows the active theme until a square is recoloured.
+
+- **Storage.** The logo is the private settings document `nav-logo`
+  (`SettingsDocumentHost`, page key `settings-nav-logo`). The navbar paints the
+  cached copy through `useSettingsDocumentPreview` and mounts the host only
+  after the menu first opens, so an ordinary page load makes no extra request.
+  A logo changed on another device appears after the menu or Settings →
+  Appearance is opened once.
+- **Settings.** `Settings/NavLogoSettings.tsx` (Settings → Appearance →
+  Navigation logo, `#nav-logo`) offers a colour swatch and **Use theme colour**
+  per square, **Reset to default**, and **Edit in the Builder**, which opens the
+  normal Builder inspector on the `svg` and each `rect` for any attribute or
+  style.
+- **Menu.** Clicking the logo (or ArrowDown) opens a `ThingContextMenu` popover
+  anchored to it. `Nav/navPageMenu.ts` is the pure model: a route table gives
+  each kind of page its own actions, followed by **This page** (copy link,
+  share, page-layout Builder toggle, refresh) and **Thingtime** (home, search,
+  settings, logo settings, admin or log in). Add a route's actions to `ROUTES`
+  there.
+- **Page-owned actions.** A mounted page that knows more than its URL (for
+  example whether the viewer owns it) registers a section with
+  `useNavPageActions` from `Nav/navPageActions.ts`; `Builder/LiveWebpage.tsx`
+  uses it to show **Edit in Builder** to the page owner. A registered action
+  replaces a route action with the same id. Never register an action the server
+  would refuse: the menu only links to routes that enforce their own access.
+- **Menu styling.** `ThingContextMenu` accepts `headerLead` and `surfaceSx`
+  for a caller-specific header mark and surface styles; the page menu uses them
+  for the logo and the rainbow strip.
+- Tests: `test:nav` (`Nav/navLogoMenu.test.ts`). Manual checks: "Navigation
+  logo and page menu" in `TESTING.md`.
+
 ## Shared navigation and Builder controls
 
 `Nav/Nav.tsx` shares Back and Forward with the Electron titlebar. The
