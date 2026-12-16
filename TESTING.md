@@ -889,7 +889,9 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
 - [ ] Agent overview read time: on a workspace with all six sources in use,
       time one `/api/v1/agent-overview` read. The sources are read side by
       side, so the read takes about as long as its largest source, not the
-      sum of all six; `coverage.complete` stays true.
+      sum of all six; `coverage.complete` stays true. A source with several
+      hundred records (progress reports grow fastest) is read 500 records per
+      round trip, so the read should stay near one second, not five.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the
