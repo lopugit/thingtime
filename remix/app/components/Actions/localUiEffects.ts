@@ -19,13 +19,14 @@ export const isLocalEffect = (input: Record<string, unknown>): boolean => SCROLL
 
 /**
  * Operations a page may run only from the visitor's own gesture (a click, a
- * key): clipboard writes, file downloads, toasts and leaving the page. An
+ * key): clipboard writes, file downloads, toasts, leaving the page and app-shell
+ * commands (drawer, history, preferences). An
  * automatic trigger (tt-effect on mount, change, interval or visibility) runs
  * every other $ui operation but never these, so a page cannot loop a visitor
  * through redirects, downloads or notifications on its own.
  */
 export const isGestureOnly = (input: Record<string, unknown>): boolean =>
-	input.op === 'copy' || input.op === 'download' || input.op === 'search' || input.op === 'back' || input.op === 'toast' || (input.op === 'query' && input.scope !== 'page');
+	input.op === 'copy' || input.op === 'download' || input.op === 'search' || input.op === 'back' || input.op === 'toast' || input.op === 'command' || (input.op === 'query' && input.scope !== 'page');
 
 /** Steps in one control; a batch never nests. */
 export const MAX_BATCH_STEPS = 32;

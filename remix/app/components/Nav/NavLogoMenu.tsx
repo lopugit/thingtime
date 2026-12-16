@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Center } from '@chakra-ui/react';
 import { keyframes } from '@emotion/react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { useCurrentPageBuilder } from '../Builder/CurrentPageBuilder';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
@@ -47,10 +47,22 @@ const MENU_SURFACE_SX = {
 	'@media (prefers-reduced-motion: reduce)': { animation: 'none', '& .tt-page-menu-mark svg > *': { animation: 'none' } }
 };
 
-/** The right-most navigation control: the Thingtime mark, opening a menu of
- * what you can do on the page you are on. */
-export function NavLogoMenu() {
+// The open page's title, without the non-production environment tag ([LC], [VC]…).
+export const currentPageTitle = (): string =>
+	typeof document === 'undefined'
+		? ''
+		: document.title
+				.replace(/^\[[A-Z]{2,4}\]\s*/, '')
+				.replace(/^Thingtime - |\s·\sThingtime$/, '')
+				.trim();
+
+/** The page menu itself: its model, actions and surface. The classic logo opens
+ * it as a popover under itself; an app-shell navbar opens it at any control
+ * (NavPageMenuAnchor). `inside` says which clicks belong to the opener, and
+ * `focusBack` returns focus to it when the menu closes. */
+function useNavPageMenu({ inside, focusBack }: { inside: (target: Element | null) => boolean; focusBack: () => void }) {
 	const { pathname, search } = useLocation();
+	const navigate = useNavigate();
 	const user = useCurrentUser();
 	const signedIn = !!user && !user.temporary;
 	const lopu = useLopu();
@@ -60,11 +72,11 @@ export function NavLogoMenu() {
 	const menu = useThingContextMenu();
 	const { closeMenu } = menu;
 	const open = menu.menuProps.open;
-	const wrapper = React.useRef<HTMLDivElement>(null);
-	const trigger = React.useRef<HTMLButtonElement>(null);
 	// The account document loads on the first open, never on page load.
 	const [sync, setSync] = React.useState(false);
 	const [title, setTitle] = React.useState('');
+	const insideRef = React.useRef(inside);
+	insideRef.current = inside;
 
 	// Builder mode is a saved preference: switch it on first, then enter this page.
 	const enterBuilder = React.useRef(false);
@@ -80,7 +92,7 @@ export function NavLogoMenu() {
 		if (!open) return;
 		const dismiss = (event: PointerEvent) => {
 			const target = event.target as Element | null;
-			if (!wrapper.current?.contains(target) && !target?.closest?.('.thing-context-menu')) closeMenu();
+			if (!insideRef.current(target) && !target?.closest?.('.thing-context-menu')) closeMenu();
 		};
 		document.addEventListener('pointerdown', dismiss, true);
 		return () => document.removeEventListener('pointerdown', dismiss, true);
@@ -104,25 +116,23 @@ export function NavLogoMenu() {
 
 	const close = () => {
 		closeMenu();
-		trigger.current?.focus({ preventScroll: true });
+		focusBack();
 	};
-	const toggle = () => {
-		if (open) return close();
+	const prepare = () => {
 		setSync(true);
-		// without the non-production environment tag ([LC], [VC]…)
-		setTitle(
-			document.title
-				.replace(/^\[[A-Z]{2,4}\]\s*/, '')
-				.replace(/^Thingtime - |\s·\sThingtime$/, '')
-				.trim()
-		);
-		menu.openPopover();
+		setTitle(currentPageTitle());
 	};
 
 	const onAction = (event: ThingContextMenuAction) => {
 		const owner = registered.find((entry) => entry.section.id === event.section.id);
 		if (owner) return owner.onAction?.(event);
 		switch (event.action.command) {
+			case 'back':
+				navigate(-1);
+				break;
+			case 'forward':
+				navigate(1);
+				break;
 			case 'copy-link':
 				copyText(window.location.href).then((copied) =>
 					copied
@@ -148,6 +158,45 @@ export function NavLogoMenu() {
 				openSearch();
 				break;
 		}
+	};
+
+	const surface = (
+		<ThingContextMenu
+			{...menu.menuProps}
+			onSurfaceMouseEnter={undefined}
+			onSurfaceMouseLeave={undefined}
+			onPinnedChange={undefined}
+			model={model}
+			meta={{ path: title || place, type: title && title.toLowerCase() !== place.toLowerCase() ? place : 'Thingtime' }}
+			headerLead={
+				<Box className="tt-page-menu-mark" flexShrink={0} aria-hidden="true">
+					<NavLogoMark />
+				</Box>
+			}
+			surfaceSx={MENU_SURFACE_SX}
+			onClose={close}
+			onAction={onAction}
+		/>
+	);
+
+	return { menu, open, sync, prepare, close, surface };
+}
+
+/** The right-most navigation control: the Thingtime mark, opening a menu of
+ * what you can do on the page you are on. */
+export function NavLogoMenu() {
+	const wrapper = React.useRef<HTMLDivElement>(null);
+	const trigger = React.useRef<HTMLButtonElement>(null);
+	const page = useNavPageMenu({
+		inside: (target) => !!wrapper.current?.contains(target),
+		focusBack: () => trigger.current?.focus({ preventScroll: true })
+	});
+	const { open } = page;
+
+	const toggle = () => {
+		if (open) return page.close();
+		page.prepare();
+		page.menu.openPopover();
 	};
 
 	return (
@@ -184,24 +233,39 @@ export function NavLogoMenu() {
 					}
 				}}
 			>
-				<NavLogoMark sync={sync} />
+				<NavLogoMark sync={page.sync} />
 			</Center>
-			<ThingContextMenu
-				{...menu.menuProps}
-				onSurfaceMouseEnter={undefined}
-				onSurfaceMouseLeave={undefined}
-				onPinnedChange={undefined}
-				model={model}
-				meta={{ path: title || place, type: title && title.toLowerCase() !== place.toLowerCase() ? place : 'Thingtime' }}
-				headerLead={
-					<Box className="tt-page-menu-mark" flexShrink={0} aria-hidden="true">
-						<NavLogoMark />
-					</Box>
-				}
-				surfaceSx={MENU_SURFACE_SX}
-				onClose={close}
-				onAction={onAction}
-			/>
+			{page.surface}
 		</Box>
 	);
 }
+
+export type NavPageMenuAnchorHandle = { toggle: (origin: Element | null) => void };
+
+/** The same page menu, opened from any control of an app-shell navbar
+ * (`$ui` command `page-menu.toggle`). It opens at the control's lower-left
+ * corner and the menu keeps itself inside the viewport. */
+export const NavPageMenuAnchor = React.forwardRef<NavPageMenuAnchorHandle>(function NavPageMenuAnchor(_props, ref) {
+	const anchor = React.useRef<Element | null>(null);
+	const page = useNavPageMenu({
+		inside: (target) => !!(target && anchor.current?.contains(target)),
+		focusBack: () => (anchor.current instanceof HTMLElement ? anchor.current.focus({ preventScroll: true }) : undefined)
+	});
+	const pageRef = React.useRef(page);
+	pageRef.current = page;
+	React.useImperativeHandle(
+		ref,
+		() => ({
+			toggle(origin) {
+				const current = pageRef.current;
+				if (current.open && origin === anchor.current) return current.close();
+				anchor.current = origin;
+				const rect = origin?.getBoundingClientRect();
+				current.prepare();
+				current.menu.openAtPointer({ clientX: rect ? rect.left : window.innerWidth, clientY: rect ? rect.bottom + 4 : 56 });
+			}
+		}),
+		[]
+	);
+	return page.surface;
+});

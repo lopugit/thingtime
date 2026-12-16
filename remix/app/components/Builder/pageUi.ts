@@ -16,6 +16,8 @@ export type PageUiTools = {
 	location: Location;
 	lopu: (toast: Toast) => void;
 	limits: FeatureLimits;
+	// The app shell's `command` runner (components/Shell); absent outside it.
+	command?: (input: Record<string, unknown>, origin: Element | null) => void;
 };
 
 /**
@@ -88,6 +90,12 @@ export const runPageUi = (input: Record<string, unknown>, origin: Element | null
 	}
 	if (input.op === 'search') {
 		if (typeof input.value === 'string') navigate(`/search?q=${encodeURIComponent(input.value)}`);
+		return true;
+	}
+	// $ui command: a named app-shell command (open the drawer, go back, …).
+	if (input.op === 'command') {
+		if (tools.command) tools.command(input, origin ?? null);
+		else lopu({ title: 'Command unavailable', description: 'App commands run inside the Thingtime app.', status: 'info' });
 		return true;
 	}
 	return false;

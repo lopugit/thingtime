@@ -87,7 +87,10 @@ test('every control binds an action the same suite declares, by actionKey', () =
 			for (const value of Object.values(record)) walk(value);
 		};
 		for (const component of suite.components) walk(component.render(refs));
-		assert.ok(bound.size > 0, `${suite.key}: no control binds an action`);
+		// The Thingtime app drives the app shell: its controls are `$ui` shell
+		// commands rather than Actions, so it declares and binds none.
+		if (suite.key === 'thingtime') assert.equal(suite.actions.length, 0, 'thingtime: shell controls need no Actions');
+		else assert.ok(bound.size > 0, `${suite.key}: no control binds an action`);
 		// every page composes only this suite's components
 		const componentKeys = new Set(suite.components.map((component) => suiteSlug(suite.key, component.key)));
 		const page = materializeSuite(suite, 'own').page.crystal.blocks as DemoBlock[];

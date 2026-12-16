@@ -16,7 +16,9 @@ import { pageTitle } from './utils/pageTitle';
 import type { RootLoaderData } from './root-data.server';
 import { GlobalStyles } from './globals/GlobalStyles';
 import { Main } from './components/Layout/Main';
-import { Nav } from './components/Nav/Nav';
+import { AppNav } from './components/Shell/AppNav';
+import { ShellProvider } from './components/Shell/ShellProvider';
+import { NavVariantSync } from './components/Nav/useNavVariant';
 import { DrawerSystem } from './components/Nav/Drawer/DrawerSystem';
 import { ChakraWrapper } from './Providers/Chakra/ChakraWrapper';
 import { ThingtimeProvider } from './Providers/ThingtimeProvider';
@@ -165,6 +167,8 @@ export default function App() {
         <ThemeHost />
         {/* Mirrors settings.lopu.position into the cache useLopu reads at fire time. */}
         <LopuPositionSync />
+        {/* Mirrors settings.nav.variant into the cache the first frame reads. */}
+        <NavVariantSync />
         {mounted ? <ElectronBridgeHost /> : null}
         {mounted && nativeOwner ?
           <><MobileDevicePresenceBootstrap ownerId={nativeOwner} generation={identity.generation} />
@@ -175,9 +179,12 @@ export default function App() {
         {/* Invite signup and authorization/pairing use a focused auth
             surface with their own chrome, so the app shell (nav, drawer trigger,
             DevKit bubble, Main's footer + its 900px spacer) stays out of it. */}
+        {/* The app shell: navbar commands, the `shell` template scope and the
+            shared notifications store, around the navbar and the page. */}
+        <ShellProvider enabled={!isAuthorizePopup}>
         <div id="lopuPageViewport">
         {isAuthorizePopup || isPasswordSurface ? null : <DevKit />}
-        {isAuthorizePopup ? null : <Nav />}
+        {isAuthorizePopup ? null : <AppNav />}
         <div id="lopuPageScroll">
         {isAuthorizePopup ? (
           <>
@@ -199,6 +206,7 @@ export default function App() {
         </div>
         {isAuthorizePopup ? null : <DrawerSystem />}
         </div>
+        </ShellProvider>
         {/* 🦄 Lopu: global floating launcher + draggable chat window (hidden on /lopu). */}
         {mounted && !isAuthorizePopup && !isPasswordSurface ? <LopuHost /> : null}
         {/* ⌘K quick switcher — global palette; renders nothing until opened. */}
