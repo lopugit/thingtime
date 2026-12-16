@@ -450,10 +450,13 @@ const projectVisiblePage = async (
 export const searchThings = async (
   viewerInput: string | Viewer,
   query: SearchQuery,
-  app: AppLens = null
+  app: AppLens = null,
+  // Server-side scans may ask for larger pages. Routes never pass this, so the
+  // public API keeps MAX_SEARCH_LIMIT.
+  options: { maxLimit?: number } = {}
 ): Promise<Fail | SearchResult> => {
   const viewer = asViewer(viewerInput);
-  const limit = Math.min(Math.max(1, Number(query.limit) || DEFAULT_SEARCH_LIMIT), MAX_SEARCH_LIMIT);
+  const limit = Math.min(Math.max(1, Number(query.limit) || DEFAULT_SEARCH_LIMIT), options.maxLimit ?? MAX_SEARCH_LIMIT);
 
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, MAX_TEXT_QUERY_CHARS) : '';
   const sort =
