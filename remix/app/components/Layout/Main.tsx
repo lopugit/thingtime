@@ -46,6 +46,8 @@ export const Main = (props) => {
 			maxWidth="100vw"
 			paddingLeft={direction === 'left' ? desktopPad : undefined}
 			paddingRight={direction === 'right' ? desktopPad : undefined}
+			// An app-shell navbar's bottom dock; unset (0) with the classic navbar.
+			paddingBottom="var(--tt-shell-inset-bottom, 0px)"
 			// override the global 0.2s-ease padding rule so the split-view edge
 			// tracks the drawer's 0.28s ease-out, and follows live resize exactly
 			transition={loading || resizing ? 'none' : 'padding 0.28s ease-out'}

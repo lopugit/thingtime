@@ -5,6 +5,7 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { validatePlatformProgram } from './compiler';
 import { platformFieldValue, reconcilePlatformInputs, snapshotPlatformDraft, type PlatformInputEdits } from './draft';
 import type { PlatformProgram } from './types';
+import { programDraftFor, publishProgramEditor, rememberProgramDraft, retractProgramEditor } from './programEditors';
 
 /** Generic builder primitive: the entire document, styles, program and input
  * descriptors come from the component Thing. No feature ID or app UI here. */
@@ -15,9 +16,9 @@ export default function WebPlatformSurface({ program: raw, name }: { program?: u
 		typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/.test(name) && !['constructor', 'prototype', '__proto__'].includes(name)
 			? name
 			: undefined;
-	return <PlatformInstance key={serialized} raw={raw} fieldName={fieldName} />;
+	return <PlatformInstance key={serialized} scope={serialized} raw={raw} fieldName={fieldName} />;
 }
-function PlatformInstance({ raw, fieldName }: { raw: unknown; fieldName?: string }) {
+function PlatformInstance({ raw, scope, fieldName }: { raw: unknown; scope: string; fieldName?: string }) {
 	let initial: PlatformProgram | null = null;
 	let invalid = '';
 	try {
@@ -48,6 +49,38 @@ function PlatformInstance({ raw, fieldName }: { raw: unknown; fieldName?: string
 	});
 	const liveDraft = React.useRef(draft);
 	liveDraft.current = draft;
+	// The program is edited from the Builder inspector, never inside the component.
+	const editDefinition = React.useCallback((value: string) => {
+		setDefinition(value);
+		try {
+			const next = validatePlatformProgram(JSON.parse(value));
+			setInputs((previous) => reconcilePlatformInputs(next, previous));
+		} catch {
+			/* Keep edits while incomplete JSON is being typed. */
+		}
+	}, []);
+	const editorId = React.useId();
+	const sectionRef = React.useRef<HTMLElement>(null);
+	const title = initial?.title;
+	const restored = React.useRef(false);
+	React.useEffect(() => {
+		if (title === undefined) return;
+		const blockId = sectionRef.current?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? null;
+		const key = blockId === null ? null : `${blockId}\n${scope}`;
+		if (key && !restored.current) {
+			// a remounted Builder block picks up the draft its previous mount held
+			restored.current = true;
+			const saved = programDraftFor(key);
+			if (saved && (saved.definition !== definition || saved.inputs !== inputs)) {
+				setDefinition(saved.definition);
+				setInputs(saved.inputs as PlatformInputEdits);
+				return;
+			}
+		}
+		if (key) rememberProgramDraft(key, { definition, inputs });
+		publishProgramEditor({ id: editorId, blockId, title, definition, saves: !!fieldName, edit: editDefinition });
+	}, [editorId, title, scope, definition, inputs, fieldName, editDefinition]);
+	React.useEffect(() => () => retractProgramEditor(editorId), [editorId]);
 	const [frameHeight, setFrameHeight] = React.useState(560);
 	const [result, setResult] = React.useState('');
 	const [error, setError] = React.useState('');
@@ -146,7 +179,7 @@ function PlatformInstance({ raw, fieldName }: { raw: unknown; fieldName?: string
 		boxSizing: 'border-box'
 	};
 	return (
-		<section aria-label={initial.title} style={{ display: 'grid', gap: 14, minWidth: 0 }}>
+		<section ref={sectionRef} aria-label={initial.title} style={{ display: 'grid', gap: 14, minWidth: 0 }}>
 			{fieldName && (
 				<input type="hidden" name={fieldName} data-tt-input-type="json" value={draft.value ? JSON.stringify(draft.value.program) : ''} readOnly />
 			)}
@@ -234,31 +267,6 @@ function PlatformInstance({ raw, fieldName }: { raw: unknown; fieldName?: string
 					{result}
 				</pre>
 			)}
-			<details>
-				<summary style={{ cursor: 'pointer', fontSize: 13 }}>Edit reusable program</summary>
-				<p style={{ fontSize: 13 }}>
-					Change the document, CSS rules, parameters and Action steps. Apply uses this draft. Settings take effect on the next Start.
-					{fieldName
-						? ' Save edited component keeps the complete program and your current inputs as defaults.'
-						: ' Save the definition on your Component Thing to keep it.'}
-				</p>
-				<textarea
-					aria-label="Web Platform program"
-					style={{ ...field, height: 260, fontFamily: 'monospace', fontSize: 12 }}
-					value={definition}
-					onChange={(e) => {
-						const value = e.target.value;
-						setDefinition(value);
-						try {
-							const next = validatePlatformProgram(JSON.parse(value));
-							setInputs((previous) => reconcilePlatformInputs(next, previous));
-						} catch {
-							/* Keep edits while incomplete JSON is being typed. */
-						}
-					}}
-					maxLength={24576}
-				/>
-			</details>
 		</section>
 	);
 }

@@ -9,6 +9,8 @@ import { RichTextModal } from './RichTextModal';
 import { BlockStructureModal } from './BlockStructureModal';
 import type { BlockStructureScope } from './blockStructure';
 import {
+	blockLayout,
+	canAddBlockChildren,
 	collectBlockIds,
 	duplicateBlock,
 	findBlock,
@@ -128,7 +130,8 @@ export const useBuilderChrome = (draft: UseWebpageDraft, options?: { enabled?: b
 				);
 				return;
 			}
-			if (block.type === 'container') {
+			// files dropped on a layout box (container, or flex/grid element) land inside it
+			if (blockLayout(block) && canAddBlockChildren(block)) {
 				const start = block.children?.length || 0;
 				queueFiles(files, (offset) => ({ kind: 'insert', containerId: blockId, index: start + offset }));
 				return;

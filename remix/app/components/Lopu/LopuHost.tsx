@@ -915,7 +915,8 @@ export const LopuHost = () => {
 					left={launcherPos ? `${launcherPos.x}px` : undefined}
 					top={launcherPos ? `${launcherPos.y}px` : undefined}
 					right={launcherPos ? undefined : `calc(var(--thingtime-safe-area-right, env(safe-area-inset-right, 0px)) + ${LOPU_LAUNCHER_INSET}px)`}
-					bottom={launcherPos ? undefined : `calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + ${LOPU_LAUNCHER_BOTTOM_INSET}px)`}
+					// An app-shell navbar's bottom dock (--tt-shell-inset-bottom) already includes the safe area.
+					bottom={launcherPos ? undefined : `calc(max(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)), var(--tt-shell-inset-bottom, 0px)) + ${LOPU_LAUNCHER_BOTTOM_INSET}px)`}
 					width={`${LOPU_LAUNCHER_SIZE}px`}
 					height={`${LOPU_LAUNCHER_SIZE}px`}
 				>

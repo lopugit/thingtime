@@ -19,7 +19,7 @@ import { getUserDisplayName } from '~/utils/userIdentity';
 const GALLOP_STREAK = 7;
 const STREAK_WINDOW_MS = 1500;
 
-const useUnicornGallop = () => {
+export const useUnicornGallop = () => {
 	const lopu = useLopu();
 	const count = React.useRef(0);
 	const last = React.useRef(0);

@@ -7,6 +7,7 @@ import { useFeatureLimits } from './featureLimitsContext';
 import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
 import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
 import { runPageUi } from './pageUi';
+import { useShellCommand, useShellScope } from '../Shell/shellContext';
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentLocalControl } from './NativeComponentControls';
@@ -53,6 +54,8 @@ export const PageActionSurface = ({
 	const navigate = useNavigate();
 	const location = useLocation();
 	const lopu = useLopu();
+	const shell = useShellScope();
+	const command = useShellCommand();
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
 	const identity = React.useMemo(() => ({}), [runtime.identity, location.key]);
 	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown> }>({ identity, values: {} });
@@ -62,7 +65,7 @@ export const PageActionSurface = ({
 	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits }, onLocal)) return;
+		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits, command }, onLocal)) return;
 		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : {}, parentScope, input, limits) }));
 	};
 	const onAction = useTtActionClicks({ onUnowned, confirm, onLocal, fallbackGroup: expandedActionGroup });
@@ -70,7 +73,7 @@ export const PageActionSurface = ({
 		if (isExpandedPageAction(event.target as Element)) onAction(event);
 	} : undefined;
 	return <ComponentCarousels.Provider value={carousels}><ComponentLocalControl.Provider value={actionEnabled ? onLocal : null}>
-		<ComponentDataScope.Provider value={{ ...parentScope, ...values, ...(runtime.pageId ? { query: runtime.query, last: runtime.last, viewer: runtime.viewer, page: { id: runtime.pageId, selection: runtime.selection } } : {}) }}>
+		<ComponentDataScope.Provider value={{ ...parentScope, shell, ...values, ...(runtime.pageId ? { query: runtime.query, last: runtime.last, viewer: runtime.viewer, page: { id: runtime.pageId, selection: runtime.selection } } : {}) }}>
 		<Box key={runtime.identity.key}
 		{...props}
 		ref={surfaceRef}

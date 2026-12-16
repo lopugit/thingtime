@@ -624,7 +624,7 @@ export const DevKit = (_props) => {
         bottom={
           triggerPos
             ? undefined
-            : 'calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + var(--thingtime-devkit-bottom-offset, 20px))'
+            : 'calc(max(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)), var(--tt-shell-inset-bottom, 0px)) + var(--thingtime-devkit-bottom-offset, 20px))'
         }
         right={triggerPos ? undefined : 'calc(var(--thingtime-safe-area-right, env(safe-area-inset-right, 0px)) + 20px)'}
       >

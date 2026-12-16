@@ -95,7 +95,18 @@ try {
  await select('javascript', 'Array.prototype.at ( index )'); assert.equal(await result.innerText(), '1');
  await page.getByLabel('Arguments (JSON array)', { exact: true }).fill('[2]');
  await runButton.click(); await result.filter({ hasText: /^4$/ }).waitFor();
- await page.getByText('Edit reusable program', { exact: true }).click();
+ // Programs are edited from the Builder inspector, never inside the component.
+ // Select the block that holds the program in Edit mode, then use View: the
+ // inspector keeps the selection while the component's own controls run.
+ const editor = page.getByLabel('Web Platform program', {exact:true});
+ const openProgram = async (pageId, target, query = '') => {
+  await page.goto(origin + '/builder?page=' + pageId + query, { waitUntil: 'domcontentloaded' });
+  await target.click();
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await editor.waitFor();
+ };
+ const feature = inventory.find(f => f.language === 'javascript' && f.name === 'Array.prototype.at ( index )');
+ await openProgram(installed.pageIds.home, page.locator('[data-block-id$="-workbench"] h2').first(), '&feature=' + encodeURIComponent(feature.id));
  const draft = {
   version: 1, title: 'Saved edited draft', parameters: [
    {name:'amount',label:'Amount',type:'number',default:7},
@@ -104,7 +115,6 @@ try {
    {name:'data',label:'Data',type:'json',default:[]}
   ], steps:[{op:'return',value:{op:'array',items:['amount','enabled','text','data'].map(name=>({op:'input',name}))}}]
  };
- const editor = page.getByLabel('Web Platform program', {exact:true});
  await editor.fill(JSON.stringify(draft));
  await page.getByLabel('Amount',{exact:true}).fill('0');
  await page.getByLabel('Enabled',{exact:true}).uncheck();
@@ -119,7 +129,8 @@ try {
  page.on('request',countWrites);
  await editor.fill('{');
  await page.getByRole('button', {name:'Save edited component',exact:true}).click();
- await page.getByText('Check the form',{exact:true}).waitFor();
+ // The Action refuses the invalid JSON field before any request is made.
+ await page.getByText('Check the JSON in program before running this Action',{exact:true}).first().waitFor();
  assert.equal(writes,0,'invalid drafts make no save request');
  await editor.fill(JSON.stringify(draft));
  await page.getByRole('button', { name: 'Save edited component', exact: true }).click();
@@ -132,33 +143,38 @@ try {
  page.off('request',countWrites);
  const denied = await fetch(origin+'/api/v1/things?id='+id);
  assert.equal(denied.status,404,'saved Component stays private');
+ // Reopen the saved Component through its link, then reload it.
+ // Wait until the Builder has gone: its inspector field leaves with it. A Run
+ // click sent before that lands on the page being left and shows no result.
+ await saved.click(); await page.waitForURL('**/thing/' + id); await editor.waitFor({state:'detached'});
+ await runButton.click(); await result.filter({hasText:/\$input.other/}).waitFor();
+ assert.deepEqual(JSON.parse(await result.innerText()),expected);
+ await page.reload({waitUntil:'domcontentloaded'}); await runButton.click(); await result.filter({hasText:/\$input.other/}).waitFor();
+ assert.deepEqual(JSON.parse(await result.innerText()),expected);
+ // Mobile bounds apply to the live page, not the Builder chrome.
+ await page.goto(origin + '/p/web-standards?feature=' + feature.id, { waitUntil: 'domcontentloaded' });
+ await runButton.click(); await result.waitFor();
  await page.setViewportSize({ width: 390, height: 844 });
  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
  if (process.env.TT_STANDARDS_ARTIFACT_DIR) {
   const dir = process.env.TT_STANDARDS_ARTIFACT_DIR; await mkdir(dir, { recursive: true });
   await page.screenshot({ path: join(dir, 'web-standards-mobile.png'), fullPage: true });
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: join(dir, 'web-standards-desktop.png'), fullPage: true });
  }
- // Reopen the saved Component and reuse that exact Thing on a Builder page.
- await saved.click(); await runButton.click(); await result.filter({hasText:/\$input.other/}).waitFor();
- assert.deepEqual(JSON.parse(await result.innerText()),expected);
- await page.reload({waitUntil:'domcontentloaded'}); await runButton.click(); await result.filter({hasText:/\$input.other/}).waitFor();
- assert.deepEqual(JSON.parse(await result.innerText()),expected);
+ await page.setViewportSize({ width: 1440, height: 1000 });
+ if (process.env.TT_STANDARDS_ARTIFACT_DIR) await page.screenshot({ path: join(process.env.TT_STANDARDS_ARTIFACT_DIR, 'web-standards-desktop.png'), fullPage: true });
+ // Reuse that exact Thing on a Builder page, in View and on the live page.
  const reused = (await request('/api/v1/things',{thingtime:['webpage'],acl:['tt:user'],crystal:{
   name:'Saved draft reuse fixture',blocks:[{id:'draft-component',type:'component',component:id}]
  }})).data.thing;
  ids.add(reused.id);
- await page.goto(origin+'/builder?page='+reused.id,{waitUntil:'domcontentloaded'});
- await page.getByRole('checkbox',{name:'View',exact:true}).check();
- await runButton.click(); await result.filter({hasText:/\$input.other/}).waitFor();
- assert.deepEqual(JSON.parse(await result.innerText()),expected);
  await page.goto(origin+'/p/'+reused.id,{waitUntil:'domcontentloaded'});
  await runButton.click(); await result.filter({hasText:/\$input.other/}).waitFor();
  assert.deepEqual(JSON.parse(await result.innerText()),expected);
- await page.getByText('Edit reusable program', { exact: true }).click();
+ await openProgram(reused.id, page.locator('[data-block-id="draft-component"] section[aria-label]'));
+ await runButton.click(); await result.filter({hasText:/\$input.other/}).waitFor();
+ assert.deepEqual(JSON.parse(await result.innerText()),expected);
  const run = async steps => {
-  await page.getByLabel('Web Platform program', { exact: true }).fill(JSON.stringify({ version: 1, title: 'Sandbox check', steps }));
+  await editor.fill(JSON.stringify({ version: 1, title: 'Sandbox check', steps }));
   await runButton.click(); await result.waitFor(); return result.innerText();
  };
  const start = Date.now();
