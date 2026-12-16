@@ -362,8 +362,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
     the entry page. Parts you filed elsewhere stay where they are
     (`api.webpages-suites-install` 1.7.0, new `appId` in the response). App
     parts no longer carry "demo" in their names.
+  - **Smaller Builder fixes.** The Blocks list names a Component block by the
+    Component's name instead of its id, and app pages can follow the viewer's
+    theme background (`SuiteAppDef.background`).
   See `docs/feature-map/ui-shell-menus-and-design-system.md` → Thingtime
-  Builder app and Builder navigation. **Claude (AI)**
+  Builder app and Builder navigation, and
+  `PRs/1662-claude-thingtime-builder-app--thingtime-builder-app-builder-navigation-and-plain-html-element-presets.md`.
+  **Claude (AI)**
 - 2026-12-16: **The navbar has a Thingtime logo with a page menu.** The
   four-square logo sits at the far right of the navigation bar as an SVG that
   follows your theme's accent colour. Click it for a menu of actions for the
