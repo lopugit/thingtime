@@ -1,6 +1,7 @@
 import React from 'react';
 import { INVALID_PAGINATION_CURSOR, MAX_PAGINATION_CURSOR_CHARS, isPaginationCursorKey } from '~/schemas/paginationCursor';
 import { isTransientBlockTarget } from './transientBlockActions';
+import { SHELL_SLOT_CONTENT_ATTRIBUTE } from '../Shell/shellContext';
 import { parseActionJson } from '~/schemas/actionJsonInput';
 import { ComponentDragBoundary } from './ComponentDrag';
 import { pageRuntimeSearch } from './seamlessMode';
@@ -521,7 +522,8 @@ export const gatherFormFields = (root: HTMLElement | null): Record<string, unkno
 	if (!root) return out;
 	const fields = root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[name], select[name], textarea[name]');
 	fields.forEach((field) => {
-		if (isTransientBlockTarget(field)) return;
+		// The viewer's own shell slot content (their logo) is not the page's to read.
+		if (isTransientBlockTarget(field) || field.closest?.(`[${SHELL_SLOT_CONTENT_ATTRIBUTE}]`)) return;
 		const name = field.getAttribute('name') || '';
 		if (!name || !QUERY_KEY_PATTERN.test(name) || ['__proto__', 'constructor', 'prototype'].includes(name) || field.matches(':disabled')) return;
 		if (field.tagName === 'INPUT') {
