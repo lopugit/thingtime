@@ -53,7 +53,7 @@ test('profile editing is offered on your own profile only', () => {
 
 test('signed-out viewers get no account, editing or admin actions', () => {
 	const model = buildNavPageMenu({ pathname: '/', signedIn: false, canShare: true });
-	assert.deepEqual(ids(model), ['explore', 'copy-link', 'share', 'refresh', 'search', 'login']);
+	assert.deepEqual(ids(model), ['explore', 'back', 'forward', 'copy-link', 'share', 'refresh', 'search', 'login']);
 	const subspace = buildNavPageMenu({ pathname: '/s/fun', signedIn: false });
 	assert.ok(!ids(subspace).includes('subspace-moderation'));
 	assert.ok(!ids(buildNavPageMenu({ pathname: '/feed', signedIn: false })).includes('saved'));
@@ -90,6 +90,13 @@ test("a page's registered actions lead the menu and replace a route action with 
 	assert.equal(ids(model).filter((id) => id === 'builder-home').length, 1);
 	assert.equal(action(model, 'builder-home')?.label, 'Mine');
 	assert.ok(!model.sections.some((section) => section.id === 'empty' || !section.actions.length));
+});
+
+test('"This page" leads with browser Back and Forward on every page', () => {
+	for (const context of [{ pathname: '/', signedIn: false }, { pathname: '/feed', signedIn: true }, { pathname: '/p/abc', signedIn: true }]) {
+		const page = buildNavPageMenu(context).sections.find((section) => section.id === 'page');
+		assert.deepEqual(page?.actions.slice(0, 2).map((entry) => [entry.id, entry.command, entry.label]), [['back', 'back', 'Back'], ['forward', 'forward', 'Forward']], context.pathname);
+	}
 });
 
 test('every action id is unique within its menu, on every kind of page', () => {

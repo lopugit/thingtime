@@ -37,7 +37,8 @@ export function branchComponentRefs(blocks: WebpageBlock[]): string[] {
 	const visit = (items: WebpageBlock[]) => {
 		for (const block of items) {
 			if (block.type === 'component' && block.component) refs.add(block.component);
-			if (block.type === 'container') visit(block.children || []);
+			// layout divs and other elements hold components just as containers do
+			if (block.children) visit(block.children);
 		}
 	};
 	visit(blocks);

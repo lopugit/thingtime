@@ -9,15 +9,15 @@ import { blockLabel, type WebpageBlock, type WebpageContainerDirection, type Blo
 import type { BlockStructureScope } from './blockStructure';
 
 // Right-click menu for a block (also opened by the chip's ⊞ shortcut, which
-// jumps straight to the wrap drill-down). Wrap targets are the container
-// blocks — the only block kind that can hold children in the block model;
-// the searchable drill-down filters them, and the note says why a component
-// can't be a wrapper (no children slot — yet).
+// jumps straight to the wrap drill-down). Wrap targets are the Column, Row and
+// Grid element presets: a plain div whose css sets the layout, editable like
+// any other element afterwards. The searchable drill-down filters them, and the
+// note says why a component can't be a wrapper (no children slot — yet).
 
 const WRAP_TARGETS: Array<{ direction: WebpageContainerDirection; icon: string; label: string; hint: string }> = [
-	{ direction: 'column', icon: '⬇️', label: 'Column', hint: 'stack vertically' },
-	{ direction: 'row', icon: '➡️', label: 'Row', hint: 'sit side by side' },
-	{ direction: 'grid', icon: '🔲', label: 'Grid', hint: 'cells in columns' }
+	{ direction: 'column', icon: '⬇️', label: 'Column', hint: 'div · stack vertically' },
+	{ direction: 'row', icon: '➡️', label: 'Row', hint: 'div · sit side by side' },
+	{ direction: 'grid', icon: '🔲', label: 'Grid', hint: 'div · cells in columns' }
 ];
 
 const MenuRow = ({

@@ -412,6 +412,23 @@ export const builderGuideSections = [
 		]
 	},
 	{
+		id: 'app-shell',
+		title: 'App shell: navbars, app commands and the shell scope',
+		paragraphs: [
+			'The Thingtime navbar can be a Builder page. Settings, Appearance, Navigation style picks Classic (the built-in bar) or a Builder navbar (Halo, Command or Orbit); Customise in Builder installs the Thingtime app where it is missing and opens your own copy of that navbar’s page (pageKey thingtime-nav-<style>). Saving it changes the navbar at once; without a saved copy the built-in Component draws. The desktop app keeps the classic navbar for now.',
+			'Components and element blocks read the app around the page as {shell.*}: path, section, place, title, mobile, electron, drawer.open, drawer.direction, lopu.open, lopu.available, notifications.unread, notifications.hasUnread, account.signedIn, account.name, account.initial, account.href, edit.toggleable, edit.active, edit.editorAvailable, edit.editorActive, preferences.navVariant, preferences.themePreset and preferences.drawerDirection. Outside the app each has a safe default (signed out, nothing open, classic). ttUse templates see shell too.',
+			'$ui op "command" runs one app command by name: drawer.toggle, history.back, history.forward, page.reload, search.open, lopu.toggle, home.open, edit.toggle, editor.toggle, notifications.toggle, page-menu.toggle and preference.set. notifications.toggle and page-menu.toggle open next to the control that sent them. Commands run only from a click, tap or key, never from an automatic effect. An unknown name shows one notice and does nothing.',
+			'preference.set { key, value } changes the viewer’s own display preference: nav.variant (classic, halo, command, orbit), theme.preset (a built-in theme) or drawer.direction (left, right). It runs only on the viewer’s own page, a Thingtime app page or the built-in navbar; anywhere else it shows one notice and changes nothing.',
+			'A navbar fills a fixed layer the size of the window that lets clicks through. Make the root a tt-style with container: true, and inside it one div whose className starts with "ttn-" and has height: 100%. Give each bar pointer-events: auto. Mark the regions page content must stay clear of with data-user-shell-inset="top" or "bottom", on the wrapper that touches the window edge: the app measures from that edge (safe area included), counts a region off the edge as its own height and a hidden one as nothing, and keeps page content and the Lopu launcher clear. A visible control that runs drawer.toggle replaces the floating drawer button.'
+		],
+		example: { tag: 'button', props: { type: 'button', 'aria-label': 'Open menu' }, ttAction: '$ui', ttActionInputs: { op: 'command', name: 'drawer.toggle' }, children: ['Menu'] },
+		examples: [
+			{ title: 'Account link', value: { tag: 'a', props: { href: '{shell.account.href}' }, children: ['{shell.account.initial}'] } },
+			{ title: 'Unread badge', value: { ttIf: { arg: 'shell.notifications.hasUnread', then: { tag: 'span', props: { className: 'badge' }, children: ['{shell.notifications.unread}'] } } } },
+			{ title: 'Switch navbar style', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'command', name: 'preference.set', key: 'nav.variant', value: 'orbit' }, children: ['Use Orbit'] } }
+		]
+	},
+	{
 		id: 'persisted-state',
 		title: 'Remember page state across visits, and share it across a suite',
 		paragraphs: [
@@ -463,6 +480,7 @@ export const builderGuideSections = [
 		paragraphs: [
 			'A page arranges blocks. A component describes the interface as JSON. A schema defines saved data, and an action reads or writes that data through the Thingtime API. Component arguments configure the interface; typing into an input does not save a Thing.',
 			'Create the Address schema first, then the save action, then the component, then a webpage component block. Keep each accumulating address as its own Data Thing. Use a stable record id for edits; never replace the whole address book with one growing array.',
+			'The + palette adds plain HTML elements as well as rich text and data blocks: Div, Column, Row, Grid, Section, Header, Nav, Footer, Heading, Paragraph, Span, Link, List, Image, Button, Input and Label. Each one is an ordinary element block. Column, Row and Grid are divs whose CSS sets a flex or grid layout, and wrapping a block or inserting beside it creates the same kind of div. A preset is only a starting point: change the tag, attributes such as href, target or aria-label, and the CSS in the inspector. Older saved container blocks keep working. A Web Platform program inside a component is edited from the inspector’s Reusable program field; the component itself keeps only its parameters and Run controls.',
 			'Use View mode on an owned /p/:id page to run controls. Edit/layout mode and decorative previews are inert. Shared pages permit only authorized read-only actions; fork a shared app to get your own writable actions. Uploads require sign-in and upload approval.'
 		],
 		example: {
