@@ -5,6 +5,7 @@ import { MAX_TEMPLATE_DEPTH } from '../components/ComponentsLibrary/componentTem
 import { EXPRESSION_CATALOGUE } from '../schemas/actionExpressions';
 import { EFFECT_TRIGGERS } from '../components/Actions/effectTriggers';
 import { MEDIA_ACTIONS, DOWNLOAD_TYPES } from '../components/Kinds/domEffects';
+import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellCommands';
 
 // The Component render template language and the $ui local operations as JSON
 // Schema (draft 2020-12), served at /docs/template-schema.json. It is
@@ -13,7 +14,7 @@ import { MEDIA_ACTIONS, DOWNLOAD_TYPES } from '../components/Kinds/domEffects';
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.7.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.8.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -145,7 +146,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		ttUse: {
 			type: 'object', required: ['ttUse'],
-			description: 'Draw a named template. It sees props and page context (query, page, viewer, last, clock, itemStates) only. Action references inside a template must be literal; caller-chosen controls go in slots.',
+			description: 'Draw a named template. It sees props and page context (query, page, viewer, last, clock, itemStates, shell) only. Action references inside a template must be literal; caller-chosen controls go in slots.',
 			properties: {
 				ttUse: templateName,
 				props: { type: 'object', description: 'Worked out in the caller’s scope; read inside the template as {props.name}.' },
@@ -165,7 +166,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		ttEffectProps: {
 			type: 'object', required: ['run'],
-			description: 'props of tt-effect. Runs $ui steps only, never an Action; automatic triggers skip copy, download, toast, search, back and query navigation.',
+			description: 'props of tt-effect. Runs $ui steps only, never an Action; automatic triggers skip copy, download, toast, search, back, command and query navigation.',
 			properties: {
 				on: { enum: [...EFFECT_TRIGGERS], default: 'mount' },
 				run: { anyOf: [{ $ref: '#/$defs/uiOperation' }, { type: 'array', maxItems: MAX_BATCH_STEPS, items: { $ref: '#/$defs/uiOperation' } }] },
@@ -267,12 +268,13 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		uiOperation: {
 			type: 'object', required: ['op'],
-			description: '`$ui` local operations: presentation only, no Action and no data access. scope "page" writes page state every Component reads as {query.<key>}; page-state changes run as React transitions. item "{itemKey}" scopes an operation to one keyed row (read as {itemState.<key>}).',
+			description: '`$ui` local operations: presentation only, no Action and no data access. scope "page" writes page state every Component reads as {query.<key>}; page-state changes run as React transitions. item "{itemKey}" scopes an operation to one keyed row (read as {itemState.<key>}). op "command" (schema 1.8.0) runs a named app-shell command from the closed list in `name` (open the drawer, go back, open search, Lopu, notifications or the page menu next to the control, and more); it runs only from a click or key, never from an automatic tt-effect. Unknown names show a notice and do nothing. preference.set changes the viewer\'s own display preference (`key`/`value` from the allowed lists) only on the viewer\'s own page, a Thingtime app page or the built-in navbar. Templates read the app shell as {shell.*}; see $defs.shellScope.',
 			properties: {
-				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'batch', 'toast', 'native'] },
+				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'batch', 'toast', 'native', 'command'] },
+				name: { enum: [...SHELL_COMMANDS], description: 'command: the app-shell command. notifications.toggle and page-menu.toggle open next to the control that sent them.' },
 				scope: { const: 'page' },
-				key: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$' },
-				value: { description: 'set: the new scalar value; copy: the text to copy.' },
+				key: { type: 'string', anyOf: [{ pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$' }, { enum: Object.keys(SHELL_PREFERENCES), description: 'command preference.set: the preference to change.' }] },
+				value: { description: 'set: the new scalar value; copy: the text to copy; command preference.set: one of ' + Object.entries(SHELL_PREFERENCES).map(([key, values]) => `${key} (${values.join(', ')})`).join('; ') + '.' },
 				values: { description: 'patch: { key: scalar }; cycle: the values to cycle through.' },
 				keys: { type: 'array', items: { type: 'string' }, description: 'reset (scope page): only these keys.' },
 				item: { type: ['string', 'number'], description: 'Scope set/toggle/increment/cycle/patch/reset to one keyed row: "{itemKey}". Component instance state, never page state.' },
@@ -309,8 +311,24 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				{ op: 'set', scope: 'page', key: 'sort', persist: 'local', persistScope: 'suite' },
 				{ op: 'dialog', target: 'filters', action: 'open' },
 				{ op: 'media', target: 'clip', action: 'toggle' },
-				{ op: 'download', filename: 'vans', type: 'text/csv', text: 'make,price' }
+				{ op: 'download', filename: 'vans', type: 'text/csv', text: 'make,price' },
+				{ op: 'command', name: 'drawer.toggle' },
+				{ op: 'command', name: 'preference.set', key: 'nav.variant', value: 'orbit' }
 			]
+		},
+		shellScope: {
+			type: 'object',
+			description: 'The `shell` template scope (schema 1.8.0): the app around the page, read as {shell.<path>} in Components and element blocks and passed to ttUse templates. Outside the app every field has the default shown. An app-shell navbar marks the regions page content must stay clear of with data-user-shell-inset="top" or "bottom".',
+			properties: Object.fromEntries(
+				[
+					['path', 'the current path ("/")'], ['section', 'its first segment, "" at /'], ['place', 'short name of the place ("Thingtime")'], ['title', 'the page title ("")'],
+					['mobile', 'phone-width viewport (false)'], ['electron', 'the desktop app (false)'], ['drawer.open', 'the drawer is open (false)'], ['drawer.direction', '"left" or "right" ("left")'],
+					['lopu.open', 'the Lopu window is open (false)'], ['lopu.available', 'Lopu can open on this page (false)'], ['notifications.unread', 'unread count (0)'], ['notifications.hasUnread', '(false)'],
+					['account.signedIn', '(false)'], ['account.name', 'display name, or "Login"'], ['account.initial', 'its first letter, upper case ("L")'], ['account.href', '"/profile" or "/login"'],
+					['edit.toggleable', 'a Thing page that can switch view/edit (false)'], ['edit.active', 'on an /edit page (false)'], ['edit.editorAvailable', 'the editor toggle applies (false)'], ['edit.editorActive', 'on an /editor page (false)'],
+					['preferences.navVariant', 'classic, halo, command or orbit ("classic")'], ['preferences.themePreset', 'the built-in theme ("Thingtime")'], ['preferences.drawerDirection', '"left" or "right" ("left")']
+				].map(([name, description]) => [name, { description }])
+			)
 		},
 		componentBlockProps: {
 			type: 'object', description: 'props on a Webpage block of type "component" (api.things 1.73.0 / api.things-update 1.33.0). Other keys are ignored.',

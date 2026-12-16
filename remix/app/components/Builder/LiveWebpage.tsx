@@ -23,6 +23,7 @@ import { BuilderViewport, type BuilderViewportSize } from './BuilderViewport';
 import { type SeamlessMode, isSeamlessMode, usesPageRuntime } from './seamlessMode';
 import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
+import { ShellTrustContext } from '../Shell/shellContext';
 import { useNavPageActions } from '../Nav/navPageActions';
 import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
@@ -357,6 +358,9 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 					)}
 					<ContentExecutionBoundary held={executionHeld}>
 					<BuilderViewport size={editorMode ? viewport : null}>
+						{/* The viewer's own page or a Thingtime app page may change the
+						    viewer's display preferences (`$ui` command preference.set). */}
+						<ShellTrustContext.Provider value={isOwner || isSeeded}>
 						<PageActionSurface
 							surfaceRef={setSurface}
 							actionEnabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
@@ -384,6 +388,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 								/>
 							</ReleasedBuilderCapability>
 						</PageActionSurface>
+						</ShellTrustContext.Provider>
 					</BuilderViewport>
 					</ContentExecutionBoundary>
 					{editorMode && (

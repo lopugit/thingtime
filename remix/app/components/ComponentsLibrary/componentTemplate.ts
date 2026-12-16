@@ -579,7 +579,7 @@ export const templatesBody = (node: Record<string, any>): unknown => {
 
 export const MAX_TEMPLATE_DEPTH = 32;
 export const TEMPLATE_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
-const TEMPLATE_CONTEXT = ['query', 'page', 'viewer', 'last', 'clock', 'itemStates'] as const;
+const TEMPLATE_CONTEXT = ['query', 'page', 'viewer', 'last', 'clock', 'itemStates', 'shell'] as const;
 type TemplateDefinition = { node: unknown; registry: TemplateRegistry };
 type TemplateRegistry = Map<string, TemplateDefinition>;
 type SlotClosure = { slots: Record<string, unknown>; scope: ComponentScope };

@@ -125,6 +125,9 @@ export type SuiteAppDef = {
 	entry?: string;
 	// where the original app lives, for the gallery card
 	origin?: string;
+	// CSS background for the app's pages, in place of the tone's fixed colour.
+	// An app that follows the viewer's theme passes a theme variable here.
+	background?: string;
 };
 
 export type BehaviourSuite = {
@@ -1342,7 +1345,8 @@ export const materializeSuite = (suite: BehaviourSuite, mode: SuiteMode): Materi
 			slug: suiteSlug(suite.key, component.key),
 			shareId: suiteComponentShareId(suite.key, component.key),
 			crystal: {
-				name: `${component.name} · ${suite.title} demo`,
+				// an app's parts are the app itself, not a demonstration of it
+				name: isAppSuite(suite) ? `${component.name} · ${suite.title}` : `${component.name} · ${suite.title} demo`,
 				description: component.description,
 				library: 'thingtime',
 				category: 'demo suites',
@@ -1357,7 +1361,7 @@ export const materializeSuite = (suite: BehaviourSuite, mode: SuiteMode): Materi
 			slug: suiteSlug(suite.key, action.key),
 			shareId: suiteActionShareId(suite.key, action.key),
 			crystal: {
-				name: `${action.name} · ${suite.title} demo`,
+				name: isAppSuite(suite) ? `${action.name} · ${suite.title}` : `${action.name} · ${suite.title} demo`,
 				description: action.description,
 				actionKey: suiteSlug(suite.key, action.key),
 				category: action.category,
@@ -1393,7 +1397,7 @@ export const materializeSuite = (suite: BehaviourSuite, mode: SuiteMode): Materi
 							pageKey,
 							suiteKey: suite.key,
 							version: 1,
-							previewBg: tone.bg,
+							previewBg: suite.app?.background || tone.bg,
 							blocks: page.blocks(pageCtx, refs, suite)
 						}
 					};

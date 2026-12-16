@@ -11639,7 +11639,12 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   component into an intercepted browser fixture, without an app server or data.
   The full `check-web-standards-browser.mjs` flow supports
   `TT_STANDARDS_TEST_BUILT_CLIENT=1` after a build, retaining real local API
-  calls while intercepting only public built client assets.
+  calls while intercepting only public built client assets. Since 2026-12-17
+  the script edits programs in the Builder (`/builder?page=<id>`, select the
+  block, View, then the inspector's **Reusable program** field): the live
+  component no longer draws an editor. Pass `TT_STANDARDS_TEST_SESSION_FILE`
+  (`{ origin, cookie }` of a disposable local user) when temporary sessions
+  have reached their daily limit.
 - [ ] Exercise unary/shift operators, break/continue, try/catch/finally, optional
   access with null, and computed Symbol iterator/RegExp/species properties.
   Saved definitions retain the complete program and editable inputs. Abstract
@@ -11647,7 +11652,8 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Run dialog, open/close it and use Escape. Change CSS display and confirm
   computed output changes. Change Array.prototype.at arguments from `[0]` to
   `[2]`; the result changes from 1 to 4. Save example template, follow its Thing
-  link, edit its complete program and reuse it as a Builder component.
+  link, edit its complete program from the Builder inspector and reuse it as a
+  Builder component.
 - [ ] Edit the live program to an infinite loop. It times out within two seconds
   and the outer app remains usable. A fetch to the app/API is blocked; opening
   the runtime directly still has its opaque-origin CSP. Raw source, dynamic
@@ -15183,6 +15189,65 @@ separate from deterministic discovery/lease tests.
       and change its `fill`, Save layout, and confirm the navbar follows.
 - [x] 2026-12-16: An ordinary page load makes no `webpages/resolve` request
       for the logo (`id=settings-nav-logo`); the first menu open does.
+
+## Thingtime Builder app, Builder navigation and element presets (`remix/app/components/Shell/`, `remix/app/schemas/thingtimeApp/`, `remix/app/components/Builder/elementPresets.ts`)
+
+- [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
+      the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
+      apps) holding five pages and four Components. `/p/thingtime` shows the
+      Settings Component and a live card per navigation style with no
+      horizontal scroll at 375 px.
+- [x] 2026-12-17: Settings → Appearance → Navigation style and the Settings
+      Component on `/p/thingtime` both switch Classic, Halo, Command and Orbit
+      at once and after reload; the pressed choice follows in both places.
+      Theme and drawer side change from the Settings Component too.
+- [x] 2026-12-17: Each Builder navigation at 375 and 1280 px: the top region
+      is 52 px, nothing overlaps or leaves the bar from 320 to 1280 px, and
+      Orbit's dock sits on the bottom edge on a phone (`--tt-shell-inset-bottom`
+      equals the dock height, 0 on desktop) and is hidden from 760 px. Clicks in
+      the empty middle of the screen reach the page.
+- [x] 2026-12-17: From a Builder navigation: drawer toggle opens and closes the
+      drawer and the bar moves with the desktop drawer; Page menu and
+      Notifications open next to the control that was pressed; Search opens
+      Commander; the tab or crumb names the current page.
+- [x] 2026-12-17: Signed out, Settings → Appearance still switches the style
+      (kept on this device); each style shows Login and no notifications bell,
+      draws the built-in bar rather than anyone's customised copy, and fits a
+      375 px screen with no overlap.
+- [ ] Back, Forward, Refresh, Home (seven clicks gallop), Lopu, and the 👀 / 🎨
+      page toggles (only on pages that offer them) behave as in Classic.
+- [x] 2026-12-17: Customise in Builder opens your own `thingtime-nav-<style>`
+      page without overwriting an edited copy. Expand into editable blocks,
+      change one label, Save: the live navigation shows the change at once and
+      after reload. A full reinstall from the Demo library replaces the copy.
+- [ ] A `preference.set` control on someone else's public page is refused with
+      one notice and changes nothing; the same control on your own page or a
+      Thingtime app page works.
+- [x] 2026-12-17: Midnight theme: Halo's rim, Command's bar and Orbit's tab
+      pill and dock stay visible against the dark page (the pill and dock carry
+      a 1 px edge), and Thingtime app pages take the theme's page background
+      instead of a fixed light one.
+- [ ] Focus rings are visible on every navigation control with the keyboard.
+- [x] 2026-12-17: Builder palette (Add a block): Layout offers Div, Column,
+      Row, Grid, Section, Header, Nav and Footer; Text offers Heading,
+      Paragraph, Span, Link and List; plus Image, Button, Input and Label.
+      A new Link shows Element tag, Text, and `title`, `href`, `target`, `rel`
+      and `aria-label` in the inspector.
+- [ ] Add Column, Row, Grid and Div, save and reload: each keeps its drop well
+      and accepts children. Wrap and side insertion create divs. A page saved
+      with older `container` blocks renders and saves unchanged. Check the
+      palette as a sheet at 390 px and in a host with restricted block types
+      (Settings layout).
+- [ ] Program editing appears only as Builder chrome: select a Component with a
+      `tt-web-platform` element and edit under Reusable program; the draft
+      survives Edit → View → Edit, Run uses it, and Save edited component
+      stores it. A live `/p/web-standards` page shows no editor.
+      `node remix/scripts/check-web-standards-browser.mjs` covers this path.
+- [ ] Install an app suite twice, rename its app, move one part to another
+      folder, delete the app, reinstall: one app, parts inside, the filed part
+      untouched, edits kept under `onlyMissing`
+      (`TT_FUNCTIONAL_TEST_URL=<local origin> node --import tsx --test app/api/utils/webpages/suites.integration.test.ts`).
+- [ ] Desktop app: the classic navigation stays whatever style is chosen.
 
 ## ChatGPT plan connections (local/self-hosted)
 

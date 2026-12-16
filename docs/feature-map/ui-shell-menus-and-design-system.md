@@ -322,6 +322,66 @@ so the logo follows the active theme until a square is recoloured.
 - Tests: `test:nav` (`Nav/navLogoMenu.test.ts`). Manual checks: "Navigation
   logo and page menu" in `TESTING.md`.
 
+## Thingtime Builder app and Builder navigation
+
+Thingtime's own interface is being rebuilt as Builder Components and pages. The
+entry point is the `thingtime` app suite
+(`remix/app/schemas/appSuites/thingtime.ts`): add each rebuilt part as a
+Component there and place it on a page. So far it holds three navigation styles
+and the appearance settings.
+
+- **Navigation Components.** `schemas/thingtimeApp/navComponents.ts` defines
+  Halo, Command and Orbit as plain template trees (`tt-style` root with
+  `container: true`, classes prefixed `ttn-`). It imports nothing heavy because
+  the shell reads it on first paint. Widths are container queries, not viewport
+  queries: `ttn-narrow` below 760 px, `ttn-wide` from 760 px and `ttn-xl` from
+  1040 px, so a bar adapts when the drawer narrows it. Every control is a
+  `button` with `ttAction: "$ui"` and a `command` step.
+  `schemas/thingtimeApp/settingsComponent.ts` is the Settings Component
+  (classes `tts-`).
+- **Shell contract** (`components/Shell/`). `shellCommands.ts` is the closed
+  list of commands a control may send; `shellScope.ts` builds the `shell`
+  template scope (place, section, drawer, Lopu, notifications, account, edit
+  toggles, preferences); `ShellProvider.tsx` wires both to the running app.
+  Add a command or a scope field there, then document it in
+  `docs/builderGuide.ts` (`app-shell`) and `docs/templateSchema.ts`.
+  `preference.set` runs only in a trusted context: the navigation host, the
+  viewer's own page, or a Thingtime app page.
+- **Navigation host.** `Shell/AppNav.tsx` (mounted by `root.tsx`) draws the
+  classic `Nav` or `ShellNavHost.tsx`, by the preference in
+  `Nav/navVariant.ts` / `useNavVariant.tsx` (`thingtime.settings.nav.variant`,
+  cache `tt-nav-variant`, default `classic`; the desktop app stays classic).
+  The host renders a block document through `WebpageBlocksRenderer`
+  (`shellNavDocument.ts`): the built-in Component first, with no request, then
+  the viewer's own page `thingtime-nav-<style>` when one exists. A page counts
+  only when the viewer wrote it; the seeded copy is ignored.
+- **Insets.** A template marks the regions that cover the page with
+  `data-user-shell-inset="top"` or `"bottom"`. `shellInsets.ts` measures them
+  into `--tt-shell-inset-top` and `--tt-shell-inset-bottom`; a hidden region
+  reserves nothing. The top regions of all three styles are 52 px, the height
+  sticky page headers already assume. Wrappers between the fixed layer and the
+  authored root fill the layer and pass clicks through; each bar sets
+  `pointer-events: auto` itself.
+- **Settings.** `Settings/NavStyleSettings.tsx` (Settings → Appearance →
+  Navigation style) switches the style. **Customise in Builder** installs the
+  app with `onlyMissing` (never a full install, which would overwrite an edited
+  page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
+- **Element presets.** `Builder/elementPresets.ts` is the palette's list of
+  plain HTML elements. Column, Row and Grid are `div` presets with the layout
+  in their CSS; `blockLayout` in `webpageBlocks.ts` reads both that form and
+  older `container` blocks. Add a preset there, not a new block type.
+- **Program editing is Builder chrome.** `webPlatform/programEditors.ts` and
+  `Builder/ReusableProgramEditors.tsx` show the Web Platform program editor in
+  the inspector for the selected Component; `WebPlatformSurface.tsx` draws no
+  editing control on a live page. Keep editing affordances out of Component
+  output.
+- Tests: `test:schemas` (`schemas/thingtimeApp/*.test.ts`: every style rule
+  compiles in full, every classic command is offered, each template expands
+  into blocks that pass the page validator), `test:nav` (`Shell/*.test.ts`,
+  `Nav/navVariant.test.ts`), `test:webpages` (`Builder/elementPresets.test.ts`)
+  and `test:web-platform` (`programEditors.test.ts`). Manual checks: "Thingtime
+  Builder app, Builder navigation and element presets" in `TESTING.md`.
+
 ## Shared navigation and Builder controls
 
 `Nav/Nav.tsx` shares Back and Forward with the Electron titlebar. The

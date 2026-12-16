@@ -1,0 +1,95 @@
+import { BUILTIN_THEMES } from '~/theme/tokens';
+import { NAV_VARIANTS } from '../Nav/navVariant';
+
+// The closed registry behind the `$ui` op `command`. A template names one of
+// these; the app shell supplies the handler. There is no way to name a route,
+// a function or a URL: an unknown name only shows a notice.
+export const SHELL_COMMANDS = [
+	'drawer.toggle',
+	'history.back',
+	'history.forward',
+	'page.reload',
+	'search.open',
+	'lopu.toggle',
+	'home.open',
+	'edit.toggle',
+	'editor.toggle',
+	'notifications.toggle',
+	'page-menu.toggle',
+	'preference.set'
+] as const;
+
+export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
+
+export type ShellHandledCommand = Exclude<ShellCommandName, 'preference.set'>;
+
+export type ShellCommandContext = { input: Record<string, unknown>; origin: Element | null };
+
+export type ShellCommandHandler = (context: ShellCommandContext) => void;
+
+export type ShellCommandHandlers = Partial<Record<ShellHandledCommand, ShellCommandHandler>>;
+
+export const isShellCommandName = (value: unknown): value is ShellCommandName => typeof value === 'string' && (SHELL_COMMANDS as readonly string[]).includes(value);
+
+// Preferences a navbar may change, each with the only values it accepts. They
+// are the viewer's own display choices; nothing here reaches account data.
+export const SHELL_PREFERENCES = {
+	'nav.variant': NAV_VARIANTS as readonly string[],
+	'theme.preset': BUILTIN_THEMES.map((theme) => theme.name),
+	'drawer.direction': ['left', 'right']
+} as const satisfies Record<string, readonly string[]>;
+
+export type ShellPreferenceKey = keyof typeof SHELL_PREFERENCES;
+
+export const isShellPreferenceKey = (value: unknown): value is ShellPreferenceKey => typeof value === 'string' && Object.prototype.hasOwnProperty.call(SHELL_PREFERENCES, value);
+
+export type ShellPreferenceCheck = { ok: true; key: ShellPreferenceKey; value: string } | { ok: false; reason: 'key' | 'value' };
+
+export const checkShellPreference = (key: unknown, value: unknown): ShellPreferenceCheck => {
+	if (!isShellPreferenceKey(key)) return { ok: false, reason: 'key' };
+	if (typeof value !== 'string' || !(SHELL_PREFERENCES[key] as readonly string[]).includes(value)) return { ok: false, reason: 'value' };
+	return { ok: true, key, value };
+};
+
+export type ShellNotice = { title: string; description?: string; status: 'info' | 'error' };
+
+export type ShellCommandTools = {
+	handlers: ShellCommandHandlers;
+	setPreference: (key: ShellPreferenceKey, value: string) => void;
+	// True only on a surface whose definition the viewer can rely on: the
+	// code-defined navbar, a system-seeded copy or the viewer's own saved page.
+	trusted: boolean;
+	notify: (notice: ShellNotice) => void;
+};
+
+export type ShellCommandOutcome = 'ran' | 'unknown' | 'unavailable' | 'refused' | 'invalid';
+
+/** Run one `{op:'command', name, ...}` input. Every outcome other than `ran`
+ * shows exactly one notice and changes nothing. */
+export const runShellCommand = (input: Record<string, unknown>, origin: Element | null, tools: ShellCommandTools): ShellCommandOutcome => {
+	const name = input.name;
+	if (!isShellCommandName(name)) {
+		tools.notify({ title: 'Unknown command', description: typeof name === 'string' && name ? `“${name.slice(0, 60)}” is not an app command.` : 'This control names no app command.', status: 'info' });
+		return 'unknown';
+	}
+	if (name === 'preference.set') {
+		if (!tools.trusted) {
+			tools.notify({ title: 'Preference not changed', description: 'Only your own navbar or the built-in one can change your preferences.', status: 'info' });
+			return 'refused';
+		}
+		const check = checkShellPreference(input.key, input.value);
+		if (check.ok === false) {
+			tools.notify({ title: 'Preference not changed', description: check.reason === 'key' ? 'That preference cannot be set from a page.' : 'That value is not one of the allowed choices.', status: 'info' });
+			return 'invalid';
+		}
+		tools.setPreference(check.key, check.value);
+		return 'ran';
+	}
+	const handler = tools.handlers[name];
+	if (!handler) {
+		tools.notify({ title: 'Command unavailable', description: 'This command is not available here.', status: 'info' });
+		return 'unavailable';
+	}
+	handler({ input, origin });
+	return 'ran';
+};

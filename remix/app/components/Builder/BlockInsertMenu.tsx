@@ -6,7 +6,6 @@ import { DRAWER_POPUP_Z } from '../Nav/Drawer/useDrawer';
 import { CARD_STYLES } from '../../theme/card';
 import {
 	componentBlockFor,
-	defaultContainerBlock,
 	defaultHtmlBlock,
 	defaultMediaBlock,
 	defaultTextBlock,
@@ -14,43 +13,58 @@ import {
 	type WebpageBlock,
  type WebpageBlockType
 } from './webpageBlocks';
+import { ELEMENT_PRESETS, ELEMENT_PRESET_GROUPS, matchesPreset } from './elementPresets';
 import type { ComponentThingLike } from './WebpageBlocksRenderer';
 
 // The inline "+ add new block" context menu: anchored at the insert zone the
-// user clicked, quick structural blocks up top, then a live component search
-// over /api/v1/components/browse (the Mongo-seeded catalog + the user's own
-// published components). Picking an entry hands back a ready block AND the
-// component thing so the canvas renders it instantly with no refetch.
+// user clicked, grouped blocks and HTML element presets up top, then a live
+// component search over /api/v1/components/browse (the Mongo-seeded catalog +
+// the user's own published components). One search field filters both.
+// Picking an entry hands back a ready block AND the component thing so the
+// canvas renders it instantly with no refetch.
 
 export type InsertPick = { block: WebpageBlock; component?: ComponentThingLike };
 
 type BrowseEntry = { id: string; crystal: Record<string, any> };
 
-const QUICK_BLOCKS: Array<{ key: string; icon: string; label: string; make: (existing: Set<string>) => WebpageBlock }> = [
-	{ key: 'text', icon: '📝', label: 'Text', make: (existing) => defaultTextBlock(existing) },
+type PaletteEntry = {
+	key: string;
+	icon: string;
+	label: string;
+	group: string;
+	type: WebpageBlockType;
+	// element tag, shown as a hint when it differs from the label
+	tag: string;
+	keywords?: string;
+	make: (existing: Set<string>) => WebpageBlock;
+};
+
+const PALETTE: PaletteEntry[] = [
+	{ key: 'text', icon: '📝', label: 'Text', group: 'Rich text', type: 'text', tag: '', keywords: 'paragraph rich', make: (existing) => defaultTextBlock(existing) },
 	{
-		key: 'heading',
-		icon: '🔠',
-		label: 'Heading',
+		key: 'heading', icon: '🔠', label: 'Heading', group: 'Rich text', type: 'text', tag: '', keywords: 'title rich',
 		make: (existing) => ({ id: newBlockId('heading', existing), type: 'text', text: 'A lovely heading', style: 'heading' })
 	},
 	{
-		key: 'eyebrow',
-		icon: '🏷️',
-		label: 'Eyebrow',
+		key: 'eyebrow', icon: '🏷️', label: 'Eyebrow', group: 'Rich text', type: 'text', tag: '', keywords: 'kicker label rich',
 		make: (existing) => ({ id: newBlockId('eyebrow', existing), type: 'text', text: 'Thingtime · section', style: 'eyebrow' })
 	},
- { key: 'input', icon: '⌨', label: 'Input', make: existing => ({ id: newBlockId('input', existing), type: 'element', tag: 'input', props: { name: 'value', placeholder: 'Enter a value' } }) },
- { key: 'button', icon: '↗', label: 'Button', make: existing => ({ id: newBlockId('button', existing), type: 'element', tag: 'button', text: 'Button', props: { type: 'button' } }) },
- { key: 'list', icon: '☷', label: 'Editable list', make: existing => ({ id: newBlockId('list', existing), type: 'collection', props: { itemsPath: 'result.items', size: 'all' }, children: [{ id: newBlockId('value', existing), type: 'element', tag: 'p', text: '{item.name}' }] }) },
- { key: 'condition', icon: '?', label: 'Condition', make: existing => ({ id: newBlockId('condition', existing), type: 'condition', condition: { arg: 'result.ready' }, children: [] }) },
- { key: 'column', icon: '⬇️', label: 'Column', make: (existing) => defaultContainerBlock(existing, 'column') },
-	{ key: 'row', icon: '➡️', label: 'Row', make: (existing) => defaultContainerBlock(existing, 'row') },
-	{ key: 'grid', icon: '🔲', label: 'Grid', make: (existing) => defaultContainerBlock(existing, 'grid') },
-	{ key: 'media', icon: '🖼', label: 'Media', make: (existing) => defaultMediaBlock(existing) },
-	{ key: 'service', icon: '🌿', label: 'Service workspace', make: existing => ({ id: newBlockId('service', existing), type: 'html', html: `<tt-service-workspace rootId="${crypto.randomUUID()}" name="Service workspace"></tt-service-workspace>` }) },
-	{ key: 'html', icon: '🧬', label: 'HTML', make: (existing) => defaultHtmlBlock(existing) }
+	...ELEMENT_PRESETS.map((preset): PaletteEntry => ({ ...preset, type: 'element' })),
+	{ key: 'list', icon: '☷', label: 'Editable list', group: 'Data & apps', type: 'collection', tag: '', keywords: 'collection repeat records', make: existing => ({ id: newBlockId('list', existing), type: 'collection', props: { itemsPath: 'result.items', size: 'all' }, children: [{ id: newBlockId('value', existing), type: 'element', tag: 'p', text: '{item.name}' }] }) },
+	{ key: 'condition', icon: '?', label: 'Condition', group: 'Data & apps', type: 'condition', tag: '', keywords: 'if when show hide', make: existing => ({ id: newBlockId('condition', existing), type: 'condition', condition: { arg: 'result.ready' }, children: [] }) },
+	{ key: 'media', icon: '🖼', label: 'Media', group: 'Data & apps', type: 'media', tag: '', keywords: 'image video audio upload', make: (existing) => defaultMediaBlock(existing) },
+	{ key: 'service', icon: '🌿', label: 'Service workspace', group: 'Data & apps', type: 'html', tag: '', keywords: 'app', make: existing => ({ id: newBlockId('service', existing), type: 'html', html: `<tt-service-workspace rootId="${crypto.randomUUID()}" name="Service workspace"></tt-service-workspace>` }) },
+	{ key: 'html', icon: '🧬', label: 'HTML', group: 'Data & apps', type: 'html', tag: '', keywords: 'markup source', make: (existing) => defaultHtmlBlock(existing) }
 ];
+
+const PALETTE_GROUPS = ['Rich text', ...ELEMENT_PRESET_GROUPS, 'Data & apps'];
+
+const GroupHeading = ({ children }: { children: React.ReactNode }) => (
+	<Text as="h3" color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" fontSize="10px" fontWeight={700}
+		letterSpacing="0.1em" textTransform="uppercase" marginBottom={1}>
+		{children}
+	</Text>
+);
 
 export const BlockInsertMenu = (props: {
 	allowedBlockTypes?: readonly WebpageBlockType[];
@@ -64,6 +78,8 @@ export const BlockInsertMenu = (props: {
 	const { anchor, anchorPoint, existingIds, onPick, onClose, allowedBlockTypes } = props;
  const allowed = (type: WebpageBlockType) => !allowedBlockTypes || allowedBlockTypes.includes(type);
 	const [query, setQuery] = React.useState('');
+	// hosts that restrict block types only see entries whose block type they accept
+	const palette = PALETTE.filter((entry) => allowed(entry.type) && matchesPreset(entry, query));
 	const [entries, setEntries] = React.useState<BrowseEntry[]>([]);
 	const [searching, setSearching] = React.useState(false);
 	const menuRef = React.useRef<HTMLDivElement | null>(null);
@@ -179,41 +195,61 @@ export const BlockInsertMenu = (props: {
 			{sheet ? (
 				<Box width="44px" height="5px" borderRadius="999px" background="var(--tt-border, #ececef)" marginX="auto" marginBottom={3} />
 			) : null}
-			<Flex flexWrap="wrap" gap={1.5} marginBottom={2}>
-				{QUICK_BLOCKS.filter(quick => allowed(({ heading:'text', eyebrow:'text', column:'container', row:'container', grid:'container', input:'element', button:'element', list:'collection', service:'html' } as Record<string, WebpageBlockType>)[quick.key] || quick.key as WebpageBlockType)).map((quick) => (
-					<Flex
-						key={quick.key}
-						as="button"
-						data-testid={`insert-quick-${quick.key}`}
-						alignItems="center"
-						columnGap="6px"
-						fontFamily="var(--tt-font-mono, ui-monospace, monospace)"
-						fontSize={sheet ? '13px' : '11px'}
-						fontWeight={600}
-						paddingX={sheet ? '13px' : '9px'}
-						paddingY={sheet ? '10px' : '6px'}
-						borderRadius="var(--tt-radius-pill, 999px)"
-						background="var(--tt-surface-alt, #f5f5f7)"
-						color="var(--tt-ink, #16161a)"
-						cursor="pointer"
-						_hover={{ background: 'var(--tt-surface-hover, #ececee)', color: 'var(--tt-accent, hotpink)' }}
-						onClick={() => onPick({ block: quick.make(existingIds) })}
-					>
-						<span aria-hidden>{quick.icon}</span> {quick.label}
-					</Flex>
-				))}
-			</Flex>
-			{allowed('component') && <Input
+			<Input
 				ref={inputRef}
 				value={query}
 				onChange={(event) => setQuery(event.target.value)}
-				placeholder="Search components… 🧩"
+				placeholder={allowed('component') ? 'Search blocks, elements and components…' : 'Search blocks and elements…'}
+				aria-label="Search blocks"
 				size="sm"
 				border="0"
 				background="var(--tt-surface-alt, #f5f5f7)"
 				borderRadius="var(--tt-radius-sm, 8px)"
 				marginBottom={2}
-			/>}
+			/>
+			{PALETTE_GROUPS.map((group) => {
+				const items = palette.filter((entry) => entry.group === group);
+				if (!items.length) return null;
+				return (
+					<Box key={group} marginBottom={2}>
+						<GroupHeading>{group}</GroupHeading>
+						<Flex flexWrap="wrap" gap={1.5}>
+							{items.map((entry) => (
+								<Flex
+									key={entry.key}
+									as="button"
+									data-testid={`insert-quick-${entry.key}`}
+									alignItems="center"
+									columnGap="6px"
+									fontFamily="var(--tt-font-mono, ui-monospace, monospace)"
+									fontSize={sheet ? '13px' : '11px'}
+									fontWeight={600}
+									paddingX={sheet ? '13px' : '9px'}
+									paddingY={sheet ? '10px' : '6px'}
+									minHeight={sheet ? '44px' : undefined}
+									borderRadius="var(--tt-radius-pill, 999px)"
+									background="var(--tt-surface-alt, #f5f5f7)"
+									color="var(--tt-ink, #16161a)"
+									cursor="pointer"
+									_hover={{ background: 'var(--tt-surface-hover, #ececee)', color: 'var(--tt-accent, hotpink)' }}
+									onClick={() => onPick({ block: entry.make(existingIds) })}
+								>
+									<span aria-hidden>{entry.icon}</span> {entry.label}
+									{entry.tag && entry.tag !== entry.label.toLowerCase() ? (
+										<Box as="span" color="var(--tt-muted, #9a9aa6)" fontWeight={500}>{entry.tag}</Box>
+									) : null}
+								</Flex>
+							))}
+						</Flex>
+					</Box>
+				);
+			})}
+			{!palette.length && !allowed('component') ? (
+				<Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" fontSize="11px" paddingY={2}>
+					no blocks matched
+				</Text>
+			) : null}
+			{allowed('component') ? <GroupHeading>Components</GroupHeading> : null}
 			{searching && !entries.length ? (
 				<Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" fontSize="11px" paddingY={2}>
 					searching…

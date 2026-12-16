@@ -169,6 +169,10 @@ export function buildNavPageMenu(context: NavPageMenuContext): ThingContextMenuM
 	);
 
 	const page: ThingContextAction[] = [
+		// Browser history: a Builder navbar may not draw its own arrows, and on a
+		// phone the menu is often the only Back control in reach.
+		{ id: 'back', command: 'back', label: 'Back', icon: '←', lucide: 'arrow-left' },
+		{ id: 'forward', command: 'forward', label: 'Forward', icon: '→', lucide: 'arrow-right' },
 		{ id: 'copy-link', command: 'copy-link', label: 'Copy link to this page', icon: '🔗' },
 		...(context.canShare ? [{ id: 'share', command: 'share', label: 'Share this page…', icon: '↗', lucide: 'share-2' }] : []),
 		// A page open in the Builder editor (and a live page) is already a Builder
