@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { CommanderV2 } from '../Commander/CommanderV2';
 import { Icon } from '../Icon/Icon';
 import { NotificationsBell } from './NotificationsBell';
+import { NavLogoMenu } from './NavLogoMenu';
 import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport } from './Drawer/useDrawer';
 import { useThingtime } from '../Thingtime/useThingtime';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -392,6 +393,8 @@ export const Nav = (props) => {
 								<Icon size="12px" name="🦄"></Icon>
 							</Link>
 						</Center>
+						{/* right-most: the Thingtime mark opens this page's menu */}
+						<NavLogoMenu />
 					</Center>
 				</Flex>
 			</Box>

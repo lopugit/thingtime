@@ -327,6 +327,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-16: **The navbar has a Thingtime logo with a page menu.** The
+  four-square logo sits at the far right of the navigation bar as an SVG that
+  follows your theme's accent colour. Click it for a menu of actions for the
+  page you are on: the Builder editor offers the live page, your own live page
+  offers Edit in Builder, a Thing offers its editor, and every page offers copy
+  link, the page-layout Builder, refresh, search and settings. **Settings →
+  Appearance → Navigation logo** recolours each square, and **Edit in the
+  Builder** opens the logo's SVG and squares as ordinary Builder blocks for any
+  attribute or style. The logo is saved to your account as a private settings
+  document and painted from a local cache, so page loads make no extra request.
+  Pages can add their own menu actions with `useNavPageActions`. —
+  **Claude (AI)**
 - 2026-12-15: Importing a Builder app keeps it launchable. `POST /api/v1/things/import` now points an imported app folder's `metadata.entryPointThingId` at the imported copy of its entry page instead of the source ID, which the importer cannot read (`api.things-import` 1.15.1).
 - 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
 - 2026-12-13: **Quiet surfaces is the one design system for the web app.**
