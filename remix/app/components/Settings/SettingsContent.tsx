@@ -11,6 +11,7 @@ import { MentionSettings } from './MentionSettings';
 import { CommentSettings } from './CommentSettings';
 import { PostWidthSettings } from './PostWidthSettings';
 import { LinkPreviewSettings } from './LinkPreviewSettings';
+import { NavLogoSettings } from './NavLogoSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
 import { Badge, Box, Button, Flex, Input, Progress, Select, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -751,6 +752,7 @@ export const SettingsContent = ({
 						<MediaCacheSettings />
 						<FilePreviewSettings />
 						<LinkPreviewSettings />
+						<NavLogoSettings />
 						{/* 4 · appearance — mirrors UserSettingsModal's theming section */}
 						<SettingsSection eyebrow="Appearance" description="Colours, type, shadows, and the look of Thingtime." summary={theme.name || preset}>
 							<Flex flexDirection="column">

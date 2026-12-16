@@ -66,6 +66,32 @@ export function SettingsDocumentHost(props: SettingsDocumentHostProps) {
   return router ? <ScopedSettingsDocument {...props} /> : <OfflineSettingsRouter><ScopedSettingsDocument {...props} /></OfflineSettingsRouter>;
 }
 
+/** The last saved account document from this browser's preview cache, with no
+ * network read. Always-mounted chrome (the navigation logo) paints from it and
+ * mounts a SettingsDocumentHost only when the person opens that surface. */
+export function useSettingsDocumentPreview(documentKey: string, defaultDocument: WebpageBlock[]): WebpageBlock[] {
+  const user = useCurrentUser();
+  const dataPlane = useDataPlane();
+  const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+  const key = settingsDocumentKey({ origin, ownerId: user?.id || 'anonymous', dataPlane: dataPlane || 'unavailable', documentKey });
+  const cacheKey = `tt-settings-preview:${key}`;
+  const [, reread] = React.useReducer((count: number) => count + 1, 0);
+  React.useEffect(() => {
+    const changed = (event: Event) => {
+      const changedKey = event instanceof CustomEvent ? event.detail?.key : (event as StorageEvent).key;
+      if (changedKey === key || changedKey === cacheKey) reread();
+    };
+    window.addEventListener('thingtime:settings-document-saved', changed);
+    window.addEventListener('storage', changed);
+    return () => { window.removeEventListener('thingtime:settings-document-saved', changed); window.removeEventListener('storage', changed); };
+  }, [key, cacheKey]);
+  const cached = readLocalCache<unknown>(cacheKey);
+  const generation = JSON.stringify(cached);
+  return React.useMemo(() => settingsDocumentSeed(defaultDocument, '', cached).blocks,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- generation is the cached document's value
+    [generation, defaultDocument]);
+}
+
 function ScopedSettingsDocument(props: SettingsDocumentHostProps) {
   const user = useCurrentUser();
   const dataPlane = useDataPlane();
