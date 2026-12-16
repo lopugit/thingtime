@@ -362,6 +362,17 @@ and the appearance settings.
   sticky page headers already assume. Wrappers between the fixed layer and the
   authored root fill the layer and pass clicks through; each bar sets
   `pointer-events: auto` itself.
+- **Slots.** An authored element with `data-user-shell-slot="logo"` draws the
+  viewer's saved navigation logo (`NavLogoMark`, the `nav-logo` settings
+  document below) in place of its children. `Shell/shellContext.tsx` holds the
+  closed slot list and `ShellSlotContext`; `ShellProvider` provides it; one
+  `ShellSlot` in `Kinds/HtmlThingRenderer.tsx` serves both the Component
+  template path and the element block path. The children are the fallback:
+  outside the app, for an unknown slot name, and in Builder Edit, so the slot
+  stays an ordinary selectable block. Slot content renders under no slots (a
+  logo cannot hold itself) and `gatherFormFields` skips it, so the viewer's
+  logo is never in a template scope or an Action input. Tests:
+  `Shell/shellSlot.test.ts` (`test:nav`).
 - **Settings.** `Settings/NavStyleSettings.tsx` (Settings → Appearance →
   Navigation style) switches the style. **Customise in Builder** installs the
   app with `onlyMissing` (never a full install, which would overwrite an edited

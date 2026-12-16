@@ -228,6 +228,16 @@ test('multiple select Action fields preserve DOM order, empty selection and form
  assert.deepEqual(gatherFormFields(form), { topics: ['html', 'css'], cleared: [], single: 'html' });
 });
 
+test('form gathering skips fields inside shell slot content (the viewer’s own logo)', () => {
+	const field = (name: string, slot: boolean) => ({
+		tagName: 'INPUT', type: 'text', value: `${name}-value`, matches: () => false,
+		closest: (selector: string) => (slot && selector === '[data-tt-shell-slot-content]' ? {} : null),
+		getAttribute: (key: string) => (key === 'name' ? name : null)
+	});
+	const form = { querySelectorAll: () => [field('page', false), field('logo', true)] } as unknown as HTMLElement;
+	assert.deepEqual(gatherFormFields(form), { page: 'page-value' });
+});
+
 test('a source cache paints only the matching action and resolved input binding', () => {
 	withFakeStorage((store) => {
 		const a = JSON.stringify({ action: 'detail', inputs: { id: 'record-a' } });

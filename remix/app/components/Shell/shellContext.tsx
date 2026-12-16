@@ -42,6 +42,22 @@ export const templateUsesShell = (render: unknown): boolean => {
 	}
 };
 
+// Shell slots: an authored element with data-user-shell-slot="<name>" draws the
+// app shell's content for that slot in place of its own children, which stay
+// the fallback. The content is the viewer's own (their saved navigation logo),
+// so it lives only in this context: never in a template scope or Action input.
+export const SHELL_SLOT_NAMES = ['logo'] as const;
+export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
+export type ShellSlots = Partial<Record<ShellSlotName, React.ReactNode>>;
+export const NO_SHELL_SLOTS: ShellSlots = Object.freeze({});
+export const ShellSlotContext = React.createContext<ShellSlots>(NO_SHELL_SLOTS);
+/** On the wrapper around drawn slot content: page form gathering skips it. */
+export const SHELL_SLOT_CONTENT_ATTRIBUTE = 'data-tt-shell-slot-content';
+
+/** The shell's content for an authored slot name; undefined for an unknown name. */
+export const shellSlotContent = (slots: ShellSlots, name: unknown): React.ReactNode =>
+	typeof name === 'string' && (SHELL_SLOT_NAMES as readonly string[]).includes(name) ? slots[name as ShellSlotName] : undefined;
+
 // Runs one `$ui` `command` input. Supplied by the app shell (ShellProvider).
 export type ShellCommandRunner = (input: Record<string, unknown>, origin: Element | null, trusted: boolean) => void;
 

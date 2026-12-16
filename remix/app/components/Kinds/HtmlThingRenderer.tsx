@@ -44,6 +44,7 @@ import { ProgressiveRows } from './ProgressiveRows';
 import { applyNoOpener, isEventHandlerProp, isSafeCssText, isSafeUrl } from './safeUrl';
 import { allowsAuthoredHtmlAttribute, applyRenderMode, authoredHtmlPropValue, type HtmlRenderMode } from './htmlRenderPolicy';
 import { LinkPreviewCard } from '../LinkPreview/LinkPreviewCard';
+import { NO_SHELL_SLOTS, SHELL_SLOT_CONTENT_ATTRIBUTE, ShellSlotContext, shellSlotContent } from '../Shell/shellContext';
 
 
 
@@ -351,6 +352,25 @@ function RoutedComponentLink({ href, children, ...props }: Record<string, any>) 
 	return <Link {...props} to={to} state={componentNavigationState(pageId, location, to)}>{children}</Link>;
 }
 
+// data-user-shell-slot="<name>": the app shell's content for that slot replaces
+// the authored children, which stay the fallback. While editing in the Builder
+// the authored children show, so they stay selectable and editable. The content
+// draws under no slots (it cannot hold itself) inside a wrapper page form
+// gathering skips (the viewer's own fields never become a page's Action input).
+function ShellSlot({ name, children }: { name: string; children: React.ReactNode }) {
+	const slots = React.useContext(ShellSlotContext);
+	const editing = React.useContext(BuilderEditing);
+	const content = editing ? undefined : shellSlotContent(slots, name);
+	if (content === undefined || content === null) return <>{children}</>;
+	return (
+		<ShellSlotContext.Provider value={NO_SHELL_SLOTS}>
+			<span {...{ [SHELL_SLOT_CONTENT_ATTRIBUTE]: '' }} style={{ display: 'contents' }}>{content}</span>
+		</ShellSlotContext.Provider>
+	);
+}
+const slotted = (props: Record<string, unknown>, children: React.ReactNode): React.ReactNode =>
+	typeof props['data-user-shell-slot'] === 'string' ? <ShellSlot name={props['data-user-shell-slot']}>{children}</ShellSlot> : children;
+
 const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: RenderState): React.ReactNode => {
 	if (!state.take(depth)) return null;
 
@@ -476,7 +496,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	if (tag === 'a')
 		return (
 			<ComponentLink key={key} {...props}>
-				{renderChildren(node.children, depth + 1, state)}
+				{slotted(props, renderChildren(node.children, depth + 1, state))}
 			</ComponentLink>
 		);
 	if (tag === 'img') {
@@ -488,14 +508,14 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	if (reveal !== undefined && !VOID_TAGS.has(tag))
 		return (
 			<RevealElement key={key} tag={tag} props={props} reveal={reveal} behavior={authored?.['data-tt-reveal-behavior']} block={authored?.['data-tt-reveal-block']} live={!!state.live && !state.displayOnly} rootRef={rootRef}>
-				{renderChildren(node.children, depth + 1, state)}
+				{slotted(props, renderChildren(node.children, depth + 1, state))}
 			</RevealElement>
 		);
 	if (VOID_TAGS.has(tag)) {
 		return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) });
 	}
 
-	return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) }, renderChildren(node.children, depth + 1, state));
+	return React.createElement(tag, { ...props, key, ...(rootRef ? { ref: rootRef } : {}) }, slotted(props, renderChildren(node.children, depth + 1, state)));
 };
 
 /** data-tt-reveal on a template node: scroll it into view when its bound value
@@ -651,10 +671,10 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (safeTag === 'select' && props.multiple) return <HtmlMultipleSelect props={merged} editing={!!editorProps?.onClick}>{children}</HtmlMultipleSelect>;
  if (UI_BOUND in merged || UI_CHECKED in merged) return <HtmlBoundField tag={safeTag as BoundTag} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlBoundField>;
  if (FIELD_TAGS.has(safeTag)) return <HtmlTemplateField tag={safeTag as 'input' | 'textarea' | 'select'} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlTemplateField>;
- if (safeTag === 'a') return <ComponentLink {...merged}>{children}</ComponentLink>;
+ if (safeTag === 'a') return <ComponentLink {...merged}>{slotted(props, children)}</ComponentLink>;
  const fallback = attributes?.['data-tt-image-fallback'];
  if (safeTag === 'img' && typeof fallback === 'string' && /^\/[a-zA-Z0-9_/-]+\.(?:png|svg|webp)$/.test(fallback) && !fallback.startsWith('//')) {
   return <HtmlBlockImage key={String(props.src ?? '')} elementProps={merged} fallback={fallback} />;
  }
- return React.createElement(safeTag, merged, VOID_TAGS.has(safeTag) ? undefined : children);
+ return React.createElement(safeTag, merged, VOID_TAGS.has(safeTag) ? undefined : slotted(props, children));
 }

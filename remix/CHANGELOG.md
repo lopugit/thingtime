@@ -327,6 +327,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-17: **Your navigation logo shows in every navigation style.** Halo,
+  Command and Orbit drew a fixed four-square mark; they now draw the logo you
+  saved in Settings → Appearance → Navigation logo, as the classic bar does. In
+  the Builder the logo is an ordinary element with
+  `data-user-shell-slot="logo"`: move it, restyle it, delete it, or remove the
+  attribute to show your own children instead. Those children are also what
+  shows while you edit the element and outside the app. A page cannot read the
+  logo. Template schema **1.9.0** documents the attribute. Map:
+  [ui-shell-menus-and-design-system](../docs/feature-map/ui-shell-menus-and-design-system.md).
+  **Claude (AI)**
 - 2026-12-17: **Thingtime has a Builder app, and the navigation bar can be a
   Builder page.** Install the **Thingtime** app (Builder → Demo library → Apps, or
   `/p/thingtime`) to get three navigation styles built from ordinary blocks:

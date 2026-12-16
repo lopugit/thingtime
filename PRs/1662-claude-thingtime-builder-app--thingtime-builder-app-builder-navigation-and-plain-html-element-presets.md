@@ -45,8 +45,9 @@ that all of Thingtime becomes customisable.
   Thingtime, and app parts drop "demo" from their names.
 - **Orbit on desktop** puts Lopu in the top bar and hides the dock. **Halo on a
   phone** leaves Home to the page menu to keep the search field usable.
-- The Builder navigations draw a plain accent-coloured logo, not the viewer's
-  customised `nav-logo` document from PR 1659.
+- The Builder navigations drew a plain accent-coloured logo, not the viewer's
+  customised `nav-logo` document from PR 1659. A follow-up change adds the
+  `data-user-shell-slot="logo"` slot, which draws the saved logo.
 
 ## Problems found while testing
 

@@ -9,14 +9,14 @@ import { getUserDisplayName } from '~/utils/userIdentity';
 import { useLopu } from '../Lopu/useLopu';
 import { isLopuHostHiddenOnPath, useLopuSettings } from '../Lopu/useLopuSettings';
 import { useUnicornGallop } from '../Nav/Nav';
-import { NavPageMenuAnchor, currentPageTitle, type NavPageMenuAnchorHandle } from '../Nav/NavLogoMenu';
+import { NavLogoMark, NavPageMenuAnchor, currentPageTitle, type NavPageMenuAnchorHandle } from '../Nav/NavLogoMenu';
 import { NotificationsProvider, useNotifications } from '../Nav/NotificationsBell';
 import { navPagePlace } from '../Nav/navPageMenu';
 import { useNavVariant } from '../Nav/useNavVariant';
 import { useDrawer, useIsMobileViewport } from '../Nav/Drawer/useDrawer';
 import { useThingtime } from '../Thingtime/useThingtime';
 import { runShellCommand, type ShellCommandHandlers, type ShellPreferenceKey } from './shellCommands';
-import { ShellCommandContext, publishShellScope, type ShellCommandRunner } from './shellContext';
+import { ShellCommandContext, ShellSlotContext, publishShellScope, type ShellCommandRunner, type ShellSlots } from './shellContext';
 import { buildShellScope, shellEditTarget, shellEditorTarget } from './shellScope';
 
 // The app shell: the closed command registry behind `$ui` op `command`, and the
@@ -174,16 +174,22 @@ const ShellCommands = ({ children }: { children: React.ReactNode }) => {
 	);
 };
 
+// The viewer's saved navigation logo fills data-user-shell-slot="logo" in the
+// navbar host, live pages and Builder previews alike.
+const SHELL_SLOTS: ShellSlots = { logo: <NavLogoMark /> };
+
 /** Wrap the navbar and the page. `enabled` is false on focused auth surfaces
  * (the authorize popup), where there is no navbar and nothing polls. */
 export const ShellProvider = ({ enabled = true, children }: { enabled?: boolean; children: React.ReactNode }) => {
 	const electron = useElectronDesktop();
 	if (!enabled) return <>{children}</>;
 	return (
-		<NotificationsProvider>
-			<ShellCommands>{children}</ShellCommands>
-			<ShellScopePublisher electron={electron} />
-		</NotificationsProvider>
+		<ShellSlotContext.Provider value={SHELL_SLOTS}>
+			<NotificationsProvider>
+				<ShellCommands>{children}</ShellCommands>
+				<ShellScopePublisher electron={electron} />
+			</NotificationsProvider>
+		</ShellSlotContext.Provider>
 	);
 };
 

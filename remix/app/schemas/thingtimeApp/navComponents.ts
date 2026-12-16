@@ -75,10 +75,16 @@ const ICONS = {
 	chevron: () => icon([path('m6 9 6 6 6-6')], 14)
 };
 
-/** The four-square Thingtime mark, in the theme's accent colour. */
+/**
+ * The viewer's navigation logo (Settings → Appearance → Navigation logo). The
+ * app shell draws their saved logo inside the slot; the four-square mark in the
+ * accent colour is what shows where no shell provides one.
+ */
 const logo = (size = 20): Node => {
 	const square = (x: number, y: number, opacity?: number): Node => el('rect', { x, y, width: 1, height: 1, ...(opacity ? { opacity } : {}), className: 'ttn-logo-square' });
-	return el('svg', { width: size, height: size, viewBox: '0 0 3 3', 'aria-hidden': 'true', className: 'ttn-logo' }, [square(1, 0), square(0, 1), square(2, 1), square(1, 2, 0.55)]);
+	return el('span', { className: 'ttn-logo-slot', 'data-user-shell-slot': 'logo' }, [
+		el('svg', { width: size, height: size, viewBox: '0 0 3 3', 'aria-hidden': 'true', className: 'ttn-logo' }, [square(1, 0), square(0, 1), square(2, 1), square(1, 2, 0.55)])
+	]);
 };
 
 const RAINBOW = 'var(--tt-rainbow-1, #47b5e6), var(--tt-rainbow-2, #a555e8), var(--tt-rainbow-3, #f34a4a), var(--tt-rainbow-4, #ffbc48), var(--tt-rainbow-5, #58ca70), var(--tt-rainbow-1, #47b5e6)';
@@ -123,6 +129,7 @@ const BASE_RULES: Rule[] = [
 	{ selector: '.ttn-root button:focus-visible, .ttn-root a:focus-visible', declarations: { outline: '2px solid var(--tt-accent, hotpink)', 'outline-offset': '2px' } },
 	{ selector: '.ttn-icon, .ttn-logo', declarations: { display: 'block', 'flex-shrink': '0' } },
 	{ selector: '.ttn-logo-square', declarations: { fill: 'var(--tt-accent, hotpink)' } },
+	{ selector: '.ttn-logo-slot', declarations: { display: 'inline-flex', 'align-items': 'center', 'flex-shrink': '0' } },
 	// One grid cell shared by an icon and its badge: no absolute positioning.
 	{ selector: '.ttn-stack', declarations: { display: 'grid', 'place-items': 'center' } },
 	{ selector: '.ttn-stack > *', declarations: { 'grid-area': '1 / 1' } },
