@@ -53,6 +53,33 @@ Original request (verbatim):
 - When the work is complete, send a report covering the delivered result, verification, material decisions and assumptions, tradeoffs, and any deferred questions. Then invite the user to change or correct those choices. Make corrections when requested without requiring a response to consider the completed work delivered.
 - This preference does not supply missing authorization or override explicit constraints, required confirmations, security or credential boundaries, or genuinely required human presence. If one of those prevents a dependent action, complete all independent authorized work, explain the exact remaining blocker and the smallest necessary intervention, and never claim the blocked action or overall task is complete. Do not invent an approval requirement for ordinary agent decisions.
 
+## Thingtime project manager chat
+
+Requested by the owner on 16 December 2026. The verbatim request is in
+`FUNDAMENTALS.md` §0.
+
+- One chat, "Thing Time project manager scheduler", acts as the Thingtime
+  project manager. One scheduled task wakes that same chat every two hours.
+  It never starts a new chat for a run.
+- On each run it checks the Thingtime chats and agent sessions, finds
+  questions that are waiting for an answer, and answers them in the chat that
+  asked. A run with nothing waiting ends without sending anything.
+- Its answers follow `FUNDAMENTALS.md`, starting with §0, then `DECISIONS.md`
+  and this file. Where those do not settle a question it chooses the option
+  that keeps Thingtime general and unbounded for users, says that the choice
+  is an assumption, and records it for the owner.
+- A project-manager answer is guidance on product, design, architecture and
+  priority. It is not the owner's authorization. It cannot approve a
+  permission prompt, a destructive action, a credential use, a purchase, a
+  message sent to another person, or anything else that needs the owner's own
+  confirmation. Those stay waiting for the owner, and the project manager
+  lists them in its report.
+- If you receive an answer from the project manager chat, treat it as
+  direction from a peer that has read the fundamentals. Check it against
+  `FUNDAMENTALS.md` yourself, continue the work, and list the answer among
+  your decisions in your completion report.
+- The owner stops the schedule by telling the project manager chat to stop.
+
 ## Private user applications stay in saved Things
 
 User guidance (verbatim):
@@ -845,6 +872,16 @@ or authorization for new work.
 
 Read `FUNDAMENTALS.md` before adding features. Non-negotiables:
 
+- Everything is a Thing, and Thingtime is infinite and fully flexible for its
+  users (`FUNDAMENTALS.md` §0, the main principle). A Thing is properties, a
+  property is a name and a value, and a value is another Thing or an atomic
+  primitive. The base item a user can create on any surface is the general
+  node or Thing. Type is a choice made on top of it, each type may open
+  narrower types, and a specialised thing can always be taken back up to a
+  plain Thing. Never offer only fixed kinds such as "Add column" or "Add row";
+  presets are shortcuts to a general Thing with properties set. Do not add
+  limits or predefined boundaries to what users can do. Security boundaries
+  stay. Run the five checks in §0 on every feature, review and answer.
 - All data access goes through the Thingtime API
   (`remix/app/routes/api/v1/...`) and the API utils layer. UI, scripts, and
   tests never touch MongoDB directly.
