@@ -14612,14 +14612,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'webpages-suites-install',
-    contractVersion: '1.6.0',
-    featureVersion: '1.6.0',
+    contractVersion: '1.7.0',
+    featureVersion: '1.7.0',
     group: 'webpages',
     title: 'Install a behaviour suite or app suite',
     endpoint: '/api/v1/webpages/suites/install',
     notes: [BUILDER_FAST_PAGES_NOTE],
     summary: 'Installs (or re-installs) one suite — schemas, components, actions, sample data, and every page — into the caller’s own things in one idempotent request.',
     detail:
+      '1.7.0 gives every app suite install one private Builder app: a top-level folder with builderApp true, named after the suite, whose metadata.suiteKey finds it again after a rename and whose metadata.entryPointThingId is the entry page. Parts the install creates go into the app; existing parts move into it only while they sit at the caller’s root, so parts filed in another folder stay there. A deleted app is made again on the next install. The app’s name and other edited fields are never rewritten; its entry point is set only when it is empty or names a Thing that no longer exists. Moves and that entry-point repair also run under onlyMissing. The response adds appId (null for suites without an app); created and updated count the app folder and every moved part. Adds the thingtime app suite. ' +
       '1.5.0 adds the agent-tasks installable suite: private task, todo and progress Data Things, editable Components and Actions, and links to the desktop browser adapter. Browser claims and network enforcement remain device operations and require the desktop agent-browser capability. ' +
       '1.4.0 adds the media-tools suite: editable local WebCodecs conversion programs with selected-file input, resize, MP4/WebM encoding, progress/cancel, preview, host download and a saved-component Action. No video bytes are uploaded or persisted by conversion; device codec support is required. ' +
       'JSON Action inputs accept bounded JSON values; form controls decode their JSON text before transport. Literal strings are never reparsed by the API. JSON defaults preserve arrays, objects and null; input references remain inert data. Resolved defaults and nested calls obey the input byte budget. The Web standards workbench can save the edited program and current inputs as a private reusable Component through its authored browser Action. ' +
@@ -14643,8 +14644,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     methods: ['POST'],
     steps: [
       'POST { key } where key is a suite key from GET /api/v1/webpages/demos (suites[].key).',
-      'Read created / updated counts, the per-part id maps (schemaIds, componentIds, actionIds, pageIds, dataIds), and entryPageKey.',
-      'Open /p/<entryPageKey> — the resolver now answers with the caller’s own copy; every control runs their own programs.',
+      'Read created / updated counts, the per-part id maps (schemaIds, componentIds, actionIds, pageIds, dataIds), entryPageKey, and appId.',
+      'Open /p/<entryPageKey> — the resolver now answers with the caller’s own copy; every control runs their own programs. For an app suite, /builder?app=<appId> opens its Builder app.',
       'Call again after the catalog changes to refresh the copy in place (data things are never touched).',
       'Handle 401 signed out, 404 for an unknown key, 422 when a part refuses to save (the message names the part), 429 when rate-limited (12/min).'
     ],
@@ -14669,10 +14670,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           pageIds: { play: 'g7h8…' },
           dataIds: [],
           entryPageId: 'g7h8…',
-          entryPageKey: 'pokeworld'
+          entryPageKey: 'pokeworld',
+          appId: 'i9j0…'
         }
       },
-      { status: 200, description: 'Re-installed after a catalog update — refreshed in place.', body: { ok: true, suite: 'pokeworld', title: 'Pokeworld', created: 0, updated: 4, schemaIds: {}, componentIds: {}, actionIds: {}, pageIds: {}, dataIds: [], entryPageId: 'g7h8…', entryPageKey: 'pokeworld' } },
+      { status: 200, description: 'Re-installed after a catalog update — refreshed in place.', body: { ok: true, suite: 'pokeworld', title: 'Pokeworld', created: 0, updated: 4, schemaIds: {}, componentIds: {}, actionIds: {}, pageIds: {}, dataIds: [], entryPageId: 'g7h8…', entryPageKey: 'pokeworld', appId: 'i9j0…' } },
       { status: 404, description: 'Unknown suite.', body: { ok: false, error: 'No suite matches "nope"' } }
     ]
   }),

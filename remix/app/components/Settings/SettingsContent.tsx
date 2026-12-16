@@ -12,6 +12,7 @@ import { CommentSettings } from './CommentSettings';
 import { PostWidthSettings } from './PostWidthSettings';
 import { LinkPreviewSettings } from './LinkPreviewSettings';
 import { NavLogoSettings } from './NavLogoSettings';
+import { NavStyleSettingRow } from './NavStyleSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
 import { Badge, Box, Button, Flex, Input, Progress, Select, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -768,6 +769,8 @@ export const SettingsContent = ({
 										})}
 									</Flex>
 								</SettingRow>
+
+								<NavStyleSettingRow onNavigate={onNavigate} />
 
 								<SettingRow label="Accent colour" hint="CTAs and highlights">
 									<ColorControl value={theme.colors.accent} onChange={(v) => setColor('accent', v)} />

@@ -1074,6 +1074,13 @@ ACL-checked search conditions, not client-only filtering. Coverage:
 `builderAppEntryPoint.test.ts`, `thingsLocation.test.ts`, and the isolated
 `scripts/builder-entrypoint-acceptance.mjs` real API/browser check.
 
+Installing an app suite (`api/utils/webpages/suites.ts`,
+`POST /api/v1/webpages/suites/install`, `api.webpages-suites-install` 1.7.0)
+keeps one private Builder app per viewer and suite, found again by
+`crystal.metadata.suiteKey`. New parts are created inside it, parts still at
+the viewer's root move in, and parts filed in another folder stay put. The
+entry point is set only when empty or deleted, and the response carries
+`appId`. Coverage: the opt-in `suites.integration.test.ts`.
 
 ## Reviewed account recovery planning
 

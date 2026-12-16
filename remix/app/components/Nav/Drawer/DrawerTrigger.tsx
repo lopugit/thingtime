@@ -100,7 +100,9 @@ export const DrawerTrigger = () => {
 				aria-label={open ? 'Close menu' : 'Open menu'}
 				sx={{
 					WebkitTapHighlightColor: 'transparent',
-					touchAction: 'manipulation'
+					touchAction: 'manipulation',
+					// An app-shell navbar with its own visible drawer control replaces this button.
+					'html.tt-shell-drawer-control &': { display: 'none' }
 				}}
 				onClick={onClick}
 				onMouseEnter={onTriggerMouseEnter}
