@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.8.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.9.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -318,7 +318,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		shellScope: {
 			type: 'object',
-			description: 'The `shell` template scope (schema 1.8.0): the app around the page, read as {shell.<path>} in Components and element blocks and passed to ttUse templates. Outside the app every field has the default shown. An app-shell navbar marks the regions page content must stay clear of with data-user-shell-inset="top" or "bottom".',
+			description: 'The `shell` template scope (schema 1.8.0): the app around the page, read as {shell.<path>} in Components and element blocks and passed to ttUse templates. Outside the app every field has the default shown. An app-shell navbar marks the regions page content must stay clear of with data-user-shell-inset="top" or "bottom". An element with data-user-shell-slot="logo" (schema 1.9.0) draws the viewer\'s saved navigation logo in place of its children; with no app shell, an unknown slot name or while editing in the Builder, its own children show instead. The element keeps its tag, class, styles and other attributes. Templates cannot read what the slot draws.',
 			properties: Object.fromEntries(
 				[
 					['path', 'the current path ("/")'], ['section', 'its first segment, "" at /'], ['place', 'short name of the place ("Thingtime")'], ['title', 'the page title ("")'],
