@@ -60,6 +60,13 @@ progress and todos) side by side. Each source still pages in its own order
 through the canonical search, so one response waits for the longest source
 rather than for all of them added together.
 
+Each round trip asks the canonical search for up to 500 records
+(`OVERVIEW_SCAN_PAGE`). The public search API keeps its 50-record page; only
+this server-side scan passes the larger page size. A source with hundreds of
+progress reports therefore costs two or three round trips instead of one per
+50 records. This is a batch size, not a limit on how many records a
+workspace may hold.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task

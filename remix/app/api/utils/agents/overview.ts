@@ -2,7 +2,11 @@ import { searchThings, type SearchQuery, type SearchResult } from '../things/sea
 import type { Viewer, AppLens } from '../things/things';
 import { buildOverview, decodeOverviewCursor, overviewCursor, OverviewError, OVERVIEW_ROLES, type OverviewInput, type OverviewRole, type OverviewThing } from './overviewCore';
 
-export type OverviewSearch = (viewer: Viewer, query: SearchQuery, app: AppLens) => Promise<{ ok: false; status: number; error: string } | SearchResult>;
+/** Records per source round trip. The public search cap is 50; this
+ * server-side scan asks for more so a long source costs few round trips. */
+export const OVERVIEW_SCAN_PAGE = 500;
+
+export type OverviewSearch = (viewer: Viewer, query: SearchQuery, app: AppLens, options?: { maxLimit?: number }) => Promise<{ ok: false; status: number; error: string } | SearchResult>;
 
 /** Search remains the sole read boundary: ACL, scoped PAT and app namespace
  * checks are exactly those of the canonical Things API. The deadline bounds
@@ -28,7 +32,7 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 				options.signal?.throwIfAborted();
 				if (now() >= deadline) { complete = false; return; }
 				const schema = input.schemas[role]!;
-				const query: SearchQuery = { thingtime: 'data', sort: 'oldest', limit: 50, cursor: cursors.get(role),
+				const query: SearchQuery = { thingtime: 'data', sort: 'oldest', limit: OVERVIEW_SCAN_PAGE, cursor: cursors.get(role),
 					conditions: [{ mode: 'any', conditions: [{ field: 'crystal.schema', op: 'eq', value: schema }, { field: 'crystal.schemaId', op: 'eq', value: schema }] }] };
 				// An in-flight canonical query cannot be forcibly canceled, but its
 				// completion is fenced and no additional work starts after the deadline.
@@ -36,7 +40,7 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 					const abort = () => { clearTimeout(timer); reject(options.signal?.reason); };
 					const timer = setTimeout(() => { options.signal?.removeEventListener('abort', abort); resolve(null); }, Math.max(1, deadline - now()));
 					options.signal?.addEventListener('abort', abort, { once: true });
-					void search(viewer, query, app).then(value => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); resolve(value); }, error => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); reject(error); });
+					void search(viewer, query, app, { maxLimit: OVERVIEW_SCAN_PAGE }).then(value => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); resolve(value); }, error => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); reject(error); });
 				});
 				options.signal?.throwIfAborted();
 				if (failed) return;

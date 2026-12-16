@@ -20,8 +20,10 @@ test('canonical search receives the identical scoped viewer and namespace on eve
 	const viewer = { id: 'owner', pat: { tokenId: 'scoped', onlyCreatedThings: true, visibility: 'private' as const } };
 	const app = { appId: 'app', ownerId: 'owner' } as any;
 	const calls: any[] = [];
-	const result = await readAgentOverview(viewer, input(), app, { search: async (actualViewer, query, actualApp) => {
+	const result = await readAgentOverview(viewer, input(), app, { search: async (actualViewer, query, actualApp, options) => {
 		assert.equal(actualViewer, viewer); assert.equal(actualApp, app); calls.push(query);
+		// A long source must cost few round trips: the scan asks for large pages.
+		assert.equal(query.limit, 500); assert.deepEqual(options, { maxLimit: 500 });
 		const role = (query.conditions as any)[0].conditions[0].value;
 		return page([thing(role + (query.cursor || 'first'))], role === 'tasks' && !query.cursor ? 'second' : null);
 	} });
