@@ -55,6 +55,20 @@ for (const variant of THINGTIME_NAV_VARIANTS) {
 		assert.ok(JSON.stringify(root).includes('{shell.account.href}'));
 	});
 
+	test(`${variant}: the logo is a shell slot with the four-square mark as its fallback`, () => {
+		const slots: Record<string, any>[] = [];
+		walk(root, (node) => { if (node.props?.['data-user-shell-slot']) slots.push(node); });
+		assert.equal(slots.length, 1);
+		assert.equal(slots[0].props['data-user-shell-slot'], 'logo');
+		assert.equal(slots[0].children.length, 1);
+		assert.equal(slots[0].children[0].tag, 'svg');
+		assert.equal(slots[0].children[0].children.length, 4);
+		// The slot keeps its attribute when the Component is expanded into blocks.
+		let index = 0;
+		const checked = sanitizeWebpageBlocks(templateToBlocks(root, (kind) => `${kind}-${++index}`));
+		assert.ok(JSON.stringify(checked).includes('"data-user-shell-slot":"logo"'));
+	});
+
 	test(`${variant}: expands into editable blocks that pass the page gate`, () => {
 		let index = 0;
 		const blocks = templateToBlocks(root, (kind) => `${kind}-${++index}`);
