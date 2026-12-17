@@ -88,6 +88,24 @@ bodies the board never drew. The source scan also stopped asking the
 canonical search for a match total it never showed, and each `scan-<source>`
 entry in `Server-Timing` now splits its time into `query` and `project`.
 
+`api.agent-overview` **2.5.1** splits `project` in each `scan-<source>` desc
+into `verdicts` (the per-record visibility checks), `things` (the public Thing
+projection) and `posts` (the post projection), still durations only. The
+response body is unchanged. The same release removed a per-record cost in the
+canonical search: every record with a relational (custom) audience used to
+re-load the viewer's friends, groups, subspace roles and external accounts
+and prepare its own ACL proof, seven reads per record. A 500-record page then
+queued thousands of reads behind the 10-connection Mongo pool, shared by all
+six concurrent source scans. The viewer enrichment is now memoised per request
+viewer and the ACL proofs for one page are prepared together, so a page costs
+a constant handful of reads. Verdicts are unchanged: each record is still
+proven fresh, immediately before its own check, by the same evaluator. The
+public projection's ACL read also changed from one `$or` branch per record,
+which took about 225 ms just to plan for 500 records and scanned every
+`acl-entry` row, to a chunked `targetId $in` on the existing
+`(targetId, thingtime)` index. Locally, 500 custom-audience records went from
+about 1,500 reads and 322 ms of projection to 17 reads and 38 ms.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task

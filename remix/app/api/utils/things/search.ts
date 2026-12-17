@@ -395,18 +395,28 @@ const textLengthExpr = () => {
 // is the authoritative check), then project the public thing + post shapes. This
 // is the shared tail of BOTH paging paths (engagement window + chrono/ranked), so
 // a visibility fix can never accidentally patch one branch and leak from the other.
+/** Projection sub-steps (durations only): the visibility verdicts, the public
+ * Thing projection and the post projection. They sum to about projectMs. */
+export type ProjectSteps = { verdictsMs: number; thingsMs: number; postsMs: number };
+export type SearchTiming = { pageMs: number; projectMs: number } & ProjectSteps;
+
 const projectVisiblePage = async (
   page: ThingDoc[],
   viewer: Viewer,
-  app: AppLens = null, archiveOnly = false
+  app: AppLens = null, archiveOnly = false,
+  // durations only: where one page's projection spent its time
+  steps: ProjectSteps = { verdictsMs: 0, thingsMs: 0, postsMs: 0 }
 ): Promise<{ things: Array<PublicThing & { rankScore?: number }>; posts: Record<string, PublicPost> }> => {
   // App lens: namespace verdict + author-liveness batch replace the acl walk,
   // authors/acl are consent-shaped, and the PublicPost projection (scope-blind
   // child aggregation) never rides an app response — generic things only.
   if (app) {
+    let startedAt = Date.now();
     const visible = await appVisiblePage(app, page);
+    steps.verdictsMs += Date.now() - startedAt; startedAt = Date.now();
     const things = await toPublicThings(visible, viewer);
     await appShapeProjections(app, visible, things);
+    steps.thingsMs += Date.now() - startedAt;
     return { things: attachRankScores(things, visible as RankedSearchSource[]), posts: {} };
   }
   // One shared batched lookup for the whole page, matching listThings: a page
@@ -415,13 +425,16 @@ const projectVisiblePage = async (
   // doc. Unbatched, a 50-result page of depth-1 comments issued 50 findOnes
   // against a 10-connection pool, draining as 5 serial pool waves.
   const lookup = batchedThingLookup();
+  let startedAt = Date.now();
   const verdicts = await Promise.all(page.map(async doc => {
     if (archiveOnly && (!eligibleLibraryArchive(doc) || await contentExecutionHeld(doc))) return false;
     return canViewInherited(doc, viewer, lookup);
   }));
   const visible = page.filter((_, index) => verdicts[index]);
+  steps.verdictsMs += Date.now() - startedAt; startedAt = Date.now();
   const minimalIds = new Set(archiveOnly ? visible.filter(libraryArchiveNeedsMinimalPresentation).map(doc => doc.shareId) : []);
   const content = await toPublicThings(visible.filter(doc => !minimalIds.has(doc.shareId)), viewer, false, true);
+  steps.thingsMs += Date.now() - startedAt; startedAt = Date.now();
   const byId = new Map(content.map(thing => [thing.id, thing]));
   const things = visible.map(doc => minimalIds.has(doc.shareId)
     ? minimalLibraryArchivePresentation({ id: doc.shareId, thingtime: doc.thingtime, author: null,
@@ -444,6 +457,7 @@ const projectVisiblePage = async (
     const target = reactionTargets[index];
     if (target && posts[target.shareId]) posts[doc.shareId] = posts[target.shareId];
   });
+  steps.postsMs += Date.now() - startedAt;
   return { things: attachRankScores(things, visible as RankedSearchSource[]), posts };
 };
 
@@ -454,7 +468,7 @@ export const searchThings = async (
   // Server-side scans may ask for larger pages, skip the "N match" total they
   // never show, and learn where the time went (durations only). Routes pass
   // none of these, so the public API keeps MAX_SEARCH_LIMIT and its total.
-  options: { maxLimit?: number; skipTotal?: boolean; onTiming?: (timing: { pageMs: number; projectMs: number }) => void } = {}
+  options: { maxLimit?: number; skipTotal?: boolean; onTiming?: (timing: SearchTiming) => void } = {}
 ): Promise<Fail | SearchResult> => {
   const viewer = asViewer(viewerInput);
   const limit = Math.min(Math.max(1, Number(query.limit) || DEFAULT_SEARCH_LIMIT), options.maxLimit ?? MAX_SEARCH_LIMIT);
@@ -788,8 +802,9 @@ export const searchThings = async (
 
   // exact acl evaluation — the DB match is only a superset; the cursor advances
   // over the raw page so filtered docs are skipped, not resurfaced.
-  const { things: publicThings, posts } = await projectVisiblePage(page, viewer, app, query.libraryArchive === 'archived');
-  options.onTiming?.({ pageMs: projectStartedAt - pageStartedAt, projectMs: Date.now() - projectStartedAt });
+  const steps: ProjectSteps = { verdictsMs: 0, thingsMs: 0, postsMs: 0 };
+  const { things: publicThings, posts } = await projectVisiblePage(page, viewer, app, query.libraryArchive === 'archived', steps);
+  options.onTiming?.({ pageMs: projectStartedAt - pageStartedAt, projectMs: Date.now() - projectStartedAt, ...steps });
 
   return { ok: true, things: publicThings, posts, nextCursor, total, totalCapped, ranked };
 };
