@@ -28,12 +28,21 @@ export const SHELL_COMMANDS = [
 	'settings.open',
 	'account.open',
 	'page-builder.toggle',
-	// The Thing page (Shell/ShellThingPageHost.tsx). `thing.go` names a place
+	// The Thing page (Shell/ShellPageHost.tsx). `thing.go` names a place
 	// the page already links to (back, page, post), never a URL.
 	'thing.copy',
 	'thing.retry',
 	'thing.view.toggle',
-	'thing.go'
+	'thing.go',
+	// The profile page: edit, log out, resend the verification email, share,
+	// wear or open the owner's theme, the search filters, and its links.
+	'profile.edit',
+	'profile.logout',
+	'profile.resend',
+	'profile.share',
+	'profile.theme',
+	'profile.filters.toggle',
+	'profile.go'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];

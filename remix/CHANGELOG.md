@@ -327,6 +327,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **The profile page is rebuilt from Builder blocks in Builder
+  Thingtime.** With the interface switch on Builder (logo menu), `/profile`
+  and `/profile/<username>` draw `schemas/thingtimeApp/profilePageComponent.ts`
+  around the native banner, picture, bio, counts, activity, filters, composer
+  and posts. Native stays the default and the desktop app keeps the native
+  profile. Every state (signed out, not found, loading, a profile) and every
+  control (Edit profile, Share, All settings, Log out, Resend, the theme chip,
+  Advanced filters) matches the native page; the controls run the native
+  handlers. Settings → Appearance → **Customise profile page in Builder**
+  opens the viewer's own copy. The Thing page and the profile now share one
+  host, `Shell/ShellPageHost.tsx`. Template CSS may now set
+  `-webkit-background-clip` and `-webkit-text-fill-color` (gradient text);
+  other vendor properties stay out. **Claude (AI)**
 - 2026-12-18: **The Thing page is rebuilt from Builder blocks in Builder
   Thingtime.** With **Switch to Builder Thingtime** on, `/thing/<id>` draws a
   Builder Component (`schemas/thingtimeApp/thingPageComponent.ts`) for the
