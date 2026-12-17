@@ -78,6 +78,46 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
   primitive, it directs the agent to build the general capability. It keeps
   the work of different chats from overlapping.
+- Every answer follows "Choice over replacement" in `FUNDAMENTALS.md` §0.
+  When an agent asks "which one?", "which default?" or "should X replace Y?",
+  the answer is to ship every option with a switch for the user and to keep
+  the current default. The project manager does not pick a winner for all
+  users. This applies to every agent making its own product decisions too.
+- Claude Max usage balance. Requested by the owner on 17 December 2026
+  (verbatim): "Can we also please add a specific rule for Claude max plans
+  that you should guide agents so and take current usage into account so that
+  usage is already over 5.5 Opus and Fable 5 evenly so they run out together
+  and/or progress together please?" The owner then set how (verbatim): "The
+  main chats should be Fable 5.2 High as it's best with large creative scope
+  but hard pure coding work like efficiency and performance stuff can be done
+  by Opus, like Fable 5.2 is the vision and Opus 5.5 is the genius coding
+  grunt which does what Fable 5.2 says via subagents etc.. You can use the
+  task board with sub tasks assigned to sub agents to orchestrate this"
+  - Main chats stay on Fable 5.2 at high effort. Fable holds the vision: the
+    product and design scope, the architecture, the plan, the review and the
+    final report. Nobody balances usage by switching a main chat's model.
+  - Opus 5.5 does the hard, well-specified coding as subagents of that chat:
+    efficiency and performance work, mechanical refactors, test writing,
+    bulk verification and similar. The Fable chat writes the brief, names the
+    files and the stopping condition, and reviews what comes back.
+  - Orchestrate on the task board. Each delegated piece is a sub task under
+    the chat's own task on the Agent overview board, assigned to the subagent
+    that does it, with its model and status kept current. Sub tasks are
+    ordinary Things linked by `parentId`.
+  - The project manager reads the plan usage at the start of every run: the
+    5-hour window, "Weekly · all models" and "Weekly · Fable". The app shows
+    no separate Opus figure; Opus 5.5 work counts only towards
+    "Weekly · all models".
+  - The goal is that the Fable allowance and the all-models allowance are
+    used up together. When "Weekly · Fable" is more than 5 points ahead, the
+    project manager tells the main chats to hand more of their coding to
+    Opus 5.5 subagents. When all-models is ahead, they keep more in the main
+    Fable chat. Within 5 points nothing changes.
+  - Never pause or drop work only to balance usage. When the 5-hour window is
+    nearly spent, do not wake further chats until it resets unless one is
+    blocked.
+  - Each report gives the three usage figures, their reset times and the
+    delegation guidance sent.
 - A project-manager answer is guidance on product, design, architecture and
   priority. It is not the owner's authorization. A choice that widens access
   gets a least-privilege answer marked as an assumption, and the asking chat
