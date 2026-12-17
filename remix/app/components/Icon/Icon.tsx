@@ -13,7 +13,7 @@ export const UNKNOWN_ICON = "🤷‍♂️"
 export const iconEmoji = (name) => {
   // plain glyphs (tree carets, minimised square) pass straight through —
   // they're not in emojis-list, so without this they'd hit the 🤷‍♂️ fallback
-  if (["▸", "▾", "▢"]?.includes(name)) {
+  if (["▸", "▾", "▢", "←", "→", "↗"]?.includes(name)) {
     return name
   }
   if (["⚙️", "gear", "cog"]?.includes(name)) {

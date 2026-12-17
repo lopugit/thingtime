@@ -1,17 +1,17 @@
 # Graph Report - source  (2026-12-17)
 
 ## Corpus Check
-- 6356 files · ~13,696,916 words
+- 6356 files · ~13,697,258 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 125 file(s) not represented in the graph (top: (none) 36, .css 18, .plist 11)
 
 ## Summary
-- 85920 nodes · 245088 edges · 2210 communities (1525 shown, 685 thin omitted)
+- 85920 nodes · 245093 edges · 2210 communities (1525 shown, 685 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 11008 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c4d748da`
+- Built from commit: `2d27f2eb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -174,9 +174,9 @@
 - DaemonError
 - NSObject
 - .applicationDidFinishLaunching
-- integrations.ts
+- importService.ts
 - Feature To-Do README
-- FileSyncIdentityAdmission
+- integrations.ts
 - src/manifest.ts
 - Coordinator
 - desktop.ts
@@ -184,7 +184,7 @@
 - CIControlDashboard.tsx
 - daemon/src/server.ts
 - chatTools.ts
-- ElementInspector.tsx
+- FileSyncIdentityAdmission
 - querySafety.ts
 - ApplicationResponsivenessService
 - Mobile devices and file synchronization
@@ -194,23 +194,23 @@
 - IndexerError
 - protocol/src/index.ts
 - ref_node_child_process
-- .invalid
+- ElementInspector.tsx
 - PasswordManager.tsx
 - vaultProviderClient.ts
 - file-export-host.cjs
 - deviceLiveAi.ts
 - core/src/lib.rs
-- ThingtimeWatchAttachmentUploader
+- .invalid
 - editorJsHtml.ts
 - marketing/_index.tsx
-- ThingtimeWebView
+- ThingtimeWatchAttachmentUploader
 - chat.ts
 - Synthetic personal recording runtime smoke
 - AuthenticatorSetupBridge
 - mergeLanes
 - mac-file-sync.integration.mts
 - quota.ts
-- NamedConnectionPanel.tsx
+- ThingtimeWebView
 - commitRootImpl
 - commitRootImpl
 - commitRootImpl
@@ -225,7 +225,7 @@
 - reporting.test.mts
 - diffHydratedProperties
 - commitRootImpl
-- ThingtimeWatchAPIClient
+- NamedConnectionPanel.tsx
 - linkPreview.server.ts
 - LauncherPanelController
 - Attachments and media
@@ -306,7 +306,7 @@
 - ThingtimeAPIClient
 - useDrawer.tsx
 - waterfallService.ts
-- importService.ts
+- ThingtimeWatchAPIClient
 - musing.ts
 - ThingtimeWatchAudioRecorder
 - brandScenes.ts
@@ -1299,7 +1299,7 @@
 - ChatGPT / Codex MCP Connector
 - Marketplaces And App Store
 - PR #753 — Preserve public component audience boundaries
-- maintenance_artifact_commit
+- inputs
 - Change agency and humane product evolution baseline
 - 842-codex-lopu-auto-continue-remove-lopu-task-caps.md
 - PR #64 — Add no-code MongoDB query workbench
@@ -1307,8 +1307,8 @@
 - browserModel.ts
 - PR #983 Published Component Restoration
 - Verification and provenance
+- maintenance_artifact_commit
 - maintenance_manifest_path
-- inputs
 - PR #222 — Typecheck ratchet warning-only CI
 - refresh_artifact_run_id
 - Displacement Gradient SVG
@@ -3258,17 +3258,17 @@ Nodes (40): LopuUploadRedirectPolicy, LocalPairingPresenceGate, PeerSignatureVal
 Cohesion: 0.03
 Nodes (37): MacSyncConditions, AccountRuntime, AppDelegate, MultiAccountControlPlaneRuntime, NodeControllerRelay, ThingtimeNodeApplication, DeviceLocationObservation, DeviceLocationService (+29 more)
 
-### Community 159 - "integrations.ts"
-Cohesion: 0.05
-Nodes (78): ADMIN_INTEGRATION_MAX_REQUEST_BYTES, ADMIN_INTEGRATION_MAX_RESPONSE_BYTES, ADMIN_INTEGRATION_SCHEMA_VERSION, asText(), configuredGenericHosts(), EndpointInput, EndpointProvider, EndpointWriteMode (+70 more)
+### Community 159 - "importService.ts"
+Cohesion: 0.04
+Nodes (86): inspectAdminCredentialImport(), vaultRequest(), exactOAuthOrigin(), isScopedOAuthImportLabel(), labels, oauthClientConfig, oauthRedirectUri(), object() (+78 more)
 
 ### Community 160 - "Feature To-Do README"
 Cohesion: 0.10
 Nodes (52): Anti-Abuse Storage Hardening, Scheduled Lopu Tasks, Decisions, Nikolaj Frey — Engineer Decisions, Recurring principles (the thinking method), Creator Sustainability and Fair Value Baseline, Ethical Adoption Baseline, Conventions (+44 more)
 
-### Community 161 - "FileSyncIdentityAdmission"
-Cohesion: 0.08
-Nodes (21): cloudRequests captures mutation bodies before authorization, then applies scope/cancellation checks and the 30-second JSON deadline, CloudTransportRuntime.authorizeMutation rechecks foreground configuration, device, and policy before POST/PUT, Mac native/cloud acceptance and throttling, Signed part writer authorizes before the 120-second upload deadline and rechecks scope, cancellation, and source identity, ThingtimeAPIClient.verifyFileSyncIdentity retries one 429 with integer Retry-After of 1–60 seconds after cancellation and exact credential rechecks, Failure, capacity, timer (+13 more)
+### Community 161 - "integrations.ts"
+Cohesion: 0.05
+Nodes (78): ADMIN_INTEGRATION_MAX_REQUEST_BYTES, ADMIN_INTEGRATION_MAX_RESPONSE_BYTES, ADMIN_INTEGRATION_SCHEMA_VERSION, asText(), configuredGenericHosts(), EndpointInput, EndpointProvider, EndpointWriteMode (+70 more)
 
 ### Community 162 - "src/manifest.ts"
 Cohesion: 0.04
@@ -3298,9 +3298,9 @@ Nodes (60): callbackPage(), commanderIndexScope(), CommanderServer, compactFavou
 Cohesion: 0.03
 Nodes (141): actionConfirmation(), activePageFromContext(), anthropicToolDefinitions(), blockSchema, blocksInput(), boundedSummary(), boundThing(), boundToolData() (+133 more)
 
-### Community 169 - "ElementInspector.tsx"
-Cohesion: 0.06
-Nodes (65): BorderControl(), CornersControl(), inputStyles, LabelledInput(), MICRO_LABEL, ModeButton(), modeOf(), ShadowControl() (+57 more)
+### Community 169 - "FileSyncIdentityAdmission"
+Cohesion: 0.08
+Nodes (21): cloudRequests captures mutation bodies before authorization, then applies scope/cancellation checks and the 30-second JSON deadline, CloudTransportRuntime.authorizeMutation rechecks foreground configuration, device, and policy before POST/PUT, Mac native/cloud acceptance and throttling, Signed part writer authorizes before the 120-second upload deadline and rechecks scope, cancellation, and source identity, ThingtimeAPIClient.verifyFileSyncIdentity retries one 429 with integer Retry-After of 1–60 seconds after cancellation and exact credential rechecks, Failure, capacity, timer (+13 more)
 
 ### Community 170 - "querySafety.ts"
 Cohesion: 0.11
@@ -3334,9 +3334,9 @@ Nodes (104): ActionFilter, ActivitySettings, Appearance, BootstrapResponse, Calc
 Cohesion: 0.01
 Nodes (193): backup:vault plan-tree, restore-tree, resume-tree, APPLICATIONS, bundleIdentifier(), { execFile }, fs, path (+185 more)
 
-### Community 179 - ".invalid"
-Cohesion: 0.08
-Nodes (13): NativeUploadJob, Progress, Transport, Binding, Disk, NativeUploadPartStore, Part, NativeUploadSource (+5 more)
+### Community 179 - "ElementInspector.tsx"
+Cohesion: 0.06
+Nodes (65): BorderControl(), CornersControl(), inputStyles, LabelledInput(), MICRO_LABEL, ModeButton(), modeOf(), ShadowControl() (+57 more)
 
 ### Community 180 - "PasswordManager.tsx"
 Cohesion: 0.04
@@ -3358,9 +3358,9 @@ Nodes (42): decideDeviceRevision(), appendLiveEvents(), applyDeltaGuardEvent(), 
 Cohesion: 0.04
 Nodes (91): action_filter_applies_any_all_and_none_constraints(), ActionFilter, app_name_word_boost_requires_complete_words_not_substrings_or_typos(), APPLICATION_NAME_WORD_SCORE, best_contiguous_match(), best_edit_cell(), Cell, cell_is_better() (+83 more)
 
-### Community 185 - "ThingtimeWatchAttachmentUploader"
-Cohesion: 0.06
-Nodes (27): ThingtimeWatchAttachmentMetadata, .transferDictionary, ThingtimeWatchAttachmentTransfer, ThingtimeWatchAttachmentTransferError, .errorDescription, invalidContentType, invalidFilename, invalidMetadata (+19 more)
+### Community 185 - ".invalid"
+Cohesion: 0.08
+Nodes (13): NativeUploadJob, Progress, Transport, Binding, Disk, NativeUploadPartStore, Part, NativeUploadSource (+5 more)
 
 ### Community 186 - "editorJsHtml.ts"
 Cohesion: 0.05
@@ -3370,9 +3370,9 @@ Nodes (60): Supported draft scope and bounds, blockToHtml(), editorJsToHtml(), e
 Cohesion: 0.17
 Nodes (40): What shipped, MarketingColdStart(), MarketingUnpublished(), useNoIndex(), setPreviewAsVisitor(), usePreviewAsVisitor(), AdminButton(), AdminSurface (+32 more)
 
-### Community 188 - "ThingtimeWebView"
-Cohesion: 0.05
-Nodes (26): WidgetPreferences, ThingtimeApp, .body, DeploymentLoadStatus, .body, DestinationPickerDrawer, .body, DestinationPickerHeader (+18 more)
+### Community 188 - "ThingtimeWatchAttachmentUploader"
+Cohesion: 0.06
+Nodes (27): ThingtimeWatchAttachmentMetadata, .transferDictionary, ThingtimeWatchAttachmentTransfer, ThingtimeWatchAttachmentTransferError, .errorDescription, invalidContentType, invalidFilename, invalidMetadata (+19 more)
 
 ### Community 189 - "chat.ts"
 Cohesion: 0.03
@@ -3398,9 +3398,9 @@ Nodes (95): Account drafts and templates, Agent browser runtime, Browser verific
 Cohesion: 0.07
 Nodes (93): migrateLegacyServiceQuotaThings(), childHistorySizeExpression(), claimedChildCountExpression(), documentToState(), getServiceQuotaStatus(), initializeQuotaThing(), mutateServiceQuota(), normalizePipeline() (+85 more)
 
-### Community 195 - "NamedConnectionPanel.tsx"
-Cohesion: 0.07
-Nodes (50): RFC-6749, jose, chatgptIdentityProvider, configured(), confirmedChatGPTScopes(), IDENTITY_SCOPES, jwks, verifyChatGPTIdentity() (+42 more)
+### Community 195 - "ThingtimeWebView"
+Cohesion: 0.05
+Nodes (26): WidgetPreferences, ThingtimeApp, .body, DeploymentLoadStatus, .body, DestinationPickerDrawer, .body, DestinationPickerHeader (+18 more)
 
 ### Community 196 - "commitRootImpl"
 Cohesion: 0.03
@@ -3458,9 +3458,9 @@ Nodes (96): assertValidProps(), checkAttributeStringCoercion(), checkCSSProperty
 Cohesion: 0.03
 Nodes (95): addFiberToLanesMap(), batchedUpdates$1(), cancelCallback$1(), commitPassiveMountEffects(), commitPassiveMountEffects_begin(), commitPassiveUnmountEffects(), commitRoot(), commitRootImpl() (+87 more)
 
-### Community 210 - "ThingtimeWatchAPIClient"
-Cohesion: 0.09
-Nodes (23): Data, Dictionary, PreparedPart, ThingtimeWatchAPIClient, .pushEnvironment, ThingtimeWatchAPIError, .errorDescription, fileChanged (+15 more)
+### Community 210 - "NamedConnectionPanel.tsx"
+Cohesion: 0.07
+Nodes (50): RFC-6749, jose, chatgptIdentityProvider, configured(), confirmedChatGPTScopes(), IDENTITY_SCOPES, jwks, verifyChatGPTIdentity() (+42 more)
 
 ### Community 211 - "linkPreview.server.ts"
 Cohesion: 0.10
@@ -3782,9 +3782,9 @@ Nodes (399): 4. Client, @emotion/react, FULL_BLEED_PATHS, isFullBleedPath(), Mai
 Cohesion: 0.07
 Nodes (56): Personal saved library, Reusable AI model and endpoint waterfall, Rollout and verification, Stack execution, Delivered contract, PR 771: Reusable AI waterfall selection for stack merges, Rollout, Saved-library follow-up, 11 September 2026 (+48 more)
 
-### Community 291 - "importService.ts"
-Cohesion: 0.04
-Nodes (86): inspectAdminCredentialImport(), vaultRequest(), exactOAuthOrigin(), isScopedOAuthImportLabel(), labels, oauthClientConfig, oauthRedirectUri(), object() (+78 more)
+### Community 291 - "ThingtimeWatchAPIClient"
+Cohesion: 0.09
+Nodes (23): Data, Dictionary, PreparedPart, ThingtimeWatchAPIClient, .pushEnvironment, ThingtimeWatchAPIError, .errorDescription, fileChanged (+15 more)
 
 ### Community 292 - "musing.ts"
 Cohesion: 0.07
@@ -7676,9 +7676,9 @@ Nodes (4): App store, Commerce principles, Marketplaces And App Store, Thing mar
 Cohesion: 0.38
 Nodes (7): Authorized Audience Boundaries, Delivery and remaining scope, Independently Readable Foreign Components, PR #753 — Preserve public component audience boundaries, Private Dependency Injection Protection, Reproduction and contract, Validation — 2026-09-10
 
-### Community 1284 - "maintenance_artifact_commit"
-Cohesion: 0.40
-Nodes (5): maintenance_artifact_commit, default, description, required, type
+### Community 1284 - "inputs"
+Cohesion: 0.20
+Nodes (10): pr_number, retirement_deployment_ids, description, required, type, default, description, required (+2 more)
 
 ### Community 1285 - "Change agency and humane product evolution baseline"
 Cohesion: 0.25
@@ -7708,13 +7708,13 @@ Nodes (7): PR #976 Timeline Branch Lookup, PR #977 Visual Builder Branch Editing
 Cohesion: 0.29
 Nodes (7): Boundary browser proof, Capability tests, Installed-74 frontend, Native release coordination, Real-backend full-route proof, Release and restoration limitations, Verification and provenance
 
-### Community 1292 - "maintenance_manifest_path"
+### Community 1292 - "maintenance_artifact_commit"
+Cohesion: 0.40
+Nodes (5): maintenance_artifact_commit, default, description, required, type
+
+### Community 1293 - "maintenance_manifest_path"
 Cohesion: 0.40
 Nodes (5): maintenance_manifest_path, default, description, required, type
-
-### Community 1293 - "inputs"
-Cohesion: 0.20
-Nodes (10): pr_number, retirement_deployment_ids, description, required, type, default, description, required (+2 more)
 
 ### Community 1294 - "PR #222 — Typecheck ratchet warning-only CI"
 Cohesion: 0.33
@@ -8781,7 +8781,7 @@ Nodes (4): repository, directory, type, url
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `capitalize()` connect `moderationSubjectCore.ts` to `thingtime-app/ds/react.js`, `thingtime-directions/ds/react.js`, `thingtime-landing-1a-classic-centered/ds/react.js`, `thingtime-landing-1b-product-split/ds/react.js`, `thingtime-landing-1c-crowdfund-campaign/ds/react.js`, `thingtime-landing-1d-developer-first/ds/react.js`, `thingtime-landing-1e-typographic-story/ds/react.js`, `thingtime-landing-1f-ecosystem-map/ds/react.js`, `thingtime-landing-1g-magic-path-bar/ds/react.js`, `thingtime-landing-1h-ultra-minimal-voxel/ds/react.js`, `thingtime-launch-celebration/ds/react.js`, `claude-design-mockup-v2-fable/ds/react.js`?**
-  _High betweenness centrality (0.150) - this node is a cross-community bridge._
+  _High betweenness centrality (0.152) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Testing` (e.g. with `Opaque Runtime Security and Execution Limits` and `Suite, Build, and Bundled API Verification`) actually correct?**
   _`Testing` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
