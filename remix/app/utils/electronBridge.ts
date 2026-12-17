@@ -13,6 +13,8 @@ export type ThingtimeDesktopMenuBarIcon = {
 
 export type ThingtimeDesktopSettings = {
 	autoStartNodeOnLaunch: boolean;
+	/** Missing on desktop builds that predate automatic app updates. */
+	autoUpdateApp?: boolean;
 	customMenuBarIconConfigured: boolean;
 	endpointProfiles: ThingtimeDesktopEndpointProfile[];
 	menuBarIcons: ThingtimeDesktopMenuBarIcon[];
@@ -44,7 +46,18 @@ export type ThingtimeLocalRuntime = {
 	downloadUrl: string;
 };
 
+export type ThingtimeDesktopAppAutoUpdate = {
+	enabled: boolean;
+	lastCheckedAt: string | null;
+	lastError: string | null;
+	latest: { tag: string; version: string } | null;
+	staged: { tag: string; version: string } | null;
+	state: 'idle' | 'unsupported' | 'disabled' | 'checking' | 'downloading' | 'verifying' | 'current' | 'staged' | 'failed' | 'error';
+	supported: boolean;
+};
+
 export type ThingtimeDesktopInfo = {
+ appAutoUpdate?: ThingtimeDesktopAppAutoUpdate;
  sessionStorage?: {
   mode: 'partitioned' | 'legacy';
   legacyApiOrigin: string | null;
@@ -357,6 +370,8 @@ export type ThingtimeDesktopBridge = {
 	selectMenuBarIcon?: (request: { iconId: string }) => Promise<ThingtimeDesktopSettings>;
 	uploadMenuBarIcon?: () => Promise<{ cancelled: true } | { cancelled: false; settings: ThingtimeDesktopSettings }>;
 	setNodeAutoStart?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	setAppAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	restartToUpdate?: () => Promise<void>;
 	loadUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	navigateToUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	// Narrow local-node setup and macOS privacy surface. Ordinary device

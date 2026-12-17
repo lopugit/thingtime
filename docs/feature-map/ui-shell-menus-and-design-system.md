@@ -285,6 +285,114 @@ Mobile native presence is owned by `Devices/MobileDevicePresenceBootstrap` in th
 6. Verify mouse, keyboard (arrow/Enter/Escape), touch, desktop and 375 px, and
    that menus stay clickable (no drag start) and reachable under the nav.
 
+## Navigation logo and page menu
+
+The last control in the navbar is the Thingtime four-square logo
+(`Nav/NavLogoMenu.tsx`, mounted by `Nav/Nav.tsx`). It is an editable Builder
+document, not a bundled image: `Nav/navLogoBlocks.ts` defines one `svg` element
+block with four `rect` children, each filled with `var(--tt-accent, hotpink)`
+so the logo follows the active theme until a square is recoloured.
+
+- **Storage.** The logo is the private settings document `nav-logo`
+  (`SettingsDocumentHost`, page key `settings-nav-logo`). The navbar paints the
+  cached copy through `useSettingsDocumentPreview` and mounts the host only
+  after the menu first opens, so an ordinary page load makes no extra request.
+  A logo changed on another device appears after the menu or Settings →
+  Appearance is opened once.
+- **Settings.** `Settings/NavLogoSettings.tsx` (Settings → Appearance →
+  Navigation logo, `#nav-logo`) offers a colour swatch and **Use theme colour**
+  per square, **Reset to default**, and **Edit in the Builder**, which opens the
+  normal Builder inspector on the `svg` and each `rect` for any attribute or
+  style.
+- **Menu.** Clicking the logo (or ArrowDown) opens a `ThingContextMenu` popover
+  anchored to it. `Nav/navPageMenu.ts` is the pure model: a route table gives
+  each kind of page its own actions, followed by **This page** (copy link,
+  share, page-layout Builder toggle, refresh) and **Thingtime** (home, search,
+  settings, logo settings, admin or log in). Add a route's actions to `ROUTES`
+  there.
+- **Page-owned actions.** A mounted page that knows more than its URL (for
+  example whether the viewer owns it) registers a section with
+  `useNavPageActions` from `Nav/navPageActions.ts`; `Builder/LiveWebpage.tsx`
+  uses it to show **Edit in Builder** to the page owner. A registered action
+  replaces a route action with the same id. Never register an action the server
+  would refuse: the menu only links to routes that enforce their own access.
+- **Menu styling.** `ThingContextMenu` accepts `headerLead` and `surfaceSx`
+  for a caller-specific header mark and surface styles; the page menu uses them
+  for the logo and the rainbow strip.
+- Tests: `test:nav` (`Nav/navLogoMenu.test.ts`). Manual checks: "Navigation
+  logo and page menu" in `TESTING.md`.
+
+## Thingtime Builder app and Builder navigation
+
+Thingtime's own interface is being rebuilt as Builder Components and pages. The
+entry point is the `thingtime` app suite
+(`remix/app/schemas/appSuites/thingtime.ts`): add each rebuilt part as a
+Component there and place it on a page. So far it holds three navigation styles
+and the appearance settings.
+
+- **Navigation Components.** `schemas/thingtimeApp/navComponents.ts` defines
+  Halo, Command and Orbit as plain template trees (`tt-style` root with
+  `container: true`, classes prefixed `ttn-`). It imports nothing heavy because
+  the shell reads it on first paint. Widths are container queries, not viewport
+  queries: `ttn-narrow` below 760 px, `ttn-wide` from 760 px and `ttn-xl` from
+  1040 px, so a bar adapts when the drawer narrows it. Every control is a
+  `button` with `ttAction: "$ui"` and a `command` step.
+  `schemas/thingtimeApp/settingsComponent.ts` is the Settings Component
+  (classes `tts-`).
+- **Shell contract** (`components/Shell/`). `shellCommands.ts` is the closed
+  list of commands a control may send; `shellScope.ts` builds the `shell`
+  template scope (place, section, drawer, Lopu, notifications, account, edit
+  toggles, preferences); `ShellProvider.tsx` wires both to the running app.
+  Add a command or a scope field there, then document it in
+  `docs/builderGuide.ts` (`app-shell`) and `docs/templateSchema.ts`.
+  `preference.set` runs only in a trusted context: the navigation host, the
+  viewer's own page, or a Thingtime app page.
+- **Navigation host.** `Shell/AppNav.tsx` (mounted by `root.tsx`) draws the
+  classic `Nav` or `ShellNavHost.tsx`, by the preference in
+  `Nav/navVariant.ts` / `useNavVariant.tsx` (`thingtime.settings.nav.variant`,
+  cache `tt-nav-variant`, default `classic`; the desktop app stays classic).
+  The host renders a block document through `WebpageBlocksRenderer`
+  (`shellNavDocument.ts`): the built-in Component first, with no request, then
+  the viewer's own page `thingtime-nav-<style>` when one exists. A page counts
+  only when the viewer wrote it; the seeded copy is ignored.
+- **Insets.** A template marks the regions that cover the page with
+  `data-user-shell-inset="top"` or `"bottom"`. `shellInsets.ts` measures them
+  into `--tt-shell-inset-top` and `--tt-shell-inset-bottom`; a hidden region
+  reserves nothing. The top regions of all three styles are 52 px, the height
+  sticky page headers already assume. Wrappers between the fixed layer and the
+  authored root fill the layer and pass clicks through; each bar sets
+  `pointer-events: auto` itself.
+- **Slots.** An authored element with `data-user-shell-slot="logo"` draws the
+  viewer's saved navigation logo (`NavLogoMark`, the `nav-logo` settings
+  document below) in place of its children. `Shell/shellContext.tsx` holds the
+  closed slot list and `ShellSlotContext`; `ShellProvider` provides it; one
+  `ShellSlot` in `Kinds/HtmlThingRenderer.tsx` serves both the Component
+  template path and the element block path. The children are the fallback:
+  outside the app, for an unknown slot name, and in Builder Edit, so the slot
+  stays an ordinary selectable block. Slot content renders under no slots (a
+  logo cannot hold itself) and `gatherFormFields` skips it, so the viewer's
+  logo is never in a template scope or an Action input. Tests:
+  `Shell/shellSlot.test.ts` (`test:nav`).
+- **Settings.** `Settings/NavStyleSettings.tsx` (Settings → Appearance →
+  Navigation style) switches the style. **Customise in Builder** installs the
+  app with `onlyMissing` (never a full install, which would overwrite an edited
+  page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
+- **Element presets.** `Builder/elementPresets.ts` is the palette's list of
+  plain HTML elements. Column, Row and Grid are `div` presets with the layout
+  in their CSS; `blockLayout` in `webpageBlocks.ts` reads both that form and
+  older `container` blocks. Add a preset there, not a new block type.
+- **Program editing is Builder chrome.** `webPlatform/programEditors.ts` and
+  `Builder/ReusableProgramEditors.tsx` show the Web Platform program editor in
+  the inspector for the selected Component; `WebPlatformSurface.tsx` draws no
+  editing control on a live page. Keep editing affordances out of Component
+  output.
+- Tests: `test:schemas` (`schemas/thingtimeApp/*.test.ts`: every style rule
+  compiles in full, every classic command is offered, each template expands
+  into blocks that pass the page validator), `test:nav` (`Shell/*.test.ts`,
+  `Nav/navVariant.test.ts`), `test:webpages` (`Builder/elementPresets.test.ts`)
+  and `test:web-platform` (`programEditors.test.ts`). Manual checks: "Thingtime
+  Builder app, Builder navigation and element presets" in `TESTING.md`.
+
 ## Shared navigation and Builder controls
 
 `Nav/Nav.tsx` shares Back and Forward with the Electron titlebar. The
@@ -618,11 +726,14 @@ and the Builder element inspector checklist in `TESTING.md`.
 ## Password workspace editing
 
 `PasswordWorkspaceControls` uses private settings documents for the toolbar,
-filters, loading/results controls, entry heading/actions and authenticator input.
+filters, loading/results controls, entry heading/actions, the entry Edit/Cancel
+bar (`entry-mode`) and authenticator input.
 `PasswordPreviewList` retains its existing separately editable card template,
-metadata identity, icon lifecycle and focus return. `PasswordEntryEditor` exposes
-ordinary editable nested field and property templates; values and imported property
-names hydrate only into opted-in live controls through `TransientPrivateControls`.
+metadata identity, icon lifecycle and focus return. `PasswordEntryEditor` no longer
+keeps a block template of its own: the entry fields are drawn by the shared
+`ThingFields` renderer from the `password-manager-entry` schema (see the
+**Field rows** design-system page), so a saved `password-entry-editor` layout is
+not read. Values stay in the controlled draft and never enter Builder scope.
 Generic Actions and Builder history never receive the decrypted draft.
 `PasswordPanelDocument` applies the same boundary to source history/raw originals
 and attachment upload, download, retry, and removal templates.

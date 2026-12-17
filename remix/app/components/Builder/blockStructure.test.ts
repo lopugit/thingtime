@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blockStructureBlocks, blockStructureData } from './blockStructure';
-import { collectBlockIds, findBlock, insertBlock, insertBlockRelative, removeBlock, type WebpageBlock } from './webpageBlocks';
+import { blockLayout, collectBlockIds, findBlock, insertBlock, insertBlockRelative, removeBlock, type WebpageBlock } from './webpageBlocks';
 import { resolveBlockProps } from './templateBlocks';
 import { parseTransientBinding } from './transientBlockActions';
 import { settingsDocumentBlocks } from '../Settings/settingsDocument';
@@ -26,12 +26,13 @@ test('cross-axis insertion wraps only the target and retains original content an
  const initial = tree();
  const vertical = insertBlockRelative(initial, 'left', 'above', text('new'));
  const wrapper = findBlock(vertical, 'row')!.children![0];
- assert.equal(wrapper.direction, 'column');
+ assert.equal(wrapper.tag, 'div');
+ assert.equal(blockLayout(wrapper)?.kind, 'column');
  assert.deepEqual(wrapper.children?.map(block => block.id), ['new', 'left']);
  assert.equal(findBlock(vertical, 'column')?.children?.[0].text, 'Content inner');
  const horizontal = insertBlockRelative(initial, 'inner', 'left', text('new'));
  const row = findBlock(horizontal, 'column')!.children![0];
- assert.equal(row.direction, 'row');
+ assert.equal(blockLayout(row)?.kind, 'row');
  assert.deepEqual(row.children?.map(block => block.id), ['new', 'inner']);
  assert.equal(findBlock(horizontal, 'inner')?.text, 'Content inner');
  assert.equal(collectBlockIds(horizontal).size, collectBlockIds(initial).size + 2);
@@ -45,7 +46,7 @@ test('directional insertion understands reversed flex and does not reorder a gri
  assert.deepEqual(findBlock(next, 'reverse')?.children?.map(block => block.id), ['a', 'new', 'b']);
  const grid: WebpageBlock[] = [{ id: 'grid', type: 'container', direction: 'grid', columns: 2, children: [text('a'), text('b')] }];
  const nextGrid = insertBlockRelative(grid, 'a', 'right', text('new'));
- assert.equal(findBlock(nextGrid, 'grid')?.children?.[0].direction, 'row');
+ assert.equal(blockLayout(findBlock(nextGrid, 'grid')?.children?.[0])?.kind, 'row');
  assert.equal(findBlock(nextGrid, 'grid')?.children?.[1].id, 'b');
 });
 

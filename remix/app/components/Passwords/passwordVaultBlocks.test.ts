@@ -4,7 +4,7 @@ import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { parseTransientBinding } from '../Builder/transientBlockActions';
 import { settingsDocumentBlocks } from '../Settings/settingsDocument';
 import type { PasswordGrant, PasswordVault } from '~/passwords/vaults';
-import { passwordEntryBlocks } from './passwordEntryBlocks';
+import { passwordWorkspaceBlocks } from './PasswordWorkspaceControls';
 import { PASSWORD_PREVIEW_BLOCKS, migratePasswordPreviewVaults, passwordPreviewBadges } from './PasswordPreviewList';
 import {
   emptyPasswordAccessState, passwordAccessDisplay, passwordEntryReadOnly, passwordEntryVaultDisplay, passwordVaultBlocks, passwordVaultFormDisplay,
@@ -130,16 +130,12 @@ test('the open entry is read-only for viewers and offers moving and sharing only
   assert.deepEqual([received.readOnly, received.canMove, received.canShare, received.name, received.sharedLabel], [true, false, false, 'Shared with me', 'Shared with you']);
 });
 
-test('entry controls bind view-only state without changing what private controls may hold', () => {
-  const nodes = flatten(settingsDocumentBlocks(passwordEntryBlocks));
-  const title = nodes.find(block => block.id === 'password-title')!, type = nodes.find(block => block.id === 'password-type')!, favorite = nodes.find(block => block.id === 'password-favorite')!;
-  assert.deepEqual([title.props?.readOnly, title.props?.disabled], ['{passwords.readOnly}', '{passwords.busy}']);
-  assert.equal(type.props?.disabled, '{passwords.typeLocked}');
-  assert.equal(favorite.props?.disabled, '{passwords.locked}');
-  // Copy and reveal stay available to someone who can only view the item.
-  assert.equal(nodes.find(block => block.id === 'password-field-copy')!.props?.disabled, '{passwords.busy}');
-  assert.equal(nodes.find(block => block.id === 'password-field-reveal')!.props?.disabled, false);
-  assert.equal(nodes.find(block => block.id === 'password-field-remove')!.props?.disabled, '{passwords.locked}');
+test('an opened entry offers Edit only to someone who may change it, and Cancel only while editing', () => {
+  const nodes = flatten(settingsDocumentBlocks(passwordWorkspaceBlocks['entry-mode']));
+  const find = (id: string) => nodes.find(block => block.id === id)!;
+  assert.equal(find('pw-mode-view').condition?.arg, 'workspace.canEdit');
+  assert.equal(find('pw-mode-editing').condition?.arg, 'workspace.editing');
+  assert.deepEqual([...operations(nodes)].sort(), ['entry.cancel', 'entry.edit']);
 });
 
 test('saved cards show a vault badge and shared marker from metadata alone, added to saved layouts once', () => {

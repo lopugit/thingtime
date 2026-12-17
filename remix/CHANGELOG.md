@@ -12,6 +12,38 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
+  from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
+  launch and then every four hours for a newer release built from `main`. It
+  downloads and verifies the release in the background: Developer ID
+  signature, notarization, the installed app's signing team, and the build
+  named in the release. The update installs the next time Thingtime quits,
+  without a prompt, and nothing is force-quit. **Thingtime → Restart to
+  Update** applies it now. **Settings → Thingtime desktop → Install app
+  updates automatically** turns this off; it is on by default. Three bugs also
+  stopped in-app installs from working: the packaged signature checker was
+  missing a file it imports; the detached installer counted its own process
+  as a running copy of Thingtime; and Electron's `fs` treats `app.asar` as a
+  folder, so deleting an extracted bundle failed with `ENOTEMPTY`. The
+  release cache now uses `original-fs`. See `electron/README.md` →
+  Automatic app updates. **Claude (AI)**
+- 2026-12-15: **A post can span the whole page.** The author picks "Show full
+  width" in the post's ⋯ menu (`crystal.width: 'full'`, `api.things` 1.75.0,
+  `api.things-update` 1.35.0). In feeds, profiles, subspaces and on the post's
+  own page the card then breaks out of the 680px column to the edges of the
+  content area, so an attached interactive Thing, a game or wide media gets
+  the whole window. The text, actions and comments stay in the reading column.
+  Settings → Things → Post width turns it off for one browser.
+  **Claude (AI)**
+- 2026-12-14: **Holding a drawer row and dragging it reorders it on iPhone
+  again.** On iOS a long press on a drawer link started Safari's own link drag
+  (a floating URL bubble) and the drawer scrolled instead of the row moving,
+  because the scroll-blocking touch listener was added after the touch began.
+  Each reorderable row now keeps that listener from the start and only blocks
+  scrolling once a hold arms the drag. On touch screens, rows switch off native
+  link dragging, the long-press callout, text selection and the Android
+  context menu during a hold; desktop link dragging is unchanged.
+  **Claude (AI)**
 - 2026-12-14: Builder templates accept `autoFocus` (any focusable element)
   and `autoPlay` (video, audio) by their React names, and HTML imports map
   `autofocus` and `autoplay` (`api.webpages-resolve` 1.28.0, template schema
@@ -24,6 +56,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   or inert block can still be selected (before, clicking a disabled button in
   the canvas did nothing). They apply in View and on the live page.
   **Claude (AI)**
+- 2026-12-14: **Password entries read and edit like a compact field list.**
+  The Thing fields renderer (`mods.layout=fields`, `ThingFields.tsx`) now draws
+  any schema-backed Thing as flush label-over-value rows in view mode and as
+  grouped rows with a reorder handle, inline label, value and remove button in
+  edit mode, with "add another field" opening the schema's field types. The
+  password manager feeds each entry and the `password-manager-entry` schema
+  (version 3) into that renderer instead of keeping its own form: entries open
+  in view mode, **Edit** / **Cancel** / **Save entry** switch modes, and the
+  generator, confirmation, icon and authenticator tools fold into disclosure
+  rows. New Quiet recipes `fieldLabel`, `fieldValue` and `fieldRows` and a
+  **Field rows** design-system page. The JSON tree's add row reads "add another
+  field". Removed the unused `CopyPasswordButton` and its fixture. No API
+  change. **Claude (AI)**
 - 2026-12-14: **Desktop releases work again and ship web changes.** Every
   `Electron App Release` run had failed since the Password AutoFill helper
   joined the build (the runner lacked `xcodegen`, then had no way to provision
@@ -282,6 +327,71 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-17: **Your navigation logo shows in every navigation style.** Halo,
+  Command and Orbit drew a fixed four-square mark; they now draw the logo you
+  saved in Settings → Appearance → Navigation logo, as the classic bar does. In
+  the Builder the logo is an ordinary element with
+  `data-user-shell-slot="logo"`: move it, restyle it, delete it, or remove the
+  attribute to show your own children instead. Those children are also what
+  shows while you edit the element and outside the app. A page cannot read the
+  logo. Template schema **1.9.0** documents the attribute. Map:
+  [ui-shell-menus-and-design-system](../docs/feature-map/ui-shell-menus-and-design-system.md).
+  **Claude (AI)**
+- 2026-12-17: **Thingtime has a Builder app, and the navigation bar can be a
+  Builder page.** Install the **Thingtime** app (Builder → Demo library → Apps, or
+  `/p/thingtime`) to get three navigation styles built from ordinary blocks:
+  **Halo** (floating bar with a rainbow rim), **Command** (dark bar with a
+  centred prompt) and **Orbit** (page bar on top, thumb dock on a phone).
+  **Settings → Appearance → Navigation style** switches between Classic and
+  the three; **Customise in Builder** opens your own copy, where **Expand into
+  editable blocks** turns the bar into individual elements. Saving it changes
+  your live navigation. The app also has a **Settings** Component (theme,
+  navigation style, drawer side, links to every settings tab). Each bar does
+  what the classic one does: drawer, back, forward, refresh, home, search,
+  Lopu, notifications, page menu, the page-edit toggles and your profile or
+  Log in. The desktop app keeps the classic bar for now.
+  - **Builder controls can run the app shell.** `ttAction: "$ui"` takes a new
+    `command` step (`drawer.toggle`, `history.back`, `history.forward`,
+    `page.reload`, `home.open`, `search.open`, `lopu.toggle`,
+    `notifications.toggle`, `page-menu.toggle`, `edit.toggle`, `editor.toggle`
+    and `preference.set`), and templates can read a `shell` scope (place,
+    section, drawer, Lopu, notifications, account, preferences). Changing a
+    preference only works from your own pages and Thingtime app pages. The
+    template schema is 1.8.0; see `/docs/builder/app-shell`.
+  - **The Builder palette adds plain HTML elements.** Div, Section, Header,
+    Nav, Footer, Heading, Paragraph, Span, Link, List, Image, Button, Input and
+    Label sit beside Column, Row and Grid, which are now a `div` with the
+    layout in its CSS. The inspector edits the tag and attributes such as
+    `href`, `target`, `rel` and `aria-label`. Pages saved with the older
+    container blocks render and save unchanged.
+  - **"Edit reusable program" left the live page.** The Web Platform program
+    editor now appears only in the Builder inspector, for the selected
+    Component. Visitors to a live page can no longer edit a program there.
+  - **Installing an app suite creates a Builder app.** The install keeps one
+    private app folder per suite, puts the parts it creates inside, and sets
+    the entry page. Parts you filed elsewhere stay where they are
+    (`api.webpages-suites-install` 1.7.0, new `appId` in the response). App
+    parts no longer carry "demo" in their names.
+  - **Smaller Builder fixes.** The Blocks list names a Component block by the
+    Component's name instead of its id, and app pages can follow the viewer's
+    theme background (`SuiteAppDef.background`).
+  See `docs/feature-map/ui-shell-menus-and-design-system.md` → Thingtime
+  Builder app and Builder navigation, and
+  `PRs/1662-claude-thingtime-builder-app--thingtime-builder-app-builder-navigation-and-plain-html-element-presets.md`.
+  **Claude (AI)**
+- 2026-12-16: **The navbar has a Thingtime logo with a page menu.** The
+  four-square logo sits at the far right of the navigation bar as an SVG that
+  follows your theme's accent colour. Click it for a menu of actions for the
+  page you are on: the Builder editor offers the live page, your own live page
+  offers Edit in Builder, a Thing offers its editor, and every page offers copy
+  link, the page-layout Builder, refresh, search and settings. **Settings →
+  Appearance → Navigation logo** recolours each square, and **Edit in the
+  Builder** opens the logo's SVG and squares as ordinary Builder blocks for any
+  attribute or style. The logo is saved to your account as a private settings
+  document and painted from a local cache, so page loads make no extra request.
+  Pages can add their own menu actions with `useNavPageActions`. —
+  **Claude (AI)**
+- 2026-12-15: Importing a Builder app keeps it launchable. `POST /api/v1/things/import` now points an imported app folder's `metadata.entryPointThingId` at the imported copy of its entry page instead of the source ID, which the importer cannot read (`api.things-import` 1.15.1).
 - 2026-12-14: Quiet surfaces, all themes. A browser audit of every route in the Thingtime, Fable, Prism and Midnight themes led to darker `--tt-muted` and `--tt-faint` tokens (muted at least 4.5:1 on a card and 4:1 on the wash, faint at least 3.5:1 on the wash, pinned in `quiet.test.ts`), borderless Chakra menus and popovers, 36px wash search fields on Things, Builder, Search, Components and Schemas, a borderless long text editor, and the last tall buttons, bordered cards and hard-coded radii on docs, admin, settings, branding, history and Messenger. See `docs/design/QUIET_SURFACES.md`.
 - 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
 - 2026-12-13: **Quiet surfaces is the one design system for the web app.**

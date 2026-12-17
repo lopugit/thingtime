@@ -111,6 +111,12 @@ test('newBlockId never collides and labels stay short', () => {
 	assert.equal(blockLabel({ id: 'x', type: 'text', style: 'heading' } as WebpageBlock), 'heading');
 	assert.equal(blockLabel({ id: 'x', type: 'component', component: 'mui-card' } as WebpageBlock), 'mui-card');
 	assert.equal(blockLabel({ id: 'x', type: 'native', native: 'feed' } as WebpageBlock), 'native · feed');
+	// A saved Component's name beats its reference, which can be a bare id.
+	assert.equal(blockLabel({ id: 'x', type: 'component', component: 'd11fefaa' } as WebpageBlock, 'Orbit navigation'), 'Orbit navigation');
+	// Unnamed elements are told apart by their label, then their first class.
+	assert.equal(blockLabel({ id: 'x', type: 'element', tag: 'button', props: { 'aria-label': 'Open the drawer', className: 'ttn-icon big' } } as WebpageBlock), 'button · Open the drawer');
+	assert.equal(blockLabel({ id: 'x', type: 'element', tag: 'div', props: { className: 'ttn-orbit-dock wide' } } as WebpageBlock), 'div · ttn-orbit-dock');
+	assert.equal(blockLabel({ id: 'x', type: 'element', tag: 'a', props: { 'aria-label': { ttIf: {} } } } as unknown as WebpageBlock), 'a · ');
 });
 
 test('moveBlockRelative steps within the parent list and clamps at edges', async () => {
@@ -125,15 +131,16 @@ test('moveBlockRelative steps within the parent list and clamps at edges', async
 	assert.deepEqual(moveBlockRelative(blocks, 'missing', 1), blocks);
 });
 
-test('wrapBlock replaces the block with a container holding it, in place', async () => {
-	const { wrapBlock } = await import('./webpageBlocks');
+test('wrapBlock replaces the block with a layout div holding it, in place', async () => {
+	const { blockLayout, gridColumnsOf, wrapBlock } = await import('./webpageBlocks');
 	const blocks = tree();
 	const next = wrapBlock(blocks, 'c', 'grid');
 	const row = next.find((block) => block.id === 'row')!;
 	const wrapper = row.children![1];
-	assert.equal(wrapper.type, 'container');
-	assert.equal(wrapper.direction, 'grid');
-	assert.equal(wrapper.columns, 2);
+	assert.equal(wrapper.type, 'element');
+	assert.equal(wrapper.tag, 'div');
+	assert.equal(blockLayout(wrapper)?.kind, 'grid');
+	assert.equal(gridColumnsOf(wrapper), 2);
 	assert.deepEqual(wrapper.children!.map((child) => child.id), ['c']);
 	// the original list shape is otherwise untouched
 	assert.deepEqual(next.map((block) => block.id), ['a', 'row', 'native-home']);

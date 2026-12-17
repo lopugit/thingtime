@@ -4,7 +4,7 @@ Rules and recipes for sheets, settings and lists. Read this before authoring or
 restyling one, including Builder block files (`*Blocks.ts`).
 
 - Live pages: `/docs/design-system?component=quiet-surfaces`, `disclosure-rows`,
-  `button-weights`, `list-rows`
+  `button-weights`, `list-rows`, `field-rows`
 - Recipes: [`remix/app/theme/quiet.ts`](../../remix/app/theme/quiet.ts)
 - Status: **Proposed**. The recipes, docs and checks exist; no product surface
   has been moved onto them yet. The adoption list is at the end.
@@ -71,6 +71,8 @@ shape of a `WebpageBlock`'s `css` field.
 | `disclosure`, `chevron`, `chevronOpen`, `disclosureBody` | The disclosure row. |
 | `buttonPrimary`, `buttonQuiet`, `buttonPlain`, `buttonPlainDanger`, `buttonDanger` | The button weights. |
 | `field` | Input, search and select. |
+| `fieldLabel`, `fieldValue` | A field of a Thing: a 12px tinted label over a 15px value. |
+| `fieldRows` | One wash behind a set of editable field rows. A compound field, used in edit mode only; it is not a section card. |
 | `chip` | Status label. Override `background` and `color` for a meaning tint. |
 | `fieldGroup` | A field with its label, value and actions. No boundary at rest; a thin accent glow when hovered, focused or selected. Bleeds 8px like `rowAction`. |
 
@@ -87,6 +89,25 @@ Helpers:
   rules for a Builder Component. Inline `css` cannot express `:hover`.
 - `QUIET_MARKER_RULE` hides the WebKit disclosure marker on a `<details>` that
   has to stay native.
+
+### Field rows
+
+The Thingtime fields layout (`<Thingtime mods={{ layout: 'fields' }} schema={…} thing={…} />`,
+`remix/app/components/Thingtime/ThingFields.tsx`) draws a Thing from its schema
+with these recipes. Use it for any Thing whose schema has an ordered list of
+`{ label, type, value }` entries, instead of writing a form by hand.
+
+- Reading: each field is a `rowAction` holding `fieldLabel` over `fieldValue`,
+  separated by `rowDivider`. The whole row copies; an eye reveals a secret; a
+  link opens. Empty fields are hidden. A secret is not in the page until it is
+  revealed.
+- Editing: each run of fields is one `fieldRows` group. A row is 48px and holds a
+  drag handle (also a menu: Move up, Move down, field type), the label and
+  value as chrome-less inputs, and a remove button. The row shows the focus
+  outline, not the inputs. The last row is "add another field", which opens the
+  field types the schema allows.
+- The label and value inputs share one 48px row. That is denser than a
+  standalone `field`; clicking anywhere on the row focuses the value.
 
 ## One system, three entry points
 

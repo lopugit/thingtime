@@ -922,12 +922,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 403, description: 'The independent permission or private workspace access is missing.', body: { ok: false, error: 'Agent reporting authorization is required.' } }]
   }),
   endpoint({
-    id: 'agent-overview', contractVersion: '2.2.0', featureVersion: '2.2.0', group: 'things',
+    id: 'agent-overview', contractVersion: '2.4.0', featureVersion: '2.4.0', group: 'things',
     title: 'Agent project overview', endpoint: '/api/v1/agent-overview',
     summary: 'Reads authorized project, task and agent Things as a live Builder data source.',
-    detail: 'GET accepts caller-selected schema names or IDs, view, projectId, taskId, status, q and cursor. Optional statuses, projectIds and taskLevels accept JSON arrays of strings, repeated keys or comma-separated lists. Each filter matches any selected value and combines with the other filters. Task levels are top-level and subtasks. Passing an empty taskLevels or all selects both levels. Omitting taskLevels preserves the full hierarchy including project and agent rows. Explicit plural statuses and projectIds take precedence over legacy scalar status and projectId, and empty lists clear those filters. Optional archive=active|archived|all defaults to active; a task data crystal archived boolean hides its descendant tasks from active board results without changing them. An exact taskId still returns its selected detail. Optional comma-separated activeStatuses, blockedStatuses and completeStatuses customize status classification. Filters and classifications are included in the cursor context. Task rows include semantic statusGroup, allowlisted openQuestions, openQuestionCount, and lastActivityAt derived only from valid task, progress and question source timestamps. Depth is numeric and column status is raw data; labels and layout belong to saved Things. Normal responses contain hierarchy rows, kanban columns, reports, questions and measured usage. stream=1 returns server-sent snapshot events, heartbeat events and explicit access errors; reconnect to reconcile changes and deletions. Every read preserves the current session, Character, personal-token restrictions, app namespace and selected data plane. Unknown measurements remain null. Writes use the ordinary Things and saved Action APIs.',
+    detail: 'GET accepts caller-selected schema names or IDs, view, projectId, taskId, status, q and cursor. Optional statuses, projectIds and taskLevels accept JSON arrays of strings, repeated keys or comma-separated lists. Each filter matches any selected value and combines with the other filters. Task levels are top-level and subtasks. Passing an empty taskLevels or all selects both levels. Omitting taskLevels preserves the full hierarchy including project and agent rows. Explicit plural statuses and projectIds take precedence over legacy scalar status and projectId, and empty lists clear those filters. Optional archive=active|archived|all defaults to active; a task data crystal archived boolean hides its descendant tasks from active board results without changing them. An exact taskId still returns its selected detail. Optional comma-separated activeStatuses, blockedStatuses and completeStatuses customize status classification. Filters and classifications are included in the cursor context. Optional pageSize (a whole number from 1 to 500, default 50) sets how many rows one response carries; it is a transport batch, never a limit on records, and nextCursor continues from the last row whatever size the next request asks for. Task rows include an optional numeric priority (1 is highest; null when unset), priorityRank (the priority, or 9 when unset, so an ascending sort keeps unprioritised tasks last), dueAt and the projectTitle of their authorized project. Saved Builder pages that filter, search, sort or group in the template (see /docs/builder/fast-pages) ask for one large page and keep those controls out of the source inputs, so a filter change needs no request. Task rows include semantic statusGroup, allowlisted openQuestions, openQuestionCount, and lastActivityAt derived only from valid task, progress and question source timestamps. Depth is numeric and column status is raw data; labels and layout belong to saved Things. Normal responses contain hierarchy rows, kanban columns, reports, questions and measured usage. stream=1 returns server-sent snapshot events, heartbeat events and explicit access errors; reconnect to reconcile changes and deletions. Every read preserves the current session, Character, personal-token restrictions, app namespace and selected data plane. Unknown measurements remain null. Writes use the ordinary Things and saved Action APIs.',
     auth: { mode: 'session-or-bearer', description: 'Authenticated viewer with things.read; private/no-store.' },
-    methods: ['GET'], steps: ['Negotiate api.agent-overview 2.2.0 to use archive filtering and task-card activity fields.', 'Read the selected schema-scoped work graph or connect its live stream.'],
+    methods: ['GET'], steps: ['Negotiate api.agent-overview 2.2.0 to use archive filtering and task-card activity fields, and 2.3.0 for pageSize, priority, dueAt and projectTitle. 2.4.0 adds a Server-Timing response header on the JSON read.', 'Read the selected schema-scoped work graph or connect its live stream.', 'To see where a slow read spent its time, read the Server-Timing header: authorize, one scan-<source> entry per schema source with its page and record counts, build, read and total, in milliseconds. It carries durations and counts only.'],
     requestExamples: [{ name: 'Overview', description: 'Read top-level tasks in either selected status.', method: 'GET', query: { taskSchema: 'agent-tasks-task', view: 'hierarchy', taskLevels: 'top-level', statuses: 'active,blocked' } }],
     responseExamples: [{ status: 200, description: 'Authorized overview snapshot or text/event-stream.' }, { status: 401, description: 'Authentication required.' }]
   }),
@@ -10158,8 +10158,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // data-tt-reveal-behavior }; ttEach before/after are discovered and copied.
     // 1.74.0: child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect
     // and tt-style keyframes/conditions are discovered, copied and rewritten.
-    featureVersion: '1.74.0',
-    contractVersion: '1.74.0',
+    // 1.75.0: optional post crystal.width ('full') and the post projection's width.
+    featureVersion: '1.75.0',
+    contractVersion: '1.75.0',
 
 
     group: 'things',
@@ -10169,6 +10170,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
+      "Version 1.75.0 accepts an optional post crystal.width. 'full' lets the post span the page's content area in feeds, profiles, subspaces and its own page, so an attached interactive Thing or wide media gets the whole window; absent, null or 'column' keeps the reading column and is not stored. Post projections return width as 'full' or null. Any other value is refused with 400. Comments ignore it. " +
       'Version 1.70.0 accepts settings-config Things: a named, private set of preferences for one surface (crystal name, surface, optional schemaVersion and JSON settings). Devices that follow the same configuration ID write with expectedUpdatedAt and converge on it; ordinary ownership, ACL and storage checks apply. ' +
       'Version 1.69.1 accepts empty or cleared Webpage text/HTML blocks and preserves complete text without truncation. Access checks and render sanitization remain enforced. ' +
       'Version 1.67 accepts optional tt-pdf document and tt-pdf-page canvas element blocks with individually editable child controls. Canonical src media references use existing dependency/ACL/copy traversal; PDF scripts and annotations do not execute. ' +
@@ -12323,14 +12325,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.31.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
     // 1.33.0: component block props and ttEach before/after, as api.things 1.73.0.
     // 1.34.0: child templates, expressions, tt-effect and style additions, as api.things 1.74.0.
-    featureVersion: '1.34.0',
-    contractVersion: '1.34.0',
+    // 1.35.0: optional post crystal.width ('full' or null), as api.things 1.75.0.
+    featureVersion: '1.35.0',
+    contractVersion: '1.35.0',
 
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
     summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
-    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
       'Version 1.32 reads component, page, schema and Action sizes from the owner’s subscription tier. Every tier is unlimited; a finite value refuses with 413. See docs/tier-feature-limits.md. ' +
@@ -14094,10 +14097,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.9.0: atomic private chat archives with importer identity substitution.
     // 1.9.1: accept canonical stored-upload custom emoji IDs in archives.
     // 1.15.0: Things, files and bytes per import are tier settings, unlimited on every tier.
-    featureVersion: '1.15.0',
-    contractVersion: '1.15.0',
+    // 1.15.1: an imported Builder app folder opens at its imported entry page.
+    featureVersion: '1.15.1',
+    contractVersion: '1.15.1',
     notes: [
       'Imported webpages preserve editable content and omit any optional automatic Action opt-in.',
+      'In 1.15.1, a folder whose metadata.entryPointThingId (or entryPageId) names a Thing in the same import points at the fresh copy, so an imported Builder app opens at its own page. An entry outside the import keeps its ID and stays subject to the reader\'s normal access check.',
       'Historical participants may carry avatarPreset lopu, chatgpt or claude instead of avatarFileId, never on self. Messages may carry toolHistory with at most 20 display-only {name, ok, summary} receipts (80/240 character limits). Extra fields and deleted-message receipts are rejected. These fields survive private storage and re-export; they never authorize tools or resolve live accounts.',
       'Chat archive records use only chat-archive, chat-archive-participant, chat-archive-message and chat-archive-reaction kinds. A root contains name, topic, chatType (dm/group/channel), createdAt and selfParticipantId. Participants target the root and contain username, displayName, nickname, joinedAt and optional avatarFileId. Messages target the root and contain participantId, text, createdAt, deleted and optional editedAt, replyToId, threadRootId and systemText. Reactions target a message and contain participantId, emoji and createdAt. Dates are canonical millisecond UTC ISO strings; all participant, reply and thread references must stay inside the same archive.',
       'The importer replaces the self participant. Other participants are archived snapshots, never live user accounts. Only roots can have folderId; archive records cannot carry extended fields, tags, roles, source user IDs or ACLs. File avatars require one fresh stored PNG/JPEG/GIF/WebP file; deleted message tombstones cannot carry text or media. Custom reaction tokens require an included custom-emoji definition. Each complete archive is inserted and file-bound atomically on the home plane after its folders and emoji dependencies. No memberships, messages to real recipients, invitations or notifications are created.',
@@ -14607,14 +14612,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'webpages-suites-install',
-    contractVersion: '1.6.0',
-    featureVersion: '1.6.0',
+    contractVersion: '1.7.0',
+    featureVersion: '1.7.0',
     group: 'webpages',
     title: 'Install a behaviour suite or app suite',
     endpoint: '/api/v1/webpages/suites/install',
     notes: [BUILDER_FAST_PAGES_NOTE],
     summary: 'Installs (or re-installs) one suite — schemas, components, actions, sample data, and every page — into the caller’s own things in one idempotent request.',
     detail:
+      '1.7.0 gives every app suite install one private Builder app: a top-level folder with builderApp true, named after the suite, whose metadata.suiteKey finds it again after a rename and whose metadata.entryPointThingId is the entry page. Parts the install creates go into the app; existing parts move into it only while they sit at the caller’s root, so parts filed in another folder stay there. A deleted app is made again on the next install. The app’s name and other edited fields are never rewritten; its entry point is set only when it is empty or names a Thing that no longer exists. Moves and that entry-point repair also run under onlyMissing. The response adds appId (null for suites without an app); created and updated count the app folder and every moved part. Adds the thingtime app suite. ' +
       '1.5.0 adds the agent-tasks installable suite: private task, todo and progress Data Things, editable Components and Actions, and links to the desktop browser adapter. Browser claims and network enforcement remain device operations and require the desktop agent-browser capability. ' +
       '1.4.0 adds the media-tools suite: editable local WebCodecs conversion programs with selected-file input, resize, MP4/WebM encoding, progress/cancel, preview, host download and a saved-component Action. No video bytes are uploaded or persisted by conversion; device codec support is required. ' +
       'JSON Action inputs accept bounded JSON values; form controls decode their JSON text before transport. Literal strings are never reparsed by the API. JSON defaults preserve arrays, objects and null; input references remain inert data. Resolved defaults and nested calls obey the input byte budget. The Web standards workbench can save the edited program and current inputs as a private reusable Component through its authored browser Action. ' +
@@ -14638,8 +14644,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     methods: ['POST'],
     steps: [
       'POST { key } where key is a suite key from GET /api/v1/webpages/demos (suites[].key).',
-      'Read created / updated counts, the per-part id maps (schemaIds, componentIds, actionIds, pageIds, dataIds), and entryPageKey.',
-      'Open /p/<entryPageKey> — the resolver now answers with the caller’s own copy; every control runs their own programs.',
+      'Read created / updated counts, the per-part id maps (schemaIds, componentIds, actionIds, pageIds, dataIds), entryPageKey, and appId.',
+      'Open /p/<entryPageKey> — the resolver now answers with the caller’s own copy; every control runs their own programs. For an app suite, /builder?app=<appId> opens its Builder app.',
       'Call again after the catalog changes to refresh the copy in place (data things are never touched).',
       'Handle 401 signed out, 404 for an unknown key, 422 when a part refuses to save (the message names the part), 429 when rate-limited (12/min).'
     ],
@@ -14664,10 +14670,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           pageIds: { play: 'g7h8…' },
           dataIds: [],
           entryPageId: 'g7h8…',
-          entryPageKey: 'pokeworld'
+          entryPageKey: 'pokeworld',
+          appId: 'i9j0…'
         }
       },
-      { status: 200, description: 'Re-installed after a catalog update — refreshed in place.', body: { ok: true, suite: 'pokeworld', title: 'Pokeworld', created: 0, updated: 4, schemaIds: {}, componentIds: {}, actionIds: {}, pageIds: {}, dataIds: [], entryPageId: 'g7h8…', entryPageKey: 'pokeworld' } },
+      { status: 200, description: 'Re-installed after a catalog update — refreshed in place.', body: { ok: true, suite: 'pokeworld', title: 'Pokeworld', created: 0, updated: 4, schemaIds: {}, componentIds: {}, actionIds: {}, pageIds: {}, dataIds: [], entryPageId: 'g7h8…', entryPageKey: 'pokeworld', appId: 'i9j0…' } },
       { status: 404, description: 'Unknown suite.', body: { ok: false, error: 'No suite matches "nope"' } }
     ]
   }),

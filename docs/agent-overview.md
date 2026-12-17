@@ -41,6 +41,40 @@ selection arrays alongside the original scalar fields. Use `availableStatuses`
 and `projects` to populate filter choices from all authorized scanned records
 regardless of the current selection.
 
+Pages that filter, search, sort or group in the template negotiate
+`api.agent-overview` **2.3.0**. `pageSize` (a whole number from 1 to 500,
+default 50) sets how many rows one response carries. It is a transport batch,
+not a limit on records: `nextCursor` continues from the last row, and the next
+request may ask for a different size. `coverage.pageSize` reports the size
+used. Task rows also carry `priority` (a number where 1 is highest, or `null`
+when the task has none), `priorityRank` (the priority, or 9 when unset, so an
+ascending sort keeps unprioritised tasks last), `dueAt` and `projectTitle`, the title of the task's
+authorized project. A board built for speed asks for one large page, keeps
+`pageSize`, `taskLevels` and `archive` as its only changing source inputs, and
+applies status, project, priority, search and sort with `where`, `search` and
+`sort` on a keyed `ttEach`, so changing a filter needs no request (see
+[Fast Builder pages](builder-performance.md)).
+
+The adapter reads its schema sources (tasks, projects, agents, questions,
+progress and todos) side by side. Each source still pages in its own order
+through the canonical search, so one response waits for the longest source
+rather than for all of them added together.
+
+Each round trip asks the canonical search for up to 500 records
+(`OVERVIEW_SCAN_PAGE`). The public search API keeps its 50-record page; only
+this server-side scan passes the larger page size. A source with hundreds of
+progress reports therefore costs two or three round trips instead of one per
+50 records. This is a batch size, not a limit on how many records a
+workspace may hold.
+
+`api.agent-overview` **2.4.0** adds a `Server-Timing` header to the JSON read
+(not to the event stream). It lists `authorize`, one `scan-<source>` entry for
+each schema source with its page and record counts, `build`, `read` and
+`total`, in milliseconds. The header carries durations and counts only, never
+ids or record content. Open the request in the browser's Network panel, or
+read `response.headers.get('Server-Timing')`, to see which source makes a read
+slow before changing the adapter.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task

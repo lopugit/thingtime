@@ -9,7 +9,10 @@ import { MediaCacheSettings } from './MediaCacheSettings';
 import { FilePreviewSettings } from './FilePreviewSettings';
 import { MentionSettings } from './MentionSettings';
 import { CommentSettings } from './CommentSettings';
+import { PostWidthSettings } from './PostWidthSettings';
 import { LinkPreviewSettings } from './LinkPreviewSettings';
+import { NavLogoSettings } from './NavLogoSettings';
+import { NavStyleSettingRow } from './NavStyleSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
 import { Badge, Box, Button, Flex, Input, Progress, Select, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -729,6 +732,8 @@ export const SettingsContent = ({
 						{user && <MentionSettings />}
 						{/* post conversations open by default + first page size (per-browser) */}
 						<CommentSettings />
+						{/* full-width posts — let a post span the page (per-browser) */}
+						<PostWidthSettings />
 						{/* subspaces — vote pills + default sort (per-browser preferences) */}
 						<SubspacePreferencesSection />
 						{/* 3 · feed algorithms (auth only) */}
@@ -748,6 +753,7 @@ export const SettingsContent = ({
 						<MediaCacheSettings />
 						<FilePreviewSettings />
 						<LinkPreviewSettings />
+						<NavLogoSettings />
 						{/* 4 · appearance — mirrors UserSettingsModal's theming section */}
 						<SettingsSection eyebrow="Appearance" description="Colours, type, shadows, and the look of Thingtime." summary={theme.name || preset}>
 							<Flex flexDirection="column">
@@ -763,6 +769,8 @@ export const SettingsContent = ({
 										})}
 									</Flex>
 								</SettingRow>
+
+								<NavStyleSettingRow onNavigate={onNavigate} />
 
 								<SettingRow label="Accent colour" hint="CTAs and highlights">
 									<ColorControl value={theme.colors.accent} onChange={(v) => setColor('accent', v)} />

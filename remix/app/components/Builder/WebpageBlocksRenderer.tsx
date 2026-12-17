@@ -34,7 +34,7 @@ import { LiveTemplate, useThingSource } from './liveComponent';
 import { htmlToNode } from './htmlToNode';
 import { EditorHistory } from '../Editor/editorHistory';
 import { RICH_HTML_SX } from './richHtmlStyles';
-import { blockLabel, type WebpageBlock } from './webpageBlocks';
+import { blockLabel, blockLayout, type WebpageBlock } from './webpageBlocks';
 
 const InlineRichTextEditor = React.lazy(() => import('./InlineRichTextEditor').then((module) => ({ default: module.InlineRichTextEditor })));
 
@@ -935,6 +935,9 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
 
 /** Authored DOM elements are the selection boundary themselves. No wrapper div
  * breaks a summary, a grid, or a row. Repeated rows share one editable template. */
+// Elements that read as boxes: while editing, an empty one keeps its drop well
+// even after a save drops its empty children list.
+const EMPTY_BOX_TAGS = new Set(['div', 'section', 'article', 'aside', 'header', 'footer', 'main', 'nav', 'ul', 'ol', 'figure', 'fieldset']);
 const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }) => {
  const held = useContentExecutionHeld();
  const { block, chrome } = props;
@@ -974,7 +977,8 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   [block.children, props.interactive, props.confirm, props.onTtActionUnowned, props.contentSlots, props.renderNative, props.componentsByRef, chrome]);
  const children = attributes.transparent === true || block.tag === 'select'
   ? (block.children || []).map(child => <BlockView {...props} key={child.id} block={child} />)
-  : <BlockList {...props} blocks={block.children || []} containerId={block.id} />;
+  : <BlockList {...props} blocks={block.children || []} containerId={block.id} parentDirection={blockLayout(block)?.kind ?? 'column'} />;
+ const emptyBox = editing && !block.children && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
  const editorProps: Record<string, any> = {
   ref: authoredRef,
   'data-block-id': block.id,
@@ -1023,7 +1027,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
   mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
   markerContent={block.tag === 'tt-mapbox' && block.children?.length ? children : undefined}>
-  {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children ? children : null}{slot ? slot({ scope, editing }) : null}
+  {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
  if (block.tag === 'tt-upload') return <ComponentUploadEnabled.Provider value={!!props.interactive && !editing && runtime.source === 'user' && !runtime.sharedRun}>{element}</ComponentUploadEnabled.Provider>;
  return block.tag === 'tt-media-pipeline' || block.tag === 'tt-mapbox' || block.tag === 'tt-form' || block.tag === 'tt-change' || block.tag === 'tt-select' || block.tag === 'tt-menu' || block.tag === 'tt-rich-text'

@@ -23,6 +23,8 @@ import { BuilderViewport, type BuilderViewportSize } from './BuilderViewport';
 import { type SeamlessMode, isSeamlessMode, usesPageRuntime } from './seamlessMode';
 import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
+import { ShellTrustContext } from '../Shell/shellContext';
+import { useNavPageActions } from '../Nav/navPageActions';
 import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
 
@@ -89,6 +91,12 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 	const page = draft.resolved?.page || null;
 	const executionHeld = useContentExecutionHeld(page?.executionHeld);
 	const isOwner = !!user?.id && page?.author?.id === user.id;
+	// The navigation logo's page menu offers the owner a way into the Builder.
+	useNavPageActions(
+		isOwner && !builderPageId && !standalone && page?.id
+			? { id: 'live-page-owner', actions: [{ id: 'edit-in-builder', command: 'navigate', label: 'Edit in Builder', icon: '✏️', hint: 'You own this page', href: `/builder?page=${encodeURIComponent(page.id)}` }] }
+			: null
+	);
 	const copy = useCopyPage({ id: page?.id, linkKey, name: page?.crystal?.name });
 	const editorMode =
 		!!builderPageId && (isOwner || !!user?.id) && !runMode
@@ -350,6 +358,9 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 					)}
 					<ContentExecutionBoundary held={executionHeld}>
 					<BuilderViewport size={editorMode ? viewport : null}>
+						{/* The viewer's own page or a Thingtime app page may change the
+						    viewer's display preferences (`$ui` command preference.set). */}
+						<ShellTrustContext.Provider value={isOwner || isSeeded}>
 						<PageActionSurface
 							surfaceRef={setSurface}
 							actionEnabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
@@ -377,6 +388,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 								/>
 							</ReleasedBuilderCapability>
 						</PageActionSurface>
+						</ShellTrustContext.Provider>
 					</BuilderViewport>
 					</ContentExecutionBoundary>
 					{editorMode && (

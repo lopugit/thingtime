@@ -69,6 +69,7 @@ checklist.
 | Client types | `app/components/Feed/feedTypes.ts` (`PublicPost`, `PublicComment`, `CIRCLE_META`) |
 | Request payload shaping (carry every new field through here) | `app/hooks/thingsRequestPayload.ts` |
 | Card | `app/components/Feed/PostCard.tsx` (body, actions, edit, privacy, reactions, comments, `mediaThing`, `gallery`) |
+| Full-width posts (`crystal.width: 'full'`, author's ⋯ menu "Show full width"; per-browser opt-out in Settings → Things → Post width) | Stored by `sanitizePostCrystal` (`app/schemas/registry.ts`), projected as `width` by `app/api/utils/things/things.ts`; layout in `app/components/Feed/postWidth.ts` (`useFullBleed`, `postSpansFullWidth`, bleed root `[data-tt-post-bleed]` or `.mainFlexChildrenContainer`) and `PostCard.tsx` (`allowFullWidth`, reading column + `data-tt-post-stage`); `app/components/Settings/PostWidthSettings.tsx`; needs `api.things` 1.75.0 / `api.things-update` 1.35.0; tests `postWidth.test.ts` in `test:feed` and `test:schemas` |
 | Comments open by default + first page size (per-browser, Settings → Things → Comments) | `app/components/Feed/commentPreferences.ts` (`commentsStartOpen`), `app/components/Settings/CommentSettings.tsx`; tests `commentPreferences.test.ts` in `test:feed` |
 | Post ⋯ menu (privacy submenu, moderation, flair, Files section) | `app/components/Feed/PostThingMenu.tsx` |
 | Composer (Editor.js rich text, attachments, tags, audience) | `app/components/Feed/PostComposer.tsx`, `app/components/Editor/*` |

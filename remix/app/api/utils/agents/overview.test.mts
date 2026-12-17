@@ -20,13 +20,37 @@ test('canonical search receives the identical scoped viewer and namespace on eve
 	const viewer = { id: 'owner', pat: { tokenId: 'scoped', onlyCreatedThings: true, visibility: 'private' as const } };
 	const app = { appId: 'app', ownerId: 'owner' } as any;
 	const calls: any[] = [];
-	const result = await readAgentOverview(viewer, input(), app, { search: async (actualViewer, query, actualApp) => {
+	const result = await readAgentOverview(viewer, input(), app, { search: async (actualViewer, query, actualApp, options) => {
 		assert.equal(actualViewer, viewer); assert.equal(actualApp, app); calls.push(query);
+		// A long source must cost few round trips: the scan asks for large pages.
+		assert.equal(query.limit, 500); assert.deepEqual(options, { maxLimit: 500 });
 		const role = (query.conditions as any)[0].conditions[0].value;
 		return page([thing(role + (query.cursor || 'first'))], role === 'tasks' && !query.cursor ? 'second' : null);
 	} });
 	assert.equal(calls.length, 3); assert.equal(result.coverage.complete, true); assert.equal(result.stats.tasks, 2);
 	assert.equal(calls.every(query => query.thingtime === 'data' && query.sort === 'oldest'), true);
+});
+
+test('timing reports pages and records for each source, never record content', async () => {
+	let timing: any;
+	await readAgentOverview({ id: 'owner' }, input(), null, { onTiming: value => { timing = value; }, search: async (_viewer, query) => {
+		const role = (query.conditions as any)[0].conditions[0].value;
+		return page([thing(role + (query.cursor || 'first'), { title: 'private title' })], role === 'tasks' && !query.cursor ? 'second' : null);
+	} });
+	assert.deepEqual([timing.sources.task.pages, timing.sources.task.records, timing.sources.agent.pages, timing.sources.agent.records], [2, 2, 1, 1]);
+	assert.equal(JSON.stringify(timing).includes('private title'), false);
+	assert.equal(typeof timing.buildMs, 'number'); assert.equal(typeof timing.totalMs, 'number');
+});
+
+test('the JSON response carries Server-Timing with durations and counts only', async () => {
+	const handler = createAgentOverviewHandler(dependencies({ readAgentOverview: async (_viewer: any, _input: any, _app: any, options: any) => {
+		options.onTiming({ sources: { task: { ms: 12.4, pages: 2, records: 75 } }, buildMs: 3, totalMs: 16 });
+		return { rows: [thing('first', { title: 'private title' })], measuredAt: 'now' };
+	} }));
+	const response = await handler({ request: request() });
+	const header = response.headers.get('Server-Timing')!;
+	assert.match(header, /^authorize;dur=\d+, scan-task;dur=12;desc="2 pages, 75 records", build;dur=3, read;dur=16, total;dur=\d+$/);
+	assert.equal(header.includes('private title'), false);
 });
 
 test('ACL/search refusal aborts the whole projection and never exposes raw error details', async () => {
@@ -46,7 +70,20 @@ test('abort fences delayed search completion and prevents additional queries', a
 	const controller = new AbortController(); let calls = 0;
 	const result = readAgentOverview({ id: 'owner' }, input(), null, { signal: controller.signal, search: async () => { calls++; await new Promise(resolve => setTimeout(resolve, 30)); return page([]); } });
 	controller.abort(new Error('stopped'));
-	await assert.rejects(result, /stopped/); assert.equal(calls, 1);
+	// One in-flight read per source (tasks and agents here), and none after the abort.
+	await assert.rejects(result, /stopped/); assert.equal(calls, 2);
+});
+
+test('sources are read side by side while each source keeps its own page order', async () => {
+	let open = 0, widest = 0; const order: string[] = [];
+	const result = await readAgentOverview({ id: 'owner' }, input(), null, { search: async (_viewer, query) => {
+		const role = (query.conditions as any)[0].conditions[0].value;
+		order.push(role + ':' + (query.cursor || 'first')); widest = Math.max(widest, ++open);
+		await new Promise(resolve => setTimeout(resolve, 5)); open--;
+		return page([thing(role + (query.cursor || 'first'))], role === 'tasks' && !query.cursor ? 'second' : null);
+	} });
+	assert.equal(widest, 2); assert.equal(result.coverage.complete, true); assert.equal(result.stats.tasks, 2);
+	assert.ok(order.indexOf('tasks:first') < order.indexOf('tasks:second'));
 });
 
 const request = (stream = false, signal?: AbortSignal) => new Request(`https://thingtime.test/api/v1/agent-overview?taskSchema=tasks${stream ? '&stream=1' : ''}`, { signal });
