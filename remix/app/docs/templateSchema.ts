@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.10.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.11.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -99,11 +99,23 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				children: node,
 				ttAction: {
 					type: 'string',
-					description: 'An Action key or id to run as the viewer, or "$ui" for a local operation (see $defs/uiOperation). An Action run sends ttActionInputs plus every named input, select and textarea in the control\'s form group: the nearest fieldset around it, else the whole Component. Put each independent form and each ttEach row with controls in its own fieldset. Every Action run, ok or failed, refreshes each source with refresh "load" or "interval" in every Component on the page; "manual" and "live" sources refresh only on $refresh. Guide: /docs/builder/pitfalls.'
+					description: 'An Action key or id to run as the viewer, or "$ui" for a local operation (see $defs/uiOperation). An Action run sends ttActionInputs plus every named input, select and textarea in the control\'s form group: the nearest fieldset around it, else the whole Component. Put each independent form and each ttEach row with controls in its own fieldset. Every Action run, ok or failed, refreshes each source with refresh "load" or "interval" in every Component on the page; "manual" and "live" sources refresh only on $refresh. On an a element with an href, "$ui" runs on a plain click or Enter and does not navigate, while a Cmd, Ctrl, Shift or Alt click, a middle click or "open in new tab" follows the href (schema 1.11.0); a saved Action on a link runs on every click. Guide: /docs/builder/pitfalls.'
 				},
 				ttActionInputs: {
 					description: 'Inputs for ttAction; for "$ui" one uiOperation. Precedence for Action runs: a named field in the group wins over a key here with the same name, except that inside a keyed ttEach row the row is its own form (api.webpages-resolve 1.25.0; Chakra-style rows 1.26.0): the row\'s fields > these inputs > same-named fields elsewhere in the group. Identify rows by "{item.id}".',
 					anyOf: [{ $ref: '#/$defs/uiOperation' }, { type: 'object' }]
+				},
+				ttReorder: {
+					type: 'object',
+					required: ['action'],
+					additionalProperties: false,
+					description: 'Schema 1.11.0. On an element whose children include one keyed ttEach (keyField, default id; each row one element): a visitor holds a row for 280 ms, or presses its handle, then drags it. Dropping it in a new place runs action once, through the same path and trust rules as a ttAction click, with inputs plus ids (the row keys in the new order), id (the moved row\'s key), from and to (0-based). Nothing runs when the order is unchanged. The held row carries data-tt-reorder-dragging="true" (style it; there is a default lift) and the other rows move out of its way. A drag belongs to the innermost list whose row was held, unless that list\'s handle excludes the press. A press in a text field, a list still drawing more rows, or an unkeyed list does not drag. Live pages only: inert in previews and while editing in the Builder. Expanding the Component into blocks keeps it.',
+					properties: {
+						action: { type: 'string', description: 'An Action key or id, or "$ui" (inputs is then a uiOperation, usually { op: "command" }).' },
+						inputs: { type: 'object', description: 'Fixed inputs ({arg} tokens resolve); ids, id, from and to are added at the drop and win over same-named keys here.' },
+						handle: { type: 'string', description: 'A CSS selector inside a row. When set, a drag starts only from a matching element; a click without a hold still reaches the row\'s controls, and the click that ends a drag never activates the row.' }
+					},
+					examples: [{ action: '$ui', inputs: { op: 'command', name: 'drawer.reorder', list: 'sections' }, handle: '.ttd-group' }, { action: 'reorder-tasks', inputs: { project: '{query.project}' } }]
 				}
 			}
 		},
@@ -271,7 +283,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			description: '`$ui` local operations: presentation only, no Action and no data access. scope "page" writes page state every Component reads as {query.<key>}; page-state changes run as React transitions. item "{itemKey}" scopes an operation to one keyed row (read as {itemState.<key>}). op "command" (schema 1.8.0) runs a named app-shell command from the closed list in `name` (open the drawer, go back, open search, Lopu, notifications or the page menu next to the control, and more); it runs only from a click or key, never from an automatic tt-effect. Unknown names show a notice and do nothing. preference.set changes the viewer\'s own display preference (`key`/`value` from the allowed lists) only on the viewer\'s own page, a Thingtime app page or the built-in navbar. Templates read the app shell as {shell.*}; see $defs.shellScope.',
 			properties: {
 				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'batch', 'toast', 'native', 'command'] },
-				name: { enum: [...SHELL_COMMANDS], description: 'command: the app-shell command. notifications.toggle and page-menu.toggle open next to the control that sent them. In an app-shell navbar, ArrowDown on a page-menu.toggle control with aria-haspopup="menu" opens the page menu, and hovering a drawer.toggle control on a desktop previews the closed drawer (schema 1.10.0).' },
+				name: { enum: [...SHELL_COMMANDS], description: 'command: the app-shell command. notifications.toggle and page-menu.toggle open next to the control that sent them. In an app-shell navbar, ArrowDown on a page-menu.toggle control with aria-haspopup="menu" opens the page menu, and hovering a drawer.toggle control on a desktop previews the closed drawer (schema 1.10.0). The drawer commands (schema 1.11.0) run only inside the app-shell drawer body and act on that surface (the panel or its hover preview), as the native drawer does: drawer.open-item { id } selects and opens a section or row and closes the drawer by the viewer\'s close-after-click setting; drawer.select { id } shows what is inside an item (crumbs, Back, "›") and never closes; drawer.group.toggle { key } folds a named group; drawer.more.toggle shows the sections More hides; drawer.reorder { list: "top", "sections" or "items", group?, ids } saves a new order and is ignored unless ids is exactly a new order of that list; settings.open, account.open and page-builder.toggle are the footer controls. Inside the drawer, search.open closes it by the viewer\'s Search closes drawer setting and home.open always closes it.' },
 				scope: { const: 'page' },
 				key: { type: 'string', anyOf: [{ pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$' }, { enum: Object.keys(SHELL_PREFERENCES), description: 'command preference.set: the preference to change.' }] },
 				value: { description: 'set: the new scalar value; copy: the text to copy; command preference.set: one of ' + Object.entries(SHELL_PREFERENCES).map(([key, values]) => `${key} (${values.join(', ')})`).join('; ') + '.' },
@@ -318,7 +330,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		shellScope: {
 			type: 'object',
-			description: 'The `shell` template scope (schema 1.8.0): the app around the page, read as {shell.<path>} in Components and element blocks and passed to ttUse templates. Outside the app every field has the default shown. An app-shell navbar marks the regions page content must stay clear of with data-user-shell-inset="top" or "bottom". An element with data-user-shell-slot="logo" (schema 1.9.0) draws the viewer\'s saved navigation logo in place of its children; with no app shell, an unknown slot name or while editing in the Builder, its own children show instead. The element keeps its tag, class, styles and other attributes. Templates cannot read what the slot draws.',
+			description: 'The `shell` template scope (schema 1.8.0): the app around the page, read as {shell.<path>} in Components and element blocks and passed to ttUse templates. Outside the app every field has the default shown. An app-shell navbar marks the regions page content must stay clear of with data-user-shell-inset="top" or "bottom". An element with data-user-shell-slot="logo" (schema 1.9.0) draws the viewer\'s saved navigation logo in place of its children; with no app shell, an unknown slot name or while editing in the Builder, its own children show instead. The element keeps its tag, class, styles and other attributes. Templates cannot read what the slot draws. Inside the app-shell drawer body (schema 1.11.0) the drawer slots draw the native pieces: drawer-status (publication status), drawer-custom-top and drawer-custom-level (the viewer\'s own drawer items at the top and at the level shown), drawer-editor (the Things editor section, with the Things menu) and account-avatar (the viewer\'s picture); each shows its children wherever the native drawer would draw nothing. In the app shell an element with data-user-shell-slot="icon" (schema 1.11.0) draws the app\'s icon named by its own data-user-icon (an icon name such as gear, or an emoji) at data-user-icon-size pixels, in the viewer\'s icon style (emoji or Lucide); an unknown or missing name shows its children.',
 			properties: Object.fromEntries(
 				[
 					['path', 'the current path ("/")'], ['section', 'its first segment, "" at /'], ['place', 'short name of the place ("Thingtime")'], ['title', 'the page title ("")'],
@@ -328,7 +340,14 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 					['pageMenu.open', 'the page menu opened by page-menu.toggle is showing, for aria-expanded (false; schema 1.10.0)'],
 					['account.signedIn', '(false)'], ['account.name', 'display name, or "Login"'], ['account.initial', 'its first letter, upper case ("L")'], ['account.href', '"/profile" or "/login"'],
 					['edit.toggleable', 'a Thing page that can switch view/edit (false)'], ['edit.active', 'on an /edit page (false)'], ['edit.editorAvailable', 'the editor toggle applies (false)'], ['edit.editorActive', 'on an /editor page (false)'],
-					['preferences.navVariant', 'classic, halo, command or orbit: the navbar drawn ("classic")'], ['preferences.interfaceMode', 'native (the built-in interface) or builder (Builder navbars) ("native"; schema 1.10.0)'], ['preferences.themePreset', 'the built-in theme ("Thingtime")'], ['preferences.drawerDirection', '"left" or "right" ("left")']
+					['preferences.navVariant', 'classic, halo, command or orbit: the navbar drawn ("classic")'], ['preferences.interfaceMode', 'native (the built-in interface) or builder (Builder navbars) ("native"; schema 1.10.0)'], ['preferences.themePreset', 'the built-in theme ("Thingtime")'], ['preferences.drawerDirection', '"left" or "right" ("left")'],
+					['drawer.variant', 'inside the drawer body: "panel" or "popup" (the hover preview) ("panel"; schema 1.11.0)'],
+					['drawer.top', 'inside the drawer body: the top-level sections, filtered, ordered and limited by the viewer\'s drawer settings, each { id, label, icon (emoji), href, selected, hasBadge, badge (Messages unread, "99+" past 99), busy (Lopu working) } ([]; schema 1.11.0)'],
+					['drawer.more', 'inside the drawer body: { available, expanded, label ("More (3)" or "Less") } for the sections the limit hides (not available; schema 1.11.0)'],
+					['drawer.level', 'inside the drawer body: the second level, { visible, id, nested, backId, crumbs: [{ id, label, current, separator ("" first, " / " after) }] } (not visible; schema 1.11.0)'],
+					['drawer.sections', 'inside the drawer body: the shown item\'s rows by group, each { key, label, grouped, expanded, items: [{ id, label, icon, href, active }] } ([]; schema 1.11.0)'],
+					['drawer.builder', 'inside the drawer body: { available, active } for the page-layout Builder toggle, available in the panel only (not available; schema 1.11.0)'],
+					['drawer.account', 'inside the drawer body: the footer account link { label, href }: the viewer\'s name and /profile, "Login to claim" and /profile for a temporary viewer, "Log in" and /login for a visitor ({ label: "Log in", href: "/login" }; schema 1.11.0)']
 				].map(([name, description]) => [name, { description }])
 			)
 		},

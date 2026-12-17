@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Center } from '@chakra-ui/react';
 import { PanelLeft } from 'lucide-react';
 
-import { DrawerContent } from './DrawerContent';
+import { DrawerBody } from './DrawerBody';
 import { noteDrawerInteraction } from './DrawerLayoutSyncHost';
 import { DRAWER_POPUP_Z, DRAWER_TRIGGER_Z, useDrawer, useIsMobileViewport } from './useDrawer';
 
@@ -108,7 +108,7 @@ export const useDrawerHoverPreview = () => {
 				onMouseEnter={onPopupMouseEnter}
 				onMouseLeave={scheduleClose}
 			>
-				<DrawerContent variant="popup" onNavigate={() => setPosition(null)}></DrawerContent>
+				<DrawerBody variant="popup" onNavigate={() => setPosition(null)} />
 			</Box>
 		) : null;
 

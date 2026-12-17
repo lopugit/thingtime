@@ -1,17 +1,15 @@
 import React from 'react';
 import { Box } from '@chakra-ui/react';
 
-import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { useDataPlane } from '~/hooks/useDataPlane';
 import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
-import { loadWebpageClient } from '../Builder/useWebpage';
 import { useDrawerHoverPreview, type DrawerPreviewPosition } from '../Nav/Drawer/DrawerTrigger';
 import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport } from '../Nav/Drawer/useDrawer';
 import { navVariantPageKey, type BuilderNavVariant } from '../Nav/navVariant';
 import { ShellTrustContext, useShellCommand } from './shellContext';
 import { applyShellInsets, isDrawerToggleInput, isShellCommandInput, measureShellInsets, writeShellInsetCache } from './shellInsets';
-import { acceptResolvedNav, defaultNavDocument, navDocumentCacheKey, readNavDocumentCache, writeNavDocumentCache, type ShellNavDocument } from './shellNavDocument';
+import { defaultNavDocument, navDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
+import { useShellDocument } from './useShellDocument';
 
 // The app-shell navbar: a Builder page drawn in one fixed, viewport-sized
 // layer that lets clicks through. Loaded lazily, so the classic navbar costs
@@ -34,59 +32,11 @@ const LAYER_SX = {
 	[`& .ttShellNavSurface > *:not(${AUTHORED}), & fieldset[data-tt-execution-held]:not(${AUTHORED} *), & [data-live]:not(${AUTHORED} *), & [data-tt-style]:not(${AUTHORED} *)`]: FILL_LAYER
 };
 
-const REFRESH_ON_FOCUS_AFTER_MS = 15_000;
-
-/** The viewer's saved navbar page, painted from cache and refreshed in the
- * background; the code-defined navbar until (and unless) one exists. */
+/** The viewer's saved navbar page; the code-defined navbar until (and unless) one exists. */
 const useNavDocument = (variant: BuilderNavVariant): ShellNavDocument => {
-	const user = useCurrentUser();
-	const viewerId = user && !user.temporary ? user.id : null;
-	const dataPlane = useDataPlane() || 'home';
-	const pageKey = navVariantPageKey(variant);
-	const cacheKey = viewerId ? navDocumentCacheKey(viewerId, dataPlane, variant) : null;
 	const fallback = React.useMemo(() => defaultNavDocument(variant), [variant]);
-	const [loaded, setLoaded] = React.useState<{ key: string | null; document: ShellNavDocument | null }>(() => ({ key: cacheKey, document: cacheKey ? readNavDocumentCache(cacheKey) : null }));
-	// A new viewer or data plane paints its own cached copy at once; another
-	// viewer's page never shows.
-	const saved = loaded.key === cacheKey ? loaded.document : cacheKey ? readNavDocumentCache(cacheKey) : null;
-
-	React.useEffect(() => {
-		if (!cacheKey || !viewerId) return;
-		let generation = 0;
-		let controller: AbortController | null = null;
-		let lastAt = 0;
-		const refresh = async () => {
-			controller?.abort();
-			const request = (controller = new AbortController());
-			const mine = ++generation;
-			lastAt = Date.now();
-			const result = await loadWebpageClient({ kind: 'id', id: pageKey }, request.signal);
-			if (mine !== generation || request.signal.aborted) return;
-			// An outage keeps the cached copy; only a definite answer replaces it.
-			if (result.status === 'error') return;
-			const accepted = result.status === 'ready' ? acceptResolvedNav(result.data, viewerId, pageKey) : null;
-			writeNavDocumentCache(cacheKey, accepted);
-			setLoaded({ key: cacheKey, document: accepted });
-		};
-		void refresh();
-		const onSaved = (event: Event) => {
-			const key = (event as CustomEvent<{ pageKey?: string | null }>).detail?.pageKey;
-			if (!key || key === pageKey) void refresh();
-		};
-		const onFocus = () => {
-			if (Date.now() - lastAt > REFRESH_ON_FOCUS_AFTER_MS) void refresh();
-		};
-		window.addEventListener('thingtime:webpage-saved', onSaved);
-		window.addEventListener('focus', onFocus);
-		return () => {
-			generation += 1;
-			controller?.abort();
-			window.removeEventListener('thingtime:webpage-saved', onSaved);
-			window.removeEventListener('focus', onFocus);
-		};
-	}, [cacheKey, viewerId, pageKey]);
-
-	return saved || fallback;
+	const cacheKeyFor = React.useCallback((viewerId: string, dataPlane: string) => navDocumentCacheKey(viewerId, dataPlane, variant), [variant]);
+	return useShellDocument(navVariantPageKey(variant), cacheKeyFor, fallback);
 };
 
 const isShown = (element: Element) => {

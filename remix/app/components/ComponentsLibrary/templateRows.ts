@@ -31,22 +31,32 @@ export const itemStateOf = (scope: Record<string, unknown>, key: string): Readon
 
 export const rowKeyOf = (node: unknown): string | undefined => (node && typeof node === 'object' ? ROW_KEYS.get(node as object) : undefined);
 
+// The bare ttEach item key of a row that resolved to a single node, for
+// ttReorder (Kinds/TemplateReorder.tsx), which reports the new order by it.
+const ITEM_KEYS = new WeakMap<object, string>();
+export const rowItemKeyOf = (node: unknown): string | undefined => (node && typeof node === 'object' ? ITEM_KEYS.get(node as object) : undefined);
+
 /** Carry a row's key onto a copy of its node (copied-media remapping). */
 export const copyRowKey = <T>(from: unknown, to: T): T => {
 	const key = rowKeyOf(from);
 	if (key !== undefined && to && typeof to === 'object') ROW_KEYS.set(to as unknown as object, key);
+	const item = rowItemKeyOf(from);
+	if (item !== undefined && to && typeof to === 'object') ITEM_KEYS.set(to as unknown as object, item);
 	return to;
 };
 
 /** Tag a freshly resolved row. A row that resolves to several nodes tags each;
  * a nested keyed list keeps its own key under the outer one. */
-export const markRow = (resolved: unknown, key: string): void => {
+export const markRow = (resolved: unknown, key: string, itemKey?: string): void => {
 	const tag = (node: unknown, suffix: string) => {
 		if (!node || typeof node !== 'object' || Array.isArray(node)) return;
 		const inner = ROW_KEYS.get(node);
 		ROW_KEYS.set(node, `${key}${suffix}${inner === undefined ? '' : `/${inner}`}`);
 	};
-	if (!Array.isArray(resolved)) return tag(resolved, '');
+	if (!Array.isArray(resolved)) {
+		if (itemKey !== undefined && resolved && typeof resolved === 'object') ITEM_KEYS.set(resolved, itemKey);
+		return tag(resolved, '');
+	}
 	let position = 0;
 	for (const node of resolved) if (node && typeof node === 'object') tag(node, position++ ? `#${position - 1}` : '');
 };

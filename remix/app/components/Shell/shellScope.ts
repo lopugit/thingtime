@@ -7,6 +7,40 @@ import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav
 
 export type DrawerDirection = 'left' | 'right';
 
+export type ShellDrawerItem = { id: string; label: string; icon: string; href: string; selected: boolean; hasBadge: boolean; badge: string; busy: boolean };
+export type ShellDrawerSubItem = { id: string; label: string; icon: string; href: string; active: boolean };
+
+// The drawer body (Shell/shellDrawerScope.ts). Only the drawer host fills the
+// menu fields; everywhere else they keep the empty defaults below.
+export type ShellDrawerScope = {
+	open: boolean;
+	direction: DrawerDirection;
+	variant: 'panel' | 'popup';
+	// The top-level sections, filtered, ordered and limited by the viewer's settings.
+	top: ShellDrawerItem[];
+	// label: "More (3)" or "Less".
+	more: { available: boolean; expanded: boolean; label: string };
+	// The second level: where you are (separator '' for the first crumb, ' / ' after) and Back's target.
+	level: { visible: boolean; id: string; nested: boolean; backId: string; crumbs: { id: string; label: string; current: boolean; separator: string }[] };
+	sections: { key: string; label: string; grouped: boolean; expanded: boolean; items: ShellDrawerSubItem[] }[];
+	// The page-layout Builder toggle (the panel only).
+	builder: { available: boolean; active: boolean };
+	// The footer account link, worded and linked as the native footer's.
+	account: { label: string; href: string };
+};
+
+export const DEFAULT_SHELL_DRAWER: ShellDrawerScope = Object.freeze({
+	open: false,
+	direction: 'left',
+	variant: 'panel',
+	top: [],
+	more: { available: false, expanded: false, label: '' },
+	level: { visible: false, id: '', nested: false, backId: '', crumbs: [] },
+	sections: [],
+	builder: { available: false, active: false },
+	account: { label: 'Log in', href: '/login' }
+}) as ShellDrawerScope;
+
 export type ShellScope = {
 	path: string;
 	// First path segment; '' at /.
@@ -16,7 +50,7 @@ export type ShellScope = {
 	title: string;
 	mobile: boolean;
 	electron: boolean;
-	drawer: { open: boolean; direction: DrawerDirection };
+	drawer: ShellDrawerScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -35,7 +69,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	title: '',
 	mobile: false,
 	electron: false,
-	drawer: { open: false, direction: 'left' },
+	drawer: DEFAULT_SHELL_DRAWER,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -107,7 +141,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		title: inputs.title,
 		mobile: inputs.mobile,
 		electron: inputs.electron,
-		drawer: { open: inputs.drawerOpen, direction: inputs.drawerDirection },
+		drawer: { ...DEFAULT_SHELL_DRAWER, open: inputs.drawerOpen, direction: inputs.drawerDirection },
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },
