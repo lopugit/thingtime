@@ -5,7 +5,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BuilderEditing } from '../Builder/NativeComponentControls';
 import { HtmlBlockElement, HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { ShellSlotContext, type ShellSlots } from './shellContext';
+import { Icon } from '../Icon/Icon';
+import { shellIconSlot } from './ShellIconSlot';
+import { SHELL_SLOT_NAMES, ShellSlotContext, type ShellSlots } from './shellContext';
 
 // data-user-shell-slot: an authored element draws the app shell's content for
 // that slot in place of its children, on both render paths (Component
@@ -54,4 +56,31 @@ test('slot content that holds the same slot draws its fallback instead of itself
 	const selfReferencing: ShellSlots = { logo: React.createElement(HtmlThingRenderer, { node: { tag: 'i', props: { 'data-user-shell-slot': 'logo' }, children: ['inner fallback'] } }) };
 	const markup = template(slotNode('logo'), selfReferencing);
 	assert.equal(markup, '<span class="mark" data-user-shell-slot="logo"><span data-tt-shell-slot-content="" style="display:contents"><i data-user-shell-slot="logo">inner fallback</i></span></span>');
+});
+
+test('the slot list is closed: the logo, icons and the drawer body\'s native pieces', () => {
+	assert.deepEqual([...SHELL_SLOT_NAMES], ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar']);
+	// A drawer slot with no content (the native drawer draws nothing there) keeps its fallback.
+	const slots: ShellSlots = { logo: LOGO.logo, 'drawer-editor': undefined, 'drawer-status': null };
+	assert.match(template(slotNode('drawer-editor'), slots), />fallback</);
+	assert.match(template(slotNode('drawer-status'), slots), />fallback</);
+	assert.match(template(slotNode('account-avatar'), { 'account-avatar': React.createElement('i', null, 'PIC') }), /<i>PIC<\/i>/);
+});
+
+test('a slot can draw from its element\'s own rendered attributes, on both render paths', () => {
+	const slots: ShellSlots = { icon: (element) => React.createElement('i', null, String(element.className)) };
+	assert.match(template(slotNode('icon'), slots), /<i>mark<\/i>/);
+	assert.match(block('icon', slots), /<i>mark<\/i>/);
+	// Editing in the Builder keeps the authored fallback.
+	assert.match(template(slotNode('icon'), slots, true), />fallback</);
+});
+
+test('the icon slot draws the app\'s Icon for data-user-icon at data-user-icon-size, and keeps the fallback for an unknown or missing name', () => {
+	// The Icon itself picks emoji or the Lucide twin by the theme's icon style.
+	const gear = shellIconSlot({ 'data-user-icon': 'gear', 'data-user-icon-size': '11' }) as React.ReactElement;
+	assert.equal(gear.type, Icon);
+	assert.deepEqual(gear.props, { name: 'gear', size: '11px' });
+	assert.deepEqual((shellIconSlot({ 'data-user-icon': '🏠', 'data-user-icon-size': '13' }) as React.ReactElement).props, { name: '🏠', size: '13px' });
+	assert.deepEqual((shellIconSlot({ 'data-user-icon': 'unicorn' }) as React.ReactElement).props, { name: 'unicorn', size: undefined });
+	for (const name of [undefined, '', 'not-an-icon-name', 7]) assert.equal(shellIconSlot({ 'data-user-icon': name, 'data-user-icon-size': '13' }), undefined, String(name));
 });

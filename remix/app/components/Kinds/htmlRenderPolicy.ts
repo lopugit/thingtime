@@ -233,6 +233,12 @@ export const ALLOWED_PROPS = new Set([
 	'data-tt-pdf',
 	'data-tt-pdf-value',
 	'data-tt-action-inputs',
+	// The ttReorder binding, the same way: an action key/id, a JSON inputs blob
+	// and a CSS selector for the drag handle, read only by the live renderer
+	// (Kinds/TemplateReorder.tsx), which runs the action through the click path.
+	'data-tt-reorder',
+	'data-tt-reorder-inputs',
+	'data-tt-reorder-handle',
 	// Inert composition slots adopted only by the trusted authored menu.
 	'data-tt-menu-slot',
 	'data-tt-menu-trigger',

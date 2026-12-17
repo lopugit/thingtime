@@ -70,7 +70,8 @@ export function visitStoredBlocks(nodes: unknown, visit: (block: Record<string, 
   if (Array.isArray(block.children)) for (const child of [...block.children].reverse()) pending.push({block:child,scope});
  }
 }
-export const blockActionTemplate = (block: Record<string,any>) => ({tag:block.tag,props:block.props,ttAction:block.props?.['data-tt-action'],ttActionRefs:block.props?.['data-tt-action-refs']});
+// An element block keeps its ttReorder spec ({ action, inputs, handle, ttActionRefs }) whole in data-tt-reorder.
+export const blockActionTemplate = (block: Record<string,any>) => ({tag:block.tag,props:block.props,ttAction:block.props?.['data-tt-action'],ttActionRefs:block.props?.['data-tt-action-refs'],ttReorder:block.props?.['data-tt-reorder']});
 
 export function* iterateStoredBlocks(nodes: unknown, signal?: AbortSignal): Generator<{ block: Record<string, any>; scope: Record<string, unknown> } | null> {
 	const stack: { items: Iterator<any>; scope: Record<string, unknown>; owner?: object }[] = [];

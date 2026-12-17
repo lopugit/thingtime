@@ -32,7 +32,8 @@ import {
 	HTML_ALLOWED_TAGS as ALLOWED_TAGS,
 	HTML_VOID_TAGS as VOID_TAGS
 } from './htmlRenderPolicy';
-import { deferredListOf, rowKeyOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { deferredListOf, rowItemKeyOf, rowKeyOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { REORDER_SKIP_TAGS, TemplateReorder } from './TemplateReorder';
 import { VirtualRows } from './VirtualRows';
 import { scrollToTarget, targetId, useReveal } from './reveal';
 import { ComponentCarousel } from '../Builder/ComponentCarousel';
@@ -292,6 +293,8 @@ export type HtmlThingNode =
 			children?: HtmlThingNode[] | HtmlThingNode;
 	  };
 
+const REORDER_PROPS = ['data-tt-reorder', 'data-tt-reorder-inputs', 'data-tt-reorder-handle'];
+
 type RenderState = {
 	displayOnly?: boolean;
 	budget: DrawBudget;
@@ -306,6 +309,8 @@ type RenderState = {
 	live?: boolean;
 	// In the Builder canvas while editing.
 	editing?: boolean;
+	// Inside a live ttReorder list: keyed rows carry their item key (TemplateReorder).
+	reorderRows?: boolean;
 };
 
 // `preload` on an image: how many neighbours, or which addresses, to load next.
@@ -357,10 +362,11 @@ function RoutedComponentLink({ href, children, ...props }: Record<string, any>) 
 // the authored children show, so they stay selectable and editable. The content
 // draws under no slots (it cannot hold itself) inside a wrapper page form
 // gathering skips (the viewer's own fields never become a page's Action input).
-function ShellSlot({ name, children }: { name: string; children: React.ReactNode }) {
+// A slot may draw from the element's own rendered attributes (the icon slot's data-user-icon).
+function ShellSlot({ name, element, children }: { name: string; element: Record<string, unknown>; children: React.ReactNode }) {
 	const slots = React.useContext(ShellSlotContext);
 	const editing = React.useContext(BuilderEditing);
-	const content = editing ? undefined : shellSlotContent(slots, name);
+	const content = editing ? undefined : shellSlotContent(slots, name, element);
 	if (content === undefined || content === null) return <>{children}</>;
 	return (
 		<ShellSlotContext.Provider value={NO_SHELL_SLOTS}>
@@ -369,7 +375,7 @@ function ShellSlot({ name, children }: { name: string; children: React.ReactNode
 	);
 }
 const slotted = (props: Record<string, unknown>, children: React.ReactNode): React.ReactNode =>
-	typeof props['data-user-shell-slot'] === 'string' ? <ShellSlot name={props['data-user-shell-slot']}>{children}</ShellSlot> : children;
+	typeof props['data-user-shell-slot'] === 'string' ? <ShellSlot name={props['data-user-shell-slot']} element={props}>{children}</ShellSlot> : children;
 
 const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: RenderState): React.ReactNode => {
 	if (!state.take(depth)) return null;
@@ -470,9 +476,10 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	const authored = node.props && typeof node.props === 'object' ? node.props : undefined;
 	const reveal = authored && Object.prototype.hasOwnProperty.call(authored, 'data-tt-reveal') ? authored['data-tt-reveal'] : undefined;
 	const props = fieldProps(tag, sanitizeProps(node.props, tag));
-	// A keyed ttEach row's element is that row's form scope (useTtActionClicks).
-	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = '';
-	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; }
+	// A keyed ttEach row's element is that row's form scope (useTtActionClicks);
+	// in a live ttReorder list it also names the row's item.
+	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = (state.reorderRows && rowItemKeyOf(node)) || '';
+	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; for (const name of REORDER_PROPS) delete props[name]; }
 	applyRenderMode(props, state.editing ? 'edit' : state.live && !state.displayOnly ? 'live' : 'static');
 	if (props.style) props.style = mapStyleMediaUrls(props.style, state.mediaUrl);
 	for (const field of ['src', 'poster', 'href']) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
@@ -505,6 +512,12 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 		if (state.neighbour) Object.assign(props, { loading: 'eager', fetchPriority: 'low' });
 		if (preload) return <PreloadingImage key={key} {...props} preload={preload} />;
 	}
+	if (props['data-tt-reorder'] && state.live && !state.displayOnly && !state.editing && !VOID_TAGS.has(tag) && !REORDER_SKIP_TAGS.has(tag))
+		return (
+			<TemplateReorder key={key} tag={tag} props={props} rootRef={rootRef}>
+				{slotted(props, renderChildren(node.children, depth + 1, { ...state, reorderRows: true }))}
+			</TemplateReorder>
+		);
 	if (reveal !== undefined && !VOID_TAGS.has(tag))
 		return (
 			<RevealElement key={key} tag={tag} props={props} reveal={reveal} behavior={authored?.['data-tt-reveal-behavior']} block={authored?.['data-tt-reveal-block']} live={!!state.live && !state.displayOnly} rootRef={rootRef}>
@@ -541,7 +554,7 @@ const KeyedRow = React.memo(
 		before.node === after.node && before.depth === after.depth && before.state.budget.unlimited && after.state.budget.unlimited &&
 		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl &&
 		before.state.neighbour === after.state.neighbour && before.state.rootRef === after.state.rootRef && before.state.live === after.state.live &&
-		before.state.editing === after.state.editing
+		before.state.editing === after.state.editing && before.state.reorderRows === after.state.reorderRows
 );
 
 // Plain text of authored children (a tt-link-preview's description).
@@ -672,6 +685,8 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (UI_BOUND in merged || UI_CHECKED in merged) return <HtmlBoundField tag={safeTag as BoundTag} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlBoundField>;
  if (FIELD_TAGS.has(safeTag)) return <HtmlTemplateField tag={safeTag as 'input' | 'textarea' | 'select'} fieldProps={merged}>{safeTag === 'select' ? children : undefined}</HtmlTemplateField>;
  if (safeTag === 'a') return <ComponentLink {...merged}>{slotted(props, children)}</ComponentLink>;
+ if (merged['data-tt-reorder'] && mode === 'live' && !editing && !VOID_TAGS.has(safeTag) && !REORDER_SKIP_TAGS.has(safeTag))
+  return <TemplateReorder tag={safeTag} props={merged}>{slotted(props, children)}</TemplateReorder>;
  const fallback = attributes?.['data-tt-image-fallback'];
  if (safeTag === 'img' && typeof fallback === 'string' && /^\/[a-zA-Z0-9_/-]+\.(?:png|svg|webp)$/.test(fallback) && !fallback.startsWith('//')) {
   return <HtmlBlockImage key={String(props.src ?? '')} elementProps={merged} fallback={fallback} />;

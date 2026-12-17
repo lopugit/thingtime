@@ -2,17 +2,19 @@
 // and pages so every part of it can be edited.
 //
 // This is the entry point for that migration. It starts with the navigation
-// (three styles, each a separate Component) and the appearance settings; the
-// drawer, Thing pages, posts and profiles join as they are rebuilt.
+// (three styles, each a separate Component), the drawer body and the
+// appearance settings; Thing pages, posts and profiles join as they are rebuilt.
 //
-// The `nav-<style>` pages are what the app shell draws in place of the classic
-// navigation (components/Shell): each holds one Component block, so a viewer
-// who installs the app can open the page in the Builder, change its arguments,
-// expand it into blocks or replace it. Keep those pages to navigation blocks
+// The `nav-<style>` pages and the `drawer` page are what the app shell draws in
+// place of the classic navigation and the native drawer body
+// (components/Shell): each holds one Component block, so a viewer who installs
+// the app can open the page in the Builder, change its arguments, expand it
+// into blocks or replace it. Keep those pages to that one surface's blocks
 // only; the showcase lives on the entry page.
 
 import type { BehaviourSuite, SuiteRefs } from '../behaviourSuites';
 import type { DemoBlock, DemoBlockCtx } from '../webpageDemos';
+import { thingtimeDrawerComponent } from '../thingtimeApp/drawerComponent';
 import { THINGTIME_APP_KEY, THINGTIME_NAV_LABELS, THINGTIME_NAV_VARIANTS, thingtimeNavComponents, type ThingtimeNavVariant } from '../thingtimeApp/navComponents';
 import { thingtimeSettingsComponent } from '../thingtimeApp/settingsComponent';
 
@@ -71,7 +73,7 @@ export const thingtimeSuite: BehaviourSuite = {
 	title: 'Thingtime',
 	emoji: '🦄',
 	tone: 'paper',
-	description: 'Thingtime rebuilt in its own Builder: navigation styles and appearance settings as editable Components.',
+	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer and appearance settings as editable Components.',
 	story: [
 		'Each navigation style is a Component made of ordinary blocks. Pick one in Settings, Appearance, then open its page in the Builder to change it.',
 		'Controls send shell commands (drawer, search, Lopu, notifications, page menu), so a rebuilt bar does everything the classic one does.'
@@ -86,6 +88,7 @@ export const thingtimeSuite: BehaviourSuite = {
 			const definition = thingtimeNavComponents[variant];
 			return { key: definition.key, name: definition.name, description: definition.description, args: [], render: () => definition.render };
 		}),
+		{ key: thingtimeDrawerComponent.key, name: thingtimeDrawerComponent.name, description: thingtimeDrawerComponent.description, args: [], render: () => thingtimeDrawerComponent.render },
 		{ key: thingtimeSettingsComponent.key, name: thingtimeSettingsComponent.name, description: thingtimeSettingsComponent.description, args: [], render: () => thingtimeSettingsComponent.render }
 	],
 	pages: [
@@ -116,6 +119,12 @@ export const thingtimeSuite: BehaviourSuite = {
 			description: `The ${THINGTIME_NAV_LABELS[variant].label} navigation as the app shell draws it. Edit this page to change your navigation.`,
 			blocks: (ctx: DemoBlockCtx, refs: SuiteRefs) => [component(ctx, refs, 'nav', navPageKey(variant))]
 		})),
+		{
+			key: thingtimeDrawerComponent.key,
+			name: 'Drawer',
+			description: 'The drawer body as the app shell draws it inside the drawer panel and its hover preview. Edit this page to change your drawer.',
+			blocks: (ctx, refs) => [component(ctx, refs, 'drawer', thingtimeDrawerComponent.key)]
+		},
 		{
 			key: 'settings',
 			name: 'Thingtime settings',
