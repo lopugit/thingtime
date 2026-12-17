@@ -214,7 +214,9 @@ includes archive selection. See [the overview adapter](../agent-overview.md).
 `api.agent-overview` 2.3.0 adds optional `pageSize` (1 to 500, default 50; a
 response batch that `nextCursor` continues, never a record limit) and
 allowlisted task-row `priority`, `priorityRank`, `dueAt` and `projectTitle`. Saved pages may
-name 2.3.0 in a live source (`remix/app/schemas/liveSources.ts`). Run
+name 2.3.0 in a live source (`remix/app/schemas/liveSources.ts`). 2.4.0 adds
+a `Server-Timing` header to the JSON read (durations and page/record counts
+per source, no record content). Run
 `test:agent-overview` and `test:api-capabilities`.
 
 Saved source `retainOnInputChange` is an additive Builder composition contract:
