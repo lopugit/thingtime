@@ -1,4 +1,4 @@
-import { searchThings, type SearchQuery, type SearchResult } from '../things/search';
+import { searchThings, type SearchQuery, type SearchResult, type SearchTiming } from '../things/search';
 import type { Viewer, AppLens } from '../things/things';
 import { buildOverview, decodeOverviewCursor, overviewCursor, OverviewError, OVERVIEW_ROLES, OVERVIEW_SECTIONS, type OverviewInput, type OverviewRole, type OverviewThing } from './overviewCore';
 
@@ -7,9 +7,9 @@ import { buildOverview, decodeOverviewCursor, overviewCursor, OverviewError, OVE
 export const OVERVIEW_SCAN_PAGE = 500;
 
 /** Where one read spent its time: durations and counts only, never record content. */
-export type OverviewTiming = { sources: Partial<Record<OverviewRole, { ms: number; pages: number; records: number; queryMs: number; projectMs: number }>>; buildMs: number; totalMs: number };
+export type OverviewTiming = { sources: Partial<Record<OverviewRole, { ms: number; pages: number; records: number; queryMs: number; projectMs: number; verdictsMs: number; thingsMs: number; postsMs: number }>>; buildMs: number; totalMs: number };
 
-export type OverviewSearch = (viewer: Viewer, query: SearchQuery, app: AppLens, options?: { maxLimit?: number; skipTotal?: boolean; onTiming?: (timing: { pageMs: number; projectMs: number }) => void }) => Promise<{ ok: false; status: number; error: string } | SearchResult>;
+export type OverviewSearch = (viewer: Viewer, query: SearchQuery, app: AppLens, options?: { maxLimit?: number; skipTotal?: boolean; onTiming?: (timing: SearchTiming) => void }) => Promise<{ ok: false; status: number; error: string } | SearchResult>;
 
 /** Search remains the sole read boundary: ACL, scoped PAT and app namespace
  * checks are exactly those of the canonical Things API. The deadline bounds
@@ -35,7 +35,7 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 			while (!failed && cursors.has(role)) {
 				options.signal?.throwIfAborted();
 				if (now() >= deadline) { complete = false; return; }
-				const schema = input.schemas[role]!, pageStartedAt = now(), spent = sources[role] ||= { ms: 0, pages: 0, records: 0, queryMs: 0, projectMs: 0 };
+				const schema = input.schemas[role]!, pageStartedAt = now(), spent = sources[role] ||= { ms: 0, pages: 0, records: 0, queryMs: 0, projectMs: 0, verdictsMs: 0, thingsMs: 0, postsMs: 0 };
 				const query: SearchQuery = { thingtime: 'data', sort: 'oldest', limit: OVERVIEW_SCAN_PAGE, cursor: cursors.get(role),
 					conditions: [{ mode: 'any', conditions: [{ field: 'crystal.schema', op: 'eq', value: schema }, { field: 'crystal.schemaId', op: 'eq', value: schema }] }] };
 				// An in-flight canonical query cannot be forcibly canceled, but its
@@ -45,7 +45,7 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 					const timer = setTimeout(() => { options.signal?.removeEventListener('abort', abort); resolve(null); }, Math.max(1, deadline - now()));
 					options.signal?.addEventListener('abort', abort, { once: true });
 					// The scan never shows a match total, so it does not pay for the count.
-					void search(viewer, query, app, { maxLimit: OVERVIEW_SCAN_PAGE, skipTotal: true, onTiming: timing => { spent.queryMs += timing.pageMs; spent.projectMs += timing.projectMs; } }).then(value => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); resolve(value); }, error => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); reject(error); });
+					void search(viewer, query, app, { maxLimit: OVERVIEW_SCAN_PAGE, skipTotal: true, onTiming: timing => { spent.queryMs += timing.pageMs; spent.projectMs += timing.projectMs; spent.verdictsMs += timing.verdictsMs; spent.thingsMs += timing.thingsMs; spent.postsMs += timing.postsMs; } }).then(value => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); resolve(value); }, error => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); reject(error); });
 				});
 				options.signal?.throwIfAborted();
 				if (failed) return;

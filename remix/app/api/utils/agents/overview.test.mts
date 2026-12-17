@@ -35,13 +35,13 @@ test('timing reports pages and records for each source, never record content', a
 	let timing: any;
 	await readAgentOverview({ id: 'owner' }, input(), null, { onTiming: value => { timing = value; }, search: async (_viewer, query, _app, options) => {
 		const role = (query.conditions as any)[0].conditions[0].value;
-		options!.onTiming!({ pageMs: 7, projectMs: 2 });
+		options!.onTiming!({ pageMs: 7, projectMs: 2, verdictsMs: 1, thingsMs: 1, postsMs: 0 });
 		return page([thing(role + (query.cursor || 'first'), { title: 'private title' })], role === 'tasks' && !query.cursor ? 'second' : null);
 	} });
 	assert.deepEqual([timing.sources.task.pages, timing.sources.task.records, timing.sources.agent.pages, timing.sources.agent.records], [2, 2, 1, 1]);
 	assert.equal(JSON.stringify(timing).includes('private title'), false);
 	assert.equal(typeof timing.buildMs, 'number'); assert.equal(typeof timing.totalMs, 'number');
-	assert.deepEqual([timing.sources.task.queryMs, timing.sources.task.projectMs], [14, 4]);
+	assert.deepEqual([timing.sources.task.queryMs, timing.sources.task.projectMs, timing.sources.task.verdictsMs, timing.sources.task.thingsMs, timing.sources.task.postsMs], [14, 4, 2, 2, 0]);
 });
 
 test('fields trims the sections sent and never the counts', async () => {
@@ -61,12 +61,12 @@ test('fields trims the sections sent and never the counts', async () => {
 
 test('the JSON response carries Server-Timing with durations and counts only', async () => {
 	const handler = createAgentOverviewHandler(dependencies({ readAgentOverview: async (_viewer: any, _input: any, _app: any, options: any) => {
-		options.onTiming({ sources: { task: { ms: 12.4, pages: 2, records: 75, queryMs: 8, projectMs: 4 } }, buildMs: 3, totalMs: 16 });
+		options.onTiming({ sources: { task: { ms: 12.4, pages: 2, records: 75, queryMs: 8, projectMs: 4, verdictsMs: 2.6, thingsMs: 1, postsMs: 0 } }, buildMs: 3, totalMs: 16 });
 		return { rows: [thing('first', { title: 'private title' })], measuredAt: 'now' };
 	} }));
 	const response = await handler({ request: request() });
 	const header = response.headers.get('Server-Timing')!;
-	assert.match(header, /^authorize;dur=\d+, scan-task;dur=12;desc="2 pages, 75 records, query 8 ms, project 4 ms", build;dur=3, read;dur=16, total;dur=\d+$/);
+	assert.match(header, /^authorize;dur=\d+, scan-task;dur=12;desc="2 pages, 75 records, query 8 ms, project 4 ms \(verdicts 3, things 1, posts 0\)", build;dur=3, read;dur=16, total;dur=\d+$/);
 	assert.equal(header.includes('private title'), false);
 });
 
