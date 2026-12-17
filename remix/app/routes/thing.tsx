@@ -59,8 +59,18 @@ import { PersistedThingMenu } from '~/components/Thingtime/ContextMenu/Persisted
 import { ScheduledTaskPanel } from '~/components/Lopu/ScheduledTaskPanel';
 import { attachmentFromThing, directAttachmentReferences } from '~/components/Things/thingAttachmentDetailCore';
 import { canKeepThingAfterReadFailure, thingDetailSections } from '~/components/Things/thingDetailSectionsCore';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import { isElectronDesktop } from '~/utils/electronBridge';
 
 const DIAGNOSTIC_ID_PATTERN = /^migration-diagnostic-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// The Builder Thing page (Builder Thingtime only). Fetching starts as this file
+// loads when the saved interface is Builder Thingtime.
+const loadShellThingPageHost = () => import('~/components/Shell/ShellThingPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellThingPageHost();
+const ShellThingPageHost = React.lazy(loadShellThingPageHost);
+
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const MONO = 'var(--tt-font-mono, ui-monospace, monospace)';
 
@@ -314,6 +324,8 @@ function GenericThingPage() {
 	const loadDiagnostic = v1.admin.migrationDiagnostic;
 	const loadThing = v1.things.get;
 	const { observeView } = useViewTracking();
+	const { mode: interfaceMode } = useNavVariant();
+	const electron = useElectronDesktop();
 	const diagnosticRoute = DIAGNOSTIC_ID_PATTERN.test(id);
 	const requestKey = `${dataPlane ?? 'unknown'}\u0000${id}\u0000${currentUser?.id || 'anonymous'}\u0000${currentUser?.isAdmin ? 'admin' : 'user'}\u0000${linkKey}`;
 	const back = REFERRERS[parseThingsReferrer(searchParams.get('from'))];
@@ -877,6 +889,358 @@ function GenericThingPage() {
 		)
 	) : null;
 
+	// Each native part once, drawn by the native layout below or, in Builder
+	// Thingtime, by the Builder Thing page (Shell/ShellThingPageHost.tsx) in its slots.
+	const forkPart = thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? <ForkSharedThingButton id={thing.id} linkKey={linkKey} webpage={isWebpage} /> : null;
+	const transferPart = thing && !isMetadataThing ? <ThingTransferControls id={thing.id} linkKey={linkKey} /> : null;
+	const menuPart = thing && !isMetadataThing && !diagnosticRoute ? <PersistedThingMenu id={thing.id} initialThing={{ id: thing.id, thingtime: kinds,
+		author: thing.author, acl: thing.acl, crystal: thing.crystal, tags: thing.tags, targetId: thing.targetId, linkKey: thing.linkKey }} openHref={ownPage || undefined} onChanged={refreshThing}
+		onRenamed={title => setLoadState(current => {
+			if (current.key !== requestKey || current.data?.kind !== 'thing' || current.data.thing.id !== id) return current;
+			const previous = current.data.thing;
+			return { ...current, data: { ...current.data, thing: { ...previous,
+				crystal: { ...previous.crystal, ...thingRenameCrystal({ thingtime: kindsOf(previous), crystal: previous.crystal || {} }, title) } } } };
+		})} /> : null;
+	const metadataPart = thing && isMetadataThing ? (
+		<ThingRenderComponent thing={{ ...thing.crystal, sourceHref: metadataSourceHref }} />
+	) : thing ? (
+		<ThingMetadataPanel id={thing.id} revision={String(thing.updatedAt || '')} sourceVerified={!loading && !error} sourceLoading={loading} linkKey={linkKey}
+			storageHref={thingStorageHref(thing.id, { dataPlane, key: linkKey, fromThings: searchParams.get('from') === 'things' })} />
+	) : diagnostic ? (
+		<ThingMetadataPanel id={diagnostic.id} sourceVerified={false} unavailable="This diagnostic is a protected report. Thing data and file data sizes are unavailable." />
+	) : null;
+	const storagePart = thing && !isMetadataThing ? <ThingStoragePanel id={thing.id} ownerId={thing.author?.id}
+		kind={kinds.includes('file') ? 'file' : primaryKind} revision={String(thing.updatedAt || '')}
+		sourceVerified={!loading && !error} sourceLoading={loading} /> : null;
+	const pathsPart = thing && !isMetadataThing ? <ThingParentPaths thing={thing as any} /> : null;
+	const fileLocationPart = sections.preview && thing && (attachment || thing.thingtime?.includes('file')) ? <ThingFileLocation key={thing.id} thing={thing as any} /> : null;
+	const attachmentPart = sections.preview && attachment ? <ThingAttachmentDetail attachment={attachment} references={references} /> : null;
+	const filePreviewPart = sections.preview && fileMedia && thing ? <ThingFilePreview thing={thing as MediaThing} /> : null;
+	const postPart = sections.preview && post ? (
+		<Box ref={(element: HTMLDivElement | null) => observeView(element, post.id)}>
+			<PostCard post={post} onChanged={handlePostChanged} defaultCommentsOpen />
+		</Box>
+	) : null;
+	const livePreview = interactive && (isComponent || isWebpage);
+	const previewHeading = livePreview ? 'Live preview' : 'Rendered preview';
+	const previewNote = seeded && (isComponent || isWebpage) ? `Controls run as you — each one asks first${suiteKey ? ', and installs the suite if you don’t own its program yet' : ''}.` : '';
+	// The page runtime is what makes a live surface live: sources load and
+	// refetch after every run, `$refresh`/`$install` work. Its source is the
+	// viewer's ownership; its installer exists only for a seeded suite thing.
+	const previewSection = (head: React.ReactNode) => sections.preview && thing && !post && !attachment && !fileMedia ? (
+		<WebpageRuntimeProvider
+			enabled={!previewHeld}
+			key={`${thing.id}:${currentUser?.id || ''}:${linkKey}`}
+			pageId={thing.id}
+			shared={shared || (isData && !(isThingOwner && schemaRender?.context === schemaContext && schemaRender.owned))}
+			linkKey={linkKey}
+			pageKey={isWebpage && typeof thing.crystal?.pageKey === 'string' ? thing.crystal.pageKey : null}
+			suiteKey={suiteKey ?? null}
+			source={isThingOwner ? 'user' : 'system'}
+			onInstall={!previewHeld && seeded && suiteKey ? onInstall : undefined}
+		>
+			<Box width="100%" minW={0} data-live={interactive ? 'true' : 'false'} data-preview-fullwidth={isWebpage ? 'true' : undefined}>
+				{head}
+				<ContentExecutionBoundary held={previewHeld}><Box minW={0} width="100%">{previewBody}</Box></ContentExecutionBoundary>
+			</Box>
+		</WebpageRuntimeProvider>
+	) : null;
+	const scheduledPart = thing && isThingOwner && ['scheduled-task', 'reminder'].includes(thing.crystal?.type) ? <ScheduledTaskPanel key={`${currentUser?.id}:${thing.id}`} thingId={thing.id} /> : null;
+	const commentsPart = thing && !isMetadataThing && (!post || !sections.preview) ? dataPlane?.startsWith('custom-')
+		? <Text color={MUTED} fontSize="sm">Comments are available in your home database.</Text>
+		: <ThingComments collectionControls thingId={thing.id} linkKey={linkKey} initialPost={visibleState.data?.kind === 'thing' ? visibleState.data.discussion || visibleState.data.post : null} /> : null;
+	const viewsDescription = isMetadataThing ? 'Inspect the saved metadata fields.' : `Choose the ${livePreview ? 'live' : 'human-friendly'} preview, the raw Thing data, or both.`;
+	const openVisible = !!ownPage && !ownPage.startsWith('/thing/');
+	const postHref = post ? `/post/${encodeURIComponent(post.id)}` : '';
+	const audienceText = thing?.visibility ? `${THING_AUDIENCE_META[audienceOfAcl(thing.audience?.acl || thing.acl)].emoji} ${audienceDescription(thing.audience?.acl || thing.acl, 'thing', !!thing.audience && thing.audience.sourceId !== thing.id)}` : '';
+
+	const nativePage = (
+		<Stack spacing={5} width="100%" sx={sections.preview ? { '& > :not([data-preview-fullwidth="true"])': { width: 'calc(100% - 32px)', maxWidth: '920px', marginInline: 'auto' } } : undefined} maxW={sections.preview ? undefined : "920px"} px={sections.preview ? 0 : { base: 4, md: 6 }} pt={{ base: 4, md: 7 }} minW={0}>
+			<Flex align="center" justify="space-between" gap={3} wrap="wrap">
+				<Box minW={0}>
+					<Text color={MUTED} fontFamily="mono" fontSize="10px" fontWeight="700" letterSpacing="0.12em" textTransform="uppercase">
+						Thingtime · {diagnosticRoute ? 'Private admin diagnostic' : thing ? primaryKind : 'Thing'}
+					</Text>
+					<Heading as="h1" mt={1} fontSize={{ base: '2xl', md: '3xl' }} overflowWrap="anywhere">
+						{diagnostic ? `Migration error · ${diagnostic.migrationId}` : diagnosticRoute ? 'Migration error' : displayName || 'Thing'}
+					</Heading>
+					{forkPart}
+					{transferPart}
+				</Box>
+				{menuPart}
+				<Button
+					as={Link}
+					to={diagnosticRoute ? '/migrations' : back.to}
+					size="sm"
+					variant="outline"
+					leftIcon={<ArrowLeft size={15} />}
+					borderRadius="var(--tt-radius-sm, 8px)"
+					data-testid="thing-back-link"
+				>
+					{diagnosticRoute ? 'Back to migrations' : back.label}
+				</Button>
+			</Flex>
+
+			{loading && !diagnostic && !thing ? (
+				<Center py={16}>
+					<Spinner color={MUTED} />
+				</Center>
+			) : null}
+
+			{!loading && error ? (
+				<Box {...CARD_STYLES} p={{ base: 5, md: 6 }}>
+					<Heading as="h2" fontSize="lg">
+						{thing ? 'Could not refresh this Thing' : 'This Thing cannot be opened'}
+					</Heading>
+					<Text mt={2} color={MUTED} fontSize="sm">
+						{error}
+					</Text>
+					<Button mt={3} size="sm" variant="outline" onClick={refreshThing}>Try again</Button>
+				</Box>
+			) : null}
+
+			{diagnostic || thing ? (
+				<>
+					<Box {...CARD_STYLES} p={{ base: 5, md: 6 }}>
+						<Flex align="flex-start" justify="space-between" gap={4} wrap="wrap">
+							<Box minW={0}>
+								<Flex gap={2} wrap="wrap" mb={3}>
+									{diagnostic ? <Badge colorScheme="purple">admin only</Badge> : null}
+									{diagnostic ? <Badge colorScheme="orange">HTTP {diagnostic.status}</Badge> : null}
+									{diagnostic ? <Badge>{diagnostic.outcome}</Badge> : null}
+									{kinds.map((kind) => (
+										<Badge key={kind} variant="subtle">
+											{kind}
+										</Badge>
+									))}
+									{thing?.visibility ? <Text fontSize="xs" color={MUTED} maxW="100%" overflowWrap="anywhere">
+                      {audienceText}
+                    </Text> : null}
+									{isThingOwner ? <Badge colorScheme="green">yours</Badge> : seeded ? <Badge colorScheme="purple">seeded by Thingtime</Badge> : null}
+								</Flex>
+								<Text fontWeight="700" overflowWrap="anywhere">
+									{diagnostic?.summary || displayName || thing?.id}
+								</Text>
+								<Text mt={2} color={MUTED} fontFamily="mono" fontSize="xs" overflowWrap="anywhere">
+									{diagnostic?.id || thing?.id}
+									{authorName ? ` · by @${authorName}` : ''}
+								</Text>
+								{diagnostic ? (
+									<Stack spacing={1} mt={3} color={MUTED} fontSize="xs">
+										<Text>Captured {readableDate(diagnostic.capturedAt)}</Text>
+										<Text>Expires {readableDate(diagnostic.expiresAt)}</Text>
+										<Text>
+											{diagnostic.redactions} sensitive pattern{diagnostic.redactions === 1 ? '' : 's'} redacted
+											{diagnostic.truncated ? ' · output truncated to its safety limit' : ''}
+										</Text>
+									</Stack>
+								) : null}
+							</Box>
+							<Flex gap={2} wrap="wrap">
+								{openVisible ? (
+									<Button as={Link} to={ownPage!} size="sm" variant="outline" rightIcon={<ExternalLink size={13} />}>
+										{isAction ? 'Run on /actions' : 'Open page'}
+									</Button>
+								) : null}
+								<Button size="sm" leftIcon={<Copy size={15} />} onClick={copyDetail} isDisabled={!detail}>
+									Copy {diagnostic ? 'error' : 'Thing'}
+								</Button>
+							</Flex>
+						</Flex>
+					</Box>
+
+					{metadataPart}
+
+					{storagePart}
+
+					{sections.viewToggles ? (
+						<Flex
+							{...CARD_STYLES}
+							align={{ base: 'flex-start', sm: 'center' }}
+							gap={4}
+							justify="space-between"
+							p={{ base: 4, md: 5 }}
+							wrap="wrap"
+						>
+							<Box>
+								<Heading as="h2" fontSize="md">
+									Views
+								</Heading>
+								<Text color={MUTED} fontSize="sm" mt={1}>
+									{viewsDescription}
+								</Text>
+							</Box>
+							<Flex align="center" gap={4} role="group" aria-label="Thing page views" wrap="wrap">
+								{!isMetadataThing && <Flex align="center" gap={2}>
+									<Switch aria-label="Show rendered preview" isChecked={showPreview} onChange={(event) => setShowPreview(event.target.checked)} />
+									<Text fontSize="sm">{previewHeading}</Text>
+								</Flex>}
+								<Flex align="center" gap={2}>
+									<Switch aria-label="Show Thing data" isChecked={showData} onChange={(event) => setShowData(event.target.checked)} />
+									<Text fontSize="sm">Thing data</Text>
+								</Flex>
+							</Flex>
+						</Flex>
+					) : null}
+
+					{pathsPart}
+					{fileLocationPart}
+					{attachmentPart}
+
+					{filePreviewPart}
+
+					{postPart ? (
+						<Stack spacing={3} minW={0}>
+							<Flex align="center" justify="space-between" gap={3} wrap="wrap" px={1}>
+								<Heading as="h2" fontSize="md">
+									Rendered preview
+								</Heading>
+								<Button
+									as={Link}
+									to={postHref}
+									size="xs"
+									variant="ghost"
+									rightIcon={<ExternalLink size={13} />}
+								>
+									Open post page
+								</Button>
+							</Flex>
+							{postPart}
+						</Stack>
+					) : null}
+
+					{previewSection(
+						<Flex align="center" justify="space-between" gap={3} mb={3} wrap="wrap" width={isWebpage ? 'calc(100% - 32px)' : undefined} maxW={isWebpage ? '920px' : undefined} mx={isWebpage ? 'auto' : undefined}>
+							<Heading as="h2" fontSize="md">
+								{previewHeading}
+							</Heading>
+							{previewNote ? (
+								<Text color={MUTED} fontSize="xs">
+									{previewNote}
+								</Text>
+							) : null}
+						</Flex>
+					)}
+
+					{/* `thingDetailSectionsCore` owns why a diagnostic ignores the
+					    `Thing data` switch: it renders no Views card, so a remembered
+					    `false` would hide the redacted error with no control left to
+					    bring it back. */}
+					{sections.detail ? (
+						<Box {...CARD_STYLES} p={{ base: 4, md: 6 }} minW={0}>
+							<Flex align="center" justify="space-between" gap={3} mb={3}>
+								<Heading as="h2" fontSize="md">
+									{diagnostic ? 'Full redacted error' : 'Thing data'}
+								</Heading>
+							</Flex>
+							<Box
+								as="pre"
+								m={0}
+								p={{ base: 3, md: 4 }}
+								borderRadius="var(--tt-radius-lg, 14px)"
+								bg="var(--tt-surface-alt, #f5f5f7)"
+								color="var(--tt-ink, #16161a)"
+								fontFamily="mono"
+								fontSize={{ base: '11px', md: '12px' }}
+								lineHeight="1.65"
+								overflowX="auto"
+								overflowWrap="anywhere"
+								whiteSpace="pre-wrap"
+							>
+								{detail}
+							</Box>
+						</Box>
+					) : null}
+
+					{scheduledPart}
+					{commentsPart}
+
+					{diagnostic?.revealables.length ? (
+						<SensitiveThingReveal
+							key={requestKey}
+							thingId={diagnostic.id}
+							identityKey={currentUser?.id || 'anonymous'}
+							revealables={diagnostic.revealables}
+						/>
+					) : null}
+				</>
+			) : null}
+		</Stack>
+	);
+
+	// Builder Thingtime: the same parts in the viewer's Thing page layout. The
+	// admin diagnostic and the desktop app keep the native layout.
+	const builderPage = interfaceMode === 'builder' && !electron && !diagnosticRoute && !diagnostic;
+	const pageLayout = builderPage ? (
+		// Until its module arrives the native layout shows, so the page is never empty.
+		<React.Suspense fallback={nativePage}>
+			<ShellThingPageHost
+				scope={{
+					kind: thing ? primaryKind : 'Thing',
+					title: displayName || 'Thing',
+					back: { href: back.to, label: back.label },
+					loading: loading && !thing,
+					error: { visible: !loading && !!error, heading: thing ? 'Could not refresh this Thing' : 'This Thing cannot be opened', message: error ? String(error) : '' },
+					ready: !!thing,
+					name: displayName || thing?.id || '',
+					id: thing?.id || '',
+					author: authorName || '',
+					hasAuthor: !!authorName,
+					kinds: kinds.map((kind) => ({ id: kind, label: kind })),
+					audience: { visible: !!thing?.visibility, text: audienceText },
+					owner: isThingOwner,
+					seeded: !isThingOwner && !!seeded,
+					open: { visible: openVisible, href: ownPage || '', label: isAction ? 'Run on /actions' : 'Open page' },
+					views: { visible: sections.viewToggles, description: viewsDescription, preview: { available: !isMetadataThing, on: showPreview, label: previewHeading }, data: { on: showData } },
+					wide: sections.preview,
+					preview: { heading: previewHeading, note: previewNote, hasNote: !!previewNote, fullWidth: isWebpage },
+					post: { href: postHref },
+					has: {
+						fork: !!forkPart,
+						transfer: !!transferPart,
+						menu: !!menuPart,
+						metadata: !!metadataPart,
+						storage: !!storagePart,
+						paths: !!pathsPart,
+						fileLocation: !!fileLocationPart,
+						attachment: !!attachmentPart,
+						filePreview: !!filePreviewPart,
+						post: !!postPart,
+						preview: !!(sections.preview && thing && !post && !attachment && !fileMedia),
+						data: sections.detail,
+						scheduled: !!scheduledPart,
+						comments: !!commentsPart
+					}
+				}}
+				parts={{
+					'thing-fork': forkPart,
+					'thing-transfer': transferPart,
+					'thing-menu': menuPart,
+					'thing-metadata': metadataPart,
+					'thing-storage': storagePart,
+					'thing-paths': pathsPart,
+					'thing-file-location': fileLocationPart,
+					'thing-attachment': attachmentPart,
+					'thing-file-preview': filePreviewPart,
+					'thing-post': postPart,
+					'thing-preview': previewSection(null),
+					'thing-data': sections.detail ? detail : null,
+					'thing-scheduled': scheduledPart,
+					'thing-comments': commentsPart
+				}}
+				commands={{
+					copy: () => void copyDetail(),
+					retry: refreshThing,
+					toggleView: (view) => (view === 'preview' ? setShowPreview(!showPreview) : setShowData(!showData)),
+					go: (to) => {
+						const target = to === 'back' ? back.to : to === 'page' ? (openVisible ? ownPage : null) : postPart ? postHref : null;
+						if (target) navigate(target);
+					}
+				}}
+			/>
+		</React.Suspense>
+	) : nativePage;
+
 	return (
 		<Flex
 			justify="center"
@@ -886,256 +1250,7 @@ function GenericThingPage() {
 			paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))"
 			paddingBottom={16}
 		>
-			<SharedMediaProvider linkKey={thing?.audience?.linkKey || thing?.linkKey || linkKey} sharedRoot={thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? thing.id : undefined}><Stack spacing={5} width="100%" sx={sections.preview ? { '& > :not([data-preview-fullwidth="true"])': { width: 'calc(100% - 32px)', maxWidth: '920px', marginInline: 'auto' } } : undefined} maxW={sections.preview ? undefined : "920px"} px={sections.preview ? 0 : { base: 4, md: 6 }} pt={{ base: 4, md: 7 }} minW={0}>
-				<Flex align="center" justify="space-between" gap={3} wrap="wrap">
-					<Box minW={0}>
-						<Text color={MUTED} fontFamily="mono" fontSize="10px" fontWeight="700" letterSpacing="0.12em" textTransform="uppercase">
-							Thingtime · {diagnosticRoute ? 'Private admin diagnostic' : thing ? primaryKind : 'Thing'}
-						</Text>
-						<Heading as="h1" mt={1} fontSize={{ base: '2xl', md: '3xl' }} overflowWrap="anywhere">
-							{diagnostic ? `Migration error · ${diagnostic.migrationId}` : diagnosticRoute ? 'Migration error' : displayName || 'Thing'}
-						</Heading>
-						{thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? <ForkSharedThingButton id={thing.id} linkKey={linkKey} webpage={isWebpage} /> : null}
-						{thing && !isMetadataThing && <ThingTransferControls id={thing.id} linkKey={linkKey} />}
-					</Box>
-					{thing && !isMetadataThing && !diagnosticRoute ? <PersistedThingMenu id={thing.id} initialThing={{ id: thing.id, thingtime: kinds,
-						author: thing.author, acl: thing.acl, crystal: thing.crystal, tags: thing.tags, targetId: thing.targetId, linkKey: thing.linkKey }} openHref={ownPage || undefined} onChanged={refreshThing}
-						onRenamed={title => setLoadState(current => {
-							if (current.key !== requestKey || current.data?.kind !== 'thing' || current.data.thing.id !== id) return current;
-							const previous = current.data.thing;
-							return { ...current, data: { ...current.data, thing: { ...previous,
-								crystal: { ...previous.crystal, ...thingRenameCrystal({ thingtime: kindsOf(previous), crystal: previous.crystal || {} }, title) } } } };
-						})} /> : null}
-					<Button
-						as={Link}
-						to={diagnosticRoute ? '/migrations' : back.to}
-						size="sm"
-						variant="outline"
-						leftIcon={<ArrowLeft size={15} />}
-						borderRadius="var(--tt-radius-sm, 8px)"
-						data-testid="thing-back-link"
-					>
-						{diagnosticRoute ? 'Back to migrations' : back.label}
-					</Button>
-				</Flex>
-
-				{loading && !diagnostic && !thing ? (
-					<Center py={16}>
-						<Spinner color={MUTED} />
-					</Center>
-				) : null}
-
-				{!loading && error ? (
-					<Box {...CARD_STYLES} p={{ base: 5, md: 6 }}>
-						<Heading as="h2" fontSize="lg">
-							{thing ? 'Could not refresh this Thing' : 'This Thing cannot be opened'}
-						</Heading>
-						<Text mt={2} color={MUTED} fontSize="sm">
-							{error}
-						</Text>
-						<Button mt={3} size="sm" variant="outline" onClick={refreshThing}>Try again</Button>
-					</Box>
-				) : null}
-
-				{diagnostic || thing ? (
-					<>
-						<Box {...CARD_STYLES} p={{ base: 5, md: 6 }}>
-							<Flex align="flex-start" justify="space-between" gap={4} wrap="wrap">
-								<Box minW={0}>
-									<Flex gap={2} wrap="wrap" mb={3}>
-										{diagnostic ? <Badge colorScheme="purple">admin only</Badge> : null}
-										{diagnostic ? <Badge colorScheme="orange">HTTP {diagnostic.status}</Badge> : null}
-										{diagnostic ? <Badge>{diagnostic.outcome}</Badge> : null}
-										{kinds.map((kind) => (
-											<Badge key={kind} variant="subtle">
-												{kind}
-											</Badge>
-										))}
-										{thing?.visibility ? <Text fontSize="xs" color={MUTED} maxW="100%" overflowWrap="anywhere">
-                      {THING_AUDIENCE_META[audienceOfAcl(thing.audience?.acl || thing.acl)].emoji} {audienceDescription(thing.audience?.acl || thing.acl, 'thing', !!thing.audience && thing.audience.sourceId !== thing.id)}
-                    </Text> : null}
-										{isThingOwner ? <Badge colorScheme="green">yours</Badge> : seeded ? <Badge colorScheme="purple">seeded by Thingtime</Badge> : null}
-									</Flex>
-									<Text fontWeight="700" overflowWrap="anywhere">
-										{diagnostic?.summary || displayName || thing?.id}
-									</Text>
-									<Text mt={2} color={MUTED} fontFamily="mono" fontSize="xs" overflowWrap="anywhere">
-										{diagnostic?.id || thing?.id}
-										{authorName ? ` · by @${authorName}` : ''}
-									</Text>
-									{diagnostic ? (
-										<Stack spacing={1} mt={3} color={MUTED} fontSize="xs">
-											<Text>Captured {readableDate(diagnostic.capturedAt)}</Text>
-											<Text>Expires {readableDate(diagnostic.expiresAt)}</Text>
-											<Text>
-												{diagnostic.redactions} sensitive pattern{diagnostic.redactions === 1 ? '' : 's'} redacted
-												{diagnostic.truncated ? ' · output truncated to its safety limit' : ''}
-											</Text>
-										</Stack>
-									) : null}
-								</Box>
-								<Flex gap={2} wrap="wrap">
-									{ownPage && !ownPage.startsWith('/thing/') ? (
-										<Button as={Link} to={ownPage} size="sm" variant="outline" rightIcon={<ExternalLink size={13} />}>
-											{isAction ? 'Run on /actions' : 'Open page'}
-										</Button>
-									) : null}
-									<Button size="sm" leftIcon={<Copy size={15} />} onClick={copyDetail} isDisabled={!detail}>
-										Copy {diagnostic ? 'error' : 'Thing'}
-									</Button>
-								</Flex>
-							</Flex>
-						</Box>
-
-						{thing && isMetadataThing ? (
-							<ThingRenderComponent thing={{ ...thing.crystal, sourceHref: metadataSourceHref }} />
-						) : thing ? (
-							<ThingMetadataPanel id={thing.id} revision={String(thing.updatedAt || '')} sourceVerified={!loading && !error} sourceLoading={loading} linkKey={linkKey}
-								storageHref={thingStorageHref(thing.id, { dataPlane, key: linkKey, fromThings: searchParams.get('from') === 'things' })} />
-						) : diagnostic ? (
-							<ThingMetadataPanel id={diagnostic.id} sourceVerified={false} unavailable="This diagnostic is a protected report. Thing data and file data sizes are unavailable." />
-						) : null}
-
-						{thing && !isMetadataThing ? <ThingStoragePanel id={thing.id} ownerId={thing.author?.id}
-							kind={kinds.includes('file') ? 'file' : primaryKind} revision={String(thing.updatedAt || '')}
-							sourceVerified={!loading && !error} sourceLoading={loading} /> : null}
-
-						{sections.viewToggles ? (
-							<Flex
-								{...CARD_STYLES}
-								align={{ base: 'flex-start', sm: 'center' }}
-								gap={4}
-								justify="space-between"
-								p={{ base: 4, md: 5 }}
-								wrap="wrap"
-							>
-								<Box>
-									<Heading as="h2" fontSize="md">
-										Views
-									</Heading>
-									<Text color={MUTED} fontSize="sm" mt={1}>
-										{isMetadataThing ? 'Inspect the saved metadata fields.' : `Choose the ${interactive && (isComponent || isWebpage) ? 'live' : 'human-friendly'} preview, the raw Thing data, or both.`}
-									</Text>
-								</Box>
-								<Flex align="center" gap={4} role="group" aria-label="Thing page views" wrap="wrap">
-									{!isMetadataThing && <Flex align="center" gap={2}>
-										<Switch aria-label="Show rendered preview" isChecked={showPreview} onChange={(event) => setShowPreview(event.target.checked)} />
-										<Text fontSize="sm">{interactive && (isComponent || isWebpage) ? 'Live preview' : 'Rendered preview'}</Text>
-									</Flex>}
-									<Flex align="center" gap={2}>
-										<Switch aria-label="Show Thing data" isChecked={showData} onChange={(event) => setShowData(event.target.checked)} />
-										<Text fontSize="sm">Thing data</Text>
-									</Flex>
-								</Flex>
-							</Flex>
-						) : null}
-
-						{thing && !isMetadataThing ? <ThingParentPaths thing={thing as any} /> : null}
-						{sections.preview && thing && (attachment || thing.thingtime?.includes('file')) ? <ThingFileLocation key={thing.id} thing={thing as any} /> : null}
-						{sections.preview && attachment ? <ThingAttachmentDetail attachment={attachment} references={references} /> : null}
-
-						{sections.preview && fileMedia && thing ? <ThingFilePreview thing={thing as MediaThing} /> : null}
-
-						{sections.preview && post ? (
-							<Stack spacing={3} minW={0}>
-								<Flex align="center" justify="space-between" gap={3} wrap="wrap" px={1}>
-									<Heading as="h2" fontSize="md">
-										Rendered preview
-									</Heading>
-									<Button
-										as={Link}
-										to={`/post/${encodeURIComponent(post.id)}`}
-										size="xs"
-										variant="ghost"
-										rightIcon={<ExternalLink size={13} />}
-									>
-										Open post page
-									</Button>
-								</Flex>
-								<Box ref={(element: HTMLDivElement | null) => observeView(element, post.id)}>
-									<PostCard post={post} onChanged={handlePostChanged} defaultCommentsOpen />
-								</Box>
-							</Stack>
-						) : null}
-
-						{sections.preview && thing && !post && !attachment && !fileMedia ? (
-							// The page runtime is what makes a live surface live: sources
-							// load and refetch after every run, `$refresh`/`$install` work.
-							// Its source is the viewer's ownership; its installer exists only
-							// for a seeded suite thing.
-							<WebpageRuntimeProvider
-								enabled={!previewHeld}
-								key={`${thing.id}:${currentUser?.id || ''}:${linkKey}`}
-								pageId={thing.id}
-								shared={shared || (isData && !(isThingOwner && schemaRender?.context === schemaContext && schemaRender.owned))}
-								linkKey={linkKey}
-								pageKey={isWebpage && typeof thing.crystal?.pageKey === 'string' ? thing.crystal.pageKey : null}
-								suiteKey={suiteKey ?? null}
-								source={isThingOwner ? 'user' : 'system'}
-								onInstall={!previewHeld && seeded && suiteKey ? onInstall : undefined}
-							>
-								<Box width="100%" minW={0} data-live={interactive ? 'true' : 'false'} data-preview-fullwidth={isWebpage ? 'true' : undefined}>
-									<Flex align="center" justify="space-between" gap={3} mb={3} wrap="wrap" width={isWebpage ? 'calc(100% - 32px)' : undefined} maxW={isWebpage ? '920px' : undefined} mx={isWebpage ? 'auto' : undefined}>
-										<Heading as="h2" fontSize="md">
-											{interactive && (isComponent || isWebpage) ? 'Live preview' : 'Rendered preview'}
-										</Heading>
-										{seeded && (isComponent || isWebpage) ? (
-											<Text color={MUTED} fontSize="xs">
-												Controls run as you — each one asks first{suiteKey ? ', and installs the suite if you don’t own its program yet' : ''}.
-											</Text>
-										) : null}
-									</Flex>
-									<ContentExecutionBoundary held={previewHeld}><Box minW={0} width="100%">{previewBody}</Box></ContentExecutionBoundary>
-								</Box>
-							</WebpageRuntimeProvider>
-						) : null}
-
-						{/* `thingDetailSectionsCore` owns why a diagnostic ignores the
-						    `Thing data` switch: it renders no Views card, so a remembered
-						    `false` would hide the redacted error with no control left to
-						    bring it back. */}
-						{sections.detail ? (
-							<Box {...CARD_STYLES} p={{ base: 4, md: 6 }} minW={0}>
-								<Flex align="center" justify="space-between" gap={3} mb={3}>
-									<Heading as="h2" fontSize="md">
-										{diagnostic ? 'Full redacted error' : 'Thing data'}
-									</Heading>
-								</Flex>
-								<Box
-									as="pre"
-									m={0}
-									p={{ base: 3, md: 4 }}
-									borderRadius="var(--tt-radius-lg, 14px)"
-									bg="var(--tt-surface-alt, #f5f5f7)"
-									color="var(--tt-ink, #16161a)"
-									fontFamily="mono"
-									fontSize={{ base: '11px', md: '12px' }}
-									lineHeight="1.65"
-									overflowX="auto"
-									overflowWrap="anywhere"
-									whiteSpace="pre-wrap"
-								>
-									{detail}
-								</Box>
-							</Box>
-						) : null}
-
-						{thing && isThingOwner && ['scheduled-task', 'reminder'].includes(thing.crystal?.type) ? <ScheduledTaskPanel key={`${currentUser?.id}:${thing.id}`} thingId={thing.id} /> : null}
-						{thing && !isMetadataThing && (!post || !sections.preview) ? dataPlane?.startsWith('custom-')
-							? <Text color={MUTED} fontSize="sm">Comments are available in your home database.</Text>
-							: <ThingComments collectionControls thingId={thing.id} linkKey={linkKey} initialPost={visibleState.data?.kind === 'thing' ? visibleState.data.discussion || visibleState.data.post : null} /> : null}
-
-						{diagnostic?.revealables.length ? (
-							<SensitiveThingReveal
-								key={requestKey}
-								thingId={diagnostic.id}
-								identityKey={currentUser?.id || 'anonymous'}
-								revealables={diagnostic.revealables}
-							/>
-						) : null}
-					</>
-				) : null}
-			</Stack>
+			<SharedMediaProvider linkKey={thing?.audience?.linkKey || thing?.linkKey || linkKey} sharedRoot={thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? thing.id : undefined}>{pageLayout}
 			{dialog}</SharedMediaProvider>
 		</Flex>
 	);

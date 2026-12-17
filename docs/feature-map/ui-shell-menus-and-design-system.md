@@ -418,7 +418,8 @@ and the appearance settings.
   Navigation style) switches the style. **Customise in Builder** installs the
   app with `onlyMissing` (never a full install, which would overwrite an edited
   page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
-  **Customise drawer in Builder** does the same for `thingtime-drawer`.
+  **Customise drawer in Builder** does the same for `thingtime-drawer`, and
+  **Customise Thing page in Builder** for `thingtime-thing`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -458,6 +459,36 @@ and the appearance settings.
   - **Attributes.** `Kinds/htmlRenderPolicy.ts` drops any attribute it does not
     allow. A template marks state with `aria-*`, `data-user-*` or a class;
     `drawerComponent.test.ts` fails on any other attribute or `[attr]` selector.
+- **Builder Thing page.** In Builder Thingtime (not the desktop app, the admin
+  migration diagnostic or a loaded diagnostic) `/thing/:id` draws
+  `schemas/thingtimeApp/thingPageComponent.ts` (classes `ttt-`) around the
+  native panels. `routes/thing.tsx` is the seam: it builds each part once,
+  shows the native layout in native mode, and in Builder mode loads
+  `Shell/ShellThingPageHost.tsx` lazily with the native layout as the Suspense
+  fallback.
+  - **Data.** `shell.thing.*` (`ShellThingScope` in `shellScope.ts`): the
+    header (`kind`, `title`, `back`), `loading`, `error`, `ready`, the summary
+    (`name`, `id`, `author`, `kinds`, `audience`, `owner`, `seeded`, `open`),
+    the Views card (`views`), `wide`, `preview`, `post.href`, and `has.<part>`
+    for every slot. No raw Thing data or link key is in the scope; the data
+    view is a slot. `ShellThingScopeContext` carries it; a navbar or drawer
+    reads the empty default. While editing in the Builder a template outside
+    a Thing page reads `EXAMPLE_SHELL_THING`, so every section is on the canvas.
+  - **Commands.** `thing.copy`, `thing.retry`, `thing.view.toggle {view:
+    preview|data}` and `thing.go {to: back|page|post}`. The host resolves each
+    destination; a template never names a URL.
+  - **Slots.** `thing-fork`, `thing-transfer`, `thing-menu`, `thing-metadata`,
+    `thing-storage`, `thing-paths`, `thing-file-location`, `thing-attachment`,
+    `thing-file-preview`, `thing-post`, `thing-preview`, `thing-data`,
+    `thing-scheduled` and `thing-comments`. The host fills each with an empty
+    anchor and portals the native part into it from outside the trusted page
+    surface: a stranger's preview markup then never runs shell commands, and
+    each part keeps the native page's contexts.
+  - **Parity.** The template copies the Chakra values (Card, Button, Badge,
+    Switch, Spinner, Heading line heights below and from `md`). Its rules
+    match only `ttt-` classes, so they never reach native slot content;
+    `thingPageComponent.test.ts` checks this, the commands, the slots and the
+    render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
