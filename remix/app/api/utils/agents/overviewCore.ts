@@ -8,6 +8,10 @@ export type OverviewThing = { id: string; crystal: Record<string, unknown>; crea
 const taskLevels = ['top-level', 'subtasks'] as const;
 /** One response page. A transport batch, never a cap on records: nextCursor continues. */
 export const OVERVIEW_DEFAULT_PAGE_SIZE = 50, OVERVIEW_MAX_PAGE_SIZE = 500;
+/** Record lists a caller may leave out with `fields`. Filters, stats, paging
+ * and coverage always travel: they are small and every page needs them. */
+export const OVERVIEW_SECTIONS = ['rows', 'projects', 'agents', 'selected', 'selectedChildren', 'todos', 'columns', 'reports', 'questions'] as const;
+export type OverviewSection = (typeof OVERVIEW_SECTIONS)[number];
 type TaskLevel = (typeof taskLevels)[number];
 type StatusGroup = 'complete' | 'blocked' | 'waiting' | 'todo' | 'active' | 'other';
 type InlineQuestion = { id: string; title: string; body: string; answer: string; status: string; answered: boolean; taskId: string; createdAt: string | null; updatedAt: string | null };
@@ -15,6 +19,8 @@ export type OverviewInput = { view: string; q: string; status: string; projectId
 	statuses?: string[]; projectIds?: string[]; taskLevels?: TaskLevel[];
 	archive?: 'active' | 'archived' | 'all';
 	pageSize?: number;
+	/** Sections to send. Omitted sends every section. Never changes counts or paging. */
+	fields?: OverviewSection[];
 	activeStatuses?: string[]; blockedStatuses?: string[]; completeStatuses?: string[] };
 export type OverviewRow = ReturnType<typeof overviewRow>;
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
@@ -111,7 +117,10 @@ export function parseOverviewInput(params: URLSearchParams): OverviewInput {
 	const rawPageSize = params.getAll('pageSize').filter(Boolean);
 	const pageSize = rawPageSize.length ? Number(rawPageSize[0]) : OVERVIEW_DEFAULT_PAGE_SIZE;
 	if (rawPageSize.length > 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > OVERVIEW_MAX_PAGE_SIZE) throw new OverviewError(400, `pageSize must be a whole number from 1 to ${OVERVIEW_MAX_PAGE_SIZE}`);
-	return { schemas, pageSize, view: params.get('view') || 'hierarchy', q: params.get('q') || '', status: params.get('status') || '', projectId: params.get('projectId') || '', taskId: params.get('taskId') || '', cursor,
+	// An unset saved-Action input arrives empty: that means every section.
+	const fields = filterValues('fields');
+	if (fields?.some(field => !OVERVIEW_SECTIONS.some(section => section === field))) throw new OverviewError(400, `fields accepts: ${OVERVIEW_SECTIONS.join(', ')}`);
+	return { schemas, pageSize, ...(fields?.length ? { fields: fields as OverviewSection[] } : {}), view: params.get('view') || 'hierarchy', q: params.get('q') || '', status: params.get('status') || '', projectId: params.get('projectId') || '', taskId: params.get('taskId') || '', cursor,
 		statuses: filterValues('statuses'), projectIds: filterValues('projectIds'), taskLevels: levels, archive: (archive[0] || 'active') as OverviewInput['archive'],
 		activeStatuses: statuses('activeStatuses', defaultStatuses.active), blockedStatuses: statuses('blockedStatuses', defaultStatuses.blocked), completeStatuses: statuses('completeStatuses', defaultStatuses.complete) };
 }

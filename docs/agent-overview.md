@@ -75,6 +75,19 @@ ids or record content. Open the request in the browser's Network panel, or
 read `response.headers.get('Server-Timing')`, to see which source makes a read
 slow before changing the adapter.
 
+`api.agent-overview` **2.5.0** adds optional `fields`: a comma-separated list
+of the record lists to send, from `rows`, `projects`, `agents`, `selected`,
+`selectedChildren`, `todos`, `columns`, `reports` and `questions`. Filters,
+`stats`, `nextCursor` and `coverage` always travel. `fields` trims what is
+downloaded after every count is final, so `stats`, `reportCount` and
+`lastActivityAt` are the same with or without it. It is not a limit on
+records. A board that draws only task rows passes `fields=rows,projects` and
+reads a task's report bodies with `taskId` when that task is opened; the
+sample workspace measured 3.0 MB without `fields`, of which 2.5 MB was report
+bodies the board never drew. The source scan also stopped asking the
+canonical search for a match total it never showed, and each `scan-<source>`
+entry in `Server-Timing` now splits its time into `query` and `project`.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task
