@@ -1,5 +1,5 @@
 import { BUILTIN_THEMES } from '~/theme/tokens';
-import { NAV_VARIANTS } from '../Nav/navVariant';
+import { INTERFACE_MODES, NAV_VARIANTS } from '../Nav/navVariant';
 
 // The closed registry behind the `$ui` op `command`. A template names one of
 // these; the app shell supplies the handler. There is no way to name a route,
@@ -35,6 +35,7 @@ export const isShellCommandName = (value: unknown): value is ShellCommandName =>
 // are the viewer's own display choices; nothing here reaches account data.
 export const SHELL_PREFERENCES = {
 	'nav.variant': NAV_VARIANTS as readonly string[],
+	'interface.mode': INTERFACE_MODES as readonly string[],
 	'theme.preset': BUILTIN_THEMES.map((theme) => theme.name),
 	'drawer.direction': ['left', 'right']
 } as const satisfies Record<string, readonly string[]>;

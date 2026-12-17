@@ -310,12 +310,32 @@ so the logo follows the active theme until a square is recoloured.
   share, page-layout Builder toggle, refresh) and **Thingtime** (home, search,
   settings, logo settings, admin or log in). Add a route's actions to `ROUTES`
   there.
+- **Interface switch and navigation picker.** The **Thingtime** section ends
+  with `toggle-interface-mode` (**Switch to Builder Thingtime** / **Switch to
+  native Thingtime**), and a **Navigation** section lists every entry of
+  `NAV_VARIANTS` as a radio item (`set-nav-variant`), ticking the one drawn.
+  Both write the one preference behind Settings → Appearance → Navigation
+  style (see "Navigation host" below), each hint names what the choice draws,
+  and both are shown to everyone on every page except in the desktop app,
+  which always draws Classic. A new style added to `NAV_VARIANTS` appears here
+  with no second list. After a switch the old navbar is gone, so
+  `NavLogoMenu.tsx` moves keyboard focus to the new navbar's page-menu control.
 - **Page-owned actions.** A mounted page that knows more than its URL (for
   example whether the viewer owns it) registers a section with
-  `useNavPageActions` from `Nav/navPageActions.ts`; `Builder/LiveWebpage.tsx`
-  uses it to show **Edit in Builder** to the page owner. A registered action
-  replaces a route action with the same id. Never register an action the server
-  would refuse: the menu only links to routes that enforce their own access.
+  `useNavPageActions` from `Nav/navPageActions.ts`. The first registration of
+  an action id wins, and it replaces a route action with the same id. Never
+  register an action the server would refuse: the menu only links to routes
+  that enforce their own access.
+- **Edit.** A page that shows one saved Thing offers **Edit** (`edit-thing`)
+  through `useNavThingEditAction`. `navThingEditSection` (`Nav/navPageMenu.ts`)
+  takes the edit that Thing's own context menu offers (its in-place `edit`
+  command, else its owner-only **Open in Builder** link from
+  `thingBuilderHref`), so it appears exactly when that menu offers it.
+  `PersistedThingMenu` registers it when its Thing is a route param of the
+  page (`/thing/:id`, `/post/:id`, `/schemas/:id`); `Builder/LiveWebpage.tsx`
+  (`/p/:id`), `routes/media.tsx` and `Actions/ActionDetailPage.tsx` register
+  their own owner edit. `/things/<path>` is the browser's own Thingtime tree,
+  so its Edit is always offered. On phones the logo is the only brand mark.
 - **Menu styling.** `ThingContextMenu` accepts `headerLead` and `surfaceSx`
   for a caller-specific header mark and surface styles; the page menu uses them
   for the logo and the rainbow strip.
@@ -341,16 +361,26 @@ and the appearance settings.
   (classes `tts-`).
 - **Shell contract** (`components/Shell/`). `shellCommands.ts` is the closed
   list of commands a control may send; `shellScope.ts` builds the `shell`
-  template scope (place, section, drawer, Lopu, notifications, account, edit
-  toggles, preferences); `ShellProvider.tsx` wires both to the running app.
+  template scope (place, section, drawer, Lopu with `busy`, notifications with
+  the `badge` text and spoken `label` the classic bell uses, `pageMenu.open`,
+  account, edit toggles, preferences including `interfaceMode`);
+  `ShellProvider.tsx` wires both to the running app.
   Add a command or a scope field there, then document it in
   `docs/builderGuide.ts` (`app-shell`) and `docs/templateSchema.ts`.
   `preference.set` runs only in a trusted context: the navigation host, the
   viewer's own page, or a Thingtime app page.
 - **Navigation host.** `Shell/AppNav.tsx` (mounted by `root.tsx`) draws the
   classic `Nav` or `ShellNavHost.tsx`, by the preference in
-  `Nav/navVariant.ts` / `useNavVariant.tsx` (`thingtime.settings.nav.variant`,
-  cache `tt-nav-variant`, default `classic`; the desktop app stays classic).
+  `Nav/navVariant.ts` / `useNavVariant.tsx`. Two saved values decide it: the
+  interface mode `thingtime.settings.interface.mode` (`native`, the default,
+  or `builder`) and the Builder style `thingtime.settings.nav.variant`.
+  `resolveNavPreference` is the one rule: native draws Classic; builder draws
+  the saved style, or Command when none is saved; a saved Builder style with
+  no saved mode counts as builder, so earlier choices are kept. Choosing
+  Classic saves only the mode, so the Builder style returns on switching back.
+  The navbar drawn is cached in `tt-nav-variant` for the first paint. The
+  desktop app stays classic. Every later Builder rebuild of a native surface
+  (the drawer next) reads the same mode; do not add a second switch.
   The host renders a block document through `WebpageBlocksRenderer`
   (`shellNavDocument.ts`): the built-in Component first, with no request, then
   the viewer's own page `thingtime-nav-<style>` when one exists. A page counts
@@ -361,7 +391,18 @@ and the appearance settings.
   reserves nothing. The top regions of all three styles are 52 px, the height
   sticky page headers already assume. Wrappers between the fixed layer and the
   authored root fill the layer and pass clicks through; each bar sets
-  `pointer-events: auto` itself.
+  `pointer-events: auto` itself. The navbar module loads lazily (requested at
+  boot when the cached navbar is a Builder style), so `AppNav.tsx` reserves the
+  space first from the last measure cached in `tt-shell-insets`, else from
+  `defaultShellFrame` (52 px top, plus Orbit's phone dock), and sets
+  `tt-shell-drawer-control` on the root so the floating drawer button never
+  flashes. If a built-in template's bar height changes, change
+  `defaultShellFrame` with it.
+- **Classic behaviours a Builder navbar keeps.** `ShellNavHost.tsx` opens the
+  page menu on ArrowDown from a control with `aria-haspopup="menu"`, and shows
+  the desktop drawer hover preview under a control that sends `drawer.toggle`
+  (`useDrawerHoverPreview` in `Nav/Drawer/DrawerTrigger.tsx`, shared with the
+  classic button).
 - **Slots.** An authored element with `data-user-shell-slot="logo"` draws the
   viewer's saved navigation logo (`NavLogoMark`, the `nav-logo` settings
   document below) in place of its children. `Shell/shellContext.tsx` holds the

@@ -15176,7 +15176,7 @@ separate from deterministic discovery/lease tests.
       Midnight. No horizontal page scroll at 340 px.
 - [ ] Click the logo: the menu opens under it, stays inside the viewport and
       lists actions for the current page (Builder editor: Open live page; your
-      own `/p/<id>` page: Edit in Builder; signed out: Log in, no Settings).
+      own `/p/<id>` page: Edit, to the Builder; signed out: Log in, no Settings).
       ArrowDown opens it; Escape, an outside click and navigation close it and
       Escape returns focus to the logo.
 - [ ] Copy link shows "Link copied" (and the URL in the toast when the browser
@@ -15189,6 +15189,34 @@ separate from deterministic discovery/lease tests.
       and change its `fill`, Save layout, and confirm the navbar follows.
 - [x] 2026-12-16: An ordinary page load makes no `webpages/resolve` request
       for the logo (`id=settings-nav-logo`); the first menu open does.
+- [x] 2026-12-17: Edit follows the Thing's own menu. Local isolated stack,
+      disposable accounts: as the owner, `/post/<id>` Edit opens the post
+      editor in place, and `/thing/<webpage id>` and `/p/<id>` offer Edit (to
+      the Builder). As another signed-in user the same `/post/<id>` offers no
+      Edit.
+- [ ] Edit, remaining cases: `/media/<id>` Edit opens the title and
+      description editor and `/actions/<id>` Edit opens the definition editor;
+      signed out none of these pages offers Edit; a feed or profile full of
+      posts offers none either. With the Thing already cached, Edit is there
+      on the first open, with no spinner.
+- [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
+      right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [x] 2026-12-17: Interface switch and navigation picker. Local isolated
+      stack, signed out and signed in, 1280 and 360 px. A first visit draws
+      Classic. The menu's Thingtime section ends with **Switch to Builder
+      Thingtime** (hint names the style it will draw) and a **Navigation**
+      section lists Classic, Halo, Command and Orbit with one tick. The switch
+      draws the Builder navbar, survives a reload, and its item becomes
+      **Switch to native Thingtime**; switching back draws Classic, survives a
+      reload, and the next switch restores the last Builder style. Each
+      Navigation item draws that style and moves the tick; Classic there equals
+      native. Settings → Appearance → Navigation style shows the same choice
+      after every change, and changing it there moves the tick. The menu stays
+      inside a 360 × 740 screen, scrolls, and no hint is cut off. With the
+      keyboard (Enter on the item) the menu closes and focus lands on the new
+      navbar's page-menu control.
+- [ ] Interface switch: a second tab follows the switch without a reload; the
+      desktop app shows neither the switch nor the Navigation section.
 
 ## Thingtime Builder app, Builder navigation and element presets (`remix/app/components/Shell/`, `remix/app/schemas/thingtimeApp/`, `remix/app/components/Builder/elementPresets.ts`)
 
@@ -15234,6 +15262,32 @@ separate from deterministic discovery/lease tests.
       React's "two children with the same key" warning for that block id.
 - [ ] Back, Forward, Refresh, Home (seven clicks gallop), Lopu, and the 👀 / 🎨
       page toggles (only on pages that offer them) behave as in Classic.
+- [x] 2026-12-17: Classic parity in Builder navigation. Local isolated stack,
+      disposable accounts. With two unread notifications the bell shows "2"
+      and is announced as "Notifications — 2 unread" (the classic bell's own
+      wording); the count is hidden from screen readers inside the button.
+      The page-menu control reports `aria-expanded`, ArrowDown opens the menu
+      with focus on its first item, and Escape returns focus to the control.
+      Hovering the drawer control on desktop shows the drawer preview under
+      the bar. At 360 px the drawer, Search, page menu (with Back, Forward and
+      Refresh inside), Notifications, Lopu and the account link all respond.
+- [x] 2026-12-17: Narrow widths, signed in with a long display name: Halo,
+      Command and Orbit at 1280, 800, 360 and 340 px have no control off the
+      bar, no overlap and no horizontal page scroll; the smallest target is
+      30 px (Halo at 340 px). Command on `/edit/<path>` with both page toggles
+      fits at 360 and 340 px (the crumb gives way at 340 px). The account name
+      shows from 760 px in Halo and Command and from 1040 px in Orbit.
+- [x] 2026-12-17: Cold load with a Builder navigation chosen (frame-by-frame
+      in a same-origin frame, with and without the `tt-shell-insets` cache):
+      the bar, `--tt-shell-inset-top: 52px` and the page content arrive in one
+      frame, the content does not move afterwards, and neither the classic bar
+      nor the floating drawer button appears. Orbit at 360 px also reserves
+      `--tt-shell-inset-bottom: 100px` in that frame. With Classic chosen, no
+      Builder bar appears at any point.
+- [ ] While Lopu is writing a reply, the Lopu orb in each Builder navigation
+      shows the pulsing busy mark and it goes when the reply ends (unit-tested
+      through `shell.lopu.busy`; not seen live because the local stack has no
+      model).
 - [x] 2026-12-17: Customise in Builder opens your own `thingtime-nav-<style>`
       page without overwriting an edited copy. Expand into editable blocks,
       change one label, Save: the live navigation shows the change at once and
