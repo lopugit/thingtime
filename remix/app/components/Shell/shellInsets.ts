@@ -32,41 +32,64 @@ type StyleTarget = { style: { setProperty: (name: string, value: string) => void
 
 export const SHELL_INSET_PROPERTIES = ['--tt-shell-inset-top', '--tt-shell-inset-bottom', '--tt-nav-clearance'] as const;
 
+// Pixels, or a CSS length (the built-in defaults below need the safe area).
+type InsetValues = { top: number | string; bottom: number | string };
+const css = (value: number | string) => (typeof value === 'number' ? `${value}px` : value);
+
 /** Publish insets on the document root, or clear them (null) for the classic navbar. */
-export const applyShellInsets = (root: StyleTarget, insets: ShellInsets | null): void => {
+export const applyShellInsets = (root: StyleTarget, insets: InsetValues | null): void => {
 	if (!insets) {
 		for (const name of SHELL_INSET_PROPERTIES) root.style.removeProperty(name);
 		return;
 	}
-	root.style.setProperty('--tt-shell-inset-top', `${insets.top}px`);
-	root.style.setProperty('--tt-shell-inset-bottom', `${insets.bottom}px`);
-	root.style.setProperty('--tt-nav-clearance', `${insets.top}px`);
+	root.style.setProperty('--tt-shell-inset-top', css(insets.top));
+	root.style.setProperty('--tt-shell-inset-bottom', css(insets.bottom));
+	root.style.setProperty('--tt-nav-clearance', css(insets.top));
 };
 
-// The last measured insets per navbar style, so a reload reserves the right
-// space before the navbar module has loaded and been measured.
+/** What a built-in navbar (schemas/thingtimeApp/navComponents.ts) covers before
+ * its first measure: the 52px top bar in every style, and on a phone Orbit's
+ * dock (26px + 62px + 12px padding and the bottom safe area). Each also shows
+ * its own drawer control at every width. */
+export const defaultShellFrame = (variant: string, mobile: boolean): InsetValues & { drawerControl: boolean } => ({
+	top: 52,
+	bottom: variant === 'orbit' && mobile ? 'calc(100px + env(safe-area-inset-bottom, 0px))' : 0,
+	drawerControl: true
+});
+
+// The last measured frame per navbar style (insets, and whether the navbar
+// shows its own drawer control), so a reload reserves the right space and hides
+// the floating drawer button before the navbar module has loaded and measured.
 const SHELL_INSET_CACHE_KEY = 'tt-shell-insets';
+
+export type ShellFrame = ShellInsets & { drawerControl: boolean };
 
 const isInsets = (value: unknown): value is ShellInsets =>
 	!!value && typeof value === 'object' && Number.isFinite((value as ShellInsets).top) && Number.isFinite((value as ShellInsets).bottom);
 
-export const readShellInsetCache = (variant: string): ShellInsets | null => {
+export const readShellInsetCache = (variant: string): ShellFrame | null => {
 	const cached = readLocalCache<Record<string, unknown>>(SHELL_INSET_CACHE_KEY)?.[variant];
-	return isInsets(cached) ? { top: Math.max(0, cached.top), bottom: Math.max(0, cached.bottom) } : null;
+	if (!isInsets(cached)) return null;
+	// Entries written before drawerControl was recorded: every built-in navbar has one.
+	const drawerControl = (cached as Partial<ShellFrame>).drawerControl !== false;
+	return { top: Math.max(0, cached.top), bottom: Math.max(0, cached.bottom), drawerControl };
 };
 
-export const writeShellInsetCache = (variant: string, insets: ShellInsets): void => {
+export const writeShellInsetCache = (variant: string, frame: ShellFrame): void => {
 	const all = readLocalCache<Record<string, unknown>>(SHELL_INSET_CACHE_KEY);
-	writeLocalCache(SHELL_INSET_CACHE_KEY, { ...(all && typeof all === 'object' ? all : {}), [variant]: insets });
+	writeLocalCache(SHELL_INSET_CACHE_KEY, { ...(all && typeof all === 'object' ? all : {}), [variant]: frame });
 };
 
-/** A `$ui` command input names `drawer.toggle`. */
-export const isDrawerToggleInput = (raw: string | null): boolean => {
+/** A `$ui` command input (a control's data-tt-action-inputs) names `name`. */
+export const isShellCommandInput = (raw: string | null, name: string): boolean => {
 	if (!raw) return false;
 	try {
 		const input = JSON.parse(raw);
-		return !!input && input.op === 'command' && input.name === 'drawer.toggle';
+		return !!input && input.op === 'command' && input.name === name;
 	} catch {
 		return false;
 	}
 };
+
+/** A `$ui` command input names `drawer.toggle`. */
+export const isDrawerToggleInput = (raw: string | null): boolean => isShellCommandInput(raw, 'drawer.toggle');

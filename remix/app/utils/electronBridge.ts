@@ -424,6 +424,10 @@ export const getElectronBridge = () => {
 	return window.thingtimeDesktop;
 };
 
+/** True in the Thingtime desktop app, which keeps the classic navbar. */
+export const isElectronDesktop = (): boolean =>
+	typeof window !== 'undefined' && (!!getElectronBridge() || document.documentElement.classList.contains('thingtime-electron-desktop'));
+
 /** Bind a selected account endpoint to the renderer that asked for it. */
 export function selectedDesktopApiOrigin(rendererOrigin: string, info: Pick<ThingtimeDesktopInfo, 'contentOrigin' | 'apiOrigin'>): string | null {
  if (info.contentOrigin !== rendererOrigin || !info.apiOrigin) return null;
