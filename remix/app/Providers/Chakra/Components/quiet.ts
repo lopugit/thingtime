@@ -52,6 +52,13 @@ const CONTROL_EDGE = { control: { borderColor: TEXT } };
 export const ChakraCheckbox = { baseStyle: CONTROL_EDGE };
 export const ChakraRadio = { baseStyle: CONTROL_EDGE };
 
+// Menus and popovers are frames: the popover shadow carries their edge, so no border.
+// Theme tokens for fill and text, so a menu is not a white sheet with light text in a dark theme.
+const POPOVER_FRAME = { border: '0', boxShadow: 'var(--tt-shadow-popover)', bg: 'var(--tt-card, #ffffff)', color: 'var(--tt-ink, #16161a)' };
+const MENU_ITEM_WASH = { bg: 'var(--tt-surface-hover, #f5f5f7)' };
+export const ChakraMenu = { baseStyle: { list: POPOVER_FRAME, item: { bg: 'transparent', color: 'inherit', _hover: MENU_ITEM_WASH, _focus: MENU_ITEM_WASH } } };
+export const ChakraPopover = { baseStyle: { content: POPOVER_FRAME } };
+
 // Status and role labels: a tint, not a ring.
 export const ChakraBadge = {
   baseStyle: {

@@ -280,7 +280,7 @@ export const BrandPressKit = ({
           {remaining > 0 ? (
             <Button
               size="sm"
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 8px)"
               bg="var(--tt-ink, #16161a)"
               color="var(--tt-card, #fff)"
               fontWeight={600}

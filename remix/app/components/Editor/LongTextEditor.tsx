@@ -711,17 +711,16 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 			minHeight={props.minHeight || '96px'}
 			padding={props.presentation === 'inline' ? '0' : '10px 12px'}
 			paddingTop={`calc(${props.presentation === 'inline' ? '0px' : '10px'} + var(--tt-editor-selection-space, 0px))`}
-			background={props.presentation === 'inline' ? 'transparent' : 'var(--tt-card, #ffffff)'}
-			border={props.presentation === 'inline' ? '0' : '1px solid var(--tt-border, #ececef)'}
-			borderRadius="var(--tt-radius-md, 12px)"
+			background={props.presentation === 'inline' ? 'transparent' : 'var(--tt-surface-alt, #f5f5f7)'}
+			border="0"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			transition="border-color 0.15s ease, box-shadow 0.15s ease"
 			fontSize={props.presentation === 'inline' ? 'inherit' : '15px'}
 			_focusWithin={
 				props.presentation === 'inline'
 					? {}
 					: {
-							borderColor: 'var(--tt-faint, #b6b6c0)',
-							boxShadow: '0 0 0 3px var(--tt-accent-tint, #fff5fa)'
+							boxShadow: 'inset 0 0 0 2px var(--tt-accent, #ff69b4)'
 					  }
 			}
 			sx={{
