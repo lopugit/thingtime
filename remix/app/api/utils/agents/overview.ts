@@ -6,16 +6,20 @@ import { buildOverview, decodeOverviewCursor, overviewCursor, OverviewError, OVE
  * server-side scan asks for more so a long source costs few round trips. */
 export const OVERVIEW_SCAN_PAGE = 500;
 
+/** Where one read spent its time: durations and counts only, never record content. */
+export type OverviewTiming = { sources: Partial<Record<OverviewRole, { ms: number; pages: number; records: number }>>; buildMs: number; totalMs: number };
+
 export type OverviewSearch = (viewer: Viewer, query: SearchQuery, app: AppLens, options?: { maxLimit?: number }) => Promise<{ ok: false; status: number; error: string } | SearchResult>;
 
 /** Search remains the sole read boundary: ACL, scoped PAT and app namespace
  * checks are exactly those of the canonical Things API. The deadline bounds
  * work for one response, not the number of records a project may contain. */
 export async function readAgentOverview(viewer: Viewer, input: OverviewInput, app: AppLens = null, options: {
-	search?: OverviewSearch; signal?: AbortSignal; budgetMs?: number; now?: () => number;
+	search?: OverviewSearch; signal?: AbortSignal; budgetMs?: number; now?: () => number; onTiming?: (timing: OverviewTiming) => void;
 } = {}) {
 	const search = options.search || searchThings, now = options.now || Date.now;
-	const deadline = now() + (options.budgetMs ?? 8_000);
+	const startedAt = now(), deadline = startedAt + (options.budgetMs ?? 8_000);
+	const sources: OverviewTiming['sources'] = {};
 	const decoded = input.cursor ? decodeOverviewCursor(input) : null;
 	const scanStart = decoded?.scanStart;
 	const coreInput = { ...input, scanStart, cursor: decoded?.after ? input.cursor : '' };
@@ -31,7 +35,7 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 			while (!failed && cursors.has(role)) {
 				options.signal?.throwIfAborted();
 				if (now() >= deadline) { complete = false; return; }
-				const schema = input.schemas[role]!;
+				const schema = input.schemas[role]!, pageStartedAt = now(), spent = sources[role] ||= { ms: 0, pages: 0, records: 0 };
 				const query: SearchQuery = { thingtime: 'data', sort: 'oldest', limit: OVERVIEW_SCAN_PAGE, cursor: cursors.get(role),
 					conditions: [{ mode: 'any', conditions: [{ field: 'crystal.schema', op: 'eq', value: schema }, { field: 'crystal.schemaId', op: 'eq', value: schema }] }] };
 				// An in-flight canonical query cannot be forcibly canceled, but its
@@ -46,6 +50,7 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 				if (failed) return;
 				if (!result) { complete = false; return; }
 				if (result.ok === false) throw new OverviewError(result.status, 'The authorized overview records could not be read');
+				spent.ms += now() - pageStartedAt; spent.pages += 1; spent.records += result.things.length;
 				records[role].push(...result.things.map(row => ({ id: row.id, crystal: row.crystal, createdAt: row.createdAt, updatedAt: row.updatedAt })));
 				if (!result.nextCursor) cursors.delete(role);
 				else {
@@ -60,7 +65,9 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 	// database-wide transaction. Disclose this scope rather than claim atomic totals.
 	// Deduplicate live pagination overlaps without retaining any foreign envelope.
 	for (const role of OVERVIEW_ROLES) records[role] = [...new Map(records[role].map(row => [row.id, row])).values()];
+	const buildStartedAt = now();
 	const result = buildOverview(coreInput, records, complete && !scanStart, new Date(now()).toISOString());
+	options.onTiming?.({ sources, buildMs: now() - buildStartedAt, totalMs: now() - startedAt });
 	if (!result.nextCursor && !complete) result.nextCursor = overviewCursor(input, undefined, Object.fromEntries(cursors));
 	return { ...result, consistency: 'authorized-page-scan' as const,
 		coverage: { ...result.coverage, scanContinued: !!scanStart, sourceScanComplete: complete, unresolvedParents: !complete || !!scanStart } };

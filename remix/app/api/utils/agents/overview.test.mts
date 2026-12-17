@@ -31,6 +31,28 @@ test('canonical search receives the identical scoped viewer and namespace on eve
 	assert.equal(calls.every(query => query.thingtime === 'data' && query.sort === 'oldest'), true);
 });
 
+test('timing reports pages and records for each source, never record content', async () => {
+	let timing: any;
+	await readAgentOverview({ id: 'owner' }, input(), null, { onTiming: value => { timing = value; }, search: async (_viewer, query) => {
+		const role = (query.conditions as any)[0].conditions[0].value;
+		return page([thing(role + (query.cursor || 'first'), { title: 'private title' })], role === 'tasks' && !query.cursor ? 'second' : null);
+	} });
+	assert.deepEqual([timing.sources.task.pages, timing.sources.task.records, timing.sources.agent.pages, timing.sources.agent.records], [2, 2, 1, 1]);
+	assert.equal(JSON.stringify(timing).includes('private title'), false);
+	assert.equal(typeof timing.buildMs, 'number'); assert.equal(typeof timing.totalMs, 'number');
+});
+
+test('the JSON response carries Server-Timing with durations and counts only', async () => {
+	const handler = createAgentOverviewHandler(dependencies({ readAgentOverview: async (_viewer: any, _input: any, _app: any, options: any) => {
+		options.onTiming({ sources: { task: { ms: 12.4, pages: 2, records: 75 } }, buildMs: 3, totalMs: 16 });
+		return { rows: [thing('first', { title: 'private title' })], measuredAt: 'now' };
+	} }));
+	const response = await handler({ request: request() });
+	const header = response.headers.get('Server-Timing')!;
+	assert.match(header, /^authorize;dur=\d+, scan-task;dur=12;desc="2 pages, 75 records", build;dur=3, read;dur=16, total;dur=\d+$/);
+	assert.equal(header.includes('private title'), false);
+});
+
 test('ACL/search refusal aborts the whole projection and never exposes raw error details', async () => {
 	await assert.rejects(readAgentOverview({ id: 'owner' }, input(), null, { search: async () => ({ ok: false, status: 403, error: 'private upstream detail' }) }), error => (error as any).status === 403 && !(error as Error).message.includes('private upstream'));
 });
