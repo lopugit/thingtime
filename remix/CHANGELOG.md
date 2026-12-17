@@ -327,6 +327,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Contrast theme.** A fifth built-in theme, Contrast, is
+  Thingtime with a deeper pink (`#d6127a`) so white text on accent buttons and
+  accent text on a wash read at 4.5:1 or better. The default pink and the
+  default theme are unchanged. It comes from `BUILTIN_THEMES`, so Settings →
+  Appearance, the Builder settings page and Commander all offer it.
+  Device status text (paired, Always allow, Ask, the Locked icon) now mixes
+  the theme's positive or warning colour half and half with ink, so it reads
+  at 4.5:1 or better in light and dark themes. It used `--tt-success`, which no
+  theme sets, and the raw warning yellow, which is 1.7:1 on white.
+  The new `quietStatusText` and `quietStatusTint` recipes in
+  `app/theme/quiet.ts` carry this, and the Chakra `Alert` theme uses them, so
+  admin warnings (vault not configured, CI setup needed) are a status tint with
+  ink text in Midnight instead of a pale orange sheet with white text.
 - 2026-12-18: **The drawer is rebuilt from Builder blocks in Builder
   Thingtime.** With **Switch to Builder Thingtime** on, the drawer panel and
   its desktop hover preview now draw a Builder Component

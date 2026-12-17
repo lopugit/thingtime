@@ -1,8 +1,11 @@
+import { quietStatusText } from '~/theme/quiet';
 import { deriveDevicePresence } from './deviceCore';
 import type { DeviceSummary } from './deviceTypes';
 
 export type DeviceStatusTone = 'positive' | 'warning' | 'negative' | 'neutral' | 'accent';
 export type DeviceStatusPresentation = { label: string; tone: DeviceStatusTone };
+
+export const DEVICE_STATUS_TEXT = { positive: quietStatusText('--tt-positive'), warning: quietStatusText('--tt-warning'), negative: quietStatusText('--tt-danger') } as const;
 
 // Display contact time only. Pairing, resource observations and errors are not heartbeats.
 export function deviceLastSeenLabel(lastSeenAt: string | null | undefined, now = Date.now()): string {
