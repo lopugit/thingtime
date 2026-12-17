@@ -10,6 +10,8 @@ import { ArrowLeft, Check, Download, FolderDown, Pencil, X } from 'lucide-react'
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { useNavThingEditAction } from '~/components/Nav/navPageActions';
+import { buildThingEntityMenu } from '~/components/Thingtime/ContextMenu/thingEntityMenu';
 import { PostCard } from '~/components/Feed/PostCard';
 import { useViewTracking } from '~/components/Feed/useViewTracking';
 import { mergeReactionOverlay } from '~/components/Feed/reactionOverlay';
@@ -141,6 +143,8 @@ export const MediaPage = () => {
 		setDescriptionDraft(attachment.description || '');
 		setEditing(true);
 	};
+	// The navigation logo's page menu offers the same owner edit as the pencil.
+	useNavThingEditAction(buildThingEntityMenu({ edit: isOwner && !editing && !loading && { hint: 'Display filename, title and description' } }), startEditing);
 
 	const saveAnnotation = async () => {
 		if (!attachment || saving) return;

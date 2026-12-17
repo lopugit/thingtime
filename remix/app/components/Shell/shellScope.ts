@@ -1,4 +1,4 @@
-import { DEFAULT_NAV_VARIANT, type NavVariant } from '../Nav/navVariant';
+import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav/navVariant';
 
 // The `shell` template scope: what an app-shell navbar needs to draw itself.
 // Every field is plain data. Outside the app shell (a test, an embed, a
@@ -17,11 +17,15 @@ export type ShellScope = {
 	mobile: boolean;
 	electron: boolean;
 	drawer: { open: boolean; direction: DrawerDirection };
-	lopu: { open: boolean; available: boolean };
-	notifications: { unread: number; hasUnread: boolean };
+	// busy: one of Lopu's turns is still running (the classic button's activity badge).
+	lopu: { open: boolean; available: boolean; busy: boolean };
+	// badge: the classic bell's badge text; label: its spoken name.
+	notifications: { unread: number; hasUnread: boolean; badge: string; label: string };
+	// open: the page menu opened through `page-menu.toggle` is showing.
+	pageMenu: { open: boolean };
 	account: { signedIn: boolean; name: string; initial: string; href: string };
 	edit: { toggleable: boolean; active: boolean; editorAvailable: boolean; editorActive: boolean };
-	preferences: { navVariant: NavVariant; themePreset: string; drawerDirection: DrawerDirection };
+	preferences: { navVariant: NavVariant; interfaceMode: InterfaceMode; themePreset: string; drawerDirection: DrawerDirection };
 };
 
 export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
@@ -32,12 +36,19 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	mobile: false,
 	electron: false,
 	drawer: { open: false, direction: 'left' },
-	lopu: { open: false, available: false },
-	notifications: { unread: 0, hasUnread: false },
+	lopu: { open: false, available: false, busy: false },
+	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
+	pageMenu: { open: false },
 	account: { signedIn: false, name: 'Login', initial: 'L', href: '/login' },
 	edit: { toggleable: false, active: false, editorAvailable: false, editorActive: false },
-	preferences: { navVariant: DEFAULT_NAV_VARIANT, themePreset: 'Thingtime', drawerDirection: 'left' }
+	preferences: { navVariant: DEFAULT_NAV_VARIANT, interfaceMode: 'native', themePreset: 'Thingtime', drawerDirection: 'left' }
 }) as ShellScope;
+
+/** The classic bell's badge text: '' at 0, the count, "9+" past nine. */
+export const notificationsBadge = (unread: number): string => (unread > 9 ? '9+' : unread > 0 ? String(unread) : '');
+
+/** The classic bell's spoken label, with the count when there is one. */
+export const notificationsLabel = (unread: number): string => (unread > 0 ? `Notifications — ${unread} unread` : 'Notifications');
 
 export const shellSection = (path: string): string => path.split('/').filter(Boolean)[0] || '';
 
@@ -73,10 +84,14 @@ export type ShellScopeInputs = {
 	drawerDirection: DrawerDirection;
 	lopuOpen: boolean;
 	lopuAvailable: boolean;
+	// One of Lopu's turns is still streaming or running in the background.
+	lopuBusy: boolean;
 	unread: number;
+	pageMenuOpen: boolean;
 	// The signed-in (claimed) viewer's display name, or null when signed out.
 	accountName: string | null;
 	navVariant: NavVariant;
+	interfaceMode: InterfaceMode;
 	themePreset: string;
 };
 
@@ -93,10 +108,12 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		mobile: inputs.mobile,
 		electron: inputs.electron,
 		drawer: { open: inputs.drawerOpen, direction: inputs.drawerDirection },
-		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable },
-		notifications: { unread, hasUnread: unread > 0 },
+		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
+		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
+		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },
+		pageMenu: { open: inputs.pageMenuOpen },
 		account: { signedIn, name: label, initial: Array.from(label)[0]?.toUpperCase() || '', href: signedIn ? '/profile' : '/login' },
 		edit: shellEditState(inputs.path),
-		preferences: { navVariant: inputs.navVariant, themePreset: inputs.themePreset, drawerDirection: inputs.drawerDirection }
+		preferences: { navVariant: inputs.navVariant, interfaceMode: inputs.interfaceMode, themePreset: inputs.themePreset, drawerDirection: inputs.drawerDirection }
 	};
 };
