@@ -267,10 +267,9 @@ export const LopuCreditsPanel = ({ admin = false }: { admin?: boolean }) => {
 						<Flex gap={2} wrap="wrap" align="center">
 							<Button
 								size="sm"
-								height="36px"
 								bg={LOPU_UI.ink}
 								color={LOPU_UI.card}
-								borderRadius={LOPU_UI.radiusMd}
+								borderRadius={LOPU_UI.radiusSm}
 								_hover={{ opacity: 0.9 }}
 								_disabled={{ opacity: 0.45, cursor: 'not-allowed' }}
 								isLoading={sending}

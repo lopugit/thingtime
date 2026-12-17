@@ -343,7 +343,7 @@ export const MessengerPage = () => {
       <Flex
         flex={1}
         minHeight={0}
-        border={{ md: '1px solid var(--tt-border-light, #f3f3f5)' }}
+        boxShadow={{ md: 'var(--tt-shadow-card)' }}
         borderRadius={{ md: 'var(--tt-radius-lg, 16px)' }}
         margin={{ md: 3 }}
         marginTop={{ base: 0, md: 3 }}

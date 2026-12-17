@@ -92,7 +92,7 @@ export const Segmented = <T extends string>({
           onClick={() => onChange(option.value)}
           px="12px"
           height="30px"
-          borderRadius="9px"
+          borderRadius="var(--tt-radius-sm, 8px)"
           fontSize="13px"
           fontWeight={600}
           fontFamily="inherit"

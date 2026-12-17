@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const fieldCss = { width: '100%', 'min-width': '0', 'box-sizing': 'border-box', padding: '8px 10px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: 'inherit', font: 'inherit' };
 const cardCss = { padding: '0', 'min-width': '0' };
@@ -9,7 +10,7 @@ const el = (id: string, tag: string, text = '', props: Record<string, unknown> =
 const text = (id: string, value: string, tag = 'p') => el(id, tag, value, {}, undefined, { margin: '0', 'overflow-wrap': 'anywhere' });
 const action = (operation: string, inputs: Record<string, string> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 const button = (id: string, label: string, operation: string, disabled: string | boolean = '{plan.busy}', inputs: Record<string, string> = {}) =>
- el(id, 'button', '', { type: 'button', ...action(operation, inputs), disabled }, [text(`${id}-label`, label, 'span')], { ...fieldCss, width: 'auto', cursor: 'pointer' });
+ el(id, 'button', '', { type: 'button', ...action(operation, inputs), disabled }, [text(`${id}-label`, label, 'span')], QUIET.buttonQuiet);
 const when = (id: string, arg: string, children: WebpageBlock[], negate = false): WebpageBlock => ({ id, type: 'condition', condition: { arg, ...(negate ? { negate: true } : {}) }, children });
 const row = (id: string, children: WebpageBlock[]) => el(id, 'div', '', {}, children, rowCss);
 const stack = (id: string, children: WebpageBlock[]) => el(id, 'div', '', {}, children, stackCss);

@@ -322,7 +322,7 @@ export const LopuComposer = ({
 					isDisabled={fieldDisabled}
 					autoFocus={autoFocus}
 					whiteSpace="pre-wrap"
-					_placeholder={{ color: LOPU_UI.faint }}
+					_placeholder={{ color: LOPU_UI.text }}
 					sx={{ '&:focus, &:focus-visible': { boxShadow: 'none', outline: 'none' } }}
 				/>
 				<Flex align="center" flexWrap="wrap" gap={1.5} px={compact ? 1.5 : 2} pb={compact ? 1.5 : 2} pt={0.5} minW={0}>
