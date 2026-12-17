@@ -68,11 +68,50 @@ result as the plain Thing that it is.
    primitive?
 5. Is there a closed list, a fixed depth, a cap or a fixed shape that the user
    did not ask for? If so, remove it or make it the user's choice.
+6. Does the change replace something, or pick one option for everyone? If so,
+   add it beside the existing one and give the user a switch ("Choice over
+   replacement" below).
 
 When two designs are both workable, choose the one that keeps the base item
 atomic and general. When a feature needs a narrower structure, build it as a
 type the user chooses on top of the general Thing, not as a separate kind of
 object with its own creation path.
+
+### Choice over replacement
+
+Added 17 December 2026. The owner corrected a project-manager answer that
+would have made a Builder navigation the default for everyone, and approved
+this wording of the rule behind the correction. The owner's words:
+
+> Let's not replace nav with builder nav just yet, instead let's add a Thingtime nav logo context menu option for toggling between builder based Thingtime and native react hardcode components Thingtime please
+
+> And let's make nav types switchable with all variants
+
+When a question is "which one?", the answer is rarely one of them. Ship every
+option and let the user switch.
+
+1. **Add, never replace.** The new thing sits beside the old one. The current
+   default stays until the user changes it.
+2. **Never decide what the user could decide.** A "which default", "which
+   variant" or "which design" question becomes a switch, not a verdict.
+3. **All variants, from one registry.** There is no fixed list. A new variant
+   appears in the switch automatically.
+4. **The switch lives where the thing lives**, and in Settings. One saved
+   preference is behind both.
+5. **Always a way back.** Every mode shows the switch.
+6. **Decide for the user only** for security, privacy, a real external
+   constraint, or options that cannot coexist. Then say why inline.
+
+Test: after this change, can the user do everything they could before, plus
+one more thing, and undo it?
+
+Worked examples from that day:
+
+- "Should a Builder navigation replace Classic?" became a toggle between
+  Builder-based Thingtime and native Thingtime, with Classic still the default.
+- "Which navigation?" became every navigation variant being switchable.
+- "Which post card should be the default?" became a picker over any saved
+  Component, with the current card still the default.
 
 ### What this principle does not remove
 
