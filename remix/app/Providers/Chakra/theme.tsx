@@ -11,7 +11,7 @@ import {
 import { colors } from './colors';
 import { space } from './space';
 import { ChakraButton } from './Components/Button';
-import { ChakraBadge, ChakraCheckbox, ChakraInput, ChakraRadio, ChakraTextarea } from './Components/quiet';
+import { ChakraBadge, ChakraCheckbox, ChakraInput, ChakraMenu, ChakraPopover, ChakraRadio, ChakraTextarea } from './Components/quiet';
 import { ChakraSelect } from './Components/Select';
 import { QUIET_DETAILS_RULES } from '~/theme/quiet';
 import { TRANSFER_MENU_Z } from '~/components/Things/transferLayers';
@@ -95,6 +95,8 @@ export const theme = extendTheme({
     Badge: ChakraBadge,
     Checkbox: ChakraCheckbox,
     Radio: ChakraRadio,
+    Menu: ChakraMenu,
+    Popover: ChakraPopover,
     Select: ChakraSelect,
     Switch: {
       baseStyle: {

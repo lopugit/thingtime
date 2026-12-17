@@ -12,7 +12,6 @@ import { timeAgo } from '~/components/Feed/feedTypes';
 
 export const cardShell = {
 	background: 'var(--tt-card, #ffffff)',
-	border: '1px solid var(--tt-border, #ececef)',
 	borderRadius: 'var(--tt-radius-lg, 16px)',
 	boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))',
 	overflow: 'hidden',
@@ -216,7 +215,7 @@ export const DateBlock = (props: { date: string; size?: 'sm' | 'md' }) => {
 			alignItems="center"
 			justifyContent="center"
 			background="var(--tt-surface, #fafafb)"
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card)"
 			borderRadius="var(--tt-radius-md, 12px)"
 			flexShrink={0}
 			width={sm ? '44px' : '54px'}
