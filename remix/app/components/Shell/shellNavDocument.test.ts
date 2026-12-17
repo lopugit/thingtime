@@ -5,7 +5,8 @@ import { THINGTIME_APP_KEY, THINGTIME_NAV_VARIANTS } from '~/schemas/thingtimeAp
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
-import { DRAWER_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultNavDocument, drawerDocumentCacheKey, navComponentRef, navDocumentCacheKey } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultNavDocument, defaultThingPageDocument, drawerDocumentCacheKey, navComponentRef, navDocumentCacheKey, thingPageDocumentCacheKey } from './shellNavDocument';
+import { thingtimeThingPageComponent } from '../../schemas/thingtimeApp/thingPageComponent';
 
 test('the default document is one Component block over the code-defined navbar', () => {
 	for (const variant of THINGTIME_NAV_VARIANTS) {
@@ -61,4 +62,19 @@ test('the drawer document is one Component block over the code-defined drawer, o
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', 'thingtime-nav-halo'), null);
 	assert.notEqual(drawerDocumentCacheKey('a', 'home'), drawerDocumentCacheKey('b', 'home'));
 	assert.notEqual(drawerDocumentCacheKey('a', 'home'), navDocumentCacheKey('a', 'home', 'halo'));
+});
+
+test('the Thing page document is one Component block over the code-defined page, on the suite\'s thing page', () => {
+	const document = defaultThingPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal(document.blocks.length, 1);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-thing');
+	assert.equal(document.componentsByRef['app-thingtime-thing']?.crystal?.render, thingtimeThingPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'thing'), THING_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeThingPageComponent.key));
+	const page = { id: 'page-3', author: { id: 'viewer' }, crystal: { pageKey: THING_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THING_PAGE_KEY)?.pageId, 'page-3');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', DRAWER_PAGE_KEY), null);
+	assert.notEqual(thingPageDocumentCacheKey('a', 'home'), drawerDocumentCacheKey('a', 'home'));
 });

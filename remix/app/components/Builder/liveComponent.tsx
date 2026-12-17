@@ -2,7 +2,7 @@ import { activityInterval, clearActivityInterval } from '~/activity/activityMana
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { ComponentDragBoundary } from './ComponentDrag';
-import { NativeControlsEnabled, ComponentLocalControl } from './NativeComponentControls';
+import { NativeControlsEnabled, ComponentLocalControl, BuilderEditing } from './NativeComponentControls';
 import { sourceFailure } from './sourceFailure';
 import { loadMapboxSourcePages } from './Maps/mapboxSource';
 import { loadCollectionPages, type CollectionSource } from './collectionSource';
@@ -34,6 +34,7 @@ import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Ki
 import { TemplateRowCache, createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { runPageUi } from './pageUi';
 import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
+import { DEFAULT_SHELL_THING, EXAMPLE_SHELL_THING } from '../Shell/shellScope';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -471,7 +472,11 @@ export const LiveTemplate = ({
 	heldRef.current = held;
 	// The app shell's scope, read only by templates that mention `shell`.
 	const usesShell = React.useMemo(() => !alreadyResolved && templateUsesShell(render), [render, alreadyResolved]);
-	const shell = useShellScope(usesShell);
+	const liveShell = useShellScope(usesShell);
+	// While editing, a template outside a Thing page reads an example Thing, so
+	// every section of the Thing page is on the canvas to select.
+	const editing = React.useContext(BuilderEditing);
+	const shell = React.useMemo(() => (editing && liveShell.thing === DEFAULT_SHELL_THING ? { ...liveShell, thing: EXAMPLE_SHELL_THING } : liveShell), [editing, liveShell]);
 	const command = useShellCommand();
 	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
