@@ -24,7 +24,8 @@ import { type SeamlessMode, isSeamlessMode, usesPageRuntime } from './seamlessMo
 import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
 import { ShellTrustContext } from '../Shell/shellContext';
-import { useNavPageActions } from '../Nav/navPageActions';
+import { useNavThingEditAction } from '../Nav/navPageActions';
+import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
 import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
 
@@ -91,10 +92,11 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 	const page = draft.resolved?.page || null;
 	const executionHeld = useContentExecutionHeld(page?.executionHeld);
 	const isOwner = !!user?.id && page?.author?.id === user.id;
-	// The navigation logo's page menu offers the owner a way into the Builder.
-	useNavPageActions(
-		isOwner && !builderPageId && !standalone && page?.id
-			? { id: 'live-page-owner', actions: [{ id: 'edit-in-builder', command: 'navigate', label: 'Edit in Builder', icon: '✏️', hint: 'You own this page', href: `/builder?page=${encodeURIComponent(page.id)}` }] }
+	// The navigation logo's page menu offers this page's Edit: its Builder, as
+	// any saved webpage's own menu offers it (owner only, thingBuilderHref).
+	useNavThingEditAction(
+		page?.id && !builderPageId && !standalone
+			? { sections: builderThingMenuSections({ id: page.id, thingtime: ['webpage'], author: page.author?.id ? { id: page.author.id } : null }, user?.id) }
 			: null
 	);
 	const copy = useCopyPage({ id: page?.id, linkKey, name: page?.crystal?.name });

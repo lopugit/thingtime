@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.9.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.10.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -271,7 +271,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			description: '`$ui` local operations: presentation only, no Action and no data access. scope "page" writes page state every Component reads as {query.<key>}; page-state changes run as React transitions. item "{itemKey}" scopes an operation to one keyed row (read as {itemState.<key>}). op "command" (schema 1.8.0) runs a named app-shell command from the closed list in `name` (open the drawer, go back, open search, Lopu, notifications or the page menu next to the control, and more); it runs only from a click or key, never from an automatic tt-effect. Unknown names show a notice and do nothing. preference.set changes the viewer\'s own display preference (`key`/`value` from the allowed lists) only on the viewer\'s own page, a Thingtime app page or the built-in navbar. Templates read the app shell as {shell.*}; see $defs.shellScope.',
 			properties: {
 				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'batch', 'toast', 'native', 'command'] },
-				name: { enum: [...SHELL_COMMANDS], description: 'command: the app-shell command. notifications.toggle and page-menu.toggle open next to the control that sent them.' },
+				name: { enum: [...SHELL_COMMANDS], description: 'command: the app-shell command. notifications.toggle and page-menu.toggle open next to the control that sent them. In an app-shell navbar, ArrowDown on a page-menu.toggle control with aria-haspopup="menu" opens the page menu, and hovering a drawer.toggle control on a desktop previews the closed drawer (schema 1.10.0).' },
 				scope: { const: 'page' },
 				key: { type: 'string', anyOf: [{ pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$' }, { enum: Object.keys(SHELL_PREFERENCES), description: 'command preference.set: the preference to change.' }] },
 				value: { description: 'set: the new scalar value; copy: the text to copy; command preference.set: one of ' + Object.entries(SHELL_PREFERENCES).map(([key, values]) => `${key} (${values.join(', ')})`).join('; ') + '.' },
@@ -323,10 +323,12 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				[
 					['path', 'the current path ("/")'], ['section', 'its first segment, "" at /'], ['place', 'short name of the place ("Thingtime")'], ['title', 'the page title ("")'],
 					['mobile', 'phone-width viewport (false)'], ['electron', 'the desktop app (false)'], ['drawer.open', 'the drawer is open (false)'], ['drawer.direction', '"left" or "right" ("left")'],
-					['lopu.open', 'the Lopu window is open (false)'], ['lopu.available', 'Lopu can open on this page (false)'], ['notifications.unread', 'unread count (0)'], ['notifications.hasUnread', '(false)'],
+					['lopu.open', 'the Lopu window is open (false)'], ['lopu.available', 'Lopu can open on this page (false)'], ['lopu.busy', 'one of Lopu\'s turns is still running, as the classic Lopu button\'s activity badge (false; schema 1.10.0)'],
+					['notifications.unread', 'unread count (0)'], ['notifications.hasUnread', '(false)'], ['notifications.badge', 'the classic bell\'s badge text: the count, "9+" past nine ("" at 0; schema 1.10.0)'], ['notifications.label', 'the classic bell\'s spoken label, e.g. "Notifications — 3 unread" ("Notifications"; schema 1.10.0)'],
+					['pageMenu.open', 'the page menu opened by page-menu.toggle is showing, for aria-expanded (false; schema 1.10.0)'],
 					['account.signedIn', '(false)'], ['account.name', 'display name, or "Login"'], ['account.initial', 'its first letter, upper case ("L")'], ['account.href', '"/profile" or "/login"'],
 					['edit.toggleable', 'a Thing page that can switch view/edit (false)'], ['edit.active', 'on an /edit page (false)'], ['edit.editorAvailable', 'the editor toggle applies (false)'], ['edit.editorActive', 'on an /editor page (false)'],
-					['preferences.navVariant', 'classic, halo, command or orbit ("classic")'], ['preferences.themePreset', 'the built-in theme ("Thingtime")'], ['preferences.drawerDirection', '"left" or "right" ("left")']
+					['preferences.navVariant', 'classic, halo, command or orbit: the navbar drawn ("classic")'], ['preferences.interfaceMode', 'native (the built-in interface) or builder (Builder navbars) ("native"; schema 1.10.0)'], ['preferences.themePreset', 'the built-in theme ("Thingtime")'], ['preferences.drawerDirection', '"left" or "right" ("left")']
 				].map(([name, description]) => [name, { description }])
 			)
 		},

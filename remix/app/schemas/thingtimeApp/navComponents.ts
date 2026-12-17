@@ -88,7 +88,7 @@ const logo = (size = 20): Node => {
 };
 
 const RAINBOW = 'var(--tt-rainbow-1, #47b5e6), var(--tt-rainbow-2, #a555e8), var(--tt-rainbow-3, #f34a4a), var(--tt-rainbow-4, #ffbc48), var(--tt-rainbow-5, #58ca70), var(--tt-rainbow-1, #47b5e6)';
-const KEYFRAMES = { slide: { to: { 'background-position': '200% 0' } }, spin: { to: { transform: 'rotate(1turn)' } } };
+const KEYFRAMES = { slide: { to: { 'background-position': '200% 0' } }, spin: { to: { transform: 'rotate(1turn)' } }, pulse: { '50%': { opacity: '0.35' } } };
 
 // Shared pieces. Class names are prefixed `ttn-` so they cannot collide with
 // the app's own styles when a block is moved onto another page.
@@ -103,18 +103,31 @@ const editToggles = (className: string): Node[] => [
 	when('shell.edit.toggleable', control(className, 'Edit this Thing', 'edit.toggle', ['🎨'], { 'aria-pressed': pressed('shell.edit.active') }))
 ];
 
-const unreadDot = (): Node => when('shell.notifications.hasUnread', el('span', { className: 'ttn-dot', 'aria-hidden': 'true' }));
-const notifications = (className: string): Node => when('shell.account.signedIn', control(`${className} ttn-stack`, 'Notifications', 'notifications.toggle', [ICONS.bell(), unreadDot()]));
+// The unread count, as the classic bell shows it ("9+" past nine). The count is
+// spoken through the control's label, so the badge itself stays out of the tree.
+const unreadBadge = (): Node => when('shell.notifications.hasUnread', el('span', { className: 'ttn-badge', 'aria-hidden': 'true' }, ['{shell.notifications.badge}']));
+const notificationsControl = (className: string, children: Node[]): Node =>
+	when('shell.account.signedIn', control(className, 'Notifications', 'notifications.toggle', children, { 'aria-label': '{shell.notifications.label}' }));
+const notifications = (className: string): Node => notificationsControl(`${className} ttn-stack`, [ICONS.bell(), unreadBadge()]);
+
+/** The logo opens the page menu: a menu button, so it says whether the menu is open. */
+const pageMenu = (className: string, children: Node[]): Node =>
+	control(className, 'Page menu', 'page-menu.toggle', children, { 'aria-haspopup': 'menu', 'aria-expanded': pressed('shell.pageMenu.open') });
 
 const lopuOrb = (size: 'sm' | 'lg' = 'sm'): Node =>
-	el('span', { className: `ttn-orb ttn-orb-${size}`, 'aria-hidden': 'true' }, [el('span', { className: 'ttn-orb-ring' }), el('span', { className: 'ttn-orb-core' }, ['🦄'])]);
+	el('span', { className: `ttn-orb ttn-orb-${size}`, 'aria-hidden': 'true' }, [
+		el('span', { className: 'ttn-orb-ring' }),
+		el('span', { className: 'ttn-orb-core' }, ['🦄']),
+		// Lopu is working on a reply (the classic button's activity badge).
+		when('shell.lopu.busy', el('span', { className: 'ttn-orb-busy' }))
+	]);
 
 const avatar = (): Node => el('span', { className: 'ttn-avatar', 'aria-hidden': 'true' }, [el('span', { className: 'ttn-avatar-core' }, ['{shell.account.initial}'])]);
-/** The profile link, or Login for a visitor. */
-const account = (): Node =>
+/** The profile link, or Login for a visitor. The name shows from `nameTier` up. */
+const account = (nameTier: 'ttn-wide' | 'ttn-xl' = 'ttn-wide'): Node =>
 	when(
 		'shell.account.signedIn',
-		el('a', { href: '{shell.account.href}', className: 'ttn-account', 'aria-label': 'Your profile, {shell.account.name}', title: 'Your profile' }, [avatar(), el('span', { className: 'ttn-xl ttn-name' }, ['{shell.account.name}'])]),
+		el('a', { href: '{shell.account.href}', className: 'ttn-account', 'aria-label': 'Your profile, {shell.account.name}', title: 'Your profile' }, [avatar(), el('span', { className: `${nameTier} ttn-name` }, ['{shell.account.name}'])]),
 		el('a', { href: '{shell.account.href}', className: 'ttn-login' }, ['Login'])
 	);
 
@@ -133,11 +146,12 @@ const BASE_RULES: Rule[] = [
 	// One grid cell shared by an icon and its badge: no absolute positioning.
 	{ selector: '.ttn-stack', declarations: { display: 'grid', 'place-items': 'center' } },
 	{ selector: '.ttn-stack > *', declarations: { 'grid-area': '1 / 1' } },
-	{ selector: '.ttn-dot', declarations: { width: '9px', height: '9px', 'border-radius': '50%', background: 'var(--tt-accent, hotpink)', 'align-self': 'start', 'justify-self': 'end', margin: '7px 8px 0 0' } },
+	{ selector: '.ttn-badge', declarations: { 'min-width': '16px', height: '16px', padding: '0 4px', 'border-radius': '8px', background: 'var(--tt-accent, hotpink)', color: 'var(--tt-on-accent, #fff)', 'font-size': '10px', 'font-weight': '700', 'line-height': '1', display: 'grid', 'place-items': 'center', 'align-self': 'start', 'justify-self': 'end', margin: '3px 2px 0 0' } },
 	{ selector: '.ttn-orb', declarations: { display: 'grid', 'place-items': 'center', 'flex-shrink': '0' } },
 	{ selector: '.ttn-orb > *', declarations: { 'grid-area': '1 / 1', 'border-radius': '50%' } },
 	{ selector: '.ttn-orb-ring', declarations: { width: '100%', height: '100%', background: `conic-gradient(${RAINBOW})`, animation: 'spin 6s linear infinite' } },
 	{ selector: '.ttn-orb-core', declarations: { display: 'grid', 'place-items': 'center', 'line-height': '1' } },
+	{ selector: '.ttn-orb-busy', declarations: { width: '10px', height: '10px', background: 'var(--tt-accent, hotpink)', 'align-self': 'start', 'justify-self': 'end', animation: 'pulse 1.2s ease-in-out infinite' } },
 	{ selector: '.ttn-orb-sm', declarations: { width: '30px', height: '30px' } },
 	{ selector: '.ttn-orb-sm .ttn-orb-core', declarations: { width: '24px', height: '24px', 'font-size': '14px' } },
 	{ selector: '.ttn-orb-lg', declarations: { width: '58px', height: '58px' } },
@@ -146,7 +160,7 @@ const BASE_RULES: Rule[] = [
 	{ selector: '.ttn-avatar', declarations: { width: '30px', height: '30px', padding: '2px', 'border-radius': '50%', background: `conic-gradient(${RAINBOW})`, display: 'grid', 'flex-shrink': '0' } },
 	{ selector: '.ttn-avatar-core', declarations: { 'border-radius': '50%', display: 'grid', 'place-items': 'center', 'font-size': '12px', 'font-weight': '700' } },
 	{ selector: '.ttn-account', declarations: { display: 'flex', 'align-items': 'center', gap: '8px', 'font-weight': '600', 'white-space': 'nowrap', 'flex-shrink': '0', padding: '0 5px' } },
-	{ selector: '.ttn-name', declarations: { 'max-width': '140px', overflow: 'hidden', 'text-overflow': 'ellipsis' } },
+	{ selector: '.ttn-name', declarations: { 'max-width': '110px', overflow: 'hidden', 'text-overflow': 'ellipsis' } },
 	{ selector: '.ttn-login', declarations: { display: 'flex', 'align-items': 'center', 'font-weight': '600', 'white-space': 'nowrap', 'flex-shrink': '0', padding: '0 14px' } },
 	{ selector: '.ttn-kbd', declarations: { height: '22px', padding: '0 7px', 'border-radius': '6px', 'font-family': 'var(--tt-font-mono, ui-monospace, monospace)', 'font-size': '11px', display: 'flex', 'align-items': 'center', 'flex-shrink': '0' } },
 	{ selector: '.ttn-emoji', declarations: { 'font-size': '16px', 'line-height': '1' } },
@@ -161,6 +175,8 @@ const WIDE = 760;
 const XL = 1040;
 const wide = (selector: string, declarations: Declarations): Rule => ({ selector, declarations, containerMinWidth: WIDE });
 const xl = (selector: string, declarations: Declarations): Rule => ({ selector, declarations, containerMinWidth: XL });
+// Small phones: the classic bar tightens at the same two widths.
+const upTo = (max: number, selector: string, declarations: Declarations): Rule => ({ selector, declarations, containerMaxWidth: max });
 // Display values per tier, by element kind (the selectors out-rank the hide
 // rule above; a later rule of equal weight wins).
 const tierRules = (tier: 'wide' | 'xl', at: (selector: string, declarations: Declarations) => Rule): Rule[] => [
@@ -172,7 +188,8 @@ const WIDE_RULES: Rule[] = [
 	...tierRules('wide', wide),
 	wide('.ttn-root button.ttn-command-prompt', { display: 'flex' }),
 	wide('.ttn-root .ttn-narrow', { display: 'none' }),
-	...tierRules('xl', xl)
+	...tierRules('xl', xl),
+	xl('.ttn-name', { 'max-width': '190px' })
 ];
 const styled = (rules: Rule[], children: Node[]): Record<string, unknown> => el('tt-style', { container: true, keyframes: KEYFRAMES, rules: [...BASE_RULES, ...WIDE_RULES, ...rules] }, children);
 
@@ -181,7 +198,7 @@ const HALO_RULES: Rule[] = [
 	{ selector: '.ttn-halo-top', declarations: { height: '52px', padding: '6px 10px 0', display: 'flex', 'justify-content': 'center' } },
 	{ selector: '.ttn-halo-rim', declarations: { width: '100%', 'max-width': '1040px', height: '46px', padding: '1.5px', 'border-radius': '23px', background: `linear-gradient(90deg, ${RAINBOW})`, 'background-size': '200% 100%', animation: 'slide 9s linear infinite', 'box-shadow': '0 14px 30px -16px color-mix(in srgb, var(--tt-rainbow-2, #a555e8) 70%, transparent)', 'pointer-events': 'auto' } },
 	{ selector: '.ttn-halo-bar', declarations: { height: '100%', display: 'flex', 'align-items': 'center', gap: '2px', padding: '0 3px', 'border-radius': '22px', background: 'color-mix(in srgb, var(--tt-card, #fff) 92%, transparent)', 'backdrop-filter': 'blur(14px) saturate(1.4)', color: 'var(--tt-ink, #15151c)' } },
-	{ selector: '.ttn-halo-hit', declarations: { width: '38px', height: '38px', 'border-radius': '50%', display: 'grid', 'place-items': 'center', 'flex-shrink': '0', transition: 'background .15s' } },
+	{ selector: '.ttn-halo-hit', declarations: { width: '40px', height: '40px', 'border-radius': '50%', display: 'grid', 'place-items': 'center', 'flex-shrink': '0', transition: 'background .15s' } },
 	{ selector: '.ttn-halo-hit:hover, .ttn-halo .ttn-account:hover, .ttn-halo .ttn-login:hover', declarations: { background: 'var(--tt-surface-hover, rgba(21,21,28,.07))' } },
 	{ selector: '.ttn-halo-hit[aria-pressed="true"]', declarations: { background: 'var(--tt-accent-tint, rgba(255,105,180,.18))' } },
 	{ selector: '.ttn-halo-rule', declarations: { width: '1px', height: '20px', background: 'var(--tt-border, #dcdce4)', margin: '0 4px', 'flex-shrink': '0' } },
@@ -193,9 +210,18 @@ const HALO_RULES: Rule[] = [
 	{ selector: '.ttn-halo-lopu', declarations: { height: '38px', padding: '0 4px', 'border-radius': '19px', display: 'flex', 'align-items': 'center', gap: '8px', 'flex-shrink': '0', 'white-space': 'nowrap', 'font-weight': '600' } },
 	{ selector: '.ttn-halo .ttn-orb-core', declarations: { background: 'var(--tt-card, #fff)' } },
 	{ selector: '.ttn-halo .ttn-avatar-core', declarations: { background: 'var(--tt-ink, #15151c)', color: 'var(--tt-card, #fff)' } },
-	{ selector: '.ttn-halo .ttn-dot', declarations: { border: '2px solid var(--tt-card, #fff)' } },
+	{ selector: '.ttn-halo .ttn-badge', declarations: { border: '2px solid var(--tt-card, #fff)' } },
+	{ selector: '.ttn-halo .ttn-orb-busy', declarations: { border: '2px solid var(--tt-card, #fff)' } },
 	{ selector: '.ttn-halo .ttn-account, .ttn-halo .ttn-login', declarations: { height: '38px', 'border-radius': '19px' } },
 	xl('.ttn-halo-lopu', { padding: '0 14px 0 4px', background: 'var(--tt-ink, #15151c)', color: 'var(--tt-card, #fff)' }),
+	// Under 400px the search pill becomes its icon, so every control keeps a
+	// tappable size even with both edit toggles showing.
+	upTo(400, '.ttn-halo-top', { padding: '6px 4px 0' }),
+	upTo(400, '.ttn-halo-bar', { gap: '0' }),
+	upTo(400, '.ttn-halo-hit', { width: '36px', height: '36px' }),
+	upTo(400, '.ttn-halo-search', { flex: '0 0 36px', margin: '0 auto 0 0', padding: '0', 'justify-content': 'center' }),
+	upTo(400, '.ttn-halo-hint', { display: 'none' }),
+	upTo(340, '.ttn-halo .ttn-account', { padding: '0' }),
 	xl('.ttn-halo .ttn-account', { padding: '0 12px 0 5px' })
 ];
 
@@ -210,7 +236,7 @@ const halo: ShellComponentDef = {
 				el('div', { className: 'ttn-halo-rim' }, [
 					el('nav', { className: 'ttn-halo-bar', 'aria-label': 'Main navigation' }, [
 						control('ttn-halo-hit', 'Open the drawer', 'drawer.toggle', [ICONS.menu()]),
-						control('ttn-halo-hit', 'Page menu', 'page-menu.toggle', [logo(20)]),
+						pageMenu('ttn-halo-hit', [logo(20)]),
 						el('span', { className: 'ttn-halo-rule ttn-wide', 'aria-hidden': 'true' }),
 						control('ttn-halo-hit ttn-wide', 'Home', 'home.open', [ICONS.home()]),
 						...navigationButtons('ttn-halo-hit'),
@@ -252,9 +278,16 @@ const COMMAND_RULES: Rule[] = [
 	{ selector: '.ttn-command-hint', declarations: { flex: '1 1 0', 'min-width': '0', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' } },
 	{ selector: '.ttn-command .ttn-kbd', declarations: { background: 'color-mix(in srgb, var(--tt-dark-text, #fff) 8%, transparent)', border: '1px solid var(--tt-dark-border, #33334a)', color: 'var(--tt-dark-text, #c8c9d6)' } },
 	{ selector: '.ttn-command .ttn-orb-core, .ttn-command .ttn-avatar-core', declarations: { background: 'var(--tt-dark-bg, #0a0a0f)', color: 'var(--tt-dark-text, #fff)' } },
-	{ selector: '.ttn-command .ttn-dot', declarations: { border: '2px solid var(--tt-dark-bg, #0a0a0f)' } },
+	{ selector: '.ttn-command .ttn-badge, .ttn-command .ttn-orb-busy', declarations: { border: '2px solid var(--tt-dark-bg, #0a0a0f)' } },
 	{ selector: '.ttn-command .ttn-account, .ttn-command .ttn-login', declarations: { height: '40px', 'border-radius': '10px' } },
 	wide('.ttn-command-bar', { 'grid-template-columns': 'auto minmax(0, 1fr) auto', padding: '0 10px' }),
+	upTo(400, '.ttn-command-bar', { gap: '4px', padding: '0 4px' }),
+	upTo(400, '.ttn-command-group', { gap: '0' }),
+	upTo(400, '.ttn-command-hit', { width: '36px', height: '36px' }),
+	upTo(400, '.ttn-command-crumb', { padding: '0 4px' }),
+	upTo(400, '.ttn-command .ttn-account', { padding: '0 2px' }),
+	// At 340px the place name gives way; Home stays in the page menu.
+	upTo(340, '.ttn-command-crumb', { display: 'none' }),
 	xl('.ttn-command .ttn-account', { padding: '0 10px 0 5px' })
 ];
 
@@ -269,7 +302,7 @@ const command: ShellComponentDef = {
 				el('nav', { className: 'ttn-command-bar', 'aria-label': 'Main navigation' }, [
 					el('div', { className: 'ttn-command-group' }, [
 						control('ttn-command-hit', 'Open the drawer', 'drawer.toggle', [ICONS.menu()]),
-						control('ttn-command-hit', 'Page menu', 'page-menu.toggle', [logo(20)]),
+						pageMenu('ttn-command-hit', [logo(20)]),
 						control('ttn-command-crumb', 'Home', 'home.open', [el('span', { className: 'ttn-command-root ttn-xl' }, ['thingtime /']), el('span', { className: 'ttn-command-place' }, ['{shell.place}'])]),
 						el('span', { className: 'ttn-command-rule ttn-wide', 'aria-hidden': 'true' }),
 						...navigationButtons('ttn-command-hit')
@@ -323,14 +356,15 @@ const ORBIT_RULES: Rule[] = [
 	{ selector: '.ttn-orbit .ttn-kbd', declarations: { background: 'var(--tt-card, #fff)', border: '1px solid var(--tt-border, #dcdce4)' } },
 	{ selector: '.ttn-orbit-top .ttn-orb-core', declarations: { background: 'var(--tt-card, #fff)' } },
 	{ selector: '.ttn-orbit .ttn-avatar-core', declarations: { background: 'var(--tt-ink, #15151c)', color: 'var(--tt-card, #fff)' } },
-	{ selector: '.ttn-orbit-top .ttn-dot', declarations: { border: '2px solid var(--tt-card, #fff)' } },
+	{ selector: '.ttn-orbit-top .ttn-badge, .ttn-orbit-top .ttn-orb-busy', declarations: { border: '2px solid var(--tt-card, #fff)' } },
+	{ selector: '.ttn-orbit-dock .ttn-orb-busy', declarations: { width: '14px', height: '14px', border: '3px solid var(--tt-dark-bg, #15151c)' } },
 	{ selector: '.ttn-orbit .ttn-account, .ttn-orbit .ttn-login', declarations: { height: '40px', 'border-radius': '20px' } },
 	// The dock: thumb reach on a phone, hidden once the bar has room for tabs.
 	{ selector: '.ttn-orbit-bottom', declarations: { padding: '26px 14px calc(12px + env(safe-area-inset-bottom, 0px))', display: 'flex', 'justify-content': 'center' } },
 	{ selector: '.ttn-orbit-dock', declarations: { width: '100%', 'max-width': '460px', height: '62px', padding: '0 5px', 'border-radius': '31px', background: 'var(--tt-dark-bg, #15151c)', border: '1px solid var(--tt-dark-border, #2a2a33)', color: 'var(--tt-dark-muted, #b9bacb)', display: 'flex', 'align-items': 'center', gap: '2px', 'box-shadow': '0 20px 40px -18px color-mix(in srgb, var(--tt-rainbow-2, #a555e8) 90%, transparent)', 'pointer-events': 'auto' } },
 	{ selector: '.ttn-orbit-dock-item', declarations: { flex: '1 1 0', 'min-width': '0', height: '52px', 'border-radius': '16px', display: 'flex', 'flex-direction': 'column', 'align-items': 'center', 'justify-content': 'center', gap: '3px', 'font-size': '11px', 'font-weight': '600', transition: 'background .15s' } },
 	{ selector: '.ttn-orbit-dock-item:hover', declarations: { background: 'color-mix(in srgb, var(--tt-dark-text, #fff) 10%, transparent)', color: 'var(--tt-dark-text, #fff)' } },
-	{ selector: '.ttn-orbit-dock .ttn-dot', declarations: { border: '2px solid var(--tt-dark-bg, #15151c)', margin: '-2px -5px 0 0' } },
+	{ selector: '.ttn-orbit-dock .ttn-badge', declarations: { border: '2px solid var(--tt-dark-bg, #15151c)', margin: '-4px -9px 0 0' } },
 	{ selector: '.ttn-orbit-lift', declarations: { 'margin-top': '-24px', 'border-radius': '50%', 'flex-shrink': '0', display: 'grid', 'place-items': 'center', width: '66px', height: '66px', background: 'var(--tt-page-bg, #f4f4f7)' } },
 	{ selector: '.ttn-orbit-dock .ttn-orb-core', declarations: { background: 'var(--tt-dark-bg, #15151c)' } },
 	wide('.ttn-orbit-top', { 'grid-template-columns': 'auto minmax(0, 1fr) auto', padding: '0 12px' }),
@@ -350,7 +384,7 @@ const orbit: ShellComponentDef = {
 			el('nav', { className: 'ttn-orbit-top', 'aria-label': 'Page bar', 'data-user-shell-inset': 'top' }, [
 				el('div', { className: 'ttn-orbit-group' }, [
 					control('ttn-orbit-hit ttn-wide', 'Open the drawer', 'drawer.toggle', [ICONS.menu()]),
-					control('ttn-orbit-title', 'Page menu', 'page-menu.toggle', [logo(20), el('span', { className: 'ttn-orbit-place' }, ['{shell.place}']), ICONS.chevron()]),
+					pageMenu('ttn-orbit-title', [logo(20), el('span', { className: 'ttn-orbit-place' }, ['{shell.place}']), ICONS.chevron()]),
 					...navigationButtons('ttn-orbit-hit', 'ttn-xl')
 				]),
 				el('div', { className: 'ttn-orbit-tabs ttn-wide', role: 'group', 'aria-label': 'Sections' }, [tab('Feed', '/', ''), tab('Things', '/things', 'things'), tab('Builder', '/builder', 'builder'), tab('Messages', '/messages', 'messages')]),
@@ -358,8 +392,8 @@ const orbit: ShellComponentDef = {
 					control('ttn-orbit-search ttn-wide', 'Search', 'search.open', [ICONS.search(), el('span', { className: 'ttn-xl' }, ['Search']), el('span', { className: 'ttn-kbd ttn-xl', 'aria-hidden': 'true' }, ['⌘K'])]),
 					...editToggles('ttn-orbit-hit ttn-emoji'),
 					when('shell.lopu.available', control('ttn-orbit-hit ttn-wide', 'Ask Lopu', 'lopu.toggle', [lopuOrb()], { 'aria-pressed': pressed('shell.lopu.open') })),
-					when('shell.account.signedIn', control('ttn-orbit-hit ttn-stack ttn-wide', 'Notifications', 'notifications.toggle', [ICONS.bell(), unreadDot()])),
-					account()
+					notificationsControl('ttn-orbit-hit ttn-stack ttn-wide', [ICONS.bell(), unreadBadge()]),
+					account('ttn-xl')
 				])
 			]),
 			el('div', { className: 'ttn-orbit-bottom', 'data-user-shell-inset': 'bottom' }, [
@@ -367,7 +401,7 @@ const orbit: ShellComponentDef = {
 					dockItem('Home', 'home.open', [ICONS.home(20), el('span', {}, ['Home'])]),
 					dockItem('Search', 'search.open', [ICONS.search(20), el('span', {}, ['Search'])]),
 					when('shell.lopu.available', control('ttn-orbit-lift', 'Ask Lopu', 'lopu.toggle', [lopuOrb('lg')], { 'aria-pressed': pressed('shell.lopu.open') })),
-					when('shell.account.signedIn', dockItem('Notifications', 'notifications.toggle', [el('span', { className: 'ttn-stack' }, [ICONS.bell(20), unreadDot()]), el('span', {}, ['Alerts'])])),
+					notificationsControl('ttn-orbit-dock-item', [el('span', { className: 'ttn-stack' }, [ICONS.bell(20), unreadBadge()]), el('span', {}, ['Alerts'])]),
 					dockItem('Open the drawer', 'drawer.toggle', [ICONS.menu(), el('span', {}, ['Menu'])])
 				])
 			])

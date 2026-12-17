@@ -451,9 +451,10 @@ export const searchThings = async (
   viewerInput: string | Viewer,
   query: SearchQuery,
   app: AppLens = null,
-  // Server-side scans may ask for larger pages. Routes never pass this, so the
-  // public API keeps MAX_SEARCH_LIMIT.
-  options: { maxLimit?: number } = {}
+  // Server-side scans may ask for larger pages, skip the "N match" total they
+  // never show, and learn where the time went (durations only). Routes pass
+  // none of these, so the public API keeps MAX_SEARCH_LIMIT and its total.
+  options: { maxLimit?: number; skipTotal?: boolean; onTiming?: (timing: { pageMs: number; projectMs: number }) => void } = {}
 ): Promise<Fail | SearchResult> => {
   const viewer = asViewer(viewerInput);
   const limit = Math.min(Math.max(1, Number(query.limit) || DEFAULT_SEARCH_LIMIT), options.maxLimit ?? MAX_SEARCH_LIMIT);
@@ -777,15 +778,18 @@ export const searchThings = async (
   // and approximate by design: it counts the DB visibility superset, so
   // circle-restricted docs the exact acl pass rejects may be included. Shared
   // with the schema browser via fetchCappedTotal so both stay in lockstep.
+  const pageStartedAt = Date.now();
   const [{ docs, nextCursor }, { total, totalCapped }] = await Promise.all([
     fetchPage(),
-    fetchCappedAggregateTotal(things, visibleStages(), query.cursor)
+    options.skipTotal ? { total: null, totalCapped: false } : fetchCappedAggregateTotal(things, visibleStages(), query.cursor)
   ]);
+  const projectStartedAt = Date.now();
   const page = docs.slice(0, limit);
 
   // exact acl evaluation — the DB match is only a superset; the cursor advances
   // over the raw page so filtered docs are skipped, not resurfaced.
   const { things: publicThings, posts } = await projectVisiblePage(page, viewer, app, query.libraryArchive === 'archived');
+  options.onTiming?.({ pageMs: projectStartedAt - pageStartedAt, projectMs: Date.now() - projectStartedAt });
 
   return { ok: true, things: publicThings, posts, nextCursor, total, totalCapped, ranked };
 };
