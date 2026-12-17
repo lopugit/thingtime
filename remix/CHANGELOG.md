@@ -327,6 +327,25 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-17: **Switch between native and Builder Thingtime from the logo
+  menu.** The navigation logo's menu now ends its Thingtime section with
+  **Switch to Builder Thingtime** / **Switch to native Thingtime**, and a
+  **Navigation** section lists every style (Classic, Halo, Command, Orbit)
+  with a tick on the one in use. Native, with the Classic bar, stays the
+  default; the choice is saved with your other appearance settings and is the
+  same one Settings → Appearance → Navigation style shows. Switching back to
+  Builder restores the style you last used. Also in this change: the logo
+  menu offers **Edit** on a page that shows one Thing whenever that Thing's
+  own menu does; the phone navbar shows one brand mark (the logo, with Home in
+  its menu) instead of the logo and a 🦄; and the Builder navigation styles
+  gained the classic bar's unread count and spoken label, a Lopu busy mark,
+  the drawer hover preview, ArrowDown on the page menu, layouts for 400 and
+  340 px screens, and reserved space on a cold load so nothing shifts.
+  Templates can read `shell.notifications.badge`, `shell.notifications.label`,
+  `shell.lopu.busy`, `shell.pageMenu.open` and
+  `shell.preferences.interfaceMode` (template schema 1.10.0). Details:
+  [PR 1667 note](../PRs/1667-claude-shell-nav-default-logo-edit--logo-menu-switch-between-native-and-builder-thingtime-pick-any-navigation.md).
+  **Claude (AI)**
 - 2026-12-17: **Your navigation logo shows in every navigation style.** Halo,
   Command and Orbit drew a fixed four-square mark; they now draw the logo you
   saved in Settings → Appearance → Navigation logo, as the classic bar does. In

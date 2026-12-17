@@ -1,16 +1,31 @@
 import React from 'react';
 
 import { useThingtime } from '~/components/Thingtime/useThingtime';
-import { NAV_VARIANT_SETTING_PATH, normalizeNavVariant, readNavVariantCache, writeNavVariantCache, type NavVariant } from './navVariant';
+import {
+	INTERFACE_MODE_SETTING_PATH,
+	NAV_VARIANT_SETTING_PATH,
+	navVariantChoice,
+	normalizeNavVariant,
+	readNavVariantCache,
+	resolveNavPreference,
+	writeNavVariantCache,
+	type InterfaceMode
+} from './navVariant';
 
-// Navigation style preference, persisted at thingtime.settings.nav.variant the
-// same way as the Lopu position: out of the undo timeline, broadcast across
-// tabs, and mirrored into the synchronous cache that paints the first frame.
+const SAVE = { ignoreUndoRedo: true, namespace: 'nav' } as const;
+
+// Interface mode and navigation style, persisted at thingtime.settings.interface.mode
+// and thingtime.settings.nav.variant the same way as the Lopu position: out of
+// the undo timeline, broadcast across tabs, and the navbar they resolve to is
+// mirrored into the synchronous cache that paints the first frame.
 export const useNavVariant = () => {
 	const { thingtime, setThingtime, loading } = useThingtime();
 
-	const stored = thingtime?.settings?.nav?.variant;
-	const variant: NavVariant = loading && typeof stored === 'undefined' ? readNavVariantCache() : normalizeNavVariant(stored);
+	const storedMode = thingtime?.settings?.interface?.mode;
+	const storedVariant = thingtime?.settings?.nav?.variant;
+	// The cached navbar stands in for both until the saved preferences load.
+	const { mode, variant, builderVariant } =
+		loading && typeof storedMode === 'undefined' && typeof storedVariant === 'undefined' ? resolveNavPreference(undefined, readNavVariantCache()) : resolveNavPreference(storedMode, storedVariant);
 
 	React.useEffect(() => {
 		if (loading) return;
@@ -20,13 +35,17 @@ export const useNavVariant = () => {
 	const setVariant = React.useCallback(
 		(value: unknown) => {
 			const next = normalizeNavVariant(value);
+			const choice = navVariantChoice(next);
 			writeNavVariantCache(next);
-			setThingtime?.(NAV_VARIANT_SETTING_PATH, next, { ignoreUndoRedo: true, namespace: 'nav' });
+			if (choice.builderVariant) setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
+			setThingtime?.(INTERFACE_MODE_SETTING_PATH, choice.mode, SAVE);
 		},
 		[setThingtime]
 	);
 
-	return { variant, setVariant, loading };
+	const setMode = React.useCallback((value: InterfaceMode) => setVariant(value === 'builder' ? builderVariant : 'classic'), [setVariant, builderVariant]);
+
+	return { variant, setVariant, mode, setMode, builderVariant, loading };
 };
 
 // Mounted once under ThingtimeProvider so the first-paint cache follows the

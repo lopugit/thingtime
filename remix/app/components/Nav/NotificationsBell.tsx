@@ -9,6 +9,7 @@ import { notificationHref, type NotificationItem } from '~/components/Notificati
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { notificationsBadge, notificationsLabel } from '../Shell/shellScope';
 import { DRAWER_POPUP_Z } from './Drawer/useDrawer';
 
 // The nav bell 🔔: unread badge + a popover of recent notifications. The
@@ -306,7 +307,7 @@ export const NotificationsBell = () => {
           flexShrink={0}
           borderRadius="var(--tt-radius-sm, 8px)"
           cursor="pointer"
-          aria-label={unread > 0 ? `Notifications — ${unread} unread` : 'Notifications'}
+          aria-label={notificationsLabel(unread)}
           title="Notifications 🔔"
           sx={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation', WebkitAppRegion: 'no-drag' }}
         >
@@ -327,7 +328,7 @@ export const NotificationsBell = () => {
               lineHeight="1"
               pointerEvents="none"
             >
-              {unread > 9 ? '9+' : unread}
+              {notificationsBadge(unread)}
             </Center>
           )}
         </Center>

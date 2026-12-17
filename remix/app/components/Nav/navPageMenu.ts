@@ -1,4 +1,5 @@
 import type { ThingContextAction, ThingContextMenuModel, ThingContextSection } from '../Thingtime/ContextMenu/contextMenuModel';
+import { NAV_VARIANTS, NAV_VARIANT_LABELS, isBuilderNavVariant, type NavPreference } from './navVariant';
 
 // The navigation logo's page menu: what you can do on the page you are on.
 // One pure model, built from the current route, the viewer and the actions
@@ -17,6 +18,8 @@ export type NavPageMenuContext = {
 	canShare?: boolean;
 	/** Sections the open page registered (owner-only edits and other state the route cannot know). */
 	registered?: ThingContextSection[];
+	/** The interface mode and navbar; omitted in the desktop app, which always draws Classic. */
+	navigation?: NavPreference | null;
 };
 
 type RouteMenu = {
@@ -72,6 +75,9 @@ const ROUTES: RouteMenu[] = [
 	},
 	// /p/:id — the page registers "Edit in Builder" itself, for its owner only.
 	{ test: /^\/p\/[^/]+/, place: 'Live page', actions: () => [link('builder-home', 'Your Builder pages', '🧱', '/builder')] },
+	// /things/<path> is a path in this browser's own Thingtime tree, not a saved
+	// Thing id: its viewer may always edit it (the tree's own menu always offers
+	// edit mode). Saved Things register their Edit (navThingEditSection).
 	{
 		test: /^\/things\/(.+)/,
 		place: 'Thing',
@@ -154,16 +160,29 @@ const NO_PAGE_BUILDER = /^\/(?:login|register|reset-password|verify-email|author
 
 export const navPagePlace = (pathname: string): string => ROUTES.find((route) => route.test.test(pathname))?.place || 'Thingtime';
 
+/** The page menu's Edit for the Thing a page shows: the edit its own context
+ * menu offers (an in-place editor, else its Builder), with that menu's command,
+ * destination and gating. No edit there means no Edit here. */
+export function navThingEditSection(model: ThingContextMenuModel | null | undefined): ThingContextSection | null {
+	const actions = (model?.sections || []).flatMap((section) => section.actions);
+	const edit = actions.find((action) => action.id === 'edit' && !action.disabled) || actions.find((action) => action.id === 'open-builder' && !!action.href);
+	if (!edit) return null;
+	return { id: 'thing-edit', actions: [{ ...edit, id: 'edit-thing', label: 'Edit', icon: '✏️', lucide: 'pen-line', hint: edit.id === 'edit' ? edit.hint : edit.label }] };
+}
+
 export function buildNavPageMenu(context: NavPageMenuContext): ThingContextMenuModel {
 	const { pathname, signedIn } = context;
 	const query = new URLSearchParams(context.search || '');
 	const route = ROUTES.find((candidate) => candidate.test.test(pathname));
 	const match = route ? pathname.match(route.test) : null;
 
-	// Registered actions lead: the page itself knows them. A route action with
-	// the same id gives way, so a page can replace a generic link.
-	const registered = (context.registered || []).filter((section) => section.actions.length);
-	const taken = new Set(registered.flatMap((section) => section.actions.map((action) => action.id)));
+	// Registered actions lead: the page itself knows them. The first
+	// registration of an id wins, and a route action with the same id gives
+	// way, so a page can replace a generic link.
+	const taken = new Set<string>();
+	const registered = (context.registered || [])
+		.map((section) => ({ ...section, actions: section.actions.filter((action) => !taken.has(action.id) && !!taken.add(action.id)) }))
+		.filter((section) => section.actions.length);
 	const routeActions = (route?.actions && match ? route.actions(match, context, query) : []).filter(
 		(action) => !taken.has(action.id) && (signedIn || !/^\/(?:settings|saved|history|lopu)(?:\/|$)/.test(action.href || ''))
 	);
@@ -199,12 +218,34 @@ export function buildNavPageMenu(context: NavPageMenuContext): ThingContextMenuM
 		...(signedIn ? [] : [link('login', 'Log in', '🌈', '/login')])
 	];
 
+	// The interface switch and the navbar picker are two views of one
+	// preference (useNavVariant): each hint names what the choice draws.
+	const { navigation } = context;
+	if (navigation) {
+		thingtime.push(
+			navigation.mode === 'native'
+				? { id: 'toggle-interface-mode', command: 'toggle-interface-mode', label: 'Switch to Builder Thingtime', icon: '🧱', hint: `Uses ${NAV_VARIANT_LABELS[navigation.builderVariant]} navigation` }
+				: { id: 'toggle-interface-mode', command: 'toggle-interface-mode', label: 'Switch to native Thingtime', icon: '⚛️', lucide: 'app-window', hint: `Uses Classic navigation. Keeps ${NAV_VARIANT_LABELS[navigation.variant]}` }
+		);
+	}
+	const navigationActions: ThingContextAction[] = navigation
+		? NAV_VARIANTS.map((variant) => ({
+				id: `nav-variant-${variant}`,
+				command: 'set-nav-variant',
+				payload: variant,
+				label: NAV_VARIANT_LABELS[variant],
+				...(isBuilderNavVariant(variant) ? { icon: '🧱', hint: 'Builder Thingtime' } : { icon: '⚛️', lucide: 'app-window', hint: 'Native Thingtime' }),
+				selected: variant === navigation.variant
+		  }))
+		: [];
+
 	return {
 		sections: [
 			...registered,
 			...(routeActions.length ? [{ id: 'route', actions: routeActions }] : []),
 			{ id: 'page', label: 'This page', actions: page },
-			{ id: 'thingtime', label: 'Thingtime', actions: thingtime }
+			{ id: 'thingtime', label: 'Thingtime', actions: thingtime },
+			...(navigationActions.length ? [{ id: 'navigation', label: 'Navigation', actions: navigationActions }] : [])
 		]
 	};
 }
