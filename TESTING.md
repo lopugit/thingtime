@@ -897,6 +897,12 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       counts), `build`, `read` and `total` entries. Use it to name the slow
       source before changing the adapter. The header never contains ids,
       titles or other record content.
+- [ ] Agent overview `fields` (`api.agent-overview` 2.5.0): with
+      `fields=rows,projects` the response has no `reports`, `agents`,
+      `columns`, `questions`, `todos`, `selected` or `selectedChildren`, and
+      `stats`, row `reportCount` and `coverage` equal the full response. An
+      unknown name answers 400. A board page must not download report bodies
+      it does not draw.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the

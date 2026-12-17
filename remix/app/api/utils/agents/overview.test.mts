@@ -23,7 +23,7 @@ test('canonical search receives the identical scoped viewer and namespace on eve
 	const result = await readAgentOverview(viewer, input(), app, { search: async (actualViewer, query, actualApp, options) => {
 		assert.equal(actualViewer, viewer); assert.equal(actualApp, app); calls.push(query);
 		// A long source must cost few round trips: the scan asks for large pages.
-		assert.equal(query.limit, 500); assert.deepEqual(options, { maxLimit: 500 });
+		assert.equal(query.limit, 500); assert.equal(options.maxLimit, 500); assert.equal(options.skipTotal, true);
 		const role = (query.conditions as any)[0].conditions[0].value;
 		return page([thing(role + (query.cursor || 'first'))], role === 'tasks' && !query.cursor ? 'second' : null);
 	} });
@@ -33,23 +33,40 @@ test('canonical search receives the identical scoped viewer and namespace on eve
 
 test('timing reports pages and records for each source, never record content', async () => {
 	let timing: any;
-	await readAgentOverview({ id: 'owner' }, input(), null, { onTiming: value => { timing = value; }, search: async (_viewer, query) => {
+	await readAgentOverview({ id: 'owner' }, input(), null, { onTiming: value => { timing = value; }, search: async (_viewer, query, _app, options) => {
 		const role = (query.conditions as any)[0].conditions[0].value;
+		options!.onTiming!({ pageMs: 7, projectMs: 2 });
 		return page([thing(role + (query.cursor || 'first'), { title: 'private title' })], role === 'tasks' && !query.cursor ? 'second' : null);
 	} });
 	assert.deepEqual([timing.sources.task.pages, timing.sources.task.records, timing.sources.agent.pages, timing.sources.agent.records], [2, 2, 1, 1]);
 	assert.equal(JSON.stringify(timing).includes('private title'), false);
 	assert.equal(typeof timing.buildMs, 'number'); assert.equal(typeof timing.totalMs, 'number');
+	assert.deepEqual([timing.sources.task.queryMs, timing.sources.task.projectMs], [14, 4]);
+});
+
+test('fields trims the sections sent and never the counts', async () => {
+	const search = async (_viewer: any, query: any) => {
+		const role = (query.conditions as any)[0].conditions[0].value;
+		return page([thing(role, role === 'progress' ? { taskId: 'tasks', body: 'private report body' } : {})]);
+	};
+	const full = await readAgentOverview({ id: 'owner' }, input(), null, { search }) as any;
+	const lean = await readAgentOverview({ id: 'owner' }, { ...input(), fields: ['rows', 'projects'] }, null, { search }) as any;
+	assert.deepEqual(Object.keys(full).filter(key => !(key in lean)).sort(), ['agents', 'columns', 'questions', 'reports', 'selected', 'selectedChildren', 'todos']);
+	assert.deepEqual(lean.stats, full.stats); assert.deepEqual(lean.rows, full.rows); assert.deepEqual(lean.coverage, full.coverage);
+	assert.equal(JSON.stringify(lean).includes('private report body'), false);
+	assert.throws(() => parseOverviewInput(new URLSearchParams('taskSchema=tasks&fields=rows,secrets')), /fields accepts/);
+	assert.deepEqual(parseOverviewInput(new URLSearchParams('taskSchema=tasks&fields=rows,projects')).fields, ['projects', 'rows']);
+	assert.equal(parseOverviewInput(new URLSearchParams('taskSchema=tasks&fields=')).fields, undefined);
 });
 
 test('the JSON response carries Server-Timing with durations and counts only', async () => {
 	const handler = createAgentOverviewHandler(dependencies({ readAgentOverview: async (_viewer: any, _input: any, _app: any, options: any) => {
-		options.onTiming({ sources: { task: { ms: 12.4, pages: 2, records: 75 } }, buildMs: 3, totalMs: 16 });
+		options.onTiming({ sources: { task: { ms: 12.4, pages: 2, records: 75, queryMs: 8, projectMs: 4 } }, buildMs: 3, totalMs: 16 });
 		return { rows: [thing('first', { title: 'private title' })], measuredAt: 'now' };
 	} }));
 	const response = await handler({ request: request() });
 	const header = response.headers.get('Server-Timing')!;
-	assert.match(header, /^authorize;dur=\d+, scan-task;dur=12;desc="2 pages, 75 records", build;dur=3, read;dur=16, total;dur=\d+$/);
+	assert.match(header, /^authorize;dur=\d+, scan-task;dur=12;desc="2 pages, 75 records, query 8 ms, project 4 ms", build;dur=3, read;dur=16, total;dur=\d+$/);
 	assert.equal(header.includes('private title'), false);
 });
 
