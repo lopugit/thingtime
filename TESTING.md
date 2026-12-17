@@ -15373,6 +15373,15 @@ separate from deterministic discovery/lease tests.
       Save, reload: the live drawer shows the change and every control and
       drag still works. Delete the page: the built-in drawer returns (an
       archived page stays in use).
+- [x] 2026-12-18: Builder drawer in production (thingtime.com, signed out,
+      1280 and 360 px, light and Midnight). Logo menu → **Switch to Builder
+      Thingtime**, open the drawer, compare with native: same controls in the
+      same boxes, same glyph positions, same text colours and backgrounds;
+      Escape closes it; **Switch to native Thingtime** brings the native drawer
+      back. Top-row labels start where the native ones do (the row icon box is
+      13 px wide in both). The logo menu's Back, Forward and Share show ←, →
+      and ↗, not 🤷‍♂️ (`navLogoMenu.test.ts` fails on any menu or drawer icon
+      that would draw the unknown-icon shrug).
 - [ ] Builder drawer, not yet checked: the Messages unread count and the Lopu
       activity ring on their rows; the Lucide icon style; the desktop app
       (keeps the native drawer); an admin's publication status and a Things
