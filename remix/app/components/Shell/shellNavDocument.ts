@@ -1,5 +1,6 @@
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
+import { thingtimeThingPageComponent } from '~/schemas/thingtimeApp/thingPageComponent';
 import { thingtimeComponentKey, thingtimeNavComponents, type ShellComponentDef } from '~/schemas/thingtimeApp/navComponents';
 import type { BuilderNavVariant } from '../Nav/navVariant';
 import type { ComponentThingLike, ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
@@ -39,6 +40,11 @@ export const DRAWER_PAGE_KEY = 'thingtime-drawer';
 
 export const defaultDrawerDocument = (): ShellNavDocument => shellComponentDocument(thingtimeDrawerComponent, 'shell-drawer');
 
+// The Thing page's: suiteAppPageKey('thingtime', 'thing').
+export const THING_PAGE_KEY = 'thingtime-thing';
+
+export const defaultThingPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeThingPageComponent, 'shell-thing');
+
 type ResolvedNavPage = {
 	page: { id?: unknown; executionHeld?: boolean; crystal?: { pageKey?: unknown; blocks?: unknown } | null; author?: { id?: string } | null } | null;
 	source: 'user' | 'system' | null;
@@ -60,6 +66,8 @@ export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: st
 export const navDocumentCacheKey = (viewerId: string, dataPlane: string, variant: BuilderNavVariant): string => `tt-shell-nav:${dataPlane}:${viewerId}:${variant}`;
 
 export const drawerDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-drawer:${dataPlane}:${viewerId}`;
+
+export const thingPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-thing:${dataPlane}:${viewerId}`;
 
 const isDocument = (value: unknown): value is ShellNavDocument =>
 	!!value &&

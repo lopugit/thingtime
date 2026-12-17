@@ -15386,6 +15386,28 @@ separate from deterministic discovery/lease tests.
       activity ring on their rows; the Lucide icon style; the desktop app
       (keeps the native drawer); an admin's publication status and a Things
       editor section inside the drawer; a second tab following a reorder.
+- [x] 2026-12-18: Builder Thing page equals the native Thing page. Local
+      isolated stack, owner, 1280 and 360 px, light and Midnight: a folder, a
+      Component, a webpage, a post and a Component whose preview holds a
+      control. Open each `/thing/<id>` in native Thingtime, then **Switch to
+      Builder Thingtime**: every text run at the same place, size, weight and
+      colour, the same page height and no horizontal scroll. Only the top
+      offset differs, by the Builder navbar's own height.
+- [x] 2026-12-18: Builder Thing page controls. **Copy Thing**, **Back to
+      feed**, **Open page**, **Open post page**, the ⋯ Thing actions menu and
+      both Views switches do what the native ones do; turning the preview off
+      gives the plain 920 px layout and turning Thing data on shows the data
+      card. A control inside a stranger's preview cannot change the viewer's
+      preferences (it shows **Preference not changed**).
+- [x] 2026-12-18: Settings → Appearance → **Customise Thing page in Builder**
+      opens a private page "Thingtime · Thing page" with an example Thing, so
+      every section shows; **Expand into editable blocks** lists each element
+      as its own block. A Thing page in Builder Thingtime then loads the
+      viewer's own copy.
+- [ ] Builder Thing page, not yet checked: a signed-out visitor and another
+      member (the fork and seeded badges), the loading spinner and the error
+      card with **Try again**, an attachment, a file and a scheduled Thing, the
+      comments of a long thread, and saving an edit to the page.
 
 ## ChatGPT plan connections (local/self-hosted)
 

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { DEFAULT_SHELL_SCOPE, type ShellDrawerScope, type ShellScope } from './shellScope';
+import { DEFAULT_SHELL_SCOPE, type ShellDrawerScope, type ShellScope, type ShellThingScope } from './shellScope';
 
 // The app shell publishes one `shell` scope for the whole window. Templates
 // read it through a store rather than a context so a template that never
@@ -32,12 +32,15 @@ const readCurrent = () => current;
 // The drawer host fills `shell.drawer` for its own subtree only, so the
 // navbar and pages keep the cheap defaults and do not redraw with the menu.
 export const ShellDrawerScopeContext = React.createContext<ShellDrawerScope | null>(null);
+// Likewise `shell.thing`, filled by the Thing page host only.
+export const ShellThingScopeContext = React.createContext<ShellThingScope | null>(null);
 
 /** The live `shell` scope; the default when `enabled` is false. */
 export const useShellScope = (enabled = true): ShellScope => {
 	const scope = React.useSyncExternalStore(subscribe, enabled ? readCurrent : readDefault, readDefault);
 	const drawer = React.useContext(ShellDrawerScopeContext);
-	return React.useMemo(() => (enabled && drawer ? { ...scope, drawer } : scope), [enabled, drawer, scope]);
+	const thing = React.useContext(ShellThingScopeContext);
+	return React.useMemo(() => (enabled && (drawer || thing) ? { ...scope, ...(drawer ? { drawer } : {}), ...(thing ? { thing } : {}) } : scope), [enabled, drawer, thing, scope]);
 };
 
 /** Whether a template refers to the `shell` scope at all. */
@@ -55,9 +58,26 @@ export const templateUsesShell = (render: unknown): boolean => {
 // the fallback. The content is the viewer's own (their saved navigation logo,
 // their drawer items, their avatar), so it lives only in this context: never
 // in a template scope or Action input. The drawer slots are provided only
-// inside the drawer host (ShellDrawerHost.tsx). `icon` draws the app's Icon
+// inside the drawer host (ShellDrawerHost.tsx), the thing-* slots only inside
+// the Thing page host (ShellThingPageHost.tsx). `icon` draws the app's Icon
 // for the element's own data-user-icon, so the theme's icon style applies.
-export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar'] as const;
+export const THING_PAGE_SLOT_NAMES = [
+	'thing-fork',
+	'thing-transfer',
+	'thing-menu',
+	'thing-metadata',
+	'thing-storage',
+	'thing-paths',
+	'thing-file-location',
+	'thing-attachment',
+	'thing-file-preview',
+	'thing-post',
+	'thing-preview',
+	'thing-data',
+	'thing-scheduled',
+	'thing-comments'
+] as const;
+export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES] as const;
 export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
 /** A slot's content, or content drawn from the slot element's own rendered attributes. */
 export type ShellSlotContent = React.ReactNode | ((element: Readonly<Record<string, unknown>>) => React.ReactNode);
