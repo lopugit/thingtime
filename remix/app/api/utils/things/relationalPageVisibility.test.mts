@@ -76,3 +76,15 @@ test('the public projection reads a page of relational ACLs by target id, never 
   assert.equal(aclReads.some(query => query.$or), false);
   assert.ok(aclReads.length <= 2, `expected chunked target reads, got ${aclReads.length}`);
 });
+
+test('a later page on the same viewer object reads the viewer memberships again', async () => {
+  rows.push(...record('granted', 'reader'));
+  const docs = rows.filter(row => row.thingtime[0] === 'data');
+  const same = viewer();
+  assert.deepEqual(await verdicts(docs, same), [true]);
+  const first = reads.length;
+  assert.deepEqual(await verdicts(docs, same), [true]);
+  // only loads still in flight are shared: friends, groups, group members and
+  // subspace roles are four fresh reads, so a revoked membership cannot linger
+  assert.ok(reads.length >= first + 4, `expected fresh membership reads, got ${reads.length - first}`);
+});

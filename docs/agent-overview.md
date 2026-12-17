@@ -96,9 +96,10 @@ canonical search: every record with a relational (custom) audience used to
 re-load the viewer's friends, groups, subspace roles and external accounts
 and prepare its own ACL proof, seven reads per record. A 500-record page then
 queued thousands of reads behind the 10-connection Mongo pool, shared by all
-six concurrent source scans. The viewer enrichment is now memoised per request
-viewer and the ACL proofs for one page are prepared together, so a page costs
-a constant handful of reads. Verdicts are unchanged: each record is still
+six concurrent source scans. Records checked at the same time now share one
+viewer enrichment load (only while it is in flight, so a later page reads
+memberships afresh) and the ACL proofs for one page are prepared together, so
+a page costs a constant handful of reads. Verdicts are unchanged: each record is still
 proven fresh, immediately before its own check, by the same evaluator. The
 public projection's ACL read also changed from one `$or` branch per record,
 which took about 225 ms just to plan for 500 records and scanned every

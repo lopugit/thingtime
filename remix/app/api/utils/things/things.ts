@@ -615,11 +615,13 @@ export const withThingLink = (viewer: Viewer, id: string): NonNullable<Viewer> =
 // viewer object — already-enriched viewers pass straight through). Read paths
 // call this before acl evaluation so friends-only things resolve for real
 // friends instead of only their owner.
-// The enrichment is memoised as a PROMISE keyed weakly on the input viewer
-// object, like ensureExtAccountIds below: a page fan-out (canViewInherited per
-// record) passes one bare request viewer, and without the memo every record
-// with a relational audience re-ran these four queries and then, holding a new
-// object, missed the external-account memo too.
+// Callers that arrive while a load for the same viewer object is still in
+// flight share it: a page fan-out (canViewInherited per record) passes one bare
+// request viewer, and without this every record with a relational audience
+// re-ran these four queries and then, holding a new object, missed the
+// external-account memo and the per-page proof batch too. The entry is dropped
+// as soon as the load settles, so a later call reads memberships afresh and a
+// long-lived viewer object never keeps a revoked friend, group or role.
 const friendIdsLoad = new WeakMap<object, Promise<Viewer>>();
 export const withFriendIds = async (viewer: Viewer): Promise<Viewer> => {
   if (!viewer?.id || (viewer.friendIds && viewer.subspaceRoles && viewer.groupIds)) return viewer;
@@ -632,16 +634,11 @@ export const withFriendIds = async (viewer: Viewer): Promise<Viewer> => {
       viewer.friendIds ? Promise.resolve(viewer.friendIds) : friendIdsOf(viewer.id),
       viewer.subspaceRoles ? Promise.resolve(viewer.subspaceRoles) : loadViewerSubspaceRoles(viewer.id),
       viewer.groupIds ? Promise.resolve(viewer.groupIds) : groupIdsOf(viewer.id)
-    ]).then(([friendIds, subspaceRoles, groupIds]): Viewer => ({ ...viewer, friendIds, subspaceRoles, groupIds }));
+    ]).then(([friendIds, subspaceRoles, groupIds]): Viewer => ({ ...viewer, friendIds, subspaceRoles, groupIds }))
+      .finally(() => { friendIdsLoad.delete(viewer); });
     friendIdsLoad.set(viewer, load);
   }
-  // a failed load is not cached, so the next evaluation gets a real attempt
-  try {
-    return await load;
-  } catch (err) {
-    friendIdsLoad.delete(viewer);
-    throw err;
-  }
+  return load;
 };
 
 // In-flight load of a viewer's linked external-account ids, keyed weakly on
