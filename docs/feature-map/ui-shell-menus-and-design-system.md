@@ -418,6 +418,59 @@ and the appearance settings.
   Navigation style) switches the style. **Customise in Builder** installs the
   app with `onlyMissing` (never a full install, which would overwrite an edited
   page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
+  **Customise drawer in Builder** does the same for `thingtime-drawer`.
+- **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
+  desktop app) the drawer panel and the drawer hover popup draw
+  `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
+  native body. `Nav/Drawer/DrawerBody.tsx` is the seam, used by `NavDrawer.tsx`
+  and `DrawerTrigger.tsx`: it loads `Shell/ShellDrawerHost.tsx` lazily and
+  shows the native `DrawerContent` until that chunk is ready. The panel itself
+  (position, width, resize handle, scrim, scroll lock, popup timing) is native
+  in both modes.
+  - **One menu model.** `Nav/Drawer/drawerModel.ts` (pure) and
+    `useDrawerMenu.tsx` (state and click handlers) hold what the drawer shows
+    and does; the native `DrawerContent` and the Builder host both use them.
+    Change drawer behaviour there, never in one body only.
+  - **Data.** `Shell/shellDrawerScope.ts` turns that model into
+    `shell.drawer.*`: `top` rows (with the Messages count and Lopu activity),
+    `more`, `level` (crumbs, Back), `sections` (groups and their items),
+    `account` (the footer's label and link) and `builder` (the page-layout
+    toggle). Only the drawer host fills these; a navbar reads empty defaults.
+  - **Commands.** `drawer.open-item`, `drawer.select`, `drawer.group.toggle`,
+    `drawer.more.toggle`, `drawer.reorder`, `settings.open`, `account.open` and
+    `page-builder.toggle` in `shellCommands.ts`. `ShellDrawerHost` runs them
+    through the native handlers, so the close-on-click settings, the popup
+    dismissal and the saved ordering behave as in the native drawer.
+    `drawer.reorder` accepts only an exact permutation of the current list.
+  - **Slots.** `drawer-status` (marketing publication status),
+    `drawer-custom-top` and `drawer-custom-level` (the viewer's own items),
+    `drawer-editor` (the Things editor section), `account-avatar`, and `icon`
+    (draws the app's `Icon` for `data-user-icon` at `data-user-icon-size`, so a theme's
+    line-icon style applies).
+  - **Document.** `Shell/useShellDocument.tsx` and `shellNavDocument.ts` load
+    the code-defined Component first, then the viewer's own page
+    `thingtime-drawer`, as for a navbar. Deleting that page restores the
+    built-in drawer; an archived page still resolves and stays in use.
+  - **Layout in the popup.** `ShellDrawerHost` makes every wrapper between the
+    host and the authored root a flex column. The execution `fieldset` gets
+    `display: contents`: a fieldset's inner box never shrinks, which pushed the
+    footer out of the hover popup (a `max-height`, no fixed height).
+  - **Attributes.** `Kinds/htmlRenderPolicy.ts` drops any attribute it does not
+    allow. A template marks state with `aria-*`, `data-user-*` or a class;
+    `drawerComponent.test.ts` fails on any other attribute or `[attr]` selector.
+- **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
+  element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
+  lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
+  `id`, `from` and `to`. `Kinds/TemplateReorder.tsx` draws it;
+  `Nav/Drawer/ReorderableList.tsx` exports the shared `useHoldReorder` that the
+  native drawer lists use too. It is inert in Builder Edit and preview.
+  `componentTemplate.ts` resolves the spec, `templateBlocks.ts` keeps it when a
+  Component is expanded into blocks, and `sharedCompositionCore.ts` /
+  `forkCompositionCore.ts` treat its Action as a stored dependency when a page
+  is shared or copied. Tests: `Builder/templateReorder.test.ts`.
+- **`$ui` on a link.** An `a[href]` with a `$ui` action runs the action on a
+  plain click or Enter; a modified or middle click follows the `href`
+  (`Actions/useTtActionClicks.tsx`, `linkOpensNatively` in `localUiAction.ts`).
 - **Element presets.** `Builder/elementPresets.ts` is the palette's list of
   plain HTML elements. Column, Row and Grid are `div` presets with the layout
   in their CSS; `blockLayout` in `webpageBlocks.ts` reads both that form and

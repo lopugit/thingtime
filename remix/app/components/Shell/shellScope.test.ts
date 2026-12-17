@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DEFAULT_SHELL_SCOPE, buildShellScope, notificationsBadge, notificationsLabel, shellEditState, shellEditTarget, shellEditorTarget, type ShellScopeInputs } from './shellScope';
+import { DEFAULT_SHELL_DRAWER, DEFAULT_SHELL_SCOPE, buildShellScope, notificationsBadge, notificationsLabel, shellEditState, shellEditTarget, shellEditorTarget, type ShellScopeInputs } from './shellScope';
 
 const inputs = (overrides: Partial<ShellScopeInputs> = {}): ShellScopeInputs => ({
 	path: '/builder',
@@ -76,7 +76,8 @@ test('pageMenu.open passes through', () => {
 test('section, drawer and preferences pass through', () => {
 	const scope = buildShellScope(inputs({ path: '/things/abc', drawerOpen: true, drawerDirection: 'right', mobile: true }));
 	assert.equal(scope.section, 'things');
-	assert.deepEqual(scope.drawer, { open: true, direction: 'right' });
+	// The navbar keeps the drawer body's empty defaults; only the drawer host fills them.
+	assert.deepEqual(scope.drawer, { ...DEFAULT_SHELL_DRAWER, open: true, direction: 'right' });
 	assert.deepEqual(scope.preferences, { navVariant: 'halo', interfaceMode: 'builder', themePreset: 'Thingtime', drawerDirection: 'right' });
 	assert.equal(buildShellScope(inputs({ path: '/' })).section, '');
 });

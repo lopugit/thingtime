@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box } from '@chakra-ui/react';
 
-import { DrawerContent } from './DrawerContent';
+import { DrawerBody } from './DrawerBody';
 import { noteDrawerInteraction } from './DrawerLayoutSyncHost';
 import { DRAWER_HOVER_Z, DRAWER_VIEWPORT_GUTTER, DRAWER_Z, clampDrawerWidth, dispatchDrawerLiveWidth, drawerWidthCss, useDrawer } from './useDrawer';
 
@@ -176,7 +176,7 @@ export const NavDrawer = (props: NavDrawerProps) => {
 			flexDirection="column"
 			aria-hidden={!open}
 		>
-			<DrawerContent variant="panel" onNavigate={props?.onNavigate}></DrawerContent>
+			<DrawerBody variant="panel" onNavigate={props?.onNavigate} />
 
 			{/* invisible resize handle on the inner edge; the subtle bar only
 			    appears while hovering it */}

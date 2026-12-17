@@ -43,13 +43,13 @@ export const THINGTIME_APP_KEY = 'thingtime';
 export const thingtimeComponentKey = (key: string) => `app-${THINGTIME_APP_KEY}-${key}`;
 
 // ── authoring helpers ──────────────────────────────────────────────────────
-type Node = Record<string, unknown> | string;
-type Declarations = Record<string, string>;
-type Rule = { selector: string; declarations: Declarations; containerMinWidth?: number; containerMaxWidth?: number; reducedMotion?: boolean };
+export type Node = Record<string, unknown> | string;
+export type Declarations = Record<string, string>;
+export type Rule = { selector: string; declarations: Declarations; containerMinWidth?: number; containerMaxWidth?: number; reducedMotion?: boolean };
 
-const el = (tag: string, props: Record<string, unknown> = {}, children: Node[] = []): Record<string, unknown> => ({ tag, props, children });
-const when = (arg: string, then: Node | Node[], otherwise?: Node | Node[]): Node => ({ ttIf: { arg, then, ...(otherwise === undefined ? {} : { else: otherwise }) } });
-const pressed = (arg: string) => ({ ttIf: { arg, then: 'true', else: 'false' } });
+export const el = (tag: string, props: Record<string, unknown> = {}, children: Node[] = []): Record<string, unknown> => ({ tag, props, children });
+export const when = (arg: string, then: Node | Node[], otherwise?: Node | Node[]): Node => ({ ttIf: { arg, then, ...(otherwise === undefined ? {} : { else: otherwise }) } });
+export const pressed = (arg: string) => ({ ttIf: { arg, then: 'true', else: 'false' } });
 
 /** A button that sends one shell command. */
 const control = (className: string, label: string, command: string, children: Node[], props: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -60,9 +60,9 @@ const control = (className: string, label: string, command: string, children: No
 	ttActionInputs: { op: 'command', name: command }
 });
 
-const icon = (shapes: Node[], size = 18): Node =>
+export const icon = (shapes: Node[], size = 18): Node =>
 	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className: 'ttn-icon' }, shapes);
-const path = (d: string): Node => el('path', { d });
+export const path = (d: string): Node => el('path', { d });
 
 const ICONS = {
 	menu: () => icon([path('M4 6h16'), path('M4 12h16'), path('M4 18h16')]),
@@ -87,7 +87,7 @@ const logo = (size = 20): Node => {
 	]);
 };
 
-const RAINBOW = 'var(--tt-rainbow-1, #47b5e6), var(--tt-rainbow-2, #a555e8), var(--tt-rainbow-3, #f34a4a), var(--tt-rainbow-4, #ffbc48), var(--tt-rainbow-5, #58ca70), var(--tt-rainbow-1, #47b5e6)';
+export const RAINBOW = 'var(--tt-rainbow-1, #47b5e6), var(--tt-rainbow-2, #a555e8), var(--tt-rainbow-3, #f34a4a), var(--tt-rainbow-4, #ffbc48), var(--tt-rainbow-5, #58ca70), var(--tt-rainbow-1, #47b5e6)';
 const KEYFRAMES = { slide: { to: { 'background-position': '200% 0' } }, spin: { to: { transform: 'rotate(1turn)' } }, pulse: { '50%': { opacity: '0.35' } } };
 
 // Shared pieces. Class names are prefixed `ttn-` so they cannot collide with

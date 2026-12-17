@@ -327,6 +327,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **The drawer is rebuilt from Builder blocks in Builder
+  Thingtime.** With **Switch to Builder Thingtime** on, the drawer panel and
+  its desktop hover preview now draw a Builder Component
+  (`schemas/thingtimeApp/drawerComponent.ts`) that matches the native drawer
+  row for row: top items, More/Less, breadcrumb and Back, groups, second-level
+  rows, your own items, the account row, the page-layout toggle and settings,
+  including hold-and-drag reordering of all three lists. Native Thingtime, the
+  default, is unchanged and both drawers share one menu model, so order,
+  folded groups and settings carry across. Settings → Appearance → **Customise
+  drawer in Builder** makes your own copy, where every element is its own
+  block. Templates gain `shell.drawer.*`, eight drawer commands, the `icon`
+  and drawer slots, `ttReorder` (drag to reorder any keyed list) and `$ui`
+  actions on links that still open in a new tab (template schema 1.11.0). The
+  desktop app keeps the native drawer. Also fixed: the Actions row showed 🤷‍♂️
+  instead of ⚡️ in the native drawer. Details: [PR 1669 note](../PRs/PR_NOTE_PLACEHOLDER).
+  **Claude (AI)**
 - 2026-12-17: **Switch between native and Builder Thingtime from the logo
   menu.** The navigation logo's menu now ends its Thingtime section with
   **Switch to Builder Thingtime** / **Switch to native Thingtime**, and a
