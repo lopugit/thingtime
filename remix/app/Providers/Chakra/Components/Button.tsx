@@ -11,7 +11,6 @@ import { QUIET_FOCUS_SX } from './quiet';
 // Chakra merges these over its own variants, so other colour schemes keep
 // their fills and only lose the outline.
 const INK = 'var(--tt-ink, #16161a)';
-const TEXT = 'var(--tt-text, #5a5a66)';
 const CARD = 'var(--tt-card, #ffffff)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
@@ -41,7 +40,8 @@ export const ChakraButton = {
     // near-white, so pair the ink background with the card color instead.
     solid: ({ colorScheme }: VariantProps) => {
       if (isNeutral(colorScheme)) {
-        return { bg: INK, color: CARD, _hover: { bg: TEXT, _disabled: { bg: INK } }, _active: { bg: TEXT } };
+        // Hover and pressed dim the fill instead of swapping it, so a caller's own bg (accent buttons) keeps its text contrast in dark themes.
+        return { bg: INK, color: CARD, _hover: { opacity: 0.85, _disabled: { opacity: 0.4 } }, _active: { opacity: 0.75 } };
       }
       if (isDanger(colorScheme)) {
         return { bg: DANGER, color: '#ffffff', _hover: { bg: DANGER, opacity: 0.9, _disabled: { bg: DANGER } }, _active: { bg: DANGER } };

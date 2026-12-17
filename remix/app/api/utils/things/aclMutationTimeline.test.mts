@@ -28,7 +28,7 @@ const collection = {
   insertMany: async (values: any[]) => { rows.push(...structuredClone(values)); },
   find: (filter: any) => {
     const found = () => filter.thingtime === 'user' ? [] : filter.shareId?.$in?.includes(root.shareId) ? [structuredClone(root)] : rows.filter(row =>
-      (filter.shareId?.$in ? filter.shareId.$in.includes(row.shareId) : filter.$or ? filter.$or.some((entry: any) => entry.targetId === row.targetId) : row.targetId === filter.targetId) && row.crystal.revoked !== true);
+      (filter.shareId?.$in ? filter.shareId.$in.includes(row.shareId) : filter.targetId?.$in ? filter.targetId.$in.includes(row.targetId) : filter.$or ? filter.$or.some((entry: any) => entry.targetId === row.targetId) : row.targetId === filter.targetId) && row.crystal.revoked !== true);
     return { project() { return this; }, async toArray() { return found(); }, async *[Symbol.asyncIterator]() { yield* found(); } };
   },
   bulkWrite: async (operations: any[]) => {

@@ -161,3 +161,17 @@ test('a field group glows only in its states, and the selected state wins', () =
 	const sheet = componentStyleRules(rules, 'quiet');
 	assert.ok(sheet.includes(':where([data-tt-style="quiet"]) .field[data-tt-selected="true"]{'), sheet);
 });
+
+test('muted and faint text stay readable on a card and on the wash in every built-in theme', () => {
+	const luminance = (hex: string) => {
+		const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const contrast = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+	for (const theme of BUILTIN_THEMES) {
+		const { muted, faint, card, surfaceAlt } = theme.colors;
+		assert.ok(contrast(muted, card) >= 4.5, `${theme.name} muted on card`);
+		assert.ok(contrast(muted, surfaceAlt) >= 4, `${theme.name} muted on wash`);
+		assert.ok(contrast(faint, surfaceAlt) >= 3.5, `${theme.name} faint on wash`);
+	}
+});

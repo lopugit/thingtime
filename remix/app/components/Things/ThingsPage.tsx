@@ -2087,7 +2087,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         </Flex>}
 
         {/* search — the same rainbow-ringed input /search uses, page-sized */}
-        <Box borderRadius="var(--tt-radius-sm, 8px)" height="48px" overflow="hidden" padding="2px" position="relative" width="100%">
+        <Box borderRadius="var(--tt-radius-sm, 8px)" height="40px" overflow="hidden" padding="2px" position="relative" width="100%">
           <Rainbow instant opacity={0.6} position="absolute" repeats={2} thickness={10} />
           <Flex
             alignItems="center"
@@ -2102,7 +2102,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           >
             <SearchIcon color="var(--tt-faint, #b6b6c0)" size={16} />
             <Input
-              _placeholder={{ color: 'var(--tt-muted, #9a9aa6)' }}
+              _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
               border="none"
               fontSize="14px"
               height="100%"

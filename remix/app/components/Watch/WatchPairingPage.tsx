@@ -186,7 +186,6 @@ export const WatchPairingPage = () => {
 							<Button
 								type="submit"
 								width="100%"
-								minHeight="44px"
 								colorScheme="purple"
 								isLoading={busy}
 								isDisabled={!/^(?:\d{4}|[A-Z0-9]{8})$/.test(userCode)}

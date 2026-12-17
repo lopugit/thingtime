@@ -16,7 +16,6 @@ import {
 import { BookOpen, Columns3, GitFork, LayoutGrid, Library, Plus, Rows3, Search, Sparkles } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { RenderThing } from '~/components/Kinds';
 import { SchemaTemplateRender } from '~/components/Things/ThingsViews';
 import { EmojiPicker } from '~/components/Emoji/EmojiPicker';
@@ -852,22 +851,21 @@ export const SchemasBrowsePage = () => {
           </Button>
         </Flex>
 
-        {/* same rainbow-ringed input as /search — 2px ring, clipped */}
+        {/* same wash field as /search */}
         <form onSubmit={submit}>
           <Center position="relative" width="100%">
             <Center
               borderRadius="var(--tt-radius-sm, 8px)"
-              height="56px"
+              height="36px"
               overflow="hidden"
-              padding="2px"
               position="relative"
               width="100%"
             >
-              <Rainbow opacity={0.6} position="absolute" repeats={2} thickness={10} />
               <Flex
                 align="center"
-                background="var(--tt-card, #ffffff)"
-                borderRadius="var(--tt-radius-xs, 6px)"
+                _focusWithin={{ boxShadow: 'inset 0 0 0 2px var(--tt-accent, hotpink)' }}
+                background="var(--tt-surface-alt, #f5f5f7)"
+                borderRadius="var(--tt-radius-sm, 8px)"
                 gap={2}
                 height="100%"
                 position="relative"
@@ -877,7 +875,7 @@ export const SchemasBrowsePage = () => {
               >
                 <Search color="var(--tt-muted, #9a9aa6)" size={18} />
                 <Input
-                  _placeholder={{ color: 'var(--tt-muted, #9a9aa6)' }}
+                  _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                   border="none"
                   fontSize="md"
                   height="100%"

@@ -18,7 +18,7 @@ const actorIdentity = (actor: Actor) => {
 // Durations and counts only: no ids, schema names beyond the fixed role, or record content.
 const serverTiming = (timing: OverviewTiming | null, authorizeMs: number, requestMs: number) => [
 	`authorize;dur=${Math.round(authorizeMs)}`,
-	...(timing ? [...Object.entries(timing.sources).map(([role, source]) => `scan-${role};dur=${Math.round(source.ms)};desc="${source.pages} pages, ${source.records} records, query ${Math.round(source.queryMs)} ms, project ${Math.round(source.projectMs)} ms"`),
+	...(timing ? [...Object.entries(timing.sources).map(([role, source]) => `scan-${role};dur=${Math.round(source.ms)};desc="${source.pages} pages, ${source.records} records, query ${Math.round(source.queryMs)} ms, project ${Math.round(source.projectMs)} ms (verdicts ${Math.round(source.verdictsMs)}, things ${Math.round(source.thingsMs)}, posts ${Math.round(source.postsMs)})"`),
 		`build;dur=${Math.round(timing.buildMs)}`, `read;dur=${Math.round(timing.totalMs)}`] : []),
 	`total;dur=${Math.round(requestMs)}`
 ].join(', ');
