@@ -20,7 +20,6 @@ import type { PostChange } from '~/components/Feed/feedTypes';
 import { SubspaceCard } from '~/components/Subspaces/SubspaceCard';
 import { SEARCH_SUBSPACE_RESULTS, type PublicSubspace } from '~/components/Subspaces/subspaceTypes';
 import { searchTagHref } from '~/components/Feed/hashtags';
-import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { ThingView } from '~/components/Thingtime/ThingView';
 import { useLopu } from '~/components/Lopu/useLopu';
 import {
@@ -951,23 +950,21 @@ export const SearchPage = () => {
   return (
     <Flex background="var(--tt-surface, #fafafb)" justifyContent="center" minHeight="100vh" width="100%">
       <Flex direction="column" gap={5} maxWidth="760px" pb={24} paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 36px)" px={4} width="100%">
-        {/* Commander, grown up: the same rainbow-ringed input, page-sized */}
+        {/* Commander, grown up: one wash field, page-sized */}
         <form onSubmit={submit}>
           <Center position="relative" width="100%">
             <Center
               borderRadius="var(--tt-radius-sm, 8px)"
-              height="56px"
+              height="36px"
               overflow="hidden"
-              padding="2px"
               position="relative"
               width="100%"
             >
-              {/* instant: the page's centerpiece shouldn't fade in over 10s */}
-              <Rainbow instant opacity={0.6} position="absolute" repeats={2} thickness={10} />
               <Flex
                 align="center"
-                background="var(--tt-card, #ffffff)"
-                borderRadius="var(--tt-radius-xs, 6px)"
+                _focusWithin={{ boxShadow: 'inset 0 0 0 2px var(--tt-accent, hotpink)' }}
+                background="var(--tt-surface-alt, #f5f5f7)"
+                borderRadius="var(--tt-radius-sm, 8px)"
                 gap={2}
                 height="100%"
                 position="relative"

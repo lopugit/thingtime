@@ -55,7 +55,8 @@
 	padding: 0;
 	border: 0;
 	background: var(--tt-surface);
-	border-radius: 3px;
+	border-radius: var(--tt-radius-xs, 6px);
+	overflow: hidden;
 	min-width: 0;
 }
 .history-bars i {
