@@ -41,6 +41,86 @@ export const DEFAULT_SHELL_DRAWER: ShellDrawerScope = Object.freeze({
 	account: { label: 'Log in', href: '/login' }
 }) as ShellDrawerScope;
 
+// The Thing page (/thing/:id, Shell/ShellThingPageHost.tsx). Only that host
+// fills it, from what the native page shows. The Thing's own data, its link
+// key and the native panels never enter it: they are slots.
+export const THING_PAGE_PARTS = ['fork', 'transfer', 'menu', 'metadata', 'storage', 'paths', 'fileLocation', 'attachment', 'filePreview', 'post', 'preview', 'data', 'scheduled', 'comments'] as const;
+export type ThingPagePart = (typeof THING_PAGE_PARTS)[number];
+
+export type ShellThingScope = {
+	// The eyebrow's kind ('Thing' until one loads) and the page heading.
+	kind: string;
+	title: string;
+	back: { href: string; label: string };
+	// Nothing to show yet: the first load is still running.
+	loading: boolean;
+	error: { visible: boolean; heading: string; message: string };
+	// A Thing is loaded: the summary card shows.
+	ready: boolean;
+	name: string;
+	id: string;
+	author: string;
+	hasAuthor: boolean;
+	kinds: { id: string; label: string }[];
+	audience: { visible: boolean; text: string };
+	owner: boolean;
+	seeded: boolean;
+	open: { visible: boolean; href: string; label: string };
+	views: { visible: boolean; description: string; preview: { available: boolean; on: boolean; label: string }; data: { on: boolean } };
+	// The preview is on: sections take the page width (up to 920px each) and a
+	// Webpage's own preview takes the full width.
+	wide: boolean;
+	preview: { heading: string; note: string; hasNote: boolean; fullWidth: boolean };
+	post: { href: string };
+	// Which native parts have something to show.
+	has: Record<ThingPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_THING: ShellThingScope = Object.freeze({
+	kind: 'Thing',
+	title: 'Thing',
+	back: { href: '/', label: 'Back' },
+	loading: false,
+	error: { visible: false, heading: '', message: '' },
+	ready: false,
+	name: '',
+	id: '',
+	author: '',
+	hasAuthor: false,
+	kinds: [],
+	audience: { visible: false, text: '' },
+	owner: false,
+	seeded: false,
+	open: { visible: false, href: '', label: '' },
+	views: { visible: false, description: '', preview: { available: false, on: false, label: 'Rendered preview' }, data: { on: false } },
+	wide: false,
+	preview: { heading: 'Rendered preview', note: '', hasNote: false, fullWidth: false },
+	post: { href: '' },
+	has: Object.fromEntries(THING_PAGE_PARTS.map((part) => [part, false])) as Record<ThingPagePart, boolean>
+}) as ShellThingScope;
+
+// What the Builder canvas shows while the Thing page is being edited, so every
+// section the page can show is there to select. Never used on a real page.
+export const EXAMPLE_SHELL_THING: ShellThingScope = Object.freeze({
+	...DEFAULT_SHELL_THING,
+	kind: 'folder',
+	title: 'Example Thing',
+	back: { href: '/', label: 'Back to feed' },
+	ready: true,
+	name: 'Example Thing',
+	id: '00000000-0000-4000-8000-000000000000',
+	author: 'you',
+	hasAuthor: true,
+	kinds: [{ id: 'folder', label: 'folder' }],
+	audience: { visible: true, text: '🔒 only the author can see this thing' },
+	owner: true,
+	open: { visible: true, href: '/', label: 'Open page' },
+	views: { visible: true, description: 'Choose the human-friendly preview, the raw Thing data, or both.', preview: { available: true, on: true, label: 'Rendered preview' }, data: { on: true } },
+	wide: true,
+	preview: { heading: 'Rendered preview', note: 'How this Thing looks on its own.', hasNote: true, fullWidth: false },
+	has: { ...DEFAULT_SHELL_THING.has, preview: true, data: true }
+}) as ShellThingScope;
+
 export type ShellScope = {
 	path: string;
 	// First path segment; '' at /.
@@ -51,6 +131,7 @@ export type ShellScope = {
 	mobile: boolean;
 	electron: boolean;
 	drawer: ShellDrawerScope;
+	thing: ShellThingScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -70,6 +151,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	mobile: false,
 	electron: false,
 	drawer: DEFAULT_SHELL_DRAWER,
+	thing: DEFAULT_SHELL_THING,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -142,6 +224,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		mobile: inputs.mobile,
 		electron: inputs.electron,
 		drawer: { ...DEFAULT_SHELL_DRAWER, open: inputs.drawerOpen, direction: inputs.drawerDirection },
+		thing: DEFAULT_SHELL_THING,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },

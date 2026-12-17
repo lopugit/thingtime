@@ -340,6 +340,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `app/theme/quiet.ts` carry this, and the Chakra `Alert` theme uses them, so
   admin warnings (vault not configured, CI setup needed) are a status tint with
   ink text in Midnight instead of a pale orange sheet with white text.
+- 2026-12-18: **The Thing page is rebuilt from Builder blocks in Builder
+  Thingtime.** With **Switch to Builder Thingtime** on, `/thing/<id>` draws a
+  Builder Component (`schemas/thingtimeApp/thingPageComponent.ts`) for the
+  header, summary card, Views card, preview and data sections, around the
+  same native panels (Thing actions, metadata, storage, paths, files, post,
+  preview, scheduled, comments). It matches the native page text for text at
+  desktop and phone widths, in light and dark themes. Native Thingtime, the
+  default, is unchanged. Settings → Appearance → **Customise Thing page in
+  Builder** makes your own copy, shown with an example Thing while you edit.
+  Templates gain `shell.thing.*`, the `thing.copy`, `thing.retry`,
+  `thing.view.toggle` and `thing.go` commands, and fourteen `thing-*` slots.
+  Native parts are portalled from outside the trusted page surface, so markup
+  in a previewed Thing never runs shell commands. **Claude (AI)**
+
 - 2026-12-18: **Builder drawer and logo menu icon fixes.** In Builder
   Thingtime the drawer's top-level labels sat 3 px right of the native ones
   (the row icon box was 16 px wide, native is 13 px); they now line up. The

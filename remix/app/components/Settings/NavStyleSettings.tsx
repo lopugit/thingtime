@@ -12,6 +12,15 @@ import { SettingRow } from './SettingsSection';
 
 const THINGTIME_APP = 'thingtime';
 
+// The parts a viewer can open in the Builder; each is a page of the Thingtime app.
+type Part = 'nav' | 'drawer' | 'thing';
+const PART_NAMES: Record<Part, string> = { nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page' };
+const CUSTOMISE: [Part, string][] = [
+	['nav', 'Customise in Builder'],
+	['drawer', 'Customise drawer in Builder'],
+	['thing', 'Customise Thing page in Builder']
+];
+
 /** Settings, Appearance: which navbar the app draws, and ways into the
  * Builder to change the chosen one and the drawer. */
 export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) => {
@@ -21,23 +30,23 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 	const electron = useElectronDesktop();
 	const navigate = useNavigate();
 	const lopu = useLopu();
-	// Which page is being opened: the navbar's or the drawer's.
-	const [opening, setOpening] = React.useState<'nav' | 'drawer' | null>(null);
+	// Which page is being opened: the navbar's, the drawer's or the Thing page's.
+	const [opening, setOpening] = React.useState<Part | null>(null);
 
 	// Install the Thingtime app only where the viewer has no copy yet (their
 	// edits are kept), then open their own copy of this navbar's (or the
-	// drawer's) page.
-	const customise = async (part: 'nav' | 'drawer') => {
+	// drawer's, or the Thing page's) page.
+	const customise = async (part: Part) => {
 		if (!isBuilderNavVariant(variant) || opening) return;
 		setOpening(part);
 		try {
 			const installed = await installSuiteOnServer(THINGTIME_APP, { onlyMissing: true });
-			const pageId = installed.pageIds?.[part === 'drawer' ? 'drawer' : `nav-${variant}`];
+			const pageId = installed.pageIds?.[part === 'nav' ? `nav-${variant}` : part];
 			if (!pageId) throw new Error('missing page');
 			onNavigate?.();
 			navigate(`/builder?page=${encodeURIComponent(pageId)}`);
 		} catch {
-			lopu({ title: part === 'drawer' ? 'Could not open the drawer in the Builder' : 'Could not open the navbar in the Builder', description: 'The Thingtime app could not be installed. Try again in a moment.', status: 'error' });
+			lopu({ title: `Could not open ${PART_NAMES[part]} in the Builder`, description: 'The Thingtime app could not be installed. Try again in a moment.', status: 'error' });
 		} finally {
 			setOpening(null);
 		}
@@ -61,12 +70,11 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 				))}
 				{isBuilderNavVariant(variant) && signedIn ? (
 					<>
-						<Button size="xs" variant="outline" isLoading={opening === 'nav'} isDisabled={opening === 'drawer'} loadingText="Opening" onClick={() => void customise('nav')}>
-							Customise in Builder
-						</Button>
-						<Button size="xs" variant="outline" isLoading={opening === 'drawer'} isDisabled={opening === 'nav'} loadingText="Opening" onClick={() => void customise('drawer')}>
-							Customise drawer in Builder
-						</Button>
+						{CUSTOMISE.map(([part, label]) => (
+							<Button key={part} size="xs" variant="outline" isLoading={opening === part} isDisabled={!!opening && opening !== part} loadingText="Opening" onClick={() => void customise(part)}>
+								{label}
+							</Button>
+						))}
 					</>
 				) : null}
 			</Flex>
