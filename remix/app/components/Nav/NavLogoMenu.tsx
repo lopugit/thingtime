@@ -15,7 +15,9 @@ import { useDrawer } from './Drawer/useDrawer';
 import { NAV_LOGO_DOCUMENT_KEY, navLogoBlocks } from './navLogoBlocks';
 import { useRegisteredNavPageActions } from './navPageActions';
 import { buildNavPageMenu, navPagePlace } from './navPageMenu';
+import { useNavVariant } from './useNavVariant';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { RAINBOW } from '~/theme/rainbow';
 
 const drawLogo = (blocks: WebpageBlock[]) => <WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={null} bare />;
@@ -47,6 +49,27 @@ const MENU_SURFACE_SX = {
 	'@media (prefers-reduced-motion: reduce)': { animation: 'none', '& .tt-page-menu-mark svg > *': { animation: 'none' } }
 };
 
+// Switching the interface replaces the navbar that opened this menu, so its
+// control cannot take focus back. Hand focus to the new navbar's page-menu
+// control once it is drawn (a Builder navbar loads lazily), unless focus has
+// moved somewhere else in the meantime.
+const PAGE_MENU_TRIGGER = '.nav-logo-menu button[aria-label="Page menu"], .ttShellNav [data-tt-action-inputs*="page-menu.toggle"]';
+const visiblePageMenuTrigger = () => Array.from(document.querySelectorAll<HTMLElement>(PAGE_MENU_TRIGGER)).find((element) => element.getClientRects().length > 0) || null;
+const focusNextPageMenuTrigger = () => {
+	const before = visiblePageMenuTrigger();
+	let frames = 180;
+	const step = () => {
+		const next = visiblePageMenuTrigger();
+		if (next && next !== before) {
+			const active = document.activeElement;
+			if (!active || active === document.body) next.focus();
+			return;
+		}
+		if (--frames > 0) requestAnimationFrame(step);
+	};
+	requestAnimationFrame(step);
+};
+
 // The open page's title, without the non-production environment tag ([LC], [VC]…).
 export const currentPageTitle = (): string =>
 	typeof document === 'undefined'
@@ -69,6 +92,7 @@ function useNavPageMenu({ inside, focusBack }: { inside: (target: Element | null
 	const { openSearch } = useDrawer();
 	const builder = useCurrentPageBuilder();
 	const registered = useRegisteredNavPageActions();
+	const { variant, mode, builderVariant, setVariant, setMode } = useNavVariant();
 	const menu = useThingContextMenu();
 	const { closeMenu } = menu;
 	const open = menu.menuProps.open;
@@ -109,9 +133,11 @@ function useNavPageMenu({ inside, focusBack }: { inside: (target: Element | null
 				admin: !!user?.isAdmin,
 				pageBuilderActive: builder.active,
 				canShare: typeof navigator !== 'undefined' && typeof navigator.share === 'function',
-				registered: registered.map((entry) => entry.section)
+				registered: registered.map((entry) => entry.section),
+				// The desktop app always draws Classic; its bridge is there from boot.
+				navigation: isElectronDesktop() ? null : { mode, variant, builderVariant }
 			}),
-		[pathname, search, signedIn, user?.username, user?.isAdmin, builder.active, registered]
+		[pathname, search, signedIn, user?.username, user?.isAdmin, builder.active, registered, mode, variant, builderVariant]
 	);
 
 	const close = () => {
@@ -156,6 +182,15 @@ function useNavPageMenu({ inside, focusBack }: { inside: (target: Element | null
 				break;
 			case 'open-search':
 				openSearch();
+				break;
+			// The same preference Settings, Appearance changes; the chosen navbar replaces this one.
+			case 'toggle-interface-mode':
+				setMode(mode === 'native' ? 'builder' : 'native');
+				focusNextPageMenuTrigger();
+				break;
+			case 'set-nav-variant':
+				setVariant(event.action.payload);
+				focusNextPageMenuTrigger();
 				break;
 		}
 	};
@@ -244,8 +279,9 @@ export type NavPageMenuAnchorHandle = { toggle: (origin: Element | null) => void
 
 /** The same page menu, opened from any control of an app-shell navbar
  * (`$ui` command `page-menu.toggle`). It opens at the control's lower-left
- * corner and the menu keeps itself inside the viewport. */
-export const NavPageMenuAnchor = React.forwardRef<NavPageMenuAnchorHandle>(function NavPageMenuAnchor(_props, ref) {
+ * corner and the menu keeps itself inside the viewport. `onOpenChange` tells
+ * the shell whether it is open (`shell.pageMenu.open`). */
+export const NavPageMenuAnchor = React.forwardRef<NavPageMenuAnchorHandle, { onOpenChange?: (open: boolean) => void }>(function NavPageMenuAnchor({ onOpenChange }, ref) {
 	const anchor = React.useRef<Element | null>(null);
 	const page = useNavPageMenu({
 		inside: (target) => !!(target && anchor.current?.contains(target)),
@@ -253,6 +289,7 @@ export const NavPageMenuAnchor = React.forwardRef<NavPageMenuAnchorHandle>(funct
 	});
 	const pageRef = React.useRef(page);
 	pageRef.current = page;
+	React.useEffect(() => onOpenChange?.(page.open), [page.open, onOpenChange]);
 	React.useImperativeHandle(
 		ref,
 		() => ({

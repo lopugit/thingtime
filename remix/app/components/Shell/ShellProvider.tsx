@@ -4,8 +4,9 @@ import { useLocation, useNavigate } from 'react-router';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useTtTheme } from '~/hooks/useTtTheme';
-import { getElectronBridge } from '~/utils/electronBridge';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { getUserDisplayName } from '~/utils/userIdentity';
+import { useLopuStreamingActivity } from '../Lopu/LopuActivityBadge';
 import { useLopu } from '../Lopu/useLopu';
 import { isLopuHostHiddenOnPath, useLopuSettings } from '../Lopu/useLopuSettings';
 import { useUnicornGallop } from '../Nav/Nav';
@@ -23,10 +24,6 @@ import { buildShellScope, shellEditTarget, shellEditorTarget } from './shellScop
 // live `shell` template scope. Mounted once in root.tsx around the navbar and
 // the page, so a saved navbar, a page and the classic Nav share one
 // notifications store and one page menu.
-
-/** True in the Thingtime desktop app, which keeps the classic navbar. */
-export const isElectronDesktop = (): boolean =>
-	typeof window !== 'undefined' && (!!getElectronBridge() || document.documentElement.classList.contains('thingtime-electron-desktop'));
 
 const useDocumentTitle = (pathname: string) => {
 	const [title, setTitle] = React.useState(currentPageTitle);
@@ -52,7 +49,7 @@ const useElectronDesktop = () => {
 	return electron;
 };
 
-const ShellScopePublisher = ({ electron }: { electron: boolean }) => {
+const ShellScopePublisher = ({ electron, pageMenuOpen }: { electron: boolean; pageMenuOpen: boolean }) => {
 	const { pathname } = useLocation();
 	const user = useCurrentUser();
 	const claimedUser = user?.temporary ? null : user;
@@ -60,7 +57,9 @@ const ShellScopePublisher = ({ electron }: { electron: boolean }) => {
 	const { open, direction } = useDrawer();
 	const lopuSettings = useLopuSettings();
 	const notifications = useNotifications();
-	const { variant } = useNavVariant();
+	// The same store the classic Lopu button's activity badge reads.
+	const lopuBusy = useLopuStreamingActivity();
+	const { variant, mode } = useNavVariant();
 	const { preset } = useTtTheme();
 	const title = useDocumentTitle(pathname);
 	const scope = React.useMemo(
@@ -75,19 +74,22 @@ const ShellScopePublisher = ({ electron }: { electron: boolean }) => {
 				drawerDirection: direction === 'right' ? 'right' : 'left',
 				lopuOpen: !!lopuSettings.open && !lopuSettings.settings?.minimised,
 				lopuAvailable: !isLopuHostHiddenOnPath(pathname),
+				lopuBusy,
 				unread: notifications?.unread || 0,
+				pageMenuOpen,
 				accountName: claimedUser ? getUserDisplayName(claimedUser) : null,
 				navVariant: variant,
+				interfaceMode: mode,
 				themePreset: preset
 			}),
-		[pathname, title, mobile, electron, open, direction, lopuSettings.open, lopuSettings.settings?.minimised, notifications?.unread, claimedUser, variant, preset]
+		[pathname, title, mobile, electron, open, direction, lopuSettings.open, lopuSettings.settings?.minimised, lopuBusy, notifications?.unread, pageMenuOpen, claimedUser, variant, mode, preset]
 	);
 	React.useEffect(() => publishShellScope(scope), [scope]);
 	React.useEffect(() => () => publishShellScope(null), []);
 	return null;
 };
 
-const ShellCommands = ({ children }: { children: React.ReactNode }) => {
+const ShellCommands = ({ onPageMenuOpenChange, children }: { onPageMenuOpenChange: (open: boolean) => void; children: React.ReactNode }) => {
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
 	const api = useApi();
@@ -97,7 +99,7 @@ const ShellCommands = ({ children }: { children: React.ReactNode }) => {
 	const { toggleOpen, openSearch, setDirection } = useDrawer();
 	const { toggleOpen: toggleLopu } = useLopuSettings();
 	const notifications = useNotifications();
-	const { setVariant } = useNavVariant();
+	const { setVariant, setMode } = useNavVariant();
 	const { setPreset } = useTtTheme();
 	const { onLogoClick, galloping } = useUnicornGallop();
 	const pageMenu = React.useRef<NavPageMenuAnchorHandle>(null);
@@ -145,6 +147,7 @@ const ShellCommands = ({ children }: { children: React.ReactNode }) => {
 		} satisfies ShellCommandHandlers,
 		setPreference: (key: ShellPreferenceKey, value: string) => {
 			if (key === 'nav.variant') setVariant(value);
+			else if (key === 'interface.mode') setMode(value === 'builder' ? 'builder' : 'native');
 			else if (key === 'drawer.direction') setDirection(value === 'right' ? 'right' : 'left');
 			else if (key === 'theme.preset') {
 				// Same as Settings, Appearance: a preset also clears the saved active theme.
@@ -169,28 +172,32 @@ const ShellCommands = ({ children }: { children: React.ReactNode }) => {
 	return (
 		<ShellCommandContext.Provider value={run}>
 			{children}
-			<NavPageMenuAnchor ref={pageMenu} />
+			<NavPageMenuAnchor ref={pageMenu} onOpenChange={onPageMenuOpenChange} />
 		</ShellCommandContext.Provider>
 	);
 };
-
-// The viewer's saved navigation logo fills data-user-shell-slot="logo" in the
-// navbar host, live pages and Builder previews alike.
-const SHELL_SLOTS: ShellSlots = { logo: <NavLogoMark /> };
 
 /** Wrap the navbar and the page. `enabled` is false on focused auth surfaces
  * (the authorize popup), where there is no navbar and nothing polls. */
 export const ShellProvider = ({ enabled = true, children }: { enabled?: boolean; children: React.ReactNode }) => {
 	const electron = useElectronDesktop();
+	// `synced` stays true once the page menu has opened, as the classic logo's.
+	const [pageMenu, setPageMenu] = React.useState({ open: false, synced: false });
+	const onPageMenuOpenChange = React.useCallback((open: boolean) => setPageMenu((previous) => (previous.open === open ? previous : { open, synced: previous.synced || open })), []);
+	// The viewer's saved navigation logo fills data-user-shell-slot="logo" in the
+	// navbar host, live pages and Builder previews alike. Like the classic logo,
+	// it paints from this browser's cached copy and mounts the account document
+	// (another device's edits) only once the page menu has been opened.
+	const slots = React.useMemo<ShellSlots>(() => ({ logo: <NavLogoMark sync={pageMenu.synced} /> }), [pageMenu.synced]);
 	if (!enabled) return <>{children}</>;
 	return (
-		<ShellSlotContext.Provider value={SHELL_SLOTS}>
+		<ShellSlotContext.Provider value={slots}>
 			<NotificationsProvider>
-				<ShellCommands>{children}</ShellCommands>
-				<ShellScopePublisher electron={electron} />
+				<ShellCommands onPageMenuOpenChange={onPageMenuOpenChange}>{children}</ShellCommands>
+				<ShellScopePublisher electron={electron} pageMenuOpen={pageMenu.open} />
 			</NotificationsProvider>
 		</ShellSlotContext.Provider>
 	);
 };
 
-export { useElectronDesktop };
+export { isElectronDesktop, useElectronDesktop };

@@ -6,10 +6,11 @@ import { useDataPlane } from '~/hooks/useDataPlane';
 import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { loadWebpageClient } from '../Builder/useWebpage';
+import { useDrawerHoverPreview, type DrawerPreviewPosition } from '../Nav/Drawer/DrawerTrigger';
 import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport } from '../Nav/Drawer/useDrawer';
 import { navVariantPageKey, type BuilderNavVariant } from '../Nav/navVariant';
-import { ShellTrustContext } from './shellContext';
-import { applyShellInsets, isDrawerToggleInput, measureShellInsets, writeShellInsetCache } from './shellInsets';
+import { ShellTrustContext, useShellCommand } from './shellContext';
+import { applyShellInsets, isDrawerToggleInput, isShellCommandInput, measureShellInsets, writeShellInsetCache } from './shellInsets';
 import { acceptResolvedNav, defaultNavDocument, navDocumentCacheKey, readNavDocumentCache, writeNavDocumentCache, type ShellNavDocument } from './shellNavDocument';
 
 // The app-shell navbar: a Builder page drawn in one fixed, viewport-sized
@@ -114,12 +115,12 @@ const useShellLayerMeasure = (layer: React.RefObject<HTMLDivElement | null>, var
 			const rects = (side: string) => regions.filter((region) => region.getAttribute('data-user-shell-inset') === side).map((region) => region.getBoundingClientRect());
 			const box = element.getBoundingClientRect();
 			const insets = measureShellInsets({ top: box.top, bottom: window.innerHeight }, rects('top'), rects('bottom'));
-			applyShellInsets(root, insets);
-			writeShellInsetCache(variant, insets);
 			const drawerControl = Array.from(element.querySelectorAll('[data-tt-action-inputs]')).some(
 				(control) => isDrawerToggleInput(control.getAttribute('data-tt-action-inputs')) && isShown(control)
 			);
+			applyShellInsets(root, insets);
 			root.classList.toggle('tt-shell-drawer-control', drawerControl);
+			writeShellInsetCache(variant, { ...insets, drawerControl });
 		};
 		const schedule = () => {
 			cancelAnimationFrame(frame);
@@ -139,6 +140,22 @@ const useShellLayerMeasure = (layer: React.RefObject<HTMLDivElement | null>, var
 	}, [layer, variant]);
 };
 
+/** The authored control that sent an event, when it runs the shell command `name`. */
+const commandControl = (layer: HTMLElement | null, target: EventTarget | null, name: string): HTMLElement | null => {
+	const control = target instanceof Element ? target.closest<HTMLElement>('[data-tt-action-inputs]') : null;
+	return control && layer?.contains(control) && isShellCommandInput(control.getAttribute('data-tt-action-inputs'), name) ? control : null;
+};
+
+/** The drawer preview under the bar that holds the control, at the control's
+ * left edge and kept on screen; as the floating trigger's opens under the nav.
+ * shortcut: always opens downwards, so a desktop drawer control in a bottom bar
+ * would need an upward placement. */
+const previewPosition = (control: HTMLElement): DrawerPreviewPosition => {
+	const bar = control.closest('[data-user-shell-inset]') || control;
+	const left = Math.max(10, Math.min(control.getBoundingClientRect().left, window.innerWidth - 310));
+	return { top: `${Math.round(bar.getBoundingClientRect().bottom + 9)}px`, left: `${Math.round(left)}px` };
+};
+
 export default function ShellNavHost({ variant }: { variant: BuilderNavVariant }) {
 	const navDocument = useNavDocument(variant);
 	const { loading, open, direction } = useDrawer();
@@ -146,34 +163,67 @@ export default function ShellNavHost({ variant }: { variant: BuilderNavVariant }
 	const isMobile = useIsMobileViewport();
 	const layer = React.useRef<HTMLDivElement>(null);
 	useShellLayerMeasure(layer, variant);
+	const command = useShellCommand();
+	const preview = useDrawerHoverPreview();
+
+	// The floating drawer button is hidden behind the navbar's own drawer
+	// control, so that control previews the drawer on hover instead.
+	const onMouseOver = (event: React.MouseEvent) => {
+		const control = commandControl(layer.current, event.target, 'drawer.toggle');
+		if (control && control !== commandControl(layer.current, event.relatedTarget, 'drawer.toggle')) preview.enter(previewPosition(control));
+	};
+	const onMouseOut = (event: React.MouseEvent) => {
+		const control = commandControl(layer.current, event.target, 'drawer.toggle');
+		if (control && control !== commandControl(layer.current, event.relatedTarget, 'drawer.toggle')) preview.leave();
+	};
+	const onClickCapture = (event: React.MouseEvent) => {
+		if (commandControl(layer.current, event.target, 'drawer.toggle')) preview.dismiss();
+	};
+	// As the classic logo: ArrowDown on the page menu button opens the menu;
+	// the open menu then takes arrow keys into its items.
+	const onKeyDown = (event: React.KeyboardEvent) => {
+		if (event.key !== 'ArrowDown' || !command) return;
+		const control = commandControl(layer.current, event.target, 'page-menu.toggle');
+		if (!control || control.getAttribute('aria-haspopup') !== 'menu' || control.getAttribute('aria-expanded') === 'true') return;
+		event.preventDefault();
+		command({ op: 'command', name: 'page-menu.toggle' }, control);
+	};
 
 	const drawerCssWidth = drawerWidthCss(drawerWidth);
 	const desktopOpen = !isMobile && open;
 	const mobileOpen = isMobile && open;
 
 	return (
-		<Box
-			ref={layer}
-			className="ttShellNav"
-			data-nav-variant={variant}
-			data-nav-page={navDocument.pageId || undefined}
-			position="fixed"
-			zIndex={9999}
-			top="var(--thingtime-safe-area-top, 0px)"
-			bottom={0}
-			right={direction === 'right' && desktopOpen ? drawerCssWidth : 0}
-			left={direction === 'left' && desktopOpen ? drawerCssWidth : 0}
-			transform={mobileOpen ? (direction === 'left' ? `translateX(${drawerCssWidth})` : `translateX(calc(-1 * ${drawerCssWidth}))`) : 'none'}
-			transition={loading || resizing ? 'none' : 'left 0.28s ease-out, right 0.28s ease-out, transform 0.28s ease-out'}
-			pointerEvents="none"
-			sx={LAYER_SX}
-		>
-			{/* The code-defined navbar and the viewer's own saved page may change preferences. */}
-			<ShellTrustContext.Provider value={true}>
-				<PageActionSurface actionEnabled className="ttShellNavSurface" height="100%" minHeight={0} pointerEvents="none">
-					<WebpageBlocksRenderer blocks={navDocument.blocks} componentsByRef={navDocument.componentsByRef} interactive chrome={null} bare />
-				</PageActionSurface>
-			</ShellTrustContext.Provider>
-		</Box>
+		<>
+			<Box
+				ref={layer}
+				className="ttShellNav"
+				data-nav-variant={variant}
+				data-nav-page={navDocument.pageId || undefined}
+				position="fixed"
+				zIndex={9999}
+				top="var(--thingtime-safe-area-top, 0px)"
+				bottom={0}
+				right={direction === 'right' && desktopOpen ? drawerCssWidth : 0}
+				left={direction === 'left' && desktopOpen ? drawerCssWidth : 0}
+				transform={mobileOpen ? (direction === 'left' ? `translateX(${drawerCssWidth})` : `translateX(calc(-1 * ${drawerCssWidth}))`) : 'none'}
+				transition={loading || resizing ? 'none' : 'left 0.28s ease-out, right 0.28s ease-out, transform 0.28s ease-out'}
+				pointerEvents="none"
+				sx={LAYER_SX}
+				onMouseOver={onMouseOver}
+				onMouseOut={onMouseOut}
+				onClickCapture={onClickCapture}
+				onKeyDown={onKeyDown}
+			>
+				{/* The code-defined navbar and the viewer's own saved page may change preferences. */}
+				<ShellTrustContext.Provider value={true}>
+					<PageActionSurface actionEnabled className="ttShellNavSurface" height="100%" minHeight={0} pointerEvents="none">
+						<WebpageBlocksRenderer blocks={navDocument.blocks} componentsByRef={navDocument.componentsByRef} interactive chrome={null} bare />
+					</PageActionSurface>
+				</ShellTrustContext.Provider>
+			</Box>
+			{/* Outside the layer, whose fill rules would reach the drawer's own blocks. */}
+			{preview.popup}
+		</>
 	);
 }
