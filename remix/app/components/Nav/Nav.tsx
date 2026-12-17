@@ -388,12 +388,8 @@ export const Nav = (props) => {
 								<NotificationsBell />
 							</Center>
 						) : null}
-						<Center display={['flex', 'none']} cursor="pointer" onClick={onLogoClick} sx={gallopSx}>
-							<Link to="/">
-								<Icon size="12px" name="🦄"></Icon>
-							</Link>
-						</Center>
-						{/* right-most: the Thingtime mark opens this page's menu */}
+						{/* right-most and, on phones, the only brand mark: the Thingtime
+						mark opens this page's menu, whose Thingtime section links Home */}
 						<NavLogoMenu />
 					</Center>
 				</Flex>

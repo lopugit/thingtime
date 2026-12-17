@@ -4,7 +4,8 @@ import { openThingHistory } from '~/components/Timeline/TimelineHost';
 import { thingRenameCrystal, isManagedLibraryThing, type ThingsThing } from '~/components/Things/thingsCore';
 import { useSharedAccess, useSharedThingPath } from '~/components/Sharing/SharedMedia';
 import React from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { useNavThingEditAction } from '~/components/Nav/navPageActions';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
@@ -34,6 +35,7 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
   const user = useCurrentUser();
   const dataPlane = useDataPlane();
   const navigate = useNavigate();
+  const params = useParams();
   const lopu = useLopu();
   const identity = `${user?.id || ''}:${id}`;
   const currentIdentity = React.useRef(identity);
@@ -86,28 +88,32 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
     'send-to-lopu': !!thing && canOfferRecordingHandoff(thing, user?.id) ? { disabled: sending || handoffDisabled } : false,
     'storage-placement': !!user?.id && !user.temporary && thing?.author?.id === user.id && { href: storageHref }
   }, [...builderNavigation, ...extensions], id);
-  return <><ThingActionMenuButton identity={identity} label={label} model={model} onOpen={() => void resolve()}
-    onAction={event => {
-      switch (event.action.command) {
-        case 'open': navigate(href); break;
-        case 'open-builder': { const target = thing && thingBuilderHref(thing, user?.id); if (target) navigate(target); break; }
-        case 'open-live': { const target = thing && thingLiveHref(thing); if (target) navigate(sharedPath(target)); break; }
-        case 'inspect': navigate(inspectHref); break;
-        case 'storage-placement': navigate(storageHref); break;
-        case 'history': openThingHistory(id, thing?.thingtime); break;
-        case 'share-preview': openSharePreview(thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key).href); break;
-        case 'copy-link': {
-          const url = thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key);
-          void navigator.clipboard.writeText(url.href).then(() => lopu({ title: 'Link copied',
-            description: url.searchParams.has('key') ? 'Anyone holding this exact hidden link can view the Thing. Share it deliberately.' : undefined, status: 'success' }))
-            .catch(() => lopu({ title: 'Could not copy link', status: 'error' }));
-          break;
-        }
-        case 'send-to-lopu': void send(); break;
-        case 'rename': setRenameOpen(true); break;
-        default: onAction?.(event);
+  const onMenuAction = (event: ThingContextMenuAction) => {
+    switch (event.action.command) {
+      case 'open': navigate(href); break;
+      case 'open-builder': { const target = thing && thingBuilderHref(thing, user?.id); if (target) navigate(target); break; }
+      case 'open-live': { const target = thing && thingLiveHref(thing); if (target) navigate(sharedPath(target)); break; }
+      case 'inspect': navigate(inspectHref); break;
+      case 'storage-placement': navigate(storageHref); break;
+      case 'history': openThingHistory(id, thing?.thingtime); break;
+      case 'share-preview': openSharePreview(thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key).href); break;
+      case 'copy-link': {
+        const url = thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key);
+        void navigator.clipboard.writeText(url.href).then(() => lopu({ title: 'Link copied',
+          description: url.searchParams.has('key') ? 'Anyone holding this exact hidden link can view the Thing. Share it deliberately.' : undefined, status: 'success' }))
+          .catch(() => lopu({ title: 'Could not copy link', status: 'error' }));
+        break;
       }
-    }} />
+      case 'send-to-lopu': void send(); break;
+      case 'rename': setRenameOpen(true); break;
+      default: onAction?.(event);
+    }
+  };
+  // The Thing this page shows (a route param) offers this menu's edit in the
+  // navigation logo's page menu too; list rows and embeds never match.
+  useNavThingEditAction(Object.values(params).includes(id) ? model : null, onMenuAction);
+  return <><ThingActionMenuButton identity={identity} label={label} model={model} onOpen={() => void resolve()}
+    onAction={onMenuAction} />
     <RenameDialog thing={renameOpen && thing ? thing as ThingsThing : null} onClose={() => setRenameOpen(false)} onRename={async (target, title) => {
       try {
         const { requireThingtimeCapability } = await import('~/api/utils/capabilities/requireCapability.client');

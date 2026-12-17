@@ -1,7 +1,8 @@
 import React from 'react';
 
 import type { ThingContextMenuAction } from '../Thingtime/ContextMenu/ThingContextMenu';
-import type { ThingContextSection } from '../Thingtime/ContextMenu/contextMenuModel';
+import type { ThingContextMenuModel, ThingContextSection } from '../Thingtime/ContextMenu/contextMenuModel';
+import { navThingEditSection } from './navPageMenu';
 
 // Pages add their own actions to the navigation logo's page menu here: the
 // things only the open page knows (the viewer owns it, a draft is unsaved…).
@@ -43,5 +44,11 @@ export function useNavPageActions(section: ThingContextSection | null, onAction?
 		};
 	}, [serialised]);
 }
+
+/** Offer the edit of the Thing this page shows in the page menu. `model` is
+ * that Thing's own context menu (null when it is not the page's Thing) and
+ * `onAction` that menu's handler, so the Edit reaches the same command. */
+export const useNavThingEditAction = (model: ThingContextMenuModel | null, onAction?: (event: ThingContextMenuAction) => void) =>
+	useNavPageActions(navThingEditSection(model), onAction);
 
 export const useRegisteredNavPageActions = (): NavPageActionsEntry[] => React.useSyncExternalStore(subscribe, () => snapshot, () => none);
