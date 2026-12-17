@@ -1,15 +1,17 @@
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
-import { thingtimeComponentKey, thingtimeNavComponents } from '~/schemas/thingtimeApp/navComponents';
+import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
+import { thingtimeComponentKey, thingtimeNavComponents, type ShellComponentDef } from '~/schemas/thingtimeApp/navComponents';
 import type { BuilderNavVariant } from '../Nav/navVariant';
 import type { ComponentThingLike, ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 
-// What the app-shell navbar draws: a Builder page document (blocks plus the
-// Components they reference). With no saved copy it is one Component block
-// over the code-defined navbar Component, so the first frame needs no request.
-// The viewer's own saved page (pageKey thingtime-nav-<variant>, created by
-// installing the thingtime app) replaces it once resolved, and is cached per
-// viewer and data plane so the next load paints it straight away.
+// What an app-shell surface (the navbar, the drawer body) draws: a Builder
+// page document (blocks plus the Components they reference). With no saved
+// copy it is one Component block over the code-defined Component, so the
+// first frame needs no request. The viewer's own saved page (pageKey
+// thingtime-nav-<variant> or thingtime-drawer, created by installing the
+// thingtime app) replaces it once resolved, and is cached per viewer and data
+// plane so the next load paints it straight away.
 
 export type ShellNavDocument = {
 	// The saved page's id; null for the code-defined default.
@@ -18,17 +20,24 @@ export type ShellNavDocument = {
 	componentsByRef: ComponentsByRef;
 };
 
-export const navComponentRef = (variant: BuilderNavVariant): string => thingtimeComponentKey(`nav-${variant}`);
-
-export const defaultNavDocument = (variant: BuilderNavVariant): ShellNavDocument => {
-	const definition = thingtimeNavComponents[variant];
-	const ref = navComponentRef(variant);
+/** One Component block over a code-defined Thingtime app Component. */
+export const shellComponentDocument = (definition: ShellComponentDef, blockId: string): ShellNavDocument => {
+	const ref = thingtimeComponentKey(definition.key);
 	const component: ComponentThingLike = {
 		id: ref,
 		crystal: { name: definition.name, description: definition.description, componentKey: ref, args: definition.args, render: definition.render }
 	};
-	return { pageId: null, blocks: [{ id: `shell-nav-${variant}`, type: 'component', component: ref } as WebpageBlock], componentsByRef: { [ref]: component } };
+	return { pageId: null, blocks: [{ id: blockId, type: 'component', component: ref } as WebpageBlock], componentsByRef: { [ref]: component } };
 };
+
+export const navComponentRef = (variant: BuilderNavVariant): string => thingtimeComponentKey(`nav-${variant}`);
+
+export const defaultNavDocument = (variant: BuilderNavVariant): ShellNavDocument => shellComponentDocument(thingtimeNavComponents[variant], `shell-nav-${variant}`);
+
+// The drawer body's page: suiteAppPageKey('thingtime', 'drawer').
+export const DRAWER_PAGE_KEY = 'thingtime-drawer';
+
+export const defaultDrawerDocument = (): ShellNavDocument => shellComponentDocument(thingtimeDrawerComponent, 'shell-drawer');
 
 type ResolvedNavPage = {
 	page: { id?: unknown; executionHeld?: boolean; crystal?: { pageKey?: unknown; blocks?: unknown } | null; author?: { id?: string } | null } | null;
@@ -36,9 +45,9 @@ type ResolvedNavPage = {
 	componentsByRef: ComponentsByRef;
 };
 
-/** The resolved page, only when it is the viewer's own copy of this navbar.
+/** The resolved page, only when it is the viewer's own copy of this surface.
  * A system-seeded copy, someone else's page or a held page returns null and
- * the code-defined navbar stays. */
+ * the code-defined Component stays. */
 export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: string, pageKey: string): ShellNavDocument | null => {
 	const page = resolved?.page;
 	if (!page || resolved.source !== 'user' || page.executionHeld) return null;
@@ -49,6 +58,8 @@ export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: st
 };
 
 export const navDocumentCacheKey = (viewerId: string, dataPlane: string, variant: BuilderNavVariant): string => `tt-shell-nav:${dataPlane}:${viewerId}:${variant}`;
+
+export const drawerDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-drawer:${dataPlane}:${viewerId}`;
 
 const isDocument = (value: unknown): value is ShellNavDocument =>
 	!!value &&

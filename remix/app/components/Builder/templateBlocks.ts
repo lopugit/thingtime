@@ -1,5 +1,5 @@
 import { parseTransientBinding, TRANSIENT_BLOCK_ACTION } from './transientBlockActions';
-import { componentScopeValue, defaultsFromArgs, listValues, resolveTemplate, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
+import { componentScopeValue, defaultsFromArgs, isReorderSpec, listValues, resolveTemplate, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
 import { listLength } from '../ComponentsLibrary/listSelection';
 import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 import type { WebpageBlock } from './webpageBlocks';
@@ -31,10 +31,13 @@ export function templateToBlocks(template: unknown, id: (kind: string) => string
     ...Object.fromEntries(Object.entries(carried).filter(([, value]) => value !== undefined)) }, children: visit(row) }];
   }
   if (node.ttFormat) return [{ id: id('value'), type: 'element', tag: 'span', format: node.ttFormat }];
-  if (!node.tag || Object.keys(node).some(key => key.startsWith('tt') && !['ttAction', 'ttActionInputs'].includes(key))) throw new Error('This template operator cannot yet be expanded into blocks.');
+  if (!node.tag || Object.keys(node).some(key => key.startsWith('tt') && !['ttAction', 'ttActionInputs', 'ttReorder'].includes(key))) throw new Error('This template operator cannot yet be expanded into blocks.');
+  if (node.ttReorder !== undefined && !isReorderSpec(node.ttReorder)) throw new Error('This ttReorder needs { action, inputs?, handle? } before it can be expanded into blocks.');
   const { itemTemplate, ...props } = node.props || {};
   if (node.ttAction) props['data-tt-action'] = node.ttAction;
   if (node.ttActionInputs !== undefined) props['data-tt-action-inputs'] = node.ttActionInputs;
+  // Kept whole, unresolved, like ttActionInputs; resolveBlockProps turns it into the live props.
+  if (node.ttReorder !== undefined) props['data-tt-reorder'] = node.ttReorder;
   if (node.tag === 'tt-collection') return [{ id: id('collection'), type: 'collection', props, children: visit(itemTemplate) }];
   // These are existing guarded Builder primitives. Keep the intrinsic node as
   // an editable boundary and expand its authored children independently.
@@ -103,6 +106,15 @@ export function resolveBlockProps(props: Record<string, unknown>, scope: Record<
  if (props['data-tt-action'] === TRANSIENT_BLOCK_ACTION && typeof props['data-tt-action-inputs'] === 'string') {
   const legacy = parseTransientBinding(props['data-tt-action-inputs']);
   if (legacy) resolved['data-tt-action-inputs'] = resolveTemplate({ operation: legacy.operation, ...legacy.inputs }, scope);
+ }
+ // A stored ttReorder spec resolves exactly as on a template node. Only the spec
+ // counts (copies rebind its Action through its refs): a bare string is inert.
+ if (props['data-tt-reorder'] !== undefined) {
+  const live = (resolveTemplate({ tag: 'div', ttReorder: props['data-tt-reorder'] }, scope) as any)?.props || {};
+  for (const key of ['data-tt-reorder', 'data-tt-reorder-inputs', 'data-tt-reorder-handle']) {
+   if (live[key] === undefined) delete resolved[key];
+   else resolved[key] = live[key];
+  }
  }
  return resolved;
 }

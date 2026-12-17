@@ -85,3 +85,12 @@ test('commands are gesture-only: automatic effects skip them, key presses run th
 	for (const on of ['mount', 'change', 'interval', 'visible', 'hidden'] as const) assert.deepEqual(effectSteps(run, on).map((step) => step.op), ['set'], on);
 	assert.deepEqual(effectSteps(run, 'key').map((step) => step.op), ['command', 'set']);
 });
+
+test('the drawer commands are registered, and with no drawer handlers they only show a notice', () => {
+	const drawer = ['drawer.open-item', 'drawer.select', 'drawer.group.toggle', 'drawer.more.toggle', 'drawer.reorder', 'settings.open', 'account.open', 'page-builder.toggle'];
+	for (const name of drawer) assert.ok((SHELL_COMMANDS as readonly string[]).includes(name), name);
+	// The app shell's own runner has none of them: outside the drawer body they change nothing.
+	const outside = harness({ handlers: { 'drawer.toggle': () => {} } });
+	for (const name of drawer) assert.equal(runShellCommand({ op: 'command', name, list: 'top', ids: [] }, null, outside.tools), 'unavailable', name);
+	assert.equal(outside.notices.length, drawer.length);
+});

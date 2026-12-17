@@ -161,10 +161,10 @@ export const drawerMenuItems: DrawerTopItem[] = [
 	{
 		id: 'actions',
 		label: 'Actions',
-		icon: '⚡',
+		icon: '⚡️',
 		to: '/actions',
 		children: [
-			{ id: 'actions-browse', label: 'Browse', icon: '⚡', to: '/actions' },
+			{ id: 'actions-browse', label: 'Browse', icon: '⚡️', to: '/actions' },
 			{ id: 'actions-docs', label: 'API reference', icon: '📚', to: '/docs/api/actions' }
 		]
 	},
@@ -178,7 +178,7 @@ export const drawerMenuItems: DrawerTopItem[] = [
 			{ id: 'builder-pages', label: 'My pages', icon: '📄', to: '/builder' },
 			{ id: 'builder-library', label: 'Integration library', icon: '🔌', to: '/library' },
 			{ id: 'builder-components', label: 'Components', icon: '🧩', to: '/components' },
-			{ id: 'builder-actions', label: 'Actions', icon: '⚡', to: '/actions' },
+			{ id: 'builder-actions', label: 'Actions', icon: '⚡️', to: '/actions' },
 			{ id: 'builder-design-system', label: 'Design system', icon: '🎨', to: '/docs/design-system' }
 		]
 	},

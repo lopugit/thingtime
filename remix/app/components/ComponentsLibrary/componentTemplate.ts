@@ -9,7 +9,7 @@ import { itemStateOf, listIdOf, markRow, rowDeps, sameDeps, templateReads, type 
 import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions } from './templateExpressions';
 import { isBooleanHtmlProp } from '../Kinds/htmlRenderPolicy';
 
-export { TemplateRowCache, rowKeyOf } from './templateRows';
+export { TemplateRowCache, rowKeyOf, rowItemKeyOf } from './templateRows';
 
 // Arg-template resolver for component things. A component's crystal.render is
 // an HtmlThingNode/ChakraThingNode TEMPLATE: plain nodes plus tiny wrapper
@@ -378,7 +378,7 @@ const resolveKeyedRow = (node: unknown, index: number, scope: ComponentScope, bu
 	} finally {
 		budget.rowPath = path;
 	}
-	markRow(resolved, reactKey);
+	markRow(resolved, reactKey, String(key));
 	if (memo) memo.table.set(line, { item: plan.items[index], deps, output: resolved, cost: before === null || budget.slice === null ? 0 : before - budget.slice, used: memo.cache.current });
 	return resolved;
 };
@@ -464,6 +464,19 @@ const resolveRows = (count: number, rowScope: (index: number) => ComponentScope,
 export const listValues = (raw: unknown): unknown[] => (Array.isArray(raw) ? raw : isPlainObject(raw) ? Object.entries(raw).map(([key, value]) => ({ key, value })) : []);
 const selectionTools = { read: (root: any, path: string) => (root !== null && typeof root === 'object' ? argValue(root as ComponentScope, path) : undefined), holds: (spec: Record<string, unknown>, value: unknown, scope: ComponentScope) => conditionHolds(spec, value, scope), compare: (a: unknown, b: unknown) => compareValues(a, b) };
 export const selectTemplateItems = (list: unknown[], spec: Record<string, unknown>, scope: ComponentScope): unknown[] => selectListItems(list, spec, scope, selectionTools);
+
+/** A well-formed ttReorder: { action, inputs?, handle? } (plus the ttActionRefs a
+ * copy adds). Anything else draws the list without reordering, and cannot be
+ * expanded into Builder blocks. */
+const REORDER_KEYS = new Set(['action', 'inputs', 'handle', 'ttActionRefs']);
+export const isReorderSpec = (value: unknown): value is { action: string; inputs?: Record<string, unknown>; handle?: string; ttActionRefs?: unknown[] } =>
+	isPlainObject(value) &&
+	Object.keys(value).every((key) => REORDER_KEYS.has(key)) &&
+	typeof value.action === 'string' &&
+	!!value.action.trim() &&
+	(value.inputs === undefined || isPlainObject(value.inputs)) &&
+	(value.handle === undefined || typeof value.handle === 'string') &&
+	(value.ttActionRefs === undefined || Array.isArray(value.ttActionRefs));
 
 // Forks retain the original argument/template program. Only executable action
 // references are rebound, after interpolation; labels and input data are not.
@@ -845,7 +858,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		if (spent(budget)) break;
 		// ttAction/ttActionInputs are interactive-intent markers, folded into
 		// allowlisted data-* props below — never copied through as node keys
-		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs') continue;
+		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs' || key === 'ttReorder') continue;
 		// An exact binding to a missing value leaves a boolean attribute out, as
 		// Webpage blocks do: "" would read as present (checked, disabled, hidden).
 		if (typeof value === 'string' && !budget.preserveUnboundTokens && isBooleanHtmlProp(key) && unboundExactToken(value, scope)) continue;
@@ -899,6 +912,31 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 					} catch {}
 				}
 			}
+			out.props = props;
+		}
+	}
+	// ttReorder: { action, inputs?, handle? } on an element whose keyed ttEach
+	// rows a visitor may hold and drag. Like ttAction it resolves to inert data-*
+	// props; the live renderer (Kinds/TemplateReorder.tsx) runs the action through
+	// the ttAction click path with the new order. Copies rebind the action through
+	// the spec's own ttActionRefs (the shared walkers below visit the spec).
+	const reorder = template.ttReorder;
+	if (isReorderSpec(reorder)) {
+		const rawAction = substitute(reorder.action, scope, budget).trim();
+		const action = actionReference(reorder, rawAction);
+		if (action !== rawAction) spendChars(budget, action.length);
+		if (action) {
+			const props = isPlainObject(out.props) ? (out.props as Record<string, unknown>) : {};
+			props['data-tt-reorder'] = action;
+			if (reorder.inputs !== undefined) {
+				const inputs = asData(budget, () => resolveNode(reorder.inputs, scope, budget));
+				if (isPlainObject(inputs)) {
+					try {
+						props['data-tt-reorder-inputs'] = JSON.stringify(inputs);
+					} catch {}
+				}
+			}
+			if (typeof reorder.handle === 'string' && reorder.handle.trim()) props['data-tt-reorder-handle'] = substitute(reorder.handle, scope, budget).trim();
 			out.props = props;
 		}
 	}
@@ -1158,6 +1196,13 @@ export const visitStoredTemplateActions = (
 			const raw = substitute(node.ttAction, current, budget).trim();
 			if (raw && raw.length <= 128 && !/[{}$\s]/.test(raw)) visit(actionReference(node, raw), node, raw);
 		}
+		// A ttReorder Action is visited with its spec as the node, so a copy's
+		// ttActionRefs land on the spec the renderer reads them from.
+		const reorder = node.ttReorder;
+		if (isPlainObject(reorder) && typeof reorder.action === 'string') {
+			const raw = substitute(reorder.action, current, budget).trim();
+			if (raw && raw.length <= 128 && !/[{}$\s]/.test(raw)) visit(actionReference(reorder, raw), reorder, raw);
+		}
 		child(node.children);
 		child(node.rawChildren);
 	};
@@ -1289,13 +1334,17 @@ export function* iterateStoredTemplateActions(template: unknown, scope: Componen
 			if (!/[{}$\s]/.test(action) && action.length <= 128) actions.push({ action, node: { ttAction: action }, raw: action });
 		}
 		for (const action of actions) yield action;
-		if (typeof node.ttAction !== 'string') continue;
-		const raw = storedReferenceText(node.ttAction, current).trim();
-		if (!raw || /[{}$\s]/.test(raw)) throw new StoredReferenceUnsupportedError('Runtime-dependent executable Action reference');
-		// Same first-match mapping semantics, without the renderer's 512-pair cap.
-		const mapped = Array.isArray(node.ttActionRefs) ? node.ttActionRefs.find((pair: any) => Array.isArray(pair) && pair[0] === raw)?.[1] : undefined;
-		const action = typeof mapped === 'string' && mapped && mapped.length <= 128 && !/[{}$\s]/.test(mapped) ? mapped : raw;
-		yield { action, node, raw };
+		// The node's ttAction, then its ttReorder Action (whose spec holds its refs).
+		const reorder = isPlainObject(node.ttReorder) ? (node.ttReorder as Record<string, any>) : null;
+		for (const [owner, text] of [[node, node.ttAction], [reorder, reorder?.action]] as const) {
+			if (!owner || typeof text !== 'string') continue;
+			const raw = storedReferenceText(text, current).trim();
+			if (!raw || /[{}$\s]/.test(raw)) throw new StoredReferenceUnsupportedError('Runtime-dependent executable Action reference');
+			// Same first-match mapping semantics, without the renderer's 512-pair cap.
+			const mapped = Array.isArray(owner.ttActionRefs) ? owner.ttActionRefs.find((pair: any) => Array.isArray(pair) && pair[0] === raw)?.[1] : undefined;
+			const action = typeof mapped === 'string' && mapped && mapped.length <= 128 && !/[{}$\s]/.test(mapped) ? mapped : raw;
+			yield { action, node: owner, raw };
+		}
 	}
 }
 

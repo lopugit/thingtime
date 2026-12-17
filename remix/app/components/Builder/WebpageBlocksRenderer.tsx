@@ -26,6 +26,8 @@ import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 
 import { isExternalHref, isSafeUrl } from '../Kinds/safeUrl';
 import { HtmlThingRenderer, HtmlBlockElement } from '../Kinds/HtmlThingRenderer';
+import { ReorderSlot } from '../Kinds/TemplateReorder';
+import { TEMPLATE_ROW_ATTRIBUTE } from './componentFormFields';
 import { ComponentUploadEnabled } from './ComponentUpload';
 import { BuilderEditing, NativeControlsEnabled } from './NativeComponentControls';
 import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate } from '../ComponentsLibrary/componentTemplate';
@@ -951,6 +953,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const editing = !!chrome && chrome.seamlessMode !== 'view';
  const attributes = resolveBlockProps(block.props || {}, scope) as Record<string, any>;
  if (block.tag === 'tt-mapbox') attributes.pointsSource = block.props?.pointsSource;
+ const reorderSlot = React.useContext(ReorderSlot);
  const reveal = attributes['data-tt-reveal'];
  React.useLayoutEffect(() => {
   // An authored target can reveal itself when its bound selection changes.
@@ -975,13 +978,20 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const rowBlocks = React.useMemo(() => ({ blocks: block.children }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- any renderer option change redraws the rows
   [block.children, props.interactive, props.confirm, props.onTtActionUnowned, props.contentSlots, props.renderNative, props.componentsByRef, chrome]);
- const children = attributes.transparent === true || block.tag === 'select'
+ const blockChildren = attributes.transparent === true || block.tag === 'select'
   ? (block.children || []).map(child => <BlockView {...props} key={child.id} block={child} />)
   : <BlockList {...props} blocks={block.children || []} containerId={block.id} parentDirection={blockLayout(block)?.kind ?? 'column'} />;
+ // A live ttReorder list's keyed rows say which item they draw (TemplateReorder):
+ // the list's collection hands "row" to each row's root element block.
+ const reorderable = !editing && !!props.interactive && !held && block.type === 'element' && !!attributes['data-tt-reorder'];
+ const childSlot = reorderable ? 'list' : block.type === 'collection' && reorderSlot === 'list' ? 'row' : block.type === 'condition' ? reorderSlot : null;
+ const children = childSlot === reorderSlot ? blockChildren : <ReorderSlot.Provider value={childSlot}>{blockChildren}</ReorderSlot.Provider>;
+ const rowKey = reorderSlot === 'row' && block.type === 'element' && typeof scope.itemKey === 'string' ? scope.itemKey : undefined;
  const emptyBox = editing && !block.children && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
  const editorProps: Record<string, any> = {
   ref: authoredRef,
   'data-block-id': block.id,
+  ...(rowKey === undefined ? {} : { [TEMPLATE_ROW_ATTRIBUTE]: rowKey }),
   style: { ...style, ...(editing && (selected || hovered) ? { outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' } : {}) },
   ...(editing ? {
    ...(hidden ? { hidden:false, style:{ ...style, display:'block', minHeight:44, ...(selected || hovered ? { outline:'2px solid var(--tt-accent, hotpink)', outlineOffset:'2px' } : {}) } } : {}),

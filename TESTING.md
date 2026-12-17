@@ -15338,6 +15338,45 @@ separate from deterministic discovery/lease tests.
       untouched, edits kept under `onlyMissing`
       (`TT_FUNCTIONAL_TEST_URL=<local origin> node --import tsx --test app/api/utils/webpages/suites.integration.test.ts`).
 - [ ] Desktop app: the classic navigation stays whatever style is chosen.
+- [x] 2026-12-18: Builder drawer equals the native drawer. Local isolated
+      stack, signed in and signed out, 1280 and 360 px, light and Midnight,
+      drawer on the left and on the right. Open the drawer in native Thingtime,
+      then **Switch to Builder Thingtime** and open it again: the same rows in
+      the same places (top rows, More/Less, breadcrumb, groups, second-level
+      rows with their ›, **Add +**, account, page-layout toggle, settings), the
+      same selected row, and no horizontal scroll. Only the header differs
+      where the Builder navbar has its own drawer button (the brand starts at
+      the edge).
+- [x] 2026-12-18: Builder drawer controls. A top row opens its page and closes
+      or keeps the drawer by the close-after-click setting; › opens the
+      second level and **← Back** and the breadcrumb return; a group header
+      folds and unfolds; **More (n)** / **Less** follows Settings → Appearance
+      → Top-level items; search, the brand, the account row, settings and the
+      page-layout toggle do what the native ones do. Signed out the footer
+      reads **Log in**. Cmd/Ctrl-click and middle-click on a row keep the
+      link's own behaviour.
+- [x] 2026-12-18: Builder drawer reordering. Hold a top row, a second-level
+      row, or a group header, drag it past its neighbour and drop: the order
+      changes, the page does not navigate, the drawer stays open, and the new
+      order survives a reload and shows in the native drawer too. A plain
+      click on a group header still folds it. Repeat all three drags in native
+      Thingtime (they share one hook).
+- [x] 2026-12-18: Drawer hover preview in Builder Thingtime (desktop, drawer
+      closed, pointer over the navbar's drawer button): the preview is the
+      same size as the native one, its list scrolls, and the footer (account,
+      settings) is visible at the bottom. Clicking a row navigates and closes
+      the preview.
+- [x] 2026-12-18: Settings → Appearance → **Customise drawer in Builder** opens
+      a private page "Thingtime · Drawer". **Expand into editable blocks**
+      lists every element as its own block (brand text, row link, row icon,
+      row label inside its List template, ›, settings). Change the brand text,
+      Save, reload: the live drawer shows the change and every control and
+      drag still works. Delete the page: the built-in drawer returns (an
+      archived page stays in use).
+- [ ] Builder drawer, not yet checked: the Messages unread count and the Lopu
+      activity ring on their rows; the Lucide icon style; the desktop app
+      (keeps the native drawer); an admin's publication status and a Things
+      editor section inside the drawer; a second tab following a reorder.
 
 ## ChatGPT plan connections (local/self-hosted)
 
