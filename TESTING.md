@@ -903,6 +903,12 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       `stats`, row `reportCount` and `coverage` equal the full response. An
       unknown name answers 400. A board page must not download report bodies
       it does not draw.
+- [ ] Agent overview projection cost (`api.agent-overview` 2.5.1): on a
+      source with several hundred records that carry custom audiences, the
+      `scan-<source>` desc shows `verdicts` near the other sub-steps, not
+      seconds. With the Mongo profiler on, one read issues a constant number
+      of `acl-entry` and viewer friend/group reads, not several per record.
+      `relationalPageVisibility.test.mts` pins this for a 500-record page.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the
