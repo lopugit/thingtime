@@ -99,13 +99,16 @@ export const prepareRelationalAcls = async (things: any, docs: readonly ThingDoc
   const entries = candidateEntriesFor(viewer, true);
   const byTarget = new Map<string, string[]>();
   const ids = relational.flatMap(doc => entries.map(entry => aclEntryId(doc.shareId, doc.aclGeneration!, entry)));
+  // Rows are matched back by target id, not by scanning the page per row.
+  const byShareId = new Map<string, ThingDoc[]>();
+  for (const doc of relational) byShareId.set(doc.shareId, [...(byShareId.get(doc.shareId) || []), doc]);
   // Point lookups use the existing unique shareId index. Query batches are
   // backpressure, not an audience or membership limit.
   for (let offset = 0; offset < ids.length; offset += 250) {
     const cursor = things.find({ ...grantFamilyMatch('audience'), thingtime: ACL_ENTRY_KIND, 'crystal.revoked': { $ne: true }, shareId: { $in: ids.slice(offset, offset + 250) } },
       { projection: { targetId: 1, ownerId: 1, crystal: 1 }, ...(session ? { session } : {}) });
     for await (const row of cursor) {
-      if (!relational.some(doc => doc.shareId === row.targetId && doc.ownerId === row.ownerId && doc.aclGeneration === row.crystal.revision)) continue;
+      if (!byShareId.get(row.targetId)?.some(doc => doc.ownerId === row.ownerId && doc.aclGeneration === row.crystal.revision)) continue;
       const matches = byTarget.get(row.targetId) || [];
       matches.push(row.crystal.entry);
       byTarget.set(row.targetId, matches);
