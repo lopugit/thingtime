@@ -68,8 +68,20 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   and this file. Where those do not settle a question it chooses the option
   that keeps Thingtime general and unbounded for users, says that the choice
   is an assumption, and records it for the owner.
+- Widened by the owner on 17 December 2026 (verbatim): "Can you please
+  automatically answer all questions and guide development on all agents
+  please?" The project manager therefore also reads each agent's latest
+  report, not only chats that are blocked. It answers every question left for
+  the owner (deferred questions, decisions to review, "which option" choices)
+  instead of parking it. It tells the agent to finish any "Not verified"
+  items and to continue to a merged PR. Where a report lists a limit that
+  conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
+  primitive, it directs the agent to build the general capability. It keeps
+  the work of different chats from overlapping.
 - A project-manager answer is guidance on product, design, architecture and
-  priority. It is not the owner's authorization. It cannot approve a
+  priority. It is not the owner's authorization. A choice that widens access
+  gets a least-privilege answer marked as an assumption, and the asking chat
+  keeps the account's normal confirmation steps. It cannot approve a
   permission prompt, a destructive action, a credential use, a purchase, a
   message sent to another person, or anything else that needs the owner's own
   confirmation. Those stay waiting for the owner, and the project manager
