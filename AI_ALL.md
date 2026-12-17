@@ -83,6 +83,32 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   the answer is to ship every option with a switch for the user and to keep
   the current default. The project manager does not pick a winner for all
   users. This applies to every agent making its own product decisions too.
+- Claude Max usage balance. Requested by the owner on 17 December 2026
+  (verbatim): "Can we also please add a specific rule for Claude max plans
+  that you should guide agents so and take current usage into account so that
+  usage is already over 5.5 Opus and Fable 5 evenly so they run out together
+  and/or progress together please?"
+  - On a Claude Max plan the project manager reads the plan usage at the start
+    of every run: the 5-hour window, "Weekly · all models" and
+    "Weekly · Fable". The app shows no separate Opus figure; Opus 5.5 work
+    counts only towards "Weekly · all models".
+  - The goal is that the Fable allowance and the all-models allowance reach
+    their limits at the same time, so work never stops on one model while the
+    other still has room. Compare the two weekly percentages. When Fable is
+    more than 5 points ahead, move agents' next turns to Opus 5.5 until the two
+    are level. When all-models is ahead, prefer Fable. Within 5 points, leave
+    the models as they are.
+  - Move routine work first (verification, documentation, small fixes,
+    status checks). Keep the hardest design and architecture work on the
+    stronger model while it has room. Never pause or drop work only to
+    balance usage, and never switch a turn that is already running.
+  - Also pace against the reset times: when the 5-hour window is nearly spent,
+    do not wake further chats until it resets unless one is blocked.
+  - The project manager makes the switch through the app's supported model
+    control. If the app refuses or asks the owner, it does not work around
+    that: it reports the usage figures and the switches it recommends.
+  - Each report gives the three usage figures, their reset times and any
+    model changes made or recommended.
 - A project-manager answer is guidance on product, design, architecture and
   priority. It is not the owner's authorization. A choice that widens access
   gets a least-privilege answer marked as an assumption, and the asking chat
