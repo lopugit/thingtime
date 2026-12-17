@@ -7,6 +7,8 @@ import { buildNavPageMenu, navPagePlace, navThingEditSection } from './navPageMe
 import { NAV_VARIANTS, NAV_VARIANT_LABELS, type NavPreference } from './navVariant.ts';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu.ts';
 import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu.ts';
+import { UNKNOWN_ICON, iconEmoji } from '../Icon/Icon.tsx';
+import { drawerBuiltinNodes } from './Drawer/drawerMenu.tsx';
 
 const ids = (model: ReturnType<typeof buildNavPageMenu>) => model.sections.flatMap((section) => section.actions.map((action) => action.id));
 const action = (model: ReturnType<typeof buildNavPageMenu>, id: string) => model.sections.flatMap((section) => section.actions).find((candidate) => candidate.id === id);
@@ -142,6 +144,20 @@ test('"This page" leads with browser Back and Forward on every page', () => {
 		const page = buildNavPageMenu(context).sections.find((section) => section.id === 'page');
 		assert.deepEqual(page?.actions.slice(0, 2).map((entry) => [entry.id, entry.command, entry.label]), [['back', 'back', 'Back'], ['forward', 'forward', 'Forward']], context.pathname);
 	}
+});
+
+test('every menu and drawer icon draws a glyph, never the unknown-icon shrug', () => {
+	// Back and Forward drew 🤷‍♂️ because `←`/`→` were neither emoji nor known names.
+	const unknown: string[] = [];
+	for (const pathname of ['/', '/feed', '/builder', '/p/a', '/things/a', '/post/1', '/profile', '/settings', '/lopu', '/s/fun', '/components/card', '/admin/ai']) {
+		for (const signedIn of [true, false]) {
+			for (const entry of buildNavPageMenu({ pathname, signedIn, admin: signedIn, canShare: true, navigation: BUILDER }).sections.flatMap((section) => section.actions)) {
+				if (entry.icon && iconEmoji(entry.icon) === UNKNOWN_ICON) unknown.push(`${pathname} ${entry.id} ${entry.icon}`);
+			}
+		}
+	}
+	for (const { item } of drawerBuiltinNodes()) if (item.icon && iconEmoji(item.icon) === UNKNOWN_ICON) unknown.push(`drawer ${item.id} ${item.icon}`);
+	assert.deepEqual(unknown, []);
 });
 
 test('every action id is unique within its menu, on every kind of page', () => {

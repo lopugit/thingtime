@@ -340,6 +340,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `app/theme/quiet.ts` carry this, and the Chakra `Alert` theme uses them, so
   admin warnings (vault not configured, CI setup needed) are a status tint with
   ink text in Midnight instead of a pale orange sheet with white text.
+- 2026-12-18: **Builder drawer and logo menu icon fixes.** In Builder
+  Thingtime the drawer's top-level labels sat 3 px right of the native ones
+  (the row icon box was 16 px wide, native is 13 px); they now line up. The
+  logo menu's Back, Forward and Share drew 🤷‍♂️ because `←`, `→` and `↗` were
+  not known icons; `Icon` now draws them as they are, and a test fails if any
+  menu or drawer icon would draw the unknown-icon shrug. Checked the drawer
+  rebuild in production at 1280 and 360 px, light and Midnight.
+  **Claude (AI)**
 - 2026-12-18: **The drawer is rebuilt from Builder blocks in Builder
   Thingtime.** With **Switch to Builder Thingtime** on, the drawer panel and
   its desktop hover preview now draw a Builder Component
