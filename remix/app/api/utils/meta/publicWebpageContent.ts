@@ -166,7 +166,7 @@ export const inferPublicWebpageContent = (input: PublicWebpageContentInput): Pub
 				}
 			if ('ttMerge' in node)
 				return { ttMerge: Array.isArray(node.ttMerge) ? node.ttMerge.map((part: unknown) => template(part, scope, depth + 1)) : [] };
-			if (Object.keys(node).some((key) => key.startsWith('tt') && !['ttAction', 'ttActionInputs', 'ttActionRefs', 'ttMediaRefs'].includes(key)))
+			if (Object.keys(node).some((key) => key.startsWith('tt') && !['ttAction', 'ttActionInputs', 'ttActionRefs', 'ttMediaRefs', 'ttReorder'].includes(key)))
 				return null;
 			if (!node.tag && !node.chakra) return null;
 			const props = record(node.props);

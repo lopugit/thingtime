@@ -99,6 +99,17 @@ export const localFieldInput = (field: HTMLInputElement, input: Record<string, u
 
 export const MODIFIER_ACTION_INPUTS = 'data-tt-modifier-action-inputs';
 
+/** A $ui link with an href runs its operation on a plain primary click (or
+ * Enter) instead of navigating; a modified or non-primary click leaves the
+ * browser to open the href (new tab, window or download). Saved-Action links
+ * always run their Action: their href may be only a placeholder. */
+export const linkOpensNatively = (
+	event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean },
+	control: { tagName: string; hasAttribute(name: string): boolean; getAttribute(name: string): string | null }
+): boolean =>
+	control.tagName === 'A' && control.hasAttribute('href') && control.getAttribute('data-tt-action') === LOCAL_UI_ACTION &&
+	(event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+
 export type PageSelection = Record<string, { items: (string | number)[]; count: number; context?: string | number }>;
 export const isSelectionKey = (key: unknown): key is string => typeof key === 'string' && validKey(key);
 const isSelectionMember = (value: unknown): value is string | number =>

@@ -18,6 +18,7 @@ import { useDrawer, useIsMobileViewport } from '../Nav/Drawer/useDrawer';
 import { useThingtime } from '../Thingtime/useThingtime';
 import { runShellCommand, type ShellCommandHandlers, type ShellPreferenceKey } from './shellCommands';
 import { ShellCommandContext, ShellSlotContext, publishShellScope, type ShellCommandRunner, type ShellSlots } from './shellContext';
+import { shellIconSlot } from './ShellIconSlot';
 import { buildShellScope, shellEditTarget, shellEditorTarget } from './shellScope';
 
 // The app shell: the closed command registry behind `$ui` op `command`, and the
@@ -188,7 +189,7 @@ export const ShellProvider = ({ enabled = true, children }: { enabled?: boolean;
 	// navbar host, live pages and Builder previews alike. Like the classic logo,
 	// it paints from this browser's cached copy and mounts the account document
 	// (another device's edits) only once the page menu has been opened.
-	const slots = React.useMemo<ShellSlots>(() => ({ logo: <NavLogoMark sync={pageMenu.synced} /> }), [pageMenu.synced]);
+	const slots = React.useMemo<ShellSlots>(() => ({ logo: <NavLogoMark sync={pageMenu.synced} />, icon: shellIconSlot }), [pageMenu.synced]);
 	if (!enabled) return <>{children}</>;
 	return (
 		<ShellSlotContext.Provider value={slots}>

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { DEFAULT_SHELL_SCOPE, type ShellScope } from './shellScope';
+import { DEFAULT_SHELL_SCOPE, type ShellDrawerScope, type ShellScope } from './shellScope';
 
 // The app shell publishes one `shell` scope for the whole window. Templates
 // read it through a store rather than a context so a template that never
@@ -29,8 +29,16 @@ export const publishShellScope = (next: ShellScope | null): void => {
 const readDefault = () => DEFAULT_SHELL_SCOPE;
 const readCurrent = () => current;
 
+// The drawer host fills `shell.drawer` for its own subtree only, so the
+// navbar and pages keep the cheap defaults and do not redraw with the menu.
+export const ShellDrawerScopeContext = React.createContext<ShellDrawerScope | null>(null);
+
 /** The live `shell` scope; the default when `enabled` is false. */
-export const useShellScope = (enabled = true): ShellScope => React.useSyncExternalStore(subscribe, enabled ? readCurrent : readDefault, readDefault);
+export const useShellScope = (enabled = true): ShellScope => {
+	const scope = React.useSyncExternalStore(subscribe, enabled ? readCurrent : readDefault, readDefault);
+	const drawer = React.useContext(ShellDrawerScopeContext);
+	return React.useMemo(() => (enabled && drawer ? { ...scope, drawer } : scope), [enabled, drawer, scope]);
+};
 
 /** Whether a template refers to the `shell` scope at all. */
 export const templateUsesShell = (render: unknown): boolean => {
@@ -44,19 +52,27 @@ export const templateUsesShell = (render: unknown): boolean => {
 
 // Shell slots: an authored element with data-user-shell-slot="<name>" draws the
 // app shell's content for that slot in place of its own children, which stay
-// the fallback. The content is the viewer's own (their saved navigation logo),
-// so it lives only in this context: never in a template scope or Action input.
-export const SHELL_SLOT_NAMES = ['logo'] as const;
+// the fallback. The content is the viewer's own (their saved navigation logo,
+// their drawer items, their avatar), so it lives only in this context: never
+// in a template scope or Action input. The drawer slots are provided only
+// inside the drawer host (ShellDrawerHost.tsx). `icon` draws the app's Icon
+// for the element's own data-user-icon, so the theme's icon style applies.
+export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar'] as const;
 export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
-export type ShellSlots = Partial<Record<ShellSlotName, React.ReactNode>>;
+/** A slot's content, or content drawn from the slot element's own rendered attributes. */
+export type ShellSlotContent = React.ReactNode | ((element: Readonly<Record<string, unknown>>) => React.ReactNode);
+export type ShellSlots = Partial<Record<ShellSlotName, ShellSlotContent>>;
 export const NO_SHELL_SLOTS: ShellSlots = Object.freeze({});
 export const ShellSlotContext = React.createContext<ShellSlots>(NO_SHELL_SLOTS);
 /** On the wrapper around drawn slot content: page form gathering skips it. */
 export const SHELL_SLOT_CONTENT_ATTRIBUTE = 'data-tt-shell-slot-content';
 
 /** The shell's content for an authored slot name; undefined for an unknown name. */
-export const shellSlotContent = (slots: ShellSlots, name: unknown): React.ReactNode =>
-	typeof name === 'string' && (SHELL_SLOT_NAMES as readonly string[]).includes(name) ? slots[name as ShellSlotName] : undefined;
+export const shellSlotContent = (slots: ShellSlots, name: unknown, element: Readonly<Record<string, unknown>> = {}): React.ReactNode => {
+	if (typeof name !== 'string' || !(SHELL_SLOT_NAMES as readonly string[]).includes(name)) return undefined;
+	const content = slots[name as ShellSlotName];
+	return typeof content === 'function' ? content(element) : content;
+};
 
 // Runs one `$ui` `command` input. Supplied by the app shell (ShellProvider).
 export type ShellCommandRunner = (input: Record<string, unknown>, origin: Element | null, trusted: boolean) => void;

@@ -16,7 +16,18 @@ export const SHELL_COMMANDS = [
 	'editor.toggle',
 	'notifications.toggle',
 	'page-menu.toggle',
-	'preference.set'
+	'preference.set',
+	// The drawer body (Shell/ShellDrawerHost.tsx). They run only inside the
+	// drawer, which knows its surface (panel or hover popup); elsewhere they
+	// show the "not available here" notice.
+	'drawer.open-item',
+	'drawer.select',
+	'drawer.group.toggle',
+	'drawer.more.toggle',
+	'drawer.reorder',
+	'settings.open',
+	'account.open',
+	'page-builder.toggle'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
