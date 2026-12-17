@@ -341,7 +341,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   and drawer slots, `ttReorder` (drag to reorder any keyed list) and `$ui`
   actions on links that still open in a new tab (template schema 1.11.0). The
   desktop app keeps the native drawer. Also fixed: the Actions row showed 🤷‍♂️
-  instead of ⚡️ in the native drawer. Details: [PR 1669 note](../PRs/PR_NOTE_PLACEHOLDER).
+  instead of ⚡️ in the native drawer. Details: [PR 1671 note](../PRs/1671-claude-shell-drawer-builder--drawer-rebuilt-from-builder-blocks-behind-the-interface-switch.md).
   **Claude (AI)**
 - 2026-12-17: **Switch between native and Builder Thingtime from the logo
   menu.** The navigation logo's menu now ends its Thingtime section with
