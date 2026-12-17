@@ -216,7 +216,9 @@ response batch that `nextCursor` continues, never a record limit) and
 allowlisted task-row `priority`, `priorityRank`, `dueAt` and `projectTitle`. Saved pages may
 name 2.3.0 in a live source (`remix/app/schemas/liveSources.ts`). 2.4.0 adds
 a `Server-Timing` header to the JSON read (durations and page/record counts
-per source, no record content). Run
+per source, no record content). 2.5.0 adds optional `fields` (send only the
+named record lists; counts unchanged) and `query`/`project` durations per
+source in that header. Run
 `test:agent-overview` and `test:api-capabilities`.
 
 Saved source `retainOnInputChange` is an additive Builder composition contract:
