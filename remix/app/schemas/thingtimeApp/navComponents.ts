@@ -45,7 +45,7 @@ export const thingtimeComponentKey = (key: string) => `app-${THINGTIME_APP_KEY}-
 // ── authoring helpers ──────────────────────────────────────────────────────
 export type Node = Record<string, unknown> | string;
 export type Declarations = Record<string, string>;
-export type Rule = { selector: string; declarations: Declarations; containerMinWidth?: number; containerMaxWidth?: number; reducedMotion?: boolean };
+export type Rule = { selector: string; declarations: Declarations; minWidth?: number; maxWidth?: number; containerMinWidth?: number; containerMaxWidth?: number; reducedMotion?: boolean };
 
 export const el = (tag: string, props: Record<string, unknown> = {}, children: Node[] = []): Record<string, unknown> => ({ tag, props, children });
 export const when = (arg: string, then: Node | Node[], otherwise?: Node | Node[]): Node => ({ ttIf: { arg, then, ...(otherwise === undefined ? {} : { else: otherwise }) } });

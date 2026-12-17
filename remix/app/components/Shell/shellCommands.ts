@@ -27,7 +27,13 @@ export const SHELL_COMMANDS = [
 	'drawer.reorder',
 	'settings.open',
 	'account.open',
-	'page-builder.toggle'
+	'page-builder.toggle',
+	// The Thing page (Shell/ShellThingPageHost.tsx). `thing.go` names a place
+	// the page already links to (back, page, post), never a URL.
+	'thing.copy',
+	'thing.retry',
+	'thing.view.toggle',
+	'thing.go'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
