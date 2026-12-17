@@ -78,6 +78,11 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
   primitive, it directs the agent to build the general capability. It keeps
   the work of different chats from overlapping.
+- Every answer follows "Choice over replacement" in `FUNDAMENTALS.md` §0.
+  When an agent asks "which one?", "which default?" or "should X replace Y?",
+  the answer is to ship every option with a switch for the user and to keep
+  the current default. The project manager does not pick a winner for all
+  users. This applies to every agent making its own product decisions too.
 - A project-manager answer is guidance on product, design, architecture and
   priority. It is not the owner's authorization. A choice that widens access
   gets a least-privilege answer marked as an assumption, and the asking chat
