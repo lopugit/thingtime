@@ -892,6 +892,11 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       sum of all six; `coverage.complete` stays true. A source with several
       hundred records (progress reports grow fastest) is read 500 records per
       round trip, so the read should stay near one second, not five.
+- [ ] Agent overview `Server-Timing` (`api.agent-overview` 2.4.0): the JSON
+      read answers with `authorize`, `scan-<source>` (with page and record
+      counts), `build`, `read` and `total` entries. Use it to name the slow
+      source before changing the adapter. The header never contains ids,
+      titles or other record content.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the

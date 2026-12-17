@@ -67,6 +67,14 @@ progress reports therefore costs two or three round trips instead of one per
 50 records. This is a batch size, not a limit on how many records a
 workspace may hold.
 
+`api.agent-overview` **2.4.0** adds a `Server-Timing` header to the JSON read
+(not to the event stream). It lists `authorize`, one `scan-<source>` entry for
+each schema source with its page and record counts, `build`, `read` and
+`total`, in milliseconds. The header carries durations and counts only, never
+ids or record content. Open the request in the browser's Network panel, or
+read `response.headers.get('Server-Timing')`, to see which source makes a read
+slow before changing the adapter.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task
