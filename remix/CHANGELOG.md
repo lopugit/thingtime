@@ -343,7 +343,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   340 px screens, and reserved space on a cold load so nothing shifts.
   Templates can read `shell.notifications.badge`, `shell.notifications.label`,
   `shell.lopu.busy`, `shell.pageMenu.open` and
-  `shell.preferences.interfaceMode` (template schema 1.10.0). **Claude (AI)**
+  `shell.preferences.interfaceMode` (template schema 1.10.0). Details:
+  [PR 1667 note](../PRs/1667-claude-shell-nav-default-logo-edit--logo-menu-switch-between-native-and-builder-thingtime-pick-any-navigation.md).
+  **Claude (AI)**
 - 2026-12-17: **Your navigation logo shows in every navigation style.** Halo,
   Command and Orbit drew a fixed four-square mark; they now draw the logo you
   saved in Settings → Appearance → Navigation logo, as the classic bar does. In
