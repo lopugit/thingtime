@@ -74,7 +74,8 @@ const RULES: Rule[] = [
 	{ selector: '.ttd-row:hover', declarations: { background: HOVER } },
 	{ selector: '.ttd-row[aria-current="true"]', declarations: { background: ALT } },
 	{ selector: '.ttd-row[aria-current="true"] .ttd-row-label', declarations: { 'font-weight': '600' } },
-	{ selector: '.ttd-row-icon', declarations: { 'font-size': '13px', 'line-height': '1', 'flex-shrink': '0' } },
+	// 13px wide like the native `.tt-drawer-row-icon`; the 16px icon inside overflows it evenly.
+	{ selector: '.ttd-row-icon', declarations: { display: 'inline-flex', 'justify-content': 'center', 'align-items': 'center', width: '13px', 'font-size': '13px', 'line-height': '1', 'flex-shrink': '0' } },
 	{ selector: '.ttd-row-label', declarations: { 'min-width': '0', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
 	{ selector: '.ttd-badge', declarations: { 'margin-left': '6px', padding: '1px 6px', 'border-radius': '999px', background: 'var(--tt-accent, #a855f7)', color: '#fff', 'font-size': '10px', 'font-weight': '700', 'line-height': '14px', 'flex-shrink': '0' } },
 	{ selector: '.ttd-ring', declarations: { width: '14px', height: '14px', 'margin-left': '6px', 'border-radius': '50%', border: '2px solid var(--tt-accent, #a855f7)', 'border-top-color': 'transparent', animation: 'spin 0.9s linear infinite', 'flex-shrink': '0' } },
