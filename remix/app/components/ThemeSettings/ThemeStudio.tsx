@@ -35,11 +35,10 @@ export const ThemePreviewCard = React.memo(({ theme, active }: { theme: TtTheme;
 	const vars = React.useMemo(() => themeToCssVars(theme), [theme]);
 	return (
 		<Box
-			border={active ? '2px solid var(--tt-accent, hotpink)' : '2px solid transparent'}
 			borderRadius={vars['--tt-radius-md']}
 			overflow="hidden"
 			background={vars['--tt-page-bg']}
-			boxShadow={vars['--tt-shadow-card']}
+			boxShadow={active ? '0 0 0 2px var(--tt-accent, hotpink)' : vars['--tt-shadow-card']}
 			width="100%"
 		>
 			<Flex direction="column" gap="6px" padding="12px">

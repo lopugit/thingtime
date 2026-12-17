@@ -54,7 +54,7 @@ const inputSx = {
 	fontSize: LOPU_UI.fontSmall,
 	_hover: { bg: LOPU_UI.surfaceHover },
 	_focusVisible: { boxShadow: `0 0 0 2px ${LOPU_UI.ink}` },
-	_placeholder: { color: LOPU_UI.faint }
+	_placeholder: { color: LOPU_UI.text }
 } as const;
 
 const Chip = ({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'ink' | 'danger' | 'positive' | 'warning' }) => (
@@ -347,7 +347,7 @@ const AccountRow = ({
 				>
 					{formatCredits(row.balanceMicros)}
 				</Text>
-				{/* the caption is a button too: a 44px hit target beside the 26px switch */}
+				{/* the caption is a button too: a 32px control beside the 26px switch */}
 				<Flex align="center" gap={2} flexShrink={0}>
 					<Box
 						as="button"
@@ -361,7 +361,7 @@ const AccountRow = ({
 								? 'Make Lopu invite-only for this account again'
 								: 'Let this account build with Lopu'
 						}
-						minH={`${LOPU_UI.touchTarget}px`}
+						minH="32px"
 						px={2}
 						fontSize="xs"
 						color={LOPU_UI.muted}
