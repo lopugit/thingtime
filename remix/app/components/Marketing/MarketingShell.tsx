@@ -270,6 +270,7 @@ export const MarketingFooter = () => {
 	const links = [
 		{ to: '/register', label: 'Try it free' },
 		{ to: '/docs', label: 'Docs' },
+		{ to: '/downloads', label: 'Downloads' },
 		{ to: '/branding', label: 'Brand' },
 		{ to: `${MARKETING_BASE}/social-media`, label: 'Social images' },
 		{ to: `${MARKETING_BASE}/compare`, label: 'Comparisons' },
