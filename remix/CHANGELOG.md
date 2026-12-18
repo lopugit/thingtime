@@ -327,6 +327,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: notification rows are editable row
+  templates.** On the Builder notifications page each notification's avatar,
+  type emoji, headline, detail, picture, time, category and Unread are now
+  their own blocks; only a rich-text body stays native. A plain click inside
+  any native part of a Builder page now reaches the Builder control around
+  it, so a row opens wherever it is clicked. Pages saved before keep their
+  whole native rows.
+  [PR #1703 notes](../PRs/1703-claude-builder-row-templates--editable-row-templates-notification-rows.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks
