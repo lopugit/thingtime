@@ -2424,6 +2424,21 @@ is fixed, and cite the checklist you ran in the PR description.
 - [ ] Verify actual native push on a paired Watch separately from bell history;
       a provider-configured flag or HTTP 200 is not end-to-end proof.
 
+## Native Commander crash recovery
+
+- [ ] With the installed app running for over a minute, `kill -ABRT` its
+      `Contents/MacOS/Commander` process. Within a few seconds the app is back,
+      `http://127.0.0.1:47820/healthz` returns 200, the old service process has
+      exited, and `~/Library/Logs/Commander/Commander.log` shows the "exited
+      without stopping the service … reopening" line and a new "started" line.
+- [ ] Quit Commander from its menu: it stays closed and the log says "quit
+      normally". An app that dies within its first minute is not reopened.
+- [ ] Force Quit (Activity Monitor, Option-Command-Esc, or `kill -KILL`) after
+      a minute: Commander stays closed, its service exits, and the log says
+      "was force quit or killed; not reopening it".
+- [ ] No `commander-daemon.mjs` process outlives its app by more than ~12 s
+      (`ps -axo pid,ppid,command | grep commander-daemon`; ppid 1 means orphaned).
+
 ## Native Commander network speed test
 
 - [ ] Account allowances: Free 4/hour, Plus 20/hour, Pro/PAYG unlimited by
