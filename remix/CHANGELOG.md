@@ -327,6 +327,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
+  such as `/settings#lopu-credits` in a tab that had shown another page
+  scrolled to the section and then jumped back to the top a second later,
+  because React Router restored the previous page's saved position (every
+  full page load shared the key `default`). Full loads are now keyed by their
+  URL, so a reload still returns to where it was and in-app navigation is
+  unchanged.
+  [PR #1699 notes](../PRs/1699-claude-scroll-restore-full-loads--keep-a-fresh-deep-link-load-on-its-section.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
   In Builder Thingtime (not the desktop app) the main `/things` view draws the
   viewer's own "Things page" from the Thingtime app, built from individually

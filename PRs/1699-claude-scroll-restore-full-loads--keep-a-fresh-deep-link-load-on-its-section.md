@@ -1,0 +1,54 @@
+# PR 1699: Keep a fresh deep-link load on its section
+
+Branch `claude/scroll-restore-full-loads`, base `main`, 18 December 2026.
+
+## What it fixes
+
+A fresh load of a deep link such as `/settings#lopu-credits` scrolled to its
+section, then jumped back to the top about a second later. A second visit
+seemed to work. It happened in native and Builder settings alike, and on
+`main`.
+
+## Where this came from
+
+I found it while checking the Builder settings pages (PR 1697) and noted it as
+"found on main too". The project manager session asked for a fix in both
+layouts with a regression test, in PR 1697 or a small PR of its own. It is an
+app-wide root change, so it is its own PR.
+
+## Cause
+
+React Router gives the location of every full page load the key `"default"`.
+`ScrollRestoration` saves scroll positions by that key in `sessionStorage`,
+so every document opened in one tab shared one saved position.
+
+When the router finished its first load (about 1.8 s in dev), it restored
+the previous page's position (`/`, y=0). That landed on top of the settings
+page's own scroll to the section, which had already stopped. Tracing
+`window.scrollTo` showed the call coming from React Router's restore effect.
+
+## Fix
+
+- `remix/app/components/Shell/scrollRestorationKey.ts` keys a full page load
+  by its URL (`pathname + search + hash`). In-app navigations keep their own
+  history entry key.
+- `remix/app/root.tsx` passes it as `getKey`.
+- Effect: a reload still returns to its saved position, a new page starts at
+  the top, and Back still returns to where it was.
+
+## Checks
+
+- `Shell/scrollRestorationKey.test.ts` (3 tests, in `test:nav`).
+- `test:nav` 135/135. Lint is clean. Typecheck: 0 errors.
+- Live on a local isolated stack, with the Builder settings pages from PR 1697
+  plus this change, in native and Builder:
+  - `#lopu-credits`, `#gift-invites`, `#secure-vault` and `#lopu` land on the
+    first load and stay.
+  - A reload keeps its position.
+  - A new full load starts at the top.
+  - Back returns to the earlier position.
+
+## Not checked
+
+- Other deep-link pages were not checked one by one. They share the same root
+  `ScrollRestoration`.
