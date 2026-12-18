@@ -9,10 +9,11 @@ const REFRESH_ON_FOCUS_AFTER_MS = 15_000;
 
 /** The viewer's own saved page for an app-shell surface (pageKey), painted
  * from cache and refreshed in the background; `fallback` (the code-defined
- * Component, memoised by the caller) until and unless one exists. */
-export const useShellDocument = (pageKey: string, cacheKeyFor: (viewerId: string, dataPlane: string) => string, fallback: ShellNavDocument): ShellNavDocument => {
+ * Component, memoised by the caller) until and unless one exists, and always
+ * while `enabled` is false. */
+export const useShellDocument = (pageKey: string, cacheKeyFor: (viewerId: string, dataPlane: string) => string, fallback: ShellNavDocument, enabled = true): ShellNavDocument => {
 	const user = useCurrentUser();
-	const viewerId = user && !user.temporary ? user.id : null;
+	const viewerId = enabled && user && !user.temporary ? user.id : null;
 	const dataPlane = useDataPlane() || 'home';
 	const cacheKey = viewerId ? cacheKeyFor(viewerId, dataPlane) : null;
 	const [loaded, setLoaded] = React.useState<{ key: string | null; document: ShellNavDocument | null }>(() => ({ key: cacheKey, document: cacheKey ? readNavDocumentCache(cacheKey) : null }));
