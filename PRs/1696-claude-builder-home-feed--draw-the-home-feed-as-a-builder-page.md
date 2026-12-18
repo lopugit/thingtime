@@ -76,7 +76,14 @@ confirmation.
 
 ## Open
 
-- Not checked: `?shared=` with a real shared algorithm, the location and
-  advanced panels, memories, Midnight, the desktop app.
+- Checked after review (2026-12-18): the shared-feed-brain invitation
+  (`?algorithm=<id>`) with a real shared algorithm, branched by a second test
+  identity and seen signed out; the Local panel with **Use my location** and
+  a tag; the Advanced panel open and applied; memories; each in Thingtime and
+  Midnight at 1280 and 360 px. Both comparisons stay at 0.012% of pixels or
+  less (the eyebrow and shared line are now one text node each, as in the
+  Builder page), and behaviour is the same in both layouts. Details in
+  `TESTING.md`, "Builder feed page, the remaining states".
+- Not checked: the desktop app (waits for a rebuild from `main`).
 - The Filters panel ends 2 px past the right edge at 360 px, in both layouts
   and on `main`.

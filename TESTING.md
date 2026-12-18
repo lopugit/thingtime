@@ -9891,6 +9891,28 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       Commander, verify its cached signature, and confirm Electron's cache is unchanged.
 - [ ] Inspect release cards and detail metadata at narrow and wide macOS window
       sizes, scroll every list to the bottom, and open/cancel unsigned acknowledgement.
+
+### No developer tools on users' Macs (2026-12-18)
+
+Bug class: Recovery checked notarization with `xcrun stapler validate`, and the
+in-app updater did the same plus `otool`. On a Mac without Xcode or the Command
+Line Tools those are shims, so **Download & install** failed with "xcode-select:
+note: No developer tools were found" and macOS offered to install the tools.
+
+- [ ] `swift test --package-path macos/ThingtimeRecovery` and
+      `node --test electron/test/packaged-files.test.cjs` pass. They fail when
+      code that runs on users' Macs names a tool that links `libxcselect`
+      (`otool -L /usr/bin/git` shows one).
+- [ ] Without developer tools: download the latest Desktop release ZIP, extract
+      it with `ditto -x -k`, and run Recovery's `BundleVerifier.verify` (a small
+      probe executable) and `node electron/scripts/verify-signed-app.mjs --mode
+      production` with `DEVELOPER_DIR=/nonexistent` under a `sandbox-exec`
+      profile that denies `process-exec` of every libxcselect shim and reads of
+      `/Library/Developer` and `/Applications/Xcode*.app`. Both must accept the
+      release. Add a file to a copy, re-sign it with Developer ID, and confirm
+      both reject it as `source=Unnotarized Developer ID`.
+- [ ] On a Mac with no Command Line Tools, Recovery → Thingtime Desktop →
+      **Download & install** installs and opens Thingtime with no tools prompt.
       Dates, badges, long versions and archive names must wrap without clipping.
 - [ ] A Commander handoff rejects an Electron path and vice versa. Unknown or
       incomplete build metadata must not fabricate a numeric build number.
@@ -15507,12 +15529,42 @@ separate from deterministic discovery/lease tests.
       **Expand into editable blocks**, moving the composer block above the
       controls and **Save**, `/feed` shows the composer first with all 20
       posts, also after a reload; **Reset to default** puts it back.
-- [ ] Builder feed page, not yet checked: the shared-feed-brain link
-      (`?shared=`) and **Branch a copy** with a real shared algorithm, the
-      location and advanced panels, memories, the Midnight theme, and the
-      desktop app (keeps the native feed). The Filters panel ends 2 px past
-      the right edge at 360 px in both layouts (no sideways scroll; same on
-      main).
+- [x] 2026-12-18: Builder feed page, the remaining states. Same local stack.
+      The test identity made and shared an algorithm ("Parity brain"), and a
+      second test identity was registered through the API. Seven states were
+      captured on a fixed clock, each in Thingtime and Midnight at 1280 and
+      360 px (28 shots per run):
+      - the shared-feed-brain invitation (`/feed?algorithm=<id>`), signed in
+        as the second identity and signed out
+      - **Local** (`?sort=local`), before and after **Use my location**
+      - **Filters → Advanced** open, and after **Search ✨**
+      - **On this day** memories (browser clock one year after the posts)
+      Two comparisons:
+      - Builder interface, main's native feed against the Builder feed.
+      - Native interface, main's `Feed.tsx` against the refactor.
+      Both differ by 0.012% of pixels or less, in the eyebrow and the shared
+      line only. Those lines are now one text node each, as the Builder page
+      draws them, where main split them into several; the glyphs are the
+      same. Five shots first came out at 0.09–0.44%. The base run was the
+      unstable side (the branch matched itself at 0.000%), and a fresh base
+      capture of those shots came back at the same 0.012% or less. No
+      sideways scroll, no page errors.
+      Native and Builder behave the same:
+      - Signed out, the invitation shows the owner and name, and
+        **Branch a copy** asks to log in.
+      - As the second identity, **Dismiss** clears `?algorithm=`.
+        **Branch a copy** adds one algorithm, makes it active, shows the
+        toast and clears the invitation.
+      - Local shows its prompt. **Use my location** searches with the
+        position and shows the 50 km note, and the tag field is disabled
+        until **Use tag instead**. A tag then searches by tag.
+      - Advanced opens its panel. **Search ✨** switches the title to
+        "Advanced search · best match first" with 20 results, and **Clear**
+        returns to the feed.
+      - The memories card shows the posts from one year earlier.
+- [ ] Builder feed page, not yet checked: the desktop app (keeps the native
+      feed). The Filters panel ends 2 px past the right edge at 360 px in
+      both layouts (no sideways scroll; same on main).
 - [x] 2026-12-18: Builder settings pages (`/settings/<tab>` and the
       `?settings=` popup). Local isolated stack, a test identity registered
       through the API. Every category was captured signed in (13) and signed
@@ -15573,11 +15625,21 @@ separate from deterministic discovery/lease tests.
       identity cannot open one), a group chat, threads, a Space's overview
       with several channels, invites, and the desktop app (keeps the native
       Messenger).
-- [ ] Builder settings pages, not yet checked: the admin category as an
-      administrator, the desktop app (keeps the native settings), and editing a
-      category other than Appearance. Found on main too: on a cold first load
-      `/settings#lopu-credits` lands on the Account tab but does not scroll to
-      the section; a second visit does.
+- [x] 2026-12-18: Builder settings pages, the Admin category and editing other
+      categories. Sign in as a local test administrator (register a throwaway
+      user, restart the dev stack with `ADMIN_USERNAMES=<username>`):
+      `/settings/admin` and `?settings=admin` show the Admin tab, select it and
+      draw Global controls in native and Builder. A non-admin sees no Admin tab
+      on either route, in both layouts. Admin pixels match main at 1280 and
+      360 px, light and Midnight, closed and with every section open (the only
+      differences are live counts and refresh times in the admin panels). No
+      horizontal overflow, no page errors. In the Builder, edit Account (move
+      Plan above Lopu credits) and Security (move Tokens above Sign-in
+      aliases): each saves, stays after a reload, and Reset restores the
+      default order.
+- [ ] Builder settings pages, not yet checked: the desktop app (keeps the
+      native settings). The cold-load `/settings#lopu-credits` jump back to the
+      top is fixed separately in PR #1699 (scroll restoration keyed by URL).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)

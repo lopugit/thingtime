@@ -92,11 +92,34 @@ project-manager guidance, not the owner's typed confirmation.
   `settingsPageComponents.test.ts` has 9 tests. Typecheck 0 errors; lint
   clean.
 
+## Checked after review (18 December 2026)
+
+The project manager session asked for these before Messages:
+
+- **The Admin category as an administrator.** A throwaway local user was made
+  admin by restarting the dev stack with `ADMIN_USERNAMES=<username>`.
+  - `/settings/admin` and `?settings=admin` show and select the Admin tab and
+    draw Global controls, in native and Builder.
+  - A non-admin sees no Admin tab on either route, in both layouts.
+  - Pixels match main at 1280 and 360 px, light and Midnight, closed and with
+    every section open. The open-state differences (0.002 to 0.006%) are live
+    admin data: connection counts, refresh times and "created since server"
+    totals. Native against native shows the same differences.
+  - No horizontal overflow and no page errors.
+- **Editing categories other than Appearance**, in the Builder:
+  - Account: move Plan above Lopu credits. It saves, stays after a reload,
+    and Reset restores the default order.
+  - Security: move Tokens above Sign-in aliases. Same result.
+- **The cold-load `/settings#lopu-credits` bug.** Cause: React Router's
+  `ScrollRestoration` keys every full page load `"default"`, so a fresh load
+  restored the previous page's saved position (the top) about 1.8 s after
+  the settings page had scrolled to the section. It affects every page and
+  is on main, so the fix is its own PR:
+  [PR #1699](1699-claude-scroll-restore-full-loads--keep-a-fresh-deep-link-load-on-its-section.md).
+  With that fix, `#lopu-credits`, `#gift-invites`, `#secure-vault` and
+  `#lopu` land on the first load and stay, in both layouts.
+
 ## Not checked
 
-- The admin category as an administrator.
 - The desktop app (it keeps native settings by code path).
-- Editing a category other than Appearance.
 - Preview and production deployments.
-- Present on main too: on a cold first load, `/settings#lopu-credits` lands on
-  Account but does not scroll to the section.
