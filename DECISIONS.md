@@ -161,6 +161,18 @@ These patterns show up again and again — default to them when unsure:
   because they hold live polling, drafts, read state and composer focus.
   The dialogs stay outside the page so they open the same in both layouts.
   Native stays the default; **Customise Messages in Builder** opens the page.
+- **Notifications: the history page's frame is a Builder page; the inputs and
+  rows stay native.** In Builder Thingtime `/notifications` draws one page
+  (`thingtime-notifications`): the header, category chips, Unread only, the
+  summary, Mark all read, the messages, Load older and the signed-out card are
+  editable blocks. The search box (debounced into the URL), the type menu, the
+  two day fields and each notification row are native parts in slots; the
+  rows repeat one keyed slot each, and a Builder row template is the next
+  step. The page reads `shell.notificationsPage`, because `shell.notifications`
+  already holds the bell's count. Native stays the default; **Customise
+  notifications in Builder** opens the page. Retry on a failed load now
+  reloads: it used to set the same filters again, which changed nothing and
+  so never refetched.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

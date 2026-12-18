@@ -2,6 +2,7 @@ import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localC
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
 import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
+import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
 import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
 import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
 import { thingtimeThingsPageComponent } from '~/schemas/thingtimeApp/thingsPageComponent';
@@ -71,6 +72,11 @@ export const MESSAGES_PAGE_KEY = 'thingtime-messages';
 
 export const defaultMessagesPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeMessagesPageComponent, 'shell-messages');
 
+// The notification history's: suiteAppPageKey('thingtime', 'notifications').
+export const NOTIFICATIONS_PAGE_KEY = 'thingtime-notifications';
+
+export const defaultNotificationsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeNotificationsPageComponent, 'shell-notifications');
+
 // Each settings category's: suiteAppPageKey('thingtime', 'settings-<category>').
 export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-settings-${tab}`;
 
@@ -103,6 +109,7 @@ export const profilePageDocumentCacheKey = (viewerId: string, dataPlane: string)
 export const thingsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-things:${dataPlane}:${viewerId}`;
 export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-feed:${dataPlane}:${viewerId}`;
 export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;
+export const notificationsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-notifications:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =
 	(tab: SettingsTab) =>
 	(viewerId: string, dataPlane: string): string =>
