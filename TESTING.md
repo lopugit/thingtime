@@ -15752,6 +15752,21 @@ separate from deterministic discovery/lease tests.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
+      signed-in test identity (not verified for Lopu, so the chat shows the
+      invite-only state; no prompt was sent) and signed out. Builder interface
+      on both sides, main's `LopuPage.tsx` against the Builder page, fixed
+      clock: 1280 and 360 px, signed out and signed in, Thingtime and Midnight
+      (8 states), plus the conversations column hidden at 1280 and the
+      conversations sheet open at 360. Box snapshots (text, colours, fonts,
+      radii, shadows, aria) and screenshots: 0 px differ on all 10. With the
+      sheet open the snapshot lists fewer items, because the sheet is now
+      outside the page root; the screenshot is identical. No sideways scroll,
+      no page errors.
+- [ ] Builder Lopu page, not yet checked: the desktop app (keeps the native
+      page), a verified account with a real thread (streaming, a long thread
+      scrolling, the model and attachment pickers open), the iOS keyboard
+      resizing the phone layout, and a theme that changes `LOPU_UI` colours.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark

@@ -327,6 +327,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **The Lopu page is a Builder page in Builder Thingtime.**
+  `/lopu` draws the viewer's `thingtime-lopu` page around the native
+  conversations list and chat; the header, avatar, Chat | Voice, the
+  conversations toggle, the phone header and the signed-out welcome are
+  editable blocks. Voice mode, the desktop app and native mode keep the native
+  page. Template CSS may now set a one-line clamp and the tap highlight.
+  [PR #1714 notes](../PRs/1714-claude-builder-lopu-page--lopu-page-as-a-builder-page.md) **Claude (AI)**
+
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
