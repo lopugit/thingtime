@@ -918,6 +918,11 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       seconds. With the Mongo profiler on, one read issues a constant number
       of `acl-entry` and viewer friend/group reads, not several per record.
       `relationalPageVisibility.test.mts` pins this for a 500-record page.
+- [ ] Agent overview task rollups (`api.agent-overview` 2.6.0): a task with
+      one complete and one open direct sub task shows `subtaskCount` 2,
+      `subtaskPercent` 50 with sub tasks hidden by `taskLevels=top-level`;
+      an archived sub task drops out of the active view; a subagent record
+      under a sub task shows as that sub task's `assignee` with its model.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the

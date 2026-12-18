@@ -1035,8 +1035,8 @@ test('live overview and saved source contracts exist on both origin manifests', 
   const route = createApiCapabilitiesManifest().features;
   const origin = thingtimeCapabilityManifest('https://thingtime.test').features;
   for (const [feature, minimum] of [['api.agent-overview', '2.3.0'], ['api.things', '1.38.0'], ['api.things-update', '1.13.0'], ['api.webpages-resolve', '1.18.0']]) {
-    assert.equal(route[feature], feature === 'api.things' ? '1.76.0' : feature === 'api.things-update' ? '1.36.0' : feature === 'api.webpages-resolve' ? '1.29.0' : '2.5.1');
-    assert.equal(origin[feature].version, feature === 'api.things' ? '1.76.0' : feature === 'api.things-update' ? '1.36.0' : feature === 'api.webpages-resolve' ? '1.29.0' : '2.5.1');
+    assert.equal(route[feature], feature === 'api.things' ? '1.76.0' : feature === 'api.things-update' ? '1.36.0' : feature === 'api.webpages-resolve' ? '1.29.0' : '2.6.0');
+    assert.equal(origin[feature].version, feature === 'api.things' ? '1.76.0' : feature === 'api.things-update' ? '1.36.0' : feature === 'api.webpages-resolve' ? '1.29.0' : '2.6.0');
 
 
 
