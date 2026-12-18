@@ -443,8 +443,10 @@ and the appearance settings.
   page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
   **Customise drawer in Builder** does the same for `thingtime-drawer`,
   **Customise Thing page in Builder** for `thingtime-thing`,
-  **Customise profile page in Builder** for `thingtime-profile`, and
-  **Customise Things page in Builder** for `thingtime-things`.
+  **Customise profile page in Builder** for `thingtime-profile`,
+  **Customise Things page in Builder** for `thingtime-things`,
+  **Customise Messages in Builder** for `thingtime-messages`, and
+  **Customise notifications in Builder** for `thingtime-notifications`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -522,10 +524,12 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
-    `shellContext.tsx` and commands in `shellCommands.ts`.
+    `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
+    `ttEach` carries `data-user-shell-key`; the host fills each instance from
+    `keyedParts[name](key)`.
   - **Data.** `shell.profile.*` (`ShellProfileScope`): exactly one of
     `anonymous`, `missing`, `loading` and `ready`; `username`, `name`,
     `identity`, `email`, `bioPlaceholder`, `meta`, `share`, `worn` (the theme
@@ -591,6 +595,124 @@ and the appearance settings.
     of Chakra's spinner. `thingsPageComponent.test.ts` checks the rules,
     commands, slots, the kind list, the background marker, the example data and
     the render policy.
+- **Builder feed page.** In Builder Thingtime (not the desktop app) the home
+  feed (`/feed`) draws `schemas/thingtimeApp/feedPageComponent.ts` (classes
+  `ttf-`) around the native parts. `Feed/Feed.tsx` is the seam: it builds each
+  part once, keeps the native JSX in `renderNative(withHelp)`, and in Builder
+  mode loads `ShellPageHost` (`page="feed"`) lazily with the native layout as
+  the Suspense fallback. The shortcut help modal stays outside the host.
+  Pagination, refresh, optimistic posts, reaction overlays, engagement and view
+  reporting are the same code in both modes: `FeedBuilderLayout` (in
+  `Feed.tsx`) only rewires the sentinel and the per-card observers.
+  - **Each post is the native card.** The template repeats
+    `[data-user-shell-slot="feed-post"][data-user-shell-key="{item.id}"]` with
+    `ttEach` over `shell.feed.posts` (ids only). `ShellPageHost` gives each
+    keyed slot its own anchor (`keyedParts['feed-post'](id)`) and portals the
+    native `PostRow` from `Feed/PostList.tsx` into it. `PostCard` is unchanged
+    and renders in the feed's React tree, never under the host's trust context.
+  - **Data.** `shell.feed.*` (`ShellFeedScope`): `eyebrow`, `shared`
+    (`visible`, `intro`, `name`, `trained`, `busy`), `tag` (`visible`,
+    `intro`, `tag`), `scope` (`on`, `disabled`, `title`), `posts`, `empty`
+    (`visible`, `text`), `more` and `has.<part>`. The editor shows
+    `EXAMPLE_SHELL_FEED`, which turns every part on so each placeholder can be
+    selected.
+  - **Commands.** `feed.shared.branch`, `feed.shared.dismiss`,
+    `feed.tag.clear`, `feed.scope.toggle` and `feed.more`, each run by the
+    native handler.
+  - **Slots.** `feed-algorithm`, `feed-filters`, `feed-local`,
+    `feed-advanced`, `feed-composer`, `feed-memories`, `feed-loading`,
+    `feed-sentinel` (infinite scroll) and the keyed `feed-post`.
+  - **Parity.** `feedPageComponent.test.ts` checks the rules, commands, slots,
+    the keyed list order, the example data and the render policy.
+    `PostList.tsx` exports `PostRow`, `SkeletonCard` and
+    `useLoadMoreSentinel` so both layouts share them.
+- **Builder settings pages.** In Builder Thingtime (not the desktop app) each
+  settings category draws its own page, `settings-<tab>` from
+  `schemas/thingtimeApp/settingsPageComponents.ts` (classes `ttsp-`), on both
+  `/settings/<tab>` and the `?settings=<tab>` popup. One table,
+  `Settings/settingsPageItems.ts`, lists each category's items in order: a
+  section (title, description, optional summary and anchor) or a bare part.
+  Both the native layout and the Builder template are drawn from it, so a new
+  setting is one row there plus its body in `SettingsContent.tsx`.
+  - **Seam.** `SettingsContent.tsx` builds each item's body once (`entries`,
+    with its `has` condition), draws the native list from the table, and in
+    Builder mode loads `ShellPageHost` (`page="settings-<tab>"`) lazily with
+    the native layout as the Suspense fallback. Section bodies are native parts
+    in `settings-<item>` slots; the tabs, section cards, titles, descriptions,
+    summaries, hairlines and the signed-out card are editable blocks.
+  - **Data.** `shell.settings.*` (`ShellSettingsScope`): `tabs` (`id`,
+    `label`, `href`), `has.<item>` (plus `signIn` and `adminOnly`),
+    `line.<item>` (the hairline between two bare parts, from
+    `settingsHairlines`) and `summary.<item>`. The editor shows
+    `EXAMPLE_SHELL_SETTINGS`, which turns every item on.
+  - **Commands.** `settings.tab {id}` (a tab is an `a[href]`, so a modified
+    click opens the category in a new tab) and `settings.login`.
+  - **Deep links.** Anchors (`lopu`, `lopu-credits`, `secure-vault`) are
+    template ids; the hash handler opens the enclosing `details.ttsp-section`
+    as it does `SettingsSection`. Drawer layouts read the account's layouts only
+    when their section opens, in both layouts (`DrawerLayoutsBody`).
+  - **Customise.** Settings → Appearance → **Customise settings in Builder**
+    opens the Appearance page. The other categories are pages of the same app.
+  - **Parity.** `settingsPageComponents.test.ts` checks the rules, commands,
+    tab links, slot order, anchors, hairlines, example data, block expansion and
+    the render policy.
+- **Builder Messages page.** In Builder Thingtime (not the desktop app)
+  `/messages` draws `schemas/thingtimeApp/messagesPageComponent.ts` (classes
+  `ttm-`) around the native Messenger parts. `Messenger/MessengerPage.tsx` is
+  the seam: it builds the Lopu-chats checkbox, the list and the conversation
+  once, draws the native layout in native mode, and in Builder mode loads
+  `ShellPageHost` (`page="messages"`) lazily with the native layout as the
+  Suspense fallback. The dialogs (new chat, new Space, Space settings, AI apps,
+  chat details) stay outside the host, so they open the same in both layouts.
+  - **Data.** `shell.messages.*` (`ShellMessagesScope`): `mode` (`slack` for
+    Spaces, `messenger` for Chats), `show` (`list`, `conversation`: a phone
+    shows one at a time), `empty` (`visible`, `icon`, `text`) and
+    `has.<part>`. The editor shows `EXAMPLE_SHELL_MESSAGES`, which turns every
+    part on.
+  - **Commands.** `messages.mode {mode}` (the Spaces / Chats switch, with
+    `aria-pressed` on the current one) and `messages.ai` (opens AI apps).
+  - **Slots.** `messages-lopu-toggle`, `messages-list` (the Spaces or Chats
+    sidebar) and `messages-conversation` (the open chat, requests or a Space's
+    overview). The column card, header, switch, ✦ AI button and empty message
+    are editable blocks.
+  - **Note.** Authored CSS allows only `position: static | relative`, so the
+    header is a three-column grid (switch centred, ✦ AI at the right edge).
+  - **Parity.** `messagesPageComponent.test.ts` checks the rules, commands and
+    their inputs, the pressed state, slots, example data, block expansion and
+    the render policy.
+- **Builder notifications page.** In Builder Thingtime (not the desktop app)
+  `/notifications` draws `schemas/thingtimeApp/notificationsPageComponent.ts`
+  (classes `ttnt-`) around the native controls and rows.
+  `Notifications/NotificationsPage.tsx` is the seam: it builds the search box,
+  the type menu and the two day fields once, draws the native layout in
+  native mode, and in Builder mode loads `ShellPageHost`
+  (`page="notifications"`) lazily with the native layout as the Suspense
+  fallback.
+  - **Data.** `shell.notificationsPage.*` (`ShellNotificationsPageScope`;
+    `shell.notifications` is the bell's own state): `signedIn`, `categories`
+    (`id`, `label`, `title`, `active`), `allCategories`, `unreadOnly`,
+    `filtered`, `summary`, `marking`, `allRead`, `busy`, `dimmed`, `loading`,
+    `error`, `empty` (`visible`, `icon`, `title`, `text`), `rows` (ids),
+    `more` (`visible`, `busy`) and `has.<part>`. The editor shows
+    `EXAMPLE_SHELL_NOTIFICATIONS_PAGE`.
+  - **Commands.** `notifications.category {category}` (All or a category
+    chip), `notifications.unread`, `notifications.reset` (Reset filters and
+    Clear filters), `notifications.read-all`, `notifications.retry`,
+    `notifications.more` (Load older), `notifications.settings` and
+    `notifications.login`.
+  - **Slots.** `notifications-search`, `notifications-type`,
+    `notifications-since`, `notifications-until`, and `notifications-row`,
+    repeated by a keyed `ttEach` over `rows` (one native `NotificationRow`
+    each). The header, chips, Unread only, the summary, Mark all read, the
+    error, loading and empty messages, Load older, the footnote and the
+    signed-out card are editable blocks.
+  - **Busy buttons.** Like Chakra's `isLoading`, Mark all read and Load older
+    keep their label's width and show a spinner over it: the button is an
+    inline grid with the hidden label and the spinner in one cell, because
+    authored CSS drops `position: absolute`.
+  - **Parity.** `notificationsPageComponent.test.ts` checks the rules,
+    commands and their inputs, the pressed and busy states, slots and the row
+    key, example data, block expansion and the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
@@ -770,7 +892,10 @@ mounted, exposes a title/description/summary, and opens enclosing cards for
 fragment links. `SettingRow` gives labels a readable wrapping basis before
 controls move to the next line. Admin categories live in `adminRoutesCore.ts`:
 AI Providers, Lopu, Platform, and Access & limits replace System; legacy System
-links resolve to AI Providers or to Lopu for Lopu anchors. Browser regression:
+links resolve to AI Providers or to Lopu for Lopu anchors. Each personal
+settings category's items and their order come from
+`Settings/settingsPageItems.ts`, shared by the native layout and the Builder
+settings pages. Browser regression:
 `/scripts/settings-sections.browser.html`; route coverage: `test:admin-integrations`.
 
 ## Native Commander controls
