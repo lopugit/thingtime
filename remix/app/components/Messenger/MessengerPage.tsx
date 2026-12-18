@@ -6,6 +6,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { LopuChatView } from '../Lopu/LopuChatView';
 import { useLopu } from '../Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellMessagesScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { useIsMobileViewport } from '../Nav/Drawer/useDrawer';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { ChatDetailsDrawer } from './ChatDetailsDrawer';
@@ -31,6 +36,13 @@ import { useMessengerApi } from './useMessengerApi';
 
 const LIST_POLL_MS = 15_000;
 
+// Builder Thingtime draws the viewer's Messages page (Shell/ShellPageHost.tsx,
+// schemas/thingtimeApp/messagesPageComponent.ts) around the same native parts.
+// Its module loads early when Builder mode is cached, and only then.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+
 // The Messenger page: one data spine (chat list + communities, cache-seeded,
 // visibility-aware polling) feeding two presentations — Spaces (Slack-style
 // workspaces with channels/sections/threads) and Chats (FB-Messenger-style
@@ -42,6 +54,8 @@ export const MessengerPage = () => {
   const api = useMessengerApi();
   const lopu = useLopu();
   const isMobile = useIsMobileViewport();
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -315,23 +329,40 @@ export const MessengerPage = () => {
       onOpenDetails={() => setDetailsOpen(true)}
       onChatsChanged={() => void refresh()}
     />
-  ) : (
+  ) : null;
+  const emptyIcon = mode === 'slack' ? '🏛️' : '💬';
+  const emptyText = mode === 'slack' ? 'Pick a channel, or create a community to get the party started' : 'Pick a conversation, or search for someone to message';
+  const emptyPane = (
     <Flex align="center" justify="center" height="100%" color="var(--tt-muted, #9a9aa6)" fontSize="14px" paddingX={8}>
       <Box textAlign="center" whiteSpace="normal">
         <Box fontSize="40px" marginBottom={2}>
-          {mode === 'slack' ? '🏛️' : '💬'}
+          {emptyIcon}
         </Box>
-        {mode === 'slack'
-          ? 'Pick a channel, or create a community to get the party started'
-          : 'Pick a conversation, or search for someone to message'}
+        {emptyText}
       </Box>
     </Flex>
+  );
+
+  const lopuToggle = (
+    <Checkbox
+      size="md"
+      colorScheme="purple"
+      sx={{ '& .chakra-checkbox__control': { borderColor: 'var(--tt-muted, #9a9aa6)' }, '& .chakra-checkbox__label': { fontSize: '13px' } }}
+      isChecked={showLopuChats}
+      onChange={(event) => {
+        const show = event.target.checked;
+        setLopuPreference({ userId, show });
+        writeLocalCache(showLopuChatsKey(userId), show);
+      }}
+    >
+      Show Lopu chats
+    </Checkbox>
   );
 
   const showSidebar = !isMobile || (!selectedChat && !showRequests);
   const showMain = !isMobile || selectedChat || showRequests;
 
-  return (
+  const renderNative = (modals: React.ReactNode) => (
     <Flex
       direction="column"
       height="100dvh"
@@ -374,19 +405,7 @@ export const MessengerPage = () => {
               </Button>
             </Flex>
             <Box paddingX={3} paddingY={2} borderBottom="1px solid var(--tt-border-light, #f3f3f5)">
-              <Checkbox
-                size="md"
-                colorScheme="purple"
-                sx={{ '& .chakra-checkbox__control': { borderColor: 'var(--tt-muted, #9a9aa6)' }, '& .chakra-checkbox__label': { fontSize: '13px' } }}
-                isChecked={showLopuChats}
-                onChange={(event) => {
-                  const show = event.target.checked;
-                  setLopuPreference({ userId, show });
-                  writeLocalCache(showLopuChatsKey(userId), show);
-                }}
-              >
-                Show Lopu chats
-              </Checkbox>
+              {lopuToggle}
             </Box>
             <Box flex={1} minHeight={0}>
               {sidebar}
@@ -395,12 +414,16 @@ export const MessengerPage = () => {
         ) : null}
         {showMain ? (
           <Box flex={1} minWidth={0} position="relative">
-            {mainPane}
+            {mainPane || emptyPane}
           </Box>
         ) : null}
       </Flex>
+      {modals}
+    </Flex>
+  );
 
-      {/* modals */}
+  const modals = (
+    <>
       <NewChatModal
         isOpen={modal?.kind === 'new-dm' || modal?.kind === 'new-group'}
         groupOnly={modal?.kind === 'new-group'}
@@ -462,6 +485,35 @@ export const MessengerPage = () => {
           onLeft={() => selectChat(null)}
         />
       ) : null}
-    </Flex>
+    </>
+  );
+
+  if (interfaceMode !== 'builder' || electron) return renderNative(modals);
+
+  // Builder Thingtime: the same parts in the viewer's Messages page. Until its
+  // module arrives the native layout shows, so the page is never empty.
+  const messagesScope: ShellMessagesScope = {
+    mode,
+    show: { list: !!showSidebar, conversation: !!showMain },
+    empty: { visible: !mainPane, icon: emptyIcon, text: emptyText },
+    has: { lopuToggle: true, list: true, conversation: !!mainPane }
+  };
+  return (
+    <>
+      <React.Suspense fallback={renderNative(null)}>
+        <ShellPageHost
+          page="messages"
+          scope={{ messages: messagesScope }}
+          parts={{ 'messages-lopu-toggle': lopuToggle, 'messages-list': sidebar, 'messages-conversation': mainPane }}
+          handlers={{
+            'messages.mode': ({ input }) => {
+              if (input.mode === 'slack' || input.mode === 'messenger') switchMode(input.mode);
+            },
+            'messages.ai': () => setAiConnectionsOpen(true)
+          }}
+        />
+      </React.Suspense>
+      {modals}
+    </>
   );
 };

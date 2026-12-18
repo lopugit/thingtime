@@ -327,6 +327,26 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: the notification history is a Builder
+  page.** In Builder Thingtime (not the desktop app) `/notifications` draws its
+  own page from the Thingtime app. The header, category chips, Unread only, the
+  summary, Mark all read, the error, loading and empty messages, Load older and
+  the signed-out card are individually editable blocks; the search box, type
+  menu, day fields and each notification row stay native in named slots.
+  Native stays the default. Settings → Appearance → **Customise notifications
+  in Builder** opens the page. Also fixed: **Retry** after a failed load now
+  reloads; it used to change nothing.
+  [PR #1700 notes](../PRs/1700-claude-builder-notifications-page--notification-history-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages is a Builder page.** In Builder
+  Thingtime (not the desktop app) `/messages` draws its own page from the
+  Thingtime app. The column card, the Spaces / Chats switch, the ✦ AI button
+  and the empty message are individually editable blocks; the Lopu-chats
+  checkbox, the chat list and the open conversation stay native in named
+  slots, and every Messenger dialog opens as before. Native stays the default.
+  Settings → Appearance → **Customise Messages in Builder** opens the page.
+  [PR #1698 notes](../PRs/1698-claude-builder-messages-page--draw-the-messages-page-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: every settings category is a Builder
   page.** In Builder Thingtime (not the desktop app) each settings category
   (Account, Characters, Email, Profile, Things, Appearance, Notifications,

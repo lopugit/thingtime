@@ -8196,6 +8196,13 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       readable after reload. Credential-like text and link query keys are redacted.
 - [ ] Disable both delivery masters and action-run; generate a message and a
       component run. Both remain in history=1, while the muted bell stays empty.
+- [ ] Make a history load fail (offline, or a 503 from
+      `/api/v1/notifications`), then press **Retry** once the network is back:
+      exactly one new history request goes out, the rows come back and the
+      error clears. Check both the native and the Builder page. Before
+      18 December 2026 Retry set the same filters again, which changed nothing,
+      so nothing refetched and the error stayed
+      (`Notifications/notificationsRetry.test.ts`).
 - [ ] Retry the same eventId, mark it read, then retry again: exactly one row,
       with unchanged readAt. A new eventId with equal text is a separate row.
       Another account cannot submit or read the first account's messages;
@@ -15601,6 +15608,77 @@ separate from deterministic discovery/lease tests.
       **Save**, `/settings/appearance` shows it above Link previews, also after
       a reload. **Reset to default** puts it back. The popup at 360 px shows
       the Builder page with no sideways scroll.
+- [x] 2026-12-18: Builder Messages page (`/messages`). Local isolated stack,
+      a test identity registered through the API, and a Space with a
+      `#general` channel and one message made through the API. Chats empty,
+      Spaces empty, the open channel and Message requests were captured at
+      1280 and 360 px, with Chats and the channel also in Midnight: 10 shots
+      per run on the same fixed clock. Two comparisons:
+      - Native interface, main's `MessengerPage.tsx` against the refactor:
+        0.000% of pixels on all 10.
+      - Builder interface, main's native Messenger against the Builder page:
+        0.000% of pixels on all 10.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      - **Spaces** and **Chats** switch the list and are remembered per
+        account; the current one shows pressed.
+      - Opening `#general` sets `?chat=` and shows the message; switching
+        back to Chats keeps the open chat.
+      - **✦ AI** opens the AI apps dialog.
+      - **Show Lopu chats** ticks and lists the Lopu chats.
+      - At 360 px `/messages` shows only the list, and `?chat=` shows only
+        the conversation with its back button.
+      Typing a message in the Builder page and pressing Enter shows it at once
+      and saves it. Settings → Appearance → **Customise Messages in Builder**
+      opens the Messages page with every part labelled. After **Expand into
+      editable blocks**, moving the conversation column above the list and
+      **Save**, `/messages` draws the conversation first, also after a reload.
+      **Reset to default** puts it back.
+- [ ] Builder Messages page, not yet checked: the Lopu 1:1 chat (the test
+      identity cannot open one), a group chat, threads, a Space's overview
+      with several channels, invites, and the desktop app (keeps the native
+      Messenger).
+- [x] 2026-12-18: Builder notifications page (`/notifications`). Local
+      isolated stack. Through the API a second test identity followed the
+      owner, reacted to 24 of their posts and commented on 6, the owner sent
+      3 test notifications and marked 2 read: 63 notifications, 33 unread,
+      two pages. A fresh third identity gave the "All quiet" state. Captured
+      at 1280 and 360 px on a fixed clock: all, unread only, Social, System
+      (Midnight), all in Midnight, no matches, all quiet, signed out, and a
+      cold load that fails (18 shots per run). Three comparisons:
+      - Native interface, main's `NotificationsPage.tsx` against the
+        refactor: 0.000% of pixels on all 18.
+      - Builder interface, main's page against the Builder page: 0.001% to
+        0.207%, only anti-aliasing on emoji and the Lopu bubble.
+      - Native against Builder: only the nav differs (the Builder interface
+        draws the command nav).
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      a category chip and **All** filter and show pressed; **Unread only**,
+      the search box, the type menu and **From** write to the URL;
+      **Clear filters** and **Reset filters** clear it; **Load older**
+      appends 4 rows; **Retry** after a failed load sends one request and
+      clears the error; a row click marks it read; **Mark all read** takes
+      unread to 0 and turns itself off; **Settings** opens `/settings`;
+      signed out, **Log in** opens `/login`. Settings → Appearance →
+      **Customise notifications in Builder** opens the page with every part
+      labelled and every state shown. After **Expand into editable blocks**
+      (79 blocks), moving the type menu before the search box and **Save**,
+      `/notifications` draws the type menu first, also after a reload, and it
+      still filters. **Reset to default** puts it back.
+- [x] 2026-12-18: Builder notifications page, rows with media and the chips
+      on a phone. With the System filter, the illustrated test notification
+      draws its picture (300x100 at 1280, 254x85 at 360, 214x71 at 320) and
+      the rich-text one draws bold, a list and italics, with the same row size
+      in native and Builder. Clicking either marks it read and stays on
+      `/notifications` (test notifications have no link). The five category
+      chips sit on one line at 1280 and wrap onto two lines at 360 and 320,
+      at the same positions in both layouts, with no sideways scroll. Crops
+      differ by at most 85 pixels (emoji anti-aliasing).
+- [x] 2026-12-18: Builder notifications page, hover and press. Hover the
+      pressed **All** chip and the pressed **Unread only**: in native and
+      Builder each turns the theme's text colour at 85% (75% while pressed),
+      because Chakra merges its own solid hover with the theme's dimming.
+- [ ] Builder notifications page, not yet checked: the desktop app (keeps the
+      native page).
 - [x] 2026-12-18: Builder settings pages, the Admin category and editing other
       categories. Sign in as a local test administrator (register a throwaway
       user, restart the dev stack with `ADMIN_USERNAMES=<username>`):
