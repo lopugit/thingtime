@@ -50,17 +50,19 @@ Branch `claude/builder-lopu-page`, from `main`.
 - `typecheck`: 0 errors.
 - `lint:files` on every changed file: clean.
 - Live parity: see the TESTING.md row dated 2026-12-19. The Builder page
-  matches main's page under the Builder interface with 0 px differing on all
-  10 states.
+  matches main's page under the Builder interface, and the refactored native
+  page matches main's native page. Both comparisons show 0 px differing on
+  all 10 states.
+- Behaviour: Voice, Chat, the conversations toggle, the phone's sheet, Sign
+  in and Create an account all work on the Builder page, and the links
+  navigate without a reload.
+- Builder editor: expanded the page into blocks (100). Edited a nested text
+  block (the eyebrow) and, separately, a button's CSS (the conversations
+  toggle). Saved, reloaded and checked the live page. Reset to default
+  afterwards.
 
 ## Not checked
 
-- The Builder editor round trip on this page: select and edit a nested text
-  block and a button separately, save, reload and check the live page.
-- Behaviour clicks on the Builder page: Chat and Voice, the conversations
-  toggle, the phone's Conversations button, Sign in and Create an account.
-- The native interface with this branch against main's native page. The
-  refactor only moved the JSX into functions.
 - The desktop app.
 - A verified account with a real thread: streaming, a long thread scrolling,
   and the model and attachment pickers open. No prompt was sent, so no credits
