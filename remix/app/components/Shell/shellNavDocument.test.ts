@@ -6,8 +6,9 @@ import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent
 import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
-import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultNavDocument, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, navComponentRef, navDocumentCacheKey, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, MESSAGES_PAGE_KEY, PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, navDocumentCacheKey, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
+import { thingtimeMessagesPageComponent } from '../../schemas/thingtimeApp/messagesPageComponent';
 import { settingsPageKey, thingtimeSettingsPageComponents } from '../../schemas/thingtimeApp/settingsPageComponents';
 import { SETTINGS_TABS } from '../Settings/settingsTabs';
 import { thingtimeProfilePageComponent } from '../../schemas/thingtimeApp/profilePageComponent';
@@ -125,6 +126,20 @@ test('the feed document is one Component block over the code-defined page, on th
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', FEED_PAGE_KEY)?.pageId, 'page-6');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THINGS_PAGE_KEY), null);
 	assert.notEqual(feedPageDocumentCacheKey('a', 'home'), thingsPageDocumentCacheKey('a', 'home'));
+});
+
+test('the Messages document is one Component block over the code-defined page, on the suite\'s messages page', () => {
+	const document = defaultMessagesPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-messages');
+	assert.equal(document.componentsByRef['app-thingtime-messages']?.crystal?.render, thingtimeMessagesPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'messages'), MESSAGES_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeMessagesPageComponent.key));
+	const page = { id: 'page-8', author: { id: 'viewer' }, crystal: { pageKey: MESSAGES_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', MESSAGES_PAGE_KEY)?.pageId, 'page-8');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', FEED_PAGE_KEY), null);
+	assert.notEqual(messagesPageDocumentCacheKey('a', 'home'), feedPageDocumentCacheKey('a', 'home'));
 });
 
 test('each settings category\'s document is one Component block over its code-defined page, on the suite\'s page for it', () => {

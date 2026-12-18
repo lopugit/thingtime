@@ -1,6 +1,7 @@
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
+import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
 import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
 import { thingtimeThingsPageComponent } from '~/schemas/thingtimeApp/thingsPageComponent';
@@ -65,6 +66,11 @@ export const FEED_PAGE_KEY = 'thingtime-feed';
 
 export const defaultFeedPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeFeedPageComponent, 'shell-feed');
 
+// Messages': suiteAppPageKey('thingtime', 'messages').
+export const MESSAGES_PAGE_KEY = 'thingtime-messages';
+
+export const defaultMessagesPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeMessagesPageComponent, 'shell-messages');
+
 // Each settings category's: suiteAppPageKey('thingtime', 'settings-<category>').
 export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-settings-${tab}`;
 
@@ -96,6 +102,7 @@ export const thingPageDocumentCacheKey = (viewerId: string, dataPlane: string): 
 export const profilePageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-profile:${dataPlane}:${viewerId}`;
 export const thingsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-things:${dataPlane}:${viewerId}`;
 export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-feed:${dataPlane}:${viewerId}`;
+export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =
 	(tab: SettingsTab) =>
 	(viewerId: string, dataPlane: string): string =>

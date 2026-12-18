@@ -15544,6 +15544,35 @@ separate from deterministic discovery/lease tests.
       **Save**, `/settings/appearance` shows it above Link previews, also after
       a reload. **Reset to default** puts it back. The popup at 360 px shows
       the Builder page with no sideways scroll.
+- [x] 2026-12-18: Builder Messages page (`/messages`). Local isolated stack,
+      a test identity registered through the API, and a Space with a
+      `#general` channel and one message made through the API. Chats empty,
+      Spaces empty, the open channel and Message requests were captured at
+      1280 and 360 px, with Chats and the channel also in Midnight: 10 shots
+      per run on the same fixed clock. Two comparisons:
+      - Native interface, main's `MessengerPage.tsx` against the refactor:
+        0.000% of pixels on all 10.
+      - Builder interface, main's native Messenger against the Builder page:
+        0.000% of pixels on all 10.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      - **Spaces** and **Chats** switch the list and are remembered per
+        account; the current one shows pressed.
+      - Opening `#general` sets `?chat=` and shows the message; switching
+        back to Chats keeps the open chat.
+      - **✦ AI** opens the AI apps dialog.
+      - **Show Lopu chats** ticks and lists the Lopu chats.
+      - At 360 px `/messages` shows only the list, and `?chat=` shows only
+        the conversation with its back button.
+      Typing a message in the Builder page and pressing Enter shows it at once
+      and saves it. Settings → Appearance → **Customise Messages in Builder**
+      opens the Messages page with every part labelled. After **Expand into
+      editable blocks**, moving the conversation column above the list and
+      **Save**, `/messages` draws the conversation first, also after a reload.
+      **Reset to default** puts it back.
+- [ ] Builder Messages page, not yet checked: the Lopu 1:1 chat (the test
+      identity cannot open one), a group chat, threads, a Space's overview
+      with several channels, invites, and the desktop app (keeps the native
+      Messenger).
 - [ ] Builder settings pages, not yet checked: the admin category as an
       administrator, the desktop app (keeps the native settings), and editing a
       category other than Appearance. Found on main too: on a cold first load

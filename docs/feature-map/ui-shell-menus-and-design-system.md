@@ -430,8 +430,9 @@ and the appearance settings.
   page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
   **Customise drawer in Builder** does the same for `thingtime-drawer`,
   **Customise Thing page in Builder** for `thingtime-thing`,
-  **Customise profile page in Builder** for `thingtime-profile`, and
-  **Customise Things page in Builder** for `thingtime-things`.
+  **Customise profile page in Builder** for `thingtime-profile`,
+  **Customise Things page in Builder** for `thingtime-things`, and
+  **Customise Messages in Builder** for `thingtime-messages`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -509,7 +510,7 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -640,6 +641,30 @@ and the appearance settings.
     opens the Appearance page. The other categories are pages of the same app.
   - **Parity.** `settingsPageComponents.test.ts` checks the rules, commands,
     tab links, slot order, anchors, hairlines, example data, block expansion and
+    the render policy.
+- **Builder Messages page.** In Builder Thingtime (not the desktop app)
+  `/messages` draws `schemas/thingtimeApp/messagesPageComponent.ts` (classes
+  `ttm-`) around the native Messenger parts. `Messenger/MessengerPage.tsx` is
+  the seam: it builds the Lopu-chats checkbox, the list and the conversation
+  once, draws the native layout in native mode, and in Builder mode loads
+  `ShellPageHost` (`page="messages"`) lazily with the native layout as the
+  Suspense fallback. The dialogs (new chat, new Space, Space settings, AI apps,
+  chat details) stay outside the host, so they open the same in both layouts.
+  - **Data.** `shell.messages.*` (`ShellMessagesScope`): `mode` (`slack` for
+    Spaces, `messenger` for Chats), `show` (`list`, `conversation`: a phone
+    shows one at a time), `empty` (`visible`, `icon`, `text`) and
+    `has.<part>`. The editor shows `EXAMPLE_SHELL_MESSAGES`, which turns every
+    part on.
+  - **Commands.** `messages.mode {mode}` (the Spaces / Chats switch, with
+    `aria-pressed` on the current one) and `messages.ai` (opens AI apps).
+  - **Slots.** `messages-lopu-toggle`, `messages-list` (the Spaces or Chats
+    sidebar) and `messages-conversation` (the open chat, requests or a Space's
+    overview). The column card, header, switch, ✦ AI button and empty message
+    are editable blocks.
+  - **Note.** Authored CSS allows only `position: static | relative`, so the
+    header is a three-column grid (switch centred, ✦ AI at the right edge).
+  - **Parity.** `messagesPageComponent.test.ts` checks the rules, commands and
+    their inputs, the pressed state, slots, example data, block expansion and
     the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`

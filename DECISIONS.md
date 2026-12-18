@@ -153,6 +153,15 @@ These patterns show up again and again — default to them when unsure:
   page; the other categories are pages of the same app. The earlier
   appearance `settings` Component stays as it is for apps that already use it.
 
+- **Messages: the Messenger frame is a Builder page; lists, chats and
+  dialogs stay native.** In Builder Thingtime `/messages` draws one page
+  (`thingtime-messages`): the column card, the Spaces / Chats switch, the
+  ✦ AI button and the empty message are editable blocks. The chat list, the
+  open conversation and the Lopu-chats checkbox are native parts in slots,
+  because they hold live polling, drafts, read state and composer focus.
+  The dialogs stay outside the page so they open the same in both layouts.
+  Native stays the default; **Customise Messages in Builder** opens the page.
+
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
   already hand-write `tt:app/<x>` acl entries through the site API

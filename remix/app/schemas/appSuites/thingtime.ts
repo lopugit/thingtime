@@ -3,14 +3,14 @@
 //
 // This is the entry point for that migration. It starts with the navigation
 // (three styles, each a separate Component), the drawer body, the Thing page,
-// the profile page, the Things library, the home feed, every settings category
-// and the appearance settings; posts join as they are rebuilt.
+// the profile page, the Things library, the home feed, Messages, every settings
+// category and the appearance settings; posts join as they are rebuilt.
 //
 // The `nav-<style>` pages and the `drawer`, `thing`, `profile`, `things`,
-// `feed` and `settings-<category>` pages are what the app shell draws in place
-// of the classic navigation, the native drawer body, the native Thing page, the
-// native profile, the native Things library, the native feed and the native
-// settings (components/Shell): each holds one Component block, so a viewer who installs
+// `feed`, `messages` and `settings-<category>` pages are what the app shell
+// draws in place of the classic navigation, the native drawer body, the native
+// Thing page, the native profile, the native Things library, the native feed,
+// the native Messenger and the native settings (components/Shell): each holds one Component block, so a viewer who installs
 // the app can open the page in the Builder, change its arguments, expand it
 // into blocks or replace it. Keep those pages to that one surface's blocks
 // only; the showcase lives on the entry page.
@@ -19,6 +19,7 @@ import type { BehaviourSuite, SuiteRefs } from '../behaviourSuites';
 import type { DemoBlock, DemoBlockCtx } from '../webpageDemos';
 import { thingtimeDrawerComponent } from '../thingtimeApp/drawerComponent';
 import { thingtimeFeedPageComponent } from '../thingtimeApp/feedPageComponent';
+import { thingtimeMessagesPageComponent } from '../thingtimeApp/messagesPageComponent';
 import { THINGTIME_APP_KEY, THINGTIME_NAV_LABELS, THINGTIME_NAV_VARIANTS, thingtimeNavComponents, type ThingtimeNavVariant } from '../thingtimeApp/navComponents';
 import { thingtimeSettingsComponent } from '../thingtimeApp/settingsComponent';
 import { settingsPageKey, thingtimeSettingsPageComponents } from '../thingtimeApp/settingsPageComponents';
@@ -82,7 +83,7 @@ export const thingtimeSuite: BehaviourSuite = {
 	title: 'Thingtime',
 	emoji: '🦄',
 	tone: 'paper',
-	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page, the profile page, the Things library, the home feed, every settings category and the appearance choices as editable Components.',
+	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page, the profile page, the Things library, the home feed, Messages, every settings category and the appearance choices as editable Components.',
 	story: [
 		'Each navigation style is a Component made of ordinary blocks. Pick one in Settings, Appearance, then open its page in the Builder to change it.',
 		'Controls send shell commands (drawer, search, Lopu, notifications, page menu), so a rebuilt bar does everything the classic one does.'
@@ -102,6 +103,7 @@ export const thingtimeSuite: BehaviourSuite = {
 		{ key: thingtimeProfilePageComponent.key, name: thingtimeProfilePageComponent.name, description: thingtimeProfilePageComponent.description, args: [], render: () => thingtimeProfilePageComponent.render },
 		{ key: thingtimeThingsPageComponent.key, name: thingtimeThingsPageComponent.name, description: thingtimeThingsPageComponent.description, args: [], render: () => thingtimeThingsPageComponent.render },
 		{ key: thingtimeFeedPageComponent.key, name: thingtimeFeedPageComponent.name, description: thingtimeFeedPageComponent.description, args: [], render: () => thingtimeFeedPageComponent.render },
+		{ key: thingtimeMessagesPageComponent.key, name: thingtimeMessagesPageComponent.name, description: thingtimeMessagesPageComponent.description, args: [], render: () => thingtimeMessagesPageComponent.render },
 		...SETTINGS_TABS.map(({ id }) => {
 			const definition = thingtimeSettingsPageComponents[id];
 			return { key: definition.key, name: definition.name, description: definition.description, args: [], render: () => definition.render };
@@ -165,6 +167,12 @@ export const thingtimeSuite: BehaviourSuite = {
 			name: 'Feed page',
 			description: 'The home feed (/feed) as the app shell draws it. Edit this page to change how your feed looks; each post stays the native post card.',
 			blocks: (ctx, refs) => [component(ctx, refs, 'feed', thingtimeFeedPageComponent.key)]
+		},
+		{
+			key: thingtimeMessagesPageComponent.key,
+			name: 'Messages page',
+			description: 'Messages (/messages) as the app shell draws it. Edit this page to change how Spaces and Chats look; the lists and conversations stay native.',
+			blocks: (ctx, refs) => [component(ctx, refs, 'messages', thingtimeMessagesPageComponent.key)]
 		},
 		...SETTINGS_TABS.map(({ id, label }) => ({
 			key: settingsPageKey(id),

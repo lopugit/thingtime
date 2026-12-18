@@ -63,6 +63,9 @@ export const SHELL_COMMANDS = [
 	'feed.tag.clear',
 	'feed.scope.toggle',
 	'feed.more',
+	// Messages: Spaces or Chats ({mode}), and the AI apps dialog.
+	'messages.mode',
+	'messages.ai',
 	'settings.tab',
 	'settings.login'
 ] as const;

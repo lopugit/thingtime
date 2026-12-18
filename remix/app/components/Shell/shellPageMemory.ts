@@ -1,9 +1,9 @@
 import React from 'react';
 
 import type { ShellPageScope } from './shellContext';
-import { DEFAULT_SHELL_FEED, DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_SETTINGS, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_FEED, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_SETTINGS, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
+import { DEFAULT_SHELL_FEED, DEFAULT_SHELL_MESSAGES, DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_SETTINGS, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_FEED, EXAMPLE_SHELL_MESSAGES, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_SETTINGS, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
 
-// The Builder canvas draws a Thing page, profile, Things page, feed or settings template with
+// The Builder canvas draws a Thing page, profile, Things page, feed, settings or Messages template with
 // example data, so every section is there to select. "Show my data" swaps in
 // the last one of each this viewer opened in this tab instead: data they have
 // already read, held in memory only and never saved.
@@ -32,6 +32,7 @@ export const rememberShellPage = (viewerId: string, scope: ShellPageScope): void
 	if (scope.profile?.ready) next.profile = scope.profile;
 	if (scope.things) next.things = scope.things;
 	if (scope.feed) next.feed = scope.feed;
+	if (scope.messages) next.messages = scope.messages;
 	if (scope.settings) next.settings = scope.settings;
 	// The pages rebuild their scope on every render; publish only real changes.
 	if (memory.viewerId === viewerId && JSON.stringify(next) === JSON.stringify(pages)) return;
@@ -50,7 +51,7 @@ export const useShellPageMemory = (viewerId: string | null | undefined): { showM
 
 /**
  * The shell scope a template reads. While editing, a Builder canvas outside a
- * Thing page, profile, Things page, feed or settings page gets an example one, so every section of those pages is
+ * Thing page, profile, Things page, feed, settings or Messages page gets an example one, so every section of those pages is
  * there to select; with "Show my data" on, the last one this viewer opened.
  */
 export const useCanvasShellScope = (shell: ShellScope, editing: boolean, viewerId: string | null | undefined): ShellScope => {
@@ -64,6 +65,7 @@ export const useCanvasShellScope = (shell: ShellScope, editing: boolean, viewerI
 			profile: shell.profile === DEFAULT_SHELL_PROFILE ? mine.profile || EXAMPLE_SHELL_PROFILE : shell.profile,
 			things: shell.things === DEFAULT_SHELL_THINGS ? mine.things || EXAMPLE_SHELL_THINGS : shell.things,
 			feed: shell.feed === DEFAULT_SHELL_FEED ? mine.feed || EXAMPLE_SHELL_FEED : shell.feed,
+			messages: shell.messages === DEFAULT_SHELL_MESSAGES ? mine.messages || EXAMPLE_SHELL_MESSAGES : shell.messages,
 			settings: shell.settings === DEFAULT_SHELL_SETTINGS ? mine.settings || EXAMPLE_SHELL_SETTINGS : shell.settings
 		};
 	}, [shell, editing, remembered]);

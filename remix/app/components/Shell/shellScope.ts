@@ -314,6 +314,38 @@ export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
 	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, true])) as Record<FeedPagePart, boolean>
 }) as ShellFeedScope;
 
+// The Messenger (/messages; Messenger/MessengerPage.tsx). Only its page host
+// fills it. The Show Lopu chats switch, the Spaces or Chats list and the open
+// conversation (or message requests) are slots.
+export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'list', 'conversation'] as const;
+export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number];
+
+export type ShellMessagesScope = {
+	// 'slack' (Spaces) or 'messenger' (Chats).
+	mode: 'slack' | 'messenger';
+	// Which columns show: on a phone the list and the conversation take turns.
+	show: { list: boolean; conversation: boolean };
+	// Nothing open yet.
+	empty: { visible: boolean; icon: string; text: string };
+	has: Record<MessagesPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
+	mode: 'messenger',
+	show: { list: false, conversation: false },
+	empty: { visible: false, icon: '', text: '' },
+	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, false])) as Record<MessagesPagePart, boolean>
+}) as ShellMessagesScope;
+
+// What the Builder canvas shows while Messages is being edited: both columns,
+// every native part's label and the empty message.
+export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
+	mode: 'messenger',
+	show: { list: true, conversation: true },
+	empty: { visible: true, icon: '💬', text: 'Pick a conversation, or search for someone to message' },
+	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, true])) as Record<MessagesPagePart, boolean>
+}) as ShellMessagesScope;
+
 // The settings (the /settings page and the drawer's settings popup;
 // Settings/SettingsContent.tsx). Only its page host fills it. Section and part
 // ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
@@ -364,6 +396,7 @@ export type ShellScope = {
 	profile: ShellProfileScope;
 	things: ShellThingsScope;
 	feed: ShellFeedScope;
+	messages: ShellMessagesScope;
 	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
@@ -388,6 +421,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	profile: DEFAULT_SHELL_PROFILE,
 	things: DEFAULT_SHELL_THINGS,
 	feed: DEFAULT_SHELL_FEED,
+	messages: DEFAULT_SHELL_MESSAGES,
 	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
@@ -465,6 +499,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		profile: DEFAULT_SHELL_PROFILE,
 		things: DEFAULT_SHELL_THINGS,
 		feed: DEFAULT_SHELL_FEED,
+		messages: DEFAULT_SHELL_MESSAGES,
 		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
