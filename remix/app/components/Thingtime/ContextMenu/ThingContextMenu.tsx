@@ -73,6 +73,8 @@ export interface ThingContextMenuProps {
 	// body portal — for statically-open surfaces (design-system anatomy
 	// stories) that lay the menu out inside a reserved canvas
 	inline?: boolean;
+	// focus the first item on open, as a modal does (a menu opened from the keyboard)
+	autoFocus?: boolean;
 }
 
 const FOCUSABLE_ITEM_CLASS = 'thing-context-menu-item';
@@ -107,7 +109,8 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 		// above the floating editor windows (10040+/10120 bands) and the modal
 		// ladder — the menu opens from inside all of them
 		zIndex = 10260,
-		inline = false
+		inline = false,
+		autoFocus = false
 	} = props;
 
 	const surfaceRef = React.useRef<HTMLDivElement>(null);
@@ -355,11 +358,11 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 
 	// focus the first item on modal open so Escape/arrows work immediately
 	React.useEffect(() => {
-		if (open && presentation === 'modal') {
+		if (open && (presentation === 'modal' || autoFocus)) {
 			const timer = setTimeout(() => focusItemAt(0), 30);
 			return () => clearTimeout(timer);
 		}
-	}, [open, presentation, focusItemAt]);
+	}, [open, presentation, autoFocus, focusItemAt]);
 
 	// popover/context menus open without stealing focus, so keyboard must
 	// still work before focus enters the surface: Escape pops/closes and
