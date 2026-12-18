@@ -122,10 +122,10 @@ export const SETTINGS_SIGN_IN_TABS: ReadonlySet<SettingsTab> = new Set(['profile
 const kebab = (id: string) => id.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
 /** The slot a section's controls (or a whole part) fill. */
-export const settingsSlotName = (id: string) => `settings-${kebab(id)}`;
+export const settingsSlotName = (id: string): `settings-${string}` => `settings-${kebab(id)}`;
 
 /** Every settings slot, across all categories. */
-export const SETTINGS_PAGE_SLOT_NAMES: readonly string[] = Object.values(SETTINGS_PAGE_ITEMS).flatMap((items) => items.map((item) => settingsSlotName(item.id)));
+export const SETTINGS_PAGE_SLOT_NAMES: readonly `settings-${string}`[] = Object.values(SETTINGS_PAGE_ITEMS).flatMap((items) => items.map((item) => settingsSlotName(item.id)));
 
 const isBare = (item: SettingsPageItem) => ('part' in item ? item.bare : !item.anchor);
 
