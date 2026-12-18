@@ -7,7 +7,7 @@ import { Link as RouterLink } from 'react-router';
 
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
 
-import { deviceServicePresentation } from './deviceStatusPresentation';
+import { DEVICE_STATUS_TEXT, deviceServicePresentation } from './deviceStatusPresentation';
 import { resolvedDevicePresence, DeviceHealthBadges, DeviceStatusPill, formatDeviceLastSeen } from './DeviceCard';
 import { DeviceApplications } from './DeviceApplications';
 import { DeviceAudioControls } from './DeviceAudioControls';
@@ -134,7 +134,7 @@ const Notice = ({ icon, children, danger = false, neutral = false }: { icon: Rea
 		alignItems="flex-start"
 		background={neutral ? 'var(--tt-surface-alt, #f2f2f5)' : danger ? 'rgba(220, 38, 38, 0.07)' : 'rgba(217, 119, 6, 0.08)'}
 		borderRadius="var(--tt-radius-md, 12px)"
-		color={neutral ? 'var(--tt-text, #26262b)' : danger ? 'var(--tt-danger, #dc2626)' : 'var(--tt-warning, #b45309)'}
+		color={neutral ? 'var(--tt-text, #26262b)' : danger ? 'var(--tt-danger, #dc2626)' : DEVICE_STATUS_TEXT.warning}
 		fontSize="11px"
 		gap={2}
 		lineHeight="1.45"
@@ -577,10 +577,10 @@ export const DeviceDetailsDrawer = memo(
 														color={
 															selected
 																? option.mode === 'always-allow'
-																	? 'var(--tt-success, #15803d)'
+																	? DEVICE_STATUS_TEXT.positive
 																	: option.mode === 'deny'
-																	? 'var(--tt-danger, #dc2626)'
-																	: 'var(--tt-warning, #b45309)'
+																	? DEVICE_STATUS_TEXT.negative
+																	: DEVICE_STATUS_TEXT.warning
 																: 'var(--tt-ink, #17171c)'
 														}
 														disabled={!onPermissionModeChange}

@@ -29,6 +29,17 @@ const FIELD_LABEL = 'color-mix(in srgb, var(--tt-link, #2f8fd6) 70%, var(--tt-in
 
 /** The one height for buttons and other page controls. Rows stay 48px; WCAG 2.2 asks for 24px. */
 export const QUIET_CONTROL_HEIGHT = '32px';
+
+/**
+ * Status text and icons (positive, warning, danger, info) on a card or a status tint: half the
+ * theme's status colour, half ink, so it reads at 4.5:1 or better in light and dark themes.
+ * The raw warning yellow is 1.7:1 on white; `quiet.test.ts` checks every built-in theme.
+ */
+export const quietStatusText = (token: '--tt-positive' | '--tt-warning' | '--tt-danger' | '--tt-link') =>
+	`color-mix(in srgb, var(${token}) 50%, var(--tt-ink, #16161a))`;
+/** A status tint behind a callout: 14% of the status colour over the card. */
+export const quietStatusTint = (token: '--tt-positive' | '--tt-warning' | '--tt-danger' | '--tt-link') =>
+	`color-mix(in srgb, var(${token}) 14%, var(--tt-card, #ffffff))`;
 /** Fields are a step taller so typed text has room. */
 export const QUIET_FIELD_HEIGHT = '36px';
 /** The single horizontal inset a region applies. Nothing inside adds another. */

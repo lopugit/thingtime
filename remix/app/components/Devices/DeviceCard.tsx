@@ -6,16 +6,16 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { deviceThingsPageHref } from './deviceNavigation';
 import { Laptop, Monitor, Server, Smartphone, Watch as WatchIcon } from 'lucide-react';
 
-import { deviceHealthPresentation, resolvedDevicePresence, type DeviceStatusTone } from './deviceStatusPresentation';
+import { DEVICE_STATUS_TEXT, deviceHealthPresentation, resolvedDevicePresence, type DeviceStatusTone } from './deviceStatusPresentation';
 import type { DeviceSnapshot, DeviceSummary } from './deviceTypes';
 export { resolvedDevicePresence } from './deviceStatusPresentation';
 
 type StatusTone = DeviceStatusTone;
 
 const STATUS_TONES: Record<StatusTone, { background: string; color: string }> = {
-	positive: { background: 'rgba(22, 163, 74, 0.12)', color: 'var(--tt-success, #15803d)' },
-	warning: { background: 'rgba(217, 119, 6, 0.13)', color: 'var(--tt-warning, #b45309)' },
-	negative: { background: 'rgba(220, 38, 38, 0.11)', color: 'var(--tt-danger, #dc2626)' },
+	positive: { background: 'rgba(22, 163, 74, 0.12)', color: DEVICE_STATUS_TEXT.positive },
+	warning: { background: 'rgba(217, 119, 6, 0.13)', color: DEVICE_STATUS_TEXT.warning },
+	negative: { background: 'rgba(220, 38, 38, 0.11)', color: DEVICE_STATUS_TEXT.negative },
 	neutral: { background: 'var(--tt-surface-alt, #f2f2f5)', color: 'color-mix(in srgb, var(--tt-ink, #17171c) 70%, var(--tt-card, #ffffff))' },
 	accent: { background: 'var(--tt-accent-soft, rgba(244, 114, 182, 0.12))', color: 'var(--tt-accent, #db2777)' }
 };

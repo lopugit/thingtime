@@ -104,7 +104,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 					{ name: 'windows', type: 'TtThemeWindows', description: 'Editor-window traffic lights: per-button colour ("" = follow rainbow stop 1/2/3) and radius.' },
 					{ name: 'resolveTheme(base, patch)', type: 'helper', description: 'Merges a user/API patch over a builtin, sanitising every value (colours through sanitizeCssValue, fonts against the curated list, numbers clamped). Shared themes are untrusted input.' },
 					{ name: 'themeToCssVars(theme)', type: 'helper', description: 'The single mapping from document → --tt-* vars. New tokens are added HERE, nowhere else.' },
-					{ name: 'BUILTIN_THEMES', type: 'TtTheme[]', description: 'Thingtime (default), Fable, Prism, Midnight — the presets the stories re-skin under.' }
+					{ name: 'BUILTIN_THEMES', type: 'TtTheme[]', description: 'Thingtime (default), Fable, Prism, Midnight, Contrast — the presets the stories re-skin under.' }
 				]
 			},
 			{
