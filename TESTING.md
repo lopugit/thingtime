@@ -15678,6 +15678,25 @@ separate from deterministic discovery/lease tests.
       moving a channel's unread count before its name and saving changes every
       live channel row, also after a reload, rows still open and right-click
       Rename still works.
+- [x] 2026-12-19: Block menus open from the mouse, a touch and the
+      keyboard. Local stack, Messages → Spaces, native and Builder layouts,
+      with identical results, and no page errors:
+      - Right-click `#design` shows the shared context menu (header
+        `#design`, **✏️ Rename channel**). The item opens the rename dialog
+        holding `design`.
+      - Focus `#launch` and press Shift+F10: the menu opens with focus on its
+        item. Escape closes it, focus returns to `#launch`, and the
+        conversation does not change. The context-menu key opens it too.
+      - Right-clicking a community button (no menu) opens no menu.
+      - Touch (CDP touch events): an 800 ms press opens one menu without
+        opening the channel. Tapping Rename opens the dialog. An 80 ms tap
+        opens the channel and no menu.
+      - A `dragstart` is cancelled while the press is held and once the menu
+        has opened, and allowed again after lifting.
+      - At 390 px the menu sits inside the screen (no horizontal scroll).
+- [ ] Block menus, not yet checked: a real phone (iOS has no contextmenu
+      event; Android fires its own, which the press claims), a menu drawn
+      from a native part (`node`, no user yet), and the desktop app.
 - [ ] Builder Spaces rows, not yet checked: direct messages inside a
       community (the API does not scope a new chat to one locally), an AI
       app's community (no Add channel, no Rename), a long community name, and

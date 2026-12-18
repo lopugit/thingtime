@@ -173,6 +173,13 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **Any block can open a menu by mouse, touch or keyboard.** A context menu
+  opens on right-click, on a 500 ms touch long-press and on the context-menu
+  key or Shift+F10. A press blocks a drag and drops the click it ends with,
+  and the keyboard puts focus in the menu and back. The menu is the shared
+  Thing context menu, or a native part where a page needs one. The Builder
+  pages and the native rows use the same hook, so both layouts behave the
+  same. This replaced the small right-click list added for channel Rename.
 - **Settings rows are data the section owns.** Each settings section with
   simple rows now returns them from a hook in its own file: a label, a hint,
   and a switch or a native control. The native list and the Builder page both

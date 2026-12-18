@@ -243,6 +243,7 @@ Mobile native presence is owned by `Devices/MobileDevicePresenceBootstrap` in th
 | Native desktop View menu and Command/Control zoom input | `electron/main.cjs`, `electron/lib/window-zoom.cjs`; regression: `electron/test/window-zoom.test.cjs`, `pnpm --dir electron verify:window-zoom` (real Electron fixture) |
 | Thing context menu model (sections, actions, submenus, drill paths) | `app/components/Thingtime/ContextMenu/contextMenuModel.ts` |
 | Menu renderer, trigger, hover/right-click/pinned behaviour | `app/components/Thingtime/ContextMenu/ThingContextMenu.tsx`, `ThingContextMenuTrigger.tsx`, `useThingContextMenu.tsx` |
+| A block's or row's menu on right-click, touch long-press, the context-menu key or Shift+F10 | `app/components/Shell/BlockMenu.tsx` (`useBlockMenu(resolve)`: spread `triggerProps`, render `menu`), `Shell/blockMenuCore.ts` (`BlockMenuSpec`, `blockMenuModel`, the long-press tracker; tests `blockMenuCore.test.ts`) |
 | Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
 | Persisted-Thing menu button used by cards and pages | `ContextMenu/PersistedThingMenu.tsx` (fetches the Thing on open, handles copy-link/open/inspect/send-to-lopu; adapters pass `extensions` + `capabilities` + `onAction`) |
 | Canonical link copying | `ContextMenu/thingEntityLink.ts` |
@@ -726,12 +727,18 @@ and the appearance settings.
     shown while open), Add channel, the no-communities message with Create
     and Join, and the direct messages. The fold state lives in
     `MessengerPage` and the native sidebar reads it too.
-  - **Right-click menus.** A block with `data-user-shell-menu="<name>"`
-    opens the page's native menu (`menus` on `ShellPageHost`) for its
-    `data-user-shell-key`, drawn by `Shell/PointerMenu.tsx`, which the native
-    rows use too. A channel row uses `messages-channel` (Rename channel,
-    from `channelMenuItems`; none for an AI app's channel, so the browser's
-    own menu shows).
+  - **Block menus.** A block with `data-user-shell-menu="<name>"` opens the
+    page's menu of that name (`menus` on `ShellPageHost`) for its
+    `data-user-shell-key`: on right-click, a touch long-press (500 ms, a move
+    over 10 px cancels it, and the press blocks a drag and drops the click it
+    ends with), the context-menu key or Shift+F10. A keyboard-opened menu
+    focuses its first item and gives focus back on close. `useBlockMenu`
+    (`Shell/BlockMenu.tsx`) does this for any page and for the native rows,
+    which use it too. A menu is a `BlockMenuSpec`: items drawn by the shared
+    `ThingContextMenu` (`blockMenuModel`), or a native part drawn where the
+    menu opened (`node`). A channel row uses `messages-channel`
+    (`channelMenu`: Rename channel; none for an AI app's channel, so the
+    browser's own menu shows).
   - **Note.** Authored CSS allows only `position: static | relative`, so the
     header is a three-column grid (switch centred, ✦ AI at the right edge).
   - **Parity.** `messagesPageComponent.test.ts` checks the rules, commands and
