@@ -46,7 +46,8 @@ export interface WebpageBlock {
 	css?: Record<string, string>;
 	// component
 	component?: string;
-	args?: Record<string, string | number | boolean>;
+	// argument values: any Thing value (componentArguments.ts)
+	args?: Record<string, unknown>;
 	argBindings?: Record<string, string | number | boolean>;
 	// container
 	direction?: WebpageContainerDirection;

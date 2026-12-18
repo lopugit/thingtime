@@ -1,3 +1,27 @@
+## Component arguments (2026-12-18)
+
+- [ ] On a page with a Component block you own, select the block: the
+      **Arguments** section lists its arguments. Add an argument `person`,
+      switch its value to **Thing**, add properties `name` (text) and
+      `langs` (list of text). The Component reading `{person.name}` and
+      `ttEach arg: "person.langs"` draws them at once.
+- [ ] A second block of the same Component sets a different `person`; each
+      block draws its own value. Save, reload, and view mode (`/p/<key>`)
+      show both values.
+- [ ] A text-hinted argument (`type: "string"`) still shows its plain input;
+      **Use parent data** binds it to a path; **Use component's value**
+      clears the block's own value.
+- [ ] On an element block (a heading with "Hello {who}"), add argument
+      `who` with a text value: the heading draws it, also after reload.
+- [ ] On a Component with a `ttTemplates` part used twice, select an
+      element inside the part and choose **Make its own Component**: a new
+      private Component appears with one argument per `props.x`, the parent
+      draws the same output, Save stores it without `ttTemplates`.
+- [ ] Someone else's Component: argument values can be set per block, but
+      Add argument / Remove argument are not offered.
+- [ ] At 360 px the Arguments section and the Thing / List editors fit with
+      no horizontal scroll.
+
 ## Editing Components in place (2026-12-18)
 
 - [x] 2026-12-18: In Edit with **Components** selected, the first click on a

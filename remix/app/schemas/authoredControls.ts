@@ -148,6 +148,23 @@ export const EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS = {
 	'api.webpages-resolve': '1.29.0'
 } as const;
 
+// Component arguments that hold any Thing value: an argument descriptor with
+// no input hint or a Thing/list default, and block args holding a Thing or a
+// list. Older writers refuse them (they took only text, numbers and yes/no).
+export const THING_ARGUMENT_REQUIREMENTS = {
+	'api.things': '1.77.0',
+	'api.things-update': '1.37.0'
+} as const;
+
+const isThingArgValue = (value: unknown) => !!value && typeof value === 'object';
+export function usesThingArguments(value: unknown): boolean {
+	return hasAuthoredNode(value, (node) => {
+		const args = node.args;
+		if (Array.isArray(args)) return args.some((spec) => !!spec && typeof spec === 'object' && (typeof (spec as Record<string, unknown>).type !== 'string' || isThingArgValue((spec as Record<string, unknown>).default)));
+		return !!args && typeof args === 'object' && Object.values(args).some(isThingArgValue);
+	});
+}
+
 export function usesExpandedTemplateBlocks(value: unknown): boolean {
 	return hasAuthoredNode(value, (node) => node.type === 'element' || node.type === 'collection' || node.type === 'condition'
 		? node.value !== undefined || node.part !== undefined || node.wrap !== undefined || node.tag === 'tt-effect' || node.tag === 'tt-dialog'

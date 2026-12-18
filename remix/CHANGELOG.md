@@ -327,6 +327,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Component arguments take any Thing value.** A Component's
+  `crystal.args` no longer needs a type from a fixed list: `type` is an
+  optional input hint, and an argument's default, the Component's saved value
+  and each page block's `args` value can be text, a number, yes/no, an object
+  or a list, read as `{person.name}` or `ttEach arg: "person.langs"`. Element
+  blocks take `args` too. The Builder inspector shows an **Arguments**
+  section on Component and element blocks with a Text / Number / Yes/no /
+  Thing / List value editor, and the Component's owner can add and remove
+  arguments there (saved with Save). **Make its own Component** on an
+  element inside a deprecated `ttTemplates` part turns that part into a
+  private Component with arguments and replaces each use in the parent with
+  ordinary elements that draw the same output. `api.things` 1.77.0 and
+  `api.things-update` 1.37.0; template schema 1.13.0. (Claude (AI))
+
 - 2026-12-18: **Components are edited in place in the Builder.** In Edit, a
   Components | Elements switch sets what a click picks; a click inside a
   selected component picks the element under the pointer, and Esc steps back

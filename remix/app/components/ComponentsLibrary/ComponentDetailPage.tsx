@@ -29,6 +29,7 @@ import { DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS, getThingtimeSchema } from '~/schema
 import type { SchemaThingField } from '~/schemas/registry';
 import { describeSchemaField } from '~/schemas/tools';
 
+import { ThingValueField } from './ThingValueField';
 import {
   COMPONENT_LIBRARY_LABELS,
   RESERVED_COMPONENT_ID_PREFIX,
@@ -52,6 +53,7 @@ import {
 } from './componentBrowseTypes';
 import {
   coerceArgValue,
+  hasInputHint,
   defaultsFromArgs,
   resolvePreview,
   type ComponentArgSpec,
@@ -98,7 +100,7 @@ const describeArg = (spec: ComponentArgSpec): string => {
     return bounds.length ? `number ${bounds.join('–')}` : 'number';
   }
   if (spec.type === 'string' && spec.maxLength) return `string ≤${spec.maxLength}`;
-  return spec.type;
+  return spec.type || 'any value';
 };
 
 // ---------------------------------------------------------------------------
@@ -583,7 +585,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
     }
   }, [docsFocus, active]);
 
-  const onArgChange = React.useCallback((spec: ComponentArgSpec, raw: string | boolean) => {
+  const onArgChange = React.useCallback((spec: ComponentArgSpec, raw: unknown) => {
     setValues((prev) => ({ ...prev, [spec.name]: coerceArgValue(spec, raw) }));
   }, []);
 
@@ -700,7 +702,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
       lopuRef.current({ title: 'Give your version a name 🌱', status: 'info' });
       return;
     }
-    const savedArgs: Record<string, string | number | boolean> = {};
+    const savedArgs: Record<string, unknown> = {};
     for (const spec of active.args) {
       const value = values[spec.name];
       if (value !== undefined) savedArgs[spec.name] = value;
@@ -1157,9 +1159,11 @@ const ArgRow = ({
   onChange
 }: {
   spec: ComponentArgSpec;
-  value: string | number | boolean | undefined;
-  onChange: (spec: ComponentArgSpec, raw: string | boolean) => void;
-}) => (
+  value: unknown;
+  onChange: (spec: ComponentArgSpec, raw: unknown) => void;
+}) => !hasInputHint(spec) ? (
+  <ThingValueField label={spec.label || spec.name} value={value ?? ''} onChange={(next) => onChange(spec, next)} />
+) : (
   <Flex align="center" gap={2}>
     <Text
       color="var(--tt-muted, #9a9aa6)"
