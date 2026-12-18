@@ -44,8 +44,10 @@ const RULES: Rule[] = [
 	{ selector: '.ttsp-tab', declarations: { background: WASH, color: INK, 'border-color': 'currentColor', 'border-style': 'solid' } },
 	{ selector: '.ttsp-tab:hover, .ttsp-tab:active', declarations: { background: WASH_HOVER } },
 	{ selector: '.ttsp-tab[aria-current="page"]', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttsp-tab[aria-current="page"]:hover', declarations: { background: INK, opacity: '0.85' } },
-	{ selector: '.ttsp-tab[aria-current="page"]:active', declarations: { background: INK, opacity: '0.75' } },
+	// Chakra merges its own solid hover (bg ttInk.600, the theme's text colour)
+	// with the theme's dimming, so native hover and press both show TEXT.
+	{ selector: '.ttsp-tab[aria-current="page"]:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttsp-tab[aria-current="page"]:active', declarations: { background: TEXT, opacity: '0.75' } },
 	{ selector: '.ttsp-list', declarations: { display: 'flex', 'flex-direction': 'column', gap: '16px', 'min-width': '0' } },
 	{ selector: '.ttsp-anchor', declarations: { width: '100%', 'scroll-margin-top': 'calc(var(--tt-nav-clearance, 54px) + 16px)' } },
 	// The hairline between two sections: it takes back one gap so the next section sits where the native one does.
@@ -64,7 +66,8 @@ const RULES: Rule[] = [
 	{ selector: '.ttsp-placeholder', declarations: { margin: '0', padding: '6px 10px', 'border-radius': '8px', border: '1px dashed var(--tt-border, #ececef)', color: MUTED, 'font-size': '12px' } },
 	// Chakra's Button, default size and variant.
 	{ selector: '.ttsp-login', declarations: { display: 'inline-flex', 'align-items': 'center', 'justify-content': 'center', 'align-self': 'flex-start', position: 'relative', height: '40px', 'min-width': '40px', padding: '0 16px', 'border-width': '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: INK, color: CARD, 'font-family': 'inherit', 'font-size': '16px', 'font-weight': '600', 'line-height': '1.2', 'white-space': 'nowrap', cursor: 'pointer', outline: 'none', transition: 'background-color .2s, color .2s, opacity .2s, box-shadow .2s' } },
-	{ selector: '.ttsp-login:hover', declarations: { opacity: '0.85' } },
+	{ selector: '.ttsp-login:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttsp-login:active', declarations: { background: TEXT, opacity: '0.75' } },
 	{ selector: '.ttsp-login:focus-visible', declarations: { outline: '2px solid var(--tt-accent, hotpink)', 'outline-offset': '2px' } },
 	{ selector: '.ttsp-text', declarations: { margin: '0' } },
 	{ selector: '.ttsp-button, .ttsp-chevron, .ttsp-login', reducedMotion: true, declarations: { transition: 'none' } }
