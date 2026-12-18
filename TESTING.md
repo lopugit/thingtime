@@ -5631,6 +5631,15 @@ email whose link points at the attacker.
       and Builder with a saved app layout copy all land on
       `#lopu-credits`, keep it on reload, start a new page at the top and
       return on Back.
+- [x] 2026-12-19: A fresh load of `/schemas` stays where the person
+      scrolls. In a new tab, open `/`, then load `/schemas` and scroll down
+      at 1.5 s. On `main` the page jumped back to the top about 4 s after
+      load, in native and Builder at 1280 and 360 px: React Router restored
+      the previous page's saved position, and that update waited for the
+      page's slow first transition. With URL keys it stays put in all four.
+      `/notifications` and `/search?q=` stayed put on `main` too, because
+      their late restore lands before 1 s. `scrollRestorationKey.test.ts`
+      replays the restore through a memory router.
 - [ ] On a paired healthy Mac, dismiss the Things connection panel, reload, and confirm it stays hidden. Settings → Things must still show the panel and restore switch. Stop/disconnect the node or fail a permission check: the panel returns automatically. Switching accounts must not inherit another account’s dismissal. The real Desktop adapter’s unknown transport status must still allow dismissal of a healthy local node; an explicit offline result must reveal it.
 
 

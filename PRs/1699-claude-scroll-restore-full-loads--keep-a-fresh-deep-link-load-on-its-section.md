@@ -74,6 +74,25 @@ Back.
   landed on the section, so this run proves the key reaches React Router; it
   does not reproduce the original jump to the top.
 
+### The /schemas scroll jump (19 December 2026)
+
+- Found while checking the Builder schemas page (PR 1717): on `main`, a fresh
+  load of `/schemas` after `/` jumped back to the top about 4 s after load,
+  in native and Builder at 1280 and 360 px, even after the person had
+  scrolled. Tracing showed `enableScrollRestoration` reading the shared
+  `default` key (y=0) when the region mounted at about 1.3 s; the state update
+  only committed with the page's slow first transition, and then
+  `ScrollRestoration` called `window.scrollTo(0, 0)`. With this PR the key is
+  `/schemas`, nothing is restored, and the page stays put in all four cases.
+- New regression test in `scrollRestorationKey.test.ts`: a memory router
+  (first entry keyed `default`, like a full load) with React Router's own key
+  restores the previous document's 0; with `scrollRestorationKey` it restores
+  nothing, and a reload still restores its own position. Against `main`'s
+  shell files the test file fails.
+- Not fixed here, and not checked live: by the same mechanism, a reload of a
+  page that is slow to settle can still restore its own saved position late,
+  after the person has started scrolling.
+
 ## Not checked
 
 - Other deep-link pages were not checked one by one. They share the same
