@@ -341,6 +341,54 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
   signed in and out, light and dark, in both interfaces. **Claude (AI)**
 
+- 2026-12-18: **Builder Thingtime: the notification history is a Builder
+  page.** In Builder Thingtime (not the desktop app) `/notifications` draws its
+  own page from the Thingtime app. The header, category chips, Unread only, the
+  summary, Mark all read, the error, loading and empty messages, Load older and
+  the signed-out card are individually editable blocks; the search box, type
+  menu, day fields and each notification row stay native in named slots.
+  Native stays the default. Settings → Appearance → **Customise notifications
+  in Builder** opens the page. Also fixed: **Retry** after a failed load now
+  reloads; it used to change nothing.
+  [PR #1700 notes](../PRs/1700-claude-builder-notifications-page--notification-history-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages is a Builder page.** In Builder
+  Thingtime (not the desktop app) `/messages` draws its own page from the
+  Thingtime app. The column card, the Spaces / Chats switch, the ✦ AI button
+  and the empty message are individually editable blocks; the Lopu-chats
+  checkbox, the chat list and the open conversation stay native in named
+  slots, and every Messenger dialog opens as before. Native stays the default.
+  Settings → Appearance → **Customise Messages in Builder** opens the page.
+  [PR #1698 notes](../PRs/1698-claude-builder-messages-page--draw-the-messages-page-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: every settings category is a Builder
+  page.** In Builder Thingtime (not the desktop app) each settings category
+  (Account, Characters, Email, Profile, Things, Appearance, Notifications,
+  Security, Password manager, Connections, Lopu, AI waterfalls, Admin) draws
+  its own page from the Thingtime app, on the settings page and in the
+  settings popup alike. The category tabs, section cards, titles, descriptions,
+  summaries and the signed-out card are individually editable blocks; each
+  section's controls stay native in named slots. Tab links, the popup's
+  `?settings=` links, deep links such as `#lopu-credits` and `#secure-vault`,
+  and Drawer layouts loading only once opened all work as before. One shared
+  table (`Settings/settingsPageItems.ts`) now lists every category's items for
+  both layouts. Native stays the default. Settings → Appearance → **Customise
+  settings in Builder** opens the Appearance page. Builder block ids no longer
+  end with a dash when a long name is cut short.
+  [PR #1697 notes](../PRs/1697-claude-builder-settings-pages--draw-every-settings-category-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: the home feed is a Builder page.** In
+  Builder Thingtime (not the desktop app) `/feed` draws the viewer's own "Feed
+  page" from the Thingtime app, built from individually editable blocks: the
+  eyebrow and title, the shared-feed-brain card with **Branch a copy** and
+  **Dismiss**, the tag banner with **Clear**, the **My subspaces** chip, the
+  empty message and **Load more**. The algorithm menu, filters, location and
+  advanced panels, composer, memories and loading cards stay native in named
+  slots, and every post is the unchanged native post card in its own slot.
+  Pagination, infinite scroll, keyboard shortcuts, optimistic posts and view
+  reporting work as before. Native stays the default. Settings → Appearance →
+  **Customise feed in Builder** opens it, adding the page to an existing app
+  copy. **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
   In Builder Thingtime (not the desktop app) the main `/things` view draws the
   viewer's own "Things page" from the Thingtime app, built from individually
