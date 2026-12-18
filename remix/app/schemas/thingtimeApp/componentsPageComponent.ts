@@ -132,10 +132,10 @@ const RULES: Rule[] = [
 	{ selector: '.ttco-ghost', declarations: { background: 'transparent', color: MUTED } },
 	{ selector: '.ttco-ghost:hover', declarations: { background: WASH } },
 	{ selector: '.ttco-ghost:active', declarations: { background: WASH_HOVER } },
-	// The filter pills: ink when chosen, the wash otherwise. Chakra's solid
-	// variant dims them while hovered and pressed.
+	// The filter pills: ink when chosen, the wash otherwise. Native's own hover
+	// background replaces the theme's hover dimming, so only pressing dims them.
 	{ selector: '.ttco-pill', declarations: { height: '28px', 'min-width': '32px', padding: '0 12px', 'border-radius': '9999px', background: WASH, color: TEXT } },
-	{ selector: '.ttco-pill:hover', declarations: { background: WASH_HOVER, opacity: '0.85' } },
+	{ selector: '.ttco-pill:hover', declarations: { background: WASH_HOVER } },
 	{ selector: '.ttco-pill:active', declarations: { opacity: '0.75' } },
 	{ selector: '.ttco-pill[aria-pressed="true"]', declarations: { background: INK, color: CARD } },
 	// Chakra's isLoading: the label keeps its width, hidden under a spinner.

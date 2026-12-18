@@ -15752,6 +15752,48 @@ separate from deterministic discovery/lease tests.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder Components page (`/components`). Local isolated
+      stack, a fresh test identity registered through the API, four
+      components seeded through `POST /api/v1/things` (Ant Design, MUI,
+      Thingtime and shadcn/ui, one with a reaction and tags) beside two
+      already there. Captured at 1280 and 360 px on a fixed clock, signed
+      out and signed in, light and Midnight, plus Feed, Columns (1280 and
+      360 Midnight), Mine, Library (the empty message), Ant Design and Oldest
+      (15 shots per run):
+      - Native interface, main's `ComponentsBrowsePage.tsx` against the
+        refactor: 0 pixels differ on 13; 1 pixel (anti-aliasing) on the two
+        signed-in 360 px shots. Every measured box and colour matches.
+      - Builder interface, main's page against the Builder page: 0 pixels
+        differ on all 15. Two DOM differences draw nothing: the query icon's
+        own `color` (its stroke is the same muted grey) and the Library
+        empty message, which is a `p` inside the empty box, not bare text.
+      - Native against Builder: only the nav differs, and the Builder
+        interface's nav clearance sits the page 2 px higher, as it does for
+        main's page.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      Enter in the query box and **Search** search (`q=`); **MUI**, **All**,
+      **Popular**, **Mine**, **Library**, **Newest** and **Oldest** reload
+      with the same browse query; with 24 components, scrolling to the
+      bottom loads the second page (the sentinel follows into the Builder
+      page) and **Load more** does the same; **💎 Schemas** opens `/schemas`.
+      Hovered, the pills lighten without dimming and dim to 75% while
+      pressed, in both (the first Builder version also dimmed to 85% on
+      hover; `componentsPageComponent.test.ts` now fails on that). Settings →
+      Appearance → **Customise Components page in Builder** opens the page
+      with every part labelled. After **Expand into editable blocks** (104
+      blocks), editing the intro text and, separately, the **💎 Schemas**
+      button's CSS, then **Save**, `/components` shows both, also after a
+      reload; **Feed** and **💎 Schemas** still work. **Reset to default**
+      puts it back.
+- [x] 2026-12-19: A component card's **Add to library** now turns into
+      **In my library** at once, and back. Before, the save reached the
+      server but the card kept its old label (and its old reactions) until
+      the list reloaded, because the card copied its family into state only
+      when the family key changed. Checked live in native and Builder.
+- [ ] Builder Components page, not yet checked: the desktop app (keeps the
+      native page), the administrators' catalog importer (the test identity
+      is not an administrator), and a card's design click-through to a
+      sibling library.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark

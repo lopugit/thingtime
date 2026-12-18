@@ -94,6 +94,15 @@ test('Components page: every pill shows whether it is chosen, and the busy butto
 	assert.ok(json.includes('"arg":"shell.componentsPage.signedIn"'));
 });
 
+test('Components page: pills lighten on hover without dimming and dim only while pressed, like native', () => {
+	const rule = (selector: string) => root.props.rules.find((entry: { selector: string }) => entry.selector === selector)?.declarations;
+	// Native's pill _hover sets only the background, which replaces the theme's hover opacity.
+	assert.equal(rule('.ttco-pill:hover')?.opacity, undefined);
+	assert.equal(rule('.ttco-pill:active')?.opacity, '0.75');
+	const order = root.props.rules.map((entry: { selector: string }) => entry.selector);
+	assert.ok(order.indexOf('.ttco-pill[aria-pressed="true"]') > order.indexOf('.ttco-pill:hover'), 'a chosen pill keeps its ink background while hovered');
+});
+
 test('Components page: every native part is a slot, shown only when it has content, and labelled for the editor', () => {
 	const slots: string[] = [];
 	walk(root, (node) => {

@@ -273,6 +273,10 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
     setValues({ ...defaultsFromArgs(family.args), ...(family.savedArgs || {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [family.key]);
+  // a save or a reaction patches the family; keep the shown design in step
+  React.useEffect(() => {
+    setActive((prev) => (prev.id === family.id ? family : prev));
+  }, [family]);
 
   const switchDesign = React.useCallback(
     async (design: ComponentDesignRef) => {
