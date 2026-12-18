@@ -15669,10 +15669,9 @@ separate from deterministic discovery/lease tests.
       at the same positions in both layouts, with no sideways scroll. Crops
       differ by at most 85 pixels (emoji anti-aliasing).
 - [x] 2026-12-18: Builder notifications page, hover and press. Hover the
-      pressed **All** chip, the pressed **Unread only** and a dark button: in
-      native and Builder each turns the theme's text colour at 85% (75% while
-      pressed), because Chakra merges its own solid hover with the theme's
-      dimming. A disabled dark button keeps its ink fill.
+      pressed **All** chip and the pressed **Unread only**: in native and
+      Builder each turns the theme's text colour at 85% (75% while pressed),
+      because Chakra merges its own solid hover with the theme's dimming.
 - [ ] Builder notifications page, not yet checked: the desktop app (keeps the
       native page).
 - [x] 2026-12-18: Builder settings pages, the Admin category and editing other

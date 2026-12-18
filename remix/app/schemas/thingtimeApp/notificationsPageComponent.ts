@@ -67,14 +67,6 @@ const RULES: Rule[] = [
 	{ selector: '.ttnt-sm', declarations: { height: '32px', 'min-width': '32px', padding: '0 12px', 'font-size': '14px' } },
 	{ selector: '.ttnt-button:focus-visible', declarations: { outline: '2px solid var(--tt-accent, hotpink)', 'outline-offset': '2px', 'box-shadow': 'none' } },
 	{ selector: '.ttnt-button[aria-disabled="true"]', declarations: { opacity: '0.4', cursor: 'not-allowed', 'box-shadow': 'none' } },
-	// solid: the ink fill.
-	{ selector: '.ttnt-solid', declarations: { background: INK, color: CARD } },
-	// Chakra merges its own solid hover (bg ttInk.600, the theme's text colour)
-	// with the theme's dimming, so native hover and press both show TEXT; a
-	// disabled button keeps the ink fill.
-	{ selector: '.ttnt-solid:hover', declarations: { background: TEXT, opacity: '0.85' } },
-	{ selector: '.ttnt-solid:active', declarations: { background: TEXT, opacity: '0.75' } },
-	{ selector: '.ttnt-solid[aria-disabled="true"]', declarations: { background: INK, opacity: '0.4' } },
 	// outline: the quiet wash, `border: 0px solid` so its colour follows the text.
 	{ selector: '.ttnt-quiet', declarations: { 'border-style': 'solid', 'border-color': 'currentColor', background: WASH, color: INK } },
 	{ selector: '.ttnt-quiet:hover, .ttnt-quiet:active', declarations: { background: WASH_HOVER } },
@@ -83,7 +75,9 @@ const RULES: Rule[] = [
 	{ selector: '.ttnt-ghost', declarations: { background: 'transparent', color: TEXT } },
 	{ selector: '.ttnt-ghost:hover', declarations: { background: WASH } },
 	{ selector: '.ttnt-ghost:active', declarations: { background: WASH_HOVER } },
-	// A chip: solid when chosen, ghost otherwise.
+	// A chip: solid when chosen, ghost otherwise. Chakra merges its own solid
+	// hover (bg ttInk.600, the theme's text colour) with the theme's dimming,
+	// so a pressed chip or toggle shows TEXT while hovered and pressed.
 	{ selector: '.ttnt-chip', declarations: { background: 'transparent', color: TEXT, opacity: '1' } },
 	{ selector: '.ttnt-chip:hover', declarations: { background: WASH } },
 	{ selector: '.ttnt-chip:active', declarations: { background: WASH_HOVER } },

@@ -140,12 +140,9 @@ test('Notifications page: expands into editable blocks that pass the page gate a
 // dark button shows the theme's text colour while hovered and pressed.
 test('Notifications page: dark buttons hover and press like native', () => {
 	const rules = root.props.rules as { selector: string; declarations: Record<string, string> }[];
-	const dark = rules.filter((rule) => /^\.ttnt-(solid|chip\[aria-pressed="true"\]|toggle\[aria-pressed="true"\]):(hover|active)$/.test(rule.selector));
-	assert.equal(dark.length, 6);
+	const dark = rules.filter((rule) => /^\.ttnt-(chip|toggle)\[aria-pressed="true"\]:(hover|active)$/.test(rule.selector));
+	assert.equal(dark.length, 4);
 	for (const rule of dark) assert.equal(rule.declarations.background, 'var(--tt-text, #5a5a66)', rule.selector);
-	const disabled = rules.find((rule) => rule.selector === '.ttnt-solid[aria-disabled="true"]');
-	assert.equal(disabled?.declarations.background, 'var(--tt-ink, #16161a)');
-	assert.ok(rules.indexOf(disabled!) > rules.findIndex((rule) => rule.selector === '.ttnt-solid:hover'), 'disabled must win over hover');
 });
 
 test('Notifications page: every attribute it writes and every selector it relies on survives the render policy', () => {
