@@ -1,7 +1,39 @@
 import { access, readFile } from 'node:fs/promises';
-import { existsSync, constants } from 'node:fs';
+import { closeSync, existsSync, constants, openSync, readSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+
+const MH_EXECUTE = 2;
+
+// The Mach-O file type of every architecture slice, read from the headers.
+// This verifier runs on users' Macs during in-app updates, where otool is only
+// a shim that asks to install the Command Line Tools.
+export function machOFileTypes(file) {
+  const descriptor = openSync(file, 'r');
+  const read = (position, length) => {
+    const bytes = Buffer.alloc(length);
+    readSync(descriptor, bytes, 0, length, position);
+    return bytes;
+  };
+  const thin = header => {
+    const magic = header.readUInt32LE(0);
+    if (magic !== 0xfeedfacf && magic !== 0xfeedface) throw new Error(`${file} is not a Mach-O file.`);
+    return header.readUInt32LE(12);
+  };
+  try {
+    const head = read(0, 8);
+    const magic = head.readUInt32BE(0);
+    if (magic !== 0xcafebabe && magic !== 0xcafebabf) return [thin(read(0, 16))];
+    // Universal binary: big-endian fat_arch (20 bytes) or fat_arch_64 (32 bytes) records.
+    const wide = magic === 0xcafebabf, size = wide ? 32 : 20;
+    return Array.from({ length: head.readUInt32BE(4) }, (_, index) => {
+      const arch = read(8 + index * size, size);
+      return thin(read(wide ? Number(arch.readBigUInt64BE(8)) : arch.readUInt32BE(8), 16));
+    });
+  } finally {
+    closeSync(descriptor);
+  }
+}
 
 function run(command, args, input) {
   const result = spawnSync(command, args, { input, encoding: 'utf8' });
@@ -52,8 +84,8 @@ export async function verifyShareExtension(appPath, { required = false, teamIden
   await access(extensionExecutable, constants.X_OK);
   await access(bridge, constants.X_OK);
   for (const executable of [extensionExecutable, bridge]) {
-    const headers = run('/usr/bin/otool', ['-hv', executable]).stdout;
-    if (!/\bEXECUTE\b/u.test(headers) || /\bDYLIB\b/u.test(headers))
+    const types = machOFileTypes(executable);
+    if (!types.length || !types.every(type => type === MH_EXECUTE))
       throw new Error('The Share extension and bridge must be Mach-O executables.');
   }
   const extensionSignature = signedFacts(extension), bridgeSignature = signedFacts(bridge);
