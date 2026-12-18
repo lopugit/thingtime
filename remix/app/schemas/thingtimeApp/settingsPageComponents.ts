@@ -14,16 +14,20 @@
 //   • a section's title, description and summary are blocks; its controls are
 //     a native slot (`data-user-shell-slot`). Sections that a component draws
 //     whole (notifications, connected apps…) are one slot each;
-//   • a section with rows (link previews, mentions…) draws each row from
-//     `shell.settings.rows.<section>`: its label, hint and switch are blocks
-//     (`settings.switch`), another control (a select) is a native slot keyed
-//     `<section>~<row>`, and a row with no label (a status line) is one too.
+//   • a section with rows (link previews, privacy, appearance…) draws each row
+//     from `shell.settings.rows.<section>`: its label, hint and switch are
+//     blocks (`settings.switch`), another control (a select) is a native slot
+//     keyed `<section>~<row>`, and a row with no label (a status line, the
+//     passkeys list) is one too. Rows are set apart, packed in one column, or
+//     a dense list of switches under a heading (Close menu after click);
+//   • a section whose title changes with the device (This Mac / This device)
+//     reads it from `shell.settings.title.<section>`.
 //
 // The sections come from Settings/settingsPageItems.ts, the same list the
 // native settings draw, so the two never drift. The sizes and colours match Settings/SettingsSection.tsx, theme/quiet.ts and
 // Chakra's Button so switching the interface moves nothing.
 
-import { SETTINGS_PAGE_ITEMS, SETTINGS_SIGN_IN_TABS, hasSettingRows, settingsSlotName, type SettingsPageItem } from '~/components/Settings/settingsPageItems';
+import { SETTINGS_PAGE_ITEMS, SETTINGS_SIGN_IN_TABS, settingsSlotName, type SettingsPageItem, type SettingsRowsLayout } from '~/components/Settings/settingsPageItems';
 import { SETTINGS_TABS, type SettingsTab } from '~/components/Settings/settingsTabs';
 import { QUIET, quietStateRules } from '~/theme/quiet';
 import { el, path, pressed, when, type Node, type Rule, type ShellComponentDef } from './navComponents';
@@ -73,6 +77,17 @@ const RULES: Rule[] = [
 	{ selector: '.ttsp-row-label', declarations: { margin: '0', 'font-size': '14px', color: INK } },
 	{ selector: '.ttsp-row-hint', declarations: { margin: '0', 'font-size': '12px', color: MUTED } },
 	{ selector: '.ttsp-row-end', declarations: { 'margin-left': 'auto', 'min-width': '0', 'max-width': '100%', flex: '0 1 auto' } },
+	// Packed rows: one column with no gap between them.
+	{ selector: '.ttsp-rows', declarations: { display: 'flex', 'flex-direction': 'column', 'min-width': '0' } },
+	// A dense list of switches (Settings/SettingsSection.tsx DenseRows): a heading, then compact rows, a level-1 row indented under the one before.
+	{ selector: '.ttsp-dense', declarations: { display: 'flex', 'flex-direction': 'column', padding: '8px 0', 'min-width': '0' } },
+	{ selector: '.ttsp-dense-heading', declarations: { 'padding-bottom': '8px' } },
+	{ selector: '.ttsp-dense-label', declarations: { margin: '0', 'font-size': '14px' } },
+	{ selector: '.ttsp-dense-hint', declarations: { margin: '0', 'font-size': '12px', opacity: '0.55' } },
+	{ selector: '.ttsp-dense-row', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '16px', padding: '4px 0' } },
+	{ selector: '.ttsp-dense-row-1', declarations: { padding: '2px 0 2px 16px' } },
+	{ selector: '.ttsp-dense-row-1 .ttsp-dense-label', declarations: { 'font-size': '12px', opacity: '0.8' } },
+	{ selector: '.ttsp-dense-row .ttsp-switch-root', declarations: { 'margin-left': 'auto' } },
 	// Chakra's Switch, size md, with the theme's track colours (Providers/Chakra/theme.tsx).
 	{ selector: '.ttsp-switch-root', declarations: { display: 'inline-block', position: 'relative', 'vertical-align': 'middle', 'line-height': '0' } },
 	{ selector: '.ttsp-switch', declarations: { display: 'inline-flex', 'justify-content': 'flex-start', 'box-sizing': 'content-box', width: '30px', height: '16px', padding: '2px', 'border-width': '0', 'border-radius': '9999px', background: 'var(--tt-faint, #e0e0e0)', cursor: 'pointer', 'flex-shrink': '0', outline: 'none', transition: 'background-color .15s' } },
@@ -81,6 +96,10 @@ const RULES: Rule[] = [
 	{ selector: '.ttsp-switch:focus-visible', declarations: { 'box-shadow': 'var(--chakra-shadows-outline, 0 0 0 3px rgba(66, 153, 225, 0.6))' } },
 	{ selector: '.ttsp-thumb', declarations: { width: '16px', height: '16px', 'border-radius': '9999px', background: '#ffffff', transition: 'transform .2s' } },
 	{ selector: '.ttsp-switch[aria-checked="true"] .ttsp-thumb', declarations: { transform: 'translateX(14px)' } },
+	// Chakra's Switch, size sm.
+	{ selector: '.ttsp-switch-sm', declarations: { width: '22px', height: '12px' } },
+	{ selector: '.ttsp-switch-sm .ttsp-thumb', declarations: { width: '12px', height: '12px' } },
+	{ selector: '.ttsp-switch-sm[aria-checked="true"] .ttsp-thumb', declarations: { transform: 'translateX(10px)' } },
 	{ selector: '.ttsp-placeholder', declarations: { margin: '0', padding: '6px 10px', 'border-radius': '8px', border: '1px dashed var(--tt-border, #ececef)', color: MUTED, 'font-size': '12px' } },
 	// Chakra's Button, default size and variant.
 	{ selector: '.ttsp-login', declarations: { display: 'inline-flex', 'align-items': 'center', 'justify-content': 'center', 'align-self': 'flex-start', position: 'relative', height: '40px', 'min-width': '40px', padding: '0 16px', 'border-width': '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: INK, color: CARD, 'font-family': 'inherit', 'font-size': '16px', 'font-weight': '600', 'line-height': '1.2', 'white-space': 'nowrap', cursor: 'pointer', outline: 'none', transition: 'background-color .2s, color .2s, opacity .2s, box-shadow .2s' } },
@@ -101,7 +120,7 @@ const summary = (eyebrow: string, description: string, summaryArg?: string): Nod
 	el('summary', { className: 'ttsp-summary' }, [
 		el('div', { className: 'ttsp-copy' }, [
 			el('span', { className: 'ttsp-eyebrow' }, [eyebrow]),
-			el('span', { className: 'ttsp-description' }, [description]),
+			...(description ? [el('span', { className: 'ttsp-description' }, [description])] : []),
 			...(summaryArg ? [el('span', { className: 'ttsp-summary-text' }, [`{${summaryArg}}`])] : [])
 		]),
 		chevron()
@@ -113,6 +132,20 @@ const slot = (id: string, label: string): Node => el('div', { className: 'ttsp-p
 /** A row's native control or part, keyed `<section>~<row>`. */
 const rowSlot = (name: string, label: string): Node => el('div', { className: 'ttsp-part', 'data-user-shell-slot': name, 'data-user-shell-key': '{item.key}' }, [el('p', { className: 'ttsp-placeholder' }, [label])]);
 
+// A row's switch: Chakra's, size md (or sm in a dense list).
+const rowSwitch = (section: string, className = 'ttsp-switch'): Node =>
+	el('span', { className: 'ttsp-switch-root' }, [
+		act(
+			el(
+				'button',
+				{ type: 'button', role: 'switch', className, 'aria-label': '{item.switchLabel}', 'aria-checked': pressed('item.checked'), disabled: { ttIf: { arg: 'item.disabled', then: 'disabled' } } },
+				[el('span', { className: 'ttsp-thumb', 'aria-hidden': 'true' })]
+			),
+			'settings.switch',
+			{ section, id: '{item.id}' }
+		)
+	]);
+
 // One row of a section's rows (Settings/settingsRows.ts): a label and hint,
 // then its switch (blocks) or its native control; a row with no label is a
 // native part.
@@ -120,35 +153,38 @@ const row = (section: string): Node =>
 	when(
 		'item.native',
 		rowSlot('settings-row', '{item.id}'),
-		el('div', { className: 'ttsp-row' }, [
+		el('div', { className: 'ttsp-row', id: { ttIf: { arg: 'item.anchor', then: '{item.anchor}' } } }, [
 			el('div', { className: 'ttsp-row-copy' }, [el('p', { className: 'ttsp-row-label' }, ['{item.label}']), when('item.hint', el('p', { className: 'ttsp-row-hint' }, ['{item.hint}']))]),
-			el('div', { className: 'ttsp-row-end' }, [
-				when(
-					'item.switch',
-					el('span', { className: 'ttsp-switch-root' }, [
-						act(
-							el(
-								'button',
-								{ type: 'button', role: 'switch', className: 'ttsp-switch', 'aria-label': '{item.switchLabel}', 'aria-checked': pressed('item.checked'), disabled: { ttIf: { arg: 'item.disabled', then: 'disabled' } } },
-								[el('span', { className: 'ttsp-thumb', 'aria-hidden': 'true' })]
-							),
-							'settings.switch',
-							{ section, id: '{item.id}' }
-						)
-					])
-				),
-				when('item.control', rowSlot('settings-row-control', '{item.label}'))
-			])
+			el('div', { className: 'ttsp-row-end' }, [when('item.switch', rowSwitch(section)), when('item.control', rowSlot('settings-row-control', '{item.label}'))])
 		])
 	);
+
+// One row of a dense list: a switch row (indented by its level), or the
+// list's heading (a row without a switch).
+const denseRow = (section: string): Node =>
+	when(
+		'item.native',
+		rowSlot('settings-row', '{item.id}'),
+		when(
+			'item.switch',
+			el('div', { className: 'ttsp-dense-row ttsp-dense-row-{item.level}' }, [el('p', { className: 'ttsp-dense-label' }, ['{item.label}']), rowSwitch(section, 'ttsp-switch ttsp-switch-sm')]),
+			el('div', { className: 'ttsp-dense-heading' }, [el('p', { className: 'ttsp-dense-label' }, ['{item.label}']), when('item.hint', el('p', { className: 'ttsp-dense-hint' }, ['{item.hint}']))])
+		)
+	);
+
+// A section's rows, laid out as settingsPageItems.ts says.
+const rows = (id: string, layout: SettingsRowsLayout): Node => {
+	const each = { ttEach: { arg: `shell.settings.rows.${id}`, keyField: 'id', node: layout === 'dense' ? denseRow(id) : row(id) } };
+	return layout === true ? each : el('div', { className: layout === 'dense' ? 'ttsp-dense' : 'ttsp-rows' }, [each]);
+};
 
 const hairline = (id: string): Node => when(`shell.settings.line.${id}`, el('div', { className: 'ttsp-line' }));
 
 const item = (entry: SettingsPageItem): Node => {
 	if ('part' in entry) return when(`shell.settings.has.${entry.id}`, [hairline(entry.id), slot(entry.id, entry.part)]);
-	const body = hasSettingRows(entry) ? { ttEach: { arg: `shell.settings.rows.${entry.id}`, keyField: 'id', node: row(entry.id) } } : slot(entry.id, entry.eyebrow);
+	const body = entry.rows ? rows(entry.id, entry.rows) : slot(entry.id, entry.eyebrow);
 	const details = el('details', { className: 'ttsp-section', ...(entry.open ? { open: 'open' } : {}) }, [
-		summary(entry.eyebrow, entry.description, entry.summary ? `shell.settings.summary.${entry.id}` : undefined),
+		summary(entry.title ? `{shell.settings.title.${entry.id}}` : entry.eyebrow, entry.description, entry.summary ? `shell.settings.summary.${entry.id}` : undefined),
 		el('div', { className: 'ttsp-body' }, [body])
 	]);
 	return when(`shell.settings.has.${entry.id}`, [hairline(entry.id), entry.anchor ? el('div', { className: 'ttsp-anchor', id: entry.anchor }, [details]) : details]);
