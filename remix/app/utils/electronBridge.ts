@@ -13,6 +13,8 @@ export type ThingtimeDesktopMenuBarIcon = {
 
 export type ThingtimeDesktopSettings = {
 	autoStartNodeOnLaunch: boolean;
+	/** Missing on desktop builds that predate automatic app updates. */
+	autoUpdateApp?: boolean;
 	customMenuBarIconConfigured: boolean;
 	endpointProfiles: ThingtimeDesktopEndpointProfile[];
 	menuBarIcons: ThingtimeDesktopMenuBarIcon[];
@@ -44,7 +46,18 @@ export type ThingtimeLocalRuntime = {
 	downloadUrl: string;
 };
 
+export type ThingtimeDesktopAppAutoUpdate = {
+	enabled: boolean;
+	lastCheckedAt: string | null;
+	lastError: string | null;
+	latest: { tag: string; version: string } | null;
+	staged: { tag: string; version: string } | null;
+	state: 'idle' | 'unsupported' | 'disabled' | 'checking' | 'downloading' | 'verifying' | 'current' | 'staged' | 'failed' | 'error';
+	supported: boolean;
+};
+
 export type ThingtimeDesktopInfo = {
+ appAutoUpdate?: ThingtimeDesktopAppAutoUpdate;
  sessionStorage?: {
   mode: 'partitioned' | 'legacy';
   legacyApiOrigin: string | null;
@@ -383,6 +396,8 @@ export type ThingtimeDesktopBridge = {
 	selectMenuBarIcon?: (request: { iconId: string }) => Promise<ThingtimeDesktopSettings>;
 	uploadMenuBarIcon?: () => Promise<{ cancelled: true } | { cancelled: false; settings: ThingtimeDesktopSettings }>;
 	setNodeAutoStart?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	setAppAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	restartToUpdate?: () => Promise<void>;
 	loadUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	navigateToUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	// Narrow local-node setup and macOS privacy surface. Ordinary device
@@ -434,6 +449,10 @@ export const getElectronBridge = () => {
 
 	return window.thingtimeDesktop;
 };
+
+/** True in the Thingtime desktop app, which keeps the classic navbar. */
+export const isElectronDesktop = (): boolean =>
+	typeof window !== 'undefined' && (!!getElectronBridge() || document.documentElement.classList.contains('thingtime-electron-desktop'));
 
 /** Bind a selected account endpoint to the renderer that asked for it. */
 export function selectedDesktopApiOrigin(rendererOrigin: string, info: Pick<ThingtimeDesktopInfo, 'contentOrigin' | 'apiOrigin'>): string | null {

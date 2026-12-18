@@ -285,6 +285,328 @@ Mobile native presence is owned by `Devices/MobileDevicePresenceBootstrap` in th
 6. Verify mouse, keyboard (arrow/Enter/Escape), touch, desktop and 375 px, and
    that menus stay clickable (no drag start) and reachable under the nav.
 
+## Navigation logo and page menu
+
+The last control in the navbar is the Thingtime four-square logo
+(`Nav/NavLogoMenu.tsx`, mounted by `Nav/Nav.tsx`). It is an editable Builder
+document, not a bundled image: `Nav/navLogoBlocks.ts` defines one `svg` element
+block with four `rect` children, each filled with `var(--tt-accent, hotpink)`
+so the logo follows the active theme until a square is recoloured.
+
+- **Storage.** The logo is the private settings document `nav-logo`
+  (`SettingsDocumentHost`, page key `settings-nav-logo`). The navbar paints the
+  cached copy through `useSettingsDocumentPreview` and mounts the host only
+  after the menu first opens, so an ordinary page load makes no extra request.
+  A logo changed on another device appears after the menu or Settings →
+  Appearance is opened once.
+- **Settings.** `Settings/NavLogoSettings.tsx` (Settings → Appearance →
+  Navigation logo, `#nav-logo`) offers a colour swatch and **Use theme colour**
+  per square, **Reset to default**, and **Edit in the Builder**, which opens the
+  normal Builder inspector on the `svg` and each `rect` for any attribute or
+  style.
+- **Menu.** Clicking the logo (or ArrowDown) opens a `ThingContextMenu` popover
+  anchored to it. `Nav/navPageMenu.ts` is the pure model: a route table gives
+  each kind of page its own actions, followed by **This page** (copy link,
+  share, page-layout Builder toggle, refresh) and **Thingtime** (home, search,
+  settings, logo settings, admin or log in). Add a route's actions to `ROUTES`
+  there.
+- **Interface switch and navigation picker.** The **Thingtime** section ends
+  with `toggle-interface-mode` (**Switch to Builder Thingtime** / **Switch to
+  native Thingtime**), and a **Navigation** section lists every entry of
+  `NAV_VARIANTS` as a radio item (`set-nav-variant`), ticking the one drawn.
+  Both write the one preference behind Settings → Appearance → Navigation
+  style (see "Navigation host" below), each hint names what the choice draws,
+  and both are shown to everyone on every page except in the desktop app,
+  which always draws Classic. A new style added to `NAV_VARIANTS` appears here
+  with no second list. After a switch the old navbar is gone, so
+  `NavLogoMenu.tsx` moves keyboard focus to the new navbar's page-menu control.
+- **Page-owned actions.** A mounted page that knows more than its URL (for
+  example whether the viewer owns it) registers a section with
+  `useNavPageActions` from `Nav/navPageActions.ts`. The first registration of
+  an action id wins, and it replaces a route action with the same id. Never
+  register an action the server would refuse: the menu only links to routes
+  that enforce their own access.
+- **Edit.** A page that shows one saved Thing offers **Edit** (`edit-thing`)
+  through `useNavThingEditAction`. `navThingEditSection` (`Nav/navPageMenu.ts`)
+  takes the edit that Thing's own context menu offers (its in-place `edit`
+  command, else its owner-only **Open in Builder** link from
+  `thingBuilderHref`), so it appears exactly when that menu offers it.
+  `PersistedThingMenu` registers it when its Thing is a route param of the
+  page (`/thing/:id`, `/post/:id`, `/schemas/:id`); `Builder/LiveWebpage.tsx`
+  (`/p/:id`), `routes/media.tsx` and `Actions/ActionDetailPage.tsx` register
+  their own owner edit. `/things/<path>` is the browser's own Thingtime tree,
+  so its Edit is always offered. On phones the logo is the only brand mark.
+- **Menu styling.** `ThingContextMenu` accepts `headerLead` and `surfaceSx`
+  for a caller-specific header mark and surface styles; the page menu uses them
+  for the logo and the rainbow strip.
+- Tests: `test:nav` (`Nav/navLogoMenu.test.ts`). Manual checks: "Navigation
+  logo and page menu" in `TESTING.md`.
+
+## Thingtime Builder app and Builder navigation
+
+Thingtime's own interface is being rebuilt as Builder Components and pages. The
+entry point is the `thingtime` app suite
+(`remix/app/schemas/appSuites/thingtime.ts`): add each rebuilt part as a
+Component there and place it on a page. So far it holds three navigation styles
+and the appearance settings.
+
+- **Navigation Components.** `schemas/thingtimeApp/navComponents.ts` defines
+  Halo, Command and Orbit as plain template trees (`tt-style` root with
+  `container: true`, classes prefixed `ttn-`). It imports nothing heavy because
+  the shell reads it on first paint. Widths are container queries, not viewport
+  queries: `ttn-narrow` below 760 px, `ttn-wide` from 760 px and `ttn-xl` from
+  1040 px, so a bar adapts when the drawer narrows it. Every control is a
+  `button` with `ttAction: "$ui"` and a `command` step.
+  `schemas/thingtimeApp/settingsComponent.ts` is the Settings Component
+  (classes `tts-`).
+- **Shell contract** (`components/Shell/`). `shellCommands.ts` is the closed
+  list of commands a control may send; `shellScope.ts` builds the `shell`
+  template scope (place, section, drawer, Lopu with `busy`, notifications with
+  the `badge` text and spoken `label` the classic bell uses, `pageMenu.open`,
+  account, edit toggles, preferences including `interfaceMode`);
+  `ShellProvider.tsx` wires both to the running app.
+  Add a command or a scope field there, then document it in
+  `docs/builderGuide.ts` (`app-shell`) and `docs/templateSchema.ts`.
+  `preference.set` runs only in a trusted context: the navigation host, the
+  viewer's own page, or a Thingtime app page.
+- **Navigation host.** `Shell/AppNav.tsx` (mounted by `root.tsx`) draws the
+  classic `Nav` or `ShellNavHost.tsx`, by the preference in
+  `Nav/navVariant.ts` / `useNavVariant.tsx`. Two saved values decide it: the
+  interface mode `thingtime.settings.interface.mode` (`native`, the default,
+  or `builder`) and the Builder style `thingtime.settings.nav.variant`.
+  `resolveNavPreference` is the one rule: native draws Classic; builder draws
+  the saved style, or Command when none is saved; a saved Builder style with
+  no saved mode counts as builder, so earlier choices are kept. Choosing
+  Classic saves only the mode, so the Builder style returns on switching back.
+  The navbar drawn is cached in `tt-nav-variant` for the first paint. The
+  desktop app stays classic. Every later Builder rebuild of a native surface
+  (the drawer next) reads the same mode; do not add a second switch.
+  **Same on all my devices** (Settings → Appearance → Navigation style,
+  `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is off by default: each
+  device keeps its own choice. Turning it on writes this device's mode and
+  Builder style to one private `settings-config` Thing (`surface:
+  'interface'`, api.things 1.70.0, fenced with `expectedUpdatedAt`) and sets
+  the local `settings.interface.sync` to `account`; while on, every change
+  here is written there, and on load the device takes the saved style. Off
+  (`device`) keeps this device's choice and leaves the saved one for the
+  others. Racing devices settle on the oldest config. Signed-out, temporary
+  and desktop-app sessions neither follow nor write.
+  The host renders a block document through `WebpageBlocksRenderer`
+  (`shellNavDocument.ts`): the built-in Component first, with no request, then
+  the viewer's own page `thingtime-nav-<style>` when one exists. A page counts
+  only when the viewer wrote it; the seeded copy is ignored.
+- **Insets.** A template marks the regions that cover the page with
+  `data-user-shell-inset="top"` or `"bottom"`. `shellInsets.ts` measures them
+  into `--tt-shell-inset-top` and `--tt-shell-inset-bottom`; a hidden region
+  reserves nothing. The top regions of all three styles are 52 px, the height
+  sticky page headers already assume. Wrappers between the fixed layer and the
+  authored root fill the layer and pass clicks through; each bar sets
+  `pointer-events: auto` itself. The navbar module loads lazily (requested at
+  boot when the cached navbar is a Builder style), so `AppNav.tsx` reserves the
+  space first from the last measure cached in `tt-shell-insets`, else from
+  `defaultShellFrame` (52 px top, plus Orbit's phone dock), and sets
+  `tt-shell-drawer-control` on the root so the floating drawer button never
+  flashes. If a built-in template's bar height changes, change
+  `defaultShellFrame` with it.
+- **Classic behaviours a Builder navbar keeps.** `ShellNavHost.tsx` opens the
+  page menu on ArrowDown from a control with `aria-haspopup="menu"`, and shows
+  the desktop drawer hover preview under a control that sends `drawer.toggle`
+  (`useDrawerHoverPreview` in `Nav/Drawer/DrawerTrigger.tsx`, shared with the
+  classic button).
+- **Slots.** An authored element with `data-user-shell-slot="logo"` draws the
+  viewer's saved navigation logo (`NavLogoMark`, the `nav-logo` settings
+  document below) in place of its children. `Shell/shellContext.tsx` holds the
+  closed slot list and `ShellSlotContext`; `ShellProvider` provides it; one
+  `ShellSlot` in `Kinds/HtmlThingRenderer.tsx` serves both the Component
+  template path and the element block path. The children are the fallback:
+  outside the app, for an unknown slot name, and in Builder Edit, so the slot
+  stays an ordinary selectable block. Slot content renders under no slots (a
+  logo cannot hold itself) and `gatherFormFields` skips it, so the viewer's
+  logo is never in a template scope or an Action input. Tests:
+  `Shell/shellSlot.test.ts` (`test:nav`).
+- **Settings.** `Settings/NavStyleSettings.tsx` (Settings → Appearance →
+  Navigation style) switches the style. **Customise in Builder** installs the
+  app with `onlyMissing` (never a full install, which would overwrite an edited
+  page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
+  **Customise drawer in Builder** does the same for `thingtime-drawer`,
+  **Customise Thing page in Builder** for `thingtime-thing`,
+  **Customise profile page in Builder** for `thingtime-profile`, and
+  **Customise Things page in Builder** for `thingtime-things`.
+- **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
+  desktop app) the drawer panel and the drawer hover popup draw
+  `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
+  native body. `Nav/Drawer/DrawerBody.tsx` is the seam, used by `NavDrawer.tsx`
+  and `DrawerTrigger.tsx`: it loads `Shell/ShellDrawerHost.tsx` lazily and
+  shows the native `DrawerContent` until that chunk is ready. The panel itself
+  (position, width, resize handle, scrim, scroll lock, popup timing) is native
+  in both modes.
+  - **One menu model.** `Nav/Drawer/drawerModel.ts` (pure) and
+    `useDrawerMenu.tsx` (state and click handlers) hold what the drawer shows
+    and does; the native `DrawerContent` and the Builder host both use them.
+    Change drawer behaviour there, never in one body only.
+  - **Data.** `Shell/shellDrawerScope.ts` turns that model into
+    `shell.drawer.*`: `top` rows (with the Messages count and Lopu activity),
+    `more`, `level` (crumbs, Back), `sections` (groups and their items),
+    `account` (the footer's label and link) and `builder` (the page-layout
+    toggle). Only the drawer host fills these; a navbar reads empty defaults.
+  - **Commands.** `drawer.open-item`, `drawer.select`, `drawer.group.toggle`,
+    `drawer.more.toggle`, `drawer.reorder`, `settings.open`, `account.open` and
+    `page-builder.toggle` in `shellCommands.ts`. `ShellDrawerHost` runs them
+    through the native handlers, so the close-on-click settings, the popup
+    dismissal and the saved ordering behave as in the native drawer.
+    `drawer.reorder` accepts only an exact permutation of the current list.
+  - **Slots.** `drawer-status` (marketing publication status),
+    `drawer-custom-top` and `drawer-custom-level` (the viewer's own items),
+    `drawer-editor` (the Things editor section), `account-avatar`, and `icon`
+    (draws the app's `Icon` for `data-user-icon` at `data-user-icon-size`, so a theme's
+    line-icon style applies).
+  - **Document.** `Shell/useShellDocument.tsx` and `shellNavDocument.ts` load
+    the code-defined Component first, then the viewer's own page
+    `thingtime-drawer`, as for a navbar. Deleting that page restores the
+    built-in drawer; an archived page still resolves and stays in use.
+  - **Layout in the popup.** `ShellDrawerHost` makes every wrapper between the
+    host and the authored root a flex column. The execution `fieldset` gets
+    `display: contents`: a fieldset's inner box never shrinks, which pushed the
+    footer out of the hover popup (a `max-height`, no fixed height).
+  - **Attributes.** `Kinds/htmlRenderPolicy.ts` drops any attribute it does not
+    allow. A template marks state with `aria-*`, `data-user-*` or a class;
+    `drawerComponent.test.ts` fails on any other attribute or `[attr]` selector.
+- **Builder Thing page.** In Builder Thingtime (not the desktop app, the admin
+  migration diagnostic or a loaded diagnostic) `/thing/:id` draws
+  `schemas/thingtimeApp/thingPageComponent.ts` (classes `ttt-`) around the
+  native panels. `routes/thing.tsx` is the seam: it builds each part once,
+  shows the native layout in native mode, and in Builder mode loads
+  `Shell/ShellPageHost.tsx` lazily with the native layout as the Suspense
+  fallback.
+  - **Data.** `shell.thing.*` (`ShellThingScope` in `shellScope.ts`): the
+    header (`kind`, `title`, `back`), `loading`, `error`, `ready`, the summary
+    (`name`, `id`, `author`, `kinds`, `audience`, `owner`, `seeded`, `open`),
+    the Views card (`views`), `wide`, `preview`, `post.href`, and `has.<part>`
+    for every slot. No raw Thing data or link key is in the scope; the data
+    view is a slot. `ShellPageScopeContext` carries it; a navbar or drawer
+    reads the empty default. While editing in the Builder a template outside
+    a Thing page reads `EXAMPLE_SHELL_THING`, so every section is on the canvas.
+  - **Commands.** `thing.copy`, `thing.retry`, `thing.view.toggle {view:
+    preview|data}` and `thing.go {to: back|page|post}`. The host resolves each
+    destination; a template never names a URL.
+  - **Slots.** `thing-fork`, `thing-transfer`, `thing-menu`, `thing-metadata`,
+    `thing-storage`, `thing-paths`, `thing-file-location`, `thing-attachment`,
+    `thing-file-preview`, `thing-post`, `thing-preview`, `thing-data`,
+    `thing-scheduled` and `thing-comments`. The host fills each with an empty
+    anchor and portals the native part into it from outside the trusted page
+    surface: a stranger's preview markup then never runs shell commands, and
+    each part keeps the native page's contexts.
+  - **Parity.** The template copies the Chakra values (Card, Button, Badge,
+    Switch, Spinner, Heading line heights below and from `md`). Its rules
+    match only `ttt-` classes, so they never reach native slot content;
+    `thingPageComponent.test.ts` checks this, the commands, the slots and the
+    render policy.
+- **Builder profile page.** In Builder Thingtime (not the desktop app)
+  `/profile` and `/profile/:username` draw
+  `schemas/thingtimeApp/profilePageComponent.ts` (classes `ttp-`) around the
+  native parts. `Profile/ProfilePage.tsx` is the seam: it builds each part once,
+  shows the native layout in native mode, and in Builder mode loads
+  `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
+  the Suspense fallback. The Edit profile modal stays outside the host.
+  - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
+    profile, Things library): `page` picks the saved
+    page key, cache key, built-in Component and slot names. A new page adds one
+    row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
+    `shellContext.tsx` and commands in `shellCommands.ts`.
+  - **Data.** `shell.profile.*` (`ShellProfileScope`): exactly one of
+    `anonymous`, `missing`, `loading` and `ready`; `username`, `name`,
+    `identity`, `email`, `bioPlaceholder`, `meta`, `share`, `worn` (the theme
+    chip), `claim` (a temporary profile's log-in link), `self`, `resend`,
+    `filters` and `has.<part>`. The editor shows `EXAMPLE_SHELL_PROFILE`.
+  - **Editor data.** `useCanvasShellScope` (`Shell/shellPageMemory.ts`) gives
+    the Builder canvas the example Thing page, profile and Things library, for a Component's
+    template (`liveComponent.tsx`) and for expanded page blocks
+    (`WebpageBlocksRenderer.tsx`). With **Show my data on the canvas**
+    (`Builder/SuitePageControls.tsx`) on, it gives the last Thing page,
+    profile and Things library this viewer opened in Builder mode in this tab instead:
+    `ShellPageHost` remembers each loaded scope in memory only.
+  - **Your copy.** A viewer's saved copy of an app page shows **Reset to
+    default** in the Builder page panel. It reinstalls that page and the
+    Components it draws (`installSuiteOnServer(key, { pages: [pageKey] })`).
+    Built-in updates never overwrite a copy. When the built-in version differs
+    from the one the copy was made or last reset from
+    (`metadata.builtinRevisions` on the app folder, `suitePageRevision`), the
+    panel also says **A newer built-in version of this page is available.**
+  - **Commands.** `profile.edit`, `profile.logout`, `profile.resend`,
+    `profile.share`, `profile.theme`, `profile.filters.toggle` and
+    `profile.go {to: login|register|feed|settings}`, each run by the native
+    handler.
+  - **Slots.** `profile-banner`, `profile-avatar`, `profile-bio`,
+    `profile-relationships`, `profile-heatmap`, `profile-filters`,
+    `profile-composer` and `profile-posts`.
+  - **Parity.** The template copies the Chakra values (Button sm and xs, the
+    outline variant's `border: 0px solid`, the rainbow buttons and title).
+    Gradient text needs `-webkit-background-clip` and
+    `-webkit-text-fill-color`; `componentStyleRules.ts` allows only those two
+    vendor properties. `profilePageComponent.test.ts` checks the rules, states,
+    commands, slots and render policy.
+- **Builder Things page.** In Builder Thingtime (not the desktop app) the main
+  `/things` library view draws `schemas/thingtimeApp/thingsPageComponent.ts`
+  (classes `ttk-`) around the native parts. `Things/ThingsPage.tsx` is the
+  seam: it builds each part once, wraps the native JSX in
+  `renderLayout(withOverlays)`, and in Builder mode loads `ShellPageHost`
+  (`page="things"`) lazily with the native layout as the Suspense fallback.
+  Dialogs, drawers and context menus (`overlays`) render once, outside the
+  host. Device sync and device pages, the Builder library (`builderMode`) and
+  the location picker stay native.
+  - **Data.** `shell.things.*` (`ShellThingsScope`): `title`, `archive`
+    (`visible`, `on`, `label`), `busy`, `transfer` (`import`, `paste`,
+    `download`), `folderArchive`, `view` (`grid`, `list`, `columns`,
+    `columnsAvailable`), `display` (`names`, `previews`), `kinds` (one entry
+    per kind filter, repeated with `ttEach`), `clipboard`, `selection`,
+    `mail`, `search` (`active`, `status`), `loading`, `empty`, `more` and
+    `has.<part>`. The editor shows `EXAMPLE_SHELL_THINGS`.
+  - **Commands.** `things.archive.toggle`, `things.import`, `things.paste`,
+    `things.download`, `things.download.folder`, `things.view {view}`,
+    `things.display {mode}`, `things.kind {id}`, `things.clipboard.clear`,
+    `things.selection {action: move|share|copy|cut|delete|clear}`,
+    `things.more` and `things.go {to: files|mail}`, each run by the native
+    handler after checking its input.
+  - **Slots.** `things-settings`, `things-create`, `things-search`,
+    `things-sort`, `things-group`, `things-breadcrumbs` (drop targets),
+    `things-tree`, `things-pinned` and `things-content` (the grid, list or
+    columns view).
+  - **Background menu.** The element marked `data-user-things-background`
+    (pinned Things and the views) opens the native background context menu on
+    a right-click; the folder tree does not.
+  - **Parity.** The search **Load more** shows "Loading more results…" in place
+    of Chakra's spinner. `thingsPageComponent.test.ts` checks the rules,
+    commands, slots, the kind list, the background marker, the example data and
+    the render policy.
+- **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
+  element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
+  lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
+  `id`, `from` and `to`. `Kinds/TemplateReorder.tsx` draws it;
+  `Nav/Drawer/ReorderableList.tsx` exports the shared `useHoldReorder` that the
+  native drawer lists use too. It is inert in Builder Edit and preview.
+  `componentTemplate.ts` resolves the spec, `templateBlocks.ts` keeps it when a
+  Component is expanded into blocks, and `sharedCompositionCore.ts` /
+  `forkCompositionCore.ts` treat its Action as a stored dependency when a page
+  is shared or copied. Tests: `Builder/templateReorder.test.ts`.
+- **`$ui` on a link.** An `a[href]` with a `$ui` action runs the action on a
+  plain click or Enter; a modified or middle click follows the `href`
+  (`Actions/useTtActionClicks.tsx`, `linkOpensNatively` in `localUiAction.ts`).
+- **Element presets.** `Builder/elementPresets.ts` is the palette's list of
+  plain HTML elements. Column, Row and Grid are `div` presets with the layout
+  in their CSS; `blockLayout` in `webpageBlocks.ts` reads both that form and
+  older `container` blocks. Add a preset there, not a new block type.
+- **Program editing is Builder chrome.** `webPlatform/programEditors.ts` and
+  `Builder/ReusableProgramEditors.tsx` show the Web Platform program editor in
+  the inspector for the selected Component; `WebPlatformSurface.tsx` draws no
+  editing control on a live page. Keep editing affordances out of Component
+  output.
+- Tests: `test:schemas` (`schemas/thingtimeApp/*.test.ts`: every style rule
+  compiles in full, every classic command is offered, each template expands
+  into blocks that pass the page validator), `test:nav` (`Shell/*.test.ts`,
+  `Nav/navVariant.test.ts`), `test:webpages` (`Builder/elementPresets.test.ts`)
+  and `test:web-platform` (`programEditors.test.ts`). Manual checks: "Thingtime
+  Builder app, Builder navigation and element presets" in `TESTING.md`.
+
 ## Shared navigation and Builder controls
 
 `Nav/Nav.tsx` shares Back and Forward with the Electron titlebar. The

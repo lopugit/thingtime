@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { CommanderV2 } from '../Commander/CommanderV2';
 import { Icon } from '../Icon/Icon';
 import { NotificationsBell } from './NotificationsBell';
+import { NavLogoMenu } from './NavLogoMenu';
 import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport } from './Drawer/useDrawer';
 import { useThingtime } from '../Thingtime/useThingtime';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -18,7 +19,7 @@ import { getUserDisplayName } from '~/utils/userIdentity';
 const GALLOP_STREAK = 7;
 const STREAK_WINDOW_MS = 1500;
 
-const useUnicornGallop = () => {
+export const useUnicornGallop = () => {
 	const lopu = useLopu();
 	const count = React.useRef(0);
 	const last = React.useRef(0);
@@ -387,11 +388,9 @@ export const Nav = (props) => {
 								<NotificationsBell />
 							</Center>
 						) : null}
-						<Center display={['flex', 'none']} cursor="pointer" onClick={onLogoClick} sx={gallopSx}>
-							<Link to="/">
-								<Icon size="12px" name="🦄"></Icon>
-							</Link>
-						</Center>
+						{/* right-most and, on phones, the only brand mark: the Thingtime
+						mark opens this page's menu, whose Thingtime section links Home */}
+						<NavLogoMenu />
 					</Center>
 				</Flex>
 			</Box>

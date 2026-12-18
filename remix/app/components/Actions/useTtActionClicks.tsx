@@ -5,7 +5,7 @@ import React from 'react';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import { isTransientBlockTarget, TRANSIENT_BLOCK_ACTION } from '../Builder/transientBlockActions';
 import { CATALOG_RECORD_ACTION } from '~/schemas/catalogRecordsSuite';
-import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, localQueryFormInput, modifierSelectionInput } from './localUiAction';
+import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, linkOpensNatively, localQueryFormInput, modifierSelectionInput } from './localUiAction';
 import { useLocation, useNavigate } from 'react-router';
 import { useLidarScanActivation } from '../NativeBridge/LidarScanProvider';
 import { isLidarScanInput } from '../NativeBridge/lidarScanBridge';
@@ -200,6 +200,7 @@ export const useTtActionClicks = (options?: {
 			if (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'option' || tag === 'label') return;
 			const modifier = control.matches('button[type=button]') && modifierSelectionInput(event, control.getAttribute(MODIFIER_ACTION_INPUTS));
 			if (!modifier && event.type !== 'click') return;
+			if (!modifier && linkOpensNatively(event, control)) return;
 			event.preventDefault();
 			event.stopPropagation();
 			if (control.matches(':disabled') || control.getAttribute('aria-disabled') === 'true') return;

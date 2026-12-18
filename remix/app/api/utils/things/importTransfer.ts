@@ -219,6 +219,12 @@ export const importTransfer = async (
       const crystal = rewriteComposition(thing.thingtime, crystals.get(thing.id)!, (_kind, id) => ids.get(id) || id);
       for (const key of ['componentKey', 'actionKey', 'pageKey']) if (typeof crystal[key] === 'string') crystal[key] = `${crystal[key].slice(0, 48)}-${suffix}`;
       if (thing.thingtime.includes('schema') && typeof crystal.name === 'string') crystal.name = `${crystal.name.slice(0, 48)}-${suffix}`;
+      // A Builder app folder opens at its entry page. Point it at the imported
+      // copy; an entry outside this import keeps its ID and stays subject to
+      // the reader's normal access check.
+      const metadata = crystal.metadata;
+      if (thing.thingtime.includes('folder') && metadata && typeof metadata === 'object' && !Array.isArray(metadata))
+        for (const key of ['entryPointThingId', 'entryPageId']) if (typeof metadata[key] === 'string' && ids.has(metadata[key])) metadata[key] = ids.get(metadata[key]);
       // Import is content creation, never site publication or posting back
       // into the original community just because the source carried a route.
       if (thing.thingtime.includes('webpage')) {

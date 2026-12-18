@@ -14,6 +14,10 @@ import { ComponentDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { useWebpageRuntime } from './webpageRuntime';
 import React from 'react';
+import { templateUsesShell, useShellScope } from '../Shell/shellContext';
+import { useCanvasShellScope } from '../Shell/shellPageMemory';
+import type { ShellScope } from '../Shell/shellScope';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useContentExecutionHeld } from './ContentExecutionHold';
 import { createPortal } from 'react-dom';
 import { BuilderOverlayHost } from './BuilderOverlayHost';
@@ -26,6 +30,8 @@ import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 
 import { isExternalHref, isSafeUrl } from '../Kinds/safeUrl';
 import { HtmlThingRenderer, HtmlBlockElement } from '../Kinds/HtmlThingRenderer';
+import { ReorderSlot } from '../Kinds/TemplateReorder';
+import { TEMPLATE_ROW_ATTRIBUTE } from './componentFormFields';
 import { ComponentUploadEnabled } from './ComponentUpload';
 import { BuilderEditing, NativeControlsEnabled } from './NativeComponentControls';
 import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate } from '../ComponentsLibrary/componentTemplate';
@@ -34,7 +40,7 @@ import { LiveTemplate, useThingSource } from './liveComponent';
 import { htmlToNode } from './htmlToNode';
 import { EditorHistory } from '../Editor/editorHistory';
 import { RICH_HTML_SX } from './richHtmlStyles';
-import { blockLabel, type WebpageBlock } from './webpageBlocks';
+import { blockLabel, blockLayout, type WebpageBlock } from './webpageBlocks';
 
 const InlineRichTextEditor = React.lazy(() => import('./InlineRichTextEditor').then((module) => ({ default: module.InlineRichTextEditor })));
 
@@ -935,6 +941,9 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
 
 /** Authored DOM elements are the selection boundary themselves. No wrapper div
  * breaks a summary, a grid, or a row. Repeated rows share one editable template. */
+// Elements that read as boxes: while editing, an empty one keeps its drop well
+// even after a save drops its empty children list.
+const EMPTY_BOX_TAGS = new Set(['div', 'section', 'article', 'aside', 'header', 'footer', 'main', 'nav', 'ul', 'ol', 'figure', 'fieldset']);
 const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }) => {
  const held = useContentExecutionHeld();
  const { block, chrome } = props;
@@ -948,6 +957,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const editing = !!chrome && chrome.seamlessMode !== 'view';
  const attributes = resolveBlockProps(block.props || {}, scope) as Record<string, any>;
  if (block.tag === 'tt-mapbox') attributes.pointsSource = block.props?.pointsSource;
+ const reorderSlot = React.useContext(ReorderSlot);
  const reveal = attributes['data-tt-reveal'];
  React.useLayoutEffect(() => {
   // An authored target can reveal itself when its bound selection changes.
@@ -972,12 +982,20 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const rowBlocks = React.useMemo(() => ({ blocks: block.children }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- any renderer option change redraws the rows
   [block.children, props.interactive, props.confirm, props.onTtActionUnowned, props.contentSlots, props.renderNative, props.componentsByRef, chrome]);
- const children = attributes.transparent === true || block.tag === 'select'
+ const blockChildren = attributes.transparent === true || block.tag === 'select'
   ? (block.children || []).map(child => <BlockView {...props} key={child.id} block={child} />)
-  : <BlockList {...props} blocks={block.children || []} containerId={block.id} />;
+  : <BlockList {...props} blocks={block.children || []} containerId={block.id} parentDirection={blockLayout(block)?.kind ?? 'column'} />;
+ // A live ttReorder list's keyed rows say which item they draw (TemplateReorder):
+ // the list's collection hands "row" to each row's root element block.
+ const reorderable = !editing && !!props.interactive && !held && block.type === 'element' && !!attributes['data-tt-reorder'];
+ const childSlot = reorderable ? 'list' : block.type === 'collection' && reorderSlot === 'list' ? 'row' : block.type === 'condition' ? reorderSlot : null;
+ const children = childSlot === reorderSlot ? blockChildren : <ReorderSlot.Provider value={childSlot}>{blockChildren}</ReorderSlot.Provider>;
+ const rowKey = reorderSlot === 'row' && block.type === 'element' && typeof scope.itemKey === 'string' ? scope.itemKey : undefined;
+ const emptyBox = editing && !block.children && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
  const editorProps: Record<string, any> = {
   ref: authoredRef,
   'data-block-id': block.id,
+  ...(rowKey === undefined ? {} : { [TEMPLATE_ROW_ATTRIBUTE]: rowKey }),
   style: { ...style, ...(editing && (selected || hovered) ? { outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' } : {}) },
   ...(editing ? {
    ...(hidden ? { hidden:false, style:{ ...style, display:'block', minHeight:44, ...(selected || hovered ? { outline:'2px solid var(--tt-accent, hotpink)', outlineOffset:'2px' } : {}) } } : {}),
@@ -1023,7 +1041,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
   mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
   markerContent={block.tag === 'tt-mapbox' && block.children?.length ? children : undefined}>
-  {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children ? children : null}{slot ? slot({ scope, editing }) : null}
+  {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
  if (block.tag === 'tt-upload') return <ComponentUploadEnabled.Provider value={!!props.interactive && !editing && runtime.source === 'user' && !runtime.sharedRun}>{element}</ComponentUploadEnabled.Provider>;
  return block.tag === 'tt-media-pipeline' || block.tag === 'tt-mapbox' || block.tag === 'tt-form' || block.tag === 'tt-change' || block.tag === 'tt-select' || block.tag === 'tt-menu' || block.tag === 'tt-rich-text'
@@ -1450,6 +1468,18 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
  </Flex>, overlayHost?.current || element.ownerDocument.body);
 };
 
+// While editing, page blocks that read `shell` see the same example (or, with
+// "Show my data" on, remembered) Thing page, profile and Things page as a Component's
+// template does, in place of the empty defaults outside those pages.
+const CanvasShellScope = ({ blocks, children }: { blocks: unknown; children: React.ReactNode }) => {
+ const inherited = React.useContext(ComponentDataScope);
+ const outer = inherited.shell as ShellScope | undefined;
+ const uses = React.useMemo(() => templateUsesShell(blocks), [blocks]);
+ const live = useShellScope(uses && !outer);
+ const shell = useCanvasShellScope(outer || live, uses, useCurrentUser()?.id);
+ return uses && shell !== outer ? <ComponentDataScope.Provider value={{ ...inherited, shell }}>{children}</ComponentDataScope.Provider> : <>{children}</>;
+};
+
 export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  const held = useContentExecutionHeld();
  const outerEditing = React.useContext(BuilderEditing);
@@ -1460,9 +1490,10 @@ export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  }, [elements]);
  const content = <BlockList {...props} interactive={!!props.interactive && !held} renderNative={held ? undefined : props.renderNative} containerId={null} />;
  const drawn = props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>;
+ const editing = outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view');
  return <BlockChromeElements.Provider value={register}>
   {/* Always mounted, so switching Edit and View does not remount the page. */}
-  <BuilderEditing.Provider value={outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view')}>{drawn}</BuilderEditing.Provider>
+  <BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider>
   {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} />}
  </BlockChromeElements.Provider>;
 };

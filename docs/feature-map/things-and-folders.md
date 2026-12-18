@@ -200,7 +200,7 @@ request during read. See the Mac paged checklist in `TESTING.md`.
 | Folder rules (`resolveFolderAssignment`, `FOLDER_UNFILEABLE`, cycle checks) | `app/api/utils/things/things.ts` (`folderId` handling) |
 | Bulk move/copy/delete/share | `app/routes/api/v1/things/bulk` |
 | Thing routes | `app/routes/api/v1/things/_things.tsx` (GET/POST/PATCH/PUT/DELETE) plus `export`, `import`, `fork`, `share`, `react`, `comment`, `save`, `vote`, `updown`, `views`, `search`, `feed`, `trending`, `rss`, `reveal`, `actions` |
-| Portable transfer (export plan, ZIP/JSON bundles, import) | `app/api/utils/things/exportTransfer.ts`, `importTransfer.ts`, `app/utils/thingTransfer/*` (client: `browser.ts`, `archive.ts`) |
+| Portable transfer (export plan, ZIP/JSON bundles, import) | `app/api/utils/things/exportTransfer.ts`, `importTransfer.ts`, `app/utils/thingTransfer/*` (client: `browser.ts`, `archive.ts`). Import gives every Thing a fresh ID and rewrites ID references between imported Things, including a Builder app folder's `metadata.entryPointThingId` |
 | Independent sealed backup copies | `app/api/utils/backups/portableBackup.ts`, shared `backupObjectKey.ts`, `localBackupStore.ts`, `s3BackupStore.ts`; native/worker pipe entry `scripts/backup-replica.mts` (`backup:replica`), transport/resume tests in `s3BackupStore.test.ts`. Portable v1 container with retained v1 readers; ordinary `backup-thing-content@2` uses `utils/canonicalJsonStream.ts` and streaming retention without backup-only record caps (`thingStream.test.ts`). Explicit vault credentials, no ambient provider configuration. Setup and incomplete live-provider/UI gates: `docs/portable-backups.md#independent-s3-replica-worker` |
 | Kind schemas and protected kinds | `app/schemas/registry.ts` (`PROTECTED_THINGTIME`, `folderSchema`, `isProtectedThingtime`) |
 | Indexes | `app/api/utils/mongodb/collections.ts` `ensureIndexes()` (central registry; new indexes are rare, evidence-backed exceptions) |
@@ -270,7 +270,8 @@ ignore the marker when enforcing content-kind exclusivity. Coverage lives in
 | Pure helpers/types (`ThingsThing`, `isFolder`, sort/group options, cache keys) | `app/components/Things/thingsCore.ts`, `thingsLocation.ts` |
 | Dialogs (new folder, rename, move, share, delete, preview) | `app/components/Things/ThingsDialogs.tsx` |
 | Export/import dialogs | `ThingExportDialog.tsx`, `ThingImportDialog.tsx` |
-| Universal Thing page `/thing/:id` | `app/routes/thing.tsx` |
+| Universal Thing page `/thing/:id` | `app/routes/thing.tsx`; in Builder Thingtime `Shell/ShellPageHost.tsx` draws `schemas/thingtimeApp/thingPageComponent.ts` around the same native parts (see the UI shell map, **Builder Thing page**) |
+| Builder Things library | In Builder Thingtime the main `/things` library view draws `schemas/thingtimeApp/thingsPageComponent.ts` around the same native parts through `Shell/ShellPageHost.tsx` (`page="things"`); device views, the Builder library and the location picker stay native (see the UI shell map, **Builder Things page**) |
 | Device page `/things?device=<id>&deviceView=page` | Device cards and rows link to the dedicated page. `ThingsPage.tsx` shares `DeviceDetailsDrawer.tsx` and the top dashboard with the explicit Quick view (`deviceView=quick`); the device menu also links to sync and saved files. |
 
 Shared item activation is defined in `browseInteraction.ts`: ordinary clicks
@@ -1074,6 +1075,18 @@ ACL-checked search conditions, not client-only filtering. Coverage:
 `builderAppEntryPoint.test.ts`, `thingsLocation.test.ts`, and the isolated
 `scripts/builder-entrypoint-acceptance.mjs` real API/browser check.
 
+Installing an app suite (`api/utils/webpages/suites.ts`,
+`POST /api/v1/webpages/suites/install`, `api.webpages-suites-install` 1.8.0)
+keeps one private Builder app per viewer and suite, found again by
+`crystal.metadata.suiteKey`. New parts are created inside it, parts still at
+the viewer's root move in, and parts filed in another folder stay put. The
+entry point is set only when empty or deleted, and the response carries
+`appId`. `pages: [pageKey]` (1.8.0) resets those pages and the Components they
+draw to the built-in version and keeps every other part. The app folder's
+`crystal.metadata.builtinRevisions` records, per page, the built-in revision
+(`schemas/suitePageRevision.ts`) each copy was made or last reset from; the
+Builder compares it to say a newer built-in version is available. Coverage:
+the opt-in `suites.integration.test.ts` and `suitePageRevision.test.ts`.
 
 ## Reviewed account recovery planning
 

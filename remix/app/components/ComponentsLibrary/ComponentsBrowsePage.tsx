@@ -21,7 +21,6 @@ import { BookOpen, Braces, Columns3, LayoutGrid, Library, Plus, Rows3, Save, Sea
 import { Link, useNavigate } from 'react-router';
 
 import { QuietChevron } from '~/components/Quiet';
-import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { ChakraThingRenderer, HtmlThingRenderer, isChakraThingNode } from '~/components/Kinds';
 import type { ChakraThingNode, HtmlThingNode } from '~/components/Kinds';
 import { isSafeCssText } from '~/components/Kinds/safeUrl';
@@ -1082,22 +1081,21 @@ export const ComponentsBrowsePage = () => {
 
         {user?.isAdmin && <CatalogImporter key={user.id} onPublished={() => { familyCacheRef.current.clear(); void runBrowse(); }} />}
 
-        {/* same rainbow-ringed input as /search and /schemas */}
+        {/* same wash field as /search and /schemas */}
         <form onSubmit={submit}>
           <Center position="relative" width="100%">
             <Center
               borderRadius="var(--tt-radius-sm, 8px)"
-              height="56px"
+              height="36px"
               overflow="hidden"
-              padding="2px"
               position="relative"
               width="100%"
             >
-              <Rainbow opacity={0.6} position="absolute" repeats={2} thickness={10} />
               <Flex
                 align="center"
-                background="var(--tt-card, #ffffff)"
-                borderRadius="var(--tt-radius-xs, 6px)"
+                _focusWithin={{ boxShadow: 'inset 0 0 0 2px var(--tt-accent, hotpink)' }}
+                background="var(--tt-surface-alt, #f5f5f7)"
+                borderRadius="var(--tt-radius-sm, 8px)"
                 gap={2}
                 height="100%"
                 position="relative"
@@ -1107,7 +1105,7 @@ export const ComponentsBrowsePage = () => {
               >
                 <Search color="var(--tt-muted, #9a9aa6)" size={18} />
                 <Input
-                  _placeholder={{ color: 'var(--tt-muted, #9a9aa6)' }}
+                  _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                   border="none"
                   fontSize="md"
                   height="100%"

@@ -55,6 +55,7 @@
 			"scripts/install-local-app.mjs",
 			"scripts/separate-app.mjs",
 			"scripts/verify-signed-app.mjs",
+      "scripts/verify-password-provider.mjs",
 			"package.json",
 			"scripts/verify-share-extension.mjs"
 		],

@@ -60,6 +60,66 @@ progress and todos) side by side. Each source still pages in its own order
 through the canonical search, so one response waits for the longest source
 rather than for all of them added together.
 
+Each round trip asks the canonical search for up to 500 records
+(`OVERVIEW_SCAN_PAGE`). The public search API keeps its 50-record page; only
+this server-side scan passes the larger page size. A source with hundreds of
+progress reports therefore costs two or three round trips instead of one per
+50 records. This is a batch size, not a limit on how many records a
+workspace may hold.
+
+`api.agent-overview` **2.4.0** adds a `Server-Timing` header to the JSON read
+(not to the event stream). It lists `authorize`, one `scan-<source>` entry for
+each schema source with its page and record counts, `build`, `read` and
+`total`, in milliseconds. The header carries durations and counts only, never
+ids or record content. Open the request in the browser's Network panel, or
+read `response.headers.get('Server-Timing')`, to see which source makes a read
+slow before changing the adapter.
+
+`api.agent-overview` **2.5.0** adds optional `fields`: a comma-separated list
+of the record lists to send, from `rows`, `projects`, `agents`, `selected`,
+`selectedChildren`, `todos`, `columns`, `reports` and `questions`. Filters,
+`stats`, `nextCursor` and `coverage` always travel. `fields` trims what is
+downloaded after every count is final, so `stats`, `reportCount` and
+`lastActivityAt` are the same with or without it. It is not a limit on
+records. A board that draws only task rows passes `fields=rows,projects` and
+reads a task's report bodies with `taskId` when that task is opened; the
+sample workspace measured 3.0 MB without `fields`, of which 2.5 MB was report
+bodies the board never drew. The source scan also stopped asking the
+canonical search for a match total it never showed, and each `scan-<source>`
+entry in `Server-Timing` now splits its time into `query` and `project`.
+
+`api.agent-overview` **2.5.1** splits `project` in each `scan-<source>` desc
+into `verdicts` (the per-record visibility checks), `things` (the public Thing
+projection) and `posts` (the post projection), still durations only. The
+response body is unchanged. The same release removed a per-record cost in the
+canonical search: every record with a relational (custom) audience used to
+re-load the viewer's friends, groups, subspace roles and external accounts
+and prepare its own ACL proof, seven reads per record. A 500-record page then
+queued thousands of reads behind the 10-connection Mongo pool, shared by all
+six concurrent source scans. Records checked at the same time now share one
+viewer enrichment load (only while it is in flight, so a later page reads
+memberships afresh) and the ACL proofs for one page are prepared together, so
+a page costs a constant handful of reads. Verdicts are unchanged: each record is still
+proven fresh, immediately before its own check, by the same evaluator. The
+public projection's ACL read also changed from one `$or` branch per record,
+which took about 225 ms just to plan for 500 records and scanned every
+`acl-entry` row, to a chunked `targetId $in` on the existing
+`(targetId, thingtime)` index. Locally, 500 custom-audience records went from
+about 1,500 reads and 322 ms of projection to 17 reads and 38 ms.
+
+`api.agent-overview` **2.6.0** adds rollups to every task row. Sub tasks are
+the task's direct child tasks in the current archive view: `subtaskCount`,
+`subtaskCompleteCount` (status in the complete group), `subtaskPercent` (whole
+percent, `null` with no sub tasks) and `hasSubtasks`. A board that shows only
+top-level tasks can still say how far each task's sub tasks are. The assignee
+is the agent record named by the task's `agentId`, otherwise the most recently
+updated agent whose `parentId` (or, failing that, `taskId`) is the task:
+`assignee` (its title), `assigneeId`, `assigneeModel` and `hasAssignee`. A
+subagent prepared with `parentExternalTaskId` and given its own `createTask`
+and `createAgent` therefore shows on its sub task with its model. Everything
+comes from records the viewer is already authorized to read; nothing is
+fetched for a rollup.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task

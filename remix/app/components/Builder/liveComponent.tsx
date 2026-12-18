@@ -2,7 +2,7 @@ import { activityInterval, clearActivityInterval } from '~/activity/activityMana
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { ComponentDragBoundary } from './ComponentDrag';
-import { NativeControlsEnabled, ComponentLocalControl } from './NativeComponentControls';
+import { NativeControlsEnabled, ComponentLocalControl, BuilderEditing } from './NativeComponentControls';
 import { sourceFailure } from './sourceFailure';
 import { loadMapboxSourcePages } from './Maps/mapboxSource';
 import { loadCollectionPages, type CollectionSource } from './collectionSource';
@@ -33,6 +33,8 @@ import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '..
 import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
 import { TemplateRowCache, createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { runPageUi } from './pageUi';
+import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
+import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -454,7 +456,7 @@ export const LiveTemplate = ({
 	const lopu = useLopu();
 	const baseScope = Object.fromEntries(
 		Object.entries(scope).filter(
-			([key]) => !['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page'].includes(key)
+			([key]) => !['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'shell', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page'].includes(key)
 		)
 	);
 	// A query visit stays in this page and must not remount its inputs or
@@ -468,10 +470,15 @@ export const LiveTemplate = ({
 	React.useEffect(() => { if (held) setPending({ identity, action: null }); }, [held, identity]);
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
+	// The app shell's scope, read only by templates that mention `shell`.
+	const usesShell = React.useMemo(() => !alreadyResolved && templateUsesShell(render), [render, alreadyResolved]);
+	const liveShell = useShellScope(usesShell);
+	const shell = useCanvasShellScope(liveShell, React.useContext(BuilderEditing), user?.id);
+	const command = useShellCommand();
 	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits }, onLocal)) return;
+		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits, command }, onLocal)) return;
 		setLocal((previous) => ({
 			...(previous.identity === identity ? previous : { identity, values: {} }),
 			values: reduceLocalUi(previous.identity === identity ? previous.values : {}, baseScope, input, limits)
@@ -494,7 +501,7 @@ export const LiveTemplate = ({
 	const collections = (inheritedPage as { collections?: unknown } | undefined)?.collections;
 	const page = React.useMemo(() => ({ id: runtime.pageId, selection: runtime.selection, ...(collections ? { collections } : {}) }),
 		[runtime.pageId, runtime.selection, collections]);
-	const serialScope = { ...inheritedScope, ...active.values, pending: pendingAction !== null, pendingAction };
+	const serialScope = { ...inheritedScope, ...(usesShell ? { shell } : {}), ...active.values, pending: pendingAction !== null, pendingAction };
 	const liveScope = { ...serialScope, page };
 	// Page state is shared by every component on the page. Typing into one
 	// field must not redraw a component that never reads that key.

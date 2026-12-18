@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 
-const { app, BrowserWindow, clipboard, dialog, ipcMain, shell, Menu, nativeImage, session, safeStorage } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, shell, Menu, nativeImage, powerMonitor, session, safeStorage } = require('electron');
 const parallelDevMode = !app.isPackaged && process.env.THINGTIME_DESKTOP_PARALLEL_DEV === '1';
 if (parallelDevMode) {
 	const profilePath = process.env.THINGTIME_DESKTOP_DEV_PROFILE;
@@ -54,6 +54,7 @@ const {
 } = require('./lib/release-cache.cjs');
 const { migrateLegacyReleaseCache, sharedReleaseCacheRoot } = require('./lib/shared-release-cache.cjs');
 const { readBundleSource, stableRefusal, stableSourceVerdict } = require('./lib/separate-apps.cjs');
+const { AppAutoUpdater } = require('./lib/app-auto-update.cjs');
 const {
 	fetchGithubReleaseCatalog: fetchAllGithubReleasePages,
 	isAllowedGithubReleaseAssetUrl,
@@ -98,6 +99,7 @@ const localWebOutput = path.join(__dirname, 'dist', 'web', '.output');
 const electronReleaseLabel = process.env.THINGTIME_DESKTOP_RELEASE_LABEL || 'Electron App Release';
 const updateFeedUrl = process.env.THINGTIME_DESKTOP_UPDATE_FEED_URL || 'https://api.github.com/repos/lopugit/thingtime/releases?per_page=100';
 const maxUpdateArchiveBytes = 5 * 1024 * 1024 * 1024;
+const updateRepoApi = updateFeedUrl.replace(/\/releases(?:[/?].*)?$/u, '');
 const macTitlebar = {
   height: 52,
   leftInset: 88,
@@ -864,17 +866,13 @@ function cacheEntryForKey(key) {
   return entry;
 }
 
-function scheduleCachedReleaseHandoff(action, entry) {
+function spawnCachedReleaseHelper(action, entry, { cacheRoot = updateCacheRoot(), expectedTeam, relaunch = true, resultPath, targetDir = path.dirname(installedThingtimeApp()) } = {}) {
 	if (!['install', 'install-separate', 'launch'].includes(action)) throw new Error('Thingtime recovery action is invalid.');
-	const installedApp = installedThingtimeApp();
-	const pendingDirectory = path.join(updateCacheRoot(), 'pending');
+	const pendingDirectory = path.join(cacheRoot, 'pending');
 	fs.mkdirSync(pendingDirectory, { recursive: true, mode: 0o700 });
 	const planPath = path.join(pendingDirectory, `${crypto.randomUUID()}.json`);
-	fs.writeFileSync(
-		planPath,
-		`${JSON.stringify({ action, cacheRoot: updateCacheRoot(), format: 1, separateSlug: action === 'install-separate' ? separateApp.slug : undefined, sourceApp: entry.appPath, targetDir: path.dirname(installedApp), waitForPid: process.pid })}\n`,
-		{ encoding: 'utf8', flag: 'wx', mode: 0o600 }
-	);
+	const plan = { action, cacheRoot, format: 1, relaunch, sourceApp: entry.appPath, targetDir, waitForPid: process.pid, ...(expectedTeam ? { expectedTeam } : {}), ...(resultPath ? { resultPath } : {}), ...(action === 'install-separate' ? { separateSlug: separateApp.slug } : {}) };
+	fs.writeFileSync(planPath, `${JSON.stringify(plan)}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
 	const helper = path.join(__dirname, 'scripts', 'install-cached-release.mjs');
 	try {
 		const child = spawn(process.execPath, [helper, planPath], {
@@ -887,7 +885,79 @@ function scheduleCachedReleaseHandoff(action, entry) {
 		fs.rmSync(planPath, { force: true });
 		throw error;
 	}
+}
+
+function scheduleCachedReleaseHandoff(action, entry) {
+	spawnCachedReleaseHelper(action, entry);
+	// The version the person chose wins over a staged automatic update.
+	autoUpdateHandedOff = true;
 	setTimeout(() => app.quit(), 100);
+}
+
+// Automatic updates replace only the app that is running from
+// ~/Applications/Thingtime.app. Development builds can rehearse against a
+// scratch folder named by THINGTIME_DESKTOP_AUTO_UPDATE_TEST_TARGET.
+function autoUpdateTargetApp() {
+	if (process.platform !== 'darwin') return null;
+	if (!app.isPackaged) {
+		const folder = process.env.THINGTIME_DESKTOP_AUTO_UPDATE_TEST_TARGET;
+		return folder ? path.join(path.resolve(folder), 'Thingtime.app') : null;
+	}
+	try {
+		const installed = installedThingtimeApp();
+		return fs.realpathSync(path.resolve(process.execPath, '..', '..', '..')) === fs.realpathSync(installed) ? installed : null;
+	} catch {
+		return null;
+	}
+}
+
+// A rehearsal keeps its downloads beside its scratch app, away from the
+// release cache the installed app shares.
+function autoUpdateCacheRoot() {
+	const folder = !app.isPackaged && process.env.THINGTIME_DESKTOP_AUTO_UPDATE_TEST_TARGET;
+	return folder ? path.join(path.resolve(folder), 'release-cache') : updateCacheRoot();
+}
+
+const appAutoUpdater = new AppAutoUpdater({
+	cacheRoot: autoUpdateCacheRoot,
+	downloadFile,
+	enabled: () => desktopSettings?.snapshot().autoUpdateApp !== false,
+	fetchJson: requestJson,
+	log: (message) => console.log(message),
+	maxArchiveBytes: maxUpdateArchiveBytes,
+	onChange: () => createApplicationMenu(),
+	repoApi: updateRepoApi,
+	spawnInstaller: (entry, options) => spawnCachedReleaseHelper('install', entry, { ...options, cacheRoot: autoUpdateCacheRoot() }),
+	targetApp: autoUpdateTargetApp,
+	verifyApp: verifyProductionReleaseApp
+});
+let relaunchAfterUpdate = false;
+let systemShuttingDown = false;
+let autoUpdateHandedOff = false;
+// Runs after every window has closed and desktop services have stopped, so
+// nothing is force-quit and no unsaved work is lost. Skipped at shutdown,
+// when macOS may stop the detached installer partway.
+app.on('will-quit', () => {
+	if (autoUpdateHandedOff || systemShuttingDown) return;
+	autoUpdateHandedOff = true;
+	try {
+		appAutoUpdater.applyOnQuit({ relaunch: relaunchAfterUpdate });
+	} catch (error) {
+		console.warn('Thingtime could not start the update installer.', error);
+	}
+});
+
+function restartToUpdate() {
+	relaunchAfterUpdate = true;
+	app.quit();
+}
+
+async function desktopSetAppAutoUpdate(event, request) {
+	requireTrustedAiBridgeEvent(event);
+	const snapshot = await requireDesktopSettings().setAutoUpdateApp(request?.enabled);
+	if (snapshot.autoUpdateApp) void appAutoUpdater.check();
+	createApplicationMenu();
+	return snapshot;
 }
 
 function packagedVerifierScript() {
@@ -1818,7 +1888,12 @@ async function restartDesktopRuntime() {
  if (parallelDevMode) {
   if (!process.connected || typeof process.send !== 'function') throw new Error('Restart this development app through the parallel development launcher.');
   process.send({ type: 'thingtime-dev-restart' }, () => app.quit());
- } else { app.relaunch(); app.quit(); }
+ } else {
+  // Relaunching from the same path would block the installer; the staged
+  // update applies on the next normal quit instead.
+  autoUpdateHandedOff = true;
+  app.relaunch(); app.quit();
+ }
 }
 function effectiveDesktopSettings() {
  const settings = desktopSettings?.snapshot();
@@ -1877,6 +1952,7 @@ async function chooseLocalMongod(event) {
 function getDesktopInfo() {
   const buildMetadata = readWebBuildMetadata();
   return {
+    appAutoUpdate: appAutoUpdater.snapshot(),
     appVersion: getCurrentAppVersion(),
     buildIdentity: {
       gitBranch: typeof buildMetadata.gitBranch === 'string' ? buildMetadata.gitBranch : null,
@@ -1951,12 +2027,20 @@ function showLoadUrlError(error) {
 
 function createApplicationMenu() {
 	const endpointSettings = effectiveDesktopSettings();
+	const stagedUpdate = appAutoUpdater.snapshot();
   const template = [
     ...(process.platform === 'darwin'
       ? [
           {
             label: app.name,
-            submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }]
+            submenu: [
+              { role: 'about' },
+              ...(stagedUpdate.enabled && stagedUpdate.staged
+                ? [{ label: `Restart to Update (${stagedUpdate.staged.version})`, click: restartToUpdate }]
+                : []),
+              { type: 'separator' },
+              { role: 'quit' }
+            ]
           }
         ]
       : []),
@@ -2236,6 +2320,11 @@ ipcMain.handle('thingtime-desktop:check-endpoint-compatibility', (event) => desk
 ipcMain.handle('thingtime-desktop:select-menu-bar-icon', (event, request) => desktopSelectMenuBarIcon(event, request));
 ipcMain.handle('thingtime-desktop:upload-menu-bar-icon', (event) => desktopUploadMenuBarIcon(event));
 ipcMain.handle('thingtime-desktop:set-node-auto-start', (event, request) => desktopSetNodeAutoStart(event, request));
+ipcMain.handle('thingtime-desktop:set-app-auto-update', (event, request) => desktopSetAppAutoUpdate(event, request));
+ipcMain.handle('thingtime-desktop:restart-to-update', (event) => {
+	requireTrustedAiBridgeEvent(event);
+	restartToUpdate();
+});
 ipcMain.handle('thingtime-desktop:load-url', (event, url) => {
 	requireTrustedAiBridgeEvent(event);
 	return selectAndLoadDesktopUrl(url);
@@ -2350,6 +2439,8 @@ if (!singleInstanceLock) {
 			createWindow();
       await passwordProvider.start()?.catch(() => { console.warn('The native password bridge could not start.'); });
       createApplicationMenu();
+      powerMonitor.on('shutdown', () => { systemShuttingDown = true; });
+      appAutoUpdater.start();
       incomingSharesReady = true;
       for (const argument of process.argv) if (incomingShareId(argument)) pendingIncomingShares.add(incomingShareId(argument));
       for (const id of pendingIncomingShares) receiveIncomingShare('thingtime-share://incoming/' + id);

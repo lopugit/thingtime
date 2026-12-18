@@ -90,3 +90,49 @@ test('a cached non-main release installs only into its own separate app slot', a
 		['open', '/Users/test/Applications/Thingtime (pr-1639).app']
 	]);
 });
+
+test('an automatic update installs without reopening and refuses a bundle from another team', async () => {
+	const { executeCachedReleasePlan } = await helperPromise;
+	const plan = { action: 'install', expectedTeam: 'TEAM123456', relaunch: false, sourceApp: '/private/tmp/Thingtime.app', targetDir: '/Users/test/Applications', testTarget: false, waitForPid: 4321 };
+	let installOptions;
+	let opened = false;
+	const options = {
+		waitForExit: async () => {},
+		verifyApp: () => {},
+		installApp: (request) => {
+			installOptions = request;
+			return { targetApp: '/Users/test/Applications/Thingtime.app' };
+		},
+		openApp: () => {
+			opened = true;
+			return { status: 0 };
+		}
+	};
+	assert.equal(await executeCachedReleasePlan(plan, { ...options, readTeam: () => 'TEAM123456' }), '/Users/test/Applications/Thingtime.app');
+	assert.equal(opened, false);
+	assert.equal(installOptions.signatureMode, 'production');
+	assert.equal(installOptions.serviceLifecycle, undefined, 'the real install manages Thingtime Node normally');
+
+	installOptions = null;
+	await assert.rejects(() => executeCachedReleasePlan(plan, { ...options, readTeam: () => 'OTHERTEAM1' }), /different Developer ID team/u);
+	assert.equal(installOptions, null);
+});
+
+test('a rehearsal install never touches the LaunchAgent or LaunchServices', async () => {
+	const { executeCachedReleasePlan } = await helperPromise;
+	let installOptions;
+	await executeCachedReleasePlan(
+		{ action: 'install', relaunch: false, sourceApp: '/private/tmp/Thingtime.app', targetDir: '/private/tmp/rehearsal', testTarget: true, waitForPid: 4321 },
+		{
+			waitForExit: async () => {},
+			verifyApp: () => {},
+			installApp: (request) => {
+				installOptions = request;
+				return { targetApp: '/private/tmp/rehearsal/Thingtime.app' };
+			}
+		}
+	);
+	assert.deepEqual(installOptions.serviceLifecycle.snapshot(), { registered: false });
+	assert.equal(typeof installOptions.registerMetadata, 'function');
+	assert.equal(typeof installOptions.registerCompanion, 'function');
+});

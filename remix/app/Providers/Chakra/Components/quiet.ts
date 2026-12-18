@@ -2,6 +2,8 @@
 // The values mirror QUIET.field / QUIET.chip / QUIET_STATES in ~/theme/quiet;
 // `quiet.test.ts` asserts the two stay in step.
 
+import { quietStatusText, quietStatusTint } from '~/theme/quiet';
+
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
@@ -51,6 +53,28 @@ export const ChakraTextarea = {
 const CONTROL_EDGE = { control: { borderColor: TEXT } };
 export const ChakraCheckbox = { baseStyle: CONTROL_EDGE };
 export const ChakraRadio = { baseStyle: CONTROL_EDGE };
+
+// Menus and popovers are frames: the popover shadow carries their edge, so no border.
+// Theme tokens for fill and text, so a menu is not a white sheet with light text in a dark theme.
+const POPOVER_FRAME = { border: '0', boxShadow: 'var(--tt-shadow-popover)', bg: 'var(--tt-card, #ffffff)', color: 'var(--tt-ink, #16161a)' };
+const MENU_ITEM_WASH = { bg: 'var(--tt-surface-hover, #f5f5f7)' };
+export const ChakraMenu = { baseStyle: { list: POPOVER_FRAME, item: { bg: 'transparent', color: 'inherit', _hover: MENU_ITEM_WASH, _focus: MENU_ITEM_WASH } } };
+export const ChakraPopover = { baseStyle: { content: POPOVER_FRAME } };
+
+// Callouts: a status tint over the card with ink text, so a warning is not a pale sheet with light text in a dark theme.
+const ALERT_TOKEN = { orange: '--tt-warning', yellow: '--tt-warning', red: '--tt-danger', green: '--tt-positive' } as const;
+export const ChakraAlert = {
+  variants: {
+    subtle: ({ colorScheme }: { colorScheme?: string }) => {
+      const token = ALERT_TOKEN[colorScheme as keyof typeof ALERT_TOKEN] || '--tt-link';
+      return {
+        container: { bg: quietStatusTint(token), color: INK },
+        icon: { color: quietStatusText(token) },
+        spinner: { color: quietStatusText(token) }
+      };
+    }
+  }
+};
 
 // Status and role labels: a tint, not a ring.
 export const ChakraBadge = {

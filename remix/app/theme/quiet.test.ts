@@ -11,6 +11,8 @@ import {
 	QUIET_STATES,
 	QUIET_CONTROL_HEIGHT,
 	quietStateRules,
+	quietStatusText,
+	quietStatusTint,
 	quietStyle,
 	quietSx
 } from './quiet';
@@ -160,4 +162,43 @@ test('a field group glows only in its states, and the selected state wins', () =
 	assert.deepEqual(Object.keys(sx).filter((key) => key.startsWith('&')), ['&:hover:not(:disabled)', '&:focus-within', '&[data-tt-selected="true"]']);
 	const sheet = componentStyleRules(rules, 'quiet');
 	assert.ok(sheet.includes(':where([data-tt-style="quiet"]) .field[data-tt-selected="true"]{'), sheet);
+});
+
+const luminance = (hex: string) => {
+	const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+
+test('muted and faint text stay readable on a card and on the wash in every built-in theme', () => {
+	for (const theme of BUILTIN_THEMES) {
+		const { muted, faint, card, surfaceAlt } = theme.colors;
+		assert.ok(contrast(muted, card) >= 4.5, `${theme.name} muted on card`);
+		assert.ok(contrast(muted, surfaceAlt) >= 4, `${theme.name} muted on wash`);
+		assert.ok(contrast(faint, surfaceAlt) >= 3.5, `${theme.name} faint on wash`);
+	}
+});
+
+test('the Contrast theme keeps white on its accent and its accent on a wash at 4.5:1', () => {
+	const theme = BUILTIN_THEMES.find((t) => t.name === 'Contrast');
+	assert.ok(theme);
+	const { accent, accentContrast, accentTint, surfaceAlt } = theme.colors;
+	assert.ok(contrast(accent, accentContrast) >= 4.5, 'white on accent');
+	assert.ok(contrast(accent, accentTint) >= 4.5, 'accent on tint');
+	assert.ok(contrast(accent, surfaceAlt) >= 4.5, 'accent on wash');
+});
+
+test('status text (half status colour, half ink) reads at 4.5:1 on a card and on its status tint in every built-in theme', () => {
+	assert.equal(quietStatusText('--tt-warning'), 'color-mix(in srgb, var(--tt-warning) 50%, var(--tt-ink, #16161a))');
+	assert.equal(quietStatusTint('--tt-warning'), 'color-mix(in srgb, var(--tt-warning) 14%, var(--tt-card, #ffffff))');
+	const mix = (a: string, b: string, p: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
+	for (const theme of BUILTIN_THEMES) {
+		const { positive, warning, danger, link, ink, card } = theme.colors;
+		for (const [name, colour] of [['positive', positive], ['warning', warning], ['danger', danger], ['info', link]]) {
+			const tint = mix(colour, card, 0.14);
+			assert.ok(contrast(mix(colour, ink, 0.5), card) >= 4.5, `${theme.name} ${name} on card`);
+			assert.ok(contrast(mix(colour, ink, 0.5), tint) >= 4.5, `${theme.name} ${name} on its tint`);
+			assert.ok(contrast(ink, tint) >= 4.5, `${theme.name} ink on ${name} tint`);
+		}
+	}
 });

@@ -495,6 +495,59 @@ number, normalized branch, and full commit are also retained in the release
 notes. See [PRODUCTION_RELEASE.md](./PRODUCTION_RELEASE.md) for the required
 secrets and exact gate.
 
+### Automatic app updates
+
+`lib/app-auto-update.cjs` keeps an installed Mac current without prompting. It
+runs only when Thingtime is running from `~/Applications/Thingtime.app`, and
+**Settings → Thingtime desktop → Install app updates automatically** turns it
+off (`autoUpdateApp` in `desktop-settings.json`, on by default).
+
+1. About a minute after launch, then every four hours, it reads
+   `/releases/latest` (falling back to the first page of releases).
+2. It accepts only a main-lane release: a non-prerelease
+   `electron-v<x.y.z>+build.<n>.g<sha12>` tag whose `target_commitish` is the
+   full commit, with a desktop ZIP. GitHub's compare API must show that commit
+   on `main`.
+3. A release is newer when its build number is higher than an installed
+   release's, when it descends from the installed commit, or, for a diverged
+   or unpublished local build, when it was published after that build.
+4. It downloads the ZIP into the shared release cache and extracts it. The
+   candidate must pass `verify-signed-app.mjs --mode production` (strict deep
+   `codesign`, Gatekeeper, stapled notarization), carry the installed app's
+   Developer ID team (`6DQQ9V7C84` for official builds), and contain
+   `metadata.json` naming the same release tag and commit. A failure leaves
+   the installed app untouched.
+5. It also caches a copy of the installed app for **Thingtime versions &
+   recovery** when that copy passes production verification. Local builds are
+   not notarized, so they are skipped.
+6. When Thingtime quits normally (`will-quit`, after every window has closed
+   and desktop services stopped), it starts the detached
+   `install-cached-release.mjs` helper with `relaunch: false`. The helper
+   waits for the app to exit, verifies the bundle and team again and installs
+   it with `installLocalApp` (staged copy, Thingtime Node stop/start,
+   `Previous Thingtime.app` rollback). It never force-quits, never touches
+   user data, and is skipped when macOS reports a shutdown or restart.
+   **Thingtime → Restart to Update** (also a button in Settings) quits
+   normally and relaunches the new version.
+
+The updater only removes bundles it downloaded itself, and keeps one staged
+release and one recovery copy. A staged update is tried at most three times. State lives in
+`release-cache/auto-update.json`; the helper writes the last install outcome
+to `release-cache/auto-update-result.json`.
+
+Rehearse an update with the development app against a scratch folder
+holding an older signed release:
+
+```bash
+ditto <older-release>/Thingtime.app /tmp/rehearsal/Thingtime.app
+THINGTIME_DESKTOP_AUTO_UPDATE_TEST_TARGET=/tmp/rehearsal corepack pnpm@10.12.1 --dir electron dev:parallel
+```
+
+Unpackaged builds honour that variable only. The rehearsal keeps its cache in
+`/tmp/rehearsal/release-cache`. Its installer skips the LaunchAgent and
+LaunchServices registration, so the real app and AutoFill provider are never
+affected.
+
 In local development, the Electron shell loads `remix/.env`, `remix/.env.local`,
 and `remix/.env.auto` before starting Nitro so the desktop app sees the same
 server-side env as the web dev stack. Do not commit secret-bearing env files.

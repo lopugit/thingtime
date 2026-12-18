@@ -889,7 +889,31 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
 - [ ] Agent overview read time: on a workspace with all six sources in use,
       time one `/api/v1/agent-overview` read. The sources are read side by
       side, so the read takes about as long as its largest source, not the
-      sum of all six; `coverage.complete` stays true.
+      sum of all six; `coverage.complete` stays true. A source with several
+      hundred records (progress reports grow fastest) is read 500 records per
+      round trip, so the read should stay near one second, not five.
+- [ ] Agent overview `Server-Timing` (`api.agent-overview` 2.4.0): the JSON
+      read answers with `authorize`, `scan-<source>` (with page and record
+      counts), `build`, `read` and `total` entries. Use it to name the slow
+      source before changing the adapter. The header never contains ids,
+      titles or other record content.
+- [ ] Agent overview `fields` (`api.agent-overview` 2.5.0): with
+      `fields=rows,projects` the response has no `reports`, `agents`,
+      `columns`, `questions`, `todos`, `selected` or `selectedChildren`, and
+      `stats`, row `reportCount` and `coverage` equal the full response. An
+      unknown name answers 400. A board page must not download report bodies
+      it does not draw.
+- [ ] Agent overview projection cost (`api.agent-overview` 2.5.1): on a
+      source with several hundred records that carry custom audiences, the
+      `scan-<source>` desc shows `verdicts` near the other sub-steps, not
+      seconds. With the Mongo profiler on, one read issues a constant number
+      of `acl-entry` and viewer friend/group reads, not several per record.
+      `relationalPageVisibility.test.mts` pins this for a 500-record page.
+- [ ] Agent overview task rollups (`api.agent-overview` 2.6.0): a task with
+      one complete and one open direct sub task shows `subtaskCount` 2,
+      `subtaskPercent` 50 with sub tasks hidden by `taskLevels=top-level`;
+      an archived sub task drops out of the active view; a subagent record
+      under a sub task shows as that sub task's `assignee` with its model.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the
@@ -5310,6 +5334,32 @@ email whose link points at the attacker.
 - [ ] No ⌘D keyboard shortcut (that's the browser bookmark chord) — Duplicate
       is context-menu only.
 
+## Full-width posts (`remix/app/components/Feed/postWidth.ts`, `PostCard.tsx`)
+
+- [ ] On your own post, ⋯ → **Show full width**: the card spans the content
+  area at once (edge to edge, no rounded corners), the text, action row and
+  comments stay in a centred 680px column aligned with the cards above and
+  below, and an attached interactive Thing, photo or gallery reaches both
+  edges. Reload: it is still full width. ⋯ → **Show at column width** returns
+  it to the column with no leftover margin or width.
+- [ ] Check `/feed`, `/profile/<name>`, `/post/<id>` and a subspace (the card
+  stops at the post column and never slides under the sidebar), at 1440px and
+  360px, with the drawer pinned open and closed. The page never scrolls
+  sideways (`document.documentElement.scrollWidth` equals the content width).
+- [ ] Settings → Things → **Post width** → turn off **Show full-width posts**:
+  every post returns to the column without a reload; turn it on again.
+- [ ] `POST /api/v1/things` with `width: 'wide'` answers 400 "width must be
+  full or column"; `width: 'column'` or `null` stores nothing; comments and
+  another person's post show no width item in the ⋯ menu.
+- [ ] Editing the post's text in the composer keeps its width.
+
+## Importing a Builder app (`remix/app/api/utils/things/importTransfer.ts`)
+
+- [ ] Export a Builder app with an entry page, then Builder → **Import…** the
+  file as another account. Open the imported app from its card: it opens the
+  imported page, not "The app entry point could not be read". The folder's
+  `metadata.entryPointThingId` is the imported page's ID.
+
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
 - [ ] COMMENTS OPEN BY DEFAULT (`Feed/commentPreferences.ts`): on `/feed`,
@@ -8208,6 +8258,26 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       embedded profile. A newly added nested helper with restricted
       entitlements needs the same CI provisioning, not only a local Xcode
       account (2026-12-14: every release failed for weeks on this).
+- [ ] Automatic app update (`electron/lib/app-auto-update.cjs`): run
+      `node --test electron/test/app-auto-update.test.cjs
+      electron/test/install-cached-release.test.cjs
+      electron/test/packaged-files.test.cjs`. Then rehearse with the
+      development app. Put an older signed main release in a scratch folder
+      and start `dev:parallel` with
+      `THINGTIME_DESKTOP_AUTO_UPDATE_TEST_TARGET=<folder>`. Within about two
+      minutes `<folder>/release-cache/auto-update.json` must stage the newest
+      main release. Quit normally: the scratch `Thingtime.app` becomes that
+      release, `codesign --verify --deep --strict` passes on it, and
+      `auto-update-result.json` reports `ok`. Relaunch: the staged entry
+      clears. The real `~/Applications/Thingtime.app`, its LaunchAgent and the
+      AutoFill provider must be untouched. A PR prerelease, a team mismatch or
+      a metadata mismatch must never be staged. Run this inside Electron, not
+      only in `node --test`: Electron's `fs` treats `app.asar` as a folder,
+      and before the cache switched to `original-fs`, deleting an extracted
+      bundle failed with `ENOTEMPTY`. (2026-12-15: the packaged verifier also
+      lacked `verify-password-provider.mjs`, and the detached installer
+      counted its own PID as a running Thingtime, so no in-app install could
+      have succeeded.)
 - [ ] Idle Mac node cost: leave the installed app paired and unused for 5
       minutes. Vercel Observability for `devices/node/commands` shows short
       claims (no 20 s long-poll) about every 30 s, and the device still reads
@@ -9641,6 +9711,8 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
       stories; it does not cover the /docs shell or any product surface).
 - [ ] Quiet surfaces sizes and contrast (14 December 2026): on Settings, Password manager, Things, Feed, Subspaces and Connections every text button is 32px tall and every field 36px; no card, chip or selected item has a border; a search placeholder and the unselected options of a sort switch on a grey wash are `--tt-text`, not muted grey; an unticked tick box has a visible edge in the default and Midnight themes.
+- [ ] Quiet surfaces in every theme (14 December 2026): switch Settings → Appearance through Thingtime, Fable, Prism, Midnight and Contrast and open Feed, Things, Schemas, Messages (open a chat), Builder (open a page in the editor), a Things context menu and the post composer. Muted grey text (hints, counts, timestamps, section labels) stays readable on the page and on a grey wash; menus and popovers have no border; search fields are 36px with a `--tt-text` placeholder; the long text editor is a borderless wash field.
+- [ ] Contrast theme (18 December 2026): pick Contrast in Settings → Appearance, then the Commander theme command and the Builder settings page. Contrast is offered in all three, the accent buttons have white text on a deeper pink, and Thingtime is still the default for a new account. Open a paired device's quick view and full page on Things in each theme: the drawer has no bordered cards and its labels are readable.
 - [ ] Quiet surfaces across the app (13 December 2026): on /settings (every
       tab), /passwords, /things (grid, list and a card's context menu), /feed,
       /s, /connections, /profile, /lopu and /docs, at desktop and 375px, in the
@@ -11602,7 +11674,12 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   component into an intercepted browser fixture, without an app server or data.
   The full `check-web-standards-browser.mjs` flow supports
   `TT_STANDARDS_TEST_BUILT_CLIENT=1` after a build, retaining real local API
-  calls while intercepting only public built client assets.
+  calls while intercepting only public built client assets. Since 2026-12-17
+  the script edits programs in the Builder (`/builder?page=<id>`, select the
+  block, View, then the inspector's **Reusable program** field): the live
+  component no longer draws an editor. Pass `TT_STANDARDS_TEST_SESSION_FILE`
+  (`{ origin, cookie }` of a disposable local user) when temporary sessions
+  have reached their daily limit.
 - [ ] Exercise unary/shift operators, break/continue, try/catch/finally, optional
   access with null, and computed Symbol iterator/RegExp/species properties.
   Saved definitions retain the complete program and editable inputs. Abstract
@@ -11610,7 +11687,8 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Run dialog, open/close it and use Escape. Change CSS display and confirm
   computed output changes. Change Array.prototype.at arguments from `[0]` to
   `[2]`; the result changes from 1 to 4. Save example template, follow its Thing
-  link, edit its complete program and reuse it as a Builder component.
+  link, edit its complete program from the Builder inspector and reuse it as a
+  Builder component.
 - [ ] Edit the live program to an infinite loop. It times out within two seconds
   and the outer app remains usable. A fetch to the app/API is blocked; opening
   the runtime directly still has its opaque-origin CSP. Raw source, dynamic
@@ -12548,7 +12626,8 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   a red message with the reason and an error toast. Dismiss removes the message;
   cancelling the screen picker shows no toast. A Xero-style 26-character secret
   matches an independent authenticator. Check desktop, 390px phone, light and
-  dark themes.
+  dark themes. `remix/scripts/test-authenticator-setup-ui.mjs` asserts the one
+  selected row, its date, its glow and that it is scrolled into view.
 - [ ] Preview/import 1Password 1PUX/CSV, Chrome CSV and Apple CSV; test quoted,
   multiline and whitespace-sensitive passwords, Unicode, custom fields, TOTP,
   cancellation, malformed ZIP, CRC failures, and bounded working memory. Export acknowledgement
@@ -15123,6 +15202,310 @@ separate from deterministic discovery/lease tests.
 - [x] 2026-10-19: Task-owned OS-sandbox browser fixture at 1280px and 375px exercises real desktop settings/Builder with synthetic native IPC: nested legend edit/save/reload, checkbox/select/port changes, secret input clearing, authority busy reset, recovery disclosure and previous/newer workspace calls. Full scroll and screenshots show no overflow. Installed native confirmations and real account-page persistence remain separate acceptance checks. Fixture API19873/19874 only; installed API28631 and direct-IP1.1.1.1 denied.
 - [ ] Enter an isolated Mongo URI, save through the native adapter and confirm the input clears. Saved block documents, preview caches and Action history must contain no URI/token/file values. Switch account/API during an operation; stale results cannot change the new workspace or leave it busy.
 - [ ] Against the intended API, personalize a private settings page, reload it, create a competing edit in another window, and verify the conflict. Capability negotiation and expected-actor/data-plane guards must fail closed after account/backend changes. Offline recovery remains usable with the API unreachable.
+
+## Navigation logo and page menu (`remix/app/components/Nav/NavLogoMenu.tsx`, `navPageMenu.ts`)
+
+- [x] 2026-12-16: Local isolated stack, signed out and signed in, at 1024, 375
+      and 340 px. The four-square SVG logo is the last navbar control, follows
+      `--tt-accent` (Thingtime pink, Prism purple) and reads correctly on
+      Midnight. No horizontal page scroll at 340 px.
+- [ ] Click the logo: the menu opens under it, stays inside the viewport and
+      lists actions for the current page (Builder editor: Open live page; your
+      own `/p/<id>` page: Edit, to the Builder; signed out: Log in, no Settings).
+      ArrowDown opens it; Escape, an outside click and navigation close it and
+      Escape returns focus to the logo.
+- [ ] Copy link shows "Link copied" (and the URL in the toast when the browser
+      refuses clipboard access). "Edit this page's layout" toggles to "Stop
+      editing this page" and is absent on `/builder?page=` and `/p/` pages.
+- [ ] Settings → Appearance → Navigation logo: recolour a square, Save logo, and
+      confirm the navbar updates at once and after reload. Use theme colour
+      returns a square to the theme. Reset to default is disabled on an
+      untouched logo. Edit in the Builder → Edit logo blocks → select one square
+      and change its `fill`, Save layout, and confirm the navbar follows.
+- [x] 2026-12-16: An ordinary page load makes no `webpages/resolve` request
+      for the logo (`id=settings-nav-logo`); the first menu open does.
+- [x] 2026-12-17: Edit follows the Thing's own menu. Local isolated stack,
+      disposable accounts: as the owner, `/post/<id>` Edit opens the post
+      editor in place, and `/thing/<webpage id>` and `/p/<id>` offer Edit (to
+      the Builder). As another signed-in user the same `/post/<id>` offers no
+      Edit.
+- [ ] Edit, remaining cases: `/media/<id>` Edit opens the title and
+      description editor and `/actions/<id>` Edit opens the definition editor;
+      signed out none of these pages offers Edit; a feed or profile full of
+      posts offers none either. With the Thing already cached, Edit is there
+      on the first open, with no spinner.
+- [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
+      right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [x] 2026-12-17: Interface switch and navigation picker. Local isolated
+      stack, signed out and signed in, 1280 and 360 px. A first visit draws
+      Classic. The menu's Thingtime section ends with **Switch to Builder
+      Thingtime** (hint names the style it will draw) and a **Navigation**
+      section lists Classic, Halo, Command and Orbit with one tick. The switch
+      draws the Builder navbar, survives a reload, and its item becomes
+      **Switch to native Thingtime**; switching back draws Classic, survives a
+      reload, and the next switch restores the last Builder style. Each
+      Navigation item draws that style and moves the tick; Classic there equals
+      native. Settings → Appearance → Navigation style shows the same choice
+      after every change, and changing it there moves the tick. The menu stays
+      inside a 360 × 740 screen, scrolls, and no hint is cut off. With the
+      keyboard (Enter on the item) the menu closes and focus lands on the new
+      navbar's page-menu control.
+- [ ] Interface switch: a second tab follows the switch without a reload; the
+      desktop app shows neither the switch nor the Navigation section.
+
+## Thingtime Builder app, Builder navigation and element presets (`remix/app/components/Shell/`, `remix/app/schemas/thingtimeApp/`, `remix/app/components/Builder/elementPresets.ts`)
+
+- [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
+      the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
+      apps) holding five pages and four Components. `/p/thingtime` shows the
+      Settings Component and a live card per navigation style with no
+      horizontal scroll at 375 px.
+- [x] 2026-12-17: Settings → Appearance → Navigation style and the Settings
+      Component on `/p/thingtime` both switch Classic, Halo, Command and Orbit
+      at once and after reload; the pressed choice follows in both places.
+      Theme and drawer side change from the Settings Component too.
+- [x] 2026-12-17: Each Builder navigation at 375 and 1280 px: the top region
+      is 52 px, nothing overlaps or leaves the bar from 320 to 1280 px, and
+      Orbit's dock sits on the bottom edge on a phone (`--tt-shell-inset-bottom`
+      equals the dock height, 0 on desktop) and is hidden from 760 px. Clicks in
+      the empty middle of the screen reach the page.
+- [x] 2026-12-17: From a Builder navigation: drawer toggle opens and closes the
+      drawer and the bar moves with the desktop drawer; Page menu and
+      Notifications open next to the control that was pressed; Search opens
+      Commander; the tab or crumb names the current page.
+- [x] 2026-12-17: Signed out, Settings → Appearance still switches the style
+      (kept on this device); each style shows Login and no notifications bell,
+      draws the built-in bar rather than anyone's customised copy, and fits a
+      375 px screen with no overlap.
+- [x] 2026-12-17: Navigation logo in Builder navigation. Local isolated stack,
+      disposable account, 1280 and 375 px. Recolour two squares in Settings →
+      Appearance → Navigation logo and save: Halo, Command and Orbit each draw
+      the saved logo (20 px, inside the page-menu button, no overflow at
+      375 px), it survives a reload on another page, and clicking it still
+      opens the page menu. Signed out, the same bars draw the default logo in
+      the theme colour, never the last account's.
+- [x] 2026-12-17: The logo slot in the Builder. On a customised navigation
+      page, View shows the saved logo; Edit shows the authored four-square
+      fallback. After **Expand into editable blocks** the Blocks list holds
+      `span · ttn-logo-slot` with its `svg` and four `rect` children, the
+      inspector shows `data-user-shell-slot = logo` as an editable attribute,
+      and clicking the logo on the canvas selects the `svg` block.
+- [ ] Remove `data-user-shell-slot` from the slot block (or delete the block),
+      save, and confirm the live navigation shows the authored children (or no
+      logo) while Settings → Appearance → Navigation logo is unchanged.
+- [ ] Known, not from this change: selecting any block in Builder Edit logs
+      React's "two children with the same key" warning for that block id.
+- [ ] Back, Forward, Refresh, Home (seven clicks gallop), Lopu, and the 👀 / 🎨
+      page toggles (only on pages that offer them) behave as in Classic.
+- [x] 2026-12-17: Classic parity in Builder navigation. Local isolated stack,
+      disposable accounts. With two unread notifications the bell shows "2"
+      and is announced as "Notifications — 2 unread" (the classic bell's own
+      wording); the count is hidden from screen readers inside the button.
+      The page-menu control reports `aria-expanded`, ArrowDown opens the menu
+      with focus on its first item, and Escape returns focus to the control.
+      Hovering the drawer control on desktop shows the drawer preview under
+      the bar. At 360 px the drawer, Search, page menu (with Back, Forward and
+      Refresh inside), Notifications, Lopu and the account link all respond.
+- [x] 2026-12-17: Narrow widths, signed in with a long display name: Halo,
+      Command and Orbit at 1280, 800, 360 and 340 px have no control off the
+      bar, no overlap and no horizontal page scroll; the smallest target is
+      30 px (Halo at 340 px). Command on `/edit/<path>` with both page toggles
+      fits at 360 and 340 px (the crumb gives way at 340 px). The account name
+      shows from 760 px in Halo and Command and from 1040 px in Orbit.
+- [x] 2026-12-17: Cold load with a Builder navigation chosen (frame-by-frame
+      in a same-origin frame, with and without the `tt-shell-insets` cache):
+      the bar, `--tt-shell-inset-top: 52px` and the page content arrive in one
+      frame, the content does not move afterwards, and neither the classic bar
+      nor the floating drawer button appears. Orbit at 360 px also reserves
+      `--tt-shell-inset-bottom: 100px` in that frame. With Classic chosen, no
+      Builder bar appears at any point.
+- [ ] While Lopu is writing a reply, the Lopu orb in each Builder navigation
+      shows the pulsing busy mark and it goes when the reply ends (unit-tested
+      through `shell.lopu.busy`; not seen live because the local stack has no
+      model).
+- [x] 2026-12-17: Customise in Builder opens your own `thingtime-nav-<style>`
+      page without overwriting an edited copy. Expand into editable blocks,
+      change one label, Save: the live navigation shows the change at once and
+      after reload. A full reinstall from the Demo library replaces the copy.
+- [ ] A `preference.set` control on someone else's public page is refused with
+      one notice and changes nothing; the same control on your own page or a
+      Thingtime app page works.
+- [x] 2026-12-17: Midnight theme: Halo's rim, Command's bar and Orbit's tab
+      pill and dock stay visible against the dark page (the pill and dock carry
+      a 1 px edge), and Thingtime app pages take the theme's page background
+      instead of a fixed light one.
+- [ ] Focus rings are visible on every navigation control with the keyboard.
+- [x] 2026-12-17: Builder palette (Add a block): Layout offers Div, Column,
+      Row, Grid, Section, Header, Nav and Footer; Text offers Heading,
+      Paragraph, Span, Link and List; plus Image, Button, Input and Label.
+      A new Link shows Element tag, Text, and `title`, `href`, `target`, `rel`
+      and `aria-label` in the inspector.
+- [ ] Add Column, Row, Grid and Div, save and reload: each keeps its drop well
+      and accepts children. Wrap and side insertion create divs. A page saved
+      with older `container` blocks renders and saves unchanged. Check the
+      palette as a sheet at 390 px and in a host with restricted block types
+      (Settings layout).
+- [ ] Program editing appears only as Builder chrome: select a Component with a
+      `tt-web-platform` element and edit under Reusable program; the draft
+      survives Edit → View → Edit, Run uses it, and Save edited component
+      stores it. A live `/p/web-standards` page shows no editor.
+      `node remix/scripts/check-web-standards-browser.mjs` covers this path.
+- [ ] Install an app suite twice, rename its app, move one part to another
+      folder, delete the app, reinstall: one app, parts inside, the filed part
+      untouched, edits kept under `onlyMissing`
+      (`TT_FUNCTIONAL_TEST_URL=<local origin> node --import tsx --test app/api/utils/webpages/suites.integration.test.ts`).
+- [ ] Desktop app: the classic navigation stays whatever style is chosen.
+- [x] 2026-12-18: Builder drawer equals the native drawer. Local isolated
+      stack, signed in and signed out, 1280 and 360 px, light and Midnight,
+      drawer on the left and on the right. Open the drawer in native Thingtime,
+      then **Switch to Builder Thingtime** and open it again: the same rows in
+      the same places (top rows, More/Less, breadcrumb, groups, second-level
+      rows with their ›, **Add +**, account, page-layout toggle, settings), the
+      same selected row, and no horizontal scroll. Only the header differs
+      where the Builder navbar has its own drawer button (the brand starts at
+      the edge).
+- [x] 2026-12-18: Builder drawer controls. A top row opens its page and closes
+      or keeps the drawer by the close-after-click setting; › opens the
+      second level and **← Back** and the breadcrumb return; a group header
+      folds and unfolds; **More (n)** / **Less** follows Settings → Appearance
+      → Top-level items; search, the brand, the account row, settings and the
+      page-layout toggle do what the native ones do. Signed out the footer
+      reads **Log in**. Cmd/Ctrl-click and middle-click on a row keep the
+      link's own behaviour.
+- [x] 2026-12-18: Builder drawer reordering. Hold a top row, a second-level
+      row, or a group header, drag it past its neighbour and drop: the order
+      changes, the page does not navigate, the drawer stays open, and the new
+      order survives a reload and shows in the native drawer too. A plain
+      click on a group header still folds it. Repeat all three drags in native
+      Thingtime (they share one hook).
+- [x] 2026-12-18: Drawer hover preview in Builder Thingtime (desktop, drawer
+      closed, pointer over the navbar's drawer button): the preview is the
+      same size as the native one, its list scrolls, and the footer (account,
+      settings) is visible at the bottom. Clicking a row navigates and closes
+      the preview.
+- [x] 2026-12-18: Settings → Appearance → **Customise drawer in Builder** opens
+      a private page "Thingtime · Drawer". **Expand into editable blocks**
+      lists every element as its own block (brand text, row link, row icon,
+      row label inside its List template, ›, settings). Change the brand text,
+      Save, reload: the live drawer shows the change and every control and
+      drag still works. Delete the page: the built-in drawer returns (an
+      archived page stays in use).
+- [x] 2026-12-18: Builder drawer in production (thingtime.com, signed out,
+      1280 and 360 px, light and Midnight). Logo menu → **Switch to Builder
+      Thingtime**, open the drawer, compare with native: same controls in the
+      same boxes, same glyph positions, same text colours and backgrounds;
+      Escape closes it; **Switch to native Thingtime** brings the native drawer
+      back. Top-row labels start where the native ones do (the row icon box is
+      13 px wide in both). The logo menu's Back, Forward and Share show ←, →
+      and ↗, not 🤷‍♂️ (`navLogoMenu.test.ts` fails on any menu or drawer icon
+      that would draw the unknown-icon shrug).
+- [ ] Builder drawer, not yet checked: the Messages unread count and the Lopu
+      activity ring on their rows; the Lucide icon style; the desktop app
+      (keeps the native drawer); an admin's publication status and a Things
+      editor section inside the drawer; a second tab following a reorder.
+- [x] 2026-12-18: Builder Thing page equals the native Thing page. Local
+      isolated stack, owner, 1280 and 360 px, light and Midnight: a folder, a
+      Component, a webpage, a post and a Component whose preview holds a
+      control. Open each `/thing/<id>` in native Thingtime, then **Switch to
+      Builder Thingtime**: every text run at the same place, size, weight and
+      colour, the same page height and no horizontal scroll. Only the top
+      offset differs, by the Builder navbar's own height.
+- [x] 2026-12-18: Builder Thing page controls. **Copy Thing**, **Back to
+      feed**, **Open page**, **Open post page**, the ⋯ Thing actions menu and
+      both Views switches do what the native ones do; turning the preview off
+      gives the plain 920 px layout and turning Thing data on shows the data
+      card. A control inside a stranger's preview cannot change the viewer's
+      preferences (it shows **Preference not changed**).
+- [x] 2026-12-18: Settings → Appearance → **Customise Thing page in Builder**
+      opens a private page "Thingtime · Thing page" with an example Thing, so
+      every section shows; **Expand into editable blocks** lists each element
+      as its own block. A Thing page in Builder Thingtime then loads the
+      viewer's own copy.
+- [ ] Builder Thing page, not yet checked: a signed-out visitor and another
+      member (the fork and seeded badges), the loading spinner and the error
+      card with **Try again**, an attachment, a file and a scheduled Thing, the
+      comments of a long thread, and saving an edit to the page.
+- [x] 2026-12-18: Builder profile equals the native profile. Local isolated
+      stack, 1280 and 360 px: your own profile and another member's in
+      Midnight, another member's and a missing username (`/profile/<none>`)
+      signed out in the light theme, and the signed-out `/profile` hero. Open
+      each in native Thingtime, then **Switch to Builder Thingtime**: every
+      text run and every coloured box at the same place, size and colour, no
+      horizontal scroll. Only the page height differs, by the Builder
+      navbar's own height. The rainbow headings stay gradient text in both.
+- [x] 2026-12-18: Builder profile controls. **Advanced 🔬** opens and closes
+      the search filters (its pressed state follows), **Edit profile ✏️**
+      opens the edit dialog, **Share link & customise preview** opens the share
+      dialog, **All settings ⚙️** goes to Settings, **Resend verification
+      email 📬** shows the sent notice and **Log out 🗝️** signs out to the
+      login page, all through the native handlers.
+- [x] 2026-12-18: Settings → Appearance → **Customise profile page in
+      Builder** opens a private page "Thingtime · Profile page" with an example
+      profile (name, email, bio note, joined line, theme chip, actions and the
+      posts heading). A profile in Builder Thingtime then loads the viewer's
+      own copy.
+- [x] 2026-12-18: Builder profile, the remaining states. Local isolated stack,
+      a test identity registered through the API, native against Builder at
+      1280 and 360 px: your own profile with a banner, avatar, two-line bio
+      with an @mention and a worn public theme chip; that profile seen by
+      another member, where the chip reads **try it on**, applies the theme,
+      then reads **take it off** and restores the viewer's own theme; the
+      **Loading profile ⏳** placeholder while the profile request is held back
+      for 6 s; a temporary account, whose **Login to claim** and **Create
+      account** buttons go to `/login` and `/register`. Every text run, image
+      and coloured box matches. In the Builder, **Expand into editable
+      blocks**, select the posts heading, change its text, **Save**, then
+      reload `/profile`: the new heading shows, all eight native slots are
+      filled and **Advanced 🔬** still opens the filters.
+- [x] 2026-12-18: Builder profile on production (thingtime.com), signed out.
+      Logo menu → **🧱Command** shows the Builder profile hero, and a public
+      profile at 1280 and 360 px matches the native one once both have
+      loaded. Logo menu → **⚛️Classic** puts it back.
+- [ ] Builder profile, not yet checked: the desktop app (keeps the native
+      profile).
+- [x] 2026-12-18: Builder Things page (`/things`). Local isolated stack, a
+      test identity registered through the API with five Things, native
+      against Builder at 1024 and 360 px: every text run, button and pill
+      matches in position, size, colour and weight, with no sideways scroll.
+      In Builder mode **Grid**, **List**, **Columns**, **Names**,
+      **Previews** and the kind pills change the URL and their pressed state;
+      **📁 Folders** hides **Mail**. **Archived** shows "Archived Things" and
+      reads **Active Things** while pressed. A right-click on the empty area
+      opens the background menu, and on the folder tree it does not. **Select
+      all** shows "5 selected" with Move, Share, Copy, Cut, Delete and Clear;
+      **Clear** hides the bar. Settings → Appearance → **Customise Things page
+      in Builder** installs the new page into an existing app copy and opens
+      "Thingtime · Things page" with the example data (selection bar, search
+      status, loading, empty state, Load more); after **Expand into editable
+      blocks** the title row and the **Grid** label inside its pill select on
+      their own.
+- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
+      pill up (the hidden Browser pane cannot write the clipboard: "Document
+      is not focused", natively too), Load more with more than one page of
+      Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
+      Navigation style → **Same on all my devices** is off for a new account.
+      Turn it on: one private `settings-config` Thing (`surface: interface`)
+      holds this device's mode and Builder style, and choosing Orbit updates
+      it. Change that Thing from another session (native / Halo) and reload:
+      this device follows. Turn it off, change the Thing again and reload:
+      this device keeps its own style. Turn it on again: still one Thing,
+      now holding this device's style. Fits at 360 px.
+- [x] 2026-12-18: Your copy of an app page, in the Builder page panel. Open
+      **Customise profile page in Builder** on a copy with an edited heading:
+      the panel says it is your copy, with **Reset to default** (no notice
+      when the copy's built-in version is unknown). **Reset to default** →
+      confirm → toast "Page reset ✨", the saved page is the built-in one and
+      the app folder's `metadata.builtinRevisions.profile` is set. Set that
+      value to an older one and reopen: **A newer built-in version of this
+      page is available.** with **Use the new version**, which confirms,
+      resets and clears the notice. Fits at 360 px.
+- [x] 2026-12-18: **Show my data on the canvas.** Open `/profile` in Builder
+      mode, then the profile page in the Builder: off, the canvas shows
+      "Example person / @you"; on, it shows your own name, handle, email and
+      join line; off again restores the example. The same for the Thing page
+      (the last Thing opened). An expanded profile page shows the example
+      data too, not raw `{shell.profile.name}` bindings.
 
 ## ChatGPT plan connections (local/self-hosted)
 

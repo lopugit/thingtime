@@ -174,8 +174,9 @@ export const THINGTIME_THEME: TtTheme = {
   colors: {
     ink: '#16161a',
     text: '#5a5a66',
-    muted: '#9a9aa6',
-    faint: '#b6b6c0',
+    // muted reads at 4.5:1 and faint at 3.6:1 on the surface-alt wash, so neither is lost on grey
+    muted: '#6f6f7b',
+    faint: '#7e7e8a',
     border: '#ececef',
     borderLight: '#f0f0f2',
     surface: '#fafafb',
@@ -238,8 +239,8 @@ export const FABLE_THEME: TtTheme = {
     ...THINGTIME_THEME.colors,
     ink: '#1a1a1a',
     text: '#4b4b4b',
-    muted: '#8a8a8a',
-    faint: '#c9c9c9',
+    muted: '#6e6e6e',
+    faint: '#7f7f7f',
     border: '#ececec',
     borderLight: '#f2f2f2',
     surface: '#ffffff',
@@ -281,7 +282,7 @@ export const MIDNIGHT_THEME: TtTheme = {
     ink: '#f2f2f7',
     text: '#b9b9c6',
     muted: '#8a8a95',
-    faint: '#5a5a66',
+    faint: '#787884',
     border: '#2a2a33',
     borderLight: '#23232b',
     surface: '#16161c',
@@ -295,11 +296,27 @@ export const MIDNIGHT_THEME: TtTheme = {
   },
 }
 
+/**
+ * Contrast — Thingtime with a deeper pink, so white text on an accent button and
+ * accent text on a wash both read at 4.5:1 or better. The default pink stays.
+ */
+export const CONTRAST_THEME: TtTheme = {
+  ...THINGTIME_THEME,
+  name: 'Contrast',
+  colors: {
+    ...THINGTIME_THEME.colors,
+    accent: '#d6127a',
+    accentTint: '#fff5fa',
+    accentContrast: '#ffffff',
+  },
+}
+
 export const BUILTIN_THEMES: TtTheme[] = [
   THINGTIME_THEME,
   FABLE_THEME,
   PRISM_THEME,
   MIDNIGHT_THEME,
+  CONTRAST_THEME,
 ]
 
 export const getBuiltinTheme = (name?: string): TtTheme =>

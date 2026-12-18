@@ -244,6 +244,8 @@ function exactRunningPids(executablePath, processName, label) {
     const detail = spawnSync('/bin/ps', ['-p', value, '-o', 'command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     if (detail.status !== 0) continue;
     const command = detail.stdout.trim();
+    // The detached update helper runs as this same executable in Node mode.
+    if (Number(value) === process.pid) continue;
     if (command === executablePath || command.startsWith(`${executablePath} `)) matches.push(Number(value));
   }
   return matches;
@@ -421,6 +423,9 @@ export function installLocalApp(options = {}) {
   const runningPids = options.runningPids || exactRunningInstalledPids;
   const nodeRunningPids = options.nodeRunningPids || exactRunningNodePids;
   const serviceLifecycle = options.serviceLifecycle || createNodeServiceLifecycle({ targetApp });
+  const registerCompanion = options.registerCompanion || ((appPath) => {
+    if (existsSync(lsregister)) runOptional(lsregister, ['-f', appPath]);
+  });
   const registerMetadata = options.registerMetadata || (() => {
     if (existsSync(lsregister)) runOptional(lsregister, ['-f', targetApp]);
     runOptional('/usr/bin/mdimport', [targetApp]);
@@ -569,7 +574,7 @@ export function installLocalApp(options = {}) {
     }
 
     registerMetadata(targetApp);
-    if (hasCompanion && !preserveCompanion && existsSync(lsregister)) runOptional(lsregister, ['-f', targetCompanion]);
+    if (hasCompanion && !preserveCompanion) registerCompanion(targetCompanion);
     return { sourceApp, targetApp, ...(hasCompanion ? { targetCompanion, companionPreserved: preserveCompanion } : {}) };
   } finally {
     if (stageRoot && !preserveStage) rmSync(stageRoot, { force: true, recursive: true });

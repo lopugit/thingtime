@@ -376,6 +376,8 @@ export type PublicComment = {
 	attachments: AttachmentPublicMetadata[];
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// owner-chosen feed width: 'full' spans the content area, null = reading column
+	width?: 'full' | null;
   listing: MarketplaceListing | null;
   thing: Record<string, any> | null;
   tags: string[];
@@ -430,6 +432,8 @@ export type PublicPost = {
 	attachments: AttachmentPublicMetadata[];
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// owner-chosen feed width: 'full' spans the content area, null = reading column
+	width?: 'full' | null;
   listing: MarketplaceListing | null;
   // thingtime posts: the free-form structured thing under crystal.thing
   thing: Record<string, any> | null;
@@ -611,17 +615,30 @@ export const withThingLink = (viewer: Viewer, id: string): NonNullable<Viewer> =
 // viewer object — already-enriched viewers pass straight through). Read paths
 // call this before acl evaluation so friends-only things resolve for real
 // friends instead of only their owner.
+// Callers that arrive while a load for the same viewer object is still in
+// flight share it: a page fan-out (canViewInherited per record) passes one bare
+// request viewer, and without this every record with a relational audience
+// re-ran these four queries and then, holding a new object, missed the
+// external-account memo and the per-page proof batch too. The entry is dropped
+// as soon as the load settles, so a later call reads memberships afresh and a
+// long-lived viewer object never keeps a revoked friend, group or role.
+const friendIdsLoad = new WeakMap<object, Promise<Viewer>>();
 export const withFriendIds = async (viewer: Viewer): Promise<Viewer> => {
   if (!viewer?.id || (viewer.friendIds && viewer.subspaceRoles && viewer.groupIds)) return viewer;
-  // the subspace roster and the audience-group set ride along (one indexed
-  // query each, same memo) so the sync canView can fence private-subspace
-  // posts, let moderators see removed ones, and resolve tt:group/<id>
-  const [friendIds, subspaceRoles, groupIds] = await Promise.all([
-    viewer.friendIds ? Promise.resolve(viewer.friendIds) : friendIdsOf(viewer.id),
-    viewer.subspaceRoles ? Promise.resolve(viewer.subspaceRoles) : loadViewerSubspaceRoles(viewer.id),
-    viewer.groupIds ? Promise.resolve(viewer.groupIds) : groupIdsOf(viewer.id)
-  ]);
-  return { ...viewer, friendIds, subspaceRoles, groupIds };
+  let load = friendIdsLoad.get(viewer);
+  if (!load) {
+    // the subspace roster and the audience-group set ride along (one indexed
+    // query each, same memo) so the sync canView can fence private-subspace
+    // posts, let moderators see removed ones, and resolve tt:group/<id>
+    load = Promise.all([
+      viewer.friendIds ? Promise.resolve(viewer.friendIds) : friendIdsOf(viewer.id),
+      viewer.subspaceRoles ? Promise.resolve(viewer.subspaceRoles) : loadViewerSubspaceRoles(viewer.id),
+      viewer.groupIds ? Promise.resolve(viewer.groupIds) : groupIdsOf(viewer.id)
+    ]).then(([friendIds, subspaceRoles, groupIds]): Viewer => ({ ...viewer, friendIds, subspaceRoles, groupIds }))
+      .finally(() => { friendIdsLoad.delete(viewer); });
+    friendIdsLoad.set(viewer, load);
+  }
+  return load;
 };
 
 // In-flight load of a viewer's linked external-account ids, keyed weakly on
@@ -1180,6 +1197,8 @@ const crystalOf = (doc: ThingDoc): Record<string, any> => {
 };
 
 // crystal.mediaLayout is sanitized on write; surface it as-is (null = masonry)
+// crystal.width is sanitized on write: 'full' or absent (the reading column)
+const postWidthOf = (crystal: Record<string, any>): 'full' | null => (crystal.width === 'full' ? 'full' : null);
 const mediaLayoutOf = (crystal: Record<string, any>): PostMediaLayout | null =>
 	crystal.mediaLayout && typeof crystal.mediaLayout === 'object' && !Array.isArray(crystal.mediaLayout)
 		? (crystal.mediaLayout as PostMediaLayout)
@@ -2091,6 +2110,7 @@ export type CreatePostInput = {
   listing?: unknown;
   thing?: unknown;
 	mediaLayout?: unknown;
+	width?: unknown;
   // subspace vocabulary (api/utils/subspaces): headline, destination, flair
   title?: unknown;
   subspaceId?: unknown;
@@ -2128,6 +2148,7 @@ export const createPost = async (
 			listing: input.listing,
 			thing: input.thing,
 			mediaLayout: input.mediaLayout,
+			width: input.width,
 			title: input.title,
 			subspaceId: input.subspaceId,
 			flairId: input.flairId
@@ -2843,6 +2864,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
       images: redacted ? [] : (crystal.images as string[]) || [],
 			attachments: redacted ? [] : attachmentsByTarget.get(doc.shareId) || [],
 			mediaLayout: mediaLayoutOf(crystal),
+			width: redacted ? null : postWidthOf(crystal),
       listing: redacted ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !redacted && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
       ...(postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(reference => ({ ...reference, thing: redacted ? null : linkedById.get(reference.id) || null })) } : {}),
@@ -2951,7 +2973,7 @@ const toPublicDiscussionPage = async (
       text: hidden ? '' : String(crystal.text || ''),
       richText: !hidden && crystal.richText && typeof crystal.richText === 'object' && !Array.isArray(crystal.richText) ? crystal.richText as Record<string, any> : null,
       images: hidden ? [] : (crystal.images as string[]) || [], attachments: thing.attachments,
-      mediaLayout: hidden ? null : mediaLayoutOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
+      mediaLayout: hidden ? null : mediaLayoutOf(crystal), width: hidden ? null : postWidthOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !hidden && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? crystal.thing as Record<string, any> : null,
       ...(!hidden && postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(ref => ({ ...ref, thing: linked.get(ref.id) || null })) } : {}),
       tags: hidden ? [] : thing.tags, title: !hidden && typeof crystal.title === 'string' ? crystal.title : null,
@@ -3032,11 +3054,22 @@ const readProjectedAcls = async (things: any, docs: readonly ThingDoc[]): Promis
   const result = new Map(docs.map(doc => [doc.shareId, [...rootAcl(doc)]]));
   const relational = docs.filter(doc => !!doc.aclGeneration);
   if (!relational.length) return result;
-  const rows = things.find({ ...grantFamilyMatch('audience'), thingtime: ACL_ENTRY_KIND, 'crystal.revoked': { $ne: true },
-    $or: relational.map(doc => ({ targetId: doc.shareId, ownerId: doc.ownerId, 'crystal.revision': doc.aclGeneration }))
-  }, { projection: { targetId: 1, 'crystal.entry': 1 } });
+  // One $in on the (targetId, thingtime) index per chunk, with owner and
+  // generation matched in memory. A $or with one branch per record made the
+  // planner cost grow with the page (225 ms to plan 500 branches locally) and
+  // chose a scan over every acl-entry row in the collection.
+  const byShareId = new Map<string, ThingDoc[]>();
+  for (const doc of relational) byShareId.set(doc.shareId, [...(byShareId.get(doc.shareId) || []), doc]);
+  const targetIds = [...byShareId.keys()];
   const counts = new Map(relational.map(doc => [doc.shareId, 0]));
-  for await (const row of rows) { result.get(row.targetId)?.push(row.crystal.entry); counts.set(row.targetId, (counts.get(row.targetId) || 0) + 1); }
+  for (let offset = 0; offset < targetIds.length; offset += 250) {
+    const rows = things.find({ ...grantFamilyMatch('audience'), thingtime: ACL_ENTRY_KIND, 'crystal.revoked': { $ne: true }, targetId: { $in: targetIds.slice(offset, offset + 250) } },
+      { projection: { targetId: 1, ownerId: 1, 'crystal.revision': 1, 'crystal.entry': 1 } });
+    for await (const row of rows) {
+      if (!byShareId.get(row.targetId)?.some(doc => doc.ownerId === row.ownerId && doc.aclGeneration === row.crystal?.revision)) continue;
+      result.get(row.targetId)?.push(row.crystal.entry); counts.set(row.targetId, (counts.get(row.targetId) || 0) + 1);
+    }
+  }
   await assertRelationalAclSnapshot(things, relational, counts);
   return result;
 };
@@ -3377,7 +3410,7 @@ export const canViewInherited = async (
     if (hasExtSourcedAudience(terminal)) await ensureExtSourced(viewer, terminal.shareId);
     if (hasExtacctAudience(terminal) || terminal.aclGeneration) await ensureExtAccountIds(viewer);
     const linkedViewer = viewer?.linkThingIds?.has(doc.shareId) ? withThingLink(viewer, terminal.shareId) : viewer;
-    if (terminal.aclGeneration) await prepareRelationalAcls(aclCollection || await getThingsCollection(), [terminal], linkedViewer);
+    if (terminal.aclGeneration) await prepareRelationalAclsTogether(aclCollection, terminal, linkedViewer);
     // ...and so must the audience terminal it inherits from.
     if (tokenReadFenceOf(viewer) && !(await proveTokenRead(terminal, viewer))) return false;
     if (canView(terminal, linkedViewer)) return true;
@@ -3422,6 +3455,33 @@ const proveTokenRead = async (doc: ThingDoc, viewer: Viewer): Promise<boolean> =
   batch.docs.push(doc);
   await batch.promise;
   return tokenReadProven(doc, tokenId);
+};
+
+// Coalesces the relational-ACL proofs requested in one tick (a page's
+// canViewInherited fan-out) into one prepareRelationalAcls call per viewer
+// object, so a page costs a few chunked point lookups instead of two queries
+// per record. Every record is still prepared fresh, immediately before its own
+// canView, by exactly the same evaluator. Batches are keyed by the request's
+// viewer object and read the request's own data-plane collection; a caller
+// that supplies its own ACL collection, or has no viewer object to key on,
+// keeps the direct per-record call.
+const pendingRelationalProofs = new WeakMap<object, { docs: Set<ThingDoc>; promise: Promise<void> }>();
+const prepareRelationalAclsTogether = async (aclCollection: any, doc: ThingDoc, viewer: Viewer): Promise<void> => {
+  if (aclCollection || !viewer) return prepareRelationalAcls(aclCollection || await getThingsCollection(), [doc], viewer);
+  const viewerKey: object = viewer;
+  let batch = pendingRelationalProofs.get(viewerKey);
+  if (!batch) {
+    const created = { docs: new Set<ThingDoc>() } as { docs: Set<ThingDoc>; promise: Promise<void> };
+    created.promise = Promise.resolve().then(async () => {
+      // the microtask runs after every same-tick caller has added its doc
+      pendingRelationalProofs.delete(viewerKey);
+      await prepareRelationalAcls(await getThingsCollection(), [...created.docs], viewer);
+    });
+    pendingRelationalProofs.set(viewerKey, created);
+    batch = created;
+  }
+  batch.docs.add(doc);
+  await batch.promise;
 };
 
 // Mutation-site visibility-fence check with the inherit chain resolved —
@@ -5082,6 +5142,7 @@ export const addComment = async (
     images: (crystal.images as string[]) || [],
 		attachments: options.attachments || [],
 		mediaLayout: mediaLayoutOf(crystal),
+		width: postWidthOf(crystal),
     listing: (crystal.listing as MarketplaceListing) || null,
     thing: crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
     tags: doc.tags || [],

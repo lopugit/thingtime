@@ -4,6 +4,137 @@ Core engineering principles for this codebase. These are deliberately short and
 non-negotiable — read before adding features. (Roadmap lives in
 `TODO/claude-todo/`.)
 
+## 0. Everything is a Thing: infinite, recursive and fully flexible ⭐
+
+This is the main Thingtime principle. Every feature, every piece of code and
+every product decision starts here, and every agent, chat and project-manager
+answer must agree with it.
+
+Original request (verbatim, dictated by the owner, 16 December 2026):
+
+> Can you please make a 2-hourly scheduled run for this chat, which acts as the thing time project manager and sort of CEO but more project manager. So it checks chats, it answers any questions that the chat has, and then uses the thing time fundamentals guidance.md file which has a set of thing time principles, the main one being that thing time features and the code and decisions should be based around thing time being infinite and fully flexible for users with no limits or predefined boundaries for user actions. So for example, if you're making an editor, the base item that the user should be able to create should be an atomic thing, like in the case of a HTML page, you have nodes, and then those nodes can be a div, or so then that node is the name, and then that node can have properties. So you should never only be able to make a certain type of a node. Like, there shouldn't just be an option for making a column or a row. It should be an option for add a node or a thing, and then from that you can pick what type of thing it is. Like if it's a div, and then if you want that div to be a column, then that gives you the option of more zoomed in structures for that type of thing, but it's in a infinite hierarchical way where each next thing has new types of things that it could be limited or bounded to, but it can always be taken up levels and levels, so it ends up as just a node, or in thing time's case, a thing. But then, so this comes down to the fundamental universal schema of everything is a thing. And what is a thing? It's properties. And then what is a property? It's pretty much a name and a value. But the beautiful thing is that a value can be a thing itself. So it's a recursive, infinite structure. And a thing can, the way to end the recursive loop, because if you just had things properties, which are names and values, and then a value can be a thing, you wouldn't end. So a thing can be a fundamental atomic primitive value, like a string or a number or a boolean or other data types. So please, when chats and agents are working on things, please answer their questions in alignment with this thing time fundamental guidance and direction. And please publish pretty much all of what I said into this guidelines file on the repo, please. Thank you.
+
+### The universal schema
+
+- **Everything is a Thing.**
+- **A Thing is its properties.**
+- **A property is a name and a value.**
+- **A value can itself be a Thing.** That makes the structure recursive and
+  infinite: Things hold Things, to any depth and in any shape.
+- **A Thing can also be an atomic primitive value**: a string, a number, a
+  boolean or another data type. Primitives are what end the recursion. Without
+  them a Thing would be properties of Things of properties forever.
+
+### Infinite and fully flexible
+
+Thingtime is infinite and fully flexible for its users. Features, code and
+decisions must not add limits or predefined boundaries to what a user can do.
+The user decides what exists and how it is structured. The product never
+decides that for them by offering only a fixed set of shapes.
+
+### Start from the atom, then specialise
+
+The base item a user can create on any surface is the atomic, most general
+one: a node or, in Thingtime, a Thing. Type is a choice the user makes about
+that Thing. It is never the only door into creating one.
+
+Worked example, an HTML page editor:
+
+1. The page is made of nodes. A node has a name (for example `div`) and
+   properties.
+2. The editor offers **Add a node** (or **Add a Thing**). It never offers only
+   **Add a column** or **Add a row**.
+3. The user then picks what type of thing it is, for example a `div`.
+4. Choosing a type opens more zoomed-in structures for that type. A `div` can
+   become a column, and a column offers its own narrower choices.
+5. This hierarchy is infinite. Each next level may limit or bound what the
+   thing can be, and each level brings new types the thing could become.
+6. Every thing can always be taken back up, level by level, until it is just a
+   node again, which in Thingtime is a Thing. Specialising a thing never traps
+   it or its data in the specialised form.
+
+Presets, templates and shortcuts such as "Add column" are welcome. Each one is
+a shortcut that produces a general Thing with some properties already set. The
+user can still create the general Thing directly, and can still edit a preset's
+result as the plain Thing that it is.
+
+### Checks for every feature, review and answer
+
+1. Can the user create the general Thing here, or only predefined kinds of it?
+2. Is every preset the same as a general Thing plus properties, and can the
+   user edit it as one?
+3. Can a specialised thing be made general again without losing data?
+4. Wherever a value is accepted, can that value be a Thing as well as a
+   primitive?
+5. Is there a closed list, a fixed depth, a cap or a fixed shape that the user
+   did not ask for? If so, remove it or make it the user's choice.
+6. Does the change replace something, or pick one option for everyone? If so,
+   add it beside the existing one and give the user a switch ("Choice over
+   replacement" below).
+
+When two designs are both workable, choose the one that keeps the base item
+atomic and general. When a feature needs a narrower structure, build it as a
+type the user chooses on top of the general Thing, not as a separate kind of
+object with its own creation path.
+
+### Choice over replacement
+
+Added 17 December 2026. The owner corrected a project-manager answer that
+would have made a Builder navigation the default for everyone, and approved
+this wording of the rule behind the correction. The owner's words:
+
+> Let's not replace nav with builder nav just yet, instead let's add a Thingtime nav logo context menu option for toggling between builder based Thingtime and native react hardcode components Thingtime please
+
+> And let's make nav types switchable with all variants
+
+When a question is "which one?", the answer is rarely one of them. Ship every
+option and let the user switch.
+
+1. **Add, never replace.** The new thing sits beside the old one. The current
+   default stays until the user changes it.
+2. **Never decide what the user could decide.** A "which default", "which
+   variant" or "which design" question becomes a switch, not a verdict.
+3. **All variants, from one registry.** There is no fixed list. A new variant
+   appears in the switch automatically.
+4. **The switch lives where the thing lives**, and in Settings. One saved
+   preference is behind both.
+5. **Always a way back.** Every mode shows the switch.
+6. **Decide for the user only** for security, privacy, a real external
+   constraint, or options that cannot coexist. Then say why inline.
+
+Test: after this change, can the user do everything they could before, plus
+one more thing, and undo it?
+
+Worked examples from that day:
+
+- "Should a Builder navigation replace Classic?" became a toggle between
+  Builder-based Thingtime and native Thingtime, with Classic still the default.
+- "Which navigation?" became every navigation variant being switchable.
+- "Which post card should be the default?" became a picker over any saved
+  Component, with the current card still the default.
+
+### What this principle does not remove
+
+- Security boundaries are not product limits. Authorization, audiences,
+  validation at trust boundaries, protected system kinds, capability bounds,
+  storage accounting and integrity checks all stay. The rule is about what a
+  user may build with their own data, not about who may read or change it.
+- Recursion is the model, not the storage layout. Data that accumulates
+  (comments, reactions, any growing list) is still stored as its own Things
+  linked by `parentId` (§3), never as an unbounded embedded array.
+- A real constraint of a protocol or external platform is named accurately and
+  handled openly. It is never presented as a Thingtime limit. See "Power
+  users: no arbitrary product limits" in `AI_ALL.md`.
+
+### Answering questions from chats and agents
+
+When a chat or an agent working on Thingtime asks a product, design or
+architecture question, answer it in line with this section. That applies to
+the owner, to any agent answering another agent, and to the Thingtime project
+manager chat described in `AI_ALL.md`. An answer that would add a predefined
+boundary to what users can do is wrong unless the owner asked for that
+boundary on that feature.
+
 ## 1. The API is the only gateway to data
 
 All data access — reads, writes, seeding, tests — goes through the Thingtime API

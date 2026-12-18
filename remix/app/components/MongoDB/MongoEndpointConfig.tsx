@@ -342,7 +342,7 @@ export const MongoEndpointConfig = () => {
       <Flex alignItems="center" columnGap={3} flexWrap="wrap" rowGap={2}>
         <MonoLabel>Data endpoint</MonoLabel>
         {active.custom && (
-          <Badge colorScheme="purple" borderRadius="md">
+          <Badge colorScheme="purple" borderRadius="var(--tt-radius-pill, 999px)">
             Custom
           </Badge>
         )}
@@ -374,7 +374,7 @@ export const MongoEndpointConfig = () => {
               Use
             </Button>
           ) : (
-            <Badge colorScheme="green" borderRadius="md">
+            <Badge colorScheme="green" borderRadius="var(--tt-radius-pill, 999px)">
               Active
             </Badge>
           )}
@@ -403,7 +403,7 @@ export const MongoEndpointConfig = () => {
                 </Box>
                 <Flex alignItems="center" columnGap={2}>
                   {isActive ? (
-                    <Badge colorScheme="green" borderRadius="md">
+                    <Badge colorScheme="green" borderRadius="var(--tt-radius-pill, 999px)">
                       Active
                     </Badge>
                   ) : (

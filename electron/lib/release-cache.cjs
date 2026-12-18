@@ -1,8 +1,10 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const fs = require('node:fs');
-const fsp = require('node:fs/promises');
+// Electron's fs reads .asar archives as folders, so it cannot copy or delete
+// an extracted app bundle (rm fails with ENOTEMPTY). original-fs is plain fs.
+const fs = process.versions.electron ? require('original-fs') : require('node:fs');
+const fsp = fs.promises;
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { isAllowedGithubReleaseAssetUrl } = require('./github-release-catalog.cjs');

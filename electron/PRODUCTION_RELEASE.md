@@ -133,6 +133,27 @@ profile, ports and no system-wide helpers. See
 marker existed can still be launched from the cache, but not installed either
 way.
 
+## Automatic updates on installed Macs
+
+Installed apps update themselves from this lane only (see
+[README → Automatic app updates](./README.md#automatic-app-updates)). The
+updater accepts the main tag shape `electron-v<base>+build.<run>.g<sha12>` and
+requires a non-prerelease release whose `target_commitish` is the full commit.
+That commit must be on `main` according to GitHub's compare API. The bundle
+must also pass production verification, match the installed app's Developer
+ID team, and carry `metadata.json` with the same `desktopRelease.tag` and
+`gitCommit`. Keep these properties when changing the release worker: PR
+prereleases, `.unsigned` builds and a main-shaped tag built from a branch
+never reach installed apps.
+
+Every packaged script that `verify-signed-app.mjs` imports must be listed in
+`build.files`. `test/packaged-files.test.cjs` enforces this. From
+2026-10-19 to `0.1.2+build.128`, releases shipped without
+`verify-password-provider.mjs`, so in-app verification failed with
+`ERR_MODULE_NOT_FOUND`. Those releases also predate the updater. Each Mac
+running one needs one manual install of a newer release; after that, updates
+are automatic.
+
 ## Local versus production proof
 
 At the PR #68 checkpoint, local builds used a stable Apple Development identity

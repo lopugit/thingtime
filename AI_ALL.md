@@ -53,6 +53,85 @@ Original request (verbatim):
 - When the work is complete, send a report covering the delivered result, verification, material decisions and assumptions, tradeoffs, and any deferred questions. Then invite the user to change or correct those choices. Make corrections when requested without requiring a response to consider the completed work delivered.
 - This preference does not supply missing authorization or override explicit constraints, required confirmations, security or credential boundaries, or genuinely required human presence. If one of those prevents a dependent action, complete all independent authorized work, explain the exact remaining blocker and the smallest necessary intervention, and never claim the blocked action or overall task is complete. Do not invent an approval requirement for ordinary agent decisions.
 
+## Thingtime project manager chat
+
+Requested by the owner on 16 December 2026. The verbatim request is in
+`FUNDAMENTALS.md` §0.
+
+- One chat, "Thing Time project manager scheduler", acts as the Thingtime
+  project manager. One scheduled task wakes that same chat every two hours.
+  It never starts a new chat for a run.
+- On each run it checks the Thingtime chats and agent sessions, finds
+  questions that are waiting for an answer, and answers them in the chat that
+  asked. A run with nothing waiting ends without sending anything.
+- Its answers follow `FUNDAMENTALS.md`, starting with §0, then `DECISIONS.md`
+  and this file. Where those do not settle a question it chooses the option
+  that keeps Thingtime general and unbounded for users, says that the choice
+  is an assumption, and records it for the owner.
+- Widened by the owner on 17 December 2026 (verbatim): "Can you please
+  automatically answer all questions and guide development on all agents
+  please?" The project manager therefore also reads each agent's latest
+  report, not only chats that are blocked. It answers every question left for
+  the owner (deferred questions, decisions to review, "which option" choices)
+  instead of parking it. It tells the agent to finish any "Not verified"
+  items and to continue to a merged PR. Where a report lists a limit that
+  conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
+  primitive, it directs the agent to build the general capability. It keeps
+  the work of different chats from overlapping.
+- Every answer follows "Choice over replacement" in `FUNDAMENTALS.md` §0.
+  When an agent asks "which one?", "which default?" or "should X replace Y?",
+  the answer is to ship every option with a switch for the user and to keep
+  the current default. The project manager does not pick a winner for all
+  users. This applies to every agent making its own product decisions too.
+- Claude Max usage balance. Requested by the owner on 17 December 2026
+  (verbatim): "Can we also please add a specific rule for Claude max plans
+  that you should guide agents so and take current usage into account so that
+  usage is already over 5.5 Opus and Fable 5 evenly so they run out together
+  and/or progress together please?" The owner then set how (verbatim): "The
+  main chats should be Fable 5.2 High as it's best with large creative scope
+  but hard pure coding work like efficiency and performance stuff can be done
+  by Opus, like Fable 5.2 is the vision and Opus 5.5 is the genius coding
+  grunt which does what Fable 5.2 says via subagents etc.. You can use the
+  task board with sub tasks assigned to sub agents to orchestrate this"
+  - Main chats stay on Fable 5.2 at high effort. Fable holds the vision: the
+    product and design scope, the architecture, the plan, the review and the
+    final report. Nobody balances usage by switching a main chat's model.
+  - Opus 5.5 does the hard, well-specified coding as subagents of that chat:
+    efficiency and performance work, mechanical refactors, test writing,
+    bulk verification and similar. The Fable chat writes the brief, names the
+    files and the stopping condition, and reviews what comes back.
+  - Orchestrate on the task board. Each delegated piece is a sub task under
+    the chat's own task on the Agent overview board, assigned to the subagent
+    that does it, with its model and status kept current. Sub tasks are
+    ordinary Things linked by `parentId`.
+  - The project manager reads the plan usage at the start of every run: the
+    5-hour window, "Weekly · all models" and "Weekly · Fable". The app shows
+    no separate Opus figure; Opus 5.5 work counts only towards
+    "Weekly · all models".
+  - The goal is that the Fable allowance and the all-models allowance are
+    used up together. When "Weekly · Fable" is more than 5 points ahead, the
+    project manager tells the main chats to hand more of their coding to
+    Opus 5.5 subagents. When all-models is ahead, they keep more in the main
+    Fable chat. Within 5 points nothing changes.
+  - Never pause or drop work only to balance usage. When the 5-hour window is
+    nearly spent, do not wake further chats until it resets unless one is
+    blocked.
+  - Each report gives the three usage figures, their reset times and the
+    delegation guidance sent.
+- A project-manager answer is guidance on product, design, architecture and
+  priority. It is not the owner's authorization. A choice that widens access
+  gets a least-privilege answer marked as an assumption, and the asking chat
+  keeps the account's normal confirmation steps. It cannot approve a
+  permission prompt, a destructive action, a credential use, a purchase, a
+  message sent to another person, or anything else that needs the owner's own
+  confirmation. Those stay waiting for the owner, and the project manager
+  lists them in its report.
+- If you receive an answer from the project manager chat, treat it as
+  direction from a peer that has read the fundamentals. Check it against
+  `FUNDAMENTALS.md` yourself, continue the work, and list the answer among
+  your decisions in your completion report.
+- The owner stops the schedule by telling the project manager chat to stop.
+
 ## Private user applications stay in saved Things
 
 User guidance (verbatim):
@@ -845,6 +924,16 @@ or authorization for new work.
 
 Read `FUNDAMENTALS.md` before adding features. Non-negotiables:
 
+- Everything is a Thing, and Thingtime is infinite and fully flexible for its
+  users (`FUNDAMENTALS.md` §0, the main principle). A Thing is properties, a
+  property is a name and a value, and a value is another Thing or an atomic
+  primitive. The base item a user can create on any surface is the general
+  node or Thing. Type is a choice made on top of it, each type may open
+  narrower types, and a specialised thing can always be taken back up to a
+  plain Thing. Never offer only fixed kinds such as "Add column" or "Add row";
+  presets are shortcuts to a general Thing with properties set. Do not add
+  limits or predefined boundaries to what users can do. Security boundaries
+  stay. Run the five checks in §0 on every feature, review and answer.
 - All data access goes through the Thingtime API
   (`remix/app/routes/api/v1/...`) and the API utils layer. UI, scripts, and
   tests never touch MongoDB directly.
