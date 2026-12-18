@@ -9906,6 +9906,28 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       Commander, verify its cached signature, and confirm Electron's cache is unchanged.
 - [ ] Inspect release cards and detail metadata at narrow and wide macOS window
       sizes, scroll every list to the bottom, and open/cancel unsigned acknowledgement.
+
+### No developer tools on users' Macs (2026-12-18)
+
+Bug class: Recovery checked notarization with `xcrun stapler validate`, and the
+in-app updater did the same plus `otool`. On a Mac without Xcode or the Command
+Line Tools those are shims, so **Download & install** failed with "xcode-select:
+note: No developer tools were found" and macOS offered to install the tools.
+
+- [ ] `swift test --package-path macos/ThingtimeRecovery` and
+      `node --test electron/test/packaged-files.test.cjs` pass. They fail when
+      code that runs on users' Macs names a tool that links `libxcselect`
+      (`otool -L /usr/bin/git` shows one).
+- [ ] Without developer tools: download the latest Desktop release ZIP, extract
+      it with `ditto -x -k`, and run Recovery's `BundleVerifier.verify` (a small
+      probe executable) and `node electron/scripts/verify-signed-app.mjs --mode
+      production` with `DEVELOPER_DIR=/nonexistent` under a `sandbox-exec`
+      profile that denies `process-exec` of every libxcselect shim and reads of
+      `/Library/Developer` and `/Applications/Xcode*.app`. Both must accept the
+      release. Add a file to a copy, re-sign it with Developer ID, and confirm
+      both reject it as `source=Unnotarized Developer ID`.
+- [ ] On a Mac with no Command Line Tools, Recovery → Thingtime Desktop →
+      **Download & install** installs and opens Thingtime with no tools prompt.
       Dates, badges, long versions and archive names must wrap without clipping.
 - [ ] A Commander handoff rejects an Electron path and vice versa. Unknown or
       incomplete build metadata must not fabricate a numeric build number.
