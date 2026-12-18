@@ -70,6 +70,30 @@ test("sweep cancels through the API, honours dry run and defers on an exhausted 
   }
 });
 
+test("a 409 on one ghost run is skipped and the sweep reaches the runs after it", async () => {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  const respond = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
+  const ghost = [job("Find merge-conflicting PRs", "completed", { conclusion: "cancelled", completed_at: ago(30 * 24 * 3_600_000) })];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push(`${init.method ?? "GET"} ${new URL(url).pathname}`);
+    if (url.includes("/actions/runs?")) return respond(200, { workflow_runs: [run({ id: 5, updated_at: ago(30 * 24 * 3_600_000) }), run({ id: 6 })] });
+    if (url.includes("/runs/5/jobs")) return respond(200, { jobs: ghost });
+    if (url.includes("/runs/6/jobs")) return respond(200, { jobs: [job("Lopu builds and repairs the all branch", "in_progress", { started_at: ago(2 * JOB_LIMIT_MS) })] });
+    if (url.includes("/runs/5/force-cancel")) return respond(409, { message: "Cannot cancel a workflow run that is not in progress." });
+    return respond(202, null);
+  };
+  try {
+    const notes = [];
+    const actions = await sweep({ repo: "o/r", token: "t", now: NOW, log: (line) => notes.push(line) });
+    assert.deepEqual(actions.map((a) => a.id), [5, 6]);
+    assert.ok(calls.includes("POST /repos/o/r/actions/runs/6/force-cancel"), "the run after the ghost is still swept");
+    assert.match(notes.join("\n"), /refused to force-cancel run 5 \(409\)/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test("both split all-branch jobs stay inside the sweeper's fleet-run scope", () => {
   const workflow = readFileSync(new URL("../workflows/all-branch.yml", import.meta.url), "utf8");
   const names = [...workflow.matchAll(/^  [A-Za-z0-9_-]+:\n    name: (.+)$/gm)].map((match) => match[1]);

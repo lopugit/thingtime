@@ -120,7 +120,15 @@ export async function sweep({ repo, token, apiUrl = "https://api.github.com", dr
       if (decision.action === "none") continue;
       log(`${dryRun ? "[dry run] " : ""}${decision.action} run ${run.id} (${run.display_title ?? run.name}): ${decision.reason}`);
       actions.push({ id: run.id, ...decision });
-      if (!dryRun) await github(`/repos/${repo}/actions/runs/${run.id}/${decision.action}`, { ...options, method: "POST" });
+      if (dryRun) continue;
+      try {
+        await github(`/repos/${repo}/actions/runs/${run.id}/${decision.action}`, { ...options, method: "POST" });
+      } catch (error) {
+        // GitHub answers 409 for a ghost run that still lists as in_progress but
+        // refuses cancellation. Skip it so one ghost cannot stop the whole sweep.
+        if (!/HTTP 409/.test(error?.message ?? "")) throw error;
+        log(`::warning::GitHub refused to ${decision.action} run ${run.id} (409); skipping it. ${error.message}`);
+      }
     }
     if (!actions.length) log(`No stuck Lopu runs among ${runs.length} in-progress fleet run(s).`);
   } catch (error) {
