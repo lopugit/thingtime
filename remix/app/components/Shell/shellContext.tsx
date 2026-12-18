@@ -85,8 +85,8 @@ export const PROFILE_PAGE_SLOT_NAMES = ['profile-banner', 'profile-avatar', 'pro
 export const THINGS_PAGE_SLOT_NAMES = ['things-settings', 'things-create', 'things-search', 'things-sort', 'things-group', 'things-breadcrumbs', 'things-tree', 'things-pinned', 'things-content'] as const;
 // The feed's; `feed-post` repeats, one per post, keyed by data-user-shell-key.
 export const FEED_PAGE_SLOT_NAMES = ['feed-algorithm', 'feed-filters', 'feed-local', 'feed-advanced', 'feed-composer', 'feed-memories', 'feed-post', 'feed-loading', 'feed-sentinel'] as const;
-// Messages'.
-export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-list', 'messages-conversation'] as const;
+// Messages'; `messages-chat-photo` repeats inside Chats rows, keyed `<chat id>~1` or `~2`.
+export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-search', 'messages-search-results', 'messages-chat-photo', 'messages-list', 'messages-conversation'] as const;
 // The notification history's; `notifications-row` repeats, one per notification, keyed by data-user-shell-key.
 export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row-body'] as const;
 // Whole native rows, filled only for Builder pages saved before their row

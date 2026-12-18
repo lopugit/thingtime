@@ -2,8 +2,8 @@ import { PresentedImage } from '../Media/PresentedImage';
 import React from 'react';
 import { Box, Button, Flex, Input } from '@chakra-ui/react';
 
-import { timeAgo } from '../Feed/feedTypes';
-import { aiProviderAvatar, chatDisplayName, externalSourceAvatar, memberDisplayName, type ChatSummary, type MessengerProfile } from './messengerTypes';
+import { chatAvatarMembers, chatRowFields, inboxConversations } from './chatRowFields';
+import { aiProviderAvatar, externalSourceAvatar, type ChatSummary, type MessengerProfile } from './messengerTypes';
 import { LOPU_CONTACT, matchesLopuContact } from './lopuContact';
 import type { MessengerApi } from './useMessengerApi';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
@@ -30,8 +30,7 @@ const StackedAvatars = ({ chat, viewerId }: { chat: ChatSummary; viewerId: strin
       </Flex>
     );
   }
-  const others = (chat.members || []).filter((m) => m.userId !== viewerId);
-  const shown = others.slice(0, 2);
+  const shown = chatAvatarMembers(chat, viewerId);
   if (!shown.length) {
     return (
 			<Flex
@@ -73,14 +72,14 @@ const StackedAvatars = ({ chat, viewerId }: { chat: ChatSummary; viewerId: strin
       </Flex>
     );
   };
-  if (shown.length === 1) return <Box flexShrink={0}>{avatar(shown[0].profile, 42)}</Box>;
+  if (shown.length === 1) return <Box flexShrink={0}>{avatar(shown[0], 42)}</Box>;
   return (
     <Box position="relative" width="42px" height="42px" flexShrink={0}>
       <Box position="absolute" top={0} left={0}>
-        {avatar(shown[0].profile, 30)}
+        {avatar(shown[0], 30)}
       </Box>
       <Box position="absolute" bottom={0} right={0}>
-        {avatar(shown[1].profile, 30, true)}
+        {avatar(shown[1], 30, true)}
       </Box>
     </Box>
   );
@@ -100,13 +99,18 @@ export type InboxSidebarProps = {
   onStartLopu?: () => void;
 };
 
-// Messenger-mode inbox: search-to-DM typeahead, the requests folder, then
-// conversations newest-first with unread emphasis — the FB Messenger shape.
-export const InboxSidebar = (props: InboxSidebarProps) => {
+// The people search: what the box says and who matches (from 2 letters).
+export type InboxSearch = {
+  query: string;
+  setQuery: (query: string) => void;
+  results: MessengerProfile[];
+  // Lopu is offered when the query matches it and the page can start a Lopu chat.
+  offerLopu: boolean;
+};
+
+export const useInboxSearch = (api: MessengerApi, lopu: boolean): InboxSearch => {
   const [query, setQuery] = React.useState('');
-  const [results, setResults] = React.useState<
-    Array<MessengerProfile>
-  >([]);
+  const [results, setResults] = React.useState<MessengerProfile[]>([]);
   const seqRef = React.useRef(0);
 
   React.useEffect(() => {
@@ -117,7 +121,7 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
     }
     const seq = ++seqRef.current;
     const timer = window.setTimeout(() => {
-      props.api
+      api
         .searchUsers(q)
         .then((payload: any) => {
           if (seq === seqRef.current) setResults(payload.users || []);
@@ -125,34 +129,36 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
         .catch(() => {});
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [props.api, query]);
+  }, [api, query]);
 
-  const conversations = props.chats.filter((c) => c.chatType !== 'channel');
-  const offerLopu = !!props.onStartLopu && matchesLopuContact(query);
+  return { query, setQuery, results, offerLopu: lopu && matchesLopuContact(query) };
+};
+
+export const InboxSearchInput = ({ search, lopu }: { search: InboxSearch; lopu: boolean }) => (
+  <Input
+    size="sm"
+    value={search.query}
+    onChange={(event) => search.setQuery(event.target.value)}
+    placeholder={lopu ? 'Search people or Lopu to message…' : 'Search people to message…'}
+    borderRadius="var(--tt-radius-pill, 999px)"
+    background="var(--tt-surface, #fafafa)"
+  />
+);
+
+/** The people (and Lopu) matching the search; nothing until something matches. */
+export const InboxSearchResults = ({
+  search,
+  onStartDm,
+  onStartLopu
+}: {
+  search: InboxSearch;
+  onStartDm: InboxSidebarProps['onStartDm'];
+  onStartLopu?: () => void;
+}) => {
+  const { results, offerLopu, setQuery } = search;
   const lopuAvatar = aiProviderAvatar('lopu');
-
+  if (!results.length && !offerLopu) return null;
   return (
-    <Flex direction="column" height="100%" minHeight={0}>
-      <Flex direction="column" gap={2} padding={3} paddingBottom={2}>
-        <Flex align="center" justify="space-between">
-          <Box fontWeight={800} fontSize="16px">
-            Chats
-          </Box>
-          <Button size="sm" variant="ghost" onClick={props.onNewGroup} title="New group">
-            👥➕
-          </Button>
-        </Flex>
-        <Input
-          size="sm"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={props.onStartLopu ? 'Search people or Lopu to message…' : 'Search people to message…'}
-          borderRadius="var(--tt-radius-pill, 999px)"
-          background="var(--tt-surface, #fafafa)"
-        />
-      </Flex>
-
-      {results.length || offerLopu ? (
         <Box paddingX={2} paddingBottom={2} borderBottom="1px solid var(--tt-border-light, #f3f3f5)">
           {offerLopu ? (
             <Flex
@@ -168,8 +174,7 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
               _hover={{ background: 'var(--tt-surface-hover, #f7f7f9)' }}
               onClick={() => {
                 setQuery('');
-                setResults([]);
-                props.onStartLopu?.();
+                onStartLopu?.();
               }}
             >
               <Flex width="28px" height="28px" borderRadius="full" align="center" justify="center" background={lopuAvatar.background} flexShrink={0} aria-hidden>
@@ -197,8 +202,7 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
               _hover={{ background: 'var(--tt-surface-hover, #f7f7f9)' }}
               onClick={() => {
                 setQuery('');
-                setResults([]);
-                props.onStartDm(person);
+                onStartDm(person);
               }}
             >
 							<Flex
@@ -226,7 +230,30 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
             </Flex>
           ))}
         </Box>
-      ) : null}
+  );
+};
+
+// Messenger-mode inbox: search-to-DM typeahead, the requests folder, then
+// conversations newest-first with unread emphasis — the FB Messenger shape.
+export const InboxSidebar = (props: InboxSidebarProps) => {
+  const search = useInboxSearch(props.api, !!props.onStartLopu);
+  const conversations = inboxConversations(props.chats);
+
+  return (
+    <Flex direction="column" height="100%" minHeight={0}>
+      <Flex direction="column" gap={2} padding={3} paddingBottom={2}>
+        <Flex align="center" justify="space-between">
+          <Box fontWeight={800} fontSize="16px">
+            Chats
+          </Box>
+          <Button size="sm" variant="ghost" onClick={props.onNewGroup} title="New group">
+            👥➕
+          </Button>
+        </Flex>
+        <InboxSearchInput search={search} lopu={!!props.onStartLopu} />
+      </Flex>
+
+      <InboxSearchResults search={search} onStartDm={props.onStartDm} onStartLopu={props.onStartLopu} />
 
       <Box flex={1} overflowY="auto" paddingX={2} paddingBottom={2}>
         <Flex
@@ -272,25 +299,8 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
         </Flex>
 
         {conversations.map((chat) => {
-          const unread = chat.unreadCount > 0;
-          const last = chat.lastMessage;
-          const lastAuthor =
-            last?.externalSource?.role === 'user'
-              ? 'You'
-              : last?.externalSource
-                ? last.externalSource.authorName || last.externalSource.label
-                : last && last.authorId === props.viewerId
-                  ? 'You'
-              : last
-                ? memberDisplayName((chat.members || []).find((m) => m.userId === last.authorId)) || last.authorName || ''
-                : '';
-          const preview = last
-            ? last.deleted
-              ? 'Message deleted'
-              : last.systemType
-                ? '· activity ·'
-							: `${lastAuthor ? `${lastAuthor}: ` : ''}${last.text || (last.attachmentCount ? '📎 Attachment' : '…')}`
-            : 'Say hi 👋';
+          const row = chatRowFields(chat, props.viewerId, props.selectedChatId);
+          const unread = row.unread;
           return (
             <Flex
               key={chat.id}
@@ -302,7 +312,7 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
               paddingX={2}
               paddingY="8px"
               borderRadius="var(--tt-radius-md, 10px)"
-              background={chat.id === props.selectedChatId ? 'var(--tt-surface-alt, #f2f2f5)' : 'transparent'}
+              background={row.active ? 'var(--tt-surface-alt, #f2f2f5)' : 'transparent'}
               _hover={{ background: 'var(--tt-surface-hover, #f7f7f9)' }}
               onClick={() => props.onSelectChat(chat)}
               minWidth={0}
@@ -311,12 +321,11 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
               <Box flex={1} minWidth={0}>
                 <Flex align="baseline" gap={2}>
 									<Box fontSize="13.5px" fontWeight={unread ? 800 : 600} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" flex={1}>
-                    {chat.chatType === 'group' && !chat.name ? '👥 ' : ''}
-                    {chatDisplayName(chat, props.viewerId)}
+                    {row.name}
                   </Box>
-                  {last ? (
+                  {row.time ? (
                     <Box fontSize="10px" color="var(--tt-faint, #b9b9c3)" flexShrink={0}>
-                      {timeAgo(last.createdAt)}
+                      {row.time}
                     </Box>
                   ) : null}
                 </Flex>
@@ -330,8 +339,8 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
                     whiteSpace="nowrap"
                     flex={1}
                   >
-                    {chat.myMember?.muted ? '🔕 ' : ''}
-                    {preview}
+                    {row.muted ? '🔕 ' : ''}
+                    {row.preview}
                   </Box>
                   {unread ? <Box width="8px" height="8px" borderRadius="full" background="var(--tt-accent, #a855f7)" flexShrink={0} /> : null}
                 </Flex>

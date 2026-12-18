@@ -66,6 +66,9 @@ export const SHELL_COMMANDS = [
 	// Messages: Spaces or Chats ({mode}), and the AI apps dialog.
 	'messages.mode',
 	'messages.ai',
+	'messages.open',
+	'messages.requests',
+	'messages.new-group',
 	// The notification history: a category chip ({category}), Unread only, Reset
 	// filters, Mark all read, Retry, Load older, Settings and Log in.
 	'notifications.category',
