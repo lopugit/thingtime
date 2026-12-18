@@ -15492,9 +15492,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/MessengerPage.tsx": {
-    "mtime": 1797593558.759437,
-    "seen": 1797593584.967155,
-    "ast_hash": "356cb3ac7cf1353f1e9fccd804d1fbed",
+    "mtime": 1797596364.9896736,
+    "seen": 1797597814.0769112,
+    "ast_hash": "802f6ab493662830b45242d40d53b864",
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/RequestsView.tsx": {
@@ -15504,9 +15504,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/SlackSidebar.tsx": {
-    "mtime": 1797586256.8565407,
-    "seen": 1797587013.550681,
-    "ast_hash": "eb82bcc9ec4d96e1eea09ed866e8e723",
+    "mtime": 1797596336.0380735,
+    "seen": 1797597814.076986,
+    "ast_hash": "7e24e65c35f8e2bf0b59e2c40a7cec6f",
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/agentSessionCache.test.ts": {
@@ -26634,9 +26634,9 @@
     "semantic_hash": "2147477c215b8b3975078ace39bca6e2"
   },
   "DECISIONS.md": {
-    "mtime": 1797595685.5095596,
-    "seen": 1797595781.027105,
-    "ast_hash": "6ba33e7806c74732ed5aebce9e7125e2",
+    "mtime": 1797597675.3033898,
+    "seen": 1797597814.163717,
+    "ast_hash": "9b294531ea93fa385cfaca333aade1b1",
     "semantic_hash": ""
   },
   "FUNDAMENTALS.md": {
@@ -29094,9 +29094,9 @@
     "semantic_hash": "5935a79a6033f4540a084131c4badb54"
   },
   "TESTING.md": {
-    "mtime": 1797595685.5092912,
-    "seen": 1797595781.041333,
-    "ast_hash": "ca3524253ab00a8bab4b4696f884626b",
+    "mtime": 1797597675.3028548,
+    "seen": 1797597814.178787,
+    "ast_hash": "fa3a1a4a460caddb36adf12516f1f251",
     "semantic_hash": ""
   },
   "TODO/TODO.md": {
@@ -29940,9 +29940,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/ui-shell-menus-and-design-system.md": {
-    "mtime": 1797595685.5052252,
-    "seen": 1797595781.045697,
-    "ast_hash": "91bfaa09f040afc52564762b79c56dbb",
+    "mtime": 1797597675.2959096,
+    "seen": 1797597814.183703,
+    "ast_hash": "be601cfe5a965db706ea29ee13c54928",
     "semantic_hash": ""
   },
   "docs/funding-launch-plan.md": {
@@ -30186,9 +30186,9 @@
     "semantic_hash": "206103177ef24727b10304e655440e4c"
   },
   "remix/CHANGELOG.md": {
-    "mtime": 1797595734.6695476,
-    "seen": 1797595781.0473459,
-    "ast_hash": "73d939f8635651378fa0b571270a2f4f",
+    "mtime": 1797597728.2601912,
+    "seen": 1797597814.185399,
+    "ast_hash": "8ef9993241610965ae1b100520a13f43",
     "semantic_hash": ""
   },
   "remix/README.md": {
@@ -47232,15 +47232,15 @@
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellCommands.ts": {
-    "mtime": 1797593488.972317,
-    "seen": 1797593584.976983,
-    "ast_hash": "6b6339bcb876f8a526d9f910b4c981ad",
+    "mtime": 1797596240.000483,
+    "seen": 1797597814.086088,
+    "ast_hash": "1cf7b6d3e1628c070bfca3d721f7b753",
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellContext.tsx": {
-    "mtime": 1797593665.5959077,
-    "seen": 1797595780.959557,
-    "ast_hash": "d00cc590c25ce204745ba0f60ed0e3ef",
+    "mtime": 1797596289.9390259,
+    "seen": 1797597814.08609,
+    "ast_hash": "5cd26c4515ba7ceacde5aff5aa49b260",
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellInsets.test.ts": {
@@ -47274,9 +47274,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellScope.ts": {
-    "mtime": 1797593665.5961368,
-    "seen": 1797595780.9598799,
-    "ast_hash": "1a1a842c8f10a6ae2dd96af90e7fe556",
+    "mtime": 1797596467.629564,
+    "seen": 1797597814.086462,
+    "ast_hash": "24f1a9960a8fa4fd212503dddb22bcc2",
     "semantic_hash": ""
   },
   "remix/app/schemas/appSuites/thingtime.ts": {
@@ -47328,9 +47328,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellSlot.test.ts": {
-    "mtime": 1797593087.1129215,
-    "seen": 1797593221.273393,
-    "ast_hash": "9f25614f51a3e60efcdaedf6bfd95e60",
+    "mtime": 1797596296.3488276,
+    "seen": 1797597814.086466,
+    "ast_hash": "2854707b499ec50aff2cb47a20d4285f",
     "semantic_hash": ""
   },
   "PRs/1667-claude-shell-nav-default-logo-edit--logo-menu-switch-between-native-and-builder-thingtime-pick-any-navigation.md": {
@@ -47442,9 +47442,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Shell/ShellPageHost.tsx": {
-    "mtime": 1797592829.3568516,
-    "seen": 1797593221.2731001,
-    "ast_hash": "e19256782fb12099bd30e24cb0490feb",
+    "mtime": 1797596311.4030688,
+    "seen": 1797597814.086006,
+    "ast_hash": "84794a4490918116f0d8313df5c4a544",
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/profilePageComponent.test.ts": {
@@ -47580,15 +47580,15 @@
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/messagesPageComponent.test.ts": {
-    "mtime": 1797593665.596759,
-    "seen": 1797595781.001786,
-    "ast_hash": "d774c09630207a2a64bc42353b9b228d",
+    "mtime": 1797597514.412824,
+    "seen": 1797597814.134838,
+    "ast_hash": "898405469296bb5afc9f876c1bd5650f",
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/messagesPageComponent.ts": {
-    "mtime": 1797593595.911487,
-    "seen": 1797595781.001787,
-    "ast_hash": "2f6a40d96cf8e8dc247db9e4f7bc3302",
+    "mtime": 1797597045.5718179,
+    "seen": 1797597814.13484,
+    "ast_hash": "74c394fa7d43cda86692e7370a45ef04",
     "semantic_hash": ""
   },
   "PRs/1698-claude-builder-messages-page--draw-the-messages-page-as-a-builder-page.md": {
@@ -47697,6 +47697,30 @@
     "mtime": 1797595734.649164,
     "seen": 1797595914.971563,
     "ast_hash": "01b89dcd8162a76243c6d26d5c62e497",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Messenger/spaceRowFields.test.ts": {
+    "mtime": 1797596552.0291693,
+    "seen": 1797597814.07778,
+    "ast_hash": "f95b7e37d9da4960cb83e4edcbf28f26",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Messenger/spaceRowFields.ts": {
+    "mtime": 1797596467.6297138,
+    "seen": 1797597814.077782,
+    "ast_hash": "c9158ad79543a97fcfd04495a77650b5",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Shell/PointerMenu.tsx": {
+    "mtime": 1797596092.882219,
+    "seen": 1797597814.08589,
+    "ast_hash": "3847bea782a80daf49918216355f77b6",
+    "semantic_hash": ""
+  },
+  "PRs/1706-claude-builder-spaces-rows--editable-row-templates-messages-spaces-rows.md": {
+    "mtime": 1797597728.2335727,
+    "seen": 1797597950.44903,
+    "ast_hash": "486baf703cb468a86ca191b63d8bbb8e",
     "semantic_hash": ""
   }
 }
