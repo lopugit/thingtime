@@ -64,12 +64,14 @@ Branch `claude/builder-lopu-page`, from `main`.
 ## Not checked
 
 - The desktop app.
-- A streamed reply, a long thread scrolling, and the model and attachment
-  pickers open (post-merge check). Tried locally with the built-in scripted
-  provider (`LOPU_CHAT_PROVIDER=test`, a local admin test account, no real
-  credits): the message sends in the Builder page at 1280 and 360 px, but the
-  reply never starts. The local job runner fails before Lopu runs, with
-  `ERR_IMPORT_ATTRIBUTE_MISSING` for `unicode-emoji-json/data-by-emoji.json`
-  in `continuationSteps.server` → `runLopuPart`. This PR does not touch that
-  code, so main fails the same way locally.
+- [x] A streamed reply (2026-12-19). This branch was run locally with the
+  local job runner fix from PR #1718 merged in (the merge was not pushed). It
+  used the built-in scripted provider (`LOPU_CHAT_PROVIDER=test`), a local
+  admin test account and local test credits, in Builder mode. The Builder
+  Lopu page (`ttlp-` blocks) streamed one complete reply at 1280 px and at
+  360 px. The page text grew over 5 and 4 samples, no error showed and there
+  was no horizontal overflow. `runLopuPart` and `finishLopuWorkflow` completed
+  on their first attempt.
+- A long thread scrolling, and the model and attachment pickers open
+  (post-merge check).
 - The iOS keyboard resizing the phone layout.
