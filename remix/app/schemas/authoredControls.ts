@@ -137,6 +137,23 @@ export function usesBuilderParity(value: unknown): boolean {
 	});
 }
 
+/** Component → blocks expansion of the React-parity operators: element
+ * blocks with value (text runs), part (ttEach before/after/empty, tt-dialog
+ * trigger/close) and wrap (ttUse/ttSlot/ttLet), and tt-effect / tt-dialog
+ * element blocks. Older writers drop these fields and older runtimes would
+ * draw them differently, so saving them needs these versions. */
+export const EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS = {
+	'api.things': '1.76.0',
+	'api.things-update': '1.36.0',
+	'api.webpages-resolve': '1.29.0'
+} as const;
+
+export function usesExpandedTemplateBlocks(value: unknown): boolean {
+	return hasAuthoredNode(value, (node) => node.type === 'element' || node.type === 'collection' || node.type === 'condition'
+		? node.value !== undefined || node.part !== undefined || node.wrap !== undefined || node.tag === 'tt-effect' || node.tag === 'tt-dialog'
+		: false);
+}
+
 export function usesSourceInputReferences(value: unknown): boolean {
 	return hasAuthoredNode(value, ({ source }) => {
 		if (!source || typeof source !== 'object' || !('action' in source) || typeof source.action !== 'string' || !('inputs' in source)) return false;
