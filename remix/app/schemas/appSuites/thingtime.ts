@@ -7,6 +7,8 @@
 // notification history, every settings
 // category and the appearance settings; posts join as they are rebuilt.
 //
+// The `app` page is the app's whole layout (thingtimeApp/appLayout.ts):
+// one native block per region, which the root draws in Builder Thingtime.
 // The `nav-<style>` pages and the `drawer`, `thing`, `profile`, `things`,
 // `feed`, `messages`, `notifications`, `search` and `settings-<category>` pages are what the app shell
 // draws in place of the classic navigation, the native drawer body, the native
@@ -30,6 +32,7 @@ import { SETTINGS_TABS } from '../../components/Settings/settingsTabs';
 import { thingtimeProfilePageComponent } from '../thingtimeApp/profilePageComponent';
 import { thingtimeThingsPageComponent } from '../thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '../thingtimeApp/thingPageComponent';
+import { appLayoutBlocks } from '../thingtimeApp/appLayout';
 
 type Css = Record<string, string>;
 
@@ -160,6 +163,12 @@ export const thingtimeSuite: BehaviourSuite = {
 			name: 'Profile page',
 			description: 'Every profile (/profile, /profile/…) as the app shell draws it. Edit this page to change how profiles look to you.',
 			blocks: (ctx, refs) => [component(ctx, refs, 'profile', thingtimeProfilePageComponent.key)]
+		},
+		{
+			key: 'app',
+			name: 'App layout',
+			description: 'The whole app as the root draws it: every host, the navigation, the page, the footer and the drawer, in order. Select a region and move it up or down, or add your own blocks beside them. Your layout applies in Builder Thingtime.',
+			blocks: (ctx) => appLayoutBlocks(ctx.id) as DemoBlock[]
 		},
 		{
 			key: thingtimeThingsPageComponent.key,
