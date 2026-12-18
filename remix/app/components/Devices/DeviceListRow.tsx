@@ -7,6 +7,7 @@ import { ChevronRight, Laptop, Lock, Watch as WatchIcon } from 'lucide-react';
 
 import type { DeviceSnapshot, DeviceSummary } from './deviceTypes';
 import { DeviceHealthBadges, DeviceStatusPill, formatDeviceLastSeen, resolvedDevicePresence } from './DeviceCard';
+import { DEVICE_STATUS_TEXT } from './deviceStatusPresentation';
 import { deviceThingsPageHref } from './deviceNavigation';
 
 export type DeviceListRowProps = {
@@ -70,7 +71,7 @@ export const DeviceListRow = memo(
 					<Text flex="0 1 auto" fontSize="13px" fontWeight={700} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
 						{device.name}
 					</Text>
-					{snapshot?.observed.locked ? <Lock aria-label="Locked" color="var(--tt-warning, #b45309)" size={12} /> : null}
+					{snapshot?.observed.locked ? <Lock aria-label="Locked" color={DEVICE_STATUS_TEXT.warning} size={12} /> : null}
 					{pendingApprovalCount > 0 ? <DeviceStatusPill label={`${pendingApprovalCount} approval`} tone="warning" /> : null}
 				</Flex>
 				<Flex alignItems="center" gap={2} marginTop={1} minWidth={0} wrap="wrap">

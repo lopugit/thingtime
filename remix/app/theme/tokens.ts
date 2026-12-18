@@ -296,11 +296,27 @@ export const MIDNIGHT_THEME: TtTheme = {
   },
 }
 
+/**
+ * Contrast — Thingtime with a deeper pink, so white text on an accent button and
+ * accent text on a wash both read at 4.5:1 or better. The default pink stays.
+ */
+export const CONTRAST_THEME: TtTheme = {
+  ...THINGTIME_THEME,
+  name: 'Contrast',
+  colors: {
+    ...THINGTIME_THEME.colors,
+    accent: '#d6127a',
+    accentTint: '#fff5fa',
+    accentContrast: '#ffffff',
+  },
+}
+
 export const BUILTIN_THEMES: TtTheme[] = [
   THINGTIME_THEME,
   FABLE_THEME,
   PRISM_THEME,
   MIDNIGHT_THEME,
+  CONTRAST_THEME,
 ]
 
 export const getBuiltinTheme = (name?: string): TtTheme =>

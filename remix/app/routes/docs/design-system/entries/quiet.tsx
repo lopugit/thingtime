@@ -58,6 +58,8 @@ export const quietEntries: DesignSystemEntry[] = [
 					{ name: 'quietStyle(...parts)', type: '(recipe name | QuietCss | falsy)[] → style object', description: 'Merges recipes and overrides into a camelCased React style object. Later arguments win.' },
 					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible, focus-within, selected and disabled states.' },
 					{ name: 'quietStateRules(recipe, selector)', type: '→ { selector, declarations }[]', description: 'The same states as tt-style rules for a Builder Component, scoped to the selector you give the element.' },
+					{ name: "quietStatusText('--tt-warning')", type: '→ CSS colour', description: 'Status text or icon: half the status colour (--tt-positive, --tt-warning, --tt-danger, --tt-link), half ink. 4.5:1 or better on a card and on its tint in every built-in theme. Chakra Alert and the device status pills use it.' },
+					{ name: "quietStatusTint('--tt-warning')", type: '→ CSS colour', description: 'Callout fill: 14% of the status colour over the card, with ink text. The Chakra Alert subtle variant uses it, so a warning is not a pale sheet with light text in a dark theme.' },
 					{ name: 'QUIET_MARKER_RULE', type: '{ selector, declarations }', description: 'summary::-webkit-details-marker { display: none } for a native <details> that has to stay.' },
 					{ name: 'QUIET_BUDGET', type: 'const', description: 'framesPerRegion 1 · textInsetPx 16 · primaryButtonsPerRegion 1 · outlinedControls 0. The stories measure against it and quiet.test.ts asserts the recipes against it.' }
 				]
@@ -89,6 +91,7 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Removing borders does not remove targets: buttons are 32px tall and fields 36px, above the 24px WCAG 2.2 target size, and rowAction is 48px.',
 			'Focus is a 2px --tt-accent outline with a 2px offset on every recipe, so it stays visible where there is no border to thicken.',
 			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 4.9:1 and --tt-faint 4:1 there, for counts, timestamps and small section labels. Text and placeholders on a wash (--tt-surface-alt, --tt-surface-hover) are --tt-ink or --tt-text, never --tt-muted or --tt-faint.',
+			'Status colours are never text on their own: the raw warning yellow is 1.7:1 on white. Use quietStatusText for status text and icons and quietStatusTint behind a callout; quiet.test.ts checks both in every built-in theme.',
 			'A visible label that only repeats its control (“Search passwords” above a search field) becomes an aria-label. The accessible name does not change.',
 			'Hairlines and washes are decoration. Grouping is carried by real headings (QUIET.sectionLabel on an h3) and list semantics, so it survives high-contrast modes that drop backgrounds.'
 		],
