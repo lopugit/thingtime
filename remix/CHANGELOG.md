@@ -328,8 +328,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 ## [Unreleased]
 
 - 2026-12-19: **The mixed settings sections are editable rows too.**
-  Privacy, Builder, This Mac, Appearance, Drawer, Close menu after click and
-  Security now draw each label, hint and switch as a Builder block. Pickers,
+  Privacy, Builder, This Mac, Appearance, Drawer, Close menu after click,
+  Security and Lopu now draw each label, hint and switch as a Builder block. Pickers,
   selects, the passkeys list and the desktop node cards stay native in their
   place. The native settings look the same, and pages saved before keep
   their old sections. The desktop node status loads only while the Things

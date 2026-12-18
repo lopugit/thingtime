@@ -15895,6 +15895,22 @@ separate from deterministic discovery/lease tests.
       selectable; moving the dense heading's hint above its label and saving
       changes Close menu after click only, also after a reload, and the
       switches still toggle. Reset afterwards.
+      Lopu, on a new local account with no saved settings pages (opening
+      the editor saves copies of every settings page for that account):
+      - Builder draws 17 template rows at native height (1507 px at 1280,
+        2082 at 360). Only switch-edge pixels differ (16 at 1280, at most
+        18 levels; 29 at 360).
+      - Floating Lopu icon, Enter sends and Hear me out flip and flip back,
+        with their switches' own names. Network inspector hides and shows
+        the Inspector detail row.
+      - The dock buttons, Dock behavior select and silence input work in
+        their rows. The Voice transcription heading and AI defaults are
+        native rows.
+      - Open 🦄 goes to `/lopu`; `/settings/lopu#lopu` opens the section.
+      - An account whose Lopu page was saved before draws the rows in the
+        old slot, identical to native.
+      `/settings/lopu` never reaches network idle (it keeps a request
+      open), in both layouts; wait for load instead.
 - [ ] Builder settings rows, not yet checked: the drawer's settings popup
       (same `SettingsContent`), and the desktop app (This Mac's node cards,
       folder access and connection panel switch only draw there, as does

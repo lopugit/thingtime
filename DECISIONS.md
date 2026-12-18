@@ -191,7 +191,7 @@ These patterns show up again and again — default to them when unsure:
   with other content and follow later.
 - **Mixed settings sections are rows too; anything richer is a native row in
   its place.** Privacy, Appearance, Drawer, Close menu after click, Security,
-  Builder and This Mac now build rows the same way. A row with a label and
+  Builder, This Mac and Lopu now build rows the same way. A row with a label and
   a switch is blocks. A picker, a select, the passkeys list or the desktop
   node cards stay native, each in its own keyed slot in its place in the
   list, so the section's order is the same in both layouts. Drawer was not
@@ -209,8 +209,12 @@ These patterns show up again and again — default to them when unsure:
   - The settings hooks now run for every tab, not only the open one. The
     desktop node status (polled every 30 seconds in the desktop app) and the
     device list therefore load only while the Things tab shows, as before.
-  - Lopu stays one native section: its body is shared with the user
-    settings modal and has nested dictation rows, so it needs its own pass.
+  - Lopu: the old reason to keep it native (a body shared with the user
+    settings modal) was stale, because the modal draws the same
+    `SettingsContent`. Its dictation rows are still shared with the voice
+    controls, so `LopuDictationSettings` keeps its render prop over the same
+    row hook. The "Voice transcription" heading and the AI defaults editor
+    are native rows.
 - **A block can open a native right-click menu by name.** Builder blocks
   have no context menus of their own, and the Spaces channel rows need
   Rename. Rather than keep each row native, a block marks itself with

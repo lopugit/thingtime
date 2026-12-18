@@ -643,8 +643,9 @@ and the appearance settings.
   - **Rows.** A section with `rows` (Privacy, Builder, This Mac / This
     device, Mentions, Comments, Post width, Subspaces, Appearance, Drawer,
     Close menu after click, Media & downloads, File previews, Link previews,
-    Security) builds its rows as data (`useMentionRows()`,
-    `useDrawerCloseRows()`, `useThisDeviceRows()` and so on, or inline in
+    Security, Lopu) builds its rows as data (`useMentionRows()`,
+    `useDrawerCloseRows()`, `useThisDeviceRows()`, `useLopuSettingRows()`
+    with `useLopuDictationRows()` and so on, or inline in
     `SettingsContent.tsx`, returning `SettingsRowsSection` from
     `Settings/settingsRows.ts`). The native list draws them with
     `SettingRows`; the Builder page draws them with a keyed `ttEach` over
@@ -657,7 +658,7 @@ and the appearance settings.
     (`#view-reporting`).
     - Layout (`rows` on the item): `true` sets rows apart by the section's
       gap; `'packed'` stacks them with no gap (Privacy, Appearance, Drawer,
-      Security); `'dense'` is a heading row then compact rows with small
+      Security, Lopu); `'dense'` is a heading row then compact rows with small
       switches, a `level: 1` row indented under the one before (Close menu
       after click; `.ttsp-dense*` in the template).
     - `title: true` (This Mac / This device): the title changes with the
@@ -673,8 +674,9 @@ and the appearance settings.
       and the device list) takes `active` and loads only while its tab shows
       (`useLocalThingtimeNode(..., enabled)`).
     - To add a row, add it to the section's hook. To give another section
-      rows, move its rows into a hook and set `rows` on its item. The Lopu
-      section keeps its native body (shared with the user settings modal).
+      rows, move its rows into a hook and set `rows` on its item. A hook
+      shared with another surface can keep a render-prop wrapper over the
+      rows (`LopuDictationSettings` for the voice controls).
   - **Data.** `shell.settings.*` (`ShellSettingsScope`): `tabs` (`id`,
     `label`, `href`), `has.<item>` (plus `signIn` and `adminOnly`),
     `line.<item>` (the hairline between two bare parts, from

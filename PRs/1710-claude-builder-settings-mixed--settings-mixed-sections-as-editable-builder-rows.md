@@ -27,6 +27,12 @@ with richer content.
 - Row hooks replace components: `useNavStyleRow`, `useDrawerCloseRows`,
   `useBuilderModeRows` and `useThisDeviceRows(active)`. Privacy, Appearance,
   Drawer and Security rows are built in `SettingsContent.tsx`.
+- Lopu (added after the PM's reply): `useLopuSettingRows` replaces
+  `LopuSettingsRows`, and `useLopuDictationRows` backs `LopuDictationSettings`,
+  which keeps its render prop for the voice controls. The Voice transcription
+  heading and the AI defaults editor are native rows.
+- `NOTES/community-direct-messages-gap-2026-12-19.md`: the community DMs gap
+  found in #1706 (messenger work, not built here).
 - `Devices/useLocalThingtimeNode.ts`: an `enabled` argument (default on).
   Settings hooks run for every tab, so the desktop node status and the device
   list load only while the Things tab shows, as before.
@@ -46,8 +52,9 @@ with richer content.
   the desktop node cards. The section order is the same in both layouts.
 - Drawer was not on the request but has the same mix, so it moved with
   Appearance.
-- Lopu stays one native section. Its body is shared with the user settings
-  modal and has nested dictation rows; it needs its own pass.
+- Lopu is converted too. The reason first given for keeping it native (a body
+  shared with the user settings modal) was stale: the modal draws the same
+  `SettingsContent`.
 - Pages saved before:
   - A section that was a part draws the whole native section in its old slot.
   - One that was a section draws only its rows there, because the saved page
@@ -72,7 +79,8 @@ mixed sections"):
   only its section.
 
 Suites: typecheck 0, lint clean; test:settings 73, test:nav 147, test:schemas
-437, test:webpages 285 and test:components 89 all pass.
+437, test:webpages 285, test:components 89, test:lopu 200 + 183 and
+test:lopu-ui 279 all pass.
 
 ## Not checked
 
