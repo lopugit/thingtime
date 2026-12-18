@@ -1,11 +1,11 @@
 import React from 'react';
 
 import type { ShellPageScope } from './shellContext';
-import { DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_THING, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_THING, type ShellScope } from './shellScope';
+import { DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
 
-// The Builder canvas draws a Thing page or profile template with example data,
-// so every section is there to select. "Show my data" swaps in the last Thing
-// page and profile this viewer opened in this tab instead: data they have
+// The Builder canvas draws a Thing page, profile or Things page template with
+// example data, so every section is there to select. "Show my data" swaps in
+// the last one of each this viewer opened in this tab instead: data they have
 // already read, held in memory only and never saved.
 
 type ShellPageMemory = { viewerId: string | null; pages: ShellPageScope; showMine: boolean };
@@ -30,6 +30,7 @@ export const rememberShellPage = (viewerId: string, scope: ShellPageScope): void
 	const next: ShellPageScope = { ...pages };
 	if (scope.thing?.ready) next.thing = scope.thing;
 	if (scope.profile?.ready) next.profile = scope.profile;
+	if (scope.things) next.things = scope.things;
 	// The pages rebuild their scope on every render; publish only real changes.
 	if (memory.viewerId === viewerId && JSON.stringify(next) === JSON.stringify(pages)) return;
 	publish({ ...memory, viewerId, pages: next });
@@ -47,7 +48,7 @@ export const useShellPageMemory = (viewerId: string | null | undefined): { showM
 
 /**
  * The shell scope a template reads. While editing, a Builder canvas outside a
- * Thing page or profile gets an example one, so every section of those pages is
+ * Thing page, profile or Things page gets an example one, so every section of those pages is
  * there to select; with "Show my data" on, the last one this viewer opened.
  */
 export const useCanvasShellScope = (shell: ShellScope, editing: boolean, viewerId: string | null | undefined): ShellScope => {
@@ -58,7 +59,8 @@ export const useCanvasShellScope = (shell: ShellScope, editing: boolean, viewerI
 		return {
 			...shell,
 			thing: shell.thing === DEFAULT_SHELL_THING ? mine.thing || EXAMPLE_SHELL_THING : shell.thing,
-			profile: shell.profile === DEFAULT_SHELL_PROFILE ? mine.profile || EXAMPLE_SHELL_PROFILE : shell.profile
+			profile: shell.profile === DEFAULT_SHELL_PROFILE ? mine.profile || EXAMPLE_SHELL_PROFILE : shell.profile,
+			things: shell.things === DEFAULT_SHELL_THINGS ? mine.things || EXAMPLE_SHELL_THINGS : shell.things
 		};
 	}, [shell, editing, remembered]);
 };

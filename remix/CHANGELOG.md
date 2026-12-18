@@ -327,6 +327,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
+  In Builder Thingtime (not the desktop app) the main `/things` view draws the
+  viewer's own "Things page" from the Thingtime app, built from individually
+  editable blocks: the heading, Archived toggle, Import / Paste / Download
+  pills, view and display pills, the kind pills (one repeated block), the
+  clipboard pill, the selection bar, the Mail link, the loading and empty
+  messages and Load more. The menus, search, sort and group, breadcrumbs,
+  folder tree, pinned Things and the grid / list / columns views stay native
+  and sit in named slots. Dialogs and context menus are unchanged. Native
+  stays the default, and device views, the Builder library and the location
+  picker stay native. Settings → Appearance → **Customise Things page in
+  Builder** opens it, adding the page to an existing app copy. **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: one style on all devices, your copies
   stay yours, and your own data in the editor.** Settings → Appearance →
   Navigation style → **Same on all my devices** (off by default) saves the

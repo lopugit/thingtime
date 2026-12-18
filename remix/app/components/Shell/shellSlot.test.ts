@@ -7,7 +7,7 @@ import { BuilderEditing } from '../Builder/NativeComponentControls';
 import { HtmlBlockElement, HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
 import { Icon } from '../Icon/Icon';
 import { shellIconSlot } from './ShellIconSlot';
-import { PROFILE_PAGE_SLOT_NAMES, SHELL_SLOT_NAMES, ShellSlotContext, THING_PAGE_SLOT_NAMES, type ShellSlots } from './shellContext';
+import { PROFILE_PAGE_SLOT_NAMES, SHELL_SLOT_NAMES, ShellSlotContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellSlots } from './shellContext';
 
 // data-user-shell-slot: an authored element draws the app shell's content for
 // that slot in place of its children, on both render paths (Component
@@ -58,9 +58,10 @@ test('slot content that holds the same slot draws its fallback instead of itself
 	assert.equal(markup, '<span class="mark" data-user-shell-slot="logo"><span data-tt-shell-slot-content="" style="display:contents"><i data-user-shell-slot="logo">inner fallback</i></span></span>');
 });
 
-test('the slot list is closed: the logo, icons, and the drawer body\'s, Thing page\'s and profile\'s native pieces', () => {
-	assert.deepEqual([...SHELL_SLOT_NAMES], ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES]);
+test('the slot list is closed: the logo, icons, and the drawer body\'s, Thing page\'s, profile\'s and Things page\'s native pieces', () => {
+	assert.deepEqual([...SHELL_SLOT_NAMES], ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES]);
 	assert.ok(PROFILE_PAGE_SLOT_NAMES.every((name) => name.startsWith('profile-')));
+	assert.ok(THINGS_PAGE_SLOT_NAMES.every((name) => name.startsWith('things-')));
 	assert.ok(THING_PAGE_SLOT_NAMES.every((name) => name.startsWith('thing-')));
 	// A drawer slot with no content (the native drawer draws nothing there) keeps its fallback.
 	const slots: ShellSlots = { logo: LOGO.logo, 'drawer-editor': undefined, 'drawer-status': null };

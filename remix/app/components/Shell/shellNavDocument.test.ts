@@ -5,8 +5,9 @@ import { THINGTIME_APP_KEY, THINGTIME_NAV_VARIANTS } from '~/schemas/thingtimeAp
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
-import { DRAWER_PAGE_KEY, PROFILE_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultNavDocument, defaultProfilePageDocument, defaultThingPageDocument, drawerDocumentCacheKey, navComponentRef, navDocumentCacheKey, profilePageDocumentCacheKey, thingPageDocumentCacheKey } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultNavDocument, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, navComponentRef, navDocumentCacheKey, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { thingtimeProfilePageComponent } from '../../schemas/thingtimeApp/profilePageComponent';
+import { thingtimeThingsPageComponent } from '../../schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '../../schemas/thingtimeApp/thingPageComponent';
 
 test('the default document is one Component block over the code-defined navbar', () => {
@@ -92,4 +93,18 @@ test('the profile document is one Component block over the code-defined page, on
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', PROFILE_PAGE_KEY)?.pageId, 'page-4');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THING_PAGE_KEY), null);
 	assert.notEqual(profilePageDocumentCacheKey('a', 'home'), thingPageDocumentCacheKey('a', 'home'));
+});
+
+test('the Things document is one Component block over the code-defined page, on the suite\'s things page', () => {
+	const document = defaultThingsPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-things');
+	assert.equal(document.componentsByRef['app-thingtime-things']?.crystal?.render, thingtimeThingsPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'things'), THINGS_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeThingsPageComponent.key));
+	const page = { id: 'page-5', author: { id: 'viewer' }, crystal: { pageKey: THINGS_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THINGS_PAGE_KEY)?.pageId, 'page-5');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', PROFILE_PAGE_KEY), null);
+	assert.notEqual(thingsPageDocumentCacheKey('a', 'home'), profilePageDocumentCacheKey('a', 'home'));
 });
