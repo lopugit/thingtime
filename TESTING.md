@@ -10661,6 +10661,14 @@ approval; `access.test.ts` — the reservation matrix) and
 - Run `pnpm --dir remix run test:collections`. The unused emoji lookup must not be recreated; protected `uniqueKeys_1` must stay unique and the legacy unique ancestor must not be blindly retired.
 - Before any live index retirement, compare exact production/develop index definitions with the source inventory, preserve unknown indexes, and prove the actual query and concurrent-write paths. A low count alone is not acceptance. See `docs/architecture/thing-index-consolidation.md` for the full rollout gates.
 
+### Desktop web-bundle updates (2026-12-18)
+
+- [ ] `node --test electron/test/web-bundle-update.test.cjs` passes: newer build applies, older build, checksum mismatch and other `desktopContract` are refused, the setting and origin switch fall back to the bundle, and the previous build's assets stay served.
+- [ ] After `npm --prefix remix run build:client`, every entry in `remix/dist/desktop-web-bundle.json` matches its file's SHA-256 and size, and no `.map` file is listed.
+- [ ] The production origin serves `/desktop-web-bundle.json` as JSON (not the SPA shell).
+- [ ] In the installed app, after a main deploy and up to 15 minutes, a refresh shows the new build: the document's `X-Thingtime-Web-Bundle` response header names the deployed commit. An in-app navigation reloads the window once.
+- [ ] With "Load web updates automatically" off, or the local API on, the next refresh serves the installed bundle.
+
 ### Desktop permission recovery
 
 - In Things and Desktop settings, use Open App Locations. Check that Finder contains symlinks to the running Desktop, its bundled Node, and installed Recovery/Commander/ThingDisk/ThingDock apps; an older standalone Node must not replace the bundled shortcut. Repeat after an update and verify targets refresh.
