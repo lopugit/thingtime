@@ -2526,6 +2526,11 @@ is fixed, and cite the checklist you ran in the PR description.
       inspect Result, Diff, and Raw tabs at desktop and 390px mobile widths,
       select multiple rows, expand details, and verify Apply stays disabled
       until the explicit confirmation checkbox is checked.
+- [ ] Make a tool call fail (for example `report_thingtime_agent_task` with a
+      missing input) in both Claude Desktop and ChatGPT. The host marks it
+      Failed and the card shows the same error once, in red, never "Ready",
+      including when the host sends only text content without
+      `structuredContent` (18 December 2026).
 - [ ] Open a real batch-read result card in the connected ChatGPT/Codex host.
       Verify the versioned resource initializes with `ui/initialize`, sends
       `ui/notifications/initialized` only after its correlated compatible reply,
