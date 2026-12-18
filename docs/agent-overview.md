@@ -107,6 +107,19 @@ which took about 225 ms just to plan for 500 records and scanned every
 `(targetId, thingtime)` index. Locally, 500 custom-audience records went from
 about 1,500 reads and 322 ms of projection to 17 reads and 38 ms.
 
+`api.agent-overview` **2.6.0** adds rollups to every task row. Sub tasks are
+the task's direct child tasks in the current archive view: `subtaskCount`,
+`subtaskCompleteCount` (status in the complete group), `subtaskPercent` (whole
+percent, `null` with no sub tasks) and `hasSubtasks`. A board that shows only
+top-level tasks can still say how far each task's sub tasks are. The assignee
+is the agent record named by the task's `agentId`, otherwise the most recently
+updated agent whose `parentId` (or, failing that, `taskId`) is the task:
+`assignee` (its title), `assigneeId`, `assigneeModel` and `hasAssignee`. A
+subagent prepared with `parentExternalTaskId` and given its own `createTask`
+and `createAgent` therefore shows on its sub task with its model. Everything
+comes from records the viewer is already authorized to read; nothing is
+fetched for a rollup.
+
 Task cards using archive filtering and activity fields negotiate
 `api.agent-overview` **2.2.0**. `archive=active|archived|all` defaults to
 `active`; an invalid or repeated value is rejected. The filter uses the task
