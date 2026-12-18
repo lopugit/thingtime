@@ -582,11 +582,11 @@ if (invokedPath === import.meta.url) {
   try {
     const separate = process.argv.slice(2).find((value) => value === '--separate' || value.startsWith('--separate='));
     if (separate) {
-      // Lazy import: separate-app.mjs imports this module.
-      const { installSeparateApp } = await import('./separate-app.mjs');
-      const record = installSeparateApp({ slug: separate.includes('=') ? separate.slice('--separate='.length) : undefined });
-      console.log(`${record.updated ? 'Updated' : 'Installed'} ${record.name} at ${record.app}, beside the stable app.`);
-      console.log(`Its data lives in ${dirname(record.profile)}. The stable ~/Applications/Thingtime.app was not touched.`);
+      // A child process, not an import: separate-app.mjs imports this module,
+      // and importing it back from this entry point deadlocks the module graph.
+      const name = separate.includes('=') ? separate.slice('--separate='.length) : '';
+      const child = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'separate-app.mjs'), 'install', ...(name ? ['--name', name] : [])], { stdio: 'inherit' });
+      process.exitCode = child.status ?? 1;
     } else {
       const result = installLocalApp();
       console.log(`Installed ${result.targetApp}`);

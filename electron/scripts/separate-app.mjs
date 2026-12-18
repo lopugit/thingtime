@@ -81,9 +81,12 @@ function defaultCopyApp(source, destination) {
 	run('/usr/bin/ditto', ['--norsrc', '--noextattr', '--noqtn', '--noacl', source, destination], 'Separate app copy');
 }
 
-function defaultEditInfoPlist(appPath, identity) {
+export function editSeparateInfoPlist(appPath, identity) {
 	const plist = join(appPath, 'Contents', 'Info.plist');
-	for (const [key, value] of [['CFBundleIdentifier', identity.bundleIdentifier], ['CFBundleName', identity.name], ['CFBundleDisplayName', identity.name], ['ThingtimeSeparateApp', identity.slug]]) {
+	// CFBundleName stays "Thingtime": Electron finds Frameworks/<CFBundleName> Helper.app
+	// and exits with "Unable to find helper app" when it changes. main.cjs sets the
+	// running app's name from the marker instead.
+	for (const [key, value] of [['CFBundleIdentifier', identity.bundleIdentifier], ['CFBundleDisplayName', identity.name], ['ThingtimeSeparateApp', identity.slug]]) {
 		run('/usr/bin/plutil', ['-replace', key, '-string', value, plist], 'Separate app Info.plist update');
 	}
 	// The stable app owns thingtime-desktop:// and thingtime-share://.
@@ -149,7 +152,7 @@ export function installSeparateApp(options = {}) {
 	const identifierReader = options.identifierReader || readBundleIdentifier;
 	const verifyApp = options.verifyApp || defaultVerifyApp;
 	const copyApp = options.copyApp || defaultCopyApp;
-	const editInfoPlist = options.editInfoPlist || defaultEditInfoPlist;
+	const editInfoPlist = options.editInfoPlist || editSeparateInfoPlist;
 	const signApp = options.signApp || defaultSignApp;
 	const registerApp = options.registerApp || defaultRegisterApp;
 	const runningPids = options.runningPids || runningAppPids;

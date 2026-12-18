@@ -211,3 +211,41 @@ test('removing a separate app deletes only its own app and data', async () => {
 		rmSync(home, { force: true, recursive: true });
 	}
 });
+
+test('the Info.plist edit keeps CFBundleName so Electron still finds its helper apps', { skip: process.platform !== 'darwin' }, async () => {
+	// Electron looks up Frameworks/<CFBundleName> Helper.app and exits with
+	// "Unable to find helper app" when the bundle name changes.
+	const { editSeparateInfoPlist } = await import('../scripts/separate-app.mjs');
+	const { execFileSync } = require('node:child_process');
+	const app = mkdtempSync(path.join(tmpdir(), 'tt-separate-plist-'));
+	try {
+		mkdirSync(path.join(app, 'Contents'), { recursive: true });
+		const plist = path.join(app, 'Contents', 'Info.plist');
+		writeFileSync(plist, '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.thingtime.desktop</string><key>CFBundleName</key><string>Thingtime</string><key>CFBundleURLTypes</key><array/></dict></plist>\n');
+		const identity = separate.separateAppIdentity('pr-1639', app);
+		editSeparateInfoPlist(app, identity);
+		const info = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', plist], { encoding: 'utf8' }));
+		assert.equal(info.CFBundleName, 'Thingtime');
+		assert.equal(info.CFBundleIdentifier, identity.bundleIdentifier);
+		assert.equal(info.CFBundleDisplayName, identity.name);
+		assert.equal(info.CFBundleURLTypes, undefined);
+	} finally {
+		rmSync(app, { force: true, recursive: true });
+	}
+});
+
+test('install:local --separate runs the separate installer instead of deadlocking on a circular import', () => {
+	const { spawnSync } = require('node:child_process');
+	const home = mkdtempSync(path.join(tmpdir(), 'tt-separate-cli-'));
+	try {
+		const result = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'install-local-app.mjs'), '--separate'], {
+			encoding: 'utf8',
+			env: { ...process.env, HOME: home, THINGTIME_ELECTRON_APP_PATH: path.join(home, 'missing', 'Thingtime.app') },
+			timeout: 30_000
+		});
+		assert.doesNotMatch(result.stderr, /unsettled top-level await/u);
+		assert.equal(result.status, 1);
+	} finally {
+		rmSync(home, { force: true, recursive: true });
+	}
+});
