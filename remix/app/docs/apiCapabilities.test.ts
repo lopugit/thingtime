@@ -217,7 +217,7 @@ test('JSON Action inputs and draft-saving suites negotiate both origin manifests
 	const wellKnown = thingtimeCapabilityManifest('https://thingtime.test').features;
 	for (const [feature, minimum, previous] of [
 		['api.things', '1.38.0', '1.32.0'], ['api.things-update', '1.12.0', '1.9.0'],
-		['api.actions-run', '1.48.0', '1.35.0'], ['api.webpages-suites-install', '1.7.0', '1.4.0']
+		['api.actions-run', '1.48.0', '1.35.0'], ['api.webpages-suites-install', '1.8.0', '1.4.0']
 	]) {
 		assert.equal(route[feature], feature === 'api.things' ? '1.75.0' : feature === 'api.things-update' ? '1.35.0' : feature === 'api.webpages-resolve' ? '1.28.0' : minimum);
 		assert.equal(wellKnown[feature].version, feature === 'api.things' ? '1.75.0' : feature === 'api.things-update' ? '1.35.0' : feature === 'api.webpages-resolve' ? '1.28.0' : minimum);
@@ -759,7 +759,7 @@ test('agent testing and task installation negotiate their additive contracts', (
   for (const [feature, minimum, previous] of [
     ['api.health-nitro', '1.4.0', '1.2.0'],
     ['api.lopu-recordings-run', '1.9.0', '1.5.0'],
-    ['api.webpages-suites-install', '1.7.0', '1.4.0']
+    ['api.webpages-suites-install', '1.8.0', '1.4.0']
   ]) {
     assert.equal(legacy.features[feature], minimum);
     assert.equal(manifest.features[feature].version, minimum);

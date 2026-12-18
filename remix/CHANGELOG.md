@@ -327,6 +327,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: one style on all devices, your copies
+  stay yours, and your own data in the editor.** Settings → Appearance →
+  Navigation style → **Same on all my devices** (off by default) saves the
+  interface mode and Builder style in one private `settings-config` Thing
+  (`surface: interface`), which every device with it on follows on load; off
+  keeps this device's own choice. In the Builder, a saved copy of an app page
+  now has **Reset to default**, and says **A newer built-in version of this
+  page is available.** when the built-in page changed since the copy was made
+  or last reset. Built-in updates never overwrite a copy.
+  `api.webpages-suites-install` 1.8.0 adds `pages` (reset those pages and the
+  Components they draw) and records each page's built-in revision in the app
+  folder's `metadata.builtinRevisions`. **Show my data on the canvas** swaps
+  the editor's example Thing page and profile for the last ones opened in
+  this tab (memory only, nothing saved), and expanded page blocks now show
+  that example data instead of raw `{shell.*}` bindings. **Claude (AI)**
 - 2026-12-18: **The profile page is rebuilt from Builder blocks in Builder
   Thingtime.** With the interface switch on Builder (logo menu), `/profile`
   and `/profile/<username>` draw `schemas/thingtimeApp/profilePageComponent.ts`

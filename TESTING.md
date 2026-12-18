@@ -15427,11 +15427,48 @@ separate from deterministic discovery/lease tests.
       profile (name, email, bio note, joined line, theme chip, actions and the
       posts heading). A profile in Builder Thingtime then loads the viewer's
       own copy.
-- [ ] Builder profile, not yet checked: a temporary account (the log-in and
-      create-account buttons), a worn public theme chip and its try-on, the
-      loading placeholder of a slow profile, a profile with a banner, avatar
-      and bio, the desktop app (keeps the native profile), and saving an edit
-      to the page.
+- [x] 2026-12-18: Builder profile, the remaining states. Local isolated stack,
+      a test identity registered through the API, native against Builder at
+      1280 and 360 px: your own profile with a banner, avatar, two-line bio
+      with an @mention and a worn public theme chip; that profile seen by
+      another member, where the chip reads **try it on**, applies the theme,
+      then reads **take it off** and restores the viewer's own theme; the
+      **Loading profile ⏳** placeholder while the profile request is held back
+      for 6 s; a temporary account, whose **Login to claim** and **Create
+      account** buttons go to `/login` and `/register`. Every text run, image
+      and coloured box matches. In the Builder, **Expand into editable
+      blocks**, select the posts heading, change its text, **Save**, then
+      reload `/profile`: the new heading shows, all eight native slots are
+      filled and **Advanced 🔬** still opens the filters.
+- [x] 2026-12-18: Builder profile on production (thingtime.com), signed out.
+      Logo menu → **🧱Command** shows the Builder profile hero, and a public
+      profile at 1280 and 360 px matches the native one once both have
+      loaded. Logo menu → **⚛️Classic** puts it back.
+- [ ] Builder profile, not yet checked: the desktop app (keeps the native
+      profile).
+- [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
+      Navigation style → **Same on all my devices** is off for a new account.
+      Turn it on: one private `settings-config` Thing (`surface: interface`)
+      holds this device's mode and Builder style, and choosing Orbit updates
+      it. Change that Thing from another session (native / Halo) and reload:
+      this device follows. Turn it off, change the Thing again and reload:
+      this device keeps its own style. Turn it on again: still one Thing,
+      now holding this device's style. Fits at 360 px.
+- [x] 2026-12-18: Your copy of an app page, in the Builder page panel. Open
+      **Customise profile page in Builder** on a copy with an edited heading:
+      the panel says it is your copy, with **Reset to default** (no notice
+      when the copy's built-in version is unknown). **Reset to default** →
+      confirm → toast "Page reset ✨", the saved page is the built-in one and
+      the app folder's `metadata.builtinRevisions.profile` is set. Set that
+      value to an older one and reopen: **A newer built-in version of this
+      page is available.** with **Use the new version**, which confirms,
+      resets and clears the notice. Fits at 360 px.
+- [x] 2026-12-18: **Show my data on the canvas.** Open `/profile` in Builder
+      mode, then the profile page in the Builder: off, the canvas shows
+      "Example person / @you"; on, it shows your own name, handle, email and
+      join line; off again restores the example. The same for the Thing page
+      (the last Thing opened). An expanded profile page shows the example
+      data too, not raw `{shell.profile.name}` bindings.
 
 ## ChatGPT plan connections (local/self-hosted)
 

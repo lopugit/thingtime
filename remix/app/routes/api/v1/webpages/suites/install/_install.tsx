@@ -4,7 +4,7 @@ import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit
 import { viewerOf } from '~/api/utils/things/things';
 import { installSuiteForViewer } from '~/api/utils/webpages/suites';
 
-// POST /api/v1/webpages/suites/install { key } — install (or re-install) a
+// POST /api/v1/webpages/suites/install { key, onlyMissing?, pages? } — install (or re-install) a
 // behaviour suite / app suite into the caller's own things in one request.
 // Idempotent: parts are upserted by their stable keys (schema name,
 // componentKey, actionKey, pageKey, sample stamp), so running it again after
@@ -22,7 +22,10 @@ export const action = async ({ request }: { request: Request }) => {
 	}
 	const body = await readJsonBody(request, MAX_BODY_BYTES);
 	if (body?.onlyMissing !== undefined && typeof body.onlyMissing !== 'boolean') return json({ ok: false, error: 'onlyMissing must be a boolean' }, { status: 400 });
-	const result = await installSuiteForViewer(viewerOf(user), body?.key, { onlyMissing: body?.onlyMissing === true });
+	if (body?.pages !== undefined && (!Array.isArray(body.pages) || !body.pages.every((page: unknown) => typeof page === 'string'))) {
+		return json({ ok: false, error: 'pages must be a list of suite page keys' }, { status: 400 });
+	}
+	const result = await installSuiteForViewer(viewerOf(user), body?.key, { onlyMissing: body?.onlyMissing === true, ...(body?.pages ? { pages: body.pages } : {}) });
 	if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
 	return json(result);
 };

@@ -14612,14 +14612,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'webpages-suites-install',
-    contractVersion: '1.7.0',
-    featureVersion: '1.7.0',
+    contractVersion: '1.8.0',
+    featureVersion: '1.8.0',
     group: 'webpages',
     title: 'Install a behaviour suite or app suite',
     endpoint: '/api/v1/webpages/suites/install',
     notes: [BUILDER_FAST_PAGES_NOTE],
     summary: 'Installs (or re-installs) one suite — schemas, components, actions, sample data, and every page — into the caller’s own things in one idempotent request.',
     detail:
+      '1.8.0 adds optional pages, a list of suite page keys: those pages and the Components their built-in blocks reference are reset to the built-in version, while every other existing part is kept as with onlyMissing; an unknown page key returns 400. An app suite install now records in its app folder\u2019s metadata.builtinRevisions, per page key, the built-in revision each page copy holds after the install (a page it created, reset, updated or found unchanged), so the Builder can tell when the built-in page has changed since. Edits to a page keep the revision it was made from. ' +
       '1.7.0 gives every app suite install one private Builder app: a top-level folder with builderApp true, named after the suite, whose metadata.suiteKey finds it again after a rename and whose metadata.entryPointThingId is the entry page. Parts the install creates go into the app; existing parts move into it only while they sit at the caller’s root, so parts filed in another folder stay there. A deleted app is made again on the next install. The app’s name and other edited fields are never rewritten; its entry point is set only when it is empty or names a Thing that no longer exists. Moves and that entry-point repair also run under onlyMissing. The response adds appId (null for suites without an app); created and updated count the app folder and every moved part. Adds the thingtime app suite. ' +
       '1.5.0 adds the agent-tasks installable suite: private task, todo and progress Data Things, editable Components and Actions, and links to the desktop browser adapter. Browser claims and network enforcement remain device operations and require the desktop agent-browser capability. ' +
       '1.4.0 adds the media-tools suite: editable local WebCodecs conversion programs with selected-file input, resize, MP4/WebM encoding, progress/cancel, preview, host download and a saved-component Action. No video bytes are uploaded or persisted by conversion; device codec support is required. ' +
@@ -14652,6 +14653,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     requestExamples: [
       { name: 'Install Pokeworld', description: 'Every page, control, and program of the game into your things.', method: 'POST', body: { key: 'pokeworld' } },
       { name: 'Install missing site form dependencies', description: 'Preserves customized Actions and controls.', method: 'POST', body: { key: 'site-forms', onlyMissing: true } },
+      { name: 'Reset one app page to its built-in version', description: 'Rewrites the profile page and its Component; every other part stays as you saved it.', method: 'POST', body: { key: 'thingtime', pages: ['profile'] } },
       { name: 'Install the guestbook demo suite', description: 'A single-page behaviour suite.', method: 'POST', body: { key: 'guestbook' } }
     ],
     responseExamples: [
