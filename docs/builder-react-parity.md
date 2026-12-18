@@ -27,7 +27,8 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | React | Thingtime | Status |
 | --- | --- | --- |
 | Child components with props | Component blocks inside containers, collections and conditions; `args` + `argBindings` read the parent scope (`{item.title}`), including inside repeated collection rows and map markers | ✅ (page level) |
-| Component inside a component template | ✨ `ttTemplates` + `ttUse`: named child templates inside one Component, with `props`, recursion to 32 levels and context isolation (a template sees only props and page context). A saved Component from *another* Thing still nests through the page block tree | ✨ (same Component) · ❌ cross-Thing → P1 |
+| Props of any shape | ✨ Component arguments (18 December 2026): `crystal.args` names them with no fixed type list (`type` is only an input hint); each page block sets `args` to any Thing value (text, number, yes/no, object, list), read as `{person.name}` or `ttEach arg: "person.langs"`. Element blocks take `args` too. Edited in the Builder inspector (Arguments) and on the Component page | ✨ |
+| Component inside a component template | ⚠️ Deprecated 18 December 2026: do not author new templates; pass values through Component arguments instead. The inspector's **Make its own Component** turns a template part into a private saved Component with arguments and inlines each use in the parent as ordinary elements. ✨ `ttTemplates` + `ttUse`: named child templates inside one Component, with `props`, recursion to 32 levels and context isolation (a template sees only props and page context). A saved Component from *another* Thing still nests through the page block tree | ✨ (same Component) · ❌ cross-Thing → P1 |
 | `children` / slots / render props | ✨ `children` and named `slots` placed with `ttSlot` (caller scope); ✨ render slots with `ttSlot.bind` (`{slot.*}`) | ✨ |
 | `useState` per instance | `$ui` local values per component instance (`set`, `toggle`, `increment`, `cycle`, `patch`, `reset`) | ✅ |
 | `useState` per list item | 🆕 `item: "{itemKey}"` on any `$ui` state op, read as `{itemState.<key>}`; only that row redraws | 🆕 |
@@ -144,7 +145,8 @@ add it to that list.
 ## Prioritized spec for the rest
 
 Shipped from the earlier list: P1 Builder editing for the new syntax (18
-December 2026): **Expand into editable blocks** now expands `ttTemplates`,
+December 2026; Expand was retired the same day in favour of in-place element
+editing and Component arguments): **Expand into editable blocks** expanded `ttTemplates`,
 `ttUse`, `ttSlot`, `ttLet`, `ttExpr`/`ttCount`/`ttArg` children, `ttEach`
 `before`/`after`/`empty`, `tt-effect` and `tt-dialog` without new block types.
 Element blocks gained three fields: `value` (a text run: text or one
