@@ -116,10 +116,10 @@ a failed load, Retry sent 0 requests and the error stayed. Retry now bumps
   positions in both layouts, no sideways scroll.
 - Found and fixed: dark buttons hovered differently. Native Chakra merges its
   own solid hover (`bg: ttInk.600`, the theme's text colour) with the theme's
-  dimming, so a pressed chip, a pressed **Unread only** and a dark button turn
-  `#5a5a66` at 85% (75% pressed). The Builder page only dimmed the ink fill.
-  Its rules now match, and a disabled dark button keeps the ink fill. New test:
-  "dark buttons hover and press like native".
+  dimming, so a pressed chip and a pressed **Unread only** turn `#5a5a66` at
+  85% (75% pressed). The Builder page only dimmed the ink fill. Its rules now
+  match, and the unused ink `solid` rules are gone. New test: "dark buttons
+  hover and press like native".
 - Feed, settings and the Thing page templates have the same hover gap. A
   separate small PR fixes those.
 
