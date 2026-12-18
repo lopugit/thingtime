@@ -32,8 +32,18 @@ public enum BundleVerifier {
             guard details.contains("Authority=Developer ID Application:") else {
                 throw RecoveryError.operationFailed("Production recovery accepts only Developer ID-signed bundles.")
             }
-            try ProcessExecution.run("/usr/sbin/spctl", arguments: ["--assess", "--type", "execute", "--verbose=2", appURL.path], label: "\(component.title) Gatekeeper assessment")
-            try ProcessExecution.run("/usr/bin/xcrun", arguments: ["stapler", "validate", appURL.path], label: "\(component.title) notarization validation")
+            let assessment = try ProcessExecution.run("/usr/sbin/spctl", arguments: ["--assess", "--type", "execute", "--verbose=2", appURL.path], label: "\(component.title) Gatekeeper assessment")
+            try requireNotarized(assessment, component: component)
+        }
+    }
+
+    /// Notarization is proven by Gatekeeper's own assessment. Recovery runs on
+    /// ordinary Macs, so it must never call stapler or any other developer
+    /// tool: the xcrun shim only asks to install the Command Line Tools when
+    /// they are missing.
+    static func requireNotarized(_ assessment: String, component: RecoveryComponent) throws {
+        guard assessment.split(whereSeparator: \.isNewline).contains("source=Notarized Developer ID") else {
+            throw RecoveryError.operationFailed("\(component.title) is not notarized by Apple. Gatekeeper reported: \(assessment.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
     }
 
