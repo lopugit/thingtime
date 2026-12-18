@@ -5598,6 +5598,12 @@ email whose link points at the attacker.
       `#lopu-credits`, `#gift-invites`, `#secure-vault` and `#lopu`. A reload
       still returns to where the page was scrolled, a new page starts at the
       top, and Back returns to the earlier position.
+- [x] 2026-12-19: The same deep-link check after the app layout became a
+      Builder page (scroll restoration is now the layout's
+      `scroll-restoration` region): native, Builder with the built-in layout,
+      and Builder with a saved app layout copy all land on
+      `#lopu-credits`, keep it on reload, start a new page at the top and
+      return on Back.
 - [ ] On a paired healthy Mac, dismiss the Things connection panel, reload, and confirm it stays hidden. Settings → Things must still show the panel and restore switch. Stop/disconnect the node or fail a permission check: the panel returns automatically. Switching accounts must not inherit another account’s dismissal. The real Desktop adapter’s unknown transport status must still allow dismissal of a healthy local node; an explicit offline result must reveal it.
 
 

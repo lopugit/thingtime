@@ -48,7 +48,35 @@ page's own scroll to the section, which had already stopped. Tracing
   - A new full load starts at the top.
   - Back returns to the earlier position.
 
+### After merging main (PR 1689: the app layout is a Builder page)
+
+PR 1689 moved `ScrollRestoration` from `root.tsx` into the
+`scroll-restoration` region of `Shell/AppLayoutHost.tsx`, so the merge put
+`getKey={scrollRestorationKey}` there. Re-checked on 19 December 2026 at merge
+commit 59a54bc634, on a local isolated stack (headless Chromium, 1280 × 900,
+local test account). Each run: leave a tab on `/things`, cold-load
+`/settings#lopu-credits` in it, reload, click the in-app `/things` link, then
+Back.
+
+| Path | Cold load | Reload | New page | Back |
+| --- | --- | --- | --- | --- |
+| Native interface (built-in layout) | on section | on section | at top | on section |
+| Builder interface, built-in layout (no saved copy) | on section | on section | at top | on section |
+| Builder interface, the viewer's saved `app` layout copy with the nav moved below the page | on section | on section | at top | on section |
+
+- The saved copy was installed through `POST /api/v1/webpages/suites/install`
+  (`thingtime` suite, page `app`) and edited in Builder. The drawn region
+  order confirmed the copy was in use (the nav came after the page).
+- On every path React Router saved positions under URL keys (`/things`,
+  `/settings#lopu-credits`), so the region passes the key.
+- Control: with `getKey` removed from the region, positions were saved under
+  the shared key `default` again. In headless Chromium the cold load still
+  landed on the section, so this run proves the key reaches React Router; it
+  does not reproduce the original jump to the top.
+
 ## Not checked
 
-- Other deep-link pages were not checked one by one. They share the same root
-  `ScrollRestoration`.
+- Other deep-link pages were not checked one by one. They share the same
+  `ScrollRestoration` region.
+- The desktop app (it always draws the built-in layout through the same
+  region).
