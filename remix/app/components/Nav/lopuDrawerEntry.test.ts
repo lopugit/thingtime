@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { SETTINGS_PAGE_ITEMS } from '../Settings/settingsPageItems';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -38,12 +39,13 @@ test('the drawer lists Lopu right after Messages with chat, conversations and se
 		]
 	);
 	// the settings deep links land on real anchors. Both settings surfaces now
-	// render the shared SettingsContent, so the anchors live there — and because
-	// only the selected tab's panel mounts, each fragment must also resolve to
-	// the tab that owns it or the link lands on nothing.
-	const settingsContent = read('components/Settings/SettingsContent.tsx');
-	assert.match(settingsContent, /id="secure-vault"/);
-	assert.match(settingsContent, /id="lopu"/);
+	// render the shared SettingsContent, which draws each section from the
+	// shared item table (native and Builder alike), so the anchors live there —
+	// and because only the selected tab's panel mounts, each fragment must also
+	// resolve to the tab that owns it or the link lands on nothing.
+	assert.match(read('components/Settings/SettingsContent.tsx'), /id=\{item\.anchor\}/);
+	assert.ok(SETTINGS_PAGE_ITEMS.security.some((item) => 'anchor' in item && item.anchor === 'secure-vault'));
+	assert.ok(SETTINGS_PAGE_ITEMS.lopu.some((item) => 'anchor' in item && item.anchor === 'lopu'));
 	assert.equal(resolveSettingsTab(null, '#secure-vault'), 'security');
 	assert.equal(resolveSettingsTab(null, '#lopu'), 'lopu');
 
@@ -168,7 +170,7 @@ test('both settings surfaces and the admin panel mount the Lopu sections', () =>
 	// One shared body, so the modal and the page cannot drift apart: assert the
 	// Lopu sections once where they live, and that both surfaces mount it.
 	const settingsContent = read('components/Settings/SettingsContent.tsx');
-	assert.match(settingsContent, /<SettingsSection\s+eyebrow="Lopu 🦄"/);
+	assert.ok(SETTINGS_PAGE_ITEMS.lopu.some((item) => item.id === 'lopu' && 'eyebrow' in item && item.eyebrow === 'Lopu 🦄'));
 	assert.match(settingsContent, /<LopuSettingsRows/);
 	assert.match(read('components/Nav/Drawer/UserSettingsModal.tsx'), /<SettingsContent\s/);
 	assert.match(read('components/Settings/SettingsPage.tsx'), /<SettingsContent\s/);
