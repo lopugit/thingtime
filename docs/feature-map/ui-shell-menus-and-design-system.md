@@ -250,7 +250,8 @@ Mobile native presence is owned by `Devices/MobileDevicePresenceBootstrap` in th
 | Toasts / notifications | `app/components/Lopu/useLopu.tsx` (`useLopu()`, `useLopuStream()`) — never raw Chakra `useToast` or `alert()` |
 | Layering (z-index) | `app/components/Things/transferLayers.ts` and the shared layer constants; never ad-hoc z-index escalation |
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
-| Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell; `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
+| App layout (what the root draws) | `app/schemas/thingtimeApp/appLayout.ts` (regions, frames, the built-in layout, `acceptAppLayout`) and `app/components/Shell/AppLayoutHost.tsx` (the region registry, each region's gate, and the host the root renders). `app/root.tsx` keeps only the providers and the values the gates read. Tests: `schemas/thingtimeApp/appLayout.test.ts` (`test:schemas`), `Shell/appLayoutRender.test.ts` (`test:nav`). |
+| Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell (the `popup` gate in `Shell/AppLayoutHost.tsx`); `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
 | Custom drawer links and Thing attachments | `app/components/Nav/Drawer/drawerCustomItems.ts`, `customDrawerBlocks.ts`, `CustomDrawerItems.tsx`, and `useDrawer.tsx`; account-scoped device entries use parent IDs for arbitrary-depth menus, shared Commander search, individually editable Builder blocks. Add finishes both the root list and active submenu and creates in that parent. Submenu controls bind to each row’s available direct children (including migrated authored templates); leaf links and Add + stay available. Submenus stay below the root list with Back and ancestor navigation. Settings exposes parent selection, sibling ordering and the actual menu template, saved as a private webpage Thing through `SettingsDocumentHost`, with scoped legacy device-layout recovery and editable template migrations. `scripts/custom-drawer-acceptance.mjs` checks matched row styling, real API/browser persistence and nested Builder edits; its `nested` scope covers deeper menu navigation |
 | Synced drawer layouts | `app/components/Nav/Drawer/drawerLayoutConfig.ts` (model, per-setting three-way merge), `drawerLayoutSync.ts` (engine), `drawerLayoutTransport.ts` (generic Things API, `api.things` 1.70.0 `settings-config` kind), `DrawerLayoutSyncHost.tsx` (mounted in `DrawerSystem`), `Settings/DrawerLayoutSettings.tsx` + `drawerLayoutBlocks.ts`. Each device follows one layout ID (`settings.drawer.layoutSync`); pulls on load, drawer open, drawer touch after leaving the window and Settings open; pushes after edits. Return-to-window refresh is gated by Admin → Automation `web.pageData`. Tests: `test:nav`. |
 | Device menu and full page | `app/components/Things/ThingsPage.tsx`, `ThingsViews.tsx`, `app/components/Devices/deviceNavigation.ts`, `DeviceDetailsDrawer.tsx` (one shared details tree for drawer and page) |
@@ -369,7 +370,30 @@ and the appearance settings.
   `docs/builderGuide.ts` (`app-shell`) and `docs/templateSchema.ts`.
   `preference.set` runs only in a trusted context: the navigation host, the
   viewer's own page, or a Thingtime app page.
-- **Navigation host.** `Shell/AppNav.tsx` (mounted by `root.tsx`) draws the
+- **App layout.** The root draws one Builder page, the Thingtime app's layout
+  (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
+  native block per region (each global host, `nav`, `page`, `footer`,
+  `drawer`), in today's order. Frame regions (`shell`, `page-scroll`, `main`)
+  are natives whose children are blocks, so the DOM is exactly the
+  hand-written one (`#lopuPageViewport > #lopuPageScroll`). Native blocks keep
+  a `children` list on the server from `api.things` 1.77.0 and
+  `api.things-update` 1.37.0. `Shell/AppLayoutHost.tsx` is the one registry
+  from region key to component, typed against the region list so a key
+  without a component fails the typecheck; each region's gate (popup,
+  password screens, mounted, signed-in owner) stays in code. Native
+  Thingtime and the desktop app always draw the built-in layout from the
+  bundle. Builder Thingtime draws the viewer's own `thingtime-app` page
+  (paint from cache, refresh in the background, like the navbar) when it
+  draws every region exactly once and no other block takes a region's id;
+  otherwise, or if it throws, the built-in layout draws. Accepted copies get
+  the built-in block ids, so switching interface or receiving the saved copy
+  never remounts a region. Regions draw only in the root: pages and the
+  Builder canvas pass their own native renderers, where an app region shows
+  as a placeholder. **Customise app layout in Builder** opens it; each region
+  is a locked block that moves with ↑/↓ and is restored by **Reset to
+  default**. Blocks a viewer adds beside the regions draw too, but
+  their Actions do not run there yet.
+- **Navigation host.** `Shell/AppNav.tsx` (drawn by the `nav` region) draws the
   classic `Nav` or `ShellNavHost.tsx`, by the preference in
   `Nav/navVariant.ts` / `useNavVariant.tsx`. Two saved values decide it: the
   interface mode `thingtime.settings.interface.mode` (`native`, the default,
@@ -428,7 +452,8 @@ and the appearance settings.
   Navigation style) switches the style. **Customise in Builder** installs the
   app with `onlyMissing` (never a full install, which would overwrite an edited
   page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
-  **Customise drawer in Builder** does the same for `thingtime-drawer`,
+  **Customise app layout in Builder** does the same for `thingtime-app`,
+  **Customise drawer in Builder** for `thingtime-drawer`,
   **Customise Thing page in Builder** for `thingtime-thing`,
   **Customise profile page in Builder** for `thingtime-profile`,
   **Customise Things page in Builder** for `thingtime-things`,
