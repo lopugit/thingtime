@@ -142,7 +142,10 @@ export function overviewRow(thing: OverviewThing, role: OverviewRole) {
 		priority, priorityRank: priority ?? 9, dueAt: date(c.dueAt), projectTitle: '',
 		progress, tokenUsage: usage, startedAt, endedAt, createdAt: date(c.createdAt ?? thing.createdAt), updatedAt: date(thing.updatedAt),
 		hasTokenUsage: usage !== null, hasProgress: progress !== null, hasStartedAt: startedAt !== null, hasEndedAt: endedAt !== null,
-		depth: 0, orphan: false, unresolvedParent: false, cycle: false, questionCount: 0, reportCount: 0 };
+		depth: 0, orphan: false, unresolvedParent: false, cycle: false, questionCount: 0, reportCount: 0,
+		// Task rollups, filled in buildOverview: direct sub tasks and the assigned agent.
+		subtaskCount: 0, subtaskCompleteCount: 0, subtaskPercent: null as number | null, hasSubtasks: false,
+		assignee: '', assigneeId: '', assigneeModel: '', hasAssignee: false };
 }
 
 /** Iterative traversal preserves every row, including detached children and cycles. */
@@ -234,6 +237,29 @@ export function buildOverview(input: OverviewInput, records: Record<OverviewRole
 		return taskId ? matchesArchive(taskId) : archiveMode !== 'archived';
 	};
 	const taskById = new Map(taskRows.map(row => [row.id, row]));
+	// Rollups on each task row, from records the viewer is already authorized to
+	// read. Sub tasks are the direct child tasks in the current archive view, so
+	// a parent shown with sub tasks hidden (taskLevels=top-level) still says how
+	// far they are. The assignee is the agent named by the task's agentId, else
+	// the most recently updated agent whose parent (or task) is this task.
+	for (const row of taskRows) {
+		const parent = taskById.get(row.parentId);
+		if (!parent || parent === row || !matchesArchive(row.id)) continue;
+		parent.subtaskCount += 1;
+		if (row.statusGroup === 'complete') parent.subtaskCompleteCount += 1;
+	}
+	const agentById = new Map(agentRows.map(row => [row.id, row]));
+	const latestAgent = new Map<string, OverviewRow>();
+	for (const agent of agentRows) {
+		const taskId = taskIds.has(agent.parentId) ? agent.parentId : taskIds.has(agent.taskId) ? agent.taskId : '';
+		const current = taskId ? latestAgent.get(taskId) : undefined;
+		if (taskId && (!current || (agent.updatedAt || '') > (current.updatedAt || ''))) latestAgent.set(taskId, agent);
+	}
+	for (const row of taskRows) {
+		if (row.subtaskCount) { row.hasSubtasks = true; row.subtaskPercent = Math.round(100 * row.subtaskCompleteCount / row.subtaskCount); }
+		const agent = agentById.get(row.agentId) || latestAgent.get(row.id);
+		if (agent) { row.assignee = agent.title; row.assigneeId = agent.id; row.assigneeModel = agent.model; row.hasAssignee = true; }
+	}
 	const statuses = input.statuses ?? (input.status && input.status !== 'all' ? [input.status] : []);
 	const projectIds = input.projectIds ?? (input.projectId ? [input.projectId] : []);
 	const levels = input.taskLevels ?? [];
