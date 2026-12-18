@@ -606,16 +606,16 @@ const withHidden = (scope: ComponentScope, entries: [symbol, unknown][]): Compon
 	for (const [key, value] of entries) Object.defineProperty(scope, key, { value, enumerable: true, configurable: true, writable: true });
 	return scope;
 };
-const templateDefinitions = (value: unknown): [string, unknown][] =>
+export const templateDefinitions = (value: unknown): [string, unknown][] =>
 	isPlainObject(value) ? Object.entries(value).filter(([name]) => TEMPLATE_NAME.test(name) && !BANNED_SEGMENTS.has(name)) : [];
 /** The scope a used template sees: its props and the page context only. */
-const templateScope = (caller: ComponentScope, props: unknown): ComponentScope => {
+export const templateScope = (caller: ComponentScope, props: unknown): ComponentScope => {
 	const inner: ComponentScope = {};
 	for (const key of TEMPLATE_CONTEXT) if (Object.prototype.hasOwnProperty.call(caller, key)) inner[key] = caller[key];
 	inner.props = isPlainObject(props) ? props : {};
 	return inner;
 };
-const slotsOf = (template: Record<string, unknown>): Record<string, unknown> => {
+export const slotsOf = (template: Record<string, unknown>): Record<string, unknown> => {
 	const slots: Record<string, unknown> = {};
 	for (const [name, content] of templateDefinitions(template.slots)) slots[name] = content;
 	if (template.children !== undefined && !Object.prototype.hasOwnProperty.call(slots, 'default')) slots.default = template.children;
@@ -657,6 +657,29 @@ const quietly = (work: () => unknown): { value?: unknown; failed?: true } => {
 		if (error instanceof TemplateExpressionError) return { failed: true };
 		throw error;
 	}
+};
+
+/** The scope a ttLet gives its node, or undefined when a binding fails. */
+const letScope = (spec: Record<string, unknown>, scope: ComponentScope, budget: ResolveBudget): ComponentScope | undefined => {
+	const bind = isPlainObject(spec.bind) ? spec.bind : {};
+	const outcome = quietly(() =>
+		evaluateInScope(bind, bind, scope, budget, (make) => {
+			const bound: ComponentScope = { ...scope };
+			const values: [string, unknown][] = [];
+			const tools = make((path) => argValue(bound, path));
+			for (const [name, value] of Object.entries(bind)) {
+				if (!TTLET_NAME.test(name) || TTLET_RESERVED.has(name)) throw new TemplateExpressionError(`ttLet cannot bind "${name.slice(0, 40)}"`);
+				const result = tools.argument(value);
+				Object.defineProperty(bound, name, { value: result, enumerable: true, configurable: true, writable: true });
+				values.push([name, result]);
+			}
+			return values;
+		})
+	);
+	if (outcome.failed) return undefined;
+	const inner: ComponentScope = { ...scope };
+	for (const [name, value] of outcome.value as [string, unknown][]) Object.defineProperty(inner, name, { value, enumerable: true, configurable: true, writable: true });
+	return inner;
 };
 
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
@@ -722,24 +745,8 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		// Named derived values for `node`, worked out in order so a later name
 		// can read an earlier one: { ttLet: { bind: { name: value }, node } }.
 		const spec = isPlainObject(template.ttLet) ? template.ttLet : {};
-		const bind = isPlainObject(spec.bind) ? spec.bind : {};
-		const outcome = quietly(() =>
-			evaluateInScope(bind, bind, scope, budget, (make) => {
-				const bound: ComponentScope = { ...scope };
-				const values: [string, unknown][] = [];
-				const tools = make((path) => argValue(bound, path));
-				for (const [name, value] of Object.entries(bind)) {
-					if (!TTLET_NAME.test(name) || TTLET_RESERVED.has(name)) throw new TemplateExpressionError(`ttLet cannot bind "${name.slice(0, 40)}"`);
-					const result = tools.argument(value);
-					Object.defineProperty(bound, name, { value: result, enumerable: true, configurable: true, writable: true });
-					values.push([name, result]);
-				}
-				return values;
-			})
-		);
-		if (outcome.failed) return spec.onError === undefined ? undefined : resolveNode(spec.onError, scope, budget);
-		const inner: ComponentScope = { ...scope };
-		for (const [name, value] of outcome.value as [string, unknown][]) Object.defineProperty(inner, name, { value, enumerable: true, configurable: true, writable: true });
+		const inner = letScope(spec, scope, budget);
+		if (!inner) return spec.onError === undefined ? undefined : resolveNode(spec.onError, scope, budget);
 		return spec.node === undefined ? undefined : resolveNode(spec.node, inner, budget);
 	}
 	if ('ttTemplates' in template) {
@@ -996,6 +1003,10 @@ export const createTemplateResolver = (options: TemplateResolverOptions = {}) =>
 };
 
 export const resolveTemplate = (template: unknown, scope: ComponentScope = {}): unknown => createTemplateResolver()(template, scope);
+
+/** An expanded ttLet block's scope for its children (undefined: draw onError). */
+export const resolveLetScope = (spec: unknown, scope: ComponentScope = {}): ComponentScope | undefined =>
+	letScope(isPlainObject(spec) ? spec : {}, scope, startBudget({}));
 
 // `query` as a whole word, optionally followed by `.<key>`. A preceding `.`
 // means some other value's `query` member (`{item.query}`), not page state.

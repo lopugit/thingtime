@@ -25,7 +25,9 @@ export const REORDER_SKIP_TAGS = new Set(['a', 'table', 'thead', 'tbody', 'tfoot
 /** Builder element blocks: where a block sits relative to a live ttReorder list.
  * "list" inside the reorderable element, "row" inside its keyed collection; a
  * row's root element block marks itself with its item key. */
-export const ReorderSlot = React.createContext<'list' | 'row' | null>(null);
+// 'keyed': a keyed ttEach row outside a reorder list; its root element is the
+// row's form scope (an empty data-tt-row), as a template row's is.
+export const ReorderSlot = React.createContext<'list' | 'row' | 'keyed' | null>(null);
 
 /** The rows of a reorderable container, in drawn order. */
 export const reorderRows = (container: Element): HTMLElement[] =>

@@ -669,7 +669,10 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (tag === 'tt-media-pipeline') return <LocalMediaPipeline pipeline={attributes?.pipeline} editorProps={editorProps}>{children}</LocalMediaPipeline>;
  if (tag === 'tt-mapbox') return <div {...editorProps}><ComponentMapbox {...attributes} markerContent={markerContent} /></div>;
  if (tag === 'tt-upload') return <div {...editorProps}><ComponentUpload {...attributes} /></div>;
- if (tag === 'tt-style') return <div {...editorProps}><ComponentStyle rules={attributes?.rules} keyframes={attributes?.keyframes} container={attributes?.container}>{children}</ComponentStyle></div>;
+ // The style scope is the block's own box, as a template tt-style draws one box.
+ if (tag === 'tt-style') return <ComponentStyle rules={attributes?.rules} keyframes={attributes?.keyframes} container={attributes?.container} boxProps={editorProps}>{children}</ComponentStyle>;
+ // An effect draws nothing of its own on the page; while editing it is a box to select.
+ if (tag === 'tt-effect') return editorProps?.onClick ? <div {...editorProps}>{children}</div> : <ComponentEffect props={attributes}>{children}</ComponentEffect>;
  if (tag === 'tt-form') return <div {...editorProps}><ComponentForm {...attributes}>{children}</ComponentForm></div>;
  if (tag === 'tt-select') return <div {...editorProps}><ComponentSelect {...attributes} /></div>;
  if (tag === 'tt-rich-text') return <div {...editorProps}><ComponentRichText {...attributes} /></div>;

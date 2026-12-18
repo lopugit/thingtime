@@ -28,5 +28,6 @@ test('expanding a windowed, keyed ttEach keeps its window and keys', () => {
 	let next = 0;
 	const blocks = templateToBlocks({ ttEach: { arg: 'result.items', key: 'vin', max: 12, maxArg: 'query.limit', pageArg: 'query.page', node: { tag: 'article', children: ['{item.title}'] } } }, (kind) => `${kind}-${++next}`);
 	assert.deepEqual(blocks[0].props, { itemsPath: 'result.items', transparent: true, templateEach: true, maxItems: 12, keyField: 'vin', maxArg: 'query.limit', pageArg: 'query.page' });
-	assert.throws(() => templateToBlocks({ ttEach: { arg: 'result.items', node: 'x', after: { tag: 'nav' } } }, (kind) => kind), /before\/after nodes that cannot yet be expanded/);
+	const [paged] = templateToBlocks({ ttEach: { arg: 'result.items', node: 'x', after: { tag: 'nav' } } }, (kind) => kind);
+	assert.equal(paged.children?.at(-1)?.part, 'after', 'an after node is its own editable block');
 });
