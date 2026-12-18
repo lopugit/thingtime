@@ -5585,6 +5585,14 @@ email whose link points at the attacker.
       drawer, and a tap still opens the row.
 
 - [ ] Settings popup and `/settings/:tab` show the same controls in every category; Profile is the default, Admin is restricted to admins, and direct links/reload/back preserve the selected tab. Check legacy `#secure-vault` and `#lopu-credits` links, modal close/Escape, and Open settings page at desktop and 390px. Scroll long categories to the bottom.
+- [x] 2026-12-18: A fresh load of a deep link stays on its section. In a new
+      tab, open `/`, then load `/settings#lopu-credits`: the page scrolls to
+      Lopu credits and stays there (before the fix it jumped back to the top
+      about a second later, when the router restored the previous page's
+      saved position). Checked in native and Builder settings for
+      `#lopu-credits`, `#gift-invites`, `#secure-vault` and `#lopu`. A reload
+      still returns to where the page was scrolled, a new page starts at the
+      top, and Back returns to the earlier position.
 - [ ] On a paired healthy Mac, dismiss the Things connection panel, reload, and confirm it stays hidden. Settings → Things must still show the panel and restore switch. Stop/disconnect the node or fail a permission check: the panel returns automatically. Switching accounts must not inherit another account’s dismissal. The real Desktop adapter’s unknown transport status must still allow dismissal of a healthy local node; an explicit offline result must reveal it.
 
 

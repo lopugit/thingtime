@@ -8,6 +8,7 @@ import { PAGE_VIEWPORT_CSS } from './components/Layout/pageViewport';
 import { LOPU_WINDOW_Z } from './components/Nav/Drawer/useDrawer';
 import { useBackgroundRefresh } from '~/hooks/useBackgroundRefresh';
 import { Outlet, ScrollRestoration, useLoaderData, useLocation, useRevalidator } from 'react-router';
+import { scrollRestorationKey } from '~/components/Shell/scrollRestorationKey';
 import { Box } from '@chakra-ui/react';
 import { Analytics } from '@vercel/analytics/react';
 import React from 'react';
@@ -229,7 +230,7 @@ export default function App() {
         </ThingDraftsProvider>
         </CurrentPageBuilderProvider>
       </ThingtimeProvider>
-      <ScrollRestoration />
+      <ScrollRestoration getKey={scrollRestorationKey} />
       {mounted ? <Analytics /> : null}
     </ChakraWrapper>
   );
