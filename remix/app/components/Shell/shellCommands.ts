@@ -74,6 +74,7 @@ export const SHELL_COMMANDS = [
 	'notifications.read-all',
 	'notifications.retry',
 	'notifications.more',
+	'notifications.open',
 	'notifications.settings',
 	'notifications.login',
 	'search.submit',
