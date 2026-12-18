@@ -15509,8 +15509,13 @@ separate from deterministic discovery/lease tests.
       writes the transfer text to the clipboard; the **Paste** pill opens
       **Import Things** with it. Midnight at 1280 and 360 px: dark surfaces,
       readable pills, no horizontal scroll. Test folders deleted afterwards.
-- [ ] Builder Things page, not yet checked: **Cut** and the "waiting to be
-      pasted" pill, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Builder Things page **Cut**. Right-click a folder → **Cut**:
+      the toolbar shows "📥 Paste 1 here" and a ✕. Open another folder in the
+      app: the pill stays; click it: the folder moves there (its `folderId` is
+      the target) and the pill clears. A full reload drops the pill in both
+      interfaces: the cut intent is tab memory only (`utils/thingTransfer/intent.ts`).
+- [ ] Builder Things page, not yet checked: the desktop app (keeps the native
+      page).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
