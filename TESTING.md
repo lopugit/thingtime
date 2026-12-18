@@ -15909,10 +15909,24 @@ separate from deterministic discovery/lease tests.
       - Open 🦄 goes to `/lopu`; `/settings/lopu#lopu` opens the section.
       - An account whose Lopu page was saved before draws the rows in the
         old slot, identical to native.
-      `/settings/lopu` never reaches network idle (it keeps a request
-      open), in both layouts; wait for load instead.
-- [ ] Builder settings rows, not yet checked: the drawer's settings popup
-      (same `SettingsContent`), and the desktop app (This Mac's node cards,
+      `/settings/lopu` never reaches network idle in Playwright, in both
+      layouts; wait for load instead. The request it waits on is the
+      `aiTasks.worker.ts` SharedWorker script: it loads at once (200 in
+      1 ms), but its body goes to the worker, so Playwright never sees it
+      finish. The worker fetches only when a page posts a task to it; it
+      is not a long-poll, and in production it is a static asset.
+- [x] 2026-12-19 — Builder settings rows in the drawer's settings popup
+      (`?settings=<tab>`, the same `SettingsContent`), new local account, both
+      layouts, every section of every tab opened, viewport 1280 and 360 px
+      wide (4000 tall so each section fits the 90vh popup):
+      - No horizontal overflow on any tab. Every section is pixel-identical,
+        allowing the known 1 px hairline shift, except Appearance, which
+        has Builder's own navigation style buttons. Invitations at 1280
+        keeps 533 anti-aliased pixels round its select text.
+      - In Builder: a tab click changes `?settings=`, Motion and a Close menu
+        after click switch flip and flip back, and Open 🦄 goes to `/lopu`
+        and closes the popup. Native behaves the same.
+- [ ] Builder settings rows, not yet checked: the desktop app (This Mac's node cards,
       folder access and connection panel switch only draw there, as does
       the polling that now runs only while the Things tab shows).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →

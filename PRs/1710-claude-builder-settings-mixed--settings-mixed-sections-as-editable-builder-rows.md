@@ -78,12 +78,18 @@ mixed sections"):
 - An editor edit to the dense heading saves, survives a reload and touches
   only its section.
 
+- The drawer's settings popup (`?settings=<tab>`), every tab in both layouts
+  at 1280 and 360 px: pixel-identical apart from the hairline and
+  Appearance's Builder-only buttons; tabs, switches and Open links work.
+- `/settings/lopu` only looks busy: the request that never finishes in
+  Playwright is the `aiTasks.worker.ts` SharedWorker script, which loads at
+  once; the worker fetches only when a task is posted. Not a long-poll.
+
 Suites: typecheck 0, lint clean; test:settings 73, test:nav 147, test:schemas
 437, test:webpages 285, test:components 89, test:lopu 200 + 183 and
 test:lopu-ui 279 all pass.
 
 ## Not checked
 
-- The drawer's settings popup.
 - The desktop app: This Mac's node cards, folder access and connection panel
   switch, and the tab-gated polling, only run there.
