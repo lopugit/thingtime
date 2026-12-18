@@ -47,6 +47,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    CommanderLog.append("Commander quit normally.")
     isTerminating = true
     pendingRestart?.cancel()
     pendingRestart = nil
