@@ -898,7 +898,7 @@ Actions only for their owner) shows one quiet line and a **Copy to my Builder**
 button under that Component (`Builder/SharedSourceCopyPrompt.tsx`, wired in
 `ComponentBlockView` in `WebpageBlocksRenderer.tsx`). The button opens the
 page's own copy dialog (`useCopyPage` through `runtime.install`).
-`showsSharedCopyPrompt` decides when: not for owners, seeded suites, Builder
+`showsSharedCopyPrompt` decides when: not for owners, seeded suites (reserved `webpage-` ids; `runtime.source` is `system` for every unowned page), Builder
 editing, other states, or a template whose render mentions `not-installed`
 (it draws its own message). Unit test: `sourceFailure.test.ts`.
 

@@ -19,12 +19,14 @@ test('a shared browser Action shows the copy state without granting execution', 
 	assert.equal(sourceFailure({ status: 403, error: 'Another permission failure' }, true).status, 'error');
 });
 test('a shared page offers its copy once a live Component cannot load with the owner account', () => {
-	const base = { state: 'not-installed', sharedPage: true, canCopy: true, seeded: false, editing: false, templateHandlesState: false };
+	// Another user's shared page: the runtime reports source 'system' here too,
+	// and the prompt must still show.
+	const base = { state: 'not-installed', sharedPage: true, canCopy: true, pageId: 'a1b2c3d4', editing: false, templateHandlesState: false };
 	assert.equal(showsSharedCopyPrompt(base), true);
 	for (const state of ['inert', 'signed-out', 'loading', 'ok', 'error']) assert.equal(showsSharedCopyPrompt({ ...base, state }), false);
 	assert.equal(showsSharedCopyPrompt({ ...base, sharedPage: false }), false, 'the owner never sees it');
 	assert.equal(showsSharedCopyPrompt({ ...base, canCopy: false }), false, 'no copy path, no prompt');
-	assert.equal(showsSharedCopyPrompt({ ...base, seeded: true }), false, 'seeded suites keep their Install card');
+	assert.equal(showsSharedCopyPrompt({ ...base, pageId: 'webpage-pokeworld' }), false, 'system-owned seeded suites keep their Install card');
 	assert.equal(showsSharedCopyPrompt({ ...base, editing: true }), false, 'Builder editing stays quiet');
 	assert.equal(showsSharedCopyPrompt({ ...base, templateHandlesState: true }), false, 'the template draws its own state');
 });

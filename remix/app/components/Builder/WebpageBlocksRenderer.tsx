@@ -770,7 +770,7 @@ const ComponentBlockView = ({
 		state: source.scope.state,
 		sharedPage: !!runtime.sharedRun,
 		canCopy: !!runtime.install,
-		seeded: runtime.source === 'system',
+		pageId: runtime.pageId,
 		editing: !!chrome,
 		templateHandlesState
 	});
