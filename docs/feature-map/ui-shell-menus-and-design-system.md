@@ -556,6 +556,12 @@ and the appearance settings.
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
     `ttEach` carries `data-user-shell-key`; the host fills each instance from
     `keyedParts[name](key)`.
+  - **Clicks inside a native part.** `ShellPageHost` draws parts through
+    portals, so React bubbles their clicks through the host, not through the
+    blocks around the slot. A plain click inside a part (text, a picture)
+    reaches the Builder control the slot sits in (`shellPartClicks.ts`); a
+    link, button or field inside the part keeps its own click. This is what
+    lets a row template keep a native body and still open on any click.
   - **Dark buttons.** An ink-filled block's `:hover` and `:active` use
     `--tt-text` (85% and 75%), matching Chakra's merged solid hover on native
     buttons. `schemas/thingtimeApp/darkButtonHover.test.ts` checks every
@@ -722,20 +728,28 @@ and the appearance settings.
     `shell.notifications` is the bell's own state): `signedIn`, `categories`
     (`id`, `label`, `title`, `active`), `allCategories`, `unreadOnly`,
     `filtered`, `summary`, `marking`, `allRead`, `busy`, `dimmed`, `loading`,
-    `error`, `empty` (`visible`, `icon`, `title`, `text`), `rows` (ids),
+    `error`, `empty` (`visible`, `icon`, `title`, `text`), `rows`
+    (`ShellNotificationRow`, from `Notifications/notificationRowFields.ts`),
     `more` (`visible`, `busy`) and `has.<part>`. The editor shows
     `EXAMPLE_SHELL_NOTIFICATIONS_PAGE`.
   - **Commands.** `notifications.category {category}` (All or a category
     chip), `notifications.unread`, `notifications.reset` (Reset filters and
     Clear filters), `notifications.read-all`, `notifications.retry`,
-    `notifications.more` (Load older), `notifications.settings` and
-    `notifications.login`.
+    `notifications.more` (Load older), `notifications.open {id}` (a row),
+    `notifications.settings` and `notifications.login`.
   - **Slots.** `notifications-search`, `notifications-type`,
-    `notifications-since`, `notifications-until`, and `notifications-row`,
-    repeated by a keyed `ttEach` over `rows` (one native `NotificationRow`
-    each). The header, chips, Unread only, the summary, Mark all read, the
-    error, loading and empty messages, Load older, the footnote and the
-    signed-out card are editable blocks.
+    `notifications-since`, `notifications-until`, and the keyed
+    `notifications-row-body` (a rich-text body). The header, chips, Unread
+    only, the summary, Mark all read, the error, loading and empty messages,
+    Load older, the footnote and the signed-out card are editable blocks.
+  - **Row template.** A keyed `ttEach` over `rows` draws each notification:
+    one button (`notifications.open`) holding the avatar (Lopu's ring, a
+    photo or a letter), the type emoji, the headline, the detail line, the
+    test picture, the time, the category and Unread, each its own block.
+    `notificationRowFields` fills both this and the native `NotificationRow`,
+    so the two read the same values. A page saved before the template keeps
+    its whole-row `notifications-row` slot (`LEGACY_ROW_SLOT_NAMES`), which
+    still draws the native row.
   - **Busy buttons.** Like Chakra's `isLoading`, Mark all read and Load older
     keep their label's width and show a spinner over it: the button is an
     inline grid with the hidden label and the spinner in one cell, because
