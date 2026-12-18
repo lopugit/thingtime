@@ -69,9 +69,12 @@ const RULES: Rule[] = [
 	{ selector: '.ttnt-button[aria-disabled="true"]', declarations: { opacity: '0.4', cursor: 'not-allowed', 'box-shadow': 'none' } },
 	// solid: the ink fill.
 	{ selector: '.ttnt-solid', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttnt-solid:hover', declarations: { opacity: '0.85' } },
-	{ selector: '.ttnt-solid:active', declarations: { opacity: '0.75' } },
-	{ selector: '.ttnt-solid[aria-disabled="true"]', declarations: { opacity: '0.4' } },
+	// Chakra merges its own solid hover (bg ttInk.600, the theme's text colour)
+	// with the theme's dimming, so native hover and press both show TEXT; a
+	// disabled button keeps the ink fill.
+	{ selector: '.ttnt-solid:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttnt-solid:active', declarations: { background: TEXT, opacity: '0.75' } },
+	{ selector: '.ttnt-solid[aria-disabled="true"]', declarations: { background: INK, opacity: '0.4' } },
 	// outline: the quiet wash, `border: 0px solid` so its colour follows the text.
 	{ selector: '.ttnt-quiet', declarations: { 'border-style': 'solid', 'border-color': 'currentColor', background: WASH, color: INK } },
 	{ selector: '.ttnt-quiet:hover, .ttnt-quiet:active', declarations: { background: WASH_HOVER } },
@@ -85,12 +88,12 @@ const RULES: Rule[] = [
 	{ selector: '.ttnt-chip:hover', declarations: { background: WASH } },
 	{ selector: '.ttnt-chip:active', declarations: { background: WASH_HOVER } },
 	{ selector: '.ttnt-chip[aria-pressed="true"]', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttnt-chip[aria-pressed="true"]:hover', declarations: { background: INK, opacity: '0.85' } },
-	{ selector: '.ttnt-chip[aria-pressed="true"]:active', declarations: { background: INK, opacity: '0.75' } },
+	{ selector: '.ttnt-chip[aria-pressed="true"]:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttnt-chip[aria-pressed="true"]:active', declarations: { background: TEXT, opacity: '0.75' } },
 	// A pressed toggle: solid when on, outline otherwise.
 	{ selector: '.ttnt-toggle[aria-pressed="true"]', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttnt-toggle[aria-pressed="true"]:hover', declarations: { background: INK, opacity: '0.85' } },
-	{ selector: '.ttnt-toggle[aria-pressed="true"]:active', declarations: { background: INK, opacity: '0.75' } },
+	{ selector: '.ttnt-toggle[aria-pressed="true"]:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttnt-toggle[aria-pressed="true"]:active', declarations: { background: TEXT, opacity: '0.75' } },
 	// Chakra's isLoading: the label keeps its width, hidden under a spinner.
 	{ selector: '.ttnt-busy', declarations: { display: 'inline-grid', 'place-items': 'center' } },
 	{ selector: '.ttnt-busy-label, .ttnt-busy-spinner', declarations: { 'grid-area': '1 / 1' } },

@@ -15659,9 +15659,22 @@ separate from deterministic discovery/lease tests.
       (79 blocks), moving the type menu before the search box and **Save**,
       `/notifications` draws the type menu first, also after a reload, and it
       still filters. **Reset to default** puts it back.
+- [x] 2026-12-18: Builder notifications page, rows with media and the chips
+      on a phone. With the System filter, the illustrated test notification
+      draws its picture (300x100 at 1280, 254x85 at 360, 214x71 at 320) and
+      the rich-text one draws bold, a list and italics, with the same row size
+      in native and Builder. Clicking either marks it read and stays on
+      `/notifications` (test notifications have no link). The five category
+      chips sit on one line at 1280 and wrap onto two lines at 360 and 320,
+      at the same positions in both layouts, with no sideways scroll. Crops
+      differ by at most 85 pixels (emoji anti-aliasing).
+- [x] 2026-12-18: Builder notifications page, hover and press. Hover the
+      pressed **All** chip, the pressed **Unread only** and a dark button: in
+      native and Builder each turns the theme's text colour at 85% (75% while
+      pressed), because Chakra merges its own solid hover with the theme's
+      dimming. A disabled dark button keeps its ink fill.
 - [ ] Builder notifications page, not yet checked: the desktop app (keeps the
-      native page), a notification with an image or rich text opened from a
-      row, and a phone with a long category list wrapping.
+      native page).
 - [x] 2026-12-18: Builder settings pages, the Admin category and editing other
       categories. Sign in as a local test administrator (register a throwaway
       user, restart the dev stack with `ADMIN_USERNAMES=<username>`):
