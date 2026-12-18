@@ -173,6 +173,13 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **A block can open a native right-click menu by name.** Builder blocks
+  have no context menus of their own, and the Spaces channel rows need
+  Rename. Rather than keep each row native, a block marks itself with
+  `data-user-shell-menu="<name>"` and the page host opens that page's native
+  menu for the block's `data-user-shell-key`. Any page can use it, and the
+  menu itself stays native code. The Chakra menus that open from a button
+  (＋, ⚙️, ⋯) stay native slots, so their placement and styling match.
 - **In Builder Chats rows, photos and the people search stay native.** A
   person's photo can carry its own crop and zoom, which only the native
   image draws, so it is a keyed slot inside the row while letters and AI
