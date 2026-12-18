@@ -6,8 +6,9 @@ import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent
 import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
-import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, profilePageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, profilePageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
+import { thingtimeLopuPageComponent } from '../../schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '../../schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '../../schemas/thingtimeApp/notificationsPageComponent';
 import { thingtimeSearchPageComponent } from '../../schemas/thingtimeApp/searchPageComponent';
@@ -190,4 +191,18 @@ test('the search document is one Component block over the code-defined page, on 
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY)?.pageId, 'page-10');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', NOTIFICATIONS_PAGE_KEY), null);
 	assert.notEqual(searchPageDocumentCacheKey('a', 'home'), notificationsPageDocumentCacheKey('a', 'home'));
+});
+
+test('the Lopu document is one Component block over the code-defined page, on the suite\'s lopu page', () => {
+	const document = defaultLopuPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-lopu');
+	assert.equal(document.componentsByRef['app-thingtime-lopu']?.crystal?.render, thingtimeLopuPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'lopu'), LOPU_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeLopuPageComponent.key));
+	const page = { id: 'page-11', author: { id: 'viewer' }, crystal: { pageKey: LOPU_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', LOPU_PAGE_KEY)?.pageId, 'page-11');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
+	assert.notEqual(lopuPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
 });
