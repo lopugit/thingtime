@@ -50,6 +50,8 @@ import {
   deepLinkKeyFor,
   entryToCardSource,
   isAttributionTag,
+  LOAD_MORE_MARGIN_PX,
+  shouldLoadMore,
   type BrowseComponentEntry,
   type BrowseComponentsResponse,
   type ComponentCardSource,
@@ -1050,9 +1052,9 @@ export const ComponentsBrowsePage = () => {
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (observed) => {
-        if (observed.some((observedEntry) => observedEntry.isIntersecting)) loadMoreRef.current();
+        if (shouldLoadMore(observed, sentinel.getBoundingClientRect().top, window.innerHeight)) loadMoreRef.current();
       },
-      { rootMargin: '600px 0px' }
+      { rootMargin: `${LOAD_MORE_MARGIN_PX}px 0px` }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();

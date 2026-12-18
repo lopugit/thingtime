@@ -54,12 +54,22 @@ Branch `claude/builder-components-page`, based on `main`.
   label (and reactions kept their old count) until the list reloaded, because
   the card copied its family into state only when the family key changed. The
   card now follows its family while it shows the family's own design.
+- Builder only: opening `/components` sometimes fetched the second page at
+  once (2 of 5 loads). The Builder page portals the first cards in a frame
+  after the scroll sentinel, so the observer could report the sentinel "in
+  view" at its old spot. `shouldLoadMore` now also checks the sentinel's live
+  position; `componentBrowseTypes.test.ts` covers the stale entry.
 
 ## Checks
 
 - `componentsPageComponent.test.ts` 12/12; `test:nav` 140, `test:schemas` 451,
   `test:webpages` 285 pass (6 skipped), `test:settings` 70,
-  `test:components` 89; lint clean; typecheck 0 errors.
+  `test:components` 90; lint clean; typecheck 0 errors.
+- Follow-up checks, native vs Builder, local data only: the administrators'
+  catalog importer (rendering at 1280 and 360 px in both themes, and
+  publishing a local catalog file), a card's design click-through and back,
+  and hover and press colours under Midnight for the pills and card actions.
+  All match; see the TESTING.md rows dated 2026-12-19.
 - Live parity, behaviour and editor: see the TESTING.md rows dated
   2026-12-19. The native refactor matches main at 0 pixels on 13 of 15 shots
   (1 pixel of anti-aliasing on two). The Builder page matches main's page in
@@ -67,9 +77,4 @@ Branch `claude/builder-components-page`, based on `main`.
 
 ## Not checked
 
-- The desktop app (keeps the native page).
-- The administrators' catalog importer slot (the test identity is not an
-  administrator).
-- A card's design click-through to a sibling library.
-- Hover colours under Midnight (the rules use the theme's variables, as the
-  checked light theme does).
+- The desktop app (keeps the native page); check it after merge.
