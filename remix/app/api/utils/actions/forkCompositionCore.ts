@@ -78,6 +78,7 @@ export const rewriteComposition = (
 			}
 		});
 		if (block.tag === 'tt-mapbox') mapSources(block.props);
+		if (block.tag === 'tt-dialog') field(block.props, 'closeOnAction', 'action');
 	});
 	if (kinds.includes('component')) {
 		render(crystal.render);
