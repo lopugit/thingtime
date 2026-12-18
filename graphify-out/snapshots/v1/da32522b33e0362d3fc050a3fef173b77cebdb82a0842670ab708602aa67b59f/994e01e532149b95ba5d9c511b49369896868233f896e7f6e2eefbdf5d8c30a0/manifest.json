@@ -47556,9 +47556,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Settings/settingsPageItems.ts": {
-    "mtime": 1797576016.9464552,
-    "seen": 1797578290.675147,
-    "ast_hash": "718ddfd8f3061f346d3fdccd81accc7a",
+    "mtime": 1797578685.6165884,
+    "seen": 1797578845.812075,
+    "ast_hash": "184399986082f17075bf8a1797b14550",
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/settingsPageComponents.test.ts": {
