@@ -87,9 +87,10 @@ type StyleLimits = Pick<FeatureLimits, 'styleRules' | 'styleDeclarations' | 'sty
 const KEYFRAME_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,40}$/;
 const KEYFRAME_OFFSET = /^(from|to|(?:100|\d{1,2})(?:\.\d{1,3})?%)$/;
 
-// The vendor-prefixed properties a template may set: gradient text needs both
-// in Safari. Other prefixed properties stay out.
-const VENDOR_PROPERTIES = new Set(['-webkit-background-clip', '-webkit-text-fill-color']);
+// The vendor-prefixed properties a template may set: gradient text needs the
+// first two in Safari, a one-line clamp (Chakra's noOfLines) the next two, and
+// touch buttons turn off the tap flash. Other prefixed properties stay out.
+const VENDOR_PROPERTIES = new Set(['-webkit-background-clip', '-webkit-text-fill-color', '-webkit-box-orient', '-webkit-line-clamp', '-webkit-tap-highlight-color']);
 
 // One declaration, or null when it could escape its block, load a resource or
 // leave the instance's containment.
