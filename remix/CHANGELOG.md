@@ -340,7 +340,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   table (`Settings/settingsPageItems.ts`) now lists every category's items for
   both layouts. Native stays the default. Settings → Appearance → **Customise
   settings in Builder** opens the Appearance page. Builder block ids no longer
-  end with a dash when a long name is cut short. **Claude (AI)**
+  end with a dash when a long name is cut short.
+  [PR #1697 notes](../PRs/1697-claude-builder-settings-pages--draw-every-settings-category-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: the home feed is a Builder page.** In
   Builder Thingtime (not the desktop app) `/feed` draws the viewer's own "Feed
   page" from the Thingtime app, built from individually editable blocks: the
