@@ -94,8 +94,13 @@ if (!desktopRequirement.includes('identifier "com.thingtime.desktop"') || !nodeR
 	throw new Error('Signed app designated requirements do not preserve the stable bundle identifiers.');
 }
 if (mode === 'production') {
-	run('/usr/sbin/spctl', ['--assess', '--type', 'execute', '--verbose=2', appPath], 'Thingtime Gatekeeper assessment');
-	run('/usr/bin/xcrun', ['stapler', 'validate', appPath], 'Thingtime notarization staple validation');
+	// Gatekeeper's own assessment proves notarization. This script also runs on
+	// users' Macs for in-app updates, where the xcrun shim only asks to install
+	// the Command Line Tools. CI checks the stapled ticket in build-production-app.mjs.
+	const assessment = run('/usr/sbin/spctl', ['--assess', '--type', 'execute', '--verbose=2', appPath], 'Thingtime Gatekeeper assessment');
+	if (!/^source=Notarized Developer ID$/mu.test(assessment)) {
+		throw new Error(`Thingtime is not notarized by Apple. Gatekeeper reported: ${assessment.trim()}`);
+	}
 }
 
 // Never execute candidate code before signature/Gatekeeper verification.
