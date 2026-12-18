@@ -14,9 +14,10 @@ import { SettingRow } from './SettingsSection';
 const THINGTIME_APP = 'thingtime';
 
 // The parts a viewer can open in the Builder; each is a page of the Thingtime app.
-type Part = 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'settings';
-const PART_NAMES: Record<Part, string> = { nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', search: 'the search page', settings: 'the settings' };
+type Part = 'app' | 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'settings';
+const PART_NAMES: Record<Part, string> = { app: 'the app layout', nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', search: 'the search page', settings: 'the settings' };
 const CUSTOMISE: [Part, string][] = [
+	['app', 'Customise app layout in Builder'],
 	['nav', 'Customise in Builder'],
 	['drawer', 'Customise drawer in Builder'],
 	['thing', 'Customise Thing page in Builder'],
@@ -40,7 +41,7 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 	const navigate = useNavigate();
 	const lopu = useLopu();
 	const sync = useInterfaceSync();
-	// Which page is being opened: the navbar's, the drawer's, the Thing page's, the profile's, the Things page's, the feed's, Messages' or the settings'.
+	// Which page is being opened: the app layout's, the navbar's, the drawer's, the Thing page's, the profile's, the Things page's, the feed's, Messages' or the settings'.
 	const [opening, setOpening] = React.useState<Part | null>(null);
 
 	// Install the Thingtime app only where the viewer has no copy yet (their
