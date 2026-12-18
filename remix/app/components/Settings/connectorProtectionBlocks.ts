@@ -55,7 +55,7 @@ export const CONNECTOR_PROTECTION_BLOCKS: WebpageBlock[] = [
   element('section', 'details', {
     props: { open: true },
     css: {
-      'min-width': '0', background: 'var(--tt-card, #fff)', border: '1px solid var(--tt-border, #ececef)',
+      'min-width': '0', background: 'var(--tt-card, #fff)', 'box-shadow': 'var(--tt-shadow-card)',
       'border-radius': 'var(--tt-radius-lg, 16px)'
     },
     children: [
@@ -70,7 +70,7 @@ export const CONNECTOR_PROTECTION_BLOCKS: WebpageBlock[] = [
         ]
       }),
       element('contents', 'div', {
-        css: { padding: 'clamp(16px, 3vw, 20px)', 'border-top': '1px solid var(--tt-border, #ececef)' },
+        css: { padding: 'clamp(16px, 3vw, 20px)', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' },
         children: [
           element('guidance', 'p', {
             text: 'These choices apply to this Thingtime account. Your AI app may still ask for approval, and Thingtime still checks permissions and validates changes. Workflows and undo also follow the settings for the actions in their plans.',
@@ -93,7 +93,7 @@ export const CONNECTOR_PROTECTION_BLOCKS: WebpageBlock[] = [
                 props: { style: { visibility: '{policy.readyVisibility}' } },
                 css: {
                   display: 'grid', 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 21rem), 1fr))',
-                  'column-gap': '20px', 'border-top': '1px solid var(--tt-border, #ececef)'
+                  'column-gap': '20px', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)'
                 },
                 children: CONNECTOR_CONFIRMATION_ACTIONS.map(key => checkbox(key, labels[key]))
               }),
@@ -104,7 +104,7 @@ export const CONNECTOR_PROTECTION_BLOCKS: WebpageBlock[] = [
                     element('error', 'p', { text: '{policy.error}', props: { role: 'alert' }, css: prose }),
                     element('retry', 'button', {
                       text: 'Reload settings', props: { type: 'button', 'aria-disabled': '{policy.busy}', ...action('confirmation.reload') },
-                      css: { ...emphasis, cursor: 'pointer', padding: '8px 12px', 'min-height': '44px', border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-sm, 9px)' }
+                      css: { ...emphasis, cursor: 'pointer', padding: '0 12px', 'min-height': '32px', border: '0', background: 'var(--tt-surface-alt, #f5f5f7)', 'border-radius': 'var(--tt-radius-sm, 8px)' }
                     })
                   ]
                 })

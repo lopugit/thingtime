@@ -39,7 +39,7 @@ async function main() {
 	try {
 		team = JSON.parse(await readFile(process.env.TT_BUILDER_QA_TEAM_SESSION!, 'utf8'));
 	} catch {
-		const username = `builder-team-${randomUUID().slice(0, 8)}`;
+		const username = `builder_team_${randomUUID().slice(0, 8)}`;
 		const password = 'Builder-local-team-2026!';
 		const { response, data } = await request(null, '/api/v1/auth/register', { username, password, email: `${username}@example.invalid` });
 		assert.ok(response.ok && data.user?.id, `Local signup: ${data.error || response.status}`);

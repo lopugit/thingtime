@@ -21,7 +21,7 @@
 // PRNG) so re-running produces no git churn.
 
 import { deflateSync } from 'node:zlib';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -540,6 +540,17 @@ for (const variant of BRAND_LOGO_VARIANTS) {
   surfaceManifest[variant.slug] = surfaces;
   manifest.variants.push(entry);
 }
+
+// Xcode compiles the native provider's ICNS and picker renditions from this
+// catalog. Keep its inputs and the in-app tree on the same branding source.
+const providerResources = path.join(HERE, '..', '..', 'macos', 'ThingtimePasswords', 'Resources');
+const providerIconset = path.join(providerResources, 'Assets.xcassets', 'Thingtime.appiconset');
+const providerCatalog = JSON.parse(readFileSync(path.join(providerIconset, 'Contents.json'), 'utf8'));
+const officialIconDir = path.join(GENERATED_DIR, 'icon');
+for (const filename of new Set(providerCatalog.images.map(image => image.filename))) {
+  copyFileSync(path.join(officialIconDir, filename), path.join(providerIconset, filename));
+}
+copyFileSync(path.join(officialIconDir, 'thingtime-icon-512x512.png'), path.join(providerResources, 'ThingtimeTree.png'));
 
 // ---------------------------------------------------------------------------
 // Press kit: every format × logo lock-up × background

@@ -23,8 +23,6 @@ export const DeviceConnectors = memo(({ deviceId, connectors, now, controlFor, o
 	if (!connectors.length) {
 		return (
 			<Box
-				border="1px dashed var(--tt-border-strong, #d4d4d8)"
-				borderRadius="var(--tt-radius-md, 12px)"
 				color="var(--tt-muted, #71717a)"
 				fontSize="12px"
 				padding={4}
@@ -58,18 +56,16 @@ export const DeviceConnectors = memo(({ deviceId, connectors, now, controlFor, o
 					null;
 				return (
 					<Box
-						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
-						borderRadius="var(--tt-radius-md, 12px)"
+						borderTop="1px solid var(--tt-border-light, #f0f0f2)"
 						key={connector.id}
-						padding={3}
+						paddingY={3}
 					>
 						<Flex alignItems="flex-start" gap={2.5} minWidth={0}>
 							<Flex
 								alignItems="center"
 								background="var(--tt-surface-alt, #f2f2f5)"
 								borderRadius="9px"
-								color="var(--tt-muted, #71717a)"
+								color="var(--tt-text, #26262b)"
 								flexShrink={0}
 								height="32px"
 								justifyContent="center"

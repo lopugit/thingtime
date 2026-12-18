@@ -13,13 +13,13 @@ export const surfacesEntries: DesignSystemEntry[] = [
 		title: 'Cards & sections',
 		status: 'Adopted',
 		summary:
-			'The card language every content surface speaks: CARD_STYLES (~/theme/card) is the one raised-card recipe — --tt-card bg, 1px --tt-border, --tt-radius-lg, dialect-aware --tt-shadow-card — spread, never copied. Inside cards live two row idioms: SettingsSection/SettingRow (flat eyebrow sections with a control pinned right, whitespace-separated) and hairline label/value rows (borderTop --tt-border-light, first row borderless), plus the status readout-table variant that leads values with a meaning dot.',
+			'The card language every content surface speaks: CARD_STYLES (~/theme/card) is the one raised-card recipe — --tt-card bg, 1px --tt-border, --tt-radius-lg, dialect-aware --tt-shadow-card — spread, never copied. A card is the one frame of a grid or sheet: nothing inside it is another bordered box (see Quiet surfaces, slug quiet-surfaces). Inside cards live two row idioms: SettingsSection/SettingRow (quiet disclosure sections with a control pinned right, hairline-separated rows) and hairline label/value rows (borderTop --tt-border-light, first row borderless), plus the status readout-table variant that leads values with a meaning dot.',
 		notes:
-			'Live everywhere: CARD_STYLES cards on Schemas, Search, status, and the admin panels; SettingsSection/SettingRow across /settings (AlgorithmManager, NotificationSettings, PasskeysManager, TokenMinter); the same settingRow geometry hand-mirrored inside UserSettingsModal; hairline rows on the scaffolded pages; the readout table as StatusRow in components/Status/statusSections.tsx driving /status and the vercel panels. One nuance is intentional: SettingsSection is a FLAT card (border, no shadow) while CARD_STYLES is the elevated one — settings pages stack many sections and a page of shadows would rumble.',
+			'Live everywhere: CARD_STYLES cards on Schemas, Search, status, and the admin panels; SettingsSection/SettingRow across /settings (AlgorithmManager, NotificationSettings, PasskeysManager, TokenMinter); the same settingRow geometry hand-mirrored inside UserSettingsModal; hairline rows on the scaffolded pages; the readout table as StatusRow in components/Status/statusSections.tsx driving /status and the vercel panels. One nuance is intentional: SettingsSection is a quiet disclosure row (no card border, no shadow) while CARD_STYLES is the elevated frame — settings pages stack many sections and a page of boxes would rumble. See Disclosure rows (slug disclosure-rows) and List rows (slug list-rows).',
 		anatomy: [
 			'CARD_STYLES — the elevated content card: bg --tt-card, border 1px solid --tt-border, borderRadius --tt-radius-lg, boxShadow --tt-shadow-card. Spread as {...CARD_STYLES}; padding is the caller’s (usually 5).',
-			'SettingsSection — a flat card variant for stacked settings: same bg/border/radius, padding [5, 6], rowGap 3, deliberately shadowless. Header is the mono 10px/600/0.08em uppercase --tt-muted eyebrow plus an optional xs --tt-text description.',
-			'SettingRow — label + hint left (sm --tt-ink over xs --tt-muted, minWidth 0), one control pinned right via marginLeft auto + flexShrink 0; columnGap 4, paddingY 2. Rows separate by whitespace, never rules.',
+			'SettingsSection — a quiet disclosure row for stacked settings: no card border or fill, deliberately shadowless, 16px text inset, a trailing 16px chevron that rotates when open. Header is the mono 10px/600/0.08em uppercase --tt-muted eyebrow plus an optional xs --tt-text description.',
+			'SettingRow — label + hint left (sm --tt-ink over xs --tt-muted, minWidth 0), one control pinned right via marginLeft auto + flexShrink 0; columnGap 4, paddingY 2. Rows separate by one hairline, never a box.',
 			'Hairline label/value rows — a 120px mono uppercase --tt-muted label column against sm --tt-ink values; each row borderTop 1px --tt-border-light EXCEPT the first, so the card border stays the only strong line.',
 			'Readout table (status pattern) — space-between + baseline alignment instead of a fixed column; mono xs labels at 0.06em tracking; values lead with an 8–10px status dot (--tt-positive / --tt-warning / --tt-danger / --tt-muted) next to the word that actually carries the meaning.',
 			'RainbowButton — the section-level primary CTA: white 600-weight heading text on the RAINBOW gradient, backgroundSize calc(100px + 200%), animated only through var(--tt-rainbow-anim) so the motion switch reaches it.'
@@ -73,9 +73,9 @@ export const surfacesEntries: DesignSystemEntry[] = [
 			],
 			donts: [
 				'Don’t copy CARD_STYLES values into local styles — a token change then leaves your card drifted, which is the exact bug the const removed.',
-				'Don’t add a shadow to SettingsSection or stack many elevated cards in a column — a page of shadows rumbles; flat sections exist for that.',
+				'Don’t add a border, fill or shadow to SettingsSection, or stack many elevated cards in a column — a page of boxes rumbles; quiet disclosure rows exist for that. Never put a bordered card inside a card.',
 				'Don’t draw hairlines with --tt-border — that is the card’s line; inside rows use --tt-border-light or the hierarchy collapses.',
-				'Don’t mix the two row voices in one card: a card is either a settings surface (whitespace rows, controls right) or a readout (hairline label/value), not both.',
+				'Don’t mix the two row voices in one card: a card is either a settings surface (rows with controls right) or a readout (hairline label/value), not both.',
 				'Don’t rebuild the primary CTA gradient by hand — import RainbowButton so the motion switch and gradient stay themable.'
 			]
 		},

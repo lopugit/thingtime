@@ -1,3 +1,5 @@
+import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
+import { POST_FULL_WIDTH_REQUIREMENTS } from '~/components/Feed/postWidth';
 import { DEVICE_DIAGNOSTIC_REQUIREMENTS } from '~/devices/deviceDiagnostics';
 import { DeviceDebugScopeError } from '~/utils/deviceDebugScope';
 import { usesPdfBlocks, PDF_BUILDER_REQUIREMENTS } from '../components/Attachments/pdfControlContract';
@@ -14,7 +16,8 @@ import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorkspaceCatalog, type BackupWorkspaceEntry, type BackupWorkspacePage, type BackupWorkspaceReview, type BackupWorkspaceCommand } from '~/backups/workspace';
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
 import { hasRenderComponent, THING_PRESENTATION_REQUIREMENTS } from '../components/Thingtime/renderComponentDeclaration';
@@ -33,6 +36,8 @@ import { parseTimelineBranchLookup, parseTimelineBranchLookupResult, type Timeli
 import type { TimelineNote, TimelineNoteCommand } from '../timeline/notes';
 import { parseTimelineVersionName, type TimelineVersionName, type TimelineVersionNameCommand } from '../timeline/versionNames';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
+import { BROWSER_RETURN_VERSION } from '~/connections/browserReturn';
+import { namedOperationMinimumVersion } from '~/connections/namedAccess';
 import { parseTimelineEntry, type TimelineEvent, type TimelineReceipt, type TimelineSnapshot } from '~/timeline/contract';
 import { retainActionOutcomeRecovery, type ActionOutcomeRecovery } from '~/timeline/actionRecovery';
 import { enqueueActionOutcomeRecovery } from '~/timeline/localBackend.client';
@@ -48,10 +53,15 @@ import { createBrowserActionHost, finishBrowserAction } from '~/components/Actio
 import { withPostRequestDeadline } from './postRequest';
 import { isDefaultAlgorithm } from '~/components/Feed/defaultAlgorithms';
 import { THEME_CAPABILITY_REQUIREMENTS } from '~/theme/capabilities';
+import { VIEW_STATS_REQUIREMENTS } from '~/utils/viewReporting';
 import { PREVIEW_RETENTION_REQUIREMENTS } from '~/api/utils/ciControl/previewRetentionCore';
 import { requireActiveThingtimeCapability, requireThingtimeCapability, type CapabilityTransport } from '~/api/utils/capabilities/requireCapability.client';
+import { FEATURE_LIMIT_FIELDS } from '~/api/utils/subscriptions/featureLimits';
+import { TIER_ALLOWANCE_FIELDS } from '~/api/utils/subscriptions/tierCatalog';
 import { requireSubspaceImagePresentation } from '~/utils/subspaceMediaCapabilities';
+import { patScopesIncludeCapability } from '~/api/utils/auth/patScopes';
 import { AI_COMPLETION_REQUIREMENTS, type AiCompletionInput } from '~/api/utils/ai/completionCore';
+import { AI_MODEL_CHECK_REQUIREMENTS, type AiModelCheckOutcome, type AiModelCheckTarget } from '~/api/utils/ai/modelCheckCore';
 
 import { buildActionRunBody } from '~/components/Actions/actionRunRequest';
 import { flushAttachmentDraftCleanups } from '~/components/Attachments/attachmentDraftCleanup';
@@ -62,9 +72,11 @@ import { recordApiCall } from './apiRequestLog';
 import { useAsyncFetcher } from './useAsyncFetcher';
 import { applyGroupMemberBatches } from './groupMemberBatches';
 import { clearLocalCachePrefix } from './localCache';
+import { clearSignedInPageState } from '~/components/Builder/persistedPageState';
 import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './apiFailure';
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
+import { HOST_REQUEST_MS } from '~/utils/workGuard';
 
 const refreshRootData = () => {
   window.dispatchEvent(new Event('thingtime:root-data-refresh'));
@@ -364,6 +376,8 @@ export function useApi() {
           // signed-out viewer bookmarked — same shared-browser privacy bar
           clearLocalCachePrefix('tt-saved-');
           clearLocalCachePrefix('tt-passkeys');
+          // private extra sign-in names — same shared-browser privacy bar
+          clearLocalCachePrefix('tt-sign-in-aliases');
           // the /notifications history seed quotes private posts and the
           // viewer's own action runs — same shared-browser privacy bar
           clearLocalCachePrefix('tt-notif-history-');
@@ -374,6 +388,10 @@ export function useApi() {
           // READ by the next account; dropping them here also stops it
           // outliving the session that authorized it on disk.
           clearLocalCachePrefix('tt-page-source:');
+          // Persisted Builder page/suite state (`persist: 'local'|'session'`)
+          // keyed to a signed-in viewer can hold what they typed into a
+          // page. Signed-out visitor state (keyed `anon`) stays by design.
+          clearSignedInPageState();
           // /thing/:id caches the whole ACL-gated projection of each thing the
           // viewer opened (private posts, circle data, their own components) to
           // paint the permalink without a spinner. Same viewer-id keying and so
@@ -491,6 +509,31 @@ export function useApi() {
             asyncFetcher.submit({ id: args?.id, password: args?.password }, { action: '/api/v1/auth/passkeys/delete' }),
           [asyncFetcher]
         )
+      },
+      // Private extra sign-in names (`<username>-<alias>`) for the session
+      // account, plus the label its passkeys use in password managers.
+      signInAliases: {
+        list: useCallback(async (options?: { signal?: AbortSignal }) => {
+          await requireThingtimeCapability(SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_BASE_VERSION);
+          options?.signal?.throwIfAborted();
+          return getJson(SIGN_IN_ALIASES_PATH, options);
+        }, [getJson]),
+        change: useCallback(
+          async (
+            body:
+              | { operation: 'create'; alias: string }
+              | { operation: 'rename'; id: string; alias: string }
+              | { operation: 'delete'; id: string }
+              | { operation: 'passkey-name'; id: string | null },
+            options?: { signal?: AbortSignal }
+          ) => {
+            // Only rename needs the 1.1 contract; the rest work against 1.0.
+            await requireThingtimeCapability(SIGN_IN_ALIASES_FEATURE, body.operation === 'rename' ? SIGN_IN_ALIASES_VERSION : SIGN_IN_ALIASES_BASE_VERSION);
+            options?.signal?.throwIfAborted();
+            return asyncFetcher.submit(body, { action: SIGN_IN_ALIASES_PATH, encType: 'application/json', signal: options?.signal, errorContext: 'change sign-in aliases' });
+          },
+          [asyncFetcher]
+        )
       }
     },
     settings: {
@@ -560,6 +603,14 @@ export function useApi() {
       complete: useCallback(async (input: AiCompletionInput) => {
         for (const [feature, minimum] of Object.entries(AI_COMPLETION_REQUIREMENTS)) await requireThingtimeCapability(feature, minimum);
         return asyncFetcher.submit(input, { action: '/api/v1/ai/complete', errorContext: 'complete text with your selected AI connections' });
+      }, [asyncFetcher]),
+      // the model picker's Check Models: send ONE selectable model or provider
+      // connection "Live? Y/N" ({ model } | { providerId }); throws a
+      // ThingtimeApiError on a refusal (403/402 access gate, 429 busy or rate
+      // limited with Retry-After) — lopuModelCheck.ts maps both into answers
+      checkModel: useCallback(async (target: AiModelCheckTarget, options?: { signal?: AbortSignal; expectedActor?: string }): Promise<AiModelCheckOutcome> => {
+        for (const [feature, minimum] of Object.entries(AI_MODEL_CHECK_REQUIREMENTS)) await requireThingtimeCapability(feature, minimum);
+        return asyncFetcher.submit(target, { action: '/api/v1/ai/models/check', signal: options?.signal, expectedActor: options?.expectedActor, errorContext: 'check that model' });
       }, [asyncFetcher])
     },
     admin: {
@@ -706,6 +757,11 @@ export function useApi() {
         [asyncFetcher]
       ),
       moderation: useCallback(async () => getJson('/api/v1/admin/moderation'), []),
+      // One flagged Thing with where it is used and its related Things.
+      moderationSubject: useCallback(async (args: { id: string }, options?: ThingRequestOptions) => {
+        await requireThingtimeCapability('api.admin-moderation', '1.1.0');
+        return getJson(`/api/v1/admin/moderation?${new URLSearchParams({ subject: args.id })}`, options);
+      }, [getJson]),
       moderationReview: useCallback(
         async (args) =>
           asyncFetcher.submit(
@@ -768,7 +824,12 @@ export function useApi() {
           overrides?: Record<string, number | null> | null;
           note?: string;
           clear?: boolean;
-        }) => asyncFetcher.submit(args, { action: '/api/v1/admin/subscriptions' }),
+        }) => {
+          // Per-account item-count allowance overrides arrived in 1.2.0.
+          if (args.overrides && TIER_ALLOWANCE_FIELDS.some((field) => field in args.overrides!)) await requireThingtimeCapability('api.admin-subscriptions', '1.2.0');
+          if (args.overrides && FEATURE_LIMIT_FIELDS.some((field) => field in args.overrides!)) await requireThingtimeCapability('api.admin-subscriptions', '1.3.0');
+          return asyncFetcher.submit(args, { action: '/api/v1/admin/subscriptions' });
+        },
         [asyncFetcher]
       ),
       tiers: useCallback(async () => getJson('/api/v1/admin/tiers'), []),
@@ -777,7 +838,13 @@ export function useApi() {
           action: 'create' | 'update-draft' | 'create-version' | 'publish' | 'archive';
           versionId?: string;
           tier?: Record<string, unknown>;
-        }) => asyncFetcher.submit(args, { action: '/api/v1/admin/tiers' }),
+        }) => {
+          // Tier revisions carrying item-count allowances need 1.2.0.
+          const quotas = args.tier?.quotas;
+          if (quotas && typeof quotas === 'object' && TIER_ALLOWANCE_FIELDS.some((field) => field in quotas)) await requireThingtimeCapability('api.admin-tiers', '1.2.0');
+          if (quotas && typeof quotas === 'object' && FEATURE_LIMIT_FIELDS.some((field) => field in quotas)) await requireThingtimeCapability('api.admin-tiers', '1.3.0');
+          return asyncFetcher.submit(args, { action: '/api/v1/admin/tiers' });
+        },
         [asyncFetcher]
       ),
       links: useCallback(
@@ -1308,7 +1375,8 @@ export function useApi() {
           if (args.includeFiles !== false) await requireThingtimeCapability('api.attachment-content', '1.11.0');
           signal.throwIfAborted();
           return asyncFetcher.submit(args, { action: '/api/v1/things/export', signal, errorContext: 'export Things' });
-        }, options?.signal);
+          // The server may prepare a large export until the host ends the request.
+        }, options?.signal, HOST_REQUEST_MS);
       }, [asyncFetcher]),
       import: useCallback(async (args: { manifest: unknown; files?: Record<string, string>; folderId?: string | null }, options?: { signal?: AbortSignal }) => {
         await requireSharedContentCapability('api.things-import');
@@ -1453,6 +1521,8 @@ export function useApi() {
             await requireThingtimeCapability('api.things', EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
             await requireThingtimeCapability('api.things-update', EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           }
+          if (hasPostMediaStyling(args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things-update', POST_MEDIA_STYLE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (args?.crystal?.width === 'full') await requireActiveThingtimeCapability('api.things-update', POST_FULL_WIDTH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           let confirmStorageCloudWrite: (() => Promise<string | null | undefined>) | undefined;
           if (origin && typeof args?.id === 'string' && !character && !options?.characterId && storageOwner &&
             expectedDataPlane === 'home' && options?.storageMode !== 'cloud' &&
@@ -1480,6 +1550,8 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things-update', activationMinimum, options?.expectedApiOrigin);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things-update', MAP_POINTS_SOURCE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things-update', PAGE_COLLECTION_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things-update', LIST_WINDOW_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things-update', BUILDER_PARITY_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
 
           if (args?.expectedAclRevision !== undefined) await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
           if (args?.thingtime !== undefined) await requireThingtimeCapability('api.things-update', args?.thingtime?.includes('reaction') ? '1.15.1' : '1.15.0');
@@ -1585,6 +1657,8 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things', activationMinimum);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things', MAP_POINTS_SOURCE_REQUIREMENTS['api.things']);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things']);
+          if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things']);
+          if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things']);
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
           if (usesPdfBlocks(args?.crystal)) { await requireThingtimeCapability('api.things', PDF_BUILDER_REQUIREMENTS['api.things']); await requireThingtimeCapability('api.things-update', PDF_BUILDER_REQUIREMENTS['api.things-update']); }
@@ -1608,6 +1682,8 @@ export function useApi() {
       reactionsRecent: useCallback(async () => getJson('/api/v1/things/reactions-recent'), []),
       create: useCallback(
         async (args, options?: ThingRequestOptions) => {
+          if (hasPostMediaStyling(args?.mediaLayout ?? args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things', POST_MEDIA_STYLE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if ((args?.width ?? args?.crystal?.width) === 'full') await requireActiveThingtimeCapability('api.things', POST_FULL_WIDTH_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
           if (usesExpandedAuthoredCollections(args?.thingtime,args?.crystal)) await requireAuthoredCollectionCapability(options?.expectedApiOrigin);
@@ -1622,6 +1698,8 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things', activationMinimum, options?.expectedApiOrigin);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things', MAP_POINTS_SOURCE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
 
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
@@ -1663,6 +1741,11 @@ export function useApi() {
       }, [asyncFetcher]),
       // the viewer's Saved library — posts they bookmarked, newest-saved-first
       saved: useCallback(async (args?: { cursor?: string; limit?: number }) => getJson(`/api/v1/things/saved${toQuery(args)}`), []),
+      // author-only: who viewed one of my posts and how many times (paged)
+      viewers: useCallback(async (args: { postId: string; sort?: 'recent' | 'views'; cursor?: string | null; limit?: number }) => {
+        await requireThingtimeCapability('api.things-views', VIEW_STATS_REQUIREMENTS['api.things-views']);
+        return getJson(`/api/v1/things/views${toQuery({ postId: args.postId, sort: args.sort, cursor: args.cursor || undefined, limit: args.limit })}`);
+      }, [getJson]),
       // cast/move/remove the caller's vote on a visible poll thing
       vote: useCallback(
         async (args: { id: string; optionIndex: number }) => {
@@ -1684,6 +1767,7 @@ export function useApi() {
         // simple text comments send { id, text }; rich comments add
 				// type/images/listing/thing/mediaLayout/tags/attachments — comments share the post schema
         async (args) => {
+          if (hasPostMediaStyling(args?.mediaLayout)) await requireActiveThingtimeCapability('api.things-comment', POST_MEDIA_STYLE_REQUIREMENTS['api.things-comment']);
           await requireSharedContentCapability('api.things-comment');
 					const attachmentIds = args?.attachmentIds;
 					const ret = asyncFetcher.submit(
@@ -1748,8 +1832,10 @@ export function useApi() {
           { action: '/api/v1/connections/unlink', expectedApiOrigin: args?.expectedApiOrigin });
       }, [asyncFetcher]),
       useNamed: useCallback(async (args) => {
-        await requireThingtimeCapability('api.connections-named', '1.1.0', args.expectedApiOrigin);
-        await requireActiveThingtimeCapability('api.connections-named', '1.1.0', args.expectedApiOrigin);
+        // Each operation negotiates the version that introduced it (YouTube 1.2.0, Gemini 1.3.0).
+        const namedVersion = namedOperationMinimumVersion(String(args.operation));
+        await requireThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
+        await requireActiveThingtimeCapability('api.connections-named', namedVersion, args.expectedApiOrigin);
         return asyncFetcher.submit({ id: args.id, operation: args.operation, resourceId: args.resourceId, pageToken: args.pageToken, expectedOwnerId: args.expectedOwnerId },
           { action: '/api/v1/connections/named', expectedActor: args.expectedOwnerId, expectedApiOrigin: args.expectedApiOrigin });
       }, [asyncFetcher]),
@@ -1757,17 +1843,25 @@ export function useApi() {
       // the browser there; the callback lands back on /connections
       oauthBegin: useCallback(
         async (args) => {
-          await requireThingtimeCapability('api.connections-oauth-begin', args?.named ? '2.2.0' : '2.0.0', args?.expectedApiOrigin);
-          if (args?.named) {
-            await requireThingtimeCapability('api.connections-oauth-callback', '2.2.0', args?.expectedApiOrigin);
-            await requireActiveThingtimeCapability('api.connections-oauth-begin', '2.2.0', args.expectedApiOrigin);
-            await requireActiveThingtimeCapability('api.connections-oauth-callback', '2.2.0', args.expectedApiOrigin);
+          const version = args?.browserReturn ? BROWSER_RETURN_VERSION : args?.named ? '2.2.0' : '2.0.0';
+          await requireThingtimeCapability('api.connections-oauth-begin', version, args?.expectedApiOrigin);
+          if (args?.named || args?.browserReturn) {
+            await requireThingtimeCapability('api.connections-oauth-callback', version, args?.expectedApiOrigin);
+            await requireActiveThingtimeCapability('api.connections-oauth-begin', version, args?.expectedApiOrigin);
+            await requireActiveThingtimeCapability('api.connections-oauth-callback', version, args?.expectedApiOrigin);
           }
-          return asyncFetcher.submit({ provider: args?.provider, expectedOwnerId: args?.expectedOwnerId, named: args?.named },
-            { action: '/api/v1/connections/oauth/begin', expectedApiOrigin: args?.expectedApiOrigin });
+          return asyncFetcher.submit({
+            provider: args?.provider, expectedOwnerId: args?.expectedOwnerId, named: args?.named, browserReturn: args?.browserReturn
+          }, { action: '/api/v1/connections/oauth/begin', expectedApiOrigin: args?.expectedApiOrigin,
+            expectedActor: args?.browserReturn ? args.expectedOwnerId : undefined,
+            expectedDataPlane: args?.expectedDataPlane, signal: args?.signal });
         },
         [asyncFetcher]
       ),
+      oauthCollect: useCallback((args) => asyncFetcher.submit({
+        returnId: args.returnId, expectedOwnerId: args.expectedOwnerId
+      }, { action: '/api/v1/connections/oauth/callback', expectedActor: args.expectedOwnerId,
+        expectedApiOrigin: args.expectedApiOrigin, expectedDataPlane: args.expectedDataPlane, signal: args.signal }), [asyncFetcher]),
       // the Thingtime-managed virtual YouTube subscription list
       youtubeSearch: useCallback(async (args) => getJson(`/api/v1/connections/youtube/search${toQuery({ q: args?.q })}`), []),
       youtubeChannels: useCallback(
@@ -1897,22 +1991,42 @@ export function useApi() {
       // carries the token string exactly once
       list: useCallback(async () => getJson('/api/v1/tokens'), []),
       mint: useCallback(
-        async (args) =>
-          asyncFetcher.submit(
+        async (args) => {
+          // The read fence is a 1.2.0 addition: never let an older origin
+          // silently mint a token that reads more than the owner chose.
+          if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
+          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition.
+          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', '1.3.0');
+          return asyncFetcher.submit(
             {
               name: args?.name,
               scopes: args?.scopes,
               expiresInMs: args?.expiresInMs ?? null,
               maxUses: args?.maxUses ?? null,
               onlyCreatedThings: args?.onlyCreatedThings === true,
+              ...(args?.sandboxReads === true ? { sandboxReads: true } : {}),
               visibility: args?.visibility ?? 'all',
               allowGet: args?.allowGet === true
             },
             { action: '/api/v1/tokens' }
-          ),
+          );
+        },
         [asyncFetcher]
       ),
-      revoke: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/tokens/revoke' }), [asyncFetcher])
+      revoke: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/tokens/revoke' }), [asyncFetcher]),
+      // Agent token requests (owner side): list open/recent asks and decide one.
+      requests: {
+        list: useCallback(async (args?: { request?: string | null; signal?: AbortSignal }) => {
+          await requireThingtimeCapability('api.tokens-requests', '1.0.0');
+          const query = args?.request ? `?request=${encodeURIComponent(args.request)}` : '';
+          return getJson(`/api/v1/tokens/requests${query}`, args?.signal ? { signal: args.signal } : undefined);
+        }, [getJson]),
+        decide: useCallback(async (args: Record<string, unknown>) => {
+          // Approvals send ticked rule and scope lists (1.1.0); a deny works on any 1.x.
+          await requireThingtimeCapability('api.tokens-requests', args?.decision === 'approve' ? '1.1.0' : '1.0.0');
+          return asyncFetcher.submit(args, { action: '/api/v1/tokens/requests' });
+        }, [asyncFetcher])
+      }
     },
     algorithms: {
       search: useCallback(async (args = {}) => {
@@ -2024,11 +2138,13 @@ export function useApi() {
 						'avatarPresentationSource',
 						'bannerPresentationSource',
 						'birthday',
-						'hideEmailOnProfile'
+						'hideEmailOnProfile',
+						'viewReporting'
 					] as const) {
 						if (Object.prototype.hasOwnProperty.call(args || {}, key)) body[key] = args?.[key];
 					}
-					if ('avatarPresentation' in body || 'bannerPresentation' in body) await requireThingtimeCapability('api.users-profile', '1.2.0');
+					if ('viewReporting' in body) await requireThingtimeCapability('api.users-profile', VIEW_STATS_REQUIREMENTS['api.users-profile']);
+					else if ('avatarPresentation' in body || 'bannerPresentation' in body) await requireThingtimeCapability('api.users-profile', '1.2.0');
 					const ret = asyncFetcher.submit(body, { action: '/api/v1/users/profile' });
           ret.then(refreshRootData).catch(() => {});
           return ret;

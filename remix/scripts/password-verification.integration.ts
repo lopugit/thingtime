@@ -59,6 +59,19 @@ export async function runPasswordVerificationIntegration({load,vite,origin,owner
     assert.equal((await invoke({operation:'verification-status',context})).status,403,'Other origins do not inherit the AWS match');
     assert.equal((await invoke({operation:'fill',id:importedId,passkeySession:{...importedApproval.passkeySession,context}})).status,403,'Changing destination cannot reuse the approval');
   }
+  const googleId=randomUUID();
+  const googleEntry={...entry,title:'Synthetic Google account',fields:entry.fields.map(field=>field.type==='url'?{...field,value:'google.com'}:field)};
+  assert.equal((await invoke({operation:'save',id:googleId,writeId:randomUUID(),revision:0,entry:googleEntry})).status,200);
+  const googleCatalog=(await invoke({operation:'catalog'})).body.catalog.find((item:any)=>item.id===googleId);
+  assert.deepEqual(googleCatalog.origins,['https://google.com','https://accounts.google.com']);
+  const googleContext={purpose:'fill',rp:'accounts.google.com',origin:'https://accounts.google.com',entryId:googleId};
+  const googleApproval=await verify(googleContext);
+  assert.equal(googleApproval.status,200);
+  assert.equal((await invoke({operation:'fill',id:googleId,passkeySession:googleApproval.passkeySession})).status,200);
+  for(const origin of ['https://accounts.google.com:8443','https://accounts.google.com.evil.test','https://mail.google.com']){
+    const context={...googleContext,rp:new URL(origin).hostname,origin};
+    assert.equal((await invoke({operation:'verification-status',context})).status,403);
+  }
   assert.equal((await verify({...fill,origin:'https://other.test',rp:'other.test'})).status,403,'No origin fallback');
   await invoke({operation:'verification-settings',id,window:'always'});
   assert.equal((await invoke({operation:'verification-status',context:fill})).body.required,true,'Entry Always wins over global Never');
@@ -103,7 +116,7 @@ export async function runPasswordVerificationIntegration({load,vite,origin,owner
   assert.ok(forbidden.status>=400,'Generic Things cannot mint device authority');
   const previews=await passwords.loader({request:new Request(origin+'/api/v1/passwords?previews=1',{headers:{Cookie:cookies()}})});assert.equal(previews.status,200);
   const previewsBody=await previews.json();
-  const preview=previewsBody.entries.find((value:any)=>value.id===id);assert.equal(preview.username,'fixture@example.invalid');assert.deepEqual(Object.keys(preview).sort(),['id','passwordType','revision','title','updatedAt','username','websiteIcon']);
+  const preview=previewsBody.entries.find((value:any)=>value.id===id);assert.equal(preview.username,'fixture@example.invalid');assert.deepEqual(Object.keys(preview).sort(),['id','ownerId','passwordType','revision','role','shared','title','updatedAt','username','vaultId','websiteIcon']);
   assert.equal(previewsBody.entries.find((value:any)=>value.id===importedId).username,importedEmail);
   if(process.env.THINGTIME_EXTENSION_ACCOUNTS_UI==='1')await(await import('./password-extension-accounts.integration')).runExtensionAccountsUI({vite,load,ownerId,username,password,invoke});
   if(process.argv.includes('--verification-ui'))await(await import('./password-verification-ui.integration')).runPasswordVerificationUI({vite,load,ownerId,username,password,invoke});

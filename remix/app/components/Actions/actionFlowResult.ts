@@ -1,3 +1,4 @@
+import { exceedsLimit, type LimitValue } from '../../api/utils/subscriptions/featureLimits';
 import type { PreparedBrowserAction } from '~/schemas/browserActions';
 import { executeBrowserAction, type BrowserActionHost, type BrowserActionTrace } from './browserActionRuntime';
 
@@ -15,7 +16,7 @@ export async function finishBrowserAction(response: any, host: BrowserActionHost
 }
 
 // Bound the stream before JSON parsing, not only the materialized result.
-export async function readActionResponse(response: Response, maximum: number, signal: AbortSignal): Promise<any> {
+export async function readActionResponse(response: Response, maximum: LimitValue, signal: AbortSignal): Promise<any> {
 	const reader = response.body?.getReader();
 	if (!reader) throw new Error('The API returned an empty response');
 	const parts: Uint8Array[] = [];
@@ -26,7 +27,7 @@ export async function readActionResponse(response: Response, maximum: number, si
 			const { done, value } = await reader.read();
 			if (done) break;
 			size += value.byteLength;
-			if (size > maximum) throw new Error('The API response exceeds this Action’s byte budget');
+			if (exceedsLimit(maximum, size)) throw new Error('The API response exceeds this Action’s byte budget');
 			parts.push(value);
 		}
 		const bytes = new Uint8Array(size);

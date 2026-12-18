@@ -11,7 +11,10 @@ export const NativeControlsEnabled = React.createContext(false);
 // Static Thing render Components may display sanitized markup but never mount
 // programs or inherit a surrounding page's delegated Action controls.
 export const ComponentDisplayOnly = React.createContext(false);
-export const ComponentLocalControl = React.createContext<((input: Record<string, unknown>) => void) | null>(null);
+// True inside the Builder canvas while editing (not View). Renderers then keep
+// BUILDER_EDIT_INERT_PROPS (htmlRenderPolicy) saved but do not apply them.
+export const BuilderEditing = React.createContext(false);
+export const ComponentLocalControl = React.createContext<((input: Record<string, unknown>, origin?: Element | null) => void) | null>(null);
 // Menu dialogs live beside the hidden popover, within the same authored scope.
 export const ComponentDialogHost = React.createContext<{ element: HTMLElement; restoreFocus: () => void } | null>(null);
 const text = (value: unknown, fallback: string) => (typeof value === 'string' && value.trim() ? value.slice(0, 200) : fallback);
@@ -25,7 +28,8 @@ const dialogStyles: ComponentStyleRule[] = [
 			'max-width': '100vw',
 			'max-height': '90dvh',
 			padding: '20px',
-			border: '1px solid var(--tt-border, #ddd)',
+			border: '0',
+			'box-shadow': 'var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))',
 			'border-radius': '12px',
 			background: 'var(--tt-card, white)',
 			color: 'inherit'
@@ -44,6 +48,8 @@ const dialogStyles: ComponentStyleRule[] = [
 // Native dialogs remain inside the component DOM so the same delegated Action
 // and form boundary applies. The browser handles focus, Escape and inertness.
 export function ComponentDialog({
+	id,
+	trigger,
 	title,
 	name,
 	triggerContent,
@@ -70,9 +76,14 @@ export function ComponentDialog({
 	closeLabel?: unknown;
 	closeDisabled?: unknown;
 	className?: unknown;
+	id?: unknown;
+	trigger?: unknown;
 	children: React.ReactNode;
 }) {
 	const enabled = React.useContext(NativeControlsEnabled);
+	// An id lets `$ui` { op: 'dialog', target: id } open or close it from any
+	// control; `trigger: false` then drops the built-in open button.
+	const dialogId = typeof id === 'string' && id && id.length <= 512 && !/\s/.test(id) ? id : undefined;
 	const dialogHost = React.useContext(ComponentDialogHost);
 	const local = React.useContext(ComponentLocalControl);
 	const scope = React.useContext(ComponentDataScope);
@@ -97,6 +108,7 @@ export function ComponentDialog({
 	const dialogElement = (
 			<dialog
 				ref={dialog}
+				id={dialogId}
 				role={role === 'alertdialog' ? 'alertdialog' : undefined}
 				className={['tt-native-dialog', typeof className === 'string' ? className : ''].filter(Boolean).join(' ')}
 				data-type={type === 'drawer' ? 'drawer' : 'dialog'}
@@ -129,7 +141,7 @@ export function ComponentDialog({
 	);
 	return (
 		<ComponentStyle rules={dialogStyles}>
-			{autoOpen !== true && (
+			{autoOpen !== true && trigger !== false && (
 				<button type="button" disabled={!enabled} onClick={() => dialog.current?.showModal()}>
 					{triggerContent ?? text(name, `Open ${label}`)}
 				</button>
@@ -155,7 +167,7 @@ function Countdown({ duration, enabled }: { duration: number; enabled: boolean }
 			if (!next) setDeadline(null);
 		};
 		tick();
-		const timer = activityInterval('timer:components/Builder/NativeComponentControls:1', 'Native Component Controls', tick, 200);
+		const timer = activityInterval('timer:components/Builder/NativeComponentControls:1', 'Native Component Controls', tick, 200, { local: true });
 		return () => clearActivityInterval(timer);
 	}, [deadline, enabled]);
 	const pause = () => {

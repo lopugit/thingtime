@@ -1,3 +1,4 @@
+import { attachmentFrame, attachmentPresentationProps } from './attachmentPresentation';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -88,4 +89,30 @@ test('gallery metadata preserves more than 25 rows/spans and more than six track
  assert.deepEqual(crystalOf(validatePost({ mode: 'rows', pattern })).mediaLayout.pattern, pattern);
  const spans = Object.fromEntries(Array.from({ length: 31 }, (_, index) => [`att_${index}`, 'wide']));
  assert.deepEqual(crystalOf(validatePost({ mode: 'grid', columns: 9, spans })).mediaLayout, { mode: 'grid', columns: 9, spans });
+});
+
+
+test('post and comment layouts retain gallery styling and exact attachment overrides', () => {
+	const styling = { mediaDefaults: { fit: 'contain', frame: 'natural' }, mediaStyles: {
+		att_a: { fit: 'cover', frame: '16 / 9', horizontal: 'right', vertical: 'top', width: '75%', height: '50%' }
+	} };
+	for (const layout of [{ mode: 'masonry' }, { mode: 'rows', pattern: [1] }, { mode: 'grid', columns: 1 }]) {
+		const input = { ...layout, ...styling };
+		assert.deepEqual(crystalOf(validatePost(input)).mediaLayout, input);
+		assert.deepEqual(crystalOf(validateThingtimeCrystal(['post', 'comment'], { ...basePost, mediaLayout: input })).mediaLayout, input);
+	}
+	assert.equal(attachmentFrame({ fit: 'contain', frame: 'natural' }, '1 / 1'), undefined);
+	const perItem = { fit: 'cover', horizontal: 'right', vertical: 'top', width: '75%', height: '50%', frame: '16 / 9' } as const;
+	assert.equal(attachmentFrame(perItem, '1 / 1'), '16 / 9');
+	assert.equal(attachmentPresentationProps(perItem, true).objectPosition, 'right top');
+});
+
+test('media styling refuses arbitrary CSS and unsafe attachment keys', () => {
+	for (const presentation of [
+		{ mediaDefaults: { fit: 'inherit' } },
+		{ mediaDefaults: { width: '10px;display:none' } },
+		{ mediaDefaults: { background: 'url(example)' } },
+		{ mediaStyles: JSON.parse('{"__proto__":{"fit":"cover"}}') },
+		{ mediaStyles: { 'a.b': { fit: 'cover' } } }
+	]) assert.equal(validatePost({ mode: 'masonry', ...presentation }).ok, false);
 });

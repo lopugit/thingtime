@@ -32,6 +32,8 @@ export function requestWithSignal(request: Request, signal: AbortSignal): Reques
  * retain their caller's numeric budget. Storage/provider admission is separate. */
 export const JSON_BODY_WITHOUT_APPLICATION_LIMIT = 'without-application-limit' as const;
 export type JsonBodyBudget = number | typeof JSON_BODY_WITHOUT_APPLICATION_LIMIT;
+/** The requestBytes tier setting as a body budget. */
+export const tierBodyBudget = (limits: { requestBytes: number | null }): JsonBodyBudget => limits.requestBytes ?? JSON_BODY_WITHOUT_APPLICATION_LIMIT;
 
 // Read incrementally (one outstanding pull), then parse once. JSON requires a
 // complete value in memory; this does not override runtime or storage limits.

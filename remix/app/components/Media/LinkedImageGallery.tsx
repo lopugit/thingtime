@@ -13,7 +13,7 @@ import {
 } from './mediaGalleryCore';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 export type LinkedImageGalleryProps = {
 	items: LinkedImageItem[];
@@ -196,9 +196,8 @@ export const LinkedImageGallery = React.memo((props: LinkedImageGalleryProps) =>
 					<Button
 						type="button"
 						size="sm"
-						minHeight="44px"
 						flexShrink={0}
-						borderRadius="var(--tt-radius-md, 12px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						leftIcon={<Link2 size={14} />}
 						isDisabled={disabled || !input.trim()}
 						onClick={addLinkedImages}
@@ -220,9 +219,7 @@ export const LinkedImageGallery = React.memo((props: LinkedImageGalleryProps) =>
 						size="sm"
 						variant="outline"
 						leftIcon={<Link2 size={14} />}
-						minHeight="44px"
-						borderRadius="var(--tt-radius-md, 12px)"
-						borderColor="var(--tt-border, #ececef)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						isDisabled={disabled}
 						aria-expanded={adding}
 						aria-controls={panelId}
@@ -239,8 +236,8 @@ export const LinkedImageGallery = React.memo((props: LinkedImageGalleryProps) =>
 					flexDirection="column"
 					rowGap={2}
 					padding={3}
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-md, 12px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
+					background="var(--tt-surface, #fafafb)"
 				>
 					<Text as="label" htmlFor={`${panelId}-input`} fontSize="xs" fontWeight={650} color="var(--tt-text, #5a5a66)">
 						{inputLabel}
@@ -264,14 +261,13 @@ export const LinkedImageGallery = React.memo((props: LinkedImageGalleryProps) =>
 						<Button
 							type="button"
 							size="sm"
-							minHeight="44px"
 							borderRadius="var(--tt-radius-md, 12px)"
 							isDisabled={disabled || !input.trim()}
 							onClick={addLinkedImages}
 						>
 							{submitButtonLabel ?? `Add ${noun}${maxItems === 1 ? '' : 's'}`}
 						</Button>
-						<Button type="button" size="sm" minHeight="44px" variant="ghost" isDisabled={disabled} onClick={() => setAdding(false)}>
+						<Button type="button" size="sm" variant="ghost" isDisabled={disabled} onClick={() => setAdding(false)}>
 							Cancel
 						</Button>
 					</Flex>

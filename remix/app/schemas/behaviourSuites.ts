@@ -125,6 +125,9 @@ export type SuiteAppDef = {
 	entry?: string;
 	// where the original app lives, for the gallery card
 	origin?: string;
+	// CSS background for the app's pages, in place of the tone's fixed colour.
+	// An app that follows the viewer's theme passes a theme variable here.
+	background?: string;
 };
 
 export type BehaviourSuite = {
@@ -175,8 +178,8 @@ const runButton = (label: string, actionKey: string, inputs: Record<string, stri
 		type: 'button',
 		style:
 			tone === 'solid'
-				? { padding: '10px 18px', borderRadius: '999px', background: INK, color: '#ffffff', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer' }
-				: { padding: '10px 18px', borderRadius: '999px', background: '#ffffff', color: INK, fontWeight: 600, fontSize: '14px', border: `1px solid ${BORDER}`, cursor: 'pointer' }
+				? { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 8px)', background: INK, color: '#ffffff', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer' }
+				: { padding: '10px 18px', borderRadius: 'var(--tt-radius-sm, 8px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: INK, fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }
 	},
 	ttAction: actionKey,
 	ttActionInputs: inputs,
@@ -246,7 +249,7 @@ const suitePage = (
 				'install-hint',
 				`🧪 These controls run your own copy of the programs. Install the ${suite.title} suite from /builder/demos (Suites tab) and they come alive on your page.`,
 				14,
-				{ color: ctx.tone.ink, background: ctx.tone.soft, border: `1px solid ${ctx.tone.border}`, 'border-radius': '12px', padding: '10px 14px' }
+				{ color: ctx.tone.ink, background: ctx.tone.soft, 'border-radius': '12px', padding: '10px 14px' }
 			),
 			// a wrapping row, not a grid: each control takes at least 300px and
 			// the row folds to one column on a phone
@@ -1342,7 +1345,8 @@ export const materializeSuite = (suite: BehaviourSuite, mode: SuiteMode): Materi
 			slug: suiteSlug(suite.key, component.key),
 			shareId: suiteComponentShareId(suite.key, component.key),
 			crystal: {
-				name: `${component.name} · ${suite.title} demo`,
+				// an app's parts are the app itself, not a demonstration of it
+				name: isAppSuite(suite) ? `${component.name} · ${suite.title}` : `${component.name} · ${suite.title} demo`,
 				description: component.description,
 				library: 'thingtime',
 				category: 'demo suites',
@@ -1357,7 +1361,7 @@ export const materializeSuite = (suite: BehaviourSuite, mode: SuiteMode): Materi
 			slug: suiteSlug(suite.key, action.key),
 			shareId: suiteActionShareId(suite.key, action.key),
 			crystal: {
-				name: `${action.name} · ${suite.title} demo`,
+				name: isAppSuite(suite) ? `${action.name} · ${suite.title}` : `${action.name} · ${suite.title} demo`,
 				description: action.description,
 				actionKey: suiteSlug(suite.key, action.key),
 				category: action.category,
@@ -1393,7 +1397,7 @@ export const materializeSuite = (suite: BehaviourSuite, mode: SuiteMode): Materi
 							pageKey,
 							suiteKey: suite.key,
 							version: 1,
-							previewBg: tone.bg,
+							previewBg: suite.app?.background || tone.bg,
 							blocks: page.blocks(pageCtx, refs, suite)
 						}
 					};

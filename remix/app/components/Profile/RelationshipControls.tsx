@@ -17,11 +17,11 @@ import type { PublicProfile } from '~/components/Feed/feedTypes';
 // server answers; counts seed from localCache so revisits never flash empty.
 
 const RAINBOW_ANIM = 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)';
-const BORDER = 'var(--tt-border, #ececef)';
+const BORDER = 'var(--tt-border-light, #f0f0f2)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const INK = 'var(--tt-ink, #16161a)';
-const RADIUS = 'var(--tt-radius-md, 12px)';
+const RADIUS = 'var(--tt-radius-sm, 8px)';
 
 type FriendState = 'none' | 'pending-outgoing' | 'pending-incoming' | 'friends';
 
@@ -262,7 +262,6 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
             fontFamily="heading"
             fontWeight="600"
             variant={viewer?.following ? 'outline' : 'solid'}
-            borderColor={BORDER}
             background={viewer?.following ? 'var(--tt-card, #ffffff)' : RAINBOW}
             backgroundSize="calc(100px + 200%)"
             sx={viewer?.following ? undefined : { animation: RAINBOW_ANIM }}
@@ -278,7 +277,6 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
               variant="outline"
               isDisabled={busy}
               onClick={() => sendFriendIntent('request', { state: 'pending-outgoing', friendDelta: 0 })}
-              borderColor={BORDER}
               color={TEXT}
               _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
               borderRadius={RADIUS}
@@ -292,7 +290,6 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
               variant="outline"
               isDisabled={busy}
               onClick={() => sendFriendIntent('cancel', { state: 'none', friendDelta: 0 })}
-              borderColor={BORDER}
               color={MUTED}
               _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
               borderRadius={RADIUS}
@@ -325,7 +322,6 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
                 isDisabled={busy}
                 onClick={() => sendFriendIntent('decline', { state: 'none', friendDelta: 0 })}
                 leftIcon={<X size={14} />}
-                borderColor={BORDER}
                 color={MUTED}
                 _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
                 borderRadius={RADIUS}
@@ -348,7 +344,6 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
                 sendFriendIntent('unfriend', { state: 'none', friendDelta: -1 });
               }}
               leftIcon={confirmUnfriend ? <UserMinus size={14} /> : undefined}
-              borderColor={BORDER}
               color={confirmUnfriend ? 'var(--tt-rainbow-1, #e85555)' : TEXT}
               _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
               borderRadius={RADIUS}
@@ -361,7 +356,7 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
 
       {/* your pending friend requests (approve/decline inbox) */}
       {isSelf && requests.length > 0 && (
-        <Box mt={4} border={`1px solid ${BORDER}`} borderRadius="var(--tt-radius-lg, 16px)" padding={3}>
+        <Box mt={4} borderTop={`1px solid ${BORDER}`} pt={3}>
           <Text
             fontFamily="mono"
             fontSize="10px"
@@ -401,7 +396,6 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
                   variant="outline"
                   isDisabled={busy}
                   onClick={() => respondToRequest(from, false)}
-                  borderColor={BORDER}
                   color={MUTED}
                   _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
                   borderRadius={RADIUS}

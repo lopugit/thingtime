@@ -64,7 +64,7 @@ export const parseArgs = (argv) => {
 	if (!Number.isInteger(options.files) || options.files < 0 || options.files > 25) throw new Error('--files must be an integer from 0 to 25');
 	if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(options.name)) throw new Error('--name must be lowercase letters, digits and dashes');
 	if (!['public', 'hidden', 'private'].includes(options.visibility)) throw new Error('--visibility must be public, hidden or private');
-	if (options.username && !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(options.username)) throw new Error('--username must be 3-32 lowercase letters, digits, dots, dashes or underscores');
+	if (options.username && !/^[a-z0-9][a-z0-9._]{2,31}$/.test(options.username)) throw new Error('--username must be 3-32 lowercase letters, digits, dots or underscores (a hyphen starts a sign-in alias)');
 	return options;
 };
 
@@ -218,7 +218,7 @@ const saveState = (state) => {
 const create = async (options) => {
 	const base = options.base || defaultBase();
 	// --username makes the ADMIN_USERNAMES workflow deterministic (admins bypass upload approval)
-	const username = options.username || `fx-${options.name}-${randomBytes(3).toString('hex')}`.slice(0, 32);
+	const username = options.username || `fx_${options.name.replace(/-/g, '_')}_${randomBytes(3).toString('hex')}`.slice(0, 32);
 	const password = `${randomBytes(18).toString('base64url')}Aa1!`;
 	if (options.dryRun) {
 		console.log(JSON.stringify({ base, username, files: fixtureFiles(options.files).map((file) => `${file.name} (${file.bytes.byteLength} B)`) }, null, 2));

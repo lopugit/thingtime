@@ -21,17 +21,18 @@ test('JSON inputs preserve structured form values, literals and explicit null', 
 	assert.deepEqual(validateRunInputs(descriptors, { program: '{' }), { ok: true, inputs: { program: '{' } }, 'API strings stay literal');
 });
 
-test('JSON parsing and defaults reject executable objects, cycles and excessive work', () => {
+test('JSON parsing and defaults reject executable objects, and cycles, at any size', () => {
 	let accessed = false;
 	const getter = Object.defineProperty({}, 'value', { enumerable: true, get() { accessed = true; throw new Error('getter ran'); } });
 	const cycle: any = {}; cycle.self = cycle;
 	let deep: unknown = null;
 	for (let i = 0; i < 66; i++) deep = [deep];
-	for (const value of [getter, cycle, deep, new Date(), new Map(), undefined, Infinity, BigInt(1), () => 1, Array(2), Array(4001).fill(0), 'x'.repeat(65537), '🌈'.repeat(20000)]) {
+	for (const value of [getter, cycle, new Date(), new Map(), undefined, Infinity, BigInt(1), () => 1, Array(2)]) {
 		assert.throws(() => copyActionJson(value));
 	}
 	assert.equal(accessed, false);
-	assert.throws(() => parseActionJson(' '.repeat(65537)));
+	// Size is a tier setting (actionInputBytes), not a property of JSON inputs.
+	for (const value of [deep, Array(4001).fill(0), 'x'.repeat(65537)]) assert.deepEqual(copyActionJson(value), value);
 	const keys = JSON.parse('{"__proto__":{"polluted":true},"constructor":"text","prototype":0}');
 	assert.deepEqual(parseActionJson(JSON.stringify(keys)), keys);
 	assert.equal(Object.getPrototypeOf(copyActionJson(keys)), Object.prototype);

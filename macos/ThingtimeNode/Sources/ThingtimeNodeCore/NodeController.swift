@@ -71,6 +71,8 @@ public actor ThingtimeNodeController {
         "device.lock.read",
         "system.lock",
         "system.power.sleep",
+        "system.display.off",
+        "system.display.on",
         "system.volume.read",
         "system.volume.write",
         "system.audio.mute.write",
@@ -214,6 +216,22 @@ public actor ThingtimeNodeController {
 
     public func handle(_ request: NodeRequest) async -> NodeResponse {
         do {
+            // Local signed XPC only. Profile changes are revision-checked in the
+            // runtime and secrets must never enter the durable command journal.
+            if request.method == "local-ai-proxy.manage" {
+                let reply = try await connector.send(ConnectorCommand(
+                    id: request.id,
+                    operation: "local-ai-proxy/manage",
+                    payload: request.parameters
+                ))
+                if let error = reply.error {
+                    return .failure(id: request.id, code: error.code, message: error.message)
+                }
+                guard reply.ok, let result = reply.result else {
+                    throw ThingtimeNodeError.connectorProtocol("Local AI proxy did not return a result.")
+                }
+                return .success(id: request.id, result: result)
+            }
             if Self.readMethods.contains(request.method) {
                 return try await executeRead(request)
             }
@@ -882,6 +900,9 @@ public actor ThingtimeNodeController {
         case "system.lock":
             try requireOnlyKeys(input, [])
             action = SafeActionRequest(kind: .lockScreen)
+        case "system.display.off", "system.display.on":
+            try requireOnlyKeys(input, [])
+            action = SafeActionRequest(kind: command.method == "system.display.on" ? .wakeDisplay : .sleepDisplay)
         case "system.sleep":
             try requireOnlyKeys(input, [])
             action = SafeActionRequest(kind: .sleepSystem)

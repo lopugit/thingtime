@@ -6,8 +6,9 @@ export type ActionRequestPagination = {
 	cursorPath: string;
 	itemsPath: string;
 	itemKey?: string;
-	maxPages: number;
-	maxItems: number;
+	// The author's own bounds; absent = the account's subscription tier.
+	maxPages?: number;
+	maxItems?: number;
 };
 const path = (value: unknown): value is string =>
 	typeof value === 'string' &&
@@ -29,26 +30,15 @@ export function parseActionRequestPagination(raw: unknown): ActionRequestPaginat
 	)
 		return null;
 	if (spec.itemKey !== undefined && !path(spec.itemKey)) return null;
-	const maxPages = spec.maxPages ?? 20,
-		maxItems = spec.maxItems ?? 5000;
-	if (
-		typeof maxPages !== 'number' ||
-		!Number.isInteger(maxPages) ||
-		maxPages < 1 ||
-		maxPages > 100 ||
-		typeof maxItems !== 'number' ||
-		!Number.isInteger(maxItems) ||
-		maxItems < 1 ||
-		maxItems > 10000
-	)
-		return null;
+	const bound = (value: unknown) => value === undefined || (Number.isSafeInteger(value) && Number(value) >= 1);
+	if (!bound(spec.maxPages) || !bound(spec.maxItems)) return null;
 	return {
 		cursorParam: spec.cursorParam,
 		cursorPath: spec.cursorPath,
 		itemsPath: spec.itemsPath,
 		...(spec.itemKey === undefined ? {} : { itemKey: spec.itemKey as string }),
-		maxPages,
-		maxItems
+		...(spec.maxPages === undefined ? {} : { maxPages: Number(spec.maxPages) }),
+		...(spec.maxItems === undefined ? {} : { maxItems: Number(spec.maxItems) })
 	};
 }
 const containsExpression = (value: unknown, names: string[], depth = 0): boolean => {

@@ -408,3 +408,33 @@ no identity result is cached or shared. The complete reply echoes the policy
 and returns ordered observations and current conditions. Older hosts retain
 separate requests. This contract does not authorize writes or relax later
 read/publication guards, and does not change byte, CPU or identity limits.
+
+## Local AI endpoints
+
+Open **Account settings → Secure Vault → Local AI endpoints** in Thingtime for
+Mac. The installed Node runtime provides the local service at
+`http://127.0.0.1:4769`. Load the settings, then create and save endpoint
+profiles, or import the existing standalone Codex proxy's saved profile
+configuration. Each profile can use the local Codex CLI or the OpenAI-compatible
+API of another local desktop runtime. Any chosen app must expose its own
+unauthenticated loopback API for Node to use it as an upstream. For Codex,
+the signed Node uses the installed CLI's normal authentication.
+
+Enable the listener for the current account and use the API key and the base
+URL shown on the profile card with an OpenAI-compatible client. The account's
+default endpoint supports Codex request-level model, reasoning and speed
+overrides. Fixed profile endpoints use the saved model rows in order and
+ignore client routing overrides. A fallback is used only after the runtime
+reports that the selected model is unavailable. Both support
+`GET /models` and non-streaming `POST /chat/completions` under their
+respective `/v1` base. The service publishes an origin-scoped capability
+manifest at `/.well-known/thingtime-capabilities.json`.
+
+Profiles, access keys and activity are private to this Mac, account and selected
+API origin. Node stores the local-only client bearer key in an owner-readable
+file, and the signed Thingtime app can copy it without sending it to the web
+renderer. Account logout does not revoke an already enabled local key.
+Disable endpoints or replace the key to withdraw local client access. Activity
+contains request metadata and runtime usage counters, with configurable
+retention. Codex usage includes the estimates provided by the original proxy
+logic. The local server does not use the Thingtime cloud to reach your Mac.

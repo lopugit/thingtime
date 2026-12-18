@@ -48,7 +48,7 @@ test('shared file bytes are deduplicated and detached from caller state', async 
   assert.equal(bundle.files.size, 1);
   assert.equal(bundle.manifest.files[0].targetId, 'a');
   data.fill(0);
-  assert.equal(new TextDecoder().decode(bundle.files.get('file')), 'file');
+  assert.equal(await bundle.files.get('file')!.text(), 'file');
 });
 
 test('export options are honored, external folder placement is detached, source is unchanged', async () => {

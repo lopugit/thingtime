@@ -26,7 +26,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	const data = await response.json();
 	return { response, data };
 }
-const username = `timeline-${randomUUID().slice(0, 8)}`;
+const username = `timeline_${randomUUID().slice(0, 8)}`;
 const password = process.env.TIMELINE_TEST_PASSWORD || `Timeline-${randomUUID()}-9a!`;
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid`, displayName: 'Timeline versions test' });
 assert.equal(registered.data.ok, true, 'Fixture registration failed');
@@ -169,7 +169,7 @@ assert.equal((await call(`/api/v1/timeline?${query}&eventId=${middle.id}&export=
 assert.equal((await call(`/api/v1/timeline?ownerId=another-user&dataPlane=home&eventId=${middle.id}&export=1`)).response.status, 409);
 {
 	const originalCookie = cookie;
-	const readerName = `timeline-reader-${randomUUID().slice(0, 8)}`;
+	const readerName = `timeline_reader_${randomUUID().slice(0, 8)}`;
 	const reader = await call('/api/v1/auth/register', { username: readerName, password, email: `${readerName}@example.invalid` });
 	assert.equal(reader.data.ok, true);
 	cookie = reader.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

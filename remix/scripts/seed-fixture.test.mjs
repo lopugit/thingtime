@@ -6,10 +6,10 @@ import { fixtureFiles, makePng, parseArgs } from './seed-fixture.mjs';
 
 test('seed-fixture arguments are validated and defaulted', () => {
 	assert.deepEqual(parseArgs(['create']).files, 3);
-	const parsed = parseArgs(['create', '--files', '5', '--name', 'demo-1', '--username', 'fx-demo', '--visibility', 'hidden', '--no-folder', '--dry-run']);
+	const parsed = parseArgs(['create', '--files', '5', '--name', 'demo-1', '--username', 'fx_demo', '--visibility', 'hidden', '--no-folder', '--dry-run']);
 	assert.equal(parsed.files, 5);
 	assert.equal(parsed.name, 'demo-1');
-	assert.equal(parsed.username, 'fx-demo');
+	assert.equal(parsed.username, 'fx_demo');
 	assert.equal(parsed.visibility, 'hidden');
 	assert.equal(parsed.folder, false);
 	assert.equal(parsed.dryRun, true);
@@ -18,6 +18,7 @@ test('seed-fixture arguments are validated and defaulted', () => {
 	assert.throws(() => parseArgs(['create', '--files', '99']), /0 to 25/);
 	assert.throws(() => parseArgs(['create', '--name', 'Bad Name']), /lowercase/);
 	assert.throws(() => parseArgs(['create', '--username', 'x']), /3-32/);
+	assert.throws(() => parseArgs(['create', '--username', 'fx-demo']), /hyphen starts a sign-in alias/);
 	assert.throws(() => parseArgs(['create', '--visibility', 'friends']), /public, hidden or private/);
 	assert.throws(() => parseArgs(['create', '--bogus']), /Unknown option/);
 });

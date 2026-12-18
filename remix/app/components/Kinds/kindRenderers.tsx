@@ -8,7 +8,7 @@ import type { HtmlThingNode } from './HtmlThingRenderer';
 import { registerKindRenderer } from './kindRegistry';
 import type { KindRenderContext } from './kindRegistry';
 import { Avatar, KindBadge, KindCard, MutedMono, Sparkline, formatPrice, maybeTimeAgo, toArray, toNumberOr, toStringOr } from './kindPrimitives';
-import { defaultsFromArgs, resolveTemplate, sanitizeArgSpecs } from '~/components/ComponentsLibrary/componentTemplate';
+import { defaultsFromArgs, resolvePreview, sanitizeArgSpecs } from '~/components/ComponentsLibrary/componentTemplate';
 import { useTtActionClicks } from '~/components/Actions/useTtActionClicks';
 import { safeCssUrl, safeUrl } from './safeUrl';
 
@@ -759,14 +759,14 @@ type ComponentKindValue = { render: unknown; values: Record<string, string | num
 
 const ComponentKindRenderer = ({ value, context }: { value: ComponentKindValue; context: KindRenderContext }) => {
 	// Memoised like the /components preview: resolution walks the whole template
-	// under the MAX_RESOLVED_NODES/_CHARS budgets, so a feed or search page listing
+	// up to one drawing slice, so a feed or search page listing
 	// several component things would redo that work on every parent render.
 	// adapt() rebuilds `values` on every RenderThing pass, so the memo keys on
 	// its content — a scalar map under the renderer’s execution budget —
 	// rather than its identity, which would never hit.
 	const valuesKey = JSON.stringify(value.values);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- valuesKey is the serialised form of value.values
-	const resolved = React.useMemo(() => resolveTemplate(value.render, value.values), [value.render, valuesKey]);
+	const resolved = React.useMemo(() => resolvePreview(value.render, value.values), [value.render, valuesKey]);
 	// ttAction controls fire only on the trusted /things render surface — a
 	// component-kind thing rendered through the kind registry in your own app,
 	// where context.untrusted is false. Untrusted feed/search renders pass

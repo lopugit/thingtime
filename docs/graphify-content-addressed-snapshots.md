@@ -162,6 +162,29 @@ the merged tree and publishes the new snapshot separately. Old pre-migration
 branches may conflict once on the deleted legacy root files; Lopu discards the
 legacy generated directory and regenerates it under the immutable layout.
 
+## Automatic refresh on every PR
+
+The conflict resolver above only runs when it merges a base into a branch, so
+a PR that is never behind used to reach `main` without a snapshot for its tree
+(#1588, December 2026). The **Lopu keeps Graphify current** lane closes that
+gap: `.github/workflows/lopu-graphify-freshness.yml` on `main` is a thin
+listener for the protected controller of the same name on `github-actions`.
+
+- Triggers: every Web CI start (`workflow_run`, which also covers branches
+  older than the listener), an hourly sweep, and manual dispatch with an
+  optional PR number.
+- Each open same-repository PR head (not `main`/`develop`/`github-actions`/
+  `all`, not based on `github-actions`, no branch-write pause label) carries a
+  **Lopu Graphify** commit status: pending while checked, success when its
+  snapshot is current or was refreshed, error when a refresh failed for that
+  exact head (the next push retries).
+- A head without a snapshot is rebuilt with this repository's router from the
+  default branch and Graphify 0.9.89 (structural update, no model spend), and
+  Lopu pushes one `graphify-out/`-only commit with a lease. A newer push during
+  the rebuild wins; that head gets its own check.
+- Semantic re-extraction of changed Markdown still needs the semantic path
+  above; the automatic lane keeps earlier semantic coverage.
+
 ## Retention
 
 Snapshots are portable build outputs, not source authority. The current tree

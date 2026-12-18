@@ -163,6 +163,25 @@ test('hide-email preference is private, safe by default, and accepts only boolea
 	assert.deepEqual(invalid, { ok: false, status: 400, error: 'Hide email on profile must be true or false' });
 });
 
+test('view-reporting preference is private, defaults to standard, and accepts only the closed set of modes', async () => {
+	const harness = createHarness();
+	assert.equal((await harness.update('user-1', { viewReporting: 'anonymous' })).ok, true);
+	assert.equal(harness.transactions(), 0);
+	assert.deepEqual(harness.secureMutations, [{ meta: { viewReporting: 'anonymous' } }]);
+
+	for (const bad of ['public', '', true, null, { mode: 'none' }]) {
+		const invalid = await createHarness().update('user-1', { viewReporting: bad });
+		assert.deepEqual(invalid, { ok: false, status: 400, error: 'View reporting must be standard, anonymous or none' });
+	}
+
+	const base = { _id: 'user-1', username: 'ada', email: 'ada@example.test', createdAt: new Date('2026-01-01T00:00:00.000Z'), meta: {} };
+	assert.equal(toPublicUser(base).viewReporting, 'standard');
+	assert.equal(toPublicUser({ ...base, meta: { viewReporting: 'none' } }).viewReporting, 'none');
+	assert.equal(toPublicUser({ ...base, meta: { viewReporting: 'bogus' } }).viewReporting, 'standard');
+	// never on the public projection other people read
+	assert.equal(Object.prototype.hasOwnProperty.call(toPublicProfile({ ...base, meta: { viewReporting: 'anonymous' } }), 'viewReporting'), false);
+});
+
 test('legacy profile updates use the same home transaction and attachment reconciliation contract', async () => {
 	const legacyId = '664f1c2a9d3e5b0012345678';
 	const harness = createHarness({

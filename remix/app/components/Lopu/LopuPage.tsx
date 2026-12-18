@@ -43,7 +43,7 @@ const ModeSwitch = ({ mode, chatHref, compact }: { mode: LopuPageMode; chatHref:
 		{ id: 'voice', label: 'Voice', to: chatHref === LOPU_PAGE_PATH ? LOPU_VOICE_PATH : `${LOPU_VOICE_PATH}?chat=${encodeURIComponent(decodeURIComponent(chatHref.slice(LOPU_PAGE_PATH.length + 1)))}` }
 	];
 	return (
-		<Flex className="lopuModeSwitch" role="group" aria-label="Lopu mode" p="2px" border={LOPU_UI.border} borderRadius="999px" bg={LOPU_UI.surfaceAlt} flexShrink={0}>
+		<Flex className="lopuModeSwitch" role="group" aria-label="Lopu mode" p="2px" borderRadius="999px" bg={LOPU_UI.surfaceAlt} flexShrink={0}>
 			{entries.map((entry) => {
 				const selected = entry.id === mode;
 				return (
@@ -86,9 +86,8 @@ const HeaderIconButton = (props: { label: string; onClick: () => void; children:
 			height={`${size}px`}
 			flexShrink={0}
 			borderRadius="999px"
-			border={LOPU_UI.border}
-			bg={LOPU_UI.card}
-			color={LOPU_UI.muted}
+			bg={LOPU_UI.surfaceAlt}
+			color="var(--tt-text, #5a5a66)"
 			cursor="pointer"
 			transition={`background ${LOPU_UI.transitionFast}, color ${LOPU_UI.transitionFast}`}
 			_hover={{ bg: LOPU_UI.surfaceHover, color: LOPU_UI.ink }}
@@ -102,7 +101,7 @@ const HeaderIconButton = (props: { label: string; onClick: () => void; children:
 };
 
 const QuietState = () => (
-	<Box maxW="640px" bg={LOPU_UI.card} border={LOPU_UI.border} borderRadius={LOPU_UI.radiusXl} p={{ base: 5, md: 7 }}>
+	<Box maxW="640px" bg={LOPU_UI.card} boxShadow={LOPU_UI.shadowCard} borderRadius={LOPU_UI.radiusXl} p={{ base: 5, md: 7 }}>
 		<Flex align="center" gap={3} mb={4}>
 			<LopuRingAvatar size={44} />
 			<Box>
@@ -131,10 +130,10 @@ const QuietState = () => (
 			))}
 		</Flex>
 		<Flex gap={2} wrap="wrap" mt={5}>
-			<Button as={RouterLink} to="/login" size="sm" height="36px" px={4} bg={LOPU_UI.ink} color={LOPU_UI.card} borderRadius={LOPU_UI.radiusMd} _hover={{ opacity: 0.9 }}>
+			<Button as={RouterLink} to="/login" size="sm" height="36px" px={4} bg={LOPU_UI.ink} color={LOPU_UI.card} borderRadius={LOPU_UI.radiusSm} _hover={{ opacity: 0.9 }}>
 				Sign in to chat with Lopu
 			</Button>
-			<Button as={RouterLink} to="/register" size="sm" height="36px" px={4} variant="outline" borderColor={LOPU_UI.borderColor} borderRadius={LOPU_UI.radiusMd} color={LOPU_UI.ink} _hover={{ bg: LOPU_UI.surfaceAlt }}>
+			<Button as={RouterLink} to="/register" size="sm" height="36px" px={4} variant="outline" borderRadius={LOPU_UI.radiusSm} color={LOPU_UI.ink} _hover={{ bg: LOPU_UI.surfaceAlt }}>
 				Create an account
 			</Button>
 		</Flex>
@@ -282,7 +281,7 @@ export const LopuPage = (props: { mode?: LopuPageMode }) => {
 			display="flex"
 			flexDirection="column"
 			bg={isMobile ? 'transparent' : LOPU_UI.card}
-			border={isMobile ? 'none' : LOPU_UI.border}
+			boxShadow={isMobile ? 'none' : LOPU_UI.shadowCard}
 			borderRadius={isMobile ? 0 : LOPU_UI.radiusXl}
 			px={isMobile ? 0 : 4}
 			py={isMobile ? 0 : 3}

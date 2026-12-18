@@ -53,6 +53,85 @@ Original request (verbatim):
 - When the work is complete, send a report covering the delivered result, verification, material decisions and assumptions, tradeoffs, and any deferred questions. Then invite the user to change or correct those choices. Make corrections when requested without requiring a response to consider the completed work delivered.
 - This preference does not supply missing authorization or override explicit constraints, required confirmations, security or credential boundaries, or genuinely required human presence. If one of those prevents a dependent action, complete all independent authorized work, explain the exact remaining blocker and the smallest necessary intervention, and never claim the blocked action or overall task is complete. Do not invent an approval requirement for ordinary agent decisions.
 
+## Thingtime project manager chat
+
+Requested by the owner on 16 December 2026. The verbatim request is in
+`FUNDAMENTALS.md` §0.
+
+- One chat, "Thing Time project manager scheduler", acts as the Thingtime
+  project manager. One scheduled task wakes that same chat every two hours.
+  It never starts a new chat for a run.
+- On each run it checks the Thingtime chats and agent sessions, finds
+  questions that are waiting for an answer, and answers them in the chat that
+  asked. A run with nothing waiting ends without sending anything.
+- Its answers follow `FUNDAMENTALS.md`, starting with §0, then `DECISIONS.md`
+  and this file. Where those do not settle a question it chooses the option
+  that keeps Thingtime general and unbounded for users, says that the choice
+  is an assumption, and records it for the owner.
+- Widened by the owner on 17 December 2026 (verbatim): "Can you please
+  automatically answer all questions and guide development on all agents
+  please?" The project manager therefore also reads each agent's latest
+  report, not only chats that are blocked. It answers every question left for
+  the owner (deferred questions, decisions to review, "which option" choices)
+  instead of parking it. It tells the agent to finish any "Not verified"
+  items and to continue to a merged PR. Where a report lists a limit that
+  conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
+  primitive, it directs the agent to build the general capability. It keeps
+  the work of different chats from overlapping.
+- Every answer follows "Choice over replacement" in `FUNDAMENTALS.md` §0.
+  When an agent asks "which one?", "which default?" or "should X replace Y?",
+  the answer is to ship every option with a switch for the user and to keep
+  the current default. The project manager does not pick a winner for all
+  users. This applies to every agent making its own product decisions too.
+- Claude Max usage balance. Requested by the owner on 17 December 2026
+  (verbatim): "Can we also please add a specific rule for Claude max plans
+  that you should guide agents so and take current usage into account so that
+  usage is already over 5.5 Opus and Fable 5 evenly so they run out together
+  and/or progress together please?" The owner then set how (verbatim): "The
+  main chats should be Fable 5.2 High as it's best with large creative scope
+  but hard pure coding work like efficiency and performance stuff can be done
+  by Opus, like Fable 5.2 is the vision and Opus 5.5 is the genius coding
+  grunt which does what Fable 5.2 says via subagents etc.. You can use the
+  task board with sub tasks assigned to sub agents to orchestrate this"
+  - Main chats stay on Fable 5.2 at high effort. Fable holds the vision: the
+    product and design scope, the architecture, the plan, the review and the
+    final report. Nobody balances usage by switching a main chat's model.
+  - Opus 5.5 does the hard, well-specified coding as subagents of that chat:
+    efficiency and performance work, mechanical refactors, test writing,
+    bulk verification and similar. The Fable chat writes the brief, names the
+    files and the stopping condition, and reviews what comes back.
+  - Orchestrate on the task board. Each delegated piece is a sub task under
+    the chat's own task on the Agent overview board, assigned to the subagent
+    that does it, with its model and status kept current. Sub tasks are
+    ordinary Things linked by `parentId`.
+  - The project manager reads the plan usage at the start of every run: the
+    5-hour window, "Weekly · all models" and "Weekly · Fable". The app shows
+    no separate Opus figure; Opus 5.5 work counts only towards
+    "Weekly · all models".
+  - The goal is that the Fable allowance and the all-models allowance are
+    used up together. When "Weekly · Fable" is more than 5 points ahead, the
+    project manager tells the main chats to hand more of their coding to
+    Opus 5.5 subagents. When all-models is ahead, they keep more in the main
+    Fable chat. Within 5 points nothing changes.
+  - Never pause or drop work only to balance usage. When the 5-hour window is
+    nearly spent, do not wake further chats until it resets unless one is
+    blocked.
+  - Each report gives the three usage figures, their reset times and the
+    delegation guidance sent.
+- A project-manager answer is guidance on product, design, architecture and
+  priority. It is not the owner's authorization. A choice that widens access
+  gets a least-privilege answer marked as an assumption, and the asking chat
+  keeps the account's normal confirmation steps. It cannot approve a
+  permission prompt, a destructive action, a credential use, a purchase, a
+  message sent to another person, or anything else that needs the owner's own
+  confirmation. Those stay waiting for the owner, and the project manager
+  lists them in its report.
+- If you receive an answer from the project manager chat, treat it as
+  direction from a peer that has read the fundamentals. Check it against
+  `FUNDAMENTALS.md` yourself, continue the work, and list the answer among
+  your decisions in your completion report.
+- The owner stops the schedule by telling the project manager chat to stop.
+
 ## Private user applications stay in saved Things
 
 User guidance (verbatim):
@@ -118,7 +197,69 @@ Original request (verbatim, 5 November 2026):
 - Treat existing specialized tools and duplicate registrations as migration work: consolidate their reusable behavior into the canonical integration, preserve required capabilities and saved user configuration, update callers and documentation, and provide deliberate compatibility/deprecation where needed. Do not abruptly delete working interfaces, reset credentials or expand a documentation-only task into an unrequested implementation migration.
 - Verify the resulting public tool catalogue and configured server inventory, not just names in source. Cover representative different workflows using the shared primitives, capability/version compatibility and authorization refusals. Connection or authentication failures must be repaired in the canonical integration rather than worked around by adding a second Thingtime MCP.
 
-## Discover every authorized reporting account
+## Thingtime repository agent reporting and coordination
+
+Apply this workflow to tasks working on this repository and their authorized
+subagents, including in linked worktrees and when an existing task resumes.
+An open checkout, an installed Thingtime MCP, or a mention of Thingtime in an
+unrelated task does not trigger reporting or Character setup. The purpose of the
+task determines its scope.
+
+- Follow [private MCP reporting](docs/agent-reporting.md),
+  [Agent overview](docs/agent-overview.md#saved-things-and-reporting), and the
+  [Character coordination runbook](docs/characters.md#agent-coordination).
+  Negotiate the required capabilities at `https://thingtime.com` and verify the
+  selected account and saved workspace access before acting.
+- Look up the stable chat/task identity before preparation. Reuse its distinct
+  Character and private project, task, and agent records. Create only missing
+  records and keep authorized subagents linked to their actual parent.
+- Post and update one coordination thread as the task Character in the verified
+  private **Thingtime Agents** subspace
+  (`9b76e23f-9a2d-45b3-8e59-05adf0c32de1`, slug `thingtime_agents`).
+  Read relevant replies at work checkpoints. Verify access and membership before
+  posting, use an explicit render Component, and verify the saved post ID.
+- Record meaningful progress, verification, and completion through the saved
+  Actions. Use measured values only, confirm writes by exact-record readback,
+  and preserve the original request ID and inputs if a result is uncertain.
+- Continue independent work if reporting is unavailable. Preserve the binding
+  and describe the exact access gap. Keep existing subspace visibility and
+  authorization boundaries, and keep sensitive task material and credentials
+  out of reports.
+
+### Saved reporting workspace references
+
+Use these references with the verified account and private workspace. The
+gateway checks ownership, access, and the subspace. Use the authorized runbook
+to recover changed references.
+
+| MCP workspace field | Thing ID |
+| --- | --- |
+| `pages.overview` | `32fb3708-5f40-4737-9034-491bdd0e9663` |
+| `pages.taskDetail` | `b30c26a8-bb40-42cf-99f6-1e2840d03fcf` |
+| `schemas.project` | `070469c9-8354-4e70-a2a6-d5154f2e2dd9` |
+| `schemas.agent` | `a1c202dc-209e-4e74-9819-1153d799d2e9` |
+| `schemas.question` | `43ae474e-2dcf-4de0-8df4-717cca141218` |
+| `schemas.task` | `eb67c52a-498c-48df-82a4-42459ce54823` |
+| `schemas.todo` | `dd63d95f-5f48-4675-b79e-1ad643d584a2` |
+| `schemas.progress` | `1d6caf36-8731-4df7-8572-4860ee66ad47` |
+| `actions.createProject` | `970c0cda-fb37-4824-9ae1-b35463d48c2b` |
+| `actions.createTask` | `5bb50569-01e6-4a93-8f56-4a9328f352b4` |
+| `actions.updateTask` | `a53a7965-0281-4e52-91f8-01894dc52f65` |
+| `actions.updateWorkItem` | `3aa4574f-4c7f-4707-bd67-4bb2ed68d897` |
+| `actions.createAgent` | `d7254699-37cb-4789-b01e-9c31d7fca75c` |
+| `actions.addTodo` | `13c32734-cf10-4b6e-a625-13aab2375cbd` |
+| `actions.completeTodo` | `16f423eb-e74a-43f2-b409-d21fcbbac77d` |
+| `actions.addProgress` | `944c2404-d361-4f38-b494-a21544d9d7d2` |
+| `actions.askQuestion` | `ae2f227b-1cc9-4171-822c-248fc5ece936` |
+| `actions.answerQuestion` | `bb0b47e1-30ed-4db2-a23b-ca1618239cf7` |
+| `actions.recordMeasurements` | `73a402a9-26e7-4e6d-8b65-916a58412311` |
+| `actions.recordTokenUsage` | `67c363f9-bf89-43d7-b43c-422c813901b8` |
+| `actions.recordProgressPercent` | `98a4193d-07ff-461d-b91d-406558a117d0` |
+| `actions.recordStartTime` | `698590cb-9a0b-4d5c-a3ab-a19fe9fd27f4` |
+| `actions.recordEndTime` | `e4423c7c-8d99-4af0-ad8a-ab46dd22f79b` |
+| `actions.readOverview` | `03fce0b3-e60b-4b0c-8c1b-657369c2455a` |
+
+### Discover every authorized reporting account
 
 - Use the single canonical `thingtime` MCP for both `@thingtime` and `@lopu`.
   Enumerate all connected accounts with `list_thingtime_accounts`; do not stop
@@ -162,6 +303,27 @@ Original request (verbatim, 5 November 2026):
 - Do not package a whole page, form, dashboard, or multi-part card as one opaque Component, native block, or monolithic HTML template. Editing one large source definition is not a substitute for individual block editing. Reusable Components must expose their constituent blocks for editing; repeated content must expose an editable block template rather than freezing each rendered instance into hardcoded markup.
 - When a needed primitive, binding, repetition, or interaction is missing, extend the reusable Thingtime Builder/framework so ordinary users can compose and edit it. Keep native code limited to necessary device capabilities and data adapters; compose the visible interface with editable Thingtime blocks.
 - Verify this in the actual Builder: select and edit representative nested text, controls, icons, and repeated-card fields separately, save, reload, and confirm the live page still works. A single outer selection outline or editable JSON/HTML alone does not meet this requirement.
+
+## Fast Builder pages
+
+Original request (verbatim, 11 December 2026):
+
+> Can you please update the docs everywhere, at every touch point, to explain this pattern and that this pattern should be done when building builder pages and making inputs, lists, sorting, and stuff? The goal is for everything to be extremely snappy. Normal frameworks like React and Vue, and other frameworks, like the best practises on change and template filtering, should be used for efficiency.
+>
+> Please, if you could, update the docs, add AI agent instructions, and update the API docs for endpoints to explain that these foundational principles should be done to make builder pages run fast and optimally. Thank you.
+
+Every Builder page must feel instant: typing, selects, filters, sorting and scrolling paint on the next frame on a phone, at any list size. Apply the change-tracking and derived-view practices of React and Vue. Canonical guide: [`docs/builder-performance.md`](docs/builder-performance.md); short form for authors and Lopu: `/docs/builder/fast-pages`.
+
+- When authoring Webpage or Component Things (in Builder, through Lopu, the API or MCP), read exact page-state keys (`{query.key}`, `valueArg: "query.key"`). Never read `query` whole, and do not put the word `query` in a template's text; either makes the component redraw on every page-state change.
+- Keep controls and each long list in separate Components, sharing values through `$ui` `scope: "page"`. Do not put a profile, search or note field in the same Component as a large list it does not filter.
+- Filter, search, sort and count in the template with `where`, `search` and `sort` on `ttEach`, `tt-collection` and `ttCount` over the loaded result. Bind a source input to page state only when the server must answer, list view-only inputs in `retainOnInputChange`, debounce typed input that reaches a source (`tt-change` `debounceMs` or `queryKey`), and page large sets with a cursor source.
+- Keep list rows light: one photo per card through `tt-carousel`, thumbnail-sized files for thumbnails, lazy images (never `loading: "eager"` on repeated images), fixed image sizes, and sources that return only the fields the page draws.
+- Verify at 360 px with a 4–6× CPU slowdown: type into each field, open and change each select, scroll to the bottom. Report the result with the saved-page delivery; a page that lags is not finished.
+- In framework code, a shared-state change must not redraw components that do not read it, urgent input handlers stay tiny with expensive redraws in a transition, and memoized children receive stable callbacks. Re-measure with `npm --prefix remix run test:large-pages:browser` and a CPU-throttled run when changing `LiveTemplate`, `HtmlThingRenderer`, `ProgressiveRows`, the template resolver or source bindings.
+- Lists behave like keyed React lists (12 December 2026; [`docs/builder-lists-and-scrolling.md`](docs/builder-lists-and-scrolling.md)). `ttEach` rows are keyed (`keyField`, default `id`) and memoised; keep rows reading only what they show (`{index}`/`{n}` in a card ties it to its position). Page with `max`/`maxArg` + `pageArg`/`offsetArg` and a `before`/`after` pager reading `{list.*}`; never copy a card into one `ttMap` branch per page. Use `virtualize` only for one very long continuous list. Per-card state is `$ui` with `item: "{itemKey}"`, read as `{itemState.<key>}`. Scroll with `<a href="#id">`, `$ui` `scroll`/`focus`/`batch`, and `data-tt-reveal` on any node or block.
+- Every page-state change (fields, selects, checkboxes, profile/pager buttons, Clear, `tt-change queryKey`) already runs as a React transition; do not add controlled inputs or synchronous page-wide redraws around them. Benchmark list work with `npm --prefix remix run benchmark:builder-lists` (`--root <checkout of main>` for the before numbers) and `test:builder-lists:browser`.
+- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Expanding a Component into blocks refuses these operators explicitly; never flatten them by hand.
+- Agents can read every Builder doc without JavaScript: `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`. When you add or change Builder syntax, update `app/docs/builderGuide.ts` (which feeds `/docs/builder`, docs search, Lopu and those endpoints), `app/docs/templateSchema.ts`, the API notes in `app/docs/apiDocs.ts`, the MCP and Lopu hints, and the parity roadmap [`docs/builder-react-parity.md`](docs/builder-react-parity.md).
 
 ## Agent credential and end-to-end authentication workflows
 
@@ -230,6 +392,74 @@ User guidance (12 November 2026):
   editable Builder blocks. Check collapsed, expanded, menu, loading, empty and
   error states at desktop and mobile widths, including the bottom of the page.
 
+## Quiet surfaces: one design system for every Thingtime UI
+
+Original requests (verbatim, 13 December 2026):
+
+> “Can you please come up with some design system pages and examples / docs to simplify the Thingtime design system so there aren't these heavy carets, so many indentation insets and so many borders and ugly buttons please?”
+
+> “Can you please apply these exact same design improvements and principles to all areas and parts of Thingtime please so it's all cohesive and all uses 1 design system and framework please … Also add AI_ALL Thingtime repo relative instructions for agents that they should follow these principles and look at design docs and examples when creating UI and features please”
+
+- Before creating or changing any user-visible UI, read
+  [docs/design/QUIET_SURFACES.md](docs/design/QUIET_SURFACES.md) and open the
+  matching live examples at `/docs/design-system` (**Quiet surfaces**,
+  **Disclosure rows**, **Button weights**, **List rows**; source in
+  `remix/app/routes/docs/design-system/entries/quiet.tsx` and the
+  `*Stories.tsx` files beside it). Copy the nearest example instead of
+  inventing a new look. This applies to React components, Builder blocks,
+  saved Component/Webpage Things, embeds, docs pages and native shells.
+- Thingtime has one design system. Take every surface, row, button, field,
+  chip and disclosure from the `QUIET` recipes in `remix/app/theme/quiet.ts`
+  (`quietStyle`, `quietSx`, `quietStateRules`) or from the shared Chakra theme
+  variants in `remix/app/Providers/Chakra`, which must stay in step with those
+  recipes and the `--tt-*` tokens. Do not define a local bordered `surface`, `card`,
+  `control` or `badge` object, hard-code a colour or radius, or add a second
+  styling framework. When a recipe is missing, add it to `quiet.ts` with a
+  test and a design-system example in the same change.
+- The five rules:
+  1. **One frame.** The screen, sheet or panel is the only box. Sections
+     inside it are spacing plus a small label, never another bordered or
+     filled card. No box inside a box.
+  2. **One inset.** Text starts 16px from the region edge everywhere. Nested
+     content, open disclosures and form groups do not indent again.
+  3. **Hairlines, not boxes.** Separate rows in a list with a single
+     hairline (`QUIET.rowDivider`). Do not put a border around each item.
+  4. **Chevrons, not carets.** A disclosure shows one 16px trailing chevron
+     that rotates when open. Never ship the browser's native `<details>`
+     triangle or a `▶`/`▾` text glyph.
+  5. **Weights, not outlines.** Buttons differ by fill: one primary (ink)
+     per region, quiet (wash) for other actions, plain for dismissals and
+     the resting state of a destructive action, and danger fill only on the
+     confirmation step. No outlined buttons, inputs or chips; fields and
+     chips are a wash or tint.
+- Keep the budget in `QUIET_BUDGET`: at most one frame per region, a 16px
+  text inset, one primary button per region and no outlined controls. Every
+  button and page control is one size: 32px tall with 12px horizontal padding
+  (`QUIET_CONTROL_HEIGHT`, Chakra `size="sm"`, the theme default); fields are
+  36px and rows 48px. Do not pass `size="md"`/`size="lg"` or set a height or
+  padding on a button outside a landing-page hero. Every pressable target keeps the visible
+  `:focus-visible` outline from `QUIET_STATES`; removing a border must never
+  remove the focus indicator or drop non-text contrast below 3:1 for a
+  control whose boundary carries meaning (checkbox, radio, switch track).
+- Radii come from the tokens: `--tt-radius-sm` for buttons and fields,
+  `--tt-radius-xs` for the row hover wash, `--tt-radius-pill` for chips. Do
+  not use a larger radius for a control. `--tt-radius-sm` is 8px at the
+  default radius scale.
+- Text on a wash (`--tt-surface-alt`, `--tt-surface-hover`) is `--tt-ink` or
+  `--tt-text`, never `--tt-muted` or `--tt-faint`; a placeholder is `--tt-text`
+  at regular weight. A one-of-many switch uses `QUIET.segmented` with
+  `segment`/`segmentOn`: the chosen option is a card-colour fill in ink.
+- These rules work with
+  [Compact, collapsible multi-section interfaces](#compact-collapsible-multi-section-interfaces):
+  sections still fold, using the disclosure row instead of a bordered
+  `<details>` card.
+- Verify a changed surface against the budget. Run
+  `corepack pnpm --dir remix run test:theme` and
+  `corepack pnpm --dir remix run test:quiet-surfaces:browser`, then check the
+  real surface at desktop and mobile widths in light and dark themes. Update
+  the design-system examples and `QUIET_SURFACES.md` when the system itself
+  changes, so the docs stay the source that other agents copy from.
+
 ## Power users: no arbitrary product limits
 
 Thingtime is for power users and should stay simple to use at any scale. Do not
@@ -244,6 +474,54 @@ Where a protocol or external platform has an unavoidable constraint, identify it
 accurately, handle it transparently where possible, and explain the concrete
 constraint rather than presenting an invented Thingtime limit. Remove existing
 arbitrary caps in the flow being changed, including hidden UI/server mismatches.
+
+## One permissions table for every token-creation screen
+
+Original request (verbatim, 13 December 2026):
+
+> Can you please update Thingtime so access tokens include all possible feature scopes and all options are multi select tickable / includable please. And add a rule that all permissions based work should have mirrored updates to any sharing token creation config screens please ❤️❤️❤️❤️
+
+Follow-up request (verbatim, 13 December 2026):
+
+> Can we make it a system where permissions uses a database style config and then token generation just pulls from there so that 2 lists don't need to be kept in sync somehow? :O ❤️❤️❤️❤️❤️
+
+- The permissions table, `remix/app/api/utils/auth/permissions.ts`, is the
+  only list of grantable permissions. Each row is one permission with a column
+  per screen: `token` (Settings → Token minter, the agent-request popup
+  `/agent-requests`, the MCP connection page, token request validation) and
+  `app` ("Login with Thingtime" consent and `/api/v1/oauth/scopes`).
+  `PAT_SCOPE_CATALOG` and `APP_SCOPE_CATALOG` are derived from it. Never add a
+  scope list, scope id array or per-screen catalog anywhere else.
+- To add or change a permission: edit its row, then add or change the guard in
+  the route that serves it. Guards (`getScopedActor`, `getScopedUser`,
+  `resolveThingsActor`, `resolveActor({ thingsScope })`) only accept ids from
+  the table (`TokenPermissionId`, `CapabilityPermissionId`), so a route cannot
+  check a permission nobody can grant. `npm --prefix remix run test:pat-scopes`
+  (`permissions.test.ts`) fails when a screen does not offer exactly the
+  table's rows, when a guard checks an id outside the table, or when a
+  capability row gates no route.
+- A new screen that creates or configures a token or share must read the table
+  too, and be added to the screen checks in `permissions.test.ts`. Audience
+  changes also cover the share and audience pickers.
+- Offer every option as a tick box (multi-select). When two options cannot
+  coexist, explain it inline (ticking one unticks the other) instead of
+  switching to radio buttons. Presets are shortcuts that tick scopes; the owner
+  can still tick or untick each scope.
+- Least privilege still applies: new scopes start unticked, capability scopes
+  are exact (no parent or broad grant implies them), and each screen says when
+  a scope reaches past the Things fences or audience.
+- Bump the API capability features whose permissions changed, update
+  `docs/agent-get-requests.md`, the feature maps and TESTING.md, and add a test
+  that grants the new permission and calls the gated route.
+- Example (13 December 2026): Van Hunter, a Grok bot using the Lopu HTTP
+  client, asked for a token to call `POST /api/v1/lopu/network`, which needs
+  `lopu.chat`. The approval popup offered only Things presets as radio
+  buttons and tokens could not hold `lopu.chat`, so the approved token got
+  401 "Sign in with a full account.". The fix put the Lopu and Actions
+  capabilities in the shared catalog, let `getScopedActor` accept a token
+  holding the literal scope, and made every option in the minter and popup a
+  tick box. The follow-up moved both catalogs into the permissions table and
+  typed the guards against it, so this cannot recur by forgetting a screen.
 
 ## Feature maps — read the map for the domain you touch
 
@@ -476,6 +754,8 @@ or authorization for new work.
 
 ### Verify UI behavior on every requested surface
 
+- Follow [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui)
+  for every sheet, settings surface, list, form and `*Blocks.ts` file.
 - Reuse the design system and shared modal/layer, settings and input components.
   Include meaningful customization with safe defaults; avoid implementation-only
   settings. Popup and dedicated Settings views must share category behavior and
@@ -644,6 +924,16 @@ or authorization for new work.
 
 Read `FUNDAMENTALS.md` before adding features. Non-negotiables:
 
+- Everything is a Thing, and Thingtime is infinite and fully flexible for its
+  users (`FUNDAMENTALS.md` §0, the main principle). A Thing is properties, a
+  property is a name and a value, and a value is another Thing or an atomic
+  primitive. The base item a user can create on any surface is the general
+  node or Thing. Type is a choice made on top of it, each type may open
+  narrower types, and a specialised thing can always be taken back up to a
+  plain Thing. Never offer only fixed kinds such as "Add column" or "Add row";
+  presets are shortcuts to a general Thing with properties set. Do not add
+  limits or predefined boundaries to what users can do. Security boundaries
+  stay. Run the five checks in §0 on every feature, review and answer.
 - All data access goes through the Thingtime API
   (`remix/app/routes/api/v1/...`) and the API utils layer. UI, scripts, and
   tests never touch MongoDB directly.

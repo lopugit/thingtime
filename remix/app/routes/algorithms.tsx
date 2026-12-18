@@ -8,7 +8,7 @@ import { DEFAULT_ALGORITHMS } from '~/components/Feed/defaultAlgorithms';
 import type { PublicAlgorithm } from '~/components/Feed/feedTypes';
 
 type Entry = { id: string; name: string; emoji: string; description?: string; ownerUsername?: string | null; eventCount: number };
-const card = { border: '1px solid var(--tt-border, #ececef)', borderRadius: '16px', background: 'var(--tt-card, white)', p: 4 };
+const card = { boxShadow: 'var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))', borderRadius: '16px', background: 'var(--tt-card, white)', p: 4 };
 
 export default function Algorithms() {
 	const api = useApi();

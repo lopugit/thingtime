@@ -35,11 +35,10 @@ export const ThemePreviewCard = React.memo(({ theme, active }: { theme: TtTheme;
 	const vars = React.useMemo(() => themeToCssVars(theme), [theme]);
 	return (
 		<Box
-			border={active ? '2px solid var(--tt-accent, hotpink)' : '1px solid var(--tt-border, #ececef)'}
 			borderRadius={vars['--tt-radius-md']}
 			overflow="hidden"
 			background={vars['--tt-page-bg']}
-			boxShadow={vars['--tt-shadow-card']}
+			boxShadow={active ? '0 0 0 2px var(--tt-accent, hotpink)' : vars['--tt-shadow-card']}
 			width="100%"
 		>
 			<Flex direction="column" gap="6px" padding="12px">
@@ -116,8 +115,8 @@ const FontSelect = ({ value, onChange }: { value: string; onChange: (v: string) 
 		value={value}
 		onChange={(e: any) => onChange(e.target.value)}
 		background="var(--tt-surface-alt, #f5f5f7)"
-		border="1px solid var(--tt-border, #ececef)"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		border="none"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		fontSize="13px"
 		padding="6px 10px"
 		cursor="pointer"
@@ -137,9 +136,9 @@ const StepControl = ({ value, onChange, min, max, step = 1, format = (v: number)
 			onClick={() => onChange(Math.max(min, Math.round((value - step) * 100) / 100))}
 			width="26px"
 			height="26px"
-			borderRadius="var(--tt-radius-xs, 7px)"
-			border="1px solid var(--tt-border, #ececef)"
-			background="var(--tt-card, #fff)"
+			borderRadius="var(--tt-radius-xs, 6px)"
+			border="none"
+			background="var(--tt-surface-alt, #f5f5f7)"
 			color="var(--tt-text, #5a5a66)"
 			cursor="pointer"
 		>
@@ -153,9 +152,9 @@ const StepControl = ({ value, onChange, min, max, step = 1, format = (v: number)
 			onClick={() => onChange(Math.min(max, Math.round((value + step) * 100) / 100))}
 			width="26px"
 			height="26px"
-			borderRadius="var(--tt-radius-xs, 7px)"
-			border="1px solid var(--tt-border, #ececef)"
-			background="var(--tt-card, #fff)"
+			borderRadius="var(--tt-radius-xs, 6px)"
+			border="none"
+			background="var(--tt-surface-alt, #f5f5f7)"
 			color="var(--tt-text, #5a5a66)"
 			cursor="pointer"
 		>
@@ -169,8 +168,8 @@ const PillButton = ({ active, onClick, children, ...props }: any) => (
 		as="button"
 		onClick={onClick}
 		padding="7px 13px"
-		borderRadius="var(--tt-radius-sm, 9px)"
-		border={active ? '1px solid var(--tt-border, #ececef)' : '1px solid transparent'}
+		borderRadius="var(--tt-radius-sm, 8px)"
+		border="none"
 		background={active ? 'var(--tt-card, #fff)' : 'transparent'}
 		color={active ? 'var(--tt-ink, #16161a)' : 'var(--tt-muted, #9a9aa6)'}
 		boxShadow={active ? 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))' : 'none'}
@@ -189,15 +188,15 @@ const ActionButton = ({ onClick, children, tone = 'default', ...props }: any) =>
 		as="button"
 		onClick={onClick}
 		padding="7px 12px"
-		borderRadius="var(--tt-radius-sm, 9px)"
-		border="1px solid var(--tt-border, #ececef)"
-		background="var(--tt-card, #fff)"
+		borderRadius="var(--tt-radius-sm, 8px)"
+		border="none"
+		background="var(--tt-surface-alt, #f5f5f7)"
 		color={tone === 'danger' ? 'var(--tt-danger, #d6455a)' : 'var(--tt-text, #5a5a66)'}
 		fontSize="13px"
 		fontWeight={600}
 		cursor="pointer"
 		transition="all 140ms ease"
-		_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
+		_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 		{...props}
 	>
 		{children}
@@ -431,7 +430,7 @@ export const ThemeStudio = () => {
 					<Row label="Rainbow" hint="the five brand stops" customKey="color.rainbow">
 						<Flex gap="6px">
 							{theme.colors.rainbow.map((stop, index) => (
-								<Box key={index} position="relative" width="28px" height="28px" borderRadius="var(--tt-radius-xs, 7px)" overflow="hidden" border="1px solid var(--tt-border, #ececef)">
+								<Box key={index} position="relative" width="28px" height="28px" borderRadius="var(--tt-radius-xs, 6px)" overflow="hidden" border="1px solid var(--tt-border, #ececef)">
 									<Box position="absolute" inset={0} background={stop} />
 									<Input
 										type="color"
@@ -448,7 +447,7 @@ export const ThemeStudio = () => {
 								</Box>
 							))}
 						</Flex>
-						<Box borderRadius="var(--tt-radius-xs, 7px)" width="80px" height="16px" background={RAINBOW} />
+						<Box borderRadius="var(--tt-radius-xs, 6px)" width="80px" height="16px" background={RAINBOW} />
 					</Row>
 				</Box>
 
@@ -581,16 +580,7 @@ export const ThemeStudio = () => {
 				<Text {...sectionHeaderStyle} marginTop={10} marginBottom={2}>
 					Save as a shareable theme
 				</Text>
-				<Flex
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-lg, 16px)"
-					padding="16px"
-					gap="10px"
-					alignItems="center"
-					flexWrap="wrap"
-					background="var(--tt-card, #fff)"
-					boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))"
-				>
+				<Flex gap="10px" alignItems="center" flexWrap="wrap">
 					<Input
 						value={saveName}
 						onChange={(e) => setSaveName(e.target.value)}
@@ -599,8 +589,8 @@ export const ThemeStudio = () => {
 						minWidth="180px"
 						size="sm"
 						background="var(--tt-surface-alt, #f5f5f7)"
-						border="1px solid var(--tt-border, #ececef)"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						border="none"
+						borderRadius="var(--tt-radius-sm, 8px)"
 					/>
 					<Flex alignItems="center" gap="6px">
 						<Switch size="sm" isChecked={savePublic} onChange={(e) => setSavePublic(e.target.checked)} />
@@ -630,8 +620,8 @@ export const ThemeStudio = () => {
 						No saved themes yet — customise above and hit Save. 🌈
 					</Text>
 				) : (
-					<Flex direction="column" gap="10px">
-						{myThemes.map((saved) => {
+					<Flex direction="column">
+						{myThemes.map((saved, savedIndex) => {
 							const isActive = appliedThemeShareId === saved.id;
 							const isUsersActive = user?.activeThemeId === saved.id;
 							return (
@@ -639,11 +629,9 @@ export const ThemeStudio = () => {
 									key={saved.id}
 									alignItems="center"
 									gap="12px"
-									border="1px solid var(--tt-border, #ececef)"
-									borderRadius="var(--tt-radius-md, 12px)"
-									padding="10px 12px"
+									borderTop={savedIndex > 0 ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined}
+									padding="10px 0"
 									flexWrap="wrap"
-									background="var(--tt-card, #fff)"
 								>
 									<Box width="120px" flexShrink={0}>
 										<ThemePreviewCard theme={saved.theme} active={isActive} />

@@ -73,7 +73,7 @@ test('authorized external avatars reach ZIP as exact bytes with fresh private im
   assert.doesNotMatch(JSON.stringify(result.plan), /avatar\.example|public-version|sourceId/);
   const bundle = await bundleFromPlan(result.plan, { fetch: async () => { throw new Error('No URL or attachment refetch'); } });
   const decoded = await decodeTransferArchive(await encodeTransferArchive(bundle));
-  assert.deepEqual(decoded.files.get(file.id), bytes);
+  assert.deepEqual(new Uint8Array(await decoded.files.get(file.id)!.arrayBuffer()), bytes);
   const [group] = validateChatArchives(decoded.manifest);
   const author = archiveAuthor(group, 'member-friend', 'importer', new Map([['member-friend', 'fresh-participant']]), new Map([[file.id, 'fresh-private-avatar']]));
   assert.deepEqual(author, { archived: true, participantId: 'fresh-participant', username: 'friend', displayName: 'friend', avatarFileId: 'fresh-private-avatar' });
@@ -111,11 +111,12 @@ test('first-party scope and membership denial stop before profile or media looku
   assert.equal(await read(custom), null); assert.deepEqual(custom.calls, []);
 });
 
-test('unavailable, mismatched, excluded, oversized or non-image avatar media never produces a partial archive', async () => {
+test('unavailable, mismatched, excluded, malformed-size or non-image avatar media never produces a partial archive', async () => {
   for (const value of [
     { ok: false, status: 404, error: 'private provider detail' }, { ok: true, excluded: true },
     { ok: true, linked: false, attachment: { id: 'wrong', size: 68, contentType: 'image/png' } },
-    { ok: true, linked: false, attachment: { id: 'avatar', size: 600 * 1024 * 1024, contentType: 'image/png' } },
+    // Size is not limited (a 600 MB avatar file exports), but it must be a real size.
+    { ok: true, linked: false, attachment: { id: 'avatar', size: -1, contentType: 'image/png' } },
     { ok: true, linked: false, attachment: { id: 'avatar', size: 68, contentType: 'text/plain' } }
   ]) {
     const f = fixture(); const describe = f.deps.describe;

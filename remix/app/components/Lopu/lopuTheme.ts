@@ -13,20 +13,21 @@ export const LOPU_UI = {
 	surfaceHover: 'var(--tt-surface-hover, #ededf0)',
 	// lines + text
 	borderColor: 'var(--tt-border, #e4e4e7)',
-	border: '1px solid var(--tt-border, #e4e4e7)',
+	// The one line Lopu draws: a hairline between rows. Frames use the shadow tokens, which carry their own edge.
+	border: '1px solid var(--tt-border-light, #f0f0f2)',
 	ink: 'var(--tt-ink, #18181b)',
 	muted: 'var(--tt-muted, #71717a)',
 	faint: 'var(--tt-faint, #a1a1aa)',
 	// radii (match --tt-radius-* used across the app)
-	radiusXs: 'var(--tt-radius-xs, 7px)',
-	radiusSm: 'var(--tt-radius-sm, 9px)',
+	radiusXs: 'var(--tt-radius-xs, 6px)',
+	radiusSm: 'var(--tt-radius-sm, 8px)',
 	radiusMd: 'var(--tt-radius-md, 12px)',
 	radiusLg: 'var(--tt-radius-lg, 16px)',
 	radiusXl: 'var(--tt-radius-xl, 20px)',
 	pill: '999px',
 	// elevation
-	shadowCard: '0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px rgba(24, 24, 27, 0.06)',
-	shadowFloating: '0 18px 60px rgba(24, 24, 27, 0.18), 0 2px 8px rgba(24, 24, 27, 0.08)',
+	shadowCard: 'var(--tt-shadow-card, 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px rgba(24, 24, 27, 0.06))',
+	shadowFloating: 'var(--tt-shadow-panel, 0 18px 60px rgba(24, 24, 27, 0.18), 0 2px 8px rgba(24, 24, 27, 0.08))',
 	// Lopu's identity: one restrained rainbow, used for the avatar ring, the
 	// streaming caret and the primary send action only. The theme's own brand
 	// gradient (--tt-gradient-rainbow, re-themed live) with the same fallback
@@ -53,8 +54,8 @@ export const LOPU_UI = {
 		borderRadius: '18px 18px 4px 18px'
 	},
 	lopuBubble: {
-		background: 'var(--tt-card, #ffffff)',
-		border: '1px solid var(--tt-border, #e4e4e7)',
+		// The bubble is the one frame around a reply: a wash fill, no outline.
+		background: 'var(--tt-surface-alt, #f5f5f7)',
 		borderRadius: '4px 18px 18px 18px'
 	},
 	// motion
@@ -122,7 +123,7 @@ export const lopuRainbowTextSx = {
 	...lopuReducedMotionSx
 } as const;
 
-// Hairline pill chip used for the composer's model / context chips and the
+// Tinted pill chip (no outline) used for the composer's model / context chips and the
 // empty-state suggestions.
 export const lopuChipSx = {
 	display: 'inline-flex',
@@ -131,7 +132,7 @@ export const lopuChipSx = {
 	height: `${LOPU_UI.controlCompact}px`,
 	paddingInline: '10px',
 	borderRadius: LOPU_UI.pill,
-	border: LOPU_UI.border,
+	border: 0,
 	background: LOPU_UI.surfaceAlt,
 	color: LOPU_UI.ink,
 	fontSize: LOPU_UI.fontSmall,
@@ -148,8 +149,8 @@ export const lopuChipSx = {
 	cursor: 'pointer',
 	WebkitTapHighlightColor: 'transparent',
 	touchAction: 'manipulation',
-	transition: `border-color ${LOPU_UI.transitionFast}, background ${LOPU_UI.transitionFast}, color ${LOPU_UI.transitionFast}`,
-	_hover: { borderColor: LOPU_UI.faint, background: LOPU_UI.surfaceHover },
+	transition: `background ${LOPU_UI.transitionFast}, color ${LOPU_UI.transitionFast}`,
+	_hover: { background: LOPU_UI.surfaceHover },
 	_disabled: { opacity: 0.5, cursor: 'not-allowed' },
 	...lopuFocusRingSx
 } as const;
@@ -157,7 +158,7 @@ export const lopuChipSx = {
 // Floating chrome (popovers, sheets) — the only place Lopu casts a shadow.
 export const lopuPopoverSx = {
 	background: LOPU_UI.card,
-	border: LOPU_UI.border,
+	border: 'none',
 	borderRadius: LOPU_UI.radiusLg,
 	boxShadow: LOPU_UI.shadowPopover,
 	color: LOPU_UI.ink,

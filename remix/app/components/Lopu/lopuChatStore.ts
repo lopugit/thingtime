@@ -44,6 +44,7 @@ import {
 	type LopuDraftHandle
 } from './lopuBuildBridge';
 import { isAbortError, readNdjson, type LopuReplyBody, type LopuReplyConfirmation, type LopuReplyContext } from './lopuChatStream';
+import { beginLopuHttpTrace, clearLopuHttpTraces, dropLopuHttpTrace, endLopuHttpTrace, recordLopuStreamLine, retainLopuHttpTraces } from './lopuHttpTrace';
 import {
 	findLopuVaultProvider,
 	normalizeLopuVaultInfo,
@@ -59,6 +60,7 @@ import {
 	confirmationMessageText,
 	initialLopuTurn,
 	isLopuConfirmUsable,
+	isLopuTurnAccepted,
 	isLopuTurnActive,
 	isOptimisticLopuMessage,
 	lopuGateFromResponse,
@@ -528,15 +530,20 @@ export const setLopuSettings = (patch: Partial<LopuChatSettings>) => {
  * previous account's conversations and any in-flight turn.
  */
 let accountGeneration = 0;
+// When background tasks were last fetched; reset so a new account loads at once.
+let lastTaskRefreshAt = -Infinity;
 export const hydrateLopuStore = (userId: string | null): LopuStoreState => {
 	if (state.hydrated && state.userId === userId) return state;
 	accountGeneration++;
+	lastTaskRefreshAt = -Infinity;
   providerWrites.clear();
   accessWrites.clear(); accessRevisions.clear();
 	for (const controller of controllers.values()) controller.abort();
 	controllers.clear();
 	deviceTurns.clear();
  stoppedRequests.clear();
+	// the network inspector's traces belong to the previous account's turns
+	clearLopuHttpTraces();
 	bindAiTaskOwner(userId);
  bindLopuQueue(userId);
 	const chatsCache = userId ? readLocalCache<ChatsCache>(lopuChatsCacheKey(userId)) : null;
@@ -1047,6 +1054,8 @@ const rememberTurn = (turn: LopuTurnState) => {
 		}
 		return { turns, turnOrder };
 	});
+	// an evicted turn takes its network-inspector trace with it
+	retainLopuHttpTraces(Object.keys(state.turns));
 };
 
 const forgetTurn = (requestId: string) => {
@@ -1055,6 +1064,7 @@ const forgetTurn = (requestId: string) => {
 		delete turns[requestId];
 		return { turns, turnOrder: current.turnOrder.filter((id) => id !== requestId), streamingId: current.streamingId === requestId ? null : current.streamingId };
 	});
+	dropLopuHttpTrace(requestId);
 };
 
 const upsertChatSummary = (chatId: string, turn: LopuTurnState, assistantRows: ChatMessage[], initialAccessMode?: LopuAccessMode) => {
@@ -1120,12 +1130,15 @@ const appendMessages = (chatId: string, rows: ChatMessage[]) => {
 	});
 };
 
+// The persisted user turn, as the server's `accepted` (or older `meta`) frame reported it.
+export type LopuTurnAccepted = { chatId: string; requestId: string; userMessageId: string };
+
 export type SendLopuOptions = {
  continuation?: { previousRequestId: string; automatic?: boolean };
  chatId?: string;
  requestId?: string;
 	// Fired once the server has persisted the user message, before reply completion.
-	onAccepted?: () => void;
+	onAccepted?: (accepted: LopuTurnAccepted) => void;
 	attachmentIds?: string[];
 	// Display-only public metadata; only the IDs go to the reply endpoint.
 	attachments?: ChatMessage['attachments'];
@@ -1138,7 +1151,7 @@ export type SendLopuOptions = {
 	confirmations?: LopuReplyConfirmation[];
 };
 
-// chatIdKnown: the failed send DID reach the server (meta arrived) — a Confirm
+// chatIdKnown: the failed send DID reach the server (it saved the turn) — a Confirm
 // card must then stay retired, since its grant may have been spent.
 // gate: the server refused the turn at the access gate (403/402); the turn
 // stays in the timeline as a Lopu bubble with the friendly copy + action, so
@@ -1262,10 +1275,15 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 		if (next === before) return;
 		commit(next);
 		switch (event.type) {
+			// One acceptance path: `accepted` (reply 1.27.0) arrives as soon as
+			// the user turn is saved; `meta` stands in for it on an older server.
+			// Whichever lands first binds the chat, keeps the saved message and
+			// releases the composer — never both.
+			case 'accepted':
 			case 'meta': {
 				const id = next.chatId;
-				if (!id) break;
-				if (!before.meta) options.onAccepted?.();
+				if (!id || isLopuTurnAccepted(before) || !isLopuTurnAccepted(next)) break;
+				options.onAccepted?.({ chatId: id, requestId, userMessageId: next.userMessageId });
 				if (!continuation && !options.chatId && state.activeChatId !== id && (state.activeChatId === chatId || state.activeChatId === null)) {
 					setState({ activeChatId: id });
 				}
@@ -1354,9 +1372,13 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 
 	let failure: string | null = null;
 	let cleanEnd = false;
+	// the ⓘ network inspector: this turn's HTTP exchanges and raw stream lines
+	beginLopuHttpTrace(requestId);
 	try {
 		const response = await client.reply(body, { signal: abort.signal });
-		await readNdjson(response, onEvent, abort.signal);
+		await readNdjson(response, onEvent, abort.signal, (line) => {
+			if (state.userId === userId && generation === accountGeneration) recordLopuStreamLine(requestId, line);
+		});
 		cleanEnd = true;
 		if (turn.status === 'streaming') commit(markLopuTurnFailed(turn, 'Lopu got cut off before finishing', true));
 	} catch (error) {
@@ -1365,7 +1387,7 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 		} else {
 			// the access gate (403 unverified / 402 no credits) is answered by a
 			// Lopu bubble with the friendly copy, never a raw error
-			const gate = !turn.meta ? gateFromError(error) : null;
+			const gate = !isLopuTurnAccepted(turn) ? gateFromError(error) : null;
 			if (gate) {
 				commit(markLopuTurnGated(turn, gate));
 				noteLopuGate(gate, gateBalance(error));
@@ -1375,6 +1397,7 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 			}
 		}
 	} finally {
+		endLopuHttpTrace(requestId);
 		if (controllers.get(requestId) === abort) {
 			controllers.delete(requestId);
 			deviceTurns.delete(requestId);
@@ -1384,17 +1407,17 @@ const sendLopuMessagePart = async (text: string, options: SendLopuOptions = {}, 
 	// paints from tool calls that never finished go back to how the page was
 	for (const tool of turn.tools) if (tool.status === 'error' && !tool.result) discardToolPaint(tool.id);
 
-	if ((state.userId !== userId || generation !== accountGeneration)) return { ok: false, error: 'The account changed while Lopu was replying', text: trimmed, chatIdKnown: !!turn.meta };
+	if ((state.userId !== userId || generation !== accountGeneration)) return { ok: false, error: 'The account changed while Lopu was replying', text: trimmed, chatIdKnown: isLopuTurnAccepted(turn) };
 
 	const finalChatId = turn.chatId;
-	if (turn.gate && !turn.meta) {
+	if (turn.gate && !isLopuTurnAccepted(turn)) {
   pauseLopuQueue(true);
 		// the turn stays in the timeline: the viewer's bubble and Lopu's gate
 		// bubble (request credits / ask an admin); nothing was persisted
 		setState({ sending: controllers.size > 0, streamingId: controllers.keys().next().value ?? null, error: null });
 		return { ok: false, error: turn.gate.message, text: '', chatIdKnown: false, gate: turn.gate };
 	}
-	if (!turn.meta || !finalChatId) {
+	if (!isLopuTurnAccepted(turn) || !finalChatId) {
 		// nothing persisted server-side that we know of — drop the turn, hand
 		// the text back to the composer, and say why
 		forgetTurn(requestId);
@@ -1489,8 +1512,12 @@ export const declineLopuTool = (requestId: string, toolId: string): void => {
 export const selectLopuStreaming = (snapshot: LopuStoreState): LopuTurnState | null =>
 	snapshot.streamingId ? snapshot.turns[snapshot.streamingId] ?? null : null;
 
+// A new conversation (chatId null) shows only the turn being sent from it and
+// an access-gate answer: a reply the server never bound to a chat has no
+// conversation to continue, so it must not linger there as an empty bubble.
 export const selectLopuTurnsForChat = (snapshot: LopuStoreState, chatId: string | null): LopuTurnState[] =>
-	snapshot.turnOrder.map((id) => snapshot.turns[id]).filter((turn): turn is LopuTurnState => !!turn && turn.chatId === chatId);
+	snapshot.turnOrder.map((id) => snapshot.turns[id]).filter((turn): turn is LopuTurnState =>
+		!!turn && turn.chatId === chatId && (chatId !== null || isLopuTurnActive(turn) || !!turn.gate));
 
 export const selectLopuChatSummary = (snapshot: LopuStoreState, chatId: string | null): LopuChatSummary | null =>
 	chatId ? snapshot.chats.find((chat) => chat.id === chatId) ?? null : null;
@@ -1527,8 +1554,14 @@ export const resetLopuStoreForTests = () => {
 
 let recoveringTasks = false;
 const recoveredTaskVersions = new Map<string, string>();
+// Without a running task there is nothing to watch: check at most once a
+// minute (and on return to the window) instead of every poll tick.
+const IDLE_TASK_REFRESH_MS = 60_000;
+const hasRunningTask = () => getAiTasks().some(task => task.status === 'running' || task.workflowStatus === 'running');
 export const recoverLopuBackgroundTasks = async () => {
  if (recoveringTasks || !state.userId) return;
+ if (!hasRunningTask() && Date.now() - lastTaskRefreshAt < IDLE_TASK_REFRESH_MS) return;
+ lastTaskRefreshAt = Date.now();
  recoveringTasks = true;
  const owner = state.userId, generation = accountGeneration;
  try {
@@ -1543,12 +1576,15 @@ export const recoverLopuBackgroundTasks = async () => {
    if (state.userId !== owner || accountGeneration !== generation) return;
    if (!result) continue;
    if (!result.output || !result.task.contentType.includes('ndjson')) continue;
-   let turn = initialLopuTurn({ requestId: task.requestId, chatId: task.chatId, userText: '' });
+   let turn = initialLopuTurn({ requestId: task.requestId, chatId: task.chatId, userText: '', accepted: !!task.chatId });
    const response = new Response(result.output, { headers: { 'Content-Type': 'application/x-ndjson' } });
    await readNdjson(response, event => { turn = reduceLopuTurn(turn, event); });
    if (result.task.status !== 'running' && isLopuTurnActive(turn)) turn = markLopuTurnFailed(turn, result.task.error || 'Reply interrupted. Continue from the saved output.', true);
    if (state.userId !== owner || accountGeneration !== generation) return;
-   if (turn.chatId) await loadLopuMessages(turn.chatId);
+   // Output that never named a saved chat (a task stopped before the user
+   // turn was persisted) has nothing to show or continue.
+   if (!turn.chatId) { recoveredTaskVersions.set(versionKey, task.updatedAt); continue; }
+   await loadLopuMessages(turn.chatId);
    if (state.userId !== owner || accountGeneration !== generation) return;
    rememberTurn(turn);
    recoveredTaskVersions.set(versionKey, task.updatedAt);

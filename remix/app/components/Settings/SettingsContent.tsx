@@ -6,9 +6,17 @@ import { LopuPromptSettings } from './LopuPromptSettings';
 import { InvitePanel } from '~/components/Invites/InvitePanel';
 import { SavedAiWaterfallsSettings } from './SavedAiWaterfallsSettings';
 import { MediaCacheSettings } from './MediaCacheSettings';
+import { FilePreviewSettings } from './FilePreviewSettings';
+import { MentionSettings } from './MentionSettings';
+import { CommentSettings } from './CommentSettings';
+import { PostWidthSettings } from './PostWidthSettings';
+import { LinkPreviewSettings } from './LinkPreviewSettings';
+import { NavLogoSettings } from './NavLogoSettings';
+import { NavStyleSettingRow } from './NavStyleSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
-import { Badge, Box, Button, Flex, Input, Progress, Switch, Text, Textarea } from '@chakra-ui/react';
+import { Badge, Box, Button, Flex, Input, Progress, Select, Switch, Text, Textarea } from '@chakra-ui/react';
+import { VIEW_REPORTING_OPTIONS, normalizeViewReporting, viewReportingOption, type ViewReportingMode } from '~/utils/viewReporting';
 import { useLocation, useNavigate } from 'react-router';
 
 import { AlgorithmManager } from './AlgorithmManager';
@@ -16,6 +24,7 @@ import { LinkedDeployments } from './LinkedDeployments';
 import { NotificationSettingsSection } from './NotificationSettings';
 import { SubspacePreferencesSection } from '~/components/Subspaces/SubspacePreferencesSection';
 import { PasskeysManager } from './PasskeysManager';
+import { SignInAliasesSettings } from './SignInAliasesSettings';
 import { PasswordManagerSettings } from './PasswordManagerSettings';
 import { TokenMinter } from './TokenMinter';
 import { RainbowButton, SettingRow, SettingsSection } from './SettingsSection';
@@ -38,6 +47,7 @@ import { SETTINGS_TABS, settingsTabHref, type SettingsTab } from './settingsTabs
 import { DesktopSettings } from './DesktopSettings';
 import { CustomDrawerItems } from '~/components/Nav/Drawer/CustomDrawerItems';
 import { DrawerItemSettings } from './DrawerItemSettings';
+import { DrawerLayoutSettings } from './DrawerLayoutSettings';
 import { ThingsSettings } from './ThingsSettings';
 import { ProfileMediaField, type ProfileMediaFieldHandle } from '~/components/Profile/ProfileMediaField';
 import {
@@ -76,10 +86,7 @@ const AccountStorageSummary = (props: { user: NonNullable<CurrentUser> }) => {
 	return (
 		<Box
 			width="100%"
-			border="1px solid var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-md, 12px)"
-			padding={3}
-			background="var(--tt-surface-alt, #f5f5f7)"
+			py={2}
 		>
 			<Flex alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap">
 				<Text fontSize="sm" fontWeight={700}>
@@ -123,8 +130,8 @@ const AccountStorageSummary = (props: { user: NonNullable<CurrentUser> }) => {
 
 const inputStyles = {
 	background: 'var(--tt-surface-alt, #f5f5f7)',
-	border: '1px solid var(--tt-border, #ececef)',
-	borderRadius: 'var(--tt-radius-sm, 9px)'
+	border: '0',
+	borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const FieldLabel = (props: { children: React.ReactNode }) => (
@@ -266,7 +273,7 @@ const ProfileSettingsForm = (props: { user: NonNullable<CurrentUser> }) => {
 			</Flex>
 
 			<Box>
-				<RainbowButton size="sm" minHeight="44px" isLoading={saving} isDisabled={avatarMedia.blocking || bannerMedia.blocking} onClick={handleSave}>
+				<RainbowButton size="sm" isLoading={saving} isDisabled={avatarMedia.blocking || bannerMedia.blocking} onClick={handleSave}>
 					Save changes ✨
 				</RainbowButton>
 			</Box>
@@ -414,6 +421,9 @@ export const SettingsContent = ({
 	const [twoFactorSaving, setTwoFactorSaving] = React.useState(false);
 	const [hideEmailOnProfile, setHideEmailOnProfile] = React.useState(() => user?.hideEmailOnProfile !== false);
 	const [emailVisibilitySaving, setEmailVisibilitySaving] = React.useState(false);
+	// View reporting privacy (utils/viewReporting): default 'standard' = off
+	const [viewReporting, setViewReporting] = React.useState<ViewReportingMode>(() => normalizeViewReporting(user?.viewReporting));
+	const [viewReportingSaving, setViewReportingSaving] = React.useState(false);
 
 	React.useEffect(() => {
 		if (!user) return;
@@ -437,6 +447,10 @@ export const SettingsContent = ({
 	React.useEffect(() => {
 		setHideEmailOnProfile(user?.hideEmailOnProfile !== false);
 	}, [user?.id, user?.hideEmailOnProfile]);
+
+	React.useEffect(() => {
+		setViewReporting(normalizeViewReporting(user?.viewReporting));
+	}, [user?.id, user?.viewReporting]);
 
 	const handleTwoFactorToggle = async (enabled: boolean) => {
 		if (!user || twoFactorSaving) return;
@@ -489,6 +503,40 @@ export const SettingsContent = ({
 			lopu({ title: 'Could not update email visibility', description: err?.message || err?.error, status: 'error', duration: 6000 });
 		} finally {
 			setEmailVisibilitySaving(false);
+		}
+	};
+
+	const handleViewReportingChange = async (next: ViewReportingMode) => {
+		if (!user || viewReportingSaving || next === viewReporting) return;
+		const previous = viewReporting;
+		const accountId = user.id;
+		setViewReporting(next); // optimistic — revert on failure
+		setViewReportingSaving(true);
+		try {
+			const resp: any = await api.v1.profile.update({ viewReporting: next });
+			if (!resp?.ok) throw new Error(resp?.error || 'Please try again in a moment.');
+			const pending = resp?.viewHistory?.status === 'pending';
+			lopu({
+				title:
+					next === 'standard'
+						? 'Your views show your name again 👀'
+						: next === 'anonymous'
+							? 'You now view anonymously 🕶️'
+							: "Your views aren't reported any more 🙈",
+				description:
+					next === 'standard'
+						? 'Authors can see when you view their posts. Views you made anonymously stay anonymous.'
+						: pending
+							? 'Saved. Authors already cannot see your name; your earlier views will finish anonymising on your next change.'
+							: 'Saved. Views you already reported are now anonymous too.',
+				status: 'success',
+				duration: 6000
+			});
+		} catch (err: any) {
+			if (user?.id === accountId) setViewReporting(previous);
+			lopu({ title: 'Could not update view reporting', description: err?.message || err?.error, status: 'error', duration: 6000 });
+		} finally {
+			setViewReportingSaving(false);
 		}
 	};
 
@@ -624,10 +672,38 @@ export const SettingsContent = ({
 						{user && !user.temporary && (
 							<SettingsSection
 								eyebrow="Privacy"
-								description="Choose what other people can see on your public profile."
-								summary={hideEmailOnProfile ? 'Email hidden' : 'Email visible to you'}
+								description="Choose what other people can see on your profile and when you view their posts."
+								summary={`${hideEmailOnProfile ? 'Email hidden' : 'Email visible to you'} · ${viewReportingOption(viewReporting).summary}`}
 							>
 								<Flex flexDirection="column">
+									<Box id="view-reporting">
+										<SettingRow
+											label="Private views"
+											hint={`Off by default. ${viewReportingOption(viewReporting).description}`}
+										>
+											<Select
+												size="sm"
+												aria-label="How your post views are reported"
+												value={viewReporting}
+												isDisabled={viewReportingSaving}
+												onChange={(event) => void handleViewReportingChange(normalizeViewReporting(event.target.value))}
+												width="auto"
+												minWidth="190px"
+												maxWidth="100%"
+												background="var(--tt-surface-alt, #f5f5f7)"
+												border="0"
+												borderRadius="var(--tt-radius-sm, 8px)"
+												iconColor="var(--tt-muted, #9a9aa6)"
+												data-testid="view-reporting-select"
+											>
+												{VIEW_REPORTING_OPTIONS.map((option) => (
+													<option key={option.value} value={option.value}>
+														{option.label}
+													</option>
+												))}
+											</Select>
+										</SettingRow>
+									</Box>
 									<SettingRow
 										label="Hide email on profile"
 										hint="On by default. Your email always stays private from other people; this controls whether you see it on your own profile page."
@@ -652,6 +728,12 @@ export const SettingsContent = ({
 				{tab === 'things' && (
 					<Flex direction="column" gap={4} minW={0}>
 						<ThingsSettings />
+						{/* @mention suggestions in every text field (per-browser preferences) */}
+						{user && <MentionSettings />}
+						{/* post conversations open by default + first page size (per-browser) */}
+						<CommentSettings />
+						{/* full-width posts — let a post span the page (per-browser) */}
+						<PostWidthSettings />
 						{/* subspaces — vote pills + default sort (per-browser preferences) */}
 						<SubspacePreferencesSection />
 						{/* 3 · feed algorithms (auth only) */}
@@ -669,6 +751,9 @@ export const SettingsContent = ({
 				{tab === 'appearance' && (
 					<Flex direction="column" gap={4} minW={0}>
 						<MediaCacheSettings />
+						<FilePreviewSettings />
+						<LinkPreviewSettings />
+						<NavLogoSettings />
 						{/* 4 · appearance — mirrors UserSettingsModal's theming section */}
 						<SettingsSection eyebrow="Appearance" description="Colours, type, shadows, and the look of Thingtime." summary={theme.name || preset}>
 							<Flex flexDirection="column">
@@ -684,6 +769,8 @@ export const SettingsContent = ({
 										})}
 									</Flex>
 								</SettingRow>
+
+								<NavStyleSettingRow onNavigate={onNavigate} />
 
 								<SettingRow label="Accent colour" hint="CTAs and highlights">
 									<ColorControl value={theme.colors.accent} onChange={(v) => setColor('accent', v)} />
@@ -732,6 +819,7 @@ export const SettingsContent = ({
 								)}
 							</Flex>
 						</SettingsSection>
+						<DrawerLayoutsSection />
 						{/* 5 · drawer — mirrors UserSettingsModal's drawer section */}
 						<SettingsSection eyebrow="Drawer" description="Choose how the navigation menu looks and behaves.">
 							<Flex flexDirection="column">
@@ -833,6 +921,17 @@ export const SettingsContent = ({
 										<PasskeysManager key={user.id} />
 									</Box>
 								</Flex>
+							</SettingsSection>
+						)}
+						{/* Private extra sign-in names (`<username>-<alias>`), so password
+		    managers can label each Thingtime environment's entries and
+		    passkeys. Anchored (#sign-in-aliases) for deep links. */}
+						{user && !user.temporary && user.accountKind !== 'service' && (
+							<SettingsSection
+								eyebrow="Sign-in aliases"
+								description="Extra sign-in names like yourname-dev, so your password manager can tell Thingtime environments apart."
+							>
+								<SignInAliasesSettings key={user.id} userId={user.id} username={user.username} />
 							</SettingsSection>
 						)}
 						{/* token minter (auth only) — scoped API tokens for AIs & scripts */}
@@ -941,3 +1040,14 @@ export const SettingsContent = ({
 		</Flex>
 	);
 };
+
+// Collapsed by default; opening it lists the account's layouts (a user action,
+// not a background refresh).
+function DrawerLayoutsSection() {
+	const [open, setOpen] = React.useState(false);
+	return (
+		<SettingsSection eyebrow="Drawer layouts" description="Sync your drawer across devices, or switch between saved layouts." onToggle={setOpen}>
+			<DrawerLayoutSettings open={open} />
+		</SettingsSection>
+	);
+}

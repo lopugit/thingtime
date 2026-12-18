@@ -19,6 +19,7 @@ import {
 	AI_TASK_LEASE_MS,
  AI_TASK_ADMISSION_LEASE_MS,
 	AI_TASK_MAX_BYTES,
+	AI_TASK_MAX_REQUEST_BYTES,
 	AI_TASK_OPERATIONS,
 	validAiTaskRequestId,
 	taskNeedsAttention,
@@ -258,7 +259,7 @@ export const startBackgroundTask = async (request: Request, execute: (request: R
 	if (!user) return fail('Sign in with a full account to run background tasks.', 401);
 	if (request.method !== 'GET' && request.headers.get('Content-Type')?.split(';')[0] !== 'application/json')
 		return fail('Use application/json.', 415);
-	const input = request.method === 'GET' ? undefined : await readJsonBody(request, 256 * 1024);
+	const input = request.method === 'GET' ? undefined : await readJsonBody(request, AI_TASK_MAX_REQUEST_BYTES);
 	const body = input === undefined ? undefined : JSON.stringify(input);
 	const scope = internal?.scope ?? await scopeFor(request);
 	const id = taskIdFor(user.id, scope, requestId);
@@ -378,9 +379,11 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
    finalSaveAcknowledged = false,
    outputTruncated = false,
 			lastSave = 0,
+			savedOutputLength = 0,
 			saving = Promise.resolve();
 		const save = () => {
 			const terminal = status !== 'running';
+			savedOutputLength = output.length;
 			const update = {
     ...(terminal && executionSettled ? {workerFinishedAt:new Date()} : {}),
 				secure: new Binary(Buffer.from(output)),
@@ -414,6 +417,13 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
 				} else {
      const renewed = await things.updateOne({ ...filter, 'crystal.status': 'running' }, { $set: { deadlineAt: new Date(Date.now() + AI_TASK_LEASE_MS) } });
      if (!renewed.matchedCount) abort.abort();
+     // The read loop saves only when a new chunk arrives. While a model is
+     // quiet (thinking for minutes) whatever already arrived must still reach
+     // the readers polling this task.
+     else if (status === 'running' && output.length !== savedOutputLength) {
+      await save();
+      lastSave = Date.now();
+     }
     }
 			} catch {
 				abort.abort();
@@ -468,7 +478,10 @@ const executeBackgroundTaskWithLease = async (request: Request, execute: (reques
 							} catch {
 								continue;
 							}
-							if (event.type === 'meta' && typeof event.chatId === 'string') chatId = event.chatId;
+							// `accepted` (1.27.0) binds the chat before the model's first token;
+							// `meta` still does for a handler that predates it.
+							if ((event.type === 'accepted' || event.type === 'meta') && typeof event.chatId === 'string') chatId = event.chatId;
+							if (event.type === 'thinking') stage = 'Thinking';
 							if (event.type === 'delta') stage = 'Writing';
 							if (event.type === 'tool_use' || event.type === 'tool_use_start') stage = 'Using tools';
 							if (event.type === 'tool_result') stage = 'Thinking';

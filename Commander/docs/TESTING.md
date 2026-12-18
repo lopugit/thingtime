@@ -9,6 +9,28 @@
 - [ ] In the installed signed app, verify daemon health and application/file searches after worker failure/recovery;
       confirm the daemon remains running, existing settings persist and restart activity stays bounded.
 
+## Service self-healing
+
+- [ ] With the installed app running, end the Commander service with `kill -ABRT <daemon pid>` (the signal V8 raises on
+      an out-of-memory abort). No alert appears; Commander logs the restart and brings back a fresh service on the same
+      port within a few seconds. A launcher, Settings or Processes window that was open before the crash reopens;
+      hidden windows stay hidden. Search, hotkeys and the menu bar item work again without relaunching the app.
+- [ ] Repeat that crash during a full index scan. Within a second, every `commander-indexer` the old service started
+      has exited (`ps -axo pid,ppid,command | grep commander-indexer` shows none with parent PID 1), so only the new
+      service's writer holds the index.
+- [ ] Crash the service six times within ten minutes. The first five restart by themselves with growing delays
+      (0.5, 2, 5, 15, 30 seconds); the sixth shows “Commander’s service keeps stopping” with the service output.
+      Relaunch Service starts a fresh restart budget. A crash more than ten minutes after the last one restarts
+      immediately again.
+- [ ] Quit Commander while an automatic restart is pending: no service starts after the app has quit.
+- [ ] Heap recovery: a service whose V8 heap stays above 85% of its limit for three samples (one minute) logs the heap
+      size, exits with status 75 and is restarted by the app like any crash, before V8's last-resort collections stall it.
+- [ ] Live index overlay memory: keep one file changing (for example a growing log) while other files under an indexed
+      root change and settle. Once the writer commits them, settled paths leave the overlay even though the log never
+      stops changing; only still-changing paths stay in memory. The overlay keeps no per-ancestor scan epochs while
+      no observation scan is running. Watch the service's footprint in the Processes window over a long busy session:
+      it must level off instead of growing until the heap limit.
+
 ## Launcher
 
 - [ ] Upgrade a schema-3 fixture while a writer migration/first refresh is pending. Valid old files must remain
@@ -44,6 +66,26 @@
       aliases of its database directory. Verify health/search and the native launcher remain responsive, database/WAL
       writes do not feed another scan, and covered repeated events still trigger a bounded notification deadline.
       A small-root fixture or synthetic event burst alone cannot pass installed whole-root acceptance.
+- [ ] Instant new apps (regression, 12 December 2026): open a disposable `.dmg` containing an app and drag the app to
+      `~/Applications` or `/Applications` while the disk image is still mounted. The app must appear in root search
+      within about a second, before and without any full reconciliation finishing, and disappear within about a second
+      of moving it to the Trash. Also create a bundle where no native event can be relied on (for example with the
+      daemon just restarted) and confirm the next one-minute sweep adds it.
+- [ ] Live updates without polling (regression, 12 December 2026): with the installed app, confirm Search Settings →
+      Live updates reads "Following the macOS change journal". Quit Commander, create a disposable file under an
+      indexed root, relaunch, and confirm it is searchable within seconds with no full scan pending and no full-scan
+      run; `filesystem-events.json` beside the index must advance. Mount a disposable disk image containing a file:
+      only that volume is indexed (no full scan) and the file is searchable; eject it and its results disappear.
+      Change only the full-scan timeout, the live-update timeout or the schedule: search results must not disappear
+      and no rebuild starts. Change an ignore rule: old results stay searchable through the new rule while the
+      rebuild runs. Turn Live updates off and on, and confirm the settle delay and live timeout apply to path saves
+      while the full-scan timeout applies only to full scans and newly mounted drives. With a full-scan timeout too
+      short for the whole disk (scans keep timing out), create a file while Commander keeps working: it must still
+      reach the saved index (read `records` with `sqlite3 -readonly`), and `filesystem-events.json` must appear and
+      advance within minutes even though the Mac is never idle.
+- [ ] With a deliberately too-short custom index timeout, confirm scheduled full scans back off (1, 2, 4 … 60 minutes)
+      instead of restarting every minute, daemon CPU settles, new apps still appear live, Index Now still runs
+      immediately, and no `.commander-frontier-*` files accumulate beside `filesystem-index.sqlite3`.
 - [ ] Run `node script/verify-background-index.mjs '<development app path>'` after `script/dev-parallel.sh build`;
       retain its measured search latency and inventory assertions. Run `script/dev-parallel.sh clean` before the final
       signed install. Verify the installed app retains its original account/settings/profile and runs the new source.
@@ -157,6 +199,16 @@
       the icon and choose Open New Window; verify the newly created window starts pinned even when the global default
       is off, and both windows retain independent queries. Exercise the configured pin/unpin shortcut and confirm the
       icon's active opacity follows native pinned state.
+- [ ] With two displays, pin a launcher on display A and click into another app on display B. With the pointer on B,
+      press Command-Space, run a per-command shortcut such as Command-E for Emoji & Symbols, choose Open from the
+      menu bar, and reopen Commander from Finder. Each must present a launcher on B; the pinned window must stay
+      where it is, keep its query, and never become key, and the menu bar and keyboard focus must not move to A. Paste
+      an emoji, press Escape, and run a Commander-only action from the B launcher: dismissing it must not hand focus
+      to the pinned window on A. With the pointer on A, Command-Space must still focus the pinned window there. Turn
+      off "Focus the most recent window on the current display" and confirm Command-Space returns to the most recent
+      window on any display while command shortcuts still use a separate launcher. Run
+      `swift test --package-path hosts/macos --filter LauncherWindowSelectionTests` from `Commander/`; its two-display
+      fixture skips explicitly on a single display.
 - [ ] Run an index while the launcher is visible. Keep scan labels and processed/indexed progress in Search Settings;
       the launcher footer retains its measured searchable-total/age summary, or explicitly unmeasured state when
       current eligibility has not been counted. Indexing must not interrupt typing or replace the search view.
@@ -303,6 +355,9 @@
 - [ ] Follow the root TESTING.md Commander release checklist. Verify the downloaded
       archive with `script/verify-production-bundle.sh`, then check the installed
       copy's signature, bundled executable, daemon health, and launcher search.
+- [ ] After adding or renaming a UI window surface, run `node --test script/release-packaging.test.mjs`
+      (also run by `script/build_and_run.sh`): every document the Swift host loads must be built by Vite
+      and checked by `script/verify-production-bundle.sh`, or the main release fails before signing.
 - [ ] Confirm Recovery lists the GitHub build and commit in Commander and Recovery
       caches, preserves the previous app, and leaves Electron's cache unchanged.
 

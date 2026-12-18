@@ -23,8 +23,8 @@ export function BlockStructureModal({ blocks, anchorId, initialScope, selectedId
    <ModalCloseButton aria-label="Close block structure" />
    <ModalBody padding={{ base: '20px 16px', md: '28px' }} paddingTop="48px" minW={0} sx={{
     '#block-structure-component button:focus-visible': { outline: '2px solid var(--tt-accent, #e84c9e)', outlineOffset: '3px' },
-    '#block-structure-component button:hover': { boxShadow: '0 0 0 1px var(--tt-accent, #e84c9e)' },
-    '#block-structure-component nav button[aria-pressed="true"]': { background: 'var(--tt-accent-tint, #fff5fa)', borderColor: 'var(--tt-accent, #e84c9e)' }
+    '#block-structure-component button:hover': { filter: 'brightness(0.97)' },
+    '#block-structure-component nav button[aria-pressed="true"]': { background: 'var(--tt-accent-tint, #fff5fa)' }
    }}>
     <CurrentPageBuilderToggle />
     <SettingsDocumentHost documentKey="builder-block-structure" defaultDocument={blockStructureBlocks} scopeKey={pageId} title="Block structure layout">

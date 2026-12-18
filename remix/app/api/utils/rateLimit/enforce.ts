@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 import { getRateLimitsCollection } from '../mongodb/collections';
 import { getRateLimitConfig, type RateLimitRule } from './config';
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
+import { TIER_RATE_LIMITS, VISITOR_TIER_RATE_LIMITS, isUnlimited, type FeatureLimits, type LimitValue } from '../subscriptions/featureLimits';
 
 // General per-endpoint rate limiter, config-driven (config.ts). Atomic
 // sliding-window over the shared `rateLimits` collection — the same technique as
@@ -87,14 +89,35 @@ const consume = async (key: string, limit: number, windowMs: number, cost = 1): 
 export const rateLimitRuleWithMultiplier = (rule: RateLimitRule | undefined, multiplier?: number): RateLimitRule | undefined =>
   rule ? { ...rule, limit: rule.limit * (multiplier === 5 ? 5 : 1) } : undefined;
 
+// Builder, page, Action, draft and media rules take their allowance from the
+// account's subscription tier (featureLimits.ts). undefined = not a tier rule
+// for this caller: app tokens, product buckets such as `recordings:` and
+// signed-out callers outside a page view keep the configured endpoint rule.
+export const tierRateAllowance = async (
+  name: string,
+  identity: string | null,
+  resolve: (account: { id: string } | null) => Promise<FeatureLimits> = accountFeatureLimits
+): Promise<LimitValue | undefined> => {
+  const field = Object.prototype.hasOwnProperty.call(TIER_RATE_LIMITS, name) ? TIER_RATE_LIMITS[name] : undefined;
+  if (!field) return undefined;
+  if (identity === null) return VISITOR_TIER_RATE_LIMITS.has(name) ? (await resolve(null))[field] : undefined;
+  return identity.startsWith('user:') ? (await resolve({ id: identity.slice('user:'.length) }))[field] : undefined;
+};
+
 export const enforceRateLimit = async (
   request: Request,
   name: string,
   identity: string | null,
   options: { failClosed?: boolean; limitMultiplier?: number } = {}
 ): Promise<RateLimitOutcome> => {
+  const allowance = await tierRateAllowance(name, identity);
+  if (allowance !== undefined && isUnlimited(allowance)) {
+    return { allowed: true, limit: 0, remaining: 0, resetAt: new Date().toISOString() };
+  }
   const config = await getRateLimitConfig();
-  const configured = config[name];
+  // A finite tier value is enforced over one minute, even if the endpoint's own
+  // rule was switched off: the plan, not the endpoint table, owns this count.
+  const configured = allowance === undefined ? config[name] : { limit: allowance, windowMs: 60_000, enabled: true };
   // Trusted server-side product entitlement only; never read from a request.
   // Bound multiplication so the shared sliding-window record remains bounded.
   const rule = rateLimitRuleWithMultiplier(configured, options.limitMultiplier);

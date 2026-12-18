@@ -11,9 +11,19 @@ import {
 	electronAutoUpdateSettingPath,
 	getElectronAutoUpdateEnabled,
 	getElectronBridge,
+	type ThingtimeDesktopAppAutoUpdate,
 	type ThingtimeDesktopInfo,
 	type ThingtimeDesktopSettings
 } from '~/utils/electronBridge';
+function appAutoUpdateSummary(status?: ThingtimeDesktopAppAutoUpdate) {
+	if (!status?.supported) return 'Works when Thingtime runs from ~/Applications/Thingtime.app.';
+	if (!status.enabled) return 'Off. Use Thingtime versions & recovery below to update by hand.';
+	if (status.staged) return `Thingtime ${status.staged.version} is ready. It installs the next time Thingtime quits.`;
+	if (status.lastError) return status.lastError;
+	if (status.state === 'downloading' || status.state === 'verifying') return 'Downloading and verifying the newest release…';
+	return 'Downloads signed releases built from main and installs them when Thingtime quits.';
+}
+
 export function DesktopSettings() {
 	const lopu = useLopu();
 	const { thingtime, setThingtime } = useThingtime();
@@ -126,6 +136,28 @@ export function DesktopSettings() {
 		[applyDesktopSettings, lopu]
 	);
 
+	const handleAppAutoUpdateChange = React.useCallback(
+		async (enabled: boolean) => {
+			const bridge = getElectronBridge();
+			if (!bridge?.setAppAutoUpdate) return;
+			setElectronSettingsLoading(true);
+			try {
+				applyDesktopSettings(await bridge.setAppAutoUpdate({ enabled }));
+				if (bridge.getInfo) setDesktopInfo(await bridge.getInfo());
+			} catch (error) {
+				lopu({
+					title: 'Could not change automatic updates',
+					description: error instanceof Error ? error.message : 'Thingtime desktop could not save that preference.',
+					status: 'error',
+					duration: 7000
+				});
+			} finally {
+				setElectronSettingsLoading(false);
+			}
+		},
+		[applyDesktopSettings, lopu]
+	);
+
 	const handleElectronAutoUpdateChange = React.useCallback(
 		(enabled: boolean) => {
 			if (!electronSessionHash) {
@@ -151,7 +183,7 @@ export function DesktopSettings() {
 				>
 					<DesktopConnectionSettings desktopInfo={desktopInfo} onInfo={setDesktopInfo} />
 					<DesktopNodeControls active={true} />
-					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid" borderColor="blackAlpha.100">
+					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 						<Text fontSize="sm">Thingtime Node menu bar icon</Text>
 						<Select
 							size="sm"
@@ -174,7 +206,7 @@ export function DesktopSettings() {
 							</Text>
 						</Flex>
 					</Flex>
-					<Flex alignItems="center" columnGap={4} paddingTop={2} borderTop="1px solid" borderColor="blackAlpha.100">
+					<Flex alignItems="center" columnGap={4} paddingTop={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 						<Box minWidth={0}>
 							<Text fontSize="sm">Auto-start node on Thingtime launch</Text>
 							<Text fontSize="xs" opacity={0.55}>
@@ -189,20 +221,43 @@ export function DesktopSettings() {
 							onChange={(event) => handleNodeAutoStartChange(event.target.checked)}
 						/>
 					</Flex>
-					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid" borderColor="blackAlpha.100">
-						<Flex alignItems="center" columnGap={4}>
-							<Box minWidth={0}>
-								<Text fontSize="sm">Automatic update checks</Text>
-								<Text fontSize="xs" opacity={0.55} wordBreak="break-all">
-									{electronAutoUpdatePathLabel || 'Local desktop update preference'}
-								</Text>
-							</Box>
-							<Switch
-								marginLeft="auto"
-								isChecked={electronAutoUpdateEnabled}
-								onChange={(event) => handleElectronAutoUpdateChange(event.target.checked)}
-							></Switch>
-						</Flex>
+					<Flex flexDirection="column" rowGap={2} paddingTop={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
+						{typeof desktopSettings?.autoUpdateApp === 'boolean' && getElectronBridge()?.setAppAutoUpdate ? (
+							<Flex alignItems="center" columnGap={4}>
+								<Box minWidth={0} flex="1">
+									<Text fontSize="sm">Install app updates automatically</Text>
+									<Text fontSize="xs" opacity={0.55}>
+										{appAutoUpdateSummary(desktopInfo?.appAutoUpdate)}
+									</Text>
+								</Box>
+								{desktopInfo?.appAutoUpdate?.enabled && desktopInfo.appAutoUpdate.staged && getElectronBridge()?.restartToUpdate && (
+									<Button size="sm" flexShrink={0} onClick={() => void getElectronBridge()?.restartToUpdate?.()}>
+										Restart to update
+									</Button>
+								)}
+								<Switch
+									aria-label="Install app updates automatically"
+									marginLeft="auto"
+									isChecked={desktopSettings.autoUpdateApp}
+									isDisabled={electronSettingsLoading}
+									onChange={(event) => void handleAppAutoUpdateChange(event.target.checked)}
+								/>
+							</Flex>
+						) : (
+							<Flex alignItems="center" columnGap={4}>
+								<Box minWidth={0}>
+									<Text fontSize="sm">Automatic update checks</Text>
+									<Text fontSize="xs" opacity={0.55} wordBreak="break-all">
+										{electronAutoUpdatePathLabel || 'Local desktop update preference'}
+									</Text>
+								</Box>
+								<Switch
+									marginLeft="auto"
+									isChecked={electronAutoUpdateEnabled}
+									onChange={(event) => handleElectronAutoUpdateChange(event.target.checked)}
+								></Switch>
+							</Flex>
+						)}
 						<ElectronUpdateManager />
 					</Flex>
 				</SettingsSection>

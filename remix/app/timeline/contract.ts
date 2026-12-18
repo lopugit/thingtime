@@ -54,15 +54,32 @@ const snapshot = (value: unknown) => {
 	if (!id(value.adapter) || !Number.isSafeInteger(value.version) || value.version < 1) throw new Error('Invalid Timeline snapshot adapter');
 };
 
+/** An own data property, never a getter (copyBoundedJson refuses those). */
+const dataProperty = (value: unknown, key: string): unknown => {
+	const descriptor = object(value) ? Object.getOwnPropertyDescriptor(value, key) : undefined;
+	return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+};
+/** Links (parents, dependencies) are stored one record each (records.ts), so
+ * how many a version has is not part of its own byte budget: a page version
+ * keeps a link to every component it uses. Each link is checked on its own. */
+const withoutDependencies = (input: unknown): { rest: unknown; links: unknown } => {
+	const links = dataProperty(input, 'dependencies');
+	if (!object(input) || !Array.isArray(links)) return { rest: input, links };
+	const rest = Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(input)).map(([key, descriptor]) => [key, key === 'dependencies' ? [] : 'value' in descriptor ? descriptor.value : undefined]));
+	return { rest, links: copyBoundedJson(links, { maxBytes: 2 + links.length * 512, maxDepth: 2, maxNodes: 1 + links.length * 3, sortKeys: true }, 'Timeline dependencies') };
+};
+
 /** A strict detached canonical copy; unknown fields and lossy JSON are refused. */
 export function parseTimelineEvent(input: unknown): TimelineEvent {
-	const value: unknown = copyBoundedJson(input, TIMELINE_EVENT_JSON_BUDGET, 'Timeline event');
+	const { rest, links } = withoutDependencies(input);
+	const value: unknown = copyBoundedJson(rest, TIMELINE_EVENT_JSON_BUDGET, 'Timeline event');
 	if (!object(value)) throw new Error('Invalid Timeline event');
+	if (Array.isArray(links)) value.dependencies = links;
 	keys(value, ['formatVersion', 'id', 'ownerId', 'thingId', 'branchId', 'parentIds', 'operationId', 'actorId', 'source', 'clientId', 'occurredAt', 'mode', 'operation', 'label', 'before', 'after', 'dependencies']);
 	validateTimelineEventFields(value);
 	if (!Array.isArray(value.parentIds) || value.parentIds.length > 2 || value.parentIds.some(parent => !id(parent) || parent === value.id) || new Set(value.parentIds).size !== value.parentIds.length) throw new Error('Invalid Timeline parents');
 	if (value.operation === 'merge' && value.parentIds.length !== 2) throw new Error('A Timeline merge needs two parents');
-	if (!Array.isArray(value.dependencies) || value.dependencies.length > 2048) throw new Error('Invalid Timeline dependencies');
+	if (!Array.isArray(value.dependencies)) throw new Error('Invalid Timeline dependencies');
 	const dependencies = new Set<string>();
 	for (const dependency of value.dependencies) {
 		if (!object(dependency)) throw new Error('Invalid Timeline dependency');
@@ -103,11 +120,11 @@ export function parseTimelineReceipt(input: unknown): TimelineReceipt {
 }
 
 export function parseTimelineEntry(input: unknown): TimelineEntry {
-	const value: unknown = copyBoundedJson(input, { ...TIMELINE_EVENT_JSON_BUDGET, maxBytes: TIMELINE_EVENT_MAX_BYTES + 2048 }, 'Timeline entry');
-	if (!object(value)) throw new Error('Invalid Timeline entry');
-	keys(value, ['event', 'receipt']);
-	const event = parseTimelineEvent(value.event);
-	const receipt = parseTimelineReceipt(value.receipt);
+	if (!object(input)) throw new Error('Invalid Timeline entry');
+	keys(input, ['event', 'receipt']);
+	// Each part is a bounded inert copy of its own (the event's links unbounded).
+	const event = parseTimelineEvent(dataProperty(input, 'event'));
+	const receipt = parseTimelineReceipt(dataProperty(input, 'receipt'));
 	if (receipt.eventId !== event.id || receipt.ownerId !== event.ownerId) throw new Error('Timeline receipt does not match its event');
 	return { event, receipt };
 }

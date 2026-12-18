@@ -84,6 +84,46 @@ These patterns show up again and again — default to them when unsure:
 - **Unverified login:** allowed — `emailVerified` is just flagged; gate
   sensitive actions later. Prioritises smooth onboarding over hard gating.
 
+**Builder performance (2026-12-11)**
+- **Builder pages must be extremely snappy.** A saved-search page with 64
+  listings and ~1,300 photos took 2–2.5 s per typed letter on an iPhone,
+  because every page-state change redrew every component and every row, and
+  the text field waited for that redraw. Decision: follow the change-tracking
+  and derived-view practices of React and Vue everywhere. The runtime redraws
+  a component only for the `query` keys its template reads and keeps `$ui`
+  text fields urgent with the redraw in a transition; authors and agents keep
+  controls and lists in separate components, filter/sort in the template, and
+  keep view-only source inputs in `retainOnInputChange`. Documented as a
+  foundational rule (`FUNDAMENTALS.md` §8, `docs/builder-performance.md`,
+  `AI_ALL.md`, `/docs/builder/fast-pages`, the Builder endpoint docs).
+- **Lists behave like keyed React lists, and every doc is readable without
+  JavaScript (2026-12-12).** On the same 69-card page, filters, sorting and
+  pagination still blocked the main thread because every row re-rendered from
+  scratch, selects and buttons were not transitions, and paging needed the card
+  copied into one `ttMap` branch per page (a 93 KB template). Decision: key and
+  memoise `ttEach` rows (default `id`), add list windows (`maxArg`,
+  `offsetArg`, `pageArg`, `before`/`after` with derived `list` values) and
+  opt-in `virtualize`, run every page-state change in a transition, add
+  in-page `#id` links, `$ui scroll`/`focus`/`batch`/`toast`, `data-tt-reveal`
+  everywhere, per-item state and query `merge`. Agent docs are served as plain
+  text (`/llms.txt`, `/docs/builder/<section>.md`, `/docs/template-schema.json`)
+  and the HTML docs carry their text for non-JS clients. The wider React
+  parity audit and roadmap is `docs/builder-react-parity.md`.
+
+**Moderation and privacy (2026-12-13)**
+- **Moderators only see public and link-shared content.** Owner: "Private
+  content should stay private, only content which is accessible via a public
+  link (anyone with the link) or publically (public) should be accessible by
+  moderators." Admin evidence access follows the Thing's audience, never the
+  admin role: a flagged Thing's content is shown only when an anonymous
+  visitor holding its link could see it (`moderatorVisibility.ts`, the
+  canonical `canView`/`canViewInherited` check with the verdict under review
+  set aside). Private, friends, family, group, custom-without-link and
+  private-subspace content stays private. Queue rows and the review page keep
+  the kind, owner, audience and verdict so the flag can still be judged and
+  overridden; the excerpt, file name, label and text are withheld, and a
+  deleted Thing counts as hidden.
+
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
   already hand-write `tt:app/<x>` acl entries through the site API

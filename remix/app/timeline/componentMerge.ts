@@ -1,7 +1,8 @@
 import type { JsonValue } from '../utils/boundedJson.ts';
 import { mergeComponentDefinitions, type ComponentDefinitionVersion } from './componentDefinitions.ts';
 import { parseTimelineEntry, type TimelineDependency, type TimelineEntry, type TimelineEvent, type TimelineSnapshot } from './contract.ts';
-import { COMPONENT_BINDING_PREFIX, MAX_COMPONENT_BINDINGS, readComponentBinding, webpageComponentRefs } from './componentBindings.ts';
+import { COMPONENT_BINDING_PREFIX, readComponentBinding, webpageComponentRefs } from './componentBindings.ts';
+import { MAX_WEBPAGE_BLOCK_REF_CHARS } from '../schemas/registry.ts';
 import type { VersionChoices, VersionValue } from './versions.ts';
 
 /** Dependency-bounded comparison transport. Content has no aggregate budget;
@@ -46,7 +47,6 @@ export function parseComponentMergeContext(
 	const value = input as ComponentMergeContext;
 	if (
 		!Array.isArray(value.entries) ||
-		value.entries.length > MAX_COMPONENT_BINDINGS * 3 ||
 		!record(value.choices) ||
 		Object.keys(value.choices).length !== Object.keys(choices).length ||
 		Object.keys(choices).some((key) => !own(value.choices, key) || value.choices[key] !== choices[key])
@@ -59,9 +59,9 @@ export function parseComponentMergeContext(
 	const used = new Set<string>();
 	for (const side of ['base', 'current', 'incoming'] as const) {
 		const version = value[side];
-		if (!record(version) || Object.keys(version).length > MAX_COMPONENT_BINDINGS) throw new Error('Invalid component comparison references.');
+		if (!record(version)) throw new Error('Invalid component comparison references.');
 		for (const [ref, link] of Object.entries(version)) {
-			if (!ref || ref.length > 128 || /[$\s]/.test(ref)) throw new Error('Invalid component comparison reference.');
+			if (!ref || ref.length > MAX_WEBPAGE_BLOCK_REF_CHARS || /[$\s]/.test(ref)) throw new Error('Invalid component comparison reference.');
 			if (link === null) continue;
 			if (!keys(link, ['thingId', 'eventId'])) throw new Error('Invalid component comparison link.');
 			const event = byId.get(link.eventId);

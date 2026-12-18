@@ -1,3 +1,5 @@
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
+import { featureLimitsToWire, type FeatureLimitsWire } from '../subscriptions/featureLimits';
 import { webpageComponentRefs } from '../../../timeline/componentBindings.ts';
 import { aclMarkerClause, relationalAclCandidateStages } from '../things/relationalAcl';
 import { getThingsCollection } from '../mongodb/collections';
@@ -46,6 +48,8 @@ export type ResolveWebpageResult = {
 	components: PublicThing[];
 	// componentRef (as written in blocks) → resolved component thing id
 	refs: Record<string, string | null>;
+	// The page owner's tier limits for drawing this page, never the visitor's.
+	featureLimits: FeatureLimitsWire;
 };
 
 const collectComponentRefs = (blocks: unknown, refs: Set<string>): void => { for (const ref of webpageComponentRefs(blocks)) refs.add(ref); };
@@ -174,7 +178,7 @@ const resultFor = async (
 	if (doc && !(await canViewInherited(doc, viewer))) return fail(404, 'Webpage not found');
 	const { components, refs } = await resolveComponents(viewer, doc);
 	const page = doc ? (await toPublicThings([doc], viewer))[0] || null : null;
-	return { ok: true, page, source: page ? source : null, components, refs };
+	return { ok: true, page, source: page ? source : null, components, refs, featureLimits: featureLimitsToWire(await accountFeatureLimits({ id: doc?.ownerId })) };
 };
 
 // Viewer-owned doc outranks the seeded system default. Both arms are cheap

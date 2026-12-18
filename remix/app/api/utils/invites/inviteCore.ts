@@ -26,8 +26,8 @@ export const inviteProfile = (input: any, { optional = false } = {}) => {
 	}
 	const username = typeof input.username === 'string' ? input.username.trim().toLowerCase() : '';
 	const displayName = typeof input.displayName === 'string' ? input.displayName.trim() : '';
-	if ((!optional || username) && !/^[a-z0-9][a-z0-9._-]{1,39}$/.test(username))
-		throw new InviteError(400, 'Use 2–40 letters, numbers, dots, underscores or hyphens for the username.');
+	if ((!optional || username) && !/^[a-z0-9][a-z0-9._]{1,39}$/.test(username))
+		throw new InviteError(400, 'Use 2–40 letters, numbers, dots or underscores for the username (a hyphen starts a sign-in alias).');
 	if ((!optional && !displayName) || displayName.length > 100) throw new InviteError(400, 'Enter a display name of up to 100 characters.');
 	return { username, displayName };
 };

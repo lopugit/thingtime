@@ -28,7 +28,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/electron-pr-release.yml@github-actions
     with:
       pr_number: ${{ inputs.pr_number || '' }}

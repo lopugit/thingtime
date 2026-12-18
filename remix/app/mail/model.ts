@@ -1,6 +1,6 @@
 /** Identical mail records for the cloud API, browser store and local connector. */
 export const MAIL_VERSION = 1;
-export const MAIL_KINDS = ['mail-account', 'mail-folder', 'mail-message', 'mail-inbox'] as const;
+export const MAIL_KINDS = ['mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'] as const;
 export type MailProtocol = 'imap' | 'pop3' | 'gmail';
 export type MailServer = { host: string; port: number; security: 'tls' | 'starttls'; username: string; password?: string };
 export type MailAccount = {
@@ -27,7 +27,7 @@ export type MailMessage = {
 	attachmentCount: number;
 	truncated: boolean;
 };
-export type MailInbox = { id: string; name: string; folderIds: string[]; revision: number };
+export type MailInbox = { id: string; name: string; folderIds: string[]; revision: number; sourceFolders?: MailFolder[] };
 export type MailBatch = { folders: MailFolder[]; messages: MailMessage[]; nextCursor: string | null };
 export type MailState = { accounts: MailAccount[]; folders: MailFolder[]; messages: MailMessage[]; inboxes: MailInbox[] };
 export const emptyMailState = (): MailState => ({ accounts: [], folders: [], messages: [], inboxes: [] });
@@ -116,14 +116,19 @@ export function publicMailAccount(account: MailAccount): MailAccount {
 	};
 }
 export function validateMailInbox(raw: any): MailInbox {
-	if (!raw || !Array.isArray(raw.folderIds) || raw.folderIds.length < 1 || raw.folderIds.length > 200)
-		throw new MailError(400, 'Choose between 1 and 200 source folders.');
+	if (!raw || !Array.isArray(raw.folderIds) || !raw.folderIds.length)
+		throw new MailError(400, 'Choose at least one source folder.');
 	return {
 		id: mailId(raw.id),
 		name: mailText(raw.name, 'inbox name', 160).trim(),
 		revision: revision(raw.revision),
 		folderIds: [...new Set<string>(raw.folderIds.map(mailId))]
 	};
+}
+
+export function mailInboxSources(inbox: MailInbox, folders: MailFolder[]): MailFolder[] {
+	const selected = new Set(inbox.folderIds);
+	return folders.filter((folder) => selected.has(folder.id)).map(({ id, accountId, protocol, path, name, inbox }) => ({ id, accountId, protocol, path, name, inbox }));
 }
 /** Proxy inboxes select source rows only. They never copy, move or delete mail. */
 export function selectMailMessages(state: MailState, selection: string): MailMessage[] {
@@ -157,7 +162,7 @@ export function localSyncAccount(account: MailAccount, credentials: MailAccount[
 			saved.security !== server.security ||
 			saved.username !== server.username
 		)
-			throw new MailError(409, 'Re-enter the local app password after changing mail server settings.');
+			throw new MailError(409, 'Enter the app password for this device in Email settings.');
 		servers[protocol] = { ...server, password: saved.password };
 	}
 	return { ...account, servers };

@@ -20,3 +20,28 @@ test('a transient catalog failure preserves its already revalidated account iden
 test('account completion focuses only the recorded extension workspace and closes only its owned account route',async()=>{const e=fixture();e.api.runtime={getURL:p=>`chrome-extension://fixture/${p}`};const removed=[],focused=[];e.api.tabs.remove=async id=>removed.push(id);e.api.tabs.update=async id=>focused.push(['tab',id]);e.api.windows.update=async id=>focused.push(['window',id]);await e.controller.handle({action:'accounts-open'},{},true);const url=e.windows[0].url;e.api.tabs.get=async id=>({id,url:id===8?url:'https://thingtime.com/passwords',windowId:id===8?9:1});e.stored.workspaceWindowId=77;e.api.windows.get=async()=>({id:77,tabs:[{id:30,url:'chrome-extension://fixture/popup.html'}]});await e.controller.discover();const operation=new URL(url).searchParams.get('operation');const sender={frameId:0,tab:{id:8,windowId:9},documentId:'live',url};assert.equal((await e.controller.handle({action:'accounts-complete',operation:'forged'},sender,false)).ok,false);assert.deepEqual(focused,[]);assert.equal((await e.controller.handle({action:'accounts-complete',operation,canClose:true},sender,false)).ok,true);assert.deepEqual(focused,[['tab',30],['window',77]]);assert.deepEqual(removed,[8]);});
 test('nonsecret owned account routing survives worker suspension and still rejects forged completion',async()=>{const e=fixture();await e.controller.handle({action:'accounts-open'},{},true);const url=e.windows[0].url;e.api.runtime={getURL:p=>`chrome-extension://fixture/${p}`};e.api.tabs.get=async id=>({id,url,windowId:9});const removed=[];e.api.tabs.remove=async id=>removed.push(id);e.api.tabs.update=async()=>{};e.api.windows.get=async()=>({id:77,tabs:[{id:30,url:'chrome-extension://fixture/popup.html'}]});e.stored.workspaceWindowId=77;const restored=createAccountController(e.api,{settings:async()=>({origin:'https://thingtime.com'}),invalidate:()=>{}});const sender={frameId:0,tab:{id:8,windowId:9},documentId:'live',url};assert.equal((await restored.handle({action:'accounts-complete',operation:'wrong'},sender,false)).ok,false);assert.equal((await restored.handle({action:'accounts-complete',operation:new URL(url).searchParams.get('operation'),canClose:true},sender,false)).ok,true);assert.deepEqual(removed,[],'Restored ownership alone is not evidence of another live bridge');assert.equal(JSON.stringify(e.stored).includes('Synthetic'),false);});
 test('changing the configured origin preserves explicit Lock in memory and across worker restart',async()=>{const e=fixture();await e.controller.handle({action:'accounts-lock'},{},true);e.setOrigin('https://another.test');e.api.storage.onChanged.fire({origin:{oldValue:'https://thingtime.com',newValue:'https://another.test'}},'local');assert.equal(await e.controller.admit(),false);assert.equal(e.stored.accountLocked,true);const restored=createAccountController(e.api,{settings:async()=>({origin:'https://another.test'}),invalidate:()=>{}});assert.equal(await restored.admit(),false);assert.equal((await restored.discover()).locked,true);});
+
+test('workspace restores the existing first-party session from a single inactive tab when there is no bridge',async()=>{
+ const e=fixture();
+ const created=[];
+ e.api.tabs.query=async()=>created;
+ e.api.windows.getAll=async()=>[{id:5,type:'normal'}];
+ e.api.tabs.create=async options=>{
+   assert.equal(options.active,false);
+   assert.equal(options.windowId,5);
+   assert.equal(options.url,'https://thingtime.com/passwords/provider?view=accounts');
+   const tab={id:9,url:options.url};
+   created.push(tab);
+   return tab;
+ };
+ assert.equal((await e.controller.discover()).available,false);
+ assert.equal(created.length,0,'passive website discovery does not open a tab');
+ const request=()=>e.controller.handle({action:'accounts-discover'},{},true);
+ for(const result of await Promise.all([request(),request()]))assert.equal(result.ownerId,'a');
+ assert.equal(created.length,1);
+ assert.equal(e.windows.length,0);
+ assert.equal((await request()).ownerId,'a');
+ assert.equal(created.length,1);
+ await e.controller.handle({action:'accounts-lock'},{},true);
+ assert.equal((await request()).locked,true);
+});

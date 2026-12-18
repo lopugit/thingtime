@@ -4,6 +4,7 @@ import {
 	validateMailAccount,
 	localSyncAccount,
 	validateMailInbox,
+	mailInboxSources,
 	publicMailAccount,
 	selectMailMessages,
 	mergeMailRows,
@@ -56,6 +57,7 @@ test('proxy views merge source folders across accounts without mutating or dupli
 			({ id: `message_${index}`, folderId: folder.id, accountId: folder.accountId, date: `2026-10-${15 + index}T00:00:00.000Z` } as MailMessage)
 	);
 	state.inboxes = [validateMailInbox({ id: 'proxy_one', name: 'Together', folderIds: ['folder_one', 'folder_two', 'folder_one'], revision: 0 })];
+	assert.deepEqual(mailInboxSources(state.inboxes[0], state.folders).map((folder) => folder.id), ['folder_one', 'folder_two']);
 	const before = structuredClone(state);
 	assert.deepEqual(
 		selectMailMessages(state, 'proxy_one').map((row) => row.id),
@@ -78,7 +80,7 @@ test('a changed remote destination cannot reuse a device password', () => {
 	const remote = publicMailAccount(saved);
 	assert.equal(localSyncAccount(remote, saved.servers).servers.imap?.password, 'fixture-secret');
 	remote.servers.imap!.host = 'new.example.com';
-	assert.throws(() => localSyncAccount(remote, saved.servers), /Re-enter/);
+	assert.throws(() => localSyncAccount(remote, saved.servers), /app password for this device/);
 });
 
 test('transport choices round trip without silently migrating legacy connector accounts', () => {

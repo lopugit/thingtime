@@ -1,4 +1,4 @@
-import { access, readdir, realpath, lstat } from 'node:fs/promises';
+import { access, lstat, mkdir, readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -12,26 +12,81 @@ import {
   type IndexResourceUsage,
   type IndexStatus,
 } from '@commander/filesystem-indexer';
-import { INDEXING_TIMEOUT_ATTEMPT_LIMIT, INDEXING_TIMING_SAMPLE_LIMIT } from '@commander/protocol';
+import {
+  DEFAULT_INDEXING_LIVE_UPDATES,
+  INDEXING_TIMEOUT_ATTEMPT_LIMIT,
+  INDEXING_TIMING_SAMPLE_LIMIT,
+} from '@commander/protocol';
 import type {
   CommanderSettings,
   IndexScope,
+  IndexingLiveUpdateSettings,
+  IndexingLiveUpdateStatus,
   IndexingSettings,
   IndexingStatus,
   IndexRunTiming,
   Platform,
   SearchItem,
 } from '@commander/protocol';
-import { applicationDirectories, discoverApplications, discoverApplicationsIn } from './applications.js';
+import {
+  applicationDirectories,
+  discoverApplications,
+  discoverApplicationsIn,
+  sweepApplicationFolders,
+} from './applications.js';
 import { commanderDataDirectory } from './config.js';
 import { pathActions } from './pathActions.js';
-import { FileChangeObserver } from './filesystemChanges.js';
+import {
+  FileChangeObserver,
+  type FileChangeBatch,
+  type FileChangeJournalStart,
+  type JournalVolume,
+} from './filesystemChanges.js';
 import { IndexOverlay } from './indexOverlay.js';
 
 // Application bundle changes under active volumes are watched with FSEvents.
-// This slower reconciliation is only the safety net for a missed native event
-// or a newly mounted volume.
+// Without the macOS change journal, the standard application folders are also
+// swept on every scheduling tick. This slower reconciliation is only the safety
+// net for apps elsewhere on disk whose native event was missed; it is skipped
+// when full scans are set to run only when needed.
 export const APPLICATION_REFRESH_MINUTES = 6 * 60;
+/** Beside the index database: how far the change journal has been applied. */
+export const CHANGE_CHECKPOINT_FILE = 'filesystem-events.json';
+const CHANGE_CHECKPOINT_VERSION = 1;
+const CHANGE_CHECKPOINT_DELAY_MS = 2_000;
+// The boot volume's history: losing it means anything could have changed.
+const SYSTEM_VOLUMES = ['/', '/System/Volumes/Data'];
+
+/**
+ * Where the macOS change journal was last applied up to. On launch Commander
+ * replays the journal from `eventId`, instead of rescanning, to learn what
+ * changed while it was closed.
+ */
+interface ChangeCheckpoint {
+  version: typeof CHANGE_CHECKPOINT_VERSION;
+  /** Content of the index rules the saved index follows. */
+  fingerprint: string;
+  /** Every change up to this journal event is saved in the index. */
+  eventId: number;
+  /** False while a full scan is still owed, for `reason`. */
+  reconciled: boolean;
+  reason?: string;
+  /** Journal identity per volume; a changed UUID means its history was reset. */
+  volumes: JournalVolume[];
+}
+
+// A scheduled scan that fails (most often one that keeps reaching its timeout)
+// is retried with exponential backoff instead of on every one-minute tick, so
+// a scan that cannot finish never monopolises the single index writer.
+export const AUTOMATIC_RETRY_BASE_MS = 60_000;
+export const AUTOMATIC_RETRY_MAX_MS = 60 * 60_000;
+// Failed path deltas are retried a few times, then left to reconciliation.
+// Their live overlay entries stay visible until a commit is read back.
+const DELTA_RETRY_BASE_MS = 15_000;
+const DELTA_RETRY_LIMIT = 4;
+// More differences than this between the application folders and the
+// catalogue mean the catalogue itself is stale: reconcile it instead.
+const SWEEP_OBSERVATION_LIMIT = 256;
 
 interface IndexingCallbacks {
   applications(items: SearchItem[]): void;
@@ -55,6 +110,14 @@ interface ScheduledIndexRun {
   resolve(): void;
   reject(error: Error): void;
   changedPaths?: string[];
+  /** Indexes a whole newly mounted volume: a full scan's timeout applies. */
+  volumeScan?: boolean;
+  /** Owed-full-scan requests outstanding when this run began. */
+  reconcileGeneration?: number;
+  /** The queue sequence of the oldest unsaved change behind each changed path. */
+  changedSequences?: number[];
+  /** Paths queued when an owed full scan began; queued again if it fails. */
+  subsumedPaths?: Map<string, number>;
 }
 
 // Output page size only: the indexer ranks matching records before returning it.
@@ -63,6 +126,8 @@ const COMMANDER_INDEX_TIMEOUT_MS = 90_000;
 const COMMANDER_MAX_INDEX_TIMEOUT_MS = 15 * 60_000;
 const INDEX_STATUS_CACHE_MS = 30_000;
 const MAX_PENDING_DELTA_PATHS = 1024;
+// Bookkeeping only: dropping the oldest position just saves the checkpoint later.
+const MAX_EVENT_BARRIERS = 4096;
 const MAX_ACTIVE_OVERLAYS = 4;
 const MAX_INVENTORY_INVALIDATION_PATHS = 256;
 
@@ -79,7 +144,8 @@ export class IndexingService {
   #metadataReader: FileSystemIndexerClient | undefined;
   readonly #overlay: IndexOverlay;
   #persistentApplications: SearchItem[] = [];
-  #pendingDeltaPaths = new Set<string>();
+  /** Changed paths waiting to be saved, with the queue sequence of their oldest change. */
+  #pendingDeltaPaths = new Map<string, number>();
   #pendingFullDelta = false;
   #inventoryPaths = new Set<string>();
   #inventoryLostEvents = false;
@@ -89,6 +155,7 @@ export class IndexingService {
   #overlayJobs = 0;
   #overlayContext = 0;
   #retiringOverlay = false;
+  #retireOverlayRequested = false;
   #writer: FileSystemIndexerClient | undefined;
   #available = false;
   #message: string | undefined;
@@ -121,6 +188,45 @@ export class IndexingService {
   #lastStatusReadAtMs = 0;
   #progress: IndexingStatus['progress'];
   #progressSources = new Map<string, number>();
+  readonly #automaticBackoff = new Map<IndexScope, { failures: number; retryAtMs: number }>();
+  #deltaRetryPaths = new Map<string, number>();
+  #deltaFailures = 0;
+  #deltaRetryTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #observerContexts = new WeakMap<FileChangeObserver, number>();
+  #sweepingApplications = false;
+  #sweepApplicationsAgain = false;
+  /** The change journal confirmed it is streaming (macOS). */
+  #journalActive = false;
+  /** Latest journal event delivered in a batch, or the stream's start position. */
+  #deliveredEventId: number | null = null;
+  /** Latest journal event whose changes are all saved in the index. */
+  #committedEventId: number | null = null;
+  /** Increases each time a batch of changed paths is queued. */
+  #deltaSequence = 0;
+  /** Delivered journal positions, each with the last queue sequence its changes used. */
+  #eventBarriers: { eventId: number; sequence: number }[] = [];
+  /** Volumes recorded with the launch checkpoint, compared once when the journal starts. */
+  #volumeBaseline: JournalVolume[] | undefined;
+  /** A full scan owed from before this launch, applied once the journal starts. */
+  #launchDebt: string | undefined;
+  #journalVolumes = new Map<string, JournalVolume>();
+  /** Every source root (application and filesystem) at the last volume check. */
+  #knownRoots = new Set<string>();
+  #volumeScanPaths = new Set<string>();
+  #volumeChecks = 0;
+  #batchesInFlight = 0;
+  /** No known change is missing from the index; false while a full scan is owed. */
+  #reconciled = true;
+  #reconcileGeneration = 0;
+  #fullScanReason: string | undefined;
+  #caughtUpAtMs: number | undefined;
+  #policyGeneration = 0;
+  #checkpointTimer: ReturnType<typeof setTimeout> | undefined;
+  #checkpointWrite: Promise<void> = Promise.resolve();
+  #savedCheckpoint: string | undefined;
+  // Swept bundles that the index policy rejects (for example an ignore rule).
+  // Remembered so the per-minute sweep does not observe them again.
+  #sweptIneligible = new Set<string>();
 
   constructor(options: IndexingServiceOptions) {
     this.#platform = options.platform;
@@ -175,19 +281,22 @@ export class IndexingService {
     if (this.#reader) {
       try {
         this.#effectiveFilesystemRoots = await indexRoots(this.#platform, this.#settings.roots);
+        this.#knownRoots = await this.#currentRoots();
         this.#lastStatus = await this.#reader.status();
         this.#lastStatusReadAtMs = Date.now();
         const savedFingerprint = this.#lastStatus.configurationFingerprints?.['filesystem:'];
-        this.#filesystemCurrent = savedFingerprint === this.#settingsFingerprint();
-        if (savedFingerprint === undefined && this.#settings.enabled) {
-          // Legacy absence is distinct from a known mismatched configuration.
-          // Filter the cached snapshot by current source membership and policy
-          // without scanning the index or claiming an unmeasured current total.
+        this.#filesystemCurrent = true;
+        if (this.#settings.enabled && !this.#fingerprintMatches(savedFingerprint)) {
+          // A snapshot saved under other rules (or none recorded) still answers
+          // searches, filtered by the current source membership and policy,
+          // without claiming an unmeasured total, until a full scan replaces it.
           await this.#reader.readPolicy(this.#legacyReadConfiguration());
           this.#legacySnapshot = true;
           this.#legacyRoots = JSON.stringify(this.#effectiveFilesystemRoots);
-          this.#filesystemCurrent = true;
+          if (savedFingerprint !== undefined)
+            this.#markUnreconciled('The index rules changed since the last full scan');
         }
+        await this.#loadCheckpoint();
         this.#available = true;
         applications = await this.#queryApplications();
       } catch (error) {
@@ -209,19 +318,47 @@ export class IndexingService {
   }
 
   updateSettings(settings: CommanderSettings): void {
-    const previous = JSON.stringify(this.#settings);
+    const previous = this.#settings;
     this.#settings = structuredClone(settings.indexing);
-    if (previous !== JSON.stringify(this.#settings)) {
-      this.#filesystemCurrent = false;
-      this.#legacySnapshot = false;
-      this.#overlayContext++;
-      this.#overlay.clear();
-      this.#pendingDeltaPaths.clear();
+    if (JSON.stringify(previous) === JSON.stringify(this.#settings)) return;
+    // New limits (for example a longer timeout) deserve a prompt attempt.
+    this.#automaticBackoff.clear();
+    const contentChanged = indexContentKey(previous) !== indexContentKey(this.#settings);
+    const wasLive = liveUpdateSettings(previous).enabled;
+    if (contentChanged || JSON.stringify(liveUpdateSettings(previous)) !== JSON.stringify(this.#live()))
       void this.#watchSources();
-      // A settings change during an active run must rebuild with the new rules.
-      if (this.#activeRun) this.#settingsDirty = true;
-      else void this.start('all').catch(() => undefined);
+    // Timeouts, schedules, resource limits and live-update timing change how
+    // the index is kept, not what it holds: nothing is rebuilt for them.
+    if (!contentChanged) {
+      // The journal replays from its checkpoint when it resumes; plain
+      // notifications have no history for the time they were off.
+      if (!wasLive && this.#live().enabled && !this.#journalCapable())
+        this.#requireFullScan('Live updates were off');
+      this.#pumpDeltas();
+      return;
     }
+    this.#overlayContext++;
+    this.#overlay.clear();
+    this.#pendingDeltaPaths.clear();
+    this.#deltaRetryPaths.clear();
+    this.#activeRun?.subsumedPaths?.clear();
+    this.#volumeScanPaths.clear();
+    this.#sweptIneligible.clear();
+    this.#markUnreconciled('The index rules changed');
+    this.#pendingFullDelta = false;
+    // The full scan covers the new roots; later mounts compare against them.
+    const rootsContext = this.#overlayContext;
+    void this.#currentRoots()
+      .then((roots) => {
+        if (rootsContext === this.#overlayContext) this.#knownRoots = roots;
+      })
+      .catch(() => undefined);
+    // Keep answering from the saved index, filtered by the new rules, while
+    // the full scan those rules need runs.
+    void this.#serveSnapshotUnderPolicy();
+    // A settings change during an active run must rebuild with the new rules.
+    if (this.#activeRun) this.#settingsDirty = true;
+    else void this.start('all').catch(() => undefined);
   }
 
   async queryItems(query: string, limit = FILESYSTEM_RESULT_PAGE_SIZE): Promise<SearchItem[]> {
@@ -324,11 +461,16 @@ export class IndexingService {
 
   #activateRun(run: ScheduledIndexRun): void {
     this.#activeRun = run;
+    run.reconcileGeneration = this.#reconcileGeneration;
     this.#running.add(run.scope);
     void this.#perform(run.scope, run.changedPaths)
-      .then(() => run.resolve())
+      .then(() => {
+        this.#recordRunOutcome(run, false);
+        run.resolve();
+      })
       .catch((error) => {
         this.#message = errorMessage(error);
+        this.#recordRunOutcome(run, true);
         run.reject(error instanceof Error ? error : new Error(errorMessage(error)));
       })
       .finally(() => {
@@ -353,8 +495,77 @@ export class IndexingService {
           this.#pumpDeltas();
           this.#flushChanges();
           void this.#retireOverlay();
+          this.#scheduleCheckpoint();
         }
       });
+  }
+
+  #recordRunOutcome(run: ScheduledIndexRun, failed: boolean): void {
+    if (run.changedPaths) {
+      if (failed) this.#retryDelta(run.changedPaths, run.changedSequences);
+      else {
+        this.#deltaFailures = 0;
+        for (const changed of run.changedPaths) this.#volumeScanPaths.delete(changed);
+      }
+      return;
+    }
+    if (!failed) {
+      if (run.scope === 'all') {
+        this.#automaticBackoff.clear();
+        if (run.reconcileGeneration === this.#reconcileGeneration) {
+          this.#reconciled = true;
+          this.#fullScanReason = undefined;
+        }
+      } else this.#automaticBackoff.delete(run.scope);
+      return;
+    }
+    const failures = (this.#automaticBackoff.get(run.scope)?.failures ?? 0) + 1;
+    const delay = Math.min(AUTOMATIC_RETRY_MAX_MS, AUTOMATIC_RETRY_BASE_MS * 2 ** Math.min(failures - 1, 16));
+    this.#automaticBackoff.set(run.scope, { failures, retryAtMs: Date.now() + delay });
+    // An owed full scan stays owed: it is retried once its backoff elapses.
+    if (run.scope === 'all' && !this.#reconciled) this.#pendingFullDelta = true;
+    // The changes it took over are still unsaved. Save them one by one in the
+    // meantime: a full scan that cannot finish must not cost them their save.
+    if (run.subsumedPaths?.size) this.#enqueueDeltaPaths(run.subsumedPaths);
+  }
+
+  /** Scheduled work respects backoff; a user's explicit Index command never does. */
+  #scheduledAllowed(scope: IndexScope, now = Date.now()): boolean {
+    return (this.#automaticBackoff.get(scope)?.retryAtMs ?? 0) <= now;
+  }
+
+  #startAutomatic(scope: IndexScope): void {
+    if (!this.#scheduledAllowed(scope)) return;
+    void this.start(scope).catch(() => undefined);
+  }
+
+  #retryDelta(paths: string[], sequences: readonly number[] = []): void {
+    if (this.#closed) return;
+    this.#deltaFailures++;
+    if (this.#deltaFailures > DELTA_RETRY_LIMIT) {
+      this.#deltaFailures = 0;
+      for (const changed of paths) this.#volumeScanPaths.delete(changed);
+      this.#requireFullScan('Some changes could not be saved after several attempts');
+      return;
+    }
+    paths.forEach((changed, index) => {
+      // A retry keeps the age of the change it is saving, so the checkpoint
+      // never moves past it while it waits.
+      const sequence = sequences[index] ?? this.#deltaSequence;
+      const queued = this.#deltaRetryPaths.get(changed);
+      if (queued === undefined || sequence < queued) this.#deltaRetryPaths.set(changed, sequence);
+    });
+    if (this.#deltaRetryTimer) return;
+    this.#deltaRetryTimer = setTimeout(
+      () => {
+        this.#deltaRetryTimer = undefined;
+        const retry = new Map(this.#deltaRetryPaths);
+        this.#deltaRetryPaths.clear();
+        this.#enqueueDeltaPaths(retry);
+      },
+      DELTA_RETRY_BASE_MS * 2 ** (this.#deltaFailures - 1),
+    );
+    this.#deltaRetryTimer.unref();
   }
 
   reindexCommands(): number {
@@ -413,10 +624,14 @@ export class IndexingService {
           : { lastIndexedAtMs: this.#lastCommandsIndexedAtMs }),
       },
       automaticRefresh: {
-        applicationsMinutes: APPLICATION_REFRESH_MINUTES,
+        applicationsMinutes: this.#settings.refreshIntervalMinutes > 0 ? APPLICATION_REFRESH_MINUTES : 0,
         filesystemMinutes: this.#settings.refreshIntervalMinutes,
       },
       customTimeoutMs: this.#settings.customTimeoutMs,
+      liveUpdates: this.#liveUpdateStatus(),
+      ...(this.#fullScanReason && (!this.#reconciled || this.#legacySnapshot)
+        ? { fullScanReason: this.#fullScanReason }
+        : {}),
       resourceLimits: structuredClone(this.#settings.resourceLimits),
       ...(this.#lastRunResources ? { lastRunResources: structuredClone(this.#lastRunResources) } : {}),
       timing: timingSummary(this.#recentTimings),
@@ -437,6 +652,12 @@ export class IndexingService {
     this.#watchGeneration += 1;
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
+    if (this.#deltaRetryTimer) clearTimeout(this.#deltaRetryTimer);
+    this.#deltaRetryTimer = undefined;
+    if (this.#checkpointTimer) clearTimeout(this.#checkpointTimer);
+    this.#checkpointTimer = undefined;
+    // Whatever is still queued is replayed from the last saved position.
+    await this.#writeCheckpoint();
     await this.#changeObserver?.close().catch(() => undefined);
     this.#changeObserver = undefined;
     const pending = this.#pendingRun;
@@ -532,15 +753,16 @@ export class IndexingService {
       customIgnores: this.#settings.customIgnores,
       maxEntries: this.#settings.maxEntries,
       resourceLimits: this.#settings.resourceLimits,
-      settingsFingerprint: this.#settingsFingerprint(),
+      settingsFingerprint: this.#contentFingerprint(),
       pruneSourcePrefixes: ['filesystem:'],
       ...(changedPaths ? { changedPaths } : {}),
     };
-    const settingsAtStart = JSON.stringify(this.#settings);
+    const contentAtStart = indexContentKey(this.#settings);
     await this.#writeIndex(configuration);
-    if (!changedPaths && settingsAtStart === JSON.stringify(this.#settings)) {
+    if (!changedPaths && contentAtStart === indexContentKey(this.#settings)) {
       // The replacement is now bound to these settings, so normal indexed
       // queries and cached unique counters can take over atomically.
+      this.#policyGeneration++;
       await this.#reader?.readPolicy(null);
       this.#legacySnapshot = false;
       this.#filesystemCurrent = true;
@@ -552,8 +774,11 @@ export class IndexingService {
   async #writeIndex(configuration: IndexConfiguration): Promise<IndexReport> {
     const writer = this.#writer;
     if (!writer) throw new Error('The bundled Rust filesystem indexer is unavailable');
+    // Saving live changes and full scans have separate timeouts. A newly
+    // mounted volume is indexed whole, so a full scan's timeout applies.
+    const live = Boolean(configuration.changedPaths?.length) && !this.#activeRun?.volumeScan;
     const timeoutMs =
-      this.#settings.customTimeoutMs ??
+      (live ? this.#live().timeoutMs : this.#settings.customTimeoutMs) ??
       indexTimeoutMs(configuration.resourceLimits?.maxCpuPercent, configuration.maxEntries == null);
     try {
       const report = await writer.index(configuration, timeoutMs, (progress) =>
@@ -574,7 +799,9 @@ export class IndexingService {
     } catch (error) {
       if (!errorMessage(error).includes('timed out')) throw error;
       const scope = this.#progress?.scope ?? 'all';
-      const message = `Index ${indexScopeLabel(scope)} timed out after ${formatTimeout(timeoutMs)}. Increase the custom index timeout if this scan needs longer.`;
+      const message = live
+        ? `Saving live changes timed out after ${formatTimeout(timeoutMs)}. Increase the live update timeout if these changes need longer.`
+        : `Index ${indexScopeLabel(scope)} timed out after ${formatTimeout(timeoutMs)}. Increase the full scan timeout if this scan needs longer.`;
       this.#timeoutAttempts = [
         {
           id: `index-timeout-${Date.now()}-${++this.#timeoutSequence}`,
@@ -582,6 +809,7 @@ export class IndexingService {
           occurredAtMs: Date.now(),
           timeoutMs,
           message,
+          ...(live ? { live: true } : {}),
         },
         ...this.#timeoutAttempts,
       ].slice(0, INDEXING_TIMEOUT_ATTEMPT_LIMIT);
@@ -655,17 +883,20 @@ export class IndexingService {
 
   async #automaticRefresh(): Promise<void> {
     this.#flushInventoryInvalidation();
-    if (this.#closed || this.#activeRun) return;
+    // Without the change journal, a few directory reads each tick show new or
+    // removed apps in the standard folders even when their event never came.
+    // The journal reports dropped events itself, so nothing is polled then.
+    if (!this.#journalActive || this.#notificationWarning) void this.#sweepApplications();
+    // A deferred full reconciliation starts here once its backoff elapses.
+    this.#pumpDeltas();
+    if (this.#closed) return;
+    void this.#noticeRootChanges();
+    if (this.#activeRun) return;
     this.#effectiveFilesystemRoots = await indexRoots(this.#platform, this.#settings.roots);
-    if (this.#legacySnapshot && this.#legacyRoots !== JSON.stringify(this.#effectiveFilesystemRoots)) {
-      this.#legacySnapshot = false;
-      this.#filesystemCurrent = false;
-    } else if (
-      !this.#legacySnapshot &&
-      this.#lastStatus?.configurationFingerprints?.['filesystem:'] !== this.#settingsFingerprint()
-    ) {
-      this.#filesystemCurrent = false;
-    }
+    // A mounted or ejected volume changes which sources the snapshot covers;
+    // filter it by the new set rather than hiding it until a full scan.
+    if (this.#legacySnapshot && this.#legacyRoots !== JSON.stringify(this.#effectiveFilesystemRoots))
+      void this.#serveSnapshotUnderPolicy();
     this.reindexCommands();
     const status = await this.#safeRustStatus();
     if (!status) {
@@ -675,29 +906,35 @@ export class IndexingService {
         (!this.#lastApplicationsReconciledAtMs ||
           Date.now() - this.#lastApplicationsReconciledAtMs >= APPLICATION_REFRESH_MINUTES * 60_000)
       )
-        void this.start('applications').catch(() => undefined);
+        this.#startAutomatic('applications');
       return;
     }
     const now = Date.now();
     if (this.#settings.enabled && (!this.#filesystemCurrent || this.#legacySnapshot)) {
-      void this.start('all').catch(() => undefined);
+      this.#startAutomatic('all');
       return;
     }
+    // Zero schedules no full scans: they run only when the index needs one.
+    const interval = this.#settings.refreshIntervalMinutes;
     const applicationsDue =
-      this.#lastApplicationsReconciledAtMs === undefined
+      interval > 0 &&
+      (this.#lastApplicationsReconciledAtMs === undefined
         ? isDue(status, 'application', APPLICATION_REFRESH_MINUTES, now)
-        : now - this.#lastApplicationsReconciledAtMs >= APPLICATION_REFRESH_MINUTES * 60_000;
+        : now - this.#lastApplicationsReconciledAtMs >= APPLICATION_REFRESH_MINUTES * 60_000);
     if (!this.#settings.enabled) {
-      if (applicationsDue) void this.start('applications').catch(() => undefined);
+      if (applicationsDue) this.#startAutomatic('applications');
       return;
     }
-    const filesDue = isDue(status, 'file', this.#settings.refreshIntervalMinutes, now);
-    const directoriesDue = isDue(status, 'directory', this.#settings.refreshIntervalMinutes, now);
-    if ((filesDue && directoriesDue) || (applicationsDue && (filesDue || directoriesDue)))
-      void this.start('all').catch(() => undefined);
-    else if (applicationsDue) void this.start('applications').catch(() => undefined);
-    else if (filesDue) void this.start('files').catch(() => undefined);
-    else if (directoriesDue) void this.start('directories').catch(() => undefined);
+    const filesDue = interval > 0 && isDue(status, 'file', interval, now);
+    const directoriesDue = interval > 0 && isDue(status, 'directory', interval, now);
+    if ((filesDue && directoriesDue) || (applicationsDue && (filesDue || directoriesDue))) {
+      // While a failing complete scan backs off, the app catalogue still gets
+      // its own, much smaller, reconciliation.
+      if (this.#scheduledAllowed('all', now)) this.#startAutomatic('all');
+      else if (applicationsDue) this.#startAutomatic('applications');
+    } else if (applicationsDue) this.#startAutomatic('applications');
+    else if (filesDue) this.#startAutomatic('files');
+    else if (directoriesDue) this.#startAutomatic('directories');
   }
 
   async #safeRustStatus(): Promise<IndexStatus | undefined> {
@@ -745,10 +982,82 @@ export class IndexingService {
     };
   }
 
-  #settingsFingerprint(): string {
-    return createHash('sha256')
-      .update(JSON.stringify({ settings: this.#settings, roots: [...this.#effectiveFilesystemRoots].sort() }))
-      .digest('hex');
+  #contentFingerprint(): string {
+    return indexContentFingerprint(this.#settings);
+  }
+
+  /**
+   * Snapshots saved before the fingerprint covered only index content hashed
+   * every setting and mounted volume, so they stay current until rebuilt.
+   */
+  #fingerprintMatches(saved: string | undefined): boolean {
+    if (saved === undefined) return false;
+    if (saved === this.#contentFingerprint()) return true;
+    const { liveUpdates: _liveUpdates, ...settings } = this.#settings;
+    return (
+      saved ===
+      createHash('sha256')
+        .update(JSON.stringify({ settings, roots: [...this.#effectiveFilesystemRoots].sort() }))
+        .digest('hex')
+    );
+  }
+
+  /** Answers from the saved index under the current rules until a full scan replaces it. */
+  async #serveSnapshotUnderPolicy(): Promise<void> {
+    const generation = ++this.#policyGeneration;
+    this.#filesystemCurrent = false;
+    if (!this.#reader || !this.#settings.enabled) return;
+    try {
+      const roots = await indexRoots(this.#platform, this.#settings.roots);
+      if (generation !== this.#policyGeneration || this.#closed) return;
+      this.#effectiveFilesystemRoots = roots;
+      await this.#reader.readPolicy(this.#legacyReadConfiguration());
+      if (generation !== this.#policyGeneration || this.#closed) return;
+      this.#legacySnapshot = true;
+      this.#legacyRoots = JSON.stringify(roots);
+      this.#filesystemCurrent = true;
+    } catch (error) {
+      if (!this.#closed) this.#message = errorMessage(error);
+    }
+  }
+
+  #live(): IndexingLiveUpdateSettings {
+    return liveUpdateSettings(this.#settings);
+  }
+
+  /** macOS keeps a persistent change journal Commander can replay. */
+  #journalCapable(): boolean {
+    return this.#platform === 'macos' && process.platform === 'darwin' && this.#binaryPath !== undefined;
+  }
+
+  #liveUpdateStatus(): IndexingLiveUpdateStatus {
+    const live = this.#live();
+    const mode: IndexingLiveUpdateStatus['mode'] = !live.enabled
+      ? 'off'
+      : this.#notificationWarning
+        ? 'unavailable'
+        : this.#journalActive
+          ? 'journal'
+          : 'watching';
+    return {
+      mode,
+      delayMs: live.delayMs,
+      timeoutMs: live.timeoutMs,
+      ...(this.#caughtUpAtMs === undefined ? {} : { caughtUpAtMs: this.#caughtUpAtMs }),
+    };
+  }
+
+  /** Records that a full scan is owed, without starting it. */
+  #markUnreconciled(reason: string): void {
+    this.#reconciled = false;
+    this.#fullScanReason = reason;
+    this.#reconcileGeneration++;
+    this.#pendingFullDelta = true;
+  }
+
+  #requireFullScan(reason: string): void {
+    this.#markUnreconciled(reason);
+    this.#pumpDeltas();
   }
 
   #publishApplications(applications: SearchItem[]): void {
@@ -771,6 +1080,16 @@ export class IndexingService {
 
   async #watchSources(): Promise<void> {
     const generation = ++this.#watchGeneration;
+    if (!this.#live().enabled) {
+      // Off: full scans alone keep the index. The journal checkpoint is kept,
+      // so turning live updates back on replays everything changed meanwhile.
+      const previous = this.#changeObserver;
+      this.#changeObserver = undefined;
+      this.#watchSignature = undefined;
+      this.#journalActive = false;
+      if (previous) void this.#retireObserver(previous);
+      return;
+    }
     const filesystemRoots =
       this.#reader && this.#settings.enabled ? await indexRoots(this.#platform, this.#settings.roots) : [];
     const roots = await existingDirectories([
@@ -779,35 +1098,86 @@ export class IndexingService {
       ...(!this.#customApplicationRoots ? applicationDirectories(this.#platform) : []),
     ]);
     if (this.#closed || generation !== this.#watchGeneration) return;
+    const recursive = this.#platform !== 'linux';
+    const databaseDirectory = path.dirname(this.#databasePath);
+    // A recursive subscription to a root already covers volumes mounted below
+    // it, so mounting a drive neither restarts the subscription nor its replay.
     const options = {
-      roots,
-      filesystemRoots,
-      databaseDirectory: path.dirname(this.#databasePath),
+      roots: recursive ? collapsePaths(roots) : roots,
+      filesystemRoots: recursive ? collapsePaths(filesystemRoots) : filesystemRoots,
+      databaseDirectory,
       filesystemEnabled: this.#settings.enabled,
       inventoryEnabled:
         this.#platform === 'macos' && filesystemRoots.length > 0 && this.#writer !== undefined,
-      recursive: this.#platform !== 'linux',
+      recursive,
+      delayMs: this.#live().delayMs,
     };
-    const signature = JSON.stringify(options);
+    const signature = JSON.stringify({ ...options, journal: this.#journalCapable() });
     if (signature === this.#watchSignature) return;
+    const journal = this.#journalCapable()
+      ? {
+          binaryPath: this.#binaryPath!,
+          since: this.#deliveredEventId ?? this.#committedEventId,
+          volumes: [
+            ...new Set([
+              ...SYSTEM_VOLUMES,
+              ...roots.filter((root) => isWithin(root, '/Volumes') && root !== '/Volumes'),
+            ]),
+          ],
+          exclude: [databaseDirectory],
+        }
+      : undefined;
     const previous = this.#changeObserver;
     this.#watchSignature = signature;
     this.#notificationWarning = undefined;
-    this.#changeObserver = new FileChangeObserver(
-      options,
+    this.#journalActive = false;
+    const observer = new FileChangeObserver(
+      { ...options, ...(journal ? { journal } : {}) },
       () => {
         this.#changesPending = true;
         this.#flushChanges();
       },
       () => {
-        if (this.#closed || this.#notificationWarning) return;
+        if (this.#closed || this.#notificationWarning || observer !== this.#changeObserver) return;
         this.#notificationWarning =
           'Live filesystem notifications are unavailable; periodic reconciliation remains active.';
         this.#queueInventoryInvalidation([], true);
-        this.#queueDelta([], true);
+        this.#requireFullScan('Live filesystem notifications stopped');
+        void this.#sweepApplications();
       },
     );
-    void previous?.close().catch(() => undefined);
+    observer.journalStarted = (start) => this.#journalStarted(observer, start);
+    observer.journalVolumes = (volumes) => {
+      if (observer !== this.#changeObserver) return;
+      for (const volume of volumes) this.#journalVolumes.set(volume.path, volume);
+    };
+    observer.journalFailed = () => {
+      if (observer !== this.#changeObserver || this.#closed) return;
+      // Plain notifications took over. They cannot say what was missed while
+      // a running journal was down; the saved checkpoint covers a relaunch.
+      const wasRunning = this.#journalActive;
+      this.#journalActive = false;
+      if (wasRunning) this.#requireFullScan('The macOS change journal stopped');
+    };
+    this.#observerContexts.set(observer, this.#overlayContext);
+    this.#changeObserver = observer;
+    // The new subscription is already registered, so the two overlap. Collect
+    // what the old one recorded but had not delivered before closing it.
+    if (previous) void this.#retireObserver(previous);
+    // A new subscription has no checkpoint for anything that changed before it
+    // registered (including the gap before launch); the app folders are cheap.
+    void this.#sweepApplications();
+  }
+
+  async #retireObserver(observer: FileChangeObserver): Promise<void> {
+    try {
+      await observer.settled();
+      await this.#processBatch(observer, await observer.take());
+    } catch {
+      // Closed or failed: the new subscription and the sweep cover the gap.
+    } finally {
+      await observer.close().catch(() => undefined);
+    }
   }
 
   #flushChanges(): void {
@@ -817,43 +1187,7 @@ export class IndexingService {
     this.#takingChanges = true;
     void observer
       .take()
-      .then(async (batch) => {
-        if (this.#closed || observer !== this.#changeObserver) return;
-        this.#queueInventoryInvalidation(batch.inventoryPaths, batch.inventoryLostEvents);
-        if (batch.volumesChanged) void this.#watchSources();
-        if (batch.fullReconciliation || this.#settings.maxEntries !== null) {
-          this.#queueDelta([], true);
-          return;
-        }
-        if (!batch.paths.length) return;
-        const context = this.#overlayContext;
-        const configuration = await this.#observationConfiguration();
-        if (context !== this.#overlayContext || this.#closed) return;
-        const observedPaths = [
-          ...new Set([
-            ...batch.paths,
-            ...this.#persistentApplications.flatMap((item) =>
-              item.path && batch.paths.some((changed) => isWithin(item.path!, changed)) ? [item.path] : [],
-            ),
-          ]),
-        ];
-        // The writer still receives every invalidation when live observation is busy.
-        if (this.#overlayJobs >= MAX_ACTIVE_OVERLAYS) {
-          this.#queueDelta(batch.paths, false);
-          return;
-        }
-        this.#overlayJobs++;
-        void this.#overlay
-          .apply(configuration, observedPaths)
-          .catch((error) => {
-            if (!this.#closed && context === this.#overlayContext) this.#message = errorMessage(error);
-          })
-          .finally(() => {
-            this.#overlayJobs--;
-            void this.#retireOverlay();
-          });
-        this.#queueDelta(batch.paths, false);
-      })
+      .then((batch) => this.#processBatch(observer, batch))
       .catch((error) => {
         if (!this.#closed) this.#message = errorMessage(error);
       })
@@ -862,6 +1196,359 @@ export class IndexingService {
         if (this.#changesPending) this.#flushChanges();
         else void this.#retireOverlay();
       });
+  }
+
+  async #processBatch(observer: FileChangeObserver, batch: FileChangeBatch): Promise<void> {
+    this.#batchesInFlight++;
+    try {
+      await this.#applyBatch(observer, batch);
+    } finally {
+      this.#batchesInFlight--;
+      this.#scheduleCheckpoint();
+    }
+  }
+
+  async #applyBatch(observer: FileChangeObserver, batch: FileChangeBatch): Promise<void> {
+    if (this.#closed) return;
+    const eventId = typeof batch.eventId === 'number' ? batch.eventId : null;
+    if (eventId !== null && eventId > (this.#deliveredEventId ?? 0)) this.#deliveredEventId = eventId;
+    if (batch.historyDone) this.#caughtUpAtMs = Date.now();
+    // A batch recorded under older index settings is superseded by the full
+    // rebuild those settings started; a replaced subscription's batch is not.
+    // The full rebuild those settings started covers this batch.
+    if (this.#observerContexts.get(observer) !== this.#overlayContext) return this.#markDelivered(eventId);
+    this.#queueInventoryInvalidation(batch.inventoryPaths, batch.inventoryLostEvents);
+    if (batch.volumesChanged) void this.#checkVolumes();
+    // Application bundles first, as exact observations outside the overlay
+    // job cap: an install must not wait for a full reconciliation, a broad
+    // descendant walk or the writer.
+    if (batch.applicationPaths?.length) void this.#observeApplications(batch.applicationPaths);
+    if (batch.applicationsLost) void this.#sweepApplications();
+    if (this.#settings.maxEntries !== null) {
+      // A capped index is only ever rebuilt whole.
+      if (batch.paths.length || batch.fullReconciliation)
+        this.#requireFullScan('An index with a maximum entry count is only rebuilt whole');
+      return this.#markDelivered(eventId);
+    }
+    if (batch.fullReconciliation)
+      this.#markUnreconciled('Some changes were reported without the paths they affected');
+    // Paths stay queued beside a full reconciliation: if that rescan is
+    // deferred by backoff, they are still committed in the meantime.
+    this.#queueDelta(batch.paths, false);
+    this.#markDelivered(eventId);
+    if (!batch.paths.length) return;
+    const context = this.#overlayContext;
+    const configuration = await this.#observationConfiguration();
+    if (context !== this.#overlayContext || this.#closed) return;
+    const observedPaths = [
+      ...new Set([
+        ...batch.paths,
+        ...this.#persistentApplications.flatMap((item) =>
+          item.path && batch.paths.some((changed) => isWithin(item.path!, changed)) ? [item.path] : [],
+        ),
+      ]),
+    ];
+    // At capacity, the exact changed paths are still observed live; only their
+    // descendant walks wait for a free overlay job.
+    const descend = this.#overlayJobs < MAX_ACTIVE_OVERLAYS;
+    this.#overlayJobs++;
+    void this.#overlay
+      .apply(configuration, observedPaths, { descend })
+      .catch((error) => {
+        if (!this.#closed && context === this.#overlayContext) this.#message = errorMessage(error);
+      })
+      .finally(() => {
+        this.#overlayJobs--;
+        void this.#retireOverlay();
+      });
+  }
+
+  async #currentRoots(): Promise<Set<string>> {
+    return new Set([
+      ...(await indexRoots(this.#platform, this.#applicationRoots)),
+      ...(this.#settings.enabled ? await indexRoots(this.#platform, this.#settings.roots) : []),
+    ]);
+  }
+
+  /**
+   * macOS reports a mount only beneath a watched path, so a configured root on
+   * a drive that is not mounted yet (such as /Volumes/Backup without /) is
+   * noticed by comparing the root set once a minute: a few access() calls.
+   */
+  async #noticeRootChanges(): Promise<void> {
+    if (this.#volumeChecks) return;
+    const context = this.#overlayContext;
+    try {
+      const roots = await this.#currentRoots();
+      if (this.#closed || this.#volumeChecks || context !== this.#overlayContext) return;
+      if (roots.size === this.#knownRoots.size && [...roots].every((root) => this.#knownRoots.has(root)))
+        return;
+    } catch {
+      return;
+    }
+    await this.#checkVolumes();
+  }
+
+  /**
+   * Indexes exactly the volumes that were mounted or ejected: a new disk is
+   * scanned on its own, an ejected one leaves the index, and every other
+   * volume is untouched.
+   */
+  async #checkVolumes(): Promise<void> {
+    this.#volumeChecks++;
+    try {
+      const context = this.#overlayContext;
+      const roots = await this.#currentRoots();
+      if (this.#closed || context !== this.#overlayContext) return;
+      const added = [...roots].filter((root) => !this.#knownRoots.has(root));
+      const removed = [...this.#knownRoots].filter((root) => !roots.has(root));
+      this.#knownRoots = roots;
+      for (const root of removed) this.#journalVolumes.delete(root);
+      if (this.#legacySnapshot) void this.#serveSnapshotUnderPolicy();
+      void this.#watchSources();
+      for (const root of added) this.#volumeScanPaths.add(root);
+      if (added.length || removed.length) this.#queueDelta([...added, ...removed], false);
+    } catch {
+      // Unreadable mount table: the next mount event or full scan retries.
+    } finally {
+      this.#volumeChecks--;
+      this.#scheduleCheckpoint();
+    }
+  }
+
+  #journalStarted(observer: FileChangeObserver, start: FileChangeJournalStart): void {
+    if (this.#closed || observer !== this.#changeObserver) return;
+    this.#journalActive = true;
+    for (const volume of start.volumes) this.#journalVolumes.set(volume.path, volume);
+    if (!start.replaying && start.currentEventId !== null) {
+      // Streaming from now: earlier changes are covered by the index itself,
+      // or by the full scan owed below.
+      if (start.currentEventId > (this.#deliveredEventId ?? 0)) this.#deliveredEventId = start.currentEventId;
+      this.#markDelivered(start.currentEventId);
+      // Nothing to replay: the journal is current from the moment it starts.
+      this.#caughtUpAtMs ??= Date.now();
+    }
+    const debt = this.#launchDebt;
+    this.#launchDebt = undefined;
+    if (debt) this.#requireFullScan(debt);
+    const baseline = this.#volumeBaseline;
+    this.#volumeBaseline = undefined;
+    if (baseline && start.replaying) this.#compareVolumes(baseline, start.volumes);
+    this.#scheduleCheckpoint();
+  }
+
+  /**
+   * Replay covers a volume only while its journal is the one checkpointed: a
+   * new UUID means the history was reset (or the disk was erased), so that
+   * volume is indexed afresh, and a reset boot volume needs a full scan.
+   */
+  #compareVolumes(baseline: JournalVolume[], current: JournalVolume[]): void {
+    const before = new Map(baseline.map((volume) => [volume.path, volume]));
+    const rescan: string[] = [];
+    for (const volume of current) {
+      const previous = before.get(volume.path);
+      before.delete(volume.path);
+      if (previous?.uuid && previous.uuid === volume.uuid) continue;
+      // No history kept (read-only images, snapshots): unchanged only if it
+      // never left, which its device number shows.
+      if (previous && !previous.uuid && !volume.uuid && previous.device === volume.device) continue;
+      if (SYSTEM_VOLUMES.includes(volume.path)) {
+        this.#requireFullScan('macOS reset its change history for the startup disk');
+        return;
+      }
+      if (this.#knownRoots.has(volume.path)) rescan.push(volume.path);
+    }
+    // Ejected while Commander was closed: their sources leave the index.
+    const ejected = [...before.keys()].filter((root) => !SYSTEM_VOLUMES.includes(root));
+    for (const root of rescan) this.#volumeScanPaths.add(root);
+    if (rescan.length || ejected.length) this.#queueDelta([...rescan, ...ejected], false);
+  }
+
+  #checkpointPath(): string {
+    return path.join(path.dirname(this.#databasePath), CHANGE_CHECKPOINT_FILE);
+  }
+
+  async #loadCheckpoint(): Promise<void> {
+    if (!this.#journalCapable()) return;
+    let checkpoint: ChangeCheckpoint | undefined;
+    try {
+      checkpoint = parseChangeCheckpoint(JSON.parse(await readFile(this.#checkpointPath(), 'utf8')));
+    } catch {
+      checkpoint = undefined;
+    }
+    if (checkpoint && checkpoint.fingerprint === this.#contentFingerprint()) {
+      this.#committedEventId = checkpoint.eventId;
+      this.#volumeBaseline = checkpoint.volumes;
+      this.#savedCheckpoint = JSON.stringify(checkpoint);
+      if (!checkpoint.reconciled)
+        this.#launchDebt = checkpoint.reason ?? 'An earlier full scan has not finished';
+      return;
+    }
+    this.#launchDebt = checkpoint
+      ? 'The index rules changed while Commander was closed'
+      : 'Commander has no record of what changed before this launch';
+  }
+
+  #quiescent(): boolean {
+    return (
+      !this.#activeRun &&
+      !this.#pendingRun &&
+      !this.#pendingDeltaPaths.size &&
+      !this.#deltaRetryPaths.size &&
+      !this.#deltaRetryTimer &&
+      !this.#batchesInFlight &&
+      !this.#volumeChecks &&
+      !this.#takingChanges &&
+      !this.#changesPending
+    );
+  }
+
+  #scheduleCheckpoint(): void {
+    if (this.#closed || this.#checkpointTimer || !this.#journalActive) return;
+    this.#checkpointTimer = setTimeout(() => {
+      this.#checkpointTimer = undefined;
+      void this.#writeCheckpoint();
+    }, CHANGE_CHECKPOINT_DELAY_MS);
+    this.#checkpointTimer.unref?.();
+  }
+
+  /** Records that every change up to this journal position has been queued. */
+  #markDelivered(eventId: number | null): void {
+    if (eventId === null) return;
+    const last = this.#eventBarriers.at(-1);
+    // Nothing queued since the last position: the later one replaces it.
+    if (last && last.sequence === this.#deltaSequence) last.eventId = Math.max(last.eventId, eventId);
+    else this.#eventBarriers.push({ eventId, sequence: this.#deltaSequence });
+    if (this.#eventBarriers.length > MAX_EVENT_BARRIERS) this.#eventBarriers.shift();
+  }
+
+  /** Queue sequence of the oldest change not yet saved; Infinity when none waits. */
+  #oldestUnsavedSequence(): number {
+    let oldest = Number.POSITIVE_INFINITY;
+    const consider = (changed: string, sequence: number) => {
+      // A volume awaiting its own scan is left out of the checkpoint instead,
+      // so the next launch scans it whatever position is saved.
+      if (!this.#volumeScanPaths.has(changed)) oldest = Math.min(oldest, sequence);
+    };
+    for (const [changed, sequence] of this.#pendingDeltaPaths) consider(changed, sequence);
+    for (const [changed, sequence] of this.#deltaRetryPaths) consider(changed, sequence);
+    const run = this.#activeRun;
+    run?.changedPaths?.forEach((changed, index) => consider(changed, run.changedSequences?.[index] ?? 0));
+    if (run?.subsumedPaths) for (const [changed, sequence] of run.subsumedPaths) consider(changed, sequence);
+    return oldest;
+  }
+
+  /**
+   * Saves how far the journal has been applied. The position never passes a
+   * change still waiting to be saved, so every change up to it is in the
+   * index; anything later is replayed on the next launch.
+   */
+  async #writeCheckpoint(): Promise<void> {
+    const write = this.#checkpointWrite.then(async () => {
+      // Without a running journal nothing advances: a later launch replays
+      // from the saved position, which also covers what this session missed.
+      if (!this.#journalCapable() || !this.#journalActive) return;
+      if (this.#quiescent() && this.#deliveredEventId !== null) {
+        this.#committedEventId = Math.max(this.#committedEventId ?? 0, this.#deliveredEventId);
+        this.#eventBarriers = [];
+      } else if (!this.#volumeChecks) {
+        // A busy Mac is rarely idle. Advance to just before the oldest change
+        // still waiting to be saved; everything later replays next launch.
+        const oldest = this.#oldestUnsavedSequence();
+        while (this.#eventBarriers.length && this.#eventBarriers[0]!.sequence < oldest) {
+          const barrier = this.#eventBarriers.shift()!;
+          this.#committedEventId = Math.max(this.#committedEventId ?? 0, barrier.eventId);
+        }
+      }
+      if (this.#committedEventId === null) return;
+      const checkpoint: ChangeCheckpoint = {
+        version: CHANGE_CHECKPOINT_VERSION,
+        fingerprint: this.#contentFingerprint(),
+        eventId: this.#committedEventId,
+        reconciled: this.#reconciled,
+        ...(this.#reconciled || !this.#fullScanReason ? {} : { reason: this.#fullScanReason }),
+        // A volume still waiting for its own scan is left out, so the next
+        // launch scans it rather than trusting a replay it never had.
+        volumes: [...this.#journalVolumes.values()].filter(
+          (volume) => !this.#volumeScanPaths.has(volume.path),
+        ),
+      };
+      const serialized = JSON.stringify(checkpoint);
+      if (serialized === this.#savedCheckpoint) return;
+      const file = this.#checkpointPath();
+      const temporary = `${file}.${process.pid}.tmp`;
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(temporary, serialized, { mode: 0o600 });
+      await rename(temporary, file);
+      this.#savedCheckpoint = serialized;
+    });
+    this.#checkpointWrite = write.catch(() => undefined);
+    await this.#checkpointWrite;
+  }
+
+  /** Exact live observation of application bundles, then a queued commit. */
+  async #observeApplications(paths: string[]): Promise<void> {
+    if (this.#closed || !paths.length || !this.#metadataReader) return;
+    const context = this.#overlayContext;
+    try {
+      const configuration = await this.#observationConfiguration();
+      if (context !== this.#overlayContext || this.#closed) return;
+      await this.#overlay.apply(configuration, paths, { descend: false });
+    } catch (error) {
+      if (!this.#closed && context === this.#overlayContext) this.#message = errorMessage(error);
+      return;
+    }
+    if (this.#closed || context !== this.#overlayContext) return;
+    this.#queueDelta(paths, false);
+    void this.#retireOverlay();
+  }
+
+  /**
+   * Compares the standard application folders with the published catalogue
+   * and observes only the differences, through the same eligibility rules and
+   * overlay as native events. Steady state costs a few directory reads.
+   */
+  async #sweepApplications(): Promise<void> {
+    if (this.#platform !== 'macos' || this.#closed || !this.#metadataReader) return;
+    if (this.#sweepingApplications) {
+      this.#sweepApplicationsAgain = true;
+      return;
+    }
+    this.#sweepingApplications = true;
+    try {
+      do {
+        this.#sweepApplicationsAgain = false;
+        const folders = await existingDirectories(
+          this.#customApplicationRoots ? this.#applicationRoots : applicationDirectories(this.#platform),
+        );
+        const sweep = await sweepApplicationFolders(folders);
+        if (this.#closed) return;
+        const found = new Set(sweep.applications);
+        for (const candidate of this.#sweptIneligible)
+          if (!found.has(candidate)) this.#sweptIneligible.delete(candidate);
+        const listed = new Set(this.#applications.flatMap((item) => (item.path ? [item.path] : [])));
+        const added = sweep.applications.filter(
+          (candidate) => !listed.has(candidate) && !this.#sweptIneligible.has(candidate),
+        );
+        const removed = [...listed].filter(
+          (candidate) => sweep.directories.has(path.dirname(candidate)) && !sweep.entries.has(candidate),
+        );
+        if (!added.length && !removed.length) continue;
+        if (added.length + removed.length > SWEEP_OBSERVATION_LIMIT) {
+          // A cold or long-stale catalogue: one reconciliation is cheaper and
+          // more complete than observing every bundle one by one.
+          this.#startAutomatic('applications');
+          continue;
+        }
+        await this.#observeApplications([...added, ...removed]);
+        const published = new Set(this.#applications.flatMap((item) => (item.path ? [item.path] : [])));
+        for (const candidate of added) if (!published.has(candidate)) this.#sweptIneligible.add(candidate);
+      } while (this.#sweepApplicationsAgain && !this.#closed);
+    } catch {
+      // Unreadable folders are unknown; native events and reconciliation remain.
+    } finally {
+      this.#sweepingApplications = false;
+    }
   }
 
   async #observationConfiguration(): Promise<IndexConfiguration> {
@@ -930,47 +1617,94 @@ export class IndexingService {
 
   #queueDelta(paths: string[], fullReconciliation: boolean): void {
     if (!this.#reader || !this.#writer) return;
-    if (!this.#pendingFullDelta) {
-      for (const changed of paths) this.#pendingDeltaPaths.add(changed);
-      this.#pendingFullDelta = fullReconciliation || this.#pendingDeltaPaths.size > MAX_PENDING_DELTA_PATHS;
-      if (this.#pendingFullDelta) this.#pendingDeltaPaths.clear();
+    if (fullReconciliation) this.#pendingFullDelta = true;
+    const sequence = ++this.#deltaSequence;
+    this.#enqueueDeltaPaths(paths.map((changed) => [changed, sequence] as const));
+  }
+
+  /** Queues changed paths, each keeping the sequence of its oldest unsaved change. */
+  #enqueueDeltaPaths(entries: Iterable<readonly [string, number]>): void {
+    if (!this.#reader || !this.#writer) return;
+    for (const [changed, sequence] of entries) {
+      const queued = this.#pendingDeltaPaths.get(changed);
+      if (queued === undefined || sequence < queued) this.#pendingDeltaPaths.set(changed, sequence);
+    }
+    if (this.#pendingDeltaPaths.size > MAX_PENDING_DELTA_PATHS) {
+      this.#pendingDeltaPaths.clear();
+      this.#volumeScanPaths.clear();
+      this.#markUnreconciled('More changes arrived than can be saved one by one');
     }
     this.#pumpDeltas();
   }
 
   #pumpDeltas(): void {
-    if (this.#closed || this.#activeRun || (!this.#pendingFullDelta && !this.#pendingDeltaPaths.size)) return;
+    if (this.#closed || this.#activeRun) return;
+    if (this.#pendingFullDelta && this.#scheduledAllowed('all')) {
+      // A complete reconciliation subsumes every queued path. The run keeps
+      // them so a failed or timed-out scan can still save them one by one.
+      this.#pendingFullDelta = false;
+      const run = this.#createRun('all');
+      run.subsumedPaths = new Map(this.#pendingDeltaPaths);
+      this.#pendingDeltaPaths.clear();
+      void run.promise.catch(() => undefined);
+      this.#activateRun(run);
+      return;
+    }
+    if (!this.#pendingDeltaPaths.size) return;
+    // Processing page only: subsequent runs drain every queued path. Bundle
+    // changes get a page of their own first, so a slow subtree in the same
+    // burst can neither delay nor fail an install's commit. A newly mounted
+    // volume is indexed whole, one volume per run, after ordinary changes.
+    const queued = [...this.#pendingDeltaPaths.keys()];
+    const bundles = queued.filter(isApplicationBundleChange);
+    const ordinary = queued.filter((changed) => !this.#volumeScanPaths.has(changed));
     const run = this.#createRun('all');
-    if (!this.#pendingFullDelta) {
-      // Processing page only: subsequent runs drain every queued path.
-      run.changedPaths = [...this.#pendingDeltaPaths].slice(0, 256);
-      for (const changed of run.changedPaths) this.#pendingDeltaPaths.delete(changed);
-    } else this.#pendingDeltaPaths.clear();
-    this.#pendingFullDelta = false;
+    if (bundles.length) run.changedPaths = bundles.slice(0, 256);
+    else if (ordinary.length) run.changedPaths = ordinary.slice(0, 256);
+    else {
+      run.changedPaths = queued.slice(0, 1);
+      run.volumeScan = true;
+    }
+    run.changedSequences = run.changedPaths.map(
+      (changed) => this.#pendingDeltaPaths.get(changed) ?? this.#deltaSequence,
+    );
+    for (const changed of run.changedPaths) this.#pendingDeltaPaths.delete(changed);
     void run.promise.catch(() => undefined);
     this.#activateRun(run);
   }
 
   async #retireOverlay(): Promise<void> {
+    if (this.#retiringOverlay) {
+      // The running pass may stop early for a new observation. Run once more
+      // afterwards instead of dropping this request until the next event.
+      this.#retireOverlayRequested = true;
+      return;
+    }
     if (
       this.#closed ||
-      this.#retiringOverlay ||
       this.#activeRun ||
       this.#takingChanges ||
       this.#changesPending ||
       this.#overlayJobs ||
       this.#pendingDeltaPaths.size ||
-      this.#pendingFullDelta ||
+      // A full reconciliation deferred by backoff must not pin every verified
+      // live entry in memory until it runs.
+      (this.#pendingFullDelta && this.#scheduledAllowed('all')) ||
       !this.#overlay.pending
     )
       return;
     this.#retiringOverlay = true;
+    this.#retireOverlayRequested = false;
     try {
       await this.#overlay.retireAfterReadback();
     } catch {
       /* Keep live metadata until committed readback can be verified. */
     } finally {
       this.#retiringOverlay = false;
+      if (this.#retireOverlayRequested) {
+        this.#retireOverlayRequested = false;
+        void this.#retireOverlay();
+      }
     }
   }
 }
@@ -1124,6 +1858,10 @@ export function applicationBundleRoot(changed: string): string {
   return bundle < 0 ? path.resolve(changed) : parts.slice(0, bundle + 1).join(path.sep);
 }
 
+function isApplicationBundleChange(changed: string): boolean {
+  return /\.app(?:[\\/]|$)/iu.test(changed);
+}
+
 function isApplicationCatalogChange(changed: string): boolean {
   return (
     /\.app(?:[\\/]|$)|\.(?:desktop|exe)$/iu.test(changed) ||
@@ -1147,6 +1885,64 @@ export function collapsePaths(paths: readonly string[]): string[] {
     if (!result.some((root) => isWithin(candidate, root))) result.push(candidate);
   }
   return result;
+}
+
+/** The settings that decide what the index holds, as opposed to how it is kept. */
+function indexContentKey(settings: IndexingSettings): string {
+  return JSON.stringify({
+    enabled: settings.enabled,
+    roots: settings.roots.map(expandRoot),
+    respectGitIgnore: settings.respectGitIgnore,
+    includeHidden: settings.includeHidden,
+    customIgnores: settings.customIgnores,
+    maxEntries: settings.maxEntries,
+  });
+}
+
+/**
+ * Identifies the index content a snapshot was built for. Timeouts, schedules,
+ * resource limits and live-update timing are left out, as are mounted volumes:
+ * changing those never invalidates what is already indexed.
+ */
+export function indexContentFingerprint(settings: IndexingSettings): string {
+  return createHash('sha256')
+    .update(JSON.stringify({ version: 2, content: indexContentKey(settings) }))
+    .digest('hex');
+}
+
+function liveUpdateSettings(settings: IndexingSettings): IndexingLiveUpdateSettings {
+  return settings.liveUpdates ?? DEFAULT_INDEXING_LIVE_UPDATES;
+}
+
+function parseChangeCheckpoint(value: unknown): ChangeCheckpoint | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const candidate = value as Partial<ChangeCheckpoint>;
+  if (
+    candidate.version !== CHANGE_CHECKPOINT_VERSION ||
+    typeof candidate.fingerprint !== 'string' ||
+    !Number.isSafeInteger(candidate.eventId) ||
+    (candidate.eventId ?? 0) <= 0 ||
+    typeof candidate.reconciled !== 'boolean' ||
+    !Array.isArray(candidate.volumes)
+  )
+    return undefined;
+  const volumes = candidate.volumes.flatMap((volume: Partial<JournalVolume>) =>
+    volume &&
+    typeof volume.path === 'string' &&
+    path.isAbsolute(volume.path) &&
+    typeof volume.device === 'number' &&
+    (volume.uuid === null || typeof volume.uuid === 'string')
+      ? [{ path: volume.path, device: volume.device, uuid: volume.uuid }]
+      : [],
+  );
+  return {
+    version: CHANGE_CHECKPOINT_VERSION,
+    fingerprint: candidate.fingerprint,
+    eventId: candidate.eventId!,
+    reconciled: candidate.reconciled,
+    ...(typeof candidate.reason === 'string' ? { reason: candidate.reason } : {}),
+    volumes,
+  };
 }
 
 function isDue(status: IndexStatus, kind: IndexKind, minutes: number, now: number): boolean {

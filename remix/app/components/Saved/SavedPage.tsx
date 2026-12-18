@@ -253,9 +253,6 @@ export const SavedPage = () => {
             alignItems="center"
             rowGap={2}
             paddingY={14}
-            border="1px dashed var(--tt-border, #ececef)"
-            borderRadius="var(--tt-radius-lg, 16px)"
-            background="var(--tt-card, #ffffff)"
           >
             <Text fontSize="2xl" lineHeight="1">
               🔖

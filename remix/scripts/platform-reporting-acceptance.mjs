@@ -70,11 +70,11 @@ try {
   await waitFor(async()=>{try{return(await fetch(origin+'/.well-known/thingtime-capabilities.json')).ok}catch{return false}},'admin bootstrap');
   await request('/api/v1/admin/rate-limits',{method:'POST',cookie:root.cookie,body:{endpoints:{'auth.register':{limit:10,windowMs:900000,enabled:false}}}});
   const platform=await register('batchplatform');
-  const characterInput={operation:'create',requestId:randomUUID(),username:'batch-platform-character',displayName:'Platform fixture',loginMode:'switch'};
+  const characterInput={operation:'create',requestId:randomUUID(),username:'batch_platform_character',displayName:'Platform fixture',loginMode:'switch'};
   const characters=await Promise.all([1,2].map(()=>request('/api/v1/auth/characters',{method:'POST',cookie:platform.cookie,body:characterInput})));
   const character=characters[0].data.character.user;
   assert.equal(character.username,characterInput.username);assert.equal(characters[1].data.character.user.id,character.id);
-  await request('/api/v1/auth/characters',{method:'POST',cookie:platform.cookie,body:{...characterInput,username:'different-handle'},status:409});
+  await request('/api/v1/auth/characters',{method:'POST',cookie:platform.cookie,body:{...characterInput,username:'different_handle'},status:409});
   const adminCharacter=(await request('/api/v1/auth/characters',{method:'POST',cookie:root.cookie,body:{operation:'create',requestId:randomUUID(),displayName:'Admin Character fixture',loginMode:'switch'}})).data.character.user;
   const rootId=root.data.user.id;
   const actorHeaders={'X-Thingtime-Expected-Actor':rootId};

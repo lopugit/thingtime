@@ -110,7 +110,7 @@ function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: strin
 
 	const pending = timeline.rows.filter((row) => row.status === 'pending').length;
 	const detail = selected ? (
-		<Box flex="1" minW={0} borderWidth="1px" borderColor="var(--tt-border)" borderRadius="xl" p={4}>
+		<Box flex="1" minW={0} borderRadius="xl" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" p={4}>
 			<Flex justify="space-between" align="center" gap={2} mb={3} flexWrap="wrap">
 				<Heading size="sm" minW={0} overflowWrap="anywhere">
 					{selected.label}
@@ -188,7 +188,7 @@ function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: strin
 							</Text>
 						) : null}
 						{compareFrom ? (
-							<Box p={3} mb={3} borderWidth="1px" borderColor="var(--tt-border)" borderRadius="lg">
+							<Box mb={3}>
 								<Text fontWeight="600" fontSize="sm">
 									Read-only comparison
 								</Text>

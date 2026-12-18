@@ -51,7 +51,7 @@ export function DesktopNodeControls({ active }: { active: boolean }) {
 	};
 	const stopped = status?.serviceStatus === 'stopped' || status?.serviceStatus === 'absent';
 	return (
-		<Box borderTop="1px solid" borderColor="blackAlpha.100" pt={4} mt={4} minW={0}>
+		<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" pt={4} mt={4} minW={0}>
 			<Text fontSize="sm" fontWeight="600">Thingtime Node</Text>
 			<Text fontSize="sm" color="gray.600" role="status" overflowWrap="anywhere">
 				{status ? `Status: ${deviceServicePresentation(status.serviceStatus, status.lastSeenAt).label}${status.version ? ` · Desktop ${status.version}` : ''}` : 'Checking node status…'}
@@ -60,10 +60,10 @@ export function DesktopNodeControls({ active }: { active: boolean }) {
 				<Button size="sm" onClick={() => void control('start')} isDisabled={!!busy || status?.serviceStatus === 'running'}>
 					{busy === 'start' ? 'Starting…' : 'Start node'}
 				</Button>
-				<Button size="sm" onClick={() => void control('stop')} isDisabled={!!busy || !status || stopped}>
+				<Button size="sm" variant="outline" onClick={() => void control('stop')} isDisabled={!!busy || !status || stopped}>
 					{busy === 'stop' ? 'Stopping…' : 'Stop node'}
 				</Button>
-				<Button size="sm" onClick={() => void control('restart')} isDisabled={!!busy || !status || stopped}>
+				<Button size="sm" variant="outline" onClick={() => void control('restart')} isDisabled={!!busy || !status || stopped}>
 					{busy === 'restart' ? 'Restarting…' : 'Restart node'}
 				</Button>
 			</Flex>

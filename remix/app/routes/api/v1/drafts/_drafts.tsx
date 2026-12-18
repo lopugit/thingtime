@@ -1,4 +1,5 @@
-import { json, readJsonBody, requireJsonContentType } from '~/api/http';
+import { json, readJsonBody, requireJsonContentType, tierBodyBudget } from '~/api/http';
+import { accountFeatureLimits } from '~/api/utils/subscriptions/accountFeatureLimits';
 import { resolveActor } from '~/api/utils/auth/resolveActor';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { StorageMutationError } from '~/api/utils/storage/storageCore';
@@ -14,13 +15,14 @@ import {
 	templateFromPost,
 	draftAttachmentMetadata
 } from '~/api/utils/drafts/drafts';
-import { DRAFT_MAX_BYTES, validDraftId } from '~/drafts/draftCore';
+import { validDraftId } from '~/drafts/draftCore';
 
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' };
 export function createDraftHandler(
 	deps = {
 		resolveActor,
 		enforceRateLimit,
+		accountFeatureLimits,
 		getDraft,
 		listDrafts,
 		saveDraft,
@@ -64,7 +66,9 @@ export function createDraftHandler(
 			}
 			const invalidType = requireJsonContentType(request);
 			if (invalidType) return invalidType;
-			const input = await readJsonBody(request, DRAFT_MAX_BYTES * 2 + 32768);
+			// How large a draft may be is the account's tier setting (unlimited).
+			const limits = await deps.accountFeatureLimits(user);
+			const input = await readJsonBody(request, tierBodyBudget(limits));
 			if (input?.expectedActor !== user.id) throw new DraftError(409, 'The active account changed; your draft stays with the original account');
 			if (input.operation === 'delete') {
 				await deps.discardDraft(user.id, input.id, input.revision);
@@ -72,13 +76,13 @@ export function createDraftHandler(
 			}
 			const draft =
 				input.operation === 'from-post'
-					? await deps.templateFromPost(user, input, request.signal)
+					? await deps.templateFromPost(user, input, request.signal, limits)
 					: input.operation === 'instantiate'
-					? await deps.instantiateTemplate(user.id, input, request.signal)
+					? await deps.instantiateTemplate(user.id, input, request.signal, limits)
 					: input.operation === 'recover'
-					? await deps.recoverDraft(user.id, input, request.signal)
+					? await deps.recoverDraft(user.id, input, request.signal, limits)
 					: input.operation === 'save'
-					? await deps.saveDraft(user.id, input)
+					? await deps.saveDraft(user.id, input, 'draft', undefined, limits)
 					: null;
 			if (!draft) throw new DraftError(400, 'Unknown draft operation');
 			return json({ ok: true, draft }, { headers });

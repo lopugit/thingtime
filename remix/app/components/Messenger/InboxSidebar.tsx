@@ -3,7 +3,8 @@ import React from 'react';
 import { Box, Button, Flex, Input } from '@chakra-ui/react';
 
 import { timeAgo } from '../Feed/feedTypes';
-import { chatDisplayName, externalSourceAvatar, memberDisplayName, type ChatSummary, type MessengerProfile } from './messengerTypes';
+import { aiProviderAvatar, chatDisplayName, externalSourceAvatar, memberDisplayName, type ChatSummary, type MessengerProfile } from './messengerTypes';
+import { LOPU_CONTACT, matchesLopuContact } from './lopuContact';
 import type { MessengerApi } from './useMessengerApi';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 
@@ -95,6 +96,8 @@ export type InboxSidebarProps = {
   onOpenRequests: () => void;
   onNewGroup: () => void;
   onStartDm: (user: { id: string; username: string }) => void;
+  // Lopu is searchable like a person; picking it opens the direct Lopu chat.
+  onStartLopu?: () => void;
 };
 
 // Messenger-mode inbox: search-to-DM typeahead, the requests folder, then
@@ -125,6 +128,8 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
   }, [props.api, query]);
 
   const conversations = props.chats.filter((c) => c.chatType !== 'channel');
+  const offerLopu = !!props.onStartLopu && matchesLopuContact(query);
+  const lopuAvatar = aiProviderAvatar('lopu');
 
   return (
     <Flex direction="column" height="100%" minHeight={0}>
@@ -141,14 +146,43 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
           size="sm"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search people to message…"
+          placeholder={props.onStartLopu ? 'Search people or Lopu to message…' : 'Search people to message…'}
           borderRadius="var(--tt-radius-pill, 999px)"
           background="var(--tt-surface, #fafafa)"
         />
       </Flex>
 
-      {results.length ? (
+      {results.length || offerLopu ? (
         <Box paddingX={2} paddingBottom={2} borderBottom="1px solid var(--tt-border-light, #f3f3f5)">
+          {offerLopu ? (
+            <Flex
+              as="button"
+              data-testid="people-search-lopu"
+              width="100%"
+              textAlign="left"
+              align="center"
+              gap={2}
+              paddingX={2}
+              paddingY="6px"
+              borderRadius="var(--tt-radius-md, 10px)"
+              _hover={{ background: 'var(--tt-surface-hover, #f7f7f9)' }}
+              onClick={() => {
+                setQuery('');
+                setResults([]);
+                props.onStartLopu?.();
+              }}
+            >
+              <Flex width="28px" height="28px" borderRadius="full" align="center" justify="center" background={lopuAvatar.background} flexShrink={0} aria-hidden>
+                {lopuAvatar.glyph}
+              </Flex>
+              <Box fontSize="13px">
+                <Box fontWeight={600}>{LOPU_CONTACT.name}</Box>
+                <Box color="var(--tt-muted, #9a9aa6)" fontSize="11px">
+                  {LOPU_CONTACT.detail}
+                </Box>
+              </Box>
+            </Flex>
+          ) : null}
           {results.map((person) => (
             <Flex
               key={person.id}

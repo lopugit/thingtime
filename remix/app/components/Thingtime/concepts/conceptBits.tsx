@@ -230,10 +230,10 @@ export const AddChildButton = (props: { onClick: () => void; label?: string }) =
 	<Box
 		as="button"
 		type="button"
-		border="1px dashed var(--tt-faint, #b6b6c0)"
-		borderRadius="var(--tt-radius-sm, 9px)"
-		background="transparent"
-		color="var(--tt-muted, #9a9aa6)"
+		border="0"
+		borderRadius="var(--tt-radius-sm, 8px)"
+		background="var(--tt-surface-alt, #f5f5f7)"
+		color="var(--tt-text, #26262b)"
 		cursor="pointer"
 		fontSize="12.5px"
 		fontWeight={600}
@@ -242,7 +242,7 @@ export const AddChildButton = (props: { onClick: () => void; label?: string }) =
 		transition="all 150ms ease"
 		width="fit-content"
 		onClick={props.onClick}
-		_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-ink, #16161a)' }}
+		_hover={{ background: 'var(--tt-surface-hover, #ececee)', color: 'var(--tt-ink, #16161a)' }}
 	>
 		🌱 {props.label || 'Grow something new'}
 	</Box>
@@ -256,7 +256,7 @@ export const DeleteButton = (props: { onClick: () => void }) => (
 		title="Recycle"
 		background="transparent"
 		border="none"
-		borderRadius="var(--tt-radius-xs, 7px)"
+		borderRadius="var(--tt-radius-xs, 6px)"
 		color="var(--tt-faint, #b6b6c0)"
 		cursor="pointer"
 		fontSize="13px"

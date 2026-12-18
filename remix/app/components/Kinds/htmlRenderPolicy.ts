@@ -8,6 +8,7 @@ export const HTML_ALLOWED_TAGS = new Set([
 	'tt-service-workspace',
 	'tt-style',
 	'tt-collection',
+	'tt-carousel',
 	'tt-drag',
 	'tt-change',
 	'tt-drop',
@@ -18,6 +19,8 @@ export const HTML_ALLOWED_TAGS = new Set([
 	'tt-map',
 	'tt-mapbox',
 	'tt-media',
+	// link preview card / click-to-play player (Editor.js linkPreview in html)
+	'tt-link-preview',
 	'tt-pdf',
 	'tt-pdf-page',
 	'tt-attachments',
@@ -27,6 +30,7 @@ export const HTML_ALLOWED_TAGS = new Set([
 	'dd',
 	'tt-dialog',
 	'tt-countdown',
+	'tt-effect',
 	'dialog',
 	'details',
 	'summary',
@@ -111,8 +115,6 @@ export const HTML_MARKUP_DROP_TAGS = new Set([
 	'template'
 ]);
 export const HTML_VOID_TAGS = new Set(['img', 'input', 'br', 'hr']);
-export const HTML_MAX_NODES = 600;
-export const HTML_MAX_DEPTH = 24;
 
 export const ALLOWED_PROPS = new Set([
 	'style',
@@ -231,6 +233,12 @@ export const ALLOWED_PROPS = new Set([
 	'data-tt-pdf',
 	'data-tt-pdf-value',
 	'data-tt-action-inputs',
+	// The ttReorder binding, the same way: an action key/id, a JSON inputs blob
+	// and a CSS selector for the drag handle, read only by the live renderer
+	// (Kinds/TemplateReorder.tsx), which runs the action through the click path.
+	'data-tt-reorder',
+	'data-tt-reorder-inputs',
+	'data-tt-reorder-handle',
 	// Inert composition slots adopted only by the trusted authored menu.
 	'data-tt-menu-slot',
 	'data-tt-menu-trigger',
@@ -239,7 +247,9 @@ export const ALLOWED_PROPS = new Set([
 	'data-tt-private-control',
 	'data-tt-private-text',
 	// Inert editor address, validated against the authored template before editing.
-	'data-tt-label-key'
+	'data-tt-label-key',
+	// Inert state flag ("true"/"false") read only by the QUIET selected-state styles.
+	'data-tt-selected'
 ]);
 
 // These standard attributes express local element semantics. Attributes
@@ -247,19 +257,22 @@ export const ALLOWED_PROPS = new Set([
 // media source remain outside this list.
 const passiveGlobal = new Set([
  'tabIndex', 'spellCheck', 'translate', 'draggable', 'inert', 'enterKeyHint', 'autoCapitalize',
- 'itemProp', 'itemScope', 'itemType', 'itemId', 'itemRef', 'part'
+ 'itemProp', 'itemScope', 'itemType', 'itemId', 'itemRef', 'part', 'autoFocus'
 ]);
 const passiveByTag: Record<string, readonly string[]> = {
  a: ['hrefLang'],
  img: ['loading', 'decoding', 'fetchPriority'],
- input: ['minLength', 'multiple', 'size'],
- textarea: ['minLength', 'wrap'],
- select: ['multiple', 'size'],
+ // defaultValue / defaultChecked: proxies for value / checked (HtmlThingRenderer fieldProps).
+ // autoCorrect / capture: inert keyboard and camera hints, as React names them.
+ input: ['minLength', 'multiple', 'size', 'defaultValue', 'defaultChecked', 'autoCorrect', 'capture'],
+ textarea: ['minLength', 'wrap', 'defaultValue', 'autoCorrect'],
+ option: ['label'],
+ select: ['multiple', 'size', 'defaultValue'],
  ol: ['reversed', 'start'],
  th: ['colSpan', 'rowSpan', 'abbr', 'headers', 'scope'],
  td: ['colSpan', 'rowSpan', 'headers'],
- video: ['disablePictureInPicture', 'disableRemotePlayback'],
- audio: ['disableRemotePlayback'],
+ video: ['disablePictureInPicture', 'disableRemotePlayback', 'autoPlay'],
+ audio: ['disableRemotePlayback', 'autoPlay'],
  details: ['name']
 };
 export function allowsAuthoredHtmlAttribute(name: string, tag?: string): boolean {
@@ -273,7 +286,8 @@ const htmlToReact: Record<string, string> = {
  autocomplete: 'autoComplete', inputmode: 'inputMode', playsinline: 'playsInline', fetchpriority: 'fetchPriority',
  tabindex: 'tabIndex', spellcheck: 'spellCheck', enterkeyhint: 'enterKeyHint', autocapitalize: 'autoCapitalize',
  itemprop: 'itemProp', itemscope: 'itemScope', itemtype: 'itemType', itemid: 'itemId', itemref: 'itemRef',
- hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan',
+ hreflang: 'hrefLang', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan', defaultvalue: 'defaultValue', defaultchecked: 'defaultChecked', autocorrect: 'autoCorrect',
+ autofocus: 'autoFocus', autoplay: 'autoPlay',
  disablepictureinpicture: 'disablePictureInPicture', disableremoteplayback: 'disableRemotePlayback'
 };
 export const authoredHtmlPropName = (name: string) => Object.prototype.hasOwnProperty.call(htmlToReact, name) ? htmlToReact[name] : name;
@@ -282,9 +296,28 @@ export function authoredHtmlAttributeName(prop: string): string {
 }
 
 const booleanProps = new Set([
- 'checked', 'disabled', 'hidden', 'required', 'readOnly', 'selected', 'open', 'controls', 'loop',
- 'muted', 'playsInline', 'inert', 'itemScope', 'multiple', 'reversed', 'disablePictureInPicture', 'disableRemotePlayback'
+ 'checked', 'defaultChecked', 'disabled', 'hidden', 'required', 'readOnly', 'selected', 'open', 'controls', 'loop',
+ 'muted', 'playsInline', 'inert', 'itemScope', 'multiple', 'reversed', 'disablePictureInPicture', 'disableRemotePlayback',
+ 'autoFocus', 'autoPlay'
 ]);
+/** Where a template is drawn: the live page, the Builder while editing, or a
+ * static render (a preview, a card, a display-only embed). */
+export type HtmlRenderMode = 'live' | 'edit' | 'static';
+// Act on mount (take focus, start playback), so they run only on a live page.
+const LIVE_ONLY_PROPS = ['autoFocus', 'autoPlay'];
+/** Kept, saved and shown in Builder settings, but not applied while editing:
+ * they would take focus, play media, or stop the Builder selecting, dragging
+ * or text-editing a block (a disabled control, or a disabled fieldset's
+ * fields, swallow the click that selects them). */
+export const BUILDER_EDIT_INERT_PROPS: readonly string[] = [...LIVE_ONLY_PROPS, 'disabled', 'inert', 'draggable'];
+/** Drops the props a render mode does not apply. Mutates and returns props. */
+export function applyRenderMode<T extends Record<string, unknown>>(props: T, mode: HtmlRenderMode): T {
+ if (mode !== 'live') for (const name of mode === 'edit' ? BUILDER_EDIT_INERT_PROPS : LIVE_ONLY_PROPS) delete props[name];
+ return props;
+}
+
+/** A boolean HTML attribute, where "" means present (checked, disabled, …). */
+export const isBooleanHtmlProp = (name: string): boolean => booleanProps.has(name);
 export function authoredHtmlPropValue(name: string, value: string): string | boolean {
  if (!booleanProps.has(name) || (name === 'hidden' && value === 'until-found') || /^\{[^{}]+\}$/.test(value)) return value;
  return !['false', '0'].includes(value.toLowerCase());

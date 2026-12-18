@@ -9,12 +9,12 @@ test('drops forward only configured scalar source fields inside the same group',
 		id: 'v',
 		revision: 'stamp'
 	});
-	for (const allowed of [['unknown'], ['constructor'], Array(17).fill('id')]) assert.equal(componentDropInputs(drag, 'visits', allowed, {}), null);
+	for (const allowed of [['unknown'], ['constructor'], 'id']) assert.equal(componentDropInputs(drag, 'visits', allowed, {}), null);
 	assert.equal(componentDropInputs(drag, 'another', ['id'], {}), null);
 	assert.equal(componentDropInputs(null, 'visits', ['id'], {}), null);
 });
-test('drag values reject executable, nested, oversized and prototype-shaped input', () => {
-	for (const inputs of [{ nested: {} }, { list: [] }, { value: Infinity }, { value: 'x'.repeat(2001) }, JSON.parse('{"__proto__":"x"}')])
+test('drag values reject executable, nested and prototype-shaped input', () => {
+	for (const inputs of [{ nested: {} }, { list: [] }, { value: Infinity }, JSON.parse('{"__proto__":"x"}')])
 		assert.equal(componentDragData('visits', inputs), null);
 	assert.equal(componentDragData('', { id: 'x' }), null);
 });

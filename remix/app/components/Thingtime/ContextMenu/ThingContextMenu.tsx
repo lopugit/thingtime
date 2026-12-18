@@ -1,7 +1,8 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useInRouterContext } from 'react-router';
-import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
+import { ChevronRight } from 'lucide-react';
+import { Box, Flex, Spinner, Text, type SystemStyleObject } from '@chakra-ui/react';
 
 import { Icon } from '../../Icon/Icon';
 import type { ThingContextAction, ThingContextMenuModel, ThingContextSection } from './contextMenuModel';
@@ -64,6 +65,10 @@ export interface ThingContextMenuProps {
 	onSurfaceMouseLeave?: () => void;
 	width?: number;
 	zIndex?: number;
+	// rendered before the header path (e.g. a small mark for the surface)
+	headerLead?: React.ReactNode;
+	// extra styles for the menu surface (accent strip, entrance animation)
+	surfaceSx?: SystemStyleObject;
 	// popover only: keep the legacy in-flow absolute rendering instead of the
 	// body portal — for statically-open surfaces (design-system anatomy
 	// stories) that lay the menu out inside a reserved canvas
@@ -534,7 +539,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 				marginX="6px"
 				paddingX="8px"
 				paddingY="6px"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				opacity={action.disabled ? 0.4 : 1}
 				color={action.danger ? 'var(--tt-danger, #d6455a)' : 'inherit'}
 				background={action.selected ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
@@ -600,9 +605,9 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 					<Box
 						marginLeft={action.kbd || action.selected ? '6px' : 'auto'}
 						color="var(--tt-faint, #b6b6c0)"
-						fontSize="10px"
+						display="inline-flex"
 					>
-						▸
+						<ChevronRight size={14} aria-hidden="true" />
 					</Box>
 				)}
 			</Flex>
@@ -619,7 +624,6 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 			maxWidth="calc(100vw - 16px)"
 			maxHeight={menuHeight ? 'calc(100vh - 16px)' : presentation === 'modal' ? 'min(70vh, 560px)' : 'min(80vh, 480px)'}
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
 			borderRadius="var(--tt-radius-md, 12px)"
 			boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20, 20, 40, 0.3))"
 			position="relative"
@@ -635,6 +639,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 			onMouseEnter={onSurfaceMouseEnter}
 			onMouseLeave={onSurfaceMouseLeave}
 			onContextMenu={(e) => e.preventDefault()}
+			sx={props.surfaceSx}
 		>
 			{/* header: thing path + type + pin/close; drag handle for the surface */}
 			<Flex
@@ -652,6 +657,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 				title="Drag to move"
 				onPointerDown={startDrag}
 			>
+				{props.headerLead}
 				<Box minWidth={0}>
 					<Flex alignItems="center" columnGap="6px" minWidth={0}>
 						<Text
@@ -670,7 +676,7 @@ export const ThingContextMenu = (props: ThingContextMenuProps) => {
 								paddingX="5px"
 								paddingY="1px"
 								background="var(--tt-accent-tint, #fff5fa)"
-								borderRadius="var(--tt-radius-xs, 7px)"
+								borderRadius="var(--tt-radius-xs, 6px)"
 								fontFamily="var(--tt-font-mono, monospace)"
 								fontSize="9px"
 								fontWeight={600}

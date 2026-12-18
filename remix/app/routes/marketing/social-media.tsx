@@ -1,4 +1,5 @@
 import { Box, Flex, Text } from '@chakra-ui/react';
+import { ChevronRight } from 'lucide-react';
 import React from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router';
 
@@ -533,7 +534,8 @@ export default function SocialMediaSuite() {
 								📋 Copy caption
 							</ToolButton>
 							<ToolButton onClick={() => setShowCaptions((open) => !open)} aria-expanded={showCaptions} aria-controls="social-captions">
-								💬 Captions per platform {showCaptions ? '▴' : '▾'}
+								💬 Captions per platform{' '}
+								<ChevronRight size={16} aria-hidden="true" style={{ transform: showCaptions ? 'rotate(90deg)' : undefined, transition: 'transform 140ms ease' }} />
 							</ToolButton>
 						</Flex>
 					</Flex>

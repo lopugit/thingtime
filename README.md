@@ -44,8 +44,9 @@ acceptance is distinct from physical location, notification or speaker proof.
 ChatGPT/Codex private lifecycle reporting uses the existing saved workspace
 through the [MCP reporting gateway](docs/agent-reporting.md). Authorize the
 independent `agents.report` permission once; routine calls then reuse a distinct
-task Character, saved Actions and stable request receipts. Existing Things
-permissions are not upgraded automatically. Forks supply their own private
+task Character, saved Actions and stable request receipts. New MCP connections
+tick it by default alongside read/write all Things; existing Things permissions
+are not upgraded automatically, so older connections reconnect once. Forks supply their own private
 workspace references and external test fixtures, with no account-specific
 definitions or credentials committed.
 
@@ -996,6 +997,13 @@ events, using:
 https://<your-thingtime-origin>/api/v1/integrations/github/webhook
 ```
 
+Workflow job, workflow run, deployment and PR label deliveries are the bulk of
+the traffic (tens of thousands a day while PRs are active). The route skips
+them before any write unless Admin → Automation → **Live CI job, run and
+deployment updates** is on, which it is not by default. Use Reconcile on the CI
+dashboard to read the current state from GitHub instead. To stop the requests
+entirely, leave those four events unsubscribed in the GitHub App.
+
 Create a project-scoped Vercel webhook for deployment created/ready/error/
 canceled/deleted events at:
 
@@ -1531,6 +1539,26 @@ response exposes only tool metadata and its per-tool OAuth requirements; all
 account data and tool calls require the bridge token and are origin-bound to
 this MCP URL.
 
+Claude can connect to the same MCP URL. Claude Code uses its pinned Client ID
+Metadata Document (`https://claude.ai/oauth/claude-code-client-metadata`) with a
+`localhost` or `127.0.0.1` `/callback` on an ephemeral port. The Claude desktop
+app registers its `claude://claude.ai/mcp-auth-callback/sdk` callback through
+Dynamic Client Registration, and Claude's hosted connectors register
+`https://claude.ai/api/mcp/auth_callback` (or the `claude.com` equivalent). Each
+is an exact constant; nothing else becomes a trusted redirect. Add the server
+with `claude mcp add --transport http thingtime
+https://thingtime.com/api/v1/integrations/chatgpt/mcp`, then sign in from the
+MCP servers dialog (**Connect** or **Reconnect**).
+
+Every new MCP connection defaults to read/write all Things plus private agent
+reporting, shown ticked in the open Advanced connection settings; untick either
+to narrow it. Its token is named after the app that connected, as
+`Thingtime MCP · <app> · @<username>` (for example `Thingtime MCP · Claude
+Code · @lopu`). Claude Code, Claude desktop, Claude, Codex and ChatGPT are
+identified from a pinned client ID or an exact callback only that app receives;
+any other client is labelled with its registered `client_name`, or `MCP app`,
+and the consent page names only verified apps.
+
 The MCP publishes 31 bounded tools plus prompts, account-scoped resources, and
 an embedded review UI. Exact batch reads preserve requested IDs and report
 missing Things independently; schema discovery/validation, relationship and
@@ -1965,7 +1993,7 @@ the admin panel or `POST /api/v1/admin/set-admin`) or their username is in the
 bootstrap env allowlist:
 
 ```sh
-ADMIN_USERNAMES="your-username,another-admin"
+ADMIN_USERNAMES="your_username,another_admin"
 ```
 
 Env-allowlisted usernames are a permanent override (they can't be demoted from
@@ -4440,10 +4468,17 @@ attachment ACL checks apply; a form value never grants public access.
 
 Lopu forwards actual supported image, PDF and UTF-8 text contents to the selected
 AI provider, including recent chat attachments and explicitly selected attachment
-Things. It rechecks access before disclosure. Limits: ten files, 5 MiB per binary
-file, 128 KiB total text, and 12 MiB total per turn. Linked media, unsupported
-formats (including audio/video), oversized and unavailable files are explicitly
-reported as unread. The selected provider/model must support the supplied media;
+Things. It rechecks access before disclosure. A message to Lopu can carry any
+number of files, Things and page links; every one stays attached and is listed
+to the model. How many one message may carry is a subscription-tier allowance
+(`lopuFilesPerMessage`, `lopuThingsPerMessage`, `lopuPagesPerMessage`; also
+`lopuRecalledFiles` and `reminderRelatedThings`), configured per tier revision
+or per account in Admin and Unlimited on every built-in tier.
+File contents are sent within the AI provider's per-request constraints: up to
+20 images/PDFs (Claude applies a stricter per-image size rule beyond 20), 5 MiB
+per binary file, 128 KiB total text, and 12 MiB total per turn. Linked media,
+unsupported formats (including audio/video), files past those constraints,
+oversized and unavailable files are explicitly reported as unread. The selected provider/model must support the supplied media;
 Lopu does not silently switch providers or put signed storage URLs into history.
 
 First-party browser code can import the capability-negotiated SDK:
@@ -6771,7 +6806,10 @@ signing identity (it may fall back to `THINGTIME_NODE_SIGNING_IDENTITY`) and
 `APPLE_TEAM_ID` or `DEVELOPMENT_TEAM` to your team. When using manual provisioning,
 set both `THINGTIME_PASSWORD_HOST_PROFILE` and
 `THINGTIME_PASSWORD_PROVIDER_PROFILE`; use profile names, never credential
-contents. Optional `THINGTIME_PASSWORD_REGISTER_DEVICE=1` enables Xcode device
+contents. Manual provisioning needs manually managed profiles: `xcodebuild`
+rejects Xcode-managed ones. With a Developer ID identity the build adds a
+secure timestamp for notarization; the release CI uses this path (see
+`electron/PRODUCTION_RELEASE.md`). Optional `THINGTIME_PASSWORD_REGISTER_DEVICE=1` enables Xcode device
 registration. Keep signing assets in Keychain/Xcode's supported stores. The
 helper host and extension need their stable bundle identifiers, the shared
 Keychain group and AutoFill entitlements provisioned for the same team.
@@ -7196,7 +7234,14 @@ explicitly reported, and operations Thingtime permits. Choose provider
 permissions separately from allowed operations. Google account offers verified
 profile and email reads. Google Workspace service cards additionally expose
 explicitly allowed Drive file lists, Gmail message-ID lists, calendar lists,
-Contacts lists, Docs reads and Sheets reads. Facebook supports saved account
+Contacts lists, Docs reads and Sheets reads. YouTube account offers selectable
+YouTube scopes (view, manage, upload, force-SSL edit, Analytics) and allowed reads
+of your channel, subscriptions and playlists. Gemini API offers the Gemini API
+OAuth scopes `generative-language.retriever` and (opt-in, broad)
+`cloud-platform`, plus an allowed read-only Gemini model list; each grant on the
+same Google account can choose different scopes. ChatGPT account saves a verified
+Sign in with ChatGPT identity with selectable profile/email claims; it never
+grants API or plan usage. Facebook supports saved account
 identity here; feed permissions remain separate. Providers with no
 configurable permission catalog use their standard consent. See the official
 [Google scope catalog](https://developers.google.com/identity/protocols/oauth2/scopes),
@@ -7210,7 +7255,8 @@ can affect other grants in the same project. These are provider behaviors and
 do not limit how many named connections Thingtime saves.
 
 The **Use a saved connection** picker calls a fixed server operation using
-the selected ID. Current API clients negotiate `api.connections-named` 1.1,
+the selected ID. Current API clients negotiate `api.connections-named` 1.3 (1.2 for
+YouTube operations, 1.1 for the original Google operations),
 Connections management 2.3, and OAuth begin/callback 2.2 before using expanded
 Google actions. They explicitly request `includeServiceOperations=1` when
 listing named grants; older clients retain their original operation-ID projection. Credentials and
@@ -7218,8 +7264,13 @@ arbitrary provider requests are never returned or accepted by that contract.
 Existing feed connections are separate and keep their existing behavior.
 
 For a fork, enable the **Drive API**, **Gmail API**, **Google Calendar API**,
-**Google Docs API**, **Google Sheets API**, and **People API** in the Google Cloud
-project that owns the configured OAuth client. Configure the exact callback and
+**Google Docs API**, **Google Sheets API**, **People API** and, for Gemini API
+grants, the **Generative Language API** in the Google Cloud project that owns the
+configured OAuth client. Gemini API calls made with a Connections grant run under
+that client's project (its quota and terms), not the user's own AI Studio
+project. Add the Gemini scopes to the OAuth consent screen; until Google verifies
+the app, consent shows Google's unverified-app warning and only test users can
+sign in. `cloud-platform` is a broad scope, so it is never requested by default. Configure the exact callback and
 consent/test-user access normally. API enablement does not create user grants:
 select each service operation and complete Google consent for its required scope.
 Use a document/spreadsheet ID for resource reads and the returned opaque token
@@ -7273,6 +7324,50 @@ unverified/legacy. Facebook `scopes` now reflects confirmed evidence only. Both
 default and named Facebook callbacks read `/me/permissions`; requesting access
 alone is not proof that Meta granted it. No extra permissions are requested and
 the adapter remains on Graph v23.0. Confirm live posts before claiming acceptance.
+
+The ChatGPT account card uses the fixed `connections-chatgpt-oauth` label with
+the same JSON shape. Request an approved Sign in with ChatGPT client (an
+`oaiapp_` client ID) from OpenAI and register the exact Connections callback for
+each origin. A public client stores `"clientSecret": ""` with
+`"authMethod": "none"`; a confidential client stores its secret with
+`"authMethod": "client_secret_basic"`. Import it through **Import provider
+credentials** as JSON with that label. Until it is configured the card shows
+**Needs setup**. ChatGPT plan usage for Lopu is a separate loopback flow
+(`api.ai-chatgpt-plan`) that runs in the desktop app or a self-hosted runtime.
+
+### AI accounts in Connections
+
+**Connections → AI accounts · Claude, ChatGPT, Grok and Gemini** (collapsed by
+default, deep link `/connections#ai-accounts`) holds one collapsed group per
+provider (`#ai-accounts-claude`, `#ai-accounts-chatgpt`, `#ai-accounts-grok`,
+`#ai-accounts-gemini`). Each group's summary shows only how many accounts are
+saved. Claude, Grok and Gemini accounts are stored in the existing Secure Vault
+through one provider-configurable implementation
+(`remix/app/connections/aiVaultAccounts.ts`), so each one is immediately
+selectable in Lopu:
+
+- **Claude Code (Claude plan)** accounts use tokens from `claude setup-token`,
+  which run only in the official Claude Code runtime. **Claude API (Console key)**
+  accounts use Console API billing. Anthropic does not offer third-party OAuth
+  sign-in for Claude plans, so Thingtime never impersonates the Claude Code OAuth
+  client.
+- **Grok API (xAI key)** accounts use xAI API keys from the
+  [xAI Console](https://console.x.ai/) (`https://api.x.ai/v1`, billed to the key's
+  team, separately from SuperGrok/X Premium). xAI documents no public OAuth
+  client registration for third-party apps. Its Grok subscription sign-in serves
+  xAI's own clients and named partner integrations, and Thingtime never reuses
+  another product's client.
+- **Gemini API (AI Studio key)** accounts use keys from
+  [Google AI Studio](https://aistudio.google.com/apikey)
+  (`https://generativelanguage.googleapis.com/v1beta`). Google rejects
+  unrestricted standard keys, so restrict each key to the Gemini API. If you add
+  an IP restriction, it must allow the Thingtime server. A Google-account OAuth
+  grant for the Gemini API is a separate **Gemini API** named connection (above).
+
+The ChatGPT group reuses the ChatGPT plan component from Secure Vault settings.
+No deployment setup is needed beyond the Secure Vault key that Lopu provider
+connections already use. Run `pnpm --dir remix run test:connections:ai-accounts`
+for the rendered check.
 
 For YouTube subscriptions, select the Google Cloud project that owns the
 configured OAuth client, then open **APIs & Services → Library → YouTube Data
@@ -7394,3 +7489,42 @@ nonsecret protected build input, not a database credential. Follow the linked
 runbook for exact origin, OIDC-environment and enrollment checks. On forks,
 create your own dedicated Vercel project and authority settings before
 enabling a lane; do not reuse Thingtime's IDs, aliases or credentials.
+
+## Event-driven due work and the scheduler Worker
+
+Reminders, scheduled Lopu messages, recording jobs, handoffs, storage repair
+and required migrations run when they are due. They are not run by polling
+crons. See `PLAN/event-driven-due-work.md`. Due work is triggered in four ways:
+
+- the request that creates the work runs it after its response;
+- any later API request runs overdue work;
+- a Cloudflare Worker (`cloudflare/scheduler`) holds one exact wake-up;
+- an hourly backup sweep.
+
+No new Vercel environment variable is needed. The application reuses
+`THINGTIME_CI_ROUTER_SECRET`, and only the production data authority asks the
+scheduler for wake-ups.
+
+For a fork:
+
+1. Change `account_id`, the route's zone and `ORIGIN` in
+   `cloudflare/scheduler/wrangler.toml` to your own Cloudflare account, zone
+   and production origin. `ORIGIN` must equal the app's production authority
+   origin exactly.
+2. Set the Worker secret to the same value as the application's scheduled-job
+   secret. Paste it at the prompt; never pass it as an argument:
+
+   ```bash
+   cd cloudflare/scheduler
+   export CLOUDFLARE_API_TOKEN=<your-cloudflare-api-token>
+   npx wrangler@4.45.0 secret put THINGTIME_CI_ROUTER_SECRET
+   npx wrangler@4.45.0 deploy
+   curl -s https://<your-domain>/__scheduler/health   # "configured": true
+   ```
+
+3. Turn on the `scheduled.recordings-run` automation switch (the Admin
+   dashboard's automation switches) if reminders and recordings should run. Storage repair and
+   required migrations run regardless.
+
+Without the Worker, everything still runs on events and requests. Only work
+due later on an idle site waits for the next request.

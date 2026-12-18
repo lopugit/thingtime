@@ -29,7 +29,7 @@ const { resolveSharedComposition } = await import('../app/api/utils/actions/shar
 const { openSealedBackup } = await import('../app/api/utils/backups/portableBackup');
 const request = (cookie: string, path: string, body?: unknown) => new Request(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 async function signup() {
-	const username = 'reference-' + randomUUID().slice(0, 8);
+	const username = 'reference_' + randomUUID().slice(0, 8);
 	const response = await register.action({ request: request('', '/api/v1/auth/register', { username, email: username + '@example.invalid', password: randomUUID() + '-NeverExport!', displayName: 'Reference fixture' }) });
 	assert.equal(response.status, 200);
 	const data = await response.json(); assert.equal(data.ok, true);

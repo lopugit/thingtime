@@ -16,6 +16,6 @@ permissions:
   contents: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/commander-release.yml@github-actions
     secrets: inherit

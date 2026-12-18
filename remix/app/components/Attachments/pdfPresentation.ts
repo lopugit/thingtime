@@ -1,4 +1,5 @@
 import { literalAttachmentId } from '../Sharing/sharedMediaCore';
+import { quietStyle } from '~/theme/quiet';
 import { normalizePublicAttachment } from './attachmentUiCore';
 import type { HtmlThingNode } from '../Kinds/HtmlThingRenderer';
 import type { PublicAttachment } from './attachmentTypes';
@@ -7,17 +8,18 @@ export const isPdfAttachment = (attachment: PublicAttachment): boolean =>
   !attachment.url && (attachment.contentType === 'application/pdf' ||
     (attachment.contentType === 'application/octet-stream' && attachment.detectedContentType === 'application/pdf'));
 
-const buttonStyle = { minHeight: '44px', minWidth: '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', borderRadius: '8px', background: 'var(--tt-card, white)', color: 'inherit', cursor: 'pointer' };
+const buttonStyle = quietStyle('buttonQuiet', { 'min-width': '44px' });
+const fieldStyle = quietStyle('field', { width: '70px' });
 const button = (action: string, label: string) => ({ tag: 'button', props: { type: 'button', 'data-tt-pdf': action, style: buttonStyle }, children: [label] });
 
 // Ordinary editable Component nodes own every visible control. The only
 // native primitive is the PDF document/page adapter; no iframe or remote viewer.
 export const PDF_VIEWER_TEMPLATE = {
   tag: 'div', props: { style: { minWidth: '0', width: '100%' } }, children: [
-    { tag: 'div', props: { role: 'toolbar', 'aria-label': 'PDF controls', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', padding: '8px', borderBottom: '1px solid var(--tt-border, #ddd)' } }, children: [
+    { tag: 'div', props: { role: 'toolbar', 'aria-label': 'PDF controls', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', padding: '8px', borderBottom: '1px solid var(--tt-border-light, #f0f0f2)' } }, children: [
       button('previous', 'Previous page'),
       { tag: 'label', props: { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, children: [
-        'Page', { tag: 'input', props: { type: 'number', 'aria-label': 'PDF page', 'data-tt-pdf': 'page', min: 1,  style: { ...buttonStyle, width: '70px' } } },
+        'Page', { tag: 'input', props: { type: 'number', 'aria-label': 'PDF page', 'data-tt-pdf': 'page', min: 1,  style: fieldStyle } },
         { tag: 'span', children: ['of ', { tag: 'span', props: { 'data-tt-pdf-value': 'pagesLabel' } }] }
       ] },
       button('next', 'Next page'),

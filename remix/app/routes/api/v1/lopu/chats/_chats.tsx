@@ -8,7 +8,7 @@ import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 import { getScopedUser } from '~/api/utils/auth/scopedUser';
 import { assertLopuAccess, LOPU_GUEST_CODE, LOPU_GUEST_ERROR, lopuAccessResponse, resolveLopuBilling } from '~/api/utils/lopu/access';
 import { hasLopuChatProviderConfigured, lopuChatProviderMode } from '~/api/utils/lopu/chat';
-import { createLopuChat, listLopuChats } from '~/api/utils/messenger/lopuChats';
+import { createLopuChat, findLopuDirectChat, listLopuChats, openLopuDirectChat } from '~/api/utils/messenger/lopuChats';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 
 const objectBody = (body: unknown): Record<string, unknown> =>
@@ -48,6 +48,9 @@ export const loader = async ({ request }: { request: Request }) => {
 // conversation with Lopu (a one-member messenger group discriminated by
 // externalSource.access === 'lopu'). Settings are validated against the model
 // catalog or the selected owner-only Secure Vault provider template.
+// { direct: true } instead finds-or-creates the caller's fixed 1:1 Lopu chat
+// (externalSource.direct): reopening an existing one creates nothing and, like
+// listing, is not credit-gated; only a first creation runs the access gate.
 export const action = async ({ request }: { request: Request }) => {
 	const user = await getScopedUser(request, 'lopu.chat');
 	if (!user) {
@@ -63,6 +66,12 @@ export const action = async ({ request }: { request: Request }) => {
 	const unsupported = requireJsonContentType(request);
 	if (unsupported) return unsupported;
 	const body = objectBody(await readJsonBody(request, 16 * 1024));
+	if (body.direct !== undefined && typeof body.direct !== 'boolean') return json({ ok: false, error: 'direct must be a boolean' }, { status: 400 });
+	const direct = body.direct === true;
+	if (direct) {
+		const found = await findLopuDirectChat(user.id);
+		if (found) return found.ok === false ? json({ ok: false, error: found.error }, { status: found.status }) : json(found);
+	}
 	let ownedPlan: OwnedPlanAdmission | null = null;
 	if (isChatGPTPlanProvider(body.providerId)) {
 		try { ownedPlan = (await resolveOwnedChatGPTPlan(request, user.id, body.providerId)).admission; }
@@ -78,7 +87,7 @@ export const action = async ({ request }: { request: Request }) => {
 	const access = await assertLopuAccess(user, { billing, ownedPlan });
 	if (access.ok === false) return lopuAccessResponse(access);
 	if (body.accessMode !== undefined && !isLopuAccessActor(await getCurrentUser(request), user.id)) return json({ ok: false, error: 'Change chat access from your first-party account session' }, { status: 403 });
-	const result = await createLopuChat(user.id, body, undefined, ownedPlan);
+	const result = direct ? await openLopuDirectChat(user.id, body, ownedPlan) : await createLopuChat(user.id, body, undefined, ownedPlan);
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}

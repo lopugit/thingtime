@@ -1,16 +1,8 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const stack = { display: 'flex', 'flex-direction': 'column', gap: '10px', 'min-width': '0' };
-const control = {
-	'min-height': '44px',
-	'box-sizing': 'border-box',
-	'max-width': '100%',
-	padding: '8px 12px',
-	border: '1px solid var(--tt-border, #ddd)',
-	'border-radius': '8px',
-	color: 'inherit',
-	background: 'var(--tt-card, white)'
-};
+const control = { ...QUIET.field, 'max-width': '100%' };
 function el(
 	id: string,
 	tag: string,
@@ -28,10 +20,16 @@ const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock =
 	children
 });
 const action = (operation: string, inputs = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
-const button = (id: string, label: string, operation: string, disabled = '{profiles.busy}', inputs = {}) =>
+const button = (
+	id: string,
+	label: string,
+	operation: string,
+	disabled = '{profiles.busy}',
+	inputs = {},
+	weight: 'buttonPrimary' | 'buttonQuiet' | 'buttonPlain' = 'buttonQuiet'
+) =>
 	el(id, 'button', label, { type: 'button', disabled, ...action(operation, inputs) }, undefined, {
-		...control,
-		cursor: 'pointer',
+		...QUIET[weight],
 		'align-self': 'flex-start'
 	});
 export const PROFILE_FIELDS = {
@@ -106,7 +104,7 @@ export const DEPLOYMENT_PROFILE_BLOCKS: WebpageBlock[] = [
 							el('state', 'p', '{item.status}'),
 							button('edit', 'Edit profile', 'profile.edit', '{profiles.refreshDisabled}', { id: '{item.id}' })
 						],
-						{ ...stack, padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px' }
+						{ ...stack, padding: '12px 0', ...QUIET.rowDivider }
 					)
 				]
 			},
@@ -147,14 +145,14 @@ export const DEPLOYMENT_PROFILE_BLOCKS: WebpageBlock[] = [
 							],
 							{ display: 'flex', gap: '8px', 'align-items': 'center', 'min-height': '44px' }
 						),
-						button('save', 'Save deployment profile', 'profile.save', '{profiles.saveDisabled}'),
-						button('cancel', 'Cancel', 'profile.cancel')
+						button('save', 'Save deployment profile', 'profile.save', '{profiles.saveDisabled}', {}, 'buttonPrimary'),
+						button('cancel', 'Cancel', 'profile.cancel', undefined, {}, 'buttonPlain')
 					],
 					stack
 				)
 			]),
 			button('refresh', 'Refresh profiles', 'profile.refresh', '{profiles.refreshDisabled}')
 		],
-		{ ...stack, padding: '16px' }
+		stack
 	)
 ];

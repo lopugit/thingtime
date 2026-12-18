@@ -4,7 +4,7 @@ import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapa
 import { ThingtimeApiError } from '~/hooks/apiFailure';
 import { useApi } from '~/hooks/useApi';
 import { useDataPlane } from '~/hooks/useDataPlane';
-import { BROWSER_ACTION_EXPANDED_LIMITS } from '~/schemas/browserActions';
+import { HOST_RUN_MS } from '~/utils/workGuard';
 import {
 	nextWebpageActivationBoundary, webpageActivationKey, webpageActivationQuery,
 	WEBPAGE_ACTIVATION_REQUIREMENTS, type ResolvedWebpageActivation as ActivationBinding
@@ -107,7 +107,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 			};
 			void (async () => {
 				try {
-					const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(BROWSER_ACTION_EXPANDED_LIMITS.timeoutMs + 20_000)]);
+					const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(HOST_RUN_MS + 20_000)]);
 					for (const [feature, version] of Object.entries(WEBPAGE_ACTIVATION_REQUIREMENTS)) {
 						await requireThingtimeCapability(feature, version, origin, { fetch, currentOrigin: () => window.location.origin, signal });
 						if (!active()) return;

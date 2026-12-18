@@ -2,6 +2,11 @@
 import { PROTOCOL_VERSION } from '@commander/protocol';
 import { createCommanderServer } from './server.js';
 import { parseRuntimeOptions } from './services/config.js';
+import {
+  formatMegabytes,
+  MEMORY_RECOVERY_EXIT_CODE,
+  startMemoryWatchdog,
+} from './services/memoryWatchdog.js';
 
 const options = parseRuntimeOptions(process.argv.slice(2));
 if (options.parentPid !== undefined && process.ppid !== options.parentPid)
@@ -12,12 +17,25 @@ process.stdout.write(
 );
 
 let shutdownPromise: Promise<void> | undefined;
-const shutdown = () => {
-  shutdownPromise ??= server.close().finally(() => process.exit(0));
+const shutdown = (exitCode = 0) => {
+  shutdownPromise ??= server.close().finally(() => process.exit(exitCode));
   return shutdownPromise;
 };
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => void shutdown());
+
+// Near the heap limit, restart cleanly so the native host relaunches a fresh
+// service instead of waiting through V8's out-of-memory abort.
+startMemoryWatchdog({
+  onPressure: (sample) => {
+    process.stderr.write(
+      `Commander service heap reached ${formatMegabytes(sample.usedBytes)} of its ${formatMegabytes(sample.limitBytes)} limit; restarting to recover memory.\n`,
+    );
+    const forceExit = setTimeout(() => process.exit(MEMORY_RECOVERY_EXIT_CODE), 10_000);
+    forceExit.unref();
+    void shutdown(MEMORY_RECOVERY_EXIT_CODE);
+  },
+});
 
 if (options.parentPid !== undefined) {
   const parentPid = options.parentPid;

@@ -155,7 +155,7 @@ export const ChatDetailsDrawer = ({
         <DrawerHeader fontSize="15px">{chatDisplayName({ ...chat, members }, user?.id || null)}</DrawerHeader>
         <DrawerBody paddingBottom={8}>
           {user?.accountKind === 'user' && myMember && ['active', 'pending'].includes(myMember.state) && (
-            <Box marginBottom={5} padding={3} borderWidth="1px" borderRadius="md" data-testid="chat-archive-transfer">
+            <Box marginBottom={5} padding={3} background="var(--tt-surface-alt, #f5f5f7)" borderRadius="md" data-testid="chat-archive-transfer">
               <Flex align="center" justify="space-between" gap={3} flexWrap="wrap">
                 <Box fontWeight={600} fontSize="sm">Private archive</Box>
                   <ThingTransferControls id={chat.id} canCut={false} menuContainerRef={transferMenuContainer}
@@ -340,7 +340,6 @@ export const ChatDetailsDrawer = ({
               size="sm"
               variant="outline"
               color="var(--tt-danger, #e5484d)"
-              borderColor="var(--tt-danger, #e5484d)"
               marginTop={6}
               width="100%"
               onClick={leave}

@@ -1,10 +1,11 @@
 import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
-const fieldCss = { width: '100%', 'min-width': '0', 'box-sizing': 'border-box', padding: '9px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', background: 'var(--tt-surface, white)', color: 'inherit', font: 'inherit' };
+import { QUIET } from '~/theme/quiet';
+const fieldCss = QUIET.field;
 const rowCss = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', 'min-width': '0', 'max-width': '100%', 'box-sizing': 'border-box' };
 const stackCss = { display: 'flex', 'flex-direction': 'column', gap: '12px', 'min-width': '0' };
 const el = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock => ({ id, type: 'element', tag, text, props, ...(children ? { children } : {}), ...(css ? { css } : {}) });
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
-const button = (id: string, title: string, operation: string, inputs = {}) => el(id, 'button', '', { type: 'button', disabled: '{drawer.saving}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...fieldCss, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer', 'min-height': '44px' });
+const button = (id: string, title: string, operation: string, inputs = {}) => el(id, 'button', '', { type: 'button', disabled: '{drawer.saving}', ...action(operation, inputs) }, [el(`${id}-label`, 'span', title)], { ...QUIET.buttonQuiet, width: 'auto', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'white-space': 'normal', cursor: 'pointer' });
 const repeat = (id: string, path: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'collection', props: { itemsPath: path, size: 'all', transparent: true }, children });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock => ({ id, type: 'condition', condition: { arg }, children });
 const field = (name: string, title: string, props = {}) => el(`${name}-field`, 'label', '', {}, [el(`${name}-label`, 'span', title), el(name, 'input', '', { name, 'aria-label': title, disabled: '{drawer.saving}', autoComplete: 'off', ...props }, undefined, fieldCss)], stackCss);
@@ -12,7 +13,7 @@ const row = (id: string, children: WebpageBlock[]) => el(id, 'div', '', {}, chil
 
 /** Editable templates: nested labels, controls, result fields and repeated rows remain ordinary blocks. */
 export const customDrawerBlocks = (settings: boolean): WebpageBlock[] => [el('custom-drawer-root', 'section', '', { 'aria-label': 'Custom drawer items', 'data-tt-drawer-template-version': '3' }, [
- ...(settings ? [el('custom-drawer-heading', 'h3', 'Custom drawer items'), el('custom-drawer-description', 'p', 'Add links or attach Things. Items are saved for this account on this device. Signed-in menu templates save privately to the account; otherwise layouts stay on this device.')] : []),
+ ...(settings ? [el('custom-drawer-heading', 'h3', 'Custom drawer items'), el('custom-drawer-description', 'p', 'Add links or attach Things. Signed in, items sync to every device using the same drawer layout (Settings → Drawer layouts) and menu templates save privately to the account; otherwise they stay on this device.')] : []),
  repeat('custom-drawer-items', 'drawer.items', [row('custom-drawer-row', [
   el('custom-drawer-link', 'a', '', { className: 'tt-drawer-row', 'data-selected': '{item.selected}', href: '{item.url}', title: '{item.tooltip}', ...action('drawer.navigate', { id: '{item.id}' }) }, [el('custom-drawer-icon', 'span', '{item.emoji}', { 'aria-hidden': true, className: 'tt-drawer-row-icon' }, undefined, { 'flex-shrink': '0' }), el('custom-drawer-title', 'span', '{item.title}', { className: 'tt-drawer-row-label' }, undefined, { 'min-width': '0', 'max-width': '100%', 'overflow-wrap': 'anywhere', 'word-break': 'break-word' })], undefined),
   when('custom-drawer-browse-visible', 'drawer.browse', [when('custom-drawer-has-children', 'item.hasChildren', [el('custom-drawer-children', 'button', '', { type: 'button', className: 'tt-drawer-row tt-drawer-children', 'aria-label': 'Open submenu for {item.title}', ...action('drawer.children', { id: '{item.id}' }) }, [el('custom-drawer-children-label', 'span', 'Submenu ›')])])]),
@@ -39,7 +40,7 @@ export const customDrawerBlocks = (settings: boolean): WebpageBlock[] => [el('cu
   when('drawer-dialog-saving', 'drawer.saving', [el('drawer-dialog-saving-status', 'p', 'Saving item…', { role: 'status' })]),
   row('drawer-dialog-actions', [button('drawer-save', 'Save item', 'drawer.save'), button('drawer-cancel', 'Cancel', 'drawer.cancel')])
  ], { ...stackCss, border: '0', margin: '0', padding: '0' })
- ], { width: 'min(460px, calc(100vw - 32px))', 'max-height': 'calc(100dvh - 32px)', 'overflow-y': 'auto', 'box-sizing': 'border-box', margin: 'auto', padding: '20px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', background: 'var(--tt-surface, white)', color: 'var(--tt-ink, #222)' })
+ ], { width: 'min(460px, calc(100vw - 32px))', 'max-height': 'calc(100dvh - 32px)', 'overflow-y': 'auto', 'box-sizing': 'border-box', margin: 'auto', padding: '20px', border: '0', 'border-radius': 'var(--tt-radius-lg, 16px)', 'box-shadow': 'var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))', background: 'var(--tt-card, white)', color: 'var(--tt-ink, #222)' })
 ], settings ? stackCss : { ...stackCss, gap: '0', 'box-sizing': 'border-box' })];
 
 /** Upgrade known templates additively while preserving authored blocks and styles. */

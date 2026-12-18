@@ -72,8 +72,8 @@ const run = async () => {
   console.log(`Connections verification against ${BASE}\n`);
 
   console.log('A. registration + walls');
-  const ana = await register('vc-ana-');
-  const bo = await register('vc-bo-');
+  const ana = await register('vc_ana_');
+  const bo = await register('vc_bo_');
   check('two users registered through the real path', !!(ana.id && bo.id));
   const providersAnon = await api('/api/v1/connections/providers');
   check(
@@ -141,7 +141,7 @@ const run = async () => {
   );
   const boFeed = await api('/api/v1/connections/feed?limit=10', { cookie: bo.cookie });
   check('bo reads the same account feed through his own link', boFeed.status === 200 && (boFeed.body?.posts?.length || 0) > 0);
-  const outsider = await register('vc-out-');
+  const outsider = await register('vc_out_');
   const outsiderView = await api(`/api/v1/things?id=${anaPost.id}`, { cookie: outsider.cookie });
   check('personal external posts stay invisible to non-linked users', outsiderView.status === 404);
   const linkedView = await api(`/api/v1/things?id=${anaPost.id}`, { cookie: bo.cookie });

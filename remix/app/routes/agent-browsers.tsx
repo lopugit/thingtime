@@ -95,14 +95,14 @@ function TaskBrowserControls({ taskId, ownerId, plane, apiOrigin }: { taskId: st
 		</Flex>
 		{!taskId && <Flex gap={2} wrap="wrap"><Input flex="1 1 240px" aria-label="Task Thing ID" value={draftId} onChange={event => setDraftId(event.target.value)} placeholder="Open a task by its Thing ID" /><Button onClick={() => navigate(`/agent-browsers/${encodeURIComponent(draftId.trim())}`)} isDisabled={!draftId.trim()}>Open task</Button></Flex>}
 		{!bridge?.agentBrowserVersion && <Text>Browser installation and live sessions are available in the Thingtime Mac app. Your editable task board is also available on the web.</Text>}
-		{bridge?.agentBrowserVersion && <Box borderWidth="1px" borderRadius="lg" padding={4} display="grid" gap={3}>
+		{bridge?.agentBrowserVersion && <Box display="grid" gap={3}>
 			<Text fontWeight="semibold">Isolated runtime</Text>
 			<Text fontSize="sm">{runtime?.available ? 'Ready. Each task receives its own browser, local app and temporary database.' : runtime?.message || 'Checking the runtime…'}</Text>
 			{!runtime?.available && <Button width="fit-content" isDisabled={busy} onClick={() => perform(async () => { setMessage('Starting the dedicated runtime. The first start downloads its Linux image.'); const next = await request('runtime.prepare'); if (alive.current) { setRuntime(next as typeof runtime); setMessage(''); } })}>Start isolated runtime</Button>}
 			{runtime?.socketPath && <Text fontSize="xs" overflowWrap="anywhere">Agent connection: {runtime.socketPath}</Text>}
 		</Box>}
 		{task && snapshot && <>
-			<Box borderWidth="1px" borderRadius="lg" padding={4} display="grid" gap={4} minWidth={0}><Text fontWeight="semibold">{task.crystal.title}</Text>
+			<Box display="grid" gap={4} minWidth={0}><Text fontWeight="semibold">{task.crystal.title}</Text>
 				<AgentTaskSecuritySettings value={security} defaults={snapshot.defaults} onChange={setSecurity} disabled={busy} />
 				<Button width="fit-content" isDisabled={busy} onClick={() => perform(async () => {
 					await request('task.validate', security);
@@ -112,7 +112,7 @@ function TaskBrowserControls({ taskId, ownerId, plane, apiOrigin }: { taskId: st
 					await request('task.register', { taskId: taskKey, ...security }); setTask(updated.thing); setMessage('Security settings saved for the next claim.');
 				})}>Save task security</Button>
 			</Box>
-			<Box borderWidth="1px" borderRadius="lg" padding={4} display="grid" gap={3} minWidth={0}><Text fontWeight="semibold">Browser installs and claims</Text>
+			<Box display="grid" gap={3} minWidth={0}><Text fontWeight="semibold">Browser installs and claims</Text>
 				<Text fontSize="sm" color="gray.500">Duplicate an installed runtime to give another agent its own claim. Browser files can be shared safely; profiles and task networks are separate.</Text>
 				<Select aria-label="Installed browser" value={installId} onChange={event => setInstallId(event.target.value)}><option value="">Choose an installed browser</option>{snapshot.installs.map(install => <option key={install.id} value={install.id}>Container · {install.browser} {install.buildId} · {install.id.slice(0, 8)}</option>)}{snapshot.nativeBundles?.installs.map(install => <option key={install.id} value={install.id}>macOS · {install.browser} {install.buildId} · {install.id.slice(0, 8)}</option>)}</Select>
 				<Flex gap={2} wrap="wrap"><Button isDisabled={busy} onClick={() => perform(async () => { await request('install', { taskId: taskKey }); setMessage('Preparing Chromium. Download progress appears below.'); })}>Install Chromium runtime</Button>

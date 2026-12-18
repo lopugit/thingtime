@@ -1,3 +1,314 @@
+## Builder lists, scrolling and transitions (2026-12-12)
+
+Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,
+`test:actions`, `test:schemas`, `test:webpages` and `test:api-capabilities`
+from `remix/`, and `npm --prefix remix run benchmark:builder-lists -- --mode window`
+for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scrolling.md).
+
+- [ ] At 360px with a 4× CPU slowdown, change a filter select on a 60+ card
+      page: the select shows the new choice at once and the page paints the
+      next frame; the list follows within a moment. Cards that stay keep
+      their photos (no reload flash).
+- [ ] Change the sort: cards move rather than redraw; a carousel scrolled to
+      photo 5 stays on photo 5.
+- [ ] A new route in `scripts/patch-vercel-output.mjs` is also named in
+      `scripts/verify-vercel-output.mjs`; `npm --prefix remix run build` (which
+      patches and verifies the Vercel output) passes locally, because Web CI
+      does not run the verifier but the preview and production deploys do.
+- [ ] On a page whose list draws in steps (the first cards at once, the rest a
+      moment later), narrow a filter so a card from the later rows moves into
+      the first screen: it keeps its element and photos (rows of one keyed list
+      share one container, so crossing the first-screen boundary never
+      rebuilds a card).
+- [ ] Tap a saved filter profile, Next page and Show all: each tap paints
+      immediately. The pager reads "Page 2 of 6 · 13–24 of 69"; narrowing a
+      filter while on a late page shows the last page, never an empty one.
+- [ ] Click an in-page `#id` link: smooth scroll, the address gains `#id`, no
+      reload or refetch. Open `/p/<page>#id` in a new tab: it lands on the
+      element once drawn. Ctrl/⌘-click still opens normally.
+- [ ] `$ui scroll` to `top`, `bottom` and an id; `$ui focus` moves the caret;
+      a `batch` (Show all + scroll) does both in order. With reduced motion
+      enabled every scroll is instant.
+- [ ] `data-tt-reveal` on a card, an element block and a component block:
+      selecting it scrolls it into view once; a background refresh does not
+      scroll again; the editor and previews never scroll.
+- [ ] A per-card `item: "{itemKey}"` toggle opens only that card and survives
+      filtering, sorting and paging.
+- [ ] A `virtualize` list mounts only nearby cards, keeps the grid and
+      scrollbar steady while scrolling to the bottom, and prints every card.
+- [ ] A block that throws shows "This part of the page could not be shown"
+      with Try again; the rest of the page keeps working.
+- [ ] Logged out, `curl` `/llms.txt`, `/docs/builder.md`,
+      `/docs/builder/fast-lists.md`, `/docs/template-schema.json` and
+      `/docs/builder/fast-lists` (readable text in the HTML) all return 200.
+- [ ] The readable docs text injected into `/docs/builder` HTML keeps `$&`,
+      `$'` and `$1` literally (a replacement *string* expands them; use a
+      replacer function). Covered by `app/docs/agentDocs.test.ts` (`test:seo`).
+- [ ] After `npm --prefix remix run build`, `npm --prefix remix run
+      test:agent-docs:built` passes: an unknown `/docs/builder/<x>.md` is a
+      plain-text 404 (never the raw source template with 200 — h3 falls
+      through on a 404 `Response` from the shell middleware), and
+      `/docs/builder/<section>` HTML for a non-browser client carries
+      `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
+      readable HTML with `curl`, not Chrome.
+
+## Builder pitfalls: selects, form scope, refresh, remembered filters (2026-12-13)
+
+Run `test:builder-pitfalls:browser`, `test:seo`, `test:api-capabilities` and
+`test:components` from `remix/`. The browser test draws the guide's
+published examples (`/docs/builder/pitfalls`, from `builderGuide.ts`) beside
+the original trap markup on a 360px page. See the guide section for the rules.
+
+- [ ] A `$ui` select bound to `{query.key}` shows its All/Any option (value
+      `""`) on first load, after Reset and after applying a preset that lacks
+      the key. A select whose bound value matches no option (a non-empty "All"
+      sentinel, a stale value) shows its first enabled option, never a blank,
+      for both `$ui` and plain named selects. A `coalesce` default shows "Best
+      match" when the key is missing.
+- [ ] `defaultValue` (webpages-resolve 1.26.0): a `$ui` select and a plain
+      named select bound to a missing key show their `defaultValue` option even
+      when it is not the first option, show it again after Reset, and follow a
+      chosen option in between. An option matching the value (an Any option
+      with value `""`) wins over `defaultValue`. A text input with no `value`
+      starts with its `defaultValue`; one bound to an empty key stays empty.
+      No internal fallback prop reaches the DOM.
+- [ ] `defaultChecked` and unset boolean bindings (webpages-resolve 1.27.0):
+      a Component checkbox bound with `checked: "{query.x}"` starts unticked
+      while the key is missing; with `defaultChecked: true` it starts ticked.
+      Untick a `$ui` one (it stores false) and it stays unticked; Reset brings
+      back the default. A button with `disabled: "{query.busy}"` is enabled
+      while the key is missing. Imported `<input checked>` stays ticked.
+- [ ] Builder edit mode (webpages-resolve 1.28.0): on the live page an input
+      with `autoFocus` takes focus on load, an `inert` block is inert and a
+      `disabled` button is disabled. In the Builder canvas none of that
+      applies: nothing takes focus on its own, the inert block and the
+      disabled button can be clicked and selected, and settings still show
+      `autofocus`/`inert` with the "Off while you edit here" note. Switch to
+      View and they apply again. A preview or card never autofocuses.
+- [ ] Rows in their own `fieldset` send only their own inputs: Delete on row B
+      sends `{ id }` for B even with text typed in a Save box beside the list.
+      Trap markup (plain-div keyed rows beside a same-named Save field): Delete
+      on B still deletes B (the row is its own form scope since webpages-resolve
+      1.25.0), and row fields still beat the button's own `ttActionInputs`.
+      The same trap in a Chakra-style template (keyed `Card` rows beside a
+      `SelectRecords` named like the row input, still at "Choose…"): Delete on
+      B deletes B (since 1.26.0), and the Overwrite button outside the rows
+      still sends the chosen record. A template cannot set `data-tt-row` itself.
+- [ ] A destructive Action given an empty id fails visibly with its message,
+      and `{last.error}` shows beside the controls.
+- [ ] An Action run in one Component refreshes a sibling Component's
+      load-refresh source (one shared request), while a `manual` source waits
+      for `$refresh`.
+- [ ] `persist: "local"` remembers filter keys only: paging with the top or
+      bottom pager never writes `pg`, Apply resets `pg` and remembers the
+      filters, Reset forgets them, `?drive=fwd` wins while a remembered `sort`
+      still applies, and "Showing X–Y of Z" matches what is drawn.
+- [ ] The bottom pager's `$ui batch` changes page and scrolls the list heading
+      into view; the top pager changes page without scrolling; one keyed
+      `ttEach` draws only the current page.
+- [ ] Logged out, `curl` `/docs/builder/pitfalls.md`, `/llms.txt` (has the
+      "Common pitfalls" summary) and `/llms-full.txt` return 200.
+
+## Builder React-parity primitives (2026-12-13)
+
+Run `test:components`, `test:actions`, `test:webpages`, `test:editorjs`,
+`test:schemas`, `test:seo`, `test:api-capabilities` and
+`test:builder-parity:browser` (a 360px synthetic page covering everything
+below) from `remix/`. See [Builder ↔ React parity](docs/builder-react-parity.md).
+Browser tests find Playwright in `MCP/node_modules` or at
+`THINGTIME_PLAYWRIGHT=<dir>/node_modules/playwright`.
+
+- [ ] A Component with `ttTemplates` on its root element saves (the server's
+      render gate needs an element-shaped root) and reloads unchanged; a
+      `ttUse` card inside a keyed `ttEach` draws each row, and changing a
+      page-state key that only the template reads redraws those rows (never a
+      stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] A template cannot read the caller's names (only `props` and page
+      context); slot content uses the caller's `item`; a self-using template
+      stops at 32 levels.
+- [ ] Sharing discovery finds literal Actions in template bodies and slots,
+      and the strict walker refuses an Action key taken from `props`. Page
+      copies rewrite Actions and media inside template bodies, slots and
+      fallbacks, and a media address passed as a prop is copied.
+- [ ] `ttExpr` totals update when the list changes and not when an unrelated
+      field is typed in. `randomInt` draws a value in range, each list row
+      rolls its own, a redraw (for example a `$ui increment` the Component
+      reads) rolls again, and a `ttLet`-bound roll reads the same everywhere
+      in its node.
+- [ ] `tt-effect`: `mod+k` focuses search (not while typing in a field;
+      Escape still fires); `visible` with `rootMargin` shows more before the
+      end; an `interval` carousel pauses in a hidden tab; a `change` effect
+      that rewrites its own deps stops after 50 runs with a console warning.
+      Effects never run in the Builder editor, and automatic triggers never
+      copy, download, toast or navigate.
+- [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
+      `trigger: false`; a dialog with `closeDisabled` stays open on close
+      while saving. `$ui media` toggles a video; `$ui download` saves CSV text
+      with a safe file name.
+- [ ] A sort select with `persist: "local"` survives a reload signed out; a
+      `?sort=` in the URL wins over the stored value; signing out clears the
+      signed-in copy; `persistScope: "suite"` carries the value to another
+      page of the same suite.
+- [ ] `tt-style` `minWidth`, `containerMaxWidth` with `container: true`,
+      `colorScheme: "dark"` and `keyframes` produce scoped CSS; an invalid
+      condition drops the rule instead of applying it everywhere.
+- [ ] Logged out, `curl` `/docs/builder/composition.md`,
+      `/docs/builder/effects.md`, `/docs/builder/react-equivalents.md` and
+      `/docs/template-schema.json` (with `$defs.ttUse`) return 200.
+
+## Fast Builder pages: typing, filters and lists (2026-12-11)
+
+Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
+`node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
+from `remix/`. See [fast Builder pages](docs/builder-performance.md).
+
+- [ ] On a page with a filters component and a 50+ card list component, open
+      DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
+      text field the list does not read (for example a profile name): every
+      letter appears as it is typed and the list does not redraw.
+- [ ] Type quickly into a page-state search field the list does read: every
+      character stays, the caret does not jump, and the list settles on the
+      final text once typing pauses.
+- [ ] Type into that field and press Clear straight away, before the list
+      catches up: the field ends empty and the list shows everything. Apply a
+      saved filter profile the same way: the field shows the profile's value.
+- [ ] Change a sort select that feeds a source listed in
+      `retainOnInputChange`: the old list stays on screen until the new one
+      arrives; nothing blanks and the photos do not all reload.
+- [ ] Open each select right after the page loads and after a sort change: its
+      options appear without a noticeable wait.
+
+## Tier feature limits, large pages and live filters (2026-12-08)
+
+Run `npm --prefix remix run test:subscriptions`, `test:components`,
+`test:webpages`, `test:editorjs`, `test:things`, `test:drafts`,
+`test:timeline`, `test:schemas`, `test:backups`, `test:api-capabilities` and
+`test:large-pages:browser`. See
+[tier feature limits](docs/tier-feature-limits.md).
+
+- [ ] Open a page whose list has 50+ cards with a nested photo list at 360px.
+      Scroll to the end and back: every card appears, nothing is cut inside a
+      card (its last link is there), the page never jumps or scrolls sideways,
+      and typing, open details and playing media survive scrolling away.
+- [ ] On that page, before scrolling, use the browser's find-in-page for text
+      that only the last card has: it is found and scrolled to. Print preview
+      shows every card. Typing stays smooth while the rows are still mounting.
+- [ ] Export more than 1,000 Things with more than 2,000 files (over 512 MB in
+      all) and import the archive into another account: every Thing and file
+      arrives. Set Things per export or import to 10 on a test tier: the export and
+      the import are refused with that number, and nothing is written.
+- [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
+      long name, reload and reopen it: nothing is missing. A draft over 16 MB
+      says MongoDB's per-document size and keeps the local edits.
+- [ ] Save a page that uses more than 2,048 components (and more than 128
+      changed since its last version): its version history lists every one and
+      restores it. With Components kept with each page version set to 4 on a test tier,
+      the version keeps the first four and still saves.
+- [ ] A component key, argument name, block id, schema field and route longer
+      than 128 characters save and render; one over the 13 KB URL bound is
+      refused with a message naming the URL size.
+- [ ] Change a `scope: "page"` select, checkbox and search field in one
+      component: a list in another component updates at once, with no request,
+      and the search field keeps focus. A page with an Apply button still works.
+- [ ] In a `tt-carousel`, Next, Previous, swipe, arrow keys and thumbnails move
+      the photo. The network panel shows the neighbours loading, not the rest.
+- [ ] Signed out, open a shared page with more than 1,600 template nodes: its
+      last uploaded photo loads.
+- [ ] Admin → Tiers → new version → Feature limits (collapsed groups): set Items
+      per list to 3, publish, move a test account to it and reload its page:
+      three items. Set Unlimited again: all of them. Repeat on one account.
+- [ ] A component with nested repeats in an Action input shows **Keep drawing**
+      and the rest of the page stays usable.
+
+## Link previews and inline players (Editor.js `linkPreview`, 2026-12-02)
+
+- [ ] In the post composer, type text, a YouTube Shorts link and a space: a
+  Link preview block appears under the paragraph within a second, the caret
+  stays where you were typing and the link text is unchanged. Enter or Tab
+  after a link, pasting text containing a link, and leaving the block also add
+  it. Each link is previewed once; delete the preview and it does not return.
+- [ ] Paste a bare Instagram, Vimeo, Spotify or website link on its own line:
+  it becomes a preview (Editor.js paste pattern) with title, image and site.
+  The stored link keeps `&` (never `&amp;`). Refresh preview and Show as plain
+  link work from the block's ⋯ menu; Convert to → Link preview works on a
+  paragraph containing a link.
+- [ ] Opening an existing post or page for editing never adds previews for
+  links already in it.
+- [ ] Feed, permalink, comments and Thing views: video links show a
+  click-to-play facade; nothing third-party loads until play. Play loads the
+  real player (YouTube via youtube-nocookie, vertical Shorts/TikTok capped to
+  phone width) with no CSP `frame-src` violation in the console. Instagram and
+  X "Show post here" grow to the reported height; audio players use their fixed
+  height. Plain links show a card (wide image on top, otherwise a side
+  thumbnail); an expired/broken image falls back to the text card.
+- [ ] Older posts: a YouTube/Vimeo link written in text gets a player under the
+  paragraph (once per link, never next to an explicit preview of the same
+  link); bare URLs in text render as links. A legacy `embed` block renders the
+  same preview, and its `&amp;` link opens correctly.
+- [ ] Builder: a link typed into a text block (inline canvas or Rich editor
+  modal) adds a preview; Save renders it on the canvas as `tt-link-preview`, and
+  reopening the editor restores the block with its metadata (no refetch).
+- [ ] Settings → Appearance → Link previews: Auto-add, inline players and
+  players-for-text-links switches apply immediately across open tabs. With
+  players off, media links render as link cards.
+- [ ] Phone width (375 px): previews never cause horizontal scroll; check the
+  composer, feed and Builder at desktop and mobile, scrolled to the bottom.
+- [ ] `POST /api/v1/links/preview` refuses anonymous callers (401), private,
+  loopback, link-local/metadata and non-standard-port targets, including via a
+  redirect (`test:editorjs` covers the guarded fetcher with stubbed DNS).
+
+## Cloudflare router and API Worker (`cloudflare/`, 2026-11-27)
+
+- [ ] `npm --prefix cloudflare/router test`, `npm --prefix cloudflare/api test`
+  and `npm --prefix cloudflare/api run check` pass. The check fails when
+  `routes.generated.ts` no longer matches the `cloudflare` entries in `apiDocs.ts`.
+- [ ] `https://thingtime.com/__cf/health` lists the API Worker's operations and
+  the active route table. With a group set to `worker`,
+  `/__cf/via/<marked endpoint>` answers with `x-thingtime-route: <group>; worker`.
+  An unmarked endpoint answers `vercel (not on worker)`. A refused or failed
+  Worker GET answers `vercel (worker refused)` or `vercel (worker failed)` with
+  the Vercel body.
+- [ ] Repeated database calls through the Worker stay fast after the first. A
+  second call that hangs for ~30 s means a request reused another context's
+  socket: check that `runtimeState.ts` scoping wraps the Durable Object's
+  `fetch`.
+- [ ] Vercel-only behaviour is unchanged: Nitro's dispatcher and
+  `executeApiRoute` produce the same responses (`test:api-capabilities`, MongoDB
+  unit tests).
+
+## Automation switches (Admin → Automation, 2026-11-25)
+
+- [ ] With every switch off (the default), open a signed-in page, keep using it
+  for 30 s and confirm the Network panel shows no repeating `/api/` requests;
+  each view still loads its data once when opened. Return to the tab and
+  confirm it does not refresh on its own.
+- [ ] Turn one web switch on (for example Notification badge) and confirm only
+  its requests resume, at once and then on their interval; turn it off and
+  confirm they stop without a reload.
+- [ ] Toggle a switch, reload Admin → Automation and confirm it read back from
+  the server. "Turn everything off" sets all 26 off. Sections start collapsed;
+  clicking a checkbox must not expand its section. Check 375 px width to the
+  bottom of the page.
+- [ ] `GET /api/v1/automation/switches` returns every switch, no `updatedBy`, and
+  `Cache-Control: public, max-age=60, s-maxage=300`. Unknown switch ids or
+  non-boolean values are refused by the admin POST.
+- [ ] A scheduled job whose switch is off returns 204 from a signed scheduler
+  request and does not claim its day.
+- [ ] Mac Thingtime Node: with `mac.node` off the log says remote commands and
+  status reports are off and no `devices/node/commands` requests are made;
+  turning it on applies after the Mac wakes or the node restarts.
+- [ ] iPhone: with `iphone.notifications` off, returning to the app does not call
+  the notifications refresh; with `iphone.location` off, background location
+  history stays stopped. Watch: with `watch.pairing` off, a pending code is
+  checked once and the message points to Check approval.
+- [ ] CI webhooks: with `ci.webhookDetail` off (the default), a signed
+  `workflow_job`, `deployment_status` or PR `labeled` delivery to
+  `/api/v1/integrations/github/webhook` returns 200 `accepted:false` and adds no
+  `ci-event` row; a PR `synchronize`, `push` or Feature Stack `workflow_run` is
+  still recorded (202). In Vercel Observability the webhook's P75 duration
+  drops to tens of milliseconds. Reconcile on Admin → CI Control still fills the
+  dashboard from GitHub.
+
 ## Builder cleared-field save regression
 
 - [ ] Edit nested Builder text (which clears its optional rich HTML), clear optional styling, then immediately Save. Verify the Timeline draft and server page retain the text, media references and remaining styling after reload. Repeat edits and Save; undefined optional object properties must not block history capture. Save empty text and HTML blocks, null/cleared optional fields, and text longer than 2,000 characters; exact-ID readback and reload must retain every block and the complete text. Invalid values, getters and undefined array entries must still be rejected without claiming a saved draft.
@@ -184,6 +495,13 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 ## iOS incoming share sheet
 
+- [ ] Reopen a saved share from the main iOS app (pending-share reminder or
+      Saved shares). Close must return home with the share still listed. Finish
+      a post and confirm the "Shared" screen shows Done, and Done returns home.
+      In the Share extension, confirm there is no in-page Close and native
+      Cancel still works. In the Mac share window, Close must close only that
+      window. Check desktop and mobile widths and that Builder edit mode selects
+      the Close block without leaving the page.
 - [ ] Share a mixed batch containing a provider that advertises a Live Photo but
       refuses its typed representation. Verify supported fallbacks, exact retained
       bytes and an explicit still-only/missing-item warning; never silently mark
@@ -230,6 +548,187 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
       changing release toolchain setup. Check Homebrew/custom Cargo locations,
       fail-closed missing executables, and device plus both simulator Rust targets
       before the pre-credential native test stage.
+
+### Tier allowances for item counts (2026-12-02)
+
+Five optional `TierQuotas` allowances (`null` = Unlimited, every built-in tier
+Unlimited): `lopuFilesPerMessage`, `lopuThingsPerMessage`,
+`lopuPagesPerMessage`, `lopuRecalledFiles`, `reminderRelatedThings`. Contracts:
+`tiers`/`admin-tiers`/`admin-subscriptions` 1.2.0, `auth-me` 1.4.0,
+`lopu-chats-reply` 1.25.0, `lopu-reminders` 1.2.0.
+
+- [ ] Run `test:subscriptions` (includes `tierAllowances.test.ts`), `test:lopu`,
+      `test:lopu-ui`, `test:rate-limit` and `test:api-capabilities`. Open
+      `/scripts/tier-allowances.browser.html` on desktop and an iPhone viewport
+      and press Run (plan comparison, per-account override editor and save).
+- [ ] In Admin → Tiers, open a tier draft: the five allowances appear with
+      Limited/Unlimited controls, default Unlimited; metered tiers force
+      Unlimited. Publish a revision with `lopuFilesPerMessage: 2` on a test tier,
+      assign a disposable account, and confirm /api/v1/auth/me reports it.
+- [ ] As that account: the Lopu uploader stops at two files and says why; the
+      Things/pages pickers follow their allowances; a forged third file is
+      refused with 403 `TIER_ALLOWANCE`, nothing is written, and the draft and
+      files return to the composer (not a locked/gated bubble).
+- [ ] Set a per-account override back to Unlimited in the subscription editor;
+      it wins over the tier and the UI follows after reload.
+- [ ] `lopuRecalledFiles: 0` stops earlier-message files being re-read; a
+      reminder with more linked Things than `reminderRelatedThings` is refused
+      (route and Lopu's create_reminder tool) before any read or write.
+- [ ] Existing assignments pinned to older tier revisions (no allowance fields)
+      resolve as Unlimited; the storage-ledger validator still accepts them.
+
+### Lopu reply reliability — early acceptance and long thinking (2026-12-04)
+
+The reply stream now opens with `accepted` (chatId, userMessageId, requestId)
+as soon as the user turn is saved (`api.lopu-chats-reply` 1.27.0), before
+attachments load or a model thinks. The client binds a new chat, keeps the
+saved message and releases the composer on whichever of `accepted`/`meta`
+arrives first (`isLopuTurnAccepted`). Claude gets a 64k output budget (Opus
+4/4.1 and the Claude Code subscription path: 32k) and models that think by default (Fable, Mythos, Opus/Sonnet/Haiku
+5+) stream a thinking summary (the Claude Code subscription path streams its
+own reasoning, 1.26.0 below). The waiting bubble says **Sending…** until the
+turn is saved, then **Thinking…** with its elapsed time and reasoning preview.
+Background tasks flush already-received output on their heartbeat, so a
+polling reader sees it during a quiet think.
+
+- [ ] Run `test:lopu`, `test:lopu-ui`, `test:lopu-chat-streaming` and
+      `test:api-capabilities` on Node 24 (the repo's engine; Node 22's module
+      mocks break `chat.streaming.test.mts` before any assertion runs).
+- [ ] New chat on /lopu with Claude Opus at Extra high/Max: the URL switches to
+      the new chat within a second of Send, the bubble reads "Sending…" only
+      until then and "Thinking…" with elapsed time and reasoning after, and the ⓘ shows `accepted` as the first stream
+      row. Reload mid-think: the conversation and your message are still there
+      and the reply continues; nothing is left in the empty new-chat view.
+- [ ] Stop a reply while it is still thinking: your message stays in its chat,
+      the bubble offers Retry / Continue, and /lopu (new chat) shows no empty
+      Lopu bubble or orphan Retry / Continue.
+- [ ] A turn refused before saving (503, network drop before `accepted`) hands
+      the text back to the composer and leaves nothing in the timeline; a 402/403
+      still shows the gate bubble.
+- [ ] Server-managed replies (Settings → Lopu management: server): the polled
+      `GET /api/v1/lopu/tasks` rows show the `accepted` line within seconds,
+      not "Nothing yet" for the whole think.
+- [ ] Claude spending its whole budget thinking says "used its whole output
+      budget thinking" (not "The provider could not process the request").
+- [ ] Opus 4.x / Sonnet 4.6 / Haiku 4.5 requests carry no `thinking` field;
+      Opus 5 / 5.5 / Fable carry `thinking: { type: 'adaptive', display:
+      'summarized' }`.
+
+### Live streaming for Claude subscription replies (2026-12-04)
+
+`api.lopu-chats-reply` 1.26.0. Claude models on the subscription credential run
+through Claude Code; before this, a reply sent nothing (not even `meta`) until
+Claude Code wrote plain text, so a long Extra high think or a large tool call sat
+on a frozen "Thinking…" for minutes. Bug class: a provider adapter that buffers
+progress until a run ends.
+
+- [ ] Run `test:ai-models` (includes `claudeOAuth.test.ts`),
+      `test:lopu-chat-streaming` (includes `chat.oauthStreaming.test.mts`),
+      `test:lopu-ui` and `test:api-capabilities`.
+- [ ] Open `/scripts/lopu-thinking.browser.html?auto=1` in the Vite dev server
+      at 390px and desktop widths (`&compact=0` for the full page, `&hold=1` to
+      stop in the waiting state). The bubble shows "Thinking…" with a ticking
+      elapsed time and the newest streamed reasoning anchored to the bottom (the
+      newest words stay visible), then the tool card replaces it as soon as a
+      tool starts. No horizontal overflow.
+- [ ] On a live origin with the subscription credential, ask Lopu on Claude
+      Opus (Extra high) to build a page. Reasoning appears within seconds; the
+      tool card opens while Claude is still writing the tool call and the page
+      preview paints from its input; the final reply text follows. Reload
+      afterwards: the saved reply has no reasoning text.
+- [ ] Stream partials stay exact: a text-protocol tool's `tool_input_delta`
+      partials concatenate to exactly its input JSON (never the `{"name", "input"}`
+      envelope), a half-written tool name never opens a card, and a call cut off
+      by the token limit never runs (its card ends as failed).
+
+### Lopu network inspector — the ⓘ beside "Thinking…" (2026-12-03)
+
+Each reply gets a tiny ⓘ (beside "Thinking…" until text arrives, then on the
+reply's meta line) that opens the HTTP traffic this tab saw for it: **Short**
+(method, path, status code, timing, what each response said, and the streamed
+events folded into rows) or **Full** (every raw request and response with
+headers and bodies, then every NDJSON line). The SharedWorker task transport
+emits masked `http` frames only when the page opts in (`trace`); device turns
+tee their direct stream. Traces live in memory for as long as the chat store
+keeps the turn. Settings → Lopu: **Network inspector** (on) and **Inspector
+detail** (Short).
+
+- [ ] Run `test:lopu-ui` (includes `lopuHttpTrace.test.ts`) and
+      `test:lopu-network-inspector:browser` (installed Playwright via
+      `TT_PLAYWRIGHT_MODULE`, Chrome via `TT_CHROMIUM_EXECUTABLE`). The browser
+      check drives the real TurnBubble, SharedWorker transport and NDJSON reader
+      against a fake task gateway at desktop and 390px.
+- [ ] On /lopu, the floating window and Messenger's Lopu pane at desktop and
+      390px: send a message, tap the ⓘ beside "Thinking…" and keep the panel
+      open as text arrives — it stays open, moves under the reply and keeps
+      updating (POST `202 Accepted`, then `GET /api/v1/lopu/tasks?…` `200 OK`
+      rows with `+N chars`). Switch to Full, scroll to the bottom, reload Settings
+      → Lopu and confirm Inspector detail remembered Full.
+- [ ] Trigger a Confirm card (ask Lopu to delete a Thing): neither view nor
+      **Copy** contains the grant `token`; the confirmations you send on Confirm
+      are masked in the request body too. Turn on a 402/403 gate: the gate
+      bubble's ⓘ shows the refused POST with its JSON error.
+- [ ] Close the panel immediately after opening it (Escape or tap outside,
+      repeatedly): nothing invisible is left over the chat — the composer, links
+      and bubbles beneath respond at once (Chakra popovers otherwise leave an
+      opacity-0, `visibility: visible` dialog when closed mid-animation).
+- [ ] Turn **Network inspector** off: no ⓘ anywhere; on again: it returns for
+      replies sent in this tab. Switching accounts removes every trace.
+
+### Lopu files and Things without a count limit (2026-12-01)
+
+`api.lopu-chats-reply` 1.24.0 and `api.lopu-background-tasks` 1.4.0 remove the
+ten-file/ten-Thing ceiling and raise the request body bound to 1 MiB.
+
+- [ ] Run `test:lopu` (includes `chatMediaLoading.test.ts`,
+      `chatAttachments.test.ts`, `lopuUserTurn.test.mts`), `test:lopu-ui` and
+      `test:api-capabilities`. Open `/scripts/share-lopu.browser.html?many=1`
+      on desktop and an iPhone viewport: all 25 shared files reach the turn.
+- [ ] In /lopu and the share sheet, attach 30+ files (mix photos, PDFs, text,
+      a video) and 15+ Things in one message at desktop and 390px widths. The
+      uploader and **Your Things** accept them all (no "/10"), Send stays
+      disabled until uploads finish, and reload shows every file on the message.
+- [ ] Lopu's answer only claims to have looked at files whose contents were sent:
+      up to 20 images/PDFs within 12 MiB; the rest are named as listed-only, and
+      a follow-up question about one of them works. Large phone photos (over
+      3000 px) in a 25-photo share must not produce a provider "many-image" error.
+- [ ] With Thing references past the context budget, Lopu names the remaining
+      Things and can open them with get_thing; nothing is cut mid-entry.
+- [ ] Against an origin that only advertises reply 1.23.x, a turn with ten files
+      still sends; an eleventh file reports the capability as incompatible
+      instead of a server 400.
+
+### Message Lopu like a person — share → Lopu (2026-12-01)
+
+Lopu is offered in people search and is opened as the account's fixed 1:1 Lopu
+chat (`POST /api/v1/lopu/chats { direct: true }`, `api.lopu-chats` 1.8.0).
+
+- [ ] Run `test:lopu` (includes `directChat.test.mts`), `test:messenger`,
+      `test:lopu-ui` and `test:api-capabilities`. Open
+      `/scripts/share-lopu.browser.html` and `?recover=1` in the Vite dev server
+      and press Run on desktop and an iPhone viewport: Lopu appears in the inbox
+      search and in **New message** (picking Lopu hides people; people hide
+      Lopu), Start chat opens the direct chat, the shared text and files are
+      seeded, the journaled operation id is the turn's requestId, completion
+      reports Lopu's persisted user row, and a recovered share whose row already
+      persisted completes without resending. These are synthetic-HTTP checks.
+- [ ] In Messenger, type `lo`, `Lopu`, `@lopu` and `assist`: Lopu (🦄,
+      "Thingtime assistant") is listed above people; `lopu2` and other handles
+      never match. A human account named `lopu` stays a separate person result.
+      Start chat twice and from two tabs at once: one direct chat, no duplicate.
+- [ ] With **Show Lopu chats** off, the direct Lopu chat stays in the inbox;
+      other Lopu notebooks stay hidden. Archive the direct chat from /lopu, then
+      message Lopu again: it is restored and sendable, with history kept.
+- [ ] From the installed iOS share extension, share a link, a photo and a
+      mixed batch to **Message → Lopu** on a phone and iPad. The share sheet
+      never offers the share page itself as Lopu page context; Send stays
+      disabled until uploads finish; the sheet closes once Lopu has saved the
+      message, and Lopu's reply appears in Messenger and /lopu afterwards.
+- [ ] Kill the extension between Send and Lopu's acknowledgement, then reopen
+      the share. It completes without a second message when the row persisted;
+      otherwise Send retries the same operation unchanged.
+- [ ] Unverified/out-of-credit accounts: reopening an existing direct chat is
+      not gated; creating it shows the access-gate message and sends nothing.
 
 ## Native desktop UI zoom — 2026-10-27
 
@@ -380,6 +879,41 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
 - [ ] Author the dashboard page, components, schema references and write
       Actions as saved Things in Thingtime. Confirm no account-specific Thing
       definitions or credentials are committed with the reusable adapter.
+- [ ] Agent overview page size and priority (`api.agent-overview` 2.3.0):
+      read `/api/v1/agent-overview` with `pageSize=500` and confirm every
+      matching task arrives in one response with `coverage.pageSize` 500, that
+      a smaller `pageSize` still continues through `nextCursor`, and that
+      `pageSize=0`, `501` or text is refused with 400. Set `priority` and
+      `dueAt` on a task through a saved Action and confirm the row carries
+      them, with `projectTitle`, while a task without them reads `null`.
+- [ ] Agent overview read time: on a workspace with all six sources in use,
+      time one `/api/v1/agent-overview` read. The sources are read side by
+      side, so the read takes about as long as its largest source, not the
+      sum of all six; `coverage.complete` stays true. A source with several
+      hundred records (progress reports grow fastest) is read 500 records per
+      round trip, so the read should stay near one second, not five.
+- [ ] Agent overview `Server-Timing` (`api.agent-overview` 2.4.0): the JSON
+      read answers with `authorize`, `scan-<source>` (with page and record
+      counts), `build`, `read` and `total` entries. Use it to name the slow
+      source before changing the adapter. The header never contains ids,
+      titles or other record content.
+- [ ] Agent overview `fields` (`api.agent-overview` 2.5.0): with
+      `fields=rows,projects` the response has no `reports`, `agents`,
+      `columns`, `questions`, `todos`, `selected` or `selectedChildren`, and
+      `stats`, row `reportCount` and `coverage` equal the full response. An
+      unknown name answers 400. A board page must not download report bodies
+      it does not draw.
+- [ ] Agent overview projection cost (`api.agent-overview` 2.5.1): on a
+      source with several hundred records that carry custom audiences, the
+      `scan-<source>` desc shows `verdicts` near the other sub-steps, not
+      seconds. With the Mongo profiler on, one read issues a constant number
+      of `acl-entry` and viewer friend/group reads, not several per record.
+      `relationalPageVisibility.test.mts` pins this for a 500-record page.
+- [ ] Agent overview task rollups (`api.agent-overview` 2.6.0): a task with
+      one complete and one open direct sub task shows `subtaskCount` 2,
+      `subtaskPercent` 50 with sub tasks hidden by `taskLevels=top-level`;
+      an archived sub task drops out of the active view; a subagent record
+      under a sub task shows as that sub task's `assignee` with its model.
 - [ ] Run `node scripts/live-source-navigation.browser.mjs` from `remix/`
       (set `TT_PLAYWRIGHT_MODULE` to an installed Playwright module when needed).
       At desktop and mobile widths, verify same-page URL filters preserve the
@@ -1595,6 +2129,16 @@ persisted; every check is client-side.
   **positioner wrapper** must use the shared popup layer; content-only z-index
   leaves a visible-in-DOM menu trapped beneath the window.
 
+- [ ] In a signed-in test account, open the Lopu model picker and run **Check
+  Models**. Confirm a responding model and a provider failure show their usual
+  status icons and a local **Checked** date/time. Reopen the picker and reload
+  in the same browser. Switch to another account or sign out and confirm the
+  first account's results disappear. Return to the original account, run a new
+  check, and verify only completed results get a new timestamp. A refused or
+  interrupted request should leave the previous result available after reload.
+  Inspect both desktop and mobile with the picker open and scrolled to the end.
+  Run `test:lopu-ui` for history and scope regression coverage.
+
 - [ ] With a musing, AI completion, or chat request without a chat ID running, open a fresh Lopu chat on the page, floating window, and Messenger. It must show Send and accept a first message; Stop must not cancel unrelated tasks. An existing chat with a running reply or workflow must still prevent duplicate sends and stop its own task. Regression: `lopuRecoveryReload.test.mts`.
 
 
@@ -1871,6 +2415,30 @@ is fixed, and cite the checklist you ran in the PR description.
       The shared client rejects non-loopback hosts, callback-ID paths and
       extra URL components. Legacy callback-specific clients still require
       their own matching callback ID.
+- [ ] From Claude Code (CLI), add the deployed MCP URL and sign in. Its pinned
+      CIMD `https://claude.ai/oauth/claude-code-client-metadata` reaches
+      consent through `http://localhost:<port>/callback`. From the Claude
+      desktop app, press **Reconnect** in the MCP servers dialog: Dynamic
+      Client Registration of `claude://claude.ai/mcp-auth-callback/sdk` returns
+      201, consent completes, the app reopens through its `claude://` handler
+      and `list_thingtime_accounts` works. Look-alike `claude://` hosts,
+      paths, queries and an unregistered `claude://` callback stay rejected.
+      (Regression: every Claude sign-in shape was refused, leaving the server
+      stuck on Reconnect.)
+- [ ] Sign in from Claude Code, Claude desktop and ChatGPT once each. The
+      consent page says "Connecting <app> to Thingtime", opens Advanced
+      connection settings, and ticks Full things access and Private agent
+      reporting, with Read, Create, Update and the other Things capabilities
+      ticked, locked and marked "included". Connect without clicking anything
+      else; `get_thingtime_profile` shows `things` and `agents.report`, and
+      Settings → API tokens lists `Thingtime MCP · <app> · @<username>`.
+      Untick Private agent reporting, press Connect (no Generate click): the
+      token is regenerated without it and the earlier generated token is
+      revoked. Untick Full things access: the capabilities unlock and stay
+      ticked. A loopback client registered as `client_name: "Claude Code"` is
+      never shown as "Connecting Claude Code". Check desktop and 390px mobile.
+      (Regression: read/write all did not include agent access, and every
+      connection was named "Thingtime ChatGPT connection".)
 - [ ] From ChatGPT Developer mode, add the deployed MCP URL. The authorization
       page works at desktop and a 390px mobile viewport, requires `resource`,
       state, and S256 PKCE, and never reflects a personal access token in the
@@ -2252,6 +2820,46 @@ is fixed, and cite the checklist you ran in the PR description.
       must use that authority rather than infer an environment from Vercel
       metadata. No database host, database name, connection string, or secret
       may appear in either public response.
+
+## Sign-in aliases and passkey environments
+
+- [ ] Settings → Security → Sign-in aliases starts collapsed. Expand it, add
+      `dev`: the row shows `<username>-dev` with "Names your passkeys" (the
+      first alias), a Lopu toast confirms, and the input clears. Adding `DEV`
+      again or `-x` keeps Add disabled with an inline explanation.
+- [ ] Sign out and sign in with `<username>-dev` and the normal password (and
+      email 2FA when on): it signs into the same account and the row shows a
+      "Last used" date. A wrong password or an unknown alias gives the usual
+      "Invalid username or password".
+- [ ] Rename on a row opens an inline field with the old alias selected.
+      Type `staging`: the hint shows `<username>-staging` and warns the old
+      name stops working; typing the current name, an existing alias or `-x`
+      keeps Save disabled with an explanation. Save: a Lopu toast confirms,
+      the row shows the new name (still "Names your passkeys" if it did) with
+      "Not used to sign in yet", the old name no longer signs in and the new
+      one does. Check at 360px that the field and buttons fit without overflow.
+- [ ] Delete asks for confirmation inside the row; after deleting, the alias
+      stops signing in immediately. Another account cannot create the same
+      complete sign-in name, and no alias can spell an existing username.
+- [ ] Register refuses a username with `-` (form hint and server 400);
+      existing hyphenated accounts such as `thingtime-platform` still sign in.
+      Invites and Character handles also refuse `-`.
+- [ ] With an alias chosen, Add a passkey: the password manager saves it as
+      `<username>-<alias>` with the display name "Name (alias)". "Rename saved
+      passkeys" (Chrome/Safari with the WebAuthn Signal API) renames this
+      account's passkeys for this environment only; passkeys saved on another
+      environment keep their names. Browsers without the API show the
+      fallback note instead of the button.
+- [ ] Pick another environment's passkey on the login page (same rpId, e.g.
+      a production passkey on dev.thingtime.com): the toast names this
+      environment (`<host> (development accounts)`) and suggests choosing that
+      environment's passkey or signing in with a password. No other error text
+      reveals whether the credential exists.
+- [ ] Aliases never appear in public profiles, search, `/api/v1/auth/me` for
+      other viewers, or account snapshots; responses are private/no-store and
+      POST refuses non-JSON bodies (415) and cross-origin calls (403).
+- [ ] Check the section at desktop and 360px width: long aliases wrap without
+      horizontal scrolling, and the Delete confirmation stays inside its card.
 
 ## Login with Thingtime anywhere (federated hints + SSO handoff + FedCM)
 
@@ -3055,6 +3663,10 @@ email whose link points at the attacker.
       compare pixels before committing. Adding, removing or reordering scene
       recipes in `brandImagery.ts` must leave every other picture's bytes
       untouched (each seed comes from the recipe's own name).
+- [ ] For official icon changes, commit the generated macOS password-provider
+      tree and app-icon catalog PNGs alongside the branding assets. Run
+      `node --test electron/test/password-provider-metadata.test.cjs` to check
+      the PNGs match the official files and all picker sizes are declared.
 - [ ] A plain local dev stack without a signing secret answers
       `503 LOCAL_API_NOT_CONFIGURED` and never paints `/branding`. Check the
       page against an isolated stack (disposable replica set, random
@@ -3233,15 +3845,29 @@ email whose link points at the attacker.
 - [ ] Publish a draft: it leaves the picker. Reload during/after cleanup: the
       completed draft does not reopen. If another device has a newer revision,
       cleanup preserves that newer draft. Failed posts retain their draft.
+- [ ] Resume a saved post draft. The grey trash beside Close turns red on
+      hover; a blank composer shows no trash. Click it: a red "Discard draft"
+      confirm appears, and Escape or clicking elsewhere cancels it. Confirm:
+      the composer stays open and blank, the draft leaves the picker, and a
+      reload does not bring it back. Typing again saves a new draft. Repeat
+      by tapping on an iPhone and clicking in Safari: WebKit does not focus a
+      pressed button, so a confirm that cancels on blur never gets its click.
+      `remix/scripts/post-composer-discard-draft-smoke.mjs` covers touch
+      WebKit, Safari and Chromium against a local stack.
 - [ ] Save an existing post from its menu as a template. Load it twice, change
       text, then publish. The original template stays unchanged and selectable.
       Existing media, audience, tags, listing and layout survive the copy.
 - [ ] Upload a file, save a draft, close the composer, reopen and publish.
       Template copies get independent files; deleting the source post does not
       break them. A template's own files cannot be consumed directly by posting.
-- [ ] Plain comments/replies resume when their input is opened. Failed writes
-      keep text, and typing a newer reply while a request finishes keeps the newer
-      draft. The rich reply picker lists drafts only for the current parent.
+- [ ] Plain comments resume when the viewer opens comments with 💬, focuses
+      the comment box or opens the full comment composer; replies resume when
+      their input is opened. A card whose comments are merely open by default
+      makes no `/api/v1/drafts` request until then (a feed of open cards never
+      fires one lookup per post), while device-local drafts still show at once.
+      Failed writes keep text, and typing a newer reply while a request
+      finishes keeps the newer draft. The rich reply picker lists drafts only
+      for the current parent.
 - [ ] Edit a Thing, a raw definition (including invalid JSON), a schema's field
       tree and a schema-based form. Close/reopen: each resumes in its own editor.
       The Thing editor's draft picker can recover a saved account Thing.
@@ -3301,6 +3927,11 @@ email whose link points at the attacker.
       with no upper limit, and never below the small floor.
 
 ## Post and comment attachments (`remix/app/components/Attachments/`)
+
+- [ ] On iPhone, open the attachment pencil, choose **Contain** from Fit,
+      pause after the native picker closes, then change a second setting and
+      press **Save details**. Verify both changes survive post save and reload.
+      Check that Cancel, Escape on a keyboard, and tapping outside still dismiss.
 
 - [ ] Remove a second browser session for the same disposable owner while
       a paired Photos original has an unbound reservation. Verify the still-live
@@ -3522,6 +4153,18 @@ email whose link points at the attacker.
       step, Home/End jump to the edges. Tiles reorder live while dragging, a
       tile drag never triggers the panel's file-drop styling, and the posted
       card renders images and files in exactly the chosen order after reload.
+- [ ] With three or more uploads (some images, one file), **Reverse order**
+      flips the media grid and the file list separately; a second click
+      restores the original order. Tick two or three select circles (a file
+      row's icon is its select control), then use the ⋯ button and a
+      right-click on a tile: Move to start, Move earlier, Move later and Move
+      to end move the whole selection together and never swap an image with
+      a file. Right-clicking an unselected tile selects only that tile.
+      Delete N selected… and Delete all… both ask once (menu drill-down or
+      the bar's red **Delete all N**) and Cancel keeps everything. Repeat in
+      Edit on a published post's existing attachments, then publish/save and
+      confirm the post shows the arranged order after reload. Check the bar,
+      the select circle beside the ⠿ grip and the menu at 360px width.
 - [ ] Composer type badges are additive toggles: Text stays selected while
       Photos, Marketplace, and 📦 Things each switch their field group on and
       off independently (Things + Marketplace + Photos can all be live at
@@ -3745,6 +4388,23 @@ email whose link points at the attacker.
       Esc, and backdrop close. Those toolbar controls sit below the persistent
       navigation at desktop and 375px mobile widths. Error-state tiles never
       open a broken lightbox.
+- [ ] Gallery deeplinks: open a post's image from the feed and step with the
+      arrows. The address bar follows as `?gallery=<post id>&image=<n>`
+      (1-based) and closing the popup removes both. Copy gallery link copies
+      `/post/<id>?image=<n>` and Copy image link copies `/media/<id>`; open the
+      gallery link signed out (public post) and signed in, and the post opens
+      with that image already in the popup. Reloading the feed with the popup
+      open, or pasting a `/feed?gallery=<id>&image=<n>` address into a new tab
+      (even for a post outside that viewer's feed), lands on
+      `/post/<id>?image=<n>` with the popup open, and closing it shows the
+      post. Reload the post page with the popup open and the same image
+      reopens; Back from the post page reopens the feed's popup without
+      leaving the feed. `image=0`, `image=99` and a `gallery` naming another
+      Thing open nothing. Stepping writes no
+      `/api/root-data` request (the address uses `history.replaceState`, not a
+      router navigation). A deeplink to NSFW media the viewer has not revealed
+      never opens it, and a Thing shown twice on one page (its card and a
+      share) opens one popup only.
 - [ ] Opening an image attachment's generic `/thing/:id` permalink shows the
       raw, safe image in an attachment card — never a blank post-shaped card.
       Its expandable "Referenced by" section stays compact and links to the
@@ -4109,11 +4769,15 @@ email whose link points at the attacker.
 
 ## Current-page Builder mode
 
-- [ ] On desktop and mobile, verify Settings, Connections, Subspaces and
-      focused layout surfaces default to view mode with no layout editing
-      controls. Toggle **Builder on current page** and check editing, draft
-      recovery, and save/reload. Switch routes and accounts to verify the
-      mode resets while content and permissions remain correct.
+- [ ] On desktop and mobile, verify the blocks icon is absent from the drawer,
+      Settings popup and focused layout surfaces by default. Enable **Builder
+      mode** in **Settings → Things → Builder** and confirm the icon appears.
+      Toggle **Builder on current page** and check editing, draft recovery,
+      and save/reload. Navigate and reload to verify page editing resets while
+      the global opt-in persists. Check a second tab and a different account.
+      Turn global mode off while page editing is active and verify the icons
+      and layout editing controls disappear. Re-enable it and verify the page
+      stays in view mode until explicitly toggled again.
 
 ## Subspaces (`remix/app/components/Subspaces/`, `remix/app/api/utils/subspaces/`, `/api/v1/subspaces*`)
 
@@ -4133,7 +4797,8 @@ email whose link points at the attacker.
       text block in Builder independently, save/reload and verify both placements.
 - [ ] Select nested view/embed control labels independently in Builder, edit/save/reload, and confirm the real controls still act on the correct subspace.
 - [ ] On desktop and mobile, open a subspace and verify Posts/Messages plus both
-      embed regions render without **Edit layout**. In the drawer, toggle
+      embed regions render without **Edit layout**. Enable global Builder mode,
+      then in the drawer toggle
       **Builder on current page** on and off, including while editing. Check
       that view mode shows the saved layout while unsaved changes remain
       available on reentry. Reload into view mode and verify that moderation
@@ -4669,7 +5334,47 @@ email whose link points at the attacker.
 - [ ] No ⌘D keyboard shortcut (that's the browser bookmark chord) — Duplicate
       is context-menu only.
 
+## Full-width posts (`remix/app/components/Feed/postWidth.ts`, `PostCard.tsx`)
+
+- [ ] On your own post, ⋯ → **Show full width**: the card spans the content
+  area at once (edge to edge, no rounded corners), the text, action row and
+  comments stay in a centred 680px column aligned with the cards above and
+  below, and an attached interactive Thing, photo or gallery reaches both
+  edges. Reload: it is still full width. ⋯ → **Show at column width** returns
+  it to the column with no leftover margin or width.
+- [ ] Check `/feed`, `/profile/<name>`, `/post/<id>` and a subspace (the card
+  stops at the post column and never slides under the sidebar), at 1440px and
+  360px, with the drawer pinned open and closed. The page never scrolls
+  sideways (`document.documentElement.scrollWidth` equals the content width).
+- [ ] Settings → Things → **Post width** → turn off **Show full-width posts**:
+  every post returns to the column without a reload; turn it on again.
+- [ ] `POST /api/v1/things` with `width: 'wide'` answers 400 "width must be
+  full or column"; `width: 'column'` or `null` stores nothing; comments and
+  another person's post show no width item in the ⋯ menu.
+- [ ] Editing the post's text in the composer keeps its width.
+
+## Importing a Builder app (`remix/app/api/utils/things/importTransfer.ts`)
+
+- [ ] Export a Builder app with an entry page, then Builder → **Import…** the
+  file as another account. Open the imported app from its card: it opens the
+  imported page, not "The app entry point could not be read". The folder's
+  `metadata.entryPointThingId` is the imported page's ID.
+
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
+
+- [ ] COMMENTS OPEN BY DEFAULT (`Feed/commentPreferences.ts`): on `/feed`,
+      a profile, a subspace, search and `/explore`, every post shows its latest
+      comments and the "Write a comment… 💬" box on first paint with no
+      closed-then-open flash; 💬 still hides and reopens one post. Settings →
+      Things → Comments → "Open comments by default" off returns cards to
+      closed until 💬; "Comments shown at first" changes the first page (and
+      the page after a sort change) without touching "Show previous comments"
+      (+5). `/post/:id`, `/media/:id` and Thing discussions open regardless.
+      Turning a subspace's "expand all comments" off keeps comments open for
+      viewers who open them by default. The feed `expand` signal fires once on
+      real intent (💬 open, comment-box focus, full composer, reveal) and never
+      for a card that only rendered open. Check desktop and 390px mobile,
+      scrolling the feed to the bottom.
 
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
@@ -4860,6 +5565,11 @@ email whose link points at the attacker.
       scrolling. Ordinary clicks, keyboard Enter, modified clicks, middle-click,
       and the link context menu still work. A quick drag before the hold arms
       must not reorder, and dragging from a nested list must not reorder its parent.
+- [ ] On an iPhone (Safari and the iOS app), hold a drawer row until it lifts,
+      then drag it up and down. The row follows the finger, the drawer does not
+      scroll, no floating link preview (URL bubble) or callout appears, and the
+      new order stays after release and reload. A quick swipe still scrolls the
+      drawer, and a tap still opens the row.
 
 - [ ] Settings popup and `/settings/:tab` show the same controls in every category; Profile is the default, Admin is restricted to admins, and direct links/reload/back preserve the selected tab. Check legacy `#secure-vault` and `#lopu-credits` links, modal close/Escape, and Open settings page at desktop and 390px. Scroll long categories to the bottom.
 - [ ] On a paired healthy Mac, dismiss the Things connection panel, reload, and confirm it stays hidden. Settings → Things must still show the panel and restore switch. Stop/disconnect the node or fail a permission check: the panel returns automatically. Switching accounts must not inherit another account’s dismissal. The real Desktop adapter’s unknown transport status must still allow dismissal of a healthy local node; an explicit offline result must reveal it.
@@ -4882,6 +5592,15 @@ email whose link points at the attacker.
       opens the settings modal (desktop centred modal, mobile bottom sheet)
       WITHOUT navigating. Logged out, the row reads "Log in" and opens the
       settings modal (account switcher hosts log-in) instead of navigating.
+- [ ] From the `md` breakpoint (768px) up, the settings modal is a fixed
+      90vw × 90vh centred workspace on every tab — short tabs (Profile) keep
+      the full height, long tabs (Appearance with sections expanded) scroll
+      inside the body with the header pinned and no horizontal overflow.
+      Below 768px it is a full-width bottom sheet with the same fixed 90%
+      height (90dvh where supported): switching between every tab, from short
+      (Profile, Account) to long (Appearance, Connections), never changes the
+      sheet's height or top edge. Check 1440×900, 768×1024, 600×900 and
+      375×812, and the close button.
 
 ## Shared select controls
 
@@ -4936,7 +5655,7 @@ email whose link points at the attacker.
       `Build + typecheck ratchet + unit tests` and `API suite (headless /tests
   runner)`, while both required-context companion jobs have distinct
       skipped names and cannot satisfy a failed real job. Reusable callers keep
-      the same inner names under their existing `control-plane /` prefix.
+      the same inner names under the `thingtime-github-actions /` prefix.
 - [ ] On a PR with no `remix/` or `.github/workflows/web-ci.yml` changes,
       confirm the lightweight companions report both exact required-context
       names successfully and the expensive build/API jobs have distinct
@@ -5613,7 +6332,7 @@ halves.
       (`#42`) — those render as plain text — and Unicode tags (`#日本語`)
       linkify correctly (unit-tested in `hashtags.test.ts`; spot-check one).
 
-## @Mentions (`remix/app/utils/mentions.ts`, `MentionAutocomplete.tsx`, `api/utils/notifications/mentions.ts`)
+## @Mentions (`remix/app/utils/mentions.ts`, `utils/mentionInput.ts`, `components/Mentions/*`, `api/utils/notifications/mentions.ts`, `api/utils/messenger/messageNotifications.ts`)
 
 - [ ] Posting `hey @<user> 👋` (or commenting it) mints a `mention` bell
       notification for that user — "mentioned you" + preview text, click
@@ -5635,17 +6354,56 @@ halves.
       (same visibility gate); names already present in the pre-edit text and
       the direct target owner never re-ring, and an edit that only removes
       or keeps mentions emits nothing.
-- [ ] Typing `@` + ≥1 char in the composer body (post AND comment composers)
-      pops the people dropdown under the caret (debounced users/search);
-      ArrowUp/Down move, Enter/Tab/click insert `@username ` at the caret
-      with no cursor jump, Escape closes. Emails (`bob@example.com`) never
-      trigger it.
+- [ ] One app-wide `MentionAutocompleteHost` (root.tsx) serves EVERY prose
+      field: typing `@` + ≥1 char pops the people list in the post and
+      comment composers (Editor.js blocks and the one-line comment input),
+      the messenger textarea, Builder/Thing rich text, bios and other
+      textareas/inputs. ArrowUp/Down move, Enter/Tab/click pick — Enter must
+      NOT send the chat message, submit the comment or split the Editor.js
+      block — and Escape dismisses that mention until a new `@` starts.
+      React-controlled fields pick up the insert (counters/Send enable
+      update); the caret lands after `@username ` (or before following
+      punctuation: `@al|, hi` → `@alice, hi`). Emails (`bob@example.com`) and
+      mid-word `@` never trigger it.
+- [ ] Excluded fields never open the list: search/filter boxes (e.g. the
+      messenger "Search people…" box, ⌘K), email/password/url/number inputs,
+      `autocomplete=username|email|…`, comboboxes/datalists, monospaced code
+      fields (Monaco, CodeMirror, code textareas) and anything inside
+      `[data-tt-mentions="off"]`.
+- [ ] Placement: the list sits under the caret and flips ABOVE a composer
+      docked at the bottom (messenger), clamps inside a 375px mobile
+      viewport with no horizontal scroll, follows the caret when the field
+      moves (composer toolbar expanding, drawer sliding) and sits above
+      drawers/modals (`MENTION_POPUP_Z`). People the viewer follows/friends/
+      recently engaged with list first; the viewer is never offered.
+- [ ] Settings → Things → Mentions: turning "Suggest people when I type @"
+      off stops the list immediately (also in other tabs); "Also in one-line
+      fields" off keeps textareas/rich text/messages but not inputs; "People
+      to show" caps the list. A typed `@name` still links and notifies.
 - [ ] PostCard linkifies `@username` tokens in post/comment text to
       `/profile/<username>`, composing with `#hashtag` links in one pass —
       no nested/double links, `#tag@name` seams stay plain, and the literal
       `@Casing` text is preserved (grammar unit-tested in
       `mentions.test.ts`). Mentions in Settings → Notifications has its own
       push/email switch row.
+- [ ] Rich-text (Editor.js) posts, comments and rich-text Things link
+      mentions through the render-only sanitizer pass
+      (`sanitizeEditorJsInlineHtml(…, { linkMentions: true })`): not inside an
+      author link or inline code, not after formatted word text
+      (`<b>word</b>@bob`), and never stored — draft snapshots keep plain
+      `@name`. A plain click navigates in-app (no reload); cmd/ctrl-click
+      opens a new tab.
+- [ ] Messenger rows and profile bios link mentions too; in your own accent
+      chat bubble the link inherits the bubble text colour (bold +
+      underline) and the message stays on one line (no per-link rows).
+- [ ] Chat mentions (`api.chats-messages` 1.9.0): an ACTIVE member whose
+      `@username` is in a sent message gets one `mention` notification
+      instead of `chat-message` — actor-only copy, no preview, click/push
+      opens `/messages?chat=<id>` — and it rings even when they muted the
+      chat. A pending member keeps only their message request; non-members
+      are never notified. An edit (`api.chats-messages-edit` 1.4.0) that
+      adds a mention notifies only the newly mentioned active member, once
+      per message however many times it is edited.
 
 ## Account storage queue and autonomous recovery
 
@@ -5673,6 +6431,29 @@ halves.
       health becomes `ready`, a tiny image upload completes instead of returning
       `accounting_unavailable`/503, and a second migration dry-run reports 0
       pending.
+- [ ] Automatic remediation (`/api/v1/admin/migrations/remediate`): on a
+      disposable replica set, a ready database answers `not-required` and runs
+      nothing; one unstamped billable row (the 2026-12-06 `passkey-app-link`
+      shape) makes the admin POST answer `remediated` with `before:
+      migration-required`, `after: ready`, and the next POST `not-required`.
+      Unsigned/stale/other-path GETs return 401, cookie/bearer/data-plane GETs
+      403, non-admin or cross-origin POSTs 403; responses are `private,
+      no-store`. A row stamped `storageClass: 'control'` never makes readiness
+      `migration-required`.
+- [ ] Self-healing storage (event-driven due work): on a disposable replica
+      set, insert one unstamped billable row and GET `/api/v1/health/nitro`.
+      The response reports `migration-required`. Within about a minute, with no
+      administrator or controller call, a second health read reports `ready`.
+      The admin error log has no new remediation failure. Repeated health reads
+      inside 15 minutes start no second pass. Then kill a request mid-recovery,
+      or set a `running` recovery job's `leaseUntil` in the past: health reports
+      `recovering`, not `migration-required`, and the next API request, the
+      scheduler alarm or `POST /api/v1/automation/due-work` (admin) resumes it
+      to `ready`, with `scheduled.recordings-run` off.
+- [ ] Every dedicated writer that inserts Things directly (passkeys, link rows,
+      plumbing) either stamps storage through the canonical writer or sets
+      `storageClass: 'control'`; after using it, `/api/v1/health/nitro` still
+      reports `storageAccounting.state: "ready"`.
 - [ ] As an admin (register a throwaway user, restart dev with
       `ADMIN_USERNAMES=<user>`), the census table shows every registry
       collection with its logical name AND physical `<name>_v<N>` name.
@@ -5795,6 +6576,14 @@ halves.
       to `remix/public/embed/` (the client build copies it into `dist/embed/`
       before the embed build runs) must not fail it; a real second chunk or a
       `.map` still must.
+- [ ] The embed carries the JSON tree only. Code that ships in the embed
+      (`app/embed/bridge.tsx`, both Commanders) imports `ThingtimeTree`, not the
+      `Thingtime` wrapper, so the fields renderer (`ThingFields.tsx`: drag
+      reorder, menus, icons, password helpers) stays out. After changing
+      `Thingtime.tsx`, `ThingFields.tsx` or anything the tree imports, run
+      `pnpm --dir remix run build:embed`; the gzip budget in `verify:embed`
+      fails when the renderer is pulled back in (`grep -c "Move or change"
+      dist/embed/thingtime.min.js` must print 0).
 - [ ] `/embed/demo.html` reaches `✓ Host globals untouched` (`data-passed="true"`
       on `#host-integrity`) when served under the **production** CSP, not just on
       the dev server. Deployed paths get `script-src 'self'` with no
@@ -5873,6 +6662,13 @@ halves.
 - [ ] Follow `Commander/docs/TESTING.md` background-index checks: real create/rename/delete events, independent search
       during writes, correct unique enabled-source totals and full-refresh age, unplugged/removed roots across restart,
       settings fingerprint recovery and isolated development cleanup before the signed installed-app check.
+- [ ] Commander instant new apps (12 December 2026 regression): an app dragged out of a still-mounted disk image must
+      reach root search within about a second even though the mount requested a full rescan, and scheduled full scans
+      that keep failing must back off instead of restarting each minute (see `Commander/docs/TESTING.md`).
+- [ ] Commander live updates (12 December 2026 regressions): a file created while Commander was closed must be indexed
+      from the macOS change journal on relaunch without a full scan; mounting a drive must index only that drive; and
+      changing a timeout or schedule must never hide saved results; a full scan that times out must not drop the
+      changes it took over, and the journal position must be saved on a busy Mac (see `Commander/docs/TESTING.md`).
 
 - [ ] Click the launcher Settings gear with an empty query and with search results.
       Tab to it and activate with Return/Space: only Settings opens; the selected
@@ -6137,6 +6933,15 @@ halves.
 - [ ] Verify the installed Vercel pool adapter registers `waitUntil` through
   the configured idle timeout; distinguish this local adapter test from actual
   Fluid suspension and Atlas monitoring-socket observations.
+- [ ] Manifest edge cache (2026-11-26): on the live alias, a plain GET of
+  `/.well-known/thingtime-capabilities.json` returns `Cache-Control: private,
+  no-store` with no `Vercel-CDN-Cache-Control` or `CDN-Cache-Control` visible,
+  and a repeat shows `x-vercel-cache: HIT`. A conditional repeat with the
+  ETag must not invoke the function. After the next production deploy the
+  manifest names the new deployment at once (per-deployment cache key), and
+  the Observability `/__server` count stays far below the `/api/[...]` count.
+  `X-Forwarded-Host`/`X-Forwarded-Proto` overrides never change the returned
+  origin. Unit coverage: `server/handlers/thingtime-capabilities.test.ts`.
 
 - [ ] Run `npm --prefix remix run test:environment-gateway`, `test:collections`
   and `test:api-capabilities`; build Nitro and run
@@ -6566,6 +7371,58 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       private, no-store + Referrer-Policy: no-referrer; unknown ops 400.
       Minted rows badge 🌍 GET links. Covered by section H of
       `node scripts/verify-pat-tokens.mjs`.
+- [ ] `-get` layer (`api.get-layer` 1.0.0): every documented
+      `/api/v1/<endpoint>` also answers `GET /api/v1/<endpoint>-get?payload=`
+      with JSON or base64url JSON. `payload.token` must be an allowGet token
+      (others 403 `token_not_get_enabled`, unknown 401) and is forwarded only
+      as Bearer; a cookie-only `-get` call 401s and replies never carry
+      `Set-Cookie`. `payload.method` POST/PATCH/DELETE with `payload.body`
+      runs the real write (`X-Thingtime-Get-Method` echoes it); bare
+      arguments stay a read when the route has a GET form. Auth, login,
+      OAuth, FedCM, credentials, passwords, vault, mongodb, deployment-links,
+      integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
+      are `private, no-store`, `no-referrer` and `noindex`. Run
+      `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
+      token reads, lists and searches only things it created or was granted
+      (`tt:token/<jti>` rows); the owner's other private and public things
+      are invisible in get, list and search, even though the owner could see
+      them. Grants made later are honoured; revoked tokens fail closed.
+      Minter switch "Reads only its granted things 🙈" and the row badge
+      round-trip.
+- [ ] Agent token requests (`api.user-request-token` 1.1.0,
+      `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
+      anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
+      returns 201 with `requestId`, `secret` and a `statusUrl` built from the
+      PUBLIC origin (not the internal Nitro port); retrying with the same
+      secret returns 200 and the same id, and the owner gets exactly one
+      `agent-request` notification ("please click here to approve or deny
+      request", href `/agent-requests?request=<id>`) on every device. Opening
+      it pops the approval dialog (pending only; decided or expired asks show
+      a notice). Every option is a tick box. Check each rule alone and in
+      combination: create-only (shown "Included by" under the broader rules),
+      read and write all, read and write only new data (ticking one of these
+      two unticks the other), specific things (picker searches only the
+      owner's things, at least one required), and an existing token
+      (exclusive; turns its GET links on). An ask with
+      `scopes:["lopu.chat"]` pre-ticks Lopu chat; Permissions (collapsed)
+      lists every catalog scope with Tick all / Untick all, and approving
+      🧸 + `lopu.chat` mints a token whose `tokens/self-get` lists both and
+      which `lopu/network-get` accepts while a token without `lopu.chat`
+      gets 401. Customise (collapsed by default) sets expiry, max uses,
+      audience tick boxes (the last one cannot be unticked) and the write and
+      read fences. Settings → Token minter shows the same scopes and
+      audience tick boxes, with the capability warning. Approve and Deny close the dialog,
+      show a Lopu toast and update the card; repeating the same decision is a
+      no-op and the opposite one 409s. The status link returns pending, then
+      the token once approved (the owner reply never contains it), then
+      `token: null, tokenStatus: 'revoked'` after a revoke. A token can never
+      decide requests (401). Unknown users and secrets 404. Check the page
+      and the dialog at 1280px and 390px with no horizontal overflow, the
+      heading clear of the fixed nav (PageShell), and Builder edit mode
+      selecting nested blocks individually. Real-API flow:
+      register → ask → approve → collect → `tokens/self-get` →
+      `things-get` POST and read fence, against a disposable replica set.
 - [ ] Custom audiences 🎭 ('custom', acl marker tt:custom + baseline +
       capability grants): the composer/post-menu Custom option opens the
       audience picker (baseline chips Only-these-people / +secret-link /
@@ -6647,6 +7504,33 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       name already on the allowlist is refused, so register FIRST). One command
       re-checks the whole management plane end-to-end:
       `TT_VERIFY_ADMIN_USER=<user> TT_VERIFY_ADMIN_PASS=<pass> node scripts/verify-admin-subscriptions.mjs <nitro base url>`.
+- [ ] Moderation review page: each queue row title and its **Review** button
+      open `/admin/moderation/<thingId>`, and **Thing page** opens the
+      canonical page (`/media/<id>` for media, `/post/<id>` for text). Use
+      `THINGTIME_MODERATION_PROVIDER=test` with `tt-test-tos-*.png` /
+      `tt-test-nsfw-*.png` uploads on a public post in a folder, plus a
+      comment from a second account. The page shows the Thing with its flag
+      verdict. **Where it's used** lists post → folder. **Related Things**
+      lists the post's other media and comments, with audiences resolved
+      through `tt:inherit` (for example "Public (from the Thing it's attached
+      to)"). Only flagged relatives show **Review its flag**, and it navigates
+      in-app. Clear / NSFW / Block update the verdict with a Lopu toast.
+      Moderators only see public and link-shared content. Flag media on
+      a **private** post, a **friends** post and a **link-shared** post:
+      - The private and friends rows read "Content hidden: not public or
+        shared by link", with no View button.
+      - Their review pages show kind, owner, audience and verdict plus the
+        "Moderators only see public and link-shared content" note. They show
+        no image, file name, text or raw link, and the related rows say
+        "content hidden".
+      - The link-shared one shows its image and name like a public one.
+      - Clear / NSFW / Block still work on hidden rows.
+      After its post is deleted, the page shows "no longer exists" with no
+      Thing page link and no file name or excerpt. Non-admins get
+      403 from `?subject=`, unflagged ids 404, malformed ids 400. Check
+      375 px and desktop to the bottom of the page. In Builder mode, **Edit
+      layout** selects nested blocks (the title opens as an h2) without
+      crashing. `/admin/apps/<anything>` falls back to `/admin/apps`.
 
 - [ ] `/admin` renders the 🔐 gate card for anonymous/non-admin visitors and
       the dashboard for admins; `/admin/users`, `/admin/apps`,
@@ -7325,9 +8209,75 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       matches a home post: its card shows zero home view stats, view reports
       count zero, and create/comment/reaction/share activity emits no home bell
       notification or email. Resetting to home restores normal telemetry/emits.
+- [ ] Who viewed (author only, `GET /api/v1/things/views`, `api.things-views`
+      1.1.0): on your own post the 👁 count is a button ("see who viewed");
+      it opens "Who viewed this 👀" with the totals, Recent / Most views sort,
+      one row per signed-in viewer (name, @handle, last viewed, **N views**;
+      the tooltip has first/last viewed and time on screen) and one
+      "N anonymous viewers" total. Someone else's post keeps the plain
+      tooltip; GET for it answers 404, logged out 401. Reopening paints the
+      last list instantly with one inline spinner; a failed load shows one
+      inline error + Retry and keeps the rows; Show more pages via the
+      cursor. Check desktop and 375px mobile.
+- [ ] Private views (Settings → Profile → Privacy, `#view-reporting`,
+      `api.users-profile` 1.3.0): the dropdown defaults to **Off — show my
+      name**. **Report anonymously**: your views still count but the author
+      only sees the anonymous total, and your earlier views on their posts
+      move into it (unique counts unchanged). **Don't report my views**: the
+      client sends no view batches and the server stores nothing. Switching
+      back to Off never re-names views made anonymously. The choice survives
+      reload and shows in the section summary.
+- [ ] Run `node scripts/post-viewers-acceptance.mjs --origin <disposable local
+      API origin>` from `remix/` against an isolated stack (a disposable
+      `mongod --replSet` on a scratch dbpath, then `npm --prefix remix run dev`
+      with `JWT_SECRET` and `MONGODB_CONNECTION_STRING` pointing at it):
+      13 real-API checks covering defaults, counting, privacy modes, history
+      rewrite, paging and author-only access. Use `127.0.0.1` rather than
+      `localhost` in the browser pane when other Thingtime stacks share the
+      `localhost` cookie jar.
 
 ## Thingtime desktop mesh packaging (`electron/`, `MCP/`, `macos/ThingtimeNode/`)
 
+- [ ] Desktop release pipeline: after a merge to `main` (web-only included),
+      the `Electron App Release` run succeeds and publishes a new
+      `electron-v*` release with the desktop ZIP and Recovery ZIP. Its signed
+      lane builds the Password AutoFill helper with the manual Developer ID
+      profiles from `developer-id-profiles.mjs`; the helper inside the
+      released app shows a Developer ID authority, a secure timestamp and an
+      embedded profile. A newly added nested helper with restricted
+      entitlements needs the same CI provisioning, not only a local Xcode
+      account (2026-12-14: every release failed for weeks on this).
+- [ ] Automatic app update (`electron/lib/app-auto-update.cjs`): run
+      `node --test electron/test/app-auto-update.test.cjs
+      electron/test/install-cached-release.test.cjs
+      electron/test/packaged-files.test.cjs`. Then rehearse with the
+      development app. Put an older signed main release in a scratch folder
+      and start `dev:parallel` with
+      `THINGTIME_DESKTOP_AUTO_UPDATE_TEST_TARGET=<folder>`. Within about two
+      minutes `<folder>/release-cache/auto-update.json` must stage the newest
+      main release. Quit normally: the scratch `Thingtime.app` becomes that
+      release, `codesign --verify --deep --strict` passes on it, and
+      `auto-update-result.json` reports `ok`. Relaunch: the staged entry
+      clears. The real `~/Applications/Thingtime.app`, its LaunchAgent and the
+      AutoFill provider must be untouched. A PR prerelease, a team mismatch or
+      a metadata mismatch must never be staged. Run this inside Electron, not
+      only in `node --test`: Electron's `fs` treats `app.asar` as a folder,
+      and before the cache switched to `original-fs`, deleting an extracted
+      bundle failed with `ENOTEMPTY`. (2026-12-15: the packaged verifier also
+      lacked `verify-password-provider.mjs`, and the detached installer
+      counted its own PID as a running Thingtime, so no in-app install could
+      have succeeded.)
+- [ ] Idle Mac node cost: leave the installed app paired and unused for 5
+      minutes. Vercel Observability for `devices/node/commands` shows short
+      claims (no 20 s long-poll) about every 30 s, and the device still reads
+      as online. Send a device command: it is claimed within about 30 s, and
+      the node returns to long-polling while commands flow.
+      `devices/node/observations` uploads at most once every 5 minutes.
+- [ ] Run the lease-heartbeat failure regression on the release runner. Dispatch
+      waits for cancellation from the failed renewal, and exactly one failed
+      renewal produces exactly one `uncertain` / `command_outcome_uncertain`
+      report even when dispatch returns success. A missed cancellation fails
+      within the watchdog timeout instead of relying on a 35 ms scheduling race.
 - [ ] Mac Lopu voice input: in the installed signed app, press the microphone,
       allow Speech Recognition and Microphone, and speak a synthetic test phrase.
       The live transcript fills the message field without Chromium's `network`
@@ -7606,6 +8556,12 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       claiming detailed battery delivery is complete. Confirm the signed local
       bridge permits only the battery projection for this path while refusing
       the full device snapshot.
+- [ ] From another device, open a linked Mac in the drawer and full page at
+      desktop and mobile widths. Use Power → Display Off and confirm the
+      Mac stays reachable and the display sleeps. Use Display On and confirm
+      the display wakes even if macOS now shows its lock screen. Check the
+      command receipts, permission mode, offline state, an older Mac helper,
+      and absence of the two actions on non-Macs.
 - [ ] For iterative Electron work, start `corepack pnpm@10.12.1 --dir electron
       dev:parallel` while the signed `~/Applications/Thingtime.app` and its
       managed Node remain running. Confirm the dev window uses a separate
@@ -7949,6 +8905,12 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       menu do not navigate or expand. The Move dialog remains a folder picker
       without browse controls. Column folder clicks retain the parent column
       and show children in the next column.
+- [ ] With nested folders and a long name in the browsing sidebar and Move
+      picker, check that the caret sits beside the icon/name and rows are compact
+      without clipping. On desktop, hover and keyboard-focus the name to read
+      its full label; on mobile, press and hold the name. A hold must not open
+      the folder, while a tap, caret click, selection, menu and drag/drop keep
+      their usual behavior. Check the bottom of the tree at narrow and wide sizes.
 
 - Real-app isolated acceptance: after `npm run worktree-setup`, build the
   local server with `NITRO_PRESET=node-server pnpm --dir remix run build:server`,
@@ -8726,6 +9688,35 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       webpage- shareIds are refused on generic creates (reserved prefix).
 - [ ] /docs/design-system shows the foundations/page-scaffold/brutal-button/
       builder-blocks entries with live stories; /design-system redirects there.
+- [ ] Quiet surfaces (13 December 2026): /docs/design-system lists
+      quiet-surfaces, disclosure-rows, button-weights and list-rows. In every
+      before/after story the "after" screen reads within budget on all four
+      counts (bordered boxes, frame depth, text inset, native carets) and the
+      "before" screen reads over on at least one, at desktop and narrow mobile
+      widths and after switching theme. Tapping "Leave vault" swaps the plain
+      row for a filled confirm with a plain way out; Enter/Space toggle a
+      disclosure row and show the 2px focus outline. Run
+      `pnpm --dir remix run test:theme` and
+      `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
+      stories; it does not cover the /docs shell or any product surface).
+- [ ] Quiet surfaces sizes and contrast (14 December 2026): on Settings, Password manager, Things, Feed, Subspaces and Connections every text button is 32px tall and every field 36px; no card, chip or selected item has a border; a search placeholder and the unselected options of a sort switch on a grey wash are `--tt-text`, not muted grey; an unticked tick box has a visible edge in the default and Midnight themes.
+- [ ] Quiet surfaces in every theme (14 December 2026): switch Settings → Appearance through Thingtime, Fable, Prism, Midnight and Contrast and open Feed, Things, Schemas, Messages (open a chat), Builder (open a page in the editor), a Things context menu and the post composer. Muted grey text (hints, counts, timestamps, section labels) stays readable on the page and on a grey wash; menus and popovers have no border; search fields are 36px with a `--tt-text` placeholder; the long text editor is a borderless wash field.
+- [ ] Contrast theme (18 December 2026): pick Contrast in Settings → Appearance, then the Commander theme command and the Builder settings page. Contrast is offered in all three, the accent buttons have white text on a deeper pink, and Thingtime is still the default for a new account. Open a paired device's quick view and full page on Things in each theme: the drawer has no bordered cards and its labels are readable.
+- [ ] Quiet surfaces across the app (13 December 2026): on /settings (every
+      tab), /passwords, /things (grid, list and a card's context menu), /feed,
+      /s, /connections, /profile, /lopu and /docs, at desktop and 375px, in the
+      default theme and Midnight: no outlined button, input, select or chip;
+      no bordered card inside a card, sheet or panel; list rows separated by
+      one hairline; every disclosure shows one trailing chevron and no native
+      triangle or caret glyph; no horizontal scroll. In Midnight every menu,
+      popover, modal and floating window still shows an edge (the
+      `--tt-shadow-*` tokens carry it; a frame styled with a literal shadow and
+      no border disappears). Tick boxes and explanatory text on the token
+      minter, OAuth consent and approval cards are all still present.
+- [ ] Block files after a styling edit: every style object is still under a
+      `css:` key (a dropped key is a syntax error only `typecheck` reports)
+      and a block that binds its look to scope data (for example a chevron
+      that depends on `collapsed`) has that field supplied by its host.
 - [ ] Demo library: /builder/demos paints the whole catalog (200–500 demos,
       `pnpm --dir remix run test:schemas` → webpageDemos asserts every demo
       clears validateThingtimeCrystal(["webpage"]) unchanged and stays under
@@ -8937,6 +9928,37 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       a successful empty playlist remains an empty success, and a partial failure
       preserves successfully fetched uploads. Synthetic regression coverage:
       `providerErrors.test.ts`; real-provider acceptance is separate.
+- [ ] AI accounts (`/connections#ai-accounts`): the section and each provider
+      group (Claude, ChatGPT plan, Grok, Gemini) start collapsed; nothing is
+      fetched until the section opens, all groups share one vault read, and a
+      group's cards mount on first open. On a cold start the group shows one inline
+      status and no "No accounts saved yet" flash. Save two Claude Code accounts and
+      one Console key, two xAI keys and one Gemini AI Studio key; confirm each
+      appears once in its own group, group summaries show counts only, a
+      credential recognizably belonging to another provider (Console key in Claude
+      Code, Anthropic key in Grok, `ya29.` OAuth token in Gemini) is refused before
+      any write, the secret field never renders back, and removing one leaves its
+      siblings. Confirm each saved account is selectable in Lopu and that a real
+      Claude, Grok and Gemini reply works. Existing customized Claude card layouts
+      keep rendering. ChatGPT plan sign-in works in the desktop app; hosted origins
+      explain that a runtime is required. Synthetic rendered coverage:
+      `test:connections:ai-accounts` (desktop and phone).
+- [ ] Named YouTube and ChatGPT grants: add two YouTube grants for the same
+      Google account with different scopes (for example view-only and upload) and
+      confirm Google shows only the selected scopes, the cards list them
+      separately, and the channel/subscriptions/playlists reads work only on a
+      grant with a confirmed `youtube.readonly`. With an approved OpenAI client
+      configured, add two ChatGPT accounts (different ChatGPT sign-ins) and an
+      email-only grant; confirm each saves separately and none is offered as a
+      Lopu model connection.
+- [ ] Named Gemini API grants (`api.connections-named` 1.3.0): with the
+      Generative Language API enabled on the shared Google client's project, add
+      two Gemini API grants on one Google account (retriever only, and
+      cloud-platform only). Confirm Google consent lists only the selected scopes,
+      cloud-platform is never preselected, **List Gemini models** works only on a
+      grant with a confirmed `generative-language.retriever`, follows its page
+      token, and a disabled API shows the fixed "Enable the Generative Language
+      API" copy without upstream text.
 
 
 Automated first: `pnpm --dir remix run verify:connections` (94 real-API
@@ -9427,6 +10449,24 @@ Design note: `PRs/592-claude-lopu-ai-chatbot-358029--lopu-ai-assistant.md`. Auto
   persists. With `THINGTIME_USER_VAULT_KEY` unset locally the vault shows
   "Encryption not configured", the list is empty and `verify-lopu.mjs` §K
   asserts that path (the BYO turn is skipped).
+- Check Models (model picker header, `POST /api/v1/ai/models/check`): signed
+  in, open the composer's model chip and press **Check Models**. Every
+  selectable row (catalog models and your providers; disabled "needs key"
+  rows are skipped) gets one spinner, then a green tick when the model
+  answered "Live? Y/N" or a red cross with a one-line reason (401 key
+  rejected, 404 model not found, 429, timeout) under its label; the button
+  reads "Checking n/total" and the header ends with "n live · m errors".
+  Close the popover mid-run and reopen it: the run continued and its results
+  are still drawn. Switch account: the previous account's ticks disappear
+  before the new account renders. No message appears in any conversation;
+  Credits & usage lists one "Model check · <model>" row per successful
+  Thingtime-key check. An unverified / out-of-credit account shows the gate's
+  reason as each row's cross; three chats streaming at once make checks wait
+  (429 LOPU_TURN_IN_FLIGHT, Retry-After 5) instead of failing. A
+  desktop-device ChatGPT plan row shows a grey "not checked" mark. Check the
+  header and long error lines at 320px popover width on desktop and a 375px
+  phone, keyboard-focus the button, and verify reduced motion slows the
+  spinner. Signed out, the button is absent.
 - Navbar 🦄 (`LopuNavButton`): the 28px ring beside ⌘K on desktop and
   mobile toggles the floating window (also with the launcher bubble turned
   off in settings); it pulses while a turn streams and renders nothing on
@@ -10088,7 +11128,12 @@ storage only; do not describe it as a production upload or provider acceptance.
 
 - [ ] With `navigator.onLine === false` but the isolated same-origin API reachable, open and reload a subspace: both embed regions load without synthetic refresh events. Foreground return revalidates once; offline background polls remain paused, and reconnect resumes ordinary polling. Keep the enforced browser/backend network boundary unchanged.
 - [ ] Open an existing Lopu conversation in two clients. Create another conversation and append a message in the other client: the first client's list and selected timeline update without reload or changing the selected conversation. Repeat in the floating Lopu window and Messenger.
-- [ ] Leave the tab hidden, update from the other client, then return. Verify an immediate refresh on visibility/focus, reconnect and browser history restoration; hidden tabs poll at most once per minute per resource. Cached content remains during failures.
+- [ ] Leave the tab hidden, update from the other client, then return. Verify an immediate refresh on visibility/focus, reconnect and browser history restoration; hidden tabs make no polling requests at all. Cached content remains during failures.
+- [ ] Leave a visible tab untouched for over two minutes with the Network panel open: notifications, timeline, Messenger, Lopu and device polling stop completely. The first click, key press, scroll or touch refreshes at once and polling resumes. Password verification codes, running clocks and transfer speeds keep updating while you read without touching anything. Settings → Background activities shows paused network polls as "Paused until you use Thingtime again".
+- [ ] With no Lopu task running, Lopu checks for background tasks at most once a minute; start a reply and confirm task progress updates every few seconds until it finishes.
+- [ ] Load a long page and watch the Network panel: no `/api/v1/health/*` request is made until you scroll the footer into view, then each status row checks once. On a short page where the footer is already visible, the rows check straight away.
+- [ ] iOS: with the app open and untouched, no notification refresh happens every 30 seconds. Background the app, send yourself a notification, then return: the app refreshes on return, and a push received while open refreshes at once.
+- [ ] Load several pages in a browser and confirm the response has no `X-TT-Shell: social-meta` header (static shell, no function call). Request the same pages with a crawler or unfurler user-agent (for example `curl -A Twitterbot`) and confirm `X-TT-Shell: social-meta` with page-specific Open Graph tags. `/social-card`, `/robots.txt`, `/sitemap.xml` and `/.well-known/*` still reach the server for every client.
 - [ ] Keep a draft, scroll into history, open conversation/chat settings drawers, and let several polls run at desktop and phone widths. No draft loss, loading flash, pagination rewind, overlap or clipping. Rename/delete while an earlier read is delayed; an old result cannot undo the edit. Switch accounts away and back during a delayed read; old private data cannot reappear.
 - [ ] Run the hooks, Lopu UI, Lopu store, Messenger and root-data suites. Use the live browser as well: native browser timers require correctly bound callbacks, which Node timers alone do not prove.
 
@@ -10618,7 +11663,12 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   component into an intercepted browser fixture, without an app server or data.
   The full `check-web-standards-browser.mjs` flow supports
   `TT_STANDARDS_TEST_BUILT_CLIENT=1` after a build, retaining real local API
-  calls while intercepting only public built client assets.
+  calls while intercepting only public built client assets. Since 2026-12-17
+  the script edits programs in the Builder (`/builder?page=<id>`, select the
+  block, View, then the inspector's **Reusable program** field): the live
+  component no longer draws an editor. Pass `TT_STANDARDS_TEST_SESSION_FILE`
+  (`{ origin, cookie }` of a disposable local user) when temporary sessions
+  have reached their daily limit.
 - [ ] Exercise unary/shift operators, break/continue, try/catch/finally, optional
   access with null, and computed Symbol iterator/RegExp/species properties.
   Saved definitions retain the complete program and editable inputs. Abstract
@@ -10626,7 +11676,8 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Run dialog, open/close it and use Escape. Change CSS display and confirm
   computed output changes. Change Array.prototype.at arguments from `[0]` to
   `[2]`; the result changes from 1 to 4. Save example template, follow its Thing
-  link, edit its complete program and reuse it as a Builder component.
+  link, edit its complete program from the Builder inspector and reuse it as a
+  Builder component.
 - [ ] Edit the live program to an infinite loop. It times out within two seconds
   and the outer app remains usable. A fetch to the app/API is blocked; opening
   the runtime directly still has its opaque-origin CSP. Raw source, dynamic
@@ -11256,6 +12307,17 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 
 ## Password manager and native AutoFill
 
+- [ ] In an isolated Chrome profile, sign in to Thingtime, close its site tabs,
+  and reopen the password workspace. Confirm the active account is recovered
+  without a sign-in popup. Repeat after restarting the extension worker. Lock
+  the connection and confirm no suggestions appear until Unlock. On a split
+  sign-in page, focus the password box with a visible account identifier and
+  verify the matching offer beats a more-used different account. Accept it and
+  confirm the selected field fills without form submission. Verify that both
+  saved-account lists rank successful fills above unused entries, that
+  cancelled fills add no use, and that account changes isolate the counts.
+  Check desktop and narrow viewports, Escape, and the Config suggestion switch.
+
 - [ ] With a signed newer standalone `Thingtime Passwords.app` running, install
   a verified Thingtime bundle whose nested companion is older. Confirm the
   standalone path, inode, version, signature, Keychain group and running PID
@@ -11323,18 +12385,34 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   the actual-manager `scripts/password-tools.browser.html` regression in addition
   to the isolated fields fixture. Its keyboard/focus/Copy assertions cover the
   real PasswordManager → Thingtime wrapper → ThingFields path.
-- [ ] Password copy: in an authorized synthetic entry, activate **Copy Password**
-  by mouse and keyboard while masked and shown. Verify the exact current draft
-  is written, the visibility state and edit/save state are unchanged, and only
-  secret-free status appears. Check multiple/custom password fields and empty
-  values. Deny clipboard access and test an unavailable Clipboard API: show a
-  safe error without the exception text or password, then retry successfully.
-  Mask/close/edit/switch entries while a write is pending: stale status must not
-  appear in the next draft. Passkey signing fields have no Copy control. Check
-  desktop and 390px top-to-bottom, long labels, failure wrapping and focus.
-  `scripts/password-copy.browser.html` exercises the actual shared fields
-  renderer with synthetic controlled drafts and exact-write/failure/fencing
-  regressions; it is not real vault or native-provider acceptance.
+- [ ] Password entry view and edit (field rows): open a synthetic entry. It
+  starts in view mode: title, type/tag chips, one row per non-empty field with
+  the label above the value, hairlines between rows and no boxes. A secret
+  shows dots and its value is not in the DOM until **Show**; blur the window
+  and it masks again. A one-time password row shows the live code and seconds.
+  Press **Edit**: rows gain a handle, an inline label, the value and a remove
+  button; **add another field** opens the schema's type list and focuses the
+  new row's label; the handle menu moves a row up/down and changes its type;
+  drag reorders inside a section; **add another section** names a group. The
+  four tool rows (Generate a password, Confirmation for this entry, Change
+  icon, Scan an authenticator QR code) start folded. **Cancel** restores the
+  entry as opened; **Save entry** returns to view mode with the new order and
+  fields after reload. A viewer-role or passkey entry shows no Edit or no
+  type change respectively. Check 1440px and 390px top to bottom, light and
+  Midnight, no horizontal scroll. Automated:
+  `node remix/scripts/test-password-editor.mjs <evidence-dir>` (set
+  `THINGTIME_TEST_PLAYWRIGHT_MODULE=<dir>/node_modules/playwright/index.mjs`
+  when Playwright is not installed in the repo) and the `field-rows` screens
+  in `test:quiet-surfaces:browser`.
+- [ ] Password copy: in an authorized synthetic entry in view mode, press a
+  field row (**Copy <label>**) by mouse and keyboard while masked and shown.
+  Verify the exact current value is written, the visibility state is unchanged
+  and only secret-free status appears. Check multiple/custom password fields.
+  Deny clipboard access and test an unavailable Clipboard API: show a safe
+  error without the exception text or password, then retry successfully.
+  Switch entries while a write is pending: stale status must not appear on the
+  next entry. Passkey entries have no Copy control. Edit mode has no Copy
+  control. Check desktop and 390px top-to-bottom, long labels and focus.
 
 - [ ] Browser workspace: toolbar opens one resizable window; rapid repeated clicks
   focus it and update the website target. Apply saved size near a screen edge and
@@ -11529,6 +12607,16 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Upload a synthetic TOTP QR; compare rotating codes to RFC 6238 vectors.
   Screen scan uses the selected screen/tab and stops all tracks afterwards.
   Invalid images, oversized images, HOTP and FIDO handoff codes fail clearly.
+- [ ] Scan two setup QR codes into one entry: each becomes its own Verification
+  code field with a bold "Added <date>" line, and both survive save and reload.
+  After each scan the page scrolls to the new field, which keeps an accent glow
+  (selected); other field groups glow only on hover and focus. A green message
+  under the scan controls and a success toast appear; an unreadable image shows
+  a red message with the reason and an error toast. Dismiss removes the message;
+  cancelling the screen picker shows no toast. A Xero-style 26-character secret
+  matches an independent authenticator. Check desktop, 390px phone, light and
+  dark themes. `remix/scripts/test-authenticator-setup-ui.mjs` asserts the one
+  selected row, its date, its glow and that it is scrolled into view.
 - [ ] Preview/import 1Password 1PUX/CSV, Chrome CSV and Apple CSV; test quoted,
   multiline and whitespace-sensitive passwords, Unicode, custom fields, TOTP,
   cancellation, malformed ZIP, CRC failures, and bounded working memory. Export acknowledgement
@@ -13883,6 +14971,9 @@ separate from deterministic discovery/lease tests.
 - [ ] Connect the local connector with the exact origin/token. Refuse an unrelated origin, wrong token, private/reserved DNS answer, invalid certificate and plaintext downgrade. Test slow/disconnected providers without losing the cached inbox.
 - [ ] Discover folders, page older mail, and compare rendered sender, subject and body with the fixture/provider. Verify POP3 UIDL identity and dot unstuffing, IMAP UIDVALIDITY changes, and no DELE/STORE/MOVE/EXPUNGE commands.
 - [ ] `/mail` and `/email` show all accounts, All inboxes and individual folders. Create a proxy from at least two different accounts; editing/removing it leaves all source folders/messages unchanged.
+- [ ] Open Things → Mail on desktop and mobile. Confirm the same signed-in accounts, proxy inboxes and available messages as at `/mail`. Back returns to Things.
+- [ ] With cloud mail disabled, create a proxy using a device-cached folder. Open Mail in an independent browser profile signed into the same account. Verify the account settings, proxy and source folder appear without any message bodies or app passwords being copied. Verify legacy local setup is promoted once on the original device and a different account cannot read it.
+- [ ] On a cloud-enabled Gmail account, compose a draft without sending it. Check its fields on a second device through Thingtime Mail. Test a stale save, a pending send receipt, discard, and cloud-disabled behavior. Confirm scoped and foreign access and generic Things reads refuse drafts.
 - [ ] Read previously synced mail offline. Reload with the app shell already available, navigate to a message, search cached text and confirm the offline copy survives. Large messages are visibly partial; HTML/scripts/tracking pixels do not execute or load.
 - [ ] Switch/logout during load, save and sync. No previous user's mail flashes in the next account. A changed remote hostname/username never reuses an old local password. A stale browser tab cannot overwrite newer encrypted device records.
 - [ ] Retry an uncertain save with the same id/writeId and payload; changed payload and stale revision refuse. Remove the account during sync: old completion cannot recreate its children. Verify generic Thing search/read/share and foreign-folder references refuse private mail.
@@ -14091,6 +15182,7 @@ separate from deterministic discovery/lease tests.
 - Commander daemon trust-boundary integration: complete every HTTP/security assertion and cleanup within the 30-second suite allowance under concurrent native builds; do not treat the default five-second unit-test timeout as a server latency contract.
 - Commander Settings titlebar: repeat maximize/restore on the real screen, including native and web double-click deliveries; verify the previous frame is restored and process headers remain aligned with values after resizing.
 - Incident account cleanup: use real signup and logout notification constructors; accept only system history tied to the exact revoked fixture session. Reject unrelated content, actors and timestamps before writes.
+- Commander account restart recovery: retain all saved account metadata across rebuilds and restarts; restore the exact issuing origin/client (including legacy IDs), switch between environments and back, and retry a temporarily locked Keychain on focus without removing the account. Cloud sync must use the saved issuer and refuse redirects; a changed next-login profile must never receive another account's token. Confirm the production desktop callback registration separately before claiming live sign-in acceptance.
 
 
 ## Editable private settings documents
@@ -14099,6 +15191,310 @@ separate from deterministic discovery/lease tests.
 - [x] 2026-10-19: Task-owned OS-sandbox browser fixture at 1280px and 375px exercises real desktop settings/Builder with synthetic native IPC: nested legend edit/save/reload, checkbox/select/port changes, secret input clearing, authority busy reset, recovery disclosure and previous/newer workspace calls. Full scroll and screenshots show no overflow. Installed native confirmations and real account-page persistence remain separate acceptance checks. Fixture API19873/19874 only; installed API28631 and direct-IP1.1.1.1 denied.
 - [ ] Enter an isolated Mongo URI, save through the native adapter and confirm the input clears. Saved block documents, preview caches and Action history must contain no URI/token/file values. Switch account/API during an operation; stale results cannot change the new workspace or leave it busy.
 - [ ] Against the intended API, personalize a private settings page, reload it, create a competing edit in another window, and verify the conflict. Capability negotiation and expected-actor/data-plane guards must fail closed after account/backend changes. Offline recovery remains usable with the API unreachable.
+
+## Navigation logo and page menu (`remix/app/components/Nav/NavLogoMenu.tsx`, `navPageMenu.ts`)
+
+- [x] 2026-12-16: Local isolated stack, signed out and signed in, at 1024, 375
+      and 340 px. The four-square SVG logo is the last navbar control, follows
+      `--tt-accent` (Thingtime pink, Prism purple) and reads correctly on
+      Midnight. No horizontal page scroll at 340 px.
+- [ ] Click the logo: the menu opens under it, stays inside the viewport and
+      lists actions for the current page (Builder editor: Open live page; your
+      own `/p/<id>` page: Edit, to the Builder; signed out: Log in, no Settings).
+      ArrowDown opens it; Escape, an outside click and navigation close it and
+      Escape returns focus to the logo.
+- [ ] Copy link shows "Link copied" (and the URL in the toast when the browser
+      refuses clipboard access). "Edit this page's layout" toggles to "Stop
+      editing this page" and is absent on `/builder?page=` and `/p/` pages.
+- [ ] Settings → Appearance → Navigation logo: recolour a square, Save logo, and
+      confirm the navbar updates at once and after reload. Use theme colour
+      returns a square to the theme. Reset to default is disabled on an
+      untouched logo. Edit in the Builder → Edit logo blocks → select one square
+      and change its `fill`, Save layout, and confirm the navbar follows.
+- [x] 2026-12-16: An ordinary page load makes no `webpages/resolve` request
+      for the logo (`id=settings-nav-logo`); the first menu open does.
+- [x] 2026-12-17: Edit follows the Thing's own menu. Local isolated stack,
+      disposable accounts: as the owner, `/post/<id>` Edit opens the post
+      editor in place, and `/thing/<webpage id>` and `/p/<id>` offer Edit (to
+      the Builder). As another signed-in user the same `/post/<id>` offers no
+      Edit.
+- [ ] Edit, remaining cases: `/media/<id>` Edit opens the title and
+      description editor and `/actions/<id>` Edit opens the definition editor;
+      signed out none of these pages offers Edit; a feed or profile full of
+      posts offers none either. With the Thing already cached, Edit is there
+      on the first open, with no spinner.
+- [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
+      right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [x] 2026-12-17: Interface switch and navigation picker. Local isolated
+      stack, signed out and signed in, 1280 and 360 px. A first visit draws
+      Classic. The menu's Thingtime section ends with **Switch to Builder
+      Thingtime** (hint names the style it will draw) and a **Navigation**
+      section lists Classic, Halo, Command and Orbit with one tick. The switch
+      draws the Builder navbar, survives a reload, and its item becomes
+      **Switch to native Thingtime**; switching back draws Classic, survives a
+      reload, and the next switch restores the last Builder style. Each
+      Navigation item draws that style and moves the tick; Classic there equals
+      native. Settings → Appearance → Navigation style shows the same choice
+      after every change, and changing it there moves the tick. The menu stays
+      inside a 360 × 740 screen, scrolls, and no hint is cut off. With the
+      keyboard (Enter on the item) the menu closes and focus lands on the new
+      navbar's page-menu control.
+- [ ] Interface switch: a second tab follows the switch without a reload; the
+      desktop app shows neither the switch nor the Navigation section.
+
+## Thingtime Builder app, Builder navigation and element presets (`remix/app/components/Shell/`, `remix/app/schemas/thingtimeApp/`, `remix/app/components/Builder/elementPresets.ts`)
+
+- [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
+      the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
+      apps) holding five pages and four Components. `/p/thingtime` shows the
+      Settings Component and a live card per navigation style with no
+      horizontal scroll at 375 px.
+- [x] 2026-12-17: Settings → Appearance → Navigation style and the Settings
+      Component on `/p/thingtime` both switch Classic, Halo, Command and Orbit
+      at once and after reload; the pressed choice follows in both places.
+      Theme and drawer side change from the Settings Component too.
+- [x] 2026-12-17: Each Builder navigation at 375 and 1280 px: the top region
+      is 52 px, nothing overlaps or leaves the bar from 320 to 1280 px, and
+      Orbit's dock sits on the bottom edge on a phone (`--tt-shell-inset-bottom`
+      equals the dock height, 0 on desktop) and is hidden from 760 px. Clicks in
+      the empty middle of the screen reach the page.
+- [x] 2026-12-17: From a Builder navigation: drawer toggle opens and closes the
+      drawer and the bar moves with the desktop drawer; Page menu and
+      Notifications open next to the control that was pressed; Search opens
+      Commander; the tab or crumb names the current page.
+- [x] 2026-12-17: Signed out, Settings → Appearance still switches the style
+      (kept on this device); each style shows Login and no notifications bell,
+      draws the built-in bar rather than anyone's customised copy, and fits a
+      375 px screen with no overlap.
+- [x] 2026-12-17: Navigation logo in Builder navigation. Local isolated stack,
+      disposable account, 1280 and 375 px. Recolour two squares in Settings →
+      Appearance → Navigation logo and save: Halo, Command and Orbit each draw
+      the saved logo (20 px, inside the page-menu button, no overflow at
+      375 px), it survives a reload on another page, and clicking it still
+      opens the page menu. Signed out, the same bars draw the default logo in
+      the theme colour, never the last account's.
+- [x] 2026-12-17: The logo slot in the Builder. On a customised navigation
+      page, View shows the saved logo; Edit shows the authored four-square
+      fallback. After **Expand into editable blocks** the Blocks list holds
+      `span · ttn-logo-slot` with its `svg` and four `rect` children, the
+      inspector shows `data-user-shell-slot = logo` as an editable attribute,
+      and clicking the logo on the canvas selects the `svg` block.
+- [ ] Remove `data-user-shell-slot` from the slot block (or delete the block),
+      save, and confirm the live navigation shows the authored children (or no
+      logo) while Settings → Appearance → Navigation logo is unchanged.
+- [ ] Known, not from this change: selecting any block in Builder Edit logs
+      React's "two children with the same key" warning for that block id.
+- [ ] Back, Forward, Refresh, Home (seven clicks gallop), Lopu, and the 👀 / 🎨
+      page toggles (only on pages that offer them) behave as in Classic.
+- [x] 2026-12-17: Classic parity in Builder navigation. Local isolated stack,
+      disposable accounts. With two unread notifications the bell shows "2"
+      and is announced as "Notifications — 2 unread" (the classic bell's own
+      wording); the count is hidden from screen readers inside the button.
+      The page-menu control reports `aria-expanded`, ArrowDown opens the menu
+      with focus on its first item, and Escape returns focus to the control.
+      Hovering the drawer control on desktop shows the drawer preview under
+      the bar. At 360 px the drawer, Search, page menu (with Back, Forward and
+      Refresh inside), Notifications, Lopu and the account link all respond.
+- [x] 2026-12-17: Narrow widths, signed in with a long display name: Halo,
+      Command and Orbit at 1280, 800, 360 and 340 px have no control off the
+      bar, no overlap and no horizontal page scroll; the smallest target is
+      30 px (Halo at 340 px). Command on `/edit/<path>` with both page toggles
+      fits at 360 and 340 px (the crumb gives way at 340 px). The account name
+      shows from 760 px in Halo and Command and from 1040 px in Orbit.
+- [x] 2026-12-17: Cold load with a Builder navigation chosen (frame-by-frame
+      in a same-origin frame, with and without the `tt-shell-insets` cache):
+      the bar, `--tt-shell-inset-top: 52px` and the page content arrive in one
+      frame, the content does not move afterwards, and neither the classic bar
+      nor the floating drawer button appears. Orbit at 360 px also reserves
+      `--tt-shell-inset-bottom: 100px` in that frame. With Classic chosen, no
+      Builder bar appears at any point.
+- [ ] While Lopu is writing a reply, the Lopu orb in each Builder navigation
+      shows the pulsing busy mark and it goes when the reply ends (unit-tested
+      through `shell.lopu.busy`; not seen live because the local stack has no
+      model).
+- [x] 2026-12-17: Customise in Builder opens your own `thingtime-nav-<style>`
+      page without overwriting an edited copy. Expand into editable blocks,
+      change one label, Save: the live navigation shows the change at once and
+      after reload. A full reinstall from the Demo library replaces the copy.
+- [ ] A `preference.set` control on someone else's public page is refused with
+      one notice and changes nothing; the same control on your own page or a
+      Thingtime app page works.
+- [x] 2026-12-17: Midnight theme: Halo's rim, Command's bar and Orbit's tab
+      pill and dock stay visible against the dark page (the pill and dock carry
+      a 1 px edge), and Thingtime app pages take the theme's page background
+      instead of a fixed light one.
+- [ ] Focus rings are visible on every navigation control with the keyboard.
+- [x] 2026-12-17: Builder palette (Add a block): Layout offers Div, Column,
+      Row, Grid, Section, Header, Nav and Footer; Text offers Heading,
+      Paragraph, Span, Link and List; plus Image, Button, Input and Label.
+      A new Link shows Element tag, Text, and `title`, `href`, `target`, `rel`
+      and `aria-label` in the inspector.
+- [ ] Add Column, Row, Grid and Div, save and reload: each keeps its drop well
+      and accepts children. Wrap and side insertion create divs. A page saved
+      with older `container` blocks renders and saves unchanged. Check the
+      palette as a sheet at 390 px and in a host with restricted block types
+      (Settings layout).
+- [ ] Program editing appears only as Builder chrome: select a Component with a
+      `tt-web-platform` element and edit under Reusable program; the draft
+      survives Edit → View → Edit, Run uses it, and Save edited component
+      stores it. A live `/p/web-standards` page shows no editor.
+      `node remix/scripts/check-web-standards-browser.mjs` covers this path.
+- [ ] Install an app suite twice, rename its app, move one part to another
+      folder, delete the app, reinstall: one app, parts inside, the filed part
+      untouched, edits kept under `onlyMissing`
+      (`TT_FUNCTIONAL_TEST_URL=<local origin> node --import tsx --test app/api/utils/webpages/suites.integration.test.ts`).
+- [ ] Desktop app: the classic navigation stays whatever style is chosen.
+- [x] 2026-12-18: Builder drawer equals the native drawer. Local isolated
+      stack, signed in and signed out, 1280 and 360 px, light and Midnight,
+      drawer on the left and on the right. Open the drawer in native Thingtime,
+      then **Switch to Builder Thingtime** and open it again: the same rows in
+      the same places (top rows, More/Less, breadcrumb, groups, second-level
+      rows with their ›, **Add +**, account, page-layout toggle, settings), the
+      same selected row, and no horizontal scroll. Only the header differs
+      where the Builder navbar has its own drawer button (the brand starts at
+      the edge).
+- [x] 2026-12-18: Builder drawer controls. A top row opens its page and closes
+      or keeps the drawer by the close-after-click setting; › opens the
+      second level and **← Back** and the breadcrumb return; a group header
+      folds and unfolds; **More (n)** / **Less** follows Settings → Appearance
+      → Top-level items; search, the brand, the account row, settings and the
+      page-layout toggle do what the native ones do. Signed out the footer
+      reads **Log in**. Cmd/Ctrl-click and middle-click on a row keep the
+      link's own behaviour.
+- [x] 2026-12-18: Builder drawer reordering. Hold a top row, a second-level
+      row, or a group header, drag it past its neighbour and drop: the order
+      changes, the page does not navigate, the drawer stays open, and the new
+      order survives a reload and shows in the native drawer too. A plain
+      click on a group header still folds it. Repeat all three drags in native
+      Thingtime (they share one hook).
+- [x] 2026-12-18: Drawer hover preview in Builder Thingtime (desktop, drawer
+      closed, pointer over the navbar's drawer button): the preview is the
+      same size as the native one, its list scrolls, and the footer (account,
+      settings) is visible at the bottom. Clicking a row navigates and closes
+      the preview.
+- [x] 2026-12-18: Settings → Appearance → **Customise drawer in Builder** opens
+      a private page "Thingtime · Drawer". **Expand into editable blocks**
+      lists every element as its own block (brand text, row link, row icon,
+      row label inside its List template, ›, settings). Change the brand text,
+      Save, reload: the live drawer shows the change and every control and
+      drag still works. Delete the page: the built-in drawer returns (an
+      archived page stays in use).
+- [x] 2026-12-18: Builder drawer in production (thingtime.com, signed out,
+      1280 and 360 px, light and Midnight). Logo menu → **Switch to Builder
+      Thingtime**, open the drawer, compare with native: same controls in the
+      same boxes, same glyph positions, same text colours and backgrounds;
+      Escape closes it; **Switch to native Thingtime** brings the native drawer
+      back. Top-row labels start where the native ones do (the row icon box is
+      13 px wide in both). The logo menu's Back, Forward and Share show ←, →
+      and ↗, not 🤷‍♂️ (`navLogoMenu.test.ts` fails on any menu or drawer icon
+      that would draw the unknown-icon shrug).
+- [ ] Builder drawer, not yet checked: the Messages unread count and the Lopu
+      activity ring on their rows; the Lucide icon style; the desktop app
+      (keeps the native drawer); an admin's publication status and a Things
+      editor section inside the drawer; a second tab following a reorder.
+- [x] 2026-12-18: Builder Thing page equals the native Thing page. Local
+      isolated stack, owner, 1280 and 360 px, light and Midnight: a folder, a
+      Component, a webpage, a post and a Component whose preview holds a
+      control. Open each `/thing/<id>` in native Thingtime, then **Switch to
+      Builder Thingtime**: every text run at the same place, size, weight and
+      colour, the same page height and no horizontal scroll. Only the top
+      offset differs, by the Builder navbar's own height.
+- [x] 2026-12-18: Builder Thing page controls. **Copy Thing**, **Back to
+      feed**, **Open page**, **Open post page**, the ⋯ Thing actions menu and
+      both Views switches do what the native ones do; turning the preview off
+      gives the plain 920 px layout and turning Thing data on shows the data
+      card. A control inside a stranger's preview cannot change the viewer's
+      preferences (it shows **Preference not changed**).
+- [x] 2026-12-18: Settings → Appearance → **Customise Thing page in Builder**
+      opens a private page "Thingtime · Thing page" with an example Thing, so
+      every section shows; **Expand into editable blocks** lists each element
+      as its own block. A Thing page in Builder Thingtime then loads the
+      viewer's own copy.
+- [ ] Builder Thing page, not yet checked: a signed-out visitor and another
+      member (the fork and seeded badges), the loading spinner and the error
+      card with **Try again**, an attachment, a file and a scheduled Thing, the
+      comments of a long thread, and saving an edit to the page.
+- [x] 2026-12-18: Builder profile equals the native profile. Local isolated
+      stack, 1280 and 360 px: your own profile and another member's in
+      Midnight, another member's and a missing username (`/profile/<none>`)
+      signed out in the light theme, and the signed-out `/profile` hero. Open
+      each in native Thingtime, then **Switch to Builder Thingtime**: every
+      text run and every coloured box at the same place, size and colour, no
+      horizontal scroll. Only the page height differs, by the Builder
+      navbar's own height. The rainbow headings stay gradient text in both.
+- [x] 2026-12-18: Builder profile controls. **Advanced 🔬** opens and closes
+      the search filters (its pressed state follows), **Edit profile ✏️**
+      opens the edit dialog, **Share link & customise preview** opens the share
+      dialog, **All settings ⚙️** goes to Settings, **Resend verification
+      email 📬** shows the sent notice and **Log out 🗝️** signs out to the
+      login page, all through the native handlers.
+- [x] 2026-12-18: Settings → Appearance → **Customise profile page in
+      Builder** opens a private page "Thingtime · Profile page" with an example
+      profile (name, email, bio note, joined line, theme chip, actions and the
+      posts heading). A profile in Builder Thingtime then loads the viewer's
+      own copy.
+- [x] 2026-12-18: Builder profile, the remaining states. Local isolated stack,
+      a test identity registered through the API, native against Builder at
+      1280 and 360 px: your own profile with a banner, avatar, two-line bio
+      with an @mention and a worn public theme chip; that profile seen by
+      another member, where the chip reads **try it on**, applies the theme,
+      then reads **take it off** and restores the viewer's own theme; the
+      **Loading profile ⏳** placeholder while the profile request is held back
+      for 6 s; a temporary account, whose **Login to claim** and **Create
+      account** buttons go to `/login` and `/register`. Every text run, image
+      and coloured box matches. In the Builder, **Expand into editable
+      blocks**, select the posts heading, change its text, **Save**, then
+      reload `/profile`: the new heading shows, all eight native slots are
+      filled and **Advanced 🔬** still opens the filters.
+- [x] 2026-12-18: Builder profile on production (thingtime.com), signed out.
+      Logo menu → **🧱Command** shows the Builder profile hero, and a public
+      profile at 1280 and 360 px matches the native one once both have
+      loaded. Logo menu → **⚛️Classic** puts it back.
+- [ ] Builder profile, not yet checked: the desktop app (keeps the native
+      profile).
+- [x] 2026-12-18: Builder Things page (`/things`). Local isolated stack, a
+      test identity registered through the API with five Things, native
+      against Builder at 1024 and 360 px: every text run, button and pill
+      matches in position, size, colour and weight, with no sideways scroll.
+      In Builder mode **Grid**, **List**, **Columns**, **Names**,
+      **Previews** and the kind pills change the URL and their pressed state;
+      **📁 Folders** hides **Mail**. **Archived** shows "Archived Things" and
+      reads **Active Things** while pressed. A right-click on the empty area
+      opens the background menu, and on the folder tree it does not. **Select
+      all** shows "5 selected" with Move, Share, Copy, Cut, Delete and Clear;
+      **Clear** hides the bar. Settings → Appearance → **Customise Things page
+      in Builder** installs the new page into an existing app copy and opens
+      "Thingtime · Things page" with the example data (selection bar, search
+      status, loading, empty state, Load more); after **Expand into editable
+      blocks** the title row and the **Grid** label inside its pill select on
+      their own.
+- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
+      pill up (the hidden Browser pane cannot write the clipboard: "Document
+      is not focused", natively too), Load more with more than one page of
+      Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
+      Navigation style → **Same on all my devices** is off for a new account.
+      Turn it on: one private `settings-config` Thing (`surface: interface`)
+      holds this device's mode and Builder style, and choosing Orbit updates
+      it. Change that Thing from another session (native / Halo) and reload:
+      this device follows. Turn it off, change the Thing again and reload:
+      this device keeps its own style. Turn it on again: still one Thing,
+      now holding this device's style. Fits at 360 px.
+- [x] 2026-12-18: Your copy of an app page, in the Builder page panel. Open
+      **Customise profile page in Builder** on a copy with an edited heading:
+      the panel says it is your copy, with **Reset to default** (no notice
+      when the copy's built-in version is unknown). **Reset to default** →
+      confirm → toast "Page reset ✨", the saved page is the built-in one and
+      the app folder's `metadata.builtinRevisions.profile` is set. Set that
+      value to an older one and reopen: **A newer built-in version of this
+      page is available.** with **Use the new version**, which confirms,
+      resets and clears the notice. Fits at 360 px.
+- [x] 2026-12-18: **Show my data on the canvas.** Open `/profile` in Builder
+      mode, then the profile page in the Builder: off, the canvas shows
+      "Example person / @you"; on, it shows your own name, handle, email and
+      join line; off again restores the example. The same for the Thing page
+      (the last Thing opened). An expanded profile page shows the example
+      data too, not raw `{shell.profile.name}` bindings.
 
 ## ChatGPT plan connections (local/self-hosted)
 
@@ -14201,6 +15597,17 @@ separate from deterministic discovery/lease tests.
 - [ ] Verify idle application sockets retire after the configured idle timeout
       and subsequent requests reconnect successfully. Record production recovery as
       pending until the affected production path is independently verified.
+- [ ] Billing guard (2026-11-27): the home pool's `maxIdleTimeMS` stays at
+      `HOME_POOL_MAX_IDLE_MS` (5 s). `attachDatabasePool` keeps the Fluid
+      instance billed at full 2 GB for idle timeout + 100 ms after every
+      checkout, so a longer value turns sparse traffic into an always-on
+      instance. After a change, compare a day's Fluid Provisioned Memory
+      GB-hr in the FOCUS billing export, not only request latency.
+- [ ] Hot-path cost (2026-11-27): `GET /api/v1/health/nitro` answers a second
+      call within 15 minutes from cache when storage is `ready` (no second full
+      `things` scan); a `recovering` or `migration-required` result is re-read
+      after 30 s. A signed-in `GET /api/v1/auth/me` opens no MongoDB transaction
+      once the hidden Debug folder exists (`deviceDiagnosticsEnsure.test.ts`).
 ### Transfer speed windows (2026-10-19)
 
 - Check each decimal bit unit and logical file/folder/inode unit independently
@@ -15298,6 +16705,16 @@ removing provenance or widening ACLs is not a workaround.
 
 
 ### Social OAuth vault and owner isolation
+
+- From the installed desktop app, iPhone and Android, start Google Drive from
+  Connections. Finish consent with a different Thingtime browser session or a
+  signed-out browser. Select **Return to Thingtime** and verify the original
+  app shows the saved Google Drive grant after refresh. Check denial, closing
+  the browser and selecting **Stop waiting**, account or origin switch, and
+  two concurrent flows. Verify the browser link carries no code or receipt,
+  and ordinary browser sign-in still opens a tab and refreshes the initiating
+  browser page. Run `test:connections:oauth` for the isolated handler,
+  alternate-session, replay, duplicate collection and provider-decline checks.
 
 - Named connections: create two profiles to the same Google account with
   different operations and two named profiles with the same operation. Verify
@@ -16592,6 +18009,43 @@ bucket configuration. For deployed acceptance, upload a synthetic attachment,
 reload, download and compare its bytes. Inspect HTTP status/CORS errors only;
 never print the file-download JSON, encryption metadata or signed URL.
 
+### Password vaults and sharing (`api.passwords` 1.11.0)
+
+Run `npm --prefix remix run test:passwords:vaults` against a disposable replica
+set. It covers roles, groups, item sharing and re-keying, moves, leaving and
+deleting a vault, outsider 404s and the shared-read `ownerId` regression. Then,
+with three disposable local accounts (owner, collaborator, outsider), check in
+the browser at desktop and 375 px widths, scrolling each view to the bottom:
+
+- [ ] Create a vault (name, icon, colour). It appears in the vault list with a
+  toast; a new item started while it is selected defaults to **Save in** that
+  vault. Rename it and reload; the name and count persist.
+- [ ] In **Share & settings → People & groups**, add a person by @username and a
+  group you own or belong to. Change a role, then remove it. Sections start
+  collapsed and the rail summary updates without a reload.
+- [ ] As a **Can view** recipient, open a shared item: inputs are read-only,
+  reorder/remove/type controls, icon and attachment uploads are disabled, no
+  Save or Delete appears, and Copy, Show and the one-time code still work.
+  AutoFill and the extension offer the shared item for its website.
+- [ ] As a **Can edit** recipient, add an item to the shared vault; the owner
+  and other members see it. Only the creator can move it back to Personal.
+- [ ] Share one Personal item individually from its **Sharing** section; the
+  recipient sees it under **Shared with me** and can open it (regression: the
+  read response must carry the caller's `ownerId`, not the item owner's).
+- [ ] **Leave vault** asks for a second confirmation, then removes the vault and
+  its items from the recipient's lists. **Delete vault** stays disabled until
+  the exact vault name is typed, removes every item, attachment and grant, and
+  revoked members get 404 on old IDs.
+- [ ] On narrow cards, vault and Shared badges wrap onto their own row instead
+  of squeezing the username into mid-word breaks; no horizontal scrolling.
+- [ ] Invites (`api.passwords` 1.12.0): share a vault and a single item with a
+  person. The owner sees **Invited, not accepted yet**. The invitee gets a bell
+  notification, sees both under **Pending invites** and cannot open either
+  (regression: pending grants must open nothing). **Accept** shows the vault or
+  item with a toast; **Decline** removes the invite and the owner's row.
+- [ ] Against an origin that only offers `api.passwords` < 1.11 the vault rail,
+  item Sharing and Move controls stay hidden and personal items still work.
+
 ### iOS ordinary folder backup upload limits
 
 - Negotiate independent native upload-policy support and selected-origin v5
@@ -16724,6 +18178,33 @@ including loading/retry, selection preservation and bottom-of-page controls.
   callbacks with browser-local saved blocks, distinct from real API persistence.
 - A PDF larger than the initial 256 KiB chunk must request later pinned ranges;
   verify Character headers/query selectors, exact ETags and refusal/retry.
+
+### Decoded previews for untyped and encoded files — 2026-12-02
+
+The server stores every non-media upload (text, iOS "Document" archives, JSON,
+gzip …) as opaque `application/octet-stream`; previews decode client-side.
+
+- Run `node --import tsx --test app/components/Attachments/encodedFileCore.test.ts`
+  and `node scripts/encoded-file.browser.mjs` (actual React + Chromium,
+  synthetic exact-range transport, desktop and mobile).
+- Upload a shared iOS rich-text "Document" (NSKeyedArchiver binary plist). The
+  `/thing/<attachment>` page, `/media/<attachment>`, the `/things?preview=` quick
+  look and a Files Thing must show its text under Readable, the archive under
+  Structure (expand nested objects; "Decode bytes" on embedded data) and the
+  original bytes under Hex. Posts, comments and chats start collapsed with a
+  Preview control and a separate Download control.
+- Cover plain text (UTF-8, UTF-16 with/without BOM, Windows-1252), JSON (pretty
+  Readable + Source), RTF, XML plist, Base64-wrapped plist, gzip/zlib layers,
+  unknown binary (hex only) and an empty file. Large text and hex views read
+  further only through Show more; a whole-file format past the 8 MiB
+  work-on-open budget offers "Decode whole file" instead of reading silently.
+- A small file costs one fingerprint plus one exact range read for every view;
+  refused bytes or a changed version show one inline error with Retry.
+- Settings → Appearance → File previews: turning previews off restores plain
+  download rows; expand-in-posts, wrap and start view persist per browser.
+- Decoded content is text only: no markup, links or scripts from a file may
+  render or execute. Check long unbroken lines with wrap on/off at 390 px: the
+  preview scrolls inside its own box with no page-level overflow.
 
 ### Commander Rust stdin pipe recovery — 2026-11-13
 
@@ -16871,3 +18352,126 @@ claim to protect irreversible work; inspect run logs before manual recovery.
   shared preview API handlers and database, while production uses the current
   production API handlers. Verify the Admin profile editor loads behind
   same-origin Vercel protection and never sends its cookie to another origin.
+
+## Synced drawer layouts — 2 December 2026
+
+Bug class: drawer order, custom items and drawer settings lived only in one
+device's local tree, so two devices on one account showed different menus.
+Use two separate browser profiles (or a browser and the iOS app) signed into
+the same disposable account; separate tabs in one profile share local storage
+and do not prove cross-device sync.
+
+- [ ] First signed-in load creates one private `settings-config` Thing
+      (surface `drawer`, acl `tt:user`); the second device follows the same
+      layout ID. A second device that had its own customised drawer keeps it as
+      "<Device> layout (saved …)" and shows the one-time notice exactly once.
+- [ ] Reorder the drawer, add a custom item and change Opens from on device A;
+      the layout Thing updates within ~1 s. With device B's page already open,
+      confirm B makes no layout requests until its drawer opens (or, with the
+      drawer pinned, until the pointer enters it after leaving the window);
+      then B shows A's changes. Repeat in the other direction.
+- [ ] Edit different settings on both devices before either syncs; both
+      edits survive (409 → re-read → per-setting merge).
+- [ ] Settings → Appearance → Drawer layouts (collapsed by default): Save as
+      new layout switches this device only; edits then leave other layouts
+      untouched; Use on this device, Rename and Delete (confirm step; the
+      layout in use cannot be deleted) work at desktop and 390px widths. After
+      deleting the account default, a fresh device joins the most recently
+      changed layout instead of creating a new default.
+- [ ] Admin → Automation `web.pageData` off: returning to a window makes no
+      layout request; on: it re-reads once on return.
+
+### macOS local AI endpoint profiles
+
+- Use the installed signed Thingtime app with Thingtime Node running. Open
+  **Secure Vault → Local AI endpoints** as a full account. Create two fixed
+  profiles, one for Codex and one for a separate compatible local endpoint.
+  Discover their models, reorder fallbacks, save, close, reopen and verify the
+  same profile URLs and settings. Open both editor and activity details at
+  desktop and narrow widths. Check that individual fields are selectable in
+  layout editing.
+- Enable endpoints. Read the loopback capability manifest and make a models
+  request and one benign completion at each advertised profile URL using the
+  authorized local API client. Check the response against the runtime and
+  review activity, per-profile filtering and usage. Verify a fixed endpoint
+  ignores a conflicting SDK model and the default endpoint honors a supported
+  concrete model override. Verify a disconnected upstream reports a failure.
+- Confirm a different account lacks the first account's profiles and cannot
+  use its own key against them. Replace the key and reject the old key.
+  Disable the endpoint and check requests fail. The standalone proxy remains
+  on its own port. Run `cd MCP && node --import tsx --test test/live/localAIProxy.test.ts`
+  for disposable independent HTTP and isolation coverage.
+
+## Event-driven due work
+
+`test:automation` (engine, route, both signature directions, scheduler Worker),
+`test:storage`, `test:migrations`, `test:storage-recovery`, `test:lopu`,
+`test:api-capabilities`. Plan: `PLAN/event-driven-due-work.md`.
+
+- [ ] With `scheduled.recordings-run` on, create a Lopu reminder for two
+      minutes ahead and leave the site idle. With the scheduler Worker
+      deployed, it is delivered within a minute of its time. Without the
+      Worker, it is delivered on the next API request after its time (one
+      request is enough). No five-minute polling appears in Vercel logs.
+- [ ] With `scheduled.recordings-run` off, creating or enabling a reminder,
+      queueing a recording or uploading from the Watch writes no wake-up
+      (`settings` key `due-work-wake` unchanged), sends nothing and runs no
+      provider work. Storage repair still runs.
+- [ ] Turning `scheduled.recordings-run` on recomputes the hint. A reminder
+      created while it was off, and already overdue, runs on the next API
+      request with no stall backoff (`due-work-wake.stalls` unchanged).
+- [ ] A reminder announced for later lowers `due-work-wake.nextDueAt` and
+      arms one wake-up. A later reminder never moves it later. A burst of
+      announcements produces one wake-up.
+- [ ] Make one kind fail (for example an unreachable transcription provider):
+      `GET /api/v1/automation/due-work` (signed) and the legacy
+      `/api/v1/lopu/recordings/run` answer 200, report only that kind id in
+      `failed` (legacy key `{ unavailable: true }`) and still run storage
+      repair and reminders. The response carries counts and kind ids only.
+- [ ] Work that stays due without progress backs off 1, 2, 4 … 60 minutes
+      (`due-work-wake.stalls`), never a wake-up every few seconds.
+- [ ] Scheduler Worker: unsigned, stale, wrong-secret, wrong-time or oversized
+      `POST /__scheduler/wake` → 401; GET → 405; unconfigured → 503;
+      `/__scheduler/health` shows only `{ ok, service, version, configured }`.
+      An alarm whose call fails throws, so Cloudflare retries it, and arms
+      nothing. Redirects are refused, never followed.
+- [ ] A preview or local deployment never sends a wake-up to production. Only
+      the production data authority with the scheduled-job secret arms.
+- [ ] Push retries (`notification-deliveries`). With a synthetic APNs stub
+      that answers 503 for one registration and 200 for another, a
+      notification writes one `notification-delivery` row (unique per
+      notification) naming only the 503 registration.
+  - The retries run after 1, 5, 30 and 120 minutes and go only to that
+    registration, with the same collapse id. After the fifth attempt the row
+    is deleted.
+  - `BadDeviceToken` and `Unregistered` are never retried.
+  - Muting the type, or reading the notification on another device, before a
+    retry deletes the row without sending.
+  - A second retry request for the same notification never makes a second
+    row.
+- [ ] Email outbox (`email-outbox`). A provider error with HTTP 429 or 5xx on
+      a non-sensitive send leaves the row `retrying` with `attempts` and
+      `nextAttemptAt`, and is resent on the same schedule.
+  - A timeout or dropped connection (no provider status), a 4xx such as
+    `MessageRejected`, sensitive mail (OTP, reset) and fail-closed
+    configuration stay `failed` and are never resent.
+  - A row left `queued` for 15 minutes becomes `failed` with
+    `interrupted: true` and is not resent.
+  - A recipient who unsubscribed between tries is skipped on the resend.
+- [ ] Scheduled jobs (`scheduled-jobs`). With `scheduled.invites-expire` on
+      and its hour in the past, the next scheduler alarm or sweep runs it once,
+      in process, with a platform run report.
+  - The signed GitHub dispatch of the same path that day answers 204 (the
+    shared day claim), and so does a second alarm.
+  - With the switch off, or the schedule disabled, nothing runs and no
+    wake-up is armed.
+  - Saving a new hour moves `due-work-wake.nextDueAt`.
+  - A user request after the hour never runs the job itself. It leaves the
+    job due and arms the alarm.
+- [ ] Required migrations. A refusal that needs an operator (for example an
+      invalid subscription envelope) reports `needs-repair`, not `busy`.
+  - Automatic due-work runs then hold off: `settings` key
+    `required-migration-hold` waits 1 hour, doubling to 24.
+  - An administrator `POST /api/v1/admin/migrations/remediate` still runs,
+    and clears the hold once the outcome is no longer `needs-repair`.
+  - A held lease still reports `busy`.

@@ -27,7 +27,7 @@ permissions:
   statuses: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/deploy-vercel-prebuilt.yml@github-actions
     with:
       source_ref: ${{ inputs.source_ref || '' }}

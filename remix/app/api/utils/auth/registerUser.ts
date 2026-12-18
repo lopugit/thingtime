@@ -12,6 +12,7 @@ import { signJwt } from './jwt';
 import { hashPassword } from './passwords';
 import { createSession } from './sessions';
 import { emitSystemNotification } from '../notifications/notifications';
+import { signInNameClaimedByAlias, USERNAME_HYPHEN_ERROR, usernameHasHyphen } from './signInAliases';
 import { findUserByEmail, findUserByUsername, insertUser, toPublicUser } from './users';
 import type { PublicUser, UserDoc } from './users';
 import { DEFAULT_SUBSCRIPTION_TIER, subscriptionTierById } from '../subscriptions/tierCatalog';
@@ -109,6 +110,9 @@ export const createUserAccount = async (input: CreateUserAccountInput): Promise<
   await ensureIndexes();
 
   if (await findUserByUsername(username)) return { ok: false, status: 409, error: 'Username already taken' };
+  // Generated names (guest-…, character-…, service slugs) may still carry a
+  // hyphen; never let one shadow another account's sign-in alias.
+  if (await signInNameClaimedByAlias(username)) return { ok: false, status: 409, error: 'Username already taken' };
   if (email && await findUserByEmail(email)) return { ok: false, status: 409, error: 'Email already registered' };
 
   const now = new Date();
@@ -217,6 +221,9 @@ export const createUserAccount = async (input: CreateUserAccountInput): Promise<
 // Single creation path for users — used by the register route AND by seeding,
 // so a seeded user is identical to a real signup (FUNDAMENTALS.md §2).
 export const registerUser = async (input: RegisterInput): Promise<RegisterResult> => {
+  // A hyphen starts a sign-in alias (`lopu-dev`), so a newly chosen username
+  // can't contain one. Checked before an invite is touched.
+  if (usernameHasHyphen(input.username)) return { ok: false, status: 400, error: USERNAME_HYPHEN_ERROR };
   let invite;
   try { if (input.inviteToken !== undefined) invite = await prepareInviteSignup(input.inviteToken, input); }
   catch (err) { if (err instanceof InviteError) return { ok: false, status: err.status, error: err.message }; throw err; }

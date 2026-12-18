@@ -22,7 +22,8 @@ const harness = () => {
     find: (filter: any, options: any) => {
       assert.equal(options.session, session);
       assert.deepEqual(filter, { ownerId: 'owner', archiveRootId: 'archive', archiveVersion: 1 });
-      return { limit: (limit: number) => { assert.equal(limit, 1001); return { toArray: async () => scoped(filter).slice(0, limit) }; } };
+      // Every row of the archive is read: deletion has no row-count limit.
+      return { toArray: async () => scoped(filter) };
     },
     findOne: async (filter: any, options: any) => {
       assert.equal(options.session, session);
@@ -118,12 +119,13 @@ test('foreign and live chat roots cannot drive an archive cascade', async () => 
 });
 
 test('malformed archive scope and missing root retain recoverable rows without object cleanup', async () => {
-  for (const mode of ['missing-root', 'live-row', 'app-row', 'oversized']) {
+  for (const mode of ['missing-root', 'live-row', 'app-row', 'duplicate']) {
     const { state, deps } = harness();
     if (mode === 'missing-root') state.rows.shift();
     if (mode === 'live-row') state.rows[1].thingtime = ['user'];
     if (mode === 'app-row') state.rows[1].appId = 'app';
-    if (mode === 'oversized') while (state.rows.length < 1001) state.rows.push({ ...state.rows[1], shareId: `person-${state.rows.length}` });
+    // A repeated row ID is malformed; a large archive is not (no row limit).
+    if (mode === 'duplicate') state.rows.push({ ...state.rows[1] });
     const before = structuredClone(state.rows);
     await assert.rejects(removeTransferChatArchive('owner', 'archive', deps), /invariant|root is missing/);
     assert.deepEqual(state.rows, before); assert.deepEqual(state.prepared, []); assert.equal(state.removed, 0);

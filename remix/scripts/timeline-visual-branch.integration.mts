@@ -17,7 +17,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	});
 	return { status: response.status, body: await response.json() };
 }
-const username = `visual-branch-${randomUUID().slice(0, 8)}`,
+const username = `visual_branch_${randomUUID().slice(0, 8)}`,
 	password = `Timeline-${randomUUID()}-9a!`;
 const registration = await fetch(base + '/api/v1/auth/register', {
 	method: 'POST',
@@ -85,7 +85,7 @@ assert.equal((await call(previewPath.replace('dataPlane=home', 'dataPlane=custom
 assert.deepEqual((await call(`/api/v1/things?id=${thingId}`)).body.thing.crystal, page.body.thing.crystal);
 // A guessed component from another signed-in account cannot inherit this draft's audience.
 const firstCookie = cookie;
-const secondName = `branch-reader-${randomUUID().slice(0, 8)}`;
+const secondName = `branch_reader_${randomUUID().slice(0, 8)}`;
 const second = await fetch(base + '/api/v1/auth/register', {
 	method: 'POST',
 	headers: { 'Content-Type': 'application/json' },

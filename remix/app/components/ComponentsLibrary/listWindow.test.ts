@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+// @ts-ignore Node executes this TypeScript test directly and requires the .ts extension.
+import { DeferredList, TemplateRowCache, deferredListOf, resolveDrawing, resolveTemplate, rowKeyOf, visitStoredTemplateActions, iterateStoredTemplateActions } from './componentTemplate.ts';
+// @ts-ignore
+import { itemKeyOf, listKeys, listWindow, paginates, virtualOptionsOf } from './listWindow.ts';
+// @ts-ignore
+import { templateReads } from './templateRows.ts';
+
+const items = Array.from({ length: 69 }, (_, index) => ({ id: `v${index}`, title: `Van ${index}`, price: 1000 + index }));
+const read = (scope: Record<string, unknown>) => (path: string) => path.split('.').reduce<any>((value, key) => (value == null ? undefined : value[key]), scope);
+
+test('listWindow: offsetArg, maxArg and pageArg read page state, arguments or $ui values', () => {
+	const spec = { max: 12, maxArg: 'query.limit', offsetArg: 'query.offset' };
+	assert.deepEqual(listWindow(spec, read({ query: {} }), 69, null).count, 12, 'an unset maxArg falls back to max');
+	const second = listWindow(spec, read({ query: { offset: '12' } }), 69, null);
+	assert.equal(second.offset, 12);
+	assert.equal(second.count, 12);
+	assert.deepEqual(
+		{ page: second.info!.page, totalPages: second.info!.totalPages, startIndex: second.info!.startIndex, endIndex: second.info!.endIndex, from: second.info!.from, to: second.info!.to, hasMore: second.info!.hasMore, hasPrevious: second.info!.hasPrevious, nextOffset: second.info!.nextOffset, previousOffset: second.info!.previousOffset },
+		{ page: 2, totalPages: 6, startIndex: 12, endIndex: 24, from: 13, to: 24, hasMore: true, hasPrevious: true, nextOffset: 24, previousOffset: 0 }
+	);
+	const all = listWindow(spec, read({ query: { limit: 'all', offset: '12' } }), 69, null);
+	assert.equal(all.count, 57, '"all" removes the page size; the offset still applies');
+	assert.equal(listWindow(spec, read({ query: { limit: '' } }), 69, null).count, 12, 'an empty value is "not set", like an empty filter');
+	assert.equal(listWindow(spec, read({ query: { limit: '0' } }), 69, null).count, 69, '0 shows everything');
+	assert.equal(listWindow({ maxArg: 'pageSize' }, read({ pageSize: 5 }), 69, null).count, 5, 'a component argument works too');
+	const paged = listWindow({ max: 12, pageArg: 'query.page' }, read({ query: { page: '6' } }), 69, null);
+	assert.deepEqual([paged.offset, paged.count, paged.info!.hasMore, paged.info!.nextPage, paged.info!.previousPage], [60, 9, false, 6, 5]);
+});
+
+test('listWindow: a shrinking list never strands the viewer past the end, and tier limits still cut', () => {
+	const past = listWindow({ max: 12, offsetArg: 'offset' }, read({ offset: 48 }), 20, null);
+	assert.deepEqual([past.offset, past.count, past.info!.page], [12, 8, 2], 'an offset past the end shows the last page');
+	assert.deepEqual([listWindow({ offset: 5 }, read({}), 0, null).count, listWindow({ offset: 5 }, read({}), 0, null).info!.totalPages], [0, 0]);
+	assert.equal(listWindow({ maxArg: 'n' }, read({ n: 50 }), 69, 7).count, 7, 'a finite listItems setting still applies');
+	assert.equal(listWindow({ max: 3 }, read({}), 69, null).count, 3, 'without a window key, max behaves exactly as before');
+	assert.equal(listWindow({ max: 3 }, read({}), 69, null).info, undefined);
+	assert.equal(paginates({ max: 3 }), false);
+	assert.equal(paginates({ after: { tag: 'nav' } }), true);
+});
+
+test('listKeys: keyField, key, the id default, object entries, plain values and duplicates', () => {
+	assert.deepEqual(listKeys([{ id: 'a' }, { id: 2 }, { title: 'no id' }], {}), ['a', '2', undefined]);
+	assert.deepEqual(listKeys([{ vin: 'x', id: 'a' }], { keyField: 'vin' }), ['x']);
+	assert.deepEqual(listKeys([{ meta: { slug: 's' } }], { key: 'meta.slug' }), ['s']);
+	assert.deepEqual(listKeys([{ id: 'a' }], { key: false }), [undefined], 'key: false switches keying off');
+	assert.deepEqual(listKeys([{ key: 'k', value: 1 }], {}), ['k'], 'object entries use their key');
+	assert.deepEqual(listKeys(['/a.jpg', '/b.jpg', '/a.jpg'], {}), ['/a.jpg', '/b.jpg', '/a.jpg~1'], 'a repeated identity stays unique');
+	assert.equal(itemKeyOf({ __proto__: { id: 'inherited' } }, undefined), undefined, 'only own fields identify an item');
+	assert.deepEqual(virtualOptionsOf(true), { estimate: 320, overscan: 1200 });
+	assert.deepEqual(virtualOptionsOf({ estimate: 600, overscan: 0 }), { estimate: 600, overscan: 0 });
+	assert.equal(virtualOptionsOf(false), null);
+});
+
+test('ttEach with a window draws one page and binds list for rows and the before/after pager', () => {
+	const template = {
+		ttEach: {
+			arg: 'items', max: 12, maxArg: 'query.limit', pageArg: 'query.page', node: '{item.id}@{position}',
+			before: { tag: 'p', children: ['Showing {list.from}–{list.to} of {list.total}'] },
+			after: { tag: 'nav', children: ['Page {list.page} of {list.totalPages}'] }
+		}
+	};
+	const drawn = resolveTemplate(template, { items, query: { page: '2' } }) as unknown[];
+	assert.deepEqual(drawn[0], { tag: 'p', children: ['Showing 13–24 of 69'] });
+	assert.equal(drawn[1], 'v12@13', 'rows know their position in the whole list');
+	assert.equal(drawn[12], 'v23@24');
+	assert.deepEqual(drawn[13], { tag: 'nav', children: ['Page 2 of 6'] });
+	assert.equal((resolveTemplate(template, { items, query: { limit: 'all' } }) as unknown[]).length, 71, '"Show all 69" is one page-state value');
+	assert.deepEqual(resolveTemplate({ ttEach: { ...template.ttEach, empty: 'none' } }, { items: [], query: {} }), 'none', 'an empty list shows empty, without a pager');
+	assert.deepEqual(resolveTemplate({ ttEach: { arg: 'items', max: 2, node: '{item.id}' } }, { items }), ['v0', 'v1'], 'max alone is unchanged');
+});
+
+test('keyed rows carry their item identity; strings and unkeyed rows do not', () => {
+	const drawn = resolveTemplate({ ttEach: { arg: 'items', max: 3, node: { tag: 'li', children: ['{item.title}'] } } }, { items }) as object[];
+	const keys = drawn.map(rowKeyOf);
+	assert.ok(keys.every((key) => typeof key === 'string' && key.endsWith(`:v${keys.indexOf(key)}`)), JSON.stringify(keys));
+	assert.equal(new Set(keys).size, 3);
+	assert.deepEqual(drawn[0], { tag: 'li', children: ['Van 0'] }, 'the resolved tree keeps its exact shape');
+	const unkeyed = resolveTemplate({ ttEach: { arg: 'items', max: 1, key: false, node: { tag: 'li' } } }, { items }) as object[];
+	assert.equal(rowKeyOf(unkeyed[0]), undefined);
+});
+
+test('a live component reuses an unchanged keyed row as the same object', () => {
+	const cache = new TemplateRowCache();
+	const template = {
+		tag: 'div', children: [{ ttEach: {
+			arg: 'result.items', where: [{ path: 'price', op: 'lte', valueArg: 'query.max' }], sort: { valueArg: 'query.sort', options: { dear: { path: 'price', dir: 'desc' } } },
+			node: { tag: 'article', children: ['{item.title}', { tag: 'b', children: ['{query.currency}'] }] }
+		} }]
+	};
+	const draw = (query: Record<string, string>) => (resolveDrawing(template, { result: { items }, query }, { rowCache: cache }) as any).children as object[];
+	const first = draw({ currency: 'AUD' });
+	const filtered = draw({ currency: 'AUD', max: '1010' });
+	assert.equal(filtered.length, 11);
+	assert.equal(filtered[0], first[0], 'a filter that keeps a row hands back the very same row');
+	const sorted = draw({ currency: 'AUD', max: '1010', sort: 'dear' });
+	assert.equal(sorted[0], first[10], 'a sort moves rows without resolving them again');
+	const changed = draw({ currency: 'NZD', max: '1010', sort: 'dear' });
+	assert.notEqual(changed[0], sorted[0], 'a value the row reads redraws it');
+	assert.deepEqual(changed[0], { tag: 'article', children: ['Van 10', { tag: 'b', children: ['NZD'] }] });
+	const replaced = (resolveDrawing(template, { result: { items: items.map((item) => ({ ...item })) }, query: { currency: 'NZD', max: '1010', sort: 'dear' } }, { rowCache: cache }) as any).children;
+	assert.notEqual(replaced[0], changed[0], 'a new result (new item objects) redraws');
+	const uncached = (resolveDrawing(template, { result: { items }, query: {} }) as any).children;
+	assert.notEqual(uncached[0], first[0], 'without a cache every resolve is fresh');
+});
+
+test('row reads see through nested loops, path-valued keys and tokens', () => {
+	const reads = templateReads({
+		tag: 'article', children: [
+			'{item.title} {query.currency}',
+			{ ttIf: { arg: 'item.sold', op: 'eq', valueArg: 'query.state', then: 'x' } },
+			{ ttEach: { arg: 'item.photos', where: [{ path: 'kind', valueArg: 'query.kind' }], node: { tag: 'img', props: { src: '{item.src}', alt: '{index} of {count}' } } } },
+			{ ttFormat: { arg: 'item.listed', kind: 'elapsed' } },
+			{ tag: 'span', children: ['{itemState.open}'] }
+		]
+	});
+	assert.deepEqual([...reads!].sort(), ['clock.now', 'item.listed', 'item.photos', 'item.sold', 'item.title', 'itemState.open', 'query.currency', 'query.kind', 'query.state'].sort());
+	assert.ok(!reads!.includes('index'), 'an inner loop’s index is not a read of the outer row');
+});
+
+test('per-item state reaches only its own row', () => {
+	const template = { ttEach: { arg: 'items', max: 3, node: '{item.id}:{itemState.open}:{itemKey}' } };
+	assert.deepEqual(resolveTemplate(template, { items, itemStates: { v1: { open: true } } }), ['v0::v0', 'v1:true:v1', 'v2::v2']);
+	assert.deepEqual(resolveTemplate(template, { items, itemStates: { __proto__: { open: true } } }), ['v0::v0', 'v1::v1', 'v2::v2']);
+});
+
+test('virtualize defers every keyed row to the windowed renderer on a live surface', () => {
+	const drawn = resolveDrawing({ tag: 'div', children: [{ ttEach: { arg: 'items', virtualize: { estimate: 500 }, node: { tag: 'article', children: ['{item.title}'] } } }] }, { items }) as any;
+	const list = deferredListOf(drawn.children[0]) as DeferredList;
+	assert.ok(list instanceof DeferredList);
+	assert.equal(list.count, 69);
+	assert.deepEqual(list.virtual, { estimate: 500, overscan: 1200 });
+	assert.equal(list.keys!.length, 69);
+	assert.ok(String(list.keys![3]).endsWith(':v3'));
+	assert.deepEqual(list.row(3), { tag: 'article', children: ['Van 3'] });
+	const flat = resolveTemplate({ ttEach: { arg: 'items', virtualize: true, max: 2, node: '{item.id}' } }, { items });
+	assert.deepEqual(flat, ['v0', 'v1'], 'non-live resolution (server, previews) is unaffected');
+});
+
+test('discovery visits pager nodes and every row a window could show', () => {
+	const template = { ttEach: { arg: 'items', max: 1, maxArg: 'query.limit', node: { tag: 'button', ttAction: 'open-{item.id}' }, after: { tag: 'button', ttAction: 'next-page' } } };
+	const seen: string[] = [];
+	visitStoredTemplateActions(template, { items: items.slice(0, 3) }, (action) => seen.push(action));
+	assert.deepEqual(seen.sort(), ['next-page', 'open-v0', 'open-v1', 'open-v2']);
+	const iterated = [...iterateStoredTemplateActions(template, { items: items.slice(0, 3) })].filter(Boolean).map((step) => step!.action);
+	assert.deepEqual(iterated.sort(), ['next-page', 'open-v0', 'open-v1', 'open-v2']);
+});

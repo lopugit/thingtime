@@ -52,7 +52,6 @@ import {
 import {
 	FiActivity,
 	FiChevronDown,
-	FiChevronUp,
 	FiClock,
 	FiCloud,
 	FiEdit3,
@@ -93,7 +92,9 @@ import {
 import { useApi } from '~/hooks/useApi';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { CARD_STYLES } from '~/theme/card';
+import { QuietChevron } from '~/components/Quiet';
 import { PlatformCredentials } from '../PlatformCredentials';
+import { quietStatusText } from '~/theme/quiet';
 import {
 	ALL_PULL_REQUEST_STATUS_FILTER_IDS,
 	matchesPullRequestStatusFilter,
@@ -135,7 +136,7 @@ const STATUS_CHIP_STYLES: Record<StatusTone, { bg: string; color: string }> = {
   active: { bg: 'rgba(47, 143, 214, 0.12)', color: 'var(--tt-link, #2f8fd6)' },
   positive: { bg: 'var(--tt-positive-soft, rgba(88, 202, 112, 0.14))', color: 'var(--tt-positive, #2f8f4f)' },
   warning: { bg: 'rgba(255, 188, 72, 0.18)', color: 'var(--tt-warning, #ffbc48)' },
-  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-muted, #9a9aa6)' }
+  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-text, #5a5a66)' }
 };
 
 const STATUS_DOT_COLORS: Record<StatusTone, string> = {
@@ -324,7 +325,7 @@ const FeatureDetail = ({
               fontSize="xs"
               px={2}
               py="2px"
-              borderRadius="var(--tt-radius-xs, 7px)"
+              borderRadius="var(--tt-radius-xs, 6px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-text, #5a5a66)"
               maxW="100%"
@@ -341,7 +342,7 @@ const FeatureDetail = ({
               fontSize="xs"
               px={2}
               py="2px"
-              borderRadius="var(--tt-radius-xs, 7px)"
+              borderRadius="var(--tt-radius-xs, 6px)"
               bg="var(--tt-accent-tint, #fff5fa)"
               color="var(--tt-accent, hotpink)"
               whiteSpace="nowrap"
@@ -355,7 +356,7 @@ const FeatureDetail = ({
               fontSize="xs"
               px={2}
               py="2px"
-              borderRadius="var(--tt-radius-xs, 7px)"
+              borderRadius="var(--tt-radius-xs, 6px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-text, #5a5a66)"
               whiteSpace="nowrap"
@@ -379,8 +380,6 @@ const FeatureDetail = ({
               return (
                 <Box
                   key={environment}
-                  border="1px solid"
-                  borderColor={environment === 'production' && enabled ? 'orange.300' : 'var(--tt-border, #e7e7eb)'}
                   borderRadius="10px"
                   p={3}
                   bg={environment === 'production' && enabled ? 'orange.50' : 'transparent'}
@@ -734,7 +733,7 @@ const FeatureStackComposer = ({
 	const activeSavedStack = savedStacks.find((stack) => stack.id === activeStackId) ?? null;
 	const requiresRestart = activeSavedStack ? ['paused', 'stopped'].includes(activeSavedStack.status.toLowerCase()) : false;
   return (
-		<Box border="1px solid var(--tt-border, #e7e7eb)" borderRadius="var(--tt-radius-md, 12px)" bg="var(--tt-card, #fff)" mb={4} overflow="hidden">
+		<Box mb={4} overflow="hidden">
       <Flex px={4} py={3} align={{ base: 'flex-start', md: 'center' }} justify="space-between" gap={3} direction={{ base: 'column', md: 'row' }}>
         <Button
           variant="unstyled"
@@ -763,7 +762,7 @@ const FeatureStackComposer = ({
 						aria-label={collapsed ? 'Expand Feature Stack' : 'Collapse Feature Stack'}
 						aria-expanded={!collapsed}
 						aria-controls="feature-stack-section"
-						icon={collapsed ? <FiChevronDown /> : <FiChevronUp />}
+						icon={<QuietChevron open={!collapsed} />}
 						size="sm"
 						variant="ghost"
 						onClick={onToggleCollapsed}
@@ -802,7 +801,7 @@ const FeatureStackComposer = ({
 			<Collapse in={!collapsed} animateOpacity>
 			<Box id="feature-stack-section">
 			{savedStacks.length ? (
-				<Box px={4} py={3} borderTop="1px solid var(--tt-border, #e7e7eb)" bg="var(--tt-surface-alt, #fafafa)">
+				<Box px={4} py={3} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 					<Text fontSize="10px" fontWeight="700" letterSpacing="0.08em" textTransform="uppercase" opacity={0.5} mb={2}>
 						Saved stacks
 					</Text>
@@ -814,10 +813,8 @@ const FeatureStackComposer = ({
 							return (
 								<Box
 									key={stack.id}
-									border="1px solid"
-									borderColor={activeStackId === stack.id ? 'purple.400' : 'var(--tt-border, #e7e7eb)'}
 									borderRadius="md"
-									bg={activeStackId === stack.id ? 'purple.50' : 'var(--tt-card, #fff)'}
+									bg={activeStackId === stack.id ? 'purple.50' : 'var(--tt-surface-alt, #f5f5f7)'}
 									minW={{ base: '100%', md: '260px' }}
 								>
 									<Button
@@ -859,7 +856,7 @@ const FeatureStackComposer = ({
 										</Flex>
 										</Box>
 									</Button>
-									<Flex borderTop="1px solid var(--tt-border, #e7e7eb)" px={2} py={1.5} gap={1} justify="flex-end">
+									<Flex borderTop="1px solid var(--tt-border-light, #f0f0f2)" px={2} py={1.5} gap={1} justify="flex-end">
 										<IconButton
 											aria-label={`Pause ${stack.name}`}
 											title="Pause: cancel current compute and preserve this stack for Restart"
@@ -904,7 +901,7 @@ const FeatureStackComposer = ({
         gap={4}
         px={4}
         py={4}
-        borderTop="1px solid var(--tt-border, #e7e7eb)"
+        borderTop="1px solid var(--tt-border-light, #f0f0f2)"
       >
         <FormControl>
           <FormLabel fontSize="xs">Stack name</FormLabel>
@@ -978,7 +975,7 @@ const FeatureStackComposer = ({
         </FormControl>
       </Grid>
 			{liveSnapshot ? (
-				<Box px={4} py={4} borderTop="1px solid var(--tt-border, #e7e7eb)" bg="var(--tt-surface-alt, #fafafa)">
+				<Box px={4} py={4} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 					<Flex align={{ base: 'flex-start', md: 'center' }} justify="space-between" gap={2} direction={{ base: 'column', md: 'row' }}>
 						<Flex align="center" gap={2}>
 							<FiActivity />
@@ -1041,7 +1038,7 @@ const FeatureStackComposer = ({
 							))}
 						</Stack>
 					</Box>
-					<Box mt={4} pt={4} borderTop="1px solid var(--tt-border, #e7e7eb)">
+					<Box mt={4} pt={4} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
 						<Flex align="center" gap={2} mb={2}>
 							<FiGithub />
 							<Heading size="xs">Stack run status</Heading>
@@ -1063,9 +1060,8 @@ const FeatureStackComposer = ({
 									direction={{ base: 'column', md: 'row' }}
 									px={3}
 									py={2}
-									border="1px solid var(--tt-border, #e7e7eb)"
 									borderRadius="md"
-									bg="var(--tt-card, #fff)"
+									bg="var(--tt-surface-alt, #f5f5f7)"
 								>
 									<Box minW={0}>
 										<Flex align="center" gap={2} wrap="wrap">
@@ -1089,7 +1085,7 @@ const FeatureStackComposer = ({
 					</Box>
 				</Box>
 			) : null}
-      <Flex px={4} py={3} borderTop="1px solid var(--tt-border, #e7e7eb)" align="flex-start" gap={3} direction={{ base: 'column', md: 'row' }}>
+      <Flex px={4} py={3} borderTop="1px solid var(--tt-border-light, #f0f0f2)" align="flex-start" gap={3} direction={{ base: 'column', md: 'row' }}>
 				<Checkbox isChecked={autoDecideBranches} onChange={(event) => onAutoDecideChange(event.target.checked)} alignItems="flex-start">
           <Text fontSize="xs">
 						<strong>Auto decide branches</strong> — route each live PR only to compatible selected targets from its base branch. Develop features may
@@ -1155,7 +1151,7 @@ const AutomationProviders = ({
         alignItems="center"
         px={4}
         py={3}
-        borderTop="1px solid var(--tt-border, #eeeeF1)"
+        borderTop="1px solid var(--tt-border-light, #f0f0f2)"
         opacity={policy.enabled ? 1 : 0.58}
       >
         <Box minW={0}>
@@ -1196,7 +1192,7 @@ const AutomationProviders = ({
   };
 
   return (
-	<Box border="1px solid var(--tt-border, #e7e7eb)" borderRadius="var(--tt-radius-md, 12px)" bg="var(--tt-card, #fff)" mb={4} overflow="hidden">
+	<Box mb={4} overflow="hidden">
     <Flex
       as="button"
       type="button"
@@ -1226,18 +1222,18 @@ const AutomationProviders = ({
         <Badge colorScheme={vercelRunnerReady ? 'green' : 'orange'}>
           {vercelRunnerReady ? 'Vercel runner ready' : 'Vercel runner needs setup'}
         </Badge>
-        {collapsed ? <FiChevronDown /> : <FiChevronUp />}
+        <QuietChevron open={!collapsed} />
       </Flex>
     </Flex>
     <Collapse in={!collapsed} animateOpacity>
     <Box id="lopu-automation-compute-section">
     {!vercelRunnerReady && (
-      <Text px={4} pb={3} mt={-1} fontSize="xs" color="orange.700" overflowWrap="anywhere">
+      <Text px={4} pb={3} mt={-1} fontSize="xs" color={quietStatusText('--tt-warning')} overflowWrap="anywhere">
 				Setup needed: {vercelRunnerMissing.join(', ') || 'server-side Vercel provider configuration'}. GitHub-hosted Actions remains active until
 				every dependency is ready.
       </Text>
     )}
-    <Stack spacing={0} borderTop="1px solid var(--tt-border, #e7e7eb)">
+    <Stack spacing={0} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
       <Box px={4} py={2.5} bg="var(--tt-surface-alt, #fafafa)">
         <Text fontSize="xs" fontWeight="700" textTransform="uppercase" letterSpacing="0.04em">
           One Lopu repository manager
@@ -1249,7 +1245,7 @@ const AutomationProviders = ({
       {managerPolicies.map(renderPolicy)}
       {supportingPolicies.length ? (
         <>
-          <Box px={4} py={2.5} bg="var(--tt-surface-alt, #fafafa)" borderTop="1px solid var(--tt-border, #eeeeF1)">
+          <Box px={4} py={2.5} bg="var(--tt-surface-alt, #fafafa)" borderTop="1px solid var(--tt-border-light, #f0f0f2)">
             <Text fontSize="xs" fontWeight="700" textTransform="uppercase" letterSpacing="0.04em">
               Supporting build pipelines
             </Text>
@@ -2176,8 +2172,8 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
 
       <Grid templateColumns={{ base: '1fr', lg: 'minmax(0, 1.65fr) minmax(320px, 0.85fr)' }} gap={4}>
         <Box {...CARD_STYLES} overflow="hidden">
-          <Flex p={3} gap={2} borderBottom="1px solid var(--tt-border, #ececef)" direction={{ base: 'column', sm: 'row' }}>
-            <Flex align="center" gap={2} flex="1" border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-sm, 9px)" px={3}>
+          <Flex p={3} gap={2} borderBottom="1px solid var(--tt-border-light, #f0f0f2)" direction={{ base: 'column', sm: 'row' }}>
+            <Flex align="center" gap={2} flex="1" bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" px={3}>
               <FiSearch opacity={0.45} />
 							<Input
 								value={query}
@@ -2371,7 +2367,7 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
           color="var(--tt-ink, #16161a)"
         >
           <DrawerCloseButton />
-          <DrawerHeader borderBottom="1px solid var(--tt-border, #ececef)" fontSize="sm">Feature details</DrawerHeader>
+          <DrawerHeader borderBottom="1px solid var(--tt-border-light, #f0f0f2)" fontSize="sm">Feature details</DrawerHeader>
           <DrawerBody py={5} pb="calc(24px + env(safe-area-inset-bottom))">
             <FeatureDetail
               feature={selectedFeature}

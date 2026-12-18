@@ -120,5 +120,42 @@ test('style rules reject scope escape, resource loads, injection and viewport po
 	assert.match(componentStyleRules(rule('.x', { font: '12px/1.5 serif', 'aspect-ratio': '16 / 9' }), 'safe'), /font:12px\/1\.5 serif;aspect-ratio:16 \/ 9/);
 	assert.equal(componentStyleRules(rule('.x', { position: 'fixed', 'z-index': '99999' }), 'safe'), '');
 	assert.equal(componentStyleRules(rule('.x', { color: 'red' }), 'bad"scope'), '');
-	assert.equal(componentStyleRules(Array(221).fill(rule('.x', { color: 'red' })[0]), 'safe'), '');
+	const many = Array(400).fill(rule('.x', { color: 'red' })[0]);
+	assert.equal(componentStyleRules(many, 'safe').split('\n').length, 400);
+	assert.equal(componentStyleRules(many, 'safe', { styleRules: 220, styleDeclarations: null, styleTextChars: null }), '');
+});
+
+test('viewport and container breakpoints, colour scheme and reduced motion compile to bounded at-rules', () => {
+	const css = (rule: Record<string, unknown>) => componentStyleRules([{ selector: '.card', declarations: { padding: '8px' }, ...rule }], 's');
+	assert.equal(css({ minWidth: 600, maxWidth: 900 }), '@media(min-width:600px) and (max-width:900px){:where([data-tt-style="s"]) .card{padding:8px}}');
+	assert.equal(css({ containerMaxWidth: 420 }), '@container (max-width:420px){:where([data-tt-style="s"]) .card{padding:8px}}');
+	assert.equal(css({ colorScheme: 'dark' }), '@media(prefers-color-scheme:dark){:where([data-tt-style="s"]) .card{padding:8px}}');
+	assert.equal(css({ reducedMotion: true }), '@media(prefers-reduced-motion:reduce){:where([data-tt-style="s"]) .card{padding:8px}}');
+	assert.equal(css({ reducedMotion: false, containerMinWidth: 300 }), '@media(prefers-reduced-motion:no-preference){@container (min-width:300px){:where([data-tt-style="s"]) .card{padding:8px}}}');
+	// An invalid condition drops the rule instead of applying it everywhere.
+	for (const rule of [{ minWidth: 50 }, { containerMaxWidth: '420px' }, { colorScheme: 'sepia' }, { reducedMotion: 'yes' }, { maxWidth: 650.5 }]) assert.equal(css(rule), '', JSON.stringify(rule));
+});
+
+test('keyframes are scoped to their instance and only its own animations are renamed', () => {
+	const css = componentStyleRules(
+		[{ selector: '.card', declarations: { animation: 'fadeIn 300ms ease-in-out, spin 1s linear infinite', 'animation-delay': 'fadeIn' } }],
+		's1',
+		undefined,
+		{
+			fadeIn: { from: { opacity: '0', transform: 'translateY(8px)' }, '62.5%': { opacity: '0.8' }, to: { opacity: '1' } },
+			'bad name': { from: { opacity: '0' } },
+			sneaky: { 'from{} body': { color: 'red' }, to: { color: 'url(x)', animation: 'sneaky 1s' } }
+		}
+	);
+	assert.equal(
+		css,
+		'@keyframes tt-s1-fadeIn{from{opacity:0;transform:translateY(8px)}62.5%{opacity:0.8}to{opacity:1}}\n' +
+			':where([data-tt-style="s1"]) .card{animation:tt-s1-fadeIn 300ms ease-in-out, spin 1s linear infinite;animation-delay:fadeIn}'
+	);
+	assert.equal(componentStyleRules([{ selector: '.x', declarations: { color: 'red' } }], 's', undefined, { a: { '101%': { opacity: '1' } } }), ':where([data-tt-style="s"]) .x{color:red}');
+});
+
+test('gradient text keeps its two -webkit- properties and other vendor properties stay out', () => {
+	const css = componentStyleRules([{ selector: '.t', declarations: { '-webkit-background-clip': 'text', '-webkit-text-fill-color': 'transparent', '-webkit-user-modify': 'read-write', '-moz-binding': 'none' } }], 'safe');
+	assert.equal(css, ':where([data-tt-style="safe"]) .t{-webkit-background-clip:text;-webkit-text-fill-color:transparent}');
 });

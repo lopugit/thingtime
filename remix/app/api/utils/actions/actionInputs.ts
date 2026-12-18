@@ -1,10 +1,13 @@
 import { copyActionJson } from '../../../schemas/actionJsonInput';
+import { UNLIMITED, exceedsLimit, tighterLimit, type LimitValue } from '../subscriptions/featureLimits';
 type Fail = { ok: false; status: number; error: string };
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
 
 export const validateRunInputs = (
 	descriptors: Record<string, unknown>[],
-	provided: unknown
+	provided: unknown,
+	// the tier's actionInputTextChars, for text inputs that declare no maxLength
+	textLimit: LimitValue = UNLIMITED
 ): Fail | { ok: true; inputs: Record<string, unknown> } => {
 	if (provided !== undefined && provided !== null && (typeof provided !== 'object' || Array.isArray(provided))) {
 		return fail(400, 'inputs must be an object of input values');
@@ -60,8 +63,8 @@ export const validateRunInputs = (
 			// value arrives as text anyway; a boolean is coerced to its word)
 			const text = typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : null;
 			if (text === null) return fail(400, `Input ${name} must be text`);
-			const maxLength = typeof descriptor.maxLength === 'number' ? descriptor.maxLength : 2000;
-			if (text.length > maxLength) return fail(400, `Input ${name} caps at ${maxLength} characters`);
+			const maxLength = tighterLimit(typeof descriptor.maxLength === 'number' ? descriptor.maxLength : UNLIMITED, textLimit);
+			if (exceedsLimit(maxLength, text.length)) return fail(400, `Input ${name} caps at ${maxLength} characters`);
 			inputs[name] = text;
 		}
 	}

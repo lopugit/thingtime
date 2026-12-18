@@ -7,6 +7,7 @@ import { signJwt } from './jwt';
 import { verifyPassword } from './passwords';
 import { createSession } from './sessions';
 import { emitLoginNotification } from '../notifications/notifications';
+import { recordSignInAliasUse, resolveSignInAlias } from './signInAliases';
 import { findUserById, findUserByUsername, type PublicUser, toPublicUserWithStorage } from './users';
 
 // Machine-readable failure reason for the 2FA (OTP) step, so the client decides
@@ -27,10 +28,26 @@ const issueSession = async (user: any): Promise<LoginResult> => {
 	return { ok: true, user: await toPublicUserWithStorage(user), jwt, jti: session.jti };
 };
 
+// The exact username always wins; otherwise `<username>-<alias>` reaches the
+// account through one of its sign-in aliases (auth/signInAliases.ts). Either
+// way the account's own password (and 2FA) still decide the sign-in.
+export const resolveLoginAccount = async (
+  name: string,
+  deps = { findUserByUsername, resolveSignInAlias }
+): Promise<{ user: any; aliasId: string | null } | null> => {
+  const normalized = (name || '').trim().toLowerCase();
+  if (!normalized) return null;
+  const user = await deps.findUserByUsername(normalized);
+  if (user) return { user, aliasId: null };
+  const aliased = await deps.resolveSignInAlias(normalized);
+  return aliased ? { user: aliased.user, aliasId: aliased.aliasId } : null;
+};
+
 // Login is allowed even when emailVerified is false (we just flag it). The
 // generic error avoids leaking whether a username exists.
 export const loginUser = async ({ username, password }: { username: string; password: string }): Promise<LoginResult> => {
-  const user = await findUserByUsername((username || '').trim().toLowerCase());
+  const account = await resolveLoginAccount(typeof username === 'string' ? username : '');
+  const user = account?.user;
   if (!user) return { ok: false, status: 401, error: 'Invalid username or password' };
 
   const character = characterIdentity(user);
@@ -42,6 +59,9 @@ export const loginUser = async ({ username, password }: { username: string; pass
 
   try { if (character?.loginMode !== 'inherit') await bindVaultPassword(String(user._id), password, user.passwordHash); }
   catch { return { ok: false, status: 401, error: 'Invalid username or password' }; }
+
+  // Only after the password verified, so a failed guess never touches it.
+  if (account?.aliasId) await recordSignInAliasUse(account.aliasId).catch(() => {});
 
   // Opt-in email 2FA: a valid password alone doesn't mint a session — the
   // caller gets a challenge id and finishes login via completeOtpLogin.

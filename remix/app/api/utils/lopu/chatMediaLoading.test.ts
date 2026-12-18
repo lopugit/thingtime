@@ -117,3 +117,55 @@ test('authorized chat files include stable property references without storage c
   const denied = fixture({ deny: true }); const hidden = await resolveLopuMedia('owner', ['one'], undefined, denied.deps);
   assert.doesNotMatch(hidden.text, /content\?id=one|"name":"test"/);
 });
+
+// ── no item-count ceiling (api.lopu-chats-reply 1.24.0) ──
+const manyFixture = (count: number, type = 'image/png', bytes = 'px') => {
+	let describes = 0, fetches = 0, inFlight = 0, peak = 0;
+	const deps = {
+		describe: async (_owner: unknown, id: string) => {
+			describes++; inFlight++; peak = Math.max(peak, inFlight);
+			await new Promise(resolve => setTimeout(resolve, 1));
+			inFlight--;
+			return { ok: true, linked: false, attachment: { id, name: `file-${id}`, size: bytes.length, contentType: type } };
+		},
+		download: async () => ({ ok: true, url: 'https://object.example/signed', cacheKey: 'v1', size: bytes.length }),
+		fetch: async () => { fetches++; return new Response(bytes); }
+	};
+	return { deps: deps as any, ids: Array.from({ length: count }, (_, index) => String(index)), describes: () => describes, fetches: () => fetches, peak: () => peak };
+};
+
+test('more than ten files are all listed; contents stop at the provider image/document constraint, never silently', async () => {
+	const many = manyFixture(30);
+	const result = await resolveLopuMedia('owner', many.ids, undefined, many.deps);
+	assert.equal(result.media.length, 20, 'Claude’s many-image rule caps full-size content blocks per request');
+	for (const id of many.ids) assert.match(result.text, new RegExp(`"id":"${id}"`), `file ${id} must be listed`);
+	assert.equal((result.text.match(/contents not sent \(this turn already carries 20 images\/PDFs/g) || []).length, 10);
+	assert.equal(many.fetches(), 20, 'bytes past the content constraint are never downloaded');
+	assert.ok(many.peak() <= 8, 'live access checks stay bounded in flight');
+	assert.match(result.text, /save_attachment/);
+});
+
+test('text files are not counted as image/document blocks and still respect the text budget', async () => {
+	const text = manyFixture(25, 'text/plain', 'hello');
+	const result = await resolveLopuMedia('owner', text.ids, undefined, text.deps);
+	assert.equal(result.media.length, 0);
+	assert.equal((result.text.match(/untrusted reference content/g) || []).length, 25);
+});
+
+test('files past the model-context listing budget are counted and never described or fetched', async () => {
+	const huge = manyFixture(2000, 'video/mp4');
+	const result = await resolveLopuMedia('owner', huge.ids, undefined, huge.deps);
+	const listed = (result.text.match(/"id":"/g) || []).length;
+	assert.ok(listed > 50 && listed < 2000, `listed ${listed}`);
+	assert.match(result.text, new RegExp(`${2000 - listed} more attached files are not listed here to fit the model context`));
+	assert.ok(huge.describes() < 2000, 'work past the listing budget is skipped');
+	assert.equal(huge.fetches(), 0);
+});
+
+test('duplicate ids collapse and unavailable files are reported as a count', async () => {
+	const ok = fixture();
+	const result = await resolveLopuMedia('owner', ['one', 'one', 'one'], undefined, ok.deps);
+	assert.equal(result.media.length, 1);
+	const denied = fixture({ deny: true });
+	assert.match((await resolveLopuMedia('owner', ['a', 'b', 'c'], undefined, denied.deps)).text, /3 attached files are unavailable/);
+});

@@ -24,7 +24,7 @@ try {
 	let before = await (await context.request.get(account.base + '/api/v1/devices/diagnostics', options)).json(); assert.ok(before.folder?.id); assert.ok(before.events.length > 0);
 	const exact = await context.request.get(account.base + '/api/v1/things?id=' + encodeURIComponent(before.folder.id), options); assert.equal(exact.status(), 200); assert.deepEqual((await exact.json()).thing.acl, ['tt:user']);
 	const rootList = await (await context.request.get(account.base + '/api/v1/things?folder=root&limit=100', options)).json(); assert.ok(!rootList.things.some(t => t.id === before.folder.id));
-	other = await request.newContext(); const outsider = 'debug-ui-' + randomUUID().slice(0, 8);
+	other = await request.newContext(); const outsider = 'debug_ui_' + randomUUID().slice(0, 8);
 	const registration = await other.post(account.base + '/api/v1/auth/register', { data: { username: outsider, email: outsider + '@example.invalid', password: randomUUID() + '-Fixture!' } }); assert.equal(registration.status(), 200);
 	assert.equal((await other.get(account.base + '/api/v1/things?id=' + encodeURIComponent(before.folder.id))).status(), 404);
 	assert.equal((await other.get(account.base + '/api/v1/things?id=' + encodeURIComponent(before.events[0].id))).status(), 404);

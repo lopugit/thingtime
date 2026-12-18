@@ -5,7 +5,7 @@ import React from 'react';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import { isTransientBlockTarget, TRANSIENT_BLOCK_ACTION } from '../Builder/transientBlockActions';
 import { CATALOG_RECORD_ACTION } from '~/schemas/catalogRecordsSuite';
-import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, localQueryFormInput, modifierSelectionInput } from './localUiAction';
+import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, linkOpensNatively, localQueryFormInput, modifierSelectionInput } from './localUiAction';
 import { useLocation, useNavigate } from 'react-router';
 import { useLidarScanActivation } from '../NativeBridge/LidarScanProvider';
 import { isLidarScanInput } from '../NativeBridge/lidarScanBridge';
@@ -15,7 +15,7 @@ import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { gatherFormFields, useWebpageRuntime } from '~/components/Builder/webpageRuntime';
 import { ownsAuthoredControl } from '../Builder/authoredControlOwnership';
-import { captureComponentFormFields } from '../Builder/componentFormFields';
+import { captureComponentFormFields, rowFormScope } from '../Builder/componentFormFields';
 import { notifyComponentControlActivation } from '../Builder/componentControlActivation';
 
 // The click half of the ttAction binding (componentTemplate.ts resolves the
@@ -133,7 +133,7 @@ export const useTtActionClicks = (options?: {
 	executionHeld?: boolean;
 	onUnowned?: TtActionUnownedHandler;
 	confirm?: TtActionConfirmHandler;
-	onLocal?: (inputs: Record<string, unknown>) => void;
+	onLocal?: (inputs: Record<string, unknown>, origin?: Element | null) => void;
 	onPending?: (action: string | null) => void;
 	onResult?: (outcome: { action: string; ok: boolean; result: unknown; error: string | null }) => void;
 	fallbackGroup?: (control: HTMLElement, boundary: HTMLElement) => HTMLElement;
@@ -200,6 +200,7 @@ export const useTtActionClicks = (options?: {
 			if (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'option' || tag === 'label') return;
 			const modifier = control.matches('button[type=button]') && modifierSelectionInput(event, control.getAttribute(MODIFIER_ACTION_INPUTS));
 			if (!modifier && event.type !== 'click') return;
+			if (!modifier && linkOpensNatively(event, control)) return;
 			event.preventDefault();
 			event.stopPropagation();
 			if (control.matches(':disabled') || control.getAttribute('aria-disabled') === 'true') return;
@@ -237,7 +238,7 @@ export const useTtActionClicks = (options?: {
 								.then(fields => { if (mountedRef.current && identity === identityRef.current) { localRef.current?.(localQueryFormInput(input, fields)); notifyComponentControlActivation(control); } })
 								.catch(error => { if (mountedRef.current && identity === identityRef.current) lopuRef.current({ title: 'Check the form', description: messageOf(error), status: 'error' }); })
 								.finally(() => { busy.active = false; control.removeAttribute('aria-busy'); });
-						} else { localRef.current?.(input); notifyComponentControlActivation(control); }
+						} else { localRef.current?.(input, control); notifyComponentControlActivation(control); }
 					}
 				} catch {}
 				return;
@@ -277,9 +278,13 @@ export const useTtActionClicks = (options?: {
 			// component can hold several independent forms), else the whole
 			// component root. Fields win over static inputs, including explicit
 			// empty text; excluded or missing fields preserve static inputs.
+			// A keyed list row inside that group is the control's own form:
+			// row fields > the control's static inputs > other fields in the
+			// group, so a row button never sends a value typed elsewhere.
 			const boundary = event.currentTarget as HTMLElement;
 			const fieldset = control.closest('fieldset') as HTMLElement | null;
 			const group = (fieldset && ownsAuthoredControl(boundary, fieldset) ? fieldset : null) || fallbackGroupRef.current?.(control, boundary) || boundary;
+			const row = rowFormScope(control, group);
 			if (group.querySelector('[data-tt-upload-blocking="true"]')) {
 				lopuRef.current({ title: 'Finish adding your file', description: 'Wait for the upload, then choose Use file before running this form.', status: 'info' });
 				return;
@@ -304,9 +309,12 @@ export const useTtActionClicks = (options?: {
 					const picked = batch && Object.prototype.hasOwnProperty.call(runRuntime.selection, batch.selectionKey) ? runRuntime.selection[batch.selectionKey] : undefined;
 					if (batch && (!picked?.items.length || picked.context !== batch.context)) throw new Error('Select at least one item for the current batch.');
 					const captured = picked?.items.slice();
-					const fields = await captureComponentFormFields(group, gatherFormFields, () => mountedRef.current && identity === identityRef.current && control.isConnected);
+					const current = () => mountedRef.current && identity === identityRef.current && control.isConnected;
+					const fields = await captureComponentFormFields(group, gatherFormFields, current);
+					const rowFields = row ? await captureComponentFormFields(row, gatherFormFields, current) : null;
 					if (!mountedRef.current || identity !== identityRef.current) return;
-					inputs = { ...inputs, ...fields, ...(batch ? { [batch.input]: captured } : {}) };
+					inputs = rowFields ? { ...fields, ...inputs, ...rowFields } : { ...inputs, ...fields };
+					if (batch) inputs[batch.input] = captured;
 					if (confirmRef.current && !runtimeRef.current.sharedRun) {
 						const approved = await confirmRef.current({ action, inputs });
 						if (!mountedRef.current || identity !== identityRef.current || !approved) return;

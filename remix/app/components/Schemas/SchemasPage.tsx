@@ -187,9 +187,7 @@ function SchemaCard({ copyHref, schema }: { copyHref: string; schema: ThingtimeS
         </Text>
         {schema.fields.length ? (
           <Box
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             overflowX="auto"
           >
             <Table minW="640px" size="sm">
@@ -279,7 +277,7 @@ export function SchemasPage() {
   return (
     <Grid columnGap={8} rowGap={8} templateColumns={{ base: '1fr', '2xl': 'minmax(0, 1fr) 280px' }}>
       <Stack minW={0} spacing={8}>
-        <Box borderBottom="1px solid" borderColor="var(--tt-border, #ececef)" pb={8}>
+        <Box borderBottom="1px solid" borderColor="var(--tt-border-light, #f0f0f2)" pb={8}>
           <Flex align="center" gap={2} mb={4} wrap="wrap">
             <Badge
               bg="var(--tt-docs-accent-soft, #d7f5df)"
@@ -375,7 +373,7 @@ export function SchemasPage() {
 
       <Box
         as="aside"
-        borderColor="var(--tt-border, #ececef)"
+        borderColor="var(--tt-border-light, #f0f0f2)"
         borderLeft="1px solid"
         display={{ base: 'none', '2xl': 'block' }}
         pl={6}

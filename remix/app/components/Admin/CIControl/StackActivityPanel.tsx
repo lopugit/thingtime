@@ -17,10 +17,6 @@ export function StackActivityPanel({ rows }: { rows: StackActivity[] }) {
 			{rows.map((row) => (
 				<Box
 					key={row.target}
-					border="1px solid var(--tt-border, #e7e7eb)"
-					bg="var(--tt-card, #fff)"
-					borderRadius="lg"
-					p={4}
 					minW={0}
 					overflowWrap="anywhere"
 				>

@@ -31,7 +31,7 @@ const request = (path: string, body?: unknown, auth = true) =>
 		headers: { Origin: base, 'Content-Type': 'application/json', ...(auth ? { Cookie: cookie } : {}) },
 		...(body === undefined ? {} : { body: JSON.stringify(body) })
 	});
-const fixtureUsername = 'retain-' + randomUUID().slice(0, 8);
+const fixtureUsername = 'retain_' + randomUUID().slice(0, 8);
 const registration = await register({
 	request: request(
 		'/api/v1/auth/register',
@@ -147,7 +147,7 @@ assert.equal(deletes, 1, 'Delete retry cannot repeat storage or refund');
 await service.remove(owner, { id: second.id });
 assert.deepEqual(await getUserStorageUsage(owner), initialUsage, 'Exact canonical quota refund after permanent deletion');
 const secondAccount = await register({ request: request('/api/v1/auth/register', {
-  username: 'dedup-' + randomUUID().slice(0, 8), password: randomUUID() + '-Fixture!', email: randomUUID() + '@example.invalid'
+  username: 'dedup_' + randomUUID().slice(0, 8), password: randomUUID() + '-Fixture!', email: randomUUID() + '@example.invalid'
 }, false) } as any);
 assert.equal(secondAccount.status, 200);
 const { runAttachmentDedupFixture, runAttachmentDedupRoutes } = await import('./attachment-dedup.fixture.mts');

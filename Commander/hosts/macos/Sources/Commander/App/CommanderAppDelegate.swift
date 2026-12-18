@@ -26,6 +26,19 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
   private var hasAppliedWindowPinningSettings = false
   private var isTerminating = false
   private var pendingOAuthCallbacks: [URL] = []
+  private var restartPolicy = DaemonRestartPolicy()
+  private var pendingRestart: Task<Void, Never>?
+  /// Set while Commander is restarting its service by itself.
+  private var recovery: ServiceRecovery?
+  private var servicePort = DaemonSupervisor.defaultPort
+  private var serviceHasStarted = false
+
+  /// Windows to bring back once an automatic restart is ready.
+  private struct ServiceRecovery {
+    var showLauncher = false
+    var showSettings = false
+    var showProcesses = false
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.setActivationPolicy(.accessory)
@@ -35,13 +48,19 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     isTerminating = true
+    pendingRestart?.cancel()
+    pendingRestart = nil
     tearDownRuntime(stopDaemon: true)
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    showMostRecentLauncher()
+    if daemonReady == nil, recovery != nil {
+      recovery?.showLauncher = true
+    } else {
+      showMostRecentLauncher()
+    }
     return false
   }
 
@@ -59,10 +78,59 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
       switch result {
       case .success(let ready):
         guard self.daemon.isReadyAndRunning(pid: ready.pid) else { return }
+        self.servicePort = ready.port
+        self.serviceHasStarted = true
         self.buildWindows(ready: ready)
-        self.showMostRecentLauncher()
+        if let recovery = self.recovery {
+          self.recovery = nil
+          NSLog("Commander service is running again (PID %d).", ready.pid)
+          if recovery.showLauncher { self.showMostRecentLauncher() }
+          if recovery.showSettings { self.settings?.show() }
+          if recovery.showProcesses { self.showProcessesWindow() }
+        } else {
+          self.showMostRecentLauncher()
+        }
       case .failure(let error):
-        self.presentStartupError(error)
+        if case .alreadyRunning? = error as? DaemonError { return }
+        if let daemonError = error as? DaemonError, daemonError.restartsAutomatically {
+          self.scheduleAutomaticRestart(after: daemonError)
+        } else {
+          self.recovery = nil
+          self.presentStartupError(error)
+        }
+      }
+    }
+  }
+
+  /// Restarts the service after a crash, hang at startup or memory-recovery
+  /// exit, backing off between attempts. Asks the user only once the restart
+  /// budget for the recent window is spent.
+  private func scheduleAutomaticRestart(after error: DaemonError) {
+    guard !isTerminating else { return }
+    switch restartPolicy.recordFailure() {
+    case .restart(let delay, let attempt):
+      NSLog(
+        "Commander service stopped because %@; restarting automatically in %.1f s (attempt %d of %d).",
+        error.restartReason, delay, attempt, restartPolicy.maximumRestarts
+      )
+      // A first launch that is still retrying shows the launcher as usual.
+      if recovery == nil { recovery = ServiceRecovery(showLauncher: !serviceHasStarted) }
+      pendingRestart?.cancel()
+      let port = servicePort
+      pendingRestart = Task { @MainActor [weak self] in
+        try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        guard let self, !Task.isCancelled, !self.isTerminating else { return }
+        self.pendingRestart = nil
+        self.startDaemon(port: port)
+      }
+    case .giveUp(let recentFailures):
+      NSLog("Commander service stopped %d times in a row; waiting for the user.", recentFailures)
+      recovery = nil
+      let automaticRestarts = recentFailures - 1
+      if serviceHasStarted {
+        presentServiceError(error, automaticRestarts: automaticRestarts)
+      } else {
+        presentStartupError(error, automaticRestarts: automaticRestarts)
       }
     }
   }
@@ -191,6 +259,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
     return mostRecentLauncher()
   }
 
+  /// The launcher a bridge request without its own window refers to.
   private func mostRecentLauncher() -> LauncherPanelController? {
     let candidates: [LauncherPanelController]
     if focusRecentOnCurrentDisplay, let screenNumber = activeScreenNumber() {
@@ -204,22 +273,47 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
+  /// The launcher a hotkey, reopen or Open request should present on the
+  /// active display, or nil when a new launcher should be created there.
+  private func launcher(for request: LauncherWindowSelection.Request) -> LauncherPanelController? {
+    let candidates = launchers.values.map { launcher in
+      LauncherWindowSelection.Candidate(
+        id: launcher.id,
+        recency: launcherRecency[launcher.id] ?? 0,
+        screenNumber: launcher.screenNumber,
+        isVisible: launcher.isVisible,
+        isPinned: launcher.isPinned
+      )
+    }
+    guard let id = LauncherWindowSelection.choose(
+      request,
+      among: candidates,
+      activeScreenNumber: activeScreenNumber(),
+      preferCurrentDisplay: focusRecentOnCurrentDisplay
+    ) else { return nil }
+    return launchers[id]
+  }
+
   private func markRecent(_ id: UUID) {
     recencyCounter &+= 1
     launcherRecency[id] = recencyCounter
   }
 
   private func showLauncher(id: UUID?) {
-    if let launcher = launcher(id: id) {
+    guard let id else {
+      showMostRecentLauncher()
+      return
+    }
+    if let launcher = launchers[id] {
       markRecent(launcher.id)
-      launcher.show(on: id == nil ? activeScreen() : nil)
+      launcher.show()
       return
     }
     _ = try? createLauncher(show: true, screen: activeScreen())
   }
 
   private func showMostRecentLauncher() {
-    guard let launcher = mostRecentLauncher() else {
+    guard let launcher = launcher(for: .open) else {
       _ = try? createLauncher(show: true, screen: activeScreen())
       return
     }
@@ -229,7 +323,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
   }
 
   private func toggleMostRecentLauncher() {
-    guard let launcher = mostRecentLauncher() else {
+    guard let launcher = launcher(for: .open) else {
       _ = try? createLauncher(show: true, screen: activeScreen())
       return
     }
@@ -239,7 +333,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
   }
 
   private func runCommandHotKey(itemID: String) {
-    guard let launcher = mostRecentLauncher() else {
+    guard let launcher = launcher(for: .command) else {
       guard let created = try? createLauncher(show: false) else { return }
       created.runCommandHotKey(itemID: itemID)
       return
@@ -363,9 +457,7 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
     return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
   }
 
-  private func activeScreenNumber() -> NSNumber? {
-    activeScreen()?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-  }
+  private func activeScreenNumber() -> Int? { activeScreen()?.commanderScreenNumber }
 
   private func tearDownRuntime(stopDaemon: Bool) {
     for launcher in launchers.values { launcher.shutdown() }
@@ -389,11 +481,23 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
 
   private func handleUnexpectedDaemonExit(_ error: DaemonError) {
     guard !isTerminating else { return }
+    var recovery = self.recovery ?? ServiceRecovery()
+    recovery.showLauncher = recovery.showLauncher || launchers.values.contains { $0.isVisible }
+    recovery.showSettings = recovery.showSettings || settings?.isVisible == true
+    recovery.showProcesses = recovery.showProcesses || processes?.isVisible == true
+    self.recovery = recovery
     tearDownRuntime(stopDaemon: false)
-    presentServiceError(error)
+    scheduleAutomaticRestart(after: error)
   }
 
-  private func presentStartupError(_ error: Error) {
+  private static func describe(_ error: Error, automaticRestarts: Int) -> String {
+    guard automaticRestarts > 0 else { return error.localizedDescription }
+    let times = automaticRestarts == 1 ? "once" : "\(automaticRestarts) times"
+    return "Commander restarted its service automatically \(times) in the last few minutes, "
+      + "but it stopped again.\n\n\(error.localizedDescription)"
+  }
+
+  private func presentStartupError(_ error: Error, automaticRestarts: Int = 0) {
     if let daemonError = error as? DaemonError,
        case let .portInUse(port, _) = daemonError {
       presentPortConflict(port: port)
@@ -404,18 +508,19 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
     let alert = NSAlert()
     alert.alertStyle = .critical
     alert.messageText = "Commander could not start"
-    alert.informativeText = error.localizedDescription
+    alert.informativeText = Self.describe(error, automaticRestarts: automaticRestarts)
     alert.addButton(withTitle: "Try Again")
     alert.addButton(withTitle: "Quit")
     if alert.runModal() == .alertFirstButtonReturn {
       NSApp.setActivationPolicy(.accessory)
-      startDaemon()
+      restartPolicy.reset()
+      startDaemon(port: servicePort)
     } else {
       NSApp.terminate(nil)
     }
   }
 
-  private func presentServiceError(_ error: Error) {
+  private func presentServiceError(_ error: Error, automaticRestarts: Int = 0) {
     if let daemonError = error as? DaemonError,
        case let .portInUse(port, _) = daemonError {
       presentPortConflict(port: port)
@@ -425,13 +530,14 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
     NSApp.activate(ignoringOtherApps: true)
     let alert = NSAlert()
     alert.alertStyle = .critical
-    alert.messageText = "Commander’s service stopped"
-    alert.informativeText = error.localizedDescription
+    alert.messageText = automaticRestarts > 0 ? "Commander’s service keeps stopping" : "Commander’s service stopped"
+    alert.informativeText = Self.describe(error, automaticRestarts: automaticRestarts)
     alert.addButton(withTitle: "Relaunch Service")
     alert.addButton(withTitle: "Quit")
     if alert.runModal() == .alertFirstButtonReturn {
       NSApp.setActivationPolicy(.accessory)
-      startDaemon()
+      restartPolicy.reset()
+      startDaemon(port: servicePort)
     } else {
       NSApp.terminate(nil)
     }

@@ -1,3 +1,4 @@
+import { TIER_RATE_LIMITS } from '~/api/utils/subscriptions/featureLimits';
 import { MongoConnectionInventory } from './MongoConnectionInventory';
 import { DeploymentProfileSettings } from './DeploymentProfileSettings';
 import { PreviewRetentionSettings } from './PreviewRetentionSettings';
@@ -168,11 +169,16 @@ const RateLimitEditor = () => {
             rowGap={1}
             flexWrap="wrap"
             padding={2}
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             background="var(--tt-surface-alt, #f5f5f7)"
           >
             <Text fontSize="sm" fontWeight={600} minWidth={0} flex="1 1 220px" overflowWrap="anywhere" color="var(--tt-ink, #16161a)">
               {ENDPOINT_LABELS[name] || name}
+              {Object.prototype.hasOwnProperty.call(TIER_RATE_LIMITS, name) ? (
+                <Text as="span" display="block" fontSize="xs" fontWeight={400} color="var(--tt-text, #5a5a66)">
+                  Signed-in accounts use their plan instead (Tiers → Feature limits)
+                </Text>
+              ) : null}
             </Text>
             <Flex alignItems="center" columnGap={1}>
               <Input
@@ -298,7 +304,7 @@ const AdminManager = () => {
       alignItems="center"
       columnGap={2}
       padding={2}
-      borderRadius="var(--tt-radius-sm, 9px)"
+      borderRadius="var(--tt-radius-sm, 8px)"
       _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
     >
       <Box minWidth={0} flex="1 1 auto">
@@ -383,7 +389,7 @@ const AdminManager = () => {
               search();
             }
           }}
-          sx={{ background: 'var(--tt-surface-alt, #f5f5f7)', border: '1px solid transparent', borderRadius: 'var(--tt-radius-sm, 9px)' }}
+          sx={{ background: 'var(--tt-surface-alt, #f5f5f7)', borderRadius: 'var(--tt-radius-sm, 8px)' }}
         />
         <Button size="sm" variant="outline" onClick={search} flexShrink={0}>
           Search

@@ -291,6 +291,9 @@ export const blocksToText = (blocks: EditorJsDoc['blocks']): string =>
 				if (!url) return inlineHtmlToText(data.caption);
 				return `![${inlineHtmlToText(data.caption)}](${url})`;
 			}
+			if (block.type === 'linkPreview') {
+				return typeof data.link === 'string' ? data.link : '';
+			}
 			if (block.type === 'embed') {
 				const source = String(data.source ?? data.embed ?? '');
 				const caption = inlineHtmlToText(data.caption);

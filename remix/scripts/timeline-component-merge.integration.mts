@@ -16,7 +16,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	const response = await fetch(base + path, { method, headers: { Cookie: cookie, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 	return { status: response.status, body: await response.json(), headers: response.headers };
 }
-const username = `component-merge-${randomUUID().slice(0, 8)}`, password = `Timeline-${randomUUID()}-9a!`;
+const username = `component_merge_${randomUUID().slice(0, 8)}`, password = `Timeline-${randomUUID()}-9a!`;
 const registration = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid` });
 assert.equal(registration.body.ok, true, registration.body.error);
 cookie = registration.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

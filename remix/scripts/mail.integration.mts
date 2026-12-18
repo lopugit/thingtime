@@ -19,7 +19,7 @@ async function call(path: string, body?: unknown, method = body ? 'POST' : 'GET'
 	const data = await response.json();
 	return { status: response.status, data, response };
 }
-const username = 'mail-qa-' + randomUUID().slice(0, 8),
+const username = 'mail_qa_' + randomUUID().slice(0, 8),
 	password = 'Synthetic-Mail-Fixture-2026-A!';
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid`, displayName: 'Mail QA' });
 assert.equal(registered.data.ok, true, JSON.stringify(registered.data));

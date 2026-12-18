@@ -9,7 +9,11 @@ import { listPushDevicesForUser, removePushDeviceById, type PushDevice } from '.
 export type { PushDeliveryReport } from './pushDeliveryCore';
 
 type ApnsConfig = { keyId: string; teamId: string; privateKey: string };
-type PushEnvelope = EmitNotificationInput & { notificationId: string };
+export type PushEnvelope = EmitNotificationInput & {
+  notificationId: string;
+  /** Retries only: limit delivery to these registrations (still only live ones). */
+  deviceIds?: readonly string[];
+};
 
 const ACTIONS: Record<string, string> = {
   'chat-message': 'sent you a message',
@@ -64,8 +68,11 @@ const providerToken = (config: ApnsConfig): string => {
 
 export const notificationURL = (notification: Pick<EmitNotificationInput, 'postId' | 'actor'> & Partial<Pick<EmitNotificationInput, 'type' | 'href'>>): string => {
   if (notification.type === 'chat-message' || notification.type === 'chat-request') return safeInternalHref(notification.href) || '/messages';
+  // a chat @mention carries its chat link; post/comment mentions open the post
+  if (notification.type === 'mention' && !notification.postId) return safeInternalHref(notification.href) || '/notifications';
   if (notification.type === 'lopu-reminder') return safeInternalHref(notification.href) || '/settings';
   if (notification.type === 'lopu-message') return safeInternalHref(notification.href) || '/lopu';
+  if (notification.type === 'agent-request') return safeInternalHref(notification.href) || '/agent-requests';
   if (notification.type === 'recording-reminder') return safeInternalHref(notification.href) || '/lopu/recordings';
   if (notification.postId) return `/post/${encodeURIComponent(notification.postId)}`;
   if (notification.actor.username) return `/profile/${encodeURIComponent(notification.actor.username)}`;
@@ -174,15 +181,24 @@ const pushDependencies = {
 
 const APNS_REASONS = new Set(['BadCollapseId', 'BadDeviceToken', 'Unregistered', 'DeviceTokenNotForTopic', 'InvalidProviderToken', 'ExpiredProviderToken', 'MissingProviderToken', 'TopicDisallowed', 'BadTopic', 'MissingTopic', 'TooManyProviderTokenUpdates', 'TooManyRequests', 'PayloadTooLarge', 'Forbidden', 'BadCertificate', 'BadCertificateEnvironment', 'InternalServerError', 'ServiceUnavailable', 'Shutdown']);
 
+// Apple asks callers to retry these later; every other refusal is final for
+// that registration. A transport failure is retried too: Apple's answer was
+// lost, and the shared collapse id keeps a repeat from showing twice.
+export const RETRYABLE_APNS_REASONS = new Set(['TooManyRequests', 'InternalServerError', 'ServiceUnavailable', 'Shutdown', 'TransportError']);
+
 // Counts and bounded reason codes only: never expose tokens, signing material,
 // provider responses, or another account's registrations to the settings UI.
-export const createPushSender = (deps = pushDependencies) => async (notification: PushEnvelope): Promise<PushDeliveryReport> => {
+// `retryDeviceIds` (registration ids, never tokens) stays server-side: the
+// delivery outbox uses it and callers only ever see the report.
+export const createDetailedPushSender = (deps = pushDependencies) => async (notification: PushEnvelope): Promise<{ report: PushDeliveryReport; retryDeviceIds: string[] }> => {
   const report: PushDeliveryReport = { status: 'failed', attempted: 0, accepted: 0, rejected: 0, ios: 0, watchos: 0, reasons: [] };
+  const retryDeviceIds: string[] = [];
   let authToken: string | null;
-  try { authToken = deps.token(); } catch { return { ...report, status: 'unconfigured' }; }
-  if (!authToken) return { ...report, status: 'unconfigured' };
-  const devices = await deps.devices(notification.recipientId);
-  if (!devices.length) return { ...report, status: 'no-devices' };
+  try { authToken = deps.token(); } catch { return { report: { ...report, status: 'unconfigured' }, retryDeviceIds }; }
+  if (!authToken) return { report: { ...report, status: 'unconfigured' }, retryDeviceIds };
+  const only = notification.deviceIds ? new Set(notification.deviceIds) : null;
+  const devices = (await deps.devices(notification.recipientId)).filter((device) => !only || only.has(device.id));
+  if (!devices.length) return { report: { ...report, status: 'no-devices' }, retryDeviceIds };
   const payload = buildApnsPayload(notification);
   for (let offset = 0; offset < devices.length; offset += 4) {
     await Promise.all(devices.slice(offset, offset + 4).map(async device => {
@@ -193,16 +209,36 @@ export const createPushSender = (deps = pushDependencies) => async (notification
         report.rejected++;
         const reason = response.reason && APNS_REASONS.has(response.reason) ? response.reason : 'ProviderRejected';
         report.reasons.push(reason);
+        if (RETRYABLE_APNS_REASONS.has(reason)) retryDeviceIds.push(device.id);
         if (response.status === 410 || ['BadDeviceToken', 'Unregistered'].includes(reason)) await deps.remove(device.id).catch(() => {});
-      } catch { report.rejected++; report.reasons.push('TransportError'); }
+      } catch { report.rejected++; report.reasons.push('TransportError'); retryDeviceIds.push(device.id); }
     }));
   }
   report.status = report.accepted === report.attempted ? 'accepted' : report.accepted ? 'partial' : 'failed';
   report.reasons = [...new Set(report.reasons)];
-  return report;
+  return { report, retryDeviceIds };
 };
 
-export const sendNotificationPush = createPushSender();
+export const createPushSender = (deps = pushDependencies) => {
+  const send = createDetailedPushSender(deps);
+  return async (notification: PushEnvelope): Promise<PushDeliveryReport> => (await send(notification)).report;
+};
+
+export const sendDetailedNotificationPush = createDetailedPushSender();
+
+/**
+ * Every notification push. Registrations Apple asked to retry (or whose
+ * answer was lost) go to the durable delivery outbox, which the due-work
+ * engine retries with backoff; the caller still gets this attempt's report.
+ */
+export const sendNotificationPush = async (notification: PushEnvelope): Promise<PushDeliveryReport> => {
+  const { report, retryDeviceIds } = await sendDetailedNotificationPush(notification);
+  if (retryDeviceIds.length) {
+    const { schedulePushRetry } = await import('./pushRetry');
+    await schedulePushRetry(notification, retryDeviceIds).catch(() => undefined);
+  }
+  return report;
+};
 
 /** Reuse signing and bounded HTTP/2 transport; activity tokens are not alert devices. */
 export const sendLiveActivityPush = async (

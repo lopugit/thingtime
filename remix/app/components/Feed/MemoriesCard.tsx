@@ -31,7 +31,6 @@ import type { PublicPost } from './feedTypes';
 // focus / tab visibility, so a tab left open across midnight drops
 // yesterday's tiles + dismissal and fetches the new day's memories.
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 
@@ -238,7 +237,6 @@ export const MemoriesCard = () => {
     <Flex
       flexDirection="column"
       rowGap={3}
-      border={BORDER}
       borderRadius="var(--tt-radius-lg, 16px)"
       background="linear-gradient(135deg, var(--tt-card, #ffffff) 55%, var(--tt-surface-alt, #f5f5f7))"
       padding={4}
@@ -269,9 +267,8 @@ export const MemoriesCard = () => {
           fontSize="14px"
           lineHeight={1}
           color={MUTED}
-          border={BORDER}
-          borderRadius="8px"
-          background="var(--tt-card, #ffffff)"
+          borderRadius="var(--tt-radius-sm, 8px)"
+          background="transparent"
           padding="6px 8px"
           cursor="pointer"
           _hover={{ color: TEXT }}
@@ -288,11 +285,10 @@ export const MemoriesCard = () => {
             to={`/post/${tile.id}`}
             flexShrink={0}
             width="200px"
-            border={BORDER}
-            borderRadius="12px"
-            background="var(--tt-card, #ffffff)"
+            borderRadius="var(--tt-radius-sm, 8px)"
+            background="var(--tt-surface-alt, #f5f5f7)"
             padding={3}
-            _hover={{ borderColor: 'var(--tt-muted, #9a9aa6)' }}
+            _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
           >
             <Flex flexDirection="column" rowGap={2} height="100%">
               <Text fontSize="sm" color={TEXT} noOfLines={3} wordBreak="break-word">

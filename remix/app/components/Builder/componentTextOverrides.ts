@@ -5,9 +5,8 @@ type Label = { key: string; text: string };
 // converted into authored content. A changed template invalidates old keys.
 export function componentTextOverrides(render: unknown, args: Record<string, unknown> = {}, editing = false) {
 	const labels: Label[] = [];
-	let visited = 0;
 	const walk = (node: any, path: string): any => {
-		if (++visited > 6000 || !node || typeof node !== 'object') return node;
+		if (!node || typeof node !== 'object') return node;
 		if (Array.isArray(node)) return node.map((child, index) => walk(child, `${path}_${index}`));
 		const childKey = node.children == null && node.rawChildren != null ? 'rawChildren' : 'children';
 		const children = node[childKey];

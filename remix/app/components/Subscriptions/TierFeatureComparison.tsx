@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, SimpleGrid, Text } from '@chakra-ui/react';
-import { speedTestAllowanceLabel, speedTestsPerHour, type SubscriptionTierDescriptor } from '~/api/utils/subscriptions/tierCatalog';
+import { speedTestAllowanceLabel, speedTestsPerHour, tierAllowanceSummary, type SubscriptionTierDescriptor } from '~/api/utils/subscriptions/tierCatalog';
 import { useApi } from '~/hooks/useApi';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useLopu } from '~/components/Lopu/useLopu';
@@ -54,18 +54,23 @@ export function TierFeatureComparison() {
 				Compare account features
 			</Text>
 			<Text fontSize="sm" mb={3}>
-				Commander network speed tests
+				Commander network speed tests, Lopu message attachments and reminder links
 			</Text>
 			{tiers.length ? (
 				<SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={3}>
 					{tiers.map((tier) => (
-						<Box key={tier.versionId} borderWidth="1px" borderRadius="md" padding={3} minW={0}>
+						<Box key={tier.versionId} boxShadow="var(--tt-shadow-card)" borderRadius="md" padding={3} minW={0}>
 							<Text fontWeight={600} overflowWrap="anywhere">
 								{tier.emoji} {tier.title}
 							</Text>
 							<Text mt={1} overflowWrap="anywhere">
 								{speedTestAllowanceLabel(speedTestsPerHour(tier.id, tier.quotas))}
 							</Text>
+							{tierAllowanceSummary(tier.id, tier.quotas).map((line) => (
+								<Text key={line} mt={1} fontSize="sm" overflowWrap="anywhere">
+									{line}
+								</Text>
+							))}
 						</Box>
 					))}
 				</SimpleGrid>

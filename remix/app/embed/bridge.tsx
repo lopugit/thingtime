@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client';
 
 import { ThingtimeProvider } from '~/Providers/ThingtimeProvider';
 import { theme } from '~/Providers/Chakra/theme';
-import { Thingtime } from '~/components/Thingtime/Thingtime';
+// The tree only: the fields renderer stays out of the embed bundle's weight.
+import { ThingtimeTree as Thingtime } from '~/components/Thingtime/Thingtime';
 import { useThingtime } from '~/components/Thingtime/useThingtime';
 import { useLopu } from '~/components/Lopu/useLopu';
 
@@ -14,20 +15,21 @@ import { EMBED_PROTOCOL, type ThingDocument, type ThingVisibility } from './runt
 
 const BRIDGE_PATH = ['Embed', 'value'];
 const BRIDGE_CSS = `
-:root { color-scheme: light; --tt-card:#fff; --tt-ink:#18181b; --tt-muted:#71717a; --tt-faint:#a1a1aa; --tt-border:#e4e4e7; --tt-surface-alt:#f4f4f5; --tt-surface-hover:#ededf0; --tt-radius-xs:7px; --tt-radius-sm:9px; --tt-radius-xl:20px; }
+:root { color-scheme: light; --tt-card:#fff; --tt-ink:#18181b; --tt-muted:#71717a; --tt-faint:#a1a1aa; --tt-border:#e4e4e7; --tt-surface-alt:#f4f4f5; --tt-surface-hover:#ededf0; --tt-radius-xs:6px; --tt-radius-sm:8px; --tt-radius-xl:20px; }
 html,body,#thingtime-bridge-root { margin:0; min-height:100%; }
 body { background:#f7f7f8; color:#18181b; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
 * { box-sizing:border-box; }
 .ttb-shell { margin:0 auto; max-width:860px; padding:18px; }
-.ttb-card { background:#fff; border:1px solid #e4e4e7; border-radius:20px; box-shadow:0 18px 70px rgba(0,0,0,.10); overflow:hidden; }
+.ttb-card { background:#fff; border:0; border-radius:20px; box-shadow:0 18px 70px rgba(0,0,0,.10); overflow:hidden; }
 .ttb-header { align-items:flex-start; border-bottom:1px solid #ededf0; display:flex; gap:14px; padding:18px 20px; }
 .ttb-logo { font-size:25px; line-height:1; }
 .ttb-title { font-size:19px; font-weight:850; letter-spacing:-.025em; }
 .ttb-origin { color:#71717a; font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace; margin-top:4px; overflow-wrap:anywhere; }
 .ttb-grid { display:grid; gap:12px; grid-template-columns:1fr 160px; padding:16px 20px 0; }
 .ttb-label { color:#71717a; display:block; font-size:11px; font-weight:750; margin-bottom:5px; text-transform:uppercase; letter-spacing:.06em; }
-.ttb-input { background:#fff; border:1px solid #d4d4d8; border-radius:9px; color:#18181b; font:inherit; outline:none; padding:9px 10px; width:100%; }
-.ttb-input:focus { border-color:#a1a1aa; box-shadow:0 0 0 3px rgba(24,24,27,.08); }
+.ttb-input { background:var(--tt-surface-alt); border:0; border-radius:var(--tt-radius-sm); color:#18181b; font:inherit; min-height:36px; outline:none; padding:0 12px; width:100%; }
+.ttb-input:hover { background:var(--tt-surface-hover); }
+.ttb-input:focus-visible { outline:2px solid #f9a8d4; outline-offset:2px; }
 .ttb-status { color:#52525b; font-size:12px; min-height:24px; padding:12px 20px 0; }
 .ttb-status[data-error="true"] { color:#b42318; }
 .ttb-target { color:#52525b; font-size:12px; line-height:1.5; padding:10px 20px 0; }
@@ -35,8 +37,10 @@ body { background:#f7f7f8; color:#18181b; font-family:Inter,ui-sans-serif,system
 .ttb-target code { font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }
 .ttb-editor { min-height:280px; overflow:auto; padding:14px 12px 22px; }
 .ttb-actions { align-items:center; border-top:1px solid #ededf0; display:flex; flex-wrap:wrap; gap:9px; padding:14px 20px; }
-.ttb-button { background:#f4f4f5; border:1px solid #e4e4e7; border-radius:10px; color:#27272a; cursor:pointer; font:750 13px/1 ui-sans-serif,system-ui; padding:10px 13px; }
-.ttb-primary { background:#18181b; border-color:#18181b; color:#fff; }
+.ttb-button { background:var(--tt-surface-alt); border:0; border-radius:var(--tt-radius-sm); color:#27272a; cursor:pointer; font:600 14px/20px ui-sans-serif,system-ui; min-height:32px; padding:0 12px; }
+.ttb-button:hover { background:var(--tt-surface-hover); }
+.ttb-button:focus-visible { outline:2px solid #f9a8d4; outline-offset:2px; }
+.ttb-primary, .ttb-primary:hover { background:#18181b; color:#fff; }
 .ttb-spacer { flex:1; }
 .ttb-link { color:#52525b; font-size:12px; font-weight:700; }
 @media(max-width:600px){.ttb-shell{padding:0}.ttb-card{border:0;border-radius:0;min-height:100vh}.ttb-grid{grid-template-columns:1fr}.ttb-header,.ttb-grid,.ttb-actions{padding-left:14px;padding-right:14px}}

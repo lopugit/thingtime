@@ -55,8 +55,8 @@ export const RootRecovery = ({ refreshing = false }: { refreshing?: boolean }) =
 								font: 'inherit',
 								minHeight: 44,
 								padding: '10px 20px',
-								borderRadius: 8,
-								border: '1px solid #202020',
+								borderRadius: 'var(--tt-radius-sm, 8px)',
+								border: 0,
 								background: '#202020',
 								color: '#fff',
 								cursor: busy ? 'wait' : 'pointer'

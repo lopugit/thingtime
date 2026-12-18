@@ -7,6 +7,7 @@ import { resolveTemplate } from '../../../components/ComponentsLibrary/component
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
 import { CHAT_ARCHIVE_KINDS } from '../../../utils/thingTransfer/chatArchive';
 import { isProtectedThingtime } from '../../../schemas/registry';
+import { DEFAULT_FEATURE_LIMITS } from '../subscriptions/featureLimits';
 
 const fixture = (): ThingTransfer => ({ format: TRANSFER_FORMAT, version: 1, roots: ['folder'], files: [], things: [
   { id: 'data', thingtime: ['data'], folderId: 'folder', crystal: { schemaId: 'schema', name: 'note', text: 'schema' }, extended: { custom: 42 } },
@@ -358,4 +359,44 @@ test('a portable webpage imports without its automatic Action opt-in', async () 
   const page = writes.find(row => row.input.thingtime.includes('webpage'));
   assert.deepEqual(page?.input.crystal, { name: 'Imported page', blocks });
   assert.deepEqual(manifest.things.find(thing => thing.id === 'page')?.crystal.activationAction, activationAction);
+});
+
+test('an imported Builder app opens at its imported entry page', async () => {
+  const { writes, deps } = harness();
+  const manifest = fixture();
+  manifest.things.push({ id: 'page', folderId: 'folder', thingtime: ['webpage'], crystal: { name: 'Entry', blocks: [{ id: 'title', type: 'text', text: 'Entry' }] } });
+  const folder = manifest.things.find(thing => thing.id === 'folder')!;
+  folder.crystal = { name: 'App', builderApp: true, metadata: { entryPointThingId: 'page', note: 'kept' } };
+
+  const result = await importTransfer({ id: 'recipient' }, { manifest }, undefined, deps);
+  assert.equal(result.ok, true);
+  const page = writes.find(row => row.input.thingtime.includes('webpage'));
+  const app = writes.find(row => row.input.thingtime.includes('folder'));
+  assert.deepEqual(app?.input.crystal.metadata, { entryPointThingId: page?.input.shareId, note: 'kept' });
+  assert.notEqual(page?.input.shareId, 'page');
+  assert.deepEqual(folder.crystal.metadata, { entryPointThingId: 'page', note: 'kept' });
+
+  // An entry page that is not part of the import is left as it was written.
+  const outside = harness();
+  const other = fixture();
+  other.things.find(thing => thing.id === 'folder')!.crystal = { name: 'App', builderApp: true, metadata: { entryPointThingId: 'elsewhere' } };
+  assert.equal((await importTransfer({ id: 'recipient' }, { manifest: other }, undefined, outside.deps)).ok, true);
+  assert.deepEqual(outside.writes.find(row => row.input.thingtime.includes('folder'))?.input.crystal.metadata, { entryPointThingId: 'elsewhere' });
+});
+
+test('imports past the old 1,000-Thing cap on every tier; a finite tier setting refuses before any write', async () => {
+  const many = (): ThingTransfer => {
+    const manifest = fixture();
+    manifest.things.push(...Array.from({ length: 1200 }, (_, index) => ({ id: `note-${index}`, thingtime: ['data'], folderId: 'folder', crystal: { name: `Note ${index}` } })));
+    return manifest;
+  };
+  const whole = harness();
+  const result = await importTransfer({ id: 'recipient' }, { manifest: many() }, undefined, whole.deps);
+  assert.equal(result.ok, true);
+  assert.equal(whole.writes.length, 1203);
+  const capped = harness();
+  const refused = await importTransfer({ id: 'recipient' }, { manifest: many() }, undefined, capped.deps, { ...DEFAULT_FEATURE_LIMITS, transferThings: 1000 });
+  assert.equal(refused.ok, false);
+  if (!refused.ok) { assert.equal(refused.status, 413); assert.match(refused.error, /1,000 Things/); }
+  assert.equal(capped.writes.length, 0);
 });

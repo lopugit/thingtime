@@ -10,6 +10,7 @@ import { timeAgo } from '../Feed/feedTypes';
 import { REACTION_EMOJIS } from '~/schemas/registry';
 import { getUserDisplayName } from '~/utils/userIdentity';
 import { CustomEmojiImage, renderTextWithEmojis } from './CustomEmojiImage';
+import { MentionText } from '../Mentions/MentionText';
 import { MessengerEmojiPicker } from './MessengerEmojiPicker';
 import { useEmojiPickerDraft } from '../Emoji/useEmojiPickerDraft';
 import {
@@ -135,7 +136,11 @@ export const MessageRow = (props: MessageRowProps) => {
       : message.author
         ? getUserDisplayName(message.author)
         : 'Someone';
-  const bodyText = message.deleted ? null : renderTextWithEmojis(message.text, emojiByName, mode === 'messenger' ? 20 : 20);
+  // @mentions link to profiles; custom :emoji: tokens render inside the rest
+  // (your own bubble is accent-coloured, so its mentions inherit the bubble's text colour)
+  const bodyText = message.deleted ? null : (
+    <MentionText text={message.text} tone={isMine && mode === 'messenger' ? 'inherit' : 'accent'} renderText={(text) => renderTextWithEmojis(text, emojiByName, 20)} />
+  );
 
   const reactionEntries = Object.entries(message.reactionCounts).sort((a, b) => b[1] - a[1]);
   const viewerSet = new Set(message.viewerReactions);
@@ -375,7 +380,7 @@ export const MessageRow = (props: MessageRowProps) => {
                   paddingX="6px"
                   borderRadius="var(--tt-radius-pill, 999px)"
                   background="var(--tt-surface-alt, #f2f2f5)"
-                  color="var(--tt-muted, #777782)"
+                  color="var(--tt-text, #5a5a66)"
                 >
                   {isLopuAiSource(message.externalSource) ? 'assistant' : 'imported'}
                 </Box>

@@ -21,7 +21,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
 	const data = await response.json();
 	return { response, data };
 }
-const username = `timeline-${randomUUID().slice(0, 8)}`;
+const username = `timeline_${randomUUID().slice(0, 8)}`;
 const password = process.env.TIMELINE_TEST_PASSWORD || `Timeline-${randomUUID()}-9a!`;
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid`, displayName: 'Timeline notes test' });
 assert.equal(registered.data.ok, true, 'Fixture registration failed');
@@ -88,7 +88,7 @@ assert.ok(page.data.notes.every((note: any) => note.ownerId === ownerId && note.
 
 // Privacy: another signed-in account never sees these notes.
 const originalCookie = cookie;
-const secondUsername = `timeline-reader-${randomUUID().slice(0, 8)}`;
+const secondUsername = `timeline_reader_${randomUUID().slice(0, 8)}`;
 const secondAccount = await call('/api/v1/auth/register', { username: secondUsername, password, email: `${secondUsername}@example.invalid` });
 assert.equal(secondAccount.data.ok, true);
 cookie = secondAccount.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

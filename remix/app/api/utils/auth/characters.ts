@@ -38,7 +38,7 @@ export async function createCharacter(owner: any, input: any) {
   if (!['switch', 'inherit', 'password'].includes(input.loginMode)) return fail(400, 'Choose switch, inherit or password');
   if (input.loginMode === 'inherit' && !owner.passwordHash) return fail(400, 'Set an account password before choosing inherited login');
   const chosenUsername = normalizeCharacterUsername(input.username);
-  if (chosenUsername === null) return fail(400, 'Username must start with a letter or number and contain only letters, numbers, dots, underscores or hyphens');
+  if (chosenUsername === null) return fail(400, 'Username must start with a letter or number and contain only letters, numbers, dots or underscores (a hyphen starts a sign-in alias)');
   const requestId = input.requestId.toLowerCase();
   const username = chosenUsername || `character-${requestId}`;
   const creation = { username, displayName: input.displayName.trim(), loginMode: input.loginMode };

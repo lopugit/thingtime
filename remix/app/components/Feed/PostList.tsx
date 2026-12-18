@@ -29,7 +29,7 @@ export type PostListProps = {
 const SkeletonCard = () => (
   <Box
     background="var(--tt-card, #ffffff)"
-    border="1px solid var(--tt-border, #ececef)"
+    boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
     borderRadius="var(--tt-radius-lg, 16px)"
     padding={[4, 5]}
   >
@@ -94,7 +94,7 @@ const PostRow = React.memo(function PostRow({
     >
       {/* onPostChanged already takes the post id, so the row passes it straight
       through — no per-row wrapper closure to break PostCard's memo. */}
-      <PostCard post={post} onChanged={onPostChanged} onEngagement={onEngagement} expandAllComments={expandAllComments} />
+      <PostCard post={post} onChanged={onPostChanged} onEngagement={onEngagement} expandAllComments={expandAllComments} allowFullWidth />
     </Box>
   );
 });
@@ -178,8 +178,7 @@ export const PostList = (props: PostListProps) => {
           <Button
             size="sm"
             variant="outline"
-            borderRadius="var(--tt-radius-md, 12px)"
-            borderColor="var(--tt-border, #ececef)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             color="var(--tt-text, #5a5a66)"
             _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
             onClick={onLoadMore}

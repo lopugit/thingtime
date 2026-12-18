@@ -223,7 +223,6 @@ function PlatformExamples({ platforms }: { platforms: Array<[string, string]> })
                 fontSize={{ base: '13px', md: '15px' }}
                 fontWeight="800"
                 key={platform}
-                minH="44px"
                 onClick={() => setActive(platform)}
                 px={{ base: 3, md: 4 }}
                 role="tab"
@@ -263,8 +262,6 @@ function EndpointDocs({
     <Box
       id={`api-${doc.id}`}
       bg="var(--tt-card, #ffffff)"
-      border="1px solid"
-      borderColor="var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-lg, 16px)"
       boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
       p={{ base: 4, md: 5 }}
@@ -436,13 +433,12 @@ function EndpointDocs({
       {doc.notes?.length ? (
         <Box
           bg="var(--tt-surface-alt, #f2f7f4)"
-          border="1px solid"
-          borderColor="var(--tt-border, #dce9df)"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
+          borderRadius="var(--tt-radius-sm, 8px)"
           mt={6}
           p={4}
         >
-          <Text color="var(--tt-muted, #557064)" fontFamily="mono" fontSize="11px" fontWeight="700" mb={2}>
+          <Text color="var(--tt-text, #557064)" fontFamily="mono" fontSize="11px" fontWeight="700" mb={2}>
             Notes
           </Text>
           <Stack spacing={1}>
@@ -657,8 +653,7 @@ export default function DocsApi() {
         {routeNotFound ? (
           <Box
             bg="var(--tt-card, #ffffff)"
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
+            boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
             borderRadius="var(--tt-radius-lg, 16px)"
             p={{ base: 4, md: 5 }}
           >

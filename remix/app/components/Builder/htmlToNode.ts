@@ -1,5 +1,5 @@
 import type { HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { authoredHtmlPropName, HTML_MAX_DEPTH, HTML_MAX_NODES, HTML_MARKUP_DROP_TAGS as DROP_TAGS } from '../Kinds/htmlRenderPolicy';
+import { authoredHtmlPropName, HTML_MARKUP_DROP_TAGS as DROP_TAGS } from '../Kinds/htmlRenderPolicy';
 
 // Browser-side HTML → HtmlThingNode parser for builder blocks that carry
 // authored markup (rich WYSIWYG text, raw html blocks). This is a STRUCTURE
@@ -22,7 +22,7 @@ const styleTextToObject = (el: HTMLElement): Record<string, string> | undefined 
 	return Object.keys(out).length ? out : undefined;
 };
 
-const elementToNode = (el: Element, depth: number, state: { count: number }): HtmlThingNode | null => {
+const elementToNode = (el: Element): HtmlThingNode | null => {
 	const tag = el.tagName.toLowerCase();
 	if (DROP_TAGS.has(tag)) return null;
 	const props: Record<string, unknown> = {};
@@ -38,7 +38,7 @@ const elementToNode = (el: Element, depth: number, state: { count: number }): Ht
 	}
 	const style = styleTextToObject(el as HTMLElement);
 	if (style) props.style = style;
-	const children = childNodes(el, depth + 1, state);
+	const children = childNodes(el);
 	return {
 		tag,
 		...(Object.keys(props).length ? { props } : {}),
@@ -46,17 +46,15 @@ const elementToNode = (el: Element, depth: number, state: { count: number }): Ht
 	};
 };
 
-function childNodes(parent: ParentNode, depth: number, state: { count: number }): HtmlThingNode[] {
- if (depth > HTML_MAX_DEPTH) return [];
+function childNodes(parent: ParentNode): HtmlThingNode[] {
  const children: HtmlThingNode[] = [];
- for (let child = parent.firstChild; child && state.count < HTML_MAX_NODES; child = child.nextSibling) {
+ for (let child = parent.firstChild; child; child = child.nextSibling) {
   if (child.nodeType === Node.TEXT_NODE) {
    const text = child.textContent || '';
-   if (text) { state.count++; children.push(text); }
+   if (text) children.push(text);
   } else if (child.nodeType === Node.ELEMENT_NODE) {
    if (DROP_TAGS.has((child as Element).tagName.toLowerCase())) continue;
-   state.count++;
-   const node = elementToNode(child as Element, depth, state);
+   const node = elementToNode(child as Element);
    if (node !== null) children.push(node);
   }
  }
@@ -68,7 +66,7 @@ export const htmlToNode = (html: string): HtmlThingNode | null => {
  try {
   const document = new DOMParser().parseFromString(html, 'text/html');
   if (!document.body) return null;
-  const children = childNodes(document.body, 1, { count: 1 });
+  const children = childNodes(document.body);
   return children.length ? { tag: 'div', children } : null;
  } catch {
   return null;

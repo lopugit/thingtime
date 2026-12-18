@@ -132,8 +132,6 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
       <Flex
         align="center"
         bg="var(--tt-card, #ffffff)"
-        border="1px solid"
-        borderColor="var(--tt-border, #ececef)"
         borderRadius="var(--tt-radius-md, 12px)"
         boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
         columnGap={1}
@@ -170,7 +168,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
             <Flex align="center" gap={2} minW={0}>
               <Badge
                 bg={selectedKindColor.bg}
-                borderRadius="sm"
+                borderRadius="full"
                 color={selectedKindColor.color}
                 flexShrink={0}
                 px={1.5}
@@ -199,7 +197,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
                 >
                   <Badge
                     bg={entryKindColor.bg}
-                    borderRadius="sm"
+                    borderRadius="full"
                     color={entryKindColor.color}
                     flexShrink={0}
                     mt={0.5}
@@ -277,7 +275,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
                 <Flex align="center" gap={2}>
                   <Badge
                     bg={selectedKindColor.bg}
-                    borderRadius="sm"
+                    borderRadius="full"
                     color={selectedKindColor.color}
                     px={1.5}
                   >
@@ -319,7 +317,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
               <IconButton
                 aria-label={preset.label}
                 bg={frameWidthKey === preset.key ? 'var(--tt-card, #ffffff)' : 'transparent'}
-                borderRadius="var(--tt-radius-sm, 9px)"
+                borderRadius="var(--tt-radius-sm, 8px)"
                 boxShadow={
                   frameWidthKey === preset.key
                     ? '0 0 0 1px var(--tt-border, #ececef), var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))'
@@ -365,7 +363,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
         <Button
           _hover={{ bg: 'var(--tt-docs-accent-hover, #006e52)' }}
           bg="var(--tt-docs-accent, #008060)"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           color="white"
           data-testid={`${testIdPrefix}-preview-fullscreen`}
           flexShrink={0}
@@ -380,8 +378,7 @@ export function DesignWorkspace({ testIdPrefix }: DesignWorkspaceProps) {
 
       <Flex
         bg="var(--tt-surface-alt, #e8ecf1)"
-        border="1px solid"
-        borderColor="var(--tt-border, #ececef)"
+        boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
         borderRadius="var(--tt-radius-lg, 16px)"
         flex="1"
         justify="center"

@@ -5,12 +5,9 @@ import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useLidarScanControls } from './LidarScanProvider';
+import { QUIET } from '../../theme/quiet';
 
-const buttonStyle = {
-	display: 'inline-flex', 'min-height': '44px', 'align-items': 'center', 'justify-content': 'center',
-	'max-width': '100%', 'white-space': 'normal', padding: '8px 12px', border: '1px solid var(--tt-border, #d4d4d8)',
-	'border-radius': '8px', color: 'inherit', background: 'var(--tt-card, white)'
-};
+const buttonStyle = { ...QUIET.buttonQuiet, 'white-space': 'normal' };
 const button = (id: string, text: string, operation: string): WebpageBlock => ({
 	id, type: 'element', tag: 'button', text,
 	props: { type: 'button', disabled: '{scan.busy}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } },
@@ -21,8 +18,7 @@ const when = (id: string, key: string, child: WebpageBlock): WebpageBlock => ({
 });
 const blocks: WebpageBlock[] = [{
 	id: 'lidar-scan', type: 'element', tag: 'section', props: { 'aria-label': 'LiDAR scan' },
-	css: { display: 'grid', gap: '8px', 'min-width': '0', padding: '12px', border: '1px solid var(--tt-border, #d4d4d8)',
-		'border-radius': '12px', background: 'var(--tt-card, white)', 'overflow-wrap': 'anywhere' },
+	css: { display: 'grid', gap: '8px', 'min-width': '0', 'overflow-wrap': 'anywhere' },
 	children: [
 		{ id: 'lidar-title', type: 'element', tag: 'h2', text: 'LiDAR scan', css: { margin: '0', 'font-weight': '600' } },
 		{ id: 'lidar-description', type: 'element', tag: 'p', text: 'Capture a space with Thingtime on an iPhone or iPad with LiDAR. Your scans stay on this device until you choose Device only or Cloud in the scan library.',

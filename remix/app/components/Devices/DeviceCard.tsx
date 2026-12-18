@@ -6,16 +6,16 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { deviceThingsPageHref } from './deviceNavigation';
 import { Laptop, Monitor, Server, Smartphone, Watch as WatchIcon } from 'lucide-react';
 
-import { deviceHealthPresentation, resolvedDevicePresence, type DeviceStatusTone } from './deviceStatusPresentation';
+import { DEVICE_STATUS_TEXT, deviceHealthPresentation, resolvedDevicePresence, type DeviceStatusTone } from './deviceStatusPresentation';
 import type { DeviceSnapshot, DeviceSummary } from './deviceTypes';
 export { resolvedDevicePresence } from './deviceStatusPresentation';
 
 type StatusTone = DeviceStatusTone;
 
 const STATUS_TONES: Record<StatusTone, { background: string; color: string }> = {
-	positive: { background: 'rgba(22, 163, 74, 0.12)', color: 'var(--tt-success, #15803d)' },
-	warning: { background: 'rgba(217, 119, 6, 0.13)', color: 'var(--tt-warning, #b45309)' },
-	negative: { background: 'rgba(220, 38, 38, 0.11)', color: 'var(--tt-danger, #dc2626)' },
+	positive: { background: 'rgba(22, 163, 74, 0.12)', color: DEVICE_STATUS_TEXT.positive },
+	warning: { background: 'rgba(217, 119, 6, 0.13)', color: DEVICE_STATUS_TEXT.warning },
+	negative: { background: 'rgba(220, 38, 38, 0.11)', color: DEVICE_STATUS_TEXT.negative },
 	neutral: { background: 'var(--tt-surface-alt, #f2f2f5)', color: 'color-mix(in srgb, var(--tt-ink, #17171c) 70%, var(--tt-card, #ffffff))' },
 	accent: { background: 'var(--tt-accent-soft, rgba(244, 114, 182, 0.12))', color: 'var(--tt-accent, #db2777)' }
 };
@@ -89,13 +89,11 @@ export const DeviceCard = memo(
 			<Box position="relative" role="group" sx={BROWSE_CONTROLS_SX}>
 			<Box
 				_focusVisible={{ boxShadow: '0 0 0 3px var(--tt-accent-soft, rgba(244, 114, 182, 0.25))' }}
-				_hover={{ borderColor: 'var(--tt-border-strong, #d4d4d8)', transform: 'translateY(-1px)' }}
+				_hover={{ transform: 'translateY(-1px)' }}
 				aria-label={`Open ${device.name}`}
 				title="Open device page"
 				as={Link}
 				background={selected ? 'var(--tt-accent-soft, rgba(244, 114, 182, 0.08))' : 'var(--tt-card, #ffffff)'}
-				border="1px solid"
-				borderColor={selected ? 'var(--tt-accent, #f472b6)' : 'var(--tt-border, #ececef)'}
 				borderRadius="var(--tt-radius-lg, 16px)"
 				boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
 				color="var(--tt-ink, #17171c)"
@@ -120,7 +118,7 @@ export const DeviceCard = memo(
 						alignItems="center"
 						background="var(--tt-surface-alt, #f2f2f5)"
 						borderRadius="12px"
-						color="var(--tt-muted, #71717a)"
+						color="var(--tt-text, #26262b)"
 						flexShrink={0}
 						height="42px"
 						justifyContent="center"

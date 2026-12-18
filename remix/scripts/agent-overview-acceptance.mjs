@@ -187,7 +187,7 @@ const webOrigin = `http://127.0.0.1:${ports.web}`;
 const mongoUri = `mongodb://127.0.0.1:${ports.db}/thingtime?replicaSet=agentoverview`;
 const children = [];
 const password = randomBytes(32).toString('hex');
-const username = `overview-${randomBytes(8).toString('hex')}`;
+const username = `overview_${randomBytes(8).toString('hex')}`;
 const env = {
 	PATH: process.env.PATH || '/usr/bin:/bin', HOME: dir, TMPDIR: dir, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(ports.api),
 	MONGODB_CONNECTION_STRING: mongoUri, JWT_SECRET: randomBytes(48).toString('hex'), THINGTIME_DATA_ENV: 'development',

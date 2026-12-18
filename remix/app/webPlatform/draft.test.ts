@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { platformFieldValue, reconcilePlatformInputs, snapshotPlatformDraft } from './draft';
 import type { PlatformProgram } from './types';
-import { resolveTemplate, MAX_RESOLVED_CHARS } from '../components/ComponentsLibrary/componentTemplate';
+import { createTemplateResolver, resolveTemplate } from '../components/ComponentsLibrary/componentTemplate';
+import { DEFAULT_FEATURE_LIMITS } from '../api/utils/subscriptions/featureLimits';
 import { materializeSuite } from '../schemas/behaviourSuites';
 import { webStandardsSuite } from '../schemas/appSuites/webStandards';
 import { executeBrowserAction } from '../components/Actions/browserActionRuntime';
@@ -59,7 +60,9 @@ test('saved and bound programs preserve nested arrays, token text and template-s
 		assert.deepEqual(result.props.program, value);
 		assert.equal(result.props.name, 'must not replace', 'ordinary surrounding bindings still resolve');
 	}
-	const excessive: any = resolveTemplate({ tag: 'tt-web-platform', props: { program: { version: 1, title: 'x', document: ['x'.repeat(MAX_RESOLVED_CHARS + 1)] } } });
+	const large = { tag: 'tt-web-platform', props: { program: { version: 1, title: 'x', document: ['x'.repeat(300 * 1024)] } } };
+	assert.deepEqual((resolveTemplate(large) as any).props.program, large.props.program);
+	const excessive: any = createTemplateResolver({ limits: { ...DEFAULT_FEATURE_LIMITS, renderedChars: 256 * 1024 } })(large);
 	assert.equal(excessive?.props?.program, undefined, 'exhausted data programs are omitted whole rather than truncated into another program');
 });
 

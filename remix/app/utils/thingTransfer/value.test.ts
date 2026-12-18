@@ -11,7 +11,7 @@ test('nested values retain types through portable JSON and ZIP, including numeri
     const json = serializeTransfer(bundle.manifest);
     assert.deepEqual(valueFromBundle({ manifest: parseTransfer(json), files: new Map() }), value);
     assert.deepEqual(await readValueTransferFile(new Blob([json])), value);
-    assert.deepEqual(await readValueTransferFile(new Blob([(await encodeTransferArchive(bundle)).slice().buffer as ArrayBuffer])), value);
+    assert.deepEqual(await readValueTransferFile(await encodeTransferArchive(bundle)), value);
   }
 });
 

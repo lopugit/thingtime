@@ -299,7 +299,9 @@ describe('useCommander launcher sessions', () => {
     await screen.findByRole('option', { name: /Search Emoji & Symbols/ });
     fireEvent.keyDown(launcherInput, { key: 'Enter' });
 
-    const firstInput = await screen.findByRole('textbox', emojiSearch);
+    // The picker is a lazy chunk. Its first load can pass the default 1 s
+    // wait when every workspace runs its tests at once.
+    const firstInput = await screen.findByRole('textbox', emojiSearch, { timeout: 10_000 });
     fireEvent.change(firstInput, { target: { value: 'red heart' } });
     expect(await screen.findByRole('option', { name: /^red heart,/i })).toBeVisible();
     expect(firstInput).toHaveValue('red heart');

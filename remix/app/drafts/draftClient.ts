@@ -19,8 +19,17 @@ export async function draftRequest<T = { ok: true; draft: AccountDraft }>(
 		...(input ? { body: JSON.stringify({ ...input, expectedActor: actor }) } : {}),
 		signal: AbortSignal.timeout(['instantiate', 'from-post', 'recover'].includes(String(input?.operation)) ? 120_000 : 20_000)
 	});
-	const data = await response.json();
-	if (!response.ok || !data?.ok) throw new DraftRequestError(response.status, data?.error || 'Draft saving failed');
+	// The hosting platform answers a request it will not accept with its own
+	// page, not JSON: say what happened instead of failing to parse it.
+	const data = await response.json().catch(() => null);
+	if (!response.ok || !data?.ok)
+		throw new DraftRequestError(
+			response.status,
+			data?.error ||
+				(response.status === 413
+					? 'This draft is larger than the server accepts in one request. Your local edits are retained.'
+					: 'Draft saving failed')
+		);
 	return data;
 }
 export const listAccountDrafts = (actor: string, query: Record<string, string> = {}) =>

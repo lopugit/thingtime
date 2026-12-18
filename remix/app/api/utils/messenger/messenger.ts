@@ -1,4 +1,4 @@
-import { notifyChatMessage } from './messageNotifications';
+import { notifyChatMessage, notifyChatMessageMentionEdit } from './messageNotifications';
 import { ensureViewerSubspaceMessaging } from './subspaceMessages';
 import { activeSubspaceMemberCounts, currentSubspaceChatMembers, filterSubspaceMessagingChats, linkedSubspaceId, subspaceMessagingAccess } from './subspaceAccess';
 // Chats, membership, messages, reactions, read receipts and message requests.
@@ -1460,6 +1460,8 @@ export const editMessage = async (viewerId: string, input: { id?: unknown; text?
 	await updateMessengerThing(things, { shareId: message.targetId, thingtime: 'chat', 'crystal.lastMessage.id': message.shareId } as any, {
 		$set: { 'crystal.lastMessage.text': text.slice(0, 140) }
 	});
+  // newly added @mentions ring their (active member) recipients
+  void notifyChatMessageMentionEdit(viewerId, String(message.shareId), message.crystal?.text, resolveChatAccess);
   const projected = await projectMessages(viewerId, String(message.targetId), [fresh], { withThreadCounts: false });
   return { ok: true, message: projected.messages[0] };
 };

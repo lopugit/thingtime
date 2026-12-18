@@ -1,5 +1,4 @@
 import { CHAT_ARCHIVE_KINDS } from '../../../utils/thingTransfer/chatArchive';
-import { TRANSFER_LIMITS } from '../../../utils/thingTransfer/format';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { deleteAccountedThings } from '../storage/accountedThings';
@@ -28,8 +27,8 @@ export const removeTransferChatArchive = async (ownerId: string, rootId: string,
   const scope = { ownerId, archiveRootId: rootId, archiveVersion: 1 };
   const rootFilter = { ...scope, shareId: rootId, thingtime: ['chat-archive'] };
   const readRows = async (things: any, session: any): Promise<any[]> => {
-    const rows = await things.find(scope, { session }).limit(TRANSFER_LIMITS.things + 1).toArray();
-    if (rows.length > TRANSFER_LIMITS.things || rows.some((row: any) => !validId(row.shareId) || row.ownerId !== ownerId ||
+    const rows = await things.find(scope, { session }).toArray();
+    if (rows.some((row: any) => !validId(row.shareId) || row.ownerId !== ownerId ||
       row.archiveRootId !== rootId || row.archiveVersion !== 1 || !Array.isArray(row.thingtime) || row.thingtime.length !== 1 ||
       !(CHAT_ARCHIVE_KINDS as readonly string[]).includes(row.thingtime[0]) || row.appId != null || row.sandbox != null || row.sandboxSpace != null) ||
       new Set(rows.map((row: any) => row.shareId)).size !== rows.length) reject('Archive deletion invariant failed');

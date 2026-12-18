@@ -86,7 +86,7 @@ const TypeRampStory = () => (
 					fontSize="11px"
 					padding="2px 6px"
 					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
+					boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 					borderRadius="6px"
 					color="var(--tt-text, #5a5a66)"
 				>
@@ -178,7 +178,7 @@ const WIDTH_SCALE: { width: PageShellWidth; usedBy: string }[] = [
 // viewport, narrowest (most common) on top.
 const WidthScaleStory = () => (
 	<Box>
-		<Box border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" paddingY={4} paddingX={2}>
+		<Box boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" paddingY={4} paddingX={2}>
 			<Flex flexDirection="column" rowGap="7px" alignItems="center">
 				{WIDTH_SCALE.map((row) => (
 					<Flex
@@ -192,8 +192,7 @@ const WidthScaleStory = () => (
 						paddingX={3}
 						paddingY="5px"
 						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
 					>
 						<Text fontFamily={MONO} fontSize="11px" fontWeight={700} color="var(--tt-ink, #16161a)" flexShrink={0}>

@@ -32,7 +32,7 @@ const request = (cookie: string, path = '/api/v1/things', body?: unknown) => new
 	...(body === undefined ? {} : { body: JSON.stringify(body) })
 });
 async function signup() {
-	const username = 'restore-' + randomUUID().slice(0, 8);
+	const username = 'restore_' + randomUUID().slice(0, 8);
 	const response = await register.action({ request: request('', '/api/v1/auth/register', {
 		username, email: username + '@example.invalid', password: randomUUID() + '-NeverExport!', displayName: 'Restore fixture'
 	}) } as any);

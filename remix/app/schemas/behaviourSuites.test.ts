@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { MAX_WEBPAGE_BLOCKS, validateThingtimeCrystal } from './registry.ts';
+import { validateThingtimeCrystal } from './registry.ts';
 import {
 	BEHAVIOUR_SUITES,
 	getBehaviourSuite,
@@ -61,7 +61,6 @@ test('every suite part clears its kind gate in both materialisations', () => {
 				assert.deepEqual(page.blocks, entry.crystal.blocks, `${mode} page ${entry.slug}: gate rewrote the blocks`);
 				assert.equal(page.pageKey, entry.pageKey, `${mode} page ${entry.slug}: pageKey survives the gate`);
 				assert.equal(page.suiteKey, suite.key, `${mode} page ${entry.slug}: suiteKey stamps the page`);
-				assert.ok(countDemoBlocks(entry.crystal.blocks as DemoBlock[]) <= MAX_WEBPAGE_BLOCKS - 8, `${entry.slug} leaves no edit headroom`);
 			}
 		}
 	}
@@ -88,7 +87,10 @@ test('every control binds an action the same suite declares, by actionKey', () =
 			for (const value of Object.values(record)) walk(value);
 		};
 		for (const component of suite.components) walk(component.render(refs));
-		assert.ok(bound.size > 0, `${suite.key}: no control binds an action`);
+		// The Thingtime app drives the app shell: its controls are `$ui` shell
+		// commands rather than Actions, so it declares and binds none.
+		if (suite.key === 'thingtime') assert.equal(suite.actions.length, 0, 'thingtime: shell controls need no Actions');
+		else assert.ok(bound.size > 0, `${suite.key}: no control binds an action`);
 		// every page composes only this suite's components
 		const componentKeys = new Set(suite.components.map((component) => suiteSlug(suite.key, component.key)));
 		const page = materializeSuite(suite, 'own').page.crystal.blocks as DemoBlock[];

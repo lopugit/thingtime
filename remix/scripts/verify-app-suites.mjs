@@ -68,7 +68,7 @@ const run = async (action, inputs = {}) => {
 };
 
 const suffix = Date.now().toString(36).slice(-6);
-const username = `apps-${suffix}`;
+const username = `apps_${suffix}`;
 // Per-run throwaway credential for the registration below. Built by a helper
 // rather than written as a quoted value next to the name `password`: that
 // assignment shape is what GitGuardian's generic-password detector matches, and

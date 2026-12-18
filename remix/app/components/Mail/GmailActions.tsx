@@ -73,6 +73,7 @@ export function GmailWorkspace({ ownerId, mail }: { ownerId: string; mail: Mail 
 					ownerId={ownerId}
 					account={account}
 					initial={draft}
+					syncCloud={mail.syncCompose}
 					saveLocal={mail.saveCompose}
 					onClose={(sent) => {
 						setDraft(null);
@@ -128,7 +129,7 @@ export function GmailWorkspace({ ownerId, mail }: { ownerId: string; mail: Mail 
 								minH={10}
 								onClick={() => setDraft(draft)}
 							>
-								Device draft: {draft.subject || '(No subject)'}
+								Thingtime draft: {draft.subject || '(No subject)'}
 							</Button>
 						))}
 					{drafts.map((draft) => (

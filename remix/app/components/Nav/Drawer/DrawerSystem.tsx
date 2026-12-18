@@ -2,6 +2,7 @@ import React from 'react';
 import { Box } from '@chakra-ui/react';
 import { Global } from '@emotion/react';
 
+import { DrawerLayoutSyncHost } from './DrawerLayoutSyncHost';
 import { DrawerTrigger } from './DrawerTrigger';
 import { NavDrawer } from './NavDrawer';
 import { UserSettingsModal } from './UserSettingsModal';
@@ -90,6 +91,8 @@ const DrawerSystemInner = () => {
 					onClick={() => setOpen(false)}
 				></Box>
 			)}
+			{/* keeps devices that follow the same drawer layout ID in sync */}
+			<DrawerLayoutSyncHost />
 			<NavDrawer onNavigate={onNavigate}></NavDrawer>
 			<DrawerTrigger></DrawerTrigger>
 			<UserSettingsModal></UserSettingsModal>

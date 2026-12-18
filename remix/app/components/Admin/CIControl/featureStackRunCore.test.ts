@@ -37,7 +37,7 @@ test('legacy Feature Stack correlation requires the exact validation job within 
 			],
 			jobs: [
 				{ runId: 10, title: 'Some unrelated job' },
-				{ runId: 11, title: 'control-plane / Validate the immutable Feature Stack' }
+				{ runId: 11, title: 'thingtime-github-actions / Validate the immutable Feature Stack' }
 			]
 		}),
 		11

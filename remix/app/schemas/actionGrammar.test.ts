@@ -2,11 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-	ACTION_LIMIT_CEILINGS,
 	CASCADE_CHILD_THINGTIME,
 	MAX_ACTION_RUN_HISTORY,
 	MAX_ACTION_RUNS_RETAINED,
-	MAX_ACTION_SEARCH_LIMIT,
 	PROTECTED_THINGTIME,
 	deriveActionEffects,
 	parseActionRef,
@@ -114,7 +112,7 @@ test('a literal step schema outside the capability scope is refused', () => {
 	);
 });
 
-test('search limits are bounded 1..MAX_ACTION_SEARCH_LIMIT', () => {
+test('search limits are whole numbers from 1', () => {
 	const step = (limit: number) => ({
 		name: 'Bad',
 		steps: [{ op: 'things.search', schema: 'customer', limit }],
@@ -122,9 +120,8 @@ test('search limits are bounded 1..MAX_ACTION_SEARCH_LIMIT', () => {
 	});
 	// limit 0 would be Mongo's "unbounded" — must never reach the executor
 	expectFail(step(0), /limit must be/, 'limit 0');
-	expectFail(step(MAX_ACTION_SEARCH_LIMIT + 1), /limit must be/, 'limit above cap');
 	assert.equal(sanitizeActionCrystal(step(1)).ok, true);
-	assert.equal(sanitizeActionCrystal(step(MAX_ACTION_SEARCH_LIMIT)).ok, true);
+	assert.equal(sanitizeActionCrystal(step(100_000)).ok, true);
 });
 
 test('return must be the last step', () => {
@@ -193,7 +190,7 @@ test('duplicate capabilities are refused', () => {
 	);
 });
 
-test('unknown limit keys are refused and known limits clamp to the ceilings', () => {
+test('unknown limit keys are refused and limits saved on an Action are kept as written', () => {
 	expectFail({ name: 'Bad', steps: [{ op: 'return', value: 1 }], limits: { fork: 9 } }, /Unknown limit/, 'unknown limit');
 	const result = sanitizeActionCrystal({
 		name: 'Clamped',
@@ -203,8 +200,8 @@ test('unknown limit keys are refused and known limits clamp to the ceilings', ()
 	assert.equal(result.ok, true);
 	if (result.ok) {
 		const limits = result.crystal.limits as Record<string, number>;
-		assert.equal(limits.timeoutMs, ACTION_LIMIT_CEILINGS.timeoutMs);
-		assert.equal(limits.maxOperations, ACTION_LIMIT_CEILINGS.maxOperations);
+		assert.equal(limits.timeoutMs, 900000);
+		assert.equal(limits.maxOperations, 9999);
 	}
 });
 
@@ -379,9 +376,9 @@ test('each invokes a child per element with $item bound in its inputs', () => {
 	assert.equal(result.ok, true);
 	if (result.ok) assert.deepEqual(deriveActionEffects(result.crystal.steps).invokes, ['heal-one']);
 	expectFail(
-		{ name: 'Bad', steps: [{ op: 'each', list: [1], action: 'x', max: 999 }], capabilities: [{ capability: 'actions.invoke' }] },
+		{ name: 'Bad', steps: [{ op: 'each', list: [1], action: 'x', max: 0 }], capabilities: [{ capability: 'actions.invoke' }] },
 		/max must be/,
-		'each max cap'
+		'each max below one'
 	);
 });
 

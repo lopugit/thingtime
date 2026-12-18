@@ -1,31 +1,29 @@
 import { PresentedImage } from '~/components/Media/PresentedImage';
 import React from 'react';
 import { Box, Center, Flex, Text } from '@chakra-ui/react';
-import { useLocation, useMatches, useNavigate } from 'react-router';
 import { isPlainLinkClick } from '~/utils/linkNavigation';
-import { ChevronDown, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { QuietChevron } from '~/components/Quiet';
 
 import { Icon } from '../../Icon/Icon';
 import { RAINBOW } from '~/theme/rainbow';
-import { ROOT_THING_PATH, buildThingModeUrl, parseThingMode, parseThingPath } from '../../Thingtime/thingRoute';
-import { drawerAncestorPath, drawerParentOptions } from './drawerCustomItems';
-import { CustomDrawerItems, OPEN_CUSTOM_DRAWER_SECTION } from './CustomDrawerItems';
+import { CustomDrawerItems } from './CustomDrawerItems';
 import { EditorDrawerSection } from './EditorDrawerSection';
 import { ReorderableList } from './ReorderableList';
 import { MarketingPublicationStatus } from '~/components/Marketing/MarketingPublicationStatus';
-import { useMarketingPublications } from '~/components/Marketing/marketingPublicationsStore';
-import { isKeyPublished } from '~/marketing/publishingCore';
 
-import { applyDrawerOrdering, drawerBuiltinNodes, buildDrawerSubSections, drawerMenuItems, filterDrawerItemsByAuth, filterDrawerTopItems } from './drawerMenu';
+import { drawerAccountLink, drawerGroupKey, drawerSubItemActive } from './drawerModel';
 import { useDrawer, useIsMobileViewport } from './useDrawer';
+import { useDrawerMenu } from './useDrawerMenu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { MessengerUnreadBadge } from '../../Messenger/MessengerNotifications';
 import { CurrentPageBuilderToggle } from '../../Builder/CurrentPageBuilder';
 import { LopuActivityBadge } from '../../Lopu/LopuActivityBadge';
-import { LOGIN_TO_CLAIM_LABEL, getUserDisplayName } from '~/utils/userIdentity';
+import { getUserDisplayName } from '~/utils/userIdentity';
 
 // Shared drawer inner content, used by both the pinned NavDrawer panel and
-// the desktop hover popup.
+// the desktop hover popup. State and handlers live in useDrawerMenu, shared
+// with the Builder drawer (Shell/ShellDrawerHost.tsx).
 // variant 'panel' = the real drawer; variant 'popup' = hover preview.
 // onNavigate fires after actions that should dismiss the containing surface
 // (sub-item navigation, search, avatar) — the parent decides what closing means.
@@ -41,7 +39,7 @@ export const UserAvatarCircle = (props: { size?: string; fontSize?: string }) =>
 	// a set avatar always wins — the rainbow initial is only the fallback
 	if (user?.avatarUrl) {
 		return (
-			<Box width={props?.size || '28px'} height={props?.size || '28px'} borderRadius="999px" overflow="hidden" flexShrink={0} border="1px solid var(--tt-border, #ececef)">
+			<Box width={props?.size || '28px'} height={props?.size || '28px'} borderRadius="999px" overflow="hidden" flexShrink={0}>
 				<PresentedImage src={user.avatarUrl} alt={getUserDisplayName(user)} presentation={user.avatarPresentation} />
 			</Box>
 		);
@@ -68,302 +66,34 @@ export const UserAvatarCircle = (props: { size?: string; fontSize?: string }) =>
 export const DrawerContent = (props: DrawerContentProps) => {
 	const { variant, onNavigate } = props;
 
+	const { direction } = useDrawer();
+	const isMobile = useIsMobileViewport();
 	const {
-		loading,
-		open,
-		setOpen,
-		direction,
-		topLevelLimit,
-		topLevelLimitIsUnlimited,
-		customItems,
-		ordering,
-		setOrderingFor,
-		closesOnClick,
-		selectedItem,
-		setSelectedItem,
+		model,
+		user,
+		pathname,
+		onThingRoute,
+		identity,
+		publicationsState,
+		showAllTop,
+		setShowAllTop,
 		collapsedGroups,
 		toggleGroupCollapsed,
-		setAccountModalOpen,
-		openSearch
-	} = useDrawer();
-
-	const user = useCurrentUser();
-	const isMobile = useIsMobileViewport();
-	const navigate = useNavigate();
-	const { pathname } = useLocation();
-	const matches = useMatches();
-
-	// true when the current page is the catch-all thing route (it's the only
-	// route with a '*' param), so mode switches know whether a thing path is
-	// on screen to preserve
-	const onThingRoute = React.useMemo(() => {
-		const lastMatch = matches[matches.length - 1];
-		return typeof lastMatch?.params?.['*'] === 'string';
-	}, [matches]);
-
-	const [showAllTop, setShowAllTop] = React.useState(false);
-
-	// collapse the "More" section again whenever the drawer closes
-	React.useEffect(() => {
-		if (variant === 'panel' && !open) {
-			setShowAllTop(false);
-		}
-	}, [variant, open]);
-
-	// publication-gated sections (Marketing) read the shared publish state —
-	// catalog-free, one fetch per page load, cached for the first paint
-	const publicationsState = useMarketingPublications();
-	const { publications } = publicationsState;
-	const isPublished = React.useCallback((key: string) => isKeyPublished(publications, key), [publications]);
-
-	const orderedTopItems = React.useMemo(() => {
-		const visibleItems = filterDrawerTopItems(drawerMenuItems, !!user, !!user?.isAdmin, isPublished);
-		const defaultIds = visibleItems.map((item) => item.id);
-		const orderedIds = applyDrawerOrdering(defaultIds, ordering?.toplevel);
-
-		return orderedIds.map((id) => visibleItems.find((item) => item.id === id)).filter(Boolean);
-	}, [ordering?.toplevel, user, isPublished]);
-
-	const visibleTopItems = React.useMemo(() => {
-		const finiteTopLevelLimit = typeof topLevelLimit === 'number' ? topLevelLimit : orderedTopItems.length;
-
-		if (topLevelLimitIsUnlimited || showAllTop) {
-			return orderedTopItems;
-		}
-
-		return orderedTopItems.slice(0, finiteTopLevelLimit);
-	}, [orderedTopItems, showAllTop, topLevelLimit, topLevelLimitIsUnlimited]);
-
-	const hiddenTopCount =
-		topLevelLimitIsUnlimited || typeof topLevelLimit !== 'number'
-			? 0
-			: Math.max(0, orderedTopItems.length - topLevelLimit);
-
- const parents = React.useMemo(() => drawerParentOptions(customItems, !!user, !!user?.isAdmin, isPublished), [customItems, user, isPublished]);
- const identity = user?.id || 'anonymous';
- const openChildren = React.useCallback((id: string) => {
-  if (!drawerAncestorPath(id, parents).length) return;
-  setSelectedItem(id); selectedItemRef.current = id;
- }, [parents, setSelectedItem]);
- React.useEffect(() => {
-  if (variant !== 'panel') return;
-  const select = (event: Event) => { const id = (event as CustomEvent<{ parentId?: string }>).detail?.parentId; if (id) openChildren(id); };
-  window.addEventListener(OPEN_CUSTOM_DRAWER_SECTION, select);
-  return () => window.removeEventListener(OPEN_CUSTOM_DRAWER_SECTION, select);
- }, [variant, openChildren]);
-	const selectedTopItem = React.useMemo(() => {
-		const root = drawerAncestorPath(selectedItem, parents)[0]?.id;
-  const custom = customItems.find(item => item.id === root && !item.parentId);
-  return orderedTopItems.find((item) => item.id === root) || (custom ? { id: custom.id, label: custom.title, icon: custom.emoji, to: custom.url, children: [] } : orderedTopItems[0]);
-	}, [orderedTopItems, selectedItem, customItems, parents]);
- const currentParentId = parents.some(parent => parent.id === selectedItem) ? selectedItem : selectedTopItem?.id;
- const breadcrumbs = drawerAncestorPath(currentParentId, parents);
-
-	// mirrors the selection ahead of the setThingtime queue: updated eagerly at
-	// click time so the pathname-sync effect never reverts a fresh manual pick
-	const selectedItemRef = React.useRef(selectedItem);
-	selectedItemRef.current = selectedItem;
-
-	// keep the selected top-level item in sync with wherever the user actually
-	// navigates. Only the always-mounted panel does this, and only while the
-	// drawer is open — every write serializes the whole thingtime tree to
-	// localforage, so a hidden drawer must not persist on route changes. The
-	// `open` dep re-runs the sync the moment the drawer opens.
-	React.useEffect(() => {
-		if (variant !== 'panel' || loading || !open) {
-			return;
-		}
-
-		const routeMatchesItem = (item) => {
-			if (!item) {
-				return false;
-			}
-			if (item.to === pathname || drawerBuiltinNodes([item]).some(({ item: child }) => child.to === pathname)) {
-				return true;
-			}
-			const prefixes = [item.to, ...drawerBuiltinNodes([item]).map(({ item: child }) => child.to)].filter((to) => to && to !== '/');
-			return prefixes.some((prefix) => pathname.startsWith(prefix));
-		};
-
-		// routes can live under multiple top-level items (e.g. /branding under
-		// both home and branding) — if the intended selection already contains
-		// the route, don't fight the user's pick with a first-match scan
-		const selectedRoot = drawerAncestorPath(selectedItemRef.current, parents)[0]?.id;
-  const customCurrent = customItems.find(item => item.id === selectedItemRef.current && parents.some(parent => parent.id === item.id));
-  if (customCurrent) return;
-  const current = orderedTopItems.find((item) => item.id === selectedRoot);
-		if (routeMatchesItem(current)) {
-			return;
-		}
-
-		let matchId = null;
-
-		orderedTopItems.forEach((item) => {
-			if (matchId) {
-				return;
-			}
-			if (item.to === pathname || drawerBuiltinNodes([item]).some(({ item: child }) => child.to === pathname)) {
-				matchId = item.id;
-			}
-		});
-
-		if (!matchId) {
-			orderedTopItems.forEach((item) => {
-				if (matchId) {
-					return;
-				}
-				const prefixes = [item.to, ...drawerBuiltinNodes([item]).map(({ item: child }) => child.to)].filter((to) => to && to !== '/');
-				if (prefixes.some((prefix) => pathname.startsWith(prefix))) {
-					matchId = item.id;
-				}
-			});
-		}
-
-		if (matchId && matchId !== selectedItemRef.current) {
-			selectedItemRef.current = matchId;
-			setSelectedItem(matchId);
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [pathname, loading, variant, open]);
-
-	const subItems = React.useMemo(() => {
-		const children = filterDrawerItemsByAuth(drawerBuiltinNodes().find(({ item }) => item.id === currentParentId)?.item.children || [], !!user, !!user?.isAdmin, isPublished);
-		const defaultIds = children.map((item) => item.id);
-		const orderedIds = applyDrawerOrdering(defaultIds, ordering?.[currentParentId]);
-
-		return orderedIds.map((id) => children.find((item) => item.id === id)).filter(Boolean);
-	}, [currentParentId, ordering, user, isPublished]);
-
-	const subSections = React.useMemo(() => {
-		return buildDrawerSubSections(subItems);
-	}, [subItems]);
-
-	// A navigating menu click dismisses the containing surface on BOTH
-	// viewports: onNavigate covers the popup preview + mobile panel, and
-	// setOpen(false) closes the pinned desktop panel too. Search stays on its
-	// own path (openSearch honours the "Search closes drawer" setting).
-	const dismissAfterNavigate = React.useCallback(() => {
-		onNavigate?.();
-		setOpen(false);
-	}, [onNavigate, setOpen]);
-
-	const onTopItemClick = React.useCallback(
-		(item) => {
-			selectedItemRef.current = item.id;
-			setSelectedItem(item.id);
-			if (item.to) {
-				navigate(item.to);
-				// unless the item's "close after click" setting is off — turning
-				// it off restores the old explore-the-submenu behaviour per item
-				if (closesOnClick(item.id)) {
-					dismissAfterNavigate();
-				}
-			}
-			// items without a destination only select — the surface stays open
-		},
-		[setSelectedItem, navigate, closesOnClick, dismissAfterNavigate]
-	);
-
-	const subItemHref = React.useCallback(
-		(item) => {
-			if (item.mode) {
-				// mode items switch the mode for the thing path currently on
-				// screen instead of opening the mode prefix as a thing path;
-				// clicking the active non-view mode toggles back to view
-				const currentMode = onThingRoute ? parseThingMode(pathname) : null;
-				const thingPath = onThingRoute ? parseThingPath(pathname) : ROOT_THING_PATH;
-				const nextMode = item.mode === currentMode && item.mode !== 'view' ? 'view' : item.mode;
-
-				return buildThingModeUrl(nextMode, thingPath);
-			}
-			return item.to;
-		}, [onThingRoute, pathname]
-	);
-	const onSubItemClick = React.useCallback(
-		(item) => {
-			const href = subItemHref(item);
-			if (href) navigate(href);
-			if (closesOnClick(item.id)) {
-				dismissAfterNavigate();
-			}
-		},
-		[navigate, dismissAfterNavigate, subItemHref, closesOnClick]
-	);
-
-	const onTopReorder = React.useCallback(
-		(newVisibleIds: string[]) => {
-			const allIds = orderedTopItems.map((item) => item.id);
-			const hiddenIds = allIds.filter((id) => !newVisibleIds.includes(id));
-
-			setOrderingFor('toplevel', [...newVisibleIds, ...hiddenIds]);
-		},
-		[orderedTopItems, setOrderingFor]
-	);
-
-	const onSubSectionReorder = React.useCallback(
-		(sectionGroup: string | null, newSectionIds: string[]) => {
-			const flat = subSections.flatMap((section) => {
-				if (section.group === sectionGroup) {
-					return newSectionIds;
-				}
-				return section.items.map((item) => item.id);
-			});
-
-			setOrderingFor(currentParentId, flat);
-		},
-		[subSections, currentParentId, setOrderingFor]
-	);
-
-	// whole-section reorder: section order IS the flat item order (sections are
-	// grouped by first appearance), so persisting the sections' items
-	// concatenated in the new order reuses the existing per-top-item ordering
-	const sectionKeyOf = (group: string | null) => group ?? '__ungrouped__';
-	const onGroupSectionReorder = React.useCallback(
-		(newSectionKeys: string[]) => {
-			const byKey = new Map(subSections.map((section) => [sectionKeyOf(section.group), section]));
-			const flat = newSectionKeys.flatMap((key) => byKey.get(key)?.items.map((item) => item.id) || []);
-
-			setOrderingFor(currentParentId, flat);
-		},
-		[subSections, currentParentId, setOrderingFor]
-	);
-
-	const onSearchClick = React.useCallback(
-		(event?: React.MouseEvent) => {
-			// this same native click bubbles to document where the Commander's
-			// ClickAwayListener runs closeCommander, which skips defaultPrevented events
-			event?.preventDefault?.();
-			openSearch();
-			// panel: DrawerSystem closes only on mobile, where the scrim + page
-			// shift would bury the nav commander; searchClosesDrawer stays the
-			// desktop split-view preference. popup: dismisses the hover preview.
-			onNavigate?.();
-		},
-		[openSearch, onNavigate]
-	);
-
-	const onBrandClick = React.useCallback(() => {
-		navigate('/');
-		dismissAfterNavigate();
-	}, [navigate, dismissAfterNavigate]);
-
-	const openSettingsModal = React.useCallback(() => {
-		setAccountModalOpen(true);
-		if (variant === 'popup') {
-			onNavigate?.();
-		}
-	}, [setAccountModalOpen, variant, onNavigate]);
-
-	// avatar + name go to the profile page; logged out there is no profile, so
-	// the row opens the settings modal (it hosts the account switcher / log in)
-	const onAccountRowClick = React.useCallback(() => {
-		if (user) {
-			navigate('/profile');
-			dismissAfterNavigate();
-			return;
-		}
-		openSettingsModal();
-	}, [user, navigate, dismissAfterNavigate, openSettingsModal]);
+		openChildren,
+		dismissAfterNavigate,
+		onTopItemClick,
+		subItemHref,
+		onSubItemClick,
+		onTopReorder,
+		onSubSectionReorder,
+		onGroupSectionReorder,
+		onSearchClick,
+		onBrandClick,
+		openSettingsModal,
+		onAccountRowClick
+	} = useDrawerMenu(variant, onNavigate);
+	const { visibleTopItems, hiddenTopCount, selectedTopItem, currentParentId, breadcrumbs, subSections } = model;
+	const account = drawerAccountLink(user);
 
 	const onSettingsClick = React.useCallback(
 		(event: React.MouseEvent) => {
@@ -371,13 +101,6 @@ export const DrawerContent = (props: DrawerContentProps) => {
 			openSettingsModal();
 		},
 		[openSettingsModal]
-	);
-
-	const isActivePath = React.useCallback(
-		(to?: string) => {
-			return !!to && to === pathname;
-		},
-		[pathname]
 	);
 
 	const topRow = (item) => {
@@ -407,7 +130,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 	};
 
 	const subRow = (item) => {
-		const active = item.mode ? onThingRoute && parseThingMode(pathname) === item.mode : isActivePath(item.to);
+		const active = drawerSubItemActive(item, onThingRoute, pathname);
 		const href = subItemHref(item);
 
 		return (
@@ -421,8 +144,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 				marginX={2}
 				paddingX={3}
 				paddingY="6px"
-				paddingLeft={item.group ? 6 : 3}
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-xs, 6px)"
 				background={active ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
 				_hover={{ background: active ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface-hover, #ececee)' }}
 				transition="background 0.15s ease"
@@ -438,7 +160,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					{item.label}
 				</Text>
 			</Flex>
-   <Box as="button" type="button" aria-label={`Open submenu for ${item.label}`} title={`Open submenu for ${item.label}`} onClick={() => openChildren(item.id)} padding="6px 10px" marginRight="8px" borderRadius="var(--tt-radius-sm, 9px)" _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}>›</Box>
+   <Box as="button" type="button" aria-label={`Open submenu for ${item.label}`} title={`Open submenu for ${item.label}`} onClick={() => openChildren(item.id)} padding="6px 10px" marginRight="8px" borderRadius="var(--tt-radius-sm, 8px)" _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}>›</Box>
    </Flex>
 		);
 	};
@@ -469,7 +191,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					marginLeft="-8px"
 					paddingX={2}
 					paddingY="4px"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 					transition="background 0.15s ease"
 					cursor="pointer"
@@ -487,7 +209,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					marginLeft="auto"
 					width="30px"
 					height="30px"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					opacity={0.6}
 					_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
 					transition="background 0.15s ease, opacity 0.15s ease"
@@ -519,17 +241,17 @@ export const DrawerContent = (props: DrawerContentProps) => {
 							marginX={2}
 							paddingX={3}
 							paddingY="5px"
-							borderRadius="var(--tt-radius-sm, 9px)"
+							borderRadius="var(--tt-radius-xs, 6px)"
 							opacity={0.45}
 							_hover={{ opacity: 0.85, background: 'var(--tt-surface-hover, #ececee)' }}
 							transition="background 0.15s ease, opacity 0.15s ease"
 							cursor="pointer"
 							onClick={() => setShowAllTop((prev) => !prev)}
 						>
-							<Box as="span" transform={showAllTop ? 'rotate(180deg)' : 'none'} transition="transform 0.2s ease-out" display="inline-flex">
-								<ChevronDown size={13} strokeWidth={2} />
-							</Box>
 							<Text fontSize="xs">{showAllTop ? 'Less' : `More (${hiddenTopCount})`}</Text>
+							<Box as="span" marginLeft="auto" display="inline-flex">
+								<QuietChevron open={showAllTop} />
+							</Box>
 						</Flex>
 					)}
 				</Flex>
@@ -581,7 +303,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 										};
 									}
 
-									const groupKey = `${selectedTopItem?.id}:${section.group}`;
+									const groupKey = drawerGroupKey(selectedTopItem?.id, section.group);
 									const collapsed = !!collapsedGroups?.[groupKey];
 
 									return {
@@ -596,21 +318,13 @@ export const DrawerContent = (props: DrawerContentProps) => {
 													marginX={2}
 													paddingX={3}
 													paddingY="5px"
-													borderRadius="var(--tt-radius-sm, 9px)"
+													borderRadius="var(--tt-radius-xs, 6px)"
 													opacity={0.7}
 													_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
 													transition="background 0.15s ease, opacity 0.15s ease"
 													cursor="pointer"
 													onClick={() => toggleGroupCollapsed(groupKey)}
 												>
-													<Box
-														as="span"
-														display="inline-flex"
-														transform={collapsed ? 'rotate(-90deg)' : 'none'}
-														transition="transform 0.2s ease-out"
-													>
-														<ChevronDown size={12} strokeWidth={2} />
-													</Box>
 													<Text
 														fontFamily="mono"
 														fontSize="10px"
@@ -621,6 +335,9 @@ export const DrawerContent = (props: DrawerContentProps) => {
 													>
 														{section.group}
 													</Text>
+													<Box as="span" marginLeft="auto" display="inline-flex">
+														<QuietChevron open={!collapsed} />
+													</Box>
 												</Flex>
 												{!collapsed && (
 													<ReorderableList
@@ -654,20 +371,19 @@ export const DrawerContent = (props: DrawerContentProps) => {
 				columnGap={2}
 				paddingX={3}
 				paddingY="10px"
-				borderTop="1px solid"
-				borderColor="var(--tt-border, #ececef)"
+				borderTop="1px solid var(--tt-border-light, #f0f0f2)"
 				background="var(--tt-card, #ffffff)"
 				_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 				transition="background 0.15s ease"
 				cursor="pointer"
 				title={user ? 'Your profile' : 'Log in'}
 			>
-				<Flex as="a" href={user ? '/profile' : '/login'} align="center" gap={2} flex={1} minWidth={0}
+				<Flex as="a" href={account.href} align="center" gap={2} flex={1} minWidth={0}
 					onClick={(event) => { if (isPlainLinkClick(event)) { event.preventDefault(); onAccountRowClick(); } }}>
 				<UserAvatarCircle></UserAvatarCircle>
 				{!isMobile && (
 					<Text fontSize="xs" fontWeight={600} noOfLines={1}>
-						{user ? (user.temporary ? LOGIN_TO_CLAIM_LABEL : getUserDisplayName(user)) : 'Log in'}
+						{account.label}
 					</Text>
 				)}
 				</Flex>
@@ -678,7 +394,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 					marginLeft="auto"
 					width="26px"
 					height="26px"
-					borderRadius="var(--tt-radius-sm, 9px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					opacity={0.4}
 					_hover={{ opacity: 1, background: 'var(--tt-surface-alt, #f5f5f7)' }}
 					transition="background 0.15s ease, opacity 0.15s ease"

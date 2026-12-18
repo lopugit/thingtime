@@ -219,11 +219,10 @@ export const Composer = (props: ComposerProps) => {
 				}, composerLocked || !!props.editing || props.attachmentsSupported === false || !user)}
         align="flex-end"
         gap={2}
-        background="var(--tt-surface, #fafafa)"
-        border="1px solid var(--tt-border, #ececef)"
+        background="var(--tt-surface-alt, #f5f5f7)"
         borderRadius="var(--tt-radius-lg, 16px)"
         padding="6px 8px"
-        _focusWithin={{ borderColor: 'var(--tt-accent, #a855f7)' }}
+        _focusWithin={{ boxShadow: 'inset 0 0 0 1px var(--tt-accent, #a855f7)' }}
       >
 				<Popover isOpen={pickerOpen} onClose={() => setPickerOpen(false)} placement="top-start" strategy="fixed" modifiers={[{ name: 'preventOverflow', options: { padding: 12 } }, { name: 'flip', options: { padding: 12 } }]} isLazy>
           <PopoverTrigger>
@@ -355,7 +354,7 @@ const ContextStrip = ({ label, onCancel, disabled }: { label: string; onCancel: 
     align="center"
     justify="space-between"
     fontSize="12px"
-    color="var(--tt-muted, #9a9aa6)"
+    color="var(--tt-text, #5a5a66)"
     background="var(--tt-surface-alt, #f2f2f5)"
     borderRadius="var(--tt-radius-md, 10px)"
     paddingX={3}

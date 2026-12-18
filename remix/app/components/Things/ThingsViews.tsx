@@ -317,8 +317,6 @@ const DeviceControls = ({ state, selected, menuOpen, onSelect, onContextMenu, pi
 const selectionStyles = (selected: boolean) =>
   selected
     ? {
-        borderColor: 'var(--tt-accent, #f472b6)',
-        boxShadow: '0 0 0 1px var(--tt-accent, #f472b6)',
         background: 'var(--tt-accent-soft, rgba(244, 114, 182, 0.08))'
       }
     : {};
@@ -510,7 +508,7 @@ export const ThingsListView = ({
   <Box {...CARD_STYLES} overflow="hidden">
     {!hideHeader && <Flex
       alignItems="center"
-      borderBottom="1px solid var(--tt-border, #ececef)"
+      borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
       color="var(--tt-muted, #9a9aa6)"
       fontFamily="var(--tt-font-mono, monospace)"
       fontSize="10px"
@@ -550,7 +548,7 @@ export const ThingsListView = ({
           {...dragSourceProps(thing, handlers)}
           {...dropTargetProps(thing, handlers)}
           {...dropHighlight(thing, handlers)}
-          borderBottom="1px solid var(--tt-border, #ececef)"
+          borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
           cursor="pointer"
           data-thing-id={thing.id}
           data-pin-id={handlers.pinControlFor?.(thing)?.pinned ? thing.id : undefined}
@@ -580,10 +578,9 @@ export const ThingsListView = ({
             {thing.tags.slice(0, 3).map((tag) => (
               <Text
                 key={tag}
-                background="var(--tt-surface, #fafafb)"
-                border="1px solid var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="999px"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #26262b)"
                 fontSize="10px"
                 paddingX={2}
                 whiteSpace="nowrap"
@@ -661,7 +658,7 @@ export const ThingsColumnsView = ({
         <Flex
           key={`${depth}-${folderId || 'root'}`}
           data-pin-parent={folderId || ''}
-          borderRight="1px solid var(--tt-border, #ececef)"
+          borderRight="1px solid var(--tt-border-light, #f0f0f2)"
           direction="column"
           flexShrink={0}
           maxHeight="60vh"

@@ -1,3 +1,6 @@
+import { attachmentFrame, attachmentPresentationProps, type AttachmentPresentation } from '~/schemas/attachmentPresentation';
+import { AttachmentPresentationContext } from './AttachmentPresentationControls';
+import { VideoPreview } from './VideoPreview';
 import React from 'react';
 import { Box, Button, Flex, IconButton, Slider, SliderFilledTrack, SliderThumb, SliderTrack, Text } from '@chakra-ui/react';
 import { Minus, MoveDiagonal, Plus, Trash2 } from 'lucide-react';
@@ -10,7 +13,7 @@ import type { PublicAttachment } from './attachmentTypes';
 const BORDER = '1px solid var(--tt-border, #ececef)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const INK = 'var(--tt-ink, #16161a)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 // Composer-side controls for the post-level crystal.mediaLayout. The composer
 // owns the state; these are dumb inputs. Auto = masonry default (stored null).
@@ -59,8 +62,7 @@ export const MediaLayoutPicker = ({
 		<Flex
 			flexDirection="column"
 			rowGap={2}
-			border={BORDER}
-			borderRadius="var(--tt-radius-md, 12px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			padding={2.5}
 			background="var(--tt-surface, #fafafb)"
 		>
@@ -99,10 +101,9 @@ export const MediaLayoutPicker = ({
 								key={index}
 								alignItems="center"
 								columnGap={1}
-								border={BORDER}
 								borderRadius={RADIUS_SM}
 								padding="5px 7px"
-								background="var(--tt-card, #fff)"
+								background="var(--tt-surface-alt, #f5f5f7)"
 							>
 								<Text fontSize="11px" fontWeight={700}>
 									Row {index + 1}
@@ -234,6 +235,19 @@ export const SpanCycleButton = ({
 const spanFromCells = (cols: number, rows: number): MediaLayoutSpan =>
 	cols > 1 && rows > 1 ? 'big' : cols > 1 ? 'wide' : rows > 1 ? 'tall' : 'normal';
 
+const GalleryPreviewMedia = ({ attachment, style, framed }: {
+	attachment: PublicAttachment;
+	style?: AttachmentPresentation;
+	framed: boolean;
+}) => {
+	const src = attachmentMediaSrc(attachment);
+	const label = attachment.title || attachment.filenamePreview || attachment.name;
+	const props = attachmentPresentationProps(style, framed);
+	return attachment.mediaKind === 'video'
+		? <VideoPreview src={src} label={label} {...props} />
+		: <Box as="img" src={src} alt={label} loading="lazy" referrerPolicy="no-referrer" draggable={false} display="block" {...props} />;
+};
+
 export const MediaLayoutCanvas = ({
 	attachments,
 	columns,
@@ -249,6 +263,7 @@ export const MediaLayoutCanvas = ({
 	onSpanChange: (id: string, span: MediaLayoutSpan) => void;
 	disabled?: boolean;
 }) => {
+	const { mediaDefaults, mediaStyles } = React.useContext(AttachmentPresentationContext);
 	const gridColumns = Math.max(1, Math.min(columns, attachments.length));
 	// live drag preview: the candidate span tracks the pointer between snaps
 	const [dragPreview, setDragPreview] = React.useState<{ id: string; span: MediaLayoutSpan } | null>(null);
@@ -324,8 +339,7 @@ export const MediaLayoutCanvas = ({
 		<Flex
 			flexDirection="column"
 			rowGap={2}
-			border={BORDER}
-			borderRadius="var(--tt-radius-md, 12px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			padding={2.5}
 			background="var(--tt-surface, #fafafb)"
 		>
@@ -348,9 +362,11 @@ export const MediaLayoutCanvas = ({
 					drag a tile&apos;s ⤡ corner to resize ✨
 				</Text>
 			</Flex>
-			<Box display="grid" gridTemplateColumns={`repeat(${gridColumns}, minmax(0, 1fr))`} gap="6px" sx={{ gridAutoFlow: 'dense' }}>
+			<Box display="grid" gridTemplateColumns={`repeat(${gridColumns}, minmax(0, 1fr))`} gap="6px" sx={{ gridAutoFlow: 'row', alignItems: 'start' }}>
 				{attachments.map((attachment) => {
 					const span = spanOf(attachment.id);
+					const style = { ...mediaDefaults, ...mediaStyles?.[attachment.id] };
+					const ratio = attachmentFrame(style, spanAspect(span, gridColumns));
 					return (
 						<Box
 							key={attachment.id}
@@ -361,24 +377,11 @@ export const MediaLayoutCanvas = ({
 							minWidth={0}
 							gridColumn={`span ${spanColumns(span, gridColumns)}`}
 							gridRow={`span ${spanRows(span)}`}
-							aspectRatio={spanAspect(span, gridColumns)}
+							aspectRatio={ratio}
 							outline={dragPreview?.id === attachment.id ? '2px solid var(--tt-link, #2f8fd6)' : 'none'}
 							transition="outline-color 80ms ease"
 						>
-							<Box
-								as="img"
-								src={attachmentMediaSrc(attachment)}
-								alt={attachment.title || attachment.filenamePreview || attachment.name}
-								loading="lazy"
-								referrerPolicy="no-referrer"
-								position="absolute"
-								inset={0}
-								width="100%"
-								height="100%"
-								objectFit="cover"
-								background="var(--tt-surface-alt, #e9e9ee)"
-								draggable={false}
-							/>
+							<GalleryPreviewMedia attachment={attachment} style={style} framed={!!ratio} />
 							<SpanCycleButton
 								name={attachment.filenamePreview || attachment.name}
 								span={span}
@@ -431,49 +434,19 @@ export const MediaLayoutFinalPreview = ({
 }) => {
 	const rows = mode === 'rows' ? mediaLayoutRows(attachments.length, pattern) : [];
 	let offset = 0;
-	const preview = (attachment: PublicAttachment, aspectRatio?: string) => (
-		<Box
-			key={attachment.id}
-			position="relative"
-			overflow="hidden"
-			borderRadius={RADIUS_SM}
-			aspectRatio={aspectRatio}
-		>
-			{attachment.mediaKind === 'video' ? (
-				<Box
-					as="video"
-					src={attachmentMediaSrc(attachment)}
-					aria-label={attachment.title || attachment.filenamePreview || attachment.name}
-					width="100%"
-					height={aspectRatio ? '100%' : 'auto'}
-					objectFit="cover"
-					display="block"
-					{...(aspectRatio ? { position: 'absolute' as const, inset: 0 } : {})}
-					background="var(--tt-surface-alt, #e9e9ee)"
-					muted
-					playsInline
-				/>
-			) : (
-				<Box
-					as="img"
-					src={attachmentMediaSrc(attachment)}
-					alt={attachment.title || attachment.filenamePreview || attachment.name}
-					width="100%"
-					height={aspectRatio ? '100%' : 'auto'}
-					objectFit="cover"
-					display="block"
-					{...(aspectRatio ? { position: 'absolute' as const, inset: 0 } : {})}
-					background="var(--tt-surface-alt, #e9e9ee)"
-				/>
-			)}
-		</Box>
-	);
+	const { mediaDefaults, mediaStyles } = React.useContext(AttachmentPresentationContext);
+	const preview = (attachment: PublicAttachment, layoutRatio?: string) => {
+		const style = { ...mediaDefaults, ...mediaStyles?.[attachment.id] };
+		const ratio = attachmentFrame(style, layoutRatio);
+		return <Box key={attachment.id} position="relative" overflow="hidden" borderRadius={RADIUS_SM} aspectRatio={ratio} alignSelf="start">
+			<GalleryPreviewMedia attachment={attachment} style={style} framed={!!ratio} />
+		</Box>;
+	};
 	return (
 		<Flex
 			flexDirection="column"
 			rowGap={2}
-			border={BORDER}
-			borderRadius="var(--tt-radius-md, 12px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			padding={2.5}
 			background="var(--tt-surface, #fafafb)"
 		>
@@ -481,12 +454,8 @@ export const MediaLayoutFinalPreview = ({
 				FINAL VIEW PREVIEW
 			</Text>
 			{mode === 'auto' ? (
-				<Box sx={{ columnCount: { base: Math.min(2, attachments.length), md: Math.min(3, attachments.length) }, columnGap: '6px' }}>
-					{attachments.map((attachment) => (
-						<Box key={attachment.id} sx={{ breakInside: 'avoid' }} marginBottom="6px">
-							{preview(attachment)}
-						</Box>
-					))}
+				<Box display="grid" gap="6px" gridTemplateColumns={{ base: `repeat(${Math.min(2, attachments.length)}, minmax(0, 1fr))`, sm: `repeat(${Math.min(3, attachments.length)}, minmax(0, 1fr))` }}>
+					{attachments.map((attachment) => preview(attachment))}
 				</Box>
 			) : (
 				<Flex flexDirection="column" rowGap="6px">

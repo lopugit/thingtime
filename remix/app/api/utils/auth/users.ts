@@ -34,9 +34,12 @@ import { AttachmentBindingError, reconcileReadyProfileAttachmentsToUser, type Pr
 import { effectiveProfileMediaUrl, linkedProfileMediaUrl, profileAttachmentIdFromRecord } from '~/utils/profileMediaUrl';
 import { isAdminDoc, isEnvAdmin } from './admin';
 import { getSubscription, type SubscriptionInfo } from '../subscriptions/subscriptions';
+import { resolveTierAllowances, type TierAllowances } from '../subscriptions/tierCatalog';
+import { featureLimitsToWire, resolveFeatureLimits, type FeatureLimitsWire } from '../subscriptions/featureLimits';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
 import { sanitizeBirthday } from './birthday';
 import { toBin, fromBin } from './binary';
+import { isViewReportingMode, normalizeViewReporting, type ViewReportingMode } from '~/utils/viewReporting';
 export { toBin, fromBin } from './binary';
 
 // Users are THINGS now (thingtime ["user"], see
@@ -125,6 +128,9 @@ export type PublicUser = {
 	// Private, owner-facing profile preference. It is safe by default: only an
 	// explicit false permits the public profile projection to include email.
 	hideEmailOnProfile?: boolean;
+	// Private, owner-facing view-reporting preference (see utils/viewReporting):
+	// standard (default) | anonymous | none. Self projection only.
+	viewReporting: ViewReportingMode;
 	// Upload permissions are OFF for every account created after the
 	// signup-permissions hotfix; an admin turns them on per user from /admin
 	// (see setUserUploadPermissions), per scope or all at once. Accounts
@@ -137,6 +143,14 @@ export type PublicUser = {
 	// verified) — the client renders the locked state from this, the server
 	// gates every turn (api/utils/lopu/access.ts). Self projection only.
 	lopuVerified: boolean;
+	// The account's resolved item-count allowances from its subscription tier
+	// and admin overrides (null field = Unlimited; null object = subscription
+	// unavailable in this projection — servers then resolve it themselves).
+	// Self projection only; the server enforces, the UI mirrors.
+	tierAllowances?: TierAllowances | null;
+	// Builder, page, Action and API limits from the same tier: 'unlimited' or one
+	// value per feature. Same rules as tierAllowances.
+	featureLimits?: FeatureLimitsWire | null;
 	// true when meta.admin OR the ADMIN_USERNAMES env allowlist — the client uses
 	// it to reveal the admin panel; the server always re-checks server-side.
 	isAdmin: boolean;
@@ -225,9 +239,12 @@ export const toPublicUser = (user: any, subscription?: SubscriptionInfo | null):
 		activeThemeId: typeof user.meta?.activeThemeId === 'string' ? user.meta.activeThemeId : null,
 		activeFeedAlgorithmId: typeof user.meta?.activeFeedAlgorithmId === 'string' ? user.meta.activeFeedAlgorithmId : null,
 		hideEmailOnProfile: user.meta?.hideEmailOnProfile !== false,
+		viewReporting: normalizeViewReporting(user.meta?.viewReporting),
 		publicUploadsEnabled: userPublicUploadsEnabled(user),
 		privateUploadsEnabled: userPrivateUploadsEnabled(user),
 		lopuVerified: userLopuVerified(user),
+		tierAllowances: subscription?.subjectType === 'user' ? resolveTierAllowances(subscription.tier, subscription.effective) : null,
+		featureLimits: subscription?.subjectType === 'user' ? featureLimitsToWire(resolveFeatureLimits(subscription.tier, subscription.effective)) : null,
 		isAdmin: isAdminDoc(user)
 	};
 };
@@ -1946,6 +1963,7 @@ export type UpdateProfileInput = {
 	bannerPresentationSource?: unknown;
 	birthday?: unknown;
 	hideEmailOnProfile?: unknown;
+	viewReporting?: unknown;
 };
 
 type UpdateProfileResult = { ok: false; status: number; error: string } | { ok: true; user: PublicUser };
@@ -2083,14 +2101,21 @@ export const createUpdateUserProfile = (overrides: Partial<ProfileUserMutationDe
 			}
 			hideEmailOnProfile = input.hideEmailOnProfile;
 		}
+		let viewReporting: ViewReportingMode | undefined;
+		if (input.viewReporting !== undefined) {
+			if (!isViewReportingMode(input.viewReporting)) {
+				return { ok: false, status: 400, error: 'View reporting must be standard, anonymous or none' };
+			}
+			viewReporting = input.viewReporting;
+		}
 
-		if (!Object.keys(set).length && !media.avatar.touched && !media.banner.touched && !touchesPresentation && birthday === undefined && hideEmailOnProfile === undefined) {
+		if (!Object.keys(set).length && !media.avatar.touched && !media.banner.touched && !touchesPresentation && birthday === undefined && hideEmailOnProfile === undefined && viewReporting === undefined) {
 			return { ok: false, status: 400, error: 'Nothing to update' };
 		}
 
 		// Secure-blob write first: it is a separate store from the crystal, so it
 		// runs outside the profile/attachment transaction below.
-		if (birthday !== undefined || hideEmailOnProfile !== undefined) {
+		if (birthday !== undefined || hideEmailOnProfile !== undefined || viewReporting !== undefined) {
 			const clearedBirthday = birthday === null;
 			const result = await dependencies.mutateSecure(userId, (s) => {
 				if (birthday !== undefined) {
@@ -2098,6 +2123,7 @@ export const createUpdateUserProfile = (overrides: Partial<ProfileUserMutationDe
 					else s.meta!.birthday = birthday;
 				}
 				if (hideEmailOnProfile !== undefined) s.meta!.hideEmailOnProfile = hideEmailOnProfile;
+				if (viewReporting !== undefined) s.meta!.viewReporting = viewReporting;
 			});
 			if (result === 'contended') throw new SecureWriteContendedError(userId);
 			if (result === 'missing') {
@@ -2105,6 +2131,7 @@ export const createUpdateUserProfile = (overrides: Partial<ProfileUserMutationDe
 				const legacySet: Record<string, unknown> = { updatedAt: dependencies.now() };
 				if (birthday !== undefined && !clearedBirthday) legacySet['meta.birthday'] = birthday;
 				if (hideEmailOnProfile !== undefined) legacySet['meta.hideEmailOnProfile'] = hideEmailOnProfile;
+				if (viewReporting !== undefined) legacySet['meta.viewReporting'] = viewReporting;
 				await (await dependencies.getUsers()).updateOne(
 					{ _id: new ObjectId(userId) },
 					{

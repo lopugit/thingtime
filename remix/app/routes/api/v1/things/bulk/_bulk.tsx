@@ -1,4 +1,5 @@
-import { json, readJsonBody } from '~/api/http';
+import { json, readJsonBody, tierBodyBudget } from '~/api/http';
+import { accountFeatureLimits } from '~/api/utils/subscriptions/accountFeatureLimits';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
@@ -26,7 +27,7 @@ export const action = async ({ request }: { request: Request }) => {
     );
   }
 
-  const body = await readJsonBody(request, 64 * 1024);
+  const body = await readJsonBody(request, tierBodyBudget(await accountFeatureLimits(user)));
   const libraryPlacement = body?.op === 'archive' || body?.op === 'restore';
   const fetchSite = request.headers.get('Sec-Fetch-Site')?.toLowerCase();
   const sameOrigin = isSameOriginAttachmentRequest(request) && (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'none');

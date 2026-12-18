@@ -55,7 +55,7 @@ export const microsOrNull = (value: unknown): number | null => (typeof value ===
 export type LopuConfirmSubject = { id?: string; kind?: string; name?: string };
 
 export type LopuTurnMeta = {
- continuation?: boolean;
+	continuation?: boolean;
 	chatId: string;
 	userMessageId: string;
 	requestId: string;
@@ -90,12 +90,17 @@ export const LOPU_GATE_COPY: Record<LopuGateCode, string> = {
 /** Map a refused reply (status + the API's `code`) onto a gate; null for anything that is not a gate. */
 export const lopuGateFromResponse = (status: number | null | undefined, code: unknown, message?: string | null): LopuTurnGate | null => {
 	if (status !== 402 && status !== 403) return null;
+	// A tier allowance refusal is not an access gate: nothing was sent, so the
+	// draft and its files go back to the composer with the server's reason.
+	if (code === 'TIER_ALLOWANCE') return null;
 	const known = code === 'LOPU_UNVERIFIED' || code === 'LOPU_NO_CREDITS' || code === 'LOPU_GUEST' ? code : status === 402 ? 'LOPU_NO_CREDITS' : 'LOPU_FORBIDDEN';
 	const text = typeof message === 'string' && message.trim() ? message.trim() : LOPU_GATE_COPY[known];
 	return { code: known, message: text, status };
 };
 
 export type LopuChatEvent =
+	// reply 1.27.0: the user turn is saved (sent before any model output)
+	| { type: 'accepted'; chatId: string; userMessageId: string; requestId: string; continuation?: boolean }
 	| ({ type: 'meta' } & LopuTurnMeta)
 	| { type: 'delta'; text: string }
 	| { type: 'thinking'; text: string }
@@ -125,6 +130,7 @@ export type LopuChatEvent =
 	  };
 
 export const LOPU_EVENT_TYPES: ReadonlyArray<LopuChatEvent['type']> = [
+	'accepted',
 	'meta',
 	'delta',
 	'thinking',
@@ -204,6 +210,9 @@ export type LopuTurnState = {
 	continuationSafe?: boolean; recoveryFailures?: number;
 	userAttachments: ChatMessage['attachments'];
 	startedAt: number;
+	// the server saved the user turn (`accepted`, or `meta` from a server
+	// that predates it): the chat exists and the message is not lost
+	accepted: boolean;
 	meta: LopuTurnMeta | null;
 	text: string;
 	thinking: string;
@@ -240,6 +249,7 @@ export const initialLopuTurn = (input: {
 	userText: string;
 	userAttachments?: ChatMessage['attachments'];
 	startedAt?: number;
+	accepted?: boolean;
 }): LopuTurnState => ({
 	requestId: input.requestId,
 	chatId: input.chatId ?? null,
@@ -247,6 +257,7 @@ export const initialLopuTurn = (input: {
 	userText: input.userText,
 	userAttachments: (input.userAttachments ?? []).map(attachment => ({ ...attachment })),
 	startedAt: input.startedAt ?? Date.now(),
+	accepted: input.accepted === true,
 	meta: null,
 	text: '',
 	thinking: '',
@@ -341,12 +352,22 @@ const attachToTool = (
  */
 export const reduceLopuTurn = (state: LopuTurnState, event: LopuChatEvent): LopuTurnState => {
 	switch (event.type) {
+		case 'accepted': {
+			if (typeof event.chatId !== 'string' || !event.chatId) return state;
+			return bump(state, {
+				accepted: true,
+				continuation: state.continuation || event.continuation === true,
+				chatId: event.chatId,
+				userMessageId: typeof event.userMessageId === 'string' && event.userMessageId ? event.userMessageId : state.userMessageId
+			});
+		}
 		case 'meta': {
 			const { type: _type, ...meta } = event;
 			const billing = normalizeLopuBilling(meta.billing);
 			return bump(state, {
+				accepted: state.accepted || !!(meta.chatId || state.chatId),
 				meta: { ...meta, billing },
-    continuation: meta.continuation === true,
+				continuation: state.continuation || meta.continuation === true,
 				chatId: meta.chatId || state.chatId,
 				userMessageId: meta.userMessageId || state.userMessageId,
 				billing
@@ -532,6 +553,9 @@ export const markLopuTurnAborted = (state: LopuTurnState): LopuTurnState => {
 };
 
 export const isLopuTurnActive = (state: LopuTurnState | null | undefined): boolean => !!state && state.status === 'streaming';
+
+/** The server saved this turn's user message (and the chat it belongs to). */
+export const isLopuTurnAccepted = (state: LopuTurnState | null | undefined): boolean => !!state && !!state.chatId && (state.accepted === true || !!state.meta);
 
 // ——— confirmations ————————————————————————————————————————————————————————
 
@@ -1158,6 +1182,32 @@ export const describeLopuStatusLine = (input: LopuStatusInput): string => {
 	if (effort) bits.push(effort);
 	if (input.speed === 'fast') bits.push('Fast');
 	return bits.join(' · ');
+};
+
+// How much of the streamed reasoning the waiting bubble shows: its newest
+// tail, on one flowing line. A display window only — the full reasoning stays
+// on the turn state.
+export const LOPU_THINKING_PREVIEW_CHARS = 280;
+
+/** The newest reasoning, whitespace-collapsed, as one line ("" when none). */
+export const lopuThinkingPreview = (thinking: string, max = LOPU_THINKING_PREVIEW_CHARS): string => {
+	const flat = (thinking || '').replace(/\s+/g, ' ').trim();
+	if (flat.length <= max) return flat;
+	const tail = flat.slice(flat.length - max);
+	// start on a word boundary when one is close, never mid-surrogate
+	const space = tail.indexOf(' ');
+	const clipped = space > 0 && space < 24 ? tail.slice(space + 1) : tail.replace(/^[\uDC00-\uDFFF]/, '');
+	return `…${clipped}`;
+};
+
+/** Elapsed time for a waiting reply: "", "12s", "1m 05s", "1h 02m". */
+export const formatLopuElapsed = (ms: number): string => {
+	const seconds = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+	if (seconds < 1) return '';
+	if (seconds < 60) return `${seconds}s`;
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 };
 
 /**

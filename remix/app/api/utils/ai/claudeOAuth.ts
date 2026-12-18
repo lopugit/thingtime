@@ -9,6 +9,7 @@ import { resolveClaudeRuntime } from './claudeRuntime';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { createTtToolTextParser } from '../lopu/toolTextParser';
+import type { LopuProviderEvent } from '../lopu/chatEvents';
 
 export { claudeOAuthConfigured } from './claudeOAuthCore';
 
@@ -60,6 +61,9 @@ type TextRequest = {
 };
 export type ClaudeOAuthEvent =
 	| { text: string }
+	// Claude Code's own reasoning stream (stream-json partial messages). It is
+	// progress for the viewer only: it never enters the transcript or a tool.
+	| { thinking: string }
 	| {
 			usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number };
 			stopReason?: string;
@@ -155,6 +159,8 @@ export async function* runClaudeOAuth(request: TextRequest, token: string, signa
 			}
 			if (event.type === 'stream_event' && event.event?.type === 'content_block_delta' && event.event.delta?.type === 'text_delta')
 				yield { text: event.event.delta.text };
+			if (event.type === 'stream_event' && event.event?.type === 'content_block_delta' && event.event.delta?.type === 'thinking_delta' && typeof event.event.delta.thinking === 'string' && event.event.delta.thinking)
+				yield { thinking: event.event.delta.thinking };
 			if (event.type === 'result') result = event;
 		}
 		const code = await closed;
@@ -197,6 +203,7 @@ export function createClaudeOAuthClient(options: { token?: string; env?: NodeJS.
 		const tokens = options.token ? [requireOAuthToken(options.token)] : await resolveClaudeOAuthTokens(options.env);
 		const run = options.run || runClaudeOAuth;
 		const id = `msg_${randomUUID()}`;
+		// JSON (create) responses carry text and completed tool blocks, as before.
 		const blocks: any[] = [];
 		const parser = createTtToolTextParser({
 			nextId: () => `tool_${randomUUID()}`,
@@ -208,30 +215,74 @@ export function createClaudeOAuthClient(options: { token?: string; env?: NodeJS.
 		const signal = init?.signal ? AbortSignal.any([init.signal, abort.signal]) : abort.signal;
 		let usage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
 		let stopReason = 'end_turn';
+		const tools = new Map<string, { index: number; block: any; streamed: string; done: boolean }>();
 		const stream = new ReadableStream<Uint8Array>({
 			async start(controller) {
 				const send = (event: any) => controller.enqueue(encode.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
-				const emit = (event: any) => {
-					if (event.type === 'text') {
-						if (!blocks.length) {
-							blocks.push({ type: 'text', text: '' });
-							send({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
-						}
-						blocks[0].text += event.text;
-						send({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: event.text } });
-					} else if (event.type === 'tool_use') {
-						// Partial names and the outer fence envelope are only previews.
-						// A native SDK block starts once strict JSON yields the full name.
-						if (!request.tools?.some((tool) => tool.name === event.name)) throw new Error('Claude requested an unavailable tool.');
-						if (!blocks.length) {
-							blocks.push({ type: 'text', text: '' });
-							send({ type: 'content_block_start', index: 0, content_block: blocks[0] });
-						}
-						const index = blocks.length;
-						blocks.push({ type: 'tool_use', id: event.id, name: event.name, input: event.input });
-						send({ type: 'content_block_start', index, content_block: { type: 'tool_use', id: event.id, name: event.name, input: {} } });
-						send({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(event.input) } });
+				// SSE blocks open in arrival order, like the Messages API: reasoning
+				// as it streams, a tool as soon as its name is complete, its input as
+				// exact JSON prefixes, and each tool closes the moment its fence does.
+				let nextIndex = 0;
+				let text: { index: number; block: any } | null = null;
+				let thinkingIndex = -1;
+				const open = (content_block: any) => {
+					const index = nextIndex++;
+					send({ type: 'content_block_start', index, content_block });
+					return index;
+				};
+				const textBlock = () => {
+					if (!text) {
+						const block = { type: 'text', text: '' };
+						blocks.push(block);
+						text = { index: open({ type: 'text', text: '' }), block };
 					}
+					return text;
+				};
+				const inconsistent = () => new Error('Claude returned inconsistent tool arguments.');
+				const emit = (event: LopuProviderEvent) => {
+					if (event.type === 'text') {
+						const target = textBlock();
+						target.block.text += event.text;
+						send({ type: 'content_block_delta', index: target.index, delta: { type: 'text_delta', text: event.text } });
+					} else if (event.type === 'tool_use_start') {
+						if (tools.has(event.id)) return;
+						if (!request.tools?.some((tool) => tool.name === event.name)) throw new Error('Claude requested an unavailable tool.');
+						textBlock();
+						const block = { type: 'tool_use', id: event.id, name: event.name, input: {} };
+						blocks.push(block);
+						tools.set(event.id, { index: open({ type: 'tool_use', id: event.id, name: event.name, input: {} }), block, streamed: '', done: false });
+					} else if (event.type === 'tool_input_delta') {
+						const tool = tools.get(event.id);
+						if (!tool || tool.done || !event.partial) return;
+						tool.streamed += event.partial;
+						send({ type: 'content_block_delta', index: tool.index, delta: { type: 'input_json_delta', partial_json: event.partial } });
+					} else if (event.type === 'tool_use') {
+						if (!tools.has(event.id)) emit({ type: 'tool_use_start', id: event.id, name: event.name });
+						const tool = tools.get(event.id)!;
+						if (tool.done || tool.block.name !== event.name) throw inconsistent();
+						const json = JSON.stringify(event.input);
+						if (!tool.streamed) {
+							tool.streamed = json;
+							send({ type: 'content_block_delta', index: tool.index, delta: { type: 'input_json_delta', partial_json: json } });
+						} else {
+							// What the SDK accumulated must be exactly what executes; a
+							// mismatch fails the reply instead of running other arguments.
+							let streamed: unknown;
+							try {
+								streamed = JSON.parse(tool.streamed);
+							} catch {
+								throw inconsistent();
+							}
+							if (JSON.stringify(streamed) !== json) throw inconsistent();
+						}
+						tool.block.input = event.input;
+						tool.done = true;
+						send({ type: 'content_block_stop', index: tool.index });
+					}
+				};
+				const think = (thinking: string) => {
+					if (thinkingIndex < 0) thinkingIndex = open({ type: 'thinking', thinking: '', signature: '' });
+					send({ type: 'content_block_delta', index: thinkingIndex, delta: { type: 'thinking_delta', thinking } });
 				};
 				try {
 					send({
@@ -239,12 +290,16 @@ export function createClaudeOAuthClient(options: { token?: string; env?: NodeJS.
 						message: { id, type: 'message', role: 'assistant', model: request.model, content: [], stop_reason: null, stop_sequence: null, usage }
 					});
 					for (let slot = 0; slot < tokens.length; slot++) {
+						// Reasoning alone is not reply output: a credential that fails
+						// before any text may still hand over to the next one.
 						let emitted = false;
 						try {
 							for await (const event of run(request, tokens[slot], signal)) {
 								if ('text' in event) {
 									emitted ||= Boolean(event.text);
 									for (const parsed of parser.push(event.text)) emit(parsed);
+								} else if ('thinking' in event) {
+									if (event.thinking) think(event.thinking);
 								} else {
 									usage = event.usage;
 									stopReason = event.stopReason || 'end_turn';
@@ -257,13 +312,14 @@ export function createClaudeOAuthClient(options: { token?: string; env?: NodeJS.
 					}
 					try { for (const event of parser.finish()) emit(event); }
                     catch (error) {
-                        // Token exhaustion may cut JSON halfway through a tool. No
-                        // partial call was emitted; retain text and the real stop
-                        // reason so the chat offers Continue instead of a false
-                        // connection failure. Other malformed output still fails.
+                        // Token exhaustion may cut JSON halfway through a tool. Its
+                        // block stays open and is never closed, so no tool loop runs
+                        // truncated arguments; retain text and the real stop reason
+                        // so the chat offers Continue instead of a false connection
+                        // failure. Other malformed output still fails.
                         if (stopReason !== 'max_tokens') throw error;
                     }
-					for (let index = 0; index < blocks.length; index++) send({ type: 'content_block_stop', index });
+					for (const index of [text?.index ?? -1, thinkingIndex].filter((index) => index >= 0).sort((a, b) => a - b)) send({ type: 'content_block_stop', index });
 					send({
 						type: 'message_delta',
 						delta: { stop_reason: parser.calls().length && stopReason === 'end_turn' ? 'tool_use' : stopReason, stop_sequence: null },
@@ -287,7 +343,8 @@ export function createClaudeOAuthClient(options: { token?: string; env?: NodeJS.
 			type: 'message',
 			role: 'assistant',
 			model: request.model,
-			content: blocks,
+			// a tool cut off by the token limit never becomes an executable block
+			content: blocks.filter((block) => block.type !== 'tool_use' || tools.get(block.id)?.done),
 			stop_reason: parser.calls().length && stopReason === 'end_turn' ? 'tool_use' : stopReason,
 			stop_sequence: null,
 			usage

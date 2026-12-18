@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTransfer, serializeTransfer, validateTransfer, TRANSFER_FORMAT, TRANSFER_LIMITS, type ThingTransfer } from './format';
+import { parseTransfer, serializeTransfer, transferLimitRefusal, validateTransfer, TRANSFER_FORMAT, TRANSFER_MAX_DEPTH, type ThingTransfer } from './format';
+import { DEFAULT_FEATURE_LIMITS, everyFeatureLimit, UNLIMITED } from '../../api/utils/subscriptions/featureLimits';
 
 const fixture = (): ThingTransfer => ({
   format: TRANSFER_FORMAT, version: 1, roots: ['folder'], files: [], things: [
@@ -61,7 +62,7 @@ test('rejects prototype payloads and excessive JSON depth before import', () => 
   assert.throws(() => validateTransfer(value), /Unsafe property/);
   value.things[1].crystal = {};
   let cursor = value.things[1].crystal;
-  for (let n = 0; n < 70; n++) { cursor.child = {}; cursor = cursor.child; }
+  for (let n = 0; n <= TRANSFER_MAX_DEPTH; n++) { cursor.child = {}; cursor = cursor.child; }
   assert.throws(() => validateTransfer(value), /nested too deeply/);
   assert.equal(({} as any).polluted, undefined);
 });
@@ -76,15 +77,26 @@ test('files use numbered paths and bounded checksummed manifests, never display 
   for (const path of ['../photo', '/etc/file', 'files/../file', 'files\\photo', 'https://example.com/photo', 'files/000001']) {
     assert.throws(() => validateTransfer({ ...value, files: [{ ...value.files[0], path }] }), /archive file path/);
   }
-  value.files[0].bytes = TRANSFER_LIMITS.fileBytes + 1;
-  assert.throws(() => validateTransfer(value), /too large/);
+  // The format has no size limit: 8 GiB of declared file bytes is valid.
+  value.files[0].bytes = 8 * 1024 ** 3;
+  assert.doesNotThrow(() => validateTransfer(value));
 });
 
-test('malformed JSON and excessive record counts fail without a partial result', () => {
+test('malformed JSON fails without a partial result', () => {
   assert.throws(() => parseTransfer('{'), /valid JSON/);
+});
+
+test('counts and bytes are tier settings: unlimited on every tier, a finite value still refuses', () => {
   const value = fixture();
-  value.things = Array(TRANSFER_LIMITS.things + 1).fill(value.things[0]);
-  assert.throws(() => validateTransfer(value), /number of Things/);
+  value.things = Array.from({ length: 1500 }, (_, index) => ({ id: `t${index}`, thingtime: ['data'], crystal: {} }));
+  value.roots = ['t0'];
+  value.files = Array.from({ length: 2500 }, (_, index) => ({ id: `f${index}`, targetId: 't0', path: `files/${index.toString().padStart(6, '0')}`, name: 'a', mime: 'text/plain', bytes: 1024 ** 2, sha256: 'a'.repeat(64) }));
+  assert.doesNotThrow(() => parseTransfer(serializeTransfer(value)), 'beyond the old 1,000 Things, 2,000 files and 512 MB');
+  assert.equal(transferLimitRefusal(value, DEFAULT_FEATURE_LIMITS), null);
+  assert.equal(transferLimitRefusal(value, everyFeatureLimit(UNLIMITED)), null);
+  assert.match(transferLimitRefusal(value, { ...DEFAULT_FEATURE_LIMITS, transferThings: 1000 })!, /1,000 Things.*1,500/);
+  assert.match(transferLimitRefusal(value, { ...DEFAULT_FEATURE_LIMITS, transferFiles: 2000 })!, /2,500/);
+  assert.match(transferLimitRefusal(value, { ...DEFAULT_FEATURE_LIMITS, transferFileBytes: 512 * 1024 ** 2 })!, /bytes/);
 });
 
 test('portable metadata roundtrips long shared names, annotations, URLs and tags within archive framing', () => {

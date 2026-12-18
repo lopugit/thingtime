@@ -9,6 +9,8 @@ import { nitroHealthResponseIsConsistent } from './healthResponse';
 // tests page + Node ≥ 18), so there's no reason to trip CodeQL over
 // Math.random here
 const uniqueSuffix = () => `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+// Registered usernames cannot contain hyphens: a hyphen starts a sign-in alias.
+const uniqueUsernameSuffix = () => uniqueSuffix().replace(/-/g, '_');
 
 // Documentation-only IPv6 range (RFC 3849), randomized per runner load so the
 // inherited auth.register IP bucket cannot mask the body-cap assertion on
@@ -41,10 +43,10 @@ const uniqueServiceAccountBody = () => {
 };
 
 const uniqueEmailRegisterBody = (context: ApiTestContext) => {
-  const suffix = uniqueSuffix();
+  const suffix = uniqueUsernameSuffix();
 
   return {
-    username: `ses-signup-${suffix}`,
+    username: `ses_signup_${suffix}`,
     password: 'testpass123',
     email: plusAlias(context.email?.testRecipient || DEFAULT_EMAIL_TEST_RECIPIENT, 'signup'),
     displayName: 'SES Signup Test',
@@ -312,7 +314,7 @@ export const apiTests: ApiTestDefinition[] = [
   {
     id: 'auth-invites-authorization', name: 'Invites require an account', group: 'auth', method: 'POST',
     description: 'Anonymous callers cannot create credit-bearing invitations.', path: '/api/v1/auth/invites',
-    body: { intent: 'create', username: 'new-friend', displayName: 'Friend', credits: 0 },
+    body: { intent: 'create', username: 'new_friend', displayName: 'Friend', credits: 0 },
     expect: expectJson([401], (body) => body?.ok === false, 'Anonymous invitation creation refused.')
   },
   {
@@ -340,7 +342,7 @@ export const apiTests: ApiTestDefinition[] = [
     path: '/api/v1/auth/register',
     headers: { 'X-Forwarded-For': uniqueTestIp() },
     // The JSON envelope puts this payload over the 128 KiB route cap.
-    body: { username: 'tt-api-test-oversized', password: 'valid-length-password', pad: 'x'.repeat(128 * 1024) },
+    body: { username: 'tt_api_test_oversized', password: 'valid-length-password', pad: 'x'.repeat(128 * 1024) },
     expect: expectJson(
       [413],
       (body) => body?.ok === false && typeof body?.error === 'string',
@@ -1016,7 +1018,7 @@ export const apiTests: ApiTestDefinition[] = [
     id: 'lopu-chats-reply-stream',
     name: 'Lopu reply stream',
     description:
-      'POST /api/v1/lopu/chats/reply with a verified session (and credits) starts a conversation and streams NDJSON events (meta first, done last — done carrying billing / costMicros / balanceMicros) — from the scripted test provider, a real provider, or the canned fallback when no key is configured. An unverified account is refused 403 LOPU_UNVERIFIED, an empty balance 402 LOPU_NO_CREDITS, before anything is persisted.',
+      'POST /api/v1/lopu/chats/reply with a verified session (and credits) starts a conversation and streams NDJSON events (accepted first once the user turn is saved, then meta, done last — done carrying billing / costMicros / balanceMicros) — from the scripted test provider, a real provider, or the canned fallback when no key is configured. An unverified account is refused 403 LOPU_UNVERIFIED, an empty balance 402 LOPU_NO_CREDITS, before anything is persisted.',
     group: 'lopu',
     method: 'POST',
     path: '/api/v1/lopu/chats/reply',
@@ -1048,15 +1050,17 @@ export const apiTests: ApiTestDefinition[] = [
       const pass =
         response.status === 200 &&
         contentType.includes('application/x-ndjson') &&
-        lines[0]?.type === 'meta' &&
+        lines[0]?.type === 'accepted' &&
         typeof lines[0]?.chatId === 'string' &&
-        ['thingtime', 'byo', 'free'].includes(lines[0]?.billing) &&
+        typeof lines[0]?.userMessageId === 'string' &&
+        lines.find((line) => line?.type === 'meta')?.chatId === lines[0]?.chatId &&
+        ['thingtime', 'byo', 'free'].includes(lines.find((line) => line?.type === 'meta')?.billing) &&
         lines.some((line) => line?.type === 'delta') &&
         lines[lines.length - 1]?.type === 'done' &&
         ['thingtime', 'byo', 'free'].includes(lines[lines.length - 1]?.billing) &&
         typeof lines[lines.length - 1]?.costMicros === 'number' &&
         (lines[lines.length - 1]?.balanceMicros === null || typeof lines[lines.length - 1]?.balanceMicros === 'number');
-      return { pass, details: pass ? 'Lopu streamed meta → delta → done as NDJSON, with billing on meta and billing / costMicros / balanceMicros on done.' : 'Expected a 200 NDJSON stream starting with meta (billing) and ending with done (billing, costMicros, balanceMicros).' };
+      return { pass, details: pass ? 'Lopu streamed accepted → meta → delta → done as NDJSON, with billing on meta and billing / costMicros / balanceMicros on done.' : 'Expected a 200 NDJSON stream starting with accepted (chatId, userMessageId), then meta (billing), ending with done (billing, costMicros, balanceMicros).' };
     }
   },
   {
@@ -1236,7 +1240,7 @@ export const apiTests: ApiTestDefinition[] = [
           body.entries.length <= 5 &&
           body.entries.every((row: any) => isObject(row) && typeof row.id === 'string' && typeof row.entry === 'string' && Number.isSafeInteger(row.amountMicros) && typeof row.amountCredits === 'number') &&
           Array.isArray(body?.usage) &&
-          body.usage.every((row: any) => isObject(row) && typeof row.id === 'string' && ['chat', 'voice', 'voice-session'].includes(row.surface) && ['thingtime', 'byo', 'free'].includes(row.billing) && Number.isSafeInteger(row.costMicros)) &&
+          body.usage.every((row: any) => isObject(row) && typeof row.id === 'string' && ['chat', 'voice', 'voice-session', 'model-check'].includes(row.surface) && ['thingtime', 'byo', 'free'].includes(row.billing) && Number.isSafeInteger(row.costMicros)) &&
           (body.nextCursor === null || typeof body.nextCursor === 'string')) ||
         (body?.ok === false && typeof body?.error === 'string'),
       'Lopu credit history returned (or refused with an error shape).'
@@ -1915,6 +1919,15 @@ export const apiTests: ApiTestDefinition[] = [
     method: 'GET',
     path: '/api/v1/admin/moderation',
     expect: expectJson([401, 403], (body) => body?.ok === false && typeof body?.error === 'string', 'Non-admin moderation read was rejected.')
+  },
+  {
+    id: 'admin-moderation-subject-guarded',
+    name: 'Moderation subject review is admin-only',
+    description: 'Reading one flagged Thing with where it is used and its related Things requires an admin session.',
+    group: 'admin',
+    method: 'GET',
+    path: '/api/v1/admin/moderation?subject=000000000000000000000000',
+    expect: expectJson([401, 403], (body) => body?.ok === false && typeof body?.error === 'string' && !('subject' in (body || {})), 'Non-admin moderation subject read was rejected.')
   },
   {
     id: 'admin-moderation-review-guarded',
@@ -2973,15 +2986,17 @@ export const apiTests: ApiTestDefinition[] = [
         // the demo suites seed at webpage-demo-suite-<key>; app suites
         // (Pokeworld, StarsAlign) keep their own keyed page ids under the
         // same reserved webpage- prefix
-        body.suites.filter((suite: any) => typeof suite?.pageId === 'string' && suite.pageId.startsWith('webpage-demo-suite-')).length >= 10 &&
+        body.suites.filter((suite: any) => typeof suite?.pageId === 'string' && suite.pageId.startsWith('webpage-demo-suite-') && suite.actionIds?.length > 0).length >= 10 &&
         body.suites.every(
           (suite: any) =>
             typeof suite?.key === 'string' &&
             typeof suite?.pageId === 'string' &&
             suite.pageId.startsWith('webpage-') &&
             Array.isArray(suite?.actionIds) &&
-            suite.actionIds.length > 0 &&
+            // an app suite may declare no Actions (Thingtime runs on shell
+            // commands alone); the ids must still match the count
             typeof suite?.counts?.actions === 'number' &&
+            suite.actionIds.length === suite.counts.actions &&
             typeof suite?.seeded === 'boolean'
         ),
       'Behaviour suites listed with counts, ids, and seeded flags.'

@@ -1,12 +1,9 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { storagePlacements } from './thingStorageClient';
+import { QUIET } from '~/theme/quiet';
 
 const muted = 'var(--tt-muted, #5a5a66)';
-const border = '1px solid var(--tt-border, #ececef)';
-const buttonStyle = {
-  'min-height': '44px', padding: '0 12px', border, 'border-radius': '10px',
-  cursor: 'pointer', 'font-size': '0.875rem', 'font-weight': '650',
-};
+const buttonStyle = { ...QUIET.buttonQuiet };
 const element = (id: string, tag: string, options: Omit<WebpageBlock, 'id' | 'tag' | 'type'> = {}): WebpageBlock =>
   ({ id: `storage-${id}`, type: 'element', tag, ...options });
 const show = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock =>
@@ -25,19 +22,19 @@ const button = (id: string, label: string, operation: string, disabled: string, 
 const choices = storagePlacements.map(({ id, label, description }) => element(`choice-${id}`, 'button', {
   props: {
     type: 'button', 'aria-pressed': `{choices.${id}.selected}`, 'aria-disabled': `{choices.${id}.disabled}`,
-    style: { borderColor: `{choices.${id}.border}`, background: `{choices.${id}.background}` },
+    style: { background: `{choices.${id}.background}` },
     ...action('choose', { choice: id }),
   },
   css: {
-    'min-height': '76px', 'min-width': '0', 'border-width': '1px', 'border-style': 'solid',
-    'border-radius': '10px', 'text-align': 'start', display: 'grid', gap: '4px', 'align-content': 'start', padding: '12px',
+    'min-height': '76px', 'min-width': '0', border: '0',
+    'border-radius': 'var(--tt-radius-sm, 8px)', 'text-align': 'start', display: 'grid', gap: '4px', 'align-content': 'start', padding: '12px',
     cursor: 'pointer', 'overflow-wrap': 'anywhere',
   },
   children: [
     element(`choice-${id}-label`, 'span', { text: label, css: { 'font-size': '0.9375rem', 'font-weight': '650' } }),
-    element(`choice-${id}-description`, 'span', { text: description, css: hint }),
+    element(`choice-${id}-description`, 'span', { text: description, css: { ...hint, color: 'var(--tt-text, #44444f)' } }),
     show(`choice-${id}-notice-visible`, `choices.${id}.notice`, [
-      element(`choice-${id}-notice`, 'span', { text: `{choices.${id}.notice}`, css: hint }),
+      element(`choice-${id}-notice`, 'span', { text: `{choices.${id}.notice}`, css: { ...hint, color: 'var(--tt-text, #44444f)' } }),
     ]),
   ],
 }));
@@ -52,7 +49,7 @@ const statusRow = (id: string, label: string, value: string) => element(`status-
 export const thingStorageBlocks: WebpageBlock[] = [element('panel', 'details', {
   props: { id: 'thing-storage', open: '{open}' },
   css: {
-    background: 'var(--tt-card, #fff)', border, 'border-radius': 'var(--tt-radius-lg, 16px)',
+    background: 'var(--tt-card, #fff)', 'border-radius': 'var(--tt-radius-lg, 16px)',
     'box-shadow': 'var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))', 'min-width': '0',
     'scroll-margin-top': 'calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 12px)',
   },

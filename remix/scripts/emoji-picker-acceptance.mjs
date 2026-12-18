@@ -170,7 +170,7 @@ try {
   // The disposable fixture password exists only in memory. Session cookies are
   // created by this origin directly in its own fresh browser context.
   const user = await api('/api/v1/auth/register', {
-    username: 'emoji-acceptance', email: 'emoji-acceptance@example.invalid',
+    username: 'emoji_acceptance', email: 'emoji-acceptance@example.invalid',
     password: randomBytes(24).toString('hex'), displayName: 'Emoji acceptance'
   });
   assert(user.user?.id);

@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
+import { isBrowserReturnTarget, type BrowserReturnTarget } from '../../../connections/browserReturn';
+import { decryptOwnerValue, encryptOwnerValue } from '../auth/vaultCipher';
 import { signPurposeToken, verifyPurposeToken, verifyJwt } from '../auth/jwt';
 import { getAuthToken } from '../auth/authCookie';
 import { getAuthOtpsCollection } from '../mongodb/collections';
@@ -33,6 +35,11 @@ import { fail, pkceVerifierFor, type Fail, type OAuthErrorCode } from './shared'
 const STATE_PURPOSE = 'connections-oauth';
 const STATE_TTL = '15m';
 
+const RETURN_PURPOSE = 'connections-browser-return';
+const RETURN_VAULT = 'thingtime-connections-browser-return:v1:';
+const RETURN_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const returnKey = (id: string) => createHash('sha256').update(id).digest('hex');
+
 type SessionUser = { id: string; username: string; sessionBinding?: string };
 
 export const oauthSessionBinding = async (request: Request): Promise<string | null> => {
@@ -59,11 +66,15 @@ const consumeState = async (nonce: string, expiresAt: number): Promise<boolean> 
 
 export const beginOAuth = async (
   user: SessionUser,
-  input: { provider?: unknown; named?: unknown },
+  input: { provider?: unknown; named?: unknown; browserReturn?: unknown },
   requestOrigin: string
-): Promise<{ ok: true; authorizeUrl: string; provider: string } | Fail> => {
+): Promise<{ ok: true; authorizeUrl: string; provider: string; returnId?: string } | Fail> => {
   if (!user.sessionBinding) return fail(401, 'Sign in to Thingtime before connecting an account.');
   if (!connectionVaultConfigured()) return fail(503, 'Secure account storage is not configured on this deployment.');
+  if (input.browserReturn !== undefined && !isBrowserReturnTarget(input.browserReturn)) {
+    return fail(400, 'Unknown browser return destination.');
+  }
+  const returnId = input.browserReturn ? randomUUID() : undefined;
   const provider = connectionProviderById(input.provider);
   if (!provider) return fail(400, 'Unknown provider');
   if (!provider.oauth) return fail(400, `${provider.name} does not use OAuth — connect it via POST /api/v1/connections`);
@@ -90,11 +101,14 @@ export const beginOAuth = async (
     challenge: `connections-named-intent:${nonce}`, purpose: 'connections-named-intent', ownerId: user.id,
     provider: provider.id, intent, requestedScopes: namedScopes, expiresAt: new Date(Date.now() + 15 * 60 * 1000)
   });
-  const state = await signPurposeToken(STATE_PURPOSE, { sub: user.id, provider: provider.id, nonce, sessionBinding: user.sessionBinding, redirectUri, clientId: creds.clientId, oauthBinding: creds.binding, oauthOrigin: creds.origin, oauthEnvironment: creds.environment, ...(intent ? { namedRequestId: intent.requestId } : {}) }, STATE_TTL);
+  const state = await signPurposeToken(STATE_PURPOSE, { sub: user.id, provider: provider.id, nonce, sessionBinding: user.sessionBinding, redirectUri, clientId: creds.clientId, oauthBinding: creds.binding, oauthOrigin: creds.origin, oauthEnvironment: creds.environment, ...(intent ? { namedRequestId: intent.requestId } : {}),
+    ...(returnId ? { browserReturn: input.browserReturn, returnKey: returnKey(returnId) } : {})
+  }, STATE_TTL);
   return {
     ok: true,
     provider: provider.id,
-    authorizeUrl: authorize(state)
+    authorizeUrl: authorize(state),
+    ...(returnId ? { returnId } : {})
   };
 };
 
@@ -179,3 +193,78 @@ export const completeOAuth = async (
   if (linked.ok === false) return { ...linked, oauthCode: linked.status === 403 ? 'permissions' : 'failed' };
   return { ok: true, connection: linked.connection, provider: provider.id };
 };
+
+type BrowserResponse = { code: string | null; state: string; error: string | null };
+type BrowserReturnResult =
+  | { status: 'pending' }
+  | { status: 'linked'; provider: string }
+  | { status: 'failed'; code: OAuthErrorCode };
+
+// The browser can deliver a signed attempt. The originating app alone has
+// both the separate receipt and the live session needed to finish linking.
+export async function receiveOAuthBrowserReturn(
+  params: BrowserResponse,
+  origin: string
+): Promise<BrowserReturnTarget | 'invalid' | null> {
+  const claims = params.state ? await verifyPurposeToken(params.state, STATE_PURPOSE) : null;
+  if (!claims || claims.browserReturn === undefined) return null;
+  if (!isBrowserReturnTarget(claims.browserReturn) || claims.oauthOrigin !== origin ||
+      typeof claims.sub !== 'string' || typeof claims.sessionBinding !== 'string' ||
+      typeof claims.exp !== 'number' || typeof claims.returnKey !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(claims.returnKey) || (!params.code && !params.error)) return 'invalid';
+
+  const key = claims.returnKey;
+  const payload = JSON.stringify({ state: params.state, code: params.error ? null : params.code, error: params.error ? 'declined' : null });
+  try {
+    await (await getAuthOtpsCollection()).insertOne({
+      challenge: RETURN_PURPOSE + ':' + key, purpose: RETURN_PURPOSE, ownerId: claims.sub,
+      origin, sessionBinding: claims.sessionBinding, expiresAt: new Date(claims.exp * 1000),
+      response: encryptOwnerValue(RETURN_VAULT, claims.sub, key, payload)
+    });
+  } catch (error: any) {
+    if (error?.code !== 11000) throw error;
+  }
+  return claims.browserReturn;
+}
+
+export async function collectOAuthBrowserReturn(
+  user: SessionUser,
+  id: unknown,
+  origin: string,
+  canExchange: () => Promise<boolean>
+): Promise<BrowserReturnResult> {
+  if (!user.sessionBinding || typeof id !== 'string' || !RETURN_ID.test(id)) {
+    return { status: 'failed', code: 'state' };
+  }
+  const key = returnKey(id);
+  const collection = await getAuthOtpsCollection();
+  const filter = {
+    challenge: RETURN_PURPOSE + ':' + key, purpose: RETURN_PURPOSE, ownerId: user.id,
+    sessionBinding: user.sessionBinding, origin, expiresAt: { $gt: new Date() }
+  };
+  const delivery = await collection.findOneAndUpdate(
+    { ...filter, response: { $exists: true } },
+    { $unset: { response: '' } },
+    { returnDocument: 'before' }
+  );
+  if (!delivery) {
+    const existing = await collection.findOne(filter, { projection: { result: 1 } });
+    return existing?.result ?? { status: 'pending' };
+  }
+  let outcome: BrowserReturnResult;
+  try {
+    const response: BrowserResponse = JSON.parse(decryptOwnerValue(RETURN_VAULT, user.id, key, delivery.response));
+    if (await canExchange()) {
+      const result = await completeOAuth(user, response, origin);
+      outcome = result.ok === false
+        ? { status: 'failed', code: result.oauthCode ?? 'failed' }
+        : { status: 'linked', provider: result.provider };
+    } else {
+      outcome = { status: 'failed', code: 'rateLimited' };
+    }
+  } catch {
+    outcome = { status: 'failed', code: 'failed' };
+  }
+  await collection.updateOne(filter, { $set: { result: outcome } });
+  return outcome;
+}

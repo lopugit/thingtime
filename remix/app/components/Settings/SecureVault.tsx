@@ -5,6 +5,7 @@ import { useLopu } from '~/components/Lopu/useLopu';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { VaultReveal } from './VaultReveal';
 import { ChatGPTPlanSettings } from './ChatGPTPlanSettings';
+import { LocalAIProxySettings } from './LocalAIProxySettings';
 
 type Group = { id: string; name: string };
 type Entry = {
@@ -25,8 +26,8 @@ type VaultPayload = { vaultConfigured: boolean; groups: Group[]; entries: Entry[
 
 const fieldStyles = {
 	background: 'var(--tt-surface-alt, #f5f5f7)',
-	border: '1px solid var(--tt-border, #ececef)',
-	borderRadius: 'var(--tt-radius-sm, 9px)'
+	border: '0',
+	borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const emptyVault: VaultPayload = { vaultConfigured: false, groups: [], entries: [], providerTemplates: [] };
@@ -136,8 +137,9 @@ export const SecureVault = () => {
 			</Box>
 
 			<ChatGPTPlanSettings />
+			<LocalAIProxySettings />
 
-			<Box borderTop="1px solid var(--tt-border, #ececef)" pt={4}>
+			<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" pt={4}>
 				<Text fontWeight={700} fontSize="sm">AI provider connection</Text>
 				<Text fontSize="xs" color="var(--tt-muted, #777783)" mb={3}>Store access here. The model is optional for a listed provider (its first catalog model when blank); reasoning and speed are chosen per Lopu chat. Custom compatible hosts must name their model and require the server allowlist.</Text>
 				<Flex flexDirection="column" gap={2}>
@@ -173,7 +175,7 @@ export const SecureVault = () => {
 				</Flex>
 			</Box>
 
-			<Box borderTop="1px solid var(--tt-border, #ececef)" pt={4}>
+			<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" pt={4}>
 				<Text fontWeight={700} fontSize="sm" mb={3}>Password / key value</Text>
 				<Flex flexDirection="column" gap={2}>
 					<Input {...fieldStyles} value={secretName} onChange={(event) => setSecretName(event.target.value)} placeholder="Display name" aria-label="Secret display name" />
@@ -188,12 +190,12 @@ export const SecureVault = () => {
 				</Flex>
 			</Box>
 
-			<Box borderTop="1px solid var(--tt-border, #ececef)" pt={4}>
+			<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" pt={4}>
 				<Text fontWeight={700} fontSize="sm" mb={2}>Stored metadata</Text>
 				{vault.entries.length === 0 ? <Text fontSize="sm" color="var(--tt-muted, #777783)">No vault entries yet.</Text> : null}
-				<Flex flexDirection="column" gap={2}>
-					{vault.entries.map((entry) => (
-						<Flex key={entry.id} alignItems="center" gap={2} border="1px solid var(--tt-border, #ececef)" borderRadius="10px" p={3} flexWrap="wrap">
+				<Flex flexDirection="column" gap={0}>
+					{vault.entries.map((entry, entryIndex) => (
+						<Flex key={entry.id} alignItems="center" gap={2} borderTop={entryIndex > 0 ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined} py={3} flexWrap="wrap">
 							<Box minWidth={0} flex={{ base: '1 1 100%', md: '1 1 200px' }}>
 								<Text fontSize="sm" fontWeight={700}>{entry.name}</Text>
 								<Text fontSize="xs" color="var(--tt-muted, #777783)" wordBreak="break-word">{entry.kind === 'provider' ? [entry.provider, entry.model, entry.endpoint].filter(Boolean).join(' · ') : entry.key}</Text>

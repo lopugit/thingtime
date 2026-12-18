@@ -290,11 +290,10 @@ export const LopuComposer = ({
 				{...chatAttachmentInput((files) => onAttachFiles?.(files), fieldDisabled || streaming || !onAttachFiles)}
 				data-compact={compact ? 'true' : 'false'}
 				data-streaming={streaming ? 'true' : 'false'}
-				border={LOPU_UI.border}
-				borderRadius={compact ? LOPU_UI.radiusLg : LOPU_UI.radiusXl}
-				bg={LOPU_UI.card}
-				transition={`border-color ${LOPU_UI.transitionFast}`}
-				_focusWithin={{ borderColor: LOPU_UI.ink }}
+				borderRadius={LOPU_UI.radiusSm}
+				bg={LOPU_UI.surfaceAlt}
+				transition={`box-shadow ${LOPU_UI.transitionFast}`}
+				_focusWithin={{ boxShadow: `inset 0 0 0 1px ${LOPU_UI.ink}` }}
 				opacity={fieldDisabled ? 0.7 : 1}
 				minW={0}
 			>
@@ -323,11 +322,11 @@ export const LopuComposer = ({
 					isDisabled={fieldDisabled}
 					autoFocus={autoFocus}
 					whiteSpace="pre-wrap"
-					_placeholder={{ color: LOPU_UI.faint }}
+					_placeholder={{ color: LOPU_UI.text }}
 					sx={{ '&:focus, &:focus-visible': { boxShadow: 'none', outline: 'none' } }}
 				/>
 				<Flex align="center" flexWrap="wrap" gap={1.5} px={compact ? 1.5 : 2} pb={compact ? 1.5 : 2} pt={0.5} minW={0}>
-					<Button size="xs" variant="ghost" borderRadius="full" aria-label="Chat access mode" onClick={() => onSettingsChange({ accessMode: settings.accessMode === 'full' ? 'ask' : 'full' })} title="Change access for this chat">{settings.accessMode === 'full' ? 'Full access' : 'Ask before running'}</Button>
+					<Button size="xs" variant="ghost" aria-label="Chat access mode" onClick={() => onSettingsChange({ accessMode: settings.accessMode === 'full' ? 'ask' : 'full' })} title="Change access for this chat">{settings.accessMode === 'full' ? 'Full access' : 'Ask before running'}</Button>
           <LopuModelPicker
 						models={models}
 						vaultProviders={vaultProviders}
@@ -355,6 +354,8 @@ export const LopuComposer = ({
 							className="lopuContextChip"
 							sx={{
 								...lopuChipSx,
+								// a tint on the composer's wash
+								background: LOPU_UI.card,
 								cursor: 'default',
 								height: `${compact ? 26 : LOPU_UI.controlCompact}px`,
 								maxWidth: compact ? '120px' : '180px',
@@ -443,7 +444,7 @@ export const LopuComposer = ({
 										) : null}
           <Box py={1.5}>
             <Text fontSize={LOPU_UI.fontSmall} fontWeight={600} color={LOPU_UI.ink}>Chat access</Text>
-            <Select aria-label="Chat access" size="sm" width="100%" mt={1} borderRadius="full" value={settings.accessMode || 'ask'} onChange={event => onSettingsChange({ accessMode: event.target.value as 'ask' | 'full' })}>
+            <Select aria-label="Chat access" size="sm" width="100%" mt={1} value={settings.accessMode || 'ask'} onChange={event => onSettingsChange({ accessMode: event.target.value as 'ask' | 'full' })}>
               <option value="ask">Ask before running</option><option value="full">Full access</option>
             </Select>
             <Text fontSize="11px" color={LOPU_UI.muted} mt={1} lineHeight="1.3">{settings.accessMode === 'full' ? 'Lopu can run Actions and change things without asking in this chat.' : 'Lopu asks before running Actions or changing things in this chat.'}</Text>

@@ -13,13 +13,13 @@ const refs = (kinds: string[], crystal: any) => [...iterateBackupThingReferences
 const media = (kinds: string[], crystal: any) => [...iterateBackupThingMedia(kinds, crystal)].filter(Boolean);
 const doc = (id: string, kinds: string[], crystal: any = {}) => ({ shareId: id, ownerId: 'owner', thingtime: kinds, crystal });
 
-test('worker traversal exceeds renderer node/depth/instance policies without changing renderer policy', () => {
+test('worker and page traversal both follow every stored reference', () => {
 	const render: any = { children: Array.from({ length: 5001 }, (_, index) => ({ tag: 'img', ttAction: `action-${index}`, props: { src: `/api/v1/attachments/content?id=media-${index}` } })) };
 	const crystal = { render };
 	assert.equal(refs(['component'], crystal).length, 5001);
 	assert.equal(media(['component'], crystal).length, 5001);
-	assert.ok(compositionReferences(['component'], crystal).length < 5001);
-	assert.ok(compositionAttachmentIds(['component'], crystal).size < 5001);
+	assert.equal(compositionReferences(['component'], crystal).length, 5001);
+	assert.equal(compositionAttachmentIds(['component'], crystal).size, 5001);
 	let deep: any = { ttAction: 'deep-action', props: { src: '/api/v1/attachments/content?id=deep-media' } };
 	for (let n = 0; n < 80; n++) deep = { children: [deep] };
 	assert.deepEqual(refs(['component'], { render: deep }).map((ref: any) => ref.ref), ['deep-action']);

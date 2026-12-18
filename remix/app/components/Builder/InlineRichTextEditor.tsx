@@ -3,10 +3,8 @@ import { Box } from '@chakra-ui/react';
 
 import { LongTextEditor, type LongTextValue } from '../Editor/LongTextEditor';
 import { isEditorJsDoc } from '../Editor/editorJsValue';
-import { editorJsToHtml, htmlToEditorJs, htmlToPlainText } from './editorJsHtml';
+import { builderTextToEditorJs, builderTextToHtml, editorJsToHtml, htmlToPlainText } from './editorJsHtml';
 import type { EditorHistory } from '../Editor/editorHistory';
-
-const escapeHtml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
 
 // The FULL Editor.js editor, inline on the canvas: a selected text block
 // edits in place with the real block vocabulary (headings, lists, quotes,
@@ -35,7 +33,7 @@ export const InlineRichTextEditor = ({
 }) => {
 	const seedDoc = React.useCallback(
 		(seedHtml: string | undefined, seedText: string | undefined): LongTextValue =>
-			htmlToEditorJs(seedHtml || (seedText ? `<p>${escapeHtml(seedText)}</p>` : '<p></p>')),
+			builderTextToEditorJs(seedHtml, seedText),
 		[]
 	);
 	const [value, setValue] = React.useState<LongTextValue>(() => seedDoc(html, text));
@@ -98,7 +96,7 @@ export const InlineRichTextEditor = ({
 	const handleChange = React.useCallback(
 		(next: LongTextValue) => {
 			setValue(next);
-			const nextHtml = isEditorJsDoc(next) ? editorJsToHtml(next) : `<p>${escapeHtml(String(next || ''))}</p>`;
+			const nextHtml = isEditorJsDoc(next) ? editorJsToHtml(next) : builderTextToHtml(String(next || ''));
 			// normalisation echoes and unmount drains produce the same html —
 			// swallowing them keeps untouched blocks byte-identical and clean
 			if (nextHtml === lastEmittedRef.current.html) return;

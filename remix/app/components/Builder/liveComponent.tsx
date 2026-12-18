@@ -2,7 +2,7 @@ import { activityInterval, clearActivityInterval } from '~/activity/activityMana
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { ComponentDragBoundary } from './ComponentDrag';
-import { NativeControlsEnabled, ComponentLocalControl } from './NativeComponentControls';
+import { NativeControlsEnabled, ComponentLocalControl, BuilderEditing } from './NativeComponentControls';
 import { sourceFailure } from './sourceFailure';
 import { loadMapboxSourcePages } from './Maps/mapboxSource';
 import { loadCollectionPages, type CollectionSource } from './collectionSource';
@@ -12,10 +12,13 @@ import React from 'react';
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ContentExecutionBoundary, useContentExecutionHeld } from './ContentExecutionHold';
 import { useLocation, useNavigate } from 'react-router';
-import { componentPageHref, componentNavigationState, hasComponentBackEntry } from './componentNavigation';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { LOCAL_UI_ACTION, reduceLocalUi, localQueryHref } from '../Actions/localUiAction';
+import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
+import { isUnlimited } from '~/api/utils/subscriptions/featureLimits';
+import { useFeatureLimits } from './featureLimitsContext';
+import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
+import { HEAVY, KeepDrawing, drawn } from '../Kinds/KeepDrawing';
 import { ActionResult, type ControlResult } from './ActionResult';
 import { Box } from '@chakra-ui/react';
 
@@ -24,11 +27,14 @@ import { useDataPlane } from '~/hooks/useDataPlane';
 import { useCharacterScope } from '~/components/Characters/CharacterScope';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { consumeLiveSourceStream, validateLiveSourceStream, type LiveSourceStreamBinding } from './liveSourceStream';
-import { DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS, MAX_WEBPAGE_SOURCE_INTERVAL_MS, MIN_WEBPAGE_SOURCE_INTERVAL_MS } from '~/schemas/registry';
+import { DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS, LONGEST_TIMER_MS } from '~/schemas/registry';
 import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourceInputs';
 import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
-import { HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { createTemplateResolver, defaultsFromArgs, resolveTemplate, sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
+import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
+import { TemplateRowCache, createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
+import { runPageUi } from './pageUi';
+import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
+import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -174,20 +180,21 @@ export const useThingSource = ({
 	const currentIdentity = React.useRef({ identity: runtime.identity, binding });
 	currentIdentity.current = { identity: runtime.identity, binding };
 	const manual = source?.refresh === 'manual';
-	// 'interval' sources tick on their own clock (bounded by the gate) on top
+	const { sourceRefreshesPerMinute } = useFeatureLimits();
+	// A tick waits for the read before it, so a fast interval on a slow
+	// connection never piles requests up. A read that hangs is given a minute.
+	const readingSince = React.useRef(0);
+	// 'interval' sources tick on their own clock (paced by the tier) on top
 	// of the runtime's version — a clock or live tally refreshes without a
 	// click and without touching `last`
 	const intervalMs =
 		source?.refresh === 'interval'
-			? Math.max(
-					MIN_WEBPAGE_SOURCE_INTERVAL_MS,
-					Math.min(MAX_WEBPAGE_SOURCE_INTERVAL_MS, Number(source.intervalMs) || DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS)
-			  )
+			? Math.max(isUnlimited(sourceRefreshesPerMinute) ? 1 : 60_000 / sourceRefreshesPerMinute, Math.min(LONGEST_TIMER_MS, Number(source.intervalMs) || DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS))
 			: 0;
 	const [tick, setTick] = React.useState(0);
 	React.useEffect(() => {
 		if (!intervalMs || !interactive || !canRun) return;
-		const handle = activityInterval('timer:components/Builder/liveComponent:1', 'Live component refresh', () => setTick((current) => current + 1), intervalMs);
+		const handle = activityInterval('timer:components/Builder/liveComponent:1', 'Live component refresh', () => { if (Date.now() - readingSince.current > 60_000) setTick((current) => current + 1); }, intervalMs, { local: true });
 		return () => clearActivityInterval(handle);
 	}, [intervalMs, interactive, canRun]);
 	const [local, setLocal] = React.useState(0);
@@ -297,6 +304,7 @@ export const useThingSource = ({
 				: current);
 		};
 
+		readingSince.current = Date.now();
 		(async () => {
 			try {
 				const run = (cursor?: string) => {
@@ -331,6 +339,8 @@ export const useThingSource = ({
 			} catch (error: unknown) {
 				if (stale()) return;
 				fail(error);
+			} finally {
+				if (!cancelled) readingSince.current = 0;
 			}
 		})();
 		return () => {
@@ -398,6 +408,14 @@ export const useComponentArgValues = (
 	return { specs, argValues };
 };
 
+// Only the page-state keys a template reads decide whether it is drawn again.
+export const pickQuery = (query: unknown, keys: Set<string>): unknown => {
+	if (!query || typeof query !== 'object' || Array.isArray(query)) return query;
+	const out: Record<string, unknown> = {};
+	for (const key of keys) if (Object.prototype.hasOwnProperty.call(query, key)) out[key] = (query as Record<string, unknown>)[key];
+	return out;
+};
+
 // Resolve + draw + (optionally) arm. Keep every args/tester UI OUTSIDE this
 // element: the click wrapper reads named fields from the control's closest
 // <fieldset>, else from this whole element.
@@ -427,6 +445,10 @@ export const LiveTemplate = ({
 	const held = useContentExecutionHeld(executionHeld);
 	interactive = interactive && !held;
 	const runtime = useWebpageRuntime();
+	const limits = useFeatureLimits();
+	const [carousels] = React.useState(() => new CarouselPositions());
+	// Keyed list rows this instance has resolved, reused while unchanged.
+	const [rowCache] = React.useState(() => new TemplateRowCache());
 	const instanceIdentity = React.useContext(ComponentInstanceIdentity);
 	const user = useCurrentUser();
 	const navigate = useNavigate();
@@ -434,7 +456,7 @@ export const LiveTemplate = ({
 	const lopu = useLopu();
 	const baseScope = Object.fromEntries(
 		Object.entries(scope).filter(
-			([key]) => !['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page'].includes(key)
+			([key]) => !['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'shell', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page'].includes(key)
 		)
 	);
 	// A query visit stays in this page and must not remount its inputs or
@@ -448,47 +470,18 @@ export const LiveTemplate = ({
 	React.useEffect(() => { if (held) setPending({ identity, action: null }); }, [held, identity]);
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
-	const onLocal = (input: Record<string, unknown>) => {
+	// The app shell's scope, read only by templates that mention `shell`.
+	const usesShell = React.useMemo(() => !alreadyResolved && templateUsesShell(render), [render, alreadyResolved]);
+	const liveShell = useShellScope(usesShell);
+	const shell = useCanvasShellScope(liveShell, React.useContext(BuilderEditing), user?.id);
+	const command = useShellCommand();
+	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (input.op === 'query' && input.scope === 'page') {
-			runtime.setPageQuery(input.params, false, input.clearSelection);
-			return;
-		}
-		if (input.scope === 'page' && (input.op === 'toggle-member' || input.op === 'clear-selection')) {
-			runtime.updatePageSelection(input);
-			return;
-		}
-		if (input.op === 'query' || input.op === 'back') {
-			if (input.op === 'back' && hasComponentBackEntry(runtime.pageId, location, location.state)) {
-				navigate(-1);
-				return;
-			}
-			const href = localQueryHref(runtime.pageId, input.params);
-			if (href) {
-				const to = componentPageHref(runtime.pageId, location, href);
-				navigate(to, { state: input.op === 'query' ? componentNavigationState(runtime.pageId, location, to) : undefined });
-			}
-			return;
-		}
-		if (input.op === 'copy' && typeof input.value === 'string' && input.value.length <= 5000) {
-			if (!navigator.clipboard) {
-				lopu({ title: 'Clipboard unavailable', description: 'Copy is available on secure pages.', status: 'info' });
-				return;
-			}
-			navigator.clipboard
-				?.writeText(input.value)
-				.then(() => lopu({ title: 'Copied', status: 'success' }))
-				.catch(() => lopu({ title: 'Could not copy', description: 'Your browser did not allow clipboard access.', status: 'error' }));
-			return;
-		}
-		if (input.op === 'search' && typeof input.value === 'string') {
-			navigate(`/search?q=${encodeURIComponent(input.value.slice(0, 500))}`);
-			return;
-		}
+		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits, command }, onLocal)) return;
 		setLocal((previous) => ({
 			...(previous.identity === identity ? previous : { identity, values: {} }),
-			values: reduceLocalUi(previous.identity === identity ? previous.values : {}, baseScope, input)
+			values: reduceLocalUi(previous.identity === identity ? previous.values : {}, baseScope, input, limits)
 		}));
 	};
 	const onTtAction = useTtActionClicks({
@@ -508,19 +501,26 @@ export const LiveTemplate = ({
 	const collections = (inheritedPage as { collections?: unknown } | undefined)?.collections;
 	const page = React.useMemo(() => ({ id: runtime.pageId, selection: runtime.selection, ...(collections ? { collections } : {}) }),
 		[runtime.pageId, runtime.selection, collections]);
-	const serialScope = { ...inheritedScope, ...active.values, pending: pendingAction !== null, pendingAction };
+	const serialScope = { ...inheritedScope, ...(usesShell ? { shell } : {}), ...active.values, pending: pendingAction !== null, pendingAction };
 	const liveScope = { ...serialScope, page };
-	const scopeKey = JSON.stringify(serialScope);
+	// Page state is shared by every component on the page. Typing into one
+	// field must not redraw a component that never reads that key.
+	const queryKeys = React.useMemo(() => (render && !alreadyResolved ? templateQueryKeys(render) : null), [render, alreadyResolved]);
+	const scopeKey = JSON.stringify(queryKeys ? { ...serialScope, query: pickQuery((serialScope as Record<string, unknown>).query, queryKeys) } : serialScope);
+	// Long lists draw as they come near the screen. Only data that must be
+	// worked out in one go can hold the tab; then the viewer may keep going.
+	const [patient, setPatient] = React.useState(false);
 	const resolved = React.useMemo(
-		() => (render ? (alreadyResolved ? render : resolveTemplate(render, liveScope)) : null),
+		() => (render ? (alreadyResolved ? render : drawn(() => resolveDrawing(render, liveScope, { limits, patient, rowCache }))) : null),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- scopeKey is the serialised scope
-		[render, scopeKey, alreadyResolved, page]
+		[render, scopeKey, alreadyResolved, page, limits, patient]
 	);
 	if (!resolved) return null;
 	return (
 		<ContentExecutionBoundary held={executionHeld}>
 		<NativeControlsEnabled.Provider key={`${runtime.identity.key}:${draftKey}`} value={interactive}>
 			<ComponentDragBoundary>
+			<ComponentCarousels.Provider value={carousels}>
 			<ComponentLocalControl.Provider value={interactive ? onLocal : null}>
 				<ComponentDataScope.Provider value={liveScope}>
 					<ComponentUploadEnabled.Provider value={interactive && !runtime.sharedRun}>
@@ -535,17 +535,12 @@ export const LiveTemplate = ({
 											if (!ownsAuthoredControl(event.currentTarget, field)) return;
 											if (field.getAttribute('data-tt-action') !== LOCAL_UI_ACTION) return;
 											try {
-												const input = JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}');
-												onLocal({
-													...input,
-													op: 'set',
-													value:
-														field.type === 'checkbox'
-															? field.checked
-															: field.type === 'number' || field.type === 'range'
-															? Number(field.value)
-															: field.value
-												});
+												const input = localFieldInput(field, JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}'));
+												// The field already shows what was typed; redrawing what
+												// depends on it must not hold up the next key.
+												const applied = deferredUiFieldAck(field);
+												if (applied) React.startTransition(() => { onLocal(input); applied(); });
+												else onLocal(input);
 											} catch {}
 									  }
 									: undefined
@@ -559,7 +554,9 @@ export const LiveTemplate = ({
 							width="100%"
 							data-live={interactive ? 'true' : 'false'}
 						>
-							{isChakraThingNode(resolved) ? (
+							{resolved === HEAVY ? (
+								<KeepDrawing onContinue={() => setPatient(true)} />
+							) : isChakraThingNode(resolved) ? (
 								<ChakraThingRenderer node={resolved as ChakraThingNode} />
 							) : (
 								<HtmlThingRenderer node={resolved as HtmlThingNode} />
@@ -570,6 +567,7 @@ export const LiveTemplate = ({
 					</ComponentUploadEnabled.Provider>
 				</ComponentDataScope.Provider>
 			</ComponentLocalControl.Provider>
+			</ComponentCarousels.Provider>
 			</ComponentDragBoundary>
 		</NativeControlsEnabled.Provider>
 		</ContentExecutionBoundary>

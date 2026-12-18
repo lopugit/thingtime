@@ -1,7 +1,6 @@
 import { publicExternalAiSource } from '../messenger/externalAi';
 import { archiveAiIdentity } from './archiveAiIdentity';
 import { projectLiveChatArchive, type LiveChatArchiveSnapshot } from './liveChatArchiveCore';
-import { TRANSFER_LIMITS } from '../../../utils/thingTransfer/format';
 import { validArchiveToolHistory } from '../../../utils/thingTransfer/chatArchive';
 
 /** Metadata is supplied only by the authorized source reader, never by a
@@ -33,7 +32,7 @@ export const projectAiChatArchive = (snapshot: LiveChatArchiveSnapshot, viewerId
     if (parts?.segmentCount !== undefined || parts?.segmentIndex !== undefined) {
       const count = parts.segmentCount, partIndex = parts.segmentIndex;
       if (!Number.isSafeInteger(count) || !Number.isSafeInteger(partIndex) || Number(count) < 1 ||
-        Number(count) > TRANSFER_LIMITS.things || Number(partIndex) < 0 || Number(partIndex) >= Number(count))
+        Number(partIndex) < 0 || Number(partIndex) >= Number(count))
         throw new Error('Complete AI message segments are required');
       if (turn && external && (external.segmentCount !== undefined || external.segmentIndex !== undefined) &&
         (turn.segmentCount !== external.segmentCount || turn.segmentIndex !== external.segmentIndex))

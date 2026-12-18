@@ -1,4 +1,6 @@
 import { thingOpenHref } from '../Things/thingsCore';
+import { useNavThingEditAction } from '../Nav/navPageActions';
+import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
 import React from 'react';
 import { openThingHistory } from '../Timeline/TimelineHost';
 import { actionTimelineWarning, type ActionTimelineReport } from '../../timeline/actionOutcome';
@@ -375,6 +377,9 @@ export const ActionDetailPage = () => {
 	const limits = actionLimitsOf(crystal);
 	const cannot = actionCannotAccess(crystal.capabilities, schemaNames);
 	const steps = Array.isArray(crystal.steps) ? crystal.steps : [];
+	const ownsAction = !!user?.id && action?.author?.id === user.id;
+	// The navigation logo's page menu offers the same owner edit as "Edit definition".
+	useNavThingEditAction(buildThingEntityMenu({ edit: ownsAction && !editing && { hint: 'Edit definition' } }), () => setEditing(true));
 
 	return (
 		<Flex
@@ -430,7 +435,7 @@ export const ActionDetailPage = () => {
 										</Text>
 									) : null}
 								</Box>
-								{action.author?.id === user?.id && user?.id ? <Button size="sm" onClick={() => setEditing(true)}>Edit definition</Button> : null}
+								{ownsAction ? <Button size="sm" onClick={() => setEditing(true)}>Edit definition</Button> : null}
 								<Button as={Link} rightIcon={<ExternalLink size={13} />} size="xs" to={`/thing/${encodeURIComponent(action.id)}`} variant="ghost">
 									Thing view
 								</Button>
@@ -512,7 +517,7 @@ export const ActionDetailPage = () => {
 										<Flex direction="column" gap={1}>
 											{Object.entries(limits).map(([key, value]) => (
 												<Text color={MUTED} fontSize="xs" key={key}>
-													⏱ {(ACTION_LIMIT_LABELS[key] || ((v: number) => `${key} ${v}`))(value)}
+													⏱ {(ACTION_LIMIT_LABELS[key] || ((v: number | null) => `${key} ${v ?? 'unlimited'}`))(value)}
 												</Text>
 											))}
 										</Flex>

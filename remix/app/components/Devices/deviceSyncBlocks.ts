@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const text = (id: string, tag: string, value: string, props: Record<string, unknown> = {}): WebpageBlock => ({
 	id,
@@ -7,17 +8,7 @@ const text = (id: string, tag: string, value: string, props: Record<string, unkn
 	text: value,
 	props
 });
-const linkStyle = {
-	display: 'inline-flex',
-	'align-items': 'center',
-	'min-height': '44px',
-	padding: '8px 12px',
-	'border-radius': '8px',
-	border: '1px solid var(--tt-border, #d4d4d8)',
-	color: 'var(--tt-ink, #18181b)',
-	'text-decoration': 'none',
-	'overflow-wrap': 'anywhere'
-};
+const linkStyle = { ...QUIET.buttonQuiet, 'overflow-wrap': 'anywhere' };
 export const localMobileSyncBlocks: WebpageBlock[] = [
 	{ ...text('local-mobile-sync-description', 'p', 'This is your paired device. Use its sync controls below to edit settings or start a transfer.'), css: { 'font-size': '14px', 'margin-bottom': '8px' } },
 	{ ...text('local-mobile-sync-link', 'a', 'Go to this device’s sync controls', {
@@ -60,7 +51,7 @@ export const deviceSyncOverviewBlocks: WebpageBlock[] = [
 					'data-tt-action': '$transient',
 					'data-tt-action-inputs': { operation: 'refresh' }
 				}),
-				css: { ...linkStyle, 'justify-self': 'start', cursor: 'pointer', background: 'var(--tt-card, #fff)' }
+				css: { ...linkStyle, 'justify-self': 'start' }
 			},
 			text('device-sync-status', 'p', '{deviceSync.status}', { role: 'status', 'aria-live': 'polite' }),
 			text('device-sync-error', 'p', '{deviceSync.error}', { role: 'alert' }),
@@ -84,11 +75,9 @@ export const deviceSyncOverviewBlocks: WebpageBlock[] = [
 						css: {
 							display: 'grid',
 							gap: '6px',
-							padding: '16px',
-							border: '1px solid var(--tt-border, #e4e4e7)',
-							'border-radius': '12px',
-							'min-width': '0',
-							background: 'var(--tt-card, #fff)'
+							padding: '12px 0',
+							'border-top': '1px solid var(--tt-border-light, #f0f0f2)',
+							'min-width': '0'
 						},
 						children: [
 							{ ...text('device-sync-folder-name', 'a', '{item.name}', { href: '{item.href}' }), css: { ...linkStyle, 'font-weight': '600' } },

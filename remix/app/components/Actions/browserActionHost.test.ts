@@ -86,15 +86,14 @@ test('browser failures retain permission status for clearing revoked source data
 });
 
 
-test('installed menu inventory preserves icon-bearing snapshots above the default response budget', async () => {
+test('installed menu inventory preserves icon-bearing snapshots of any size', async () => {
  const { materializeSuite } = await import('../../schemas/behaviourSuites');
  const { macMenuBarSuite } = await import('../../schemas/appSuites/macMenuBar');
- const { ACTION_LIMIT_DEFAULTS } = await import('../../schemas/registry');
  const program = materializeSuite(macMenuBarSuite, 'own').actions[0].crystal;
  // This transport fixture models several Macs with inline thumbnail payloads;
  // thumbnail validation is covered at the device projection boundary.
  const payload = { ok: true, devices: Array.from({length:3}, (_,device) => ({id:`mac-${device}`,state:{menuBar:{items:Array.from({length:40}, (_,item)=>({id:`item-${item}`,program:'Example',iconDataUrl:'data:image/png;base64,'+'A'.repeat(4096)}))}}})) };
- await assert.rejects(readActionResponse(Response.json(payload), ACTION_LIMIT_DEFAULTS.maxResultBytes, signal()), /byte budget/);
+ await assert.rejects(readActionResponse(Response.json(payload), 64 * 1024, signal()), /byte budget/);
  const negotiated:string[]=[];
  const host=createBrowserActionHost(()=> 'actor', (async (url,init)=>{
   assert.equal(String(url), '/api/v1/devices');

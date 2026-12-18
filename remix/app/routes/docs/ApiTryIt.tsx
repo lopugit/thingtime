@@ -209,15 +209,13 @@ export function ApiTryIt({ doc, example }: { doc: ApiEndpointDoc; example: ApiRe
   return (
     <Box
       bg="var(--tt-surface-alt, #f7f7f9)"
-      border="1px solid"
-      borderColor="var(--tt-border, #ececef)"
-      borderRadius="var(--tt-radius-sm, 9px)"
+      borderRadius="var(--tt-radius-sm, 8px)"
       mt={2}
       p={3}
     >
       <Flex align="center" gap={2} mb={2} wrap="wrap">
         <Icon as={Play} boxSize={3.5} color="var(--tt-docs-accent, #008060)" />
-        <Text color="var(--tt-muted, #9a9aa6)" fontFamily="mono" fontSize="11px" fontWeight="700">
+        <Text color="var(--tt-text, #5a5a66)" fontFamily="mono" fontSize="11px" fontWeight="700">
           Try it — runs as you, live
         </Text>
         <Badge colorScheme={statusColorScheme(result ? result.status : 200)} hidden={!result}>

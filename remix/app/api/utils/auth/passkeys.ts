@@ -17,8 +17,10 @@ import { getHomeThingsCollection as getThingsCollection, getAuthOtpsCollection }
 import { COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 
 import { signJwt, signPurposeToken, verifyPurposeToken } from './jwt';
+import { getDeploymentDataEnvironment } from '../deployment/dataEnvironment';
 import { providerNameForAaguid } from './passkeyAaguids';
 import { resolvePublicOrigin } from './publicOrigin';
+import { listSignInAliases, passkeyUserNameFor, signInAliasesAvailable, type PublicSignInAlias } from './signInAliases';
 import { createSession } from './sessions';
 import { emitLoginNotification } from '../notifications/notifications';
 import { findUserById, toPublicUserWithStorage } from './users';
@@ -105,6 +107,41 @@ export const deriveWebAuthnParams = (request: Request): { rpID: string; origin: 
 	const rpID = hostname === 'thingtime.com' || hostname.endsWith('.thingtime.com') ? 'thingtime.com' : hostname;
 	return { rpID, origin: url.origin };
 };
+
+// ── environment-aware labels ───────────────────────────────────────────────
+
+// Every *.thingtime.com environment shares rpID 'thingtime.com', but each
+// environment keeps its own accounts and passkeys. Password managers therefore
+// list production, development and preview passkeys together, so a passkey
+// is saved under the account's chosen sign-in alias (`lopu-dev`) when one is
+// set, and the account's display name carries the alias as well.
+export type PasskeyLabel = { name: string; displayName: string };
+
+export const passkeyLabel = (user: Pick<PublicUser, 'username' | 'displayName'>, aliases: PublicSignInAlias[]): PasskeyLabel => {
+	const name = passkeyUserNameFor(user.username, aliases);
+	const alias = aliases.find((entry) => entry.passkeyName)?.alias;
+	const displayName = user.displayName || user.username;
+	return { name, displayName: alias ? `${displayName} (${alias})` : displayName };
+};
+
+const passkeyLabelFor = async (user: PublicUser): Promise<PasskeyLabel> => {
+	const aliases = signInAliasesAvailable(user) ? await listSignInAliases(user).catch(() => []) : [];
+	return passkeyLabel(user, aliases);
+};
+
+// Names this environment in a refusal: the public host plus its account
+// environment kind. Never a database name, URI or other deployment secret.
+export const describePasskeyEnvironment = (request: Request, environment = getDeploymentDataEnvironment()): string => {
+	const host = resolvePublicOrigin(request).host;
+	const kind = environment?.kind === 'production' ? 'production' : environment?.kind === 'development' ? 'development' : environment?.id || null;
+	return kind ? `${host} (${kind} accounts)` : host;
+};
+
+// One message for unknown, revoked and mismatched credentials so credential
+// ids cannot be probed — but it names this environment, because the usual
+// cause is choosing a passkey saved for a different Thingtime environment.
+export const passkeyUnavailableMessage = (environment: string) =>
+	`This passkey isn’t active on ${environment}. Password managers list passkeys from every Thingtime environment together, so choose the one saved for this environment, or sign in with your password and add one in Settings → Security. Sign-in aliases there can name each environment’s passkeys.`;
 
 // ── secure blob + unique keys ──────────────────────────────────────────────
 
@@ -362,12 +399,13 @@ export const startPasskeyRegistration = async (
 	// residentKey 'required' → every Thingtime passkey is discoverable, which
 	// is what makes usernameless login + the browser's conditional-UI autofill
 	// (iCloud Keychain / 1Password popups) work everywhere.
+	const label = await passkeyLabelFor(user);
 	const options = await generateRegistrationOptions({
 		rpName: RP_NAME,
 		rpID,
 		userID: new TextEncoder().encode(String(user.id)),
-		userName: user.username,
-		userDisplayName: user.displayName || user.username,
+		userName: label.name,
+		userDisplayName: label.displayName,
 		attestationType: 'none',
 		excludeCredentials,
 		authenticatorSelection: { residentKey: 'required', userVerification: PASSKEY_USER_VERIFICATION }
@@ -430,10 +468,8 @@ export const finishPasskeyRegistration = async ({
 	const providerName = providerNameForAaguid(info.aaguid);
 	const now = new Date();
 
-	const doc = {
-		shareId: randomUUID(),
-		schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
-		thingtime: ['passkey'],
+	const doc = passkeyCredentialDocument({
+		ownerId: String(user.id),
 		crystal: {
 			nickname: boundedTrimmed(nickname, MAX_NICKNAME_CHARS) || providerName || 'Passkey',
 			description: boundedTrimmed(description, MAX_DESCRIPTION_CHARS),
@@ -446,20 +482,14 @@ export const finishPasskeyRegistration = async ({
 			lastUsedOrigin: null,
 			revokedAt: null
 		},
-		extended: null,
-		ownerId: String(user.id),
-		acl: ['tt:user'],
-		targetId: null,
-		tags: [],
 		secure: packPasskeySecure({
 			credentialId: credential.id,
 			publicKey: Buffer.from(credential.publicKey).toString('base64url')
 		}),
 		secureCounter: credential.counter,
 		uniqueKeys: [passkeyCredentialKey(credential.id)],
-		createdAt: now,
-		updatedAt: now
-	};
+		now
+	});
 
 	const things = await getThingsCollection();
 	try {
@@ -515,12 +545,13 @@ export const finishPasskeyLogin = async ({ request, response, appContext }: Fini
 	if (!credentialId) return fail(400, 'Malformed passkey response');
 
 	// Generic error for unknown/revoked so credential ids can't be probed.
+	const unavailable = () => fail(401, passkeyUnavailableMessage(describePasskeyEnvironment(request)));
 	const doc = await findPasskeyByCredentialId(credentialId);
-	if (!doc) return fail(401, 'This passkey is unavailable in this account environment. Use your password, then check Settings → Security.');
-	if (doc.crystal?.revokedAt) return fail(401, 'This passkey is unavailable in this account environment. Use your password, then check Settings → Security.');
+	if (!doc) return unavailable();
+	if (doc.crystal?.revokedAt) return unavailable();
 
 	const secure = unpackPasskeySecure(doc.secure);
-	if (!secure.publicKey || secure.credentialId !== credentialId) return fail(401, 'This passkey is unavailable in this account environment. Use your password, then check Settings → Security.');
+	if (!secure.publicKey || secure.credentialId !== credentialId) return unavailable();
 
 	// Discoverable credentials report the userHandle they were minted with;
 	// when present it must match the doc's owner (defense-in-depth against a
@@ -528,11 +559,11 @@ export const finishPasskeyLogin = async ({ request, response, appContext }: Fini
 	const userHandle = response?.response?.userHandle;
 	if (typeof userHandle === 'string' && userHandle) {
 		const decoded = Buffer.from(userHandle, 'base64url').toString('utf8');
-		if (decoded !== String(doc.ownerId)) return fail(401, 'This passkey is unavailable in this account environment. Use your password, then check Settings → Security.');
+		if (decoded !== String(doc.ownerId)) return unavailable();
 	}
 
 	const user = await findUserById(String(doc.ownerId));
-	if (!user) return fail(401, 'This passkey is unavailable in this account environment. Use your password, then check Settings → Security.');
+	if (!user) return unavailable();
 
 	let verification: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
 	try {
@@ -591,6 +622,72 @@ export const finishPasskeyLogin = async ({ request, response, appContext }: Fini
 
 // ── app links ──────────────────────────────────────────────────────────────
 
+// Passkeys and their per-app usage links are authentication plumbing minted
+// only by this module's dedicated ceremonies, never generic user CRUD. They
+// carry the server-owned control stamp so they never count against an
+// account's storage or hold back release readiness: an unstamped link row from
+// one passkey login turned production storage accounting `migration-required`
+// on 2026-12-06 and failed every pull request's release gate.
+export const PASSKEY_STORAGE_CLASS = 'control' as const;
+
+export const passkeyCredentialDocument = (input: {
+	ownerId: string;
+	crystal: Record<string, unknown>;
+	secure: unknown;
+	secureCounter: number;
+	uniqueKeys: unknown[];
+	now: Date;
+}) => ({
+	shareId: randomUUID(),
+	schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
+	thingtime: ['passkey'],
+	crystal: input.crystal,
+	extended: null,
+	ownerId: input.ownerId,
+	acl: ['tt:user'],
+	targetId: null,
+	tags: [],
+	secure: input.secure,
+	secureCounter: input.secureCounter,
+	uniqueKeys: input.uniqueKeys,
+	storageClass: PASSKEY_STORAGE_CLASS,
+	createdAt: input.now,
+	updatedAt: input.now
+});
+
+export const passkeyAppLinkDocument = (input: {
+	passkeyDoc: { shareId: string; ownerId: unknown };
+	linkKey: string;
+	appKey: string;
+	appName: string | null;
+	uniqueKeys: unknown[] | null | undefined;
+	now: Date;
+}) => {
+	const nowIso = input.now.toISOString();
+	return {
+		shareId: randomUUID(),
+		schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
+		thingtime: ['passkey-app-link'],
+		crystal: {
+			linkKey: input.linkKey,
+			appKey: input.appKey,
+			appName: input.appName,
+			firstUsedAt: nowIso,
+			lastUsedAt: nowIso,
+			usageCount: 1
+		},
+		...(input.uniqueKeys ? { uniqueKeys: input.uniqueKeys } : {}),
+		extended: null,
+		ownerId: String(input.passkeyDoc.ownerId),
+		acl: ['tt:user'],
+		targetId: input.passkeyDoc.shareId,
+		tags: [],
+		storageClass: PASSKEY_STORAGE_CLASS,
+		createdAt: input.now,
+		updatedAt: input.now
+	};
+};
+
 const upsertPasskeyAppLink = async (passkeyDoc: any, appKey: string, appName: string | null) => {
 	const things = await getThingsCollection();
 	const linkKey = passkeyLinkKey(passkeyDoc.shareId, appKey);
@@ -624,20 +721,9 @@ const upsertPasskeyAppLink = async (passkeyDoc: any, appKey: string, appName: st
 	if (updated.matchedCount > 0) return;
 
 	try {
-		await things.insertOne({
-			shareId: randomUUID(),
-			schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
-			thingtime: ['passkey-app-link'],
-			crystal: { linkKey, appKey, appName, firstUsedAt: nowIso, lastUsedAt: nowIso, usageCount: 1 },
-			...(uniqueKeys ? { uniqueKeys } : {}),
-			extended: null,
-			ownerId: String(passkeyDoc.ownerId),
-			acl: ['tt:user'],
-			targetId: passkeyDoc.shareId,
-			tags: [],
-			createdAt: now,
-			updatedAt: now
-		} as any);
+		await things.insertOne(
+			passkeyAppLinkDocument({ passkeyDoc, linkKey, appKey, appName, uniqueKeys, now }) as any
+		);
 	} catch (err: any) {
 		// a concurrent login inserted the link first — fold this use into it
 		if (err?.code === 11000) {

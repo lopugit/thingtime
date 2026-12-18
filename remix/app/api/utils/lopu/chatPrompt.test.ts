@@ -69,6 +69,8 @@ test('framework discovery survives custom base prompts and unavailable tools', (
     const prompt = buildLopuStablePrompt(protocol, 'Custom voice');
     assert.match(prompt, /Verify framework capabilities before answering/);
     assert.match(prompt, /\/docs\/builder/);
+    assert.match(prompt, /Keep pages fast: inputs, lists, filters and sorting \(\/docs\/builder\/fast-pages\)/);
+    assert.match(prompt, /Read exact page-state keys: \{query\.maxPrice\}/);
     assert.match(prompt, /browse_components, list_demos and get_demo/);
     assert.match(prompt, /name the missing primitive and the evidence checked/);
     assert.match(prompt, /program.media/);

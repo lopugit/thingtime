@@ -12,6 +12,152 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
+  from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
+  launch and then every four hours for a newer release built from `main`. It
+  downloads and verifies the release in the background: Developer ID
+  signature, notarization, the installed app's signing team, and the build
+  named in the release. The update installs the next time Thingtime quits,
+  without a prompt, and nothing is force-quit. **Thingtime → Restart to
+  Update** applies it now. **Settings → Thingtime desktop → Install app
+  updates automatically** turns this off; it is on by default. Three bugs also
+  stopped in-app installs from working: the packaged signature checker was
+  missing a file it imports; the detached installer counted its own process
+  as a running copy of Thingtime; and Electron's `fs` treats `app.asar` as a
+  folder, so deleting an extracted bundle failed with `ENOTEMPTY`. The
+  release cache now uses `original-fs`. See `electron/README.md` →
+  Automatic app updates. **Claude (AI)**
+- 2026-12-15: **A post can span the whole page.** The author picks "Show full
+  width" in the post's ⋯ menu (`crystal.width: 'full'`, `api.things` 1.75.0,
+  `api.things-update` 1.35.0). In feeds, profiles, subspaces and on the post's
+  own page the card then breaks out of the 680px column to the edges of the
+  content area, so an attached interactive Thing, a game or wide media gets
+  the whole window. The text, actions and comments stay in the reading column.
+  Settings → Things → Post width turns it off for one browser.
+  **Claude (AI)**
+- 2026-12-14: **Holding a drawer row and dragging it reorders it on iPhone
+  again.** On iOS a long press on a drawer link started Safari's own link drag
+  (a floating URL bubble) and the drawer scrolled instead of the row moving,
+  because the scroll-blocking touch listener was added after the touch began.
+  Each reorderable row now keeps that listener from the start and only blocks
+  scrolling once a hold arms the drag. On touch screens, rows switch off native
+  link dragging, the long-press callout, text selection and the Android
+  context menu during a hold; desktop link dragging is unchanged.
+  **Claude (AI)**
+- 2026-12-14: Builder templates accept `autoFocus` (any focusable element)
+  and `autoPlay` (video, audio) by their React names, and HTML imports map
+  `autofocus` and `autoplay` (`api.webpages-resolve` 1.28.0, template schema
+  1.7.0). They act only on a live page, never in previews, cards or
+  display-only embeds. A render-mode flag (`live`, `edit`, `static`) now drops
+  props a surface must not apply: while you edit in the Builder, `autoFocus`,
+  `autoPlay`, `disabled`, `inert` and `draggable` stay saved and appear in
+  block settings with an "Off while you edit here" note, but are not applied,
+  so a field can no longer take focus from the settings panel and a disabled
+  or inert block can still be selected (before, clicking a disabled button in
+  the canvas did nothing). They apply in View and on the live page.
+  **Claude (AI)**
+- 2026-12-14: **Password entries read and edit like a compact field list.**
+  The Thing fields renderer (`mods.layout=fields`, `ThingFields.tsx`) now draws
+  any schema-backed Thing as flush label-over-value rows in view mode and as
+  grouped rows with a reorder handle, inline label, value and remove button in
+  edit mode, with "add another field" opening the schema's field types. The
+  password manager feeds each entry and the `password-manager-entry` schema
+  (version 3) into that renderer instead of keeping its own form: entries open
+  in view mode, **Edit** / **Cancel** / **Save entry** switch modes, and the
+  generator, confirmation, icon and authenticator tools fold into disclosure
+  rows. New Quiet recipes `fieldLabel`, `fieldValue` and `fieldRows` and a
+  **Field rows** design-system page. The JSON tree's add row reads "add another
+  field". Removed the unused `CopyPasswordButton` and its fixture. No API
+  change. **Claude (AI)**
+- 2026-12-14: **Desktop releases work again and ship web changes.** Every
+  `Electron App Release` run had failed since the Password AutoFill helper
+  joined the build (the runner lacked `xcodegen`, then had no way to provision
+  the helper for Developer ID). The protected controller now installs
+  `xcodegen` and provisions manual Developer ID profiles through the App Store
+  Connect API; `build-native-passwords.mjs` adds the secure timestamp and
+  drops the debug-only `get-task-allow` entitlement that a plain manual
+  Developer ID build otherwise has (notarization rejected it). The `main` listener also triggers
+  on `remix/**`, `apple/**` and `iOS/ShareSupport/**`, with one release running
+  and only the newest merge queued, so web-only merges reach the desktop
+  app's updater. **Claude (AI)**
+- 2026-12-14: **Password sharing invites** (`api.passwords` 1.12.0). Sharing a
+  vault or item with a person now sends an invite instead of granting access
+  straight away. The invitee gets a notification and a **Pending invites** list
+  on the Passwords page with Accept and Decline; nothing opens until they
+  accept. Owners see "Invited, not accepted yet". Group grants still apply at
+  once. New `invite-accept` operation; `vault-list` returns `invites`.
+  **Claude (AI)**
+- 2026-12-13: **Password vaults and sharing** (`api.passwords` 1.11.0).
+  Create, rename, recolour and delete vaults like 1Password, and share a vault
+  or a single item with people and groups as **Can view**, **Can edit** or
+  **Manager** (vaults only). Shared logins, notes and one-time codes open,
+  copy and AutoFill for recipients; viewers get a read-only editor. Each vault and each
+  individually shared item has its own server-wrapped key, so revoking access
+  needs no re-encryption and deleting a vault shreds its key. New `move`,
+  `vault-*` and `grant-*` operations, a `scope` list/catalog filter and
+  non-secret `vaultId`/`role`/`shared` metadata; protected `password-vault`
+  and `password-grant` Things. Docs: `docs/password-manager.md` "Vaults and
+  sharing"; tests: `test:passwords:vaults`. Details:
+  [PR #1635 notes](../PRs/1635-codex-password-vaults-sharing--password-vaults-and-vault-item-sharing-with-roles-and-groups.md).
+  **Claude (AI)**
+- 2026-12-14: Checkbox and radio inputs accept `defaultChecked`, as in React
+  (`api.webpages-resolve` 1.27.0, template schema 1.6.0): it ticks the input
+  when there is no `checked`. In Component templates an exact binding such as
+  `checked: "{query.awd}"` to a missing value now leaves a boolean attribute
+  (`checked`, `disabled`, `hidden`, …) out, as Webpage blocks already did;
+  before, the empty result read as a present attribute, so an unset key ticked
+  the checkbox or disabled the button. Literal markup keeps its HTML meaning.
+  Inputs also take `autoCorrect` and `capture`, textareas `autoCorrect`, and
+  options `label`, by their React names; the React-parity doc lists every
+  React DOM prop and its Thingtime mapping, including the ones refused.
+  The authored-controls browser test now checks capability versions for
+  compatibility instead of pinning exact versions. **Claude (AI)**
+- 2026-12-13: The share composer (`/share`) now always has a way out. It hides
+  the app's drawer and navigation, so a share reopened in the iOS app, or the
+  "Shared" screen after finishing, had nothing to tap. Its heading now has a
+  Close button (Done once shared): home in the iOS app and browsers, closes the
+  Mac share window, hidden in the iOS Share extension which keeps its native
+  Cancel. It is an editable Builder block, and saved layouts missing it get it
+  back. The finished screen no longer says "Choose where it goes below", and
+  its "Finishing the local receipt…" status now settles. **Claude (AI)**
+- 2026-12-13: Template fields accept `defaultValue`, as in React
+  (`api.webpages-resolve` 1.26.0, template schema 1.5.0). An input, select or
+  textarea with no `value` starts with it; a select that also has a `value`
+  shows the `defaultValue` option whenever no option matches the value (a
+  missing or `""` page-state key, an older preset), instead of its first
+  option. On text fields an empty value stays empty. The Builder element
+  settings list `value` and `defaultvalue` for fields. Keyed `ttEach` rows in
+  Chakra-style templates are now their own form scope too, so a row button
+  never sends a same-named field from outside the row. The pitfalls guide,
+  template schema, `/llms.txt`, API notes, Lopu prompt and MCP instructions
+  describe both, and `test:builder-pitfalls:browser` covers them.
+  **Claude (AI)**
+- 2026-12-13: The Builder guide has a new "Common pitfalls & best practices
+  for agents" section (`/docs/builder/pitfalls`, also in `/docs/builder.md`,
+  `/llms-full.txt`, docs search and Lopu's prompt, summarised in `/llms.txt`,
+  the template schema, the API notes and the MCP instructions). It covers
+  select defaults, fieldset form scope, guarding destructive Actions, what
+  refreshes after an Action, remembered filters with presets and paging, and
+  a fast-list recipe. Every example is drawn and clicked by the new
+  `test:builder-pitfalls:browser`. Two runtime fixes ship with it
+  (`api.webpages-resolve` 1.25.0, template schema 1.4.0): a select whose
+  bound value matches no option shows its first option instead of a blank,
+  and a button inside a keyed `ttEach` row treats the row as its own form, so
+  a same-named field outside the row no longer overrides the row's id.
+  **Claude (AI)**
+- 2026-12-13: Flagged Things in `/admin/moderation` now link to their own
+  review page at `/admin/moderation/<thingId>`. The page shows the Thing with
+  its flag, where it is used (bound post, folder and parent lineage, plus file
+  Things that wrap the media) and its related Things (other media and
+  comments on the same post). Each related Thing links to its canonical page
+  and `/thing/<id>`, and flagged relatives link to their own review. The data
+  comes from an admin-only, flag-scoped read, `GET
+  /api/v1/admin/moderation?subject=` (`api.admin-moderation` 1.1.0). Generic
+  Thing pages keep their access rules. The layout is made of editable
+  settings-document blocks. Moderators only see the content of public and
+  link-shared Things: for private, friends, family, group and other
+  restricted Things, the queue and review page show kind, owner, audience and
+  verdict but withhold excerpts, file names, labels and text. **Claude (AI)**
 - 2026-11-16: The wordmark now matches the owner's artwork: the first i is
   red over cyan and the n is `#ffa9dd` (was cyan over red and `#ffa3b1`), so
   every generated wordmark and square file is refreshed. `/branding` gains 96
@@ -181,11 +327,591 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: Document the Hobby production-source deploy check, dedicated
+  test alias, independent publishing and vault-backed configuration. **Codex (AI)**
+
 - 2026-11-25: Add explicit per-profile Hobby production, development and PR
   pilot lanes with authority-local data enrollment, exact alias and Vercel
   environment checks, and same-origin protected Admin manifest access. The
   public domain remains on the existing publisher. See the
   [gateway runbook](../docs/environment-api-gateway.md). **Codex (AI)**
+- 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
+  In Builder Thingtime (not the desktop app) the main `/things` view draws the
+  viewer's own "Things page" from the Thingtime app, built from individually
+  editable blocks: the heading, Archived toggle, Import / Paste / Download
+  pills, view and display pills, the kind pills (one repeated block), the
+  clipboard pill, the selection bar, the Mail link, the loading and empty
+  messages and Load more. The menus, search, sort and group, breadcrumbs,
+  folder tree, pinned Things and the grid / list / columns views stay native
+  and sit in named slots. Dialogs and context menus are unchanged. Native
+  stays the default, and device views, the Builder library and the location
+  picker stay native. Settings → Appearance → **Customise Things page in
+  Builder** opens it, adding the page to an existing app copy. **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: one style on all devices, your copies
+  stay yours, and your own data in the editor.** Settings → Appearance →
+  Navigation style → **Same on all my devices** (off by default) saves the
+  interface mode and Builder style in one private `settings-config` Thing
+  (`surface: interface`), which every device with it on follows on load; off
+  keeps this device's own choice. In the Builder, a saved copy of an app page
+  now has **Reset to default**, and says **A newer built-in version of this
+  page is available.** when the built-in page changed since the copy was made
+  or last reset. Built-in updates never overwrite a copy.
+  `api.webpages-suites-install` 1.8.0 adds `pages` (reset those pages and the
+  Components they draw) and records each page's built-in revision in the app
+  folder's `metadata.builtinRevisions`. **Show my data on the canvas** swaps
+  the editor's example Thing page and profile for the last ones opened in
+  this tab (memory only, nothing saved), and expanded page blocks now show
+  that example data instead of raw `{shell.*}` bindings. **Claude (AI)**
+- 2026-12-18: **Contrast theme.** A fifth built-in theme, Contrast, is
+  Thingtime with a deeper pink (`#d6127a`) so white text on accent buttons and
+  accent text on a wash read at 4.5:1 or better. The default pink and the
+  default theme are unchanged. It comes from `BUILTIN_THEMES`, so Settings →
+  Appearance, the Builder settings page and Commander all offer it.
+  Device status text (paired, Always allow, Ask, the Locked icon) now mixes
+  the theme's positive or warning colour half and half with ink, so it reads
+  at 4.5:1 or better in light and dark themes. It used `--tt-success`, which no
+  theme sets, and the raw warning yellow, which is 1.7:1 on white.
+  The new `quietStatusText` and `quietStatusTint` recipes in
+  `app/theme/quiet.ts` carry this, and the Chakra `Alert` theme uses them, so
+  admin warnings (vault not configured, CI setup needed) are a status tint with
+  ink text in Midnight instead of a pale orange sheet with white text.
+- 2026-12-18: **The profile page is rebuilt from Builder blocks in Builder
+  Thingtime.** With the interface switch on Builder (logo menu), `/profile`
+  and `/profile/<username>` draw `schemas/thingtimeApp/profilePageComponent.ts`
+  around the native banner, picture, bio, counts, activity, filters, composer
+  and posts. Native stays the default and the desktop app keeps the native
+  profile. Every state (signed out, not found, loading, a profile) and every
+  control (Edit profile, Share, All settings, Log out, Resend, the theme chip,
+  Advanced filters) matches the native page; the controls run the native
+  handlers. Settings → Appearance → **Customise profile page in Builder**
+  opens the viewer's own copy. The Thing page and the profile now share one
+  host, `Shell/ShellPageHost.tsx`. Template CSS may now set
+  `-webkit-background-clip` and `-webkit-text-fill-color` (gradient text);
+  other vendor properties stay out. **Claude (AI)**
+- 2026-12-18: **The Thing page is rebuilt from Builder blocks in Builder
+  Thingtime.** With **Switch to Builder Thingtime** on, `/thing/<id>` draws a
+  Builder Component (`schemas/thingtimeApp/thingPageComponent.ts`) for the
+  header, summary card, Views card, preview and data sections, around the
+  same native panels (Thing actions, metadata, storage, paths, files, post,
+  preview, scheduled, comments). It matches the native page text for text at
+  desktop and phone widths, in light and dark themes. Native Thingtime, the
+  default, is unchanged. Settings → Appearance → **Customise Thing page in
+  Builder** makes your own copy, shown with an example Thing while you edit.
+  Templates gain `shell.thing.*`, the `thing.copy`, `thing.retry`,
+  `thing.view.toggle` and `thing.go` commands, and fourteen `thing-*` slots.
+  Native parts are portalled from outside the trusted page surface, so markup
+  in a previewed Thing never runs shell commands. **Claude (AI)**
+
+- 2026-12-18: **Builder drawer and logo menu icon fixes.** In Builder
+  Thingtime the drawer's top-level labels sat 3 px right of the native ones
+  (the row icon box was 16 px wide, native is 13 px); they now line up. The
+  logo menu's Back, Forward and Share drew 🤷‍♂️ because `←`, `→` and `↗` were
+  not known icons; `Icon` now draws them as they are, and a test fails if any
+  menu or drawer icon would draw the unknown-icon shrug. Checked the drawer
+  rebuild in production at 1280 and 360 px, light and Midnight.
+  **Claude (AI)**
+- 2026-12-18: **The drawer is rebuilt from Builder blocks in Builder
+  Thingtime.** With **Switch to Builder Thingtime** on, the drawer panel and
+  its desktop hover preview now draw a Builder Component
+  (`schemas/thingtimeApp/drawerComponent.ts`) that matches the native drawer
+  row for row: top items, More/Less, breadcrumb and Back, groups, second-level
+  rows, your own items, the account row, the page-layout toggle and settings,
+  including hold-and-drag reordering of all three lists. Native Thingtime, the
+  default, is unchanged and both drawers share one menu model, so order,
+  folded groups and settings carry across. Settings → Appearance → **Customise
+  drawer in Builder** makes your own copy, where every element is its own
+  block. Templates gain `shell.drawer.*`, eight drawer commands, the `icon`
+  and drawer slots, `ttReorder` (drag to reorder any keyed list) and `$ui`
+  actions on links that still open in a new tab (template schema 1.11.0). The
+  desktop app keeps the native drawer. Also fixed: the Actions row showed 🤷‍♂️
+  instead of ⚡️ in the native drawer. Details: [PR 1671 note](../PRs/1671-claude-shell-drawer-builder--drawer-rebuilt-from-builder-blocks-behind-the-interface-switch.md).
+  **Claude (AI)**
+- 2026-12-17: **Switch between native and Builder Thingtime from the logo
+  menu.** The navigation logo's menu now ends its Thingtime section with
+  **Switch to Builder Thingtime** / **Switch to native Thingtime**, and a
+  **Navigation** section lists every style (Classic, Halo, Command, Orbit)
+  with a tick on the one in use. Native, with the Classic bar, stays the
+  default; the choice is saved with your other appearance settings and is the
+  same one Settings → Appearance → Navigation style shows. Switching back to
+  Builder restores the style you last used. Also in this change: the logo
+  menu offers **Edit** on a page that shows one Thing whenever that Thing's
+  own menu does; the phone navbar shows one brand mark (the logo, with Home in
+  its menu) instead of the logo and a 🦄; and the Builder navigation styles
+  gained the classic bar's unread count and spoken label, a Lopu busy mark,
+  the drawer hover preview, ArrowDown on the page menu, layouts for 400 and
+  340 px screens, and reserved space on a cold load so nothing shifts.
+  Templates can read `shell.notifications.badge`, `shell.notifications.label`,
+  `shell.lopu.busy`, `shell.pageMenu.open` and
+  `shell.preferences.interfaceMode` (template schema 1.10.0). Details:
+  [PR 1667 note](../PRs/1667-claude-shell-nav-default-logo-edit--logo-menu-switch-between-native-and-builder-thingtime-pick-any-navigation.md).
+  **Claude (AI)**
+- 2026-12-17: **Your navigation logo shows in every navigation style.** Halo,
+  Command and Orbit drew a fixed four-square mark; they now draw the logo you
+  saved in Settings → Appearance → Navigation logo, as the classic bar does. In
+  the Builder the logo is an ordinary element with
+  `data-user-shell-slot="logo"`: move it, restyle it, delete it, or remove the
+  attribute to show your own children instead. Those children are also what
+  shows while you edit the element and outside the app. A page cannot read the
+  logo. Template schema **1.9.0** documents the attribute. Map:
+  [ui-shell-menus-and-design-system](../docs/feature-map/ui-shell-menus-and-design-system.md).
+  **Claude (AI)**
+- 2026-12-17: **Thingtime has a Builder app, and the navigation bar can be a
+  Builder page.** Install the **Thingtime** app (Builder → Demo library → Apps, or
+  `/p/thingtime`) to get three navigation styles built from ordinary blocks:
+  **Halo** (floating bar with a rainbow rim), **Command** (dark bar with a
+  centred prompt) and **Orbit** (page bar on top, thumb dock on a phone).
+  **Settings → Appearance → Navigation style** switches between Classic and
+  the three; **Customise in Builder** opens your own copy, where **Expand into
+  editable blocks** turns the bar into individual elements. Saving it changes
+  your live navigation. The app also has a **Settings** Component (theme,
+  navigation style, drawer side, links to every settings tab). Each bar does
+  what the classic one does: drawer, back, forward, refresh, home, search,
+  Lopu, notifications, page menu, the page-edit toggles and your profile or
+  Log in. The desktop app keeps the classic bar for now.
+  - **Builder controls can run the app shell.** `ttAction: "$ui"` takes a new
+    `command` step (`drawer.toggle`, `history.back`, `history.forward`,
+    `page.reload`, `home.open`, `search.open`, `lopu.toggle`,
+    `notifications.toggle`, `page-menu.toggle`, `edit.toggle`, `editor.toggle`
+    and `preference.set`), and templates can read a `shell` scope (place,
+    section, drawer, Lopu, notifications, account, preferences). Changing a
+    preference only works from your own pages and Thingtime app pages. The
+    template schema is 1.8.0; see `/docs/builder/app-shell`.
+  - **The Builder palette adds plain HTML elements.** Div, Section, Header,
+    Nav, Footer, Heading, Paragraph, Span, Link, List, Image, Button, Input and
+    Label sit beside Column, Row and Grid, which are now a `div` with the
+    layout in its CSS. The inspector edits the tag and attributes such as
+    `href`, `target`, `rel` and `aria-label`. Pages saved with the older
+    container blocks render and save unchanged.
+  - **"Edit reusable program" left the live page.** The Web Platform program
+    editor now appears only in the Builder inspector, for the selected
+    Component. Visitors to a live page can no longer edit a program there.
+  - **Installing an app suite creates a Builder app.** The install keeps one
+    private app folder per suite, puts the parts it creates inside, and sets
+    the entry page. Parts you filed elsewhere stay where they are
+    (`api.webpages-suites-install` 1.7.0, new `appId` in the response). App
+    parts no longer carry "demo" in their names.
+  - **Smaller Builder fixes.** The Blocks list names a Component block by the
+    Component's name instead of its id, and app pages can follow the viewer's
+    theme background (`SuiteAppDef.background`).
+  See `docs/feature-map/ui-shell-menus-and-design-system.md` → Thingtime
+  Builder app and Builder navigation, and
+  `PRs/1662-claude-thingtime-builder-app--thingtime-builder-app-builder-navigation-and-plain-html-element-presets.md`.
+  **Claude (AI)**
+- 2026-12-16: **The navbar has a Thingtime logo with a page menu.** The
+  four-square logo sits at the far right of the navigation bar as an SVG that
+  follows your theme's accent colour. Click it for a menu of actions for the
+  page you are on: the Builder editor offers the live page, your own live page
+  offers Edit in Builder, a Thing offers its editor, and every page offers copy
+  link, the page-layout Builder, refresh, search and settings. **Settings →
+  Appearance → Navigation logo** recolours each square, and **Edit in the
+  Builder** opens the logo's SVG and squares as ordinary Builder blocks for any
+  attribute or style. The logo is saved to your account as a private settings
+  document and painted from a local cache, so page loads make no extra request.
+  Pages can add their own menu actions with `useNavPageActions`. —
+  **Claude (AI)**
+- 2026-12-15: Importing a Builder app keeps it launchable. `POST /api/v1/things/import` now points an imported app folder's `metadata.entryPointThingId` at the imported copy of its entry page instead of the source ID, which the importer cannot read (`api.things-import` 1.15.1).
+- 2026-12-14: Quiet surfaces, all themes. A browser audit of every route in the Thingtime, Fable, Prism and Midnight themes led to darker `--tt-muted` and `--tt-faint` tokens (muted at least 4.5:1 on a card and 4:1 on the wash, faint at least 3.5:1 on the wash, pinned in `quiet.test.ts`), borderless Chakra menus and popovers, 36px wash search fields on Things, Builder, Search, Components and Schemas, a borderless long text editor, and the last tall buttons, bordered cards and hard-coded radii on docs, admin, settings, branding, history and Messenger. See `docs/design/QUIET_SURFACES.md`.
+- 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
+- 2026-12-13: **Quiet surfaces is the one design system for the web app.**
+  The Chakra theme renders `outline` buttons as a borderless wash, `solid` as
+  the ink primary and `ghost` as plain, with borderless wash fields, pill
+  badges and a 2px accent focus outline; native `<details>` shows one trailing
+  chevron; `SettingsSection` is a hairline disclosure row; and each product
+  area moved off local bordered cards, controls and caret glyphs onto the
+  `QUIET` recipes (`~/theme/quiet`) and `~/components/Quiet`. Control radius is
+  `--tt-radius-sm` (9px). The `--tt-shadow-*` frame tokens carry a 1px edge so
+  borderless menus and sheets keep a boundary on dark themes. Rules and
+  examples: `docs/design/QUIET_SURFACES.md`, `/docs/design-system` (Quiet
+  surfaces, Disclosure rows, Button weights, List rows) and the "Quiet
+  surfaces" section of `AI_ALL.md`. Details:
+  `PRs/1642-codex-quiet-surfaces-rollout--quiet-surfaces-apply-the-design-system-across-the-web-app.md`. Claude (AI)
+
+- 2026-12-13: **Event-driven due work; storage heals itself.** Reminders,
+  scheduled Lopu messages, recording jobs, handoffs, storage repair and
+  required migrations are now due-work kinds. They run when due, never on a
+  polling cron:
+  - after the response of the request that created the work;
+  - on any later request that finds the shared wake hint overdue (one
+    settings read per instance per minute);
+  - at one exact Cloudflare Durable Object alarm (`cloudflare/scheduler`, an
+    owner deploy step);
+  - in an hourly backup sweep.
+
+  Changes:
+  - Storage repair no longer hides in the notification job, so it runs even
+    with `scheduled.recordings-run` off.
+  - A provider failure can no longer starve storage repair or reminders.
+  - A recovery job whose lease expired reports `recovering`
+    (`api.health-nitro` 1.4.0) instead of `migration-required`.
+  - A health read that finds `migration-required` starts #1601's opt-in
+    remediation itself, at most once per instance per 15 minutes.
+  - New `api.automation-due-work` 1.1.0.
+  - `api.lopu-recordings-run` 1.9.0 delegates to one sweep.
+  - **Push retries:** registrations Apple asked to retry, or whose answer was
+    lost in transit, are retried after 1, 5, 30 and 120 minutes. Each
+    notification gets one protected `notification-delivery` row. A retry is
+    skipped once the notification is read or the push muted.
+  - **Email outbox:** a throttling or server refusal of non-sensitive mail is
+    resent on the same schedule. A send with no answer is never resent, and a
+    send interrupted before the provider answered is closed as `failed` with
+    `interrupted: true`.
+  - **Scheduled jobs:** the daily and weekly jobs run at their saved hour
+    through the scheduler alarm. They share the day claim with the signed
+    GitHub dispatch, which the controller PR retires once production's
+    scheduler is configured.
+  - **Migration refusals:** each now carries a remedy
+    (`api.admin-migrations-remediate` 1.1.0). A record that needs an operator
+    reports `needs-repair` instead of `busy`, and automatic runs back off
+    from 1 to 24 hours.
+  - `api.lopu-reminders` 1.2.1 runs at the due time.
+  - Stale "checked every five minutes" copy is corrected.
+
+  See `NOTES/scheduled-work-and-storage-readiness-2026-12-13.md`,
+  `PLAN/event-driven-due-work.md` and [PR 1636](../PRs/1636-claude-cool-johnson-oojc6n-run-deferred-work-on-events-instead-of-polling-crons.md).
+- 2026-12-13: **Builder React-parity primitives.** Components can name child
+  templates (`ttTemplates` on the root element, `ttUse` with props, slots and
+  children, `ttSlot` with render-slot `bind`), derive memoised values
+  (`ttExpr`, `ttLet`, `ttIf.expr`), run `$ui` steps from `tt-effect` (mount,
+  change, interval, visible/hidden, keyboard shortcuts; never an Action),
+  drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember
+  page state with `persist` (`persistScope: "suite"` for app-level state;
+  the URL wins, sign-out clears) and use `tt-style` `minWidth`, container
+  queries, `colorScheme`, `reducedMotion` and scoped `keyframes`. One `$ui`
+  page dispatcher (`pageUi.ts`) now serves live Components and Builder
+  blocks. `api.webpages-resolve` 1.23.0, `api.things` 1.74.0,
+  `api.things-update` 1.34.0. Docs: six new `/docs/builder/<section>`
+  pages (also as Markdown and in `/llms.txt`), `/docs/template-schema.json`
+  1.2.0, API notes, Lopu and MCP hints, `docs/builder-react-parity.md`. See
+  [the PR note](../PRs/1628-claude-thingtime-builder-runtime-fixes-a539f0--builder-react-parity-primitives-child-templates-expressions-effects-element-controls-remembered-state.md).
+  **Claude (AI)**
+- 2026-12-12: **One MCP sign-in now includes agent access, and connections are
+  named after their app.** The Thingtime consent page ticks Private agent
+  reporting next to Read/write all Things, opens Advanced connection settings,
+  and shows every capability full access includes as ticked and locked;
+  Connect regenerates the token if the rules changed, so nothing else needs
+  clicking. Tokens are named `Thingtime MCP · <app> · @<username>`: Claude
+  Code, Claude desktop, Claude, Codex and ChatGPT are identified from a pinned
+  client ID or exact callback, other apps from their registered `client_name`
+  (unverified, never shown as a verified app). OAuth error text no longer says
+  "ChatGPT" to every app. `api.chatgpt-oauth-authorize` 1.5.0,
+  `api.chatgpt-oauth-register` 1.3.0, `chatgpt.oauth` 1.14.0. — **Claude (AI)**
+- 2026-12-12: **Sign-in aliases can be renamed.** Settings → Security →
+  Sign-in aliases has a Rename button on each alias: `lopu-dev` becomes
+  `lopu-staging` in place, keeping its passkey-name choice, and the old name
+  stops signing in right away. `POST /api/v1/auth/sign-in-aliases`
+  `{ operation: 'rename', id, alias }`, `api.auth-sign-in-aliases` 1.1.0 (the
+  client asks for 1.1 only to rename). **Claude (AI)**
+- 2026-12-12: The Chrome password workspace reconnects to an existing
+  Thingtime session, ranks saved accounts by completed autofills, and offers
+  an account-aware suggestion on password fields. Entries saved for Google’s
+  home page can fill on the official Google Accounts sign-in origin. **Codex (AI)**
+
+- 2026-12-12: **Sign-in aliases, and passkeys that say which environment
+  they belong to.** Settings → Security → Sign-in aliases adds private extra
+  sign-in names such as `lopu-dev` that sign in with the normal password, so a
+  password manager can keep one clearly named entry per Thingtime environment
+  (`/api/v1/auth/sign-in-aliases`, `api.auth-sign-in-aliases` 1.0.0). A hyphen
+  starts the alias, so new usernames, invite usernames and Character handles
+  can no longer contain `-`; existing hyphenated accounts keep signing in.
+  New passkeys are saved under the chosen alias (e.g. `lopu-dev`, "Lopu
+  (dev)"), and supporting browsers rename this account's existing passkeys
+  through the WebAuthn Signal API. Picking another environment's passkey (all
+  `*.thingtime.com` environments share one passkey domain but keep separate
+  accounts) now says which environment you're on instead of a generic
+  failure. Test fixtures that registered hyphenated usernames now use
+  underscores. See
+  [the PR note](../PRs/1617-claude-charming-mccarthy-d2cx4q--sign-in-aliases-and-passkeys-that-name-their-environment.md).
+  **Claude (AI)**
+- 2026-12-12: **Claude can sign in to the Thingtime MCP.** The OAuth server
+  refused every Claude client: the desktop app's Dynamic Client Registration of
+  `claude://claude.ai/mcp-auth-callback/sdk` got `invalid_redirect_uri`, and
+  Claude Code's pinned CIMD client got `Unknown OAuth client`, so the
+  `thingtime` server stayed on **Reconnect**. Registration now accepts the exact
+  Claude desktop and hosted-connector callbacks, and authorization accepts the
+  Claude Code CIMD with a loopback `/callback`. `api.chatgpt-oauth-authorize`
+  1.4.0, `api.chatgpt-oauth-register` 1.2.0, `chatgpt.oauth` 1.13.0. Regression
+  tests in `pluginCore.test.ts` and `plugin.test.ts`; checklist in
+  `TESTING.md`. **Claude (AI)**
+- 2026-12-12: **Builder lists behave like keyed React lists, and every Builder
+  doc is readable without JavaScript.** `ttEach` rows are keyed (`keyField`,
+  default `id`) and memoised: a filter, sort or unrelated page-state change no
+  longer redraws unchanged cards, and React moves card DOM instead of rewriting
+  it. List windows (`max`/`maxArg`, `offset`/`offsetArg`/`pageArg`,
+  `before`/`after` with `{list.page}`, `{list.totalPages}`, `{list.hasMore}`…)
+  replace copying a card per page into `ttMap` branches; `virtualize` mounts
+  only nearby rows. Every page-state change (selects, checkboxes, profile,
+  pager and Clear buttons, `tt-change queryKey`) runs as a React transition.
+  In-page `#id` links scroll without navigating, `/p/<page>#id` lands on load,
+  `$ui` gains `scroll`, `focus`, `batch` and `toast`, `data-tt-reveal` works on
+  template nodes and component blocks, `item: "{itemKey}"` gives each card its
+  own state, `op: "query"` gains `merge` and `replace`, and a block that throws
+  shows an inline retry instead of blanking the page. On a synthetic 69-card,
+  ~1,370-photo page at 360px and 4× CPU slowdown, tap-to-next-paint fell from
+  200–530 ms to 15–36 ms (PR #1611). Agent docs: `/llms.txt`, `/llms-full.txt`,
+  `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`;
+  `/docs/builder` HTML carries its text for non-JS clients. `api.things`
+  1.73.0, `api.things-update` 1.33.0, `api.webpages-resolve` 1.22.0. Guides:
+  [lists, scrolling and state](../docs/builder-lists-and-scrolling.md),
+  [React parity roadmap](../docs/builder-react-parity.md). See
+  [the PR note](../PRs/1611-claude-builder-keyed-lists-scroll-transitions--builder-lists-behave-like-keyed-react-lists-scroll-to-element-transitions-and-agent-readable-docs.md).
+  **Claude (AI)**
+
+- 2026-12-11: **Builder pages stay snappy while you type.** A component now
+  redraws only when a page-state key its template reads changes, and `$ui`
+  text fields show each keystroke at once while the redraw runs as a React
+  transition. Clear and saved values still win. On a 64-listing, 1,274-photo
+  synthetic page at 4× CPU slowdown, a keystroke went from 208 ms to 58 ms.
+  New canonical guide [fast Builder pages](../docs/builder-performance.md),
+  linked from `/docs/builder/fast-pages`, Lopu, the MCP instructions, the
+  Builder endpoint docs, `AI_ALL.md`, `FUNDAMENTALS.md` and `TESTING.md`. See
+  [the PR note](../PRs/1610-claude-van-tracker-typing-lag--keep-builder-pages-snappy-redraw-only-for-read-page-state-keys-instant-typing-and-fast-pages-docs-everywhere.md).
+  **Claude (AI)**
+- 2026-12-08: **Exports, imports, drafts, version history and formats have no
+  size limits either.** Builds on the tier feature limits below (now 99
+  settings). Export and import were capped at 1,000 Things, 2,000 files and
+  512 MB; post drafts at 512 KB and 4,096 files; each page version at 2,048
+  component links; keys, argument names, block ids, routes and schema fields at
+  40–128 characters. Each is now a tier setting (unlimited on every tier) or
+  removed; formats keep their character patterns. Archives stream through Blobs
+  and switch to ZIP64 past 4 GB or 65,535 entries. A version stores each
+  component link as its own record, so a page with 20,000 components keeps them
+  all, and more than 128 changed components no longer fail the save. List rows
+  no longer give their DOM back far from the screen: every row mounts through a
+  frame-budgeted queue, so find-in-page and print see the whole page. Limits
+  that remain are the platform's and say so: MongoDB's 16 MB per document,
+  Vercel's 4.5 MB request and 300-second function and its 14 KB URL. See
+  [the settings](../docs/tier-feature-limits.md) and
+  [the PR note](../PRs/1609-claude-optimistic-turing-4uckse--make-exports-drafts-version-history-and-formats-unlimited-and-keep-every-list-row-on-the-page.md).
+  **Claude (AI)**
+- 2026-12-08: **Components, pages and Actions have no size limits.** Every
+  Builder and Builder-API limit (92 of them) is now a subscription-tier setting
+  in `subscriptions/featureLimits.ts`, every tier is `null` (unlimited), and
+  unlimited skips the check. Long and nested lists draw as they come near the
+  screen. `$ui` controls with `scope: "page"` share state between components, so
+  `where`, `search` and `sort` filter a list at once without an Apply button.
+  New `tt-carousel` and image `preload`. Fixes content silently cut after 600
+  elements and shared photos that visitors could not open. Admin → Tiers and
+  account subscriptions gain Feature limits. See
+  [the settings](../docs/tier-feature-limits.md) and
+  [the PR note](../PRs/1608-claude-tier-feature-limits--make-every-builder-limit-a-tier-setting-unlimited-on-every-tier.md).
+  **Claude (AI)**
+- 2026-12-06: **Required storage migrations now run automatically.** A
+  single unstamped `passkey-app-link` row, written by a passkey login, made
+  production storage `migration-required` and failed every PR's release gate.
+  Nothing ran the migration until an administrator noticed. Passkey
+  credentials and app links now carry the server-owned `storageClass:
+  'control'` stamp. New `api.admin-migrations-remediate` 1.0.0 runs only
+  non-destructive, opted-in (`autoRemediate`) migrations named by a readiness
+  check, then re-reads it. The protected storage monitor calls it with the
+  scheduled-job HMAC whenever it observes `migration-required`. See
+  `docs/storage-recovery.md`.
+
+- 2026-12-06: Connections OAuth can return from the system browser to Thingtime
+  on desktop, iOS and Android. The initiating app completes the link using its
+  original session and refreshes Connections. The shared callback remains
+  registered at the same provider URL.
+
+- 2026-12-06: **Post comments are open by default.** Every post in the feed,
+  profiles, subspaces, search, Explore and Connections shows its latest
+  comments and the comment box without tapping 💬 (which still hides and
+  reopens one post). Settings → Things → Comments adds "Open comments by
+  default" (on) and "Comments shown at first" (1/2/3/5/10, default 5), stored
+  per browser in `Feed/commentPreferences.ts` so the first paint is final. An
+  open box resumes synced drafts and sends the feed `expand` signal only on
+  intent (💬, focus, full composer, reveal), so a feed of open cards makes no
+  per-post `/api/v1/drafts` lookups. **Claude (AI)**
+
+- 2026-12-06: **Grok and Gemini join the Connections library.** The AI accounts
+  section now saves any number of Grok (xAI API key) and Gemini (AI Studio key)
+  accounts beside Claude, through one provider-configurable Secure Vault
+  implementation (`aiVaultAccounts.ts`) that replaces the Claude-only one. Each
+  provider is its own collapsed group with a count summary, and all groups share
+  one vault read. Named auth connections add **Gemini API** grants on the shared
+  Google client with selectable `generative-language.retriever` /
+  `cloud-platform` scopes and a read-only model list (`api.connections-named`
+  1.3.0). xAI has no public third-party OAuth, so Grok uses API keys. See the
+  README “AI accounts in Connections” section.
+
+- 2026-12-06: **Connections now holds ChatGPT, Claude, Google and YouTube
+  accounts.** Named auth connections add the ChatGPT account identity provider
+  (approved Sign in with ChatGPT client, verified ID token, profile/email
+  choices) and YouTube grants with selectable scopes plus channel,
+  subscription and playlist reads (`api.connections-named` 1.2.0). A new
+  collapsed **AI accounts** section saves any number of Claude Code and Claude
+  API accounts in the Secure Vault and reuses ChatGPT plan sign-in. See the
+  README “AI accounts in Connections” section.
+
+- 2026-12-05: **Agents can use Thingtime with plain GET links, and ask you
+  for access with a notification.** Every documented `/api/v1/<endpoint>`
+  now also answers `GET /api/v1/<endpoint>-get?payload=<JSON>` with
+  `payload.token` (a token with GET links on), `payload.method`,
+  `payload.body` and `payload.query` (`api.get-layer` 1.0.0). Cookies are
+  never used there, and sign-in, password, vault and other raw-credential
+  families are refused. An agent can ask for a token with
+  `/api/v1/user-request-token-get?payload={"user":"<username>"}`. You get a
+  "please click here to approve or deny request" notification on every
+  device, which opens an approval popup on the new `/agent-requests` page.
+  The popup offers four rules (create new data, read and write everything,
+  read and write only new data, selected things) or an existing token. The
+  agent collects the token from its status link. Tokens can now be limited
+  to reading only the things they created or were given (`sandboxReads`,
+  `api.tokens` 1.2.0). Notifications are 1.10.0. See
+  [agent GET requests](../docs/agent-get-requests.md) and the
+  [PR note](../PRs/1598-claude-cool-johnson-oojc6n--add-get-api-layer-and-notification-approved-agent-token-requests.md).
+
+- 2026-12-04: **Lopu replies no longer get lost or look stuck.** The reply
+  stream opens with an `accepted` event the moment your message is saved
+  (`api.lopu-chats-reply` 1.27.0), so a new chat is bound, your message kept
+  and the composer released even while a high-effort model thinks for minutes
+  or the reply is stopped before it starts. Previously that only happened on
+  the model's first token, leaving new chats unbound, an empty Lopu bubble
+  with a dead Retry / Continue in the new-chat view, and background task polls
+  saying "Nothing yet". Recovered tasks that never named a chat are skipped.
+  Claude replies get a larger output budget (64k on Console keys, 32k through
+  Claude Code; thinking had been exhausting 16k before any text, ending as
+  "could not complete this reply") and Console models that think by default
+  stream a thinking summary; the waiting bubble reads Sending… until the
+  message is saved. Background
+  tasks also flush already-received output on their heartbeat. **Claude (AI)**
+- 2026-12-02: **Who viewed your post, and private views.** Clicking the 👁
+  count on your own post opens "Who viewed this 👀": each signed-in viewer
+  and how many times they viewed it (Recent / Most views, paged), plus one
+  total for anonymous viewers. Only the author can read it
+  (`GET /api/v1/things/views`, `api.things-views` 1.1.0). Settings → Profile →
+  Privacy gains **Private views** (off by default): report views
+  anonymously, or not at all (`api.users-profile` 1.3.0, `api.auth-me`
+  1.5.0). Choosing anonymous/don't-report also anonymises the views you
+  already reported, using a new partial `postViews { userId }` index. Also
+  fixes a duplicate-key retry that re-applied a whole view batch and so
+  double-counted its successful rows. Real-API acceptance:
+  `scripts/post-viewers-acceptance.mjs`. **Claude (AI)**
+- 2026-12-02: Link previews in every Editor.js field. A new `linkPreview`
+  block shows a rich card for any link (title, description, image, site,
+  favicon) and a click-to-play player for YouTube (incl. Shorts), Vimeo,
+  Dailymotion, Loom, Twitch, Streamable, TikTok, Instagram, X, Spotify,
+  SoundCloud and Facebook videos. Typing or pasting a link into a post,
+  comment, Builder text or rich-text field adds the preview automatically
+  (once per link; deleting it is respected). Read views linkify bare URLs, add
+  players for video links already written in older posts, and upgrade legacy
+  `embed` blocks (fixing their `&amp;` links). Metadata comes from the new
+  guarded `POST /api/v1/links/preview` (`api.links-preview` 1.0.0: public DNS
+  only with a pinned socket, re-validated redirects, no credentials, head-only
+  bounded reads, per-user fail-closed rate limit). Player URLs are always
+  rebuilt from the link; CSP `frame-src` now lists exactly those player
+  origins (`app/utils/linkPreview/embedOrigins.mjs`). Settings → Appearance →
+  Link previews controls auto-add and inline players per browser. The Builder
+  Rich editor modal now always edits a document, like the inline editor.
+  **Claude (AI)**
+- 2026-11-27: **API endpoints can run on Cloudflare too, from the same code.**
+  - **Marking an endpoint:** add `cloudflare: { featureVersion, methods }` to its
+    `apiDocs.ts` entry. Its docs gain a "Cloudflare deployment" note, and
+    `cloudflare/api` (generated route list) serves it through the shared request
+    pipeline `app/api/utils/http/routeExecution.ts`, which Nitro's dispatcher now
+    calls too.
+  - **MongoDB state:** moved behind `mongodb/runtimeState.ts`. Node keeps one
+    process-wide state. Cloudflare runs requests in a fixed pool of Durable
+    Object shards, each with its own client pool, so connections stay bounded by
+    the shard count.
+  - **Connection tracker:** its runtime id is now created on first use, because
+    Workers refuse randomness at import.
+  - **Routing and fallback:** the router sends a `worker` group's endpoints to
+    Cloudflare only if the API Worker's manifest lists them, and replays a
+    refused or failed GET on Vercel. Vercel-only deployments are unchanged.
+  - **Endpoints:** `GET /api/v1/automation/switches` is served on Cloudflare.
+    `auth/me`, `auth/account-hints` and `marketing/publications` are marked, but
+    go to Vercel until the Worker has the JWT keys. The Cloudflare build reports
+    each endpoint's own version.
+  - **Safety:** the Worker runs with `NODE_ENV=production` and serves a route
+    only if it never reads a session (`sessionFree`) or the JWT keys are set.
+    Outside production mode the shared auth code would accept a public
+    development secret.
+  - **`discussionCursor`:** its development key is now created on first use, for
+    the same reason as the tracker.
+
+- 2026-11-27: **A Cloudflare router Worker sits in front of a test path on
+  thingtime.com.** `cloudflare/router` sends each route group to Vercel or a
+  future Cloudflare API Worker, chosen in a KV route table that
+  `scripts/routes.mjs` switches in about 90 s with no deploy. Any router error
+  passes the request straight through to Vercel. It is deployed to the
+  thingtime.com Cloudflare account (Workers Paid) on `thingtime.com/__cf/*`
+  only, so live traffic is unchanged. `/__cf/via/<path>` routes a real path
+  through it. Phase 1 of `PLAN/cloudflare-workers-migration.md`.
+
+- 2026-11-27: **The health check and `auth/me` stop doing heavy work on every
+  call.** `health/nitro`'s storage readiness scans the whole `things`
+  collection (~2.8 s) and was cached for 30 s, while the storage monitor calls it
+  about 180 times a day. A `ready` result is now kept for 15 minutes; other
+  states are still re-checked after 30 s. `auth/me` opened a MongoDB transaction
+  on every call to make sure the hidden Debug folder exists. It now reads first
+  and opens a transaction only to create the folder.
+
+- 2026-11-27: **A database call no longer keeps a 2 GB server billed for a
+  minute.** `attachDatabasePool` holds the Fluid instance open for the MongoDB
+  pool's idle timeout + 100 ms after every connection checkout, and the home
+  pool's timeout was 60 s. Any traffic more often than once a minute kept a 2 GB
+  instance billed all day: 59.9 GB-hr on 26 Nov from ~9K invocations. Now 5 s
+  (`HOME_POOL_MAX_IDLE_MS`), as Vercel's pooling guide suggests. Timing showed
+  the API itself is fast: `teapot` 60–180 ms, a single settings read 60–360 ms
+  even after 90 s idle. See
+  [`PLAN/vercel-memory-and-ci-webhooks.md`](../PLAN/vercel-memory-and-ci-webhooks.md).
+
+- 2026-11-26: **GitHub CI detail webhooks are skipped before any database
+  work.** Job updates, workflow runs, deployments and PR label changes were about
+  99% of ~42,000 GitHub deliveries a day, each holding a 2 GB function for
+  0.7–2 s. They now return 200 `accepted:false` unless the new Admin →
+  Automation switch **Live CI job, run and deployment updates**
+  (`ci.webhookDetail`, off by default) is on; PR state changes, pushes, branch
+  create/delete and Feature Stack runs are still recorded, and Reconcile on
+  the CI dashboard reads current state from GitHub. `api.github-ci-webhook`
+  1.1.0. Vercel Fluid functions cannot be smaller than 2 GB (a test deployment
+  asking for 1024 and 512 MB still got the same ~2.2 GB instance), so cutting
+  the seconds requests stay in flight is the memory lever. Plan:
+  [`PLAN/vercel-memory-and-ci-webhooks.md`](../PLAN/vercel-memory-and-ci-webhooks.md).
+
+- 2026-11-26: **The capabilities manifest is now kept at Vercel's edge, so
+  the environment gateway's ownership check no longer costs a function call.**
+  Before most API calls the server confirms it still owns the database by
+  fetching `/.well-known/thingtime-capabilities.json` from its own alias, and
+  trusts the answer for five seconds. Under light traffic that was nearly one
+  extra invocation per API call (about 630 an hour on 26 November). The
+  manifest now carries `Vercel-CDN-Cache-Control: max-age=3600`; Vercel keys
+  that cache per deployment, so an alias move still returns the new owner at
+  once, and browsers and Cloudflare still see `private, no-store`. Only an
+  exact-host HTTPS GET is stored (forged forwarded host/scheme refused), and a
+  storable conditional GET returns the full body so the edge can keep it.
+  Client capability checks get the same saving. `api.environment-gateway`
+  1.3.1. See `docs/environment-api-gateway.md`.
+- 2026-11-25: **Automation switches — every automatic, repeating or scheduled
+  feature now has an administrator on/off switch, and all of them start off.**
+  Admin → Automation lists 25 switches (browser polling by feature, desktop
+  folder sync, the Mac Thingtime Node, iPhone notification refresh, location
+  history and diagnostics retries, Watch pairing checks, and each of the nine
+  server scheduled jobs), each in its own collapsed section with the checkbox in
+  its heading, plus "Turn everything off". State lives in the
+  `automation-switches` settings singleton; `GET /api/v1/automation/switches`
+  (public, CDN-cached five minutes) and `GET|POST /api/v1/admin/automation-switches`
+  (`api.automation-switches` / `api.admin-automation-switches` 1.0.0). Browsers
+  gate the shared activity manager and background-refresh hub on it (a view
+  still loads once; nothing repeats or refreshes on return while off), scheduled
+  jobs check their switch before the daily claim, and the native apps read the
+  same endpoint at start, on return to the app and on Mac wake. Unknown,
+  missing or unreadable switches count as off. Local-only timers (clocks,
+  codes, local battery and node status) are not switched. **Claude (AI)**
+- 2026-11-25: Stop two more automatic checks. The iOS app no longer polls
+  notifications every 30 seconds; it refreshes when the web view loads, when a
+  push arrives and when the user returns to the app. The footer's service
+  status rows (Nitro, frontend, MongoDB, Vercel) probe their health endpoints
+  only once the footer scrolls into view, instead of on every page load.
+  **Claude (AI)**
+
+- 2026-11-25: Cut automatic server traffic. Browsers now get the page shell
+  straight from the CDN, and only link unfurlers and crawlers reach the social
+  metadata function, which served about 45K page loads a day. Network polling
+  pauses completely in hidden windows and after two minutes without
+  interaction, then refreshes on the user's next interaction; on-screen clocks
+  and codes keep running. Lopu checks background tasks every few seconds only
+  while one is running, otherwise at most once a minute. See
+  `NOTES/vercel-cost-reduction-2026-11-25.md`. **Claude (AI)**
 
 - 2026-11-21: Added admin controls for scheduled jobs and Vercel deployment profiles. Eight jobs default to daily and the Sunday summary keeps its weekly cadence. A parallel profile can serve a test alias through the preview gateway without project environment variables. — Codex (AI)
 
@@ -294,6 +1020,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   complete demo review-page metadata so its confirmation controls render.
   **Codex (AI)**
 
+- 2026-11-13: Tighten the Things folder tree, place selection beside the trailing
+  actions, and reveal full names on hover, keyboard focus and touch hold. Extend
+  the isolated browser acceptance runner with tree interaction checks and a
+  normal-networking option for disposable local test accounts. **Codex (AI)**
 
 - 2026-11-13: Extend the agent overview read adapter with task activity, open
   questions and reversible archive filtering. Preserve Builder controls and
@@ -1854,6 +2584,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Negotiate versioned device capabilities and include collection styles with
   full inline search/pagination. Add isolated desktop/mobile acceptance tooling.
   [Details and verification](../PRs/1031-mac-menu-bar-paired-device-builder-tools.md).
+
+- 2026-10-18 — **Codex (AI)**: Make the macOS lease-heartbeat failure test wait
+  for renewal cancellation instead of a fixed 35 ms delay, resolving the
+  unsigned-source test failure that blocked the Gmail desktop release.
+
 - 2026-10-18 — **Codex (AI)**: Commander launcher Settings gear, stable process ordering, typed filters and sampled averaging windows, a resizable Processes pop-out with Keep above, and Settings maximize/restore. [PR #1030](../PRs/1030-commander-window-controls-settings-and-process-monitor.md).
 - 2026-10-18: Password title search now filters the whole private vault before pagination (`api.passwords` 1.2.0), cancels stale searches, and distinguishes no matches from request failure. Added HTTP pagination/owner-isolation and capability regressions.
 - 2026-10-18 — **Codex (AI)**: Document the reusable video compressor as a
@@ -7632,6 +8367,8 @@ Detailed PR notes:
   appid:false results, unchanged RP/allowlist verification, same-origin capability
   negotiation and native fallback for unsupported authorization. Adapter 0.5.0,
   passwords API 1.9.0; no AppID fetching or legacy key retargeting. **Codex (AI)**
+
+- 2026-12-12: GitHub Actions PR checks use the `thingtime-github-actions` prefix. The controller labels jobs that invoke a model `thingtime-github-actions-ai`.
 
 ## [1.0.0] - YYYY-MM-DD
 Move entries up from [Unreleased] when cutting a tagged release.

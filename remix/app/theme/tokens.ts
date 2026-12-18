@@ -174,8 +174,9 @@ export const THINGTIME_THEME: TtTheme = {
   colors: {
     ink: '#16161a',
     text: '#5a5a66',
-    muted: '#9a9aa6',
-    faint: '#b6b6c0',
+    // muted reads at 4.5:1 and faint at 3.6:1 on the surface-alt wash, so neither is lost on grey
+    muted: '#6f6f7b',
+    faint: '#7e7e8a',
     border: '#ececef',
     borderLight: '#f0f0f2',
     surface: '#fafafb',
@@ -238,8 +239,8 @@ export const FABLE_THEME: TtTheme = {
     ...THINGTIME_THEME.colors,
     ink: '#1a1a1a',
     text: '#4b4b4b',
-    muted: '#8a8a8a',
-    faint: '#c9c9c9',
+    muted: '#6e6e6e',
+    faint: '#7f7f7f',
     border: '#ececec',
     borderLight: '#f2f2f2',
     surface: '#ffffff',
@@ -281,7 +282,7 @@ export const MIDNIGHT_THEME: TtTheme = {
     ink: '#f2f2f7',
     text: '#b9b9c6',
     muted: '#8a8a95',
-    faint: '#5a5a66',
+    faint: '#787884',
     border: '#2a2a33',
     borderLight: '#23232b',
     surface: '#16161c',
@@ -295,11 +296,27 @@ export const MIDNIGHT_THEME: TtTheme = {
   },
 }
 
+/**
+ * Contrast — Thingtime with a deeper pink, so white text on an accent button and
+ * accent text on a wash both read at 4.5:1 or better. The default pink stays.
+ */
+export const CONTRAST_THEME: TtTheme = {
+  ...THINGTIME_THEME,
+  name: 'Contrast',
+  colors: {
+    ...THINGTIME_THEME.colors,
+    accent: '#d6127a',
+    accentTint: '#fff5fa',
+    accentContrast: '#ffffff',
+  },
+}
+
 export const BUILTIN_THEMES: TtTheme[] = [
   THINGTIME_THEME,
   FABLE_THEME,
   PRISM_THEME,
   MIDNIGHT_THEME,
+  CONTRAST_THEME,
 ]
 
 export const getBuiltinTheme = (name?: string): TtTheme =>
@@ -459,6 +476,7 @@ export const themeToCssVars = (theme: TtTheme): Record<string, string> => {
   const w = theme.windows || THINGTIME_THEME.windows
   const r = (n: number) => px(n * g.radiusScale)
   const hard = g.shadow === 'hard'
+  const edge = `0 0 0 1px ${hard ? c.border : c.borderLight}`
   const thingsBadgePadding =
     g.thingsBadgePadding === 'custom'
       ? sanitizePaddingCssValue(g.thingsBadgeCustomPadding) || THINGS_BADGE_PADDING_PRESETS.small
@@ -506,8 +524,8 @@ export const themeToCssVars = (theme: TtTheme): Record<string, string> => {
     '--tt-font-body': fontFamilyCss(f.body, FONT_STACKS.system),
     '--tt-font-mono': fontFamilyCss(f.mono, FONT_STACKS.mono),
     '--tt-font-display': fontFamilyCss(f.display, FONT_STACKS.system),
-    '--tt-radius-xs': r(7),
-    '--tt-radius-sm': r(9),
+    '--tt-radius-xs': r(6),
+    '--tt-radius-sm': r(8),
     '--tt-radius-md': r(12),
     '--tt-radius-lg': r(16),
     '--tt-radius-xl': r(20),
@@ -517,16 +535,19 @@ export const themeToCssVars = (theme: TtTheme): Record<string, string> => {
     '--tt-border-w-bold': px(Math.max(2, g.borderWidth)),
     '--tt-border-w-chunky': '3px',
     '--tt-things-badge-padding': thingsBadgePadding,
-    '--tt-shadow-card': hard ? `3px 3px 0 ${c.ink}` : '0 1px 2px rgba(0, 0, 0, 0.05)',
+    // Quiet surfaces: a frame is fill plus shadow with no border of its own, so
+    // each frame shadow carries a 1px edge. A soft shadow alone disappears on a
+    // dark theme and would leave menus and sheets without a boundary.
+    '--tt-shadow-card': hard ? `${edge}, 3px 3px 0 ${c.ink}` : `${edge}, 0 1px 2px rgba(0, 0, 0, 0.05)`,
     '--tt-shadow-panel': hard
-      ? `8px 8px 0 ${c.ink}`
-      : '0 24px 60px -28px rgba(20, 20, 40, 0.28)',
+      ? `${edge}, 8px 8px 0 ${c.ink}`
+      : `${edge}, 0 24px 60px -28px rgba(20, 20, 40, 0.28)`,
     '--tt-shadow-popover': hard
-      ? `5px 5px 0 ${c.ink}`
-      : '0 16px 40px -12px rgba(20, 20, 40, 0.3)',
+      ? `${edge}, 5px 5px 0 ${c.ink}`
+      : `${edge}, 0 16px 40px -12px rgba(20, 20, 40, 0.3)`,
     '--tt-shadow-toast': hard
-      ? `6px 6px 0 ${c.ink}`
-      : '0 14px 38px rgba(20, 20, 40, 0.18)',
+      ? `${edge}, 6px 6px 0 ${c.ink}`
+      : `${edge}, 0 14px 38px rgba(20, 20, 40, 0.18)`,
     '--tt-shadow-hard-sm': `5px 5px 0 ${c.ink}`,
     '--tt-shadow-hard-lg': `8px 8px 0 ${c.ink}`,
     // editor window traffic lights — unset colours follow the rainbow stops

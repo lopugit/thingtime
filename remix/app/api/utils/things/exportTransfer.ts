@@ -7,7 +7,9 @@ import { describeAttachmentTransfer } from '../attachments/attachments';
 import { canForkThing } from '../../../components/Sharing/forkThingCore';
 import { isProtectedThingtime } from '../../../schemas/registry';
 import { collectTransfer } from '../../../utils/thingTransfer/collect';
-import { transferAnnotations, TRANSFER_LIMITS, type TransferThing, type JsonValue } from '../../../utils/thingTransfer/format';
+import { transferAnnotations, transferLimitRefusal, type TransferThing, type JsonValue } from '../../../utils/thingTransfer/format';
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit, featureLimitRefusal, type FeatureLimits } from '../subscriptions/featureLimits';
+import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { TransferPlan } from '../../../utils/thingTransfer/plan';
 import { readTransferTheme } from './themeTransfer';
 import { readTransferAlgorithm } from './algorithmTransfer';
@@ -31,9 +33,12 @@ const content = (thing: PublicThing): TransferThing => ({
 
 export const exportTransferPlan = async (viewer: Viewer, input: {
   ids?: unknown; includeChildren?: unknown; includeDependencies?: unknown; includeFiles?: unknown; includeLinks?: unknown;
-}, signal?: AbortSignal, overrides: Partial<typeof defaults> = {}, context: { archiveOwnerId?: string; liveChatOwnerId?: string } = {}) => {
+}, signal?: AbortSignal, overrides: Partial<typeof defaults> = {}, context: { archiveOwnerId?: string; liveChatOwnerId?: string; limits?: FeatureLimits } = {}) => {
   const deps = { ...defaults, ...overrides };
-  if (!Array.isArray(input.ids) || !input.ids.length || input.ids.length > TRANSFER_LIMITS.things || input.ids.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(id))) return fail(400, 'Choose valid Thing IDs to export');
+  // The exporting account's tier settings; every tier is unlimited.
+  const limits = context.limits ?? DEFAULT_FEATURE_LIMITS;
+  if (!Array.isArray(input.ids) || !input.ids.length || input.ids.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(id))) return fail(400, 'Choose valid Thing IDs to export');
+  if (exceedsLimit(limits.transferThings, input.ids.length)) return fail(413, featureLimitRefusal('transferThings', limits.transferThings!, input.ids.length));
   for (const key of ['includeChildren', 'includeDependencies', 'includeFiles', 'includeLinks'] as const) if (input[key] !== undefined && typeof input[key] !== 'boolean') return fail(400, 'Invalid export option');
   const docs = new Map<string, TransferThing>();
   const stored = new Map<string, ThingDoc>();
@@ -42,8 +47,8 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
   const emojiSources = new Map<string, TransferEmojiSource>();
   const archives = new Map<string, OwnedChatArchive>();
   const liveEmojiSources = new Map<string, Map<string, TransferEmojiSource>>();
-  let archiveRows = 0;
-  const deadline = Date.now() + 120_000;
+  // A runaway guard on time, not size: the host ends a request at 300 s.
+  const deadline = Date.now() + HOST_RUN_MS;
   const check = () => { signal?.throwIfAborted(); if (Date.now() > deadline) throw new Error('Export timed out'); };
   try {
     const bundle = await collectTransfer(input.ids as string[], {
@@ -58,8 +63,6 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
           const archive = await deps.readArchive(context.archiveOwnerId, id).catch(() => { throw new Error('Archive history is unavailable'); });
           if (archive) {
             if (archive.group.root.id !== id) throw new Error('Archive history is unavailable');
-            archiveRows += 1 + archive.group.participants.length + archive.group.messages.length + archive.group.reactions.length;
-            if (archiveRows > TRANSFER_LIMITS.things) throw new Error('This archive export exceeds the transfer limit');
             archives.set(id, structuredClone(archive));
             docs.set(id, structuredClone(archive.group.root));
             return docs.get(id)!;
@@ -72,8 +75,6 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
           if (archive) {
             if (archive.group.root.id !== id) throw new Error('Chat history is unavailable');
             liveEmojiSources.set(id, new Map((archive.transferEmojis || []).map(source => [source.thing.id, source])));
-            archiveRows += 1 + archive.group.participants.length + archive.group.messages.length + archive.group.reactions.length;
-            if (archiveRows > TRANSFER_LIMITS.things) throw new Error('This archive export exceeds the transfer limit');
             archives.set(id, structuredClone(archive));
             docs.set(id, structuredClone(archive.group.root));
             return docs.get(id)!;
@@ -106,7 +107,6 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
           if (input.includeDependencies !== false && [...composition.requiredReferences].some((ref) => !composition.references.has(ref))) throw new Error('A referenced dependency is unavailable; repair its sharing before exporting');
           compositions.set(id, composition);
           const included = input.includeDependencies === false ? [composition.root] : [...composition.docs.values()];
-          if (new Set([...docs.keys(), ...included.map((doc) => doc.shareId)]).size > TRANSFER_LIMITS.things) throw new Error('This export has too many Things');
           for (const projected of await deps.project(included, viewer)) {
             const portable = content(projected);
             if (input.includeDependencies !== false) portable.crystal = rewriteComposition(portable.thingtime, portable.crystal,
@@ -168,7 +168,6 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         }
         inlineAvatars.set(file.id, file);
       }
-      if (included.size > TRANSFER_LIMITS.things || archiveTargets.size > TRANSFER_LIMITS.files) throw new Error('This archive export exceeds the transfer limit');
     }
     plan.things = [...included.values()];
     for (const thing of plan.things) if (thing.folderId && !included.has(thing.folderId)) delete thing.folderId;
@@ -198,7 +197,6 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
           })) if (!targets.has(id)) targets.set(id, { targetId: thing.id, sharedRoot: root });
         }
       }
-      if (targets.size > TRANSFER_LIMITS.files) throw new Error('This export has too many files');
       // A recording can also be embedded in another included Thing. Its own
       // root owns the one byte entry; import remaps both forms of reference.
       for (const recording of recordings) targets.set(recording.id, { targetId: recording.id });
@@ -209,18 +207,14 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
           emoji.crystal.emojiFileId = source.attachmentId;
         }
       }
-      if (targets.size > TRANSFER_LIMITS.files) throw new Error('This export has too many files');
       const reservedIds = new Set([...includedIds, ...targets.keys()]);
       const recordingIds = new Set(recordings.map(thing => thing.id));
-      let bytes = 0;
       for (const [id, target] of targets) {
         check();
         if (!includedIds.has(target.targetId)) throw new Error('An attachment target is missing');
         const inlineAvatar = inlineAvatars.get(id);
         if (inlineAvatar) {
           if (input.includeFiles === false) continue;
-          bytes += inlineAvatar.bytes;
-          if (bytes > TRANSFER_LIMITS.fileBytes) throw new Error('This export exceeds the file byte limit');
           plan.files.push(structuredClone(inlineAvatar));
           (plan.attachmentOrder ||= []).push(id);
           continue;
@@ -250,17 +244,14 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
           (plan.links ||= []).push({ id, targetId: target.targetId, url: attachment.url, mediaKind: attachment.mediaKind, ...transferAnnotations(attachment) });
           continue;
         }
-        bytes += result.attachment.size;
-        if (bytes > TRANSFER_LIMITS.fileBytes) throw new Error('This export exceeds the file byte limit');
         plan.files.push({ id: portableId, ...(portableId !== id ? { sourceId: id } : {}), ...target, name: result.attachment.name, mime: result.attachment.contentType, bytes: result.attachment.size, ...transferAnnotations(result.attachment) });
       }
       for (const emoji of emojis) {
         const image = emojiSources.get(emoji.id)!.inlineImage;
         if (!image) continue;
-        if (plan.files.length + (plan.links?.length || 0) >= TRANSFER_LIMITS.files || bytes + image.bytes > TRANSFER_LIMITS.fileBytes) throw new Error('This export exceeds the file limit');
         let index = 0, id: string;
         do { id = `emoji-file:${index++}`; } while (reservedIds.has(id));
-        reservedIds.add(id); bytes += image.bytes;
+        reservedIds.add(id);
         emoji.crystal.emojiFileId = id;
         plan.files.push({ id, targetId: emoji.id, name: image.name, mime: image.mime, bytes: image.bytes, inlineBase64: image.base64 });
         (plan.attachmentOrder ||= []).push(id);
@@ -274,7 +265,8 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
     }
     validateChatArchiveRecords(plan);
     check();
-    if (new TextEncoder().encode(JSON.stringify(plan)).byteLength > TRANSFER_LIMITS.manifestBytes) throw new Error('This export is too large');
+    const refusal = transferLimitRefusal(plan, limits);
+    if (refusal) throw fail(413, refusal);
     return { ok: true as const, plan };
   } catch (error) { return isFail(error) ? error : fail(422, error instanceof Error ? error.message : 'Export failed'); }
 };

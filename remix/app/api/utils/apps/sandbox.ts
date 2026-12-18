@@ -108,6 +108,7 @@ export const sandboxPublicUser = (ownerId: string, mintedAt: Date, username = 's
   activeFeedAlgorithmId: null,
   // a pretend account never runs Lopu turns (invite-only, never verified)
   lopuVerified: false,
+  viewReporting: 'standard',
   isAdmin: false
 });
 

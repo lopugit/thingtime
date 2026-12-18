@@ -85,6 +85,15 @@ export const INDEXING_MIN_MEMORY_MIB = 32;
 export const INDEXING_MAX_MEMORY_MIB = 131_072;
 export const INDEXING_TIMEOUT_ATTEMPT_LIMIT = 20;
 export const INDEXING_TIMING_SAMPLE_LIMIT = 20;
+/**
+ * `refreshIntervalMinutes` value that schedules no periodic full scan: one runs
+ * only when Commander cannot vouch for the index (first index, settings that
+ * change what is indexed, or a gap the macOS change log cannot replay).
+ */
+export const INDEXING_FULL_SCAN_WHEN_NEEDED = 0;
+export const INDEXING_MIN_REFRESH_INTERVAL_MINUTES = 5;
+export const INDEXING_MAX_REFRESH_INTERVAL_MINUTES = 7 * 24 * 60;
+export const INDEXING_MAX_LIVE_DELAY_MS = 10_000;
 export const CALCULATOR_MIN_DECIMAL_PLACES = 0;
 export const CALCULATOR_MAX_DECIMAL_PLACES = 14;
 
@@ -164,6 +173,14 @@ export const DEFAULT_ACTIVITY_SETTINGS: ActivitySettings = {
   periodicSpeedTestIntervalMinutes: 15,
 };
 
+export const DEFAULT_INDEXING_LIVE_UPDATES: IndexingLiveUpdateSettings = {
+  enabled: true,
+  // A burst of writes (a download, a build, a copy) settles this long before
+  // it is saved. New and removed apps are always reported sooner.
+  delayMs: 750,
+  timeoutMs: null,
+};
+
 export const DEFAULT_INDEXING_SETTINGS: IndexingSettings = {
   version: INDEXING_SETTINGS_VERSION,
   enabled: true,
@@ -180,6 +197,7 @@ export const DEFAULT_INDEXING_SETTINGS: IndexingSettings = {
   refreshIntervalMinutes: 6 * 60,
   maxEntries: null,
   customTimeoutMs: null,
+  liveUpdates: { ...DEFAULT_INDEXING_LIVE_UPDATES },
   resourceLimits: { ...DEFAULT_INDEXING_RESOURCE_LIMITS },
 };
 
@@ -668,9 +686,14 @@ export function normalizeIndexingSettings(value: unknown): IndexingSettings {
   const refreshIntervalMinutes =
     candidate.refreshIntervalMinutes === 30 && hasLegacyDefaults
       ? DEFAULT_INDEXING_SETTINGS.refreshIntervalMinutes
-      : Number.isSafeInteger(candidate.refreshIntervalMinutes)
-        ? Math.min(24 * 60, Math.max(5, candidate.refreshIntervalMinutes!))
-        : DEFAULT_INDEXING_SETTINGS.refreshIntervalMinutes;
+      : candidate.refreshIntervalMinutes === INDEXING_FULL_SCAN_WHEN_NEEDED
+        ? INDEXING_FULL_SCAN_WHEN_NEEDED
+        : Number.isSafeInteger(candidate.refreshIntervalMinutes)
+          ? Math.min(
+              INDEXING_MAX_REFRESH_INTERVAL_MINUTES,
+              Math.max(INDEXING_MIN_REFRESH_INTERVAL_MINUTES, candidate.refreshIntervalMinutes!),
+            )
+          : DEFAULT_INDEXING_SETTINGS.refreshIntervalMinutes;
   const currentVersion = candidate.version === INDEXING_SETTINGS_VERSION;
   // `~` was Commander’s default before whole-volume indexing. Preserve every
   // deliberate multi-root/custom configuration, while upgrading that legacy
@@ -716,7 +739,29 @@ export function normalizeIndexingSettings(value: unknown): IndexingSettings {
         : Number.isSafeInteger(candidate.customTimeoutMs) && candidate.customTimeoutMs! > 0
           ? candidate.customTimeoutMs!
           : DEFAULT_INDEXING_SETTINGS.customTimeoutMs,
+    liveUpdates: normalizeIndexingLiveUpdates(candidate.liveUpdates),
     resourceLimits: normalizeIndexingResourceLimits(candidate.resourceLimits),
+  };
+}
+
+export function normalizeIndexingLiveUpdates(value: unknown): IndexingLiveUpdateSettings {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const candidate = source as Partial<IndexingLiveUpdateSettings>;
+  return {
+    enabled:
+      typeof candidate.enabled === 'boolean' ? candidate.enabled : DEFAULT_INDEXING_LIVE_UPDATES.enabled,
+    delayMs: boundedInteger(
+      candidate.delayMs,
+      0,
+      INDEXING_MAX_LIVE_DELAY_MS,
+      DEFAULT_INDEXING_LIVE_UPDATES.delayMs,
+    ),
+    timeoutMs:
+      candidate.timeoutMs === null
+        ? null
+        : Number.isSafeInteger(candidate.timeoutMs) && candidate.timeoutMs! > 0
+          ? candidate.timeoutMs!
+          : DEFAULT_INDEXING_LIVE_UPDATES.timeoutMs,
   };
 }
 
@@ -826,11 +871,40 @@ export interface IndexingSettings {
   respectGitIgnore: boolean;
   includeHidden: boolean;
   customIgnores: IndexIgnoreRule[];
+  /** Minutes between scheduled full scans; `INDEXING_FULL_SCAN_WHEN_NEEDED` (0) schedules none. */
   refreshIntervalMinutes: number;
   maxEntries: number | null;
-  /** Blank keeps Commander’s automatic timeout; a positive safe integer is milliseconds. */
+  /**
+   * Full scans only. Blank keeps Commander’s automatic timeout; a positive safe
+   * integer is milliseconds. Live updates have their own timeout.
+   */
   customTimeoutMs: number | null;
+  liveUpdates: IndexingLiveUpdateSettings;
   resourceLimits: IndexingResourceLimits;
+}
+
+/** Saving changes as they happen, between full scans. */
+export interface IndexingLiveUpdateSettings {
+  /** Follow filesystem notifications. Off leaves the index to full scans alone. */
+  enabled: boolean;
+  /** How long a burst of changes settles before it is saved, in milliseconds. */
+  delayMs: number;
+  /** Blank keeps Commander’s automatic timeout for partial updates; otherwise milliseconds. */
+  timeoutMs: number | null;
+}
+
+export interface IndexingLiveUpdateStatus {
+  /**
+   * `journal`: the macOS change log, which also replays what changed while
+   * Commander was closed. `watching`: notifications while Commander is open.
+   * `off`: disabled in settings. `unavailable`: notifications failed, so full
+   * scans alone keep the index current.
+   */
+  mode: 'journal' | 'watching' | 'off' | 'unavailable';
+  delayMs: number;
+  timeoutMs: number | null;
+  /** When changes made while Commander was closed were last replayed. */
+  caughtUpAtMs?: number;
 }
 
 export interface IndexingResourceLimits {
@@ -879,6 +953,8 @@ export interface IndexTimeoutAttempt {
   occurredAtMs: number;
   timeoutMs: number;
   message: string;
+  /** Saving live changes, rather than a full scan, timed out. */
+  live?: boolean;
 }
 
 export interface IndexKindStatus {
@@ -910,6 +986,10 @@ export interface IndexingStatus {
     filesystemMinutes: number;
   };
   customTimeoutMs: number | null;
+  /** Absent from daemons that predate separate live-update settings. */
+  liveUpdates?: IndexingLiveUpdateStatus;
+  /** Why the next full scan is needed, while one is pending. */
+  fullScanReason?: string;
   resourceLimits: IndexingResourceLimits;
   lastRunResources?: IndexingResourceUsage;
   timing: IndexTimingSummary;

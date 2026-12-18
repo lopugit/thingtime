@@ -18,14 +18,15 @@ import { fingerprintSource, equalContentFingerprints } from '~/fileSync/contentF
 import { readAttachmentSlice } from '../Attachments/attachmentFileSource';
 import { parseCloudFileCommit, type CloudFileCommit } from '~/fileSync/cloudFile';
 import { makeStableShareSavePlan, shareParentId, shareTextCrystal, validateShareSavePlan, shareFilesNeedingUpload, type ShareSavePlan } from './shareSavePlan';
+import { QUIET } from '~/theme/quiet';
 
 const journal = localforage.createInstance({ name: 'thingtime-incoming-share', storeName: 'saves' });
 const action = (operation: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': JSON.stringify({ operation }) });
-const saveBlocks: WebpageBlock[] = [{ id: 'share-save-controls', type: 'element', tag: 'section', props: { 'aria-label': 'Save shared items' }, css: { display: 'grid', gap: 'var(--tt-context-card-gap, 12px)', padding: 'var(--tt-context-card-padding, 16px)', background: 'var(--tt-card, #fff)', border: '1px solid var(--tt-border, #ececef)', 'border-radius': '12px' }, children: [
+const saveBlocks: WebpageBlock[] = [{ id: 'share-save-controls', type: 'element', tag: 'section', props: { 'aria-label': 'Save shared items' }, css: { display: 'grid', gap: 'var(--tt-context-card-gap, 12px)', padding: 'var(--tt-context-card-padding, 16px)', background: 'var(--tt-card, #fff)', 'border-radius': '12px' }, children: [
  { id: 'share-save-location', type: 'element', tag: 'p', text: '{save.location}', css: { margin: '0', 'font-weight': '600', 'overflow-wrap': 'anywhere' } },
  { id: 'share-save-status', type: 'element', tag: 'p', text: '{save.status}', props: { role: 'status', 'aria-live': 'polite', style: { display: '{save.statusDisplay}' } }, css: { margin: '0', 'min-height': '20px', 'font-size': '13px', 'overflow-wrap': 'anywhere' } },
- { id: 'share-save-button', type: 'element', tag: 'button', text: 'Save here', props: { type: 'button', disabled: '{save.disabled}', 'aria-busy': '{save.busy}', ...action('save') }, css: { 'min-height': '48px', width: '100%', 'border-radius': '10px', border: '0', background: 'var(--tt-accent, #e24697)', color: 'var(--tt-accent-contrast, #fff)', 'font-weight': '650', cursor: 'pointer' } },
- { id: 'share-save-retry', type: 'element', tag: 'button', text: 'Retry attachments', props: { type: 'button', style: { display: '{save.retryDisplay}' }, ...action('retry') }, css: { 'min-height': '44px', background: 'transparent', color: 'inherit', border: '1px solid var(--tt-border, #ececef)', 'border-radius': '10px' } }
+ { id: 'share-save-button', type: 'element', tag: 'button', text: 'Save here', props: { type: 'button', disabled: '{save.disabled}', 'aria-busy': '{save.busy}', ...action('save') }, css: { ...QUIET.buttonPrimary, width: '100%' } },
+ { id: 'share-save-retry', type: 'element', tag: 'button', text: 'Retry attachments', props: { type: 'button', style: { display: '{save.retryDisplay}' }, ...action('retry') }, css: { ...QUIET.buttonQuiet } }
 ]}];
 export type ShareSaveDestinationProps = { active?: boolean; toolbarHeight?: number; shareId: string; text: string; files: File[]; directories?: string[]; onSaved: (ids: string[]) => void | Promise<void>;
  beforeSubmit?: (targetId: string, operationId: string, payload: Record<string, unknown>) => Promise<void>;

@@ -9,14 +9,17 @@ import {
 	MailActionError,
 	MAIL_KINDS,
 	mailId,
+	mailText,
 	publicMailAccount,
 	revision,
 	validateMailAccount,
 	validateMailInbox,
 	type MailAccount,
-	type MailBatch
+	type MailBatch,
+	type MailFolder,
+	type MailInbox
 } from '~/mail/model';
-import { gmailMutation } from '~/mail/googleModel';
+import { gmailMutation, validateCloudGmailDraft, type CloudGmailDraft } from '~/mail/googleModel';
 import { applyGoogleMailMutation, readGoogleDrafts } from './googleActions';
 import { folderFor, fetchMailBatch, type MailSyncRequest } from './provider';
 import { fetchGoogleMailBatch, type GoogleMailGrant, type PrivateMailAccount } from './google';
@@ -93,9 +96,21 @@ export async function listMail(ownerId: string, kind: string, cursor?: string | 
 				: null
 	};
 }
-async function saveRecord(ownerId: string, kind: 'mail-account' | 'mail-inbox', raw: any, writeId: unknown, googleGrant?: GoogleMailGrant) {
+function inboxSource(raw: any): MailFolder {
+	const accountId = mailId(raw?.accountId);
+	const protocol = raw?.protocol;
+	if (protocol !== 'gmail' && protocol !== 'imap' && protocol !== 'pop3') throw new MailError(400, 'Invalid source folder protocol.');
+	const path = mailText(raw.path, 'source folder path', 512);
+	if (/[\r\n\t]/.test(path) || (protocol === 'pop3' && path !== 'INBOX') || (protocol === 'gmail' && !/^[a-zA-Z0-9_-]{1,200}$/.test(path)))
+		throw new MailError(400, 'Invalid source folder path.');
+	const folder = folderFor(accountId, protocol, path, mailText(raw.name, 'source folder name', 512), protocol === 'imap' ? raw.inbox === true : path === 'INBOX');
+	if (folder.id !== raw.id) throw new MailError(400, 'Invalid source folder identity.');
+	return folder;
+}
+
+async function saveRecord(ownerId: string, kind: 'mail-account' | 'mail-inbox' | 'mail-draft', raw: any, writeId: unknown, googleGrant?: GoogleMailGrant) {
 	mailId(writeId);
-	const value = kind === 'mail-account' ? validateMailAccount(raw) : validateMailInbox(raw);
+	const value = kind === 'mail-account' ? validateMailAccount(raw) : kind === 'mail-draft' ? validateCloudGmailDraft(raw) : validateMailInbox(raw);
 	const things = await getHomeThingsCollection();
 	const existing = await things.findOne({ shareId: value.id });
 	if (existing && !identity(existing, ownerId, kind)) throw new MailError(404, 'Mail record not found.');
@@ -131,8 +146,12 @@ async function saveRecord(ownerId: string, kind: 'mail-account' | 'mail-inbox', 
 			if (!account.sync.cloud) delete server.password;
 		}
 	}
+	let submittedFolders: MailFolder[] | undefined;
+	if (kind === 'mail-inbox' && raw.sourceFolders !== undefined) {
+		if (!Array.isArray(raw.sourceFolders)) throw new MailError(400, 'Invalid source folders.');
+		submittedFolders = raw.sourceFolders.map(inboxSource);
+	}
 	const requestDigest = await digest(ownerId, raw);
-	const encryptedValue = await seal(ownerId, value.id, { ...value, revision: value.revision + 1 });
 	await ensureIndexes();
 	return withHomeMongoTransaction(async (session) => {
 		const previous = await things.findOne({ shareId: value.id }, { session });
@@ -142,15 +161,43 @@ async function saveRecord(ownerId: string, kind: 'mail-account' | 'mail-inbox', 
 			if (previous.mailWriteDigest !== requestDigest) throw new MailError(409, 'This save id has already been used.');
 			return kind === 'mail-account'
 				? publicMailAccount({ ...(value as MailAccount), revision: previous.mailRevision })
-				: { ...value, revision: previous.mailRevision };
+				: await open(ownerId, previous);
 		}
 		if ((previous?.mailRevision ?? 0) !== value.revision) throw new MailError(409, 'These settings changed elsewhere. Reload before saving.');
-		// Proxy memberships must reference owned folders; no mailbox writes occur.
 		if (kind === 'mail-inbox') {
-			const ids = (value as ReturnType<typeof validateMailInbox>).folderIds;
-			const count = await things.countDocuments({ ...match(ownerId, 'mail-folder'), shareId: { $in: ids } }, { session });
-			if (count !== ids.length) throw new MailError(400, 'Choose folders from your own connected accounts.');
+			const inbox = value as MailInbox;
+			const known = await things.find({ ...match(ownerId, 'mail-folder'), shareId: { $in: inbox.folderIds } }, { session, projection: { shareId: 1 } }).toArray();
+			const knownIds = new Set(known.map((folder) => folder.shareId));
+			const saved = previous ? ((await open(ownerId, previous)) as MailInbox).sourceFolders : undefined;
+			const candidates = new Map([...(saved ?? []), ...(submittedFolders ?? [])].map((folder) => [folder.id, folder]));
+			const deviceFolders = inbox.folderIds.filter((id) => !knownIds.has(id)).map((id) => candidates.get(id));
+			const accounts = new Map<string, MailAccount>();
+			inbox.sourceFolders = [];
+			for (const folder of deviceFolders) {
+				if (!folder) throw new MailError(400, 'Choose folders from your own connected accounts.');
+				let account = accounts.get(folder.accountId);
+				if (!account) {
+					const doc = await things.findOne(match(ownerId, 'mail-account', folder.accountId), { session });
+					if (!doc) throw new MailError(400, 'Choose folders from your own connected accounts.');
+					account = (await open(ownerId, doc)) as MailAccount;
+					accounts.set(folder.accountId, account);
+				}
+				if (folder.protocol === 'gmail' ? account.provider !== 'gmail' : !account.servers[folder.protocol])
+					throw new MailError(400, 'Choose folders from your own connected accounts.');
+				inbox.sourceFolders.push(folder);
+			}
+			if (!inbox.sourceFolders.length) delete inbox.sourceFolders;
 		}
+		const parentId = kind === 'mail-draft' ? (value as CloudGmailDraft).accountId : undefined;
+		if (parentId) {
+			if (previous && previous.parentId !== parentId) throw new MailError(409, 'This draft belongs to another mail account.');
+			const accountDoc = await things.findOne(match(ownerId, 'mail-account', parentId), { session });
+			if (!accountDoc) throw new MailError(404, 'Mail account not found.');
+			const account = (await open(ownerId, accountDoc)) as PrivateMailAccount;
+			if (account.provider !== 'gmail' || !account.sync.cloud) throw new MailError(403, 'Enable cloud storage for this Gmail account to sync drafts.');
+			await updateAccountedThing(things, { _id: accountDoc._id }, { $set: { mailSyncFence: randomUUID() } }, { session, ...HOME_ACCOUNTED_STORAGE_OPTIONS });
+		}
+		const encryptedValue = await seal(ownerId, value.id, { ...value, revision: value.revision + 1 });
 		const metadata = { mailRevision: value.revision + 1, mailWriteId: writeId, mailWriteDigest: requestDigest };
 		if (previous)
 			await updateAccountedThing(
@@ -160,7 +207,7 @@ async function saveRecord(ownerId: string, kind: 'mail-account' | 'mail-inbox', 
 				{ session, ...HOME_ACCOUNTED_STORAGE_OPTIONS }
 			);
 		else
-			await insertAccountedThing(things, document(ownerId, kind, value.id, encryptedValue, metadata), { session, ...HOME_ACCOUNTED_STORAGE_OPTIONS });
+			await insertAccountedThing(things, document(ownerId, kind, value.id, encryptedValue, { ...metadata, ...(parentId ? { parentId } : {}) }), { session, ...HOME_ACCOUNTED_STORAGE_OPTIONS });
 		const result = { ...value, revision: value.revision + 1 };
 		return kind === 'mail-account' ? publicMailAccount(result as MailAccount) : result;
 	});
@@ -176,8 +223,9 @@ export const connectGoogleMailAccount = (ownerId: string, id: string, address: s
 	);
 export const saveMailAccount = (ownerId: string, input: any) => saveRecord(ownerId, 'mail-account', input.account, input.writeId);
 export const saveMailInbox = (ownerId: string, input: any) => saveRecord(ownerId, 'mail-inbox', input.inbox, input.writeId);
+export const saveMailDraft = (ownerId: string, input: any) => saveRecord(ownerId, 'mail-draft', input.draft, input.writeId);
 export async function deleteMailRecord(ownerId: string, kind: unknown, id: unknown, expectedRevision: unknown) {
-	if (kind !== 'mail-account' && kind !== 'mail-inbox') throw new MailError(400, 'Select an account or proxy inbox.');
+	if (kind !== 'mail-account' && kind !== 'mail-inbox' && kind !== 'mail-draft') throw new MailError(400, 'Select a mail account, proxy inbox or draft.');
 	mailId(id);
 	revision(expectedRevision);
 	const things = await getHomeThingsCollection();
@@ -201,7 +249,7 @@ export async function deleteMailRecord(ownerId: string, kind: unknown, id: unkno
 	if (kind === 'mail-account') {
 		while (true) {
 			const children = await things
-				.find({ ownerId, parentId: id, thingtime: { $in: ['mail-message', 'mail-folder'] }, mailDeleted: { $ne: true } }, { projection: { _id: 1 } })
+				.find({ ownerId, parentId: id, thingtime: { $in: ['mail-message', 'mail-folder', 'mail-draft'] }, mailDeleted: { $ne: true } }, { projection: { _id: 1 } })
 				.limit(50)
 				.toArray();
 			if (!children.length) break;

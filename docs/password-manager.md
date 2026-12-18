@@ -2,18 +2,39 @@
 
 `/passwords` is an account-private credential library. Each account can own many
 independent entries for the same service. Entries use the protected
-`password-manager-entry` Thing schema and the reusable Thing `mods.layout=fields`
-editor, with ordered fields, masked secrets and extensible custom fields. The
-ordinary Thing tree is unchanged; controlled field mods do not persist values
-through global Thing state, local caches, editor history or request diagnostics.
+`password-manager-entry` Thing schema and are drawn by the reusable Thing
+`mods.layout=fields` renderer (`ThingFields.tsx`): the entry is the Thing, the
+schema says which fields and field types it has, and the renderer draws it.
+The password manager adds no field markup of its own. Controlled field mods do
+not persist values through global Thing state, local caches, editor history or
+request diagnostics. The JSON tree for ordinary Things keeps its behaviour; its
+add row now reads "add another field".
 
-Password fields in an open entry have an explicit **Copy** control. Copy writes
-that field's current draft value to the browser clipboard without revealing it,
-saving an edit, or recording a notification/history event. Empty values cannot
-be copied. Success and clipboard refusal use secret-free inline status. The
-control requires the ordinary authorized entry read; it adds no retrieval API
-or verification bypass. Native passkey entries do not enable copying signing
-fields. The shared fields renderer enables this only with `copyPasswords`.
+An opened entry starts in **view mode**: the title, type and tag chips, then one
+flush row per field with a small label above the value and a hairline between
+rows. Empty fields are hidden. Secret values are masked and are not in the page
+until **Show**; one-time password fields show the current code and seconds left.
+Website rows have an open-link button. **Edit** switches to **edit mode** and is
+offered only to someone who may change the entry; **Cancel** restores the entry
+as it was opened and **Save entry** returns to view mode.
+
+In edit mode each section is one group of rows. A row has a handle (drag to
+reorder inside the section; its menu offers Move up, Move down and Field type),
+the field label, the value and a remove button. **add another field** opens the
+type list from the schema (Text, URL, Email, Address, Date, One-Time Password,
+Password, Phone, Notes and the structured card and identity types); the new row
+is focused on its label so a custom name and value can be typed straight away.
+**add another section** starts a named group. Type, tags, favourite and archived
+sit in a details group below the fields. The generator, per-entry confirmation,
+icon and authenticator QR tools are folded disclosure rows under the fields and
+start closed; their state survives folding.
+
+Every row in view mode copies its value when pressed (**Copy <label>**). Copy
+writes that field's current value to the browser clipboard without revealing it,
+saving an edit, or recording a notification/history event. Success and clipboard
+refusal use secret-free inline status. The control requires the ordinary
+authorized entry read; it adds no retrieval API or verification bypass. Native
+passkey entries are not copyable (`copyable={false}`) and keep their type.
 Clipboard contents are left to the user and operating system; the application
 never reads them or schedules a later clipboard overwrite.
 
@@ -25,7 +46,7 @@ a case-insensitive literal substring (outer whitespace is ignored). Keep the sam
 query on subsequent pages; restart without a cursor when it changes. Field values
 remain encrypted and are never searched. The UI cancels obsolete list requests
 and keeps prior matches visible while a new search is pending. POST requires a full, live user session and `expectedOwnerId`:
-`read`, `save`, `delete`, `export`, `catalog`, `verify-passkey`, and the `file-*` lifecycle operations. Export pages decrypt at most
+`read`, `save`, `delete`, `move`, `export`, `catalog`, `verify-passkey`, the `vault-*` and `grant-*` operations (see [Vaults and sharing](#vaults-and-sharing)), and the `file-*` lifecycle operations. Export pages decrypt at most
 50 entries using one bounded query and one account-key load. Scoped tokens, service accounts,
 temporary accounts and internal Action identities are not vault sessions.
 `catalog` returns names, usernames, exact HTTPS origins, legacy domain hints and public passkey
@@ -81,6 +102,80 @@ Electron shell has an explicit exception: its loopback UI uses its selected
 HTTPS account endpoint, with main-frame, origin and account checks. No alternate
 endpoint is tried when a password request fails.
 
+## Vaults and sharing
+
+`api.passwords` 1.11.0 adds named vaults and sharing, similar to 1Password
+shared vaults. **Personal** items behave exactly as before. A vault has a name,
+optional description, emoji icon and colour, and holds any number of items. Its
+creator is the owner. The Passwords page lists *All items*, *Personal*, *Shared
+with me* and each vault, with item counts and role badges.
+
+Access is granted to a person or an audience group with one role:
+
+| Role | Can do |
+| --- | --- |
+| Owner | Everything, including deleting the vault. Implicit for the creator; not grantable. |
+| Manager | Add, change and remove people; rename and restyle the vault; everything an editor can. |
+| Editor (*Can edit*) | Add, edit, move into, delete and attach files to items. |
+| Viewer (*Can view*) | Open, copy, use one-time codes and AutoFill. No changes. |
+
+An individual item can also be shared from its editor with **Can edit** or
+**Can view**, without sharing a whole vault. Only a personal item's owner or a
+manager of its vault can share it. When access comes from several grants (a
+person grant and a group, or a vault and an item), the strongest role applies.
+Anyone can leave a vault or shared item by removing their own access. Group
+grants use [audience groups](feature-map/sharing-and-audiences.md); only groups
+you own or belong to can be chosen, and removing someone from the group revokes
+their access immediately. Group membership is always read from the home data
+plane.
+
+**Invitations** (`api.passwords` 1.12.0). Sharing a vault or item with a
+person creates a pending invite, not access. The person gets an in-app
+notification ("… invited you to …", linking to `/passwords#invites`), and the
+Passwords page shows a **Pending invites** list above the vaults with **Accept**
+and **Decline**. Until they accept, the pending grant opens nothing: the vault
+and items stay hidden and return `404`. An invite shows the vault name or item
+title, the role and who sent it, never any item contents. `vault-list` returns
+`invites`; `invite-accept` with `grantId` accepts, and `grant-revoke` with the
+same id declines. Owners and managers see **Invited, not accepted yet** next to
+the person in People & groups, and can change or withdraw the invite. Changing
+the role of a pending invite keeps it pending. Group grants apply at once,
+because the group's own membership is its consent.
+
+Every request re-resolves the caller's role from current records. Read, copy,
+catalog/AutoFill, one-time-code, passkey-verification and file downloads require
+view access; save, delete, move and file changes require edit access. People
+without access receive the same `404` as for a missing item. Website passkey
+approvals never authorize vault or sharing operations.
+
+**Encryption.** Each vault has its own random AES-256-GCM data key, and so does
+each individually shared item once it is first shared. These keys are wrapped by
+the deployment recovery key, so they are server-assisted like the account key:
+any authorized member's live session can use them, and a deployment
+administrator with database and recovery-key access can decrypt them. Raw keys
+never leave the server, so removing someone needs no key rotation. Unshared
+personal items stay bound to the owner's account and session keys. Moving an
+item between vaults or back to Personal re-encrypts its fields, icon and
+attachment keys in one transaction; only the person who added an item can move
+it to their Personal items. Deleting a vault (owner only) first discards its key
+and tombstones it, then removes its items, attachments and grants in resumable
+batches; repeat the delete to resume an interrupted cleanup.
+
+**Storage and limits.** Vaults and grants are protected `password-vault` and
+`password-grant` Things that generic Thing reads, writes, search, sharing,
+history and Actions cannot reach. Items keep their creator as storage owner, so
+items an editor adds to someone else's vault count toward the editor's storage.
+Every grant change also writes its vault or item, so a save racing a revocation
+fails with a conflict instead of completing after access was removed.
+There is no ownership transfer yet; to hand a vault over, make the new person a
+manager, or move items into their vault.
+
+For older clients the GET list keeps its default *personal* scope. `scope=all`,
+`shared` or a vault id selects other views; `catalog` defaults to *all* so
+AutoFill and one-time codes cover shared items, and `export` stays *personal*.
+`npm --prefix remix run test:passwords:vaults` exercises the complete flow on a
+disposable MongoDB replica.
+
 ## QR codes and transfer
 
 Upload PNG/JPEG/WebP or choose a screen/tab using the browser capture picker.
@@ -88,6 +183,18 @@ Images are decoded locally and discarded; streams stop after the capture.
 `otpauth://totp` imports generate SHA-1/256/512 codes with 6 or 8 digits. The
 screen-capture permission/picker is controlled by the browser/OS. On devices
 without screen capture, upload a screenshot instead.
+
+Each scanned setup QR becomes its own **Verification code** field, because some
+services allow several authenticators. The field records `addedAt` (ISO 8601,
+UTC; `api.passwords` 1.13.0) and shows it in bold as "Added <date>", so codes
+from different setups can be told apart. A One-Time Password field added
+from **add another field** is dated the same way. After a scan the entry
+switches to edit mode, the fields renderer scrolls the new row to the centre
+(`selectedId`) and marks it selected (`data-tt-selected`), which gives the row
+the `QUIET.fieldGroup` selected glow until the entry closes.
+The scan result appears under the scan controls (green on success, red with
+the reason on failure) until dismissed, plus a Lopu toast. Cancelling the
+screen picker is silent.
 
 ### Native companion keyboard editing
 
@@ -210,7 +317,7 @@ All export files contain unencrypted secrets; the UI requires acknowledgement.
 
 ## Password generator and entry icons
 
-The entry editor offers an editable password generator for each password field.
+In edit mode, **Generate a password** opens an editable password generator for each password field.
 Length, uppercase, lowercase, digits, allowed symbols, ambiguous characters and
 explicit exclusions are configurable. WebCrypto supplies randomness with unbiased
 index selection; required classes are shuffled. The default is 20 characters.
@@ -232,7 +339,7 @@ referrer and no redirects; the image host must permit anonymous CORS. A failed o
 unsupported image shows a generic icon and the upload alternative. There is no
 server proxy or third-party favicon lookup. Uploads use the existing encrypted
 password attachment lifecycle and require a saved entry and private-upload access.
-Icons appear in the list and editor. Removing an icon clears its presentation
+Icons appear in the list and beside the entry title. Removing an icon clears its presentation
 reference without deleting the underlying attachment.
 
 The full icon descriptor remains in the encrypted entry. A separate authenticated

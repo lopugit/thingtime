@@ -24,6 +24,10 @@ struct WebView: UIViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.websiteDataStore = .default()
         configuration.userContentController.addUserScript(Self.bridgeUserScript)
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.thingtimeNativeBridge.browserReturnVersion = '1.0.0';",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
         configuration.userContentController.addUserScript(AuthenticatorSetupBridge.script)
         configuration.userContentController.add(context.coordinator, name: AuthenticatorSetupBridge.handler)
         configuration.userContentController.addUserScript(MobileDeviceBridge.script)
@@ -246,6 +250,14 @@ struct WebView: UIViewRepresentable {
                 return
             }
             switch type {
+            case "browser-return-open":
+                guard message.frameInfo.isMainFrame, let root = loadedRootURL, let current = webView?.url,
+                      LopuVoiceContract.sameOrigin(current, root),
+                      let frame = message.frameInfo.request.url, LopuVoiceContract.sameOrigin(frame, root),
+                      let payload = body["payload"] as? [String: Any], let raw = payload["url"] as? String,
+                      let target = URL(string: raw), target.scheme == "https", target.host?.isEmpty == false,
+                      target.user == nil, target.password == nil else { return }
+                UIApplication.shared.open(target)
             case "lidar-scan":
                 guard message.frameInfo.isMainFrame, let webView, let root = loadedRootURL,
                       let current = webView.url, LopuVoiceContract.sameOrigin(current, root),

@@ -3,11 +3,15 @@ import { useContentExecutionHeld } from './ContentExecutionHold';
 import { Box } from '@chakra-ui/react';
 import { useLocation, useNavigate } from 'react-router';
 import { useLopu } from '~/components/Lopu/useLopu';
-import { LOCAL_UI_ACTION, localQueryHref, reduceLocalUi } from '../Actions/localUiAction';
-import { componentNavigationState, componentPageHref, hasComponentBackEntry } from './componentNavigation';
+import { useFeatureLimits } from './featureLimitsContext';
+import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
+import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
+import { runPageUi } from './pageUi';
+import { useShellCommand, useShellScope } from '../Shell/shellContext';
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentLocalControl } from './NativeComponentControls';
+import { deferredUiFieldAck } from '../Kinds/HtmlThingRenderer';
 import { useWebpageRuntime } from './webpageRuntime';
 import {
 	clickTtActionForEnter,
@@ -44,58 +48,32 @@ export const PageActionSurface = ({
 	const held = useContentExecutionHeld();
 	actionEnabled = actionEnabled && !held;
 	const runtime = useWebpageRuntime();
+	const limits = useFeatureLimits();
+	const [carousels] = React.useState(() => new CarouselPositions());
 	const parentScope = React.useContext(ComponentDataScope);
 	const navigate = useNavigate();
 	const location = useLocation();
 	const lopu = useLopu();
+	const shell = useShellScope();
+	const command = useShellCommand();
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
 	const identity = React.useMemo(() => ({}), [runtime.identity, location.key]);
 	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown> }>({ identity, values: {} });
 	const values = local.identity === identity ? local.values : {};
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
-	const onLocal = (input: Record<string, unknown>) => {
+	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (input.op === 'query' && input.scope === 'page') {
-			runtime.setPageQuery(input.params, false, input.clearSelection);
-			return;
-		}
-		if (input.scope === 'page' && (input.op === 'toggle-member' || input.op === 'clear-selection')) {
-			runtime.updatePageSelection(input);
-			return;
-		}
-		if (input.op === 'query' || input.op === 'back') {
-			if (input.op === 'back' && hasComponentBackEntry(runtime.pageId, location, location.state)) {
-				navigate(-1);
-				return;
-			}
-			const href = localQueryHref(runtime.pageId, input.params);
-			if (href) {
-				const to = componentPageHref(runtime.pageId, location, href);
-				navigate(to, { state: input.op === 'query' ? componentNavigationState(runtime.pageId, location, to) : undefined });
-			}
-			return;
-		}
-		if (input.op === 'copy' && typeof input.value === 'string' && input.value.length <= 5000) {
-			if (!navigator.clipboard) lopu({ title: 'Clipboard unavailable', description: 'Copy is available on secure pages.', status: 'info' });
-			else void navigator.clipboard.writeText(input.value)
-				.then(() => lopu({ title: 'Copied', status: 'success' }))
-				.catch(() => lopu({ title: 'Could not copy', description: 'Your browser did not allow clipboard access.', status: 'error' }));
-			return;
-		}
-		if (input.op === 'search' && typeof input.value === 'string') {
-			navigate(`/search?q=${encodeURIComponent(input.value.slice(0, 500))}`);
-			return;
-		}
-		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : {}, parentScope, input) }));
+		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits, command }, onLocal)) return;
+		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : {}, parentScope, input, limits) }));
 	};
 	const onAction = useTtActionClicks({ onUnowned, confirm, onLocal, fallbackGroup: expandedActionGroup });
 	const onPageAction = actionEnabled ? (event: React.MouseEvent<HTMLDivElement>) => {
 		if (isExpandedPageAction(event.target as Element)) onAction(event);
 	} : undefined;
-	return <ComponentLocalControl.Provider value={actionEnabled ? onLocal : null}>
-		<ComponentDataScope.Provider value={{ ...parentScope, ...values, ...(runtime.pageId ? { query: runtime.query, last: runtime.last, viewer: runtime.viewer, page: { id: runtime.pageId, selection: runtime.selection } } : {}) }}>
+	return <ComponentCarousels.Provider value={carousels}><ComponentLocalControl.Provider value={actionEnabled ? onLocal : null}>
+		<ComponentDataScope.Provider value={{ ...parentScope, shell, ...values, ...(runtime.pageId ? { query: runtime.query, last: runtime.last, viewer: runtime.viewer, page: { id: runtime.pageId, selection: runtime.selection } } : {}) }}>
 		<Box key={runtime.identity.key}
 		{...props}
 		ref={surfaceRef}
@@ -106,8 +84,10 @@ export const PageActionSurface = ({
 			const field = event.target as HTMLInputElement;
 			if (!isExpandedPageControl(field) || field.getAttribute('data-tt-action') !== LOCAL_UI_ACTION) return;
 			try {
-				const input = JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}');
-				onLocal({ ...input, op: 'set', value: field.type === 'checkbox' ? field.checked : field.type === 'number' || field.type === 'range' ? Number(field.value) : field.value });
+				const input = localFieldInput(field, JSON.parse(field.getAttribute('data-tt-action-inputs') || '{}'));
+				const applied = deferredUiFieldAck(field);
+				if (applied) React.startTransition(() => { onLocal(input); applied(); });
+				else onLocal(input);
 			} catch {}
 		} : undefined}
 		onKeyDownCapture={actionEnabled ? (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -115,5 +95,5 @@ export const PageActionSurface = ({
 		} : undefined}
 		/>
 		</ComponentDataScope.Provider>
-	</ComponentLocalControl.Provider>;
+	</ComponentLocalControl.Provider></ComponentCarousels.Provider>;
 };

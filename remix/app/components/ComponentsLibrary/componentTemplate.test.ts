@@ -3,18 +3,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // @ts-ignore Node 24 executes this TypeScript test directly and requires the .ts extension.
-import {
-	MAX_RESOLVED_CHARS,
-	MAX_RESOLVED_NODES,
-	EACH_HARD_CAP,
-	MAX_RESOLVED_VALUES,
-	REPEAT_HARD_CAP,
-	coerceArgValue,
-	createTemplateResolver,
-	defaultsFromArgs,
-	resolveTemplate,
-	sanitizeArgSpecs
-} from './componentTemplate.ts';
+import { coerceArgValue, createTemplateResolver as createResolver, defaultsFromArgs, sanitizeArgSpecs, templateQueryKeys, type TemplateResolverOptions } from './componentTemplate.ts';
+import { DEFAULT_FEATURE_LIMITS } from '../../api/utils/subscriptions/featureLimits';
+
+// Every tier is unlimited (progressiveDrawing.test.ts). This file runs the
+// resolver on a tier with finite values, the caps that used to be constants, so
+// it proves a finite setting is still enforced exactly.
+const MAX_RESOLVED_VALUES = 4000;
+const MAX_RESOLVED_NODES = MAX_RESOLVED_VALUES;
+const MAX_RESOLVED_CHARS = 256 * 1024;
+const REPEAT_HARD_CAP = 24;
+const EACH_HARD_CAP = 160;
+const limits = { ...DEFAULT_FEATURE_LIMITS, renderedValues: MAX_RESOLVED_VALUES, renderedChars: MAX_RESOLVED_CHARS, repeatItems: REPEAT_HARD_CAP, listItems: EACH_HARD_CAP };
+const createTemplateResolver = (options: TemplateResolverOptions = {}) => createResolver({ limits, ...options });
+const resolveTemplate = (template: unknown, scope: Record<string, unknown> = {}) => createTemplateResolver()(template, scope);
 
 test('Builder nested scope values preserve structure without executing template-shaped data', () => {
 	const data = { label: 'Buy tubes', nested: { ttArg: 'secret' } };
@@ -563,4 +565,26 @@ test('a keyed repeat reads only the chosen own list and conditions can use bound
 	assert.equal(resolveTemplate(condition, scope), 'Selected');
 	assert.equal(resolveTemplate(condition, { ...scope, item: { id: 'second' } }), 'Unselected');
 	assert.equal(resolveTemplate(condition, { ...scope, item: {} }), 'Unselected');
+});
+
+test('a template names the page-state keys it reads, or none can be ruled out', () => {
+	const keys = (template: unknown) => { const found = templateQueryKeys(template); return found ? [...found].sort() : null; };
+	const list = {
+		tag: 'section', children: [
+			{ tag: 'p', children: ['Showing {query.view} of ', { ttCount: { arg: 'result.items', where: [{ path: 'state', valueArg: 'query.state' }] } }] },
+			{ ttEach: { arg: 'result.items', sort: { valueArg: 'query.sort' }, search: { valueArg: 'query.q', paths: ['title'] }, node: { tag: 'h2', children: ['{item.title}', '{item.query}'] } } },
+			{ ttIf: { arg: 'query.saved_only', then: 'Saved', else: '' } }
+		]
+	};
+	assert.deepEqual(keys(list), ['q', 'saved_only', 'sort', 'state', 'view'], 'tokens, valueArg and arg paths; another value\'s `query` member is not page state');
+	assert.deepEqual(keys({ tag: 'p', children: ['{item.title}'] }), [], 'a template that never reads page state');
+	assert.deepEqual(keys({ tag: 'input', props: { value: '{query.profile-name}' } }), ['profile-name']);
+	assert.equal(keys({ ttArg: { arg: 'query' } }), null, 'page state read whole');
+	assert.equal(keys({ tag: 'pre', children: ['{query}'] }), null);
+	assert.equal(keys({ ttArg: { arg: 'query.{item.key}' } }), null, 'a computed key');
+	assert.equal(keys({ tag: 'p', children: ['Type a search query'] }), null, 'the word in authored text only costs a redraw');
+	assert.equal(keys({ ttMap: { arg: 'item.kind', values: { query: 'x' } } }), null, 'an object key named query');
+	const shared = { tag: 'span', children: ['{query.a}'] };
+	assert.deepEqual(keys({ tag: 'div', children: [shared, shared] }), ['a'], 'a shared subtree is read once');
+	assert.equal(keys({ tag: 'div', children: Array.from({ length: 250_000 }, () => 'x') }), null, 'a template too big to scan');
 });

@@ -4,7 +4,7 @@ import { selectPilotBuild } from './app/api/utils/deployment/pilotBuild';
 import { defineNitroConfig } from 'nitro/config';
 import { generateRoutePreviews } from './scripts/generate-route-previews.mjs';
 
-import { apiV1DocsRouteKeys, apiV1RouteKeys } from './app/docs/apiDocs.ts';
+import { apiV1DocsRouteKeys, apiV1GetRouteKeys, apiV1RouteKeys } from './app/docs/apiDocs.ts';
 import {
   CHATGPT_AUTHORIZATION_SERVER_METADATA_PATH,
   CHATGPT_CAPABILITY_MANIFEST_PATH,
@@ -23,7 +23,8 @@ const designDocsDir = fileURLToPath(new URL('../docs/design', import.meta.url));
 const apiHandler = './server/routes/api/[...].ts';
 const chatGptDiscoveryHandler = './server/routes/chatgpt-discovery.ts';
 const thingtimeCapabilitiesHandler = './server/handlers/thingtime-capabilities.ts';
-const apiRoutes = [...apiV1RouteKeys, ...apiV1DocsRouteKeys];
+// Each documented route also has a `-get` twin (app/api/utils/http/getLayer.ts).
+const apiRoutes = [...apiV1RouteKeys, ...apiV1DocsRouteKeys, ...apiV1GetRouteKeys];
 const desktopMiddleware = /^node[_-]middleware$/.test(process.env.NITRO_PRESET ?? '');
 
 export default defineNitroConfig({

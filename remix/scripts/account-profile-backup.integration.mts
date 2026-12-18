@@ -54,7 +54,7 @@ async function call(handler: any, path: string, body?: unknown) {
 	return { response, data: await response.json() };
 }
 
-const username = 'snapshot-' + randomUUID().slice(0, 8);
+const username = 'snapshot_' + randomUUID().slice(0, 8);
 const password = randomUUID() + '-NeverExport!';
 const email = username + '@example.invalid';
 const registration = await call(register.action, '/api/v1/auth/register', { username, password, email, displayName: 'Original account' });

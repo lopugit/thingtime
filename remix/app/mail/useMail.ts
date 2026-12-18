@@ -1,10 +1,12 @@
 import React from 'react';
-import type { LocalGmailDraft } from './googleModel';
+import { IncompatibleThingtimeCapabilityError, requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import { validateCloudGmailDraft, type CloudGmailDraft, type LocalGmailDraft } from './googleModel';
 import { nativeMailRequest } from './native';
 import { mailRequest, localMailRequest, relayMailRequest } from './client';
 import { emptyLocalMail, readMailLocal, writeMailLocal, type LocalMail } from './localStore';
 import {
 	mergeMailRows,
+	mailInboxSources,
 	localSyncAccount,
 	publicMailAccount,
 	validateMailAccount,
@@ -17,6 +19,13 @@ import {
 } from './model';
 const memory = new Map<string, LocalMail>();
 const changes = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('thingtime-mail-changed') : null;
+const draftNeedsSync = (draft: LocalGmailDraft) => draft.localRevision !== draft.syncedLocalRevision;
+const saveCloudDraft = async (ownerId: string, draft: LocalGmailDraft, signal: AbortSignal): Promise<CloudGmailDraft> =>
+	(await mailRequest(ownerId, {
+		operation: 'save-draft',
+		draft: validateCloudGmailDraft({ ...draft, revision: draft.cloudRevision ?? 0 }),
+		writeId: `${draft.id}_${draft.cloudRevision ?? 0}_${draft.localRevision}`
+	}, { kind: 'mail-draft' }, signal)).draft;
 // Auth transitions clear the synchronous first-paint tier. Device records are
 // separately encrypted and scoped to the signed-in owner.
 if (typeof window !== 'undefined') window.addEventListener('thingtime:root-data-refresh', () => memory.clear());
@@ -98,19 +107,100 @@ export function useMail(ownerId: string) {
 		}
 		if (!live.current || signal.aborted) return;
 		const local = current.current;
+		let composeDrafts = local.composeDrafts;
+		let setupError: unknown;
+		const localAccountIds = new Set(local.localAccountIds);
+		const localInboxIds = new Set(local.localInboxIds);
+		if (localAccountIds.size || localInboxIds.size) {
+			try {
+				await requireThingtimeCapability('api.mail', '1.3.0');
+				for (const account of local.state.accounts.filter((item) => localAccountIds.has(item.id))) {
+					signal.throwIfAborted();
+					if (!remote.accounts.some((item) => item.id === account.id)) {
+						try {
+							const setup = publicMailAccount({ ...account, revision: 0 });
+							remote.accounts.push((await mailRequest(ownerId, { operation: 'save-account', account: setup, writeId: account.id }, {}, signal)).account);
+						} catch (cause) {
+							setupError ??= cause;
+							continue;
+						}
+					}
+					localAccountIds.delete(account.id);
+				}
+				const folders = mergeMailRows(remote.folders, local.state.folders);
+				for (const inbox of local.state.inboxes.filter((item) => localInboxIds.has(item.id))) {
+					signal.throwIfAborted();
+					if (!remote.inboxes.some((item) => item.id === inbox.id)) {
+						try {
+							const setup = { ...validateMailInbox(inbox), revision: 0, sourceFolders: mailInboxSources(inbox, folders) };
+							remote.inboxes.push((await mailRequest(ownerId, { operation: 'save-inbox', inbox: setup, writeId: inbox.id }, {}, signal)).inbox);
+						} catch (cause) {
+							setupError ??= cause;
+							continue;
+						}
+					}
+					localInboxIds.delete(inbox.id);
+				}
+			} catch (cause) {
+				if (!(cause instanceof IncompatibleThingtimeCapabilityError)) setupError ??= cause;
+			}
+		}
+		if (!live.current || signal.aborted) return;
 		const accounts = mergeMailRows(
 			remote.accounts,
-			local.state.accounts.filter((account) => local.localAccountIds.includes(account.id))
+			local.state.accounts.filter((account) => localAccountIds.has(account.id))
 		);
 		const ids = new Set(accounts.map((account) => account.id));
 		const localSyncIds = new Set(accounts.filter((account) => account.sync.local).map((account) => account.id));
+		try {
+			const cloudDrafts: CloudGmailDraft[] = [];
+			let cursor = '';
+			do {
+				const page = await mailRequest(ownerId, undefined, { kind: 'mail-draft', ...(cursor ? { cursor } : {}) }, signal);
+				cloudDrafts.push(...page.records);
+				cursor = page.nextCursor || '';
+			} while (cursor && !signal.aborted);
+			const cloudById = new Map(cloudDrafts.map((draft) => [draft.id, draft]));
+			const cloudMailIds = new Set(accounts.filter((account) => account.sync.cloud).map((account) => account.id));
+			composeDrafts = [];
+			for (const draft of local.composeDrafts.filter((draft) => ids.has(draft.accountId))) {
+				const remoteDraft = cloudById.get(draft.id);
+				cloudById.delete(draft.id);
+				if (!draftNeedsSync(draft)) {
+					if (remoteDraft) {
+						const { revision: cloudRevision, ...fields } = remoteDraft;
+						const localRevision = draft.localRevision + Number(cloudRevision !== draft.cloudRevision);
+						composeDrafts.push({ ...fields, cloudRevision, localRevision, syncedLocalRevision: localRevision });
+					}
+					continue;
+				}
+				if (cloudMailIds.has(draft.accountId) && remoteDraft?.revision === draft.cloudRevision) {
+					try {
+						const saved = await saveCloudDraft(ownerId, draft, signal);
+						composeDrafts.push({ ...draft, cloudRevision: saved.revision, syncedLocalRevision: draft.localRevision });
+						continue;
+					} catch (cause) {
+						setupError ??= cause;
+					}
+				}
+				composeDrafts.push(draft);
+			}
+			for (const { revision: cloudRevision, ...fields } of cloudById.values())
+				if (ids.has(fields.accountId)) composeDrafts.push({ ...fields, cloudRevision, localRevision: 1, syncedLocalRevision: 1 });
+		} catch (cause) {
+			if (!(cause instanceof IncompatibleThingtimeCapabilityError)) setupError ??= cause;
+		}
+		if (!live.current || signal.aborted) return;
 		await persist({
 			...local,
+			composeDrafts,
+			localAccountIds: [...localAccountIds],
+			localInboxIds: [...localInboxIds],
 			state: {
 				accounts,
 				folders: mergeMailRows(
-					remote.folders,
-					local.state.folders.filter((folder) => local.localAccountIds.includes(folder.accountId) || localSyncIds.has(folder.accountId))
+					mergeMailRows(remote.inboxes.flatMap((inbox) => inbox.sourceFolders ?? []), remote.folders),
+					local.state.folders.filter((folder) => localAccountIds.has(folder.accountId) || localSyncIds.has(folder.accountId))
 				).filter((folder) => ids.has(folder.accountId)),
 				messages: mergeMailRows(
 					local.state.messages.filter((message) => ids.has(message.accountId)),
@@ -118,10 +208,11 @@ export function useMail(ownerId: string) {
 				),
 				inboxes: mergeMailRows(
 					remote.inboxes,
-					local.state.inboxes.filter((inbox) => local.localInboxIds.includes(inbox.id))
+					local.state.inboxes.filter((inbox) => localInboxIds.has(inbox.id))
 				)
 			}
 		});
+		if (setupError) throw setupError;
 	};
 	React.useEffect(() => {
 		live.current = true;
@@ -197,28 +288,24 @@ export function useMail(ownerId: string) {
 					old.security === server.security
 				)
 					server.password = old.password;
-				if (account.sync.local && !server.password) throw new Error('Enter an app password to enable local sync.');
 				credentials[protocol] = { ...server };
 			}
-			const remote = account.provider === 'gmail' || account.sync.cloud || (previous && !local.localAccountIds.includes(account.id));
-			if (remote) {
-				const submitted = account.sync.cloud ? structuredClone(account) : publicMailAccount(account);
-				if (local.localAccountIds.includes(account.id)) submitted.revision = 0;
-				const payload = JSON.stringify(submitted);
-				if (retry.current?.payload !== payload) retry.current = { payload, writeId: crypto.randomUUID() };
-				const result = await mailRequest(
-					ownerId,
-					{ operation: 'save-account', account: submitted, writeId: retry.current.writeId },
-					{},
-					controller.current.signal
-				);
-				account = result.account;
-				retry.current = null;
-			} else account.revision++;
+			const submitted = account.sync.cloud ? structuredClone(account) : publicMailAccount(account);
+			if (local.localAccountIds.includes(account.id)) submitted.revision = 0;
+			const payload = JSON.stringify(submitted);
+			if (retry.current?.payload !== payload) retry.current = { payload, writeId: crypto.randomUUID() };
+			const result = await mailRequest(
+				ownerId,
+				{ operation: 'save-account', account: submitted, writeId: retry.current.writeId },
+				{},
+				controller.current.signal
+			);
+			account = result.account;
+			retry.current = null;
 			const next = current.current;
 			await persist({
 				...next,
-				localAccountIds: remote ? next.localAccountIds.filter((id) => id !== account.id) : [...new Set([...next.localAccountIds, account.id])],
+				localAccountIds: next.localAccountIds.filter((id) => id !== account.id),
 				credentials: { ...next.credentials, [account.id]: account.sync.local ? credentials : {} },
 				state: { ...next.state, accounts: mergeMailRows(next.state.accounts, [publicMailAccount(account)]) }
 			});
@@ -230,28 +317,20 @@ export function useMail(ownerId: string) {
 				local = current.current;
 			if (inbox.folderIds.some((id) => !local.state.folders.some((folder) => folder.id === id)))
 				throw new Error('Select folders from your connected accounts.');
-			// Proxy inboxes containing local folders remain device-local. Cloud-only
-			// definitions can be shared across the owner's devices through the API.
-			const localOnly =
-				local.localInboxIds.includes(inbox.id) ||
-				inbox.folderIds.some((id) => {
-					const accountId = local.state.folders.find((folder) => folder.id === id)!.accountId;
-					return local.localAccountIds.includes(accountId) || !local.state.accounts.find((account) => account.id === accountId)?.sync.cloud;
-				});
 			const previous = local.state.inboxes.find((value) => value.id === inbox.id);
 			if (previous && previous.revision !== inbox.revision) throw new Error('This inbox changed elsewhere. Reopen the editor.');
-			if (localOnly && previous && !local.localInboxIds.includes(inbox.id))
-				throw new Error('Create a new proxy inbox to include device-only folders. This saved view syncs across devices.');
-			let saved = { ...inbox, revision: inbox.revision + 1 };
-			if (!localOnly) {
-				const payload = JSON.stringify(inbox);
-				if (retry.current?.payload !== payload) retry.current = { payload, writeId: crypto.randomUUID() };
-				saved = (await mailRequest(ownerId, { operation: 'save-inbox', inbox, writeId: retry.current.writeId }, {}, controller.current.signal)).inbox;
-				retry.current = null;
-			}
+			const submitted = {
+				...inbox,
+				revision: local.localInboxIds.includes(inbox.id) ? 0 : inbox.revision,
+				sourceFolders: mailInboxSources(inbox, local.state.folders)
+			};
+			const payload = JSON.stringify(submitted);
+			if (retry.current?.payload !== payload) retry.current = { payload, writeId: crypto.randomUUID() };
+			const { inbox: saved } = await mailRequest(ownerId, { operation: 'save-inbox', inbox: submitted, writeId: retry.current.writeId }, {}, controller.current.signal);
+			retry.current = null;
 			await persist({
 				...local,
-				localInboxIds: localOnly ? [...new Set([...local.localInboxIds, inbox.id])] : local.localInboxIds.filter((id) => id !== inbox.id),
+				localInboxIds: local.localInboxIds.filter((id) => id !== inbox.id),
 				state: { ...local.state, inboxes: mergeMailRows(local.state.inboxes, [saved]) }
 			});
 			return true;
@@ -398,15 +477,33 @@ export function useMail(ownerId: string) {
 		const next = await readMailLocal(ownerId);
 		const previous = next.composeDrafts.find((item) => item.id === draft.id);
 		if ((previous?.localRevision || 0) !== draft.localRevision) throw new Error('This draft changed in another tab. Reopen it before editing.');
-		if (!previous && next.composeDrafts.length >= 30) throw new Error('Keep at most 30 device drafts. Send or close an existing draft first.');
-		const saved = { ...draft, localRevision: draft.localRevision + 1 };
+		if (remove && previous?.cloudRevision)
+			await mailRequest(ownerId, { operation: 'delete', kind: 'mail-draft', id: draft.id, revision: previous.cloudRevision }, {}, controller.current.signal);
+		const saved = { ...draft, cloudRevision: previous?.cloudRevision, syncedLocalRevision: previous?.syncedLocalRevision, localRevision: draft.localRevision + 1 };
 		await persist({ ...next, composeDrafts: [...next.composeDrafts.filter((item) => item.id !== draft.id), ...(remove ? [] : [saved])] });
 		return saved;
+	};
+	const syncCompose = async (id: string) => {
+		const snapshot = await readMailLocal(ownerId);
+		const draft = snapshot.composeDrafts.find((item) => item.id === id);
+		if (!draft) throw new Error('The draft is no longer available. Reopen Mail to refresh.');
+		if (!draftNeedsSync(draft) || !snapshot.state.accounts.some((account) => account.id === draft.accountId && account.sync.cloud)) return;
+		const saved = await saveCloudDraft(ownerId, draft, controller.current.signal);
+		const latest = await readMailLocal(ownerId);
+		const currentDraft = latest.composeDrafts.find((item) => item.id === id);
+		if (!currentDraft || currentDraft.cloudRevision !== draft.cloudRevision) throw new Error('The draft changed while syncing. Reopen it to refresh.');
+		await persist({
+			...latest,
+			composeDrafts: latest.composeDrafts.map((item) => item.id === id
+				? { ...item, cloudRevision: saved.revision, syncedLocalRevision: draft.localRevision }
+				: item)
+		});
 	};
 	return {
 		data,
 		googleAction,
 		saveCompose,
+		syncCompose,
 		discover: (id: string) =>
 			run(async () => {
 				const account = current.current.state.accounts.find((account) => account.id === id);

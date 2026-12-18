@@ -64,7 +64,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/develop-pr-preview.yml@github-actions
     with:
       # workflow_dispatch values arrive as strings, while workflow_call enforces

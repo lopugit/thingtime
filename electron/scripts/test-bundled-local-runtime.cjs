@@ -57,7 +57,7 @@ async function fixture(directory) {
   assert.equal(runtime.snapshot().bundledMongoSelected, true, 'Fresh default must select the bundled binary.');
   await runtime.configure({ enabled: true, databaseMode: 'managed', apiPort: ports.api, databasePort: ports.database });
   await start();
-  const registration = await fetch(origin + '/api/v1/auth/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'bundled-mongo-synthetic', password: crypto.randomBytes(24).toString('base64url'), email: 'fixture@example.invalid' }) });
+  const registration = await fetch(origin + '/api/v1/auth/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'bundled_mongo_synthetic', password: crypto.randomBytes(24).toString('base64url'), email: 'fixture@example.invalid' }) });
   assert.equal(registration.status, 200, 'Normal registration did not succeed.');
   const registered = await registration.json(); assert.equal(registered.ok, true); assert.ok(registered.user?.id);
   const cookie = registration.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

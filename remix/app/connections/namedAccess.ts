@@ -1,8 +1,8 @@
 import { googleServiceAccess } from './googleServiceActions';
-import { GOOGLE_SERVICES, NAMED_PROVIDER_PERMISSIONS } from './catalog';
+import { GOOGLE_FAMILY_SERVICE_PROVIDERS, GOOGLE_SERVICES, NAMED_PROVIDER_PERMISSIONS } from './catalog';
 
 export const NAMED_CONNECTION_FEATURE = 'api.connections-named';
-export const NAMED_CONNECTION_VERSION = '1.1.0';
+export const NAMED_CONNECTION_VERSION = '1.3.0';
 export const NAMED_CONNECTION_REQUIREMENTS = {
   'api.connections': '2.3.0',
   'api.connections-named': NAMED_CONNECTION_VERSION,
@@ -32,7 +32,16 @@ export const namedOperationsFor = (provider: string): NamedOperation[] => {
     ...Object.keys(googleServiceAccess).filter(id => googleServiceAccess[id as keyof typeof googleServiceAccess].provider === provider) as (keyof typeof googleServiceAccess)[]];
 };
 
-export const namedGoogleProvider = (provider: string) => GOOGLE_SERVICES.some(service => service.id === provider);
+// Google-family grants (including YouTube and Gemini) request only openid plus the selected scopes.
+export const namedGoogleProvider = (provider: string) =>
+  GOOGLE_FAMILY_SERVICE_PROVIDERS.includes(provider) || GOOGLE_SERVICES.some(service => service.id === provider);
+
+/** The api.connections-named version that introduced an operation. Clients
+ * negotiate it before running the operation; older operations keep their minimum. */
+export const namedOperationMinimumVersion = (operation: string): string =>
+  operation.startsWith('gemini.') ? '1.3.0' : operation.startsWith('youtube.') ? '1.2.0' : '1.1.0';
+
+export const namedChatGPTProvider = (provider: string) => provider === 'chatgpt';
 
 export const namedProviderPermissions = (provider: string) =>
   Object.prototype.hasOwnProperty.call(NAMED_PROVIDER_PERMISSIONS, provider) ? NAMED_PROVIDER_PERMISSIONS[provider] : [];
@@ -57,7 +66,7 @@ export function parseNamedConnectionInput(provider: string, value: unknown): Nam
 }
 
 export const namedAuthorizeScopes = (provider: string, selected: readonly string[]): string[] | undefined =>
-  namedGoogleProvider(provider) ? [...new Set(['openid', ...selected])] :
+  namedGoogleProvider(provider) || namedChatGPTProvider(provider) ? [...new Set(['openid', ...selected])] :
     namedFacebookProvider(provider) ? [...new Set(['public_profile', ...selected])] : undefined;
 
 export const verifiedNamedScope = (scopes: readonly string[], scope: string): boolean =>

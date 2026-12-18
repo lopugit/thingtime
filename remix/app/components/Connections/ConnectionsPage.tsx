@@ -9,22 +9,26 @@ import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localC
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { rootIdentity } from '~/utils/rootIdentity';
 import { getElectronBridge } from '~/utils/electronBridge';
-import { isNativeBridgeAvailable } from '~/utils/nativeBridge';
+import { getNativeBridge } from '~/utils/nativeBridge';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { ConnectionProviderIcon } from './ConnectionProviderIcon';
 import { connectionIconUrl, CONNECTION_ICON_FEATURE, CONNECTION_ICON_VERSION } from '~/connections/providerIcons';
 import { NamedConnectionPanel } from './NamedConnectionPanel';
+import { AIAccountsSection } from './AIAccountsSection';
 import { requireActiveThingtimeCapability, requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { NAMED_CONNECTION_REQUIREMENTS, type NamedConnectionInput } from '~/connections/namedAccess';
 import { linkedConnectionBlocks, providerCatalogBlocks } from './providerCatalogBlocks';
+import { BROWSER_RETURN_TIMEOUT_MS, type BrowserReturnTarget } from '~/connections/browserReturn';
+import { waitForBrowserReturn } from './browserReturn.client';
 import { oauthPendingBlocks } from './oauthPendingBlocks';
 import { notifyConnectionOAuthReturn, openConnectionOAuthTab } from './oauthTab.client';
 import { cardStyle, connectedProviderLabel, oauthErrorMessage, type ChannelRef, type Connection } from './shared';
 
-// /connections — link third-party apps (Reddit, YouTube, Mastodon, Bluesky,
-// RSS, …), manage the linked accounts, and manage AI feed filters. The feeds
+// /connections — the account's third-party connections library: link apps
+// (ChatGPT, Claude, Google, YouTube, Reddit, Mastodon, Bluesky, RSS, …), keep
+// several accounts and named grants per provider, and manage AI feed filters. The feeds
 // themselves render at /connections/feed with the native Thingtime
 // comment/reaction overlay.
 
@@ -53,7 +57,8 @@ export const ConnectionsPage = () => {
   const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const desktop = getElectronBridge();
-  const native = !!desktop || isNativeBridgeAvailable();
+  const mobile = getNativeBridge();
+  const native = desktop ? 'desktop' : mobile?.platform === 'ios' || mobile?.platform === 'android' ? mobile.platform : undefined;
   const [desktopScope, setDesktopScope] = React.useState<{ generation: number; origin: string }>();
   React.useEffect(() => {
     if (!desktop?.getInfo || identity.pending) return;
@@ -74,7 +79,7 @@ export const ConnectionsPage = () => {
 };
 
 function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, scopeKey, generation }: {
-  origin: string; apiOrigin: string; native: boolean; ownerId?: string; dataPlane: string | null; scopeKey: string; generation: number;
+  origin: string; apiOrigin: string; native?: BrowserReturnTarget; ownerId?: string; dataPlane: string | null; scopeKey: string; generation: number;
 }) {
   const api = useApi();
   const [providerIconOrigin, setProviderIconOrigin] = React.useState('');
@@ -103,9 +108,12 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
     return mounted.current && identity.generation === generation && (!ownerId || !identity.pending) && window.location.origin === origin;
   }, [generation, ownerId, origin]);
   const oauthAttempt = React.useRef<{ tab: NonNullable<ReturnType<typeof openConnectionOAuthTab>>; deadline: number } | null>(null);
+  const nativeOAuth = React.useRef<AbortController | null>(null);
   const [oauthProvider, setOAuthProvider] = React.useState<string | null>(null);
 
   const cancelOAuth = React.useCallback(() => {
+    nativeOAuth.current?.abort();
+    nativeOAuth.current = null;
     const attempt = oauthAttempt.current;
     if (!attempt) return;
     oauthAttempt.current = null;
@@ -225,18 +233,46 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
   const openConnect = async (provider: Provider, named?: NamedConnectionInput) => {
     if (!apiOrigin || !isCurrent()) return;
     if (provider.auth === 'oauth2') {
-      if (oauthAttempt.current || !ownerId || !isCurrent()) return;
-      // Electron delegates external navigation to the system browser and
-      // denies window.open handles. Preserve the original host handoff.
-      if (native || getElectronBridge() || isNativeBridgeAvailable()) {
-        setBusy(true);
+      if (oauthAttempt.current || nativeOAuth.current || !ownerId || !isCurrent()) return;
+      if (native) {
+        const controller = new AbortController();
+        nativeOAuth.current = controller;
+        const { signal } = controller;
+        const active = () => nativeOAuth.current === controller && !signal.aborted && isCurrent();
+        const mobile = getNativeBridge();
+        const scope = { expectedOwnerId: ownerId, expectedApiOrigin: apiOrigin, expectedDataPlane: dataPlane, signal };
+        setOAuthProvider(provider.name);
         try {
-          const response = await api.v1.connections.oauthBegin({ provider: provider.id, expectedOwnerId: ownerId, expectedApiOrigin: apiOrigin, named });
-          if (isCurrent() && response?.authorizeUrl) window.location.href = response.authorizeUrl;
+          if (native !== 'desktop' && mobile?.browserReturnVersion !== '1.0.0') {
+            throw new Error('Update the Thingtime app to connect accounts from this device.');
+          }
+          const response = await api.v1.connections.oauthBegin({ ...scope, provider: provider.id, named, browserReturn: native });
+          if (!active()) return;
+          if (!response?.authorizeUrl || !response?.returnId) throw new Error('Could not start sign-in from this app.');
+          if (native === 'desktop') {
+            window.location.assign(response.authorizeUrl);
+          } else {
+            mobile!.postMessage({ type: 'browser-return-open', payload: { url: response.authorizeUrl } });
+          }
+          const result = await waitForBrowserReturn(
+            () => api.v1.connections.oauthCollect({ ...scope, returnId: response.returnId }),
+            BROWSER_RETURN_TIMEOUT_MS, signal, active
+          );
+          if (!active()) return;
+          if (result?.status === 'linked') {
+            lopu({ title: 'Account linked via ' + provider.name, status: 'success' });
+            void refresh();
+          } else {
+            lopu({ title: result ? oauthErrorMessage(result.code) || 'Could not finish sign-in' : 'Sign-in timed out. You can try again.', status: result ? 'error' : 'info' });
+            if (!result) void refresh();
+          }
         } catch (error: any) {
-          if (isCurrent()) lopu({ title: error?.error || `Could not start the ${provider.name} sign-in`, status: 'error' });
+          if (active()) lopu({ title: error?.error || error?.message || 'Could not finish sign-in', status: 'error' });
         } finally {
-          if (isCurrent()) setBusy(false);
+          if (nativeOAuth.current === controller) {
+            cancelOAuth();
+            if (isCurrent()) setOAuthProvider(null);
+          }
         }
         return;
       }
@@ -448,7 +484,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
     id: provider.id, name: provider.name, about: provider.about,
     iconUrl: connectionIconUrl(provider.id, providerIconsEnabled),
     disabled: !canConnect(provider), buttonOpacity: canConnect(provider) ? 1 : 0.55,
-    buttonBackground: connecting?.id === provider.id ? 'var(--tt-border, #e2e8f0)' : 'transparent',
+    buttonBackground: connecting?.id === provider.id ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)',
     buttonLabel: !provider.configured ? 'Needs setup' : provider.auth === 'oauth2' ? `Default sign-in with ${provider.name}` :
       provider.auth === 'credential' ? 'Connect default account' : 'Connect',
   }));
@@ -481,7 +517,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             filters layered on top.
           </Text>
         </Box>
-        <Button as={Link} to="/connections/feed" size="sm" variant="outline" borderRadius="999px">
+        <Button as={Link} to="/connections/feed" size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
           Open connected feed 📡
         </Button>
       </Flex>
@@ -493,10 +529,10 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             Connections belong to your account — log in or register to start linking.
           </Text>
           <Flex justifyContent="center" columnGap={3} marginTop={4}>
-            <Button as={Link} to="/login" size="sm" borderRadius="999px">
+            <Button as={Link} to="/login" size="sm" borderRadius="var(--tt-radius-sm, 8px)">
               Log in 🗝️
             </Button>
-            <Button as={Link} to="/register" size="sm" variant="outline" borderRadius="999px">
+            <Button as={Link} to="/register" size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
               Register ➕
             </Button>
           </Flex>
@@ -520,6 +556,8 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
         </Box>
       ) : null}
 
+      {ownerId && !signedOut ? <AIAccountsSection scopeKey={scopeKey} isCurrent={isCurrent} iconsEnabled={providerIconsEnabled} /> : null}
+
       {ownerId && !signedOut && namedAvailable ? (
         <NamedConnectionPanel scopeKey={scopeKey} providers={providers} connections={connections} busy={busy || !!oauthProvider}
           start={(providerId, named) => {
@@ -538,9 +576,9 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
       {/* provider catalog */}
       <Box display="flex" flexDirection="column" rowGap={3}>
         <Text fontWeight="600">Connect a 3rd party app</Text>
-        {ownerId && !signedOut && !native ? (
+        {ownerId && !signedOut ? (
           <SettingsDocumentHost documentKey="connections-oauth-pending" title="Connection sign-in layout" editLayoutLabel="Edit sign-in status" defaultDocument={oauthPendingBlocks} scopeKey={scopeKey}>
-            {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} enabled={!editing} scope={{ oauth: { pending: !!oauthProvider || editing, provider: oauthProvider || 'your provider' } }}
+            {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={scopeKey} enabled={!editing} scope={{ oauth: { pending: !!oauthProvider || editing, provider: oauthProvider || 'your provider', destination: native ? 'your browser' : 'the new tab' } }}
               actions={{ stop: () => {
                 cancelOAuth();
                 setOAuthProvider(null);
@@ -593,10 +631,10 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             </Box>
           ))}
           <Flex columnGap={2}>
-            <Button size="sm" borderRadius="999px" onClick={submitConnect} isLoading={busy}>
+            <Button size="sm" borderRadius="var(--tt-radius-sm, 8px)" onClick={submitConnect} isLoading={busy}>
               Link account
             </Button>
-            <Button size="sm" variant="ghost" borderRadius="999px" onClick={() => setConnecting(null)}>
+            <Button size="sm" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => setConnecting(null)}>
               Cancel
             </Button>
           </Flex>
@@ -619,7 +657,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
               <Text flex="1" fontWeight="500">
                 {channel.title}
               </Text>
-              <Button size="xs" variant="ghost" borderRadius="999px" onClick={() => unsubscribeChannel(channel)}>
+              <Button size="xs" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => unsubscribeChannel(channel)}>
                 Unsubscribe
               </Button>
             </Flex>
@@ -635,7 +673,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
                 if (event.key === 'Enter') searchChannels();
               }}
             />
-            <Button size="sm" borderRadius="999px" onClick={searchChannels} isLoading={ytBusy}>
+            <Button size="sm" borderRadius="var(--tt-radius-sm, 8px)" onClick={searchChannels} isLoading={ytBusy}>
               Search
             </Button>
           </Flex>
@@ -643,7 +681,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
             <Flex key={channel.id} {...cardStyle} padding={3} alignItems="center" columnGap={3}>
               {channel.thumbnail ? <Image src={channel.thumbnail} alt="" boxSize="28px" borderRadius="full" /> : <Text fontSize="lg">📺</Text>}
               <Text flex="1">{channel.title}</Text>
-              <Button size="xs" borderRadius="999px" onClick={() => subscribeChannel(channel)} isLoading={ytBusy}>
+              <Button size="xs" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => subscribeChannel(channel)} isLoading={ytBusy}>
                 Subscribe ➕
               </Button>
             </Flex>
@@ -673,7 +711,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
                 {filter.prompt}
               </Text>
             </Box>
-            <Button size="sm" variant="ghost" borderRadius="999px" onClick={() => removeFilter(filter)}>
+            <Button size="sm" variant="ghost" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => removeFilter(filter)}>
               Remove
             </Button>
           </Flex>
@@ -693,7 +731,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
               onChange={(event) => setFilterPrompt(event.target.value)}
               rows={2}
             />
-            <Button size="sm" borderRadius="999px" alignSelf="flex-start" onClick={createFilter}>
+            <Button size="sm" borderRadius="var(--tt-radius-sm, 8px)" alignSelf="flex-start" onClick={createFilter}>
               Add filter
             </Button>
           </Box>

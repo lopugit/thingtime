@@ -19,14 +19,13 @@ const SYNC_MODES: { id: PublicDeploymentLink['syncMode']; label: string; hint: s
 
 const inputStyles = {
   background: 'var(--tt-surface-alt)',
-  border: '1px solid var(--tt-border)',
+  border: '0',
   borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const rowShell = {
-  padding: 3,
-  borderRadius: 'var(--tt-radius-md, 12px)',
-  border: '1px solid var(--tt-border)'
+  paddingY: 3,
+  sx: { '* + &': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' } }
 } as const;
 
 const timeAgo = (iso: string | null): string | null => {
@@ -288,7 +287,7 @@ export const LinkedDeployments = ({ userId }: { userId: string }) => {
       })}
 
       {formOpen ? (
-        <Flex flexDirection="column" padding={3} border="1px dashed var(--tt-border)" borderRadius="var(--tt-radius-md, 12px)" rowGap={2}>
+        <Flex flexDirection="column" paddingY={3} rowGap={2}>
           <Input
             placeholder="https://thingtime.example.com"
             size="sm"

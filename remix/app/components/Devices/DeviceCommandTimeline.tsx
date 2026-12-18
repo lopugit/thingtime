@@ -24,12 +24,15 @@ const commandIcon = (status: DeviceCommandStatus) => {
 	return <Clock3 aria-hidden size={15} />;
 };
 
-const humanAction = (command: DeviceCommand): string =>
-	String(command.kind || command.action)
+const humanAction = (command: DeviceCommand): string => {
+	if (command.action === 'display-off') return 'Display Off';
+	if (command.action === 'display-on') return 'Display On';
+	return String(command.kind || command.action)
 		.split('-')
 		.filter(Boolean)
 		.map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
 		.join(' ');
+};
 
 const desiredLabel = (command: DeviceCommand): string | null => {
 	const desired = command.desired;
@@ -58,8 +61,6 @@ export const DeviceCommandTimeline = memo(({ deviceId, commands, now, maxItems =
 	if (!commands.length) {
 		return (
 			<Box
-				border="1px dashed var(--tt-border-strong, #d4d4d8)"
-				borderRadius="var(--tt-radius-md, 12px)"
 				color="var(--tt-muted, #71717a)"
 				fontSize="12px"
 				padding={4}

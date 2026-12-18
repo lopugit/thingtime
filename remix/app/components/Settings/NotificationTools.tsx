@@ -66,7 +66,7 @@ export function NotificationTools({ ownerId }: { ownerId: string }) {
     } catch (error) { if (sequence === epoch.current) setStatus(error instanceof Error ? error.message : 'Please retry.'); }
     finally { if (sequence === epoch.current) { mutating.current = false; setBusy(false); } }
   };
-  return <Box mt={6} pt={5} borderTop="1px solid var(--tt-border, #ececef)">
+  return <Box mt={6} pt={5} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
     <NativePushSettings ownerId={ownerId} />
     <Text as="h3" fontWeight="semibold" mt={5}>Test your notifications</Text>
     <Text fontSize="sm" color="var(--tt-muted)" mt={1}>Send only to your account. Your notification preferences and device permissions still apply. Urgent uses time-sensitive delivery, not Apple Critical alerts. Rich text and images appear in Thingtime; system banners use a plain-text fallback.</Text>
@@ -80,7 +80,7 @@ export function NotificationTools({ ownerId }: { ownerId: string }) {
       </Flex>
     </Box>
     <Flex mt={6} gap={3} align="center" justify="space-between"><Text as="h3" fontWeight="semibold">Lopu reminders</Text><Button size="sm" variant="outline" isDisabled={busy} onClick={() => void refresh()}>Refresh</Button></Flex>
-    <Text fontSize="sm" color="var(--tt-muted)" mt={1}>Ask Lopu to remind you once or at a repeating interval. The server checks every five minutes, even while this page is closed. Late runs do not send a backlog.</Text>
+    <Text fontSize="sm" color="var(--tt-muted)" mt={1}>Ask Lopu to remind you once or at a repeating interval. The server runs each one at its time, even while this page is closed. Late runs do not send a backlog.</Text>
     {ready && !reminders.length && <Text fontSize="sm" mt={3}>No saved reminders yet.</Text>}
     {reminders.map((row) => <Flex key={row.id} gap={3} align="center" mt={4}>
       <Box flex="1" minWidth={0}><Text overflowWrap="anywhere">{row.thingId ? <Link to={`/thing/${encodeURIComponent(row.thingId)}`}>{row.title} ↗</Link> : row.title}</Text><Text fontSize="xs" color="var(--tt-muted)">{row.runStatus === 'needs-attention' ? 'Needs attention' : !row.nextRunAt ? 'Completed' : !row.enabled ? 'Paused' : `Next: ${new Date(row.nextRunAt).toLocaleString()}`}{row.cron ? ` · ${row.cron} (${row.timeZone})` : row.everyMinutes ? ` · Every ${row.everyMinutes} min` : ' · Once'}</Text></Box>

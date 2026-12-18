@@ -58,7 +58,7 @@ async function call(handler: any, cookie: string, path: string, body?: unknown, 
 	return { response, data: await response.json() };
 }
 async function signup() {
-	const username = 'backup-workflow-' + randomUUID().slice(0, 8),
+	const username = 'backup_workflow_' + randomUUID().slice(0, 8),
 		password = randomUUID() + '-Disposable!';
 	const { response, data } = await call(register.action, '', '/api/v1/auth/register', { username, email: username + '@example.invalid', password });
 	assert.equal(response.status, 200);

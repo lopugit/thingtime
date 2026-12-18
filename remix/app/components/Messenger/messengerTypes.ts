@@ -65,6 +65,8 @@ export type LopuAiSource = {
 	label: string;
 	connector: string;
 	readOnly: boolean;
+	// the viewer's fixed 1:1 Lopu chat (POST /api/v1/lopu/chats { direct: true })
+	direct?: true;
 	role?: 'user' | 'assistant' | 'system' | 'unknown';
 	authorName?: string | null;
 	messageId?: string | null;
@@ -81,6 +83,11 @@ export const isLiveAiSource = (source: ExternalAiSource | null | undefined): sou
 export const isLopuAiSource = (source: ExternalAiSource | null | undefined): source is LopuAiSource =>
 	// provider is the fallback discriminator for a row projected without access
 	source?.access === 'lopu' || (source as { provider?: unknown } | null | undefined)?.provider === 'lopu';
+
+// The fixed 1:1 Lopu chat behaves like a DM with a person: it stays listed
+// (and shareable) even when the other Lopu conversations are hidden.
+export const isDirectLopuChat = (chat: { externalSource?: ExternalAiSource | null } | null | undefined): boolean =>
+	!!chat && isLopuAiSource(chat.externalSource) && chat.externalSource.direct === true;
 
 // The unicorn on a rainbow disc — Lopu's avatar wherever an AI chat/row is drawn.
 export const LOPU_RAINBOW_DISC = 'var(--tt-gradient-rainbow, linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6))';

@@ -23,7 +23,7 @@ import { searchThings } from '../things/search';
 // /search schema rail. Read paths reuse the hardened searchThings grammar
 // wherever possible; the extras here are the sorts/filters search doesn't do:
 //
-//   sort=popular   reaction-count ranking (offset cursor, bounded window)
+//   sort=popular   reaction-count ranking (offset cursor)
 //   library=1      only schemas the viewer saved (ordered by save recency)
 //   mine=1         only the viewer's own schemas (any audience)
 //
@@ -32,7 +32,6 @@ import { searchThings } from '../things/search';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
-const POPULAR_MAX_OFFSET = 500;
 // COUNT_LIMIT / COUNT_MAX_TIME_MS and the capped-count helper live in
 // ../mongodb/cappedTotal, shared with things/search.ts so the "N match" readout
 // and its cap/timeout stay identical on /schemas and /search. COUNT_MAX_TIME_MS
@@ -170,7 +169,7 @@ const browsePopular = async (
   const visibility = visibilityQueryFor(viewer, []);
   if (!visibility) return { things: [], nextCursor: null, total: 0, totalCapped: false };
 
-  const offset = Math.min(Math.max(0, Number(cursor) || 0), POPULAR_MAX_OFFSET);
+  const offset = Number.isSafeInteger(Number(cursor)) ? Math.max(0, Number(cursor)) : 0;
   const match = withMatch({ thingtime: 'schema' }, visibility);
 
   const collection = await getThingsCollection();
@@ -223,7 +222,7 @@ const browsePopular = async (
   const visibleFlags = await Promise.all(page.map((doc) => canViewInherited(doc, viewer)));
   const visible = page.filter((_, index) => visibleFlags[index]);
   const nextOffset = offset + limit;
-  const nextCursor = docs.length > limit && nextOffset <= POPULAR_MAX_OFFSET ? String(nextOffset) : null;
+  const nextCursor = docs.length > limit ? String(nextOffset) : null;
   return {
     things: await toPublicThings(visible, viewer),
     nextCursor,

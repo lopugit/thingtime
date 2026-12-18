@@ -12,6 +12,7 @@ import { renderComponentReadOptions } from '../Thingtime/renderComponentCore';
 import { fileMediaAttachment, fileMediaPresentation, fileMediaReference, type MediaThing } from './fileMediaPresentation';
 import type { PublicAttachment } from '../Attachments/attachmentTypes';
 import { useSharedAccess, SharedMediaProvider } from '../Sharing/SharedMedia';
+import { OpenFilePreviews } from '../Attachments/EncodedFilePreview';
 
 export function ThingFilePreview({ thing, thumbnail = false, fallback = null }: { thing: MediaThing; thumbnail?: boolean; fallback?: React.ReactNode }) {
   const api = useApi(), apiRef = React.useRef(api); apiRef.current = api;
@@ -47,7 +48,7 @@ export function ThingFilePreview({ thing, thumbnail = false, fallback = null }: 
   const attachment = current?.attachment;
   const thumbnailMedia = attachment && (attachment.mediaKind === 'image' || attachment.mediaKind === 'video');
   return <Box ref={host} minW={0} width="100%" minH={thumbnail ? '34px' : '80px'} pointerEvents={thumbnail ? "none" : undefined} data-file-media={thing.id}>
-    {attachment && (!thumbnail || thumbnailMedia) ? <SharedMediaProvider><ThingRenderComponent key={identity} thing={fileMediaPresentation(attachment, thumbnail, ref.version)} /></SharedMediaProvider>
+    {attachment && (!thumbnail || thumbnailMedia) ? <SharedMediaProvider><OpenFilePreviews><ThingRenderComponent key={identity} thing={fileMediaPresentation(attachment, thumbnail, ref.version)} /></OpenFilePreviews></SharedMediaProvider>
       : current?.error ? thumbnail ? fallback : <Text role="alert" fontSize="sm">This file preview is unavailable. <Button size="sm" variant="link" onClick={() => setRetry(n => n + 1)}>Retry preview</Button></Text>
       : current ? fallback : <>{fallback}{!thumbnail ? <Spinner size="xs" label="Opening file preview" ml={2} /> : null}</>}
   </Box>;

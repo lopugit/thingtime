@@ -5,6 +5,10 @@ import { emitSystemNotificationOnce } from '../notifications/notifications';
 import { getUserNotificationPrefs } from '../auth/users';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, normalizeNotificationPrefs } from '~/schemas/registry';
 import { LOPU_REMINDER_KIND, nextReminderTime, parseReminderInput } from './remindersCore';
+import { accountTierAllowances } from '../subscriptions/tierAllowances';
+import { checkTierAllowances, TIER_ALLOWANCE_CODE, type TierAllowances } from '../subscriptions/tierCatalog';
+import { announceDueWork } from '../automation/dueWorkSignals';
+import { earliest, later } from '../automation/dueWorkCore';
 
 const receipt = (doc: any) => ({ id: doc.shareId, thingId: doc.targetId, ...doc.crystal, nextRunAt: doc.nextRunAt?.toISOString() ?? null });
 export const listLopuReminders = async (ownerId: string) => {
@@ -18,22 +22,32 @@ export const getLopuScheduledTask = async (ownerId: string, thingId: string) => 
 	const row = await things.findOne({ ownerId, targetId: thingId, thingtime: LOPU_REMINDER_KIND });
 	if (!row) return { ok: false as const, status: 404, error: 'Scheduled task not found.' };
 	const runDocs = await things.find({ ownerId, thingtime: 'scheduled-task-run', targetId: thingId, acl: [ACL_OWNER] }, { projection: { shareId: 1, crystal: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray();
-	const linked = await Promise.all((row.crystal.relatedThingIds ?? []).map(async (id: string) => {
+	const linked = await mapBounded(row.crystal.relatedThingIds ?? [], async (id: string) => {
 		const result = await getThing({ id: ownerId }, id);
 		return result.ok ? { id: result.thing.id, title: String(result.thing.crystal.title || result.thing.crystal.name || id) } : null;
-	}));
+	});
 	return { ok: true as const, reminder: receipt(row), relatedThings: linked.filter(Boolean), runs: runDocs.map(run => ({ id: run.shareId, title: run.crystal.title, status: run.crystal.status, chatId: run.crystal.chatId, scheduledAt: run.crystal.scheduledAt })) };
 };
-export const createLopuReminder = async (ownerId: string, raw: unknown) => {
+// Linked-Thing reads stay bounded in flight however many are linked.
+const RELATED_READ_CONCURRENCY = 8;
+const mapBounded = async <T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> => {
+	const results: R[] = [];
+	for (let offset = 0; offset < items.length; offset += RELATED_READ_CONCURRENCY) results.push(...await Promise.all(items.slice(offset, offset + RELATED_READ_CONCURRENCY).map(run)));
+	return results;
+};
+
+export const createLopuReminder = async (ownerId: string, raw: unknown, options: { tierAllowances?: TierAllowances | null } = {}) => {
 	const input = parseReminderInput(raw);
+	// The account's tier allowance (Unlimited by default), before any write.
+	const overAllowance = checkTierAllowances(await accountTierAllowances({ id: ownerId, tierAllowances: options.tierAllowances }), { reminderRelatedThings: input.relatedThingIds?.length ?? 0 });
+	if (overAllowance) return { ok: false as const, status: 403, error: overAllowance.error, code: TIER_ALLOWANCE_CODE };
 	if (input.chatId) {
 		const { getLopuChat } = await import('../messenger/lopuChats');
 		const chat = await getLopuChat(ownerId, input.chatId);
 		if (chat.ok === false) return chat;
 	}
-	for (const relatedId of input.relatedThingIds ?? []) {
-		if (!(await getThing({ id: ownerId }, relatedId)).ok) return { ok: false as const, status: 404, error: 'A linked Thing is unavailable.' };
-	}
+	if ((await mapBounded(input.relatedThingIds ?? [], async relatedId => (await getThing({ id: ownerId }, relatedId)).ok)).includes(false))
+		return { ok: false as const, status: 404, error: 'A linked Thing is unavailable.' };
 	const things = await getHomeThingsCollection();
 	const id = `lopu-recording-schedule-${randomUUID()}`;
 	const now = new Date();
@@ -43,12 +57,29 @@ export const createLopuReminder = async (ownerId: string, raw: unknown) => {
 		afterInsert: async (doc, session) => { control.targetId = doc.shareId; await things.insertOne(control, { session }); }
 	});
 	if (result.ok === false) return result;
+	// Event trigger: a reminder due now is delivered after this response; a later
+	// one sets the scheduler's exact wake-up instead of waiting for a poll.
+	announceDueWork('lopu-reminders', control.nextRunAt);
 	return { ok: true as const, reminder: receipt(control) };
 };
 export const setLopuReminderEnabled = async (ownerId: string, id: string, enabled: boolean) => {
 	const doc = await (await getHomeThingsCollection()).findOneAndUpdate({ ownerId, shareId: id, thingtime: LOPU_REMINDER_KIND, ...(enabled ? { nextRunAt: { $type: 'date' }, 'crystal.runStatus': { $ne: 'needs-attention' } } : {}) },
 		{ $set: { 'crystal.enabled': enabled, updatedAt: new Date() }, $unset: { lease: '', leaseUntil: '' } }, { returnDocument: 'after' });
+	if (doc && enabled && doc.nextRunAt instanceof Date) announceDueWork('lopu-reminders', doc.nextRunAt);
 	return doc ? { ok: true as const, reminder: receipt(doc) } : { ok: false as const, status: 404, error: 'Reminder not found, or already completed. Create a new reminder to schedule it again.' };
+};
+
+/**
+ * When the next reminder needs a worker: its occurrence time, or later if a
+ * worker holds it or it is cooling down after a failed attempt (`leaseUntil`).
+ */
+export const nextLopuReminderDueAt = async (): Promise<Date | null> => {
+	const rows = await (await getHomeThingsCollection())
+		.find({ thingtime: LOPU_REMINDER_KIND, 'crystal.enabled': true, nextRunAt: { $type: 'date' } }, { projection: { _id: 0, nextRunAt: 1, leaseUntil: 1 }, maxTimeMS: 5_000 })
+		.sort({ nextRunAt: 1 })
+		.limit(50)
+		.toArray();
+	return earliest(rows.map((row) => later(row.nextRunAt, row.leaseUntil)));
 };
 
 export const runLopuReminders = async () => {

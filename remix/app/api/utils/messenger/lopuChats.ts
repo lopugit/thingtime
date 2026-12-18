@@ -444,6 +444,14 @@ const turnRows = async (things: any, chatId: string, requestId: string, role: 'u
 export const stableLopuChatId = (viewerId: string, key: string) =>
 	`${LOPU_CHAT_SHARE_ID_PREFIX}${createHash('sha256').update(`${viewerId}:${key}`).digest('hex')}`;
 
+// The viewer's fixed 1:1 conversation with Lopu: what "New message → Lopu"
+// and incoming shares open, found-or-created the way a DM with a person is.
+// Its id is stable per account, so concurrent opens converge on one chat.
+// Other creation keys are namespaced (`device-turn:`, `transcript:`,
+// `voice-capture:`), so this bare key cannot collide with them.
+export const LOPU_DIRECT_CREATION_KEY = 'direct';
+export const lopuDirectChatId = (viewerId: string): string => stableLopuChatId(viewerId, LOPU_DIRECT_CREATION_KEY);
+
 export const createLopuChat = async (
 	viewerId: string,
 	input: LopuChatSettingsInput & { title?: unknown } = {},
@@ -479,7 +487,7 @@ export const createLopuChat = async (
 			sectionId: null,
 			channelVisibility: null,
 			dmKey: null,
-			externalSource: { ...LOPU_CHAT_SOURCE },
+			externalSource: { ...LOPU_CHAT_SOURCE, ...(identity?.creationKey === LOPU_DIRECT_CREATION_KEY ? { direct: true } : {}) },
 			lopu: { ...normalized.settings, turns: 0, lastModel: null }
 		}
 	});
@@ -495,6 +503,33 @@ export const createLopuChat = async (
 	const entry = await chatListEntryFor(viewerId, chat.shareId);
 	if (entry.ok === false) return entry;
 	return { ok: true, chat: withLopuState(entry.chat, chat.crystal.lopu) };
+};
+
+export type OpenLopuDirectChatResult = Fail | { ok: true; chat: LopuChatEntry; existing: boolean };
+
+// Reads the direct chat without creating one (null = none yet). An archived
+// direct chat is restored first: the reply route refuses turns into archived
+// chats, and opening Lopu like a person must always land somewhere sendable.
+export const findLopuDirectChat = async (viewerId: string): Promise<OpenLopuDirectChatResult | null> => {
+	const found = await getLopuChat(viewerId, lopuDirectChatId(viewerId));
+	if (found.ok === false) return found.status === 404 ? null : found;
+	if (!found.settings.archived) return { ok: true, chat: found.chat, existing: true };
+	const restored = await updateLopuChat(viewerId, found.chat.id, { archived: false });
+	return restored.ok === false ? restored : { ok: true, chat: restored.chat, existing: true };
+};
+
+// Find-or-create. Settings in `input` apply only when the chat is created;
+// a fresh direct chat is always named "Lopu" (renaming it later is fine).
+export const openLopuDirectChat = async (
+	viewerId: string,
+	input: LopuChatSettingsInput = {},
+	ownedPlan?: OwnedPlanAdmission | null
+): Promise<OpenLopuDirectChatResult> => {
+	const found = await findLopuDirectChat(viewerId);
+	if (found) return found;
+	const { accessMode, management, model, effort, speed, providerId } = input;
+	const created = await createLopuChat(viewerId, { accessMode, management, model, effort, speed, providerId }, { creationKey: LOPU_DIRECT_CREATION_KEY }, ownedPlan);
+	return created.ok === false ? created : { ok: true, chat: created.chat, existing: false };
 };
 
 // Lopu chats are always owned by their one member, so the list is an owner
@@ -627,21 +662,25 @@ export const deleteLopuChat = async (viewerId: string, chatId: unknown): Promise
 // The user's side of a turn: plain rows owned by the user (no externalSource,
 // so they stay editable/deletable through the messenger endpoints). Idempotent
 // per requestId: an exact retry answers the committed rows, a different text
-// under the same id is a 409 — the sendMessage rule.
+// under the same id is a 409 — the sendMessage rule. Attachments have no count
+// ceiling (the messenger rule). `references` is the server-built list of
+// attached Thing/page links: it is persisted after the text but never counts
+// against the user's own character cap, however many references there are.
 export const persistLopuUserTurn = async (
 	viewerId: string,
-	input: { chatId?: unknown; requestId?: unknown; text?: unknown; attachmentIds?: string[]; unread?: boolean; continuation?: boolean; expectedProviderId?: string }
+	input: { chatId?: unknown; requestId?: unknown; text?: unknown; references?: string; attachmentIds?: string[]; unread?: boolean; continuation?: boolean; expectedProviderId?: string }
 ): Promise<LopuUserTurnResult> => {
 	const access = await resolveLopuChat(viewerId, input.chatId);
 	if ('ok' in access && access.ok === false) return access;
 	const { chat, member } = access as ChatAccess;
 	const requestId = normalizedMessengerRequestId(input.requestId);
 	if (!requestId) return fail(400, 'Invalid message request id');
-	const text = typeof input.text === 'string' ? input.text.trim() : '';
+	const typed = typeof input.text === 'string' ? input.text.trim() : '';
 	const attachmentIds = input.attachmentIds ?? [];
-	if (!Array.isArray(attachmentIds) || attachmentIds.length > 10 || attachmentIds.some(id => typeof id !== 'string' || !/^[\w-]{1,128}$/.test(id))) return fail(400, 'Attach up to ten files.');
-	if (!text) return fail(400, 'Say something first');
-	if (Array.from(text).length > LOPU_USER_TURN_MAX_CHARS) return fail(400, `Messages to Lopu cap at ${LOPU_USER_TURN_MAX_CHARS} characters`);
+	if (!Array.isArray(attachmentIds) || attachmentIds.some(id => typeof id !== 'string' || !/^[\w-]{1,128}$/.test(id))) return fail(400, 'Attachments must be valid ids.');
+	if (!typed) return fail(400, 'Say something first');
+	if (Array.from(typed).length > LOPU_USER_TURN_MAX_CHARS) return fail(400, `Messages to Lopu cap at ${LOPU_USER_TURN_MAX_CHARS} characters`);
+	const text = input.references ? `${typed}${input.references}` : typed;
 
 	const parts = splitLiveMessageText(text, MAX_MESSAGE_CHARS);
 	const base = new Date();
@@ -791,7 +830,7 @@ export function decodeLopuReadReferences(row: any, now = Date.now()): LopuReadRe
 // The transcript the model sees: the newest `limit` turns, oldest first,
 // capped at LOPU_HISTORY_MAX_CHARS. Reads the main list only (threads and
 // system rows never reach the model).
-export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown } = {}): Promise<LoadLopuHistoryResult> => {
+export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown; recalledFiles?: number | null } = {}): Promise<LoadLopuHistoryResult> => {
 	const access = await resolveLopuChat(viewerId, chatId);
 	if ('ok' in access && access.ok === false) return access;
 	const { chat } = access as ChatAccess;
@@ -808,13 +847,18 @@ export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: {
 		.limit(Math.min(limit * 8, 400))
 		.toArray();
 	const folded = buildLopuHistory([...(rows as LopuHistoryRow[])].reverse(), { limit, maxChars: LOPU_HISTORY_MAX_CHARS });
-	// Read relational attachments only from this already-authorized conversation.
-	// Each file is reauthorized again immediately before provider disclosure.
-	const messageIds = rows.filter(row => historyRole(row as LopuHistoryRow) === 'user').slice(0, 10).map(row => row.shareId);
-	const attachments = messageIds.length ? await things.find(
+	// Read relational attachments only from this already-authorized conversation:
+	// every file on the user turns in this history window, newest first, up to
+	// the account's lopuRecalledFiles tier allowance (null/undefined = Unlimited).
+	// Each is reauthorized again immediately before provider disclosure, and
+	// resolveLopuMedia applies the provider/context budgets.
+	const recalled = opts.recalledFiles;
+	const messageIds = rows.filter(row => historyRole(row as LopuHistoryRow) === 'user').map(row => row.shareId);
+	const attachmentQuery = messageIds.length && recalled !== 0 ? things.find(
 		{ thingtime: 'attachment', targetId: { $in: messageIds }, attachmentPurpose: 'message', attachmentState: 'ready' } as any,
 		{ projection: { shareId: 1 } }
-	).sort({ createdAt: -1 }).limit(10).toArray() : [];
+	).sort({ createdAt: -1, shareId: 1 }) : null;
+	const attachments = attachmentQuery ? await (typeof recalled === 'number' ? attachmentQuery.limit(recalled) : attachmentQuery).toArray() : [];
   // Only the newest first-party assistant's private locators, scoped to this
   // owner/chat. No imported messages, old results, grants or caller payloads.
   const latest = rows.find(row => row.ownerId === viewerId && historyRole(row as LopuHistoryRow) === 'assistant' && row.crystal?.externalSource?.access === 'lopu' && row.crystal?.externalSource?.provider === 'lopu' && row.crystal?.lopu?.segmentIndex === 0);

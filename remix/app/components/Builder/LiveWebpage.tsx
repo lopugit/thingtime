@@ -12,6 +12,7 @@ import { ALL_SUITES } from '~/schemas/appSuites/index';
 import { isSafeCssText } from '../Kinds/safeUrl';
 import { PageShell } from '../Layout/PageShell';
 import { WebpageBlocksRenderer, type BuilderChrome } from './WebpageBlocksRenderer';
+import { ReleasedBuilderCapability } from './ReleasedBuilderCapability';
 import { installSuite, installSuiteOnServer, suiteKeyFromActionKey, suiteKeyOfPage } from './installSuite';
 import { useWebpageDraft, type UseWebpageDraft } from './useWebpage';
 import { WebpageRuntimeProvider } from './webpageRuntime';
@@ -22,6 +23,9 @@ import { BuilderViewport, type BuilderViewportSize } from './BuilderViewport';
 import { type SeamlessMode, isSeamlessMode, usesPageRuntime } from './seamlessMode';
 import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
+import { ShellTrustContext } from '../Shell/shellContext';
+import { useNavThingEditAction } from '../Nav/navPageActions';
+import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
 import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
 
@@ -88,6 +92,13 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 	const page = draft.resolved?.page || null;
 	const executionHeld = useContentExecutionHeld(page?.executionHeld);
 	const isOwner = !!user?.id && page?.author?.id === user.id;
+	// The navigation logo's page menu offers this page's Edit: its Builder, as
+	// any saved webpage's own menu offers it (owner only, thingBuilderHref).
+	useNavThingEditAction(
+		page?.id && !builderPageId && !standalone
+			? { sections: builderThingMenuSections({ id: page.id, thingtime: ['webpage'], author: page.author?.id ? { id: page.author.id } : null }, user?.id) }
+			: null
+	);
 	const copy = useCopyPage({ id: page?.id, linkKey, name: page?.crystal?.name });
 	const editorMode =
 		!!builderPageId && (isOwner || !!user?.id) && !runMode
@@ -298,6 +309,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			pageKey={typeof page?.crystal?.pageKey === 'string' ? page.crystal.pageKey : null}
 			suiteKey={suiteKey}
 			source={draft.resolved?.source || null}
+			limits={draft.resolved?.featureLimits}
 			onInstall={executionHeld || draft.branch ? undefined : isSeeded ? onInstall : page && !isOwner ? copy.requestCopy : undefined}
 		>
 			{!draft.branch && copy.dialog}
@@ -348,6 +360,9 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 					)}
 					<ContentExecutionBoundary held={executionHeld}>
 					<BuilderViewport size={editorMode ? viewport : null}>
+						{/* The viewer's own page or a Thingtime app page may change the
+						    viewer's display preferences (`$ui` command preference.set). */}
+						<ShellTrustContext.Provider value={isOwner || isSeeded}>
 						<PageActionSurface
 							surfaceRef={setSurface}
 							actionEnabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
@@ -360,16 +375,22 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							data-testid="seamless-page"
 							data-builder-mode={editorMode || (runMode ? 'run' : 'view')}
 						>
-							<WebpageBlocksRenderer
-								renderNative={builderPageId && !draft.branch ? (key) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null) : undefined}
-								seamless={!runMode}
-								blocks={draft.blocks}
-								componentsByRef={draft.componentsByRef}
-								chrome={editorMode && !draft.branch?.locked ? editorChrome : null}
-								interactive={!draft.branch && interactive && usesPageRuntime(editorMode)}
-								onTtActionUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
-							/>
+							<ReleasedBuilderCapability
+								page={!draft.branch && !draft.dirty && !executionHeld && !linkKey ? page : null}
+								enabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
+							>
+								<WebpageBlocksRenderer
+									renderNative={builderPageId && !draft.branch ? (key) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null) : undefined}
+									seamless={!runMode}
+									blocks={draft.blocks}
+									componentsByRef={draft.componentsByRef}
+									chrome={editorMode && !draft.branch?.locked ? editorChrome : null}
+									interactive={!draft.branch && interactive && usesPageRuntime(editorMode)}
+									onTtActionUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
+								/>
+							</ReleasedBuilderCapability>
 						</PageActionSurface>
+						</ShellTrustContext.Provider>
 					</BuilderViewport>
 					</ContentExecutionBoundary>
 					{editorMode && (

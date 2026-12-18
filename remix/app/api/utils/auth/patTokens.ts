@@ -14,6 +14,7 @@ import { createSession, getLiveSession, REVOKED_SESSION_REAP_MS } from './sessio
 import type { SessionDoc } from './sessions';
 import { findUserById, toPublicUserWithStorage } from './users';
 import type { PublicUser } from './users';
+import type { CapabilityPermissionId, TokenPermissionId } from './permissions';
 import { getSessionsCollection } from '../mongodb/collections';
 import { getSubscription } from '../subscriptions/subscriptions';
 
@@ -62,6 +63,10 @@ export type PublicPatToken = {
   // sandbox: permissions apply only to things this token itself created
   // (things.ts stamps createdByTokenId on every PAT-created thing)
   onlyCreatedThings: boolean;
+  // read fence: reads are ALSO confined to things carrying this token's
+  // tt:token grant (its own creations plus things the owner granted it).
+  // Without it a sandboxed token still reads whatever things.read allows.
+  sandboxReads: boolean;
   // audience fence: which visibility of things the token may see/touch
   // ('all' = unrestricted; tokens minted before the field read as 'all')
   visibility: PatVisibilityMode;
@@ -104,6 +109,7 @@ export const toPublicPatToken = (session: SessionDoc): PublicPatToken => {
     name: typeof meta.name === 'string' && meta.name ? meta.name : 'API token',
     scopes: patSessionScopes(meta),
     onlyCreatedThings: meta.onlyCreatedThings === true,
+    sandboxReads: meta.sandboxReads === true,
     visibility: patSessionVisibility(meta),
     allowGet: meta.allowGet === true,
     createdAt: new Date(session.createdAt).toISOString(),
@@ -122,11 +128,12 @@ export type MintPatInput = {
   expiresInMs?: unknown;
   maxUses?: unknown;
   onlyCreatedThings?: unknown;
+  sandboxReads?: unknown;
   visibility?: unknown;
   allowGet?: unknown;
   // Internal mint sites can identify a generated credential without exposing
   // the provenance knob on the public token-minter API.
-  createdVia?: 'chatgpt-oauth';
+  createdVia?: 'chatgpt-oauth' | 'agent-request';
 };
 
 export type MintPatResult =
@@ -208,13 +215,16 @@ export const mintPatToken = async (userId: string, input: MintPatInput): Promise
       maxUses,
       usesRemaining: maxUses,
       onlyCreatedThings: input.onlyCreatedThings === true,
+      // opt-in read fence — absent means reads follow things.read, exactly
+      // like every token minted before the field existed
+      ...(input.sandboxReads === true ? { sandboxReads: true } : {}),
       // only restrictions are stored — absent means 'all', matching every
       // token minted before the field existed
       ...(visibility !== 'all' ? { visibility } : {}),
       // opt-in only: GET URLs put the credential in logs/history, so the
       // holder must have chosen that trade at mint time
       ...(input.allowGet === true ? { allowGet: true } : {}),
-      createdVia: input.createdVia === 'chatgpt-oauth' ? 'chatgpt-oauth' : 'token-minter'
+      createdVia: input.createdVia === 'chatgpt-oauth' || input.createdVia === 'agent-request' ? input.createdVia : 'token-minter'
     }
   });
 
@@ -287,6 +297,9 @@ export type PatContext = {
   // sandbox: this token's permissions apply only to things it created —
   // things.ts viewerOf(user, pat) turns this into stamp checks
   onlyCreatedThings: boolean;
+  // read fence: things.ts canView hides every thing without this token's
+  // tt:token grant (fail closed when no grant proof was prepared)
+  sandboxReads: boolean;
   // audience fence: things.ts viewerOf(user, pat) turns 'public'/'private'
   // into acl checks on every read and mutation ('all' = unrestricted)
   visibility: PatVisibilityMode;
@@ -337,6 +350,7 @@ const resolvePatSessionActor = async (
         name: typeof session.meta?.name === 'string' ? session.meta.name : 'API token',
         scopes,
         onlyCreatedThings: session.meta?.onlyCreatedThings === true,
+        sandboxReads: session.meta?.sandboxReads === true,
         visibility: patSessionVisibility(session.meta),
         expiresAt: session.expiresAt ? new Date(session.expiresAt) : null,
         maxUses,
@@ -377,6 +391,54 @@ export const resolveGetBridgeActor = async (rawToken: unknown, scope: string | s
   }
   const resolved = await resolvePatSessionActor(live.session, live.sub, scope);
   return resolved ?? { ok: false, status: 401, error: 'Token is invalid, expired, or revoked' };
+};
+
+// The -get layer's pre-dispatch check (http/getLayerServe.ts): the token in
+// payload.token must be a live PAT minted with the GET-links tick. No use is
+// spent here — the real route resolves the Bearer token itself, checks its
+// scopes and consumes the use exactly like a direct call.
+export const checkGetLinkToken = async (rawToken: unknown): Promise<{ ok: true } | { ok: false; status: number; error: string }> => {
+  const live = await livePatSessionOf(rawToken);
+  if (live.ok === false) return live;
+  if (live.session.meta?.allowGet !== true) {
+    return { ok: false, status: 403, error: 'This token is not enabled for GET links 🌍 — mint one with “Works via GET links” ticked' };
+  }
+  return { ok: true };
+};
+
+// Approval flow (agents/tokenRequests.ts): the owner hands an EXISTING token
+// to a GET-only agent. Owner-bound; only live, unexhausted PATs qualify.
+export const findLivePatForOwner = async (userId: string, jti: unknown): Promise<SessionDoc | null> => {
+  if (typeof jti !== 'string' || !jti.trim()) return null;
+  const sessions = await getSessionsCollection();
+  const session = (await sessions.findOne({ jti: jti.trim(), userId, purpose: 'pat', revokedAt: null })) as SessionDoc | null;
+  if (!session) return null;
+  const status = toPublicPatToken(session).status;
+  return status === 'active' ? session : null;
+};
+
+// Approving a GET-only agent with an existing token is the owner's informed
+// consent to URL delivery for that token, so the tick is turned on (never
+// off). Guarded by owner + liveness in the filter.
+export const enablePatGetLinks = async (userId: string, jti: string): Promise<boolean> => {
+  const sessions = await getSessionsCollection();
+  const result = await sessions.updateOne({ jti, userId, purpose: 'pat', revokedAt: null }, { $set: { 'meta.allowGet': true } });
+  return result.matchedCount === 1;
+};
+
+// A fresh credential string for an existing live PAT session. Same jti, so
+// revocation, scopes, uses and expiry stay shared with every other holder;
+// nothing recoverable is stored (the string is signed on demand).
+export const issuePatTokenString = async (session: SessionDoc): Promise<string | null> => {
+  const live = await getLiveSession(session.jti);
+  if (!live || live.purpose !== 'pat' || String(live.userId) !== String(session.userId) || live.revokedAt) return null;
+  const expiresAt = live.expiresAt ? new Date(live.expiresAt).getTime() : null;
+  if (expiresAt !== null && expiresAt <= Date.now()) return null;
+  return signJwt({
+    sub: String(live.userId),
+    jti: live.jti,
+    expiresIn: expiresAt === null ? null : `${Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000))}s`
+  });
 };
 
 // Free introspection for the bridge (op=self) — same promise as
@@ -451,7 +513,7 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
     if (!userDoc || (!serviceAccountAuthenticationAllowed(userDoc) || !(await characterAccountLive(userDoc)))) return anonymous;
     return { ok: true, actor: { user: app.user, pat: {
       jti: session.jti, name: 'Connected app', scopes: appAccountThingScopes(app.scopes),
-      onlyCreatedThings: false, visibility: 'all',
+      onlyCreatedThings: false, sandboxReads: false, visibility: 'all',
       expiresAt: session.expiresAt ? new Date(session.expiresAt) : null,
       maxUses: null, usesRemaining: null
     } } };
@@ -469,6 +531,29 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
   return { ok: true, actor: { user, pat: null } };
 };
 
+// Capability routes (auth/scopedUser.ts getScopedActor: Lopu chat/voice/
+// recordings, Actions) admit a PAT only when it holds the literal capability
+// scope (patScopeCovers treats capabilities as exact). Same Bearer-only rule,
+// liveness, owner binding, atomic use consumption and account checks as the
+// Things path; a Character selection header is refused because a PAT never
+// selects identities. Returns null for anything that is not an admissible PAT.
+export const resolvePatCapabilityActor = async (
+  request: Request,
+  scope: CapabilityPermissionId
+): Promise<{ user: PublicUser; pat: PatContext } | null> => {
+  const header = request.headers.get('Authorization');
+  if (!header?.startsWith('Bearer ') || request.headers.has(CHARACTER_HEADER)) return null;
+  const token = header.slice(7).trim();
+  if (!token) return null;
+  const claims = await verifyJwt(token);
+  if (!claims) return null;
+  const session = await getLiveSession(claims.jti);
+  if (!session || session.purpose !== 'pat' || String(session.userId) !== claims.sub) return null;
+  const resolved = await resolvePatSessionActor(session as SessionDoc, claims.sub, scope);
+  if (!resolved || resolved.ok === false || !resolved.actor.user || !resolved.actor.pat) return null;
+  return { user: resolved.actor.user, pat: resolved.actor.pat };
+};
+
 // Admission is an in-memory capability for this exact server Request and
 // resolved object. It cannot be reconstructed from JSON, a header or another
 // request. A stream spends one use on admission, then rechecks live revocation,
@@ -476,7 +561,7 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
 // permits only that admitted request to finish; a new request still fails.
 const admittedThingsActors = new WeakMap<PatContext, { request: Request; scope: string }>();
 const scopeIdentity = (scope: string | string[]) => JSON.stringify((Array.isArray(scope) ? [...scope] : [scope]).sort());
-export const resolveThingsActor = async (request: Request, scope: string | string[]): Promise<ThingsActorResult> => {
+export const resolveThingsActor = async (request: Request, scope: TokenPermissionId | TokenPermissionId[]): Promise<ThingsActorResult> => {
   const result = await resolveThingsActorInternal(request, scope);
   if (result.ok && result.actor.pat) admittedThingsActors.set(result.actor.pat, { request, scope: scopeIdentity(scope) });
   return result;
@@ -484,10 +569,10 @@ export const resolveThingsActor = async (request: Request, scope: string | strin
 
 /** Pre-body permission check; no token use or write admission. The route must
  * resolve the exact parsed operation again before any effects. */
-export const inspectThingsActor = (request: Request, scope: string | string[]) =>
+export const inspectThingsActor = (request: Request, scope: TokenPermissionId | TokenPermissionId[]) =>
   resolveThingsActorInternal(request, scope, undefined, true);
 
-export const revalidateThingsActor = async (request: Request, scope: string | string[], admittedPat: PatContext): Promise<ThingsActorResult> => {
+export const revalidateThingsActor = async (request: Request, scope: TokenPermissionId | TokenPermissionId[], admittedPat: PatContext): Promise<ThingsActorResult> => {
   const admission = admittedThingsActors.get(admittedPat);
   if (!admission || admission.request !== request || admission.scope !== scopeIdentity(scope)) return { ok: false, status: 401, error: 'This request has no matching token admission' };
   return resolveThingsActorInternal(request, scope, admittedPat);

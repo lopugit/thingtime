@@ -97,6 +97,13 @@ test('recording reminders carry their bounded title and safe recording deep link
   assert.ok(Buffer.byteLength(JSON.stringify(long), 'utf8') < 4096);
 });
 
+test('chat mentions open their chat; post mentions keep opening the post', () => {
+  const base = { notificationId: 'mention-1', recipientId: 'owner', type: 'mention' as const, actor: { id: 'friend', username: 'friend' }, targetId: 'chat-1' };
+  assert.equal(notificationURL({ ...base, href: '/messages?chat=chat-1' }), '/messages?chat=chat-1');
+  assert.equal(notificationURL({ ...base, href: 'https://evil.invalid' }), '/notifications');
+  assert.equal(notificationURL({ ...base, postId: 'post-1' }), '/post/post-1');
+});
+
 test('canonical targeting binds the exact device and container cache while ordinary re-registration clears old binding',()=>{
  const result=normalizePushDeviceInput({token:'ab'.repeat(32),platform:'ios',environment:'sandbox'});assert.equal(result.ok,true);if(!result.ok)return;
  const targeted=pushDeviceUpsert('owner','device-session',result,new Date(),{deviceId:'canonical-device',cacheGeneration:'installation-cache'});

@@ -39,7 +39,7 @@ import { SubscriptionEditorModal } from '~/components/Admin/SubscriptionEditorMo
 import { TierManager } from '~/components/Admin/TierManager';
 import { loadCompleteAdminSnapshot, type CompleteAdminSnapshot } from '~/components/Admin/adminDirectoryClient';
 import type { AdminRowField } from '~/components/Admin/adminRowQuery';
-import { ADMIN_TABS, adminTabIndex, adminTabPath } from '~/components/Admin/adminRoutesCore';
+import { ADMIN_TABS, adminTabHasItems, adminTabIndex, adminTabPath } from '~/components/Admin/adminRoutesCore';
 import {
 	exactByteLabel,
 	storageProjectionTitle,
@@ -47,11 +47,13 @@ import {
 	type AdminStorageProjection
 } from '~/components/Admin/adminStorageProjection';
 import { formatBytes } from '~/components/Apps/ConnectedAppsSection';
+import { TIER_ALLOWANCE_FIELDS, TIER_ALLOWANCE_META } from '~/api/utils/subscriptions/tierCatalog';
 import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { CARD_STYLES } from '~/theme/card';
+import { AutomationSwitchesSettings } from './AutomationSwitchesSettings';
 // The marketing publishing panel imports the 1,600-page marketing catalog;
 // keep it out of the admin chunk until the tab is actually opened.
 const MarketingPublishingTab = React.lazy(() =>
@@ -128,7 +130,7 @@ const CHIP_TONE_STYLES: Record<ChipTone, { bg: string; color: string }> = {
   danger: { bg: 'rgba(214, 69, 90, 0.12)', color: 'var(--tt-danger, #d6455a)' },
   warning: { bg: 'rgba(255, 188, 72, 0.2)', color: 'var(--tt-ink, #16161a)' },
   info: { bg: 'rgba(47, 143, 214, 0.12)', color: 'var(--tt-link, #2f8fd6)' },
-  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-muted, #9a9aa6)' }
+  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-text, #5a5a66)' }
 };
 
 const Chip = ({
@@ -192,10 +194,10 @@ const STORAGE_CHIP_TONES: Record<string, ChipTone> = {
 // lifted onto the card surface. Behavior stays Chakra Tabs (unstyled).
 const ADMIN_TAB_STYLES = {
   borderRadius: 'var(--tt-radius-pill, 999px)',
-  color: 'var(--tt-muted, #9a9aa6)',
+  color: 'var(--tt-text, #5a5a66)',
   fontFamily: 'var(--tt-font-mono, ui-monospace, Menlo, monospace)',
   fontSize: '12px',
-  fontWeight: 600,
+  fontWeight: 500,
   px: 3,
   py: 1.5,
   whiteSpace: 'nowrap',
@@ -203,7 +205,8 @@ const ADMIN_TAB_STYLES = {
   _selected: {
     bg: 'var(--tt-card, #ffffff)',
     boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))',
-    color: 'var(--tt-ink, #16161a)'
+    color: 'var(--tt-ink, #16161a)',
+    fontWeight: 600
   }
 } as const;
 
@@ -230,13 +233,14 @@ const StorageUsage = ({ storage }: { storage: AdminStorageProjection | null | un
 	);
 };
 
-const QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour'] as const;
+const QUOTA_FIELDS = ['appStorageBytes', 'userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS] as const;
 const QUOTA_QUERY_LABELS: Record<(typeof QUOTA_FIELDS)[number], string> = {
   appStorageBytes: 'app storage',
   userStorageBytes: 'user storage',
   maxApps: 'max apps',
   maxPats: 'max access tokens',
-  speedTestsPerHour: 'speed tests per hour'
+  speedTestsPerHour: 'speed tests per hour',
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, TIER_ALLOWANCE_META[field].label.toLowerCase()])) as Record<(typeof TIER_ALLOWANCE_FIELDS)[number], string>)
 };
 
 const subscriptionQueryFields = <T,>(prefix = 'subscription'): AdminRowField<T>[] => [
@@ -457,7 +461,7 @@ const SnapshotErrorNotice = ({ hasPreviousRows, onRetry }: { hasPreviousRows: bo
     align="center"
     bg="rgba(214, 69, 90, 0.08)"
     borderLeft="3px solid var(--tt-danger, #d6455a)"
-    borderRadius="var(--tt-radius-sm, 9px)"
+    borderRadius="var(--tt-radius-sm, 8px)"
     color="var(--tt-danger, #d6455a)"
     fontSize="xs"
     mb={3}
@@ -539,7 +543,7 @@ const UploadApprovalsControl = ({ row, onChanged }: { row: UserRow; onChanged: (
       ) : (
         <Menu isLazy>
           <MenuButton as={Button} size="xs" variant="outline" isLoading={saving}>
-            Approve ▾
+            Approve
           </MenuButton>
           <MenuList fontSize="sm" minW="220px">
             <MenuItem onClick={() => save('public', !pub)}>{pub ? 'Withhold public uploads' : 'Enable public uploads'}</MenuItem>
@@ -603,7 +607,7 @@ const UsersTab = () => {
           align="center"
           bg="rgba(255, 188, 72, 0.14)"
           borderLeft="3px solid var(--tt-warning, #ffbc48)"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           color="var(--tt-text, #5a5a66)"
           fontSize="sm"
           mb={3}
@@ -955,14 +959,14 @@ const AppsTab = () => {
 export const AdminDashboard = () => {
   const user = useCurrentUser();
   const navigate = useNavigate();
-  const { section } = useParams();
+  const { section, item } = useParams();
 	const { hash } = useLocation();
 	const selectedTabIndex = adminTabIndex(section, hash);
 
   React.useEffect(() => {
     if (selectedTabIndex === null) navigate('/admin', { replace: true });
-		else if (section === 'system') navigate(`${adminTabPath(selectedTabIndex)}${hash}`, { replace: true });
-	}, [navigate, selectedTabIndex, section, hash]);
+		else if (section === 'system' || (item && !adminTabHasItems(section))) navigate(`${adminTabPath(selectedTabIndex)}${hash}`, { replace: true });
+	}, [navigate, selectedTabIndex, section, item, hash]);
 
   // Same whole-page gate idiom as the MongoDB workbench (Raw.tsx): a card,
   // never a redirect, so the URL is shareable between admins.
@@ -1058,6 +1062,9 @@ export const AdminDashboard = () => {
 					</TabPanel>
 					<TabPanel px={0}>
 						<AdminPanel category="access" />
+          </TabPanel>
+          <TabPanel px={0}>
+            <AutomationSwitchesSettings key={user.id} />
           </TabPanel>
         </TabPanels>
       </Tabs>

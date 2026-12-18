@@ -23,20 +23,27 @@ import { LopuLivePreview } from './LopuLivePreview';
 import { LOPU_ADMIN_ACCOUNTS_PATH, LopuActionLink, LopuLockedState } from './LopuLockedState';
 import { LopuMarkdown, StreamingCaret } from './LopuMarkdown';
 import { LopuToolCallRow, LopuToolCard } from './LopuToolCard';
+import { LopuNetworkInspectorButton } from './LopuNetworkInspector';
 import { LOPU_UI, lopuChipSx, lopuEyebrowSx, lopuFocusRingSx, lopuRainbowRing, lopuReducedMotionSx } from './lopuTheme';
 import {
 	LIVE_PREVIEW_TOOLS,
 	decorateLopuTimeline,
 	describeLopuStatusLine,
 	describeLopuTurnMeta,
+	formatLopuElapsed,
+	isLopuTurnAccepted,
 	lopuMessageMeta,
+	lopuThinkingPreview,
 	type LopuTimelineRow,
 	type LopuTurnGate,
 	type LopuTurnState
 } from './lopuTurnCore';
 import type { LopuAccount } from './useLopuAccount';
 import { useLopuChat, type LopuContextProvider } from './useLopuChat';
-import type { SendLopuResult } from './lopuChatStore';
+import type { LopuTurnAccepted, SendLopuResult } from './lopuChatStore';
+import { ComposerDraftAdmission, sharedMessageRequestId, type ComposerInitialDraft } from '~/components/Messenger/composerInitialDraft';
+import type { MessageSubmission } from '~/components/Messenger/Composer';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 
 // The Lopu chat surface (design note §3.2, restyled per the design brief)
 // shared by the /lopu page, the floating window (compact) and the Messenger
@@ -100,7 +107,8 @@ export const LopuAssistantRow = ({
 	meta,
 	compact,
 	live,
-	busy
+	busy,
+	accessory
 }: {
 	children: React.ReactNode;
 	first: boolean;
@@ -109,6 +117,8 @@ export const LopuAssistantRow = ({
 	compact: boolean;
 	live?: boolean;
 	busy?: boolean;
+	// drawn on the meta line (the network inspector's ⓘ); may render nothing
+	accessory?: React.ReactNode;
 }) => {
 	const avatar = compact ? AVATAR_COMPACT : AVATAR;
 	return (
@@ -120,7 +130,6 @@ export const LopuAssistantRow = ({
 				<Box
 					className="lopuBubble"
 					bg={LOPU_UI.lopuBubble.background}
-					border={LOPU_UI.lopuBubble.border}
 					borderRadius={LOPU_UI.lopuBubble.borderRadius}
 					borderTopLeftRadius={first ? '4px' : '18px'}
 					px={compact ? 3 : 3.5}
@@ -136,9 +145,17 @@ export const LopuAssistantRow = ({
 					</Box>
 				</Box>
 				{last && meta ? (
-					<Text fontSize="11px" color={LOPU_UI.faint} mt={1} pl={1} isTruncated>
-						{meta}
-					</Text>
+					<Flex align="center" gap={1.5} mt={1} pl={1} minW={0}>
+						<Text fontSize="11px" color={LOPU_UI.faint} isTruncated minW={0}>
+							{meta}
+						</Text>
+						{accessory}
+					</Flex>
+				) : accessory ? (
+					// collapses when the accessory renders nothing
+					<Flex align="center" mt={1} pl={1} minW={0} sx={{ '&:empty': { display: 'none' } }}>
+						{accessory}
+					</Flex>
 				) : null}
 			</Box>
 		</Flex>
@@ -167,14 +184,62 @@ export const LopuUserRow = ({ text, compact }: { text: string; compact: boolean 
 	</Flex>
 );
 
-const Thinking = ({ compact }: { compact: boolean }) => (
-	<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
-		Thinking
-		<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
-			…
+// Ticks once a second while mounted, so a long think shows it is alive.
+const useLopuElapsed = (startedAt: number): number => {
+	const [now, setNow] = React.useState(() => Date.now());
+	React.useEffect(() => {
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, []);
+	return now - startedAt;
+};
+
+// "Thinking…" before Lopu has written anything: how long it has been working,
+// the reply's ⓘ (what has been sent and what has come back so far) and the
+// newest tail of its streamed reasoning, so a long think never looks frozen.
+// Until the server has saved the message (reply 1.27.0 `accepted`) it reads
+// "Sending…": a slow admission is not the model thinking.
+const Thinking = ({ compact, requestId, thinking, startedAt, accepted }: { compact: boolean; requestId: string; thinking: string; startedAt: number; accepted: boolean }) => {
+	const elapsed = formatLopuElapsed(useLopuElapsed(startedAt));
+	const preview = lopuThinkingPreview(thinking);
+	return (
+		<Box className="lopuThinking" minW={0}>
+			<Flex align="center" gap={1.5} minW={0}>
+				<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted}>
+					{accepted ? 'Thinking' : 'Sending'}
+					<Box as="span" sx={{ animation: 'tt-blink 1s steps(1) infinite', ...lopuReducedMotionSx }} aria-hidden="true">
+						…
+					</Box>
+					{elapsed ? (
+						<Box as="span" ml={2} fontSize={LOPU_UI.fontSmall} color={LOPU_UI.faint} sx={{ fontVariantNumeric: 'tabular-nums' }} aria-hidden="true">
+							{elapsed}
+						</Box>
+					) : null}
+				</Text>
+				<LopuNetworkInspectorButton requestId={requestId} compact={compact} />
+			</Flex>
+			{preview ? (
+				// Bottom-anchored window: the newest words stay visible and older
+				// ones scroll out of the top (a line clamp would hide the newest).
+				<Box
+					className="lopuThinkingPreview"
+					mt={1}
+					maxH={`calc(${compact ? 2 : 3} * 1.45em)`}
+					overflow="hidden"
+					display="flex"
+					flexDirection="column"
+					justifyContent="flex-end"
+					fontSize={LOPU_UI.fontSmall}
+					lineHeight="1.45"
+				>
+					<Text as="span" display="block" color={LOPU_UI.faint} fontStyle="italic" overflowWrap="anywhere">
+						{preview}
+					</Text>
+				</Box>
+			) : null}
 		</Box>
-	</Text>
-);
+	);
+};
 
 const ErrorLine = ({ message }: { message: string }) => (
 	<Text role="alert" fontSize={LOPU_UI.fontSmall} color={LOPU_UI.danger} lineHeight="1.5" overflowWrap="anywhere">
@@ -266,7 +331,8 @@ const componentsFromTurn = (turn: LopuTurnState): ComponentsByRef => {
 	return out;
 };
 
-const TurnBubble = ({
+// exported for the synthetic network-inspector browser check (scripts/lopu-network-inspector-browser.mjs)
+export const TurnBubble = ({
 	turn,
 	first,
 	last,
@@ -303,17 +369,27 @@ const TurnBubble = ({
 	const componentsByRef = React.useMemo(() => componentsFromTurn(turn), [turn]);
 	const segments = turn.segments;
 	const lastSegment = segments[segments.length - 1];
+	const thinking = segments.length === 0 && streaming;
 	const waitingAfterTool = streaming && !!lastSegment && lastSegment.kind === 'tool' && turn.tools.every((tool) => tool.status === 'ok' || tool.status === 'error' || tool.status === 'confirm');
+	const inspector = <LopuNetworkInspectorButton requestId={turn.requestId} compact={compact} />;
 	if (turn.gate) {
 		return (
-			<LopuAssistantRow first={first} last={last} compact={compact}>
+			<LopuAssistantRow first={first} last={last} compact={compact} accessory={inspector}>
 				<GateBubble gate={turn.gate} account={account} admin={admin} compact={compact} onRetry={turn.gate.code === 'LOPU_NO_CREDITS' && !confirmBusy ? () => onRetry(turn.userText) : undefined} />
 			</LopuAssistantRow>
 		);
 	}
 	return (
-		<LopuAssistantRow first={first} last={last} meta={describeLopuTurnMeta(turn.meta, { billing: turn.billing, costMicros: turn.costMicros })} compact={compact} live busy={streaming}>
-			{segments.length === 0 && streaming ? <Thinking compact={compact} /> : null}
+		<LopuAssistantRow
+			first={first}
+			last={last}
+			meta={describeLopuTurnMeta(turn.meta, { billing: turn.billing, costMicros: turn.costMicros })}
+			compact={compact}
+			live
+			busy={streaming}
+			accessory={thinking ? null : inspector}
+		>
+			{thinking ? <Thinking compact={compact} requestId={turn.requestId} thinking={turn.thinking} startedAt={turn.startedAt} accepted={isLopuTurnAccepted(turn)} /> : null}
 			{segments.map((segment, index) => {
 				if (segment.kind === 'text') {
 					return <LopuMarkdown key={index} text={segment.text} caret={streaming && index === segments.length - 1} compact={compact} />;
@@ -394,7 +470,7 @@ const MessageBubble = React.memo(function MessageBubble({
 				)
 			: null;
 	return (
-		<LopuAssistantRow first={first} last={last} meta={metaLine} compact={compact}>
+		<LopuAssistantRow first={first} last={last} meta={metaLine} compact={compact} accessory={meta?.requestId ? <LopuNetworkInspectorButton requestId={meta.requestId} compact={compact} /> : null}>
 			{meta?.toolCalls.length ? (
 				<Box display="flex" flexDirection="column" rowGap={1.5} minW={0}>
 					{meta.toolCalls.map((call, index) => (
@@ -411,22 +487,27 @@ const MessageBubble = React.memo(function MessageBubble({
 // ——— states ————————————————————————————————————————————————————————————————
 
 const SuggestionChip = ({ label, onPick, mobile }: { label: string; onPick: () => void; mobile: boolean }) => (
-	<Box as="button" type="button" onClick={onPick} sx={{ ...lopuChipSx, height: `${mobile ? 36 : LOPU_UI.control}px`, background: LOPU_UI.card, fontWeight: 500, paddingInline: '14px' }}>
+	<Box as="button" type="button" onClick={onPick} sx={{ ...lopuChipSx, height: `${mobile ? 36 : LOPU_UI.control}px`, fontWeight: 500, paddingInline: '14px' }}>
 		{label}
 	</Box>
 );
 
-const EmptyState = ({ onPick, compact, mobile }: { onPick: (text: string) => void; compact: boolean; mobile: boolean }) => (
+const EmptyState = ({ onPick, compact, mobile, sharing = false }: { onPick: (text: string) => void; compact: boolean; mobile: boolean; sharing?: boolean }) => (
 	<Flex className="lopuEmpty" direction="column" align="center" justify="center" textAlign="center" flex={1} minH={compact ? '200px' : '320px'} px={4} py={6} gap={compact ? 3 : 4}>
 		<LopuAvatar size={compact ? 48 : 56} ring={2} />
 		<Text fontSize={compact ? LOPU_UI.fontCompact : LOPU_UI.fontBody} color={LOPU_UI.muted} maxW="360px" lineHeight="1.5">
-			Ask me anything, or tell me what to build — pages, components and actions, made as you.
+			{sharing
+				? 'Send what you shared to Lopu like a message — add a question or note, and Lopu replies right here.'
+				: 'Ask me anything, or tell me what to build — pages, components and actions, made as you.'}
 		</Text>
-		<Flex gap={2} wrap="wrap" justify="center" maxW="520px">
-			{LOPU_SUGGESTIONS.map((suggestion) => (
-				<SuggestionChip key={suggestion} label={suggestion} onPick={() => onPick(suggestion)} mobile={mobile} />
-			))}
-		</Flex>
+		{/* a suggestion chip would send the shared files under unrelated text */}
+		{sharing ? null : (
+			<Flex gap={2} wrap="wrap" justify="center" maxW="520px">
+				{LOPU_SUGGESTIONS.map((suggestion) => (
+					<SuggestionChip key={suggestion} label={suggestion} onPick={() => onPick(suggestion)} mobile={mobile} />
+				))}
+			</Flex>
+		)}
 	</Flex>
 );
 
@@ -443,7 +524,7 @@ const SignedOutState = ({ compact }: { compact: boolean }) => (
 			alignItems="center"
 			height={`${LOPU_UI.control}px`}
 			px={4}
-			borderRadius={LOPU_UI.pill}
+			borderRadius={LOPU_UI.radiusSm}
 			bg={LOPU_UI.ink}
 			color={LOPU_UI.card}
 			fontSize={LOPU_UI.fontSmall}
@@ -474,7 +555,23 @@ const relativeTime = (iso: string | null | undefined): string => {
 
 export type LopuChatViewVariant = 'page' | 'pane' | 'window';
 
+// An incoming share sent to Lopu like a message to a person. Nothing is sent
+// until the normal Send; the first send journals its deterministic operation
+// (beforeSubmit) and reports the persisted user row (onSent). A recovered
+// submission is resent exactly — same requestId, text and attachment ids — and
+// completes without a resend once the persisted row is visible.
+export type LopuShareDelivery = {
+	draft: ComposerInitialDraft;
+	active?: boolean;
+	beforeSubmit?: (targetId: string, operationId: string, payload: Record<string, unknown>) => Promise<void>;
+	initialSubmission?: MessageSubmission & { thingIds?: string[] };
+	onSent?: (result: { messageId: string; chatId: string; requestId: string }) => void | Promise<void>;
+};
+
+type LopuShareSubmission = MessageSubmission & { thingIds?: string[] };
+
 export type LopuChatViewProps = {
+	share?: LopuShareDelivery;
 	externalSendRef?: React.MutableRefObject<((text: string) => Promise<SendLopuResult | undefined>) | null>;
 	externalSubmitDraftRef?: React.MutableRefObject<(() => void) | null>;
 	externalDictationRef?: React.MutableRefObject<((transcript: ComposerTranscript) => void) | null>;
@@ -531,7 +628,8 @@ export const LopuChatView = ({
 	composerLeading,
 	settingsContent,
 	listening = false,
-	trailing
+	trailing,
+	share
 }: LopuChatViewProps) => {
 	const compact = compactProp ?? variant === 'window';
 	const resolvedVariant: LopuChatViewVariant = variant ?? (compact ? 'window' : 'page');
@@ -545,7 +643,8 @@ export const LopuChatView = ({
 		return { ...base, pages: lopuPageReferences([...(base.pages || []), ...selectedPages]) };
 	}, [context, defaultContext, selectedPages]);
 	const chat = useLopuChat({ chatId, context: pageContext, applyPatches });
-	const [composerDraft, dispatchDraft] = React.useReducer(composerDraftReducer, EMPTY_COMPOSER_DRAFT);
+	const [composerDraft, dispatchDraft] = React.useReducer(composerDraftReducer, share, (delivery?: LopuShareDelivery) =>
+		delivery ? { ...EMPTY_COMPOSER_DRAFT, text: delivery.initialSubmission?.text ?? delivery.draft.text } : EMPTY_COMPOSER_DRAFT);
 	const draft = composerDraft.text;
 	const setDraft = React.useCallback((value: React.SetStateAction<string>) => dispatchDraft({ type: 'edit', value }), []);
 	React.useLayoutEffect(() => {
@@ -559,7 +658,61 @@ export const LopuChatView = ({
 	const [selectedThings, setSelectedThings] = React.useState<LopuSelectedThing[]>([]);
 	const uploadsRef = React.useRef<AttachmentComposerHandle>(null);
 	const [attachmentRevision, setAttachmentRevision] = React.useState(0);
-	React.useEffect(() => { setDraft(''); setSelectedPages([]); setAttachmentsExpanded(false); setSelectedThings([]); setUploads(EMPTY_LOPU_ATTACHMENTS); setAttachmentRevision(value => value + 1); }, [chat.viewer.id, setDraft]);
+	// Clear per-account composer state when the viewer changes. Mount starts
+	// empty already, so skipping it keeps a seeded share draft and its uploader.
+	const composerViewer = React.useRef(chat.viewer.id);
+	React.useEffect(() => {
+		if (composerViewer.current === chat.viewer.id) return;
+		composerViewer.current = chat.viewer.id;
+		setDraft(''); setSelectedPages([]); setAttachmentsExpanded(false); setSelectedThings([]); setUploads(EMPTY_LOPU_ATTACHMENTS); setAttachmentRevision(value => value + 1);
+	}, [chat.viewer.id, setDraft]);
+	// ——— incoming share delivery ———
+	const currentUser = useCurrentUser();
+	const shareRef = React.useRef(share);
+	shareRef.current = share;
+	const shareAdmission = React.useRef(new ComposerDraftAdmission(share?.draft));
+	// The shared draft's first send (or its recovered submission) is pending
+	// until Lopu persists it; later sends here are ordinary Lopu turns.
+	const [sharePending, setSharePending] = React.useState(!!share);
+	const pendingShare = React.useRef<LopuShareSubmission | null>(share?.initialSubmission ?? null);
+	const [shareUncertain, setShareUncertain] = React.useState(!!share?.initialSubmission);
+	const [shareFilesPending, setShareFilesPending] = React.useState(Boolean(share?.draft.files?.length) && !share?.initialSubmission);
+	const shareDelivered = React.useRef(false);
+	const deliverShare = React.useCallback((accepted: { chatId: string; requestId: string; messageId: string }) => {
+		if (shareDelivered.current) return;
+		shareDelivered.current = true;
+		pendingShare.current = null;
+		setSharePending(false);
+		setShareUncertain(false);
+		void shareRef.current?.onSent?.(accepted);
+	}, []);
+	const shareDraftId = share?.draft.id;
+	const uploadsGranted = currentUser?.privateUploadsEnabled;
+	React.useEffect(() => {
+		const delivery = shareRef.current;
+		if (!delivery?.draft.files?.length || pendingShare.current) return;
+		let cancelled = false;
+		// After commit, so the uploader's handle is attached (never during a
+		// StrictMode probe that would consume the one-time file admission).
+		queueMicrotask(() => {
+			if (cancelled || pendingShare.current) return;
+			const handle = uploadsRef.current;
+			if (!handle) return;
+			const accepted = shareAdmission.current.files(delivery.draft, files => handle.addFiles(files));
+			setShareFilesPending(!accepted);
+			if (accepted) setAttachmentsExpanded(true);
+		});
+		return () => { cancelled = true; };
+	}, [shareDraftId, attachmentRevision, uploadsGranted]);
+	// Recovery: a persisted row for the journaled operation completes the share
+	// without sending it again.
+	React.useEffect(() => {
+		const pending = pendingShare.current;
+		if (!pending || !shareUncertain || !chat.chatId) return;
+		const persisted = chat.messages.find(message => !message.id.startsWith('pending-') && lopuMessageMeta(message)?.role === 'user' && lopuMessageMeta(message)?.requestId === pending.requestId);
+		if (persisted) deliverShare({ messageId: persisted.id, chatId: chat.chatId, requestId: pending.requestId });
+	}, [chat.messages, chat.chatId, shareUncertain, deliverShare]);
+
 	const scrollRef = React.useRef<HTMLDivElement | null>(null);
 	const inputRef = React.useRef<HTMLTextAreaElement | null>(null);
 	const stickRef = React.useRef(true);
@@ -608,12 +761,37 @@ export const LopuChatView = ({
  React.useEffect(() => { setComposerError(null); setNoteSending(false); noteRetry.current = null; submittingRef.current = false; setSubmitting(false); }, [chat.viewer.id, chat.chatId]);
 	const submit = React.useCallback(
 		async (text: string, mode: 'send' | 'queue' | 'server' | 'client' = 'send') => {
-			if (uploads.blocking || submittingRef.current) return;
+			const sharing = sharePending && !!shareRef.current;
+			if (submittingRef.current || (!(sharing && pendingShare.current) && (uploads.blocking || (sharing && shareFilesPending)))) return;
+			if (sharing && mode === 'queue') mode = 'send';
 			onDraftInteraction?.();
    submittingRef.current = true; setSubmitting(true); setComposerError(null);
 			const ownerId = chat.viewer.id;
    const targetChatId = chat.chatId;
 			const uploadHandle = uploadsRef.current;
+			// The shared draft goes out once, under its deterministic operation id,
+			// after the host journals the exact immutable payload.
+			let shareSubmission: LopuShareSubmission | null = null;
+			if (sharing) {
+				try {
+					if (!targetChatId) throw new Error('Open your chat with Lopu before sending.');
+					shareSubmission = pendingShare.current ?? {
+						text: text.trim(),
+						requestId: await sharedMessageRequestId(shareRef.current!.draft.id, targetChatId),
+						attachmentIds: [...uploads.attachmentIds],
+						attachments: [...uploads.attachments],
+						...(selectedThings.length ? { thingIds: selectedThings.map(thing => thing.id) } : {})
+					};
+					pendingShare.current = shareSubmission;
+					await shareRef.current!.beforeSubmit?.(targetChatId, shareSubmission.requestId, { ...shareSubmission });
+				} catch (error) {
+					if (!shareUncertain) pendingShare.current = null;
+					submittingRef.current = false; setSubmitting(false);
+					setComposerError(error instanceof Error ? error.message : 'Thingtime could not prepare that share. Your shared content is still here.');
+					return { ok: false as const, error: 'share-not-started', text };
+				}
+				text = shareSubmission.text;
+			}
 			setDraft('');
 			// Hide the submitted selection immediately, but keep its uploader mounted
 			// until acceptance so rejected sends retain the original files for retry.
@@ -622,7 +800,8 @@ export const LopuChatView = ({
 			stickRef.current = true;
 			focusInput();
 			let accepted = false;
-			const onAccepted = () => {
+			const onAccepted = (persisted?: LopuTurnAccepted) => {
+				if (shareSubmission && persisted && persisted.requestId === shareSubmission.requestId) deliverShare({ messageId: persisted.userMessageId, chatId: persisted.chatId, requestId: persisted.requestId });
 				if (accepted || ownerRef.current !== ownerId || noteChatRef.current !== targetChatId || uploadsRef.current?.markCommitted !== uploadHandle?.markCommitted) return;
 				// markCommitted is stable for the uploader lifetime; addFiles (and the
 				// containing handle) changes when sending disables file selection.
@@ -634,11 +813,20 @@ export const LopuChatView = ({
 			};
 			let result: Awaited<ReturnType<typeof chat.send>>;
    try {
-    const media = { attachmentIds: uploads.attachmentIds, attachments: uploads.attachments, thingIds: selectedThings.map(thing => thing.id), onAccepted };
+    const media = shareSubmission
+     ? { attachmentIds: shareSubmission.attachmentIds, attachments: shareSubmission.attachments, thingIds: shareSubmission.thingIds ?? [], requestId: shareSubmission.requestId, onAccepted }
+     : { attachmentIds: uploads.attachmentIds, attachments: uploads.attachments, thingIds: selectedThings.map(thing => thing.id), onAccepted };
     if (mode === 'queue') { chat.enqueue(text, media); onAccepted(); result = { ok: true, requestId: '', chatId: chat.chatId }; }
     else result = await chat.send(text, mode === 'server' || mode === 'client' ? { management: mode } : undefined, media);
    } catch (error) { result = { ok: false, error: error instanceof Error ? error.message : 'Could not queue the message', text }; setComposerError(result.error); }
 			if (ownerRef.current !== ownerId || noteChatRef.current !== targetChatId) return result;
+			// Before Lopu's meta frame the outcome is unknown (a lost connection may
+			// follow a commit): keep the exact submission so Send retries it safely.
+			// An access-gate refusal persisted nothing, so the draft may change.
+			if (shareSubmission && !shareDelivered.current) {
+				if (result.ok === false && result.gate) { pendingShare.current = null; setShareUncertain(false); }
+				else setShareUncertain(true);
+			}
    if (!accepted) { submittingRef.current = false; setSubmitting(false); }
 			if (result.ok === true || (result.ok === false && result.chatIdKnown)) onAccepted();
 			// A rejected turn restores its own selection without overwriting new text.
@@ -650,7 +838,7 @@ export const LopuChatView = ({
 			focusInput();
 			return result;
 		},
-		[chat, focusInput, uploads, selectedThings, attachmentsExpanded, onDraftInteraction, setDraft]
+		[chat, focusInput, uploads, selectedThings, attachmentsExpanded, onDraftInteraction, setDraft, sharePending, shareFilesPending, shareUncertain, deliverShare]
 	);
 	const send = React.useCallback(async (text: string) => {
 		if (onSendDraft) await onSendDraft(text);
@@ -778,7 +966,7 @@ export const LopuChatView = ({
 			{showConversations ? (
 				<Flex align="center" gap={2} px={compact ? 2 : 0} py={1.5} borderBottom={LOPU_UI.border} flexShrink={0} minW={0}>
 					<Menu isLazy>
-						<MenuButton as={Box} data-lopu-control sx={{ ...lopuChipSx, height: '26px', maxWidth: 'calc(100% - 44px)', background: 'transparent', border: '1px solid transparent', _hover: { background: LOPU_UI.surfaceHover } }} title="Switch conversation">
+						<MenuButton as={Box} data-lopu-control sx={{ ...lopuChipSx, height: '26px', maxWidth: 'calc(100% - 44px)', background: 'transparent', _hover: { background: LOPU_UI.surfaceHover } }} title="Switch conversation">
 							<Flex as="span" align="center" gap={1.5} minW={0}>
 								<Text as="span" isTruncated minW={0}>
 									{activeName}
@@ -786,7 +974,7 @@ export const LopuChatView = ({
 								<ChevronDown size={12} strokeWidth={2.2} aria-hidden style={{ flexShrink: 0, opacity: 0.7 }} />
 							</Flex>
 						</MenuButton>
-						<MenuList fontSize={LOPU_UI.fontCompact} maxH="320px" overflowY="auto" zIndex={20} bg={LOPU_UI.card} borderColor={LOPU_UI.borderColor} borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} py={1}>
+						<MenuList fontSize={LOPU_UI.fontCompact} maxH="320px" overflowY="auto" zIndex={20} bg={LOPU_UI.card} border="none" borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} py={1}>
 							<MenuItem onClick={() => chat.selectChat(null)} fontWeight={600} bg={LOPU_UI.card} _hover={{ bg: LOPU_UI.surfaceHover }} _focus={{ bg: LOPU_UI.surfaceHover }}>
 								New chat
 							</MenuItem>
@@ -835,7 +1023,7 @@ export const LopuChatView = ({
 					) : locked && rows.length === 0 && !trailing ? (
 						<LopuLockedState reason={lockReason} admin={viewerIsAdmin} byoAllowed={access.byoOnly} compact={compact} />
 					) : rows.length === 0 && !trailing ? (
-						<EmptyState onPick={send} compact={compact} mobile={isMobile} />
+						<EmptyState onPick={send} compact={compact} mobile={isMobile} sharing={sharePending} />
 					) : (
 						<>
 							{rows.map(renderRow)}
@@ -860,23 +1048,25 @@ export const LopuChatView = ({
 				<Box maxW={compact ? '100%' : LOPU_UI.composerMaxWidth} mx="auto" width="100%">
      <LopuMessageQueue items={chat.queue.items.filter(item => item.chatId === chat.chatId)} paused={chat.queue.paused} error={chat.queue.error} lockedIds={chat.queue.batch?.ids}/>
      {composerError ? <Text role="status" fontSize="sm" mb={2}>{composerError}</Text> : null}
+     {sharePending && shareUncertain ? <Text role="status" fontSize="sm" mb={2} whiteSpace="normal" data-testid="lopu-share-uncertain">Lopu hasn’t confirmed this shared message yet. Send again to finish it safely — the same message is resent unchanged and is never duplicated.</Text> : null}
+     {sharePending && !shareUncertain && shareFilesPending ? <Text role="status" fontSize="sm" mb={2} whiteSpace="normal">Shared files are retained. Allow uploads under Attachments to attach them before sending.</Text> : null}
 					<LopuComposer
                         submitRef={externalSubmitDraftRef}
        onSendManaged={(text, management) => void submit(text, management)}
-						attachments={<><LopuPageAttachments owner={chat.viewer.id} current={currentPage} selected={selectedPages} onChange={setSelectedPages} disabled={submitting} /><LopuAttachments key={`${chat.viewer.id}:${attachmentRevision}`} expanded={attachmentsExpanded} onExpandedChange={setAttachmentsExpanded} uploadsRef={uploadsRef} onUploads={setUploads} selected={selectedThings} onSelect={setSelectedThings} disabled={submitting} /></>}
+						attachments={<>{share ? null /* the share sheet itself is not useful (or private) page context */ : <LopuPageAttachments owner={chat.viewer.id} current={currentPage} selected={selectedPages} onChange={setSelectedPages} disabled={submitting} />}<LopuAttachments key={`${chat.viewer.id}:${attachmentRevision}`} expanded={attachmentsExpanded} onExpandedChange={setAttachmentsExpanded} uploadsRef={uploadsRef} onUploads={setUploads} selected={selectedThings} onSelect={setSelectedThings} disabled={submitting} /></>}
 						onAttachFiles={files => { if (uploadsRef.current?.addFiles(files)) setAttachmentsExpanded(true); }}
 						value={draft}
 						onChange={value => { onDraftInteraction?.(); setDraft(value); }}
 						onSend={send}
-      onQueue={chat.chatId ? enqueue : undefined}
+      onQueue={chat.chatId && !sharePending ? enqueue : undefined}
       queuePending={!chat.queue.paused && chat.queue.items.some(item => item.chatId === chat.chatId)}
       onSendNow={sendNow}
-      noteDisabled={noteSending || uploads.hasSelection || selectedThings.length > 0}
+      noteDisabled={noteSending || uploads.hasSelection || selectedThings.length > 0 || sharePending}
 						onStop={stop}
 						streaming={streamingHere || chat.sending}
 						disabled={!chat.viewer.id || (locked && !byoUnlock)}
 						inputDisabled={locked}
-						sendDisabled={uploads.blocking || submitting}
+						sendDisabled={submitting || (!shareUncertain && (uploads.blocking || (sharePending && shareFilesPending)))}
 						placeholder={composerPlaceholder}
 						enterSends={chat.preferences.enterSends}
 						models={chat.models}

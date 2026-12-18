@@ -85,7 +85,7 @@ test('text href accepts page links and refuses script/data/plain-http targets', 
 	assert.equal(page([{ id: 'b3', type: 'text', text: 'x', href: 'http://plain.example/' }]).ok, false);
 	assert.equal(page([{ id: 'b4', type: 'text', text: 'x', href: '//protocol.relative/x' }]).ok, false);
 	assert.equal(page([{ id: 'b5', type: 'text', text: 'x', href: 'mailto: spaced@example.com' }]).ok, false);
-	assert.equal(page([{ id: 'b6', type: 'text', text: 'x', href: `/${'a'.repeat(3000)}` }]).ok, false);
+	assert.equal(page([{ id: 'b6', type: 'text', text: 'x', href: `/${'a'.repeat(3000)}` }]).ok, true, 'address length is a tier setting');
 });
 
 // The URL parser folds `\` into `/` for http(s), so a single leading slash
@@ -183,7 +183,7 @@ test('a component block keeps a well-formed source binding and refuses malformed
 	assert.equal(badAction.ok, false);
 	const badRefresh = validateThingtimeCrystal(['webpage'], { ...base, blocks: [{ ...base.blocks[0], source: { action: 'x', refresh: 'always' } }] });
 	assert.equal(badRefresh.ok, false);
-	const tooFast = validateThingtimeCrystal(['webpage'], { ...base, blocks: [{ ...base.blocks[0], source: { action: 'x', refresh: 'interval', intervalMs: 100 } }] });
+	const tooFast = validateThingtimeCrystal(['webpage'], { ...base, blocks: [{ ...base.blocks[0], source: { action: 'x', refresh: 'interval', intervalMs: 0 } }] });
 	assert.equal(tooFast.ok, false);
 	const objectInput = validateThingtimeCrystal(['webpage'], { ...base, blocks: [{ ...base.blocks[0], source: { action: 'x', inputs: { nested: { a: 1 } } } }] });
 	assert.equal(objectInput.ok, false);

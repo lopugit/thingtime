@@ -1,4 +1,5 @@
-import { json, readJsonBody } from '../../http';
+import { json, readJsonBody, tierBodyBudget } from '../../http';
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
 import { getCurrentUser } from '../auth/getCurrentUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '../rateLimit/enforce';
 import { mongoDataPlane } from '../mongodb/dataPlane';
@@ -8,7 +9,7 @@ import { resolveBlockComponents } from './webpages';
 
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization, x-tt-mongo-url' };
 const reply = (body: unknown, status = 200) => json(body, { status, headers });
-const defaults = { user: getCurrentUser, limit: enforceRateLimit, plane: mongoDataPlane, viewer: withFriendIds, resolve: resolveBlockComponents };
+const defaults = { user: getCurrentUser, limit: enforceRateLimit, plane: mongoDataPlane, viewer: withFriendIds, resolve: resolveBlockComponents, limits: accountFeatureLimits };
 export function createDraftComponentsAction(overrides: Partial<typeof defaults> = {}) {
 	const deps = { ...defaults, ...overrides };
 	return async ({ request }: { request: Request }) => {
@@ -31,7 +32,7 @@ export function createDraftComponentsAction(overrides: Partial<typeof defaults> 
 			);
 		let body: any;
 		try {
-			body = await readJsonBody(request, 192 * 1024);
+			body = await readJsonBody(request, tierBodyBudget(await deps.limits(user)));
 		} catch (error) {
 			return reply({ ok: false, error: 'Invalid or oversized block draft' }, error instanceof Response ? error.status : 400);
 		}
@@ -47,10 +48,7 @@ export function createDraftComponentsAction(overrides: Partial<typeof defaults> 
 		if (checked.ok === false) return reply({ ok: false, error: checked.error }, checked.status);
 		// No stored page/root is supplied. Caller-authored refs cannot mint another
 		// owner's inherited audience or run any action while rendering a draft.
-		const result = { ok: true, ...(await deps.resolve(await deps.viewer({ id: user.id, username: user.username }), checked.blocks)) };
-		if (new TextEncoder().encode(JSON.stringify(result)).byteLength > 4 * 1024 * 1024)
-			return reply({ ok: false, error: 'These component previews are too large to load together.' }, 413);
-		return reply(result);
+		return reply({ ok: true, ...(await deps.resolve(await deps.viewer({ id: user.id, username: user.username }), checked.blocks)) });
 	};
 }
 const rateLimitHeaders = (limit: Parameters<typeof rateLimitedResponseInit>[0]) =>

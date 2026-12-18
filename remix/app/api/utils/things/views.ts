@@ -1,6 +1,11 @@
 import { evaluatedAcl, prepareRelationalAcls } from './relationalAcl';
 import { groupIdsOf } from '../users/social';
-import { createHash } from 'node:crypto';
+import { findUsersByIds } from '../auth/users';
+import { createHash, randomUUID } from 'node:crypto';
+import { ObjectId } from 'mongodb';
+import { normalizeViewReporting } from '~/utils/viewReporting';
+import { effectiveProfileMediaUrl } from '~/utils/profileMediaUrl';
+import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
 
 import { getPostViewsCollection, getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
@@ -26,6 +31,15 @@ import type { AclViewer } from '~/schemas/registry';
 //
 // The client adds its own honesty layers (>=50% visible for >=1s, one event
 // per post per pageview, navigator.webdriver skip) but nothing here trusts it.
+//
+// Viewer privacy (Settings → Profile → Privacy → View reporting, see
+// utils/viewReporting): `standard` (default) stores `user:<id>` rows that the
+// post author can list; `anonymous` stores a per-post `anon:` hash with no
+// account id (indistinguishable from logged-out viewers) and folds any older
+// identified row for that post into it; `none` records nothing. Switching to
+// anonymous/none also folds the viewer's whole identified history
+// (foldIdentifiedViews), and the author's list re-checks every viewer's
+// current choice so a race can never reveal someone who opted out.
 
 const MAX_EVENTS_PER_BATCH = 50;
 const MAX_DWELL_MS_PER_EVENT = 120_000;
@@ -96,12 +110,84 @@ const viewableByViewer = (doc: any, viewer: AclViewer & { friendIds?: ReadonlySe
 
 export type RecordViewsResult = { ok: true; counted: number };
 
+// A signed-in viewer who reports anonymously gets one stable key per post: it
+// still dedups their repeat views (unique counts stay honest) but carries no
+// account id and cannot be joined across posts without the salt.
+export const anonymousViewerKeyFor = (userId: string, postId: string): string =>
+  `anon:${createHash('sha256').update(`${ANON_SALT}|viewer|${userId}|${postId}`).digest('hex')}`;
+
+const FOLD_BATCH = 500;
+const FOLD_CLAIM_STALE_MS = 5 * 60_000;
+
+const isDuplicateKeyError = (err: any) =>
+  err?.code === 11000 || (Array.isArray(err?.writeErrors) && err.writeErrors.length > 0 && err.writeErrors.every((e: any) => e?.code === 11000));
+
+// Rewrite a viewer's identified rows (`user:<id>`) as per-post anonymous rows,
+// keeping every count: impressions and dwell add into the anonymous row, the
+// earliest first-view and latest last-view win. Rows are claimed with a run
+// id before they are folded so two concurrent folds (two tabs saving the
+// setting, a view batch racing the settings save) never double-add a row;
+// a claim left by a crashed run becomes claimable again after a few minutes.
+// `postIds` narrows the fold to the posts in one view batch.
+export const foldIdentifiedViews = async (userId: string, postIds?: readonly string[]): Promise<number> => {
+  if (!userId || isCustomMongoEndpointActive()) return 0;
+  if (postIds && !postIds.length) return 0;
+  const postViews = await getPostViewsCollection();
+  const runId = randomUUID();
+  let folded = 0;
+  for (;;) {
+    const claimable: Record<string, unknown> = {
+      // $type keeps the query inside the partial { userId } index
+      userId: { $eq: userId, $type: 'string' },
+      ...(postIds ? { postId: { $in: [...postIds] } } : {}),
+      $or: [{ foldRun: { $exists: false } }, { foldAt: { $lt: new Date(Date.now() - FOLD_CLAIM_STALE_MS) } }]
+    };
+    const candidates = await postViews.find(claimable as any).project({ _id: 1 }).limit(FOLD_BATCH).toArray();
+    if (!candidates.length) break;
+    const ids = candidates.map((row: any) => row._id);
+    await postViews.updateMany({ ...claimable, _id: { $in: ids } } as any, { $set: { foldRun: runId, foldAt: new Date() } });
+    const claimed = (await postViews.find({ _id: { $in: ids }, foldRun: runId } as any).toArray()) as any[];
+    if (claimed.length) {
+      const writes = claimed.map((row) => {
+        const firstAt = row.createdAt instanceof Date ? row.createdAt : row.lastAt instanceof Date ? row.lastAt : new Date();
+        const lastAt = row.lastAt instanceof Date ? row.lastAt : firstAt;
+        return {
+          updateOne: {
+            filter: { postId: String(row.postId), viewerKey: anonymousViewerKeyFor(userId, String(row.postId)) },
+            update: {
+              $setOnInsert: { userId: null },
+              $min: { createdAt: firstAt },
+              $max: { lastAt, maxRatio: typeof row.maxRatio === 'number' ? row.maxRatio : 0 },
+              $inc: { impressions: Number(row.impressions) || 0, dwellMs: Number(row.dwellMs) || 0 }
+            },
+            upsert: true
+          }
+        };
+      });
+      try {
+        await postViews.bulkWrite(writes as any, { ordered: false });
+      } catch (err: any) {
+        if (!isDuplicateKeyError(err)) throw err;
+        // an upsert race on the unique (postId, viewerKey) index: the rows that
+        // lost now exist, so the retry lands as plain updates
+        const failed = new Set<number>((err.writeErrors || []).map((e: any) => e?.index));
+        const retry = writes.filter((_write, index) => failed.has(index));
+        if (retry.length) await postViews.bulkWrite(retry as any, { ordered: false });
+      }
+      await postViews.deleteMany({ _id: { $in: claimed.map((row) => row._id) }, foldRun: runId } as any);
+      folded += claimed.length;
+    }
+    if (candidates.length < FOLD_BATCH) break;
+  }
+  return folded;
+};
+
 // Record a batch of view events for one viewer identity. `friendIds` lets
 // friends-only posts count views from actual friends; pass what the caller
 // already loaded (or an empty set — those events just get dropped).
 export const recordPostViews = async (
   request: Request,
-  viewer: { id: string; username?: string | null } | null,
+  viewer: { id: string; username?: string | null; viewReporting?: unknown } | null,
   eventsInput: unknown,
   friendIds?: ReadonlySet<string>
 ): Promise<RecordViewsResult> => {
@@ -109,10 +195,15 @@ export const recordPostViews = async (
 	// namespaced. Never authorize there and then mutate home telemetry: a caller
 	// could clone a home post id and inflate its real stats.
 	if (isCustomMongoEndpointActive()) return { ok: true, counted: 0 };
+  // the viewer's own privacy choice: `none` never reaches storage at all
+  const mode = viewer?.id ? normalizeViewReporting(viewer.viewReporting) : 'standard';
+  if (mode === 'none') return { ok: true, counted: 0 };
   const events = sanitizeEvents(eventsInput);
   if (!events.length) return { ok: true, counted: 0 };
   const identity = viewerKeyFor(request, viewer?.id || null);
   if (!identity) return { ok: true, counted: 0 };
+  const signedInId = viewer?.id || null;
+  const anonymous = mode === 'anonymous' && !!signedInId;
 
   // resolve the referenced things (data plane, same place posts are read from)
   const things = await getThingsCollection();
@@ -128,20 +219,25 @@ export const recordPostViews = async (
   for (const doc of docs as any[]) {
     const isPost = (Array.isArray(doc.thingtime) && doc.thingtime.includes('post')) || doc.kind === 'post';
     if (!isPost) continue;
-    if (identity.userId && String(doc.ownerId) === identity.userId) continue; // self-views never count
+    if (signedInId && String(doc.ownerId) === signedInId) continue; // self-views never count
     if (!viewableByViewer(doc, aclViewer)) continue;
     viewable.set(String(doc.shareId), doc);
   }
   const accepted = events.filter((event) => viewable.has(event.id));
   if (!accepted.length) return { ok: true, counted: 0 };
 
+  // anonymous reporting: an identified row this viewer left on one of these
+  // posts before switching becomes part of the anonymous row first, so the
+  // switch neither double-counts them nor keeps their name on the post
+  if (anonymous) await foldIdentifiedViews(signedInId!, accepted.map((event) => event.id));
+
   const now = new Date();
   const postViews = await getPostViewsCollection();
   const writes = accepted.map((event) => ({
     updateOne: {
-      filter: { postId: event.id, viewerKey: identity.key },
+      filter: { postId: event.id, viewerKey: anonymous ? anonymousViewerKeyFor(signedInId!, event.id) : identity.key },
       update: {
-        $setOnInsert: { createdAt: now, userId: identity.userId },
+        $setOnInsert: { createdAt: now, userId: anonymous ? null : identity.userId },
         $set: { lastAt: now, ...(event.pos !== null ? { lastPos: event.pos } : {}) },
         $inc: { impressions: 1, dwellMs: event.dwellMs },
         $max: { maxRatio: event.ratio }
@@ -153,9 +249,13 @@ export const recordPostViews = async (
     await postViews.bulkWrite(writes as any, { ordered: false });
   } catch (err: any) {
     // upsert races on the unique index surface as duplicate-key write errors;
-    // one retry re-runs the same idempotent-ish updates as plain updates
-    if (err?.code !== 11000 && !err?.writeErrors?.every?.((e: any) => e?.code === 11000)) throw err;
-    await postViews.bulkWrite(writes as any, { ordered: false }).catch(() => {});
+    // retry ONLY the writes that lost the race (their row now exists, so they
+    // land as plain updates). Re-running the whole batch would add the
+    // already-applied $inc a second time.
+    if (!isDuplicateKeyError(err)) throw err;
+    const failed = new Set<number>((err.writeErrors || []).map((e: any) => e?.index));
+    const retry = failed.size ? writes.filter((_write, index) => failed.has(index)) : writes;
+    await postViews.bulkWrite(retry as any, { ordered: false }).catch(() => {});
   }
   return { ok: true, counted: accepted.length };
 };
@@ -196,4 +296,199 @@ export const resolveViewStats = async (postIds: string[]): Promise<Map<string, P
     });
   }
   return map;
+};
+
+// ── Owner-only viewer list (GET /api/v1/things/views?postId=…) ─────────────
+// The post author sees WHO viewed and how many times: one row per signed-in
+// viewer who reports views normally, plus totals for everyone anonymous
+// (logged-out viewers and anyone who chose anonymous/none). Nobody else can
+// read this list, and a viewer's current choice is re-checked on every page.
+
+export const POST_VIEWER_SORTS = ['recent', 'views'] as const;
+export type PostViewerSort = (typeof POST_VIEWER_SORTS)[number];
+const DEFAULT_VIEWER_PAGE = 25;
+const MAX_VIEWER_PAGE = 100;
+
+export type PostViewerRow = {
+  user: { id: string; username: string; displayName: string | null; avatarUrl: string | null; temporary: boolean };
+  impressions: number;
+  dwellMs: number;
+  firstViewedAt: string | null;
+  lastViewedAt: string | null;
+};
+
+export type PostViewersSummary = {
+  viewCount: number;
+  impressions: number;
+  totalDwellMs: number;
+  identified: { viewers: number; impressions: number };
+  anonymous: { viewers: number; impressions: number };
+};
+
+export type PostViewersResult =
+  | { ok: false; status: number; error: string }
+  | {
+      ok: true;
+      postId: string;
+      sort: PostViewerSort;
+      summary: PostViewersSummary | null; // first page only
+      viewers: PostViewerRow[];
+      nextCursor: string | null;
+    };
+
+type ViewerCursor = { s: PostViewerSort; l: number; i: number; id: string };
+
+const encodeViewerCursor = (cursor: ViewerCursor) => Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
+
+const decodeViewerCursor = (raw: unknown, sort: PostViewerSort): ViewerCursor | null | false => {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string' || raw.length > 512) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+    if (
+      parsed?.s !== sort ||
+      typeof parsed.l !== 'number' ||
+      !Number.isFinite(parsed.l) ||
+      typeof parsed.i !== 'number' ||
+      !Number.isFinite(parsed.i) ||
+      typeof parsed.id !== 'string' ||
+      !ObjectId.isValid(parsed.id)
+    ) {
+      return false;
+    }
+    return parsed as ViewerCursor;
+  } catch {
+    return false;
+  }
+};
+
+const isPostDoc = (doc: any) => (Array.isArray(doc?.thingtime) && doc.thingtime.includes('post')) || doc?.kind === 'post';
+
+const emptyViewersSummary = (): PostViewersSummary => ({
+  viewCount: 0,
+  impressions: 0,
+  totalDwellMs: 0,
+  identified: { viewers: 0, impressions: 0 },
+  anonymous: { viewers: 0, impressions: 0 }
+});
+
+export const listPostViewers = async (
+  viewer: { id: string } | null,
+  input: { postId?: unknown; sort?: unknown; cursor?: unknown; limit?: unknown }
+): Promise<PostViewersResult> => {
+  if (!viewer?.id) return { ok: false, status: 401, error: 'Log in to see who viewed your post' };
+  const postId = typeof input.postId === 'string' ? input.postId.trim() : '';
+  if (!postId || postId.length > 128) return { ok: false, status: 400, error: 'postId is required' };
+  const sort: PostViewerSort = (POST_VIEWER_SORTS as readonly string[]).includes(input.sort as string)
+    ? (input.sort as PostViewerSort)
+    : 'recent';
+  const cursor = decodeViewerCursor(input.cursor, sort);
+  if (cursor === false) return { ok: false, status: 400, error: 'Invalid cursor' };
+  const requested = typeof input.limit === 'string' ? Number(input.limit) : input.limit;
+  const limit =
+    typeof requested === 'number' && Number.isInteger(requested) && requested > 0
+      ? Math.min(requested, MAX_VIEWER_PAGE)
+      : DEFAULT_VIEWER_PAGE;
+
+  // only the post's author may read its viewers; a missing post and someone
+  // else's post answer identically so the route can't probe post ids
+  const things = await getThingsCollection();
+  const post = (await things.findOne({ shareId: postId } as any, { projection: { ownerId: 1, thingtime: 1, kind: 1 } })) as any;
+  if (!post || !isPostDoc(post) || String(post.ownerId) !== viewer.id) {
+    return { ok: false, status: 404, error: 'Post not found' };
+  }
+  // symmetric with recordPostViews/resolveViewStats: custom-plane posts carry
+  // no home telemetry
+  if (isCustomMongoEndpointActive()) {
+    return { ok: true, postId, sort, summary: cursor ? null : emptyViewersSummary(), viewers: [], nextCursor: null };
+  }
+
+  const postViews = await getPostViewsCollection();
+
+  let summary: PostViewersSummary | null = null;
+  if (!cursor) {
+    summary = emptyViewersSummary();
+    const groups = (await postViews
+      .aggregate([
+        { $match: { postId } },
+        {
+          $group: {
+            _id: { $cond: [{ $eq: [{ $type: '$userId' }, 'string'] }, 'identified', 'anonymous'] },
+            viewers: { $sum: 1 },
+            impressions: { $sum: { $ifNull: ['$impressions', 0] } },
+            dwellMs: { $sum: { $ifNull: ['$dwellMs', 0] } }
+          }
+        }
+      ])
+      .toArray()) as any[];
+    for (const group of groups) {
+      const bucket = group._id === 'identified' ? summary.identified : summary.anonymous;
+      bucket.viewers = group.viewers || 0;
+      bucket.impressions = group.impressions || 0;
+      summary.viewCount += group.viewers || 0;
+      summary.impressions += group.impressions || 0;
+      summary.totalDwellMs += group.dwellMs || 0;
+    }
+  }
+
+  // Keyset paging over the post's identified rows. The unique
+  // { postId, viewerKey } index narrows the scan to this one post; the
+  // ordering is an in-memory sort bounded by that post's unique viewers.
+  const sortSpec: Record<string, 1 | -1> = sort === 'views' ? { impressions: -1, lastAt: -1, _id: -1 } : { lastAt: -1, _id: -1 };
+  let keyset: Record<string, unknown> = {};
+  if (cursor) {
+    const lastAt = new Date(cursor.l);
+    const id = new ObjectId(cursor.id);
+    keyset =
+      sort === 'views'
+        ? {
+            $or: [
+              { impressions: { $lt: cursor.i } },
+              { impressions: cursor.i, lastAt: { $lt: lastAt } },
+              { impressions: cursor.i, lastAt, _id: { $lt: id } }
+            ]
+          }
+        : { $or: [{ lastAt: { $lt: lastAt } }, { lastAt, _id: { $lt: id } }] };
+  }
+  const rows = (await postViews
+    .find({ postId, userId: { $type: 'string' }, ...keyset } as any)
+    .project({ userId: 1, impressions: 1, dwellMs: 1, createdAt: 1, lastAt: 1 })
+    .sort(sortSpec)
+    .limit(limit + 1)
+    .toArray()) as any[];
+  const page = rows.slice(0, limit);
+  const last = page[page.length - 1];
+  const nextCursor =
+    rows.length > limit && last
+      ? encodeViewerCursor({
+          s: sort,
+          l: last.lastAt instanceof Date ? last.lastAt.getTime() : 0,
+          i: Number(last.impressions) || 0,
+          id: String(last._id)
+        })
+      : null;
+
+  const users = await findUsersByIds(page.map((row) => String(row.userId)));
+  const usersById = new Map(users.map((user: any) => [String(user._id), user]));
+  const viewers: PostViewerRow[] = [];
+  for (const row of page) {
+    const user = usersById.get(String(row.userId));
+    // deleted accounts and anyone whose CURRENT choice hides them stay out
+    if (!user || normalizeViewReporting(user.meta?.viewReporting) !== 'standard') continue;
+    viewers.push({
+      user: {
+        id: String(user._id),
+        username: String(user.username || ''),
+        displayName: user.meta?.temporary === true ? ANONYMOUS_USER_NAME : user.displayName ?? null,
+        avatarUrl: effectiveProfileMediaUrl(user, 'avatar') || null,
+        temporary: user.meta?.temporary === true
+      },
+      impressions: Number(row.impressions) || 0,
+      dwellMs: Number(row.dwellMs) || 0,
+      firstViewedAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
+      lastViewedAt: row.lastAt instanceof Date ? row.lastAt.toISOString() : null
+    });
+  }
+
+  return { ok: true, postId, sort, summary, viewers, nextCursor };
 };

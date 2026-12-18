@@ -184,7 +184,7 @@ try {
 	});
 	const reg = await context.request.post(origin + '/api/v1/auth/register', {
 		data: {
-			username: 'route-' + randomUUID().slice(0, 8),
+			username: 'route_' + randomUUID().slice(0, 8),
 			email: 'route-' + randomUUID() + '@example.invalid',
 			password: randomUUID() + '-NeverExport!',
 			displayName: 'Synthetic Restore Route'
@@ -505,7 +505,7 @@ try {
 	const foreignContext = await browser.newContext();
 	const foreignSignup = await foreignContext.request.post(origin + '/api/v1/auth/register', {
 		data: {
-			username: 'foreign-' + randomUUID().slice(0, 8),
+			username: 'foreign_' + randomUUID().slice(0, 8),
 			email: randomUUID() + '@example.invalid',
 			password: randomUUID() + '-NeverExport!',
 			displayName: 'Synthetic Schema Owner'

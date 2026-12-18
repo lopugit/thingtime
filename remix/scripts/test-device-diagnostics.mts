@@ -26,7 +26,7 @@ const login = await call('/api/v1/login', { username: account.username, password
 assert.ok(login.cookie);
 const owner: Auth = { cookie: login.cookie, userId: account.userId };
 assert.equal((await call('/api/v1/auth/me', undefined, owner)).data.user.id, account.userId);
-const outsiderName = 'debug-' + randomUUID().slice(0, 8);
+const outsiderName = 'debug_' + randomUUID().slice(0, 8);
 const outside = await call('/api/v1/auth/register', { username: outsiderName, email: outsiderName + '@example.invalid', password: randomUUID() + '-Fixture!' });
 const other: Auth = { cookie: outside.cookie, userId: outside.data.user.id };
 async function pair(auth: Auth) {

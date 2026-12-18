@@ -40,7 +40,6 @@ import {
   COMPONENT_KEY_PATTERN,
   deriveActionEffects,
   MAX_COMPONENT_KEY_CHARS,
-  MAX_SCHEMA_NAME_CHARS,
   SCHEMA_FIELD_TYPES,
   sanitizeActionCrystal,
   validateThingtimeCrystal,
@@ -182,7 +181,7 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
     type: 'object', required: ['title'], properties: { title: { type: 'string', maxLength: 200 }, description: { type: 'string', maxLength: 5000 }, type: { type: 'string', enum: ['note', 'todo', 'data', 'folder'] }, folderId: { type: 'string', description: 'Optional owned parent folder ID.' } }
   } },
   { name: 'create_reminder', mutates: true, description: 'Create a searchable private scheduled-task Thing. mode notification sends only a notification; message posts the saved description into Lopu chat; assistant produces a fresh read-only AI update using linked Things and normal account billing. Use an ISO at timestamp and optional everyMinutes (minimum 5), or five-field cron plus IANA timeZone for calendar schedules. Chat modes default to this conversation; newChatEachRun starts a new conversation each run. Scheduler checks every five minutes and skips missed backlogs. Return the receipt, never claim success without it.', inputSchema: {
-    type: 'object', required: ['title'], properties: { title: { type: 'string', maxLength: 140 }, description: { type: 'string', maxLength: 2000 }, at: { type: 'string' }, everyMinutes: { type: ['integer', 'null'], minimum: 5 }, cron: { type: 'string', maxLength: 100 }, timeZone: { type: 'string' }, delivery: { type: 'string', enum: ['quiet', 'normal', 'urgent'] }, mode: { type: 'string', enum: ['notification', 'message', 'assistant'] }, chatId: { type: 'string' }, newChatEachRun: { type: 'boolean' }, relatedThingIds: { type: 'array', maxItems: 10, items: { type: 'string' } } }
+    type: 'object', required: ['title'], properties: { title: { type: 'string', maxLength: 140 }, description: { type: 'string', maxLength: 2000 }, at: { type: 'string' }, everyMinutes: { type: ['integer', 'null'], minimum: 5 }, cron: { type: 'string', maxLength: 100 }, timeZone: { type: 'string' }, delivery: { type: 'string', enum: ['quiet', 'normal', 'urgent'] }, mode: { type: 'string', enum: ['notification', 'message', 'assistant'] }, chatId: { type: 'string' }, newChatEachRun: { type: 'boolean' }, relatedThingIds: { type: 'array', items: { type: 'string' } } }
   } },
   { name: 'list_reminders', description: 'List the current user’s saved reminders and their next run times.', inputSchema: { type: 'object', properties: {} } },
   { name: 'send_notification', mutates: true, description: 'Send an immediate notification to the current user only. Preferences apply. Use create_reminder for future/repeating notifications.', inputSchema: { type: 'object', required: ['title'], properties: { title: { type: 'string', maxLength: 140 }, description: { type: 'string', maxLength: 2000 }, delivery: { type: 'string', enum: ['quiet', 'normal', 'urgent'] } } } },
@@ -232,15 +231,15 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
   {
     name: 'create_component',
     description:
-      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately.',
+      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately. Keep it fast: read exact {query.key} paths, keep a long list in its own component and filter, search and sort it with where/search/sort. Key list rows (ttEach keyField, default id) and page them with maxArg/pageArg/offsetArg plus a before/after pager instead of copying the card into ttMap branches; virtualize: true for one very long list. Reuse markup inside one component with ttTemplates on the root element plus ttUse (props, slots, children), derive values with ttExpr/ttLet, and run $ui steps on mount, change, visibility, timers or shortcuts with tt-effect. Full syntax: /docs/builder/fast-lists, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects and /docs/template-schema.json.',
     streamInput: true,
     mutates: true,
     inputSchema: {
       type: 'object',
       required: ['name', 'componentKey', 'render'],
       properties: {
-        name: { type: 'string', description: `display name, ≤ ${MAX_SCHEMA_NAME_CHARS} chars` },
-        componentKey: { type: 'string', description: `stable lowercase-dashed slug, ≤ ${MAX_COMPONENT_KEY_CHARS} chars` },
+        name: { type: 'string', description: 'display name' },
+        componentKey: { type: 'string', description: 'stable lowercase-dashed slug' },
         description: { type: 'string' },
         category: { type: 'string', description: 'e.g. cards, buttons, forms, layout' },
         args: { type: 'array', items: componentArgSchema },
@@ -685,7 +684,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       return { ok: true, input: { kind, limit } };
     }
     case 'create_component': {
-      const componentName = requiredString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const componentName = requiredString(input.name, 'name', Infinity);
       if (isError(componentName)) return fail(componentName.error);
       const componentKey = slug(input.componentKey, 'componentKey');
       if (isError(componentKey)) return fail(componentKey.error);
@@ -709,7 +708,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       if (isError(render)) return fail(render.error);
       const args = optionalArray(input.args, 'args');
       if (isError(args)) return fail(args.error);
-      const componentName = optionalString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const componentName = optionalString(input.name, 'name', Infinity);
       if (isError(componentName)) return fail(componentName.error);
       const description = optionalString(input.description, 'description', 500);
       if (isError(description)) return fail(description.error);
@@ -728,7 +727,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       return { ok: true, input: { q, limit } };
     }
     case 'create_page': {
-      const pageName = requiredString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const pageName = requiredString(input.name, 'name', Infinity);
       if (isError(pageName)) return fail(pageName.error);
       const pageKey = optionalSlug(input.pageKey, 'pageKey');
       if (isError(pageKey)) return fail(pageKey.error);
@@ -801,7 +800,7 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       return { ok: true, input: { key } };
     }
     case 'create_schema': {
-      const schemaName = requiredString(input.name, 'name', MAX_SCHEMA_NAME_CHARS);
+      const schemaName = requiredString(input.name, 'name', Infinity);
       if (isError(schemaName)) return fail(schemaName.error);
       const description = optionalString(input.description, 'description', 500);
       if (isError(description)) return fail(description.error);

@@ -1,7 +1,54 @@
 import type { DeploymentDataEnvironment } from '~/api/utils/deployment/dataEnvironment';
 import { CHATGPT_AUTHORIZE_PATH, CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH, CHATGPT_MCP_PATH, CHATGPT_OAUTH_RELAY_PATH, CHATGPT_TOKEN_PATH } from '../api/utils/chatgpt/pluginCore';
 import { USER_STORAGE_ACCOUNTING_VERSION } from '../schemas/registry';
+import { GET_LAYER_FEATURE, GET_LAYER_SUFFIX, GET_LAYER_VERSION } from '../api/utils/http/getLayerContract';
 import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_FEATURE, CREDENTIAL_IMPORT_OPERATIONS, CREDENTIAL_IMPORT_VERSION } from '../credentials/importContract';
+
+/** Shared guidance on every endpoint that builds or runs Builder pages. */
+export const BUILDER_FAST_PAGES_NOTE =
+  'Fast Builder pages (docs/builder-performance.md, /docs/builder/fast-pages): Webpage and Component Things should keep typing, selects, filters and sorting instant on a phone. ' +
+  'Read exact page-state keys ({query.key}, valueArg "query.key"; never query whole), keep controls and each long list in separate Components, ' +
+  'filter, search, sort and count with where/search/sort on ttEach, tt-collection and ttCount over the loaded result, ' +
+  'bind a source input to page state only when the server must answer and list view-only inputs in retainOnInputChange, ' +
+  'debounce typed input that reaches a source, and keep list rows and source results light (one photo per card, lazy thumbnail-sized images, only the fields the page draws). ' +
+  'ttEach rows are keyed (keyField, default id) and memoised, so unchanged cards are not redrawn; page with maxArg + pageArg/offsetArg and a before/after pager instead of copying cards into ttMap branches, ' +
+  'and every page-state change (fields, selects, profile and pager buttons) runs as a React transition. Syntax: /docs/builder/fast-lists, /docs/builder/scrolling, /docs/template-schema.json; agent index /llms.txt.';
+
+/** Common Builder pitfalls for agents (/docs/builder/pitfalls; select and
+ * row-scope runtime fixes in webpages-resolve 1.25.0, defaultValue and
+ * Chakra-style row scope in 1.26.0, defaultChecked in 1.27.0, Builder edit
+ * mode in 1.28.0). */
+export const BUILDER_PITFALLS_NOTE =
+  'Common pitfalls & best practices for agents (/docs/builder/pitfalls; read before authoring): ' +
+  'make a filter select\'s All/Any option first with value "" (or add defaultValue: "best" beside value: "{query.sort}") so a missing key, "" and Reset show a readable default; ' +
+  'a ttAction button sends its ttActionInputs plus the named fields of its nearest fieldset (else the whole Component), and a same-named field wins, so give each form and each ttEach row its own fieldset and identify rows by {item.id}; ' +
+  'start destructive Actions with { op: "fail", when: { ttExpr: ["isEmpty", "$input.id"] }, message }; ' +
+  'every Action run refreshes every load/interval source on the page (manual and live need $refresh), so keep the controls and display of one Thing in one Component or one shared source; ' +
+  'put persist on filter steps only, never pg/lim, apply presets by patching every filter key and resetting pg, and show "Showing {list.from}–{list.to} of {list.total}" with a Reset; ' +
+  'page one keyed ttEach with maxArg/pageArg, a before pager using query merge and an after pager using a $ui batch of query merge and scroll to the list heading; ' +
+  'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
+
+/** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
+ * things 1.73.0, things-update 1.33.0). */
+export const BUILDER_LISTS_NOTE =
+  'Builder lists, scrolling and state (docs/builder-lists-and-scrolling.md, /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/state-and-transitions, JSON Schema /docs/template-schema.json): ' +
+  'ttEach keyField/key (default id; false disables) keys and memoises rows; max/maxArg with offset/offsetArg/pageArg draw one page and bind list { total, count, offset, pageSize, page, totalPages, startIndex, endIndex, from, to, hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage, showingAll } plus total, remaining and position; ' +
+  'before/after render once around the rows; virtualize: true | { estimate, overscan } mounts only rows near the screen; rows bind itemKey and itemState. ' +
+  '$ui adds scroll/scrollTo { target: id | "top" | "bottom", behavior, block, offset }, focus { target }, batch { steps } (up to 32), item: "{itemKey}" per-row state and query merge: true. ' +
+  '<a href="#id"> scrolls in-page without navigating; data-tt-reveal works on template nodes, element blocks and component blocks; component blocks keep props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior }. ' +
+  'Composition discovery, copying and media rewriting traverse before/after and every row a window can show.';
+
+/** Builder React-parity additions (webpages-resolve 1.23.0, things 1.74.0,
+ * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0). */
+export const BUILDER_PARITY_NOTE =
+  'Builder composition, effects and state (docs/builder-react-parity.md, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects, /docs/builder/element-controls, /docs/builder/persisted-state, /docs/builder/style-cascade, /docs/builder/react-equivalents, JSON Schema /docs/template-schema.json): ' +
+  'ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
+  'ttExpr [fn, ...args] computes a value from the closed expression catalogue (math, text, dates, lists with $item lambdas, conditionals) with onError; ttLet { bind, node } names derived values; ttIf.expr tests one. Results are memoised on the values they read, except random, randomInt, chance and randomPick, which give a fresh value each time their node is drawn (every list row gets its own; a redraw rolls again); server-pack functions are refused. ' +
+  'tt-effect { on: mount | change | interval | visible | hidden | key, run: $ui step(s), deps, debounceMs, intervalMs, times, once, rootMargin, threshold, keys ["Escape","mod+k"], target: page | self, preventDefault, inFields } runs $ui steps only, never an Action; automatic triggers skip copy, download, toast and navigation; a change effect that loops stops after 50 runs a second. ' +
+  '$ui adds blur { target? }, media { target, action: play | pause | toggle | restart | seek | mute | unmute | toggleMute, time }, dialog { target, action: open | close | toggle } (tt-dialog takes id and trigger: false) and download { filename, text, type: text/plain | text/csv | text/tab-separated-values | text/markdown | text/calendar | application/json }. ' +
+  'Page-state changes take persist: "local" | "session" (persistScope: "suite" shares across an app suite; persist: false forgets) and survive reloads for signed-out visitors; the address always wins and sign-out clears signed-in copies. ' +
+  'tt-style rules take minWidth, containerMinWidth/containerMaxWidth (with container: true on the tt-style), colorScheme dark | light and reducedMotion; keyframes { name: { from|to|N%: declarations } } are scoped to the instance and animation names are rewritten. ' +
+  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot).';
 
 export type ApiHttpMethod = 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -43,7 +90,37 @@ export type ApiEndpointDoc = {
   responseExamples: ApiResponseExample[];
   notes?: string[];
   featureVersion?: string;
+  /**
+   * Set when this endpoint's own handler also runs on the Cloudflare API Worker
+   * (`cloudflare/api`), behind the thingtime.com router. The same source is
+   * compiled for both runtimes, so Vercel-only deployments are unaffected.
+   * `methods` lists what Cloudflare serves; the router sends anything else to
+   * Vercel. The Cloudflare manifest reports the endpoint's own version unless
+   * `featureVersion` overrides it.
+   */
+  cloudflare?: ApiCloudflareSupport;
 };
+
+export type ApiCloudflareSupport = {
+  methods: ApiHttpMethod[];
+  /** Only when the Cloudflare build must differ; it defaults to the endpoint's own version (same code). */
+  featureVersion?: `${number}.${number}.${number}`;
+  /**
+   * The handler never reads a session or token, so the Worker may serve it
+   * without the JWT signing keys. Everything else is handed back to Vercel
+   * until the Worker has them (production mode refuses the dev fallback).
+   */
+  sessionFree?: true;
+};
+
+/** The version the Cloudflare API Worker advertises for `api.<id>`. */
+export const cloudflareFeatureVersion = (doc: Pick<ApiEndpointDoc, 'cloudflare' | 'featureVersion'> & { contractVersion?: string }) =>
+  doc.cloudflare?.featureVersion ?? doc.featureVersion ?? doc.contractVersion ?? '1.0.0';
+
+export const cloudflareSupportNote = (doc: Pick<ApiEndpointDoc, 'id' | 'cloudflare' | 'featureVersion'> & { contractVersion?: string }) =>
+  doc.cloudflare
+    ? `Cloudflare deployment: built for Cloudflare Workers support. The same handler also runs on the Cloudflare API Worker as api.${doc.id} ${cloudflareFeatureVersion(doc)} (${doc.cloudflare.methods.join(', ')}). The thingtime.com router prefers it when that route group is switched to Cloudflare and falls back to Vercel; Vercel-only deployments are unaffected.`
+    : null;
 
 export type ApiPlatformExamples = {
   curl: string;
@@ -57,11 +134,15 @@ export type SerializedApiEndpointDoc = ApiEndpointDoc & {
   platformExamples: ApiPlatformExamples;
 };
 
-const endpoint = (doc: Omit<ApiEndpointDoc, 'docsEndpoint' | 'contractVersion'> & Partial<Pick<ApiEndpointDoc, 'contractVersion'>>): ApiEndpointDoc => ({
-  ...doc,
-  contractVersion: doc.contractVersion || '1.0.0',
-  docsEndpoint: `${doc.endpoint}-docs`
-});
+const endpoint = (doc: Omit<ApiEndpointDoc, 'docsEndpoint' | 'contractVersion'> & Partial<Pick<ApiEndpointDoc, 'contractVersion'>>): ApiEndpointDoc => {
+  const cloudflareNote = cloudflareSupportNote(doc);
+  return {
+    ...doc,
+    ...(cloudflareNote ? { notes: [...(doc.notes ?? []), cloudflareNote] } : {}),
+    contractVersion: doc.contractVersion || '1.0.0',
+    docsEndpoint: `${doc.endpoint}-docs`
+  };
+};
 
 const deviceEndpointDocs: ApiEndpointDoc[] = [
  endpoint({
@@ -422,13 +503,14 @@ const deviceEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
 		id: 'devices-commands',
-    featureVersion: '1.11.0',
-		contractVersion: '1.11.0',
+    featureVersion: '1.12.0',
+		contractVersion: '1.12.0',
 		group: 'devices',
 		title: 'Device commands',
 		endpoint: '/api/v1/devices/commands',
 		summary: 'Lists or creates idempotent, typed commands for one device.',
 		detail:
+			'Display Off and Display On use system.display.off and system.display.on with empty input. Each requires the matching capability advertised by a paired macOS device and applies its remote-action approval mode. Display On may light the lock screen and leaves the session locked. An online Mac is needed to run either action. ' +
 			'script.run requires script.bash.v1, a Bash script of at most 16384 UTF-8 bytes and integer timeoutSeconds from 1 to 30. Every run requires fresh approval displaying the exact script; it runs with the Mac user access, not in a security sandbox. Output is capped at 16384 raw bytes (truncated is explicit); stdout, stderr, exitCode, signal and timedOut are returned by the exact owner/device/command GET for ten minutes. Recipes can be saved as Actions and composed with an explicit Thing write. Request bodies are capped at 128 KiB. ' +
 			'The filesystem command requires filesystem.v1 and carries a closed operation: list, read, write, mkdir, copy, move or trash. Paths are home-relative, with no symlink traversal or overwrite. Reads and source mutations require an inode version; files are limited to 32 MiB and chunks to 65536 bytes. Writes bind a UUID, destination, total size and SHA-256, and become visible only after final verification. GET with deviceId and commandId returns a private, owner-scoped result for ten minutes; histories and events omit file bytes, and terminal filesystem commands expire after ten minutes. Directory listings are paginated with cursor and hidden options. ' +
       'Unknown kinds and input fields are rejected. The typed vocabulary covers controlled apps; audio routing, mute, and levels; Wi-Fi; persistent per-display mode, layout, and mirroring controls; printer, camera, Bluetooth-device, VPN, and power controls; fixed Apple Music and Spotify playback and app-volume changes; fixed active-tab Chrome YouTube/YouTube Music volume; strict screen-relative pointer movement/click/scroll; bounded text entry; allowlisted keyboard shortcuts; lifecycle actions; and screen-session metadata. Every remote input command always needs a fresh approval and the node must have macOS Accessibility permission. Text is not exposed as a key log, and these input commands do not request clipboard, scripts, event taps, Input Monitoring, Full Disk Access, or root access. The separate script.run command has its own approval contract. Every media volume action accepts only level: 0..1 and always needs a fresh approval plus macOS Automation consent. Chrome additionally requires the user-enabled Allow JavaScript from Apple Events setting and runs one fixed media-element command only; it never accepts a URL, selector, script, browser-profile input, or reports page data. AirDrop and global camera availability use two distinct fixed profile-proposal commands. They each accept only enabled: boolean, require a fresh approval, write exactly one local .mobileconfig, and open macOS profile review; the Mac user must separately install or decline it. The proposal cannot silently install a profile, create MDM enrollment, carry arbitrary profile content, or alter per-app camera TCC. Wi-Fi accepts only a visible SSID and never a password. HDR and Low Power Mode are read-only; Focus, Bluetooth radio state, per-app camera privacy, cross-origin browser embeds, generic global media playback, and live screen-pixel transport have no supported scoped setter. Only script.run accepts user-authored Bash source; other commands keep their closed schemas. Pairing, capability, freshness, locked-session and macOS privacy checks remain required in every mode.',
@@ -482,13 +564,14 @@ const deviceEndpointDocs: ApiEndpointDoc[] = [
 	}),
 	endpoint({
 		id: 'devices-node-commands',
-    featureVersion: '1.11.1',
-		contractVersion: '1.11.1',
+    featureVersion: '1.12.0',
+		contractVersion: '1.12.0',
 		group: 'devices',
 		title: 'Device command lease channel',
 		endpoint: '/api/v1/devices/node/commands',
 		summary: 'Claims, heartbeats and reports journal-backed device work.',
 		detail:
+			'Version 1.12.0 leases empty-input system.display.off and system.display.on actions to supporting Mac nodes. ' +
 			'Version 1.11.1 cancels idle polling with the request and avoids transactions when no queued command exists while preserving lease concurrency and the 500ms discovery cadence. Successful script.run reports require a bounded script result; only exact owner command reads expose stdout and stderr, and results expire after ten minutes. Shell exit failures and timeouts are reported inside the result, separately from transport completion. Report bodies are capped at 128 KiB. ' +
 			'Successful filesystem reports require a bounded result matching the leased operation. Byte results never enter event streams; terminal upload inputs are redacted and filesystem results are exposed only through the exact owner command read for ten minutes. Exact report retries retain their lease identity and content hash. ' +
       'op=claim optionally long-polls for 20 seconds and returns a short random lease. Only the lease hash is stored. Required-approval commands cannot be claimed while approvalState is pending or denied; a claimed envelope explicitly carries approvalState=approved or not-required. op=heartbeat extends the lease; op=report carries a stable eventId and a monotonic status. Ambiguous expired execution becomes needs-review and is never blindly reclaimed. approval-request and approvals implement the separate in-flight one-decision approval bridge; screen-status updates lifecycle metadata only.',
@@ -821,7 +904,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'environment-gateway', contractVersion: '1.4.0', featureVersion: '1.4.0', group: 'deployment',
     title: 'Environment API gateway', endpoint: '/.well-known/thingtime-capabilities.json',
     summary: 'Publishes the explicitly configured environment gateway and this deployment identity.',
-    detail: 'Version 1.2.3 drains admitted database work, including shared initialization after its HTTP waiter cancels, and fences expired request scopes. Version 1.2 supports GET/HEAD conditional ETags and OPTIONS for If-None-Match, with exact-origin cached-body validation. Browser capability reads cache successful results for 60 seconds; gateway ownership revalidates every five seconds and never serves stale authority. Server relays may use the platform automation secret only at the configured verified gateway origin. The origin-scoped manifest includes gateway: null for standalone or explicitly dedicated builds, or environment, origin and deploymentId metadata. The stable configured alias selects its current deployment owner. Vercel deployments default to proxying documented semantic operations only after compatible feature negotiation. An explicit deployment-only THINGTIME_MONGODB_CONNECTION_MODE=dedicated executes its own handlers and uses its configured MongoDB connection after validating the environment gateway; it never accepts gateway relays or advertises gateway ownership. A dedicated build cannot serve the canonical gateway alias. Signed one-hop relays preserve the original URL and authentication context; neither metadata nor relay signatures grant user access. Discovery failures and environment/version mismatches fail closed without a MongoDB connection. A server-only Vercel protection credential is sent only to the validated gateway origin; it is removed from relayed requests and responses and never appears in the manifest. Version 1.4 adds explicitly enrolled parallel frontend lanes. Production workload identities can relay to the production authority only with its independent enrollment. Development and PR lanes use preview workload identities at the preview authority. The original preview-only pilot remains compatible. No secrets or database configuration are published.',
+    detail: 'Version 1.3.1 lets Vercel\'s own CDN, whose cache is keyed per deployment, keep a GET for one hour when the computed origin is exactly the routed HTTPS host (Vercel-CDN-Cache-Control: max-age=3600, never forwarded). Browsers and proxies in front of Vercel still receive private, no-store, so no cache can pin a previous alias owner, and the five-second ownership check reaches the current owner as an edge hit instead of a function call. A storable conditional GET returns the full body so the edge can keep it; other matching conditional requests still return 304. Version 1.2.3 drains admitted database work, including shared initialization after its HTTP waiter cancels, and fences expired request scopes. Version 1.2 supports GET/HEAD conditional ETags and OPTIONS for If-None-Match, with exact-origin cached-body validation. Browser capability reads cache successful results for 60 seconds; gateway ownership revalidates every five seconds and never serves stale authority. Server relays may use the platform automation secret only at the configured verified gateway origin. The origin-scoped manifest includes gateway: null for standalone or explicitly dedicated builds, or environment, origin and deploymentId metadata. The stable configured alias selects its current deployment owner. Vercel deployments default to proxying documented semantic operations only after compatible feature negotiation. An explicit deployment-only THINGTIME_MONGODB_CONNECTION_MODE=dedicated executes its own handlers and uses its configured MongoDB connection after validating the environment gateway; it never accepts gateway relays or advertises gateway ownership. A dedicated build cannot serve the canonical gateway alias. Signed one-hop relays preserve the original URL and authentication context; neither metadata nor relay signatures grant user access. Discovery failures and environment/version mismatches fail closed without a MongoDB connection. A server-only Vercel protection credential is sent only to the validated gateway origin; it is removed from relayed requests and responses and never appears in the manifest. Version 1.4 adds explicitly enrolled parallel frontend lanes. Production workload identities can relay to the production authority only with its independent enrollment. Development and PR lanes use preview workload identities at the preview authority. The original preview-only pilot remains compatible. No secrets or database configuration are published.',
     auth: { mode: 'none', description: 'Public compatibility metadata only.' }, methods: ['GET', 'HEAD', 'OPTIONS'],
 
     steps: ['Configure one stable alias and separate relay secret for each intended environment.', 'Negotiate api.environment-gateway 1.0.0 and the semantic operation being forwarded.', 'Compare the alias deploymentId with the local deployment identity before database access.'],
@@ -839,12 +922,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 403, description: 'The independent permission or private workspace access is missing.', body: { ok: false, error: 'Agent reporting authorization is required.' } }]
   }),
   endpoint({
-    id: 'agent-overview', contractVersion: '2.2.0', featureVersion: '2.2.0', group: 'things',
+    id: 'agent-overview', contractVersion: '2.6.0', featureVersion: '2.6.0', group: 'things',
     title: 'Agent project overview', endpoint: '/api/v1/agent-overview',
     summary: 'Reads authorized project, task and agent Things as a live Builder data source.',
-    detail: 'GET accepts caller-selected schema names or IDs, view, projectId, taskId, status, q and cursor. Optional statuses, projectIds and taskLevels accept JSON arrays of strings, repeated keys or comma-separated lists. Each filter matches any selected value and combines with the other filters. Task levels are top-level and subtasks. Passing an empty taskLevels or all selects both levels. Omitting taskLevels preserves the full hierarchy including project and agent rows. Explicit plural statuses and projectIds take precedence over legacy scalar status and projectId, and empty lists clear those filters. Optional archive=active|archived|all defaults to active; a task data crystal archived boolean hides its descendant tasks from active board results without changing them. An exact taskId still returns its selected detail. Optional comma-separated activeStatuses, blockedStatuses and completeStatuses customize status classification. Filters and classifications are included in the cursor context. Task rows include semantic statusGroup, allowlisted openQuestions, openQuestionCount, and lastActivityAt derived only from valid task, progress and question source timestamps. Depth is numeric and column status is raw data; labels and layout belong to saved Things. Normal responses contain hierarchy rows, kanban columns, reports, questions and measured usage. stream=1 returns server-sent snapshot events, heartbeat events and explicit access errors; reconnect to reconcile changes and deletions. Every read preserves the current session, Character, personal-token restrictions, app namespace and selected data plane. Unknown measurements remain null. Writes use the ordinary Things and saved Action APIs.',
+    detail: 'GET accepts caller-selected schema names or IDs, view, projectId, taskId, status, q and cursor. Optional statuses, projectIds and taskLevels accept JSON arrays of strings, repeated keys or comma-separated lists. Each filter matches any selected value and combines with the other filters. Task levels are top-level and subtasks. Passing an empty taskLevels or all selects both levels. Omitting taskLevels preserves the full hierarchy including project and agent rows. Explicit plural statuses and projectIds take precedence over legacy scalar status and projectId, and empty lists clear those filters. Optional archive=active|archived|all defaults to active; a task data crystal archived boolean hides its descendant tasks from active board results without changing them. An exact taskId still returns its selected detail. Optional comma-separated activeStatuses, blockedStatuses and completeStatuses customize status classification. Filters and classifications are included in the cursor context. Optional pageSize (a whole number from 1 to 500, default 50) sets how many rows one response carries; it is a transport batch, never a limit on records, and nextCursor continues from the last row whatever size the next request asks for. Task rows include an optional numeric priority (1 is highest; null when unset), priorityRank (the priority, or 9 when unset, so an ascending sort keeps unprioritised tasks last), dueAt and the projectTitle of their authorized project. Saved Builder pages that filter, search, sort or group in the template (see /docs/builder/fast-pages) ask for one large page and keep those controls out of the source inputs, so a filter change needs no request. Task rows include semantic statusGroup, allowlisted openQuestions, openQuestionCount, and lastActivityAt derived only from valid task, progress and question source timestamps. Depth is numeric and column status is raw data; labels and layout belong to saved Things. Normal responses contain hierarchy rows, kanban columns, reports, questions and measured usage. stream=1 returns server-sent snapshot events, heartbeat events and explicit access errors; reconnect to reconcile changes and deletions. Every read preserves the current session, Character, personal-token restrictions, app namespace and selected data plane. Unknown measurements remain null. Writes use the ordinary Things and saved Action APIs.',
     auth: { mode: 'session-or-bearer', description: 'Authenticated viewer with things.read; private/no-store.' },
-    methods: ['GET'], steps: ['Negotiate api.agent-overview 2.2.0 to use archive filtering and task-card activity fields.', 'Read the selected schema-scoped work graph or connect its live stream.'],
+    methods: ['GET'], steps: ['Negotiate api.agent-overview 2.2.0 to use archive filtering and task-card activity fields, and 2.3.0 for pageSize, priority, dueAt and projectTitle. 2.4.0 adds a Server-Timing response header on the JSON read. 2.5.0 adds optional fields and per-source query and project durations in that header. 2.5.1 splits project into verdicts, things and posts in the same desc text. 2.6.0 adds task-row rollups: subtaskCount, subtaskCompleteCount, subtaskPercent and hasSubtasks for direct sub tasks in the current archive view, and assignee, assigneeId, assigneeModel and hasAssignee for the assigned agent.', 'Read the selected schema-scoped work graph or connect its live stream.', 'To see where a slow read spent its time, read the Server-Timing header: authorize, one scan-<source> entry per schema source with its page and record counts, build, read and total, in milliseconds. It carries durations and counts only.', 'Pass fields (comma-separated: rows, projects, agents, selected, selectedChildren, todos, columns, reports, questions) to receive only the record lists the page draws. Filters, stats, paging and coverage always travel, and counts are identical with or without fields. A board passes fields=rows,projects and reads report bodies with taskId when a task is opened.'],
     requestExamples: [{ name: 'Overview', description: 'Read top-level tasks in either selected status.', method: 'GET', query: { taskSchema: 'agent-tasks-task', view: 'hierarchy', taskLevels: 'top-level', statuses: 'active,blocked' } }],
     responseExamples: [{ status: 200, description: 'Authorized overview snapshot or text/event-stream.' }, { status: 401, description: 'Authentication required.' }]
   }),
@@ -867,11 +950,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Transient mail batch, no cloud record written.', body: { ok: true, ownerId: '<account-id>', version: 1, folders: [], messages: [], nextCursor: null } }]
   }),
   endpoint({
-    id: 'mail', contractVersion: '1.2.0', featureVersion: '1.2.0', group: 'auth', title: 'Private incoming mail', endpoint: '/api/v1/mail',
+    id: 'mail', contractVersion: '1.3.0', featureVersion: '1.3.0', group: 'auth', title: 'Private incoming mail', endpoint: '/api/v1/mail',
     summary: 'Connect Gmail with Google, or IMAP and POP3 accounts and combine folders in virtual inboxes.',
     detail: 'GET pages 50 encrypted owner records by kind and cursor. All requests require expectedOwnerId in the query; POST also requires it in the body. save-account and save-inbox use an id, writeId and revision. sync discovers IMAP folders or reads ten messages with a continuation cursor; POP3 is read-only and never deletes server mail. Cloud-off password accounts cannot sync here. Gmail provider accounts use Google authorization: google-begin returns a one-use consent URL and flowId; google-status returns the verified address; google-finish requires that address and the originating live browser session; google-cancel drops pending authorization. Flows expire after ten minutes. google-relay reads Gmail into a device cache without persisting messages; sync stores messages only when cloud is enabled. Gmail uses gmail.modify consent and twenty-message pages. google-drafts reads a draft by draftId or pages metadata with cursor. google-action takes id, revision, writeId and mutation: read/unread/archive/trash/untrash with remoteId; label-add/label-remove with remoteId and custom labelId; label-create/label-rename with name and optional labelId; draft-save/send with compose {to,cc,bcc,subject,text}, draftId and current messageId for existing drafts. Send requires a saved draft and explicit UI confirmation. Protected encrypted mail-operation receipts admit each immutable action once; completed retries return the result, uncertain outcomes never replay, and pre-dispatch failures return actionOutcome not-applied. Drafts with rich formatting or attachments must be edited in Gmail. No permanent message deletion. Stored account grants are never accepted from clients. Google refresh tokens stay encrypted in the existing account vault even with cloud message storage off, and never appear in account responses. Account passwords are write-only; this storage endpoint never accepts device-only passwords. sync.transport optionally selects connector, native or relay for device sync; omitted means the legacy connector. delete leaves tombstones and removes cached account contents without modifying provider mail. Both runtimes share mail record version 1.',
     auth: { mode: 'session-or-bearer', description: 'Full current account session; temporary, service and scoped-token accounts refused.' }, methods: ['GET', 'POST'],
-    steps: ['Sign in and configure an account in Settings → Email.', 'Sync a folder, or create a proxy inbox with owned folder ids.'],
+    steps: ['Sign in and configure an account in Settings → Email.', 'Sync a folder, or create a proxy inbox with owned folder IDs. The optional inbox.sourceFolders field accepts folder descriptors (id, accountId, protocol, path, name and inbox) for sources outside the cloud mail cache. The server checks the canonical identity and the calling account’s mail setup before saving the encrypted proxy definition. This never imports message bodies or device credentials.', 'With cloud storage enabled for an owned Gmail account, GET kind=mail-draft pages encrypted Thingtime drafts. POST save-draft with kind=mail-draft uses draft { id, accountId, revision, to, cc, bcc, subject, text, googleId?, messageId?, saveWriteId?, sendWriteId? } and a writeId. Delete uses kind=mail-draft and the current revision. These operations never call Gmail or send mail.'],
     requestExamples: [{ name: 'Email accounts', description: 'List owned email accounts.', method: 'GET', query: { kind: 'mail-account', expectedOwnerId: '<account-id>' } }],
     responseExamples: [{ status: 200, description: 'Private account settings without passwords.', body: { ok: true, records: [], nextCursor: null, configured: true } }]
   }),
@@ -886,28 +969,28 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 403, description: 'Wrong identity.', body: { ok: false, error: 'This workflow is not authorized for iOS releases.' } }]
   }),
   endpoint({
-    id: 'auth-characters', contractVersion: '1.3.0', featureVersion: '1.3.0', group: 'auth', title: 'Characters', endpoint: '/api/v1/auth/characters',
+    id: 'auth-characters', contractVersion: '1.4.0', featureVersion: '1.4.0', group: 'auth', title: 'Characters', endpoint: '/api/v1/auth/characters',
     summary: 'Create private proxy identities and select a session Character.',
     detail:
-      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Version 1.1 binds admin credential import approval to the current session identity selection; a change invalidates that approval even if the browser switches back. GET pages owner-only Characters with cursor; direct Character sessions see only their own principal. GET inspect=<characterId> discloses the owner only to administrators. POST create requires a stable UUID requestId, displayName and loginMode (switch, inherit, password). Version 1.3 accepts an optional username, normalized to lowercase and limited to letters, numbers, dots, underscores and hyphens with an alphanumeric first character. Omission preserves generated login IDs. Existing usernames and reserved administrator handles cannot be claimed. Private transactional creation receipts bind the owner and requestId to the original normalized handle, display name and login mode; a changed request returns 409 without creating another Character. POST select sets the session default; characterId:null restores the authenticated principal. Rename and disable/enable require the owner. X-Thingtime-Character selects an owned identity per request for full sessions only. Character logins cannot become their owner. Public profiles never include ownership. Tier entitlements follow the owner; content and storage usage remain individually accounted. Subspace membership is independent.',
+      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Version 1.4 refuses a hyphen in a chosen username (a hyphen starts a sign-in alias); existing hyphenated Characters keep working. ' + 'Version 1.1 binds admin credential import approval to the current session identity selection; a change invalidates that approval even if the browser switches back. GET pages owner-only Characters with cursor; direct Character sessions see only their own principal. GET inspect=<characterId> discloses the owner only to administrators. POST create requires a stable UUID requestId, displayName and loginMode (switch, inherit, password). Version 1.3 accepts an optional username, normalized to lowercase and limited to letters, numbers, dots, underscores and hyphens with an alphanumeric first character. Omission preserves generated login IDs. Existing usernames and reserved administrator handles cannot be claimed. Private transactional creation receipts bind the owner and requestId to the original normalized handle, display name and login mode; a changed request returns 409 without creating another Character. POST select sets the session default; characterId:null restores the authenticated principal. Rename and disable/enable require the owner. X-Thingtime-Character selects an owned identity per request for full sessions only. Character logins cannot become their owner. Public profiles never include ownership. Tier entitlements follow the owner; content and storage usage remain individually accounted. Subspace membership is independent.',
     methods: ['GET', 'POST'], auth: { mode: 'session-or-bearer', description: 'Full account session; scoped credentials cannot manage Characters.' },
     steps: ['Open Settings → Characters and choose a display name and login method.', 'Create with a stable requestId, then select a session identity or use Post as.', 'Owners manage their roster; administrators can inspect a Character ID.'],
     requestExamples: [{ name: 'Session identity', description: 'Select an owned Character.', method: 'POST', body: { operation: 'select', characterId: '<character-id>' } }],
     responseExamples: [{ status: 401, description: 'Authentication required.', body: { ok: false, error: 'Sign in to use Characters' } }]
   }),
   endpoint({
-    id: 'passwords', contractVersion: '1.9.1', featureVersion: '1.9.1', group: 'auth', title: 'Private password manager', endpoint: '/api/v1/passwords',
-    summary: 'Manage encrypted credentials using the current full account session.',
-    detail: 'Version 1.9.1 corrects AppID authorization to the documented WebAuthn same-site browser rule using the public/private suffix list, including parent-domain paths and same-host ports, with closed invalid/outside-site diagnostics. Version 1.9 adds optional browser-provider assertion AppID compatibility for empty/default or credential-free HTTPS AppIDs. It validates the no-network same-site boundary and returns appid:false while retaining the ordinary RP-ID hash, allowlist and existing verified vault/session binding. Cross-site, legacy U2F and unknown extension cases remain native/unsupported; AppIDs never authorize another RP or arbitrary fetching. AppID clients require both frontend and active same-origin api.passwords1.9.1. Version 1.8 adds the exact HTTPS signin.aws.amazon.com destination to saved aws.amazon.com, console.aws.amazon.com and portal.aws.amazon.com logins at default HTTPS ports. Catalog and protected fill use the same directional allowlist; other sites still require their saved exact HTTPS origins. This version also corrects login identifiers in private previews, catalog and protected fill: ignore concealed, structured, descriptive and imported hidden form fields; use explicit saved login username/email fields only. Never use source subtitles or notes, and omit ambiguous fallback identifiers. Version 1.7 adds catalog.origins, the canonical exact HTTPS origins of each saved login, alongside legacy hostname domains. Native desktop clients require 1.7 for exact-origin metadata discovery; per-entry verification and protected fill authorization are unchanged. Version 1.6.1 corrects saved website interpretation consistently in catalog domains and fill verification: unambiguous bare DNS hosts (with optional port/path) mean HTTPS, explicit HTTPS URLs retain exact scheme/port/subdomain equality, and wildcard hosts, embedded credentials, scheme-relative or backslash-ambiguous values do not authorize fill. Saved values are preserved; current browser-session verification remains required. Explicit HTTPS IP and single-label URLs retain existing behavior; HTTP fill remains unsupported. Version 1.5 adds verification-settings/status/lock/forget, encrypted entry.verificationWindow and optional verify-passkey context {purpose,rp,entryId?,origin?,requestHash?}. Default reuseRecentDeviceVerification:true with five minutes absent an explicit window; off preserves preferences but requires a fresh account-password approval and invalidates previous grants. Device trust is enrolled only by successful current-password confirmation, with finite session-bound intervals or durable Never for this account/origin/device across logout. Explicit Forget or password reset/change revokes trust; Lock ends current ceremonies but preserves Never. Each new ceremony binds purpose/RP/selected entry/request/session, and dependent passkeySession includes the same context. New fill returns only selected username/password after exact-origin matching and approved context. Settings alone never grant access. Ordinary legacy read authorization and required native OS evaluation remain; the shared boolean only requests Apple-supported recent device-unlock reuse, never a Never/long-duration OS bypass; export/rotation/admin gates do not inherit remembered approval. Version 1.4 adds POST verify-passkey with expectedOwnerId, requestId (UUID) and password. It confirms the current account password under the passkey-management rate limit, rechecks the exact live session, and returns verified:true, the requestId and a non-secret sessionBinding for one browser passkey ceremony. Every dependent catalog/read/save request carries passkeySession:{requestId,binding:sessionBinding}; the API compares its origin/account/request/session fingerprint and rechecks live revocation before returning. Failed-write retries retain that binding and require fresh password confirmation again, so replacing the session for the same owner cannot resume an older ceremony. The binding is not a bearer grant; it creates no session and reveals no token or secret. Accounts without a password receive an explicit refusal. Version 1.3 adds optional entry.icon ({kind:url,url:HTTPS} or {kind:attachment,fileId}) to save/read/export and paged list metadata. Icons require explicit user choice; no automatic URL discovery or server-side fetching occurs. URL credentials and other protocols are refused. Icon presentation is separately account-vault encrypted, so listing never unlocks field values; malformed old icon envelopes use a generic fallback. Attachments must be ready, owned password-purpose files bound to the same entry. GET pages metadata with an opaque cursor; previews=1 optionally adds only username/email subtitles for existing records through a bounded private projection, never password/OTP/signing fields. catalog fillEligible accepts only canonical website login passwords. Optional q performs a case-insensitive literal substring search of all owned titles before pagination; trim surrounding whitespace, keep q on every page, and reset the cursor when q changes. Search matching uses title metadata; optional previews decrypt only the selected page for the allowlisted username projection. POST export returns up to 50 decrypted entries per page for an explicit backup. POST catalog pages native AutoFill names, exact HTTPS domains and public passkey identifiers without secret values. POST read unlocks one owned entry through the live session; save uses a stable id, writeId and revision; delete leaves a value-free tombstone. All POST requests require expectedOwnerId. Values never enter generic Thing APIs or history. Server-assisted recovery preserves entries after password reset. Version 1.6 adds optional entries[].websiteIcon on previews=1 and POST website-icon { id, revision, expectedOwnerId }, returning private no-store sanitized PNG bytes or 204. Only saved unconcealed HTTPS URL origins are tried in order; paths, query strings, credentials and secret fields are never sent. Explicit icons override automatic icons. Every redirect and discovered icon uses public DNS validation with pinned HTTPS sockets. No third-party favicon service is used. Version 1.1 removes arbitrary editor/import size and count caps and preserves extended 1PUX data. Full-session file-start, file-parts, file-complete, file-list, file-download, file-delete and file-abort manage encrypted attachment Things by entryId. Metadata and file keys are account-vault encrypted; object storage receives authenticated ciphertext frames. Generic attachment routes refuse password-purpose objects. Private upload permission and storage accounting still apply.',
+    id: 'passwords', contractVersion: '1.13.0', featureVersion: '1.13.0', group: 'auth', title: 'Private password manager', endpoint: '/api/v1/passwords',
+    summary: 'Manage encrypted credentials, vaults and sharing using the current full account session.',
+    detail: 'Version 1.13 accepts an optional fields[].addedAt on entries: an ISO 8601 UTC timestamp recording when a field was added. Clients set it on each new verification code field, so several authenticators for one account can be told apart; other values are refused, and older servers drop it. Version 1.12 turns sharing with a person into an invitation: grant-save to a user creates a pending grant (grant pending: true) that opens nothing until the invitee accepts; vault-list also returns invites addressed to you (vault or item name, role, who invited you), POST invite-accept with grantId accepts and grant-revoke with the same grantId declines. The invitee gets an in-app notification. Group grants apply at once. Version 1.11 adds vaults and sharing. GET accepts optional scope: personal (default; your own items outside vaults, the pre-1.11 result), shared (items individually shared with you), all (everything readable) or an exact vault id; entries gain vaultId (null for personal), role (owner, manager, editor or viewer), shared and ownerId. POST vault-list returns every vault you own or reach through a user or audience-group grant with role, owner, itemCount and grantCount, plus sharedCount. vault-save {id, revision, writeId, vault:{name, description, icon, color}} creates (revision 0) or updates (managers and owner) a vault. vault-delete {id, revision} is owner-only: it discards the vault key, then removes its items, files and grants; repeating it resumes cleanup. grant-list {subject:{type:vault|entry,id}} shows the owner and every grant to anyone with access. grant-save {subject, principal:{type:user|group,id}, role} adds or changes access: vault roles manager/editor/viewer, item roles editor/viewer; only vault owners/managers or a personal item owner may share, and groups must be audience groups you own or belong to. grant-revoke {grantId} removes access; anyone may remove their own user grant to leave. move {id, revision, vaultId|null} re-encrypts an item, its icon and attachment keys into another vault or your Personal items (only the person who added an item can move it to their Personal items). save accepts vaultId when creating an item in a vault. export and catalog accept scope; export defaults to personal and catalog to all, so autofill and one-time codes work for shared items. Viewers can read, copy and autofill; editors can change items and files; read/fill/verification/file operations resolve the caller role on every request. Each vault and each individually shared item has its own random data key wrapped by the deployment recovery key (server-assisted encryption, as for personal items); personal unshared items stay bound to the owner session. Grant changes write their subject so dependent saves serialize against revocation. Group membership is read from the home data plane only. Version 1.10 adds the exact HTTPS accounts.google.com destination for passwords saved under google.com or www.google.com. The catalog and protected fill share this directional mapping. Version 1.9.1 corrects AppID authorization to the documented WebAuthn same-site browser rule using the public/private suffix list, including parent-domain paths and same-host ports, with closed invalid/outside-site diagnostics. Version 1.9 adds optional browser-provider assertion AppID compatibility for empty/default or credential-free HTTPS AppIDs. It validates the no-network same-site boundary and returns appid:false while retaining the ordinary RP-ID hash, allowlist and existing verified vault/session binding. Cross-site, legacy U2F and unknown extension cases remain native/unsupported; AppIDs never authorize another RP or arbitrary fetching. AppID clients require both frontend and active same-origin api.passwords1.9.1. Version 1.8 adds the exact HTTPS signin.aws.amazon.com destination to saved aws.amazon.com, console.aws.amazon.com and portal.aws.amazon.com logins at default HTTPS ports. Catalog and protected fill use the same directional allowlist; other sites still require their saved exact HTTPS origins. This version also corrects login identifiers in private previews, catalog and protected fill: ignore concealed, structured, descriptive and imported hidden form fields; use explicit saved login username/email fields only. Never use source subtitles or notes, and omit ambiguous fallback identifiers. Version 1.7 adds catalog.origins, the canonical exact HTTPS origins of each saved login, alongside legacy hostname domains. Native desktop clients require 1.7 for exact-origin metadata discovery; per-entry verification and protected fill authorization are unchanged. Version 1.6.1 corrects saved website interpretation consistently in catalog domains and fill verification: unambiguous bare DNS hosts (with optional port/path) mean HTTPS, explicit HTTPS URLs retain exact scheme/port/subdomain equality, and wildcard hosts, embedded credentials, scheme-relative or backslash-ambiguous values do not authorize fill. Saved values are preserved; current browser-session verification remains required. Explicit HTTPS IP and single-label URLs retain existing behavior; HTTP fill remains unsupported. Version 1.5 adds verification-settings/status/lock/forget, encrypted entry.verificationWindow and optional verify-passkey context {purpose,rp,entryId?,origin?,requestHash?}. Default reuseRecentDeviceVerification:true with five minutes absent an explicit window; off preserves preferences but requires a fresh account-password approval and invalidates previous grants. Device trust is enrolled only by successful current-password confirmation, with finite session-bound intervals or durable Never for this account/origin/device across logout. Explicit Forget or password reset/change revokes trust; Lock ends current ceremonies but preserves Never. Each new ceremony binds purpose/RP/selected entry/request/session, and dependent passkeySession includes the same context. New fill returns only selected username/password after exact-origin matching and approved context. Settings alone never grant access. Ordinary legacy read authorization and required native OS evaluation remain; the shared boolean only requests Apple-supported recent device-unlock reuse, never a Never/long-duration OS bypass; export/rotation/admin gates do not inherit remembered approval. Version 1.4 adds POST verify-passkey with expectedOwnerId, requestId (UUID) and password. It confirms the current account password under the passkey-management rate limit, rechecks the exact live session, and returns verified:true, the requestId and a non-secret sessionBinding for one browser passkey ceremony. Every dependent catalog/read/save request carries passkeySession:{requestId,binding:sessionBinding}; the API compares its origin/account/request/session fingerprint and rechecks live revocation before returning. Failed-write retries retain that binding and require fresh password confirmation again, so replacing the session for the same owner cannot resume an older ceremony. The binding is not a bearer grant; it creates no session and reveals no token or secret. Accounts without a password receive an explicit refusal. Version 1.3 adds optional entry.icon ({kind:url,url:HTTPS} or {kind:attachment,fileId}) to save/read/export and paged list metadata. Icons require explicit user choice; no automatic URL discovery or server-side fetching occurs. URL credentials and other protocols are refused. Icon presentation is separately account-vault encrypted, so listing never unlocks field values; malformed old icon envelopes use a generic fallback. Attachments must be ready, owned password-purpose files bound to the same entry. GET pages metadata with an opaque cursor; previews=1 optionally adds only username/email subtitles for existing records through a bounded private projection, never password/OTP/signing fields. catalog fillEligible accepts only canonical website login passwords. Optional q performs a case-insensitive literal substring search of all owned titles before pagination; trim surrounding whitespace, keep q on every page, and reset the cursor when q changes. Search matching uses title metadata; optional previews decrypt only the selected page for the allowlisted username projection. POST export returns up to 50 decrypted entries per page for an explicit backup. POST catalog pages native AutoFill names, exact HTTPS domains and public passkey identifiers without secret values. POST read unlocks one owned entry through the live session; save uses a stable id, writeId and revision; delete leaves a value-free tombstone. All POST requests require expectedOwnerId. Values never enter generic Thing APIs or history. Server-assisted recovery preserves entries after password reset. Version 1.6 adds optional entries[].websiteIcon on previews=1 and POST website-icon { id, revision, expectedOwnerId }, returning private no-store sanitized PNG bytes or 204. Only saved unconcealed HTTPS URL origins are tried in order; paths, query strings, credentials and secret fields are never sent. Explicit icons override automatic icons. Every redirect and discovered icon uses public DNS validation with pinned HTTPS sockets. No third-party favicon service is used. Version 1.1 removes arbitrary editor/import size and count caps and preserves extended 1PUX data. Full-session file-start, file-parts, file-complete, file-list, file-download, file-delete and file-abort manage encrypted attachment Things by entryId. Metadata and file keys are account-vault encrypted; object storage receives authenticated ciphertext frames. Generic attachment routes refuse password-purpose objects. Private upload permission and storage accounting still apply.',
     auth: { mode: 'session-or-bearer', description: 'Full user session only; scoped credentials and service accounts are refused.' }, methods: ['GET', 'POST'],
-    steps: ['Sign in to a full Thingtime account.', 'GET metadata, then POST read, save or delete with expectedOwnerId.'],
-    requestExamples: [{ name: 'Passwords', description: 'List owned entry metadata.', method: 'GET' }],
+    steps: ['Sign in to a full Thingtime account.', 'GET metadata, then POST read, save or delete with expectedOwnerId.', 'POST vault-list, then GET with scope to browse a vault; POST grant-save to share a vault or item.'],
+    requestExamples: [{ name: 'Passwords', description: 'List owned entry metadata.', method: 'GET' }, { name: 'Vault items', description: 'List everything readable across vaults and shared items.', method: 'GET', query: { scope: 'all', previews: '1' } }],
     responseExamples: [{ status: 200, description: 'Private metadata.', body: { ok: true, entries: [], nextCursor: null, configured: true } }]
   }),
   endpoint({
-    id: 'drafts', contractVersion: '1.1.0', featureVersion: '1.1.0', group: 'things', title: 'Private drafts and templates', endpoint: '/api/v1/drafts',
+    id: 'drafts', contractVersion: '1.2.0', featureVersion: '1.2.0', group: 'things', title: 'Private drafts and templates', endpoint: '/api/v1/drafts',
     summary: 'Autosave unfinished Things and posts to the current account; reuse post templates.',
-    detail: 'Owner-only, quota-accounted snapshots. Writes use an expected actor, revision and stable write id. Files stay private and durable until the draft is discarded or published. Templates are copied into fresh working drafts and never consumed. Generic Thing CRUD cannot access this protected kind.',
+    detail: 'Version 1.2: draft size, files per draft and name length are the subscription-tier settings draftBytes, draftAttachments and draftNameChars, unlimited on every tier (a finite value refuses with 413). The request body follows the tier\'s requestBytes. The one fixed bound is the platform\'s: a draft is one MongoDB document, at most 16 MB. Owner-only, quota-accounted snapshots. Writes use an expected actor, revision and stable write id. Files stay private and durable until the draft is discarded or published. Templates are copied into fresh working drafts and never consumed. Generic Thing CRUD cannot access this protected kind.',
     auth: { mode: 'session-or-bearer', description: 'Full account session; app tokens and personal access tokens are refused.' },
     methods: ['GET', 'POST'], steps: ['GET to page through your drafts or read an exact id.', 'POST save, delete, from-post, instantiate or recover with expectedActor.'],
     requestExamples: [{ name: 'Drafts', description: 'List private post drafts and templates.', method: 'GET', query: { surface: 'post' } }],
@@ -924,7 +1007,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: ['Negotiate api.builder-workspaces >= 1.0.1 against this origin. Google Places configuration failures return 409 with safe setup guidance; quota returns 429 and temporary provider failures return 502.', 'Initialize with a stable rootId, name and IANA timeZone; retrying resumes folder creation.', 'Save typed records with stable ids and expectedUpdatedAt on edits. Follow nextCursor until null.', 'Archive memberships to revoke access immediately, including inherited comments and media.'],
     requestExamples: [{ name: 'Read workspace', description: 'Read records visible to the current role.', method: 'GET', query: { rootId: 'my-service-workspace' } }, { name: 'Create workspace', description: 'Create an owned folder structure.', method: 'POST', body: { operation: 'initialize', rootId: 'my-service-workspace', name: 'My service business', timeZone: 'Australia/Melbourne' } }],
     responseExamples: [{ status: 200, description: 'Authorized workspace records.', body: { ok: true, role: 'Admin', records: [], nextCursor: null } }, { status: 409, description: 'Stale edit; reload before retrying.', body: { ok: false, error: 'This record changed. Refresh before saving your edits.' } }],
-    notes: ['tt:service-workspace is a dynamic custom audience, valid only for an owner-matched workspace record or its bound builder page. It grants read/comment, never generic shared write. Memberships are owner-private.', 'Google Maps requires a separately configured, HTTP-referrer-restricted GOOGLE_MAPS_JAVASCRIPT_API_KEY in the owner Secure Vault; this key is intentionally browser-visible to authorized workspace readers. GOOGLE_PLACES_API_KEY stays server-only and enables fixed Google Places autocomplete/detail calls. configureMaps selects an owned Vault environment, null for Ungrouped, or __auto__ for unique matching entries. Ambiguous key matches fail closed. Responses expose only the intentionally browser-visible JavaScript key; they never expose the server Places key. Place IDs are retained; Google coordinates are fetched for the map without a persistent coordinate cache.']
+    notes: [BUILDER_FAST_PAGES_NOTE, 'tt:service-workspace is a dynamic custom audience, valid only for an owner-matched workspace record or its bound builder page. It grants read/comment, never generic shared write. Memberships are owner-private.', 'Google Maps requires a separately configured, HTTP-referrer-restricted GOOGLE_MAPS_JAVASCRIPT_API_KEY in the owner Secure Vault; this key is intentionally browser-visible to authorized workspace readers. GOOGLE_PLACES_API_KEY stays server-only and enables fixed Google Places autocomplete/detail calls. configureMaps selects an owned Vault environment, null for Ungrouped, or __auto__ for unique matching entries. Ambiguous key matches fail closed. Responses expose only the intentionally browser-visible JavaScript key; they never expose the server Places key. Place IDs are retained; Google coordinates are fetched for the map without a persistent coordinate cache.']
   }),
 	endpoint({
 		id: 'things-actions', contractVersion: '1.1.0', featureVersion: '1.1.0', group: 'things', title: 'Thing actions',
@@ -938,10 +1021,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 
 	}),
 	endpoint({
-        id: 'lopu-background-tasks', contractVersion: '1.3.2', featureVersion: '1.3.2', group: 'lopu', title: 'Background AI tasks',
+        id: 'lopu-background-tasks', contractVersion: '1.4.0', featureVersion: '1.4.0', group: 'lopu', title: 'Background AI tasks',
         endpoint: '/api/v1/lopu/tasks', methods: ['GET', 'POST'],
         summary: 'Observe and stop account-owned background AI requests without replaying them.',
-        detail: 'Version 1.3.2 fences deployment-pinned callbacks after gateway promotion and reconciles expired old-deployment roots on an authenticated tasks read without replaying uncertain work. Claimed executors retain their reservation until acknowledgment. Version 1.3.1 keeps explicit or saved personal-plan connections out of Vercel Workflow; their ordinary background transport still uses the canonical authenticated reply handler. Version 1.3 adds explicit management: server on chat requests. It starts a durable Workflow that checkpoints and resumes saved safe errors without a browser. Tasks expose management, rootTaskId and workflowStatus; GET also returns an opaque contextKey for origin/data-source fencing. Stop cancels the entire workflow, including scheduling gaps. A root reservation fences child admission against finalization; the conversation stays locked until each claimed executor saves its final output and acknowledges completion. Expired heartbeats alone never unlock uncertain work. An unacknowledged worker appears as needs-attention with stage Waiting for worker to stop; it cannot be bypassed by a fresh send, and a late completion finishes Stop automatically. Each step revalidates the original live session, chat membership, provider permissions and billing. Five successive recoverable failures use exponential backoff then require review; uncertain in-flight actions and confirmations are never replayed. Server management currently requires the home account database; custom database sessions must choose client management. Version 1.2 adds POST { action: "note", id, noteId, text } (up to 8000 characters, noteId 1–36 letters/digits/hyphens). It persists an idempotent membership-gated user message and returns messages plus active. It never cancels or restarts the task. Chat providers consume notes after a response/tool batch; notes arriving after the last boundary remain in history for the next reply. Negotiate this feature before opting into X-Thingtime-Background-Id on chat replies, voice replies, musings or AI completions. The header is an immutable operation ID: identical retries return the existing task with HTTP 202; different payloads return 409. X-Thingtime-Task-Owner fences account changes. Canonical handlers retain their authentication, provider, permission, quota and billing checks. A SharedWorker observes jobs while origin tabs remain; Nitro and Vercel waitUntil drain the canonical handler even after every tab closes. Version 1.1 removes the total execution deadline: a renewable worker lease detects a lost worker without stopping a healthy task. Each saved transport window retains up to 2 MiB of private output; chat checkpoints rotate windows without capping total work. GET lists up to 100 recent tasks without output; GET ?id=...&offset=0 returns a bounded 65536-character output slice, next offset and total length. The task contains responseStatus and contentType for reconstructing its response. Polling never re-executes an action. A persisted safe error may resume automatically; missing receipts or uncertain tool effects require review. POST {id,action:"stop"} requests cancellation. Alternatively requestId stops an operation before admission using an immutable cancellation marker. Task output is protected binary operational state; no provider credentials or request headers are stored. Tasks are fenced to account, browser-facing origin and selected data source. Output access expires after seven days (410); expired bytes are lazily cleared on the next task read, while the small immutable operation marker remains to prevent replay. Chat transcript access is rechecked before returning its task output.',
+        detail: 'Version 1.4.0 accepts request bodies up to 1 MiB (previously 256 KiB) so a Lopu reply can name any number of attachments and Things; clients negotiate 1.4.0 only for a body above 256 KiB. Version 1.3.2 fences deployment-pinned callbacks after gateway promotion and reconciles expired old-deployment roots on an authenticated tasks read without replaying uncertain work. Claimed executors retain their reservation until acknowledgment. Version 1.3.1 keeps explicit or saved personal-plan connections out of Vercel Workflow; their ordinary background transport still uses the canonical authenticated reply handler. Version 1.3 adds explicit management: server on chat requests. It starts a durable Workflow that checkpoints and resumes saved safe errors without a browser. Tasks expose management, rootTaskId and workflowStatus; GET also returns an opaque contextKey for origin/data-source fencing. Stop cancels the entire workflow, including scheduling gaps. A root reservation fences child admission against finalization; the conversation stays locked until each claimed executor saves its final output and acknowledges completion. Expired heartbeats alone never unlock uncertain work. An unacknowledged worker appears as needs-attention with stage Waiting for worker to stop; it cannot be bypassed by a fresh send, and a late completion finishes Stop automatically. Each step revalidates the original live session, chat membership, provider permissions and billing. Five successive recoverable failures use exponential backoff then require review; uncertain in-flight actions and confirmations are never replayed. Server management currently requires the home account database; custom database sessions must choose client management. Version 1.2 adds POST { action: "note", id, noteId, text } (up to 8000 characters, noteId 1–36 letters/digits/hyphens). It persists an idempotent membership-gated user message and returns messages plus active. It never cancels or restarts the task. Chat providers consume notes after a response/tool batch; notes arriving after the last boundary remain in history for the next reply. Negotiate this feature before opting into X-Thingtime-Background-Id on chat replies, voice replies, musings or AI completions. The header is an immutable operation ID: identical retries return the existing task with HTTP 202; different payloads return 409. X-Thingtime-Task-Owner fences account changes. Canonical handlers retain their authentication, provider, permission, quota and billing checks. A SharedWorker observes jobs while origin tabs remain; Nitro and Vercel waitUntil drain the canonical handler even after every tab closes. Version 1.1 removes the total execution deadline: a renewable worker lease detects a lost worker without stopping a healthy task. Each saved transport window retains up to 2 MiB of private output; chat checkpoints rotate windows without capping total work. GET lists up to 100 recent tasks without output; GET ?id=...&offset=0 returns a bounded 65536-character output slice, next offset and total length. The task contains responseStatus and contentType for reconstructing its response. Polling never re-executes an action. A persisted safe error may resume automatically; missing receipts or uncertain tool effects require review. POST {id,action:"stop"} requests cancellation. Alternatively requestId stops an operation before admission using an immutable cancellation marker. Task output is protected binary operational state; no provider credentials or request headers are stored. Tasks are fenced to account, browser-facing origin and selected data source. Output access expires after seven days (410); expired bytes are lazily cleared on the next task read, while the small immutable operation marker remains to prevent replay. Chat transcript access is rechecked before returning its task output.',
         auth: { mode: 'session-or-bearer', description: 'Full first-party account only; same-origin, private no-store. Every read and cancellation rechecks identity and task scope.' },
         steps: ['Negotiate api.lopu-background-tasks >=1.0.0 on this origin.', 'Start a supported AI request with a fresh operation ID and expected owner header.', 'Retain the accepted task ID; observe its output without resubmitting.', 'Review partial output before explicitly continuing interrupted work.'],
         requestExamples: [{ name: 'Stop task', description: 'Stop only this owned execution.', method: 'POST', body: { id: 'lopu-background-example', action: 'stop' } }],
@@ -959,11 +1042,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 	}),
 	endpoint({
 		// 1.7.1 resolves inherited child ACLs only through their verified private parent.
-		id: 'lopu-recordings', contractVersion: '1.7.1', featureVersion: '1.7.1', group: 'lopu', title: 'Watch recording automation',
+		id: 'lopu-recordings', contractVersion: '1.8.0', featureVersion: '1.8.0', group: 'lopu', title: 'Watch recording automation',
 		endpoint: '/api/v1/lopu/recordings', methods: ['GET', 'POST'],
 		summary: 'Opt in to private Watch audio transcription, generated notes/todos and daily reminders; choose a paired personal device or API providers. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail: 'Version 1.7.1 also resolves inherited attachment/comment privacy through the exact still-private owned parent, rejecting mixed ACLs and rebound children. Version 1.7 adds optional GET query transcriptAttachmentIds (1–20 comma-separated attachment IDs, deduplicated). This bounded read returns only {ok, ownerId, transcripts:[{attachmentId,text}]} and does not call providers or return settings. Sources must still be owned, private, ready and correctly bound; committed relational transcript comments must retain their owner, target and private ACL. Missing, foreign, shared, deleted and untranscribed recordings are omitted without revealing their existence. Text is assembled in checkpoint order with generated headers removed, maximum 60000 characters per file. No scratch transcripts or credentials are returned; responses are private/no-store. Normal GET/POST jobs also include attachmentId. Version 1.5 also accepts an owned private ready standalone recording Thing ID in the existing postId field for explicit queue and send-to-lopu operations. Automatic discovery remains Watch-only; standalone recording libraries are never scanned implicitly. Source attachment identity, ownership, purpose, ready state, privacy and binding are rechecked before disclosure and transactionally fenced before writes. Transcript comments target that recording Thing without changing its crystal or binding. Version 1.4 adds runtimeDeviceId (null or an owned eligible paired device), provider.mode/device/devices metadata and per-job runtimeDeviceId. Personal mode downloads audio to that device for local transcription and sends only text to its native Claude Code session; offline jobs wait without provider fallback. Explicit retry uses the current processor while preserving checkpoints. Version 1.3 adds op=send-to-lopu with postId, and handoffStatus/handoffChatId on jobs. Explicit handoff lets Lopu act on the transcript in a private conversation with normal billing and tool confirmation rules; automatic notes/todos alone still cannot execute arbitrary tools. Home-origin account feature. GET returns ownerId, settings, provider configuration availability, redacted provider choices, the newest 50 processing jobs and newest 100 recording todos. POST accepts op=settings with a partial settings object (enabled, createTodos, createNotes, dailyReminders booleans; IANA timeZone; reminderHour 0–23; transcriptionProviders and analysisProviders ordered lists of 1–4 unique connection ids), op=queue with an owned private Watch post or standalone recording Thing ID in postId, op=retry with a failed/retry/paused job id, or op=todo with an owned generated todo id and completed/reminders booleans. Connection ids must be owned Secure Vault API connections or configured/configured-anthropic platform connections, and support their stage. Defaults remain configured for both stages. OpenAI connections support transcription and analysis; Anthropic API keys support analysis only, not audio or Claude Code setup tokens. Availability/authentication/quota failures fall through the selected list once per connection, with consent checked before each attempt; malformed requests and security failures stop. GET provider choices expose id, name, provider, transcription/analysis compatibility and configured status, never tokens or endpoints. Configured is not a live quota check. Opt-in defaults off; new uploads are discovered after first setup. Queued jobs and scheduled reminders are durable and idempotent. In provider mode audio/transcript go only to selected providers; audio is limited to 24 MiB. Full transcripts become private relational comments, and generated notes/todos are quota-billed private data Things. Model output cannot invoke tools, buy anything or contact users. Completion, deletion and pausing stop reminders; local calendar dates deduplicate them across DST. Existing recordings require an explicit queue request. Retries resume saved checkpoints.',
-		auth: { mode: 'session-or-bearer', description: 'Full, live first-party account session only; app, Watch and personal scoped tokens are not account sessions. Mutation requires a non-temporary user account and same-origin JSON. Protected subscription tier controls the account mutation rate: Free/custom tiers use the configured things.write rule, Plus 5x, Pro/PAYG unlimited. The existing recordings account bucket survives tier/session/IP changes. Subscription or limiter outages fail closed with 503; finite exhaustion returns 429 with Retry-After. Provider quotas, attachment limits, privacy checks and bounded job processing remain unchanged.' },
+		auth: { mode: 'session-or-bearer', description: 'Full, live first-party account session, or an app token or personal access token holding the literal lopu.recordings permission (PATs since 1.8.0: Bearer or the -get layer, one use per request); Watch tokens are not account sessions. Mutation requires a non-temporary user account and same-origin JSON. Protected subscription tier controls the account mutation rate: Free/custom tiers use the configured things.write rule, Plus 5x, Pro/PAYG unlimited. The existing recordings account bucket survives tier/session/IP changes. Subscription or limiter outages fail closed with 503; finite exhaustion returns 429 with Retry-After. Provider quotas, attachment limits, privacy checks and bounded job processing remain unchanged.' },
 		steps: ['Sign in on the same domain as your Watch.', 'Version 1.4 adds nullable settings.runtimeDeviceId (default null: existing API waterfall). Select only an owned live paired session advertising recordings.personal.v1. GET provider adds mode, device and devices with id/name/online/lastSeenAt; configured means paired, not proven runtime or provider health. No credentials are returned.', 'New jobs snapshot the selected processor; changing settings pauses mismatched in-flight work. An explicit retry reassigns a paused/failed/retry job to the current processor while preserving saved transcript/content checkpoints. GET jobs include runtimeDeviceId or null.', 'Open /lopu/recordings, review the selected processor disclosure and enable automation. Personal jobs download to that device, transcribe locally, and send only text to native Claude Code. They never silently fall back to cloud credentials.', 'Upload a recording and inspect its private comments, generated Things and reminder todos. Personal workers can discover only their own account uploads even when the origin has no cron.', 'On retry, job.error identifies failures using fixed safe text; raw provider errors and signed URLs are never returned.'],
 		requestExamples: [{ name: 'Enable recordings', description: 'Opt in and select the reminder time zone.', method: 'POST', body: { op: 'settings', settings: { enabled: true, timeZone: 'Australia/Melbourne', reminderHour: 9 } } }, { name: 'Complete a todo', description: 'Stop daily reminders for this task.', method: 'POST', body: { op: 'todo', id: 'your-todo-id', completed: true } }],
 		responseExamples: [{ status: 200, description: 'Private account-scoped automation state.', body: { ok: true, ownerId: 'your-user-id', settings: { enabled: true, timeZone: 'Australia/Melbourne', reminderHour: 9 }, jobs: [], todos: [], provider: { configured: true, name: 'Configured AI provider', maxAudioBytes: 25165824 } } }, { status: 401, description: 'A full signed-in account is required.', body: { ok: false, error: 'Sign in to manage your recordings.' } }]
@@ -979,20 +1062,20 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		responseExamples: [{ status: 200, description: 'No queued job for this device.', body: { ok: true, job: null } }, { status: 401, description: 'Pair a device first.', body: { ok: false, error: 'Pair a personal Thingtime device first.' } }]
 	}),
 	endpoint({
-		id: 'lopu-recordings-run', contractVersion: '1.8.0', featureVersion: '1.8.0', group: 'lopu', title: 'Run recording automation',
+		id: 'lopu-recordings-run', contractVersion: '1.9.0', featureVersion: '1.9.0', group: 'lopu', title: 'Run recording automation',
 		endpoint: '/api/v1/lopu/recordings/run', methods: ['GET', 'POST'],
 		summary: 'Protected scheduler/admin entry point for durable Watch recording jobs and due daily reminders.',
-		detail: 'Authenticated scheduled invocations optionally publish private lifecycle posts through the configured platform Character and administrator audience group. HTTP completion does not claim separately dispatched work finished. ' + 'Version 1.6 also drains durable account-storage recovery jobs before provider-dependent work, with lease fencing, bounded retries and a storageRecovery result containing only aggregate outcomes. Version 1.5 processes explicitly queued standalone recording Things through the same owner-selected processor, privacy fences and relational output writer. Automatic discovery remains limited to Watch posts. Version 1.4 excludes every device-assigned personal job from the hosted provider worker, including offline and expired leases. Version 1.3 adds scheduled chat messages and read-only AI updates, with separate run Things and ambiguous-run stop protection. It also runs leased one-time/repeating Lopu reminders and at-most-once recording handoffs through normal Lopu chat. Response adds scheduledReminders and handoffs counts. GET requires the exact CRON_SECRET bearer credential; POST requires a current administrator and same-origin request. Home data plane only. Bounded discovery, leased processing, private comment/Thing creation and once-per-local-day reminder delivery. Each job uses only its owner’s selected credential waterfalls, with at most four 20-second attempts per stage. The run request accepts no provider hosts, credentials, owner ids, prompts or execution commands. Retries resume checkpoints instead of duplicating content. Response contains counts and status labels only, never recordings, transcripts, credentials or account ids. providerConfigured describes the claimed job’s selected connection configuration, or the default audio connection if no job is claimed; it does not prove provider health or quota.',
+		detail: 'Version 1.9 delegates to the due-work engine (api.automation-due-work): one full sweep of every due kind, each isolated so a provider failure never stops storage repair or reminders. Storage repair runs even while the scheduled.recordings-run switch is off. A kind that failed reports { unavailable: true } under its legacy key, and the response adds dueWork { failed, skipped, nextDueAt }. Writers now start due work themselves, so this route is a manual or legacy backstop rather than the only driver. Authenticated scheduled invocations optionally publish private lifecycle posts through the configured platform Character and administrator audience group. HTTP completion does not claim separately dispatched work finished. Version 1.6 also drains durable account-storage recovery jobs before provider-dependent work, with lease fencing, bounded retries and a storageRecovery result containing only aggregate outcomes. Version 1.5 processes explicitly queued standalone recording Things through the same owner-selected processor, privacy fences and relational output writer. Automatic discovery remains limited to Watch posts. Version 1.4 excludes every device-assigned personal job from the hosted provider worker, including offline and expired leases. Version 1.3 adds scheduled chat messages and read-only AI updates, with separate run Things and ambiguous-run stop protection. It also runs leased one-time/repeating Lopu reminders and at-most-once recording handoffs through normal Lopu chat. Response adds scheduledReminders and handoffs counts. GET requires the exact CRON_SECRET bearer credential; POST requires a current administrator and same-origin request. Home data plane only. Bounded discovery, leased processing, private comment/Thing creation and once-per-local-day reminder delivery. Each job uses only its owner’s selected credential waterfalls, with at most four 20-second attempts per stage. The run request accepts no provider hosts, credentials, owner ids, prompts or execution commands. Retries resume checkpoints instead of duplicating content. Response contains counts and status labels only, never recordings, transcripts, credentials or account ids. providerConfigured describes the claimed job’s selected connection configuration, or the default audio connection if no job is claimed; it does not prove provider health or quota.',
 		auth: { mode: 'session-or-bearer', description: 'GET: scheduler secret only. POST: current administrator only.' },
 		steps: ['Configure CRON_SECRET and platform API keys or owner-selected Secure Vault API connections.', 'Version 1.4 excludes personally assigned recording jobs from cloud processing, including expired/offline devices. Paired personal workers process those jobs separately.', 'Vercel invokes the registered cron automatically; an administrator can POST for a bounded manual run.'],
 		requestExamples: [{ name: 'Run scheduler', description: 'Administrator-only manual run.', method: 'POST', body: {} }],
 		responseExamples: [{ status: 200, description: 'Bounded processing counts.', body: { ok: true, reminders: { sent: 0 }, recordings: { queued: 1, processed: 1, outcomes: ['done'], providerConfigured: true } } }]
 	}),
 	endpoint({
-		id: 'lopu-reminders', contractVersion: '1.1.0', featureVersion: '1.1.0', group: 'lopu', title: 'Lopu scheduled tasks',
+		id: 'lopu-reminders', contractVersion: '1.2.1', featureVersion: '1.2.1', group: 'lopu', title: 'Lopu scheduled tasks',
 		endpoint: '/api/v1/lopu/reminders', methods: ['GET', 'POST'],
 		summary: 'Create, list, pause and resume your own durable one-time or repeating notifications.',
-		detail: 'GET returns ownerId and up to 100 reminders; optional thingId returns that owned scheduled-task Thing’s control receipt, up to 30 recent runs, and readable relatedThings. POST op=create accepts title (140), description (2000), at (ISO with UTC offset, now to one year), timeZone (IANA), optional everyMinutes (integer 5–525600), or five-field cron instead of at/everyMinutes. mode notification preserves the old behavior; message posts saved text; assistant produces a fresh read-only AI update using normal provider/account billing. Optional chatId selects an owned Lopu conversation; newChatEachRun starts a separate chat each occurrence; otherwise a stable destination is reused. relatedThingIds holds up to ten readable references, checked again at execution. Creates a quota-billed private data Thing and linked protected schedule transactionally; run history is separate quota-billed scheduled-task-run Things linked through targetId. POST op=set-enabled accepts id and enabled. Completed one-time schedules cannot resume. Pausing/deleting/completing stops future starts, not a run already started. The home scheduler checks every five minutes and skips missed backlogs. Ambiguous interrupted AI runs stop for owner attention rather than replay. New chat messages persist independently of notification preferences, with best-effort lopu-message alerts. Protected control state is canonical; editing the displayed Thing does not reprogram its schedule. No arbitrary executable payload is accepted.',
+		detail: 'Version 1.2.0 removes the ten-Thing ceiling on relatedThingIds; the account reminderRelatedThings tier allowance (Unlimited on every built-in tier) applies instead, refusing with 403 { code: "TIER_ALLOWANCE" }. Requests are bounded at 256 KiB (about 5,000 linked Things); linked Things are checked eight at a time. GET returns ownerId and up to 100 reminders; optional thingId returns that owned scheduled-task Thing’s control receipt, up to 30 recent runs, and readable relatedThings. POST op=create accepts title (140), description (2000), at (ISO with UTC offset, now to one year), timeZone (IANA), optional everyMinutes (integer 5–525600), or five-field cron instead of at/everyMinutes. mode notification preserves the old behavior; message posts saved text; assistant produces a fresh read-only AI update using normal provider/account billing. Optional chatId selects an owned Lopu conversation; newChatEachRun starts a separate chat each occurrence; otherwise a stable destination is reused. relatedThingIds holds readable references (count set by the reminderRelatedThings tier allowance), checked again at execution. Creates a quota-billed private data Thing and linked protected schedule transactionally; run history is separate quota-billed scheduled-task-run Things linked through targetId. POST op=set-enabled accepts id and enabled. Completed one-time schedules cannot resume. Pausing/deleting/completing stops future starts, not a run already started. Version 1.2.1: a schedule runs at its due time (on the request that creates it when due now, otherwise an exact scheduler wake-up, with an hourly backup) instead of a periodic check, while the scheduled.recordings-run automation switch is on; missed backlogs are still skipped. Ambiguous interrupted AI runs stop for owner attention rather than replay. New chat messages persist independently of notification preferences, with best-effort lopu-message alerts. Protected control state is canonical; editing the displayed Thing does not reprogram its schedule. No arbitrary executable payload is accepted.',
 		auth: { mode: 'session-or-bearer', description: 'Full live first-party user session; same-origin JSON mutations. Subscription-tier account limits; Pro/PAYG unlimited, service/security limits remain.' },
 		steps: ['Negotiate api.lopu-reminders 1.1.0 on this origin.', 'Ask Lopu to create a reminder or POST a schedule.', 'Use the returned ID and nextRunAt receipt; manage it in Settings → Notifications.'],
 		requestExamples: [{ name: 'Pause', description: 'Pause your own reminder.', method: 'POST', body: { op: 'set-enabled', id: 'your-reminder-id', enabled: false } }],
@@ -1110,6 +1193,37 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		]
 	}),
   endpoint({
+    id: 'automation-switches', contractVersion: '1.0.0', featureVersion: '1.0.0', group: 'settings',
+    cloudflare: { methods: ['GET'], sessionFree: true },
+    title: 'Automation switches', endpoint: '/api/v1/automation/switches', methods: ['GET'],
+    summary: 'Public on/off state of every automatic background feature: browser polling, desktop folder sync, the Mac Thingtime Node, iPhone and Watch background work, and server scheduled jobs.',
+    detail: 'Returns { ok, switches: { "<switch id>": boolean }, updatedAt }. Every registered switch is listed. Switches are off unless an administrator turned them on; clients treat a missing, unknown or unreadable switch as off and must not start repeating or scheduled work for it. A view still loads its data once when opened. The response is non-secret and CDN-cacheable for a few minutes (public, s-maxage=300), so read it at start and when the app returns to the foreground, never on a timer. A failed server read serves the last-known-good value or all-off.',
+    auth: { mode: 'none', description: 'Public, non-secret.' },
+    steps: ['GET once at start and on return to the app.', 'Run a repeating feature only while its switch is true.'],
+    requestExamples: [{ name: 'Read switches', description: 'Public read.', method: 'GET' }],
+    responseExamples: [{ status: 200, description: 'Everything off.', body: { ok: true, switches: { 'web.timeline': false, 'mac.node': false, 'scheduled.invites-expire': false }, updatedAt: null } }]
+  }),
+  endpoint({
+    id: 'automation-due-work', contractVersion: '1.1.0', featureVersion: '1.1.0', group: 'admin',
+    title: 'Run due work', endpoint: '/api/v1/automation/due-work', methods: ['GET', 'POST'],
+    summary: 'Runs deferred work that is due now (storage repair, reminders, recordings, handoffs, push and email retries, and the daily scheduled jobs) and returns when anything is next due.',
+    detail: 'The event-driven replacement for polling crons. Writers announce work when they create or reschedule it; due-now work runs right after their response, and later work arms one exact scheduler wake-up. GET is that wake-up (or, with X-Thingtime-Due-Work: sweep, the hourly backup sweep): signed with the scheduled-job identity over the domain-separated method, exact HTTPS origin, path and a fresh ISO timestamp in X-Thingtime-Schedule-Time and X-Thingtime-CI-Signature; no query string; ±60 s skew. POST is an administrator Run now (same-origin session) and runs a full sweep. Storage repair always runs; reminders, recordings and handoffs run only while the scheduled.recordings-run automation switch is on. Version 1.1 adds three kinds: notification-deliveries retries push registrations Apple asked to retry (1, 5, 30 and 120 minutes, only while the notification is unread and the push is still on); email-outbox resends mail the provider refused with throttling or a server error on the same schedule, never resends sensitive mail, and marks a send interrupted before the provider answered failed rather than resending it; scheduled-jobs runs each daily or weekly scheduled job in process at its saved hour, while its scheduled.<job> switch is on, sharing the once-a-day claim with the scheduled GET routes so a job never runs twice in a day. Each kind is isolated, so one failing kind never stops the others. Response: { ok, trigger: alarm|sweep|manual, nextDueAt: ISO|null, ran: { <kind>: counts }, failed: [kind], skipped: [kind] }. It carries counts and kind ids only, never account ids, content, provider errors or credentials. The scheduler arms its next one-shot wake-up from nextDueAt; repeated runs that make no progress back off exponentially up to an hour.',
+    auth: { mode: 'session-or-bearer', description: 'GET: scheduled-job signature only. POST: current administrator, same origin.' },
+    steps: ['Negotiate api.automation-due-work 1.1.0 on the selected origin (1.0.0 for storage repair, reminders and recordings only).', 'Scheduler: sign the GET, run, then arm a one-shot wake-up at nextDueAt.', 'Administrator: POST to run everything that is due now.'],
+    requestExamples: [{ name: 'Run now', description: 'Administrator-only full sweep.', method: 'POST', body: {} }],
+    responseExamples: [{ status: 200, description: 'Ran what was due.', body: { ok: true, trigger: 'manual', nextDueAt: '2026-12-06T09:15:00.000Z', ran: { 'storage-recovery': { completed: 1 }, 'notification-deliveries': { delivered: 1, retrying: 0, abandoned: 0, muted: 0, failed: 0 }, 'scheduled-jobs': { completed: 2, failed: 0 } }, failed: [], skipped: [] } }, { status: 401, description: 'Missing or stale scheduler signature.', body: { ok: false, error: 'Unauthorized scheduler.' } }]
+  }),
+  endpoint({
+    id: 'admin-automation-switches', contractVersion: '1.0.0', featureVersion: '1.0.0', group: 'admin',
+    title: 'Automation switch controls', endpoint: '/api/v1/admin/automation-switches', methods: ['GET', 'POST'],
+    summary: 'Read or change the administrator on/off switch of each automatic background feature.',
+    detail: 'GET returns { switches, updatedAt, updatedBy } read strictly from home settings (503 when unreadable). POST { changes: { "<switch id>": true | false } } changes one or more registered switches in one atomic update; unknown ids and non-boolean values are refused with 400. Requires a direct full administrator browser session on home storage, X-Thingtime-Expected-Actor, same-origin JSON. Scheduled job switches are the master on/off: a job runs only while its switch is on and its own schedule is enabled and due. Clients read changes through the public endpoint within its cache window.',
+    auth: { mode: 'session', description: 'Full administrator browser session on home storage.' },
+    steps: ['Negotiate api.admin-automation-switches 1.0.0.', 'GET the current switches.', 'POST the changed switches and read the returned state back.'],
+    requestExamples: [{ name: 'Turn timeline updates on', description: 'Administrator session.', method: 'POST', body: { changes: { 'web.timeline': true } } }],
+    responseExamples: [{ status: 200, description: 'Saved switches.', body: { ok: true, switches: { 'web.timeline': true }, updatedAt: '2026-11-25T12:00:00.000Z', updatedBy: 'admin-user-id' } }]
+  }),
+  endpoint({
     id: 'admin-job-schedules', contractVersion: '1.0.0', featureVersion: '1.0.0', group: 'admin',
     title: 'Scheduled job controls', endpoint: '/api/v1/admin/job-schedules', methods: ['GET', 'POST'],
     summary: 'Read or change a registered job’s daily UTC execution window.',
@@ -1186,7 +1300,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'steps, request/response examples, and a curl call each. If you are an AI (or a person) discovering ' +
       'the API by scanning /api* routes, fetch this once and you have the whole reference. Per-endpoint ' +
       'JSON versions also exist at <endpoint>-docs (e.g. /api/v1/things-docs), and the human-readable ' +
-      'browser docs live at /docs/api. Anonymous, no auth.',
+      'browser docs live at /docs/api. Anonymous, no auth. ' +
+      'Builder and template docs for agents, all plain GET without JavaScript: /llms.txt (index), /llms-full.txt, ' +
+      '/docs/builder.md, /docs/builder/<section>.md (e.g. fast-lists, scrolling, state-and-transitions, fast-pages) and ' +
+      '/docs/template-schema.json (JSON Schema of every template wrapper, ttEach option and $ui operation). The /docs/builder pages also ' +
+      'carry their text in the HTML for clients that do not run JavaScript.',
     auth: { mode: 'none', description: 'Public — documentation data.' },
     methods: ['GET'],
     steps: ['GET /api/docs and read the Markdown.'],
@@ -1536,18 +1654,18 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-authorize', contractVersion: '1.3.0', featureVersion: '1.3.0',
+    id: 'chatgpt-oauth-authorize', contractVersion: '1.5.0', featureVersion: '1.5.0',
     group: 'integrations',
     title: 'ChatGPT OAuth authorization',
     endpoint: CHATGPT_AUTHORIZE_PATH,
     summary: 'First-party SSO connection page for one or more scoped Thingtime accounts.',
     detail:
-      'GET is the OAuth 2.1 authorization endpoint. It requires response_type=code, a configured ChatGPT client ID, or a bounded Codex CIMD/DCR client ID, its matching registered callback, resource equal to this origin’s MCP endpoint, state, and an S256 PKCE challenge. The issuer-bound Codex client `https://chatgpt.com/oauth/codex/client.json` uses `http://127.0.0.1:<port>/callback` or `http://localhost:<port>/callback`. The callback includes the exact discovery issuer. The `thingtime` scope is mandatory; clients may additionally request `offline_access` for rotating refresh credentials and an advertised independent permission such as `agents.report`. For an independent permission, the consent page shows the requested access and exact signed-in account. A new connection grants only the displayed permissions and optional selected access rules. `intent=prepare` checks the owner without minting a credential; the explicit approval is bound to that live browser session and one authorization request. Cancel returns OAuth `access_denied`. An accepted request returns a code, and only the verified token exchange mints the scoped credential. The ordinary first-party page first uses the existing Thingtime SSO handoff: a signed-in account receives a generated, revocable, non-expiring personal access token with the `things` (read/write all) scope and unrestricted visibility. The generated token is returned only to the same-origin page, then encrypted before the connection bundle is persisted; it never enters ChatGPT, Codex, a redirect, OAuth code, or a chat transcript. Advanced settings can narrow scopes or explicitly add the independent agents.report permission for private task reporting, regenerate the generated token (revoking the prior generated token), edit the primary token, or add a manually supplied scoped token for another approved endpoint. POST `intent=prepare` is the same-origin SSO preparation request; ordinary POST submits the encrypted account bundle and redirects only a five-minute single-use authorization code to the approved callback.',
+      'GET is the OAuth 2.1 authorization endpoint. It requires response_type=code, a configured ChatGPT client ID, or a bounded Codex CIMD/DCR client ID, its matching registered callback, resource equal to this origin’s MCP endpoint, state, and an S256 PKCE challenge. The issuer-bound Codex client `https://chatgpt.com/oauth/codex/client.json` and Claude Code client `https://claude.ai/oauth/claude-code-client-metadata` use `http://127.0.0.1:<port>/callback` or `http://localhost:<port>/callback`, the callbacks their pinned Client ID Metadata Documents publish. A dynamically registered client may also return to an exact registered ChatGPT connector or Claude callback. The callback includes the exact discovery issuer. The `thingtime` scope is mandatory; clients may additionally request `offline_access` for rotating refresh credentials and an advertised independent permission such as `agents.report`. For an independent permission, the consent page shows the requested access and exact signed-in account, with its access rules open and Full things access ticked so the replacement connection keeps Things access unless the person unticks it. A new connection grants only the displayed permissions and the ticked access rules. `intent=prepare` checks the owner without minting a credential; the explicit approval is bound to that live browser session and one authorization request. Cancel returns OAuth `access_denied`. An accepted request returns a code, and only the verified token exchange mints the scoped credential. The ordinary first-party page first uses the existing Thingtime SSO handoff: a signed-in account receives a generated, revocable, non-expiring personal access token with the `things` (read/write all) and independent `agents.report` (private agent reporting) scopes and unrestricted visibility. The token is named `Thingtime MCP · <app> · @<username>`, where the app is identified from a pinned client ID or an exact callback only that app receives (Claude Code, Claude desktop, Claude, Codex or ChatGPT); other clients use their registered `client_name` as an unverified label, or `MCP app`. The page names the connecting app only when it is verified this way. The generated token is returned only to the same-origin page, then encrypted before the connection bundle is persisted; it never enters ChatGPT, Codex, a redirect, OAuth code, or a chat transcript. Advanced settings are open by default and show both default scopes ticked, with the capabilities full access already includes ticked and locked. They can narrow scopes, remove agents.report, regenerate the generated token (Connect regenerates it automatically when the ticked rules changed) (revoking the prior generated token), edit the primary token, or add a manually supplied scoped token for another approved endpoint. POST `intent=prepare` is the same-origin SSO preparation request; ordinary POST submits the encrypted account bundle and redirects only a five-minute single-use authorization code to the approved callback.',
     auth: { mode: 'none', description: 'OAuth public-client request. The first-party page authenticates the account with Thingtime SSO and generates the default scoped credential server-side.' },
     methods: ['GET', 'POST'],
     steps: [
-      'Let ChatGPT or Codex open this endpoint with its OAuth parameters and sign in with the existing Thingtime SSO page when prompted.',
-      'Review the default read/write-all connection or open Advanced settings to choose Things and private agent reporting permissions, regenerate the generated credential, or add another approved account.',
+      'Let ChatGPT, Codex or Claude open this endpoint with its OAuth parameters and sign in with the existing Thingtime SSO page when prompted.',
+      'Review the default read/write-all connection with private agent reporting in the open Advanced settings, untick any access rule to narrow it, or add another approved account.',
       'The page sends an explicit completion request, reports any server-side error in place, then deliberately navigates to the registered callback with a short-lived code and original state.'
     ],
     requestExamples: [
@@ -1575,14 +1693,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'chatgpt-oauth-register', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    id: 'chatgpt-oauth-register', contractVersion: '1.3.0', featureVersion: '1.3.0',
     group: 'integrations',
     title: 'ChatGPT OAuth dynamic client registration',
     endpoint: CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH,
-    summary: 'Register a bounded loopback public client when a Codex client cannot use CIMD.',
+    summary: 'Register a bounded public client for an exact loopback, ChatGPT, Claude, or first-party relay callback.',
     detail:
-      'OAuth Dynamic Client Registration is a compatibility fallback for Codex clients that do not yet support ChatGPT Client ID Metadata Documents. The endpoint accepts one to eight exact http://127.0.0.1:<port>/callback loopback redirect URIs only, returns a signed opaque public client ID, and never accepts a custom scheme, localhost alias, web URL, query, fragment, or credentialed redirect. The resulting client remains bound to those same registered redirect URIs during authorization-code exchange. Optional scope metadata is validated and defaults to `thingtime offline_access`.',
-    auth: { mode: 'none', description: 'Public-client registration is safe because every accepted callback is an exact local loopback URL.' },
+      'OAuth Dynamic Client Registration is a compatibility path for Codex clients that do not yet support ChatGPT Client ID Metadata Documents, ChatGPT developer apps, and Claude clients whose callback is not in a pinned CIMD. The endpoint accepts one to eight redirect URIs, each an exact http://127.0.0.1:<port>/callback loopback, one of ChatGPT’s exact connector callbacks, one of Claude’s exact callbacks (`claude://claude.ai/mcp-auth-callback/sdk` for the Claude desktop app, `https://claude.ai/api/mcp/auth_callback` or `https://claude.com/api/mcp/auth_callback` for Claude’s hosted connectors), or a first-party short-lived relay callback. It returns a signed opaque public client ID and never accepts any other custom scheme, localhost alias, web URL, query, fragment, or credentialed redirect. The resulting client remains bound to those same registered redirect URIs during authorization-code exchange. Optional scope metadata is validated and defaults to `thingtime offline_access`. An optional `client_name` is cleaned of control and format characters, bounded to 48 characters, signed into the client ID and echoed back; it only labels the connection for clients Thingtime cannot identify from a pinned client ID or exact callback, and is never presented as a verified app.',
+    auth: { mode: 'none', description: 'Public-client registration is safe because every accepted callback is an exact local loopback URL or a fixed first-party ChatGPT, Claude, or Thingtime callback, and PKCE S256 binds every code to the client that started the flow.' },
     methods: ['POST'],
     steps: ['Register exact loopback callbacks before authorization.', 'Use the returned opaque client_id for the matching authorization-code flow.', 'Discard the client ID when the local client no longer needs the connection.'],
     requestExamples: [
@@ -1754,12 +1872,18 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'github-ci-webhook',
+    // 1.1.0: high-volume CI detail (workflow_job, workflow_run other than
+    // Feature Stack runs, deployment, deployment_status, and PR actions other
+    // than opened/reopened/synchronize/closed/ready_for_review/converted_to_draft/edited)
+    // is answered 200 accepted:false without any write while the
+    // ci.webhookDetail automation switch is off (the default).
+    contractVersion: '1.1.0', featureVersion: '1.1.0',
     group: 'integrations',
     title: 'GitHub CI webhook',
     endpoint: '/api/v1/integrations/github/webhook',
     summary: 'Receive signed GitHub App events for the CI control plane.',
     detail:
-      'Validates X-Hub-Signature-256 against the raw body with a constant-time HMAC-SHA256 comparison, rejects oversized payloads, allowlists the configured repository, and projects only bounded operational fields into protected Things.',
+      'Validates X-Hub-Signature-256 against the raw body with a constant-time HMAC-SHA256 comparison, rejects oversized payloads, allowlists the configured repository, and projects only bounded operational fields into protected Things. High-volume CI detail (job updates, workflow runs other than Feature Stack runs, deployments and PR label/assignee/review-request changes) is recorded only while the ci.webhookDetail automation switch is on; otherwise the verified delivery is answered 200 with accepted:false and nothing is written. Admin CI Reconcile reads current state from GitHub on demand.',
     auth: { mode: 'none', description: 'Public transport endpoint; every request requires a valid GitHub webhook signature.' },
     methods: ['POST'],
 		steps: [
@@ -1777,6 +1901,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		],
     responseExamples: [
       { status: 202, description: 'Verified event accepted.', body: { ok: true, accepted: true, touched: ['ci-example'] } },
+      { status: 200, description: 'Verified CI detail skipped while ci.webhookDetail is off.', body: { ok: true, accepted: false, touched: [], ignoredReason: 'CI detail updates are off' } },
       { status: 403, description: 'Signature mismatch.', body: { ok: false, error: 'Invalid webhook signature' } }
     ]
   }),
@@ -2104,14 +2229,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-subscriptions',
-    contractVersion: '1.1.1',
-    featureVersion: '1.1.1',
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'admin',
     title: 'Subscription tiers & quota overrides',
     endpoint: '/api/v1/admin/subscriptions',
     summary: 'Assign an exact live tier revision or custom quota overrides to a user or app (admin only).',
     detail:
-      'Every assignment stores the stable tier id, immutable versionId/version, name, metering flag, and quota ' +
+      'Version 1.3 accepts per-account overrides for every Builder, component, page, Action, API, export/import, draft and version-history feature limit; null is unlimited. See docs/tier-feature-limits.md. ' +
+      'Version 1.2.0 accepts per-account overrides for lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited); omitted fields inherit the assigned tier revision. Every assignment stores the stable tier id, immutable versionId/version, name, metering flag, and quota ' +
       'snapshot. Publishing a replacement can therefore archive the old revision without changing existing ' +
       'users or apps. Per-field admin overrides win over the snapshot (explicit null = unlimited). GET without ' +
       "params returns live revisions; with ?subjectType=user|app&subjectId= it also returns that subject's " +
@@ -2184,14 +2310,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-tiers',
-    contractVersion: '1.1.0',
-    featureVersion: '1.1.0',
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'admin',
     title: 'Manage subscription tiers',
     endpoint: '/api/v1/admin/tiers',
     summary: 'Create, edit, publish, and archive versioned subscription-tier revisions (admin only).',
     detail:
-      'GET returns every protected subscription-tier Thing grouped into live, drafts, and archived. New tiers ' +
+      'Version 1.3 accepts the same feature limits in a tier revision. A field left out keeps the built-in tier value, which is unlimited on every tier. See docs/tier-feature-limits.md. ' +
+      'Version 1.2.0 accepts the optional allowance quotas lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (non-negative integers up to 1,000,000, or null for Unlimited) on tier revisions; metered tiers keep every allowance Unlimited. GET returns every protected subscription-tier Thing grouped into live, drafts, and archived. New tiers ' +
       'start as draft v1. Only drafts can be edited; create-version clones a live or archived revision into the ' +
       'next draft. Publish uses a per-tier lease and durable recovery journal to archive the previous live ' +
       'revision and promote the draft; readers keep the prior revision available during that cross-document ' +
@@ -2268,14 +2395,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'tiers',
-    contractVersion: '1.1.0',
-    featureVersion: '1.1.0',
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'subscriptions',
     title: 'Live subscription tiers',
     endpoint: '/api/v1/tiers',
     summary: 'List the live, selectable tier-card revisions with pricing and inclusions.',
     detail:
-      'Public read-only catalog. Each item includes a stable id, immutable versionId/version, name, tagline, ' +
+      'Version 1.3.0 adds optional feature limits for components, pages, Actions, API requests, exports and imports, drafts and version history to quotas (null means Unlimited, as on every built-in tier). Version 1.2.0 adds optional item-count allowances to quotas: lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles and reminderRelatedThings (null means Unlimited). Every built-in tier is Unlimited; revisions without a field inherit the built-in value. Public read-only catalog. Each item includes a stable id, immutable versionId/version, name, tagline, ' +
       'optional banner image, daily/weekly/monthly/yearly minor-unit prices, six computed-or-custom discounts, ' +
       'Editor.js inclusions, and quota defaults including speedTestsPerHour (null means unlimited). Defaults: Free 4/hour, Plus 20/hour, Pro and Pay as you go unlimited. Historical revisions without the field inherit the built-in tier allowance; custom tiers inherit Free unless configured. Draft and archived revisions are excluded.',
     auth: { mode: 'none', description: 'Public catalog; no credentials required.' },
@@ -2429,7 +2556,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     contractVersion: '1.0.1',
     group: 'auth',
     title: 'Cross-deployment account hints',
-    endpoint: '/api/v1/auth/account-hints',
+    endpoint: '/api/v1/auth/account-hints', cloudflare: { methods: ['GET'] },
     summary: 'Accounts this browser is signed into on other Thingtime deployments, for the auto-login popup.',
     detail:
       'Every sign-in writes a { rosterId, origin } pointer into the Domain=.thingtime.com tt_hints cookie, ' +
@@ -2729,13 +2856,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-passkeys-register-options',
-    contractVersion: '1.2.0',
+    contractVersion: '1.3.0',
     group: 'auth',
-    featureVersion: '1.2.0',
+    featureVersion: '1.3.0',
     title: 'Start passkey registration',
     endpoint: '/api/v1/auth/passkeys/register-options',
     summary: 'Current-password or bound device-approved WebAuthn creation options for adding a passkey to the session account.',
     detail:
+      'Version 1.3 saves the passkey under the account\'s chosen sign-in alias (user.name `<username>-<alias>`, displayName `<name> (<alias>)`) when one names its passkeys, so password managers can tell environments apart; otherwise the username. ' +
       'Version 1.2 optionally accepts verificationRequestId for the api.passwords1.5 device-confirmation policy and binds the account-create ceremony to the current account/origin/session through final registration. The ordinary global duration applies; new device enrollment still requires a current password. Legacy clients still confirm freshly. POST { password } — re-confirms the current password (adding a passkey mints a durable credential), ' +
       'then returns navigator.credentials.create options and sets a signed, origin-bound 10-minute cookie unique to this ceremony. ' +
       'Options request a DISCOVERABLE credential (residentKey required) with user verification required, matching ' +
@@ -2831,9 +2959,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-passkeys-login',
-    contractVersion: '1.3.1',
+    contractVersion: '1.3.2',
     group: 'auth',
-    featureVersion: '1.3.1',
+    featureVersion: '1.3.2',
     title: 'Finish passkey login',
     endpoint: '/api/v1/auth/passkeys/login',
     summary: 'Verify a passkey assertion and sign in — cookies, switcher roster, and hints included.',
@@ -2854,7 +2982,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Run startAuthentication(options) in the browser.',
       'POST { response } with credentials; include clientId when the login serves an SSO/app flow.',
       'On 200 the session cookies are set — treat it like a successful /api/v1/login.',
-      'Revoked or unknown credentials → 401 with a deliberately generic error.'
+      'Revoked or unknown credentials → 401 with one deliberately generic error. Since 1.3.2 it names this deployment\'s host and account-environment kind, because the usual cause is a passkey saved for another Thingtime environment that shares rpID thingtime.com.'
     ],
     requestExamples: [
       {
@@ -2866,7 +2994,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ],
     responseExamples: [
       { status: 200, description: 'Signed in.', body: { ok: true, user: { id: '64f000000000000000000002', username: 'nik' }, passkeyId: 'a1b2c3d4-…' } },
-      { status: 401, description: 'Unknown, revoked, or unverifiable credential.', body: { ok: false, error: 'This passkey is unavailable in this account environment. Use your password, then check Settings → Security.' } }
+      { status: 401, description: 'Unknown, revoked, or unverifiable credential.', body: { ok: false, error: 'This passkey isn’t active on dev.thingtime.com (development accounts). Password managers list passkeys from every Thingtime environment together, so choose the one saved for this environment, or sign in with your password and add one in Settings → Security. Sign-in aliases there can name each environment’s passkeys.' } }
     ]
   }),
   endpoint({
@@ -2930,6 +3058,54 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [
       { status: 200, description: 'Deleted.', body: { ok: true } },
       { status: 409, description: 'Still active.', body: { ok: false, error: 'Revoke this passkey before deleting it' } }
+    ]
+  }),
+  endpoint({
+    id: 'auth-sign-in-aliases',
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
+    group: 'auth',
+    title: 'Sign-in aliases',
+    endpoint: '/api/v1/auth/sign-in-aliases',
+    summary: 'Private extra sign-in names (`<username>-<alias>`) for the session account, and the name its passkeys use.',
+    detail:
+      'GET lists the account\'s aliases; POST { operation: "create", alias } adds one, { operation: "rename", id, alias } renames one in place (version 1.1), { operation: "delete", id } removes one, and ' +
+      '{ operation: "passkey-name", id | null } chooses the alias new passkeys are saved under (null = the username; the first alias is chosen automatically). ' +
+      'A rename keeps the alias id, creation date and passkey-name choice, clears its last-used date, and makes the old sign-in name stop working immediately; renaming to the current name changes nothing. ' +
+      'Password sign-in (POST /api/v1/login) tries the exact username first, then `<username>-<alias>`; the account password and email 2FA still apply. ' +
+      'Aliases use letters, numbers, dots, underscores or hyphens and start and end with a letter or number; the complete sign-in name is globally unique and never another account\'s username. ' +
+      'They belong to the account environment where they were added (production and development keep separate accounts), are stored as protected `sign-in-alias` Things, and never appear in public projections. ' +
+      'Every response names this account environment (`environment`) and returns the passkey label { rpId, userHandle, name, displayName } so the browser can ask its password manager to rename this account\'s existing passkeys through the WebAuthn Signal API (signalCurrentUserDetails). ' +
+      'The user handle is this environment\'s own account id, so another environment\'s passkeys are never renamed. Responses are private/no-store; POST takes an application/json body (415 otherwise), is same-origin only and rate limited.',
+    auth: { mode: 'session', description: 'Full signed-in account; scoped tokens, temporary guests and service accounts are refused.' },
+    methods: ['GET', 'POST'],
+    steps: [
+      'GET with credentials and render the aliases in Settings → Security → Sign-in aliases.',
+      'POST { operation: "create", alias: "dev" } to add `<username>-dev`; 409 when the name is taken or is a username.',
+      'POST { operation: "rename", id, alias: "staging" } to turn `<username>-dev` into `<username>-staging`; the same 409s apply, and 409 also when the alias changed meanwhile.',
+      'POST { operation: "passkey-name", id } to name new passkeys after an alias, then optionally call PublicKeyCredential.signalCurrentUserDetails with the returned passkeys label.',
+      'POST { operation: "delete", id } to remove an alias; it stops signing in immediately.'
+    ],
+    requestExamples: [
+      { name: 'List aliases', description: 'The session account\'s aliases and passkey label.', method: 'GET' },
+      { name: 'Add an alias', description: 'Sign in as ada-dev too.', method: 'POST', body: { operation: 'create', alias: 'dev' } },
+      { name: 'Rename an alias', description: 'ada-dev becomes ada-staging.', method: 'POST', body: { operation: 'rename', id: 'a1b2c3d4-…', alias: 'staging' } },
+      { name: 'Name passkeys', description: 'Save new passkeys as ada-dev.', method: 'POST', body: { operation: 'passkey-name', id: 'a1b2c3d4-…' } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'One alias that also names the account\'s passkeys.',
+        body: {
+          ok: true,
+          username: 'ada',
+          environment: 'dev.thingtime.com (development accounts)',
+          aliases: [{ id: 'a1b2c3d4-…', alias: 'dev', signInName: 'ada-dev', passkeyName: true, createdAt: '2026-12-12T01:00:00.000Z', lastUsedAt: null }],
+          passkeys: { rpId: 'thingtime.com', userHandle: 'NjRmMDAw…', name: 'ada-dev', displayName: 'Ada (dev)' }
+        }
+      },
+      { status: 409, description: 'Sign-in name already used.', body: { ok: false, error: 'ada-dev is already taken' } },
+      { status: 401, description: 'Not signed in.', body: { ok: false, error: 'Unauthorized' } }
     ]
   }),
   endpoint({
@@ -3164,26 +3340,35 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'admin-moderation',
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
     group: 'admin',
     title: 'Moderation review queue',
     endpoint: '/api/v1/admin/moderation',
-    summary: 'Review NSFW/TOS moderation flags, override verdicts, and sweep unanalyzed media (admin only).',
+    summary: 'Review NSFW/TOS moderation flags, open one flagged Thing with where it is used and its related Things, override verdicts, and sweep unanalyzed media (admin only).',
     detail:
-      'GET returns the moderationFlag review queue (newest unreviewed first; media AND post/comment-text flags, text rows carry a bounded excerpt), counts of flags and ready attachments still awaiting analysis, plus the Admin AI-moderation settings ({ settings, effective }). POST with { action: "review", attachmentId, verdict: "clear" | "nsfw" | "block", targetKind?: "attachment" | "text" } overrides the protected moderation stamp — blocked media/text stops being served immediately (admins can still open media for evidence), cleared content serves again. POST with { action: "sweep" } analyzes a bounded batch of ready attachments the async pipeline missed; run repeatedly to drain. POST with { action: "settings", settings: { mediaProvider, textProvider } } saves the per-surface AI provider choices (mediaProvider: default | openai+claude | openai | claude | off; textProvider: default | openai | off) — an admin choice overrides the THINGTIME_MODERATION_PROVIDER env default.',
+      'Moderators only see the content of Things that are public or shared with anyone who has the link (1.1.0; the canonical read check for an anonymous link holder, with the verdict under review set aside, so media and comments follow the Thing they are attached to). Private, friends, family, group and other restricted content stays private to admins too: those rows and summaries keep their kind, owner, audience and verdict but report contentHidden: true and withhold the excerpt, attachmentName, label, text, file name, title and description; a deleted Thing counts as hidden. GET returns the moderationFlag review queue (newest unreviewed first; media AND post/comment-text flags, text rows carry a bounded excerpt), counts of flags and ready attachments still awaiting analysis, plus the Admin AI-moderation settings ({ settings, effective }). GET ?subject=<thingId> (1.1.0) returns { subject: { flag, thing, usedIn, usedInComplete, related } } for ONE flagged Thing: the Thing (kinds, label, owner id and username, coarse audience — attached media and comments carry tt:inherit, so audience is resolved through the Thing they are attached to and audienceInherited is true (audience null when that Thing is gone) — moderation status, contentHidden, full post/comment text or attachment metadata; null when deleted after flagging), usedIn — the Things it is used in, walked breadth-first through its bound target, folder and parent references (relation target | folder | parent with depth) plus file Things in the owner library that wrap an attachment (relation file) — and related — attachment, comment and share children of the Thing and, for media, of the post it is bound to, each group with its total and the first 20 summaries. Every summary says whether that Thing is flagged too. Only Things with a moderationFlag row are readable (404 otherwise); summaries never include ACL entries, link keys or storage fields, and the generic Thing pages keep their normal access rules. POST with { action: "review", attachmentId, verdict: "clear" | "nsfw" | "block", targetKind?: "attachment" | "text" } overrides the protected moderation stamp — blocked media/text stops being served immediately (admins can still open public or link-shared media for evidence), cleared content serves again. POST with { action: "sweep" } analyzes a bounded batch of ready attachments the async pipeline missed; run repeatedly to drain. POST with { action: "settings", settings: { mediaProvider, textProvider } } saves the per-surface AI provider choices (mediaProvider: default | openai+claude | openai | claude | off; textProvider: default | openai | off) — an admin choice overrides the THINGTIME_MODERATION_PROVIDER env default.',
     auth: { mode: 'session', description: 'Requires an admin session (isAdmin).' },
     methods: ['GET', 'POST'],
     steps: [
       'GET to load flags + counts for the /admin Moderation tab.',
+      'Negotiate api.admin-moderation >= 1.1.0, then GET ?subject=<thingId> to open one flagged Thing with where it is used and its related Things (/admin/moderation/<thingId>).',
       'POST { action: "review", attachmentId, verdict } to override a verdict; the flag records reviewedBy/reviewedAt.',
       'POST { action: "sweep" } after deploys or provider outages to analyze pending/unstamped ready attachments.',
       'POST { action: "settings", settings } to pick which AI runs media and text moderation; GET echoes the saved choices plus what each surface effectively runs.',
-      'Non-admins receive 403; unknown attachmentId 404; invalid verdict/action/settings 400.'
+      'Non-admins receive 403; unknown attachmentId or an unflagged subject 404; invalid verdict/action/settings/subject 400.'
     ],
     requestExamples: [
       {
         name: 'Load the review queue',
         description: 'Flags plus analysis backlog counts.',
         method: 'GET'
+      },
+      {
+        name: 'Open one flagged Thing',
+        description: 'The Thing, where it is used and its related Things.',
+        method: 'GET',
+        query: { subject: '64f000000000000000000031' }
       },
       {
         name: 'Uphold a block',
@@ -3222,6 +3407,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
               attachmentOwnerId: '64f000000000000000000002',
               attachmentName: 'photo.png',
               attachmentPurpose: 'post',
+              contentHidden: false,
               reviewedBy: null,
               reviewedAt: null,
               createdAt: '2026-08-18T00:00:00.000Z',
@@ -3231,6 +3417,55 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           counts: { flags: 1, unanalyzedReady: 0 }
         }
       },
+      {
+        status: 200,
+        description: 'One flagged attachment, the post it is used in, the other media on that post and a private share whose content stays hidden.',
+        body: {
+          ok: true,
+          subject: {
+            flag: { id: 'modflag-64f000000000000000000031', attachmentId: '64f000000000000000000031', targetKind: 'attachment', status: 'nsfw', categories: ['violence'], reason: 'Detected violence.', contentHidden: false },
+            thing: {
+              id: '64f000000000000000000031',
+              kinds: ['attachment'],
+              label: 'photo.png',
+              ownerId: '64f000000000000000000002',
+              ownerUsername: 'alex',
+              audience: 'public',
+              audienceInherited: true,
+              moderationStatus: 'nsfw',
+              flagged: true,
+              contentHidden: false,
+              createdAt: '2026-08-18T00:00:00.000Z',
+              updatedAt: '2026-08-18T00:00:00.000Z',
+              text: null,
+              attachment: { name: 'photo.png', title: null, description: null, contentType: 'image/png', mediaKind: 'image', size: 48213, purpose: 'post', profileSlot: null, linked: false }
+            },
+            usedIn: [
+              { id: '64f000000000000000000040', kinds: ['post'], label: 'Look at this', ownerId: '64f000000000000000000002', ownerUsername: 'alex', audience: 'public', audienceInherited: false, moderationStatus: 'clear', flagged: false, contentHidden: false, createdAt: '2026-08-18T00:00:00.000Z', relation: 'target', depth: 1 }
+            ],
+            usedInComplete: true,
+            related: [
+              {
+                kind: 'attachment',
+                contextId: '64f000000000000000000040',
+                total: 1,
+                items: [
+                  { id: '64f000000000000000000032', kinds: ['attachment'], label: 'second.png', ownerId: '64f000000000000000000002', ownerUsername: 'alex', audience: 'public', audienceInherited: true, moderationStatus: 'clear', flagged: false, contentHidden: false, createdAt: '2026-08-18T00:00:00.000Z' }
+                ]
+              },
+              {
+                kind: 'share',
+                contextId: '64f000000000000000000040',
+                total: 1,
+                items: [
+                  { id: '64f000000000000000000050', kinds: ['share'], label: 'Content hidden: not public or shared by link', ownerId: '64f000000000000000000003', ownerUsername: 'sam', audience: 'private', audienceInherited: false, moderationStatus: null, flagged: false, contentHidden: true, createdAt: '2026-08-18T00:00:00.000Z' }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      { status: 404, description: 'The Thing has no moderation flag.', body: { ok: false, error: 'No moderation flag for this Thing' } },
       { status: 400, description: 'Bad action.', body: { ok: false, error: 'action must be review or sweep' } }
     ]
   }),
@@ -3310,6 +3545,57 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: ['Authenticate with the deployment cron bearer.', 'Reconcile each configured provider under a durable lease.'],
     requestExamples: [],
     responseExamples: [{ status: 200, description: 'Provider sync statuses; never credentials or provider error bodies.', body: { ok: true, report: [] } }]
+  }),
+  endpoint({
+    id: 'ai-models-check', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    group: 'lopu', title: 'Check a Lopu model is live',
+    endpoint: '/api/v1/ai/models/check', methods: ['POST'],
+    summary: 'Send one selectable Lopu model or provider connection the tiny message "Live? Y/N" and report whether it answered — the model picker\'s Check Models button.',
+    detail: 'Body: exactly one of model (a catalog model id from GET /api/v1/ai/models) or providerId (one of the caller\'s own vaultProviders ids, including server-runtime ChatGPT plan connections); any other field is a 400. ' +
+      'One request checks one choice, so a client checks a list with its own bounded concurrency and paints each answer as it arrives. ' +
+      'Catalog models run on the same server client a chat turn uses (Claude OAuth runtime or the OpenAI key, with the Responses transport for registry-marked models) at the catalog\'s cheapest effort tier and normal speed; vault connections run through the shared plain-completion adapter; ChatGPT plan connections use the owned runtime\'s subscription Responses contract and never API billing. ' +
+      'The model receives only a one-line system instruction and "Live? Y/N" with a 512-token output ceiling and a 60-second deadline: no tools, no history, no account data. There is never a fallback to another provider. Nothing is written to a conversation. ' +
+      'The Lopu access gate runs first exactly as for a chat turn: 403 LOPU_UNVERIFIED / LOPU_GUEST, 402 LOPU_NO_CREDITS (Thingtime keys), 429 LOPU_TURN_IN_FLIGHT with Retry-After when three billed turns are already running. A successful check records a lopu-usage row with surface model-check and debits Thingtime-key usage at list price like any turn. ' +
+      'Answers 200 { ok: true, live: true, target, model, provider, billing, reply (the model\'s first 40 characters), latencyMs, costMicros, checkedAt } when the model replied, or 200 { ok: true, live: false, target, model, provider, billing, error, latencyMs, costMicros: 0, checkedAt } when it is unavailable, timed out or the provider refused — error is a short fixed-form reason (HTTP status class, model not found, timeout) and never a provider body or credential. An unknown catalog id or a connection that is not the caller\'s is a 404. ' +
+      'A failure that reports the model missing triggers the existing cooled-down provider catalogue recovery. Device-local ChatGPT plan connections run on the Thingtime desktop app and are not checked by this route.',
+    auth: { mode: 'session', description: 'Full, non-temporary first-party user session; same-origin JSON only (2 KiB body). Rate limited per user by ai.models.check (default 200 per ten minutes), enforced fail-closed. Responses are private/no-store.' },
+    steps: [
+      'Negotiate api.ai-models-check >=1.0.0 on the selected origin.',
+      'GET /api/v1/ai/models and collect the selectable (available) models and vaultProviders.',
+      'POST { model } or { providerId } for each, a few at a time; retry a 429 LOPU_TURN_IN_FLIGHT after Retry-After.',
+      'Render live: true as reachable and live: false or a refusal as not reachable, with its error.'
+    ],
+    requestExamples: [
+      { name: 'Catalog model', description: 'Check one of Thingtime\'s models.', method: 'POST', body: { model: 'claude-opus-5' } },
+      { name: 'Your provider', description: 'Check one of your Secure Vault connections.', method: 'POST', body: { providerId: 'your-vault-provider-id' } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'The model answered.', body: { ok: true, live: true, target: { model: 'claude-opus-5' }, model: 'claude-opus-5', provider: 'claude', billing: 'thingtime', reply: 'Y', latencyMs: 2140, costMicros: 310, checkedAt: '2026-11-28T00:00:00.000Z' } },
+      { status: 200, description: 'The model did not answer.', body: { ok: true, live: false, target: { model: 'gpt-5' }, model: 'gpt-5', provider: 'openai', billing: 'thingtime', error: 'GPT-5 is rate-limited or out of quota right now (HTTP 429).', latencyMs: 380, costMicros: 0, checkedAt: '2026-11-28T00:00:00.000Z' } },
+      { status: 401, description: 'Not signed in with a full account.', body: { ok: false, error: 'Sign in with a full account to check models.' } }
+    ]
+  }),
+  endpoint({
+    id: 'links-preview', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    group: 'social', title: 'Preview a link',
+    endpoint: '/api/v1/links/preview', methods: ['POST'],
+    summary: 'Unfurl one public link into a preview card — title, description, image, site, favicon and media kind — for the Editor.js link-preview block.',
+    detail: 'Body: exactly { url } — an absolute http(s) link on a standard port, without credentials (16 KiB body, 8 KiB url; a trailing #fragment is dropped). ' +
+      'Known media providers (YouTube, Vimeo, Dailymotion, Loom, TikTok, X, Spotify, SoundCloud, Streamable) answer through their public credential-free oEmbed endpoints; every other page is fetched once and its Open Graph, Twitter-card and HTML head metadata is read, with oEmbed discovery when the page lacks a title or image. Direct image, video and audio links answer from their response type alone. ' +
+      'Every outbound request is guarded: DNS must resolve only to public unicast addresses and the socket is pinned to the vetted address; redirects (at most five) are re-validated hop by hop; no cookies, authorization or referrer are sent; a ten-second deadline applies and only the document head is read. ' +
+      'Answers 200 { ok: true, preview: { url, canonicalUrl?, kind (link | video | audio | image | post), provider?, title?, description?, siteName, author?, image?, imageAlt?, imageWidth?, imageHeight?, favicon?, mediaType? } }. Images and favicons are absolute https URLs. Text is third-party metadata shortened for display (title 300, description 600 characters); provider HTML is never returned — clients rebuild inline players from the link itself. ' +
+      'Failures: 400 INVALID_URL, 422 NOT_PUBLIC (private or reserved destination) or UNSUPPORTED (not a web page), 502 UNREACHABLE, 504 TIMEOUT, 429 RATE_LIMITED. Results depend only on the public link and are memoised briefly per server process.',
+    auth: { mode: 'session', description: 'Signed-in session; same-origin JSON only. Rate limited per user by links.preview (default 300 per ten minutes), enforced fail-closed. Responses are private/no-store.' },
+    steps: [
+      'Negotiate api.links-preview >=1.0.0 on the selected origin.',
+      'POST { url } when a link is pasted or typed into a link-preview block.',
+      'Store the returned preview fields in the block; render players from the link through the shared media registry.'
+    ],
+    requestExamples: [{ name: 'Preview a link', description: 'Unfurl one page.', method: 'POST', body: { url: 'https://vimeo.com/76979871' } }],
+    responseExamples: [
+      { status: 200, description: 'A video page.', body: { ok: true, preview: { url: 'https://vimeo.com/76979871', kind: 'video', provider: 'vimeo', title: 'The New Vimeo Player (You Know, For Videos)', siteName: 'Vimeo', author: 'Vimeo', image: 'https://i.vimeocdn.com/video/452001751-640.jpg' } } },
+      { status: 422, description: 'A private destination.', body: { ok: false, code: 'NOT_PUBLIC', error: 'Private network links cannot be previewed.' } }
+    ]
   }),
   endpoint({
     id: 'ai-chatgpt-plan', contractVersion: '1.2.0', featureVersion: '1.2.0',
@@ -3993,14 +4279,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-me',
-    contractVersion: '1.3.0',
-    featureVersion: '1.3.0',
+    // 1.5.0: owner-only viewReporting privacy preference (standard | anonymous | none).
+    contractVersion: '1.5.0',
+    featureVersion: '1.5.0',
     group: 'auth',
     title: 'Current user',
-    endpoint: '/api/v1/auth/me',
+    endpoint: '/api/v1/auth/me', cloudflare: { methods: ['GET'] },
     summary: 'Returns the authenticated public user or null.',
     detail:
-      'Version1.3 lazily provisions the private hidden Debug default folder for full owners in the home data plane. Provisioning failures never fail authentication; diagnostics reports its own availability. An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. Use this route for lightweight auth checks. It supports the same httpOnly cookie and bearer token model as the rest of the API. Returns the selected session Character when present; full sessions may choose an owned identity with X-Thingtime-Character after negotiating api.auth-characters 1.0.0.',
+      'Version 1.5.0 adds the owner-only viewReporting preference: standard (default — views count and post authors can list you), anonymous (views count, authors only see an anonymous viewer) or none (views are not reported). Version 1.4.0 adds the owner-only tierAllowances object: the account\'s resolved item-count allowances from its tier revision and admin overrides (lopuFilesPerMessage, lopuThingsPerMessage, lopuPagesPerMessage, lopuRecalledFiles, reminderRelatedThings; null means Unlimited). Clients mirror these; servers enforce them. Version1.3 lazily provisions the private hidden Debug default folder for full owners in the home data plane. Provisioning failures never fail authentication; diagnostics reports its own availability. An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. Use this route for lightweight auth checks. It supports the same httpOnly cookie and bearer token model as the rest of the API. Returns the selected session Character when present; full sessions may choose an owned identity with X-Thingtime-Character after negotiating api.auth-characters 1.0.0.',
     auth: {
       mode: 'optional',
       description: 'Cookie or Authorization: Bearer token optional. Anonymous callers receive user: null.'
@@ -4205,10 +4492,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Anonymous page metadata.', body: { ok: true, title: 'Thingtime - Feed', description: 'Public posts on Thingtime.', url: 'https://thingtime.com/feed', canonical: 'https://thingtime.com/feed', type: 'website', publicContent: false, image: { url: 'https://thingtime.com/social-card?path=%2Ffeed', type: 'image/png', width: 1200, height: 630, alt: 'Thingtime preview card' } } }]
   }),
   endpoint({
-    id: 'auth-invites', featureVersion: '2.2.0', contractVersion: '2.2.0', group: 'auth',
+    id: 'auth-invites', featureVersion: '2.3.0', contractVersion: '2.3.0', group: 'auth',
     title: 'Gift credit invitations', endpoint: '/api/v1/auth/invites', methods: ['POST'],
     summary: 'Create, inspect and cancel single-use signup links with reserved gift credits.',
-    detail: 'POST intent=create with credits (0–10000, up to six decimals), optional username and displayName suggestions (omitted or blank lets the recipient choose), and optional avatarUrl (small PNG/JPEG/WebP data URL). Server re-encodes and moderates a lossless PNG 128px thumbnail, max 80 KiB. JSON requests are bounded to 128 KiB; PNG/JPEG/WebP input data URLs are limited to 112,000 characters. Short moderation-provider throttles are retried once; unavailable review returns 503 before creating an invite or reserving credits. Clients retain the draft and may explicitly remove the optional photo before retrying. Returns url with a 256-bit fragment token; its hash is indexed and its recoverable value is stored only in protected binary state. POST intent=preview and token anonymously returns editable profile suggestions and gift amount. POST intent=list returns all pending and the latest 30 closed owned invites without bearer tokens, with canShowLink for recoverable pending links. POST intent=link with id reveals only an owned unexpired pending link. Older hash-only links require explicit replaceLegacy=true, atomically invalidating the old token without changing the gift or expiry. POST intent=cancel and id refunds an owned pending invite once. Optional expiresInDays accepts null (default Never expire), 1, 7, 30 or 90; expiresAt is null for non-expiring links. Existing dated invites keep their expiry; expiry refunds run hourly (up to 50 per run) and are also reconciled on owner list/create or expired-link access. At most 20 pending links; in-flight Lopu turns prevent reserving gifts. Pending profile suggestions are private binary state, deleted on completion. This narrow thumbnail upload does not enable general uploads. Invite signup grants no extra promotional starter credits.',
+    detail: 'Version 2.3 suggested usernames use 2–40 letters, numbers, dots or underscores: a hyphen starts a sign-in alias. POST intent=create with credits (0–10000, up to six decimals), optional username and displayName suggestions (omitted or blank lets the recipient choose), and optional avatarUrl (small PNG/JPEG/WebP data URL). Server re-encodes and moderates a lossless PNG 128px thumbnail, max 80 KiB. JSON requests are bounded to 128 KiB; PNG/JPEG/WebP input data URLs are limited to 112,000 characters. Short moderation-provider throttles are retried once; unavailable review returns 503 before creating an invite or reserving credits. Clients retain the draft and may explicitly remove the optional photo before retrying. Returns url with a 256-bit fragment token; its hash is indexed and its recoverable value is stored only in protected binary state. POST intent=preview and token anonymously returns editable profile suggestions and gift amount. POST intent=list returns all pending and the latest 30 closed owned invites without bearer tokens, with canShowLink for recoverable pending links. POST intent=link with id reveals only an owned unexpired pending link. Older hash-only links require explicit replaceLegacy=true, atomically invalidating the old token without changing the gift or expiry. POST intent=cancel and id refunds an owned pending invite once. Optional expiresInDays accepts null (default Never expire), 1, 7, 30 or 90; expiresAt is null for non-expiring links. Existing dated invites keep their expiry; expiry refunds run hourly (up to 50 per run) and are also reconciled on owner list/create or expired-link access. At most 20 pending links; in-flight Lopu turns prevent reserving gifts. Pending profile suggestions are private binary state, deleted on completion. This narrow thumbnail upload does not enable general uploads. Invite signup grants no extra promotional starter credits.',
     auth: { mode: 'optional', description: 'Full user session required for create/list/link/cancel. Preview requires the unguessable invite token. Scoped tokens cannot create or manage invites.' },
     steps: ['Create an invite and copy its returned URL.', 'Recipient POSTs the fragment token with intent=preview.', 'Redeem with POST /api/v1/auth/register including inviteToken and password; the recipient chooses a valid username and displayName, with existing invite suggestions used only when an override is omitted. Email is optional.'],
     requestExamples: [{ name: 'Create invitation', description: 'Gift one credit and let the recipient choose their profile.', method: 'POST', body: { intent: 'create', credits: 1 } }],
@@ -4216,13 +4503,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'auth-register',
-    featureVersion: '1.3.2',
-    contractVersion: '1.3.2',
+    featureVersion: '1.4.0',
+    contractVersion: '1.4.0',
     group: 'auth',
     title: 'Register user',
     endpoint: '/api/v1/auth/register',
     summary: 'Creates a user account, starts email verification, logs the browser in, and sets the auth cookie.',
-    detail: 'This is the live user signup path. Successful signup records a quiet account-created notification. Tests and seed flows should call this endpoint on an isolated local backend instead of writing directly to MongoDB. Missing database or signing configuration returns 503 LOCAL_API_NOT_CONFIGURED without forwarding the request to another origin.',
+    detail: 'This is the live user signup path. Version 1.4 refuses a username containing a hyphen (400): a hyphen starts a sign-in alias (`<username>-<alias>`, see /api/v1/auth/sign-in-aliases). Existing hyphenated usernames keep working, and a generated name can never take a sign-in name an alias already uses. Successful signup records a quiet account-created notification. Tests and seed flows should call this endpoint on an isolated local backend instead of writing directly to MongoDB. Missing database or signing configuration returns 503 LOCAL_API_NOT_CONFIGURED without forwarding the request to another origin.',
     auth: {
       mode: 'none',
       description: 'Public signup endpoint.'
@@ -4241,7 +4528,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         description: 'Register a standard browser/user account.',
         method: 'POST',
         body: {
-          username: 'ada-lovelace',
+          username: 'ada',
           password: 'replace-with-a-long-password',
           email: 'ada@example.com',
           displayName: 'Ada Lovelace',
@@ -4733,14 +5020,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'health-nitro',
-    contractVersion: '1.3.2',
-    featureVersion: '1.3.2',
+    contractVersion: '1.4.0',
+    featureVersion: '1.4.0',
     group: 'health',
     title: 'Nitro health',
     endpoint: '/api/v1/health/nitro',
     summary: 'Reports Nitro API runtime and critical storage-accounting readiness.',
     detail:
-      'Use this endpoint to confirm the API server is alive, verify that account storage ledgers match the current accounting version, and compare local versus remote runtime status. Version 1.3 verifies canonical billable source stamps as well as ledgers. It reports degraded with storageAccounting.state recovering for trusted pending accounting, or migration-required for missing, malformed or legacy state. Both remain unready for releases until reconciliation finishes. Trusted unlimited accounts may queue at most 100 MiB of gross positive deltas transactionally during recovery; this is a pending-work budget, not a file-size limit. Finite uncertain usage and invalid identities or allowances remain closed. Unknown usage is never zero. Version 1.2 adds testEnvironment {mode: "isolated-agent-test", sessionId, version: "1.0.0"} only on a configured isolated agent backend. In that mode missing test authentication, a mismatched local replica set, or any fallback origin refuses all API requests with 503 before reading request bodies. This marker validates configuration only: the native manager must independently verify the enforced container boundary for browser, backend and database.',
+      'Use this endpoint to confirm the API server is alive, verify that account storage ledgers match the current accounting version, and compare local versus remote runtime status. Version 1.4: a storage recovery job whose worker lease expired reports recovering (the due-work engine resumes it at lease expiry), not migration-required; and a local read that finds migration-required starts the opt-in, non-destructive remediation after the response (at most once per instance per 15 minutes) instead of waiting for a controller or administrator. The response shape is unchanged. Version 1.3 verifies canonical billable source stamps as well as ledgers. It reports degraded with storageAccounting.state recovering for trusted pending accounting, or migration-required for missing, malformed or legacy state. Both remain unready for releases until reconciliation finishes. Trusted unlimited accounts may queue at most 100 MiB of gross positive deltas transactionally during recovery; this is a pending-work budget, not a file-size limit. Finite uncertain usage and invalid identities or allowances remain closed. Unknown usage is never zero. Version 1.2 adds testEnvironment {mode: "isolated-agent-test", sessionId, version: "1.0.0"} only on a configured isolated agent backend. In that mode missing test authentication, a mismatched local replica set, or any fallback origin refuses all API requests with 503 before reading request bodies. This marker validates configuration only: the native manager must independently verify the enforced container boundary for browser, backend and database.',
     auth: {
       mode: 'none',
       description: 'Public health endpoint.'
@@ -4751,7 +5038,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Call without query parameters for current runtime status.',
       'Pass target or origin query parameters to check a remote Thingtime runtime when supported.',
       'Read service, state, runtime, nodeEnv, responseMs, and storageAccounting.',
-      'If storageAccounting.state is recovering, allow the leased worker to drain and recheck until ready. For migration-required, use the named canonical migration from the admin console; never mark an unknown ledger ready.',
+      'If storageAccounting.state is recovering, allow the leased worker to drain and recheck until ready. For migration-required, recheck after a minute: an auto-remediable migration runs on its own; otherwise use the named canonical migration from the admin console. Never mark an unknown ledger ready.',
       'Use this before deeper API tests to separate server availability from endpoint behavior.'
     ],
     requestExamples: [
@@ -4831,14 +5118,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'login',
-    featureVersion: '1.3.1',
-    contractVersion: '1.3.1',
+    featureVersion: '1.4.0',
+    contractVersion: '1.4.0',
     group: 'auth',
     title: 'Login',
     endpoint: '/api/v1/login',
     summary: 'Validates username/password credentials and sets the auth cookie.',
     detail:
-      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Use this for browser login. A completed login (after OTP when required) stores a private login-success notification without credentials. API clients that need service integration should prefer the service-account endpoint and bearer token.',
+      'An existing user projection may include avatarPresentation and bannerPresentation for styled profile images. ' + 'Use this for browser login. Version 1.4 also accepts a sign-in alias as the username: `ada-dev` reaches the account `ada` when that account added the alias `dev` (GET/POST /api/v1/auth/sign-in-aliases). The exact username always wins, the account password and email 2FA still apply, and unknown names keep the same generic 401. A completed login (after OTP when required) stores a private login-success notification without credentials. API clients that need service integration should prefer the service-account endpoint and bearer token.',
     auth: {
       mode: 'none',
       description: 'Public credential exchange endpoint.'
@@ -4857,7 +5144,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         name: 'Login user',
         description: 'Authenticate a username/password account.',
         method: 'POST',
-        body: { username: 'ada-lovelace', password: 'replace-with-the-user-password' }
+        body: { username: 'ada', password: 'replace-with-the-user-password' }
+      },
+      {
+        name: 'Login with a sign-in alias',
+        description: 'The account ada added the alias dev, so a password manager can keep a separate entry per environment.',
+        method: 'POST',
+        body: { username: 'ada-dev', password: 'replace-with-the-user-password' }
       },
       {
         name: 'Complete email 2FA login',
@@ -4947,11 +5240,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // temporary session is 403 { code: LOPU_GUEST } like every other Lopu write (additive
     // refusals; GET is never gated). contractVersion feeds /api/v1/capabilities, featureVersion
     // the well-known Thingtime manifest.
-    contractVersion: '1.7.0',
-    featureVersion: '1.7.0',
+    contractVersion: '1.9.0',
+    featureVersion: '1.9.0',
     // 1.4.0: entries expose lopu.archived; list includes active and archived chats.
+    // 1.8.0: POST { direct: true } finds-or-creates the fixed 1:1 Lopu chat (additive).
     summary: 'Lists the caller’s conversations with Lopu, or starts a new one. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
     detail:
+      'Version 1.8.0 adds POST { direct: true }: it finds or creates the caller’s fixed 1:1 conversation with Lopu — the chat that Messenger’s “New message → Lopu” and incoming shares open, the way a DM with a person is found or created. Its id is stable per account, so concurrent opens converge on one chat; its chat row carries externalSource.direct: true. Reopening an existing direct chat returns { chat, existing: true }, creates nothing, restores it when archived and, like listing, is not credit-gated. A first creation returns existing: false, runs the same verified-access gate as any new conversation, applies the optional settings fields, and is always named "Lopu" (title is ignored; rename it later through /update). direct must be a boolean (400 otherwise). ' +
       'Version 1.7.0 admits and pins a live owner/origin-bound ChatGPT plan from a full account session without admin verification. Scoped credentials and Character override headers cannot use this exception; ordinary BYO, catalog and voice policy is unchanged. Chat accessMode: "ask" (default) requires a Confirm card for every Action run and tool that changes things; "full" runs them without prompts. The setting is owner-only, first-party-only, stored per chat, and rechecked during execution. Full access never bypasses account ACLs, quotas, Action limits or scheduled read-only restrictions. Browser Actions use the canonical Thingtime data APIs without exposing credentials; identity, admin, credentials and chat permission routes are not delegable. On reply, accessMode is accepted only for new chats; update existing chats through the settings endpoint so stale replies cannot re-grant access. ' +
       'Optional management: "client" | "server" is stored in lopu settings and applies to subsequent sends; changing it does not interrupt existing work. ' +
       'A Lopu conversation is an ordinary messenger chat (a one-member group owned by the caller) whose ' +
@@ -4966,14 +5261,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'the caller’s own (400 otherwise), null means Thingtime’s models — and every list/get entry carries the chat’s ' +
       'settings under `lopu` ({ model, effort, speed, providerId, turns, lastModel }). Lopu’s replies are rows owned by ' +
       'the caller that carry a read-only assistant externalSource; the user’s own rows stay editable and deletable.',
-    auth: {
-      mode: 'session-or-bearer',
-      description: 'Requires an auth cookie or Authorization: Bearer token. POST bodies must be application/json.'
-    },
+    auth: { mode: 'session-or-bearer', description: 'Requires an auth cookie or Authorization: Bearer token. POST bodies must be application/json. 1.9.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['GET', 'POST'],
     steps: [
       'GET with credentials to list Lopu conversations (limit caps the page, default 100, max 300).',
       'POST { title?, model?, effort?, speed?, providerId? } with Content-Type: application/json to start a conversation.',
+      'POST { direct: true } to open (or create once) the fixed 1:1 Lopu chat; check existing before treating it as new.',
       'Use chat.id from the response as chatId for /api/v1/lopu/chats/reply, /update and /delete.',
       'Read the transcript through /api/v1/chats/messages?chatId= like any other chat.',
       'Handle 400 for an unknown model, an effort/speed the model does not offer, or a providerId that is not one of your vault connections, and 415 for a non-JSON body.'
@@ -4990,6 +5283,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: { title: 'Landing page ideas', model: 'claude-opus-5', effort: 'high', speed: 'normal' }
+      },
+      {
+        name: 'Open the direct Lopu chat',
+        description: 'Find or create the fixed 1:1 conversation with Lopu, like opening a DM with a person.',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { direct: true }
       }
     ],
     responseExamples: [
@@ -5004,6 +5304,25 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
             name: 'Landing page ideas',
             topic: 'Lopu, the Thingtime assistant',
             externalSource: { access: 'lopu', provider: 'lopu', sourceId: 'lopu', label: 'Lopu', connector: 'thingtime', readOnly: false },
+            myMember: { role: 'owner', state: 'active', muted: false },
+            memberCount: 1,
+            unreadCount: 0,
+            lastMessage: null
+          }
+        }
+      },
+      {
+        status: 200,
+        description: 'The existing direct Lopu chat was reopened.',
+        body: {
+          ok: true,
+          existing: true,
+          chat: {
+            id: 'lopu-chat-0f4c2b7e9a1d3c5b7e9f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f',
+            chatType: 'group',
+            name: 'Lopu',
+            topic: 'Lopu, the Thingtime assistant',
+            externalSource: { access: 'lopu', provider: 'lopu', sourceId: 'lopu', label: 'Lopu', connector: 'thingtime', readOnly: false, direct: true },
             myMember: { role: 'owner', state: 'active', muted: false },
             memberCount: 1,
             unreadCount: 0,
@@ -5031,8 +5350,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.1.0: `providerId` retunes / clears the chat's pinned Secure Vault provider
     // (additive). 1.1.1: fails closed on a limiter outage. contractVersion feeds
     // /api/v1/capabilities, featureVersion the well-known Thingtime manifest.
-    contractVersion: '1.6.1',
-    featureVersion: '1.6.1',
+    contractVersion: '1.7.0',
+    featureVersion: '1.7.0',
     summary: 'Renames a Lopu conversation or retunes its model, effort, speed and pinned provider. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
     detail:
       'Version 1.6.1 accepts repeated validated settings assignments without an extra write; empty updates remain invalid and repeated provider pins still require live ownership. Version 1.6.0 permits an owned ChatGPT plan pin only after full-session and live runtime verification. Request-body eligibility claims never authorize a pin. Chat accessMode: "ask" (default) requires a Confirm card for every Action run and tool that changes things; "full" runs them without prompts. The setting is owner-only, first-party-only, stored per chat, and rechecked during execution. Full access never bypasses account ACLs, quotas, Action limits or scheduled read-only restrictions. Browser Actions use the canonical Thingtime data APIs without exposing credentials; identity, admin, credentials and chat permission routes are not delegable. On reply, accessMode is accepted only for new chats; update existing chats through the settings endpoint so stale replies cannot re-grant access. ' +
@@ -5046,10 +5365,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       '`providerId` pins one of the caller’s own Secure Vault AI connections (400 when it is not theirs); null returns the ' +
       'conversation to Thingtime’s models. Unlike /api/v1/chats/update no system message is inserted — the conversation ' +
       'is a private notebook, not a room.',
-    auth: {
-      mode: 'session-or-bearer',
-      description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json.'
-    },
+    auth: { mode: 'session-or-bearer', description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json. 1.7.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['POST'],
     steps: [
       'POST the chatId with any of title, model, effort, speed, or providerId.',
@@ -5093,18 +5409,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     title: 'Delete Lopu conversation',
     endpoint: '/api/v1/lopu/chats/delete',
     // 1.0.1: fails closed on a limiter outage (compatible correction).
-    contractVersion: '1.1.0',
-    featureVersion: '1.1.0',
+    contractVersion: '1.2.0',
+    featureVersion: '1.2.0',
     summary: 'Deletes a Lopu conversation with every message in it. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
     detail:
       'POST { chatId }. Owner only. The chat, its membership row, every message and their reactions are removed ' +
       'in one accounted transaction, so storage quota is refunded together with the rows; attachments bound to ' +
       'the caller’s own rows release their objects first. This is a hard delete — unlike ' +
       '/api/v1/chats/messages/delete nothing stays behind as a placeholder.',
-    auth: {
-      mode: 'session-or-bearer',
-      description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json.'
-    },
+    auth: { mode: 'session-or-bearer', description: 'Requires an auth cookie or Authorization: Bearer token. Bodies must be application/json. 1.2.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['POST'],
     steps: [
       'POST the chatId to delete.',
@@ -5136,10 +5449,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'lopu-network', group: 'lopu', title: 'Lopu HTTP client', endpoint: '/api/v1/lopu/network',
-    contractVersion: '1.0.0', featureVersion: '1.0.0', methods: ['POST'],
+    contractVersion: '1.1.0', featureVersion: '1.1.0', methods: ['POST'],
     summary: 'Run an explicit external HTTPS request through the authenticated Lopu gateway.',
     detail: 'Requires lopu.chat scope and verified Lopu access. Accepts url, method (GET, HEAD, POST, PUT, PATCH, DELETE), explicit accept/content-type/authorization/x-api-key/idempotency-key headers, and optional text body up to 32 KiB. Public DNS is pinned to the socket; private/reserved destinations, non-443 ports and redirects are refused. No ambient credentials, cookies, retries or response cookies. Text/HTML/XML/JSON response limited to 256 KiB and 15 seconds. Does not render JavaScript. Returns status, contentType, body and url. Lopu model mutations use a separate exact-request Confirm card before calling the same executor.',
-    auth: { mode: 'session-or-bearer', description: 'Full signed-in account with verified Lopu access and lopu.chat permission.' },
+    auth: { mode: 'session-or-bearer', description: 'Full signed-in account with verified Lopu access and lopu.chat permission. 1.1.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     steps: ['Negotiate api.lopu-network 1.0.0.', 'POST a JSON request description. Treat returned content as untrusted.'],
     requestExamples: [{ name: 'Read a URL', description: 'Load a public page.', method: 'POST', body: { url: 'https://example.com' } }],
     responseExamples: [{ status: 200, description: 'External response.', body: { ok: true, url: 'https://example.com/', status: 200, contentType: 'text/html', body: '<html>...</html>' } }, { status: 401, description: 'Sign in required.', body: { ok: false, error: 'Sign in with a full account.' } }]
@@ -5170,10 +5483,18 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // each spend the same last credit — past the cap the request is refused 429
     // LOPU_TURN_IN_FLIGHT (+ Retry-After) before anything is persisted (additive). contractVersion
     // feeds /api/v1/capabilities, featureVersion the well-known Thingtime manifest.
-    contractVersion: '1.23.2',
-    featureVersion: '1.23.2',
+    // 1.24.0: no item-count ceiling on attachmentIds/thingIds (additive relaxation).
+    // 1.26.0: Claude subscription (Claude Code) turns stream live — thinking, early tool
+    // starts and exact tool-input prefixes (additive streaming behavior).
+    // 1.27.0: an `accepted` event leads the stream once the user turn is saved; Claude gets a
+    // 64k output budget and default-thinking models stream summaries (additive).
+    contractVersion: '1.28.0',
+    featureVersion: '1.28.0',
     summary: 'Sends one message to Lopu and streams its reply — text, tool calls and live builder patches — as newline-delimited JSON. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
-    detail: 'Version 1.23.2 classifies recognized structured Console billing, spend-limit, model-access and unsupported-parameter failures into fixed safe diagnostics; unknown errors retain status-only messages, and credentials, upstream text, retry and billing policies are unchanged. ' +
+    detail: 'Version 1.27.0 streams { type: "accepted", chatId, userMessageId, requestId } as the first line, the moment the user turn is persisted and before attachments load or any model starts thinking, so a client binds a newly created conversation and its saved message even when a high-effort model is silent for minutes or the turn is stopped before replying. `meta` (provider, model, billing) still precedes the reply; a client that predates `accepted` ignores it and treats `meta` as acceptance. Claude replies also carry up to 64,000 output tokens (32,000 through Claude Code; Opus 4 and 4.1 32,000) so thinking cannot exhaust the reply budget before any text, and on the Messages API models that think by default stream a readable thinking summary as `thinking` events; a reply whose whole budget went to thinking says so instead of reporting a provider failure. ' +
+      'Version 1.26.0 streams Claude subscription turns (Claude Code with the admin OAuth credential or a Secure Vault Claude login) as the model works instead of after each run: `thinking` events carry its reasoning as it is produced, so `meta` arrives with the first reasoning; a tool opens with `tool_use_start` as soon as its name is complete, `tool_input_delta` partials concatenate to exactly the tool input JSON (text-protocol tools never include the surrounding envelope), and each tool closes when its call is complete rather than at the end of the run. Reasoning is never persisted with the reply or replayed into the next hop, and a call cut off by the token limit still never executes. ' +
+      'Version 1.25.0 removes the ten-page ceiling on context.pages and enforces the account tier allowances instead: lopuFilesPerMessage, lopuThingsPerMessage and lopuPagesPerMessage refuse an over-allowance turn with 403 { code: "TIER_ALLOWANCE", allowance } before any read or write, and lopuRecalledFiles bounds earlier-message files re-read per reply. Every built-in tier is Unlimited. Page links past the model-context listing budget are counted, never dropped silently. Version 1.24.0 removes the ten-item ceiling on attachmentIds and thingIds: a turn may name any number of files and Things (ids are validated and deduplicated; the request body is bounded at 1 MiB). Every file stays bound to the persisted user message and is listed to the model with a durable reference — this turn first, then attached Things, then earlier turns in the history window. File contents are sent within the AI provider constraints: at most 20 images/PDFs per request (Claude applies a stricter per-image size rule above 20), 5 MiB per image/PDF, 128 KiB of text and 12 MiB in total; every other file is labelled with the exact reason, and files past the model-context listing budget are counted, never silently dropped. Attached Things are inlined whole while they fit; the rest are named for get_thing. Attached Thing/page links are persisted after the prompt and no longer count against its character cap. Clients negotiate 1.24.0 only for turns with more than ten files or Things. ' +
+      'Version 1.23.2 classifies recognized structured Console billing, spend-limit, model-access and unsupported-parameter failures into fixed safe diagnostics; unknown errors retain status-only messages, and credentials, upstream text, retry and billing policies are unchanged. ' +
       'Version 1.23.1 normalizes personal-provider effort against the actual resolved saved model: known models omit unsupported effort, unknown custom models retain explicit tuning, and supported effort, credentials and billing remain unchanged. ' +
       'Version 1.23.0 supports the explicit anthropic-api-key saved-provider kind for Console-billed native Anthropic Messages requests; existing anthropic connections retain their Claude Code OAuth mode. No implicit mode or billing fallback. ' +
       'Version 1.21.1 keeps personal-plan turns on their persistent runtime with client management, including older clients requesting server management, and allows follow-up turns to retain the same verified provider. Completed Responses output items are reconciled before tool execution, including terminal frames with empty output; conflicting or unfinished items fail closed. Version 1.21.0 admits text turns on a live owner/origin-bound ChatGPT plan without admin verification, using a full account session and no Character override header. Scoped credentials, ordinary BYO, catalog and voice retain existing policy; unavailable plans never fall back to API billing. Version 1.20.0 accepts local ChatGPT plan provider IDs with fail-closed account resolution, streaming Responses and existing tool permissions. Plan failure never switches billing. Version 1.19.3 routes GPT-6 Astra native tool turns through Responses, preserving explicit or provider-default reasoning and encrypted reasoning across tool hops without retrying a weaker request. ' +
@@ -5189,7 +5510,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Version 1.14.1 routes native-tool gpt-5.6-sol replies through the Responses transport, preserving selected reasoning effort and fast priority instead of sending an unsupported Chat Completions combination. Provider conversation storage is disabled; encrypted reasoning is retained only within the active tool loop. The public event shape, tool permissions, confirmation checks and continuation boundaries remain compatible. Other models and text-tool providers retain their existing transport. ' +
       'Version 1.14 adds management (client or server) and explicit continueFromRequestId with automaticContinuation. The server supplies the continuation prompt, checks the latest saved assistant boundary and uses a deterministic resume request ID. Continuations cannot resubmit attachments, confirmation grants or old draft snapshots. Persisted user metadata and meta events mark continuation=true so the transcript omits synthetic user bubbles. done and persisted assistant metadata include continuationSafe and recoveryFailures; automatic recovery requires true and fewer than five consecutive saved errors. The server derives this streak from the preceding checkpoint, so polling, reloads and account switches cannot reset it. Successful checkpoints reset the streak; explicit manual Continue starts a fresh bounded streak. Manual Stop, archived conversations, newer messages, incomplete tools and pending confirmations block automatic continuation. create_thing now accepts type folder plus optional owned folderId and stores the canonical folder kind. ' +
       'Version 1.13 consumes persisted user notes at provider boundaries without aborting an in-flight request or tool. Notes do not grant tool approval. ' +
-      'Version 1.12 adds optional context.pages (up to ten { url, title } Thingtime relative page links, URL up to 300 characters, title up to 120). The user input remains capped at 8,000 characters; the persisted turn allows 16,000 including bounded attached Thing/page references. Validated URLs exclude authentication routes, fragments and non-navigation query keys. References are included as untrusted model context and persisted with the user message; references grant no extra read or write permissions. Omitting route/page/selectedBlockId excludes current-page context. ' +
+      'Version 1.12 adds optional context.pages ({ url, title } Thingtime relative page links — up to ten until 1.25.0, URL up to 300 characters, title up to 120). The user input remains capped at 8,000 characters; the persisted turn allows 16,000 including bounded attached Thing/page references. Validated URLs exclude authentication routes, fragments and non-navigation query keys. References are included as untrusted model context and persisted with the user message; references grant no extra read or write permissions. Omitting route/page/selectedBlockId excludes current-page context. ' +
       'Version 1.11 removes task-wide tool, hop and elapsed-time limits. Completed tool batches may emit done.stopReason=checkpoint to rotate a hosting or stream-storage window; clients continue from persisted receipts with a fresh request ID, without a continuation count limit. Confirmation, Stop and uncertain in-flight writes are never automatically replayed. ' +
       'Version 1.10 delivers authorized image/PDF bytes and bounded UTF-8 text to the selected provider, explicitly labels unsupported content, and adds fetch_url/http_request tools (external mutations require an exact-request confirmation). ' +
       'Version 1.9 adds optional background transport: negotiate api.lopu-background-tasks 1.0.0 and send X-Thingtime-Background-Id plus X-Thingtime-Task-Owner; HTTP 202 returns an idempotent task for polling its original response. ' +
@@ -5198,7 +5519,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Version 1.7.1 rechecks positive balance atomically when reserving a billed turn, preventing a concurrent invite gift from spending the same available balance. ' +
       'Version 1.6.2 clarifies comment proposal guidance: the first unapproved comment_on_thing call opens the exact-target/full-text Confirm card without posting; only a subsequent server-verified approved call can post. Plain-text agreement is not a substitute for a signed confirmation. ' +
       'Version 1.6.1 retains bounded public tool receipts in server-loaded conversation history, so later turns can distinguish completed and failed actions. Receipts are historical outcomes, not current-state guarantees or authorization to repeat actions; raw tool results and confirmation tokens are never replayed. ' +
-      'Version 1.6 adds attachmentIds and thingIds (up to ten each), and relational comment_on_thing/list_thing_comments tools. Device media is bound to the persisted user message; the model receives metadata only, plus readable selected Thing content. Comments are standalone Things linked by targetId; all Lopu comments require a server-verified confirmation and never edit parent content. ' +
+      'Version 1.6 adds attachmentIds and thingIds (up to ten each until 1.24.0), and relational comment_on_thing/list_thing_comments tools. Device media is bound to the persisted user message; the model receives metadata only, plus readable selected Thing content. Comments are standalone Things linked by targetId; all Lopu comments require a server-verified confirmation and never edit parent content. ' +
       'Version 1.5 adds create_thing, send_notification, create_reminder, list_reminders and set_reminder_enabled tools for the current user. Reminder schedules and direct notifications return server receipts, obey notification preferences, and require no open browser. POST { chatId?, text, requestId, model?, effort?, speed?, providerId?, context?, confirmations? }. The user turn is persisted first (omit chatId to start a ' +
       'conversation titled from the message), then the reply streams as application/x-ndjson, one JSON event per line: meta (chat, ' +
       'request and the resolved model/provider), delta (assistant text), thinking, tool_use_start / tool_input_delta / tool_use ' +
@@ -5229,10 +5550,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'failure of the caller’s provider surfaces as an error event with a friendly message followed by the canned line — the ' +
       'server keys are never used as a fallback for a vault turn. No task-wide hop, tool-execution or elapsed-time cap; ' +
       'individual tool inputs retain the 96KB payload bound.',
-    auth: {
-      mode: 'session',
-      description: 'Requires an auth cookie for a full (non-temporary) account. Bodies must be application/json (415 otherwise — the CSRF fence, checked before the rate limit) and at most 256KB.'
-    },
+    auth: { mode: 'session', description: 'Requires an auth cookie for a full (non-temporary) account. Bodies must be application/json (415 otherwise — the CSRF fence, checked before the rate limit) and at most 256KB. 1.28.0: PAT capability scope: a personal access token holding the literal lopu.chat permission is also accepted (Bearer or the -get layer; one use per request).' },
     methods: ['POST'],
     steps: [
       'POST { text, requestId } (plus chatId to continue a conversation) with Content-Type: application/json.',
@@ -5386,15 +5704,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		// unless Thingtime.LopuAccess.allowByoUnverified; transcribe mode is not gated) and are
 		// recorded as lopu-usage rows — meta carries billing "byo", done carries the provider's
 		// usage, billing and the list-price costMicros (never debited) — compatible additions.
-		contractVersion: '1.5.0',
-		featureVersion: '1.5.0',
+		contractVersion: '1.6.0',
+		featureVersion: '1.6.0',
 		group: 'lopu',
 		title: 'Lopu voice turn',
 		endpoint: '/api/v1/lopu/voice/reply',
 		summary: 'Streams one Lopu conversation turn or persists one private transcription page. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail: 'Version 1.5.0 supports the explicit anthropic-api-key saved-provider kind for Console-billed native Anthropic Messages requests; existing anthropic connections retain their Claude Code OAuth mode. No implicit mode or billing fallback. ' +
 			'Optional background transport: negotiate api.lopu-background-tasks 1.0.0 and send X-Thingtime-Background-Id plus X-Thingtime-Task-Owner; HTTP 202 returns an idempotent task for polling its original response. Conversation mode decrypts only the selected owner-scoped provider token in server memory, calls the fixed provider endpoint through the shared SSRF fence, and streams NDJSON text deltas. The model is the connection’s own, else the kind’s first catalog model, else the optional `model` in the body; optional `effort` and `speed` must be supported by that model. Version 1.3 transcribe mode accepts chatId and requestId, persists the transcript in the same Lopu conversation and as a linked owner-private data Thing, and returns meta.chatId, quote.page and done.messages. Stable request IDs deduplicate chat/page/turn writes. Transcription makes no provider call and is limited to 12000 characters per utterance.',
-		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise).' },
+		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise). 1.6.0: PAT capability scope: a personal access token holding the literal lopu.voice permission is also accepted (Bearer or the -get layer; one use per request).' },
 		methods: ['POST'],
 		steps: [
 			'Choose one provider entry for conversation mode, or enable transcribeMode.',
@@ -5412,12 +5730,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		]
 	}),
   endpoint({
-		id: 'lopu-voice-capture', contractVersion: '1.1.0', featureVersion: '1.1.0',
+		id: 'lopu-voice-capture', contractVersion: '1.2.0', featureVersion: '1.2.0',
 		group: 'lopu', title: 'Save a completed direct-voice transcript',
 		endpoint: '/api/v1/lopu/voice/capture', methods: ['POST'],
 		summary: 'Save a device-reported user or assistant transcript into the same owned Lopu chat without another AI call. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail: 'Requires ownerId matching the authenticated user to reject queued captures after an account switch. Accepts sessionId and eventId (1–128 letters/digits/underscore/dash/dot/colon), optional chatId, role user or assistant, and text (1–12000 characters). A new chat is deterministic within the owner/session. Stable event IDs deduplicate exact retries; changed text under the same ID is rejected. Assistant captures are explicitly labelled device-reported transcripts, not verified provider output or tool execution. No supplied billing, recipient, credentials or tool metadata is accepted. Writes are pinned to the home account database and use normal transactional storage accounting.',
-		auth: { mode: 'session', description: 'Full first-party user; same-origin JSON; subscription-tier recording mutation limit, with fail-closed entitlement lookup.' },
+		auth: { mode: 'session', description: 'Full first-party user; same-origin JSON; subscription-tier recording mutation limit, with fail-closed entitlement lookup. 1.2.0: PAT capability scope: a personal access token holding the literal lopu.voice permission is also accepted (Bearer or the -get layer; one use per request).' },
 		steps: ['Negotiate api.lopu-voice-capture 1.0.0 on the selected origin before starting direct voice.', 'Save each final transcript with stable session/event IDs; retain failed saves for retry.', 'Reconcile using returned chatId and canonical messages; never replay inference to retry storage.'],
 		requestExamples: [{ name: 'Save spoken text', description: 'First final transcript in a new voice session.', method: 'POST', body: { ownerId: 'your-user-id', sessionId: 'voice-session-1', eventId: 'utterance-1', role: 'user', text: 'Remember the meeting.' } }],
 		responseExamples: [{ status: 200, description: 'Saved or exact replay, with canonical Messenger message projections.', body: { ok: true, ownerId: 'your-user-id', chatId: 'lopu-chat-id', messages: [{ id: 'message-id', text: 'Remember the meeting.' }], existing: false } }, { status: 409, description: 'An event ID cannot be reused for changed text, or the signed-in account changed.', body: { ok: false, error: 'That message request id is already in use' } }]
@@ -5426,15 +5744,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		id: 'lopu-voice-session',
 		// 1.1.0: the verified-access gate (a byo turn: 403 LOPU_UNVERIFIED unless
 		// allowByoUnverified) and one lopu-usage row per minted session — compatible additions.
-		contractVersion: '1.2.0',
-		featureVersion: '1.2.0',
+		contractVersion: '1.3.0',
+		featureVersion: '1.3.0',
 		group: 'lopu',
 		title: 'Lopu direct voice session',
 		endpoint: '/api/v1/lopu/voice/session',
 		summary: 'Mints a short-lived provider credential for a direct (realtime speech-to-speech) Lopu voice session. OAuth callers must explicitly approve the corresponding Lopu chat, voice, or recording permission.',
 		detail:
 			'Direct voice streams the microphone straight to one of the caller’s own Secure Vault providers that offers realtime speech (xAI Grok Voice today: the kind’s catalog lists the model with audioInput "realtime"). The server decrypts the selected owner-scoped token in memory, exchanges it through the shared SSRF fence (allowlist, fresh public DNS, redirects refused, bounded timeout and response) for a five-minute ephemeral client secret, and returns that secret with the fixed realtime WebSocket URL. The long-lived token never reaches the browser or the native app; a credential that echoes it is refused. `model` is optional (the kind’s first realtime model, or the connection’s own when that is one); `effort` must be one the model lists; `textResponse` asks the client to show the reply without playing audio.',
-		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise).' },
+		auth: { mode: 'session', description: 'Requires the current full Thingtime user session (a temporary guest session is a 403). Bodies must be application/json (415 otherwise). 1.3.0: PAT capability scope: a personal access token holding the literal lopu.voice permission is also accepted (Bearer or the -get layer; one use per request).' },
 		methods: ['POST'],
 		steps: [
 			'Pick a Secure Vault connection whose kind lists a realtime model (GET /api/v1/ai/models → vaultProviders[].realtimeModels).',
@@ -5507,6 +5825,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'lopu-account-history',
+    // 1.1.0: usage rows may carry surface model-check (the model picker's Check Models, additive)
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
     group: 'lopu',
     title: 'Lopu credit history',
     endpoint: '/api/v1/lopu/account/history',
@@ -5516,7 +5837,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       '{ id, entry: starter | grant | topup | debit | adjust | refund | request, amountMicros (signed), amountCredits, balanceAfterMicros ' +
       '(null on a request), reason, actorId, usageId, requestId, requestStatus (pending | approved | declined on requests), note, ' +
       'resolvedAt, resolvedBy, grantedMicros, createdAt, updatedAt }; usage holds the lopu-usage rows the page’s debit entries reference — ' +
-      '{ id, chatId, requestId, surface: chat | voice | voice-session, provider, providerLabel, model, billing, inputTokens, outputTokens, ' +
+      '{ id, chatId, requestId, surface: chat | voice | voice-session | model-check, provider, providerLabel, model, billing, inputTokens, outputTokens, ' +
       'cacheReadTokens, cacheWriteTokens, costMicros, costCredits, priced, estimated, debitedMicros, toolCalls, hops, durationMs, createdAt }. ' +
       'Follow nextCursor for older rows; a malformed cursor is a 400.',
     auth: { mode: 'session', description: 'Requires an auth cookie for a full (non-temporary) account.' },
@@ -7121,14 +7442,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats',
-    contractVersion: '1.2.0',
-    featureVersion: '1.2.0',
+    // 1.3.0: a Lopu chat row may carry externalSource.direct: true (the fixed 1:1 Lopu chat; additive).
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'messenger',
     title: 'Chats',
     endpoint: '/api/v1/chats',
     summary: 'Lists every conversation the caller is in, or creates a channel, group, or DM.',
     detail:
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
+      'Version 1.3.0: the caller’s fixed 1:1 Lopu chat (opened with POST /api/v1/lopu/chats { direct: true }) carries externalSource.direct: true on its chat row, so clients can list it like a DM even when other Lopu conversations are hidden. ' +
       'Subspace general channels are reconciled for active subspace members on Messenger entry. All linked chat previews and unread counters are filtered by current subspace membership and live parent existence. ' +
       'GET returns every conversation the caller belongs to — community channels, groups, and DMs — each with an ' +
       'unread count, a lastMessage preview, and the caller membership entry (role, nickname, state, muted, read ' +
@@ -7208,14 +7531,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats-get',
-    contractVersion: '1.2.0',
-    featureVersion: '1.2.0',
+    // 1.3.0: a Lopu chat may carry externalSource.direct: true (additive).
+    contractVersion: '1.3.0',
+    featureVersion: '1.3.0',
     group: 'messenger',
     title: 'Chat detail',
     endpoint: '/api/v1/chats/get',
     summary: 'Reads one chat with its full member list.',
     detail:
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
+      'Version 1.3.0: the caller’s fixed 1:1 Lopu chat carries externalSource.direct: true. ' +
       'Subspace-linked spaces require current active subspace membership on every read and write; removed, pending, banned and left memberships or deleted parents grant no access. Membership administration uses the subspace controls. ' +
       'Returns a single chat by id along with every member — profile, role, nickname, and per-member read ' +
       'receipt — plus communityName for channels. Read receipts follow the privacy parity rule: a member who ' +
@@ -7445,13 +7770,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats-messages',
-    featureVersion: '1.8.0',
-    contractVersion: '1.8.0',
+    featureVersion: '1.9.0',
+    contractVersion: '1.9.0',
     group: 'messenger',
     title: 'Chat messages',
     endpoint: '/api/v1/chats/messages',
     summary: 'Reads a page of messages or sends a new one, including Slack-style thread replies.',
     detail:
+      'Version 1.9 adds @mention notifications: an active chat member whose @username appears in the sent text gets one private mention notification (actor-only copy, opens the chat) instead of the chat-message one, and it is delivered even when that member muted the chat. Pending requests and non-members are never notified by a mention. ' +
       'Version 1.8 adds verified Live Photo pairing to authorized message attachment projections. ' +
       'Version 1.7.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Existing avatar projections may include optional avatarPresentation for a styled source. ' +
       'Version 1.5 adds lopu.deviceTranscript:true for an unverified device-reported assistant transcript, without hosted provider, model, billing or tool metadata. ' +
@@ -7544,9 +7870,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'chats-messages-edit',
-    featureVersion: '1.3.0',
-    contractVersion: '1.3.0',
-    notes: ['Version 1.2.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', 'Version 1.0.1 preserves canonical stored-upload custom emoji IDs when projecting the edited message. Editing rights and emoji ownership checks are unchanged.'],
+    featureVersion: '1.4.0',
+    contractVersion: '1.4.0',
+    notes: ['Version 1.4.0 notifies active chat members newly @mentioned by the edit (names already in the previous text never re-ring); each member is notified at most once per message.', 'Version 1.2.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', 'Version 1.0.1 preserves canonical stored-upload custom emoji IDs when projecting the edited message. Editing rights and emoji ownership checks are unchanged.'],
     group: 'messenger',
     title: 'Edit message',
     endpoint: '/api/v1/chats/messages/edit',
@@ -9824,8 +10150,17 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.53.0: optional v4 Photos automation policy on private File Sync configurations.
     // 1.54.0: protected derived metadata references reauthorize and measure their source on exact reads.
     // 1.59.0: explicit owner-library archive filtering and owner-only placement projection.
-    featureVersion: '1.69.1',
-    contractVersion: '1.69.1',
+    // 1.70.0: private settings-config Things (named per-surface preferences, e.g. synced drawer layouts).
+    // 1.71.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    // 1.72.0: component, page, schema and Action sizes come from the owner's
+    // subscription tier, unlimited on every tier (docs/tier-feature-limits.md).
+    // 1.73.0: component blocks keep props { id, data-tt-reveal, data-tt-reveal-block,
+    // data-tt-reveal-behavior }; ttEach before/after are discovered and copied.
+    // 1.74.0: child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect
+    // and tt-style keyframes/conditions are discovered, copied and rewritten.
+    // 1.75.0: optional post crystal.width ('full') and the post projection's width.
+    featureVersion: '1.75.0',
+    contractVersion: '1.75.0',
 
 
     group: 'things',
@@ -9833,8 +10168,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.33.2: protected library display-title renames commit title-only history.
     title: 'Things (full CRUD)',
     endpoint: '/api/v1/things',
-    summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries.',
+    summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
+      "Version 1.75.0 accepts an optional post crystal.width. 'full' lets the post span the page's content area in feeds, profiles, subspaces and its own page, so an attached interactive Thing or wide media gets the whole window; absent, null or 'column' keeps the reading column and is not stored. Post projections return width as 'full' or null. Any other value is refused with 400. Comments ignore it. " +
+      'Version 1.70.0 accepts settings-config Things: a named, private set of preferences for one surface (crystal name, surface, optional schemaVersion and JSON settings). Devices that follow the same configuration ID write with expectedUpdatedAt and converge on it; ordinary ownership, ACL and storage checks apply. ' +
       'Version 1.69.1 accepts empty or cleared Webpage text/HTML blocks and preserves complete text without truncation. Access checks and render sanitization remain enforced. ' +
       'Version 1.67 accepts optional tt-pdf document and tt-pdf-page canvas element blocks with individually editable child controls. Canonical src media references use existing dependency/ACL/copy traversal; PDF scripts and annotations do not execute. ' +
       'Version 1.66 combines complete relational ACL and audience projections with saved Component/Webpage source input retention; writes and reads preserve current-root authorization and generation checks. ' +
@@ -10140,7 +10477,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         }
       }
     ],
-    notes: ['Version 1.69.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.51.0 removes the application JSON body-size ceiling for authenticated Post and Data writes after authorization and rate admission.', "Version1.50 stores reusable tt-rich-text fields/read views, context-enabled tt-menu editable target/content/trigger slots, generic map marker scale/zoom/grouping presentation, and typed Action descriptors without a fixed input-count ceiling. Schema/ACL/JSON/resource-budget validation is unchanged.",
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.74.0 stores and discovers Builder child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet expressions, tt-effect and tt-style keyframes and conditions; composition copies rewrite Actions and media inside template definitions, slots and fallbacks, and media passed as child-template props is discovered.', BUILDER_PARITY_NOTE, 'Version 1.73.0 stores component-block props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior } (other keys are ignored as before; a wrong type is refused naming props.<key> and the allowed values) and discovers, copies and rewrites media in ttEach before/after nodes and every row a list window can show.', BUILDER_LISTS_NOTE, 'Version 1.69.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.51.0 removes the application JSON body-size ceiling for authenticated Post and Data writes after authorization and rate admission.', "Version1.50 stores reusable tt-rich-text fields/read views, context-enabled tt-menu editable target/content/trigger slots, generic map marker scale/zoom/grouping presentation, and typed Action descriptors without a fixed input-count ceiling. Schema/ACL/JSON/resource-budget validation is unchanged.",
 
       'DELETE accepts private chat-archive roots only for a first-party user account on the same origin and the home data plane. Whole-archive attachment cleanup precedes accounted relational deletion. Individual historical rows remain protected. Optional expectedUpdatedAt is checked in the claiming transaction; a stale preview returns 409 before object cleanup. Incomplete cleanup returns a recoverable 503 without exposing storage details. PATs, app tokens and service accounts do not gain archive access.',
       'System kinds (user, theme, feed-algorithm, waitlist) are protected: this endpoint refuses to create, update, or delete them — they are managed exclusively by their dedicated endpoints (auth/register, users/profile, themes, algorithms, waitlist).',
@@ -10290,8 +10627,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-search',
     // 1.6.0: optional presentation metadata follows existing avatar projections.
-    featureVersion: '1.8.0',
-    contractVersion: '1.8.0',
+    // 1.9.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.9.0',
+    contractVersion: '1.9.0',
     group: 'things',
     title: 'Search things',
     endpoint: '/api/v1/things/search',
@@ -10436,12 +10774,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // the author's USER flair in the post's subspace (additive)
     // 1.4.0 / contract 1.3.0: subspaceMod.reportCount — open reports against a
     // subspace post, for that subspace's moderators only (S5, additive)
-    featureVersion: '1.14.0',
-    contractVersion: '1.14.0',
+    // 1.15.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.15.0',
+    contractVersion: '1.15.0',
     group: 'things',
     title: 'Comment on post',
     endpoint: '/api/v1/things/comment',
-    summary: 'Adds a comment — comments share the post schema — to a thing visible to the current user. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries.',
+    summary: 'Adds a comment — comments share the post schema — to a thing visible to the current user. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
       'Version 1.14 adds the same verified Live Photo pairing to authorized comment attachment projections. ' +
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
@@ -10556,8 +10895,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-bulk',
     // 1.8.0: first-party owners can archive and restore their library placements.
-    featureVersion: '1.10.0',
-    contractVersion: '1.10.0',
+    featureVersion: '1.11.0',
+    contractVersion: '1.11.0',
     // 1.7.2: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
     // 1.7.1: managed placement participates in active reviewed restore epochs.
     // 1.4.0: first-party owners can move complete private archive roots.
@@ -10567,12 +10906,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things/bulk',
     summary: 'Multi-select operations for /things: move, copy, delete, share, archive, or restore owned Things.',
     detail:
+      'Version 1.11 has no fixed item count: bulkThings and copiedThings are subscription-tier settings and every tier is unlimited. A request that runs out of server time reports each id it did not start. See docs/tier-feature-limits.md. ' +
       'Version 1.9 reuses the same exact owner-library Archive and Restore helper as semantic Thing actions, including dedicated content kinds. Only protected placement metadata changes, with full-session home-source checks and no content, audience, relationship or timestamp rewrite. Archive and restore require a same-origin first-party home library owner. They toggle private library placement metadata on each selected Thing without moving it or changing its audience, links, contents, or timestamps. Folder operations do not recurse. Use libraryArchive=archived on the owner list to find archived items across folders. ' +
       'Copying a webpage omits its optional automatic Action opt-in, including pages nested inside copied folders. ' +
       'Stable file Things use the same revision-recorded managed placement path. Standalone file-purpose attachments can be moved between owned folders through the dedicated managed placement writer. Use the portable export/import workflow to copy stored file bytes. ' +
       'Owned private chat archives can be moved by their first-party user owner on same-origin requests. Only complete archive roots move: deleting roots, historical children, scoped credentials and service accounts cannot enter this path. A home transaction checks source/destination ownership and source version, advancing the destination fence; only folderId and updatedAt change, never history, identities, ACLs or storage accounting. ' +
       'Owned standalone personal emojis can be moved through the dedicated placement writer; community-bound emojis cannot be filed. ' +
-      'Each id runs through its canonical writer (updateThing, createThing, deleteThing, or the dedicated managed-content placement writer); ownership, protected-kind, folder, and validation rules remain enforced. move rewrites each thing’s folderId (folderId null or omitted = the /things root; the destination must be one of YOUR folder things). copy mints brand-new things through the real create path (fresh shareId, storage accounting, acl preserved) — comment/reaction/save/share things can’t be copied; copying a FOLDER copies its whole subtree (bounded at 500 things), skipping uncopyable kinds with per-item copied/skipped counts. delete cascades like the single delete (attached comments/reactions/saves go with each thing; deleting a folder re-parents its contents to the folder’s parent instead of deleting them). share applies an acl (or legacy visibility circle) to each thing; with recursive true, folders also apply it to everything inside (same 500-thing bound) — inherit-locked things are counted as skipped, never silently changed. Results are per-item: one bad id never fails the batch.',
+      'Each id runs through its canonical writer (updateThing, createThing, deleteThing, or the dedicated managed-content placement writer); ownership, protected-kind, folder, and validation rules remain enforced. move rewrites each thing’s folderId (folderId null or omitted = the /things root; the destination must be one of YOUR folder things). copy mints brand-new things through the real create path (fresh shareId, storage accounting, acl preserved) — comment/reaction/save/share things can’t be copied; copying a FOLDER copies its whole subtree, skipping uncopyable kinds with per-item copied/skipped counts. delete cascades like the single delete (attached comments/reactions/saves go with each thing; deleting a folder re-parents its contents to the folder’s parent instead of deleting them). share applies an acl (or legacy visibility circle) to each thing; with recursive true, folders also apply it to everything inside (same 500-thing bound) — inherit-locked things are counted as skipped, never silently changed. Results are per-item: one bad id never fails the batch.',
     auth: {
       mode: 'session-or-bearer',
       description: 'Requires an auth cookie or Authorization: Bearer token.'
@@ -10667,8 +11007,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // the page to posts from the viewer's ACTIVE subspaces (empty for guests /
     // non-members, every other fence intact); the response echoes scope; an
     // unknown scope answers 400 (S6, additive)
-    featureVersion: '1.11.0',
-    contractVersion: '1.11.0',
+    // 1.12.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.12.0',
+    contractVersion: '1.12.0',
     group: 'things',
     title: 'Feed page',
     endpoint: '/api/v1/things/feed',
@@ -11981,16 +12322,21 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.19.0: preserve Data text without a product string-length ceiling.
     // Builder SDK: action updates accept scoped lookup steps and literal Vault entry ids.
     // Stored component and page-block arguments use the same media-addition guard as render edits.
-    featureVersion: '1.30.1',
-    contractVersion: '1.30.1',
+    // 1.31.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    // 1.33.0: component block props and ttEach before/after, as api.things 1.73.0.
+    // 1.34.0: child templates, expressions, tt-effect and style additions, as api.things 1.74.0.
+    // 1.35.0: optional post crystal.width ('full' or null), as api.things 1.75.0.
+    featureVersion: '1.35.0',
+    contractVersion: '1.35.0',
 
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
-    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries.',
-    notes: ['Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
+      'Version 1.32 reads component, page, schema and Action sizes from the owner’s subscription tier. Every tier is unlimited; a finite value refuses with 413. See docs/tier-feature-limits.md. ' +
       'Version 1.27 preserves explicit scalar argBindings on editable blocks. Bindings read the parent data scope, merge after literal args, and grant no dependency access. ' +
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
       'Version 1.26 accepts expanded Webpage CSS and HTML authoring under the same validation as api.things 1.61.0 and existing revision checks. ' +
@@ -12068,8 +12414,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // the author's USER flair in the post's subspace (additive)
     // 1.4.0 / contract 1.3.0: subspaceMod.reportCount — open reports against a
     // subspace post, for that subspace's moderators only (S5, additive)
-    featureVersion: '1.9.0',
-    contractVersion: '1.9.0',
+    // 1.10.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    featureVersion: '1.10.0',
+    contractVersion: '1.10.0',
     group: 'things',
     title: 'User posts',
     endpoint: '/api/v1/things/user',
@@ -12104,13 +12451,17 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'tokens', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    // 1.2.0: sandboxReads (the token read fence) — additive, default off.
+    // 1.3.0: the scope catalog adds the feature capabilities actions.run,
+    // lopu.chat, lopu.voice and lopu.recordings (exact: no ancestor covers them),
+    // accepted by the routes that require them — additive.
+    id: 'tokens', contractVersion: '1.3.0', featureVersion: '1.3.0',
     group: 'tokens',
     title: 'Personal access tokens',
     endpoint: '/api/v1/tokens',
     summary: 'Mint and list scoped API tokens — hand one to an AI or script so it can work your things.',
     detail:
-      'Personal access tokens (minted in Settings → Token minter, or here) are scoped, revocable Bearer credentials for the things API — made to hand to an AI agent or script so it can push new things, update things, and scan your things without your password. GET lists your tokens plus the scope and visibility catalogs; POST mints one: { name?, scopes: string[], expiresInMs?: number|null, maxUses?: number|null, onlyCreatedThings?: boolean, visibility?: "all"|"public"|"private"|"hidden", allowGet?: boolean }. Scopes are dot paths with ancestor coverage — "things" covers every "things.*" leaf (read, create, update, delete, comment, react, save, share); upserts (PUT /api/v1/things) need BOTH things.create and things.update. Lifetime is two independent dials: expiresInMs from 1 (one millisecond) to null (never expires), and maxUses from 1 to null (unlimited) — each successfully authenticated request consumes one use; a missing-scope 403 consumes nothing. onlyCreatedThings: true sandboxes the token to its granted things — every thing it creates carries its tt:token/<token id> entry in the thing’s tokenAcl grant list, and its updates, deletes, comments, reactions, saves and shares only work on things whose tokenAcl carries its entry (403 anywhere else; reads still follow things.read). Grants layer: put several tokens’ entries on one thing (tokenAcl on create, or replace it whole via PATCH/PUT /api/v1/things) and those sandboxed tokens overlap on it. visibility fences the token to one audience of things: "hidden" means it lives entirely in hidden link-key things (its creates are born hidden and mint their secret link), "public" means it only sees and touches world-visible things (acl tt:all — your private things stay invisible to it, and everything it creates or edits must stay public), "private" means it only sees and touches non-public things (it cannot read the public feed, publish, or engage publicly; its standalone creations default to acl ["tt:user"]), and "all" (the default) applies no fence. The fence covers reads AND writes, resolves inherited audiences through the target chain (a comment is as public as its post), and 403s with a clear message when a mutation crosses it. The token string is returned ONCE and never shown again (only the revocable session record is kept). Tokens work on the routes named by their granted scopes plus /api/v1/tokens/self. The independent agents.report scope permits the closed private reporting gateway, including task Character delegation, selected private workspace grants and coordination posts; things does not include it. Reporting refuses creation-only sandboxes and public/hidden visibility tokens. Tokens cannot manage tokens or change general auth settings.',
+      'Personal access tokens (minted in Settings → Token minter, or here) are scoped, revocable Bearer credentials for the things API — made to hand to an AI agent or script so it can push new things, update things, and scan your things without your password. Since 1.3.0 the scope catalog also holds the feature capabilities actions.run, lopu.chat, lopu.voice and lopu.recordings: a token holding one is accepted by the Actions and Lopu routes that require it (exact — only the literal scope grants it, and it acts as you through that feature, outside the Things fences). GET lists your tokens plus the scope and visibility catalogs; POST mints one: { name?, scopes: string[], expiresInMs?: number|null, maxUses?: number|null, onlyCreatedThings?: boolean, sandboxReads?: boolean, visibility?: "all"|"public"|"private"|"hidden", allowGet?: boolean }. allowGet tokens also work through the -get layer: every documented /api/v1/<endpoint> answers as GET /api/v1/<endpoint>-get?payload={"token":"…",…}. Scopes are dot paths with ancestor coverage — "things" covers every "things.*" leaf (read, create, update, delete, comment, react, save, share); upserts (PUT /api/v1/things) need BOTH things.create and things.update. Lifetime is two independent dials: expiresInMs from 1 (one millisecond) to null (never expires), and maxUses from 1 to null (unlimited) — each successfully authenticated request consumes one use; a missing-scope 403 consumes nothing. onlyCreatedThings: true sandboxes the token to its granted things — every thing it creates carries its tt:token/<token id> entry in the thing’s tokenAcl grant list, and its updates, deletes, comments, reactions, saves and shares only work on things whose tokenAcl carries its entry (403 anywhere else; reads still follow things.read unless sandboxReads is set). sandboxReads: true (version 1.2.0) fences READS the same way: the token only sees things carrying its tt:token grant — what it created plus what you granted it — and everything else in your account is invisible to it (lists, search, reads, counts and inherited reads alike; unproven reads fail closed). Grants layer: put several tokens’ entries on one thing (tokenAcl on create, or replace it whole via PATCH/PUT /api/v1/things) and those sandboxed tokens overlap on it. visibility fences the token to one audience of things: "hidden" means it lives entirely in hidden link-key things (its creates are born hidden and mint their secret link), "public" means it only sees and touches world-visible things (acl tt:all — your private things stay invisible to it, and everything it creates or edits must stay public), "private" means it only sees and touches non-public things (it cannot read the public feed, publish, or engage publicly; its standalone creations default to acl ["tt:user"]), and "all" (the default) applies no fence. The fence covers reads AND writes, resolves inherited audiences through the target chain (a comment is as public as its post), and 403s with a clear message when a mutation crosses it. The token string is returned ONCE and never shown again (only the revocable session record is kept). Tokens work on the routes named by their granted scopes plus /api/v1/tokens/self. The independent agents.report scope permits the closed private reporting gateway, including task Character delegation, selected private workspace grants and coordination posts; things does not include it. Reporting refuses creation-only sandboxes and public/hidden visibility tokens. Tokens cannot manage tokens or change general auth settings.',
     auth: {
       mode: 'session',
       description: 'Full session (cookie or service-account Bearer) required — a personal access token can never mint or list tokens.'
@@ -12228,6 +12579,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     notes: [
       'The token in the URL is a real credential: share bridge URLs only where you would share the token itself, scope tokens narrowly, cap uses, and revoke when done.',
       'Attachments and app tokens are not available through the bridge — those flows need real sessions.',
+      'The -get layer (feature api.get-layer) generalises this bridge to the whole API: every documented /api/v1/<endpoint> also answers GET /api/v1/<endpoint>-get?payload=<JSON or base64url JSON> with payload.token (an allowGet token), payload.method (the underlying verb), payload.body and payload.query; every other payload key is an argument. Sign-in, OAuth, password, vault and other raw-credential families are refused.',
       'op maps: get/list/search/feed → things.read, create → things.create (or react/comment when thingtime says so), update → things.update, upsert → create+update, delete/react/comment/save/share → their scopes.',
       'op=update and op=delete honour expectedUpdatedAt=<the updatedAt you read> exactly like PATCH/DELETE /api/v1/things: the write only lands if the thing has not changed since, otherwise 409. Worth sending whenever a thing has more than one writer (a custom audience granting tt:user/<name>/write).'
     ]
@@ -12339,10 +12691,109 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    // 1.1.0: ask with several presets (presets: [...]) and extra catalog scopes
+    // (scopes: ["lopu.chat", …]) to pre-tick them in the owner's popup — additive.
+    id: 'user-request-token', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    group: 'tokens',
+    title: 'Ask a user for a token (agents)',
+    endpoint: '/api/v1/user-request-token',
+    summary: 'An agent asks an account owner for an access token; the owner approves or denies from a notification on their devices.',
+    detail:
+      'For agents that have no credential yet — and especially agents that can only open URLs. POST { user: "<username>", name?: "<agent name>", reason?: "<why>", preset?: "create"|"read-write-all"|"read-write-new"|"specific-things", presets?: [<preset>…] (1.1.0, any combination), scopes?: [<scope>…] (1.1.0, any catalog scope such as "lopu.chat" or "actions.run"; unknown names fail with 400), things?: [<thing id>…], expiresInMs?, maxUses?, secret? }, or the same as a plain GET through the -get layer: /api/v1/user-request-token-get?payload={"user":"<username>","name":"My agent"}. The owner gets an agent-request notification on every device ("Agent request — please click here to approve or deny request."); tapping it opens the approval popup, where they deny, pick a rule (can create new data · can read and write all user data · can read and write only new data · select specific things), customise it, or hand over one of their existing tokens. What you ask for only pre-fills the popup — the owner decides. The reply carries requestId, a poll secret and a ready-to-open statusUrl; poll /api/v1/user-request-token-status until status is approved (the reply then carries the token) or denied. Every token issued this way is enabled for GET links, so it works with every <endpoint>-get URL. Pass your own random secret (24+ URL-safe characters) to make an uncertain ask safely retryable: the same secret returns the same request without notifying twice. Pending asks expire after 24 hours; answers stay collectable for 24 hours after the decision. Only ordinary permanent accounts accept agent requests; unknown usernames answer 404. Rate limited per caller and per target account (both fail closed).',
+    auth: { mode: 'none', description: 'Anonymous — the agent has no credential yet. The account owner authorises the result.' },
+    methods: ['POST'],
+    steps: [
+      'Open /api/v1/user-request-token-get?payload={"user":"<username>","name":"<your agent name>","reason":"<what you will do>"} (or POST the same JSON).',
+      'Tell the person to check their Thingtime notifications.',
+      'Open statusUrl from the reply every few seconds (pollAfterMs) until status is approved or denied.',
+      'Use the returned token: /api/v1/tokens/self-get?payload={"token":"<token>"} first, then any /api/v1/<endpoint>-get?payload={"token":"<token>",…}.'
+    ],
+    requestExamples: [
+      { name: 'Ask (GET-only agent)', description: 'The whole ask as one URL — through the -get layer this POST runs as GET /api/v1/user-request-token-get?payload=….', method: 'POST', body: { user: 'ada', name: 'Research agent', reason: 'Save my reading notes as things' } },
+      { name: 'Ask for specific things', description: 'Pre-select the select-specific-things rule.', method: 'POST', body: { user: 'ada', name: 'Trip planner', preset: 'specific-things', things: ['<thing id>'] } },
+      { name: 'Retry-safe ask', description: 'Your own secret makes the ask idempotent.', method: 'POST', body: { user: 'ada', name: 'Nightly sync', secret: '<24+ random URL-safe characters>' } }
+    ],
+    responseExamples: [
+      {
+        status: 201,
+        description: 'Asked — the owner was notified.',
+        body: {
+          ok: true, requestId: 'request-uuid', status: 'pending', user: 'ada', secret: '<poll secret>', expiresAt: '2026-12-06T00:00:00.000Z', pollAfterMs: 5000,
+          statusUrl: 'https://thingtime.com/api/v1/user-request-token-status-get?payload=%7B%22secret%22%3A%22…%22%7D',
+          message: 'ada was notified on their devices…'
+        }
+      },
+      { status: 404, description: 'No such account (or it does not accept agent requests).', body: { ok: false, error: 'No account with that username accepts agent requests' } },
+      { status: 429, description: 'Too many asks from this caller or to this account.', body: { ok: false, error: 'Too many requests from here — try again later 🌸' } }
+    ],
+    notes: [
+      'The poll secret is the only thing that can collect the token: keep it as private as the token itself. Only its SHA-256 is stored.',
+      'The record is a short-lived server control intent (the authOtps satellite), never a Thing, so generic Things routes cannot read or change it. A password reset clears open requests together with every token.',
+      'Requests are a general "agent request" record with a kind; token is the first kind.'
+    ]
+  }),
+  endpoint({
+    id: 'user-request-token-status', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    group: 'tokens',
+    title: 'Agent token request status',
+    endpoint: '/api/v1/user-request-token-status',
+    summary: 'Poll an agent token request with its secret; the approved token arrives here.',
+    detail:
+      'GET ?secret=<poll secret> (through the -get layer: /api/v1/user-request-token-status-get?payload={"secret":"…"}) or POST { secret }. Answers { status: "pending", pollAfterMs } while the owner decides, { status: "denied" } after a denial, or { status: "approved", token, tokenType: "Bearer", tokenInfo, usage } once approved — usage holds ready-to-open -get links (who am I, list things, create a thing). The token can be collected again with the same secret until the answer expires (24 hours after the decision); each reply re-signs the same revocable token, so revoking it in Settings stops every copy at once. When the owner later revokes or the token expires, the reply says approved with token null and tokenStatus naming why. Responses are never cached.',
+    auth: { mode: 'none', description: 'The poll secret from /api/v1/user-request-token is the authorization.' },
+    methods: ['GET', 'POST'],
+    steps: ['Poll every pollAfterMs.', 'Stop on approved (keep the token) or denied.', '404 means the request expired — ask again.'],
+    requestExamples: [
+      { name: 'Poll', description: 'Check the request.', method: 'GET', query: { secret: '<poll secret>' } },
+      { name: 'Poll (POST)', description: 'Same, with the secret in a body.', method: 'POST', body: { secret: '<poll secret>' } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'Still waiting.', body: { ok: true, requestId: 'request-uuid', kind: 'token', status: 'pending', expiresAt: '2026-12-06T00:00:00.000Z', pollAfterMs: 5000 } },
+      {
+        status: 200,
+        description: 'Approved.',
+        body: {
+          ok: true, requestId: 'request-uuid', kind: 'token', status: 'approved', expiresAt: '2026-12-06T00:00:00.000Z', token: 'eyJhbGciOi…', tokenType: 'Bearer', tokenStatus: 'active',
+          tokenInfo: { id: 'jti-uuid', name: 'Research agent', scopes: ['things'], onlyCreatedThings: true, sandboxReads: true, allowGet: true, status: 'active' },
+          usage: { whoAmI: 'https://thingtime.com/api/v1/tokens/self-get?payload=…' }
+        }
+      },
+      { status: 200, description: 'Denied.', body: { ok: true, requestId: 'request-uuid', kind: 'token', status: 'denied', expiresAt: '2026-12-06T00:00:00.000Z' } },
+      { status: 404, description: 'Unknown or expired.', body: { ok: false, error: 'Unknown or expired request — ask again' } }
+    ]
+  }),
+  endpoint({
+    // 1.1.0: approvals tick any combination — token.presets: [...] plus explicit
+    // catalog scopes and fences; GET carries every catalog scope — additive.
+    id: 'tokens-requests', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    group: 'tokens',
+    title: 'Approve or deny agent requests',
+    endpoint: '/api/v1/tokens/requests',
+    summary: 'The owner side of agent token requests: list them and approve (new or existing token) or deny.',
+    detail:
+      'GET [?request=<id>] lists your open and recently decided agent requests (newest first) with the rule presets and the scope/visibility catalogs the approval popup renders. POST { requestId, decision: "deny" } denies. POST { requestId, decision: "approve", token: { preset?, presets? (1.1.0: any combination of rules), scopes? (explicit catalog scopes win over the union of the presets), visibility?, expiresInMs? (default 30 days, null = never), maxUses?, onlyCreatedThings?, sandboxReads?, name? }, things? } mints a new GET-enabled token from a preset (create · read-write-all · read-write-new · specific-things) or custom scopes, then grants it each selected thing (tt:token grants, the same as PATCH /api/v1/things/acl with family token). POST { requestId, decision: "approve", tokenId, things? } hands over one of your existing live tokens instead — approving turns on its GET links. Decisions are atomic: a competing tab or device gets 409, a failed approval undoes its minted token and grants and leaves the request pending, and repeating a decision that already landed returns it unchanged. The token string is never returned here; only the agent can collect it with its secret.',
+    auth: { mode: 'session', description: 'Full session only — a personal access token can never approve requests or mint tokens.' },
+    methods: ['GET', 'POST'],
+    steps: ['GET to load the request (the notification links to /agent-requests?request=<id>).', 'POST a decision.', 'The agent collects the token on its next poll.'],
+    requestExamples: [
+      { name: 'List', description: 'Open and recent requests.', method: 'GET' },
+      { name: 'Approve with a preset', description: 'Read and write only new data.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { preset: 'read-write-new' } } },
+      { name: 'Approve specific things', description: 'Only these things.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { preset: 'specific-things' }, things: ['<thing id>'] } },
+      { name: 'Approve several rules plus Lopu chat', description: 'Only new data, plus the Lopu HTTP client and chats (1.1.0).', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', token: { presets: ['read-write-new'], scopes: ['things', 'lopu.chat'], onlyCreatedThings: true, sandboxReads: true } } },
+      { name: 'Approve with an existing token', description: 'Hand over a token you already minted.', method: 'POST', body: { requestId: 'request-uuid', decision: 'approve', tokenId: 'jti-uuid' } },
+      { name: 'Deny', description: 'The agent sees status denied.', method: 'POST', body: { requestId: 'request-uuid', decision: 'deny' } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'Decided.', body: { ok: true, alreadyDecided: false, request: { id: 'request-uuid', status: 'approved', grant: { tokenId: 'jti-uuid', mode: 'minted', things: [] } }, token: { id: 'jti-uuid', allowGet: true, status: 'active' } } },
+      { status: 409, description: 'Another device is answering, or it was already decided the other way.', body: { ok: false, error: 'Someone is already answering this request — refresh' } }
+    ]
+  }),
+  endpoint({
     id: 'users-profile',
 		// 1.1.0: private hideEmailOnProfile preference for the owner's own profile UI.
-		contractVersion: '1.2.0',
-		featureVersion: '1.2.0',
+		// 1.3.0: private viewReporting preference; anonymous/none also anonymise past views.
+		contractVersion: '1.3.0',
+		featureVersion: '1.3.0',
     group: 'profile',
     title: 'User profile',
     endpoint: '/api/v1/users/profile',
@@ -12364,6 +12815,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     steps: [
       'GET with username to read a public profile and post count.',
 			'POST displayName, bio, birthday, or hideEmailOnProfile independently of profile media. hideEmailOnProfile defaults to true for existing and new accounts; it controls whether the owner sees their email on their own profile page and never changes public email privacy.',
+			'POST viewReporting ("standard" | "anonymous" | "none", default standard) to choose how your post views are reported (requires 1.3.0). anonymous and none also rewrite the views you already reported as anonymous rows (counts are kept); the response adds viewHistory { status: "anonymised" | "pending", rows }. pending means the rewrite will be retried on your next change while authors already cannot see your name.',
 			'Use avatarAttachmentId or bannerAttachmentId to bind a ready owner-matched profile upload. Use avatarUrl or bannerUrl for the quota-saving external-link alternative; sending a URL clears that slot’s managed attachment.',
 			'Never send a non-null attachment id with a URL. Send both fields as null to clear a slot, or send only attachmentId:null to remove managed media while preserving its stored external fallback.',
 			'External writes accept structurally valid credential-free http(s) URLs; legacy data:image values remain read-compatible.',
@@ -12714,8 +13166,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // subspace family together; additive
     // Includes the 1.6.2 APNs collapse-identifier fix.
     // 1.7.0 adds lopu-message for scheduled conversation updates.
-    featureVersion: '1.9.0',
-    contractVersion: '1.9.0',
+    // 1.10.0 adds agent-request (system) — additive.
+    featureVersion: '1.10.0',
+    contractVersion: '1.10.0',
     group: 'notifications',
     title: 'List notifications',
     endpoint: '/api/v1/notifications',
@@ -12725,13 +13178,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'replies, reactions, shares, @mentions, capped posts-from-followed/friends fan-out, and subspace ' +
       'moderation: subspace-join-request, subspace-join-accepted, subspace-post-removed, ' +
       'subspace-report, subspace-role, subspace-ban) plus SYSTEM ' +
-      'notes from Lopu (category system — action-run, recording-reminder, lopu-reminder, login-success, and client-recorded system-message; ' +
+      'notes from Lopu (category system — action-run, recording-reminder, lopu-reminder, login-success, agent-request (an agent asks for an access token; href opens the approval popup), and client-recorded system-message; ' +
       'actorId "thingtime", the headline in title, an in-app href, outcome ok|error). Every row ' +
       'carries its category: social (friend-request, friend-accepted, new-follower, groups, ' +
       'subspace-join-request, subspace-join-accepted, subspace-role, subspace-ban), ' +
       'engagement (comment, reply, reaction, share, mention, subspace-post-removed, subspace-report), ' +
       'feed (post-from-followed, ' +
-      'post-from-friend), system (action-run, recording-reminder, lopu-reminder, login-success, system-message). history=1 includes all saved ' +
+      'post-from-friend), system (action-run, recording-reminder, lopu-reminder, login-success, agent-request, system-message). history=1 includes all saved ' +
       'notifications independently of push and email preferences; without it the bell applies push settings. ' +
       'System messages may include detail with the bounded, credential-redacted full text. ' +
       'Optional filters back the /notifications history page: category=<one>, ' +
@@ -12835,10 +13288,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'timeline', contractVersion: '1.19.3', featureVersion: '1.19.3', group: 'things',
+    id: 'timeline', contractVersion: '1.20.0', featureVersion: '1.20.0', group: 'things',
     title: 'Timeline history and draft synchronization', endpoint: '/api/v1/timeline',
     summary: 'Read private history, synchronize drafts, restore, undo or merge versions, name and export saved versions, and synchronize named branches.',
-    detail: 'Version1.19.3 makes effectful note additions/removal and saved-version naming/clearing advance active reviewed-file restore epochs in the same transaction. Exact retries and noops do not advance the epoch; concurrent owner annotation edits prevent stale restore completion. Version1.19.2 corrects broad/deep content copy and reconstruction, including materialized version/merge/export/checkout results and authorized recorded-Component content, without a chosen total-content byte or node ceiling. Existing relational parts also handle snapshots exceeding inline structural processing windows; canonical content depth, event/part envelopes, formats and retained-byte accounting remain unchanged. Version 1.19.1 corrects page Component discovery and identity comparison for large/deep valid authored block trees using cycle-safe iterative traversal. Existing Component ACL/capture and revision contracts remain unchanged. In 1.19.0, dedicated saved-theme mutations emit theme-content version-2 snapshots that retain optional focus border, gradient glow colours, blur and strength. Version-1 snapshots retain their exact original allowlist and remain readable without injecting defaults. Both versions participate in the approved retained-byte accounting projection. In 1.18.0, a saved version can carry a pinned display name, one saved edit can be undone on its own, and one saved version can be exported as a private file. POST {command:name-version,operationId,eventId,thingId,name,expectedRevision} names, renames (expectedRevision equals the current name revision) or clears (name:null) one synced revision version; a clear keeps a payload-free tombstone record so the revision counter continues and a stale rename from before the clear is refused with 409. The name is a private relational timeline-version-name record (1–80 characters, one per event, unbilled control metadata whose text never reaches crystal projections, search or root data), and every name, rename and clear appends a metered timeline-version-name effect event in the named version’s branch whose before/after carry the full prior/new record (after is null on clear); that event is never refunded and rename churn is bounded only by timeline.write. The reply is {ok,name,entry}: entry is null only for a no-op (the same name again, or clearing an absent name); an identical operationId retry returns the original receipt and a different request under a used id is refused with 409; a stale expectedRevision returns 409; a version of another Thing or account returns 404; effect, draft and deletion events return 422. Names invent no version numbers, are online-only on the client, and change nothing about retention, which does not exist yet. History pages and exact version reads return names:[…] beside notes; older servers omit the field. preview-version/apply-version accept mode:undo for an update revision carrying both snapshots: base is that edit’s after-state, incoming its before-state, merged against the live current content with the ordinary conflict choices, so later edits of other properties are kept and overlapping edits need a choice; baseEventId is the undone event. A result equal to the current content is refused with 409 (already reverted); create, delete, effect and draft events return 422. The committed event is operation restore with label Undid change and both the current head and the undone version as parents; no new operation value exists, so older clients show it as an ordinary restore. componentMode current avoids recorded-component copies; page versions with recorded dependencies need exactly one parent. Undoing a version on an abandoned branch is allowed and deterministic; undoing on a deleted Thing stays 404 because recover is restore-only. GET export=1 with eventId, ownerId and dataPlane (optional storage; no other keys, no duplicates) returns {ok,export:{formatVersion:1,exportedAt,event,receipt,content,notes,name}} for one revision version: content is a thing-content snapshot holding only the six restorable keys (crystal, extended, tags, geo, acl, folderId) resolved through compact ancestors, while the raw event keeps thingtime and targetId; deletions export their before-image. Effect and draft events return 422, an unknown or foreign version 404, and a version whose retained parts or resolved file exceed the 4 MiB response ceiling returns 413 while remaining retained. Export spends timeline.read plus its own timeline.export allowance and writes nothing. In 1.17.0, every recorded change can carry contextual notes. Notes are private relational records (one protected timeline-note Thing per note, author owner or lopu, plain text of at most 2000 characters, 8192 bytes per record, at most 8 per event), never fields on the immutable event. POST {command:add-note,operationId,eventId,thingId,text} stores an owner note; POST {command:explain-change,operationId,eventId,thingId} asks Thingtime’s own Lopu models for a short plain-language explanation of that recorded change, stored as a lopu note only when a usable explanation is produced (503 otherwise, nothing stored); POST {command:remove-note,operationId,noteId} removes either author’s note and refunds its metered storage (a missing note acknowledges idempotently). The note id is note- followed by the operationId, so a lost reply retried with the same request returns the identical note and never duplicates; the same operationId with different content is refused with 409. The event must already be in this account’s history (404 otherwise), and a full event returns 413. explain-change requires a full account, passes the Lopu access gate used by chat (403 LOPU_GUEST/LOPU_UNVERIFIED or 402 LOPU_NO_CREDITS refusals with the same bodies) and spends its own timeline.explain allowance; explanations are not yet metered against Lopu credits. History pages and exact version reads return notes:[…] beside their entries; older servers omit the field. Notes are the owner’s private content and never appear in public projections. In 1.15.0, ordinary server Action runs append immutable action-outcome version-1 effect events before execution and on completion in the same canonical Timeline. Admission must persist before steps run; completion retries only the immutable receipt. Outcomes are private to the invoker and contain only runId, actionName (at most 160 characters), status (started|ok|error), startedAt, durationMs and numeric budget counters. They share trusted operation provenance with committed mutations, survive Action deletion and use normal metered storage. They cannot be restored, merged or replayed. No raw inputs, results, exceptions, traces or credentials are retained in this adapter. A started event alone is not proof of completion. Shared read-only runs and browser preparation create no account outcome events. In 1.14.0, restore preview-version/apply-version accept recover:true to recover a deleted ordinary Thing at its original id. Recovery requires a trusted recorded deletion and an unoccupied id; current:null, recovery:true and recoveryFingerprint identify the preview; apply requires expectedRecovery from that preview. The result is private, preserves a surviving owned folder or falls back to Things root, and creates a new revision while retaining the deletion and earlier history. Protected records and target-attached interactions require their dedicated editors. Recorded page components become private copies in the same storage-accounted transaction. expectedHeadId, expectedRecovery and expectedComponents fence stale previews; exact operation-id retries return the original receipt. Trusted committed main revisions now advance an atomic canonical Published branch head that survives deletion; it cannot be pushed through named-branch commands. Older histories without this pointer use a bounded 2048-event / 16 MiB recovery scan and refuse safely if incomplete. In 1.13.0, GET related=1 with thingId reads one owned webpage and its currently authorized stored composition as one paged private Timeline stream. Only this account’s source Thing histories are included; other authors’ private histories are excluded even when their Components are readable. Returns related:{rootId,thingIds,revision,sharedCount}, a bounded transient scope projection (maximum 128 Things). Supply relatedRevision when paging before/after. A changed membership restarts at the recent page and returns reset:true, so newly linked Things with older events are not skipped. Standard byte/page limits, account/source fences and canonical event/receipt records remain unchanged. In 1.12.0, preview-version/apply-version accept componentMode:recorded|current and optional componentChoices. Previews include thingtime and components:{current,incoming,result,conflicts,missing,unavailable,copyCount,fingerprint}. Component resolution applies only to webpage Things; arbitrary data fields named blocks remain ordinary data. Applying requires expectedComponents from that preview. Recorded mode creates private Component Things with fresh shareIds and componentKeys, rewrites only actual page references, and records the page and copies with storage accounting in one transaction. Other pages retain their shared components. Merge compares base/incoming captures against the definitions rendered by the current page. Missing definitions require current mode or a complete version; recorded-unavailable components become inactive private placeholder Components. Current mode deliberately keeps live resolution. Live definitions are fingerprinted again inside the transaction; changed previews return 409. Source history remains immutable. Older clients with page components must update before applying. Nested Action/Schema/media histories are not yet restored by this operation. In 1.11.0, preview-branch-merge accepts optional componentChoices, keyed by JSON-encoded single-reference paths with current/incoming choices. Supplying it returns components:{base,current,incoming,entries,choices}: bounded reference-to-dependency maps and canonical capture entries, never additional durable state. The shared comparison merges atomic definitions by content and preserves selected links; conflicting or missing history needs explicit review. Folder-only versions inherit their crystal source. Legacy comparisons with retained dependencies refuse with 409 instead of dropping them. Combined capture metadata is preflighted against the remaining 4 MiB response budget and read in batches of at most 128. The merged client event keeps the selected dependency links and uses the existing branch push queue. Published Things remain unchanged. In 1.10.0, GET components=1 with eventId, ownerId and dataPlane returns {ok,eventId,entries} containing only that private version’s linked component-binding events. Optional storage selects home/selected as usual; duplicate or unrelated query fields are refused. The reader batches at most 120 references and caps responses at 4 MiB. Each binding retains only {ref,component:{id,crystal}|null} in an ordinary immutable event and relationship records. It captures readable definitions, not another author’s private history or runtime outputs. New server page mutations capture definitions in the content transaction; client drafts retain the definitions shown by their editor. Existing versions without bindings remain explicitly incomplete. In 1.6.0, storage=home explicitly selects home history without changing the browser database selection; omit storage (or use selected) for the selected database. ownerId and dataPlane remain mandatory identity fences on reads/writes. The scoped selection applies to drafts, exact versions, branches, comparisons and restoration alike. A selection equal to the home URI identifies as home. GET with ownerId discovers the current dataPlane and managed Timeline folder id. Add thingId and dataPlane to page history, or history=1 for the complete account feed; before pages older events and after pages newer events, with server positions independent of client clocks. POST the shared version-1 TimelineEvent as the body, with ownerId and dataPlane in the query. Only current-owner, source:client, mode:draft events are accepted. A draft upload never changes the target Thing or claims a server operation ran. Event identity is immutable and retries return the original receipt. Durable storage uses identical local/server event and relationship records: every parent, dependency, Thing, branch and operation link is its own document; the bounded API aggregate assembles those references on read. Server mutation transactions mint revision events. In 1.3.0, folder moves retain compact folder-placement snapshots with an exact saved content ancestor; version restore and merge reconstruct that historical content. Folder deletion drains child placements and their events before removing the folder. Protected library moves use managed-folder-placement, containing only folder ids; generic content restoration is unavailable for these records. Version commands use the same POST: {command:preview-version,mode:restore|merge,eventId,choices?} returns a comparison, conflicts and expectedHeadId; {command:apply-version,mode,eventId,expectedHeadId,operationId,choices?} commits through ordinary Thing validation with a fresh UUID v4 operationId. Retry the exact command and operationId after a lost response. Changed live heads or unresolved overlaps are refused. Conflict choices map JSON-encoded property paths to current or incoming. Arrays are compared atomically. Restores create a new revision and retain later history. In 1.2.0, GET eventId plus dataPlane loads one exact private version, with optional matching thingId; it cannot be combined with history/branch paging parameters. GET branches=1 plus thingId and dataPlane pages named branches with before and limit (maximum 40). POST {command:create-branch,operationId,branchId,thingId,eventId,expectedRevision:0,name} creates a branch; branchId is branch- followed by a UUID v4. POST {command:advance-branch,operationId,branchId,thingId,eventId,expectedRevision,name:null} moves a head forward; expectedRevision:0 attaches a different Thing. Names are 1-80 characters. Branch metadata and each per-Thing head are separate canonical local/remote records. Commands return {ok,branch,head,entry}, with an immutable audit event; exact retries return the original result. Stale or divergent pushes return 409 without moving the head or published content. Pull branches again to compare. In 1.7.0, POST {command:preview-branch-merge,branchId,thingId,eventId,expectedHeadId,expectedRevision,choices:{}} compares an incoming version with the exact named branch head using their shared ancestor. It returns {ok,preview:{branch,head,incomingEventId,baseEventId,current,incoming,result,conflicts}} without writing. Choices use the same current/incoming grammar. Persist the reviewed result locally as a canonical source:client, mode:draft, operation:merge event with both versions as parents, then enqueue advance-branch against the preview revision. Upload the event before the command; retries preserve both immutable identities. A stale branch refuses the push while keeping the merged version in History. Merging a branch never publishes the Thing. In 1.8.0, POST {command:checkout-branch,branchId,thingId,expectedHeadId,expectedRevision} reads an exact private branch version as {ok,checkout:{branch,head,entry,snapshot}}. The entry remains the original canonical event/receipt; snapshot is a transient full thing-content view reconstructed from its historical ancestors. Checkout never writes or borrows current published content. Branch field edits use ordinary client draft events and advance-branch commands. Cached full versions and pinned drafts remain editable offline; stale or divergent pushes retain the draft and require a merge. Checkout and materialized version/merge/export results preserve complete valid content without a chosen total-response byte or node ceiling; request, event and part processing envelopes remain separate. In 1.9.0, GET branchId plus thingId, ownerId and dataPlane reads one named branch directly as {ok,branch,head}, without scanning branch pages or loading version content. Only those query fields and optional storage are accepted; duplicates, version selectors and paging fields are refused. A missing branch/Thing membership returns 404. The response uses the existing canonical records. Feed the returned head id/revision into checkout-branch; an intervening push still returns 409. This read never acknowledges pending pushes or changes published content. In 1.4.0, dedicated home-library display-title renames record library-title version-1 snapshots containing only {title:string|null}; themes, feed algorithms, custom emoji and chat archives retain their original source name and protected payload. Retained title content is metered, unchanged titles append no content event, and failed recording rolls back the rename. These metadata snapshots do not support generic protected-content restore. Full account credentials are required; scoped app/PAT credentials are excluded. All responses are private/no-store.',
+    detail: 'Version 1.20.0 removes the fixed 2,048 links per version: a page version links to every component it uses (one relationship record each), and an event and its link records accept any link count. How many a version keeps is the owner\'s tier setting historyComponentLinks, unlimited on every tier. The one bound is the version\'s own entry, which travels in one 4 MiB response: that holds about 20,000 different components, and any beyond it still save and draw live while their own history keeps every version. Older clients refuse a version with more than 2,048 links. Version1.19.3 makes effectful note additions/removal and saved-version naming/clearing advance active reviewed-file restore epochs in the same transaction. Exact retries and noops do not advance the epoch; concurrent owner annotation edits prevent stale restore completion. Version1.19.2 corrects broad/deep content copy and reconstruction, including materialized version/merge/export/checkout results and authorized recorded-Component content, without a chosen total-content byte or node ceiling. Existing relational parts also handle snapshots exceeding inline structural processing windows; canonical content depth, event/part envelopes, formats and retained-byte accounting remain unchanged. Version 1.19.1 corrects page Component discovery and identity comparison for large/deep valid authored block trees using cycle-safe iterative traversal. Existing Component ACL/capture and revision contracts remain unchanged. In 1.19.0, dedicated saved-theme mutations emit theme-content version-2 snapshots that retain optional focus border, gradient glow colours, blur and strength. Version-1 snapshots retain their exact original allowlist and remain readable without injecting defaults. Both versions participate in the approved retained-byte accounting projection. In 1.18.0, a saved version can carry a pinned display name, one saved edit can be undone on its own, and one saved version can be exported as a private file. POST {command:name-version,operationId,eventId,thingId,name,expectedRevision} names, renames (expectedRevision equals the current name revision) or clears (name:null) one synced revision version; a clear keeps a payload-free tombstone record so the revision counter continues and a stale rename from before the clear is refused with 409. The name is a private relational timeline-version-name record (1–80 characters, one per event, unbilled control metadata whose text never reaches crystal projections, search or root data), and every name, rename and clear appends a metered timeline-version-name effect event in the named version’s branch whose before/after carry the full prior/new record (after is null on clear); that event is never refunded and rename churn is bounded only by timeline.write. The reply is {ok,name,entry}: entry is null only for a no-op (the same name again, or clearing an absent name); an identical operationId retry returns the original receipt and a different request under a used id is refused with 409; a stale expectedRevision returns 409; a version of another Thing or account returns 404; effect, draft and deletion events return 422. Names invent no version numbers, are online-only on the client, and change nothing about retention, which does not exist yet. History pages and exact version reads return names:[…] beside notes; older servers omit the field. preview-version/apply-version accept mode:undo for an update revision carrying both snapshots: base is that edit’s after-state, incoming its before-state, merged against the live current content with the ordinary conflict choices, so later edits of other properties are kept and overlapping edits need a choice; baseEventId is the undone event. A result equal to the current content is refused with 409 (already reverted); create, delete, effect and draft events return 422. The committed event is operation restore with label Undid change and both the current head and the undone version as parents; no new operation value exists, so older clients show it as an ordinary restore. componentMode current avoids recorded-component copies; page versions with recorded dependencies need exactly one parent. Undoing a version on an abandoned branch is allowed and deterministic; undoing on a deleted Thing stays 404 because recover is restore-only. GET export=1 with eventId, ownerId and dataPlane (optional storage; no other keys, no duplicates) returns {ok,export:{formatVersion:1,exportedAt,event,receipt,content,notes,name}} for one revision version: content is a thing-content snapshot holding only the six restorable keys (crystal, extended, tags, geo, acl, folderId) resolved through compact ancestors, while the raw event keeps thingtime and targetId; deletions export their before-image. Effect and draft events return 422, an unknown or foreign version 404, and a version whose retained parts or resolved file exceed the 4 MiB response ceiling returns 413 while remaining retained. Export spends timeline.read plus its own timeline.export allowance and writes nothing. In 1.17.0, every recorded change can carry contextual notes. Notes are private relational records (one protected timeline-note Thing per note, author owner or lopu, plain text of at most 2000 characters, 8192 bytes per record, at most 8 per event), never fields on the immutable event. POST {command:add-note,operationId,eventId,thingId,text} stores an owner note; POST {command:explain-change,operationId,eventId,thingId} asks Thingtime’s own Lopu models for a short plain-language explanation of that recorded change, stored as a lopu note only when a usable explanation is produced (503 otherwise, nothing stored); POST {command:remove-note,operationId,noteId} removes either author’s note and refunds its metered storage (a missing note acknowledges idempotently). The note id is note- followed by the operationId, so a lost reply retried with the same request returns the identical note and never duplicates; the same operationId with different content is refused with 409. The event must already be in this account’s history (404 otherwise), and a full event returns 413. explain-change requires a full account, passes the Lopu access gate used by chat (403 LOPU_GUEST/LOPU_UNVERIFIED or 402 LOPU_NO_CREDITS refusals with the same bodies) and spends its own timeline.explain allowance; explanations are not yet metered against Lopu credits. History pages and exact version reads return notes:[…] beside their entries; older servers omit the field. Notes are the owner’s private content and never appear in public projections. In 1.15.0, ordinary server Action runs append immutable action-outcome version-1 effect events before execution and on completion in the same canonical Timeline. Admission must persist before steps run; completion retries only the immutable receipt. Outcomes are private to the invoker and contain only runId, actionName (at most 160 characters), status (started|ok|error), startedAt, durationMs and numeric budget counters. They share trusted operation provenance with committed mutations, survive Action deletion and use normal metered storage. They cannot be restored, merged or replayed. No raw inputs, results, exceptions, traces or credentials are retained in this adapter. A started event alone is not proof of completion. Shared read-only runs and browser preparation create no account outcome events. In 1.14.0, restore preview-version/apply-version accept recover:true to recover a deleted ordinary Thing at its original id. Recovery requires a trusted recorded deletion and an unoccupied id; current:null, recovery:true and recoveryFingerprint identify the preview; apply requires expectedRecovery from that preview. The result is private, preserves a surviving owned folder or falls back to Things root, and creates a new revision while retaining the deletion and earlier history. Protected records and target-attached interactions require their dedicated editors. Recorded page components become private copies in the same storage-accounted transaction. expectedHeadId, expectedRecovery and expectedComponents fence stale previews; exact operation-id retries return the original receipt. Trusted committed main revisions now advance an atomic canonical Published branch head that survives deletion; it cannot be pushed through named-branch commands. Older histories without this pointer use a bounded 2048-event / 16 MiB recovery scan and refuse safely if incomplete. In 1.13.0, GET related=1 with thingId reads one owned webpage and its currently authorized stored composition as one paged private Timeline stream. Only this account’s source Thing histories are included; other authors’ private histories are excluded even when their Components are readable. Returns related:{rootId,thingIds,revision,sharedCount}, a bounded transient scope projection (maximum 128 Things). Supply relatedRevision when paging before/after. A changed membership restarts at the recent page and returns reset:true, so newly linked Things with older events are not skipped. Standard byte/page limits, account/source fences and canonical event/receipt records remain unchanged. In 1.12.0, preview-version/apply-version accept componentMode:recorded|current and optional componentChoices. Previews include thingtime and components:{current,incoming,result,conflicts,missing,unavailable,copyCount,fingerprint}. Component resolution applies only to webpage Things; arbitrary data fields named blocks remain ordinary data. Applying requires expectedComponents from that preview. Recorded mode creates private Component Things with fresh shareIds and componentKeys, rewrites only actual page references, and records the page and copies with storage accounting in one transaction. Other pages retain their shared components. Merge compares base/incoming captures against the definitions rendered by the current page. Missing definitions require current mode or a complete version; recorded-unavailable components become inactive private placeholder Components. Current mode deliberately keeps live resolution. Live definitions are fingerprinted again inside the transaction; changed previews return 409. Source history remains immutable. Older clients with page components must update before applying. Nested Action/Schema/media histories are not yet restored by this operation. In 1.11.0, preview-branch-merge accepts optional componentChoices, keyed by JSON-encoded single-reference paths with current/incoming choices. Supplying it returns components:{base,current,incoming,entries,choices}: bounded reference-to-dependency maps and canonical capture entries, never additional durable state. The shared comparison merges atomic definitions by content and preserves selected links; conflicting or missing history needs explicit review. Folder-only versions inherit their crystal source. Legacy comparisons with retained dependencies refuse with 409 instead of dropping them. Combined capture metadata is preflighted against the remaining 4 MiB response budget and read in batches of at most 128. The merged client event keeps the selected dependency links and uses the existing branch push queue. Published Things remain unchanged. In 1.10.0, GET components=1 with eventId, ownerId and dataPlane returns {ok,eventId,entries} containing only that private version’s linked component-binding events. Optional storage selects home/selected as usual; duplicate or unrelated query fields are refused. The reader batches at most 120 references and caps responses at 4 MiB. Each binding retains only {ref,component:{id,crystal}|null} in an ordinary immutable event and relationship records. It captures readable definitions, not another author’s private history or runtime outputs. New server page mutations capture definitions in the content transaction; client drafts retain the definitions shown by their editor. Existing versions without bindings remain explicitly incomplete. In 1.6.0, storage=home explicitly selects home history without changing the browser database selection; omit storage (or use selected) for the selected database. ownerId and dataPlane remain mandatory identity fences on reads/writes. The scoped selection applies to drafts, exact versions, branches, comparisons and restoration alike. A selection equal to the home URI identifies as home. GET with ownerId discovers the current dataPlane and managed Timeline folder id. Add thingId and dataPlane to page history, or history=1 for the complete account feed; before pages older events and after pages newer events, with server positions independent of client clocks. POST the shared version-1 TimelineEvent as the body, with ownerId and dataPlane in the query. Only current-owner, source:client, mode:draft events are accepted. A draft upload never changes the target Thing or claims a server operation ran. Event identity is immutable and retries return the original receipt. Durable storage uses identical local/server event and relationship records: every parent, dependency, Thing, branch and operation link is its own document; the bounded API aggregate assembles those references on read. Server mutation transactions mint revision events. In 1.3.0, folder moves retain compact folder-placement snapshots with an exact saved content ancestor; version restore and merge reconstruct that historical content. Folder deletion drains child placements and their events before removing the folder. Protected library moves use managed-folder-placement, containing only folder ids; generic content restoration is unavailable for these records. Version commands use the same POST: {command:preview-version,mode:restore|merge,eventId,choices?} returns a comparison, conflicts and expectedHeadId; {command:apply-version,mode,eventId,expectedHeadId,operationId,choices?} commits through ordinary Thing validation with a fresh UUID v4 operationId. Retry the exact command and operationId after a lost response. Changed live heads or unresolved overlaps are refused. Conflict choices map JSON-encoded property paths to current or incoming. Arrays are compared atomically. Restores create a new revision and retain later history. In 1.2.0, GET eventId plus dataPlane loads one exact private version, with optional matching thingId; it cannot be combined with history/branch paging parameters. GET branches=1 plus thingId and dataPlane pages named branches with before and limit (maximum 40). POST {command:create-branch,operationId,branchId,thingId,eventId,expectedRevision:0,name} creates a branch; branchId is branch- followed by a UUID v4. POST {command:advance-branch,operationId,branchId,thingId,eventId,expectedRevision,name:null} moves a head forward; expectedRevision:0 attaches a different Thing. Names are 1-80 characters. Branch metadata and each per-Thing head are separate canonical local/remote records. Commands return {ok,branch,head,entry}, with an immutable audit event; exact retries return the original result. Stale or divergent pushes return 409 without moving the head or published content. Pull branches again to compare. In 1.7.0, POST {command:preview-branch-merge,branchId,thingId,eventId,expectedHeadId,expectedRevision,choices:{}} compares an incoming version with the exact named branch head using their shared ancestor. It returns {ok,preview:{branch,head,incomingEventId,baseEventId,current,incoming,result,conflicts}} without writing. Choices use the same current/incoming grammar. Persist the reviewed result locally as a canonical source:client, mode:draft, operation:merge event with both versions as parents, then enqueue advance-branch against the preview revision. Upload the event before the command; retries preserve both immutable identities. A stale branch refuses the push while keeping the merged version in History. Merging a branch never publishes the Thing. In 1.8.0, POST {command:checkout-branch,branchId,thingId,expectedHeadId,expectedRevision} reads an exact private branch version as {ok,checkout:{branch,head,entry,snapshot}}. The entry remains the original canonical event/receipt; snapshot is a transient full thing-content view reconstructed from its historical ancestors. Checkout never writes or borrows current published content. Branch field edits use ordinary client draft events and advance-branch commands. Cached full versions and pinned drafts remain editable offline; stale or divergent pushes retain the draft and require a merge. Checkout and materialized version/merge/export results preserve complete valid content without a chosen total-response byte or node ceiling; request, event and part processing envelopes remain separate. In 1.9.0, GET branchId plus thingId, ownerId and dataPlane reads one named branch directly as {ok,branch,head}, without scanning branch pages or loading version content. Only those query fields and optional storage are accepted; duplicates, version selectors and paging fields are refused. A missing branch/Thing membership returns 404. The response uses the existing canonical records. Feed the returned head id/revision into checkout-branch; an intervening push still returns 409. This read never acknowledges pending pushes or changes published content. In 1.4.0, dedicated home-library display-title renames record library-title version-1 snapshots containing only {title:string|null}; themes, feed algorithms, custom emoji and chat archives retain their original source name and protected payload. Retained title content is metered, unchanged titles append no content event, and failed recording rolls back the rename. These metadata snapshots do not support generic protected-content restore. Full account credentials are required; scoped app/PAT credentials are excluded. All responses are private/no-store.',
     auth: { mode: 'session-or-bearer', description: 'A current full account session; scoped credentials cannot read account history.' },
     methods: ['GET', 'POST'],
     steps: ['Negotiate api.timeline 1.0.0 for synchronization, 1.1.0 for version commands, 1.2.0 for branches and exact version reads, 1.3.0 for compact folder-placement restore and merge, 1.4.0 for library display-title history, 1.5.0 for approved saved-theme content revisions, 1.6.0 for explicit home history under a custom database selection, 1.7.0 for named-branch merge previews, 1.8.0 for exact branch checkout, 1.9.0 for direct named branch lookup, 1.10.0 for recorded component dependencies, 1.11.0 for component-aware branch merges, 1.12.0 for component-aware published restore/merge, 1.17.0 for contextual notes (add-note, explain-change, remove-note commands and page/entry `notes`), 1.19.0 for saved-theme focus-token version-2 history, or 1.18.0 for named versions, undo and version export (name-version, mode:undo, GET export=1 and page/entry `names`).', 'Discover the current account/data-plane scope before opening local storage.', 'Read each Thing’s recent history, page older history on demand, and pull newer events by server position.', 'Persist authored drafts locally before POST; retry the exact immutable event until its receipt arrives. Large server snapshots may use thing-content-parts references; their payloads remain protected and are reconstructed for supported version operations.', 'Preview a restore or merge, resolve overlaps, then apply against that exact head.'],
@@ -12963,8 +13416,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.1.0: six subspace-* switches joined the matrix — additive; 1.2.0:
     // merged with develop's 1.1.0 (action-run switch) — additive
     // 1.7.0 makes action-run delivery opt-in in both channels; saved choices survive.
-    featureVersion: '1.9.0',
-    contractVersion: '1.9.0',
+    // 1.10.0 adds the agent-request switch (push on, email opt-in) — additive.
+    featureVersion: '1.10.0',
+    contractVersion: '1.10.0',
     group: 'notifications',
     title: 'Notification settings',
     endpoint: '/api/v1/notifications/settings',
@@ -12973,7 +13427,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Version 1.9.0 adds private chat-message and chat-request notifications with actor-only copy, durable idempotent history and email opt-in. Includes recording-reminder for opted-in daily Watch recording todos (push on, email opt-in). Two channels: push (the bell/in-app channel) and email (SES-backed notification emails), each ' +
       'with a master switch and per-type switches. Types: friend-request, friend-accepted, ' +
       'new-follower, post-from-followed, post-from-friend, comment, reply, reaction, share, mention, groups ' +
-      '(reserved), action-run, login-success, system-message (system notes; email defaults off), the subspace family ' +
+      '(reserved), action-run, login-success, agent-request, system-message (system notes; email defaults off), the subspace family ' +
       'subspace-join-request, subspace-join-accepted, subspace-post-removed, subspace-report, subspace-role, ' +
       'subspace-ban, plus the email-only weekly-summary digest. Action-run defaults OFF in both channels unless explicitly enabled. Other types default ON, except email for the high-volume ' +
       'types (post-from-followed / post-from-friend / action-run and the mod-queue pair subspace-join-request / ' +
@@ -13140,10 +13594,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'things-views',
+    // 1.1.0: owner-only GET viewer list; viewer View reporting preference honoured on POST.
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
     group: 'things',
-    title: 'Record post views',
+    title: 'Post views',
     endpoint: '/api/v1/things/views',
-    summary: 'Batched post view/impression telemetry — unique-viewer deduped, anti-bot filtered, beacon-safe.',
+    summary: 'Batched post view telemetry (POST) and the author-only list of who viewed a post and how many times (GET).',
     detail:
       'The client reports posts that were ≥50% visible for ≥1s: { events: [{ id, dwellMs, ratio, pos }] } ' +
       '(dwellMs = on-screen time, ratio = max visible fraction, pos = viewport position 0..1). One doc ' +
@@ -13151,17 +13608,25 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'impressions, which the rate limit bounds. Anonymous viewers dedup on a salted hash of IP+UA ' +
       '(no raw IP stored); UA-less requests are dropped. Owner self-views never count. Views are only ' +
       'accepted for posts the caller could read. Stats surface publicly on every post payload as ' +
-      'viewCount + viewStats { impressions, avgDwellMs }.',
+      'viewCount + viewStats { impressions, avgDwellMs }. ' +
+      'A signed-in caller\'s own viewReporting preference (POST /api/v1/users/profile) decides storage: ' +
+      'standard keeps an account-linked row the author can list; anonymous stores a per-post hash with no ' +
+      'account id (and folds an earlier identified row for that post into it); none stores nothing. ' +
+      'GET (1.1.0, session or PAT with things.read) is author-only: ?postId=&sort=recent|views&cursor=&limit= ' +
+      'pages the signed-in viewers who report normally — user, impressions (how many times), dwellMs, first/last ' +
+      'viewed — re-checking each viewer\'s current choice. Everyone anonymous is only a total in summary ' +
+      '(first page only). Another user\'s post and a missing post both answer 404. Responses are private, no-store.',
     auth: {
       mode: 'optional',
-      description: 'Works logged out (anonymous identities dedup per salted IP+UA hash).'
+      description: 'POST works logged out (anonymous identities dedup per salted IP+UA hash). GET requires a session or a PAT with things.read and only answers for the caller\'s own posts.'
     },
-    methods: ['POST'],
+    methods: ['GET', 'POST'],
     steps: [
       'Batch events client-side (the app flushes every ~10s and on page hide via sendBeacon).',
       'POST { events: [{ id, dwellMs?, ratio?, pos? }] } — up to 50 per call.',
       'The response { counted } is informational; failures are safe to ignore.',
-      'Handle 429 rate-limited by dropping the batch (never retry-loop telemetry).'
+      'Handle 429 rate-limited by dropping the batch (never retry-loop telemetry).',
+      'Authors: GET ?postId=<id>&sort=recent (or views) to list who viewed and how many times; follow nextCursor for more (limit defaults to 25, at most 100 per page).'
     ],
     requestExamples: [
       {
@@ -13181,7 +13646,34 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         status: 200,
         description: 'Batch accepted (counted = events that passed validation).',
         body: { ok: true, counted: 2 }
-      }
+      },
+      {
+        status: 200,
+        description: 'GET — first page of who viewed the author\'s post.',
+        body: {
+          ok: true,
+          postId: 'd75cc723-2b63-424f-a7cf-b0d6420e4294',
+          sort: 'recent',
+          summary: {
+            viewCount: 7,
+            impressions: 12,
+            totalDwellMs: 48200,
+            identified: { viewers: 4, impressions: 8 },
+            anonymous: { viewers: 3, impressions: 4 }
+          },
+          viewers: [
+            {
+              user: { id: '64f000000000000000000002', username: 'ada', displayName: 'Ada', avatarUrl: null, temporary: false },
+              impressions: 3,
+              dwellMs: 9100,
+              firstViewedAt: '2026-12-01T09:12:00.000Z',
+              lastViewedAt: '2026-12-02T08:40:00.000Z'
+            }
+          ],
+          nextCursor: null
+        }
+      },
+      { status: 404, description: 'GET for a missing post or someone else\'s post.', body: { ok: false, error: 'Post not found' } }
     ]
   }),
   endpoint({
@@ -13492,13 +13984,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'schemas-browse',
+    featureVersion: '1.1.0',
+    contractVersion: '1.1.0',
     group: 'schemas',
     title: 'Browse published schemas',
     endpoint: '/api/v1/schemas/browse',
     summary: 'Paginated browsing of user-published schema things — newest, oldest, popular, or text-searched.',
     detail:
+      'Version 1.1 pages sort=popular without a 500-result ceiling. ' +
       'The UGC side of /schemas: schema things (thingtime ["schema"]) with cursor pagination. ' +
-      'sort=popular ranks by reaction count over a bounded window; q rides the same hardened ' +
+      'sort=popular ranks by reaction count; q rides the same hardened ' +
       'text search as /api/v1/things/search; library=1 returns only the caller saved schemas ' +
       '(save recency order); mine=1 returns only the caller own schemas. Every entry carries ' +
       'reactionCounts, viewerReactions, saved, and usageCount (public data things whose crystal ' +
@@ -13556,8 +14051,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-export',
     // 1.16.1: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
-    featureVersion: '1.17.0',
-    contractVersion: '1.17.0',
+    featureVersion: '1.18.0',
+    contractVersion: '1.18.0',
     // 1.12.0: include shared emoji content referenced by authorized live history.
     // Standalone emoji exports remain owner-only; stored bytes keep current gates.
     // 1.11.1: preserve the canonical ISO crystal edit/deletion timestamps.
@@ -13576,7 +14071,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'External HTTPS participant avatars are downloaded only after live-chat membership and profile resolution. Downloads pin public DNS to the socket, omit credentials, refuse redirects, and enforce ten seconds, 2 MiB compressed and 4 million decoded pixels per image. PNG/JPEG/GIF/WebP bytes enter plan-only inlineBase64 entries bound to exactly one historical participant; clients checksum them into ZIP files and never retain the source URL. HTTP, redirected, unsafe, oversized or unreadable avatars fail the complete export. Imported copies use ordinary private uploads and never refetch the original URL.',
       'Exported live messages include contiguous zero-based position values so fresh imported IDs cannot reorder equal-timestamp segments. When any archive message supplies position, all messages must provide distinct values spanning zero through messageCount minus one. Older archives without positions retain timestamp ordering.',
       'AI chat archives preserve historical assistant avatarPreset (lopu/chatgpt/claude) and bounded inert toolHistory receipts (name, ok, summary only). No target IDs, approvals, billing or connector metadata is portable. Live-device sources require completely synchronized history; incomplete or ambiguous segmented messages fail explicitly. External HTTPS profile avatars use the bounded image snapshot path described above.',
-      'Live ordinary chat IDs require first-party user scope and current active/pending membership. History is read in one home-database snapshot, including former participants and all threads, then converted to private archive rows. Import replaces self with the importer and never sends messages or restores live memberships. Preparation is bounded to 30 seconds. Managed avatars and message media use canonical attachment reads; inaccessible or incomplete media fails the entire export. External HTTPS avatars use the bounded image snapshot path; unsupported URL forms fail explicitly. Custom-emoji dependencies referenced by this authorized live history are resolved in one bounded batch, including other participants’ emoji. Hidden, foreign or incomplete definitions fail; stored bytes retain current attachment gates. Source account, community and folder fields are excluded.',
+      'Live ordinary chat IDs require first-party user scope and current active/pending membership. History is read in one home-database snapshot, including former participants and all threads, then converted to private archive rows. Import replaces self with the importer and never sends messages or restores live memberships. Preparation shares the export’s 285-second time guard. Managed avatars and message media use canonical attachment reads; inaccessible or incomplete media fails the entire export. External HTTPS avatars use the bounded image snapshot path; unsupported URL forms fail explicitly. Custom-emoji dependencies referenced by this authorized live history are resolved in one bounded batch, including other participants’ emoji. Hidden, foreign or incomplete definitions fail; stored bytes retain current attachment gates. Source account, community and folder fields are excluded.',
       'Private chat-archive roots can be re-exported only by their first-party user owner. Every participant, message, reply and reaction is included regardless of optional traversal flags; independent history-row roots are rejected. All archive media and required custom emoji definitions must remain readable and included, or the entire export fails. Re-import creates fresh private ownership; archived identities never become live accounts or memberships.',
       'Standalone custom emojis export only for their owner; authorized live-history dependencies use the separate content-only path. Each portable custom-emoji Thing contains name and emojiFileId, requires image bytes, and excludes source community scope. Legacy inline images use a bounded plan-only inlineBase64 file field (512 KiB image maximum); clients decode that into checksummed ZIP bytes and omit inlineBase64 from the manifest. Stored images use the normal content endpoint.'
     ],
@@ -13585,11 +14080,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // file identifies the authorized download and never enters the archive.
     endpoint: '/api/v1/things/export',
     summary: 'Read authorized content, folder descendants, app dependencies and file/link descriptors, including bounded annotations. Owned/public themes use dedicated readers. Feed algorithms use owner-only home-plane reads, including legacy profiles: exports contain name, emoji, exact weights, eventCount and lastTrainedAt, never shared status, lineage or active selection. Algorithm files contain private interest weights; public preview links do not authorize full export.',
-    detail: 'Version 1.15.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Standalone files export through the protected attachment adapter. Their portable crystal includes recordingFileId and optional filePurpose=file, preserving the original immutable purpose and bytes. ' +
+    detail: 'Version 1.18 takes its request size and its Things, file and byte counts from the subscription tier (unlimited on every tier); the portable archive has no size limit and writes ZIP64 when it passes 4 GB or 65,535 entries. See docs/tier-feature-limits.md. ' +
+      'Version 1.15.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Standalone files export through the protected attachment adapter. Their portable crystal includes recordingFileId and optional filePurpose=file, preserving the original immutable purpose and bytes. ' +
       'Read-only POST. Owned standalone recordings use an attachment Thing with only crystal.recordingFileId and exactly one required stored byte entry. Its plan-only sourceId identifies the authenticated content download; sourceId never enters portable files. includeFiles=false fails for recordings. Reuses live Thing and composition audience checks, canonicalizes executable aliases, and drains folder pagination. File metadata uses the same live moderation, audience and object-state gates as downloads. No ownership, ACL, tokens, object keys or signed URLs are exported. Clients download stored files through the normal content endpoint and compute checksums. Optional links contain validated external URLs, mediaKind and owner annotations; attachmentOrder preserves mixed gallery order. Linked bytes are never fetched. Flagged linked media, inaccessible dependencies, unsupported managed records and bounds violations fail explicitly rather than truncating.',
     auth: { mode: 'optional', description: 'Session or anonymous public/keyed content access. Folder enumeration requires ownership. App tokens and PATs are not supported.' },
     methods: ['POST'],
-    steps: ['POST JSON { ids, key?, includeChildren?, includeDependencies?, includeFiles?, includeLinks? }. All inclusion flags default to true. Links may be included in JSON independently of stored files.', 'Bounds: 1000 Things, 2000 total file/link entries, 512 MiB file bytes, 16 MiB plan JSON and 120 seconds. Existing composition bounds also apply.', 'Response plan contains roots, content-only things, files, optional links and attachmentOrder. Files carry id, targetId, name, mime, bytes and optional sharedRoot. Links carry id, targetId, plain http(s) url, mediaKind and optional title, description and filenamePreview. Keep the presented key only in memory for authorized downloads, never in the portable archive.'],
+    steps: ['POST JSON { ids, key?, includeChildren?, includeDependencies?, includeFiles?, includeLinks? }. All inclusion flags default to true. Links may be included in JSON independently of stored files.', 'No fixed count or size: Things, file/link entries and file bytes per export are the subscription-tier settings transferThings, transferFiles and transferFileBytes, unlimited on every tier (a finite value refuses with 413). Preparing the plan stops after 285 seconds, inside the host\'s 300-second request. Composition traversal uses the same tier settings.', 'Response plan contains roots, content-only things, files, optional links and attachmentOrder. Files carry id, targetId, name, mime, bytes and optional sharedRoot. Links carry id, targetId, plain http(s) url, mediaKind and optional title, description and filenamePreview. Keep the presented key only in memory for authorized downloads, never in the portable archive.'],
     requestExamples: [{ name: 'Export a folder', description: 'Include its complete contents.', method: 'POST', body: { ids: ['folder-id'] } }],
     responseExamples: [{ status: 200, description: 'Authorized content plan.', body: { ok: true, plan: { roots: ['note'], things: [{ id: 'note', thingtime: ['data'], crystal: { name: 'Note' } }], files: [] } } }]
   }),
@@ -13600,10 +14096,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.4.0: owner-only algorithm snapshots and private validated restoration.
     // 1.9.0: atomic private chat archives with importer identity substitution.
     // 1.9.1: accept canonical stored-upload custom emoji IDs in archives.
-    featureVersion: '1.14.0',
-    contractVersion: '1.14.0',
+    // 1.15.0: Things, files and bytes per import are tier settings, unlimited on every tier.
+    // 1.15.1: an imported Builder app folder opens at its imported entry page.
+    featureVersion: '1.15.1',
+    contractVersion: '1.15.1',
     notes: [
       'Imported webpages preserve editable content and omit any optional automatic Action opt-in.',
+      'In 1.15.1, a folder whose metadata.entryPointThingId (or entryPageId) names a Thing in the same import points at the fresh copy, so an imported Builder app opens at its own page. An entry outside the import keeps its ID and stays subject to the reader\'s normal access check.',
       'Historical participants may carry avatarPreset lopu, chatgpt or claude instead of avatarFileId, never on self. Messages may carry toolHistory with at most 20 display-only {name, ok, summary} receipts (80/240 character limits). Extra fields and deleted-message receipts are rejected. These fields survive private storage and re-export; they never authorize tools or resolve live accounts.',
       'Chat archive records use only chat-archive, chat-archive-participant, chat-archive-message and chat-archive-reaction kinds. A root contains name, topic, chatType (dm/group/channel), createdAt and selfParticipantId. Participants target the root and contain username, displayName, nickname, joinedAt and optional avatarFileId. Messages target the root and contain participantId, text, createdAt, deleted and optional editedAt, replyToId, threadRootId and systemText. Reactions target a message and contain participantId, emoji and createdAt. Dates are canonical millisecond UTC ISO strings; all participant, reply and thread references must stay inside the same archive.',
       'The importer replaces the self participant. Other participants are archived snapshots, never live user accounts. Only roots can have folderId; archive records cannot carry extended fields, tags, roles, source user IDs or ACLs. File avatars require one fresh stored PNG/JPEG/GIF/WebP file; deleted message tombstones cannot carry text or media. Custom reaction tokens require an included custom-emoji definition. Each complete archive is inserted and file-bound atomically on the home plane after its folders and emoji dependencies. No memberships, messages to real recipients, invitations or notifications are created.',
@@ -13619,21 +14118,22 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Recording attachment Things contain only crystal.recordingFileId referencing one stored file targeted at that Thing, with optional folderId but without extra fields, children or links. Upload those bytes with purpose recording-import and private-upload approval. Import validates a fresh ready owner draft, commits annotations and durability atomically without changing purpose or moderation, returns the new recording ID, and remaps embedded recording URLs. Included recording folders are remapped after all parent folders exist; otherwise recordings use the selected import destination. Placement uses the dedicated transactional home-plane writer, without changing bytes or ACLs. Existing recordings cannot be reused. Later failures delete newly committed recordings through the attachment lifecycle; deferred cleanup appears in remainingIds. Other content allocates fresh IDs, remaps composition, folder, target and schema references, and uses normal schema validation, quota accounting and transactional attachment binding. Never restores ownership, ACL grants, link secrets, site routes or managed account records. Other stored files use normal post-purpose uploads. Optional links recreate private URL-backed gallery drafts without fetching external bytes. Repeated successful requests create separate copies; never automatically retry an uncertain mutation. Returns linksImported separately from filesImported.',
     auth: { mode: 'session', description: 'Requires a first-party user account. Cross-origin requests, app tokens, PATs and service accounts are not supported.' },
     methods: ['POST'],
-    steps: ['POST JSON { manifest, files?, folderId? }. The manifest uses format thingtime.transfer, version 1, roots, things, files and optional links plus attachmentOrder. Links use the export descriptor shape; IDs must be unique across Things/files/links. When links exist, attachmentOrder must cover every file/link exactly once.', 'At most 1000 Things and 2000 total file/link entries; manifest content is bounded to 16 MiB. The request has 1 MiB additional upload-map headroom and execution is bounded to 120 seconds.', 'Upload stored files normally and supply each new ready attachment ID. Never upload or fetch linked URLs: import recreates their records. Success returns roots, old-to-new Thing ids, imported, filesImported and linksImported.', 'If rollback fails or is deferred, stop deleting earlier dependencies and preserve remaining linked resources. Return 503 with remainingIds for the surviving copies and deliberately retained records. Do not automatically retry the original import mutation.'],
+    steps: ['POST JSON { manifest, files?, folderId? }. The manifest uses format thingtime.transfer, version 1, roots, things, files and optional links plus attachmentOrder. Links use the export descriptor shape; IDs must be unique across Things/files/links. When links exist, attachmentOrder must cover every file/link exactly once.', 'No fixed count or size: Things, file/link entries and file bytes per import are the subscription-tier settings transferThings, transferFiles and transferFileBytes, unlimited on every tier (a finite value refuses with 413 before any write). The request body follows the tier\'s requestBytes. Import stops after 285 seconds, inside the host\'s 300-second request.', 'Upload stored files normally and supply each new ready attachment ID. Never upload or fetch linked URLs: import recreates their records. Success returns roots, old-to-new Thing ids, imported, filesImported and linksImported.', 'If rollback fails or is deferred, stop deleting earlier dependencies and preserve remaining linked resources. Return 503 with remainingIds for the surviving copies and deliberately retained records. Do not automatically retry the original import mutation.'],
     requestExamples: [{ name: 'Import a note', description: 'Create a private independent note.', method: 'POST', body: { manifest: { format: 'thingtime.transfer', version: 1, roots: ['note'], things: [{ id: 'note', thingtime: ['data'], crystal: { name: 'Note' } }], files: [] } } }],
     responseExamples: [{ status: 200, description: 'Private content imported.', body: { ok: true, roots: ['new-note-id'], ids: { note: 'new-note-id' }, imported: 1, filesImported: 0 } }]
   }),
   endpoint({
     id: 'things-fork',
     // 1.4.0: root render media bindings preserve split-fragment template behavior.
-    featureVersion: '1.8.1',
-    contractVersion: '1.8.1',
+    featureVersion: '1.9.0',
+    contractVersion: '1.9.0',
 
     group: 'things',
     title: 'Copy a shared composition',
     endpoint: '/api/v1/things/fork',
     summary: 'Create an independent private copy of readable standalone content, including pages, components, actions, schema controls and data with extended content and bound post-purpose file galleries; independently readable foreign components include their authored same-author children. Bound files keep their copied home target and gallery order, even when also embedded elsewhere. Linked gallery entries become new private quota-accounted records with the same validated external URL and annotations; external bytes are never fetched, stored or redirected by the content endpoint. Flagged linked media cannot be re-minted as unflagged. Non-post purposes are excluded and unavailable or unsupported files fail the copy instead of silently dropping a gallery.',
-    detail: 'Forked webpages omit the optional automatic Action opt-in. Version 1.8.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
+    detail: 'Version 1.9 copies an app of any size: copiedThings and sharedDependencies are subscription-tier settings and every tier is unlimited. See docs/tier-feature-limits.md. ' +
+      'Forked webpages omit the optional automatic Action opt-in. Version 1.8.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
       'Revalidates the root audience and traverses stored component, action, schema and data references, including saved component arguments and every persisted page instance. Copies readable relational comments and nested replies in parent-first order (up to 512 Things, files and comments; larger copies fail without truncation), including comments on media and each nested gallery. Creates fresh caller-owned private Things through normal quota and schema gates. Rewrites executable references and capability scopes to copied ids; never edits the original or overwrites a prior fork. Templated controls retain their editable arguments and receive a bounded ttActionRefs array of [original resolved reference, copied id] pairs on the authored control node. The renderer applies the first matching pair once after ttAction interpolation, never to labels or inputs, and strips the marker from rendered output. Unused pairs are not access grants. Deferred tt-collection/Collection itemTemplate controls participate in stored dependency discovery and copying; row runtime values never grant authority. Version 1.8 also rewrites literal map source Actions to their copied IDs without changing map input data. Dialog closeOnAction references follow copied actions without independently granting access. Forks of forks rebind to their own actions. Missing dependencies fail before writes. Failed writes trigger best-effort cleanup of exact newly created ids; a cleanup failure is reported explicitly. Repeated successful calls create separate copies.',
 
     auth: { mode: 'session', description: 'Requires a signed-in user and read access to id, including its key or group membership when needed. File-bearing copies additionally require the recipient to be a user account with normal post-purpose upload approval; that permission is checked before reservation and throughout copying.' },
@@ -13646,15 +14146,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'actions-run',
     // 1.34.0 adds owned XPath evaluator, compiled expression and result objects.
     // 1.34.1 retains trusted mutation provenance; 1.35.0 adds native traversal and reusable synchronous data callbacks.
-    featureVersion: '1.46.0',
-    contractVersion: '1.46.0',
+    featureVersion: '1.48.0',
+    contractVersion: '1.48.0',
 
-    notes: ['Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
     title: 'Run an action',
     endpoint: '/api/v1/actions/run',
     summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
     detail:
+      'Version 1.47 makes every run limit (time, operations, depth, child runs, input, result, search, list and calculation sizes) a subscription-tier setting, and every tier is unlimited. limits saved on an Action still hold it back. An each step without max runs every item. The complete result is returned; run history keeps a shortened copy of a very large one. See docs/tier-feature-limits.md. ' +
       'Version 1.46 supports optional ownedFolderId on things.get, requiring the resolved Data Thing to be owned by the invoker and in that exact folder. A successful guarded read adds ownedFolderVerified:true. Shared-root execution refuses the predicate. ' +
       'Version 1.45 adds ordered things.ensure batches and civilDateRange. Owner activation permits batch keys only from its trusted civil-date range. An owner-private cutoff source requires its resolved activationScheduleRevision and is rechecked before writes. An outdated schedule is refused before execution with 409 and reason activation-schedule-changed. ' +
       'Version 1.44 adds saved private webpage activation: source=activation, exact action, activationPageId, activationPageRevision and activationOnceKey. The server requires the full owning account, expected actor and expected database, rechecks the current private page and exact private Action revision, derives all inputs from that binding, and permits only read or ensure steps. An ensure key must be literal or the bound civil-date input. No shared, temporary, Character or held execution. ' +
@@ -13701,10 +14202,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'and creates no persistent run record or notification; its shared-run id is ephemeral. Explicit stored same-author data dependencies ' +
       'inherit the root audience; dynamic ids retain ordinary anonymous read access. Search schema definitions resolve through the current action’s stored composition edge, while the search itself retains ordinary anonymous/public/system data boundaries. Every ordinary completed run also stores an action-run ' +
       'notification, including successful component runs (quiet delivery).',
-    auth: {
-      mode: 'optional',
-      description: 'A session is required for ordinary runs. Shared read-only runs require access to sharedRoot, with its key or group membership when applicable. PATs and app tokens do not grant execution authority.'
-    },
+    auth: { mode: 'optional', description: 'A session is required for ordinary runs. Shared read-only runs require access to sharedRoot, with its key or group membership when applicable. Without a session, only an app token or a personal access token holding the literal actions.run permission grants execution authority (1.48.0 adds PATs: Bearer or the -get layer, one use per request). A PAT runs inside its own Things fences (onlyCreatedThings, sandboxReads, audience); neither credential can prepare a browser Action or page activation.' },
     methods: ['POST'],
     steps: [
       'POST { action: "<shareId or your actionKey>", inputs: { ... } }.',
@@ -13801,17 +14299,19 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'components-browse', featureVersion: '1.1.0', contractVersion: '1.1.0',
+    id: 'components-browse', featureVersion: '1.2.0', contractVersion: '1.2.0',
     group: 'components',
     title: 'Browse UI components',
     endpoint: '/api/v1/components/browse',
+    notes: [BUILDER_FAST_PAGES_NOTE],
     summary: 'Paginated browsing of component things — the UI library behind /components.',
     detail:
+      'Version 1.2 pages sort=popular without a 500-result ceiling. ' +
       'Version 1.1 preserves executionHeld in every component browse result, for inert restoring previews. ' +
       'The read model behind /components: component things (thingtime ["component"]) with cursor pagination. ' +
       'The platform library (1000+ system-seeded components styled after Ant Design, Bootstrap, MUI, shadcn/ui, ' +
       'Untitled UI, daisyUI, React Flow, and the Thingtime house style) and user-published components ride one ' +
-      'query. sort=popular ranks by reaction count over a bounded window; q rides the same hardened text search ' +
+      'query. sort=popular ranks by reaction count; q rides the same hardened text search ' +
       'as /api/v1/things/search; lib= and category= filter the catalog on no-q pages; library=1 returns only the ' +
       'caller’s saved components (save recency order); mine=1 returns only the caller’s own. Every entry carries ' +
       'reactionCounts, viewerReactions, saved, and usageCount (visible saved versions sharing its componentKey). ' +
@@ -13875,14 +14375,29 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'webpages-resolve',
-    contractVersion: '1.20.1',
-    featureVersion: '1.20.1',
+    // 1.22.0: keyed/memoised and windowed ttEach (keyField, maxArg, offsetArg,
+    // pageArg, before/after, virtualize), itemState, $ui scroll/focus/batch,
+    // query merge, in-page #id links and component-block data-tt-reveal.
+    // 1.23.0: child templates, ttExpr/ttLet, tt-effect, $ui blur/media/dialog/
+    // download, persisted page/suite state and tt-style conditions/keyframes.
+    // 1.24.0: templates may call random, randomInt, chance and randomPick.
+    // 1.25.0: a select whose bound value matches no option shows its first
+    // option; a keyed ttEach row is its own form scope for Action buttons.
+    // 1.26.0: the defaultValue field prop; Chakra-style keyed rows are form
+    // scopes too.
+    // 1.27.0: the defaultChecked prop on checkbox and radio inputs; an exact
+    // binding to a missing value leaves a boolean attribute out.
+    // 1.28.0: autoFocus and autoPlay props; Builder edit mode keeps autoFocus,
+    // autoPlay, disabled, inert and draggable saved but does not apply them.
+    contractVersion: '1.28.0',
+    featureVersion: '1.28.0',
     group: 'webpages',
     title: 'Resolve a webpage',
     endpoint: '/api/v1/webpages/resolve',
     summary: 'Resolve one block-based webpage plus every component thing its blocks reference — the read model behind /p/ pages, the builder, and site pages.',
-    notes: ['Version 1.20.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.20 preserves saved source retainOnInputChange through authorized Webpage/Component resolution.', "Version1.12 resolves individually editable tt-rich-text and context-enabled tt-menu children through the canonical Component/dependency renderer. Inert previews never activate editors or Actions.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.28.0 allows autoFocus on any focusable element and autoPlay on video and audio, as in React (HTML imports map autofocus and autoplay). They act only on a live page: not in previews, cards or display-only embeds. While you edit in the Builder, autoFocus, autoPlay, disabled, inert and draggable stay saved and shown in block settings with an "Off while you edit here" note, but are not applied, so they cannot take focus, start playback, or stop the Builder selecting, dragging or text-editing a block. They apply in View and on the live page. The Builder already shows hidden blocks and opens details and dialogs while you edit, and runs no tt-effect or data-tt-reveal scrolling.', 'Version 1.27.0 adds a defaultChecked prop on checkbox and radio inputs, as in React: it ticks the input when there is no checked. In Component templates an exact binding such as checked: "{query.awd}" to a missing value now leaves a boolean attribute (checked, disabled, hidden, required, selected, open, …) out, as Webpage blocks already did, instead of reading as present; so an unset key no longer ticks a checkbox or disables a button, and defaultChecked applies. A real false or true wins, and an unticked $ui checkbox stores false. Literal markup keeps its HTML meaning: an imported <input checked> stays ticked. Template props take React prop names 1:1; 1.27.0 also allows autoCorrect and capture on inputs (autoCorrect on textareas) and label on options. pattern, srcSet, form, list and popoverTarget stay refused (autoFocus followed in 1.28.0).', 'Version 1.26.0 adds a defaultValue prop on input, select and textarea template fields, as in React: a field with no value starts with it, and a single select that also has a value shows the defaultValue option whenever no option matches the value (a missing or "" page-state key, an older preset), instead of its first option; an option matching the value always wins. On text fields an empty value is real text, so defaultValue only stands in for a missing value. It also makes keyed ttEach rows in Chakra-style templates their own form scope, as 1.25.0 did for HTML rows. Saved Things do not change.', 'Version 1.25.0 fixes two runtime pitfalls. A single select whose bound value is missing, empty or matches no option now shows its first enabled option on every draw (after Reset or a preset load too) instead of a blank. A ttAction button inside a keyed ttEach row treats the row as its own form: the row\'s named fields beat the button\'s ttActionInputs, which beat same-named fields elsewhere in its fieldset or Component, and fields outside the row only fill keys the button leaves unset. Before, a same-named field such as a Save box outside the row overrode the row\'s own id. Buttons outside rows keep the old rule (named fields in the group win). Authoring is unchanged; a fieldset per form and per row works on every runtime.', 'Version 1.24.0 lets template expressions (ttExpr, ttLet, ttIf.expr) call random, randomInt, chance and randomPick. An expression that calls one is worked out afresh each time its node is drawn rather than memoised, so every list row gets its own value and a redraw rolls again; keyed rows keep their value until the row itself redraws. Pages that use them still draw on older runtimes, showing onError where a random call appears. Saving is unchanged.', 'Version 1.23.0 is the Builder runtime for child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect, $ui blur/media/dialog/download, persisted page and suite state, and tt-style breakpoints, container queries, colour scheme, reduced motion and keyframes. Clients that save templates using them should require it on the selected origin; older runtimes do not draw the new wrappers, ignore tt-effect and the new $ui operations, and keep page state in memory only.', BUILDER_PARITY_NOTE, 'Version 1.22.0 is the Builder runtime for keyed and windowed lists, itemState, $ui scroll/focus/batch, query merge, in-page #id links and component-block data-tt-reveal. Clients that save templates using them should require it on the selected origin; older runtimes ignore the new keys and draw every item.', BUILDER_LISTS_NOTE, 'Version 1.20.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.20 preserves saved source retainOnInputChange through authorized Webpage/Component resolution.', "Version1.12 resolves individually editable tt-rich-text and context-enabled tt-menu children through the canonical Component/dependency renderer. Inert previews never activate editors or Actions.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
     detail:
+      'Version 1.21 returns featureLimits, the page owner’s drawing limits: the text "unlimited", or a record of numbers and nulls where null is unlimited. Page, component and draft-preview sizes and per-minute page loads are subscription-tier settings and every tier is unlimited, so the former 192-KiB request and 4-MiB response caps no longer apply. See docs/tier-feature-limits.md. ' +
       'Version 1.20 preserves source retainOnInputChange for explicitly listed non-ID filter inputs without changing source authority. ' +
       'Version 1.19 preserves explicit scalar argBindings on editable blocks. Bindings read the parent data scope, merge after literal args, and grant no dependency access. ' +
       'Version 1.18 accepts expanded Webpage CSS and HTML in authorized block draft preview requests within the existing preview transport budget. Access and runtime rendering boundaries remain. ' +
@@ -13994,6 +14509,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     group: 'webpages',
     title: 'Browse the builder demo library',
     endpoint: '/api/v1/webpages/demos',
+    notes: [BUILDER_FAST_PAGES_NOTE],
     summary: 'Lists the deterministic catalog of builder demos (sections, full pages, component-block pages) and behaviour suites (schemas + components + actions + data + page), with a seeded flag per entry.',
     detail:
       'Version 1.1 includes native site forms, media controls, and private request Actions. Copying a demo with suiteKey requires installing that suite first. ' +
@@ -14096,13 +14612,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'webpages-suites-install',
-    contractVersion: '1.6.0',
-    featureVersion: '1.6.0',
+    contractVersion: '1.8.0',
+    featureVersion: '1.8.0',
     group: 'webpages',
     title: 'Install a behaviour suite or app suite',
     endpoint: '/api/v1/webpages/suites/install',
+    notes: [BUILDER_FAST_PAGES_NOTE],
     summary: 'Installs (or re-installs) one suite — schemas, components, actions, sample data, and every page — into the caller’s own things in one idempotent request.',
     detail:
+      '1.8.0 adds optional pages, a list of suite page keys: those pages and the Components their built-in blocks reference are reset to the built-in version, while every other existing part is kept as with onlyMissing; an unknown page key returns 400. An app suite install now records in its app folder\u2019s metadata.builtinRevisions, per page key, the built-in revision each page copy holds after the install (a page it created, reset, updated or found unchanged), so the Builder can tell when the built-in page has changed since. Edits to a page keep the revision it was made from. ' +
+      '1.7.0 gives every app suite install one private Builder app: a top-level folder with builderApp true, named after the suite, whose metadata.suiteKey finds it again after a rename and whose metadata.entryPointThingId is the entry page. Parts the install creates go into the app; existing parts move into it only while they sit at the caller’s root, so parts filed in another folder stay there. A deleted app is made again on the next install. The app’s name and other edited fields are never rewritten; its entry point is set only when it is empty or names a Thing that no longer exists. Moves and that entry-point repair also run under onlyMissing. The response adds appId (null for suites without an app); created and updated count the app folder and every moved part. Adds the thingtime app suite. ' +
       '1.5.0 adds the agent-tasks installable suite: private task, todo and progress Data Things, editable Components and Actions, and links to the desktop browser adapter. Browser claims and network enforcement remain device operations and require the desktop agent-browser capability. ' +
       '1.4.0 adds the media-tools suite: editable local WebCodecs conversion programs with selected-file input, resize, MP4/WebM encoding, progress/cancel, preview, host download and a saved-component Action. No video bytes are uploaded or persisted by conversion; device codec support is required. ' +
       'JSON Action inputs accept bounded JSON values; form controls decode their JSON text before transport. Literal strings are never reparsed by the API. JSON defaults preserve arrays, objects and null; input references remain inert data. Resolved defaults and nested calls obey the input byte budget. The Web standards workbench can save the edited program and current inputs as a private reusable Component through its authored browser Action. ' +
@@ -14126,14 +14645,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     methods: ['POST'],
     steps: [
       'POST { key } where key is a suite key from GET /api/v1/webpages/demos (suites[].key).',
-      'Read created / updated counts, the per-part id maps (schemaIds, componentIds, actionIds, pageIds, dataIds), and entryPageKey.',
-      'Open /p/<entryPageKey> — the resolver now answers with the caller’s own copy; every control runs their own programs.',
+      'Read created / updated counts, the per-part id maps (schemaIds, componentIds, actionIds, pageIds, dataIds), entryPageKey, and appId.',
+      'Open /p/<entryPageKey> — the resolver now answers with the caller’s own copy; every control runs their own programs. For an app suite, /builder?app=<appId> opens its Builder app.',
       'Call again after the catalog changes to refresh the copy in place (data things are never touched).',
       'Handle 401 signed out, 404 for an unknown key, 422 when a part refuses to save (the message names the part), 429 when rate-limited (12/min).'
     ],
     requestExamples: [
       { name: 'Install Pokeworld', description: 'Every page, control, and program of the game into your things.', method: 'POST', body: { key: 'pokeworld' } },
       { name: 'Install missing site form dependencies', description: 'Preserves customized Actions and controls.', method: 'POST', body: { key: 'site-forms', onlyMissing: true } },
+      { name: 'Reset one app page to its built-in version', description: 'Rewrites the profile page and its Component; every other part stays as you saved it.', method: 'POST', body: { key: 'thingtime', pages: ['profile'] } },
       { name: 'Install the guestbook demo suite', description: 'A single-page behaviour suite.', method: 'POST', body: { key: 'guestbook' } }
     ],
     responseExamples: [
@@ -14152,10 +14672,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           pageIds: { play: 'g7h8…' },
           dataIds: [],
           entryPageId: 'g7h8…',
-          entryPageKey: 'pokeworld'
+          entryPageKey: 'pokeworld',
+          appId: 'i9j0…'
         }
       },
-      { status: 200, description: 'Re-installed after a catalog update — refreshed in place.', body: { ok: true, suite: 'pokeworld', title: 'Pokeworld', created: 0, updated: 4, schemaIds: {}, componentIds: {}, actionIds: {}, pageIds: {}, dataIds: [], entryPageId: 'g7h8…', entryPageKey: 'pokeworld' } },
+      { status: 200, description: 'Re-installed after a catalog update — refreshed in place.', body: { ok: true, suite: 'pokeworld', title: 'Pokeworld', created: 0, updated: 4, schemaIds: {}, componentIds: {}, actionIds: {}, pageIds: {}, dataIds: [], entryPageId: 'g7h8…', entryPageKey: 'pokeworld', appId: 'i9j0…' } },
       { status: 404, description: 'Unknown suite.', body: { ok: false, error: 'No suite matches "nope"' } }
     ]
   }),
@@ -14669,6 +15190,104 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'admin-migrations-remediate',
+    contractVersion: '1.1.0',
+    featureVersion: '1.1.0',
+    group: 'admin',
+    title: 'Remediate required migrations',
+    endpoint: '/api/v1/admin/migrations/remediate',
+    summary: 'Runs the registered migration a readiness check currently requires, when that migration opts into automatic remediation.',
+    detail:
+      'Each readiness source (today: storage accounting, the same state /api/v1/health/nitro reports as storageAccounting) is re-read without its cache. ' +
+      'When it reports a required migration, that registered migration runs for real only if it is non-destructive and opts in with autoRemediate ' +
+      '(today: backfill-user-storage-accounting). Others are reported as not-automatic and stay an administrator decision. The migration runs under ' +
+      'the shared migration lease, so overlapping calls return busy instead of racing. The source is re-read afterwards. Results use closed outcomes ' +
+      '(not-required, remediated, still-required, not-automatic, busy, needs-repair, failed, unavailable) plus report counts. Version 1.1 adds needs-repair: ' +
+      'the migration refused because a stored record must be fixed first (for example a billable Thing that still needs its schema migration). ' +
+      'Version 1.0 reported that refusal as busy because both are HTTP 409; busy now means only that another migration holds the lease. Automatic runs ' +
+      '(health reads and the due-work sweep) then hold off for 1 hour, doubling to 24 hours, until a pass leaves nothing needing repair; this endpoint always runs. ' +
+      'Treat every outcome other than not-required and remediated as blocking, including any added later. Migration notes and raw exception text ' +
+      'are never returned: failures carry only the bounded summary the run endpoint gives, and the redacted diagnostic goes to the admin error log. ' +
+      'Home database only. Unlike scheduled jobs it is ' +
+      'not claimed once per day: the production storage monitor calls it whenever it observes migration-required.',
+    auth: {
+      mode: 'session-or-bearer',
+      description:
+        'GET: protected controller only — a thingtime-scheduled-job-v1 HMAC over GET, origin, path and a timestamp within 60 seconds, no cookie, bearer or data-plane header. POST: current administrator, same origin.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'Negotiate api.admin-migrations-remediate >= 1.0.0 on the selected origin.',
+      'Controller: GET with X-Thingtime-Schedule-Time and X-Thingtime-CI-Signature; administrator: POST from the same origin.',
+      'Treat ok: true as every source ready or never blocked. Retry busy and failed later; surface needs-repair, still-required and not-automatic to an administrator.',
+      'Re-check /api/v1/health/nitro afterwards: other instances may serve a cached readiness answer for up to 30 seconds.'
+    ],
+    requestExamples: [{ name: 'Administrator remediation', description: 'Run whatever automatic migration readiness currently requires.', method: 'POST' }],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Storage accounting required its backfill, which ran and cleared the requirement.',
+        body: {
+          ok: true,
+          results: [
+            {
+              source: 'storageAccounting',
+              migrationId: 'backfill-user-storage-accounting',
+              before: 'migration-required',
+              after: 'ready',
+              outcome: 'remediated',
+              report: { matched: 7, migrated: 1, created: 0, skipped: 0 }
+            }
+          ]
+        }
+      },
+      {
+        status: 200,
+        description: 'Nothing was required.',
+        body: { ok: true, results: [{ source: 'storageAccounting', migrationId: null, before: 'ready', after: 'ready', outcome: 'not-required' }] }
+      },
+      {
+        status: 200,
+        description: 'Another migration holds the lease; try again later.',
+        body: {
+          ok: false,
+          results: [
+            {
+              source: 'storageAccounting',
+              migrationId: 'backfill-user-storage-accounting',
+              before: 'migration-required',
+              after: 'migration-required',
+              outcome: 'busy',
+              status: 409,
+              error: 'Another database migration is already running; wait for it to finish and refresh'
+            }
+          ]
+        }
+      },
+      {
+        status: 200,
+        description: 'The backfill refused because a record must be repaired first; rerunning alone would repeat the refusal.',
+        body: {
+          ok: false,
+          results: [
+            {
+              source: 'storageAccounting',
+              migrationId: 'backfill-user-storage-accounting',
+              before: 'migration-required',
+              after: 'migration-required',
+              outcome: 'needs-repair',
+              status: 409,
+              error:
+                'Migration backfill-user-storage-accounting stopped before completion: A billable Thing still requires its schema migration. Ledgers remain fenced. Run the pending schema migration, then rerun backfill-user-storage-accounting.'
+            }
+          ]
+        }
+      },
+      { status: 401, description: 'Missing, stale or invalid controller signature, or no session.', body: { ok: false, error: 'Unauthorized controller.' } },
+      { status: 403, description: 'Signed GET carrying a session or data-plane header, a cross-origin POST, or a non-admin.', body: { ok: false, error: 'Forbidden' } }
+    ]
+  }),
+  endpoint({
     id: 'connections-provider-icon', contractVersion: '1.0.0', featureVersion: '1.0.0',
     group: 'connections',
     title: 'Connection provider icon',
@@ -14692,7 +15311,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/connections/providers',
     summary: 'Lists the third-party feed providers Thingtime can connect to.',
     detail:
-      'The provider catalog behind "connect a 3rd party app": Reddit, YouTube, Mastodon, Bluesky, RSS, Hacker News, ' +
+      'The provider catalog behind "connect a 3rd party app": ChatGPT account (identity only), Google services, YouTube, Gemini API (Google OAuth), Reddit, Mastodon, Bluesky, RSS, Hacker News, ' +
       'Lemmy, GitHub, and a demo personal-algorithm provider. Each entry declares its connect fields, whether its ' +
       'content is public or personal, and whether it is configured on this deployment (OAuth providers appear ' +
       'unconfigured until their credentials are set).',
@@ -14914,11 +15533,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       body: { ok: true, connectionId: 'ext-link-example', provider: 'facebook', observedAt: '2026-11-11T00:00:00.000Z', grantedScopes: ['public_profile'], checks: [{ name: 'posts', status: 'permission-denied' }, { name: 'shares', status: 'skipped' }, { name: 'likes', status: 'skipped' }, { name: 'comments', status: 'skipped' }] } }]
   }),
   endpoint({
-    id: 'connections-named', contractVersion: '1.1.0', featureVersion: '1.1.0',
+    id: 'connections-named', contractVersion: '1.3.0', featureVersion: '1.3.0',
     group: 'connections', title: 'Use a named connection',
     endpoint: '/api/v1/connections/named', methods: ['POST'],
     summary: 'Runs one allowlisted operation using an exact owner-private named connection.',
-    detail: 'The owner, selected origin, connection ID and allowed operation are checked before and after provider reads. Google service operations add optional resourceId (Docs/Sheets) and opaque pageToken (list operations). Results preserve complete JSON and nextPageToken without application byte limits, with credential fields and exact known secrets redacted. Endpoints and methods are fixed; arbitrary URLs and unregistered operations are rejected. Provider credentials are never returned. Use GET /api/v1/connections?includeNamed=1 to list profiles. Provide named: { requestId, name, requestedScopes, allowedOperations, reconnectId? } to OAuth begin or credential connect. A new request ID creates a separate credential; reconnectId binds the existing connection and external subject.',
+    detail: 'Version 1.3.0 adds the gemini-account provider (Gemini API through the shared Google OAuth client): named grants choose generative-language.retriever and/or the broad cloud-platform scope (openid is always requested; nothing else is added), and may allow the read-only operation gemini.list-models (GET generativelanguage.googleapis.com/v1beta/models, opaque pageToken), which requires a confirmed generative-language.retriever grant. No generation, file, tuning or corpus operation is registered. Clients negotiate 1.3.0 before offering these choices or running gemini.* operations; 1.2.0 clients keep their YouTube, ChatGPT, Google and Facebook behavior. ' +
+      'Version 1.2.0 adds named grants for youtube-account with selectable YouTube scopes (youtube.readonly, youtube, youtube.upload, youtube.force-ssl, yt-analytics.readonly) and the read-only operations youtube.my-channel, youtube.list-subscriptions and youtube.list-playlists (opaque pageToken on the two list operations); each requires a confirmed youtube.readonly grant. It also adds the chatgpt identity provider: named grants choose the profile and email identity claims (openid is always requested) and allow account.identity only. ChatGPT grants hold a verified OpenID Connect identity, never an API, plan or bearer credential. Clients negotiate 1.2.0 before offering these choices; 1.1.0 clients keep their existing Google and Facebook behavior. The owner, selected origin, connection ID and allowed operation are checked before and after provider reads. Google service operations add optional resourceId (Docs/Sheets) and opaque pageToken (list operations). Results preserve complete JSON and nextPageToken without application byte limits, with credential fields and exact known secrets redacted. Endpoints and methods are fixed; arbitrary URLs and unregistered operations are rejected. Provider credentials are never returned. Use GET /api/v1/connections?includeNamed=1 to list profiles. Provide named: { requestId, name, requestedScopes, allowedOperations, reconnectId? } to OAuth begin or credential connect. A new request ID creates a separate credential; reconnectId binds the existing connection and external subject.',
     auth: { mode: 'session-or-bearer', description: 'Requires the connection owner and matching expectedOwnerId.' },
     steps: ['Select an exact named connection ID.', 'Choose one of its allowlisted operations.', 'Read only the returned operation result.'],
     requestExamples: [{ name: 'Read saved account identity', description: 'Use a single named profile.', method: 'POST',
@@ -14926,11 +15546,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       { name: 'Read a Drive page', description: 'Use an explicitly allowed Drive grant; omit pageToken for the first page.', method: 'POST',
         body: { id: 'ext-auth-…', operation: 'drive.list-files', pageToken: 'opaque-provider-cursor', expectedOwnerId: 'owner-id' } },
       { name: 'Read a selected document', description: 'Use the document ID, not its URL.', method: 'POST',
-        body: { id: 'ext-auth-…', operation: 'docs.get-document', resourceId: 'document_123', expectedOwnerId: 'owner-id' } }],
+        body: { id: 'ext-auth-…', operation: 'docs.get-document', resourceId: 'document_123', expectedOwnerId: 'owner-id' } },
+      { name: 'List Gemini models', description: 'Use a gemini-account grant that allows gemini.list-models (1.3.0); omit pageToken for the first page.', method: 'POST',
+        body: { id: 'ext-auth-…', operation: 'gemini.list-models', expectedOwnerId: 'owner-id' } }],
     responseExamples: [{ status: 200, description: 'Allowlisted operation result.', body: { ok: true, result: { provider: 'google', accountId: 'ext-account-…' } } }]
   }),
   endpoint({
-    id: 'connections-oauth-begin', contractVersion: '2.2.0', featureVersion: '2.2.0',
+    id: 'connections-oauth-begin', contractVersion: '2.3.0', featureVersion: '2.3.0',
     group: 'connections',
     title: 'Begin SSO connect',
     endpoint: '/api/v1/connections/oauth/begin',
@@ -14940,7 +15562,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'own sign-in page collects credentials (Thingtime never sees a third-party password) and returns to the ' +
       'callback endpoint, which saves the token response into the linked external account’s sealed secure storage. ' +
       'The state parameter is a short-lived signed JWT bound to the beginning session. Providers report ' +
-      'configured:false until their encrypted platform-vault app bundle matches the selected origin and environment. State is single-use and bound to the live session, client, callback and environment.',
+      'configured:false until their encrypted platform-vault app bundle matches the selected origin and environment. State is single-use and bound to the live session, client, callback and environment. ' +
+      'Since 2.3.0 the optional browserReturn destination (desktop, ios or android) also returns a private returnId for the initiating client. Keep it in memory and use it only in the callback POST.',
     auth: {
       mode: 'session-or-bearer',
       description: 'Requires an auth cookie or Authorization: Bearer token.'
@@ -14974,7 +15597,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'connections-oauth-callback', contractVersion: '2.2.0', featureVersion: '2.2.0',
+    id: 'connections-oauth-callback', contractVersion: '2.3.0', featureVersion: '2.3.0',
     group: 'connections',
     title: 'SSO connect callback',
     endpoint: '/api/v1/connections/oauth/callback',
@@ -14986,12 +15609,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'success, oauthError=<code> on failure — one of declined, state, session, provider, exchange, rateLimited ' +
       'or failed). The failure reason is a code and never prose: this is a GET landing, so anything it carried ' +
       'would be text a stranger could choose and /connections renders in a Lopu toast. No token material ever ' +
-      'reaches the client.',
+      'reaches the client. For the opt-in 2.3.0 native return, GET can receive signed provider responses without a browser session. ' +
+      'It seals the response temporarily and sends an app activation link. POST with returnId and expectedOwnerId collects the outcome in the exact session and origin that began the request. ' +
+      'POST returns status pending, linked (with provider), or failed (with a fixed code). A repeated POST returns the saved outcome without repeating the exchange.',
     auth: {
       mode: 'session',
-      description: 'The browser session that began the link (redirects to /login when signed out).'
+      description: 'The initiating session for legacy GET and native POST. A valid signed native state can be delivered by GET without browser sign-in.'
     },
-    methods: ['GET'],
+    methods: ['GET', 'POST'],
     steps: [
       'Register this exact URL as the OAuth redirect URI in the provider’s app settings.',
       'The provider calls it with code and state after sign-in.',
@@ -15156,7 +15781,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'marketing-publications', contractVersion: '1.1.0', featureVersion: '1.1.0',
     group: 'marketing',
     title: 'Marketing publish state',
-    endpoint: '/api/v1/marketing/publications',
+    endpoint: '/api/v1/marketing/publications', cloudflare: { methods: ['GET'] },
     summary: 'Which parts of the generated /marketing suite an admin has published — the read the client gates every marketing surface on.',
     detail:
       'Version 1.1 bounds public read work and adds freshness: live on successful reads. Dependency failure returns HTTP 503 with freshness: stale and cached public lists when available, or freshness: unavailable. Clients preserve cached content and show degraded status with Retry. Everything under /marketing (the hub, each category index, every generated page, each section inside a page, ' +
@@ -15278,6 +15903,9 @@ export const apiV1RouteKeys = apiEndpointDocs.filter((doc) => doc.endpoint.start
 
 export const apiV1DocsRouteKeys = apiV1RouteKeys.map((route) => `${route}-docs`);
 
+/** Every documented route also answers as a GET at its `-get` twin (http/getLayer.ts). */
+export const apiV1GetRouteKeys = apiV1RouteKeys.map((route) => `${route}${GET_LAYER_SUFFIX}`);
+
 export type ApiCapabilitiesManifest = {
 	ok: true;
 	schemaVersion: 1;
@@ -15291,6 +15919,7 @@ export const apiRouteCapabilityId = (routeKey: string) => `route.${routeKey.repl
 /** Shared contracts spanning multiple registered operations, not extra routes. */
 export const apiSharedFeatureVersions = {
 	'api.storage-accounting': '1.0.0',
+	[GET_LAYER_FEATURE]: GET_LAYER_VERSION,
 	[CREDENTIAL_IMPORT_FEATURE]: CREDENTIAL_IMPORT_VERSION
 } as const;
 

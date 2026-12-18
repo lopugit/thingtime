@@ -61,7 +61,7 @@ test('host branding accepts its intentional raw basename only with complete Thin
 test('native provider resources carry the official tree rather than a generic or invented icon',()=>{
  const resources=path.resolve(__dirname,'../../macos/ThingtimePasswords/Resources');
  const official=readFileSync(path.resolve(__dirname,'../../remix/public/branding/generated/icon/thingtime-icon-512x512.png'));
- assert.deepEqual(readFileSync(path.join(resources,'ThingtimeTree.png')),official);
+ assert.ok(readFileSync(path.join(resources,'ThingtimeTree.png')).equals(official),'Regenerate the password provider tree with npm --prefix remix run branding-assets.');
  const icon=readFileSync(path.join(resources,'Thingtime.icns'));assert.equal(icon.toString('ascii',0,4),'icns');assert.equal(icon.readUInt32BE(4),icon.length);
 });
 
@@ -84,6 +84,8 @@ test('provider picker icon metadata rejects missing catalog names and incomplete
  for(const image of catalog.images) {
   const pixels=Number(image.size.split('x')[0])*Number(image.scale.slice(0,-1));
   assert.equal(image.idiom,'mac');
-  assert.deepEqual(readFileSync(path.join(iconset,image.filename)),readFileSync(path.join(root,`remix/public/branding/generated/icon/thingtime-icon-${pixels}x${pixels}.png`)));
+  const official = readFileSync(path.join(root,`remix/public/branding/generated/icon/thingtime-icon-${pixels}x${pixels}.png`));
+  assert.ok(readFileSync(path.join(iconset,image.filename)).equals(official),
+   `Regenerate the password provider's ${image.size} at ${image.scale} rendition with npm --prefix remix run branding-assets.`);
  }
 });

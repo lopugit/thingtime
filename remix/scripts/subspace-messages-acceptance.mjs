@@ -13,6 +13,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
+import { enableGlobalBuilderMode } from './lib/current-page-builder.mjs';
 
 if (process.argv.includes('--browser-worker')) await browserAcceptance();
 else await apiAcceptance();
@@ -103,12 +104,12 @@ try {
     assert(actual?.length === 3 && actual[0] === required[0] && (actual[1] > required[1] || actual[1] === required[1] && actual[2] >= required[2]), `Incompatible required capability ${feature}`);
   }
   const register = async username => api('/api/v1/auth/register', { body: { username, email: `${username}@example.invalid`, password, displayName: username } });
-  const owner = await register('subspace-owner-test');
-  const member = await register('subspace-member-test');
-  const outsider = await register('subspace-outsider-test');
-  const pending = await register('subspace-pending-test');
+  const owner = await register('subspace_owner_test');
+  const member = await register('subspace_member_test');
+  const outsider = await register('subspace_outsider_test');
+  const pending = await register('subspace_pending_test');
   await stop(server);
-  server = start(process.execPath, ['.output/server/index.mjs'], { ADMIN_USERNAMES: 'subspace-owner-test' });
+  server = start(process.execPath, ['.output/server/index.mjs'], { ADMIN_USERNAMES: 'subspace_owner_test' });
   await ready(server);
   const createSpace = async (slug, access) => (await api('/api/v1/subspaces', { cookie: owner.cookie, body: { slug, name: slug.replaceAll('_', ' '), access }, status: 201 })).data.subspace;
   const space = await createSpace('messages_acceptance', 'public');
@@ -421,6 +422,7 @@ async function browserAcceptance() {
   const pageBuilder = page.getByRole('button', { name: 'Builder on current page', exact: true });
   const togglePageBuilder = async active => {
     await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    if (!await pageBuilder.isVisible()) await enableGlobalBuilderMode(page);
     await pageBuilder.waitFor();
     assert.equal(await pageBuilder.getAttribute('aria-pressed'), String(!active));
     await pageBuilder.press('Enter');

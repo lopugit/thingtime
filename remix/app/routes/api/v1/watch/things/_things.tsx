@@ -10,6 +10,7 @@ import { createThing, toPublicPosts, viewerOf } from '~/api/utils/things/things'
 import { recordWatchSync, resolveWatchDevice } from '~/api/utils/watch/watchPairing';
 import { attachmentStore } from '~/api/utils/attachments/attachmentStore';
 import { watchUploadNeedsRestart } from '~/api/utils/watch/watchUploadRecovery';
+import { requestRecordingScan } from '~/api/utils/lopu/recordingsStore';
 
 const MAX_BODY_BYTES = 768 * 1024;
 const noStore = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
@@ -104,6 +105,9 @@ export const action = async ({ request }: { request: Request }) => {
 		return json(result, { status: result.status, headers: noStore });
 	}
 	await recordWatchSync(context.actor, { status: 'healthy' });
+	// Event trigger: an opted-in owner's new Watch recording is found and queued
+	// for transcription right after this response, not by a periodic scan.
+	await requestRecordingScan(context.user.id).catch(() => false);
 	return json({ ok: true, post: (await toPublicPosts([result.doc], viewer))[0] }, { status: 201, headers: noStore });
 };
 

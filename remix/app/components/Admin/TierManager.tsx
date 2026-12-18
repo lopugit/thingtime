@@ -31,7 +31,10 @@ import {
   EMPTY_TIER_INCLUSIONS,
   EMPTY_TIER_PRICES,
   DEFAULT_SUBSCRIPTION_TIER,
-  QUOTA_OVERRIDE_FIELDS,
+  ACCOUNT_QUOTA_FIELDS,
+  TIER_ALLOWANCE_FIELDS,
+  TIER_ALLOWANCE_META,
+  type TierAllowanceField,
   SUBSCRIPTION_TIER_CATALOG,
   TIER_DISCOUNT_COMPARISONS,
   computeTierDiscounts,
@@ -53,6 +56,8 @@ import { useApi } from '~/hooks/useApi';
 import { CARD_STYLES } from '~/theme/card';
 
 import { AdminRowQueryControls, useAdminRowQuery } from './AdminRowQueryControls';
+import { FeatureLimitsEditor, featureLimitDraft, readFeatureLimitDraft, type FeatureLimitDraft } from './FeatureLimitsEditor';
+import { FEATURE_LIMIT_META, builtInFeatureLimits, type FeatureLimitField } from '~/api/utils/subscriptions/featureLimits';
 import type { AdminRowField } from './adminRowQuery';
 
 const MB = 1024 * 1024;
@@ -83,7 +88,7 @@ const CHIP_STYLES = {
 const NEUTRAL_CHIP_STYLES = {
   ...CHIP_STYLES,
   bg: 'var(--tt-surface-alt, #f5f5f7)',
-  color: 'var(--tt-muted, #9a9aa6)'
+  color: 'var(--tt-text, #5a5a66)'
 } as const;
 
 const ACCENT_CHIP_STYLES = {
@@ -93,9 +98,8 @@ const ACCENT_CHIP_STYLES = {
 } as const;
 
 const INPUT_STYLES = {
-  bg: 'var(--tt-card, #ffffff)',
-  borderColor: 'var(--tt-border, #ececef)',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  bg: 'var(--tt-surface-alt, #f5f5f7)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   focusBorderColor: 'var(--tt-accent, hotpink)'
 } as const;
 
@@ -122,12 +126,15 @@ const PRICE_LABELS: Record<TierPricePeriod, string> = {
   yearly: 'Yearly price'
 };
 
-const QUOTA_LABELS: Record<keyof TierQuotas, { label: string; unit: 'MiB' | 'items' }> = {
+type AccountQuotaField = (typeof ACCOUNT_QUOTA_FIELDS)[number];
+
+const QUOTA_LABELS: Record<AccountQuotaField, { label: string; unit: 'MiB' | 'items' }> = {
   appStorageBytes: { label: 'Whole-app storage', unit: 'MiB' },
 	userStorageBytes: { label: 'Whole-account storage', unit: 'MiB' },
   maxApps: { label: 'Max registered apps', unit: 'items' },
   maxPats: { label: 'Max access tokens', unit: 'items' },
-  speedTestsPerHour: { label: 'Account speed tests per hour', unit: 'items' }
+  speedTestsPerHour: { label: 'Account speed tests per hour', unit: 'items' },
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { label: TIER_ALLOWANCE_META[field].label, unit: 'items' as const }])) as Record<TierAllowanceField, { label: string; unit: 'items' }>)
 };
 
 const tierInclusionText = (value: unknown): string => {
@@ -206,6 +213,7 @@ const TIER_QUERY_FIELDS: readonly AdminRowField<SubscriptionTierDescriptor>[] = 
   { id: 'quotas.maxApps', label: 'Max registered apps', kind: 'number' },
   { id: 'quotas.maxPats', label: 'Max access tokens', kind: 'number' },
   { id: 'quotas.speedTestsPerHour', label: 'Speed tests per hour', kind: 'number' },
+  ...TIER_ALLOWANCE_FIELDS.map((field) => ({ id: `quotas.${field}`, label: TIER_ALLOWANCE_META[field].label, kind: 'number' as const })),
   { id: 'createdAt', label: 'Created time', kind: 'date' },
   { id: 'updatedAt', label: 'Updated time', kind: 'date' },
   { id: 'publishedAt', label: 'Published time', kind: 'date' },
@@ -215,14 +223,14 @@ const TIER_QUERY_FIELDS: readonly AdminRowField<SubscriptionTierDescriptor>[] = 
 const tierQueryRowId = (tier: SubscriptionTierDescriptor) => tier.versionId;
 
 type DiscountInput = Record<TierDiscountKey, { mode: 'computed' | 'custom'; value: string }>;
-type QuotaInput = Record<keyof TierQuotas, { unlimited: boolean; value: string }>;
+type QuotaInput = Record<AccountQuotaField, { unlimited: boolean; value: string }>;
 
 const blankDiscounts = (): DiscountInput =>
   Object.fromEntries(TIER_DISCOUNT_COMPARISONS.map((comparison) => [comparison.key, { mode: 'computed', value: '' }])) as DiscountInput;
 
 const quotasToInput = (quotas: TierQuotas): QuotaInput =>
   Object.fromEntries(
-    QUOTA_OVERRIDE_FIELDS.map((field) => {
+    ACCOUNT_QUOTA_FIELDS.map((field) => {
       const value = quotas[field];
       return [
         field,
@@ -289,6 +297,7 @@ const TierEditorModal = ({
   const [discountInputs, setDiscountInputs] = React.useState<DiscountInput>(blankDiscounts);
   const [inclusions, setInclusions] = React.useState<TierInclusions>({ ...EMPTY_TIER_INCLUSIONS });
   const [quotas, setQuotas] = React.useState<QuotaInput>(quotasToInput(fallback.quotas));
+  const [features, setFeatures] = React.useState<FeatureLimitDraft>({});
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
@@ -310,6 +319,7 @@ const TierEditorModal = ({
     setDiscountInputs(nextDiscounts);
     setInclusions(tier?.inclusions ?? { ...EMPTY_TIER_INCLUSIONS });
     setQuotas(quotasToInput(source.quotas));
+    setFeatures(featureLimitDraft(tier?.quotas));
     setSaving(false);
   }, [fallback, open, tier]);
 
@@ -350,7 +360,7 @@ const TierEditorModal = ({
       nextDiscounts[comparison.key] = value;
     }
     const nextQuotas = {} as TierQuotas;
-    for (const field of QUOTA_OVERRIDE_FIELDS) {
+    for (const field of ACCOUNT_QUOTA_FIELDS) {
       const input = quotas[field];
       if (input.unlimited) {
         nextQuotas[field] = null;
@@ -368,6 +378,12 @@ const TierEditorModal = ({
       }
       nextQuotas[field] = normalized;
     }
+    const { values: featureValues, invalid } = readFeatureLimitDraft(features);
+    if (invalid) {
+      lopu({ title: `${FEATURE_LIMIT_META[invalid as FeatureLimitField].label}: enter a whole number or choose unlimited`, status: 'error' });
+      return;
+    }
+    Object.assign(nextQuotas, featureValues);
 
     setSaving(true);
     try {
@@ -400,7 +416,7 @@ const TierEditorModal = ({
   };
 
   const previewQuotas = { ...fallback.quotas };
-  for (const field of QUOTA_OVERRIDE_FIELDS) {
+  for (const field of ACCOUNT_QUOTA_FIELDS) {
     const input = quotas[field];
     if (input.unlimited) {
       previewQuotas[field] = null;
@@ -486,7 +502,6 @@ const TierEditorModal = ({
                         width="100%"
                         height="92px"
                         objectFit="cover"
-                        border={HAIRLINE}
                         borderRadius="var(--tt-radius-md, 12px)"
                         mt={2}
                       />
@@ -543,7 +558,7 @@ const TierEditorModal = ({
                 <Text color="var(--tt-muted, #9a9aa6)" fontSize="xs" mb={3}>
                   Computed values annualize each renewal option. Choose Custom to save your own percentage.
                 </Text>
-                <Flex border={HAIRLINE} borderRadius="var(--tt-radius-md, 12px)" direction="column">
+                <Flex direction="column">
                   {TIER_DISCOUNT_COMPARISONS.map((comparison) => {
                     const input = discountInputs[comparison.key];
                     return (
@@ -644,9 +659,10 @@ const TierEditorModal = ({
                       const checked = event.target.checked;
                       setMetered(checked);
                       if (checked) {
+                        setFeatures({});
                         setQuotas(
                           (current) =>
-                            Object.fromEntries(QUOTA_OVERRIDE_FIELDS.map((field) => [field, { ...current[field], unlimited: true }])) as QuotaInput
+                            Object.fromEntries(ACCOUNT_QUOTA_FIELDS.map((field) => [field, { ...current[field], unlimited: true }])) as QuotaInput
                         );
                       }
                     }}
@@ -655,7 +671,7 @@ const TierEditorModal = ({
                   </Checkbox>
                 </Flex>
                 <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
-                  {QUOTA_OVERRIDE_FIELDS.map((field) => {
+                  {ACCOUNT_QUOTA_FIELDS.map((field) => {
                     const input = quotas[field];
                     return (
                       <FormControl key={field}>
@@ -700,6 +716,11 @@ const TierEditorModal = ({
                     );
                   })}
                 </SimpleGrid>
+                {metered ? null : (
+                  <Box mt={4}>
+                    <FeatureLimitsEditor value={features} inherited={builtInFeatureLimits(tier?.id ?? '')} inheritLabel="Default" onChange={setFeatures} />
+                  </Box>
+                )}
               </Box>
             </Flex>
 
@@ -827,7 +848,7 @@ const CatalogSection = ({
         ))}
       </SimpleGrid>
     ) : (
-      <Box border="1px dashed var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" p={5}>
+      <Box py={5}>
         <Text color="var(--tt-muted, #9a9aa6)" fontSize="sm">
           No tiers in this section.
         </Text>

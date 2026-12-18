@@ -43,7 +43,7 @@ const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_MD = 'var(--tt-radius-md, 12px)';
+const RADIUS_MD = 'var(--tt-radius-sm, 8px)';
 const RADIUS_LG = 'var(--tt-radius-lg, 16px)';
 const DANGER = 'var(--tt-danger, #e5484d)';
 // Chakra's radio / checkbox controls inherit their border colour, which

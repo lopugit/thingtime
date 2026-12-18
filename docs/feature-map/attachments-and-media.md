@@ -1,5 +1,16 @@
 # Attachments and media
 
+Post galleries save optional `mediaDefaults` and attachment-ID-indexed
+`mediaStyles` in the existing `crystal.mediaLayout`. The composer pencil keeps
+annotation metadata on the attachment and presentation in the post draft. The
+post renderer and composer preview share fit, position, dimensions and frame
+resolution. Original ratio lets contained media size by its intrinsic ratio
+within grid and row tracks. CSS values and style property names are selected
+from a shared allowlist. Run `mediaLayout.test.ts` and this browser check:
+
+- Add a long image and a video in Photos, select Grid → 1 column, then use Gallery styling → Contain all. Verify the original proportions in Final View Preview. In the image pencil menu, edit the title and description alongside Fit, position, width, height, and aspect ratio. Save a cropped override, switch to Rows and Auto, and confirm the override follows that attachment after reordering. Reload the draft, publish, reopen the post in the feed and permalink, and verify the same settings after Edit and reload. Check the pencil and gallery controls at mobile width and confirm Cancel discards edits. Apply Reset all and confirm the original layout framing returns.
+
+
 Photos pending source discovery uses transfer-admissions 1.8.0. The live exact
 run writes sequenced metadata pages; full-owner `read-source-index` reads private
 atomic source Things without a run handle after Pause/expiry. See
@@ -392,9 +403,11 @@ until an admin enables them (`POST /api/v1/admin/users/public-uploads`).
 | Surface | Path |
 | --- | --- |
 | Composer uploads (XHR PUT to signed part URLs, retries, drafts) | `app/components/Attachments/useAttachmentUploads.ts`, `AttachmentComposer.tsx` |
+| Composer gallery order: ⠿ drag grips, Reverse order, select circles, ⋯/right-click group move and delete, Delete all | `app/components/Media/useMediaReorder.ts`, `MediaArrange.tsx`, `mediaArrangeCore.ts` (pure, tested); used by `AttachmentComposer.tsx` and `AttachmentReorderGallery.tsx` |
 | Editable Component draft uploads and media | `app/components/Builder/ComponentAttachments.tsx`: `tt-attachments` reuses the composer; the saved Action commits. `tt-media` reuses `PostAttachments` with authorized source metadata. |
 | Rendering a post's gallery, file rows, NSFW shield, download-all pill | `app/components/Attachments/PostAttachments.tsx` |
 | Lightbox and bounded image pinch/pan | `app/components/Attachments/MediaLightbox.tsx`, `ZoomableImage.tsx`, `imageZoomCore.ts` |
+| Gallery deeplinks (`?gallery=<id>&image=<n>`, share link `/post/<id>?image=<n>`) | `app/components/Attachments/mediaGalleryCore.ts` (URL grammar), `PostAttachments.tsx` (writes the address with `replaceState`, opens from a link on mount; `galleryId` comes from `PostCard`'s `PostBody`), `routes.tsx` (on page load, `galleryRedirectPath` moves a non-post page's deeplink to `/post/<id>?image=<n>` before the router starts), `MediaLightbox.tsx` (Copy gallery link / Copy image link) |
 | Media Thing page `/media/:id` | `app/routes/media.tsx` (annotate, download, gallery download-all) |
 | URL helpers (`attachmentContentUrl`, `attachmentArchiveUrl`, labels) | `app/components/Attachments/attachmentUiCore.ts` |
 | Download-all menu section + browser download | `app/components/Attachments/attachmentArchiveActions.ts`, `useAttachmentArchive.ts` |
@@ -980,6 +993,34 @@ applies the narrow PDF context to each block while preserving Builder selection
 and editing. `api.things` 1.66 / update 1.30 negotiate the additive saved grammar.
 PDF documents load on viewport approach; ComponentMedia no longer rejects a
 valid attachment list merely because it exceeds 50 items.
+
+### Decoded previews for untyped and encoded files — 2026-12-02
+
+The server keeps every non-media upload opaque (`application/octet-stream`;
+`file-type` cannot name text or Apple archives), so files such as the rich-text
+"Document" an iPhone shares only downloaded. `EncodedFilePreview` now decodes
+them in the browser, as text-only data:
+
+- `encodedFileCore.ts` — sniffing and decoders: Unicode/legacy text, JSON, RTF,
+  binary and XML property lists, NSKeyedArchiver graphs (attributed strings,
+  Foundation collections, cycles/shared objects bounded), Base64 and gzip/zlib
+  layers, hex dumps and tree summaries. Pure; covered by `encodedFileCore.test.ts`
+  with Apple-generated synthetic fixtures in `Attachments/fixtures/encoded/`.
+- `encodedFileSources.ts` — byte layers: prefix cache, forward-only
+  decompression, whole-file decode budget (8 MiB work-on-open, never a limit).
+- `attachmentByteReader.client.ts` — the shared exact-version range reader
+  (`api.attachment-content` 1.14 fingerprint + ranges), also used by `PdfDocument`.
+- `EncodedFilePreview.tsx` — Readable / Structure / Source / Hex views, Show
+  more batches, wrap and copy. `FilePreviewModeContext` (`OpenFilePreviews`)
+  opens previews on single-file surfaces: `ThingFilePreview`, the `/things`
+  quick look (which now renders attachment Things instead of their fields),
+  `ThingAttachmentDetail` on `/thing/:id` and `/media/:id`. `PostAttachments`
+  rows elsewhere start collapsed with separate Preview and Download controls.
+- `filePreviewPreferences.ts` + Settings → Appearance → File previews
+  (`FilePreviewSettings.tsx`): enable, expand in posts, wrap, start view; per browser.
+
+No API or capability change. Tests: `encodedFileCore.test.ts` (in
+`test:attachments` and `test:file-media`) and `scripts/encoded-file.browser.mjs`.
 
 ### Production PDF worker initialization — 2026-11-14
 

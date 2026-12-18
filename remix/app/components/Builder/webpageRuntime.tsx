@@ -1,6 +1,7 @@
 import React from 'react';
 import { INVALID_PAGINATION_CURSOR, MAX_PAGINATION_CURSOR_CHARS, isPaginationCursorKey } from '~/schemas/paginationCursor';
 import { isTransientBlockTarget } from './transientBlockActions';
+import { SHELL_SLOT_CONTENT_ATTRIBUTE } from '../Shell/shellContext';
 import { parseActionJson } from '~/schemas/actionJsonInput';
 import { ComponentDragBoundary } from './ComponentDrag';
 import { pageRuntimeSearch } from './seamlessMode';
@@ -10,8 +11,12 @@ import { useLocation } from 'react-router';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { useCharacterScope } from '../Characters/CharacterScope';
-import { isSelectionKey, localQueryParams, reducePageSelection, type PageSelection } from '../Actions/localUiAction';
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
+import { FeatureLimitsContext } from './featureLimitsContext';
+import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import { scrollToTarget } from '../Kinds/reveal';
+import { changedKeys, persistModeOf, readPersistedPageState, writePersistedPageState, type PersistMode, type PersistedPageState } from './persistedPageState';
 
 // The PAGE RUNTIME — what turns a composed page of component things into a
 // running app. It is deliberately tiny: a version counter every source-bound
@@ -53,7 +58,12 @@ export type WebpageRuntime = {
 	source: 'user' | 'system' | null;
 	viewer: WebpageRuntimeViewer;
 	query: Record<string, string>;
-	setPageQuery: (params: unknown, merge?: boolean, clearSelection?: unknown) => void;
+	// `persist` ({ persist, persistScope } from the $ui step) stores the keys
+	// it changes (persistedPageState.ts).
+	setPageQuery: (params: unknown, merge?: boolean, clearSelection?: unknown, persist?: Record<string, unknown>) => void;
+	// One `$ui` change with scope 'page'. Every component reads the result as
+	// {query.<name>}, so a filter in one redraws a list in another at once.
+	updatePageState: (input: Record<string, unknown>) => void;
 	selection: PageSelection;
 	updatePageSelection: (input: Record<string, unknown>) => void;
 	applyActivationQuery: (params: Record<string, string | number | boolean>) => void;
@@ -90,6 +100,7 @@ const INERT_RUNTIME: WebpageRuntime = {
 	viewer: INERT_VIEWER,
 	query: {},
 	setPageQuery: () => {},
+	updatePageState: () => {},
 	selection: {},
 	updatePageSelection: () => {},
 	applyActivationQuery: () => {},
@@ -104,10 +115,10 @@ const INERT_RUNTIME: WebpageRuntime = {
 };
 
 const WebpageRuntimeContext = React.createContext<WebpageRuntime>(INERT_RUNTIME);
+const NO_PERSISTED_STATE: PersistedPageState = { values: {}, modes: new Map() };
 
 export const useWebpageRuntime = (): WebpageRuntime => React.useContext(WebpageRuntimeContext);
 
-const MAX_QUERY_KEYS = 32;
 const QUERY_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
 
 // A shared-load entry only earns its keep for the SIBLING blocks that ask for
@@ -132,10 +143,10 @@ export const evictSharedLoads = <T,>(promises: Map<string, T>, max: number = MAX
 	}
 };
 
-// URL search params as a bounded string map: templates read `{query.id}`,
+// URL search params as a string map: templates read `{query.id}`,
 // source inputs interpolate `{query.<name>}`. Values are plain strings —
 // they only ever become action INPUTS, which the executor validates.
-export const queryScopeOf = (search: string): Record<string, string> => {
+export const queryScopeOf = (search: string, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS): Record<string, string> => {
 	const out: Record<string, string> = {};
 	let params: URLSearchParams;
 	try {
@@ -145,7 +156,7 @@ export const queryScopeOf = (search: string): Record<string, string> => {
 	}
 	let count = 0;
 	params.forEach((value, key) => {
-		if (key === 'key' || count >= MAX_QUERY_KEYS || !QUERY_KEY_PATTERN.test(key)) return;
+		if (key === 'key' || exceedsLimit(limits.pageStateValues, count + 1) || !QUERY_KEY_PATTERN.test(key)) return;
 		// Opaque cursors must survive navigation byte-for-byte. Never turn an
 		// oversized token into a valid first-page request by silently dropping it.
 		out[key] = isPaginationCursorKey(key)
@@ -165,6 +176,7 @@ export const WebpageRuntimeProvider = ({
 	onInstall,
 	shared = false,
 	linkKey,
+	limits = DEFAULT_FEATURE_LIMITS,
 	children
 }: {
 	pageId: string | null;
@@ -174,6 +186,8 @@ export const WebpageRuntimeProvider = ({
 	onInstall?: () => Promise<boolean>;
 	shared?: boolean;
 	linkKey?: string;
+	// The page owner's tier limits, from the resolve response.
+	limits?: FeatureLimits;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -197,8 +211,22 @@ export const WebpageRuntimeProvider = ({
 		}),
 		[user]
 	);
+	// Opening /p/page#section (or following a link to it) lands on the section,
+	// waiting a few seconds for rows that draw progressively.
+	const hash = location.hash;
+	React.useEffect(() => {
+		if (!enabled || !hash || hash.length < 2) return;
+		let cancelled = false;
+		let frames = 0;
+		const tick = () => {
+			if (cancelled || scrollToTarget(hash, { behavior: 'auto' }) || ++frames > 180) return;
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+		return () => { cancelled = true; };
+	}, [enabled, hash, location.key]);
 	const runtimeSearch = pageRuntimeSearch(location.pathname, location.search);
-	const urlQuery = React.useMemo(() => queryScopeOf(runtimeSearch), [runtimeSearch]);
+	const addressQuery = React.useMemo(() => queryScopeOf(runtimeSearch, limits), [runtimeSearch, limits]);
 	// The bearer key participates only in this private dependency boundary.
 	// It is never a template value or a persistent cache key.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- intentional opaque access-context token
@@ -209,10 +237,37 @@ export const WebpageRuntimeProvider = ({
 	const queryIdentity = React.useMemo(() => ({}), [identity, location.key, location.pathname, location.search]);
 	const activeQueryIdentity = React.useRef(queryIdentity);
 	activeQueryIdentity.current = queryIdentity;
+	// Persisted page state fills in what the address leaves out; the address
+	// always wins. Read again on every visit so another tab's change shows.
+	const persisted = React.useMemo<PersistedPageState>(
+		() => (enabled && pageId ? readPersistedPageState(viewer.id, pageId, suiteKey) : NO_PERSISTED_STATE),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- queryIdentity is the visit
+		[queryIdentity, suiteKey]
+	);
+	const urlQuery = React.useMemo(() => {
+		if (!persisted.modes.size) return addressQuery;
+		const merged = localQueryParams({ ...persisted.values, ...addressQuery }, limits);
+		return merged ? Object.fromEntries(merged) : addressQuery;
+	}, [persisted, addressQuery, limits]);
+	const persistModes = React.useRef<{ from: PersistedPageState; modes: Map<string, PersistMode | false> }>({ from: persisted, modes: new Map(persisted.modes) });
+	if (persistModes.current.from !== persisted) persistModes.current = { from: persisted, modes: new Map(persisted.modes) };
+	const [persistTick, setPersistTick] = React.useState(0);
+	const notePersist = React.useCallback((input: Record<string, unknown>) => {
+		const mode = persistModeOf(input);
+		if (mode === null) return;
+		for (const key of changedKeys(input)) persistModes.current.modes.set(key, mode);
+		setPersistTick((tick) => tick + 1);
+	}, []);
 	const [localQuery, setLocalQuery] = React.useState<{
 		identity: object; values: Record<string, string>; manual: Set<string>;
 	} | null>(null);
 	const query = localQuery?.identity === queryIdentity ? localQuery.values : urlQuery;
+	// Keep every persisted key's stored copy in step with the page state.
+	const viewerId = viewer.id;
+	React.useEffect(() => {
+		if (!enabled || !pageId || !persistModes.current.modes.size) return;
+		writePersistedPageState(viewerId, pageId, suiteKey, persistModes.current.modes, query);
+	}, [enabled, pageId, suiteKey, viewerId, query, persistTick]);
 	const [localSelection, setLocalSelection] = React.useState<{ identity: object; values: PageSelection } | null>(null);
 	const selection = localSelection?.identity === queryIdentity ? localSelection.values : INERT_RUNTIME.selection;
 	const updatePageSelection = React.useCallback((input: Record<string, unknown>) => {
@@ -224,16 +279,17 @@ export const WebpageRuntimeProvider = ({
 			return values === previous ? current : { identity: queryIdentity, values };
 		});
 	}, [enabled, pageId, queryIdentity]);
-	const setPageQuery = React.useCallback((params: unknown, merge = false, clearSelection?: unknown) => {
+	const setPageQuery = React.useCallback((params: unknown, merge = false, clearSelection?: unknown, persist?: Record<string, unknown>) => {
 		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity) return;
-		const validated = localQueryParams(params);
+		const validated = localQueryParams(params, limits);
 		if (!validated) return;
+		if (persist) notePersist({ ...persist, op: 'query', params: Object.fromEntries(validated) });
 		const values = Object.fromEntries(validated);
 		setLocalQuery((current) => {
 			if (activeQueryIdentity.current !== queryIdentity) return current;
 			const active = current?.identity === queryIdentity ? current : null;
 			const base = active?.values ?? urlQuery;
-			const next = merge ? localQueryParams({ ...base, ...values }) : validated;
+			const next = merge ? localQueryParams({ ...base, ...values }, limits) : validated;
 			if (!next) return current;
 			const manual = new Set(active?.manual ?? Object.keys(urlQuery));
 			// Navigation can carry the current selection through unchanged.
@@ -245,7 +301,21 @@ export const WebpageRuntimeProvider = ({
 			return { identity: queryIdentity, values: Object.fromEntries(next), manual };
 		});
 		if (isSelectionKey(clearSelection) && !merge) updatePageSelection({ op: 'clear-selection', key: clearSelection });
-	}, [enabled, pageId, queryIdentity, urlQuery, updatePageSelection]);
+	}, [enabled, pageId, queryIdentity, urlQuery, updatePageSelection, limits, notePersist]);
+	const updatePageState = React.useCallback((input: Record<string, unknown>) => {
+		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity) return;
+		notePersist(input);
+		setLocalQuery((current) => {
+			if (activeQueryIdentity.current !== queryIdentity) return current;
+			const active = current?.identity === queryIdentity ? current : null;
+			const base = active?.values ?? urlQuery;
+			const values = reducePageState(base, input, limits);
+			if (values === base) return current;
+			const manual = new Set(active?.manual ?? Object.keys(urlQuery));
+			for (const key of new Set([...Object.keys(base), ...Object.keys(values)])) if (base[key] !== values[key]) manual.add(key);
+			return { identity: queryIdentity, values, manual };
+		});
+	}, [enabled, pageId, queryIdentity, urlQuery, limits, notePersist]);
 	const applyActivationQuery = React.useCallback((params: Record<string, string | number | boolean>) => {
 		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity || !Object.keys(params).length) return;
 		setLocalQuery((current) => {
@@ -254,10 +324,10 @@ export const WebpageRuntimeProvider = ({
 			const manual = active?.manual ?? new Set(Object.keys(urlQuery));
 			const values = Object.fromEntries(Object.entries(params).filter(([key]) => !manual.has(key)));
 			if (!Object.keys(values).length) return current;
-			const next = localQueryParams({ ...(active?.values ?? urlQuery), ...values });
+			const next = localQueryParams({ ...(active?.values ?? urlQuery), ...values }, limits);
 			return next ? { identity: queryIdentity, values: Object.fromEntries(next), manual } : current;
 		});
-	}, [enabled, pageId, queryIdentity, urlQuery]);
+	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
 	const sharedRun = React.useCallback(
 		async (action: string, inputs: Record<string, unknown>) => {
 			await requireThingtimeCapability('api.actions-run', '1.38.1');
@@ -329,6 +399,7 @@ export const WebpageRuntimeProvider = ({
 			viewer,
 			query,
 			setPageQuery,
+			updatePageState,
 			selection,
 			updatePageSelection,
 			applyActivationQuery,
@@ -351,6 +422,7 @@ export const WebpageRuntimeProvider = ({
 			viewer,
 			query,
 			setPageQuery,
+			updatePageState,
 			selection,
 			updatePageSelection,
 			applyActivationQuery,
@@ -369,6 +441,7 @@ export const WebpageRuntimeProvider = ({
 	);
 
 	return (
+		<FeatureLimitsContext.Provider value={limits}>
 		<WebpageRuntimeContext.Provider value={enabled ? value : INERT_RUNTIME}>
 			<ComponentDragBoundary resetKey={identity}>
 			{shared ? (
@@ -380,6 +453,7 @@ export const WebpageRuntimeProvider = ({
 			)}
 			</ComponentDragBoundary>
 		</WebpageRuntimeContext.Provider>
+		</FeatureLimitsContext.Provider>
 	);
 };
 
@@ -448,7 +522,8 @@ export const gatherFormFields = (root: HTMLElement | null): Record<string, unkno
 	if (!root) return out;
 	const fields = root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[name], select[name], textarea[name]');
 	fields.forEach((field) => {
-		if (isTransientBlockTarget(field)) return;
+		// The viewer's own shell slot content (their logo) is not the page's to read.
+		if (isTransientBlockTarget(field) || field.closest?.(`[${SHELL_SLOT_CONTENT_ATTRIBUTE}]`)) return;
 		const name = field.getAttribute('name') || '';
 		if (!name || !QUERY_KEY_PATTERN.test(name) || ['__proto__', 'constructor', 'prototype'].includes(name) || field.matches(':disabled')) return;
 		if (field.tagName === 'INPUT') {

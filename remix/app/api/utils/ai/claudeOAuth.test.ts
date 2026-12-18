@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createClaudeOAuthClient, claudeOAuthEnvironment, requireOAuthToken } from './claudeOAuth';
+import { claudeOAuthPrompt } from './claudeOAuthPrompt';
 import { claudeOAuthConfigured } from './claudeOAuthCore';
 const token = 'sk-ant-oat-test-only';
 const usage = { input_tokens: 12, output_tokens: 5, cache_creation_input_tokens: 2, cache_read_input_tokens: 3 };
@@ -141,16 +142,92 @@ test('a complete tool at EOF needs no closing Markdown fence', async () => {
 });
 
 test('token exhaustion retains partial text and never executes truncated tool arguments', async () => {
- const client = createClaudeOAuthClient({ token, run: async function* () {
+ const make = () => createClaudeOAuthClient({ token, run: async function* () {
   yield { text: 'Here is the plan.\n```tt-tool\n{"name":"echo","input":{"text":"unfinished' };
   yield { usage, stopReason: 'max_tokens' };
  } });
- const result = await client.messages.stream({ model: 'claude-opus-5', max_tokens: 100,
-  tools: [{ name: 'echo', input_schema: { type: 'object' } }], messages: [{ role: 'user', content: 'Echo' }] }).finalMessage();
+ const request = { model: 'claude-opus-5', max_tokens: 100,
+  tools: [{ name: 'echo', input_schema: { type: 'object' as const } }], messages: [{ role: 'user' as const, content: 'Echo' }] };
+ // The live stream showed the tool starting, but its block is never closed:
+ // a tool loop only runs a tool_use whose content_block_stop arrived.
+ const stream = make().messages.stream(request);
+ const started = new Map<number, string>();
+ const stopped: number[] = [];
+ for await (const event of stream) {
+  if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') started.set(event.index, event.content_block.name);
+  if (event.type === 'content_block_stop') stopped.push(event.index);
+ }
+ assert.deepEqual([...started.values()], ['echo']);
+ assert.equal([...started.keys()].some(index => stopped.includes(index)), false);
+ const result = await stream.finalMessage();
  assert.equal(result.stop_reason, 'max_tokens');
- assert.equal(result.content.some(block => block.type === 'tool_use'), false);
  assert.match((result.content[0] as any).text, /Here is the plan/);
  assert.deepEqual(result.usage, usage);
+ // A whole (non-streamed) response never carries the cut-off call at all.
+ const whole = await make().messages.create(request);
+ assert.equal(whole.stop_reason, 'max_tokens');
+ assert.equal(whole.content.some(block => block.type === 'tool_use'), false);
+});
+
+test('Claude Code reasoning streams as thinking deltas but stays out of the reply and the next hop', async () => {
+ const client = createClaudeOAuthClient({ token, run: async function* () {
+  yield { thinking: 'Sketching ' };
+  yield { thinking: 'the couch.' };
+  yield { text: 'Here you go.' };
+  yield { usage };
+ } });
+ const request = { model: 'claude-opus-5', max_tokens: 100, messages: [{ role: 'user' as const, content: 'Draw' }] };
+ const stream = client.messages.stream(request);
+ let thinking = '';
+ let reply = '';
+ for await (const event of stream) {
+  if (event.type === 'content_block_delta' && event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
+  if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') reply += event.delta.text;
+ }
+ assert.equal(thinking, 'Sketching the couch.');
+ assert.equal(reply, 'Here you go.');
+ const final = await stream.finalMessage();
+ assert.deepEqual(final.content.map(block => block.type), ['thinking', 'text']);
+ // create() keeps its text-first JSON shape for every other caller
+ const whole = await createClaudeOAuthClient({ token, run: async function* () { yield { thinking: 'hmm' }; yield { text: 'Hi' }; yield { usage }; } }).messages.create(request);
+ assert.deepEqual(whole.content, [{ type: 'text', text: 'Hi' }]);
+ // a follow-up hop's prompt never replays earlier reasoning
+ const prompt = claudeOAuthPrompt([{ role: 'user', content: 'Draw' }, { role: 'assistant', content: final.content }]);
+ assert.doesNotMatch(JSON.stringify(prompt), /Sketching/);
+ assert.match(JSON.stringify(prompt), /Here you go/);
+});
+
+test('tools open as soon as the name is complete and stream exact input prefixes', async () => {
+ const input = { name: 'Couch', blocks: [{ id: 'a', type: 'text', text: 'say "hi" } ]' }] };
+ const fence = '```tt-tool\n' + JSON.stringify({ name: 'create_page', input }) + '\n```';
+ const client = createClaudeOAuthClient({ token, run: async function* () {
+  yield { text: 'Building.\n' };
+  for (let index = 0; index < fence.length; index += 7) yield { text: fence.slice(index, index + 7) };
+  yield { text: '\nDone.' };
+  yield { usage };
+ } });
+ const stream = client.messages.stream({ model: 'claude-opus-5', max_tokens: 100,
+  tools: [{ name: 'create_page', input_schema: { type: 'object' } }], messages: [{ role: 'user', content: 'Build' }] });
+ const order: string[] = [];
+ let partial = '';
+ for await (const event of stream) {
+  if (event.type === 'content_block_start') order.push(`start:${event.content_block.type}${event.content_block.type === 'tool_use' ? `:${event.content_block.name}` : ''}`);
+  if (event.type === 'content_block_delta' && event.delta.type === 'input_json_delta') {
+   partial += event.delta.partial_json;
+   order.push('input');
+  }
+  if (event.type === 'content_block_stop') order.push(`stop:${event.index}`);
+ }
+ // the tool block opens with its full name, streams more than one input
+ // delta, and closes before the trailing text — not at the end of the run
+ assert.equal(order.filter(entry => entry === 'start:tool_use:create_page').length, 1);
+ assert.ok(order.filter(entry => entry === 'input').length > 1);
+ assert.ok(order.indexOf('stop:1') < order.indexOf('stop:0'));
+ assert.equal(partial, JSON.stringify(input));
+ const result = await stream.finalMessage();
+ assert.equal(result.stop_reason, 'tool_use');
+ assert.deepEqual((result.content[1] as any).input, input);
+ assert.equal((result.content[0] as any).text, 'Building.\n\nDone.');
 });
 
 for (const label of ['json tt-tool', 'tt-tool json', '\tjson\t tt-tool  ', 'TT-TOOL']) {

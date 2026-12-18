@@ -17,7 +17,7 @@ async function call(path: string, body?: unknown, custom = false, authenticated 
 	}, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 	return { response, data: await response.json() };
 }
-const username = `timeline-scope-${randomUUID().slice(0, 8)}`, password = `Timeline-${randomUUID()}-9a!`;
+const username = `timeline_scope_${randomUUID().slice(0, 8)}`, password = `Timeline-${randomUUID()}-9a!`;
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid` });
 assert.equal(registered.data.ok, true, registered.data.error);
 cookie = registered.response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');

@@ -29,8 +29,7 @@ export const LopuPositionSelect = (props: { size?: 'xs' | 'sm' }) => {
 			width="auto"
 			minWidth="150px"
 			background="var(--tt-surface-alt, #f5f5f7)"
-			border="1px solid var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-sm, 9px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			iconColor="var(--tt-muted, #9a9aa6)"
 		>
 			{LOPU_POSITIONS.map((option) => (

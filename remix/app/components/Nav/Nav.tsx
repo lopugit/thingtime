@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { CommanderV2 } from '../Commander/CommanderV2';
 import { Icon } from '../Icon/Icon';
 import { NotificationsBell } from './NotificationsBell';
+import { NavLogoMenu } from './NavLogoMenu';
 import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport } from './Drawer/useDrawer';
 import { useThingtime } from '../Thingtime/useThingtime';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -18,7 +19,7 @@ import { getUserDisplayName } from '~/utils/userIdentity';
 const GALLOP_STREAK = 7;
 const STREAK_WINDOW_MS = 1500;
 
-const useUnicornGallop = () => {
+export const useUnicornGallop = () => {
 	const lopu = useLopu();
 	const count = React.useRef(0);
 	const last = React.useRef(0);
@@ -50,7 +51,7 @@ const NavAccountLink = (props: { claimedUser: ReturnType<typeof useCurrentUser> 
 	const { claimedUser, className } = props;
 
 	return (
-		<Center className={className} borderRadius="8px" cursor="pointer" display="flex" height="36px" paddingX={2} whiteSpace="nowrap">
+		<Center className={className} borderRadius="var(--tt-radius-sm, 8px)" cursor="pointer" display="flex" height="36px" paddingX={2} whiteSpace="nowrap">
 			{claimedUser ? (
 				<Link to="/profile" aria-label={getUserDisplayName(claimedUser)} title={getUserDisplayName(claimedUser)}>
 					<Flex flexDir="row" gap={2} alignItems="center">
@@ -87,7 +88,7 @@ const NavNavigationButton = ({ label, onClick }: { label: keyof typeof navigatio
 			flexShrink={0}
 			width={{ base: '44px', md: '36px' }}
 			height={{ base: '44px', md: '36px' }}
-			borderRadius="8px"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			opacity={0.74}
 			cursor="pointer"
 			title={label}
@@ -213,7 +214,7 @@ export const Nav = (props) => {
 				transform={mobileOpen ? (direction === 'left' ? `translateX(${drawerCssWidth})` : `translateX(calc(-1 * ${drawerCssWidth}))`) : 'none'}
 				transition={loading || resizing ? 'none' : 'left 0.28s ease-out, right 0.28s ease-out, transform 0.28s ease-out'}
 				background="color-mix(in srgb, var(--tt-card, #ffffff) 78%, transparent)"
-				borderBottom="1px solid var(--tt-border, #ececef)"
+				borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
 				sx={{
 					backdropFilter: 'blur(14px)',
 					WebkitBackdropFilter: 'blur(14px)',
@@ -294,7 +295,7 @@ export const Nav = (props) => {
 						<NavNavigationButton label="Refresh" onClick={() => window.location.reload()} />
 						<Center
 							className="electron-titlebar-home-button"
-							borderRadius="8px"
+							borderRadius="var(--tt-radius-sm, 8px)"
 							cursor="pointer"
 							height="36px"
 							onClick={onLogoClick}
@@ -313,7 +314,7 @@ export const Nav = (props) => {
 							display={['none', 'flex']}
 							width="36px"
 							height="36px"
-							borderRadius="8px"
+							borderRadius="var(--tt-radius-sm, 8px)"
 							opacity={0.74}
 							cursor="pointer"
 							title="Open Commander search"
@@ -387,11 +388,9 @@ export const Nav = (props) => {
 								<NotificationsBell />
 							</Center>
 						) : null}
-						<Center display={['flex', 'none']} cursor="pointer" onClick={onLogoClick} sx={gallopSx}>
-							<Link to="/">
-								<Icon size="12px" name="🦄"></Icon>
-							</Link>
-						</Center>
+						{/* right-most and, on phones, the only brand mark: the Thingtime
+						mark opens this page's menu, whose Thingtime section links Home */}
+						<NavLogoMenu />
 					</Center>
 				</Flex>
 			</Box>

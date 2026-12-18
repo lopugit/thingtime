@@ -25,7 +25,7 @@ const client = () => {
 const owner = client(), stranger = client();
 const suffix = randomUUID().slice(0, 8);
 const register = async (who: ReturnType<typeof client>, name: string) => {
- const response = await who.request('/api/v1/auth/register', { username: `flows-${name}-${suffix}`, password: 'Local-fixture-password-2026!', email: `flows-${name}-${suffix}@example.invalid` });
+ const response = await who.request('/api/v1/auth/register', { username: `flows_${name}_${suffix}`, password: 'Local-fixture-password-2026!', email: `flows-${name}-${suffix}@example.invalid` });
  assert.equal(response.data.ok, true, JSON.stringify({ status: response.status, error: response.data.error }));
  return response.data.user;
 };

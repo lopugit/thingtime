@@ -38,6 +38,9 @@ subject to their own live browser, device and run checks and expiry.
 | Admin allowlist (`isAdminDoc`, `isEnvAdmin`, `ADMIN_USERNAMES`) | `app/api/utils/auth/admin.ts` |
 | Sessions, cookies, roster (account switcher) | `app/api/utils/auth/accounts.ts` (`mergeAccountSession`, `removeAccounts`), `sessions` helpers |
 | PAT scopes / actors for Things routes | `app/api/utils/auth/patScopes.ts`, `resolveThingsActor` |
+| Permissions table (token + app consent catalogs, typed guard ids) | `app/api/utils/auth/permissions.ts`, checked by `permissions.test.ts` (`test:pat-scopes`) |
+| PAT feature capabilities (`actions.run`, `lopu.*`) | `patScopes.ts` (exact ids), `auth/scopedUser.ts` `getScopedActor` → `patTokens.ts` `resolvePatCapabilityActor` |
+| Agent token requests (ask, approve, collect) | `app/api/utils/agents/tokenRequests.ts`, `tokenRequestCore.ts`; page `app/routes/agent-requests.tsx` + `app/components/AgentRequests/*` |
 | Routes | `app/routes/api/v1/auth/*` (`register`, `me`, `logout`, `accounts/{assume,owned,remove,switch}`, `passkeys`, `password-reset`, `two-factor`, `verify-email`, `invites`, `sso-*`, `service-account`, `introspect`, `jwks`, `account-hints`), `app/routes/api/v1/login/_login.tsx`, `app/routes/api/v1/oauth/*` |
 | Admin routes | `app/routes/api/v1/admin/*` (users/public-uploads, ci, integrations, error-logs, moderation, migrations) |
 | Client hooks | `app/hooks/useCurrentUser.tsx`, account switcher components in `app/components/Account/*` |
@@ -69,8 +72,9 @@ scope regressions; see `TESTING.md` for activity-disabled logout/relogin checks.
 
 | Flow | Request | Notes |
 | --- | --- | --- |
-| Register | `POST /api/v1/auth/register` `{ username, password, email, displayName? }` | sets the auth cookie + roster cookies; `emailVerified` starts false |
-| Login | `POST /api/v1/login` `{ username, password }` or `{ challenge, code }` | second form finishes email 2FA |
+| Register | `POST /api/v1/auth/register` `{ username, password, email, displayName? }` | sets the auth cookie + roster cookies; `emailVerified` starts false; new usernames cannot contain `-` |
+| Login | `POST /api/v1/login` `{ username, password }` or `{ challenge, code }` | second form finishes email 2FA; `username` may be a sign-in alias (`<username>-<alias>`) |
+| Sign-in aliases | `GET/POST /api/v1/auth/sign-in-aliases` `{ operation: create \| rename \| delete \| passkey-name }` | Settings → Security → Sign-in aliases; same-origin JSON only |
 | Current user | `GET /api/v1/auth/me` | |
 | Sign one roster account out | `POST /api/v1/auth/accounts/remove` `{ userId }` | revokes its session; no account deletion API exists |
 | Logout | `POST /api/v1/auth/logout` | |
@@ -93,10 +97,45 @@ emitted Vercel header. Custom client hub overrides do not grant CSP permission.
 The password extension forwards non-WebAuthn identity requests unchanged; its
 `test/fedcm-pass-through.test.mjs` covers success, refusal and disabled opt-in.
 
+## Sign-in aliases
+
+A sign-in alias is a private extra sign-in name for one account: `lopu` with
+the alias `dev` also signs in as `lopu-dev`, so a password manager can keep a
+clearly named entry per Thingtime environment. A hyphen always starts the
+alias, so newly chosen usernames (registration, invites, Character handles)
+cannot contain `-`; existing hyphenated usernames keep working because login
+tries the exact username first (`resolveLoginAccount` in `loginUser.ts`).
+
+- Server: `api/utils/auth/signInAliases.ts` (one protected `sign-in-alias`
+  Thing per alias in the HOME things collection, `storageClass: 'control'`,
+  globally unique through root `uniqueKeys` `signInName:<name>`). Naming rules
+  shared with the browser live in `signInAliasNames.ts`.
+- Route: `routes/api/v1/auth/sign-in-aliases/_sign-in-aliases.tsx`
+  (`api.auth-sign-in-aliases` 1.1; rename needs 1.1, everything else 1.0).
+  A rename updates the same row in place (`renameSignInAlias`): the old name
+  stops signing in, the new one takes the same global unique key, and the
+  passkey-name choice stays with the row. Accounts created outside public registration
+  (service accounts, Characters' internal ids) are refused when their name is
+  already an alias (`signInNameClaimedByAlias`).
+- Passkeys: new passkeys are saved under the alias chosen in Settings (the
+  first alias is chosen automatically), e.g. `lopu-dev` / "Lopu (dev)".
+  `hooks/passkeySignals.ts` asks the browser to rename this account's existing
+  passkeys with `signalCurrentUserDetails` only. Never call
+  `signalUnknownCredential` or `signalAllAcceptedCredentials`: every
+  `*.thingtime.com` environment shares rpId `thingtime.com`, so those would
+  hide or delete passkeys that are valid in another environment.
+- A passkey that this environment doesn't know returns a message naming the
+  environment (`passkeyUnavailableMessage`), because the usual cause is picking
+  another environment's passkey from a password manager list.
+- UI: `components/Settings/SignInAliasesSettings.tsx` over the editable block
+  document `signInAliasBlocks.ts`; display state is `signInAliasesScope.ts`.
+  Aliases are private: they never enter public profiles, search or snapshots
+  (`backups/accountInventory.ts` excludes the kind).
+
 ## Tests
 
 - `npm --prefix remix run test:auth-origin`, `test:auth-introspection`,
-  `test:passkeys`, `test:pat-scopes`, `test:account-hints`, `test:invites`,
+  `test:passkeys` (includes sign-in aliases), `test:pat-scopes`, `test:account-hints`, `test:invites`,
   `test:temporary-user`, `test:admin-integrations`.
 - Local admin bootstrap recipe: register a throwaway user, add its username to
   `ADMIN_USERNAMES` in `remix/.env`, restart the dev stack.
@@ -109,6 +148,46 @@ Only `actions/internalActionRequest.ts` installs it, for canonical data routes;
 control-plane and reveal APIs are excluded. `test:lopu` includes host isolation,
 revocation and first-party-only permission-route tests. See
 [Lopu chat access](../lopu-action-access.md).
+
+## Moderation review pages
+
+Each flagged row in `/admin/moderation` links to its review page,
+`/admin/moderation/<thingId>` (route `admin/:section/:item`; only sections in
+`ADMIN_ITEM_SECTIONS` accept an item). The page shows the Thing, where it is
+used and its related Things.
+
+- Read: `GET /api/v1/admin/moderation?subject=<thingId>` (`api.admin-moderation`
+  1.1.0) → `readModerationSubject` in
+  `app/api/utils/moderation/moderationSubject.ts`. It is admin-only and only
+  for Things that have a `moderationFlag` row (404 otherwise). Responses carry
+  bounded summaries with no ACL entries, link keys or storage fields. Generic
+  Thing reads still hide blocked Things and other accounts' private Things
+  from admins, and this read does not change that.
+- Where it's used: a breadth-first walk over `targetId`, `folderId` and
+  `parentId` (budget `MODERATION_LINEAGE_NODES`), plus owner `file` Things that
+  wrap an attachment. Related: attachment, comment and share children of the
+  Thing and, for media, of its post. Each group has a total and the first 20
+  items. `tt:inherit` audiences resolve through the loaded target chain.
+- UI: `ModerationTab.tsx` (row links), `ModerationSubjectView.tsx`. The view
+  model is `moderationSubjectCore.ts` and the editable default layout is
+  `moderationSubjectBlocks.ts` (`SettingsDocumentHost` key
+  `admin-moderation-review`). Same-app links stay in-app, and a review action
+  reloads the page and the queue.
+- Moderators only see public and link-shared content (owner decision in
+  `DECISIONS.md`, 13 December 2026). `moderatorVisibility.ts` runs the
+  canonical `canView`/`canViewInherited` check for an anonymous visitor
+  holding the Thing's link, with the verdict set aside. The queue
+  (`listModerationOverview`) and this read pass every row through it and
+  withhold excerpts, file names, labels and text where it fails
+  (`contentHidden: true`); `toFlagRow` requires that decision. Kind, owner,
+  audience and verdict stay visible.
+- Evidence previews use the normal content route, which already matches the
+  rule: admins can open blocked media on public or link-shared posts, never a
+  private post's. The page doesn't request a preview for hidden content and
+  explains why instead.
+- Tests: `npm --prefix remix run test:moderation` (store contract, the
+  moderator visibility rule over every audience, view model, layout sanitizer) and `test:admin-integrations` (routes), plus the
+  `admin-moderation-subject-guarded` API test.
 
 ## Account drafts and templates
 
@@ -144,11 +223,20 @@ See `password-manager.md` for packaging, separate sign-in and acceptance, Swift
 `AuthenticatorSetupTests`, web `authenticatorSetup*.test.ts` and the isolated
 `test-authenticator-setup-ui.mjs` browser regression.
 
-The controlled `ThingFields.tsx` password rows opt into `CopyPasswordButton.tsx`
-only for non-passkey manager entries. Copy uses an already-authorized draft and
-browser Clipboard API with secret-free inline status; it never reads clipboard
-contents or logs/notifies the value. `scripts/password-copy.browser.html` checks
-exact synthetic writes, rejection/unavailability, masking and stale completions.
+`PasswordEntryEditor.tsx` is a thin adapter: it hands the entry and the
+`password-manager-entry` schema to `<Thingtime mods={{ layout: 'fields' }}>`, and
+`Thingtime/ThingFields.tsx` draws view mode (flush rows, press a row to copy) and
+edit mode (handle, label, value, remove, "add another field", sections).
+`Thingtime/thingMods.ts` derives the shape (title, field list, field types,
+scalars) from the schema; adding a field type or scalar is a schema change in
+`schemas/registry.ts`, not a renderer change. `PasswordManager.tsx` owns the
+view/edit/cancel state and folds the generator, confirmation, icon and
+authenticator tools into `QuietDisclosure` rows. Copy uses the already-authorized
+entry and the browser Clipboard API with secret-free inline status; it never
+reads clipboard contents or logs/notifies the value, and passkey entries pass
+`copyable={false}`. Tests: `thingMods.test.ts` (in `test:passwords`),
+`scripts/test-password-editor.mjs` (desktop and phone) and the manual
+`scripts/password-tools.browser.html` fixture.
 
 `PasswordGenerator.tsx`, `PasswordIcon.tsx` and `PasswordPasskeySetup.tsx` compose
 editable settings blocks; secret output stays in the controlled entry draft.
@@ -296,6 +384,63 @@ editor opts into live server model lists through `waterfallCatalog.ts` and await
 its settings write through `AiWaterfallSelector.onSaveApply`. Regression coverage:
 `modelSync.test.ts`, `waterfallCatalog.test.ts`, and the Claude public catalogue /
 workflow save checklist in TESTING.
+
+## Automatic migration remediation
+
+`app/routes/api/v1/admin/migrations/remediate/_remediate.tsx`
+(`api.admin-migrations-remediate` 1.1.0) runs only registered, non-destructive
+migrations marked `autoRemediate`. They run only when a readiness source in
+`api/utils/migrations/requiredMigrations.ts` names them. Signed GET is for the
+protected storage monitor (scheduled-job HMAC, not day-claimed); POST is for a
+current administrator, same origin. Add new readiness sources there instead of
+per-migration routes. Tests: `test:migrations` (helper and route refusals),
+`test:api-capabilities`. Runbook: `docs/storage-recovery.md`.
+
+## Event-driven due work
+
+Deferred server work runs when it is due, with no polling crons. Plan:
+`PLAN/event-driven-due-work.md`.
+
+| Part | Where |
+| --- | --- |
+| Kinds, order, switches, timing and signatures (pure) | `api/utils/automation/dueWorkCore.ts` |
+| Engine: isolated kinds, wake hint, backoff, piggyback | `dueWorkEngine.ts` |
+| Production wiring: hint store, scheduler arming, kind runners | `dueWork.ts` |
+| Writer announcements | `dueWorkSignals.ts` (`announceDueWork`, `announceDueAt`, `refreshDueWork`) |
+
+- **Route:** `api.automation-due-work` 1.1.0 (`/api/v1/automation/due-work`).
+  Signed scheduler GET; admin same-origin POST runs a full sweep.
+- **Request pipeline:** `executeApiRoute` loads the engine when Nitro passes
+  `runsDueWork`, then calls `maybeRunDueWorkAfterRequest()` after each
+  response.
+- **Writers announce work:**
+  - Lopu reminder create and enable;
+  - recording settings, todo reminders, queue and retry;
+  - Watch uploads (`requestRecordingScan`);
+  - handoffs;
+  - storage recovery jobs;
+  - health on `migration-required`;
+  - push retries (`notifications/pushRetry.ts`) and email retries
+    (`email/service.ts`);
+  - job schedule and `scheduled.*` switch saves (recompute).
+- **Switches:**
+  - `required-migrations`, `storage-recovery`, `notification-deliveries` and
+    `email-outbox` always run;
+  - `scheduled-jobs` runs each job only while its own `scheduled.<job>`
+    switch is on, and only on the alarm, sweep or Run now triggers
+    (`scheduledJobsDue.ts`, with the day claim shared with the signed GET
+    paths);
+  - every other kind needs `scheduled.recordings-run`.
+- **Outbox rows:** `notification-delivery` protected control Things (one per
+  notification, home plane) and `email_messages` rows in `retrying` or
+  `sending`.
+- **Legacy route:** `/api/v1/lopu/recordings/run` (1.9.0) delegates to one
+  manual sweep.
+- **Scheduler:** `cloudflare/scheduler`, one Durable Object alarm plus an
+  hourly cron.
+- **Tests:** `test:automation` (including `deliveryAndJobs.test.ts`),
+  `test:storage`, `test:migrations`, `test:storage-recovery`,
+  `test:notifications`, `test:schemas`, `test:api-capabilities`.
 
 ## Incident cleanup
 
@@ -457,8 +602,15 @@ refresh hint, and the initiating page reloads its authorized list. Connections
 and filter caches are scoped to owner, API origin and data plane. An identity
 change retires in-flight reads and their visible state. `oauthPendingBlocks.ts`
 defines the independently editable status and Stop waiting control through the
-shared settings document host. Native hosts retain their original external
-navigation handoff. Run
+shared settings document host. Native Connections uses the optional 2.3.0
+browser return contract on the exact selected API. Provider consent stays in the
+system browser. The existing provider callback temporarily seals the response
+and offers a platform-specific app activation link. The link carries no receipt
+or credential. The initiating app collects via the same route's POST method
+using a private receipt, current session, and original API origin. The shared
+OAuth path exchanges and saves once, and Connections refreshes its authorized
+list. Stop waiting, navigation, and identity changes retire the client attempt.
+Run `test:connections:oauth` for native return and session isolation. Also run
 `test:connections`, `test:connections:oauth-tab`, and `test:api-capabilities`;
 see README social OAuth setup and TESTING acceptance.
 
@@ -467,6 +619,12 @@ canonical `api.auth-accounts` roster into the selected first-party document;
 `BrowserExtensionAccounts.tsx` reuses Login and AccountSwitcher in an owned popup.
 `browser-extension/accounts.js` binds discovery to origin, document and identity
 generation, clears stale catalog/requests, and preserves explicit local Lock.
+When required, the workspace reuses an inactive first-party browser tab to
+check the existing session. The site-scoped chooser and workspace share
+per-entry successful fill counts, and the content script offers an exact
+account match when the user focuses a password field. `api.passwords` 1.10.0
+registers the exact Google Accounts sign-in destination for Google home page
+entries. The client continues to consume the negotiated exact-origin catalog.
 No session cookie or token crosses the bridge. See
 [extension accounts](../browser-extension-accounts.md), extension account/content
 regressions and `password-extension-accounts.integration.ts` for real API and
@@ -490,6 +648,29 @@ metadata. Connections renders a local link mark while pending or unavailable.
 The provider catalog uses a separate Settings Builder document with one editable
 repeated card template. Its logo has normal upload and optional URL controls;
 its Connect block calls the same scoped, synchronous OAuth gesture handler.
+
+## Connections account library additions
+
+`connections/chatgptIdentity.ts` registers the `chatgpt` identity provider
+(approved `oaiapp_` client, PKCE, nonce, RS256 ID-token verification against
+OpenAI's JWKS). Confirmed scopes come from the token response or verified
+claims only; the ID token is evidence, never a bearer. `catalog.ts` adds
+YouTube and ChatGPT named permission catalogs; `googleServiceActions.ts` and
+`googleServiceRequests.ts` add fixed YouTube reads (`api.connections-named`
+1.2.0). Version 1.3.0 adds the `gemini-account` provider (`providers.ts`, shared
+Google client, `GEMINI_ACCOUNT_PROVIDER` scopes in `catalog.ts`) and the fixed
+`gemini.list-models` read; `namedOperationMinimumVersion` in `namedAccess.ts` is
+the per-operation client negotiation. `providerErrors.ts` maps Gemini API
+failures to fixed copy. `AIAccountsSection.tsx` is a collapsed Connections
+section holding collapsed provider groups: `AIVaultAccounts.tsx` renders the
+Claude, Grok and Gemini groups from one vault read (Secure Vault `anthropic`,
+`anthropic-api-key`, `xai` and `google` entries through `/api/v1/lopu/vault`),
+using editable `aiVaultAccountBlocks.ts` documents per group and the pure
+catalog, draft checks and scope in `connections/aiVaultAccounts.ts`. Add a new
+vault-backed AI provider there, not as another component. The existing
+`ChatGPTPlanSettings` is its own lazily mounted group. Run `test:connections`,
+`test:api-capabilities`, `test:connections:oauth-tab` and
+`test:connections:ai-accounts`.
 
 ## Agent provider credential import
 
@@ -619,3 +800,58 @@ The Admin deployment profile editor uses separate editable blocks in
 `admin/ci/deployment-profiles` requires the active administrator, while
 `integrations/ci/deployment-profiles` is a purpose-bound, signed controller
 read. Register both through the API docs and Nitro catch-all.
+
+## Automation switches (Admin → Automation)
+
+One administrator on/off switch per automatic, repeating or scheduled feature;
+all are off unless turned on. See `TESTING.md` → "Automation switches".
+
+| Concern | Path |
+| --- | --- |
+| Switch catalogue, defaults, activity-id → switch mapping | `app/automation/automationSwitches.ts` |
+| Settings singleton store (`automation-switches`) | `app/api/utils/automation/automationSwitchesStore.ts` |
+| Public read (CDN-cached) | `app/routes/api/v1/automation/switches/_switches.tsx` (`api.automation-switches`) |
+| Admin read/save | `app/routes/api/v1/admin/automation-switches/_automation-switches.tsx` (`api.admin-automation-switches`) |
+| Browser enforcement | `app/automation/automationSwitchesClient.ts`, consumed by `app/activity/activityManager.ts` (`blocked`) and `app/hooks/backgroundRefresh.ts` (`blocked`) |
+| Scheduled jobs | `claimScheduledDay` in `app/api/utils/automation/jobSchedules.ts` checks `scheduled.<job id>` |
+| Admin UI (editable blocks) | `app/components/Admin/AutomationSwitchesSettings.tsx`, `automationSwitchBlocks.ts` |
+| Native readers | `iOS/Shared/ThingtimeAutomationSwitches.swift` (iPhone + Watch), `macos/ThingtimeNode/Sources/ThingtimeNodeCore/ThingtimeAutomationSwitches.swift` |
+
+When adding a new poller, register it through `activityInterval` or
+`subscribeBackgroundRefresh` (unlisted ids fall under `web.other`), or add a
+switch to the catalogue and check it before starting native or server loops.
+Tests: `npm --prefix remix run test:automation`.
+
+## Agent token requests
+
+An agent that can only open links asks a user for a personal access token at
+`GET /api/v1/user-request-token-get?payload={"user":"<username>"}`. Only
+ordinary accounts are targets (not temporary or Character accounts). The owner
+receives an `agent-request` notification on every device that opens
+`/agent-requests?request=<id>`. There they approve with any combination of
+the four rules plus individually ticked scopes from the shared catalog, or an
+existing token, or deny. Every option is a tick box. Deciding requires a full session (`getCurrentUser`);
+PATs, including through `-get`, get 401. Approval mints an allowGet PAT
+(`createdVia: 'agent-request'`) or turns GET links on for the chosen existing
+token. Selected things are granted through `grantThingAclEntries` with
+`tt:token/<jti>` rows. A failure after minting revokes the new token and
+releases the claim. Requests are `agent-request-v1` rows in the home `authOtps`
+satellite (FUNDAMENTALS §3). A password reset deletes them and revokes PATs.
+The agent's secret is the only way to collect the token, and the token string
+is never stored or returned to the owner. Run `test:agent-requests`,
+`test:notifications` and `test:pat-scopes`; see
+[agent GET requests](../agent-get-requests.md) and the TESTING.md "Agent token
+requests" checklist.
+
+## Local AI endpoints (macOS)
+
+**Secure Vault → Local AI endpoints** renders the account-editable
+`localAIProxyBlocks.ts`. The renderer negotiates `node.local-ai-proxy` 1.0.0
+through the Electron bridge. Electron verifies the active full account and
+selected API origin using the same authenticated desktop identity read as
+folder sync, then calls the signed Node's local XPC method
+`local-ai-proxy.manage`. The bundled `MCP/src/nodeRuntime.ts` dispatches to
+`localAIProxy/service.js`; no cloud route can forward commands or access host
+loopback addresses. The service publishes the routes and feature versions
+from its own listener, as described in the
+[Node runbook](../../macos/ThingtimeNode/README.md#local-ai-endpoints).

@@ -36,9 +36,9 @@ export const WatchCodeField = ({ value, onChange }: { value: string; onChange: (
 							position="relative"
 							sx={{ '&::before': { content: '""', display: 'block', paddingTop: '100%' } }}
 							border="1px solid"
-							borderColor={active ? 'var(--tt-ink, #16161a)' : 'var(--tt-border, #e7e7ed)'}
-							borderRadius={count === 4 ? '12px' : '8px'}
-							background="var(--tt-card, white)"
+							borderColor={active ? 'var(--tt-ink, #16161a)' : 'transparent'}
+							borderRadius="var(--tt-radius-sm, 8px)"
+							background="var(--tt-surface-alt, #f5f5f7)"
 							boxShadow={active ? '0 0 0 4px rgba(212, 101, 185, .16)' : undefined}
 							fontFamily="mono"
 							fontSize={count === 4 ? '28px' : { base: '17px', md: '22px' }}

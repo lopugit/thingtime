@@ -56,8 +56,8 @@ export const ErrorLogsPage = () => {
         <Text role="status" mb={3}>{busy ? 'Checking for error logs…' : visible ? `${visible.items.length} error log${visible.items.length === 1 ? '' : 's'} shown` : ''}</Text>
         {error && <Text role="alert" mb={4}>{error}</Text>}
         {!busy && visible?.items.length === 0 && <Text>No error logs match this search.</Text>}
-        <Flex direction="column" gap={4}>
-          {visible?.items.map(item => <Box key={item.id} border="1px solid var(--tt-border, #e8e8ee)" borderRadius="12px" p={4} bg="var(--tt-card, white)" minWidth={0} overflowWrap="anywhere">
+        <Flex direction="column">
+          {visible?.items.map((item, index) => <Box key={item.id} borderTop={index ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined} py={4} minWidth={0} overflowWrap="anywhere">
             <Flex justify="space-between" gap={2} wrap="wrap" mb={2}><Text fontWeight={700}>{item.source}{item.provider ? ` · ${item.provider}` : ''}{item.status ? ` · ${item.status}` : ''}</Text><Text fontSize="sm">{new Date(item.createdAt).toLocaleString()}</Text></Flex>
             <Text mb={2}>{item.message}</Text>
             {item.route && <Text fontSize="sm" mb={2}>{item.method} {item.route}</Text>}

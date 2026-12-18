@@ -109,11 +109,11 @@ export const NotificationRow = (props: {
               fontWeight={600}
               letterSpacing="0.08em"
               textTransform="uppercase"
-              color={MUTED}
+              color="var(--tt-text, #5a5a66)"
               paddingX="6px"
               paddingY="1px"
               borderRadius="999px"
-              border="1px solid var(--tt-border, #ececef)"
+              background="var(--tt-surface-alt, #f5f5f7)"
             >
               {NOTIFICATION_CATEGORY_META[category].emoji} {NOTIFICATION_CATEGORY_META[category].label}
             </Text>

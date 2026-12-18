@@ -3,7 +3,7 @@ import test from 'node:test';
 import { integrationBuilderSeeds, LIBRARY_PROVIDERS, libraryComponentId } from './builderPages';
 import { LIBRARY_EXAMPLES } from './catalog';
 import { LIBRARY_BUILDER_INDEX, libraryBuilderHref, libraryExamplePageId, libraryServicePageId } from './builderLinks';
-import { validateThingtimeCrystal, MAX_WEBPAGE_BLOCKS } from '../schemas/registry';
+import { validateThingtimeCrystal } from '../schemas/registry';
 import { countBlocks, type WebpageBlock } from '../components/Builder/webpageBlocks';
 import { capabilitySatisfies, thingtimeCapabilityManifest } from '../api/utils/capabilities/thingtimeCapabilities';
 
@@ -21,7 +21,6 @@ test('the complete hierarchy has one index, every service, and every example as 
 		assert.ok(validated.ok, `${seed.shareId}: ${validated.ok === false ? validated.error : ''}`);
 		if (seed.kind === 'webpage') {
 			assert.deepEqual(validated.crystal.blocks, seed.crystalInput.blocks);
-			assert.ok(countBlocks(seed.crystalInput.blocks as WebpageBlock[]) <= MAX_WEBPAGE_BLOCKS - 8, seed.shareId);
 		}
 	}
 });

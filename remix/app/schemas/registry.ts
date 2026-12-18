@@ -1,3 +1,4 @@
+import { parseAttachmentPresentation, type GalleryPresentation } from './attachmentPresentation';
 import { isCssPropertyName, isSafeWebpageCssValue, normalizeCssPropertyName } from './cssDeclarationNames';
 import { pageCollectionBinding } from './pageCollections';
 import { THING_METADATA_KIND } from '../utils/thingMetadata.ts';
@@ -20,7 +21,6 @@ import { TIMELINE_VERSION_NAME_KIND } from '../timeline/versionNames.ts';
 import { copyActionJson } from './actionJsonInput.ts';
 import { TIMELINE_EVENT_KIND, TIMELINE_LINK_KIND } from '../timeline/contract.ts';
 import { parseBrowserExpressionLimits } from './browserActions';
-import { BROWSER_ACTION_EXPANDED_LIMITS } from './browserActions';
 import { parseActionRequestPagination } from './actionRequestPagination';
 import { BROWSER_ACTION_OPS, actionHttpEndpoint, isActionHttpEndpoint } from './browserActions';
 import { postThingReferences } from '../components/Feed/postThingReferences.ts';
@@ -42,7 +42,8 @@ import { isActionLookupProvider } from './actionLookups';
 import { sanitizeReactionToken } from '../utils/reactionTokens.ts';
 // @ts-ignore Node 24 executes TypeScript directly and requires the extension.
 import { blocksToText, isEditorJsDoc } from '../components/Editor/editorJsValue.ts';
-import { MAX_EXPRESSION_ARGS, catalogueSignature, isLambdaArg } from './actionExpressions.ts';
+import { catalogueSignature, isLambdaArg } from './actionExpressions.ts';
+import { tighterLimit, type FeatureLimitField, type FeatureLimits, type LimitValue } from '../api/utils/subscriptions/featureLimits.ts';
 // Pure attachment metadata/envelope vocabulary shared with the server storage
 // layer. This module has no Node imports, so registry remains browser-safe.
 import {
@@ -604,7 +605,6 @@ export const EMOJI_DATA_URI_PATTERN = /^data:image\/(gif|webp|png|apng|jpeg);bas
 // Extended (the schema-free sidecar every thing carries) — see sanitizeExtended
 // below for the full story. Nesting has no validator rail — the only depth
 // bound is the database's own (MAX_STORABLE_NESTING below).
-export const EXTENDED_MAX_BYTES = 512 * 1024;
 // The wildcard text index's language_override field name. Data-crystal keys
 // can never collide with it (their grammar bans ':'), but extended accepts any
 // key — except this one, which would hijack or break the text index.
@@ -714,7 +714,7 @@ const rootThingSchema: ThingtimeSchema = {
       name: 'extended',
       type: 'record',
       required: false,
-      description: `Schema-free sidecar: any JSON up to ${EXTENDED_MAX_BYTES} bytes, stored untouched, never validated, structured-searchable, or interpreted. Replace-on-write; null clears it.`
+      description: `Schema-free sidecar: any JSON, stored untouched, never validated, structured-searchable, or interpreted. Replace-on-write; null clears it.`
     },
     { name: 'ownerId', type: 'id', required: true, system: true, description: 'The owning user id.' },
 		{
@@ -1299,31 +1299,9 @@ const dataSchema: ThingtimeSchema = {
 // data shape other things can follow in their crystal (e.g. a "Table" with
 // legs/material/width), and the /search page browses them to prefill its query
 // builder. Field defs are bounded and whitelisted — never arbitrary JSON.
-export const MAX_SCHEMA_NAME_CHARS = 60;
-export const MAX_SCHEMA_DESCRIPTION_CHARS = 500;
-// Field cardinality is unrestricted; schema depth and identifier grammar
-// remain explicit so authored fields stay portable and safely addressable.
-export const MAX_SCHEMA_ENUM_VALUES = 30;
-export const MAX_SCHEMA_ENUM_VALUE_CHARS = 60;
-export const MAX_SCHEMA_UNIT_CHARS = 20;
-// Matches the search grammar's MAX_FIELD_DEPTH and sits far inside data
-// crystals' storable nesting (MAX_STORABLE_NESTING) — a schema can never
-// describe a shape deeper than what can be stored or searched.
-export const MAX_SCHEMA_FIELD_DEPTH = 6;
-// `render`: the optional serialised component tree a schema can carry (chakra
-// or element shaped) — caps match the client renderers' node/depth gates.
-// A stored render TEMPLATE counts every value (each style key is a node), so
-// an app screen with a few dozen styled elements runs to ~1500 nodes while
-// still drawing well under the renderers' 600-element DOM budget (branches
-// and repeats resolve to one path at draw time). 2000 / 48KB is the stored
-// bound; the resolver's MAX_RESOLVED_VALUES and the renderers' MAX_NODES
-// stay the draw-time bounds.
-export const MAX_SCHEMA_RENDER_BYTES = 48 * 1024;
-// stored depth counts wrapper objects (a ttIf → then → ttEach → node chain is
-// four levels for one drawn element), so it sits well above the renderers'
-// 24-level DOM cap, which the RESOLVED tree still has to clear
-export const MAX_SCHEMA_RENDER_DEPTH = 48;
-export const MAX_SCHEMA_RENDER_NODES = 2000;
+// Text lengths, choices, nesting and size are subscription-tier settings
+// (api/utils/subscriptions/featureLimits.ts), measured when a Thing is saved by
+// definitionMeasurements.ts. The sanitizers below check shape and safety only.
 export const SCHEMA_FIELD_TYPES = ['string', 'number', 'boolean', 'date', 'enum', 'string[]', 'object', 'array', 'json'] as const;
 export type SchemaFieldType = (typeof SCHEMA_FIELD_TYPES)[number];
 
@@ -1363,8 +1341,8 @@ const schemaThingSchema: ThingtimeSchema = {
     'like any crystal, builtin seeds included. /schemas browses every published ' +
     'schema; /search prefills its query builder from the field definitions.',
   fields: [
-    { name: 'name', type: 'string', required: true, max: MAX_SCHEMA_NAME_CHARS, description: 'Display name, e.g. "Table".' },
-    { name: 'description', type: 'string', required: false, max: MAX_SCHEMA_DESCRIPTION_CHARS, description: 'What this shape describes.' },
+    { name: 'name', type: 'string', required: true, description: 'Display name, e.g. "Table".' },
+    { name: 'description', type: 'string', required: false, description: 'What this shape describes.' },
     {
       // 'record', not 'object': the field-definition tree is recursive (children
       // of children), which the closed schema-thing grammar can't express — an
@@ -1373,7 +1351,7 @@ const schemaThingSchema: ThingtimeSchema = {
       type: 'record',
       required: true,
       description:
-        `Ordered field definition tree, ${MAX_SCHEMA_FIELD_DEPTH} levels: ` +
+        `Ordered field definition tree: ` +
         `{ name, type (${SCHEMA_FIELD_TYPES.join('/')}), description?, required?, values? (enum), ` +
         'min?/max?/unit? (number), maxLength? (string), minItems?/maxItems? (arrays), ' +
         'children? (object), items? (array) }.'
@@ -1383,7 +1361,7 @@ const schemaThingSchema: ThingtimeSchema = {
       name: 'render',
       type: 'record',
       required: false,
-      description: `Optional serialised component preview — a chakra tree ({ chakra: "Box", props, children }) or element tree ({ tag: "div", props, children }), max ${MAX_SCHEMA_RENDER_BYTES} bytes / ${MAX_SCHEMA_RENDER_NODES} nodes, always drawn through the sanitising allowlist renderers.`
+      description: `Optional serialised component preview — a chakra tree ({ chakra: "Box", props, children }) or element tree ({ tag: "div", props, children }), always drawn through the sanitising allowlist renderers.`
     }
   ],
   example: {
@@ -1438,26 +1416,28 @@ export const COMPONENT_LIBRARIES = [
 	'thingtime',
 	'custom'
 ] as const;
-export const MAX_COMPONENT_ARG_NAME_CHARS = 40;
-export const MAX_COMPONENT_ARG_LABEL_CHARS = 40;
-export const MAX_COMPONENT_ARG_DESCRIPTION_CHARS = 200;
-export const MAX_COMPONENT_ARG_DEFAULT_CHARS = 400;
-export const MAX_COMPONENT_SAVED_ARG_CHARS = 2000;
-export const MAX_COMPONENT_CATEGORY_CHARS = 40;
-export const MAX_COMPONENT_KEY_CHARS = 80;
-export const MAX_COMPONENT_PREVIEW_BG_CHARS = 200;
+/** Formats keep their character patterns; their length is not limited.
+ * Keys, references and routes that travel in a page address stay within the
+ * 14 KB the hosting CDN accepts for a whole URL (Vercel's URL_TOO_LONG), less
+ * 1 KB for the origin and query, so every saved one can still be opened. */
+export const PLATFORM_URL_MAX_CHARS = 14 * 1024;
+export const MAX_URL_PART_CHARS = PLATFORM_URL_MAX_CHARS - 1024;
+/** Why a key or route that passes its pattern was still refused. */
+export function urlPartTooLong(field: string): string {
+	return `${field} is longer than one link can carry (${MAX_URL_PART_CHARS.toLocaleString('en')} characters; the hosting CDN refuses URLs over 14 KB)`;
+}
+export const MAX_COMPONENT_ARG_NAME_CHARS = Number.POSITIVE_INFINITY;
+export const MAX_COMPONENT_KEY_CHARS = MAX_URL_PART_CHARS;
 export const COMPONENT_ARG_TYPES = ['string', 'text', 'number', 'boolean', 'enum', 'color'] as const;
 export const COMPONENT_ARG_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const COMPONENT_KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-// Webpage block-tree caps (grammar + sanitizer live beside the component
-// sanitizer further down; see the webpage block grammar section).
-export const MAX_WEBPAGE_BLOCKS = Number.POSITIVE_INFINITY;
-export const MAX_WEBPAGE_BLOCK_DEPTH = Number.POSITIVE_INFINITY;
-export const MAX_WEBPAGE_BLOCK_ID_CHARS = 40;
-export const MAX_WEBPAGE_BLOCK_REF_CHARS = 128;
-export const MAX_WEBPAGE_BLOCKS_BYTES = Number.POSITIVE_INFINITY;
-export const MAX_WEBPAGE_ROUTE_CHARS = 120;
+// Webpage identifiers (grammar + sanitizer live beside the component sanitizer
+// further down; see the webpage block grammar section).
+export const MAX_WEBPAGE_BLOCK_ID_CHARS = Number.POSITIVE_INFINITY;
+/** A block names its component by id or key, so a ref is as long as a key. */
+export const MAX_WEBPAGE_BLOCK_REF_CHARS = MAX_URL_PART_CHARS;
+export const MAX_WEBPAGE_ROUTE_CHARS = MAX_URL_PART_CHARS;
 export const WEBPAGE_BLOCK_TYPES = ['component', 'container', 'text', 'native', 'media', 'html', 'element', 'collection', 'condition'] as const;
 export const WEBPAGE_CONTAINER_DIRECTIONS = ['column', 'row', 'grid'] as const;
 export const WEBPAGE_TEXT_STYLES = ['body', 'heading', 'eyebrow'] as const;
@@ -1466,11 +1446,10 @@ export const WEBPAGE_ROUTE_PATTERN = /^\/[a-z0-9\-/_]*$/;
 // HTML is stored as source and never trusted at render. The renderer applies
 // its sanitizing allowlist and execution budgets; document/transport storage
 // boundaries remain independent of the amount of authored CSS and HTML.
-export const MAX_WEBPAGE_MEDIA_SRC_CHARS = 2048;
-// source-bound blocks may poll on an interval (a clock, a live tally):
-// bounded below so one page can never hammer the executor
-export const MIN_WEBPAGE_SOURCE_INTERVAL_MS = 5_000;
-export const MAX_WEBPAGE_SOURCE_INTERVAL_MS = 3_600_000;
+// source-bound blocks may poll on an interval (a clock, a live tally). How
+// often is a tier setting (sourceRefreshesPerMinute), and a tick never overlaps
+// the read before it. 2^31-1 ms is the longest delay a browser timer can hold.
+export const LONGEST_TIMER_MS = 2_147_483_647;
 export const DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS = 15_000;
 export const WEBPAGE_TEXT_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'span', 'div', 'blockquote', 'pre', 'code'] as const;
 export const WEBPAGE_MEDIA_KINDS = ['image', 'video', 'audio'] as const;
@@ -1493,8 +1472,8 @@ const componentSchema: ThingtimeSchema = {
 		'"Save version" stores a user-owned component thing whose savedArgs snapshot the tester ' +
 		'state, linked back via componentKey/forkOf.',
 	fields: [
-		{ name: 'name', type: 'string', required: true, max: MAX_SCHEMA_NAME_CHARS, description: 'Display name, e.g. "Solid Button".' },
-		{ name: 'description', type: 'string', required: false, max: MAX_SCHEMA_DESCRIPTION_CHARS, description: 'What this component is and when to use it.' },
+		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "Solid Button".' },
+		{ name: 'description', type: 'string', required: false, description: 'What this component is and when to use it.' },
 		{
 			name: 'library',
 			type: 'enum',
@@ -1502,13 +1481,13 @@ const componentSchema: ThingtimeSchema = {
 			values: [...COMPONENT_LIBRARIES],
 			description: 'The design language this component follows; user-authored components default to custom.'
 		},
-		{ name: 'category', type: 'string', required: false, max: MAX_COMPONENT_CATEGORY_CHARS, description: 'Catalog category, e.g. buttons, forms, feedback, navigation, flow.' },
+		{ name: 'category', type: 'string', required: false, description: 'Catalog category, e.g. buttons, forms, feedback, navigation, flow.' },
 		{ name: 'source', type: 'record', required: false, description: 'Viewer-owned Action binding: { action, inputs?, refresh?: load/manual/interval/live, intervalMs? }. Source values resolve into result/state/error; the page can override this binding.' },
 		{ name: 'componentKey', type: 'string', required: false, max: MAX_COMPONENT_KEY_CHARS, description: 'Stable slug identity linking saved versions to their source component.' },
 		{ name: 'familyKey', type: 'string', required: false, max: MAX_COMPONENT_KEY_CHARS, description: 'Groups the library renditions (designs) of one functional component — /components shows one card per family.' },
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved instances of a componentKey.' },
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the component this one was saved/forked from (provenance only).' },
-		{ name: 'previewBg', type: 'string', required: false, max: MAX_COMPONENT_PREVIEW_BG_CHARS, description: 'Optional CSS background for the preview surface (e.g. a dotted canvas).' },
+		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the preview surface (e.g. a dotted canvas).' },
 		{
 			// recursive/open-but-bounded structures — same honest 'record'
 			// classification the schema thing uses for its field tree
@@ -1531,8 +1510,7 @@ const componentSchema: ThingtimeSchema = {
 			type: 'record',
 			required: true,
 			description:
-				`Serialised render template — element ({ tag: "div", props, children }) or chakra shaped, max ` +
-				`${MAX_SCHEMA_RENDER_BYTES} bytes / ${MAX_SCHEMA_RENDER_NODES} nodes, drawn only through the sanitising ` +
+				`Serialised render template — element ({ tag: "div", props, children }) or chakra shaped, drawn only through the sanitising ` +
 				'allowlist renderers after arg-template resolution.'
 		}
 	],
@@ -1583,13 +1561,13 @@ const webpageSchema: ThingtimeSchema = {
 		'viewer-owned webpage with the same siteRoute personalises it. Standalone pages serve at ' +
 		'/p/<shareId>.',
 	fields: [
-		{ name: 'name', type: 'string', required: true, max: MAX_SCHEMA_NAME_CHARS, description: 'Display name, e.g. "My portfolio".' },
-		{ name: 'description', type: 'string', required: false, max: MAX_SCHEMA_DESCRIPTION_CHARS, description: 'What this page is for.' },
+		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "My portfolio".' },
+		{ name: 'description', type: 'string', required: false, description: 'What this page is for.' },
 		{ name: 'pageKey', type: 'string', required: false, max: MAX_COMPONENT_KEY_CHARS, description: 'Stable slug identity linking saved versions of one page.' },
 		{ name: 'siteRoute', type: 'string', required: false, max: MAX_WEBPAGE_ROUTE_CHARS, description: 'App route this page describes (site pages only), e.g. /status.' },
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved instances of a pageKey.' },
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the webpage this one was forked from (provenance only).' },
-		{ name: 'previewBg', type: 'string', required: false, max: MAX_COMPONENT_PREVIEW_BG_CHARS, description: 'Optional CSS background for the page canvas.' },
+		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the page canvas.' },
 		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes.' },
 		{
 			name: 'blocks',
@@ -1655,42 +1633,11 @@ export const ACTION_STEP_OPS = [
 ] as const;
 export const ACTION_CAPABILITIES = ['http.request', 'lookup', 'things.read', 'things.create', 'things.update', 'things.delete', 'actions.invoke'] as const;
 export const ACTION_INPUT_TYPES = ['string', 'text', 'number', 'boolean', 'enum', 'json'] as const;
-export const MAX_ACTION_STEPS = 40;
-export const MAX_ACTION_CAPABILITY_ENTRIES = 8;
-export const MAX_ACTION_CAPABILITY_SCOPES = 12;
-export const MAX_ACTION_KEY_CHARS = 80;
-export const MAX_ACTION_SCHEMA_REF_CHARS = 128;
-export const MAX_ACTION_STEP_VALUE_KEYS = 48;
-export const MAX_ACTION_STEP_STRING_CHARS = 2000;
-// expressions nest two levels per call ({ ttExpr: [ … ] }), so a readable
-// program composes six or seven calls deep — the run-time budget bounds cost
-export const MAX_ACTION_STEP_VALUE_DEPTH = 16;
-export const MAX_ACTION_CONCAT_PARTS = 24;
-export const MAX_ACTION_SEARCH_LIMIT = 100;
-export const MAX_ACTION_SEARCH_OFFSET = 1000;
-export const MAX_ACTION_SEARCH_WHERE_KEYS = 8;
-export const MAX_ACTION_SEARCH_MATCH_KEYS = 4;
-export const MAX_ACTION_SEARCH_MATCH_CHARS = 120;
-export const MAX_ACTION_EACH_ITEMS = 20;
-// A search reads ONE of three corpora. 'own' and 'public' differ only in
-// whose docs they match; 'system' is a different KIND of source and exists
-// because "public" is not the same claim as "platform-authored".
-//
-// Seeded app content (StarsAlign's school entries, Pokeworld's species) is
-// public data things, so a `public` search finds it — but it also finds
-// every OTHER public data thing carrying the same schema stamp, and
-// `crystal.schema` is a free-form convention field on the open `data`
-// crystal: any signed-in account can create a public data thing naming a
-// public schema (createThing only checks that a supplied `schemaId` resolves
-// to a schema the writer can SEE, and a seeded schema is world-readable).
-// A platform action reading its own seeded corpus in `public` scope
-// therefore reads a corpus strangers can write into: with the default
-// newest-first sort and `limit: 1`, the newest forged row wins and every
-// viewer of that app page reads it. 'system' pins `ownerId: 'system'` so a
-// program that means "the rows the seed wrote" says exactly that.
+export const MAX_ACTION_KEY_CHARS = MAX_URL_PART_CHARS;
+export const MAX_ACTION_SCHEMA_REF_CHARS = MAX_URL_PART_CHARS;
 export const ACTION_SEARCH_SCOPES = ['own', 'public', 'system'] as const;
 export const ACTION_SEARCH_SORT_DIRECTIONS = ['asc', 'desc'] as const;
-export const ACTION_SEARCH_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,59}$/;
+export const ACTION_SEARCH_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 export const MAX_ACTION_TRACE_ENTRIES = 60;
 export const MAX_ACTION_RUN_ERROR_CHARS = 2000;
 // The most run records GET /api/v1/actions/runs will ever hand back in one
@@ -1708,24 +1655,30 @@ export const MAX_ACTION_RUN_HISTORY = 50;
 // endpoint would still show.
 export const MAX_ACTION_RUNS_RETAINED = 50;
 export const ACTION_KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-// Server-enforced ceilings for the per-invocation envelope. Authors may lower
-// every knob; these are the hard caps the executor clamps against.
-export const ACTION_LIMIT_CEILINGS = {
-	timeoutMs: 10_000,
-	maxOperations: 100,
-	maxDepth: 8,
-	maxChildActions: 20,
-	maxResultBytes: 256 * 1024,
-	maxInputBytes: 64 * 1024
-} as const;
-export const ACTION_LIMIT_DEFAULTS = {
-	timeoutMs: 5_000,
-	maxOperations: 40,
-	maxDepth: 4,
-	maxChildActions: 10,
-	maxResultBytes: 64 * 1024,
-	maxInputBytes: 16 * 1024
-} as const;
+// The per-invocation envelope. An author may set any knob on their own Action;
+// the subscription tier supplies the other bound through this mapping. With
+// neither set a run is unlimited.
+export const ACTION_LIMIT_FEATURES = {
+	timeoutMs: 'actionTimeMs',
+	maxOperations: 'actionOperations',
+	maxDepth: 'actionCallDepth',
+	maxChildActions: 'actionChildRuns',
+	maxResultBytes: 'actionResultBytes',
+	maxInputBytes: 'actionInputBytes'
+} as const satisfies Record<string, FeatureLimitField>;
+export type ActionLimitKey = keyof typeof ACTION_LIMIT_FEATURES;
+export const ACTION_LIMIT_KEYS = Object.keys(ACTION_LIMIT_FEATURES) as ActionLimitKey[];
+
+/** What one run may use: the author's own setting or the tier's, whichever is tighter. */
+export const actionRunLimits = (program: { limits?: unknown } | null | undefined, tier: FeatureLimits): Record<ActionLimitKey, LimitValue> => {
+	const declared = (program?.limits && typeof program.limits === 'object' ? program.limits : {}) as Record<string, unknown>;
+	return Object.fromEntries(
+		ACTION_LIMIT_KEYS.map((key) => {
+			const own = declared[key];
+			return [key, tighterLimit(typeof own === 'number' && Number.isFinite(own) ? own : null, tier[ACTION_LIMIT_FEATURES[key]])];
+		})
+	) as Record<ActionLimitKey, LimitValue>;
+};
 
 const actionSchema: ThingtimeSchema = {
 	id: 'action',
@@ -1749,11 +1702,11 @@ const actionSchema: ThingtimeSchema = {
 		'and the action owner’s Vault credential; provider results are omitted from run history. ' +
 		'Authored actions cannot supply arbitrary network destinations or read raw secrets.',
 	fields: [
-		{ name: 'name', type: 'string', required: true, max: MAX_SCHEMA_NAME_CHARS, description: 'Display name, e.g. "Create customer".' },
-		{ name: 'description', type: 'string', required: false, max: MAX_SCHEMA_DESCRIPTION_CHARS, description: 'What this action does and when to run it.' },
+		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "Create customer".' },
+		{ name: 'description', type: 'string', required: false, description: 'What this action does and when to run it.' },
 		{ name: 'runtime', type: 'string', required: false, description: 'server (default) or browser. Browser programs use request steps with the current session.' },
 		{ name: 'actionKey', type: 'string', required: false, max: MAX_ACTION_KEY_CHARS, description: 'Stable slug identity (lowercase-dashed) other actions can invoke by key.' },
-		{ name: 'category', type: 'string', required: false, max: MAX_COMPONENT_CATEGORY_CHARS, description: 'Catalog category, e.g. customers, invoices, utilities.' },
+		{ name: 'category', type: 'string', required: false, description: 'Catalog category, e.g. customers, invoices, utilities.' },
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved revisions of an actionKey.' },
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the action this one was forked from (provenance only).' },
 		{
@@ -1769,9 +1722,8 @@ const actionSchema: ThingtimeSchema = {
 			name: 'steps',
 			type: 'record',
 			required: true,
-			max: MAX_ACTION_STEPS,
 			description:
-				`Ordered step list, 1–${MAX_ACTION_STEPS}, each { op: ${ACTION_STEP_OPS.join(' | ')}, … }. ` +
+				`Ordered step list, each { op: ${ACTION_STEP_OPS.join(' | ')}, … }. ` +
 				'things.create { schema, values }; things.ensure { schema, key, values, folderId?, each?, matchFields? }; things.get { id }; things.search { schema?, limit? }; ' +
 				'things.update { id, values }; actions.invoke { action, inputs? }; lookup { provider, credentialId, query }; return { value }. ' +
 				'Values are literal JSON, whole-value refs, or ttConcat compositions.'
@@ -1780,9 +1732,8 @@ const actionSchema: ThingtimeSchema = {
 			name: 'capabilities',
 			type: 'record',
 			required: false,
-			max: MAX_ACTION_CAPABILITY_ENTRIES,
 			description:
-				`Declared capability list, max ${MAX_ACTION_CAPABILITY_ENTRIES}: { capability (${ACTION_CAPABILITIES.join('/')}), ` +
+				`Declared capability list: { capability (${ACTION_CAPABILITIES.join('/')}), ` +
 				'schemas? (scope list), actions? (invoke allowlist), providers? (lookup allowlist) }. Save-time validation requires every step ' +
 				'to be covered by a declared capability, so the declaration is always true.'
 		},
@@ -1792,9 +1743,7 @@ const actionSchema: ThingtimeSchema = {
 			required: false,
 			description:
 				'Per-invocation envelope overrides: { timeoutMs, maxOperations, maxDepth, maxChildActions, ' +
-				`maxResultBytes, maxInputBytes } — clamped to server ceilings (${ACTION_LIMIT_CEILINGS.timeoutMs}ms / ` +
-				`${ACTION_LIMIT_CEILINGS.maxOperations} ops / depth ${ACTION_LIMIT_CEILINGS.maxDepth} / ` +
-				`${ACTION_LIMIT_CEILINGS.maxChildActions} child actions / ${ACTION_LIMIT_CEILINGS.maxResultBytes} result bytes).`
+				'maxResultBytes, maxInputBytes }. Omitted knobs use the account’s subscription tier.'
 		}
 	],
 	example: {
@@ -2727,6 +2676,7 @@ export const NOTIFICATION_TYPES = [
   'lopu-reminder',
   'lopu-message',
   'login-success',
+  'agent-request',
   'system-message'
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -2807,6 +2757,7 @@ export const NOTIFICATION_TYPE_CATEGORY: Record<NotificationType, NotificationCa
   'subspace-report': 'engagement',
   'action-run': 'system',
   'login-success': 'system',
+  'agent-request': 'system',
   'system-message': 'system'
 };
 
@@ -2837,7 +2788,7 @@ export type EmailNotificationType = (typeof EMAIL_NOTIFICATION_TYPES)[number];
 // action can run sixty times a minute, and the mod-queue traffic of a big
 // subspace (join requests, reports) is the same class of firehose —
 // moderators opt in per type.
-export const EMAIL_DEFAULT_OFF_TYPES: readonly string[] = ['chat-message', 'chat-request', 'post-from-followed', 'post-from-friend', 'action-run', 'recording-reminder', 'lopu-reminder', 'lopu-message', 'login-success', 'system-message', 'subspace-join-request', 'subspace-report'];
+export const EMAIL_DEFAULT_OFF_TYPES: readonly string[] = ['chat-message', 'chat-request', 'post-from-followed', 'post-from-friend', 'action-run', 'recording-reminder', 'lopu-reminder', 'lopu-message', 'login-success', 'agent-request', 'system-message', 'subspace-join-request', 'subspace-report'];
 
 export type NotificationChannelMasters = { push: boolean; email: boolean };
 export type NormalizedNotificationPrefs = {
@@ -2965,9 +2916,38 @@ const folderSchema: ThingtimeSchema = {
     { name: 'description', type: 'string', required: false, description: 'Optional note about what lives here.' },
     { name: 'builderApp', type: 'boolean', required: false, description: 'Marks an owner-owned top-level folder as a Builder app workspace. Folder membership never grants access to its contents.' },
     { name: 'iconUrl', type: 'string', required: false, description: 'Uploaded image URL or an explicit HTTPS fallback for the app icon.' },
-    { name: 'metadata', type: 'object', required: false, description: 'Owner-authored structured workspace metadata, validated with the ordinary data crystal codec.' }
+    { name: 'metadata', type: 'object', required: false, description: 'Owner-authored structured workspace metadata, validated with the ordinary data crystal codec. A Builder app reads entryPointThingId as its entry point; an app made by a suite install keeps suiteKey so a later install finds it again.' }
   ],
   example: { name: 'Recipes', icon: '🍜', description: 'Everything I want to cook someday.' }
+};
+
+// Settings configurations: a named, private set of preferences for one
+// surface (`surface: 'drawer'` today), stored as an ordinary Thing so every
+// device that follows the same configuration ID converges on it through the
+// generic Things API and its revision fence. One kind serves every surface;
+// a surface owns the shape of its own `settings` JSON.
+export const SETTINGS_CONFIG_KIND = 'settings-config';
+
+const settingsConfigSchema: ThingtimeSchema = {
+  id: SETTINGS_CONFIG_KIND,
+  version: 1,
+  kind: 'crystal',
+  collection: null,
+  title: 'Settings configuration',
+  summary: 'A named, private set of preferences for one surface, shared by every device that follows it.',
+  detail:
+    'Devices remember which configuration they follow and write their changes to it with expectedUpdatedAt, ' +
+    'so each device using the same configuration ID picks up the others’ changes. Owners keep any number of ' +
+    'configurations per surface and switch between them. Configurations default private (acl ["tt:user"]). ' +
+    'settings is ordinary JSON validated by the data codec; maps whose keys are not plain identifiers are ' +
+    'stored as {key, value} entry lists.',
+  fields: [
+    { name: 'name', type: 'string', required: true, description: 'Display name, for example "Work" or "Phone".' },
+    { name: 'surface', type: 'string', required: true, description: 'Which preferences this configuration holds, for example drawer.' },
+    { name: 'schemaVersion', type: 'number', required: false, description: 'Version of the surface’s settings shape.' },
+    { name: 'settings', type: 'object', required: true, description: 'The surface’s preferences as JSON.' }
+  ],
+  example: { name: 'Default layout', surface: 'drawer', schemaVersion: 1, settings: { direction: 'left', width: 300, ordering: [{ key: 'toplevel', value: ['home', 'feed'] }] } }
 };
 
 const sessionSchema: ThingtimeSchema = {
@@ -3079,7 +3059,7 @@ const emailMessageSchema: ThingtimeSchema = {
   kind: 'collection',
   collection: 'email_messages',
   title: 'Email message (outbox)',
-  summary: 'One row per email send — queued, then sent/logged/skipped/failed.',
+  summary: 'One row per email send — queued, then sent/logged/skipped/failed, or retrying through the email outbox.',
   detail:
     'The owned email layer writes every send here before delivery (SES or console), then stamps ' +
     'the outcome. Satellite collections back deliverability: email_events (provider events), ' +
@@ -3091,7 +3071,7 @@ const emailMessageSchema: ThingtimeSchema = {
       name: 'stream',
       type: 'enum',
       required: true,
-      values: ['transactional', 'newsletter'],
+      values: ['transactional', 'newsletter', 'notification'],
       description: 'Send stream — picks the from-address and unsubscribe rules.'
     },
     { name: 'templateKey', type: 'string', required: false, description: 'Dotted template id, e.g. auth.password_reset.' },
@@ -3099,8 +3079,9 @@ const emailMessageSchema: ThingtimeSchema = {
       name: 'status',
       type: 'enum',
       required: true,
-      values: ['queued', 'sent', 'logged', 'skipped', 'failed'],
-      description: 'Delivery lifecycle state.'
+      values: ['queued', 'sending', 'retrying', 'sent', 'logged', 'skipped', 'failed'],
+      description:
+        'Delivery lifecycle state. retrying: the provider refused with a throttling or server error and the due-work email outbox resends the stored message at nextAttemptAt (attempts counts tries; sensitive mail is never resent). sending: an outbox resend holds the row until leaseUntil. A row interrupted before the provider answered is marked failed with interrupted: true and never resent, because it may have been delivered.'
     },
     { name: 'from', type: 'string', required: true, description: 'From address used.' },
     { name: 'replyTo', type: 'string', required: false, description: 'Reply-to address (null when unset).' },
@@ -3724,11 +3705,11 @@ const lopuUsageSchema: ThingtimeSchema = {
     'recorded, never debited) or "free" (the canned fallback). costMicros is the list price from api/utils/ai/pricing.ts ' +
     '(priced: false for a model outside the pricing table, estimated: true for a sibling-priced row); debitedMicros is ' +
     'the amount taken from the account. Listed through GET /api/v1/lopu/account/history beside the debits that point at it.',
-  createdVia: 'api/utils/lopu/accounting.ts debitLopuUsage (chats reply, voice reply, voice session)',
+  createdVia: 'api/utils/lopu/accounting.ts debitLopuUsage (chats reply, voice reply, voice session, model check)',
   fields: [
     { name: 'chatId', type: 'string', required: false, max: 160, description: 'The Lopu conversation (chat turns).' },
     { name: 'requestId', type: 'string', required: false, max: 160, description: 'The client request id of the turn.' },
-    { name: 'surface', type: 'enum', required: true, values: ['chat', 'voice', 'voice-session'], description: 'Which Lopu surface ran the turn.' },
+    { name: 'surface', type: 'enum', required: true, values: ['chat', 'voice', 'voice-session', 'model-check'], description: 'Which Lopu surface ran the turn (model-check = the model picker\'s Check Models liveness call).' },
     { name: 'provider', type: 'string', required: true, max: 40, description: 'claude | openai | vault | test | fallback, or the vault connection kind.' },
     { name: 'providerLabel', type: 'string', required: false, max: 80, description: 'The vault connection’s display name (byo turns).' },
     { name: 'model', type: 'string', required: false, max: 128, description: 'The model that answered.' },
@@ -4221,6 +4202,34 @@ const passkeyAppLinkThingSchema: ThingtimeSchema = {
 	example: { appKey: 'origin:https://thingtime.com', appName: 'thingtime.com', usageCount: 4 }
 };
 
+// A private extra sign-in name: the account `lopu` with alias `dev` also signs
+// in as `lopu-dev`. Accumulating per user → relational, one thing per alias.
+// The full sign-in name's global uniqueness and the login lookup ride
+// uniqueKeys ('signInName:<name>', BinData). Server-minted only (PROTECTED):
+// an alias decides which account a sign-in name reaches.
+const signInAliasThingSchema: ThingtimeSchema = {
+	id: 'sign-in-alias',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Sign-in alias',
+	summary: 'An extra private sign-in name (`<username>-<alias>`) for its owner\'s account.',
+	detail:
+		'Managed via GET/POST /api/v1/auth/sign-in-aliases. Password sign-in tries the exact username ' +
+		'first, then a sign-in alias, and both still need the account password (and email 2FA when on). ' +
+		'Aliases belong to the account environment where they were added, never appear on public ' +
+		'profiles, and one may name the account\'s new passkeys so password managers can tell ' +
+		'environments apart. The generic things CRUD refuses this kind end to end.',
+	createdVia: 'POST /api/v1/auth/sign-in-aliases',
+	fields: [
+		{ name: 'alias', type: 'string', required: true, description: 'The lowercase part after the username\'s hyphen.' },
+		{ name: 'passkeyName', type: 'boolean', required: false, description: 'True when new passkeys are saved under this sign-in name.' },
+		{ name: 'passkeyNameAt', type: 'string', required: false, description: 'ISO timestamp of the passkey-name choice; the newest choice wins.' },
+		{ name: 'lastUsedAt', type: 'string', required: false, description: 'ISO timestamp of the most recent password sign-in with this alias.' }
+	],
+	example: { alias: 'dev', passkeyName: true, lastUsedAt: '2026-12-12T01:21:00.000Z' }
+};
+
 // ---------------------------------------------------------------------------
 // System kinds — the satellite collections collapsing into things (see
 // TODO/claude-todo/22-everything-is-a-thing-collections.md). These kinds are
@@ -4304,8 +4313,8 @@ export const PROTECTED_THINGTIME = [
   STORAGE_PENDING_THINGTIME, STORAGE_RECOVERY_THINGTIME,
   'agent-reporting-binding', 'agent-reporting-operation',
   'file',
-  'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-operation',
-  'password-manager-entry', 'password-verification-device',
+  'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft', 'mail-operation',
+  'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device',
   'draft',
   // Moderator-managed references; only the subspace embeds endpoint writes them.
   'subspace-embed',
@@ -4319,6 +4328,9 @@ export const PROTECTED_THINGTIME = [
 	'lopu-recording-job',
 	'lopu-recording-reminder',
 	'lopu-reminder',
+	// Pending push retries (api/utils/notifications/pushRetry.ts): only the
+	// notification emitter and the due-work drain write them.
+	'notification-delivery',
 	ATTACHMENT_THINGTIME,
   'user',
   'theme',
@@ -4347,6 +4359,8 @@ export const PROTECTED_THINGTIME = [
   // credential, so these are server-minted end to end (auth/passkeys.ts)
   'passkey',
   'passkey-app-link',
+  // an alias decides which account a sign-in name reaches (auth/signInAliases.ts)
+  'sign-in-alias',
   // Embed SDK things (api/utils/things/embeddedThings.ts) are owned by
   // /api/v1/embed/things end to end — version-checked writes, their own
   // audience field. Protected so generic /things CRUD cannot forge or edit
@@ -4518,16 +4532,34 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
     detail: 'Dedicated home-plane coordinator only. Original session references, immutable selectors, leases, fixed scalar cursors and opaque encrypted hash-checkpoint references never pass through generic Things reads, writes, exports, sharing, bulk operations or Actions. Transition history is relational, never a growing root array. This schema does not expose an execution endpoint.',
     createdVia: 'Trusted backup Workflow coordinator', fields: [], example: {}
   })),
-  ...['mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-operation'].map(id => ({
+  ...['mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft', 'mail-operation'].map(id => ({
     id, version: 1, kind: 'crystal' as const, collection: null, title: id.replace('mail-', 'Mail '),
-    summary: 'Private encrypted mail record.', detail: 'Owned mail records use the same versioned model in the cloud, browser and local connector. Credentials and message content are encrypted. Proxy inboxes contain folder references only. Generic Thing reads, writes and sharing cannot access these records.',
+    summary: 'Private encrypted mail record.', detail: 'Owned mail records use the same versioned model in the cloud, browser and local connector. Credentials and message content are encrypted. Proxy inboxes contain folder references and can retain owned source descriptions. Generic Thing reads, writes and sharing cannot access these records.',
     createdVia: '/api/v1/mail', fields: [], example: {}
   })),
 
+  { id: 'password-vault', version: 1, kind: 'crystal', collection: null, title: 'Password vault',
+    summary: 'A named, optionally shared container for password manager items.',
+    detail: 'Created only through the password manager API (api.passwords 1.11). The name, description, emoji icon and colour are private plaintext metadata like entry titles. Items in a vault are sealed with a random per-vault data key wrapped by the deployment recovery key (server-assisted encryption). The creator is the owner; people and audience groups gain manager, editor or viewer access through protected password-grant records. Deleting a vault discards its key, then removes its items, files and grants. Generic Thing reads, writes, search, sharing, history and Actions cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'name', type: 'string', required: true, description: 'Vault name.' },
+      { name: 'description', type: 'string', required: false, description: 'Optional description.' },
+      { name: 'icon', type: 'string', required: false, description: 'Emoji icon.' },
+      { name: 'color', type: 'enum', required: false, values: ['blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'purple', 'slate'], description: 'Accent colour.' }
+    ], example: { name: 'Family', description: 'Streaming, utilities and the Wi-Fi', icon: '🏡', color: 'green' } },
+  { id: 'password-grant', version: 1, kind: 'crystal', collection: null, title: 'Password access grant',
+    summary: 'Protected access for a person or audience group to a password vault or one item.',
+    detail: 'Created only through the password manager API. ownerId is the subject storage owner and targetId the principal (a user or an owned/joined audience group, resolved on the home data plane). Vault roles are manager, editor and viewer; item roles are editor and viewer. Each grant change also writes its subject so dependent writes serialize against revocation. Generic Thing reads, writes and sharing cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'subjectType', type: 'enum', required: true, values: ['vault', 'entry'], description: 'What is shared.' },
+      { name: 'subjectId', type: 'string', required: true, description: 'Vault or entry id.' },
+      { name: 'principalType', type: 'enum', required: true, values: ['user', 'group'], description: 'Who receives access.' },
+      { name: 'role', type: 'enum', required: true, values: ['manager', 'editor', 'viewer'], description: 'Granted role.' }
+    ], example: { subjectType: 'vault', subjectId: '00000000-0000-4000-8000-000000000000', principalType: 'group', role: 'viewer' } },
   { id:'password-verification-device',version:1,kind:'crystal',collection:null,title:'Password verification device trust',summary:'Private server-owned device trust.',detail:'Opaque hashed device binding and scope live in protected Binary control-plane records. Only successful current-password confirmation enrolls trust. Generic reads, writes, sharing and Actions cannot access it.',createdVia:'/api/v1/passwords',fields:[],example:{} },
-  { id: 'password-manager-entry', version: 2, kind: 'crystal', collection: null, title: 'Password manager entry',
+  { id: 'password-manager-entry', version: 3, kind: 'crystal', collection: null, title: 'Password manager entry',
     summary: 'An encrypted, private credential with ordered custom fields.',
-    detail: 'Created only through the password manager API. The title, password type, ordered fields and field types form an extensible document; field values are encrypted together with the account vault key. Generic Thing CRUD, search, sharing and history cannot disclose the entry. The Thing fields mod supplies sectioned and typed field editors. Imported source JSON, account/vault attributes, flags, tags, and password history are encrypted alongside the fields; private encrypted files are relational attachment Things.',
+    detail: 'Created only through the password manager API. The title, password type, ordered fields and field types form an extensible document; field values are encrypted together with the account vault key. Generic Thing CRUD, search, sharing and history cannot disclose the entry. The password manager draws and edits an entry by passing it with this schema to the Thingtime fields layout: the title is the heading, the ordered fields are labelled rows whose type menu is the field type list below, and the remaining choices, switches and tags are detail rows. Imported source JSON, account/vault attributes, flags, tags, and password history are encrypted alongside the fields; private encrypted files are relational attachment Things.',
     createdVia: '/api/v1/passwords', fields: [
       { name: 'title', type: 'string', required: true, description: 'Entry title.' },
       { name: 'passwordType', type: 'enum', required: true, values: [...PASSWORD_TYPES], description: 'Credential category. Native passkeys hold encrypted signing material.' },
@@ -4543,8 +4575,12 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
         { name: 'value', type: 'string', required: false, description: 'Encrypted field value. The password manager has no character-count cap.' },
         { name: 'section', type: 'string', required: false, description: 'Section heading.' },
         { name: 'concealed', type: 'boolean', required: false, description: 'Hide the value until revealed.' },
+        { name: 'multiline', type: 'boolean', required: false, description: 'Edit the value across several lines.' },
         { name: 'structured', type: 'boolean', required: false, description: 'Preserve the original JSON type of structured values.' }
-      ], description: 'Ordered fields in the encrypted document: id, label, type and value. Defaults are username, password and website.' }
+      ], description: 'Ordered fields in the encrypted document: id, label, type and value. Defaults are username, password and website.' },
+      { name: 'tags', type: 'string[]', required: false, description: 'Owner-chosen tags, encrypted with the fields.' },
+      { name: 'favorite', type: 'boolean', required: false, description: 'Marked as a favourite.' },
+      { name: 'archived', type: 'boolean', required: false, description: 'Kept but set aside.' }
     ], example: { title: 'Example login', passwordType: 'login', fields: [{ id: 'username', label: 'Username', type: 'text', value: '' }, { id: 'password', label: 'Password', type: 'password', value: '' }] } },
   ...['sync-source-index', 'sync-source-observation'].map(id => ({ id, version: 1, kind: 'crystal' as const, collection: null,
     title: id === 'sync-source-index' ? 'Sync source index' : 'Sync source observation',
@@ -4596,6 +4632,10 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
 		detail: 'Managed by the Lopu recording API. Bounded operational state; private processing scratch is in secure BinData, never indexed or projected. Transcript comments and generated Things use ordinary quota-billed content writes.',
 		createdVia: id === 'lopu-reminder' ? 'POST /api/v1/lopu/reminders' : 'POST /api/v1/lopu/recordings', fields: [], example: {}
 	})),
+	{ id: 'notification-delivery', version: 1, kind: 'crystal', collection: null, title: 'Notification delivery',
+		summary: 'A pending push retry for one notification.',
+		detail: 'Home control Thing linked to its notification by parentId, at most one per notification (uniqueKeys). Holds the registrations Apple asked to retry or whose answer was lost, the attempt count and the notification envelope. The due-work drain retries it at nextRunAt (1, 5, 30 and 120 minutes after the first attempt), re-checks the recipient’s push preferences and that the notification is still unread, and deletes the row when every registration is delivered, refused for good, or out of attempts. Never projected or user-editable.',
+		createdVia: 'Server-side notification push (sendNotificationPush)', fields: [], example: {} },
   rootThingSchema,
   postSchema,
 	attachmentSchema,
@@ -4650,6 +4690,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   subspaceReportSchema,
   subspaceEmbedSchema,
   folderSchema,
+  settingsConfigSchema,
   fileSyncSchema,
   appSchema,
   appDataSchema,
@@ -4689,6 +4730,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   // auth-plane credentials (protected, server-minted by auth/passkeys.ts)
   passkeyThingSchema,
   passkeyAppLinkThingSchema,
+  signInAliasThingSchema,
   // messenger kinds (dedicated endpoints only — no generic sanitizers)
   communitySchema,
   communityMemberSchema,
@@ -4774,7 +4816,7 @@ export const MEDIA_LAYOUT_SPAN_VALUES = ['normal', 'wide', 'tall', 'big'] as con
 export const MAX_MEDIA_LAYOUT_ENTRIES = Number.POSITIVE_INFINITY; // compatibility alias; no product row/span ceiling
 export const MAX_MEDIA_LAYOUT_TRACK = Number.POSITIVE_INFINITY; // positive integer tracks are validated below
 export type MediaLayoutSpan = (typeof MEDIA_LAYOUT_SPAN_VALUES)[number];
-export type PostMediaLayout = {
+export type PostMediaLayout = GalleryPresentation & {
 	mode: (typeof MEDIA_LAYOUT_MODES)[number];
 	pattern?: number[];
 	columns?: number;
@@ -4787,7 +4829,27 @@ const sanitizeMediaLayout = (value: unknown): { ok: true; mediaLayout: PostMedia
 	const raw = value as Record<string, unknown>;
 	const mode = MEDIA_LAYOUT_MODES.includes(raw.mode as any) ? (raw.mode as PostMediaLayout['mode']) : null;
 	if (!mode) return fail(400, 'mediaLayout.mode must be masonry, rows, or grid');
-	if (mode === 'masonry') return { ok: true, mediaLayout: { mode } };
+	const presentation: GalleryPresentation = {};
+	if (raw.mediaDefaults != null) {
+		const defaults = parseAttachmentPresentation(raw.mediaDefaults);
+		if (!defaults) return fail(400, 'mediaLayout.mediaDefaults contains invalid media styling');
+		presentation.mediaDefaults = defaults;
+	}
+	if (raw.mediaStyles != null) {
+		if (typeof raw.mediaStyles !== 'object' || Array.isArray(raw.mediaStyles)) {
+			return fail(400, 'mediaLayout.mediaStyles must be an object');
+		}
+		const styles = Object.create(null) as NonNullable<GalleryPresentation['mediaStyles']>;
+		for (const [id, value] of Object.entries(raw.mediaStyles)) {
+			const style = parseAttachmentPresentation(value);
+			if (!/^[A-Za-z0-9][A-Za-z0-9_:-]{0,127}$/.test(id) || !style) {
+				return fail(400, 'mediaLayout.mediaStyles must map attachment ids to valid media styling');
+			}
+			styles[id] = style;
+		}
+		presentation.mediaStyles = { ...styles };
+	}
+	if (mode === 'masonry') return { ok: true, mediaLayout: { mode, ...presentation } };
 
 	if (mode === 'rows') {
 		const pattern = raw.pattern;
@@ -4801,7 +4863,7 @@ const sanitizeMediaLayout = (value: unknown): { ok: true; mediaLayout: PostMedia
 			}
 			rows.push(entry);
 		}
-		return { ok: true, mediaLayout: { mode, pattern: rows } };
+		return { ok: true, mediaLayout: { mode, pattern: rows, ...presentation } };
 	}
 
 	// grid
@@ -4829,7 +4891,7 @@ const sanitizeMediaLayout = (value: unknown): { ok: true; mediaLayout: PostMedia
 		}
 		if (Object.keys(cleaned).length) spans = { ...cleaned };
 	}
-	return { ok: true, mediaLayout: { mode, columns, ...(spans ? { spans } : {}) } };
+	return { ok: true, mediaLayout: { mode, columns, ...(spans ? { spans } : {}), ...presentation } };
 };
 
 // Post → subspace references are shareIds (uuid / seeded ids) and flair ids
@@ -4949,6 +5011,14 @@ const sanitizePostCrystal = (
 	const layout = sanitizeMediaLayout(input.mediaLayout);
 	if (layout.ok === false) return layout;
 
+	// Feed width. 'full' lets the card span the whole content area (an
+	// interactive Thing or wide media at any resolution); 'column', null and ''
+	// all mean the reading column and drop the key.
+	if (input.width !== undefined && input.width !== null && input.width !== '' && input.width !== 'column' && input.width !== 'full') {
+		return fail(400, 'width must be full or column');
+	}
+	const width = input.width === 'full' ? 'full' : null;
+
 	// Subspace vocabulary (title / subspaceId / flairId). Shape-only here — the
 	// registry is pure; whether the author may post into that subspace with
 	// that flair is decided by api/utils/subspaces/gate.ts on every write.
@@ -4984,6 +5054,7 @@ const sanitizePostCrystal = (
 			listing,
 			thing,
 			...(layout.mediaLayout ? { mediaLayout: layout.mediaLayout } : {}),
+			...(width ? { width } : {}),
 			...(title ? { title } : {}),
 			...(subspaceId ? { subspaceId } : {}),
 			...(flairId ? { flairId } : {})
@@ -5166,9 +5237,8 @@ const sanitizeDataCrystal = (input: Record<string, unknown>): { ok: true; crysta
 // data crystal is the bounded, searchable open shape, `extended` is the big
 // opaque one: external apps park whatever they want here. Replace-on-write
 // (null clears, undefined leaves it untouched) — deep-merging arbitrary JSON
-// is ambiguous, so we never do. The caps (EXTENDED_MAX_BYTES /
-// EXTENDED_RESERVED_KEY) live with the other caps up top; depth has no
-// validator rail — only MongoDB's storable-nesting bound applies.
+// is ambiguous, so we never do. EXTENDED_RESERVED_KEY lives up top; size is the
+// extendedBytes tier setting and depth is MongoDB's storable-nesting bound.
 
 // Keys-only walk: values pass through verbatim, but a key that would corrupt
 // storage (BSON null byte, the text-index override) fails loudly. Iterative
@@ -5209,8 +5279,7 @@ const checkExtendedKeys = (root: unknown): true | Fail => {
 };
 
 // Three-valued: undefined = not provided (callers keep the existing value),
-// null = clear it, anything else = the whole new value if it's JSON-serializable
-// and fits the byte cap.
+// null = clear it, anything else = the whole new value if it's JSON-serializable.
 export const sanitizeExtended = (value: unknown): { ok: true; value: unknown } | Fail => {
   if (value === undefined) return { ok: true, value: undefined };
   if (value === null) return { ok: true, value: null };
@@ -5221,20 +5290,6 @@ export const sanitizeExtended = (value: unknown): { ok: true; value: unknown } |
     return fail(400, 'extended must be JSON-serializable');
   }
   if (typeof serialized !== 'string') return fail(400, 'extended must be JSON-serializable');
-  // Byte cap via UTF-16 code-unit bounds, skipping the full TextEncoder pass in
-  // the common case: every code unit is ≥1 and ≤3 UTF-8 bytes (registry stays
-  // client-pure, so no node Buffer). length > cap ⇒ definitely over; length*3 ≤
-  // cap ⇒ definitely under; only the ambiguous middle band needs a precise
-  // byte count.
-  if (serialized.length > EXTENDED_MAX_BYTES) {
-    return fail(400, `extended exceeds the ${EXTENDED_MAX_BYTES} byte limit`);
-  }
-  if (serialized.length * 3 > EXTENDED_MAX_BYTES) {
-    const bytes = new TextEncoder().encode(serialized).byteLength;
-    if (bytes > EXTENDED_MAX_BYTES) {
-      return fail(400, `extended exceeds the ${EXTENDED_MAX_BYTES} byte limit`);
-    }
-  }
   const keys = checkExtendedKeys(value);
   if (keys !== true) return keys;
   return { ok: true, value };
@@ -5249,8 +5304,7 @@ export const sanitizeExtended = (value: unknown): { ok: true; value: unknown } |
 // registry fields onto the exact same grammar sanitizeSchemaCrystal enforces
 // on user-authored schema things.
 export const SCHEMA_FIELD_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
-export const MAX_SCHEMA_FIELD_NAME_CHARS = 60;
-export const MAX_SCHEMA_FIELD_DESCRIPTION_CHARS = 200;
+export const MAX_SCHEMA_FIELD_NAME_CHARS = Number.POSITIVE_INFINITY;
 
 // top-level crystal keys that tag data things with their schema — a schema
 // field by either name could never round-trip. Exported so the builder's
@@ -5283,7 +5337,7 @@ const projectBuiltinField = (field: ThingtimeSchemaField, depth: number): Record
   if (field.name.length > MAX_SCHEMA_FIELD_NAME_CHARS || !SCHEMA_FIELD_NAME_PATTERN.test(field.name)) return null;
   if (depth === 1 && SCHEMA_RESERVED_TOP_LEVEL_FIELD_NAMES.has(field.name.toLowerCase())) return null;
   const out: Record<string, unknown> = { name: field.name, type };
-  if (field.description) out.description = field.description.slice(0, MAX_SCHEMA_FIELD_DESCRIPTION_CHARS);
+  if (field.description) out.description = field.description;
   if (field.required) out.required = true;
   if (type === 'enum' && Array.isArray(field.values) && field.values.length) out.values = [...field.values];
   if (type === 'number') {
@@ -5338,8 +5392,8 @@ const sanitizeSchemaField = (
     return fail(400, `Each schema field must be an object (${path || 'fields'})`);
   }
   counter.nodes += 1;
-  if (depth > MAX_SCHEMA_FIELD_DEPTH) {
-    return fail(400, `Schema fields nest at most ${MAX_SCHEMA_FIELD_DEPTH} levels (${path})`);
+  if (depth * 2 > MAX_STORABLE_NESTING) {
+    return fail(400, `MongoDB can store at most ${MAX_STORABLE_NESTING} nested levels per crystal (${path})`);
   }
   const def = raw as Record<string, unknown>;
 
@@ -5362,21 +5416,18 @@ const sanitizeSchemaField = (
   const field = (named ? { name: fieldName, type } : { type }) as SchemaThingField;
 
   const fieldDescription = typeof def.description === 'string' ? def.description.trim() : '';
-  if (fieldDescription) field.description = fieldDescription.slice(0, MAX_SCHEMA_FIELD_DESCRIPTION_CHARS);
+  if (fieldDescription) field.description = fieldDescription;
 
   if (named && (def.required === true || def.required === 'true')) field.required = true;
 
   if (type === 'enum') {
     if (!Array.isArray(def.values) || !def.values.length) return fail(400, `Enum field ${label} needs a values list`);
-    if (def.values.length > MAX_SCHEMA_ENUM_VALUES) {
-      return fail(400, `Enum field ${label} can have at most ${MAX_SCHEMA_ENUM_VALUES} values`);
-    }
     const values: string[] = [];
     for (const value of def.values) {
       if (typeof value !== 'string') return fail(400, `Enum field ${label} values must be strings`);
       // collapse inner whitespace: values are dropdown labels, and the builder
       // round-trips them one-per-line, so embedded newlines can never survive
-      const trimmed = value.replace(/\s+/g, ' ').trim().slice(0, MAX_SCHEMA_ENUM_VALUE_CHARS);
+      const trimmed = value.replace(/\s+/g, ' ').trim();
       if (trimmed && !values.includes(trimmed)) values.push(trimmed);
     }
     if (!values.length) return fail(400, `Enum field ${label} needs a values list`);
@@ -5398,12 +5449,12 @@ const sanitizeSchemaField = (
       return fail(400, `Field ${label} min can’t exceed its max`);
     }
     if (typeof def.unit === 'string' && def.unit.trim()) {
-      field.unit = def.unit.trim().slice(0, MAX_SCHEMA_UNIT_CHARS);
+      field.unit = def.unit.trim();
     }
   }
 
   if (type === 'string' || type === 'string[]') {
-    const maxLength = sanitizeCountConstraint(def.maxLength, `Field ${label} maxLength`, MAX_TEXT_CHARS);
+    const maxLength = sanitizeCountConstraint(def.maxLength, `Field ${label} maxLength`);
     if (isFail(maxLength)) return maxLength;
     if (maxLength.value !== null && maxLength.value > 0) field.maxLength = maxLength.value;
   }
@@ -5475,16 +5526,12 @@ const sanitizeSchemaFieldList = (
 // HtmlThingRenderer), never the legacy unsanitised chakra path.
 const SCHEMA_RENDER_BLOCKED_KEYS = PROTOTYPE_POLLUTION_KEYS;
 
-const checkSchemaRenderTree = (value: unknown, depth: number, counter: { nodes: number }): true | Fail => {
-  counter.nodes++;
-  if (counter.nodes > MAX_SCHEMA_RENDER_NODES) {
-    return fail(400, `render can hold at most ${MAX_SCHEMA_RENDER_NODES} nodes`);
-  }
+const checkSchemaRenderTree = (value: unknown, depth = 0): true | Fail => {
   if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return true;
-  if (depth >= MAX_SCHEMA_RENDER_DEPTH) return fail(400, `render nests at most ${MAX_SCHEMA_RENDER_DEPTH} levels`);
+  if (depth >= MAX_STORABLE_NESTING) return fail(400, `MongoDB can store at most ${MAX_STORABLE_NESTING} nested levels per crystal`);
   if (Array.isArray(value)) {
     for (const entry of value) {
-      const checked = checkSchemaRenderTree(entry, depth + 1, counter);
+      const checked = checkSchemaRenderTree(entry, depth + 1);
       if (checked !== true) return checked;
     }
     return true;
@@ -5494,7 +5541,7 @@ const checkSchemaRenderTree = (value: unknown, depth: number, counter: { nodes: 
       if (key.includes('\u0000') || key.includes('.') || key.startsWith('$') || SCHEMA_RENDER_BLOCKED_KEYS.has(key)) {
         return fail(400, `render keys can’t contain dots or null bytes, start with $, or shadow object internals (${key.slice(0, 40)})`);
       }
-      const checked = checkSchemaRenderTree(entry, depth + 1, counter);
+      const checked = checkSchemaRenderTree(entry, depth + 1);
       if (checked !== true) return checked;
     }
     return true;
@@ -5512,24 +5559,7 @@ const sanitizeSchemaRender = (input: unknown): { ok: true; render: Record<string
   if (!chakraShaped && !elementShaped) {
     return fail(400, 'render must be chakra shaped ({ chakra: "Box", … }) or element shaped ({ tag: "div", … })');
   }
-  let serialized: string | undefined;
-  try {
-    serialized = JSON.stringify(input);
-  } catch {
-    return fail(400, 'render must be JSON-serializable');
-  }
-  if (typeof serialized !== 'string') return fail(400, 'render must be JSON-serializable');
-  // same UTF-16 code-unit byte-cap shortcut sanitizeExtended uses
-  if (serialized.length > MAX_SCHEMA_RENDER_BYTES) {
-    return fail(400, `render exceeds the ${MAX_SCHEMA_RENDER_BYTES} byte limit`);
-  }
-  if (serialized.length * 3 > MAX_SCHEMA_RENDER_BYTES) {
-    const bytes = new TextEncoder().encode(serialized).byteLength;
-    if (bytes > MAX_SCHEMA_RENDER_BYTES) {
-      return fail(400, `render exceeds the ${MAX_SCHEMA_RENDER_BYTES} byte limit`);
-    }
-  }
-  const checked = checkSchemaRenderTree(input, 0, { nodes: 0 });
+  const checked = checkSchemaRenderTree(input);
   if (checked !== true) return checked;
   return { ok: true, render: root };
 };
@@ -5537,9 +5567,8 @@ const sanitizeSchemaRender = (input: unknown): { ok: true; render: Record<string
 const sanitizeSchemaCrystal = (input: Record<string, unknown>): { ok: true; crystal: Record<string, unknown> } | Fail => {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!name) return fail(400, 'Schemas need a name');
-  if (name.length > MAX_SCHEMA_NAME_CHARS) return fail(400, `Schema name is too long (max ${MAX_SCHEMA_NAME_CHARS})`);
 
-  const description = typeof input.description === 'string' ? input.description.trim().slice(0, MAX_SCHEMA_DESCRIPTION_CHARS) : '';
+  const description = typeof input.description === 'string' ? input.description.trim() : '';
 
   const sanitized = sanitizeSchemaFieldList(input.fields, 1, { nodes: 0 }, 'fields', true);
   if (isFail(sanitized)) return sanitized;
@@ -5568,10 +5597,10 @@ const sanitizeSchemaCrystal = (input: Record<string, unknown>): { ok: true; crys
 // so the shared render tree check ($-key/proto guards, node/depth/byte caps)
 // applies unchanged; token resolution and draw-time safety live client-side.
 
-const sanitizeComponentArgScalar = (value: unknown, cap: number): string | number | boolean | null => {
+const sanitizeComponentArgScalar = (value: unknown): string | number | boolean | null => {
 	if (typeof value === 'boolean') return value;
 	if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-	if (typeof value === 'string') return value.slice(0, cap);
+	if (typeof value === 'string') return value;
 	return null;
 };
 
@@ -5594,17 +5623,17 @@ const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string,
 			return fail(400, `Component arg ${name} has an unknown type (expected ${COMPONENT_ARG_TYPES.join('/')})`);
 		}
 		const arg: Record<string, unknown> = { name, type };
-		if (typeof raw.label === 'string' && raw.label.trim()) arg.label = raw.label.trim().slice(0, MAX_COMPONENT_ARG_LABEL_CHARS);
+		if (typeof raw.label === 'string' && raw.label.trim()) arg.label = raw.label.trim();
 		if (typeof raw.description === 'string' && raw.description.trim()) {
-			arg.description = raw.description.trim().slice(0, MAX_COMPONENT_ARG_DESCRIPTION_CHARS);
+			arg.description = raw.description.trim();
 		}
 		if (type === 'enum') {
-			if (!Array.isArray(raw.values) || !raw.values.length || raw.values.length > MAX_SCHEMA_ENUM_VALUES) {
-				return fail(400, `Enum arg ${name} needs 1–${MAX_SCHEMA_ENUM_VALUES} values`);
+			if (!Array.isArray(raw.values) || !raw.values.length) {
+				return fail(400, `Enum arg ${name} needs a values list`);
 			}
 			const values: string[] = [];
 			for (const value of raw.values) {
-				if (typeof value !== 'string' || !value.trim() || value.length > MAX_SCHEMA_ENUM_VALUE_CHARS) {
+				if (typeof value !== 'string' || !value.trim()) {
 					return fail(400, `Enum arg ${name} has an invalid value`);
 				}
 				if (!values.includes(value)) values.push(value);
@@ -5612,14 +5641,14 @@ const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string,
 			arg.values = values;
 		}
 		if (raw.default !== undefined) {
-			const fallback = sanitizeComponentArgScalar(raw.default, MAX_COMPONENT_ARG_DEFAULT_CHARS);
+			const fallback = sanitizeComponentArgScalar(raw.default);
 			if (fallback === null && raw.default !== null) return fail(400, `Arg ${name} default must be a string, number, or boolean`);
 			if (fallback !== null) arg.default = fallback;
 		}
 		if (typeof raw.min === 'number' && Number.isFinite(raw.min)) arg.min = raw.min;
 		if (typeof raw.max === 'number' && Number.isFinite(raw.max)) arg.max = raw.max;
 		if (typeof raw.maxLength === 'number' && Number.isFinite(raw.maxLength)) {
-			arg.maxLength = Math.max(1, Math.min(Math.round(raw.maxLength), MAX_TEXT_CHARS));
+			arg.maxLength = Math.max(1, Math.round(raw.maxLength));
 		}
 		args.push(arg);
 	}
@@ -5660,7 +5689,7 @@ const sanitizeSourceBinding = (input: unknown, allowPassive = false): { ok: true
 				inputs[key] = binding;
 				continue;
 			}
-			const scalar = sanitizeComponentArgScalar(value, MAX_COMPONENT_SAVED_ARG_CHARS);
+			const scalar = sanitizeComponentArgScalar(value);
 			if (scalar === null && value !== null) return fail(400, `Component/page source input ${key} must be a scalar or a ttArg path binding`);
 			if (scalar !== null) inputs[key] = scalar;
 		}
@@ -5691,8 +5720,8 @@ const sanitizeSourceBinding = (input: unknown, allowPassive = false): { ok: true
 	}
 	if (rawSource.intervalMs !== undefined && rawSource.intervalMs !== null) {
 		const intervalMs = Number(rawSource.intervalMs);
-		if (!Number.isInteger(intervalMs) || intervalMs < MIN_WEBPAGE_SOURCE_INTERVAL_MS || intervalMs > MAX_WEBPAGE_SOURCE_INTERVAL_MS) {
-			return fail(400, `Component/page source.intervalMs must be ${MIN_WEBPAGE_SOURCE_INTERVAL_MS}–${MAX_WEBPAGE_SOURCE_INTERVAL_MS}`);
+		if (!Number.isInteger(intervalMs) || intervalMs < 1 || intervalMs > LONGEST_TIMER_MS) {
+			return fail(400, `Component/page source.intervalMs must be 1–${LONGEST_TIMER_MS}`);
 		}
 		if (source.refresh === 'interval') source.intervalMs = intervalMs;
 	}
@@ -5702,22 +5731,22 @@ const sanitizeSourceBinding = (input: unknown, allowPassive = false): { ok: true
 const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; crystal: Record<string, unknown> } | Fail => {
 	const name = typeof input.name === 'string' ? input.name.trim() : '';
 	if (!name) return fail(400, 'Components need a name');
-	if (name.length > MAX_SCHEMA_NAME_CHARS) return fail(400, `Component name is too long (max ${MAX_SCHEMA_NAME_CHARS})`);
 
 	const crystal: Record<string, unknown> = { name };
 
-	const description = typeof input.description === 'string' ? input.description.trim().slice(0, MAX_SCHEMA_DESCRIPTION_CHARS) : '';
+	const description = typeof input.description === 'string' ? input.description.trim() : '';
 	if (description) crystal.description = description;
 
 	const library = typeof input.library === 'string' ? input.library.trim() : '';
 	crystal.library = (COMPONENT_LIBRARIES as readonly string[]).includes(library) ? library : 'custom';
 
-	const category = typeof input.category === 'string' ? input.category.trim().slice(0, MAX_COMPONENT_CATEGORY_CHARS) : '';
+	const category = typeof input.category === 'string' ? input.category.trim() : '';
 	crystal.category = category || 'general';
 
 	if (input.componentKey !== undefined && input.componentKey !== null && input.componentKey !== '') {
 		const componentKey = typeof input.componentKey === 'string' ? input.componentKey.trim() : '';
-		if (!componentKey || componentKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(componentKey)) {
+		if (componentKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('componentKey'));
+		if (!componentKey || !COMPONENT_KEY_PATTERN.test(componentKey)) {
 			return fail(400, 'componentKey must be a lowercase-dashed slug');
 		}
 		crystal.componentKey = componentKey;
@@ -5727,7 +5756,8 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 	// component — /components collapses a family into one card
 	if (input.familyKey !== undefined && input.familyKey !== null && input.familyKey !== '') {
 		const familyKey = typeof input.familyKey === 'string' ? input.familyKey.trim() : '';
-		if (!familyKey || familyKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(familyKey)) {
+		if (familyKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('familyKey'));
+		if (!familyKey || !COMPONENT_KEY_PATTERN.test(familyKey)) {
 			return fail(400, 'familyKey must be a lowercase-dashed slug');
 		}
 		crystal.familyKey = familyKey;
@@ -5747,7 +5777,7 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 
 	if (input.previewBg !== undefined && input.previewBg !== null && input.previewBg !== '') {
 		const previewBg = typeof input.previewBg === 'string' ? input.previewBg.trim() : '';
-		if (!previewBg || previewBg.length > MAX_COMPONENT_PREVIEW_BG_CHARS || /[<>]|javascript:/i.test(previewBg)) {
+		if (!previewBg || /[<>]|javascript:/i.test(previewBg)) {
 			return fail(400, 'previewBg must be a short CSS background value');
 		}
 		crystal.previewBg = previewBg;
@@ -5769,7 +5799,7 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 			if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
 				return fail(400, `savedArgs key "${key.slice(0, 40)}" is not a valid arg name`);
 			}
-			const scalar = sanitizeComponentArgScalar(value, MAX_COMPONENT_SAVED_ARG_CHARS);
+			const scalar = sanitizeComponentArgScalar(value);
 			if (scalar === null && value !== null) return fail(400, `savedArgs.${key} must be a string, number, or boolean`);
 			if (scalar !== null) savedArgs[key] = scalar;
 		}
@@ -5817,6 +5847,10 @@ const isSafeWebpageMediaSrc = (value: string): boolean =>
 const isSafeWebpageHref = (value: string): boolean =>
 	isSafeWebpageMediaSrc(value) || /^(mailto:|tel:)[^\s/][^\s]*$/i.test(value);
 
+/** The props a component block keeps: an anchor id for #id links and the
+ * data-tt-reveal binding that scrolls the block into view. */
+export const COMPONENT_BLOCK_PROPS = ['id', 'data-tt-reveal', 'data-tt-reveal-block', 'data-tt-reveal-behavior'] as const;
+
 const sanitizeWebpageBlock = (
 	input: unknown,
 	depth: number,
@@ -5825,9 +5859,7 @@ const sanitizeWebpageBlock = (
 	if (!input || typeof input !== 'object' || Array.isArray(input)) {
 		return fail(400, 'Each webpage block must be an object');
 	}
-	if (depth > MAX_WEBPAGE_BLOCK_DEPTH) return fail(400, `Webpage blocks nest at most ${MAX_WEBPAGE_BLOCK_DEPTH} levels`);
 	state.nodes += 1;
-	if (state.nodes > MAX_WEBPAGE_BLOCKS) return fail(400, `Webpages can hold at most ${MAX_WEBPAGE_BLOCKS} blocks`);
 
 	const raw = input as Record<string, unknown>;
 	const id = typeof raw.id === 'string' ? raw.id.trim() : '';
@@ -5891,7 +5923,7 @@ const sanitizeWebpageBlock = (
 				if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
 					return fail(400, `Block ${id} arg key "${key.slice(0, 40)}" is not a valid arg name`);
 				}
-				const scalar = sanitizeComponentArgScalar(value, MAX_COMPONENT_SAVED_ARG_CHARS);
+				const scalar = sanitizeComponentArgScalar(value);
 				if (scalar === null && value !== null) return fail(400, `Block ${id} arg ${key} must be a string, number, or boolean`);
 				if (scalar !== null) args[key] = scalar;
 			}
@@ -5917,7 +5949,7 @@ const sanitizeWebpageBlock = (
 		for (const key of ['props', 'condition', 'format']) {
 			if (raw[key] == null) continue;
 			if (typeof raw[key] !== 'object' || Array.isArray(raw[key])) return fail(400, `Block ${key} must be an object`);
-			const checked = checkSchemaRenderTree(raw[key], 0, { nodes: 0 });
+			const checked = checkSchemaRenderTree(raw[key]);
 			if (checked !== true) return checked;
 			block[key] = raw[key];
 		}
@@ -5938,6 +5970,25 @@ const sanitizeWebpageBlock = (
 			return fail(400, `Block ${id} needs a component reference (componentKey or shareId)`);
 		}
 		block.component = component;
+
+		// props on a component block: only an anchor id and data-tt-reveal (with
+		// its scroll options). Other keys are ignored, as before; a value of the
+		// wrong type is refused with its exact field path.
+		if (raw.props !== undefined && raw.props !== null) {
+			if (typeof raw.props !== 'object' || Array.isArray(raw.props)) return fail(400, `Block ${id} props must be an object (allowed keys: ${COMPONENT_BLOCK_PROPS.join(', ')})`);
+			const props: Record<string, unknown> = {};
+			for (const name of COMPONENT_BLOCK_PROPS) {
+				const value = (raw.props as Record<string, unknown>)[name];
+				if (value === undefined || value === null) continue;
+				if (name === 'id' ? typeof value !== 'string' || !/^[A-Za-z][A-Za-z0-9_:.-]{0,127}$/.test(value)
+					: !(typeof value === 'string' && value.length <= 512) && typeof value !== 'boolean' && !(typeof value === 'number' && Number.isFinite(value)))
+					return fail(400, `Block ${id} props.${name} ${name === 'id' ? 'must be an HTML id: a letter, then letters, digits, _ : . or -, up to 128 characters' : 'must be a string (up to 512 characters), number or boolean'}`);
+				if ((name === 'data-tt-reveal-block' && !['start', 'center', 'end', 'nearest'].includes(String(value))) || (name === 'data-tt-reveal-behavior' && !['smooth', 'auto'].includes(String(value))))
+					return fail(400, `Block ${id} props.${name} must be ${name === 'data-tt-reveal-block' ? 'start, center, end or nearest' : 'smooth or auto'}`);
+				props[name] = value;
+			}
+			if (Object.keys(props).length) block.props = props;
+		}
 
 		// source: a DATA BINDING — the page runtime runs this action AS THE
 		// VIEWER (delegated, owner-only resolution like a ttAction click) when
@@ -6009,7 +6060,7 @@ const sanitizeWebpageBlock = (
 		// links); screened like a media src, with mailto:/tel: allowed
 		const href = typeof raw.href === 'string' ? raw.href.trim() : '';
 		if (href) {
-			if (href.length > MAX_WEBPAGE_MEDIA_SRC_CHARS || !isSafeWebpageHref(href)) {
+			if (!isSafeWebpageHref(href)) {
 				return fail(400, `Block ${id} href must be an https, site-relative, mailto:, or tel: link`);
 			}
 			block.href = href;
@@ -6019,7 +6070,7 @@ const sanitizeWebpageBlock = (
 
 	if (type === 'media') {
 		const src = typeof raw.src === 'string' ? raw.src.trim() : '';
-		if (src && (src.length > MAX_WEBPAGE_MEDIA_SRC_CHARS || !isSafeWebpageMediaSrc(src))) {
+		if (src && !isSafeWebpageMediaSrc(src)) {
 			return fail(400, `Block ${id} src must be an https or site-relative URL`);
 		}
 		block.src = src;
@@ -6029,7 +6080,7 @@ const sanitizeWebpageBlock = (
 		}
 		block.media = media;
 		const alt = typeof raw.alt === 'string' ? raw.alt.trim() : '';
-		if (alt) block.alt = alt.slice(0, 300);
+		if (alt) block.alt = alt;
 		return { ok: true, block };
 	}
 
@@ -6075,14 +6126,10 @@ export const sanitizeWebpageBlocks = (input: unknown): { ok: true; blocks: Recor
   }
  }
 
-	let serialized = '';
 	try {
-		serialized = JSON.stringify(blocks);
+		JSON.stringify(blocks);
 	} catch {
 		return fail(400, 'Webpage blocks must be JSON-serialisable');
-	}
-	if (serialized.length > MAX_WEBPAGE_BLOCKS_BYTES) {
-		return fail(400, `Webpage blocks are too large (max ${MAX_WEBPAGE_BLOCKS_BYTES} bytes)`);
 	}
 	return { ok: true, blocks };
 };
@@ -6090,16 +6137,16 @@ export const sanitizeWebpageBlocks = (input: unknown): { ok: true; blocks: Recor
 const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; crystal: Record<string, unknown> } | Fail => {
 	const name = typeof input.name === 'string' ? input.name.trim() : '';
 	if (!name) return fail(400, 'Webpages need a name');
-	if (name.length > MAX_SCHEMA_NAME_CHARS) return fail(400, `Webpage name is too long (max ${MAX_SCHEMA_NAME_CHARS})`);
 
 	const crystal: Record<string, unknown> = { name };
 
-	const description = typeof input.description === 'string' ? input.description.trim().slice(0, MAX_SCHEMA_DESCRIPTION_CHARS) : '';
+	const description = typeof input.description === 'string' ? input.description.trim() : '';
 	if (description) crystal.description = description;
 
 	if (input.pageKey !== undefined && input.pageKey !== null && input.pageKey !== '') {
 		const pageKey = typeof input.pageKey === 'string' ? input.pageKey.trim() : '';
-		if (!pageKey || pageKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(pageKey)) {
+		if (pageKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('pageKey'));
+		if (!pageKey || !COMPONENT_KEY_PATTERN.test(pageKey)) {
 			return fail(400, 'pageKey must be a lowercase-dashed slug');
 		}
 		crystal.pageKey = pageKey;
@@ -6110,7 +6157,8 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 	// seeded copy can install the whole program from the page itself.
 	if (input.suiteKey !== undefined && input.suiteKey !== null && input.suiteKey !== '') {
 		const suiteKey = typeof input.suiteKey === 'string' ? input.suiteKey.trim() : '';
-		if (!suiteKey || suiteKey.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(suiteKey)) {
+		if (suiteKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('suiteKey'));
+		if (!suiteKey || !COMPONENT_KEY_PATTERN.test(suiteKey)) {
 			return fail(400, 'suiteKey must be a lowercase-dashed slug');
 		}
 		crystal.suiteKey = suiteKey;
@@ -6120,7 +6168,8 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 	// override) to an app route; /p/ pages leave it unset.
 	if (input.siteRoute !== undefined && input.siteRoute !== null && input.siteRoute !== '') {
 		const siteRoute = typeof input.siteRoute === 'string' ? input.siteRoute.trim() : '';
-		if (!siteRoute || siteRoute.length > MAX_WEBPAGE_ROUTE_CHARS || !WEBPAGE_ROUTE_PATTERN.test(siteRoute)) {
+		if (siteRoute.length > MAX_WEBPAGE_ROUTE_CHARS) return fail(400, urlPartTooLong('siteRoute'));
+		if (!siteRoute || !WEBPAGE_ROUTE_PATTERN.test(siteRoute)) {
 			return fail(400, 'siteRoute must be an app path like /status');
 		}
 		crystal.siteRoute = siteRoute;
@@ -6145,7 +6194,7 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 		// on /p/<id>, where the viewer is NOT the author, so it has to refuse
 		// nested-rule characters, expression()/@import, and off-site url()
 		// targets exactly like every other author-supplied css value on a page.
-		if (!previewBg || previewBg.length > MAX_COMPONENT_PREVIEW_BG_CHARS || !isSafeWebpageCssValue(previewBg)) {
+		if (!previewBg || !isSafeWebpageCssValue(previewBg)) {
 			return fail(400, 'previewBg must be a short CSS background value');
 		}
 		crystal.previewBg = previewBg;
@@ -6176,10 +6225,9 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 // capability). References are whole-value string substitutions, never
 // evaluation; "$$" escapes a literal leading dollar.
 
-const ACTION_REF_SEGMENT_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const ACTION_REF_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
 const ACTION_BANNED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
-const ACTION_STEP_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
-const MAX_ACTION_REF_PATH_SEGMENTS = 6;
+const ACTION_STEP_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export type ActionRef =
 	| { kind: 'input'; name: string }
@@ -6193,7 +6241,6 @@ export type ActionRef =
 	| { kind: 'index' };
 
 const parseRefPath = (value: string, segments: string[]): string[] | Fail => {
-	if (segments.length > MAX_ACTION_REF_PATH_SEGMENTS) return fail(400, `Reference path is too deep "${value.slice(0, 80)}"`);
 	for (const segment of segments) {
 		if (!ACTION_REF_SEGMENT_PATTERN.test(segment) || ACTION_BANNED_SEGMENTS.has(segment)) {
 			return fail(400, `Invalid reference segment in "${value.slice(0, 80)}"`);
@@ -6220,8 +6267,8 @@ export const parseActionRef = (value: string): ActionRef | null | Fail => {
 	}
 	if (parts[0] === 'step') {
 		const step = Number(parts[1]);
-		if (!Number.isInteger(step) || step < 1 || step > MAX_ACTION_STEPS) {
-			return fail(400, `Invalid step reference "${value.slice(0, 80)}" (expected $step.<n> with n 1–${MAX_ACTION_STEPS})`);
+		if (!Number.isInteger(step) || step < 1) {
+			return fail(400, `Invalid step reference "${value.slice(0, 80)}" (expected $step.<n>, counting from 1)`);
 		}
 		const path = parseRefPath(value, parts.slice(2));
 		if (!Array.isArray(path)) return path;
@@ -6251,15 +6298,12 @@ const TOP_SCOPE: ActionValueScope = { itemDepth: 0 };
 // expressions over the closed function catalogue. stepIndex is 1-based; refs
 // may only point at EARLIER steps so the program is executable top to bottom.
 const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope: ActionValueScope = TOP_SCOPE): Fail | { ok: true } => {
-	if (depth > MAX_ACTION_STEP_VALUE_DEPTH) return fail(400, `Step ${stepIndex} values nest too deeply (max ${MAX_ACTION_STEP_VALUE_DEPTH})`);
+	if (depth > MAX_STORABLE_NESTING) return fail(400, `Step ${stepIndex} values nest deeper than MongoDB can store (${MAX_STORABLE_NESTING} levels)`);
 	if (value === null || typeof value === 'boolean') return { ok: true };
 	if (typeof value === 'number') {
 		return Number.isFinite(value) ? { ok: true } : fail(400, `Step ${stepIndex} numbers must be finite`);
 	}
 	if (typeof value === 'string') {
-		if (value.length > MAX_ACTION_STEP_STRING_CHARS) {
-			return fail(400, `Step ${stepIndex} strings cap at ${MAX_ACTION_STEP_STRING_CHARS} characters`);
-		}
 		const ref = parseActionRef(value);
 		// discriminate on 'kind': plain literals come back null (never a Fail)
 		if (ref && !('kind' in ref)) return ref;
@@ -6273,7 +6317,6 @@ const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope
 	}
 	if (typeof value !== 'object') return fail(400, `Step ${stepIndex} values must be JSON data`);
 	if (Array.isArray(value)) {
-		if (value.length > MAX_ACTION_STEP_VALUE_KEYS) return fail(400, `Step ${stepIndex} lists cap at ${MAX_ACTION_STEP_VALUE_KEYS} entries`);
 		for (const entry of value) {
 			const checked = validateActionValue(entry, stepIndex, depth + 1, scope);
 			if (isFail(checked)) return checked;
@@ -6283,8 +6326,8 @@ const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope
 	const record = value as Record<string, unknown>;
 	const keys = Object.keys(record);
 	if (keys.length === 1 && keys[0] === 'ttConcat') {
-		if (!Array.isArray(record.ttConcat) || !record.ttConcat.length || record.ttConcat.length > MAX_ACTION_CONCAT_PARTS) {
-			return fail(400, `ttConcat needs 1–${MAX_ACTION_CONCAT_PARTS} parts`);
+		if (!Array.isArray(record.ttConcat) || !record.ttConcat.length) {
+			return fail(400, 'ttConcat needs at least one part');
 		}
 		for (const part of record.ttConcat) {
 			if (typeof part !== 'string' && typeof part !== 'number' && typeof part !== 'boolean' && !(part && typeof part === 'object' && !Array.isArray(part))) {
@@ -6297,8 +6340,8 @@ const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope
 	}
 	if (keys.length === 1 && keys[0] === 'ttExpr') {
 		const expression = record.ttExpr;
-		if (!Array.isArray(expression) || !expression.length || expression.length > MAX_EXPRESSION_ARGS + 1) {
-			return fail(400, `Step ${stepIndex} ttExpr needs [fn, ...args] with at most ${MAX_EXPRESSION_ARGS} args`);
+		if (!Array.isArray(expression) || !expression.length) {
+			return fail(400, `Step ${stepIndex} ttExpr needs [fn, ...args]`);
 		}
 		const fn = typeof expression[0] === 'string' ? expression[0] : '';
 		const signature = catalogueSignature(fn);
@@ -6316,7 +6359,6 @@ const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope
 		}
 		return { ok: true };
 	}
-	if (keys.length > MAX_ACTION_STEP_VALUE_KEYS) return fail(400, `Step ${stepIndex} objects cap at ${MAX_ACTION_STEP_VALUE_KEYS} keys`);
 	for (const key of keys) {
 		if (!ACTION_STEP_KEY_PATTERN.test(key) || ACTION_BANNED_SEGMENTS.has(key)) {
 			return fail(400, `Step ${stepIndex} has an invalid key "${key.slice(0, 64)}"`);
@@ -6330,7 +6372,7 @@ const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope
 const sanitizeActionSchemaRef = (value: unknown, label: string): Fail | { ok: true; ref: string } => {
 	const ref = typeof value === 'string' ? value.trim() : '';
 	if (!ref || ref.length > MAX_ACTION_SCHEMA_REF_CHARS || /[$\s]/.test(ref)) {
-		return fail(400, `${label} must be a schema id or name (max ${MAX_ACTION_SCHEMA_REF_CHARS} chars, no $ or spaces)`);
+		return fail(400, `${label} must be a schema id or name (no $ or spaces)`);
 	}
 	return { ok: true, ref };
 };
@@ -6355,17 +6397,17 @@ const sanitizeActionInputs = (input: unknown): Fail | { ok: true; inputs: Record
 		}
 		const descriptor: Record<string, unknown> = { name, type };
 		if (raw.required === true) descriptor.required = true;
-		if (typeof raw.label === 'string' && raw.label.trim()) descriptor.label = raw.label.trim().slice(0, MAX_COMPONENT_ARG_LABEL_CHARS);
+		if (typeof raw.label === 'string' && raw.label.trim()) descriptor.label = raw.label.trim();
 		if (typeof raw.description === 'string' && raw.description.trim()) {
-			descriptor.description = raw.description.trim().slice(0, MAX_COMPONENT_ARG_DESCRIPTION_CHARS);
+			descriptor.description = raw.description.trim();
 		}
 		if (type === 'enum') {
-			if (!Array.isArray(raw.values) || !raw.values.length || raw.values.length > MAX_SCHEMA_ENUM_VALUES) {
-				return fail(400, `Enum input ${name} needs 1–${MAX_SCHEMA_ENUM_VALUES} values`);
+			if (!Array.isArray(raw.values) || !raw.values.length) {
+				return fail(400, `Enum input ${name} needs a values list`);
 			}
 			const values: string[] = [];
 			for (const value of raw.values) {
-				if (typeof value !== 'string' || !value.trim() || value.length > MAX_SCHEMA_ENUM_VALUE_CHARS) {
+				if (typeof value !== 'string' || !value.trim()) {
 					return fail(400, `Enum input ${name} has an invalid value`);
 				}
 				if (!values.includes(value)) values.push(value);
@@ -6379,7 +6421,7 @@ const sanitizeActionInputs = (input: unknown): Fail | { ok: true; inputs: Record
 				return fail(400, `Input ${name}: ${error instanceof Error ? error.message : 'Invalid JSON default'}`);
 			}
 		} else if (raw.default !== undefined) {
-			const fallback = sanitizeComponentArgScalar(raw.default, MAX_COMPONENT_ARG_DEFAULT_CHARS);
+			const fallback = sanitizeComponentArgScalar(raw.default);
 			if (fallback === null && raw.default !== null) return fail(400, `Input ${name} default must be a string, number, or boolean`);
 			if (fallback !== null) {
 				// Defaults must be congruent with the declared type: the executor
@@ -6404,7 +6446,7 @@ const sanitizeActionInputs = (input: unknown): Fail | { ok: true; inputs: Record
 		if (typeof raw.min === 'number' && Number.isFinite(raw.min)) descriptor.min = raw.min;
 		if (typeof raw.max === 'number' && Number.isFinite(raw.max)) descriptor.max = raw.max;
 		if (typeof raw.maxLength === 'number' && Number.isFinite(raw.maxLength)) {
-			descriptor.maxLength = Math.max(1, Math.min(Math.round(raw.maxLength), MAX_TEXT_CHARS));
+			descriptor.maxLength = Math.max(1, Math.round(raw.maxLength));
 		}
 		inputs.push(descriptor);
 	}
@@ -6415,9 +6457,6 @@ export type ActionCapabilityEntry = { capability: string; schemas?: string[]; ac
 
 const sanitizeActionCapabilities = (input: unknown): Fail | { ok: true; capabilities: ActionCapabilityEntry[] } => {
 	if (!Array.isArray(input)) return fail(400, 'Action capabilities must be a list');
-	if (input.length > MAX_ACTION_CAPABILITY_ENTRIES) {
-		return fail(400, `Actions can declare at most ${MAX_ACTION_CAPABILITY_ENTRIES} capabilities`);
-	}
 	const capabilities: ActionCapabilityEntry[] = [];
 	const seen = new Set<string>();
 	for (const entry of input) {
@@ -6431,17 +6470,17 @@ const sanitizeActionCapabilities = (input: unknown): Fail | { ok: true; capabili
 		seen.add(capability);
 		const sanitized: ActionCapabilityEntry = { capability };
 		if (capability === 'http.request') {
-			if (!Array.isArray(raw.endpoints) || !raw.endpoints.length || raw.endpoints.length > MAX_ACTION_CAPABILITY_SCOPES || !raw.endpoints.every(isActionHttpEndpoint))
+			if (!Array.isArray(raw.endpoints) || !raw.endpoints.length || !raw.endpoints.every(isActionHttpEndpoint))
 				return fail(400, 'http.request needs a literal method and API path allowlist');
 			sanitized.endpoints = [...new Set(raw.endpoints)] as string[];
 		} else if (raw.endpoints !== undefined) return fail(400, 'Only http.request takes endpoints');
 		if (capability === 'lookup') {
-			if (!Array.isArray(raw.providers) || !raw.providers.length || raw.providers.length > MAX_ACTION_CAPABILITY_SCOPES || raw.providers.some((provider) => !isActionLookupProvider(provider))) return fail(400, 'lookup needs a registered providers allowlist');
+			if (!Array.isArray(raw.providers) || !raw.providers.length || raw.providers.some((provider) => !isActionLookupProvider(provider))) return fail(400, 'lookup needs a registered providers allowlist');
 			sanitized.providers = [...new Set(raw.providers)] as string[];
 		} else if (raw.providers !== undefined) return fail(400, 'Only lookup takes providers');
 		if (raw.schemas !== undefined && raw.schemas !== null) {
-			if (!Array.isArray(raw.schemas) || raw.schemas.length > MAX_ACTION_CAPABILITY_SCOPES) {
-				return fail(400, `Capability ${capability} scopes cap at ${MAX_ACTION_CAPABILITY_SCOPES} schemas`);
+			if (!Array.isArray(raw.schemas)) {
+				return fail(400, `Capability ${capability} schemas must be a list`);
 			}
 			const schemas: string[] = [];
 			for (const value of raw.schemas) {
@@ -6453,8 +6492,8 @@ const sanitizeActionCapabilities = (input: unknown): Fail | { ok: true; capabili
 		}
 		if (raw.actions !== undefined && raw.actions !== null) {
 			if (capability !== 'actions.invoke') return fail(400, `Only actions.invoke takes an actions allowlist`);
-			if (!Array.isArray(raw.actions) || raw.actions.length > MAX_ACTION_CAPABILITY_SCOPES) {
-				return fail(400, `actions.invoke allowlist caps at ${MAX_ACTION_CAPABILITY_SCOPES} entries`);
+			if (!Array.isArray(raw.actions)) {
+				return fail(400, 'actions.invoke allowlist must be a list');
 			}
 			const actions: string[] = [];
 			for (const value of raw.actions) {
@@ -6469,18 +6508,17 @@ const sanitizeActionCapabilities = (input: unknown): Fail | { ok: true; capabili
 	return { ok: true, capabilities };
 };
 
-const sanitizeActionLimits = (input: unknown, browser = false): Fail | { ok: true; limits: Record<string, number> } => {
+const sanitizeActionLimits = (input: unknown): Fail | { ok: true; limits: Record<string, number> } => {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) return fail(400, 'Action limits must be an object');
 	const raw = input as Record<string, unknown>;
 	const limits: Record<string, number> = {};
-	const ceilings = browser ? { ...ACTION_LIMIT_CEILINGS, ...BROWSER_ACTION_EXPANDED_LIMITS } : ACTION_LIMIT_CEILINGS;
-	for (const key of Object.keys(ACTION_LIMIT_CEILINGS) as (keyof typeof ACTION_LIMIT_CEILINGS)[]) {
+	for (const key of ACTION_LIMIT_KEYS) {
 		if (raw[key] === undefined || raw[key] === null) continue;
 		const value = Number(raw[key]);
-		if (!Number.isInteger(value) || value < 1) return fail(400, `Limit ${key} must be a positive integer`);
-		limits[key] = Math.min(value, ceilings[key]);
+		if (!Number.isSafeInteger(value) || value < 1) return fail(400, `Limit ${key} must be a positive integer`);
+		limits[key] = value;
 	}
-	const unknown = Object.keys(raw).find((key) => !(key in ACTION_LIMIT_CEILINGS));
+	const unknown = Object.keys(raw).find((key) => !(ACTION_LIMIT_KEYS as string[]).includes(key));
 	if (unknown) return fail(400, `Unknown limit "${unknown.slice(0, 40)}"`);
 	return { ok: true, limits };
 };
@@ -6495,7 +6533,6 @@ const sanitizeActionSteps = (
 	declared: ActionCapabilityEntry[]
 ): Fail | { ok: true; steps: ActionStep[] } => {
 	if (!Array.isArray(input) || !input.length) return fail(400, 'Actions need a non-empty steps list');
-	if (input.length > MAX_ACTION_STEPS) return fail(400, `Actions cap at ${MAX_ACTION_STEPS} steps`);
 	const byCapability = new Map(declared.map((entry) => [entry.capability, entry]));
 	const requireCapability = (stepIndex: number, capability: string, schemaRef?: string): Fail | null => {
 		const entry = byCapability.get(capability);
@@ -6604,7 +6641,7 @@ const sanitizeActionSteps = (
 					|| (raw.folderId !== undefined ? checkRefString(raw.folderId, 'folderId', itemScope) : null)
 					|| (batch ? checkAnyValue(raw.each, 'each') : null);
 				if (!failure && raw.matchFields !== undefined) {
-					if (!Array.isArray(raw.matchFields) || !raw.matchFields.length || raw.matchFields.length > MAX_ACTION_SEARCH_WHERE_KEYS ||
+					if (!Array.isArray(raw.matchFields) || !raw.matchFields.length ||
 						raw.matchFields.some(field => typeof field !== 'string' || !ACTION_SEARCH_FIELD_PATTERN.test(field) ||
 							ACTION_BANNED_SEGMENTS.has(field) || field === 'schema' || field === 'schemaId')) {
 						return fail(400, `Step ${stepIndex} matchFields needs plain crystal field names`);
@@ -6623,15 +6660,15 @@ const sanitizeActionSteps = (
 			}
 			if (raw.limit !== undefined && raw.limit !== null) {
 				const limit = Number(raw.limit);
-				if (!Number.isInteger(limit) || limit < 1 || limit > MAX_ACTION_SEARCH_LIMIT) {
-					return fail(400, `Step ${stepIndex} limit must be 1–${MAX_ACTION_SEARCH_LIMIT}`);
+				if (!Number.isSafeInteger(limit) || limit < 1) {
+					return fail(400, `Step ${stepIndex} limit must be a whole number from 1`);
 				}
 				step.limit = limit;
 			}
 			if (raw.offset !== undefined && raw.offset !== null) {
 				const offset = Number(raw.offset);
-				if (!Number.isInteger(offset) || offset < 0 || offset > MAX_ACTION_SEARCH_OFFSET) {
-					return fail(400, `Step ${stepIndex} offset must be 0–${MAX_ACTION_SEARCH_OFFSET}`);
+				if (!Number.isSafeInteger(offset) || offset < 0) {
+					return fail(400, `Step ${stepIndex} offset must be a whole number from 0`);
 				}
 				step.offset = offset;
 			}
@@ -6649,12 +6686,11 @@ const sanitizeActionSteps = (
 			}
 			// where: equality on crystal fields; match: case-insensitive substring
 			// on crystal string fields. Values are ordinary step values.
-			const checkFieldMap = (value: unknown, field: string, maxKeys: number): Fail | null => {
+			const checkFieldMap = (value: unknown, field: string): Fail | null => {
 				if (value === undefined || value === null) return null;
 				if (typeof value !== 'object' || Array.isArray(value)) return fail(400, `Step ${stepIndex} ${field} must be an object of field → value`);
 				const entries = Object.entries(value as Record<string, unknown>);
 				if (!entries.length) return null;
-				if (entries.length > maxKeys) return fail(400, `Step ${stepIndex} ${field} caps at ${maxKeys} fields`);
 				for (const [key, entry] of entries) {
 					if (!ACTION_SEARCH_FIELD_PATTERN.test(key) || ACTION_BANNED_SEGMENTS.has(key) || key === 'schema' || key === 'schemaId') {
 						return fail(400, `Step ${stepIndex} ${field} field "${key.slice(0, 40)}" is not a plain crystal field name`);
@@ -6673,7 +6709,7 @@ const sanitizeActionSteps = (
 				step[field] = value;
 				return null;
 			};
-			failure = checkFieldMap(raw.where, 'where', MAX_ACTION_SEARCH_WHERE_KEYS) || checkFieldMap(raw.match, 'match', MAX_ACTION_SEARCH_MATCH_KEYS);
+			failure = checkFieldMap(raw.where, 'where') || checkFieldMap(raw.match, 'match');
 			if (!failure && raw.sort !== undefined && raw.sort !== null) {
 				const sort = raw.sort as Record<string, unknown>;
 				const field = typeof sort === 'object' && sort && typeof sort.field === 'string' ? sort.field.trim() : '';
@@ -6701,7 +6737,7 @@ const sanitizeActionSteps = (
 				failure = checkAnyValue(raw.list, 'list');
 				if (!failure && raw.max !== undefined && raw.max !== null) {
 					const max = Number(raw.max);
-					if (!Number.isInteger(max) || max < 1 || max > MAX_ACTION_EACH_ITEMS) return fail(400, `Step ${stepIndex} max must be 1–${MAX_ACTION_EACH_ITEMS}`);
+					if (!Number.isSafeInteger(max) || max < 1) return fail(400, `Step ${stepIndex} max must be a whole number from 1`);
 					step.max = max;
 				}
 				if (!failure) failure = checkValues(raw.inputs, 'inputs', false, { itemDepth: 1 });
@@ -6790,7 +6826,6 @@ export const deriveActionEffects = (steps: unknown): ActionEffects => {
 export const sanitizeActionCrystal = (input: Record<string, unknown>): { ok: true; crystal: Record<string, unknown> } | Fail => {
 	const name = typeof input.name === 'string' ? input.name.trim() : '';
 	if (!name) return fail(400, 'Actions need a name');
-	if (name.length > MAX_SCHEMA_NAME_CHARS) return fail(400, `Action name is too long (max ${MAX_SCHEMA_NAME_CHARS})`);
 
 	const crystal: Record<string, unknown> = { name };
 	if (input.runtime !== undefined && input.runtime !== 'server' && input.runtime !== 'browser') return fail(400, 'Action runtime must be server or browser');
@@ -6802,18 +6837,19 @@ export const sanitizeActionCrystal = (input: Record<string, unknown>): { ok: tru
 	}
 
 
-	const description = typeof input.description === 'string' ? input.description.trim().slice(0, MAX_SCHEMA_DESCRIPTION_CHARS) : '';
+	const description = typeof input.description === 'string' ? input.description.trim() : '';
 	if (description) crystal.description = description;
 
 	if (input.actionKey !== undefined && input.actionKey !== null && input.actionKey !== '') {
 		const actionKey = typeof input.actionKey === 'string' ? input.actionKey.trim() : '';
-		if (!actionKey || actionKey.length > MAX_ACTION_KEY_CHARS || !ACTION_KEY_PATTERN.test(actionKey)) {
+		if (actionKey.length > MAX_ACTION_KEY_CHARS) return fail(400, urlPartTooLong('actionKey'));
+		if (!actionKey || !ACTION_KEY_PATTERN.test(actionKey)) {
 			return fail(400, 'actionKey must be a lowercase-dashed slug');
 		}
 		crystal.actionKey = actionKey;
 	}
 
-	const category = typeof input.category === 'string' ? input.category.trim().slice(0, MAX_COMPONENT_CATEGORY_CHARS) : '';
+	const category = typeof input.category === 'string' ? input.category.trim() : '';
 	crystal.category = category || 'general';
 
 	if (input.version !== undefined && input.version !== null) {
@@ -6881,7 +6917,7 @@ export const sanitizeActionCrystal = (input: Record<string, unknown>): { ok: tru
 	if (inputRefIssue) return inputRefIssue;
 
 	if (input.limits !== undefined && input.limits !== null) {
-		const limits = sanitizeActionLimits(input.limits, input.runtime === 'browser');
+		const limits = sanitizeActionLimits(input.limits);
 		if (isFail(limits)) return limits;
 		if (Object.keys(limits.limits).length) crystal.limits = limits.limits;
 	}
@@ -7117,6 +7153,27 @@ const sanitizeFolderCrystal = (input: Record<string, unknown>): { ok: true; crys
   return { ok: true, crystal };
 };
 
+const sanitizeSettingsConfigCrystal = (input: Record<string, unknown>, ids: string[]): { ok: true; crystal: Record<string, unknown> } | Fail => {
+  if (ids.length !== 1) return fail(400, 'Settings configurations stand alone');
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (!name) return fail(400, 'A settings configuration needs a name');
+  if (typeof input.surface !== 'string' || !KEY_SEGMENT_PATTERN.test(input.surface)) {
+    return fail(400, 'surface names the preferences this configuration holds (letters, numbers, _ and -)');
+  }
+  const crystal: Record<string, unknown> = { name, surface: input.surface };
+  if (input.schemaVersion !== undefined && input.schemaVersion !== null) {
+    if (typeof input.schemaVersion !== 'number' || !Number.isInteger(input.schemaVersion) || input.schemaVersion < 1) {
+      return fail(400, 'schemaVersion must be a positive whole number');
+    }
+    crystal.schemaVersion = input.schemaVersion;
+  }
+  if (!input.settings || typeof input.settings !== 'object' || Array.isArray(input.settings)) return fail(400, 'settings must be an object');
+  const settings = sanitizeDataValue(input.settings, { path: 'settings', depth: 2, unboundedContent: true });
+  if (settings.ok === false) return settings;
+  crystal.settings = settings.value;
+  return { ok: true, crystal };
+};
+
 const crystalSanitizers: Record<
   string,
 	(
@@ -7128,6 +7185,7 @@ const crystalSanitizers: Record<
 	attachment: sanitizeAttachmentCrystal,
   post: sanitizePostCrystal,
   folder: sanitizeFolderCrystal,
+  [SETTINGS_CONFIG_KIND]: sanitizeSettingsConfigCrystal,
   [FILE_SYNC_KIND]: (input, ids) => {
     if (ids.length !== 1) return fail(400, 'File sync configurations stand alone');
     try { return { ok: true, crystal: { ...parseFileSyncConfiguration(input) } }; }

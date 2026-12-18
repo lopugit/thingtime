@@ -1,4 +1,5 @@
 import React from 'react';
+import { SELECT_FALLBACK_PROP, isSingleSelect, shownFieldValue } from './selectValue';
 
 /** Uncontrolled template fields adopt late defaults while preserving edits.
  * A result refresh must not overwrite a value the visitor has already changed. */
@@ -13,6 +14,7 @@ export function HtmlTemplateField({
 }) {
 	type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 	const field = React.useRef<Field>(null);
+	const { [SELECT_FALLBACK_PROP]: fallback, ...domProps } = fieldProps;
  const forwarded = fieldProps.ref as React.Ref<Field> | undefined;
 	const setField = React.useCallback((element: Field | null) => {
 		field.current = element;
@@ -43,11 +45,16 @@ export function HtmlTemplateField({
 			baseline.current = { element, value: options.filter((option) => defaults.has(option.value)).map((option) => option.value) };
 			return;
 		}
-		const value = 'defaultValue' in fieldProps ? String(fieldProps.defaultValue ?? '') : element.value;
+		// A single select's baseline is the option it shows, so a default that no
+		// option has ("", an old preset) still follows its binding afterwards.
+		const value = 'defaultValue' in fieldProps ? shownFieldValue(element, String(fieldProps.defaultValue ?? ''), fallback) : element.value;
 		const checked = 'defaultChecked' in fieldProps ? !!fieldProps.defaultChecked : undefined;
+		// First draw: React shows the first option for a value no option has;
+		// a select with a defaultValue option shows that one instead.
+		if (!previous && isSingleSelect(element) && element.value !== value) element.value = value;
 		if (previous && element.value === previous.value && element.type !== 'file') element.value = value;
 		if (previous && checked !== undefined && 'checked' in element && element.checked === previous.checked) element.checked = checked;
 		baseline.current = { element, value, checked };
-	}, [tag, fieldProps.defaultValue, fieldProps.defaultChecked, fieldProps.multiple, children]);
-	return React.createElement(tag, { ...fieldProps, ref: setField }, children);
+	}, [tag, fieldProps.defaultValue, fieldProps.defaultChecked, fieldProps.multiple, fallback, children]);
+	return React.createElement(tag, { ...domProps, ref: setField }, children);
 }

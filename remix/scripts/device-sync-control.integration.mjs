@@ -33,7 +33,7 @@ async function request(path, body, viewer) {
   return { response, value };
 }
 async function register() {
-  const username = 'sync-' + randomUUID().slice(0, 8);
+  const username = 'sync_' + randomUUID().slice(0, 8);
   const { response, value } = await request('/api/v1/auth/register', { username,
     email: randomUUID() + '@example.invalid', password: randomUUID() + '-Fixture!' });
   assert.equal(response.status, 200, 'Disposable account registration: ' + JSON.stringify(value));

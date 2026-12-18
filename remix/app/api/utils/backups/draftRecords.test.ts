@@ -36,7 +36,6 @@ test('invalid or ambiguous draft records cannot become archived active content',
 		(r: any) => (r.source.kind = 'passkey'),
 		(r: any) => (r.value.snapshot = '{"constructor": {}}'),
 		(r: any) => r.value.attachmentIds.push(r.value.attachmentIds[0]),
-		(r: any) => (r.value.snapshot = JSON.stringify({ text: 'x'.repeat(512 * 1024) })),
 		(r: any) => (r.value.credentials = 'private')
 	]) {
 		const record = structuredClone(original);
@@ -47,4 +46,14 @@ test('invalid or ambiguous draft records cannot become archived active content',
 	assert.throws(() => backupDraftFromDoc({ ...f.docs[2], draftDeleted: false }));
 	assert.throws(() => backupDraftFromDoc({ ...f.docs[0], thingtime: ['draft', 'data'] }));
 	assert.throws(() => backupDraftFromDoc({ ...f.docs[0], createdAt: null }));
+});
+
+test('drafts past the old 512 KB and 9,000-value backup bounds are archived whole', async () => {
+	const f = await backupDraftFixture();
+	const record = structuredClone(backupDraftFromDoc(f.docs[0])) as any;
+	record.value.snapshot = JSON.stringify({ text: 'x\n"'.repeat(700 * 1024) });
+	record.value.attachmentIds = Array.from({ length: 10_000 }, (_, i) => `file-${i}`);
+	const parsed = parseBackupDraft(record) as any;
+	assert.equal(parsed.value.snapshot, record.value.snapshot);
+	assert.equal(parsed.value.attachmentIds.length, 10_000);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readTransferFile, readTransferFiles, MAX_TRANSFER_BATCH } from './readFile';
+import { readTransferFile, readTransferFiles } from './readFile';
 import { encodeTransferArchive, transferChecksum } from './archive';
 import { serializeTransfer, type ThingTransfer } from './format';
 
@@ -17,10 +17,10 @@ test('detects ZIP bytes and verifies complete attached content', async () => {
   const bytes = new TextEncoder().encode('independent file');
   original.files.push({ id: 'attachment', targetId: 'post', path: 'files/000000', name: 'a.txt', mime: 'text/plain', bytes: bytes.length, sha256: await transferChecksum(bytes) });
   await assert.rejects(readTransferFile(new Blob([serializeTransfer(original)])), /complete Thingtime ZIP/);
-  const archive = await encodeTransferArchive({ manifest: original, files: new Map([['attachment', bytes]]) });
-  const actual = await readTransferFile(new Blob([Uint8Array.from(archive)], { type: 'text/plain' }));
+  const archive = await encodeTransferArchive({ manifest: original, files: new Map([['attachment', new Blob([bytes])]]) });
+  const actual = await readTransferFile(new Blob([archive], { type: 'text/plain' }));
   assert.deepEqual(actual.manifest, original);
-  assert.deepEqual(actual.files.get('attachment'), bytes);
+  assert.deepEqual(new Uint8Array(await actual.files.get('attachment')!.arrayBuffer()), bytes);
 });
 
 test('aborted selection does not publish a stale parsed transfer', async () => {
@@ -37,22 +37,22 @@ test('multi-file selection keeps overlapping identities and different bytes inde
   const files: File[] = [];
   for (const [index, original] of originals.entries()) {
     original.files = [{ id: 'same-id', targetId: 'post', path: 'files/000000', name: 'same.txt', mime: 'text/plain', bytes: 2, sha256: await transferChecksum(payloads[index]) }];
-    const zip = await encodeTransferArchive({ manifest: original, files: new Map([['same-id', payloads[index]]]) });
-    files.push(new File([Uint8Array.from(zip)], 'same.zip'));
+    const zip = await encodeTransferArchive({ manifest: original, files: new Map([['same-id', new Blob([payloads[index]])]]) });
+    files.push(new File([zip], 'same.zip'));
   }
   const bundles = await readTransferFiles(files);
   assert.equal(bundles.length, 2);
-  bundles.forEach((bundle, index) => {
+  for (const [index, bundle] of bundles.entries()) {
     assert.deepEqual(bundle.manifest, originals[index]);
-    assert.deepEqual(bundle.files.get('same-id'), payloads[index]);
-  });
+    assert.deepEqual(new Uint8Array(await bundle.files.get('same-id')!.arrayBuffer()), payloads[index]);
+  }
 });
 
-test('batch selection validates every file before returning and rejects excessive selection', async () => {
+test('batch selection validates every file before returning, with no cap on how many', async () => {
   const valid = new File([serializeTransfer(manifest())], 'thing.json');
   await assert.rejects(readTransferFiles([valid, new File(['invalid'], 'bad.json')]), /valid JSON/);
   await assert.rejects(readTransferFiles([]), /Choose/);
-  await assert.rejects(readTransferFiles(Array(MAX_TRANSFER_BATCH + 1).fill(valid)), /Choose/);
+  assert.equal((await readTransferFiles(Array(40).fill(valid))).length, 40);
   const controller = new AbortController(); controller.abort();
   await assert.rejects(readTransferFiles([valid], controller.signal), { name: 'AbortError' });
 });

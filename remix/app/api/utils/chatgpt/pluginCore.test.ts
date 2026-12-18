@@ -11,6 +11,9 @@ import {
   isMcpResourceForOrigin,
   normalizeThingtimeEndpoint,
   normalizeDynamicClientRedirectUri,
+  normalizeOAuthClientName,
+  mcpConnectionTokenName,
+  oauthClientIdentity,
   normalizeRegisteredClientRedirectUri,
   parseChatGptAuthorizationRequest,
   parseCredentialBundle,
@@ -25,12 +28,71 @@ const validState = 'state-which-is-long-enough-to-be-safe';
 test('the scoped consent page separates requested access from optional Things and never includes a token field', () => {
   const page = renderScopedConnectionPage('signed-proof', [
     { id: 'things', title: 'Full Things access', description: 'Read and write Things', emoji: '' },
+    { id: 'things.read', title: 'Read', description: 'Read Things', emoji: '' },
     { id: 'agents.report', title: 'Private agent reporting', description: 'Report through the private workspace', emoji: '' }
-  ], ['agents.report']);
+  ], ['agents.report'], { label: 'Claude desktop', verified: true });
   assert.match(page, /Requested permissions[\s\S]*Private agent reporting[\s\S]*Optional access rules/);
-  assert.match(page, /value="things"><span>/);
+  assert.match(page, /Connecting <strong>Claude desktop<\/strong> to Thingtime/);
+  // The replacement connection keeps full Things access unless the person
+  // unticks it, and the rules are open so that choice is visible.
+  assert.match(page, /<details id="advanced" open>/);
+  assert.match(page, /name="scope" type="checkbox" data-scope value="things" checked>/);
+  assert.match(page, /<label class="scope" data-covered><input name="scope" type="checkbox" data-scope value="things.read" checked disabled>/);
   assert.doesNotMatch(page, /type="password"|name="token"/);
   assert.match(page, /id="connect" type="submit" value="complete" disabled/);
+});
+
+test('the main connection page opens its settings with full access and agent reporting ticked', () => {
+  const page = renderConnectionPage('signed-request-token', ['https://thingtime.example'], 'https://thingtime.example', [
+    { id: 'agents.report', title: 'Private agent reporting', description: 'Report tasks.', emoji: '📋' },
+    { id: 'things', title: 'Full things access', description: 'Everything below.', emoji: '🗝️' },
+    { id: 'things.read', title: 'Read & scan', description: 'Read.', emoji: '🔍' },
+    { id: 'things.delete', title: 'Delete', description: 'Delete.', emoji: '🗑️' }
+  ], { label: 'Claude Code', verified: true });
+  assert.match(page, /<details id="advanced" open><summary>Advanced connection settings/);
+  assert.match(page, /data-scope value="agents.report" checked>/);
+  assert.match(page, /data-scope value="things" checked>/);
+  // Capabilities full access already grants are shown ticked and locked; the
+  // disabled inputs are skipped when the token's scopes are collected.
+  assert.match(page, /data-covered><input type="checkbox" data-scope value="things.read" checked disabled>/);
+  assert.match(page, /data-covered><input type="checkbox" data-scope value="things.delete" checked disabled>/);
+  assert.match(page, /\[data-scope\]:checked:not\(:disabled\)/);
+  assert.match(page, /including private agent reporting, is selected by default/);
+  assert.match(page, /Connecting <strong>Claude Code<\/strong> to Thingtime/);
+  // Connect regenerates the token when the ticked rules changed after it was made.
+  assert.match(page, /await prepare\(\{replaceTokenId:primary\.dataset\.generatedTokenId\}\)/);
+  assert.doesNotMatch(page, /hidden until you open Advanced settings/);
+
+  const unverified = renderConnectionPage('signed-request-token', ['https://thingtime.example'], 'https://thingtime.example', [], { label: 'ChatGPT', verified: false });
+  assert.doesNotMatch(unverified, /Connecting <strong>/);
+});
+
+test('MCP connections are named after the app that verifiably made them', () => {
+  const identity = (clientId: string, redirectUri: string, clientName?: string) => oauthClientIdentity({ clientId, redirectUri, clientName });
+  assert.deepEqual(identity('https://claude.ai/oauth/claude-code-client-metadata', 'http://localhost:51234/callback'), { label: 'Claude Code', verified: true });
+  assert.deepEqual(identity('https://chatgpt.com/oauth/codex/client.json', 'http://127.0.0.1:1455/callback'), { label: 'Codex', verified: true });
+  assert.deepEqual(identity('https://chatgpt.com/oauth/codex/callback-1/client.json', 'https://chatgpt.com/x'), { label: 'Codex', verified: true });
+  assert.deepEqual(identity('signed-dcr-client', 'https://chatgpt.com/connector_platform_oauth_redirect', 'Anything'), { label: 'ChatGPT', verified: true });
+  assert.deepEqual(identity('https://chatgpt.com/oauth/client.json', 'https://chatgpt.com/connector_platform_oauth_redirect'), { label: 'ChatGPT', verified: true });
+  assert.deepEqual(identity('signed-dcr-client', 'claude://claude.ai/mcp-auth-callback/sdk', 'Claude Code (thingtime)'), { label: 'Claude desktop', verified: true });
+  assert.deepEqual(identity('signed-dcr-client', 'https://claude.ai/api/mcp/auth_callback'), { label: 'Claude', verified: true });
+  assert.deepEqual(identity('signed-dcr-client', 'https://claude.com/api/mcp/auth_callback'), { label: 'Claude', verified: true });
+  // Any other client keeps its registered name only as an unverified hint,
+  // even when it claims to be a known app.
+  assert.deepEqual(identity('signed-dcr-client', 'http://127.0.0.1:4000/callback', 'Cursor'), { label: 'Cursor', verified: false });
+  assert.deepEqual(identity('signed-dcr-client', 'http://127.0.0.1:4000/callback', 'ChatGPT'), { label: 'ChatGPT', verified: false });
+  assert.deepEqual(identity('signed-dcr-client', 'http://127.0.0.1:4000/callback'), { label: 'MCP app', verified: false });
+
+  assert.equal(normalizeOAuthClientName('  Cursor\u202E  IDE \n'), 'Cursor IDE');
+  assert.equal(normalizeOAuthClientName('---'), null);
+  assert.equal(normalizeOAuthClientName(42), null);
+  assert.equal([...normalizeOAuthClientName('x'.repeat(200))!].length, 48);
+
+  assert.equal(mcpConnectionTokenName('Claude Code', 'lopu'), 'Thingtime MCP · Claude Code · @lopu');
+  const long = mcpConnectionTokenName('A very long registered MCP client name that keeps going', 'a-rather-long-username-here');
+  assert.ok(long.length <= 80, long);
+  assert.ok(long.endsWith(' · @a-rather-long-username-here'), long);
+  assert.ok(long.startsWith('Thingtime MCP · A very long'), long);
 });
 
 test('ChatGPT OAuth request is tightly bound to this MCP resource and callback', () => {
@@ -98,48 +160,56 @@ test('Codex OAuth accepts only the matching ChatGPT CIMD loopback callback', () 
   assert.equal(parseChatGptAuthorizationRequest(params, 'https://thingtime.com').ok, false);
 });
 
-test('the shared Codex CIMD accepts only its exact issuer-bound loopback callbacks', () => {
-  const clientId = 'https://chatgpt.com/oauth/codex/client.json';
-  const origin = 'https://thingtime.com';
-  const params = new URLSearchParams({
-    response_type: 'code',
-    client_id: clientId,
-    redirect_uri: 'http://127.0.0.1:49152/callback',
-    resource: `${origin}${CHATGPT_MCP_PATH}`,
-    code_challenge: validPkceChallenge,
-    code_challenge_method: 'S256',
-    state: validState
+// Codex's shared CIMD and Claude Code's CIMD (https://claude.ai/oauth/claude-code-client-metadata)
+// both publish only http://localhost/callback and http://127.0.0.1/callback.
+for (const clientId of ['https://chatgpt.com/oauth/codex/client.json', 'https://claude.ai/oauth/claude-code-client-metadata']) {
+  test(`the ${clientId} CIMD accepts only its exact issuer-bound loopback callbacks`, () => {
+    const origin = 'https://thingtime.com';
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: 'http://127.0.0.1:49152/callback',
+      resource: `${origin}${CHATGPT_MCP_PATH}`,
+      code_challenge: validPkceChallenge,
+      code_challenge_method: 'S256',
+      state: validState
+    });
+
+    for (const redirectUri of ['http://127.0.0.1:49152/callback', 'http://localhost:49152/callback']) {
+      params.set('redirect_uri', redirectUri);
+      const parsed = parseChatGptAuthorizationRequest(params, origin);
+      assert.equal(parsed.ok, true);
+      if (parsed.ok) assert.equal(parsed.request.redirectUri, redirectUri);
+    }
+
+    for (const redirectUri of [
+      'http://127.0.0.1/callback',
+      'http://127.0.0.1:0/callback',
+      'http://127.0.0.1:65536/callback',
+      'http://127.1:49152/callback',
+      'https://127.0.0.1:49152/callback',
+      'http://localhost.attacker.invalid:49152/callback',
+      'http://localhost:49152/callback/other',
+      'http://localhost:49152/other/../callback',
+      'http://localhost:49152/callback?next=x',
+      'http://localhost:49152/callback#x',
+      'http://user@localhost:49152/callback',
+      'https://chatgpt.com/connector_platform_oauth_redirect'
+    ]) {
+      params.set('redirect_uri', redirectUri);
+      assert.equal(parseChatGptAuthorizationRequest(params, origin).ok, false, redirectUri);
+    }
+
+    for (const redirectUri of ['claude://claude.ai/mcp-auth-callback/sdk', 'https://claude.ai/api/mcp/auth_callback']) {
+      params.set('redirect_uri', redirectUri);
+      assert.equal(parseChatGptAuthorizationRequest(params, origin).ok, false, `${redirectUri} needs a registration, not a pinned CIMD`);
+    }
+
+    params.set('redirect_uri', 'http://127.0.0.1:49152/callback');
+    params.set('client_id', `${clientId}?unknown`);
+    assert.deepEqual(parseChatGptAuthorizationRequest(params, origin), { ok: false, error: 'Unknown OAuth client' });
   });
-
-  for (const redirectUri of ['http://127.0.0.1:49152/callback', 'http://localhost:49152/callback']) {
-    params.set('redirect_uri', redirectUri);
-    const parsed = parseChatGptAuthorizationRequest(params, origin);
-    assert.equal(parsed.ok, true);
-    if (parsed.ok) assert.equal(parsed.request.redirectUri, redirectUri);
-  }
-
-  for (const redirectUri of [
-    'http://127.0.0.1/callback',
-    'http://127.0.0.1:0/callback',
-    'http://127.0.0.1:65536/callback',
-    'http://127.1:49152/callback',
-    'https://127.0.0.1:49152/callback',
-    'http://localhost.attacker.invalid:49152/callback',
-    'http://localhost:49152/callback/other',
-    'http://localhost:49152/other/../callback',
-    'http://localhost:49152/callback?next=x',
-    'http://localhost:49152/callback#x',
-    'http://user@localhost:49152/callback',
-    'https://chatgpt.com/connector_platform_oauth_redirect'
-  ]) {
-    params.set('redirect_uri', redirectUri);
-    assert.equal(parseChatGptAuthorizationRequest(params, origin).ok, false, redirectUri);
-  }
-
-  params.set('redirect_uri', 'http://127.0.0.1:49152/callback');
-  params.set('client_id', `${clientId}?unknown`);
-  assert.deepEqual(parseChatGptAuthorizationRequest(params, origin), { ok: false, error: 'Unknown OAuth client' });
-});
+}
 
 test('dynamic OAuth clients are bound to registered loopback or exact ChatGPT callbacks only', () => {
   const redirectUri = 'http://127.0.0.1:49152/callback/thingtime_mcp_AbC123';
@@ -171,6 +241,57 @@ test('dynamic OAuth clients are bound to registered loopback or exact ChatGPT ca
   const chatGptDynamicClient = { clientId: 'ttdcr-chatgpt-client-id', redirectUris: [chatGptRedirectUri] };
   params.set('client_id', chatGptDynamicClient.clientId);
   assert.equal(parseChatGptAuthorizationRequest(params, 'https://thingtime.com', chatGptDynamicClient).ok, true);
+});
+
+// Regression: the Claude desktop app registers `claude://…/sdk` through DCR
+// because its CIMD lists only loopback callbacks. Rejecting it left the
+// thingtime MCP stuck on "Reconnect" with no way to sign in.
+test('dynamic OAuth clients accept the exact Claude desktop and hosted connector callbacks only', () => {
+  const claudeRedirectUris = [
+    'claude://claude.ai/mcp-auth-callback/sdk',
+    'https://claude.ai/api/mcp/auth_callback',
+    'https://claude.com/api/mcp/auth_callback'
+  ];
+  for (const redirectUri of claudeRedirectUris) assert.equal(normalizeRegisteredClientRedirectUri(redirectUri), redirectUri);
+  for (const redirectUri of [
+    'claude://claude.ai/mcp-auth-callback/sdk/',
+    'claude://claude.ai/mcp-auth-callback/sdk/other',
+    'claude://claude.ai/mcp-auth-callback/sdk?next=x',
+    'claude://claude.ai/mcp-auth-callback/sdk#x',
+    'claude://attacker.invalid/mcp-auth-callback/sdk',
+    'claude://user@claude.ai/mcp-auth-callback/sdk',
+    'CLAUDE://claude.ai/mcp-auth-callback/sdk',
+    'claudex://claude.ai/mcp-auth-callback/sdk',
+    'http://claude.ai/api/mcp/auth_callback',
+    'https://claude.ai/api/mcp/auth_callback/attacker',
+    'https://claude.ai.attacker.invalid/api/mcp/auth_callback',
+    'https://attacker.invalid/api/mcp/auth_callback'
+  ]) {
+    assert.equal(normalizeRegisteredClientRedirectUri(redirectUri), null, redirectUri);
+  }
+
+  const desktopRedirectUri = claudeRedirectUris[0];
+  const dynamicClient = { clientId: 'ttdcr-claude-desktop-client-id', redirectUris: [desktopRedirectUri] };
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: dynamicClient.clientId,
+    redirect_uri: desktopRedirectUri,
+    resource: `https://thingtime.com${CHATGPT_MCP_PATH}`,
+    code_challenge: validPkceChallenge,
+    code_challenge_method: 'S256',
+    state: validState,
+    scope: 'thingtime offline_access',
+    prompt: 'consent'
+  });
+  const parsed = parseChatGptAuthorizationRequest(params, 'https://thingtime.com', dynamicClient);
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) assert.equal(parsed.request.redirectUri, desktopRedirectUri);
+  // The registration binds the callback: another Claude callback is refused.
+  params.set('redirect_uri', claudeRedirectUris[1]);
+  assert.deepEqual(parseChatGptAuthorizationRequest(params, 'https://thingtime.com', dynamicClient), { ok: false, error: 'redirect_uri is not registered for this OAuth client' });
+  // Without a registration the custom scheme is never trusted.
+  params.set('redirect_uri', desktopRedirectUri);
+  assert.equal(parseChatGptAuthorizationRequest(params, 'https://thingtime.com').ok, false);
 });
 
 test('Thingtime endpoint and encrypted-bundle parsing fail closed', () => {

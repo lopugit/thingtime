@@ -124,6 +124,12 @@ unknown event lines. Status uses indexed row counts rather than expensive
 distinct-path scans; the Node client terminates a timed-out child and starts a
 clean replacement on its next request.
 
+On Unix, `serve`, `backup` and `inventory` exit within about 250 ms after the
+process that started them exits, even during a long scan. A host that crashes
+cannot close their input, so this stops an orphaned writer from scanning on and
+holding the index's write lock beside the host's replacement. SQLite rolls back
+any write that was still open.
+
 ## Eligible backup streaming
 
 The `backup` JSONL request accepts optional `streaming: true` alongside

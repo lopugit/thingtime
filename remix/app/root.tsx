@@ -16,7 +16,10 @@ import { pageTitle } from './utils/pageTitle';
 import type { RootLoaderData } from './root-data.server';
 import { GlobalStyles } from './globals/GlobalStyles';
 import { Main } from './components/Layout/Main';
-import { Nav } from './components/Nav/Nav';
+import { AppNav } from './components/Shell/AppNav';
+import { ShellProvider } from './components/Shell/ShellProvider';
+import { NavVariantSync } from './components/Nav/useNavVariant';
+import { InterfaceSyncHost } from './components/Nav/InterfaceSyncHost';
 import { DrawerSystem } from './components/Nav/Drawer/DrawerSystem';
 import { ChakraWrapper } from './Providers/Chakra/ChakraWrapper';
 import { ThingtimeProvider } from './Providers/ThingtimeProvider';
@@ -36,6 +39,7 @@ import { ConfettiCanvas } from './components/Landing/ConfettiCanvas';
 import { EasterEggs } from './components/EasterEggs/EasterEggs';
 import { LopuPositionSync } from './components/Lopu/useLopuPosition';
 import { MessengerNotifications } from './components/Messenger/MessengerNotifications';
+import { MentionAutocompleteHost } from './components/Mentions/MentionAutocompleteHost';
 import { AutoLoginPopup } from './components/Account/AutoLoginPopup';
 import { WatchPendingApprovals } from './components/Watch/WatchPendingApprovals';
 import { SiteBlocksHost } from './components/Builder/SiteBlocksHost';
@@ -153,7 +157,7 @@ export default function App() {
         html[data-lopu-sheet="open"] [data-testid="site-edit-pill"] { z-index: ${LOPU_WINDOW_Z - 1} !important; }
       `}</style>
       <ThingtimeProvider key={rootData.user?.id || 'guest'} accountId={rootData.user?.id} storageKey={rootData.user?.id ? `thingtime:account:${rootData.user.id}` : 'thingtime'}>
-        <CurrentPageBuilderProvider>
+        <CurrentPageBuilderProvider accountId={rootData.user?.id}>
         <ThingDraftsProvider>
          <TimelineProvider>
          <LidarScanProvider ownerId={nativeOwner} generation={identity.generation}>
@@ -164,6 +168,10 @@ export default function App() {
         <ThemeHost />
         {/* Mirrors settings.lopu.position into the cache useLopu reads at fire time. */}
         <LopuPositionSync />
+        {/* Mirrors settings.nav.variant into the cache the first frame reads. */}
+        <NavVariantSync />
+        {/* Follows the account's interface style when this device opted in. */}
+        {mounted ? <InterfaceSyncHost /> : null}
         {mounted ? <ElectronBridgeHost /> : null}
         {mounted && nativeOwner ?
           <><MobileDevicePresenceBootstrap ownerId={nativeOwner} generation={identity.generation} />
@@ -174,14 +182,17 @@ export default function App() {
         {/* Invite signup and authorization/pairing use a focused auth
             surface with their own chrome, so the app shell (nav, drawer trigger,
             DevKit bubble, Main's footer + its 900px spacer) stays out of it. */}
+        {/* The app shell: navbar commands, the `shell` template scope and the
+            shared notifications store, around the navbar and the page. */}
+        <ShellProvider enabled={!isAuthorizePopup}>
         <div id="lopuPageViewport">
         {isAuthorizePopup || isPasswordSurface ? null : <DevKit />}
-        {isAuthorizePopup ? null : <Nav />}
+        {isAuthorizePopup ? null : <AppNav />}
         <div id="lopuPageScroll">
         {isAuthorizePopup ? (
           <>
             {pathname === '/passwords/provider' && nativeOwner ? (
-              <Box display="flex" justifyContent="flex-end" px={4} pt={2}>
+              <Box display="flex" justifyContent="flex-end" px={4} pt={2} _empty={{ display: 'none' }}>
                 <CurrentPageBuilderToggle />
               </Box>
             ) : null}
@@ -198,11 +209,14 @@ export default function App() {
         </div>
         {isAuthorizePopup ? null : <DrawerSystem />}
         </div>
+        </ShellProvider>
         {/* 🦄 Lopu: global floating launcher + draggable chat window (hidden on /lopu). */}
         {mounted && !isAuthorizePopup && !isPasswordSurface ? <LopuHost /> : null}
         {/* ⌘K quick switcher — global palette; renders nothing until opened. */}
         {/* Messenger: global new-message watcher (Lopu toasts + unread badge). */}
         {mounted && !isAuthorizePopup ? <MessengerNotifications /> : null}
+        {/* @mention people suggestions for every prose field in the app. */}
+        {mounted && !isAuthorizePopup && !isPasswordSurface ? <MentionAutocompleteHost /> : null}
         {mounted && !isAuthorizePopup ? <WatchPendingApprovals /> : null}
         {/* Signed out here but signed in on another Thingtime deployment →
             "continue as" suggestions (cross-deployment auto-login). */}

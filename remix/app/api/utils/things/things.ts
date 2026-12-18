@@ -1,5 +1,9 @@
+import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
+import { checkFeatureLimits, exceedsLimit, featureLimitRefusal, isUnlimited, type LimitValue } from '../subscriptions/featureLimits';
+import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMeasurements';
+import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
-import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantFields, grantFamilyMatch, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
+import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantFields, grantFamilyMatch, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
 import { isDiagnosticContent, isManagedDebugFolder } from '../devices/deviceDiagnosticIdentity';
 import { contentExecutionHeld, contentExecutionHold, contentExecutionStates, type ContentExecutionHold } from './contentExecutionGate';
@@ -372,6 +376,8 @@ export type PublicComment = {
 	attachments: AttachmentPublicMetadata[];
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// owner-chosen feed width: 'full' spans the content area, null = reading column
+	width?: 'full' | null;
   listing: MarketplaceListing | null;
   thing: Record<string, any> | null;
   tags: string[];
@@ -426,6 +432,8 @@ export type PublicPost = {
 	attachments: AttachmentPublicMetadata[];
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// owner-chosen feed width: 'full' spans the content area, null = reading column
+	width?: 'full' | null;
   listing: MarketplaceListing | null;
   // thingtime posts: the free-form structured thing under crystal.thing
   thing: Record<string, any> | null;
@@ -555,7 +563,7 @@ export type PublicThing = {
 export type Viewer = {
   id: string;
   username?: string | null;
-  pat?: { tokenId: string; onlyCreatedThings: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null;
+  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null;
   friendIds?: ReadonlySet<string>;
   // external-account shareIds the viewer holds connections links to — serves
   // LEGACY tt:extacct/ audiences; loaded LAZILY (ensureExtAccountIds) only
@@ -607,17 +615,30 @@ export const withThingLink = (viewer: Viewer, id: string): NonNullable<Viewer> =
 // viewer object — already-enriched viewers pass straight through). Read paths
 // call this before acl evaluation so friends-only things resolve for real
 // friends instead of only their owner.
+// Callers that arrive while a load for the same viewer object is still in
+// flight share it: a page fan-out (canViewInherited per record) passes one bare
+// request viewer, and without this every record with a relational audience
+// re-ran these four queries and then, holding a new object, missed the
+// external-account memo and the per-page proof batch too. The entry is dropped
+// as soon as the load settles, so a later call reads memberships afresh and a
+// long-lived viewer object never keeps a revoked friend, group or role.
+const friendIdsLoad = new WeakMap<object, Promise<Viewer>>();
 export const withFriendIds = async (viewer: Viewer): Promise<Viewer> => {
   if (!viewer?.id || (viewer.friendIds && viewer.subspaceRoles && viewer.groupIds)) return viewer;
-  // the subspace roster and the audience-group set ride along (one indexed
-  // query each, same memo) so the sync canView can fence private-subspace
-  // posts, let moderators see removed ones, and resolve tt:group/<id>
-  const [friendIds, subspaceRoles, groupIds] = await Promise.all([
-    viewer.friendIds ? Promise.resolve(viewer.friendIds) : friendIdsOf(viewer.id),
-    viewer.subspaceRoles ? Promise.resolve(viewer.subspaceRoles) : loadViewerSubspaceRoles(viewer.id),
-    viewer.groupIds ? Promise.resolve(viewer.groupIds) : groupIdsOf(viewer.id)
-  ]);
-  return { ...viewer, friendIds, subspaceRoles, groupIds };
+  let load = friendIdsLoad.get(viewer);
+  if (!load) {
+    // the subspace roster and the audience-group set ride along (one indexed
+    // query each, same memo) so the sync canView can fence private-subspace
+    // posts, let moderators see removed ones, and resolve tt:group/<id>
+    load = Promise.all([
+      viewer.friendIds ? Promise.resolve(viewer.friendIds) : friendIdsOf(viewer.id),
+      viewer.subspaceRoles ? Promise.resolve(viewer.subspaceRoles) : loadViewerSubspaceRoles(viewer.id),
+      viewer.groupIds ? Promise.resolve(viewer.groupIds) : groupIdsOf(viewer.id)
+    ]).then(([friendIds, subspaceRoles, groupIds]): Viewer => ({ ...viewer, friendIds, subspaceRoles, groupIds }))
+      .finally(() => { friendIdsLoad.delete(viewer); });
+    friendIdsLoad.set(viewer, load);
+  }
+  return load;
 };
 
 // In-flight load of a viewer's linked external-account ids, keyed weakly on
@@ -989,7 +1010,7 @@ export const isFail = (value: unknown): value is Fail => !!value && typeof value
 // sandboxed tokens stay inside their own creations.
 export const viewerOf = (
   user: { id: string; username: string } | null,
-  pat?: { jti: string; onlyCreatedThings?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
+  pat?: { jti: string; onlyCreatedThings?: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
 ): Viewer =>
   user
     ? {
@@ -1000,6 +1021,7 @@ export const viewerOf = (
               pat: {
                 tokenId: pat.jti,
                 onlyCreatedThings: pat.onlyCreatedThings === true,
+                ...(pat.sandboxReads === true ? { sandboxReads: true } : {}),
                 visibility:
                   pat.visibility === 'public' || pat.visibility === 'private' || pat.visibility === 'hidden' ? pat.visibility : 'all'
               }
@@ -1175,6 +1197,8 @@ const crystalOf = (doc: ThingDoc): Record<string, any> => {
 };
 
 // crystal.mediaLayout is sanitized on write; surface it as-is (null = masonry)
+// crystal.width is sanitized on write: 'full' or absent (the reading column)
+const postWidthOf = (crystal: Record<string, any>): 'full' | null => (crystal.width === 'full' ? 'full' : null);
 const mediaLayoutOf = (crystal: Record<string, any>): PostMediaLayout | null =>
 	crystal.mediaLayout && typeof crystal.mediaLayout === 'object' && !Array.isArray(crystal.mediaLayout)
 		? (crystal.mediaLayout as PostMediaLayout)
@@ -1501,6 +1525,15 @@ const resolveDataSchemaProvenance = async (thingtime: string[], crystal: Record<
   return { ok: true };
 };
 
+// Tier limits on a saved component, page, schema or Action and on `extended`.
+// Every tier is unlimited, and then nothing is measured.
+const definitionOverLimit = async (ownerId: string, kinds: string[], crystal: Record<string, unknown>, extended: unknown): Promise<Fail | null> => {
+  const measurements = { ...measureDefinition(kinds, crystal), ...(extended == null ? {} : { extendedBytes: () => jsonByteLength(extended) }) };
+  if (!Object.keys(measurements).length) return null;
+  const refusal = checkFeatureLimits(await accountFeatureLimits({ id: ownerId }), measurements);
+  return refusal ? fail(413, refusal.error) : null;
+};
+
 export const createThing = async (
   ownerId: string,
   input: CreateThingInput,
@@ -1514,6 +1547,8 @@ export const createThing = async (
 		postAttachments: hooks.postAttachments
 	});
   if (isFail(validated)) return validated;
+	const overLimit = await definitionOverLimit(ownerId, validated.thingtime, validated.crystal, input.extended);
+	if (overLimit) return overLimit;
 	const activation = validated.thingtime.includes('webpage') ? parseWebpageActivation(validated.crystal.activationAction) : null;
 	if (activation && typeof activation.cutoffTime === 'object' && (app || !(await readWebpageActivationCutoff(asOwner, activation.cutoffTime, hooks.transaction?.session))))
 		return fail(400, 'The activation cutoff must reference an exact private settings Thing you can read');
@@ -2075,6 +2110,7 @@ export type CreatePostInput = {
   listing?: unknown;
   thing?: unknown;
 	mediaLayout?: unknown;
+	width?: unknown;
   // subspace vocabulary (api/utils/subspaces): headline, destination, flair
   title?: unknown;
   subspaceId?: unknown;
@@ -2112,6 +2148,7 @@ export const createPost = async (
 			listing: input.listing,
 			thing: input.thing,
 			mediaLayout: input.mediaLayout,
+			width: input.width,
 			title: input.title,
 			subspaceId: input.subspaceId,
 			flairId: input.flairId
@@ -2827,6 +2864,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
       images: redacted ? [] : (crystal.images as string[]) || [],
 			attachments: redacted ? [] : attachmentsByTarget.get(doc.shareId) || [],
 			mediaLayout: mediaLayoutOf(crystal),
+			width: redacted ? null : postWidthOf(crystal),
       listing: redacted ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !redacted && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
       ...(postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(reference => ({ ...reference, thing: redacted ? null : linkedById.get(reference.id) || null })) } : {}),
@@ -2935,7 +2973,7 @@ const toPublicDiscussionPage = async (
       text: hidden ? '' : String(crystal.text || ''),
       richText: !hidden && crystal.richText && typeof crystal.richText === 'object' && !Array.isArray(crystal.richText) ? crystal.richText as Record<string, any> : null,
       images: hidden ? [] : (crystal.images as string[]) || [], attachments: thing.attachments,
-      mediaLayout: hidden ? null : mediaLayoutOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
+      mediaLayout: hidden ? null : mediaLayoutOf(crystal), width: hidden ? null : postWidthOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !hidden && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? crystal.thing as Record<string, any> : null,
       ...(!hidden && postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(ref => ({ ...ref, thing: linked.get(ref.id) || null })) } : {}),
       tags: hidden ? [] : thing.tags, title: !hidden && typeof crystal.title === 'string' ? crystal.title : null,
@@ -3016,11 +3054,22 @@ const readProjectedAcls = async (things: any, docs: readonly ThingDoc[]): Promis
   const result = new Map(docs.map(doc => [doc.shareId, [...rootAcl(doc)]]));
   const relational = docs.filter(doc => !!doc.aclGeneration);
   if (!relational.length) return result;
-  const rows = things.find({ ...grantFamilyMatch('audience'), thingtime: ACL_ENTRY_KIND, 'crystal.revoked': { $ne: true },
-    $or: relational.map(doc => ({ targetId: doc.shareId, ownerId: doc.ownerId, 'crystal.revision': doc.aclGeneration }))
-  }, { projection: { targetId: 1, 'crystal.entry': 1 } });
+  // One $in on the (targetId, thingtime) index per chunk, with owner and
+  // generation matched in memory. A $or with one branch per record made the
+  // planner cost grow with the page (225 ms to plan 500 branches locally) and
+  // chose a scan over every acl-entry row in the collection.
+  const byShareId = new Map<string, ThingDoc[]>();
+  for (const doc of relational) byShareId.set(doc.shareId, [...(byShareId.get(doc.shareId) || []), doc]);
+  const targetIds = [...byShareId.keys()];
   const counts = new Map(relational.map(doc => [doc.shareId, 0]));
-  for await (const row of rows) { result.get(row.targetId)?.push(row.crystal.entry); counts.set(row.targetId, (counts.get(row.targetId) || 0) + 1); }
+  for (let offset = 0; offset < targetIds.length; offset += 250) {
+    const rows = things.find({ ...grantFamilyMatch('audience'), thingtime: ACL_ENTRY_KIND, 'crystal.revoked': { $ne: true }, targetId: { $in: targetIds.slice(offset, offset + 250) } },
+      { projection: { targetId: 1, ownerId: 1, 'crystal.revision': 1, 'crystal.entry': 1 } });
+    for await (const row of rows) {
+      if (!byShareId.get(row.targetId)?.some(doc => doc.ownerId === row.ownerId && doc.aclGeneration === row.crystal?.revision)) continue;
+      result.get(row.targetId)?.push(row.crystal.entry); counts.set(row.targetId, (counts.get(row.targetId) || 0) + 1);
+    }
+  }
   await assertRelationalAclSnapshot(things, relational, counts);
   return result;
 };
@@ -3194,7 +3243,7 @@ const isThingStorageControl = (doc: ThingDoc) => thingtimeOf(doc).some(kind => k
 // Single and batched exact reads share the same protected-record exclusion.
 const genericThingReadBlocked = (doc: ThingDoc) => isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) ||
   thingtimeOf(doc).includes(THING_METADATA_KIND) || isThingStorageControl(doc) ||
-  thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'draft', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox'].includes(kind));
+  thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'draft', 'subspace-embed', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind));
 
 export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return false;
@@ -3207,7 +3256,7 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // Every `timeline-` kind (events, links, snapshot parts, branches, heads, notes, version names)
   // is protected History metadata reachable only through the Timeline API, never a generic read.
   if (thingtimeOf(doc).some(kind => typeof kind === 'string' && kind.startsWith('timeline-'))) return false;
-  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox'].includes(kind))) return false;
+  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
 	// Operational diagnostics have a stricter boundary than ordinary private
 	// Things: only the dedicated current-admin endpoint may decode/read them.
 	if ((thingtimeOf(doc).includes(FOUND_POST_KIND) || thingtimeOf(doc).includes(MIGRATION_DIAGNOSTIC_THINGTIME) || thingtimeOf(doc).includes(ERROR_LOG_THINGTIME) || thingtimeOf(doc).includes(MONGODB_CONNECTION_SNAPSHOT_THINGTIME))) return false;
@@ -3231,6 +3280,10 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // private things (inherit acls are judged on their resolved terminal via
   // canViewInherited; a direct hit on one fails closed).
   if (patVisibilityBlocksAcl(viewer, aclOf(doc))) return false;
+  // The token read fence outranks the owner short-circuit and every link or
+  // found-post grant below: a read-fenced token acting AS the owner sees only
+  // things proven to carry its tt:token grant (relationalAcl.ts).
+  if (tokenReadFenceBlocks(viewer, doc)) return false;
   // These exact private content identities do not override any protected-kind,
   // moderation or token gate above. A list marker alone never grants a read.
   const diagnosticKinds = thingtimeOf(doc);
@@ -3321,7 +3374,7 @@ export const canViewInherited = async (
   // independently private diagnostic. canView retains all normal deny gates.
   if (isDiagnosticContent(doc)) return canView(doc, viewer);
   if (thingtimeOf(doc).includes(THING_METADATA_KIND) || isThingStorageControl(doc)) return false;
-  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox'].includes(kind))) return false;
+  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
 	// the blocked/pending gates apply to the doc ITSELF, not just its inherit
 	// terminal — a blocked or born-private comment under a clean post must
 	// vanish for non-owners too
@@ -3333,6 +3386,8 @@ export const canViewInherited = async (
 	) {
 		return false;
 	}
+  // Read-fenced tokens: the document itself must carry the token's grant.
+  if (tokenReadFenceOf(viewer) && !(await proveTokenRead(doc, viewer))) return false;
   let ancestorDenied = false;
   const terminal = await resolveInheritChain(doc, (d) => aclOf(d).includes(ACL_INHERIT), async id => {
     const ancestor = await findByShareId(id);
@@ -3355,9 +3410,11 @@ export const canViewInherited = async (
     if (hasExtSourcedAudience(terminal)) await ensureExtSourced(viewer, terminal.shareId);
     if (hasExtacctAudience(terminal) || terminal.aclGeneration) await ensureExtAccountIds(viewer);
     const linkedViewer = viewer?.linkThingIds?.has(doc.shareId) ? withThingLink(viewer, terminal.shareId) : viewer;
-    if (terminal.aclGeneration) await prepareRelationalAcls(aclCollection || await getThingsCollection(), [terminal], linkedViewer);
+    if (terminal.aclGeneration) await prepareRelationalAclsTogether(aclCollection, terminal, linkedViewer);
+    // ...and so must the audience terminal it inherits from.
+    if (tokenReadFenceOf(viewer) && !(await proveTokenRead(terminal, viewer))) return false;
     if (canView(terminal, linkedViewer)) return true;
-    if (!patVisibilityBlocksAcl(viewer, aclOf(terminal)) && await serviceWorkspaceCanRead(terminal, viewer)) return true;
+    if (!patVisibilityBlocksAcl(viewer, aclOf(terminal)) && !tokenReadFenceBlocks(viewer, terminal) && await serviceWorkspaceCanRead(terminal, viewer)) return true;
     if (isCustomMongoEndpointActive()) return false;
     const foundViewer = await withFoundPostGrant(terminal, viewer, findByShareId);
     if (terminal.aclGeneration) await prepareRelationalAcls(aclCollection || await getThingsCollection(), [terminal], foundViewer);
@@ -3373,8 +3430,58 @@ export const canViewInherited = async (
     thingtimeOf(doc).includes('attachment') &&
     !!viewer?.id &&
     doc.ownerId === viewer.id &&
-    !patVisibilityOf(viewer)
+    !patVisibilityOf(viewer) &&
+    !tokenReadFenceOf(viewer)
   );
+};
+
+// Coalesces every read-fence proof requested in one tick (a listing page's
+// canViewInherited fan-out) into one grant query per token — never N+1.
+const pendingTokenReads = new Map<string, { docs: ThingDoc[]; promise: Promise<void> }>();
+const proveTokenRead = async (doc: ThingDoc, viewer: Viewer): Promise<boolean> => {
+  const tokenId = tokenReadFenceOf(viewer);
+  if (!tokenId) return true;
+  if (doc.tokenAclGeneration === undefined || tokenReadProven(doc, tokenId)) return tokenReadProven(doc, tokenId);
+  let batch = pendingTokenReads.get(tokenId);
+  if (!batch) {
+    const created = { docs: [] as ThingDoc[] } as { docs: ThingDoc[]; promise: Promise<void> };
+    created.promise = Promise.resolve().then(async () => {
+      pendingTokenReads.delete(tokenId);
+      await prepareTokenReadGrants(await getThingsCollection(), created.docs, viewer);
+    });
+    pendingTokenReads.set(tokenId, created);
+    batch = created;
+  }
+  batch.docs.push(doc);
+  await batch.promise;
+  return tokenReadProven(doc, tokenId);
+};
+
+// Coalesces the relational-ACL proofs requested in one tick (a page's
+// canViewInherited fan-out) into one prepareRelationalAcls call per viewer
+// object, so a page costs a few chunked point lookups instead of two queries
+// per record. Every record is still prepared fresh, immediately before its own
+// canView, by exactly the same evaluator. Batches are keyed by the request's
+// viewer object and read the request's own data-plane collection; a caller
+// that supplies its own ACL collection, or has no viewer object to key on,
+// keeps the direct per-record call.
+const pendingRelationalProofs = new WeakMap<object, { docs: Set<ThingDoc>; promise: Promise<void> }>();
+const prepareRelationalAclsTogether = async (aclCollection: any, doc: ThingDoc, viewer: Viewer): Promise<void> => {
+  if (aclCollection || !viewer) return prepareRelationalAcls(aclCollection || await getThingsCollection(), [doc], viewer);
+  const viewerKey: object = viewer;
+  let batch = pendingRelationalProofs.get(viewerKey);
+  if (!batch) {
+    const created = { docs: new Set<ThingDoc>() } as { docs: Set<ThingDoc>; promise: Promise<void> };
+    created.promise = Promise.resolve().then(async () => {
+      // the microtask runs after every same-tick caller has added its doc
+      pendingRelationalProofs.delete(viewerKey);
+      await prepareRelationalAcls(await getThingsCollection(), [...created.docs], viewer);
+    });
+    pendingRelationalProofs.set(viewerKey, created);
+    batch = created;
+  }
+  batch.docs.add(doc);
+  await batch.promise;
 };
 
 // Mutation-site visibility-fence check with the inherit chain resolved —
@@ -4306,7 +4413,7 @@ export const countThings = async (
     // Exact fast subset: canViewInherited reduces to the owner short-circuit
     // for an ordinary owned data row that neither inherits nor is blocked.
     // Other kinds and visibility-scoped tokens keep the exact ACL fallback.
-    const fast = query.libraryArchive !== 'archived' && !app && !query.targetId && !patVisibilityOf(viewer) && query.thingtime?.length === 1 && query.thingtime[0] === 'data'
+    const fast = query.libraryArchive !== 'archived' && !app && !query.targetId && !patVisibilityOf(viewer) && !tokenReadFenceOf(viewer) && query.thingtime?.length === 1 && query.thingtime[0] === 'data'
       ? { thingtime: ['data'], ...aclWithoutMarkersClause(ACL_INHERIT), 'moderation.status': { $ne: 'blocked' } } : null;
     let count = fast ? await things.countDocuments(withMatch(match, fast) as any, options) : 0;
     context.signal?.throwIfAborted();
@@ -5035,6 +5142,7 @@ export const addComment = async (
     images: (crystal.images as string[]) || [],
 		attachments: options.attachments || [],
 		mediaLayout: mediaLayoutOf(crystal),
+		width: postWidthOf(crystal),
     listing: (crystal.listing as MarketplaceListing) || null,
     thing: crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
     tags: doc.tags || [],
@@ -5818,6 +5926,9 @@ export const updateThing = async (
 		thingtime.includes('post') && !isCustomMongoEndpointActive() ? await boundAttachmentPresence(doc.ownerId, doc.shareId, storageCloudWrite?.attachmentIds) : undefined;
   const validated = validateThingtimeCrystal(thingtime, nextCrystal, { postAttachments });
   if (isFail(validated)) return validated;
+	// A collaborator's save counts against the owner, like its storage.
+	const overLimit = await definitionOverLimit(doc.ownerId, validated.thingtime, validated.crystal, input.extended);
+	if (overLimit) return overLimit;
 	const activation = validated.thingtime.includes('webpage') ? parseWebpageActivation(validated.crystal.activationAction) : null;
 	const previousActivation = parseWebpageActivation(crystalOf(doc).activationAction);
 	if (activation && typeof activation.cutoffTime === 'object' && !isDeepStrictEqual(activation.cutoffTime, previousActivation?.cutoffTime) &&
@@ -6249,14 +6360,14 @@ export const upsertThing = async (
 };
 
 // ---------------------------------------------------------------------------
-// Bulk operations for /things multi-select: move / copy / delete / share up to
-// MAX_BULK_IDS things in one request. Each item goes through the SAME
+// Bulk operations for /things multi-select: move / copy / delete / share many
+// things in one request (the bulkThings tier setting says how many). Each item goes through the SAME
 // single-item path the app uses everywhere else (updateThing / createThing /
 // deleteThing) — bulk is a loop, never a second code path, so every ownership,
 // protected-kind, folder, cycle, and validation rule holds identically
 // (DECISIONS.md: test == live == direct API). Folder copies and recursive
-// shares walk the subtree through those same per-item paths, bounded by
-// MAX_FOLDER_TREE_THINGS so a runaway tree fails loudly instead of half-applying.
+// shares walk the subtree through those same per-item paths; a folder over the
+// copiedThings tier setting is refused before anything is touched.
 
 // Availability, single actions, bulk placement and archive listing share the
 // same eligibility predicate. The result never contains source content.
@@ -6294,7 +6405,6 @@ export const setLibraryArchive = async (ownerId: string, id: string, action: 'ar
   return { ok: true as const, id, ownerId, libraryArchived: action === 'archive' };
 };
 
-export const MAX_BULK_IDS = 100;
 const BULK_OPS = ['move', 'copy', 'delete', 'share', 'archive', 'restore'] as const;
 export type BulkOp = (typeof BULK_OPS)[number];
 
@@ -6326,9 +6436,10 @@ export type BulkItemResult = {
 // through the same per-item create path, skipping these kinds inside.
 const UNCOPYABLE = ['comment', 'reaction', 'save', 'share', 'vote', UPDOWN_THINGTIME];
 
-// Recursive folder op bound (copy / recursive share): the subtree walk fails
-// loudly past this many things instead of silently truncating.
-export const MAX_FOLDER_TREE_THINGS = 500;
+// A batch or a folder copy works through one Thing at a time. The host ends a
+// request after a while, so stop just before and say exactly what is left.
+const BULK_RUN_MS = HOST_RUN_MS - 30_000;
+const OUT_OF_TIME = 'The server ran out of time for one request';
 
 // Breadth-first subtree collection for recursive folder ops. Parents come
 // before their children (copy needs the new parent id first), cycle-safe via
@@ -6336,20 +6447,19 @@ export const MAX_FOLDER_TREE_THINGS = 500;
 // must refuse the op, never half-apply it.
 const collectFolderTree = async (
   ownerId: string,
-  rootFolderId: string
+  rootFolderId: string,
+  limit: LimitValue
 ): Promise<{ docs: ThingDoc[]; truncated: boolean }> => {
   const things = await getThingsCollection();
   const docs: ThingDoc[] = [];
   const visitedFolders = new Set<string>([rootFolderId]);
   let frontier = [rootFolderId];
   for (let depth = 0; frontier.length && depth < MAX_FOLDER_DEPTH; depth += 1) {
-    const children = (await things
-      .find({ ownerId, folderId: { $in: frontier } } as any)
-      .limit(MAX_FOLDER_TREE_THINGS + 1)
-      .toArray()) as any as ThingDoc[];
+    const inside = things.find({ ownerId, folderId: { $in: frontier } } as any);
+    const children = (await (isUnlimited(limit) ? inside : inside.limit(limit + 1)).toArray()) as any as ThingDoc[];
     const nextFrontier: string[] = [];
     for (const child of children) {
-      if (docs.length >= MAX_FOLDER_TREE_THINGS) return { docs, truncated: true };
+      if (exceedsLimit(limit, docs.length + 1)) return { docs, truncated: true };
       docs.push(child);
       if (isFolderThing(child) && !visitedFolders.has(child.shareId)) {
         visitedFolders.add(child.shareId);
@@ -6378,13 +6488,11 @@ export const bulkThings = async (
   }
 
   if (!Array.isArray(input.ids) || !input.ids.length) return fail(400, 'ids must be a non-empty list of thing ids');
-  const ids: string[] = [];
-  for (const entry of input.ids) {
-    if (typeof entry !== 'string' || !entry.trim()) return fail(400, 'ids must be a non-empty list of thing ids');
-    const id = entry.trim();
-    if (!ids.includes(id)) ids.push(id);
-  }
-  if (ids.length > MAX_BULK_IDS) return fail(400, `At most ${MAX_BULK_IDS} things per bulk request`);
+  if (input.ids.some((entry) => typeof entry !== 'string' || !entry.trim())) return fail(400, 'ids must be a non-empty list of thing ids');
+  const ids = [...new Set((input.ids as string[]).map((entry) => entry.trim()))];
+  const limits = await accountFeatureLimits({ id: viewer.id });
+  if (exceedsLimit(limits.bulkThings, ids.length)) return fail(400, featureLimitRefusal('bulkThings', limits.bulkThings));
+  const until = Date.now() + BULK_RUN_MS;
 
   // move/copy destination validated once up front so a bad folder fails the
   // whole request loudly instead of 100 identical per-item errors
@@ -6437,6 +6545,10 @@ export const bulkThings = async (
   const things = await (placementDependencies.collection || getThingsCollection)();
   const results: BulkItemResult[] = [];
   for (const id of ids) {
+    if (Date.now() > until) {
+      results.push({ id, ok: false, error: `${OUT_OF_TIME}. This one was not started; run it again` });
+      continue;
+    }
     if (archivePlacement) {
       const result = await setLibraryArchive(viewer.id, id, op as 'archive' | 'restore', placementDependencies.collection || getThingsCollection);
       results.push(isFail(result) ? { id, ok: false, error: result.error } : { id, ok: true });
@@ -6494,15 +6606,20 @@ export const bulkThings = async (
       // the same updateThing path. Inherit-locked things (attached comments/
       // shares) refuse audience changes — counted as skipped, never silently
       // changed. Oversized trees refuse before touching anything below.
-      const tree = await collectFolderTree(viewer.id, doc.shareId);
+      const tree = await collectFolderTree(viewer.id, doc.shareId, limits.copiedThings);
       if (tree.truncated) {
-        results.push({ id, ok: true, applied: 0, skipped: 0, error: `Folder audience applied, but it holds more than ${MAX_FOLDER_TREE_THINGS} things — share the subfolders directly` });
+        results.push({ id, ok: true, applied: 0, skipped: 0, error: `Folder audience applied, but it holds more than this plan shares in one go — share the subfolders directly` });
         continue;
       }
       let applied = 0;
       let skipped = 0;
       let firstError: string | undefined;
       for (const child of tree.docs) {
+        if (Date.now() > until) {
+          skipped = tree.docs.length - applied;
+          firstError = `${OUT_OF_TIME}. Share the rest by running it again`;
+          break;
+        }
         const childResult = await updateThing(viewer, child.shareId, sharePatch);
         if ('error' in childResult) {
           skipped += 1;
@@ -6527,9 +6644,9 @@ export const bulkThings = async (
       results.push('error' in created ? { id, ok: false, error: created.error } : { id, ok: true, newId: created.doc.shareId });
       continue;
     }
-    const tree = await collectFolderTree(viewer.id, doc.shareId);
+    const tree = await collectFolderTree(viewer.id, doc.shareId, limits.copiedThings);
     if (tree.truncated) {
-      results.push({ id, ok: false, error: `Folders with more than ${MAX_FOLDER_TREE_THINGS} things inside can’t be copied in one go` });
+      results.push({ id, ok: false, error: featureLimitRefusal('copiedThings', limits.copiedThings) });
       continue;
     }
     const rootCopy = await copyOne(doc, folderId, true);
@@ -6542,7 +6659,13 @@ export const bulkThings = async (
     const idMap = new Map<string, string>([[doc.shareId, rootCopy.doc.shareId]]);
     let copied = 0;
     let skipped = 0;
+    let stopped = false;
     for (const child of tree.docs) {
+      if (Date.now() > until) {
+        stopped = true;
+        skipped = tree.docs.length - copied;
+        break;
+      }
       const childKinds = thingtimeOf(child);
       const parentNewId = child.folderId ? idMap.get(child.folderId) : undefined;
       if (!parentNewId || childKinds.some((kind) => UNCOPYABLE.includes(kind)) || (!isV2(child) && !isPostThing(child))) {
@@ -6557,7 +6680,7 @@ export const bulkThings = async (
         if (isFolderThing(child)) idMap.set(child.shareId, childCopy.doc.shareId);
       }
     }
-    results.push({ id, ok: true, newId: rootCopy.doc.shareId, copied, skipped });
+    results.push({ id, ok: !stopped, newId: rootCopy.doc.shareId, copied, skipped, ...(stopped ? { error: `${OUT_OF_TIME}. This copy has ${copied} of ${tree.docs.length} things` } : {}) });
   }
 
   const succeeded = results.filter((entry) => entry.ok).length;

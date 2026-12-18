@@ -1,7 +1,7 @@
-import { BROWSER_ACTION_EXPANDED_LIMITS, BROWSER_EXPRESSION_DEFAULTS, BROWSER_EXPRESSION_CEILINGS, actionHttpEndpoint } from '~/schemas/browserActions';
+import { actionHttpEndpoint } from '~/schemas/browserActions';
+import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 import {
-	ACTION_LIMIT_CEILINGS,
-	ACTION_LIMIT_DEFAULTS,
+	actionRunLimits,
 	deriveActionEffects,
 	type ActionCapabilityEntry,
 	type ActionEffects
@@ -56,18 +56,13 @@ const NO_INPUT_DESCRIPTORS: Record<string, unknown>[] = [];
 export const runInputDescriptorsOf = (crystal: ActionCrystal | null | undefined): Record<string, unknown>[] =>
 	Array.isArray(crystal?.inputs) ? crystal.inputs : NO_INPUT_DESCRIPTORS;
 
-// The merged envelope an invocation actually runs under: author overrides
-// clamped by the server ceilings, defaults elsewhere.
-export const actionLimitsOf = (crystal: ActionCrystal | null | undefined): Record<string, number> => {
-	const declared = crystal?.limits || {};
-	const ceilings = crystal?.runtime === 'browser' ? { ...ACTION_LIMIT_CEILINGS, ...BROWSER_ACTION_EXPANDED_LIMITS } : ACTION_LIMIT_CEILINGS;
-	const merged: Record<string, number> = {};
-	for (const key of Object.keys(ACTION_LIMIT_DEFAULTS) as (keyof typeof ACTION_LIMIT_DEFAULTS)[]) {
-		const value = typeof declared[key] === 'number' ? declared[key] : ACTION_LIMIT_DEFAULTS[key];
-		merged[key] = Math.min(value, ceilings[key]);
-	}
+// The envelope an invocation runs under: the author's own settings with the
+// account's tier. null = unlimited.
+export const actionLimitsOf = (crystal: ActionCrystal | null | undefined, tier: FeatureLimits = DEFAULT_FEATURE_LIMITS): Record<string, LimitValue> => {
+	const merged: Record<string, LimitValue> = { ...actionRunLimits(crystal, tier) };
 	if (crystal?.runtime === 'browser') {
-		for (const key of ['nodes','listItems'] as const) merged[`expression.${key}`] = Math.min(crystal.expressionLimits?.[key] ?? BROWSER_EXPRESSION_DEFAULTS[key], BROWSER_EXPRESSION_CEILINGS[key]);
+		merged['expression.nodes'] = tighterLimit(crystal.expressionLimits?.nodes, tier.actionComputeNodes);
+		merged['expression.listItems'] = tighterLimit(crystal.expressionLimits?.listItems, tier.actionListItems);
 	}
 	return merged;
 };
@@ -255,15 +250,16 @@ export const ACTION_OP_TONES: Record<string, { label: string; tone: 'read' | 'wr
 	return: { label: 'pure', tone: 'pure' }
 };
 
-export const ACTION_LIMIT_LABELS: Record<string, (value: number) => string> = {
-	timeoutMs: (value) => `${value / 1000}s timeout`,
-	maxOperations: (value) => `${value} operations`,
-	maxDepth: (value) => `depth ${value}`,
-	maxChildActions: (value) => `${value} child actions`,
-	maxResultBytes: (value) => `${Math.round(value / 1024)}KB result`,
-	maxInputBytes: (value) => `${Math.round(value / 1024)}KB input`,
-	'expression.nodes': value => `${value.toLocaleString()} expression evaluations`,
-	'expression.listItems': value => `${value.toLocaleString()} items per expression list`
+const orUnlimited = (noun: string, text: (value: number) => string) => (value: LimitValue) => (isUnlimited(value) ? `unlimited ${noun}` : text(value));
+export const ACTION_LIMIT_LABELS: Record<string, (value: LimitValue) => string> = {
+	timeoutMs: orUnlimited('time', (value) => `${value / 1000}s timeout`),
+	maxOperations: orUnlimited('operations', (value) => `${value} operations`),
+	maxDepth: orUnlimited('depth', (value) => `depth ${value}`),
+	maxChildActions: orUnlimited('child actions', (value) => `${value} child actions`),
+	maxResultBytes: orUnlimited('result size', (value) => `${Math.round(value / 1024)}KB result`),
+	maxInputBytes: orUnlimited('input size', (value) => `${Math.round(value / 1024)}KB input`),
+	'expression.nodes': orUnlimited('expression evaluations', (value) => `${value.toLocaleString()} expression evaluations`),
+	'expression.listItems': orUnlimited('items per expression list', (value) => `${value.toLocaleString()} items per expression list`)
 };
 
 // The complement summary — what this program can NEVER touch. The first

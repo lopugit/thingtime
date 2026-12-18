@@ -125,7 +125,7 @@ const DevAction = ({ onClick, children }: { onClick: () => void; children: React
     width="100%"
     px={3}
     py={2}
-    borderRadius="var(--tt-radius-sm, 9px)"
+    borderRadius="var(--tt-radius-sm, 8px)"
     fontSize="sm"
     _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
     transition="background 140ms ease"
@@ -434,7 +434,6 @@ export const DevKit = (_props) => {
           bg="var(--tt-card, #ffffff)"
           borderRadius="var(--tt-radius-lg, 16px)"
           boxShadow="var(--tt-shadow-popover, 0 16px 40px -12px rgba(20,20,40,0.3))"
-          border="1px solid var(--tt-border, #ececef)"
           overflow="hidden"
         >
           <Flex
@@ -553,7 +552,7 @@ export const DevKit = (_props) => {
                     gap={2}
                     px={3}
                     py="3px"
-                    borderRadius="var(--tt-radius-sm, 9px)"
+                    borderRadius="var(--tt-radius-sm, 8px)"
                     textAlign="left"
                     title={`${entry.method} ${entry.url} — copy as curl`}
                     _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
@@ -625,7 +624,7 @@ export const DevKit = (_props) => {
         bottom={
           triggerPos
             ? undefined
-            : 'calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + var(--thingtime-devkit-bottom-offset, 20px))'
+            : 'calc(max(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)), var(--tt-shell-inset-bottom, 0px)) + var(--thingtime-devkit-bottom-offset, 20px))'
         }
         right={triggerPos ? undefined : 'calc(var(--thingtime-safe-area-right, env(safe-area-inset-right, 0px)) + 20px)'}
       >

@@ -34,7 +34,7 @@ window.fetch = async (input, init) => {
   if (url.href === iconUrl) { iconFetches++; return new Response(iconBytes, { headers: { 'Content-Type': 'image/png' } }); }
   if (url.href === badIconUrl) return new Response(null, { status: 404 });
   if (url.origin !== location.origin) { rejectedRequests++; return Response.json({ ok: false, error: 'Synthetic fixture blocks external requests.' }, { status: 403 }); }
-  if (url.pathname === '/.well-known/thingtime-capabilities.json') return Response.json({ schemaVersion: 1, origin: location.origin, features: Object.fromEntries(['api.passwords', 'api.things', 'api.webpages-resolve', 'api.actions-run', 'api.mongodb-endpoint'].map(feature => [feature, { version: feature === 'api.passwords' ? '1.6.1' : '1.99.0' }])) });
+  if (url.pathname === '/.well-known/thingtime-capabilities.json') return Response.json({ schemaVersion: 1, origin: location.origin, features: Object.fromEntries(['api.passwords', 'api.things', 'api.webpages-resolve', 'api.actions-run', 'api.mongodb-endpoint'].map(feature => [feature, { version: feature === 'api.passwords' ? '1.8.0' : '1.99.0' }])) });
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   if (url.pathname === '/api/v1/passwords') {
     const response = (data: Record<string, unknown>) => Response.json({ ok: true, ownerId, ...data });
@@ -81,15 +81,18 @@ function Fixture() {
     try {
       if (button('Close')) { button('Close')!.click(); await wait(); }
       await until(() => !!button(title), 'Synthetic entry did not load'); button(title)!.click();
+      // An opened entry is read first; Edit swaps the same fields root into edit mode.
+      await until(() => !!button('Edit'), 'Entry did not open for reading'); button('Edit')!.click();
       await until(() => !!control('Platform preset'), 'Actual entry editor did not open');
+      // Entry tools are folded rows; open the generator as its owner would.
+      button('Generate a password')!.click(); await wait();
       check(document.querySelectorAll('select[aria-label="Platform preset"]').length === 1, 'Entry editor mounted duplicate password generators');
       const singleFields = () => {
         check(document.querySelectorAll('.thing-mod-fields').length === 1, 'Manager duplicated the fields editor after rerender');
-        check(document.querySelectorAll('button[aria-label="Copy Password"]').length === 1, 'Manager lost or duplicated password Copy');
         check(duplicateKeyWarnings === 0, 'Manager emitted a duplicate React key warning');
       };
       singleFields();
-      const draftTitle = document.getElementById('password-title') as HTMLInputElement;
+      const draftTitle = control('Title') as HTMLInputElement;
       // Real controlled editor changes, one input event per character. The
       // ordinary manager and Thingtime wrapper must keep one fields root.
       for (const value of ['S', 'Sy', 'Syn', 'Synt', 'Synth']) { setControl(draftTitle, value); await wait(); singleFields(); }
@@ -98,18 +101,10 @@ function Fixture() {
       passwordInput.focus(); await wait(); singleFields(); draftTitle.focus(); await wait(); singleFields();
       window.dispatchEvent(new Event('focus')); await wait(250); singleFields();
       check(passwordInput.type === 'password', 'Typing or focus revealed password');
-      let copied = false;
-      const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-      try {
-        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { copied = value === 'synthetic'; } } });
-        document.querySelector<HTMLButtonElement>('button[aria-label="Copy Password"]')!.click(); await wait();
-        check(copied, 'Manager Copy did not write current controlled draft'); singleFields();
-      } finally { if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor); else Reflect.deleteProperty(navigator, 'clipboard'); }
-
       setControl(draftTitle, 'Synthetic retained draft'); await wait();
       button('Set up passkeys')!.click(); await wait();
       check(!!button('Close passkey guide'), 'Passkey guide did not expand');
-      check((document.getElementById('password-title') as HTMLInputElement).value === 'Synthetic retained draft', 'Passkey guide discarded draft');
+      check((control('Title') as HTMLInputElement).value === 'Synthetic retained draft', 'Passkey guide discarded draft');
       button('Close passkey guide')!.click(); await wait(); setControl(draftTitle, title); await wait();
       check(document.querySelectorAll('select[aria-label="Platform preset"]').length === 1, 'Draft changes mounted duplicate password generators');
       for (const preset of ['apple', 'github', 'google', 'microsoft', 'custom']) {
@@ -132,6 +127,18 @@ function Fixture() {
       check(!document.body.innerText.includes(generated), 'Generated secret leaked into rendered text');
       const saveBefore = saves; button('Save entry')!.click(); await until(() => saves > saveBefore && !button('Save entry')?.disabled, 'Synthetic save did not complete');
       check(entries.get(entryId)!.entry.fields.find(field => field.id === 'backup')?.value === generated, 'Fixture write lost generated value');
+      // Saving returns to reading, where a row copies the saved value without revealing it.
+      await until(() => !!document.querySelector('button[aria-label="Copy Backup password"]'), 'Saved entry did not return to reading');
+      let copied = false;
+      const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+      try {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { copied = value === generated; } } });
+        document.querySelector<HTMLButtonElement>('button[aria-label="Copy Backup password"]')!.click(); await wait();
+        check(copied, 'Row Copy did not write the saved value'); singleFields();
+        check(!document.body.innerText.includes(generated), 'Copy revealed the saved secret');
+      } finally { if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor); else Reflect.deleteProperty(navigator, 'clipboard'); }
+      button('Edit')!.click(); await until(() => !!button('Use URL instead'), 'Entry did not return to editing');
+      button('Change icon')!.click(); await wait();
       button('Use URL instead')!.click(); await wait(); setControl(control('HTTPS icon URL'), iconUrl); button('Use this icon URL')!.click();
       await until(() => iconFetches > 0 && !!document.querySelector('img[src^="blob:"]'), 'Synthetic URL icon preview did not load');
       setControl(control('HTTPS icon URL'), badIconUrl); button('Use this icon URL')!.click(); await wait(200);
@@ -139,7 +146,8 @@ function Fixture() {
       button('Remove icon')!.click(); await wait(); check(button('Remove icon')!.disabled, 'Icon removal did not update draft');
       const nextSave = saves; button('Save entry')!.click(); await until(() => saves > nextSave, 'Icon removal save did not complete');
       const previousReads = reads; remount(); await wait(350); button(title)!.click();
-      await until(() => reads > previousReads && !!control('Backup password'), 'Saved entry did not read after component reload');
+      await until(() => reads > previousReads && !!button('Edit'), 'Saved entry did not read after component reload'); button('Edit')!.click();
+      await until(() => !!control('Backup password'), 'Reloaded entry did not open for editing');
       check((control('Backup password') as HTMLInputElement).value === generated, 'Generated value lost after component reload');
       check((control('Backup password') as HTMLInputElement).type === 'password', 'Reloaded field is not masked');
       check(document.documentElement.scrollWidth <= innerWidth + 1, 'Horizontal page overflow');
@@ -149,7 +157,7 @@ function Fixture() {
     } catch (error) { setStatus(`FAIL · ${error instanceof Error ? error.message : 'Synthetic regression failed'}`); }
     finally { setRunning(false); }
   };
-  return <><Box maxW="1100px" mx="auto" p={4}><Text as="h1" fontSize="xl" fontWeight="bold">Synthetic password tools regression</Text><Text>No real credentials, accounts, provider registration or server acceptance. API writes remain in this page’s memory; reload checks remount the component and read that fixture transport.</Text><Button mt={3} disabled={running} onClick={() => void run()}>Run regression</Button><Button mt={3} ml={2} disabled={running} onClick={() => remount()}>Reload component</Button><Text data-field-counts mt={3}>No editor</Text><Text role="status" data-regression-status mt={3} overflowWrap="anywhere">{status}</Text><Text fontSize="sm">Manual Builder check: turn on Builder on current page, open an entry, Edit layout on its generator, select a nested label or button, edit it through Builder, Save layout, Done editing layout, then Reload component and reopen the entry. Layout transport is synthetic and supports canonical saves. Unsupported requests are refused ({rejectedRequests} observed).</Text></Box><PasswordManager key={epoch} /></>;
+  return <><Box maxW="1100px" mx="auto" p={4}><Text as="h1" fontSize="xl" fontWeight="bold">Synthetic password tools regression</Text><Text>No real credentials, accounts, provider registration or server acceptance. API writes remain in this page’s memory; reload checks remount the component and read that fixture transport.</Text><Button mt={3} disabled={running} onClick={() => void run()}>Run regression</Button><Button mt={3} ml={2} disabled={running} onClick={() => remount()}>Reload component</Button><Text data-field-counts mt={3}>No editor</Text><Text role="status" data-regression-status mt={3} overflowWrap="anywhere">{status}</Text><Text fontSize="sm">Manual Builder check: turn on Builder mode, then Builder on current page, open an entry, Edit layout on its generator, select a nested label or button, edit it through Builder, Save layout, Done editing layout, then Reload component and reopen the entry. Layout transport is synthetic and supports canonical saves. Unsupported requests are refused ({rejectedRequests} observed).</Text></Box><PasswordManager key={epoch} /></>;
 }
 const router = createMemoryRouter([{ id: 'root', path: '*', element: <CurrentPageBuilderFixture><Fixture /></CurrentPageBuilderFixture>, loader: () => ({ user: { id: ownerId, username: 'synthetic-password-tools', ttid: 'synthetic', temporary: false, accountKind: 'user' }, dataPlane: 'home' }) }], { hydrationData: { loaderData: { root: { user: { id: ownerId, username: 'synthetic-password-tools', ttid: 'synthetic', temporary: false, accountKind: 'user' }, dataPlane: 'home' } } } });
 createRoot(document.getElementById('root')!).render(<ChakraProvider><ThingtimeProvider storageKey="synthetic-password-tools-ui" persistLocal={false} exposeGlobals={false}><RouterProvider router={router} /></ThingtimeProvider></ChakraProvider>);

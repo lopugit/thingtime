@@ -30,6 +30,10 @@ import { watchEditorBlockChrome } from './editorBlockChrome';
 import { useLopu } from '../Lopu/useLopu';
 import { captureEditorDraft } from './editorDraftSnapshot';
 import { loadEditorJsRuntime } from './editorJsRuntime';
+import { LinkPreviewTool } from './LinkPreviewTool';
+import { watchEditorLinkPreviewAutoDetect } from './editorLinkPreviewAutoDetect';
+import { fetchLinkPreviewData } from '../LinkPreview/linkPreviewClient';
+import { readLinkPreviewPreferences } from '../LinkPreview/linkPreviewPreferences';
 
 export { getEditorJsDoc, isEditorJsDoc, parseEditorJsDocString } from './editorJsValue';
 export type { EditorJsBlock, EditorJsDoc } from './editorJsValue';
@@ -71,6 +75,8 @@ export type LongTextBlockType =
 	| 'code'
 	| 'warning'
 	| 'embed'
+	// rich link cards + click-to-play players (block-mode documents only)
+	| 'linkPreview'
 	| 'image'
 	| 'marker'
 	| 'inlineCode'
@@ -91,6 +97,7 @@ export const LONG_TEXT_BLOCK_TYPES: LongTextBlockType[] = [
 	'code',
 	'warning',
 	'embed',
+	'linkPreview',
 	'image',
 	'marker',
 	'inlineCode',
@@ -369,6 +376,7 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 		let carryCleanup: (() => void) | undefined;
 		let chromeCleanup: (() => void) | undefined;
 		let mutationCleanup: (() => void) | undefined;
+		let linkAutoDetectCleanup: (() => void) | undefined;
 		let epoch = 0,
 			restoring = false,
 			ready = false;
@@ -417,6 +425,17 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 								class: Warning as any,
 								inlineToolbar: true,
 								config: { titlePlaceholder: 'Heads up', messagePlaceholder: 'What should people know?' }
+							}
+					  }
+					: {}),
+				// Registered before `embed`: Editor.js gives a pasted bare link to the
+				// first tool whose paste pattern matches, and previews cover every link.
+				// Block-mode documents only — string fields store plain text.
+				...(enabled('linkPreview') && blockModeRef.current
+					? {
+							linkPreview: {
+								class: LinkPreviewTool as any,
+								config: { ownerDocument, fetchPreview: fetchLinkPreviewData, preferences: readLinkPreviewPreferences }
 							}
 					  }
 					: {}),
@@ -602,6 +621,13 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 				onMoved: () => saveEditorValue?.()
 			});
 
+			// Newly typed/pasted links get a preview block after their paragraph
+			// (Settings → Appearance → Link previews → Auto-add).
+			if (blockModeRef.current && enabled('linkPreview'))
+				linkAutoDetectCleanup = watchEditorLinkPreviewAutoDetect(holderRef.current, () => editorRef.current, {
+					enabled: () => !readonlyRef.current && readLinkPreviewPreferences().autoAdd
+				});
+
 			// register in the window.meta debug db (same convention as
 			// Thingtime.tsx) so devtools/tests can drive editor.js's own API
 			try {
@@ -645,6 +671,7 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 			destroyedRef.current = true;
 			textFieldKeyboardCleanup?.();
 			blockReorderCleanup?.();
+			linkAutoDetectCleanup?.();
 			rawInputCleanupRef.current?.();
 			rawInputCleanupRef.current = null;
 			const editor = editorRef.current;
@@ -684,17 +711,16 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 			minHeight={props.minHeight || '96px'}
 			padding={props.presentation === 'inline' ? '0' : '10px 12px'}
 			paddingTop={`calc(${props.presentation === 'inline' ? '0px' : '10px'} + var(--tt-editor-selection-space, 0px))`}
-			background={props.presentation === 'inline' ? 'transparent' : 'var(--tt-card, #ffffff)'}
-			border={props.presentation === 'inline' ? '0' : '1px solid var(--tt-border, #ececef)'}
-			borderRadius="var(--tt-radius-md, 12px)"
+			background={props.presentation === 'inline' ? 'transparent' : 'var(--tt-surface-alt, #f5f5f7)'}
+			border="0"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			transition="border-color 0.15s ease, box-shadow 0.15s ease"
 			fontSize={props.presentation === 'inline' ? 'inherit' : '15px'}
 			_focusWithin={
 				props.presentation === 'inline'
 					? {}
 					: {
-							borderColor: 'var(--tt-faint, #b6b6c0)',
-							boxShadow: '0 0 0 3px var(--tt-accent-tint, #fff5fa)'
+							boxShadow: 'inset 0 0 0 2px var(--tt-accent, #ff69b4)'
 					  }
 			}
 			sx={{
@@ -792,7 +818,7 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 					background: 'var(--tt-ink, #16161a)',
 					color: '#e6e6ea',
 					border: 'none',
-					borderRadius: 'var(--tt-radius-sm, 9px)',
+					borderRadius: 'var(--tt-radius-sm, 8px)',
 					fontFamily: 'var(--tt-font-mono, monospace)',
 					fontSize: '12.5px',
 					minHeight: '80px'
@@ -992,9 +1018,9 @@ const EditableLongTextEditor = React.forwardRef<LongTextEditorHandle, LongTextEd
 				role="note"
 				width="100%"
 				padding="12px"
-				border="1px solid var(--tt-border, #ececef)"
+				background="var(--tt-surface-alt, #f5f5f7)"
 				borderRadius="var(--tt-radius-md, 12px)"
-				color="var(--tt-muted, #9a9aa6)"
+				color="var(--tt-text, #5a5a66)"
 				fontSize="13px"
 			>
 				This rich-text document contains unsupported values or exceeds the stored document nesting format. Its complete value is preserved.

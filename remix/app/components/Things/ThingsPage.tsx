@@ -20,7 +20,7 @@ import { transferIntent } from '~/utils/thingTransfer/intent';
 import { thingBrowseHref, readThingsLocation, writeThingsLocation, type ThingsLocationState } from './thingsLocation';
 
 import { Box, Button, Flex, Input, Menu, MenuButton, MenuItem, MenuList, MenuDivider, MenuOptionGroup, MenuItemOption, Portal, Spinner, Text } from '@chakra-ui/react';
-import { ArrowUpDown, Columns3, Eye, FolderDown, LayoutGrid, Layers, Package, Plus, Rows3, Settings, Search as SearchIcon, Tag, X } from 'lucide-react';
+import { ArrowUpDown, Columns3, Eye, FolderDown, FolderOpen, LayoutGrid, Layers, Package, Plus, Rows3, Settings, Search as SearchIcon, Tag, X } from 'lucide-react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router';
 
 import { useLopu } from '~/components/Lopu/useLopu';
@@ -49,6 +49,12 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { RAINBOW_TEXT } from '~/theme/rainbow';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellThingsScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
+
 
 import { FolderTree } from './FolderTree';
 import { ThingImportDialog } from './ThingImportDialog';
@@ -98,6 +104,13 @@ import type {
 	ThingsView
 } from './thingsCore';
 
+
+// Builder Thingtime draws the Things library from the viewer's Things page; the
+// module is requested at boot when the cached interface is Builder.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+
 const PAGE_SIZE = 50;
 // listing noise: reaction/save/vote things are mechanical children, not content
 const HIDDEN_KINDS = new Set(['reaction', 'save', 'vote']);
@@ -119,9 +132,8 @@ const LOCAL_DEVICE_ACTIONS = new Set<DeviceActionKind>([
 
 const pillProps = (active: boolean) =>
   ({
-    background: active ? 'var(--tt-accent-soft, rgba(244, 114, 182, 0.12))' : 'transparent',
-    border: '1px solid',
-    borderColor: active ? 'var(--tt-accent, #f472b6)' : 'var(--tt-border, #ececef)',
+    background: active ? 'var(--tt-accent-soft, rgba(244, 114, 182, 0.12))' : 'var(--tt-surface-alt, #f5f5f7)',
+    border: '0',
     borderRadius: '999px',
     color: 'var(--tt-text, #26262b)',
     fontSize: '12px',
@@ -204,6 +216,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   deviceFolderScope.current = { ownerId: user?.id, dataPlane };
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
   const [searchParams, setSearchParams] = useSearchParams();
   const archiveOnly = !locationPicker && searchParams.get('libraryArchive') === '1';
   const archiveScope = !locationPicker && dataPlane === 'home' && user?.accountKind === 'user' && !user.temporary ? user.id : null;
@@ -1338,15 +1352,21 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     lopuRef.current({ title: existing ? 'App updated' : 'App created', status: 'success' });
   }, [builderMode, builderAppDialog, rememberFolderMeta]);
 
-  const createBuilderPage = useCallback(async () => {
+  const creatingBuilderPage = useRef(false);
+  const createBuilderPage = useCallback(async (parentId: string | null) => {
+    if (creatingBuilderPage.current) return;
+    creatingBuilderPage.current = true;
     try {
-      const response = await apiRef.current.v1.things.create({ thingtime: ['webpage'], crystal: { name: 'Untitled page', version: 1, blocks: [] }, folderId, acl: ['tt:user'] });
+      const response = await apiRef.current.v1.things.create({ thingtime: ['webpage'], crystal: { name: 'Untitled page', version: 1, blocks: [] }, folderId: parentId, acl: ['tt:user'] });
+      if (!mounted.current) return;
       if (!response?.ok || !response?.thing?.id) throw new Error(response?.error || 'Could not create the page.');
       navigate(`/builder?page=${encodeURIComponent(response.thing.id)}`);
     } catch (failure) {
-      lopuRef.current({ title: 'Could not create the page', description: failure instanceof Error ? failure.message : undefined, status: 'error' });
+      if (mounted.current) lopuRef.current({ title: 'Could not create the page', description: failure instanceof Error ? failure.message : undefined, status: 'error' });
+    } finally {
+      creatingBuilderPage.current = false;
     }
-  }, [folderId, navigate]);
+  }, [mounted, navigate]);
 
   const copyLink = useCallback(async (thing: ThingsThing) => {
     const url = `${window.location.origin}${thingShareLink(thing)}`;
@@ -1435,7 +1455,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       if (anchorRef.current && completed.has(anchorRef.current)) anchorRef.current = null;
       requestAnimationFrame(() => {
         const focused = document.activeElement;
-        if (stillInScope() && (!focused || focused === document.body)) libraryHeadingRef.current?.focus();
+        // Builder Thingtime's page draws its own heading.
+        if (stillInScope() && (!focused || focused === document.body)) (libraryHeadingRef.current || document.querySelector<HTMLElement>('.ttShellThingsPage h1'))?.focus();
       });
     }
     if (!completed.size) {
@@ -1609,6 +1630,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   );
 
   // right-click the browse canvas (not an item): create/paste/arrange/select
+  const backgroundFolder = useRef<string | null>(null);
   const onBackgroundContextMenu = useCallback(
     (event: React.MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -1619,10 +1641,11 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       setMenuThing(null);
       const column = target?.closest?.('[data-pin-parent]');
       const parent = column?.getAttribute('data-pin-parent');
+      backgroundFolder.current = parent == null ? folderId : parent || null;
       setMenuPinPath(parent !== undefined && parent !== null ? pathForFolder(parent || null) : currentPinPath);
       backgroundMenu.openAtPointer(event);
     },
-    [backgroundMenu.openAtPointer, currentPinPath, itemMenu.closeMenu, pathForFolder] // eslint-disable-line react-hooks/exhaustive-deps
+    [backgroundMenu.openAtPointer, currentPinPath, folderId, itemMenu.closeMenu, pathForFolder] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
 	const onDeviceContextMenu = useCallback((deviceId: string, event: React.MouseEvent) => {
@@ -1712,6 +1735,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         clipboardCount: clipboard?.ids.length || 0,
         itemCount: selectionOrderRef.current.length,
         allowCreation: !archiveOnly,
+        allowNewPage: !locationPicker,
         libraryNavigation: !locationPicker && !builderMode && !archiveOnly,
         sort,
         groupBy,
@@ -1739,6 +1763,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         case 'import':
           setImportBundle(null); setImportDestination(folderId); setImportOpen(true);
           break;
+        case 'new-page':
+          void createBuilderPage(backgroundFolder.current);
+          break;
         case 'new-folder':
           openNewFolder(folderId);
           break;
@@ -1762,7 +1789,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           break;
       }
     },
-    [currentPinPath, menuPinPath, folderId, openNewFolder, pasteClipboard, selectAll, setSort, setGroupBy, setView, setDisplayMode]
+    [createBuilderPage, currentPinPath, menuPinPath, folderId, openNewFolder, pasteClipboard, selectAll, setSort, setGroupBy, setView, setDisplayMode]
   );
 
   // context menus close on any outside press (their surfaces portal to <body>,
@@ -1912,7 +1939,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     devicePinControlFor: (state: DeviceRuntimeState) => pinControl(state.deviceId, state.summary?.name || 'Device'),
 		devices: visibleDevices,
     deviceFooter: (state: DeviceRuntimeState) => mobileSetupStatus && mobileSetupStatus.state !== 'paired' && mobileSetupStatus.deviceId === state.deviceId ? <Box padding={3}><MobileDeviceSetupEntry /></Box> : null,
-    deviceSetup: devicesEnabled && !folderId && !searchMode && kindFilter === 'all' && mobileSetupStatus && mobileSetupStatus.state !== 'paired' && !visibleDevices.some(state => state.deviceId === mobileSetupStatus.deviceId) ? <Box border="1px solid var(--tt-border, #ececef)" borderRadius="16px" padding={3}><Text fontWeight={600} marginBottom={2}>This device</Text><MobileDeviceSetupEntry /></Box> : null,
+    deviceSetup: devicesEnabled && !folderId && !searchMode && kindFilter === 'all' && mobileSetupStatus && mobileSetupStatus.state !== 'paired' && !visibleDevices.some(state => state.deviceId === mobileSetupStatus.deviceId) ? <Box><Text fontWeight={600} marginBottom={2}>This device</Text><MobileDeviceSetupEntry /></Box> : null,
 		deviceCounts: deviceStore.countsById,
 		selectedDeviceId: deviceParam || selectedDevice,
 		deviceMenuId: deviceMenu.open ? menuDeviceId : null,
@@ -1987,45 +2014,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 		</Flex>
 	);
 
-  return (
-    <Flex
-      background="var(--tt-surface, #fafafb)"
-      justifyContent="center"
-      minHeight={locationPicker ? "320px" : "100vh"}
-      paddingBottom={locationPicker ? 4 : 16}
-      paddingTop={locationPicker ? 0 : "calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))"}
-      width="100%"
-    >
-      <Flex direction="column" gap={4} maxWidth="100%" paddingTop={[4, 6]} paddingX={4} width={['100%', '100%', '1100px']}
-        style={{ boxSizing: 'border-box', minWidth: 0, paddingInline: 16 }}>
-        <Flex alignItems="baseline" gap={3} wrap="wrap">
-          <Text {...monoLabel}>Thingtime · {builderMode ? 'Builder' : 'Things'}</Text>
-          {!locationPicker && (builderMode ? <Button as={RouterLink} to="/things" size="sm" variant="ghost">All Things</Button> : <Button as={RouterLink} to="/things?files=thingtime" size="sm" variant="ghost">Browse files</Button>)}
-        </Flex>
-        <Flex alignItems="center" gap={3} wrap="wrap">
-          <Text
-            as="h1"
-            ref={libraryHeadingRef}
-            tabIndex={-1}
-            fontSize={['28px', '34px']}
-            fontWeight={800}
-            sx={{
-              background: RAINBOW_TEXT,
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              backgroundSize: '300% 300%',
-              animation: 'moving-rainbow 12s linear infinite'
-            }}
-          >
-            {archiveOnly ? builderMode ? 'Archived Builder Things' : 'Archived Things' : builderMode ? 'Builder' : 'Things'}
-          </Text>
-          <Box flex={1} />
-          {(archiveReady || archiveOnly) && <Button {...pillProps(archiveOnly)} leftIcon={<Package size={14} />}
-            aria-pressed={archiveOnly} onClick={changeArchiveView} isDisabled={libraryArchivePending}>
-            {archiveOnly ? 'Active Things' : 'Archived'}
-          </Button>}
-          {(libraryArchivePending || archivePending || (archiveOnly && loading)) &&
-            <Spinner size="xs" sx={{ '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} label={libraryArchivePending ? 'Updating library archive' : 'Loading Things'} /> }
+  // The page's native parts. The native layout and Builder Thingtime's Things
+  // page draw the same ones, so both keep the page's state and handlers.
+  const settingsMenu = (
           <Menu placement="bottom-end" closeOnSelect={false}>
             <MenuButton as={Button} size="sm" variant="ghost" aria-label="Things settings" minW="36px" px={2}><Settings size={18} /></MenuButton>
             <Portal><MenuList zIndex={10250} maxH="70vh" overflowY="auto" maxW="calc(100vw - 32px)">
@@ -2045,14 +2036,16 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
               {!locationPicker && <><MenuDivider /><MenuItem as={RouterLink} to="/things?logs=1">Error logs</MenuItem></>}
             </MenuList></Portal>
           </Menu>
-          {!archiveOnly && <Menu placement="bottom-end">
+  );
+  const createMenu = archiveOnly ? null : (
+          <Menu placement="bottom-end">
             <MenuButton as={Button} bg="var(--tt-accent, hotpink)" color="var(--tt-accent-contrast, #ffffff)" leftIcon={<Plus size={14} />} size="sm" _hover={{ opacity: 0.9 }}>
               New
             </MenuButton>
             <Portal>
               <MenuList fontSize="13px" zIndex={10250}>
                 {builderMode && !folderId ? <MenuItem onClick={() => setBuilderAppDialog('new')}>New app</MenuItem> : null}
-                {builderMode ? <MenuItem onClick={() => void createBuilderPage()}>New page</MenuItem> : null}
+                {!locationPicker ? <MenuItem onClick={() => void createBuilderPage(folderId)}>New page</MenuItem> : null}
                 {builderMode ? <MenuItem as={RouterLink} to="/components">New component</MenuItem> : null}
                 {builderMode ? <MenuItem as={RouterLink} to="/actions">New action</MenuItem> : null}
                 {!locationPicker && !builderMode && <MenuItem as={RouterLink} to="/things?lidar=1">LiDAR scan</MenuItem>}
@@ -2065,23 +2058,15 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 </MenuItem>}
               </MenuList>
             </Portal>
-          </Menu>}
-        </Flex>
-        {builderMode && <Flex alignItems="center" justifyContent="space-between" gap={3} wrap="wrap">
-          <Text color="var(--tt-muted, #9a9aa6)" fontSize="sm">
-            {folderId ? 'This app contains independent Things. Moving one here changes its organization, not who can read it.' : 'Group pages, components, Actions, schemas and data into apps. Ungrouped Things remain in their type views.'}
-          </Text>
-          {folderId ? <Button size="sm" variant="outline" onClick={() => { void apiRef.current.v1.things.get({ id: folderId }).then((response: any) => { if (response?.thing && isBuilderApp(response.thing)) setBuilderAppDialog(response.thing); }); }}>Edit app</Button> :
-            <Button size="sm" variant="outline" onClick={() => setBuilderAppDialog('new')}>New app</Button>}
-        </Flex>}
-
-        {/* search — the same rainbow-ringed input /search uses, page-sized */}
-        <Box borderRadius="var(--tt-radius-sm, 9px)" height="48px" overflow="hidden" padding="2px" position="relative" width="100%">
+          </Menu>
+  );
+  const searchBox = (
+        <Box borderRadius="var(--tt-radius-sm, 8px)" height="40px" overflow="hidden" padding="2px" position="relative" width="100%">
           <Rainbow instant opacity={0.6} position="absolute" repeats={2} thickness={10} />
           <Flex
             alignItems="center"
             background="var(--tt-card, #ffffff)"
-            borderRadius="var(--tt-radius-xs, 7px)"
+            borderRadius="var(--tt-radius-xs, 6px)"
             gap={2}
             height="100%"
             paddingX={3}
@@ -2091,7 +2076,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           >
             <SearchIcon color="var(--tt-faint, #b6b6c0)" size={16} />
             <Input
-              _placeholder={{ color: 'var(--tt-muted, #9a9aa6)' }}
+              _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
               border="none"
               fontSize="14px"
               height="100%"
@@ -2109,41 +2094,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             )}
           </Flex>
         </Box>
-
-        {/* toolbar: browse controls stay available while contextual selection actions appear below */}
-        <Flex alignItems="center" columnGap={4} rowGap={2} wrap="wrap">
-          {user?.id && <>
-            {!archiveOnly && <>
-              <Button {...pillProps(false)} onClick={() => { setImportBundle(null); setImportDestination(folderId); setImportOpen(true); }}>Import…</Button>
-              <Button {...pillProps(false)} onClick={pasteClipboard}>Paste</Button>
-            </>}
-            {!!selection.size && <Button {...pillProps(false)} onClick={() => setExportIds([...selection])}>Download…</Button>}
-            {folderId && folderArchive ? (
-              <Button {...pillProps(false)} leftIcon={<FolderDown size={13} />} title="Every stored file in this folder (and its sub-folders) as one ZIP" onClick={() => void archive.download(folderId, 'folder')}>
-                {archiveDownloadLabel(folderArchive.fileCount, folderArchive.totalBytes)}
-              </Button>
-            ) : null}
-          </>}
-          <ToolbarGroup label="view">
-            <Button {...pillProps(view === 'grid')} leftIcon={<LayoutGrid size={13} />} onClick={() => setView('grid')}>
-              Grid
-            </Button>
-            <Button {...pillProps(view === 'list')} leftIcon={<Rows3 size={13} />} onClick={() => setView('list')}>
-              List
-            </Button>
-            {!archiveOnly && <Button {...pillProps(view === 'columns')} leftIcon={<Columns3 size={13} />} onClick={() => setView('columns')}>
-              Columns
-            </Button>}
-          </ToolbarGroup>
-          <ToolbarGroup label="show">
-            <Button {...pillProps(displayMode === 'name')} leftIcon={<Tag size={13} />} onClick={() => setDisplayMode('name')}>
-              Names
-            </Button>
-						<Button {...pillProps(displayMode === 'preview')} leftIcon={<Eye size={13} />} onClick={() => setDisplayMode('preview')}>
-              Previews
-            </Button>
-          </ToolbarGroup>
-          <ToolbarGroup label="arrange">
+  );
+  const sortMenu = (
             <Menu placement="bottom-start">
               <MenuButton as={Button} {...pillProps(sort !== 'newest')} leftIcon={<ArrowUpDown size={13} />}>
                 {THINGS_SORT_OPTIONS.find((option) => option.id === sort)?.label || 'Sort'}
@@ -2158,6 +2110,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 </MenuList>
               </Portal>
             </Menu>
+  );
+  const groupMenu = (
             <Menu placement="bottom-start">
               <MenuButton as={Button} {...pillProps(groupBy !== 'none')} leftIcon={<Layers size={13} />}>
                 {groupBy === 'none' ? 'Group' : THINGS_GROUP_OPTIONS.find((option) => option.id === groupBy)?.label}
@@ -2172,74 +2126,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 </MenuList>
               </Portal>
             </Menu>
-          </ToolbarGroup>
-          <ToolbarGroup label="kind" wrap>
-            {(builderMode ? BUILDER_KIND_FILTERS.filter(entry => folderId ? entry.id !== 'apps' : entry.id !== 'all') : THINGS_KIND_FILTERS).map((entry) => (
-              <Button key={entry.id} {...pillProps(kindFilter === entry.id)} onClick={() => setKindFilter(entry.id)}>
-                {entry.icon} {builderMode && folderId && entry.id !== 'all' ? entry.label.replace(/^All /, '') : entry.label}
-              </Button>
-            ))}
-          </ToolbarGroup>
-          {!archiveOnly && clipboard?.ids.length ? (
-            <>
-              <Box flex={1} />
-              <Button {...pillProps(true)} onClick={pasteClipboard}>
-                📥 Paste {clipboard.ids.length} here
-              </Button>
-              <Button {...pillProps(false)} onClick={() => { transferIntent.clear(); setClipboard(null); }}>
-                ✕
-              </Button>
-            </>
-          ) : null}
-        </Flex>
-
-        {selection.size > 0 ? (
-          <Flex
-            alignItems="center"
-            background="var(--tt-accent-soft, rgba(244, 114, 182, 0.08))"
-            border="1px solid var(--tt-accent, #f472b6)"
-            borderRadius="12px"
-            gap={2}
-            paddingX={3}
-            paddingY={2}
-            wrap="wrap"
-          >
-            <Text fontSize="13px" fontWeight={600}>
-              {selection.size} selected
-            </Text>
-            <Box flex={1} />
-            <Button {...pillProps(false)} onClick={() => setMoveOpen(true)}>
-              📁 Move
-            </Button>
-            <Button {...pillProps(false)} onClick={() => setShareThings(selectedThings)}>
-              🌐 Share
-            </Button>
-            <Button
-              {...pillProps(false)}
-							onClick={() =>
-								copyToClipboard(
-									'copy',
-									selectedThings.filter((thing) => !isFolder(thing)).map((thing) => thing.id)
-								)
-							}
-            >
-              📋 Copy
-            </Button>
-            {builderMode && <Button {...pillProps(false)} onClick={() => setAssignOpen(true)}>Assign to app</Button>}
-            <Button {...pillProps(false)} onClick={() => copyToClipboard('cut', [...selection])}>
-              ✂️ Cut
-            </Button>
-						<Button {...pillProps(false)} color="var(--tt-danger, #e5484d)" onClick={() => setDeleteThings(selectedThings)}>
-              🗑️ Delete
-            </Button>
-            <Button {...pillProps(false)} onClick={() => setSelection(new Set())}>
-              ✕ Clear
-            </Button>
-          </Flex>
-        ) : null}
-
-        {/* breadcrumbs — every crumb is also a drag-and-drop move target */}
-        {(!searchMode || builderMode) && (
+  );
+  const breadcrumbsBar = (
           <Flex alignItems="center" color="var(--tt-muted, #9a9aa6)" fontSize="13px" gap={1} wrap="wrap">
             <Box
               as="button"
@@ -2267,35 +2155,13 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
               </React.Fragment>
             ))}
           </Flex>
-        )}
-        {searchMode && (
-          <Text color="var(--tt-muted, #9a9aa6)" fontSize="13px">
-						{searching
-							? (builderMode ? (folderId ? 'Searching this app…' : 'Searching this Builder view…') : archiveOnly ? 'Searching archived Things…' : 'Searching all your folders…')
-							: `${searchResultCount} result${searchResultCount === 1 ? '' : 's'} ${builderMode ? (folderId ? 'in this app' : 'in this Builder view') : archiveOnly ? 'in Archived' : 'across your things and computers'}`}
-          </Text>
-        )}
-
-        <Flex alignItems="flex-start" gap={4}>
-          {/* folder tree sidebar (desktop, browse mode) */}
-          {!archiveOnly && !isMobile && !searchMode && view !== 'columns' && (!builderMode || kindFilter === 'apps' || !!folderId) && (
-            <Box flexShrink={0} paddingTop={1} width="220px">
+  );
+  const showFolderTree = !archiveOnly && !isMobile && !searchMode && view !== 'columns' && (!builderMode || kindFilter === 'apps' || !!folderId);
+  const folderTree = (
 							<FolderTree handlers={itemHandlers} currentFolderId={folderId} dnd={treeDnd} ensureLoaded={ensureLoaded} itemsFor={itemsFor} onPick={navigateToFolder} onNewFolder={builderMode ? undefined : openNewFolder} rootLabel={builderMode ? 'All apps' : undefined} />
-            </Box>
-          )}
-
-          <Box flex={1} minHeight="45vh" minWidth={0} onContextMenu={onBackgroundContextMenu}>
-            {(view !== 'columns' || searchMode) && renderPinned()}
-						{loading && !archivePending && !archiveOnly && !visibleDevices.length && (
-              <Text color="var(--tt-faint, #b6b6c0)" fontSize="13px" paddingY={6} textAlign="center">
-                Loading your things… 🌀
-              </Text>
-            )}
-						{!loading && deviceSurfaceLoading && !displayItems.length ? (
-							<Text color="var(--tt-faint, #b6b6c0)" fontSize="13px" paddingY={6} textAlign="center">
-								Finding your computers… 🖥️
-							</Text>
-						) : null}
+  );
+  const thingsContent = (
+    <>
 						{canPaintContent &&
 							view === 'grid' &&
               (groupedSections ? (
@@ -2404,38 +2270,10 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 schemaRenderFor={schemaRenderFor}
               />
             )}
-
-						{canPaintContent && !displayItems.length && !pinCandidates.length && !visibleDevices.length && !allVisibleDevices.length && !searching && !deviceSurfaceLoading && (
-              <Flex
-                alignItems="center"
-                border="1px dashed var(--tt-border, #ececef)"
-                borderRadius="var(--tt-radius-lg, 16px)"
-                color="var(--tt-muted, #9a9aa6)"
-                direction="column"
-                gap={2}
-                paddingY={10}
-              >
-                <Text fontSize="28px">{searchMode ? '🔍' : builderMode ? '▦' : '🪺'}</Text>
-								<Text fontSize="13px">{searchMode ? 'Nothing matched that search.' : archiveOnly ? archiveReady ? 'No archived Things.' : archivePending ? '' : 'The archive is unavailable for this library.' : builderMode && kindFilter === 'apps' ? 'No Builder apps yet. Create one to group your Things.' : builderMode ? 'No Things in this Builder view yet.' : 'Nothing here yet — create something with New ✨'}</Text>
-              </Flex>
-            )}
-
-            {!searchMode && cursors[currentKey] && view !== 'columns' && (
-              <Flex justifyContent="center" paddingY={4}>
-                <Button onClick={() => fetchFolder(folderId, cursors[currentKey])} size="sm" variant="outline">
-                  Load more
-                </Button>
-              </Flex>
-            )}
-            {(builderMode || archiveOnly) && searchMode && searchCursor && (
-              <Flex justifyContent="center" paddingY={4}>
-                <Button onClick={() => void loadMoreSearch()} isLoading={searchingMore} size="sm" variant="outline">Load more results</Button>
-              </Flex>
-            )}
-          </Box>
-        </Flex>
-      </Flex>
-
+    </>
+  );
+  const overlays = (
+    <>
 			<DeviceDetailsDrawer
 				controlFor={deviceControlFor}
 				localBattery={localBattery}
@@ -2501,6 +2339,328 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         onAction={onBackgroundMenuAction}
       />
       {deviceContextMenu}
+    </>
+  );
+  const renderLayout = (withOverlays: boolean) => (
+    <Flex
+      background="var(--tt-surface, #fafafb)"
+      justifyContent="center"
+      minHeight={locationPicker ? "320px" : "100vh"}
+      paddingBottom={locationPicker ? 4 : 16}
+      paddingTop={locationPicker ? 0 : "calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))"}
+      width="100%"
+    >
+      <Flex direction="column" gap={4} maxWidth="100%" paddingTop={[4, 6]} paddingX={4} width={['100%', '100%', '1100px']}
+        style={{ boxSizing: 'border-box', minWidth: 0, paddingInline: 16 }}>
+        <Flex alignItems="baseline" gap={3} wrap="wrap">
+          <Text {...monoLabel}>Thingtime · {builderMode ? 'Builder' : 'Things'}</Text>
+          {!locationPicker && (builderMode ? <Button as={RouterLink} to="/things" size="sm" variant="ghost">All Things</Button> : <Button as={RouterLink} to="/things?files=thingtime" size="sm" variant="ghost">Browse files</Button>)}
+        </Flex>
+        <Flex alignItems="center" gap={3} wrap="wrap">
+          <Text
+            as="h1"
+            ref={libraryHeadingRef}
+            tabIndex={-1}
+            fontSize={['28px', '34px']}
+            fontWeight={800}
+            sx={{
+              background: RAINBOW_TEXT,
+              backgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              backgroundSize: '300% 300%',
+              animation: 'moving-rainbow 12s linear infinite'
+            }}
+          >
+            {archiveOnly ? builderMode ? 'Archived Builder Things' : 'Archived Things' : builderMode ? 'Builder' : 'Things'}
+          </Text>
+          <Box flex={1} />
+          {(archiveReady || archiveOnly) && <Button {...pillProps(archiveOnly)} leftIcon={<Package size={14} />}
+            aria-pressed={archiveOnly} onClick={changeArchiveView} isDisabled={libraryArchivePending}>
+            {archiveOnly ? 'Active Things' : 'Archived'}
+          </Button>}
+          {(libraryArchivePending || archivePending || (archiveOnly && loading)) &&
+            <Spinner size="xs" sx={{ '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} label={libraryArchivePending ? 'Updating library archive' : 'Loading Things'} /> }
+          {settingsMenu}
+          {createMenu}
+        </Flex>
+        {builderMode && <Flex alignItems="center" justifyContent="space-between" gap={3} wrap="wrap">
+          <Text color="var(--tt-muted, #9a9aa6)" fontSize="sm">
+            {folderId ? 'This app contains independent Things. Moving one here changes its organization, not who can read it.' : 'Group pages, components, Actions, schemas and data into apps. Ungrouped Things remain in their type views.'}
+          </Text>
+          {folderId ? <Button size="sm" variant="outline" onClick={() => { void apiRef.current.v1.things.get({ id: folderId }).then((response: any) => { if (response?.thing && isBuilderApp(response.thing)) setBuilderAppDialog(response.thing); }); }}>Edit app</Button> :
+            <Button size="sm" variant="outline" onClick={() => setBuilderAppDialog('new')}>New app</Button>}
+        </Flex>}
+
+        {/* search — the same rainbow-ringed input /search uses, page-sized */}
+        {searchBox}
+
+        {/* toolbar: browse controls stay available while contextual selection actions appear below */}
+        <Flex alignItems="center" columnGap={4} rowGap={2} wrap="wrap">
+          {user?.id && <>
+            {!archiveOnly && <>
+              <Button {...pillProps(false)} onClick={() => { setImportBundle(null); setImportDestination(folderId); setImportOpen(true); }}>Import…</Button>
+              <Button {...pillProps(false)} onClick={pasteClipboard}>Paste</Button>
+            </>}
+            {!!selection.size && <Button {...pillProps(false)} onClick={() => setExportIds([...selection])}>Download…</Button>}
+            {folderId && folderArchive ? (
+              <Button {...pillProps(false)} leftIcon={<FolderDown size={13} />} title="Every stored file in this folder (and its sub-folders) as one ZIP" onClick={() => void archive.download(folderId, 'folder')}>
+                {archiveDownloadLabel(folderArchive.fileCount, folderArchive.totalBytes)}
+              </Button>
+            ) : null}
+          </>}
+          <ToolbarGroup label="view">
+            <Button {...pillProps(view === 'grid')} leftIcon={<LayoutGrid size={13} />} onClick={() => setView('grid')}>
+              Grid
+            </Button>
+            <Button {...pillProps(view === 'list')} leftIcon={<Rows3 size={13} />} onClick={() => setView('list')}>
+              List
+            </Button>
+            {!archiveOnly && <Button {...pillProps(view === 'columns')} leftIcon={<Columns3 size={13} />} onClick={() => setView('columns')}>
+              Columns
+            </Button>}
+          </ToolbarGroup>
+          <ToolbarGroup label="show">
+            <Button {...pillProps(displayMode === 'name')} leftIcon={<Tag size={13} />} onClick={() => setDisplayMode('name')}>
+              Names
+            </Button>
+						<Button {...pillProps(displayMode === 'preview')} leftIcon={<Eye size={13} />} onClick={() => setDisplayMode('preview')}>
+              Previews
+            </Button>
+          </ToolbarGroup>
+          <ToolbarGroup label="arrange">
+            {sortMenu}
+            {groupMenu}
+          </ToolbarGroup>
+          <ToolbarGroup label="kind" wrap>
+            {(builderMode ? BUILDER_KIND_FILTERS.filter(entry => folderId ? entry.id !== 'apps' : entry.id !== 'all') : THINGS_KIND_FILTERS).map((entry) => (
+              <Button key={entry.id} {...pillProps(kindFilter === entry.id)} onClick={() => setKindFilter(entry.id)}>
+                {entry.icon} {builderMode && folderId && entry.id !== 'all' ? entry.label.replace(/^All /, '') : entry.label}
+              </Button>
+            ))}
+          </ToolbarGroup>
+          {!archiveOnly && clipboard?.ids.length ? (
+            <>
+              <Box flex={1} />
+              <Button {...pillProps(true)} onClick={pasteClipboard}>
+                📥 Paste {clipboard.ids.length} here
+              </Button>
+              <Button {...pillProps(false)} onClick={() => { transferIntent.clear(); setClipboard(null); }}>
+                ✕
+              </Button>
+            </>
+          ) : null}
+        </Flex>
+
+        {selection.size > 0 ? (
+          <Flex
+            alignItems="center"
+            background="var(--tt-accent-soft, rgba(244, 114, 182, 0.08))"
+            borderRadius="12px"
+            gap={2}
+            paddingX={3}
+            paddingY={2}
+            wrap="wrap"
+          >
+            <Text fontSize="13px" fontWeight={600}>
+              {selection.size} selected
+            </Text>
+            <Box flex={1} />
+            <Button {...pillProps(false)} onClick={() => setMoveOpen(true)}>
+              📁 Move
+            </Button>
+            <Button {...pillProps(false)} onClick={() => setShareThings(selectedThings)}>
+              🌐 Share
+            </Button>
+            <Button
+              {...pillProps(false)}
+							onClick={() =>
+								copyToClipboard(
+									'copy',
+									selectedThings.filter((thing) => !isFolder(thing)).map((thing) => thing.id)
+								)
+							}
+            >
+              📋 Copy
+            </Button>
+            {builderMode && <Button {...pillProps(false)} onClick={() => setAssignOpen(true)}>Assign to app</Button>}
+            <Button {...pillProps(false)} onClick={() => copyToClipboard('cut', [...selection])}>
+              ✂️ Cut
+            </Button>
+						<Button {...pillProps(false)} color="var(--tt-danger, #e5484d)" onClick={() => setDeleteThings(selectedThings)}>
+              🗑️ Delete
+            </Button>
+            <Button {...pillProps(false)} onClick={() => setSelection(new Set())}>
+              ✕ Clear
+            </Button>
+          </Flex>
+        ) : null}
+
+        {/* breadcrumbs — every crumb is also a drag-and-drop move target */}
+        {(!searchMode || builderMode) && breadcrumbsBar}
+        {searchMode && (
+          <Text color="var(--tt-muted, #9a9aa6)" fontSize="13px">
+						{searching
+							? (builderMode ? (folderId ? 'Searching this app…' : 'Searching this Builder view…') : archiveOnly ? 'Searching archived Things…' : 'Searching all your folders…')
+							: `${searchResultCount} result${searchResultCount === 1 ? '' : 's'} ${builderMode ? (folderId ? 'in this app' : 'in this Builder view') : archiveOnly ? 'in Archived' : 'across your things and computers'}`}
+          </Text>
+        )}
+
+        <Flex alignItems="flex-start" gap={4}>
+          {/* folder tree sidebar (desktop, browse mode) */}
+          {showFolderTree && (
+            <Box flexShrink={0} paddingTop={1} width="220px">
+							{folderTree}
+            </Box>
+          )}
+
+          <Box flex={1} minHeight="45vh" minWidth={0} onContextMenu={onBackgroundContextMenu}>
+            {!builderMode && !locationPicker && !archiveOnly && !folderId && !searchMode && kindFilter === 'all' && user && !user.temporary && user.accountKind !== 'service' && (
+              <Button as={RouterLink} to="/things?mail=1" leftIcon={<FolderOpen size={18} />} variant="outline" justifyContent="start" mb={4}>
+                Mail
+              </Button>
+            )}
+            {(view !== 'columns' || searchMode) && renderPinned()}
+						{loading && !archivePending && !archiveOnly && !visibleDevices.length && (
+              <Text color="var(--tt-faint, #b6b6c0)" fontSize="13px" paddingY={6} textAlign="center">
+                Loading your things… 🌀
+              </Text>
+            )}
+						{!loading && deviceSurfaceLoading && !displayItems.length ? (
+							<Text color="var(--tt-faint, #b6b6c0)" fontSize="13px" paddingY={6} textAlign="center">
+								Finding your computers… 🖥️
+							</Text>
+						) : null}
+						{thingsContent}
+
+						{canPaintContent && !displayItems.length && !pinCandidates.length && !visibleDevices.length && !allVisibleDevices.length && !searching && !deviceSurfaceLoading && (
+              <Flex
+                alignItems="center"
+                color="var(--tt-muted, #9a9aa6)"
+                direction="column"
+                gap={2}
+                paddingY={10}
+              >
+                <Text fontSize="28px">{searchMode ? '🔍' : builderMode ? '▦' : '🪺'}</Text>
+								<Text fontSize="13px">{searchMode ? 'Nothing matched that search.' : archiveOnly ? archiveReady ? 'No archived Things.' : archivePending ? '' : 'The archive is unavailable for this library.' : builderMode && kindFilter === 'apps' ? 'No Builder apps yet. Create one to group your Things.' : builderMode ? 'No Things in this Builder view yet.' : 'Nothing here yet — create something with New ✨'}</Text>
+              </Flex>
+            )}
+
+            {!searchMode && cursors[currentKey] && view !== 'columns' && (
+              <Flex justifyContent="center" paddingY={4}>
+                <Button onClick={() => fetchFolder(folderId, cursors[currentKey])} size="sm" variant="outline">
+                  Load more
+                </Button>
+              </Flex>
+            )}
+            {(builderMode || archiveOnly) && searchMode && searchCursor && (
+              <Flex justifyContent="center" paddingY={4}>
+                <Button onClick={() => void loadMoreSearch()} isLoading={searchingMore} size="sm" variant="outline">Load more results</Button>
+              </Flex>
+            )}
+          </Box>
+        </Flex>
+      </Flex>
+
+      {withOverlays && overlays}
     </Flex>
+  );
+
+  if (interfaceMode !== 'builder' || electron || builderMode || locationPicker) return renderLayout(true);
+
+  // Builder Thingtime: the same parts in the viewer's Things page. Until its
+  // module arrives the native layout shows, so the page is never empty.
+  const showEmpty = canPaintContent && !displayItems.length && !pinCandidates.length && !visibleDevices.length && !allVisibleDevices.length && !searching && !deviceSurfaceLoading;
+  const folderMore = !searchMode && !!cursors[currentKey] && view !== 'columns';
+  const searchMore = archiveOnly && searchMode && !!searchCursor;
+  const pinned = view !== 'columns' || searchMode ? renderPinned() : null;
+  const loadingText = loading && !archivePending && !archiveOnly && !visibleDevices.length ? 'Loading your things… 🌀' : !loading && deviceSurfaceLoading && !displayItems.length ? 'Finding your computers… 🖥️' : '';
+  const thingsScope: ShellThingsScope = {
+    title: archiveOnly ? 'Archived Things' : 'Things',
+    archive: { visible: archiveReady || archiveOnly, on: archiveOnly, label: archiveOnly ? 'Active Things' : 'Archived' },
+    busy: { visible: libraryArchivePending || archivePending || (archiveOnly && loading), label: libraryArchivePending ? 'Updating library archive' : 'Loading Things' },
+    transfer: { import: !!user?.id && !archiveOnly, paste: !!user?.id && !archiveOnly, download: !!user?.id && selection.size > 0 },
+    folderArchive: { visible: !!user?.id && !!folderId && !!folderArchive, label: folderArchive ? archiveDownloadLabel(folderArchive.fileCount, folderArchive.totalBytes) : '' },
+    view: { grid: view === 'grid', list: view === 'list', columns: view === 'columns', columnsAvailable: !archiveOnly },
+    display: { names: displayMode === 'name', previews: displayMode === 'preview' },
+    kinds: THINGS_KIND_FILTERS.map((entry) => ({ id: entry.id, label: `${entry.icon} ${entry.label}`, active: kindFilter === entry.id })),
+    clipboard: { visible: !archiveOnly && !!clipboard?.ids.length, label: clipboard?.ids.length ? `📥 Paste ${clipboard.ids.length} here` : '' },
+    selection: { visible: selection.size > 0, label: `${selection.size} selected` },
+    mail: !archiveOnly && !folderId && !searchMode && kindFilter === 'all' && !!user && !user.temporary && user.accountKind !== 'service',
+    search: {
+      active: searchMode,
+      status: searching ? (archiveOnly ? 'Searching archived Things…' : 'Searching all your folders…') : `${searchResultCount} result${searchResultCount === 1 ? '' : 's'} ${archiveOnly ? 'in Archived' : 'across your things and computers'}`
+    },
+    loading: { visible: !!loadingText, text: loadingText },
+    empty: {
+      visible: showEmpty,
+      icon: searchMode ? '🔍' : '🪺',
+      text: searchMode ? 'Nothing matched that search.' : archiveOnly ? (archiveReady ? 'No archived Things.' : archivePending ? '' : 'The archive is unavailable for this library.') : 'Nothing here yet — create something with New ✨'
+    },
+    more: { visible: folderMore || searchMore, label: searchMore ? (searchingMore ? 'Loading more results…' : 'Load more results') : 'Load more' },
+    has: {
+      settings: true,
+      create: !!createMenu,
+      search: true,
+      sort: true,
+      group: true,
+      breadcrumbs: !searchMode,
+      tree: showFolderTree,
+      pinned: !!pinned,
+      content: canPaintContent
+    }
+  };
+  const selectionOp = (action: unknown) => {
+    if (action === 'clear') return setSelection(new Set());
+    if (!selection.size) return;
+    if (action === 'move') setMoveOpen(true);
+    else if (action === 'share') setShareThings(selectedThings);
+    else if (action === 'copy') copyToClipboard('copy', selectedThings.filter((thing) => !isFolder(thing)).map((thing) => thing.id));
+    else if (action === 'cut') copyToClipboard('cut', [...selection]);
+    else if (action === 'delete') setDeleteThings(selectedThings);
+  };
+  return (
+    <>
+      <React.Suspense fallback={renderLayout(false)}>
+        {/* Right-clicking the page's own empty space opens its background menu. */}
+        <Box display="contents" onContextMenu={(event: React.MouseEvent) => { if ((event.target as Element | null)?.closest?.('[data-user-things-background]')) onBackgroundContextMenu(event); }}>
+          <ShellPageHost
+            page="things"
+            scope={{ things: thingsScope }}
+            parts={{
+              'things-settings': settingsMenu,
+              'things-create': createMenu,
+              'things-search': searchBox,
+              'things-sort': sortMenu,
+              'things-group': groupMenu,
+              'things-breadcrumbs': searchMode ? null : breadcrumbsBar,
+              'things-tree': showFolderTree ? folderTree : null,
+              'things-pinned': pinned,
+              'things-content': canPaintContent ? thingsContent : null
+            }}
+            handlers={{
+              'things.archive.toggle': () => { if (!libraryArchivePending && (archiveReady || archiveOnly)) changeArchiveView(); },
+              'things.import': () => { if (!user?.id || archiveOnly) return; setImportBundle(null); setImportDestination(folderId); setImportOpen(true); },
+              'things.paste': () => { if (user?.id && !archiveOnly) pasteClipboard(); },
+              'things.download': () => { if (selection.size) setExportIds([...selection]); },
+              'things.download.folder': () => { if (folderId && folderArchive) void archive.download(folderId, 'folder'); },
+              'things.view': ({ input }) => { if (input.view === 'grid' || input.view === 'list' || (input.view === 'columns' && !archiveOnly)) setView(input.view); },
+              'things.display': ({ input }) => { if (input.mode === 'name' || input.mode === 'preview') setDisplayMode(input.mode); },
+              'things.kind': ({ input }) => { const entry = THINGS_KIND_FILTERS.find((filter) => filter.id === input.id); if (entry) setKindFilter(entry.id); },
+              'things.clipboard.clear': () => { transferIntent.clear(); setClipboard(null); },
+              'things.selection': ({ input }) => selectionOp(input.action),
+              'things.more': () => {
+                if (searchMore) { if (!searchingMore) void loadMoreSearch(); }
+                else if (folderMore) void fetchFolder(folderId, cursors[currentKey]);
+              },
+              'things.go': ({ input }) => {
+                if (input.to === 'files') navigate('/things?files=thingtime');
+                else if (input.to === 'mail' && thingsScope.mail) navigate('/things?mail=1');
+              }
+            }}
+          />
+        </Box>
+      </React.Suspense>
+      {overlays}
+    </>
   );
 };

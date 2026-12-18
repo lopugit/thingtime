@@ -53,6 +53,7 @@
 			"scripts/install-cached-release.mjs",
 			"scripts/install-local-app.mjs",
 			"scripts/verify-signed-app.mjs",
+      "scripts/verify-password-provider.mjs",
 			"package.json",
 			"scripts/verify-share-extension.mjs"
 		],
@@ -170,6 +171,10 @@
 				"schemes": [
 					"thingtime-share"
 				]
+			},
+			{
+				"name": "Thingtime browser return",
+				"schemes": ["thingtime-desktop"]
 			}
 		]
 	},

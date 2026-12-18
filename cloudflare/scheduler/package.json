@@ -1,0 +1,14 @@
+{
+  "name": "thingtime-scheduler",
+  "private": true,
+  "type": "module",
+  "description": "thingtime.com due-work scheduler Worker: one exact Durable Object alarm for Thingtime's next due work, plus an hourly backup sweep.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.45.0"
+  }
+}

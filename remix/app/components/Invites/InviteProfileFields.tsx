@@ -66,10 +66,10 @@ export const InviteProfileFields = ({
 					}}
 					autoCapitalize="none"
 					autoComplete="username"
-					pattern="[a-zA-Z0-9][a-zA-Z0-9._-]{1,39}"
+					pattern="[a-zA-Z0-9][a-zA-Z0-9._]{1,39}"
 				/>
 				<Text fontSize="xs" mt={1} color="var(--tt-muted)">
-					2–40 letters, numbers, dots, underscores or hyphens.
+					2–40 letters, numbers, dots or underscores. A hyphen starts a sign-in alias.
 				</Text>
 			</FormControl>
 		</Flex>

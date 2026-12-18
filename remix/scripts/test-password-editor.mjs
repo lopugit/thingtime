@@ -64,37 +64,77 @@ try {
     try {
       await page.goto(origin + '/passwords');
       await page.getByRole('button', { name: /Imported fixture/ }).click();
-      const editor = page.locator('[data-settings-document="password-entry-editor"]');
+      const editor = page.locator('[data-password-entry]');
+      const edit = () => page.getByRole('button', { name: 'Edit', exact: true }).click();
+      const save = () => page.getByRole('button', { name: 'Save entry', exact: true }).click();
+      const viewing = () => page.locator('[data-password-entry="view"]').waitFor();
+      const address = { country: 'AU', city: 'New town', unknown: { enabled: true, count: 7.5 }, list: ['one', 'two'] };
+      // An opened entry is read first, and a secret is not in the page until it is revealed.
+      await viewing();
+      assert.ok(!(await editor.innerText()).includes('synthetic-fixture-only'));
+      await editor.getByRole('button', { name: 'Show Password', exact: true }).click();
+      await editor.getByText('synthetic-fixture-only', { exact: true }).waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await editor.getByText('synthetic-fixture-only', { exact: true }).waitFor({ state: 'hidden' });
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await edit();
+      // Occasional tools are folded rows, so the fields lead.
+      assert.equal(await page.getByRole('button', { name: 'Generate a password', exact: true }).getAttribute('aria-expanded'), 'false');
+      assert.equal(await page.getByRole('combobox', { name: 'Platform preset', exact: true }).isVisible(), false);
       await editor.getByLabel('Property: City', { exact: true }).fill('New town');
       const numeric = editor.getByLabel('Property: unknown / count', { exact: true });
       await numeric.fill('not a number');
-      await page.getByRole('button', { name: 'Save entry', exact: true }).click();
+      await save();
       assert.equal(saves, 0, 'Invalid typed values must block save');
       await numeric.fill('7.5');
-      await page.getByRole('button', { name: 'Save entry', exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('[data-block-id="pw-entry-heading"]')?.textContent === 'Edit entry');
-      await page.locator('[data-block-id="pw-close"]').click();
-      await page.getByRole('button', { name: /Imported fixture/ }).click();
-      assert.equal(await editor.getByLabel('Property: City', { exact: true }).inputValue(), 'New town');
+      await save(); await viewing();
+      assert.equal(saves, 1);
+      await editor.getByText('New town', { exact: true }).waitFor();
       assert.equal(JSON.parse(entry.fields[0].value).unknown.count, 7.5);
       assert.equal(entry.onePassword, original.onePassword); assert.equal(entry.importArchiveId, original.importArchiveId);
       assert.deepEqual(entry.fields[0].sourcePath, original.fields[0].sourcePath);
-      await editor.getByRole('button', { name: 'Move Address down', exact: true }).click();
-      await page.getByRole('button', { name: 'Save entry', exact: true }).click();
-      await page.waitForTimeout(100);
-      assert.equal(entry.fields[0].id, 'password');
-      // Nested template edits, independently persisted as ordinary blocks.
+      // Reorder from the row handle, then add a custom field from the type menu.
+      await edit();
+      await editor.getByRole('button', { name: 'Move or change Address', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Move down', exact: true }).click();
+      await editor.getByRole('button', { name: /add another field/ }).click();
+      await page.getByRole('menuitem', { name: 'Text', exact: true }).click();
+      await save();
+      assert.equal(saves, 1, 'A field without a label must block save');
+      await editor.getByLabel('Field label', { exact: true }).fill('Member ID');
+      await editor.getByLabel('Member ID', { exact: true }).fill('fixture-member');
+      await page.screenshot({ path: join(evidence, label + '-edit.png'), fullPage: true });
+      await save(); await viewing();
+      assert.deepEqual(entry.fields.map(field => [field.id === 'password' || field.id === 'address' ? field.id : field.label, field.type]), [['password', 'password'], ['address', 'address'], ['Member ID', 'text']]);
+      assert.equal(entry.fields[2].value, 'fixture-member');
+      // Cancel returns to the saved copy.
+      await edit();
+      // A new one-time password field is dated, so several authenticators can be told apart.
+      await editor.getByRole('button', { name: /add another field/ }).click();
+      await page.getByRole('menuitem', { name: 'One-Time Password', exact: true }).click();
+      await editor.getByText(/^Added /).waitFor();
+      await editor.getByLabel('Title', { exact: true }).fill('Discarded title');
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await viewing();
+      await editor.getByRole('heading', { name: 'Imported fixture', exact: true }).waitFor();
+      // Revealed values are masked again when the window loses focus.
+      await edit();
+      await editor.getByRole('button', { name: 'Show Password', exact: true }).click();
+      await editor.locator('input[aria-label="Password"][type="text"]').waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await editor.locator('input[aria-label="Password"][type="password"]').waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      assert.equal(await editor.getByLabel('Password', { exact: true }).inputValue(), 'synthetic-fixture-only');
+      // The whole JSON value can be reshaped, then edited property by property again.
+      await editor.getByRole('button', { name: 'Edit JSON', exact: true }).click();
+      await editor.getByLabel('Address', { exact: true }).fill(JSON.stringify(address));
+      await editor.getByRole('button', { name: 'Edit individual properties', exact: true }).click();
+      assert.equal(await editor.getByLabel('Property: City', { exact: true }).inputValue(), 'New town');
+      await save(); await viewing();
+      assert.deepEqual(JSON.parse(entry.fields.find(field => field.id === 'address').value), address);
+      await page.locator('[data-block-id="pw-close"]').click();
+      // Workspace chrome stays an ordinary Builder layout, independently persisted as blocks.
       await enableCurrentPageBuilder(page);
-      await editor.getByRole('button', { name: 'Edit layout', exact: true }).click();
-      await editor.locator('[data-block-id="password-title-label-caption"]').click();
-      const drawer = page.locator('.ttBuilderDrawer'); await drawer.waitFor();
-      await drawer.getByRole('textbox', { name: 'Block text', exact: true }).fill('Entry title');
-      await drawer.getByRole('combobox', { name: 'Select block', exact: true }).selectOption('password-field-copy-label');
-      await drawer.getByRole('textbox', { name: 'Block text', exact: true }).fill('Copy field');
-      await page.getByRole('button', { name: 'Close builder', exact: true }).click();
-      await editor.getByRole('button', { name: 'Save layout', exact: true }).click();
-      await editor.getByText('Unsaved layout', { exact: true }).waitFor({ state: 'hidden' });
-      assert.ok(JSON.stringify(layouts.get('settings-password-entry-editor')).includes('Entry title'));
+      const drawer = page.locator('.ttBuilderDrawer');
       const toolbar = page.locator('[data-settings-document="password-workspace-toolbar"]');
       await toolbar.getByRole('button', { name: 'Edit layout', exact: true }).click();
       await toolbar.locator('[data-block-id="pw-add-label"]').click();
@@ -107,8 +147,7 @@ try {
       const search = page.getByRole('searchbox', { name: 'Search passwords', exact: true });
       await search.fill('Imported'); await page.waitForTimeout(300); assert.equal(await search.evaluate(el => el === document.activeElement), true);
       await page.getByRole('button', { name: /Imported fixture/ }).click();
-      await editor.getByText('Entry title', { exact: true }).waitFor();
-      await editor.getByLabel('Property: City', { exact: true }).waitFor();
+      await viewing();
       const source = page.locator('[data-settings-document="password-source"]');
       await source.locator('summary').filter({ hasText: 'Original item data' }).click();
       await source.getByRole('button', { name: 'Reveal original item', exact: true }).click();
@@ -120,47 +159,27 @@ try {
       assert.equal(await source.getByLabel('Previous password', { exact: true }).inputValue(), 'synthetic-history-only');
       await source.getByRole('button', { name: 'Hide previous password', exact: true }).click();
       await page.locator('[data-settings-document="password-attachments"]').getByText('fixture-document.txt', { exact: true }).waitFor();
-      const password = editor.getByLabel('Password', { exact: true });
-      await editor.getByRole('button', { name: 'Show Password', exact: true }).click();
-      assert.equal(await password.getAttribute('type'), 'text');
-      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-      assert.equal(await password.getAttribute('type'), 'password'); assert.equal(await password.inputValue(), '');
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      assert.equal(await password.inputValue(), 'synthetic-fixture-only');
-      // An old positional property binding must not edit a reshaped JSON draft.
-      const city = editor.getByLabel('Property: City', { exact: true });
-      const staleBinding = await city.getAttribute('data-tt-action-inputs');
-      await editor.getByRole('button', { name: 'Edit JSON', exact: true }).click();
-      await editor.getByLabel('Address', { exact: true }).fill(JSON.stringify({ country: 'AU', city: 'New town', unknown: { enabled: true, count: 7.5 }, list: ['one', 'two'] }));
-      await editor.getByRole('button', { name: 'Edit individual properties', exact: true }).click();
-      const freshBinding = await city.getAttribute('data-tt-action-inputs');
-      assert.notEqual(staleBinding, freshBinding);
-      await city.evaluate((el, binding) => el.setAttribute('data-tt-action-inputs', binding), staleBinding);
-      await city.fill('stale-binding-must-not-apply');
-      await page.getByRole('button', { name: 'Save entry', exact: true }).click();
-      await page.waitForTimeout(100);
-      assert.deepEqual(JSON.parse(entry.fields.find(field => field.id === 'address').value), { country: 'AU', city: 'New town', unknown: { enabled: true, count: 7.5 }, list: ['one', 'two'] });
-      await city.evaluate((el, binding) => el.setAttribute('data-tt-action-inputs', binding), freshBinding);
-      await city.fill('New town');
       await page.evaluate(() => window.dispatchEvent(new Event('thingtime:hide-vault-values')));
       await editor.waitFor({ state: 'hidden' });
       assert.equal(await page.locator('[data-tt-private-control]').count(), 0);
       await page.getByRole('button', { name: /Imported fixture/ }).click();
-      await editor.getByLabel('Password', { exact: true }).waitFor();
+      await viewing();
       currentOwner = 'password-editor-other-fixture';
       await page.evaluate(owner => window.changeFixturePasswordOwner(owner), currentOwner);
       await editor.waitFor({ state: 'hidden' });
       assert.equal(await page.locator('[data-tt-private-control]').count(), 0);
+      // The other account's own requests finish before the fixture answers as the first account again.
+      await page.waitForLoadState('networkidle');
       currentOwner = ownerId;
       await page.evaluate(owner => window.changeFixturePasswordOwner(owner), currentOwner);
       await page.getByRole('button', { name: /Imported fixture/ }).click();
-      await editor.getByLabel('Password', { exact: true }).waitFor();
+      await viewing();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
       await page.screenshot({ path: join(evidence, label + '.png'), fullPage: true });
       assert.equal(genericActions.length, 0); assert.deepEqual(errors, []);
-      await writeFile(join(evidence, label + '.json'), JSON.stringify({ saves, layoutKeys: [...layouts.keys()], genericActions: 0, pageErrors: errors, sourceAndAttachmentsPreserved: true, blurLockAccountSwitchAndStaleBindings: true, width }, null, 2));
-      console.log(label + ': structured save/readback, order, nested Builder persistence and privacy passed');
+      await writeFile(join(evidence, label + '.json'), JSON.stringify({ saves, layoutKeys: [...layouts.keys()], genericActions: 0, pageErrors: errors, sourceAndAttachmentsPreserved: true, viewEditCancelAddFieldAndReorder: true, blurLockAndAccountSwitch: true, width }, null, 2));
+      console.log(label + ': view, edit, add field, reorder, structured save/readback, Builder workspace persistence and privacy passed');
     } catch (error) { await writeFile(join(evidence, label + '-failure.txt'), await page.locator('body').innerText()); await page.screenshot({ path: join(evidence, label + '-failure.png'), fullPage: true }); console.error('Page errors', errors); throw error; } finally { await context.close(); }
   }
 } finally { await browser?.close(); if (server) await new Promise(resolve => server.close(resolve)); await rm(work, { recursive: true, force: true }); }

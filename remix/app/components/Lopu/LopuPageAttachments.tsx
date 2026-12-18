@@ -2,7 +2,9 @@ import React from 'react';
 import { Box, Button, Checkbox, Flex, Input, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay, Text } from '@chakra-ui/react';
 import { History, X } from 'lucide-react';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
-import { LOPU_MAX_PAGE_REFERENCES, type LopuPageReference } from '~/utils/lopuPageContext';
+import { type LopuPageReference } from '~/utils/lopuPageContext';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { tierAllowanceLabel } from '~/api/utils/subscriptions/tierCatalog';
 import { readLopuRecentPages, type LopuRecentPage } from './useLopuPages';
 import { useLopuSettings } from './useLopuSettings';
 import { LOPU_UI } from './lopuTheme';
@@ -12,6 +14,8 @@ export function LopuPageAttachments({ owner, current, selected, onChange, disabl
 	onChange: (pages: LopuPageReference[]) => void; disabled: boolean;
 }) {
 	const { settings, setAttachCurrentPage } = useLopuSettings();
+	// The account's tier allowance (null = Unlimited); the server enforces it.
+	const allowance = useCurrentUser()?.tierAllowances?.lopuPagesPerMessage ?? null;
 	const [open, setOpen] = React.useState(false);
 	const [query, setQuery] = React.useState('');
 	const [recent, setRecent] = React.useState<LopuRecentPage[]>([]);
@@ -32,11 +36,11 @@ export function LopuPageAttachments({ owner, current, selected, onChange, disabl
 				<ModalHeader>Attach pages</ModalHeader><ModalCloseButton />
 				<ModalBody minW={0} overflowX="hidden">
 					<Input aria-label="Search recent pages" placeholder="Search recent pages…" value={query} onChange={event => setQuery(event.target.value)} />
-					<Text fontSize="sm" color={LOPU_UI.muted} py={2}>Recent navigation and navigator picks · {count}/{LOPU_MAX_PAGE_REFERENCES} attached. Choose up to nine additional pages. Page links are shared with your message.</Text>
+					<Text fontSize="sm" color={LOPU_UI.muted} py={2}>Recent navigation and navigator picks · {count} attached{allowance === null ? '' : ` of ${tierAllowanceLabel('lopuPagesPerMessage', allowance)} on your plan`}. Page links are shared with your message.</Text>
 					<Flex direction="column" gap={1}>{results.map(page => {
 						const automatic = settings.attachCurrentPage && current?.url === page.url;
 						const checked = automatic || selected.some(item => item.url === page.url);
-						return <Button key={page.url} variant={checked ? 'solid' : 'ghost'} aria-pressed={checked} textAlign="left" justifyContent="flex-start" whiteSpace="normal" h="auto" minH="52px" flexShrink={0} py={2} isDisabled={!checked && (count >= LOPU_MAX_PAGE_REFERENCES || selected.length >= LOPU_MAX_PAGE_REFERENCES - 1)} onClick={() => {
+						return <Button key={page.url} variant={checked ? 'solid' : 'ghost'} aria-pressed={checked} textAlign="left" justifyContent="flex-start" whiteSpace="normal" h="auto" minH="52px" flexShrink={0} py={2} isDisabled={!checked && allowance !== null && count >= allowance} onClick={() => {
 							if (automatic) setAttachCurrentPage(false);
 							onChange(checked ? selected.filter(item => item.url !== page.url) : [...selected, page]);
 						}}><Box minW={0}><Text fontSize="sm" overflowWrap="anywhere">{checked ? '✓ ' : ''}{page.title}{automatic ? ' · current page' : ''}</Text><Text fontSize="xs" fontWeight={400} color={LOPU_UI.muted} overflowWrap="anywhere">{page.url}</Text></Box></Button>;

@@ -19,7 +19,9 @@ const fieldNames = (crystal: Record<string, unknown>): string[] => (crystal.fiel
 // a new registry field should appear (except a reserved name) and the pin updated in the same change.
 const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   file: ['name', 'trashed', 'content', 'symbolicLink'],
-  'password-manager-entry': ['title', 'passwordType', 'icon', 'fields'],
+  'password-manager-entry': ['title', 'passwordType', 'icon', 'fields', 'tags', 'favorite', 'archived'],
+  'password-vault': ['name', 'description', 'icon', 'color'],
+  'password-grant': ['subjectType', 'subjectId', 'principalType', 'role'],
   'password-verification-device': [], // Private device proofs never enter the public crystal projection.
   'backup-job': [], // Coordinator authority is never public schema data.
   'backup-job-event': [],
@@ -39,6 +41,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "lopu-recording-job": [],
   "lopu-recording-reminder": [],
   "lopu-reminder": [],
+  "notification-delivery": [], // Pending push retries are server-owned delivery state.
   "thing": ["shareId", "schemaVersion", "thingtime", "crystal", "geo", "extended", "ownerId", "sourceDeviceId", "acl", "aclRevision", "tokenAcl", "tokenAclGeneration", "tokenAclRevision", "tokenAclEntryCount", "tokenGrantFence", "aclBaseline", "aclBaselineVersion", "aclWriteFenceAfter", "aclGeneration", "aclEntryCount", "aclLegacyRevision", "targetId", "tags", "sizeBytes", "storageClass", "storageAccountingVersion", "attachmentEnvelopeVersion", "attachmentState", "objectSizeBytes", "objectKey", "objectVersionId", "attachmentRequestFingerprint", "attachmentFileSyncOrigin", "attachmentPurpose", "passwordFileEnvelope", "passwordFileParent", "attachmentProfileSlot", "moderation", "subspaceMod", "subspacePrivate", "attachmentFinalizationLeaseId", "attachmentPartsIssuedAt", "attachmentObjectlessDelete", "attachmentMpuEmptyVerifiedAt", "uploadId", "attachmentExpiresAt", "expiresAt", "avatarAttachmentId", "bannerAttachmentId", "iconAttachmentId", "subspaceMediaDeleting", "emojiAttachmentId", "createdAt", "updatedAt"],
   "post": ["type", "text", "richText", "images", "listing", "thing", "title", "subspaceId", "flairId"],
   "attachment": ["name", "filenamePreview", "title", "description", "size", "contentType", "mediaKind", "detectedContentType"],
@@ -65,6 +68,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "subspace-report": ["postId", "commentId", "reason", "note", "status", "resolution", "resolvedById", "resolvedAt", "reportKey"],
   "file-sync": ["configurationVersion", "name", "deviceId", "localRootId", "remoteFolderId", "sourceKind", "mode", "paused", "propagateDeletes", "network", "chargingOnly", "excludedPaths", "resourceLimits", "uploadPolicy", "photoAutomation", "ignoreRules"],
   "folder": ["name", "icon", "description", "builderApp", "iconUrl", "metadata"],
+  "settings-config": ["name", "surface", "schemaVersion", "settings"],
   "app": ["clientId", "name", "origins", "nativeRedirectUris", "subscriptionTier", "subscriptionTierVersionId", "subscriptionTierVersion", "storageAllowanceBytes", "storageAllowanceOverrideBytes", "storageUsedBytes", "userStorageAllowanceBytes", "storageAccountingVersion"],
   "app-data": ["appId", "key", "value"],
   "subscription-tier": ["quotaKind", "tierId", "version", "status", "title", "tagline", "emoji", "bannerImageUrl", "sortOrder", "metered", "currency", "prices", "discountOverrides", "discounts", "discountFormulaVersion", "inclusions", "quotas", "sourceVersionId", "createdBy", "updatedBy", "publishedAt", "archivedAt"],
@@ -99,6 +103,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "push-device": ["platform", "environment", "topic"],
   "passkey": ["nickname", "description", "providerName", "aaguid", "deviceType", "backedUp", "transports", "lastUsedAt", "lastUsedOrigin", "revokedAt"],
   "passkey-app-link": ["linkKey", "appKey", "appName", "firstUsedAt", "lastUsedAt", "usageCount"],
+  "sign-in-alias": ["alias", "passkeyName", "passkeyNameAt", "lastUsedAt"],
   "community": ["name", "description"],
   "community-member": ["memberKey", "role"],
   "community-invite": ["inviteCode", "uses", "maxUses", "expiresAt", "revoked"],
@@ -132,6 +137,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "mail-folder": [],
   "mail-message": [],
   "mail-inbox": [],
+  "mail-draft": [],
   "mail-operation": [],
   "rate-limit": ["key", "expiresAt", "requests", "count", "schemaVersion"],
   "deployment-peer": ["origin", "signingPublicKey", "firstSeenAt", "lastSeenAt", "expiresAt", "syncCursor", "schemaVersion"],

@@ -60,6 +60,7 @@ import { PostComposer } from './PostComposer';
 import { PostThingMenu } from './PostThingMenu';
 import { PersistedThingMenu } from '../Thingtime/ContextMenu/PersistedThingMenu';
 import { CustomAudienceModal } from './CustomAudienceModal';
+import { PostViewersModal } from './PostViewersModal';
 import { ReactionControl } from './ReactionControl';
 import { UpdownControl } from './UpdownControl';
 import { useSubspacePrefs } from '~/components/Subspaces/useSubspacePrefs';
@@ -68,8 +69,11 @@ import { splashEmoji } from './emojiSplash';
 import { isUnknownReactionFailure, reactionFailureMessage, shouldReconcileReactionFailure } from './reactionFailure';
 import { mergeReactionOverlay, mergeReactionOverlays, noteLocalReactions } from './reactionOverlay';
 import { fetchThreadInto, getCachedThread, prefetchNextDepth, setCachedThread, warmAvatars } from './threadCache';
+import { commentsStartOpen, useCommentPreferences } from './commentPreferences';
+import { POST_READING_WIDTH, postSpansFullWidth, useFullBleed, useFullWidthPosts } from './postWidth';
 import { canonicalPostTags } from '~/components/Attachments/attachmentUiCore';
-import { profileMentionHref, splitMentionSegments, type MentionSegment } from '~/utils/mentions';
+import { splitMentionSegments, type MentionSegment } from '~/utils/mentions';
+import { MentionLink } from '~/components/Mentions/MentionText';
 import { extractInlineHashtags, searchTagHref, splitHashtagSegments, type HashtagSegment } from './hashtags';
 import { CIRCLE_META, COMMENT_SORTS, COMMENT_SORT_META, MARKETPLACE_CATEGORY_META, REACTION_EMOJIS, applyUpdownVote, authorLinkTarget, isCommentSort, isPendingComment, mergeCommentPage, sortCommentPage, timeAgo, windowCommentPage } from './feedTypes';
 import type { CommentSort, EngagementEvent, FeedAuthor, PostChange, PostComment, PostVisibility, PublicAuthorFlair, PublicPost, UpdownDirection } from './feedTypes';
@@ -175,7 +179,7 @@ const reactionDisplayEmojis = (entries: Array<[string, number]>, viewerSet: Set<
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
 const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 const ACCENT = 'var(--tt-accent, #7c5cff)';
 
@@ -228,11 +232,18 @@ export type PostCardProps = {
   // Accepted comments/replies may refresh related media without changing the
   // optimistic engagement signal or turning a refresh failure into a retry.
   onCommentAdded?: () => void | Promise<unknown>;
-  // the /post/:id page opens with the conversation expanded
+  // conversation pages (/post/:id, /media/:id, a Thing's discussion) always
+  // open the conversation; every other card follows the viewer's
+  // "Open comments by default" preference (Settings → Things → Comments, on
+  // unless they turned it off)
   defaultCommentsOpen?: boolean;
   // Reveals every loaded comment; deeper pagination remains user initiated.
   expandAllComments?: boolean;
   discussionOnly?: boolean;
+  // Feeds, profiles and the post page let a post whose owner chose
+  // width: 'full' span the page's content area (see postWidth.ts). Nested,
+  // media and discussion cards leave this off and stay in their column.
+  allowFullWidth?: boolean;
   // Only a standalone Thing discussion supplies cursor-backed collection state.
   // Regular feed cards retain their existing sort and reveal behavior.
   commentCollection?: {
@@ -429,7 +440,7 @@ const ListingBlock = ({ post, hideImage }: { post: Pick<PublicPost, 'images' | '
   const category = MARKETPLACE_CATEGORY_META[listing.category] || MARKETPLACE_CATEGORY_META.other;
 
   return (
-    <Box border={BORDER} borderRadius={RADIUS_MD} overflow="hidden" opacity={listing.sold ? 0.6 : 1}>
+    <Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} overflow="hidden" opacity={listing.sold ? 0.6 : 1}>
       {!hideImage && post.images?.[0] && (
         <Image
           src={post.images[0]}
@@ -467,7 +478,7 @@ const ListingBlock = ({ post, hideImage }: { post: Pick<PublicPost, 'images' | '
           {listing.title}
         </Text>
         <Flex alignItems="center" columnGap={2} rowGap={1} flexWrap="wrap" fontSize="xs" color={MUTED}>
-          <Box as="span" border={BORDER} borderRadius="999px" paddingX={2} paddingY="1px">
+          <Box as="span" color="var(--tt-text, #5a5a66)" background="var(--tt-surface-alt, #f5f5f7)" borderRadius="999px" paddingX={2} paddingY="1px">
             {category.emoji} {category.label}
           </Box>
           {listing.condition && <Box as="span">{listing.condition === 'new' ? 'New ✨' : 'Used ♻️'}</Box>}
@@ -510,11 +521,9 @@ const HashtagText = ({ text }: { text: string }) => {
 						</Text>
 					</Link>
 				) : segment.kind === 'mention' ? (
-					<Link key={`${segment.username}-${index}`} to={profileMentionHref(segment.username)}>
-						<Text as="span" color={ACCENT} fontWeight={600} _hover={{ textDecoration: 'underline' }}>
-							{segment.text}
-						</Text>
-					</Link>
+					<MentionLink key={`${segment.username}-${index}`} username={segment.username}>
+						{segment.text}
+					</MentionLink>
 				) : (
 					<React.Fragment key={index}>{segment.text}</React.Fragment>
 				)
@@ -565,43 +574,55 @@ const PostTextBody = ({ post, compact }: { post: Pick<PostBodyShape, 'text' | 'r
   );
 };
 
+// A full-width card has no side padding of its own: everything except the
+// stage sits in a centred reading column with the same inset as a column card, so text
+// never runs the width of the window, and the stage reaches both edges.
+const READING_COLUMN_SX = { '& > *:not([data-tt-post-stage])': { width: '100%', maxWidth: `${POST_READING_WIDTH}px`, marginInline: 'auto', paddingInline: { base: '16px', sm: '20px' }, boxSizing: 'border-box' } } as const;
+
 const PostBody = ({
 	post,
 	compact,
 	attachments,
-	poll
+	poll,
+	wide
 }: {
 	post: PostBodyShape;
 	compact?: boolean;
 	attachments?: PublicPost['attachments'];
+	// full-width card: text, listing and tags keep the reading column while
+	// the stage (linked Things, photos, gallery) takes the whole card width
+	wide?: boolean;
 	// live poll wiring for poll things (tally + optimistic vote handler) —
 	// supplied by the main card; nested/read-only surfaces pass a results-only
 	// context or nothing
 	poll?: PollRenderPollContext;
-}) => (
-  <Flex flexDirection="column" rowGap={compact ? 2 : 3}>
+}) => {
+	const stage = (node: React.ReactNode) => (wide && node ? <Box data-tt-post-stage minW={0} width="100%">{node}</Box> : node);
+	return (
+  <Flex flexDirection="column" rowGap={compact ? 2 : 3} data-tt-post-stage={wide ? '' : undefined} sx={wide ? READING_COLUMN_SX : undefined}>
     <PostTextBody post={post} compact={compact} />
-    {post.type === 'image' && <ImageGrid images={post.images} alt={post.text || 'Post photo'} />}
+    {post.type === 'image' && stage(<ImageGrid images={post.images} alt={post.text || 'Post photo'} />)}
     {post.type === 'marketplace' && <ListingBlock post={post} />}
     {/* thingtime: the thing leads; opted-in photos and listing follow. The
     grid owns the photos, so the listing skips its header image (it would
     repeat the first photo). The thing mounts as the NATIVE Thingtime tree
     (sandboxed — see ThingView), rendered through its kind renderer when one
     resolves, with a corner icon flipping between the two views. */}
-    {post.type === 'thingtime' && post.thing && <PostLinkedThings subjectId={post.id} value={post.thing} linkedThings={post.linkedThings} compact={compact} poll={poll} />}
-		{post.type === 'thingtime' && !!post.images?.length && <ImageGrid images={post.images} alt={post.text || 'Thing photo'} />}
+    {post.type === 'thingtime' && post.thing && stage(<PostLinkedThings subjectId={post.id} value={post.thing} linkedThings={post.linkedThings} compact={compact} poll={poll} />)}
+		{post.type === 'thingtime' && !!post.images?.length && stage(<ImageGrid images={post.images} alt={post.text || 'Thing photo'} />)}
     {post.type === 'thingtime' && post.listing && <ListingBlock post={post} hideImage={!!post.images?.length} />}
-    <PostAttachments linkKey={post.linkKey} attachments={attachments} mediaLayout={post.mediaLayout} compact={compact} />
+    {stage(attachments?.length ? <PostAttachments linkKey={post.linkKey} attachments={attachments} mediaLayout={post.mediaLayout} compact={compact} galleryId={post.id} /> : null)}
     {post.attachmentsTruncated && <Link to={`/thing/${encodeURIComponent(post.id)}`} style={{ fontSize: '0.8rem' }}>View all attachments on the original Thing</Link>}
     <TagChipRow tags={post.tags} compact={compact} />
   </Flex>
-);
+	);
+};
 
 // Compact bordered sub-card for the original post inside a share (no actions).
 // A shared poll shows its live tally read-only — voting happens on the
 // original's own card/page.
 const SharedPostCard = ({ post }: { post: PublicPost }) => (
-  <SharedMediaProvider inheritContext={false} linkKey={post.audience?.linkKey || post.linkKey}><Box border={BORDER} borderRadius={RADIUS_MD} padding={3}>
+  <SharedMediaProvider inheritContext={false} linkKey={post.audience?.linkKey || post.linkKey}><Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3}>
     <Flex alignItems="center" columnGap={2} marginBottom={2}>
       <AuthorAvatar author={post.author} size="22px" fontSize="10px" />
       <Text fontSize="xs" fontWeight={700} color={INK} noOfLines={1}>
@@ -639,7 +660,7 @@ const QuickReactionRow = (props: { viewerSet: Set<string>; recent: string[]; onP
       minHeight="44px"
       padding={1}
       fontSize="lg"
-      borderRadius="var(--tt-radius-sm, 9px)"
+      borderRadius="var(--tt-radius-sm, 8px)"
       background={viewerSet.has(emoji) ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
       boxShadow={viewerSet.has(emoji) ? 'inset 0 0 0 1.5px var(--tt-accent, #7c5cff)' : 'none'}
       _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
@@ -660,8 +681,8 @@ const QuickReactionRow = (props: { viewerSet: Set<string>; recent: string[]; onP
             type="button"
             minWidth="44px"
             height="44px"
-            borderRadius="var(--tt-radius-sm, 9px)"
-            color={MUTED}
+            borderRadius="var(--tt-radius-sm, 8px)"
+            color="var(--tt-text, #5a5a66)"
             background="var(--tt-surface-alt, #f5f5f7)"
             _hover={{ background: 'var(--tt-surface-hover, #ececee)', color: INK }}
             aria-label="Choose a custom emoji"
@@ -706,7 +727,7 @@ const AnchoredEmojiPicker = (props: {
       rootProps={{ zIndex: DRAWER_POPUP_Z }}
       ref={props.contentRef as any}
       width="auto"
-      border={BORDER}
+      border="none"
       borderRadius="var(--tt-radius-lg, 16px)"
       background="var(--tt-card, #fff)"
       boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
@@ -1450,11 +1471,9 @@ const CommentRow = (props: {
                   <Flex columnGap={2}>
                     <Input
                       size="xs"
-                      borderRadius="999px"
-                      borderColor="var(--tt-border, #ececef)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       color="var(--tt-ink-soft, #4f4f58)"
-                      _placeholder={{ color: MUTED }}
-                      _hover={{ borderColor: MUTED }}
+                      _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                       focusBorderColor={MUTED}
                       placeholder={`Reply to ${authorName(comment.author)}… 💬`}
                       value={replyText}
@@ -1510,6 +1529,8 @@ export const PostCard = React.memo(function PostCard(props: PostCardProps) {
 
 function PostCardImpl(props: PostCardProps) {
   const { post, onChanged, onEngagement, onCommentAdded, defaultCommentsOpen, mediaThing, gallery, discussionOnly, commentCollection } = props;
+  const fullWidth = postSpansFullWidth({ width: post.width, surfaceAllows: props.allowFullWidth && !mediaThing && !discussionOnly, preference: useFullWidthPosts() });
+  const fullBleedRef = useFullBleed(fullWidth);
 	const sharedPath = useSharedThingPath();
   const sharedAccess = useSharedAccess();
 	const permalinkPath = sharedPath(sharePathForThing(post));
@@ -1532,14 +1553,29 @@ function PostCardImpl(props: PostCardProps) {
   const lopu = useLopu();
 
   const expandAllComments = React.useContext(ExpandCommentsContext);
-  const [commentsOpen, setCommentsOpen] = React.useState(!!defaultCommentsOpen || expandAllComments);
+  // Comments open by default (owner request, 6 Dec 2026): the conversation and
+  // the comment box are on screen without clicking 💬 — read from the
+  // synchronous per-browser preference so the first paint is already final.
+  const commentPreferences = useCommentPreferences();
+  const startsOpen = commentsStartOpen({ conversationPage: defaultCommentsOpen, preferences: commentPreferences });
+  const [commentsOpen, setCommentsOpen] = React.useState(() => startsOpen || expandAllComments);
+  const startsOpenRef = React.useRef(startsOpen);
+  startsOpenRef.current = startsOpen;
   const previousExpansion = React.useRef(expandAllComments);
   React.useEffect(() => {
     if (previousExpansion.current !== expandAllComments) {
       previousExpansion.current = expandAllComments;
-      setCommentsOpen(expandAllComments);
+      // turning "expand all" off returns the card to its default, which keeps
+      // the conversation open for viewers who open comments by default
+      setCommentsOpen(expandAllComments || startsOpenRef.current);
     }
   }, [expandAllComments]);
+  // Remote draft resume costs one /api/v1/drafts lookup per open comment box.
+  // A conversation page or an explicit 💬 click resumes at once (as before);
+  // a panel that is merely open by default waits for the viewer's intent
+  // (focusing the box, opening the full composer) so a feed of N open cards
+  // never fires N draft lookups. Local device drafts still restore instantly.
+  const [commentIntent, setCommentIntent] = React.useState(!!defaultCommentsOpen);
   // drill-down thread focus: the stack of comments the viewer zoomed into.
   // The top of the stack renders as the panel's top-level row (depth 1); the
   // back arrow pops one level. navDirRef picks the slide direction.
@@ -1551,12 +1587,14 @@ function PostCardImpl(props: PostCardProps) {
   const [commentAs, setCommentAs] = React.useState<typeof user>(null);
   React.useEffect(() => setCommentAs(null), [user?.id]);
   const commentActor = commentAs || user;
-  const { value: commentText, setValue: setCommentText, clear: clearCommentDraft, flush: flushCommentDraft, begin: beginComment, end: endComment } = useCommentDraft(commentActor?.id, post.id, commentsOpen);
+  const { value: commentText, setValue: setCommentText, clear: clearCommentDraft, flush: flushCommentDraft, begin: beginComment, end: endComment } = useCommentDraft(commentActor?.id, post.id, commentsOpen && commentIntent);
   const [richCommentOpen, setRichCommentOpen] = React.useState(false);
   // one EMPTY reply input at a time across this card's comment tree
   const [openReplyId, setOpenReplyId] = React.useState<string | null>(null);
-  // comments page 5 at a time — "show more" reveals 5 older ones per click
-  const [visibleComments, setVisibleComments] = React.useState(5);
+  // comments open on the viewer's preferred first page (5 unless they chose
+  // otherwise); "show more" reveals 5 older ones per click
+  const initialVisibleComments = commentPreferences.initialCount;
+  const [visibleComments, setVisibleComments] = React.useState(initialVisibleComments);
   // Comment sort (round 2 S7) — local to the card, offered on subspace posts:
   // null is the server's default page (newest 20, oldest → newest, revealed
   // upwards FB-style); top / new / old paint the SAME order over the comments
@@ -1615,6 +1653,9 @@ function PostCardImpl(props: PostCardProps) {
   // a guest gets the same menu entry and a login nudge instead of the modal
   const guestReport = !user && !!post.subspace && !mediaThing && !post.subspaceMod?.removed;
   const [reportOpen, setReportOpen] = React.useState(false);
+  // author-only "who viewed this" breakdown behind the eye count
+  const [viewersOpen, setViewersOpen] = React.useState(false);
+  const canSeeViewers = isOwner && !mediaThing;
   const handleReport = async (choice: ReportChoice) => {
     lopu(REPORTED_TOAST);
     try {
@@ -1745,6 +1786,18 @@ function PostCardImpl(props: PostCardProps) {
       if (resp?.post) onChanged?.(post.id, resp.post);
     } catch (err: any) {
       lopu({ title: err?.error || 'Could not change the flair 😞', status: 'error' });
+    }
+  };
+  // Optimistic: the card changes width at once and reverts if the save fails.
+  const handleWidth = async (next: 'full' | null) => {
+    const previous = post.width ?? null;
+    onChanged?.(post.id, prev => ({ ...prev, width: next }));
+    try {
+      const resp: any = await api.v1.things.update({ id: post.id, crystal: { width: next } } as any);
+      if (resp?.post) onChanged?.(post.id, prev => ({ ...prev, width: resp.post.width ?? null }));
+    } catch (err: any) {
+      onChanged?.(post.id, prev => ({ ...prev, width: previous }));
+      lopu({ title: err?.error || 'Could not change the width 😞', status: 'error' });
     }
   };
 	const effectiveAcl = post.audience?.acl || post.acl;
@@ -1989,11 +2042,28 @@ function PostCardImpl(props: PostCardProps) {
     ? { ...post.pollVotes, canVote: !!user, onVote: handleVote }
     : undefined;
 
-  // Opening shows the first page of comments (5); "Show more" reveals 5 more
-  // per click. The revealed count is REMEMBERED across close/reopen (it's
-  // component state); closing exits any drilled-in thread so a reopen starts
-  // at the conversation root.
+  // The feed's `expand` ranking signal means "the viewer engaged with this
+  // conversation". Now that comments are usually open already, it fires on
+  // real intent — opening comments, focusing the comment box, revealing older
+  // comments — once per card, never for a panel that merely rendered open.
+  const signalConversationIntent = () => {
+    if (!expandSentRef.current) {
+      expandSentRef.current = true;
+      onEngagement?.({ thingId: post.id, signal: 'expand' });
+    }
+  };
+  // writing intent additionally resumes the viewer's synced comment draft
+  const beginCommenting = () => {
+    setCommentIntent(true);
+    signalConversationIntent();
+  };
+
+  // Opening shows the first page of comments (the viewer's preferred count);
+  // "Show more" reveals 5 more per click. The revealed count is REMEMBERED
+  // across close/reopen (it's component state); closing exits any drilled-in
+  // thread so a reopen starts at the conversation root.
   const toggleComments = () => {
+    const opening = !commentsOpen;
     setCommentsOpen((open) => {
       if (open) {
         setFocusStack([]);
@@ -2001,10 +2071,7 @@ function PostCardImpl(props: PostCardProps) {
       }
       return !open;
     });
-    if (!expandSentRef.current) {
-      expandSentRef.current = true;
-      onEngagement?.({ thingId: post.id, signal: 'expand' });
-    }
+    if (opening) beginCommenting();
   };
 
   // Top / New / Old: paint first (the client comparator mirrors the server's),
@@ -2021,7 +2088,7 @@ function PostCardImpl(props: PostCardProps) {
     if (!isCommentSort(next) || next === commentSort) return;
     const previous = commentSort;
     setCommentSort(next);
-    setVisibleComments(5);
+    setVisibleComments(initialVisibleComments);
     const seq = ++commentSortSeqRef.current;
     const startedAt = Date.now();
     try {
@@ -2281,13 +2348,16 @@ function PostCardImpl(props: PostCardProps) {
   return (
     <ReplyFocusContext.Provider value={replyFocus}>
     <Box
+      ref={fullBleedRef}
+      data-tt-post-width={fullWidth ? 'full' : undefined}
       background="var(--tt-card, #ffffff)"
-      border={BORDER}
-      borderRadius="var(--tt-radius-lg, 16px)"
+      borderRadius={fullWidth ? 0 : 'var(--tt-radius-lg, 16px)'}
       boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
-      padding={[4, 5]}
+      paddingY={[4, 5]}
+      paddingX={fullWidth ? 0 : [4, 5]}
+      boxSizing="border-box"
     >
-      <Flex flexDirection="column" rowGap={3}>
+      <Flex flexDirection="column" rowGap={3} sx={fullWidth ? READING_COLUMN_SX : undefined}>
         {discussionOnly && <Text as="h2" fontWeight={700}>Comments</Text>}
         {!discussionOnly && <>
         {/* header */}
@@ -2344,6 +2414,7 @@ function PostCardImpl(props: PostCardProps) {
               edit: handleEditStart, delete: handleDelete, privacy: handleVisibilityChange,
               report: () => guestReport ? lopu({ title: 'Log in to report 🚩', status: 'info', duration: 6000 }) : setReportOpen(true),
               remove: () => setRemoveOpen(true), moderate: handleModerate, flair: handleOwnFlair,
+              ...(props.allowFullWidth ? { width: handleWidth } : {}),
               downloadArchive: () => { if (archiveTarget) void archive.download(archiveTarget.id, archiveTarget.noun); },
               shareDownloadLink: () => { if (archiveTarget) void archive.shareLink(archiveTarget.id, archiveTarget.noun); }
             }} />
@@ -2384,11 +2455,11 @@ function PostCardImpl(props: PostCardProps) {
                 columnGap={1}
                 fontWeight={700}
                 color={INK}
-                border={BORDER}
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="999px"
                 paddingX={2}
                 paddingY="1px"
-                _hover={{ borderColor: post.subspace.accent || ACCENT }}
+                _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
                 onClick={(event: React.MouseEvent) => event.stopPropagation()}
                 title={post.subspace.name}
               >
@@ -2455,7 +2526,7 @@ function PostCardImpl(props: PostCardProps) {
           </Text>
         )}
         {post.subspaceMod?.removed && (
-          <Flex alignItems="center" columnGap={2} fontSize="sm" color={MUTED} border="1px dashed var(--tt-border, #ececef)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
+          <Flex alignItems="center" columnGap={2} fontSize="sm" color="var(--tt-text, #5a5a66)" background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
             🧹 Removed by moderators{post.subspaceMod.reason ? ` — ${post.subspaceMod.reason}` : ''}
           </Flex>
         )}
@@ -2481,7 +2552,7 @@ function PostCardImpl(props: PostCardProps) {
               size="sm"
               rows={3}
               resize="vertical"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               placeholder="Say something… ✨"
               autoFocus
               value={editText}
@@ -2516,7 +2587,7 @@ function PostCardImpl(props: PostCardProps) {
             share copies a public original's tags, so a second chip row here
             would just duplicate it) */}
             <PostTextBody post={post} />
-            <PostAttachments linkKey={post.linkKey} attachments={post.attachments} mediaLayout={post.mediaLayout} />
+            <PostAttachments linkKey={post.linkKey} attachments={post.attachments} mediaLayout={post.mediaLayout} galleryId={post.id} />
             {post.shareOf ? (
               <SharedPostCard post={post.shareOf} />
             ) : (
@@ -2524,17 +2595,17 @@ function PostCardImpl(props: PostCardProps) {
                 alignItems="center"
                 justifyContent="center"
                 paddingY={5}
-                border="1px dashed var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="var(--tt-radius-md, 12px)"
               >
-                <Text fontSize="sm" color={MUTED}>
+                <Text fontSize="sm" color="var(--tt-text, #5a5a66)">
                   Original post unavailable 🌫️
                 </Text>
               </Flex>
             )}
           </Flex>
         ) : (
-          <PostBody post={post} attachments={post.attachments} poll={pollContext} />
+          <PostBody post={post} attachments={post.attachments} poll={pollContext} wide={fullWidth} />
         )}
 
         </>}
@@ -2617,7 +2688,7 @@ function PostCardImpl(props: PostCardProps) {
                 <PopoverContent
                   ref={quoteContentRef as any}
                   width="260px"
-                  border={BORDER}
+                  border="none"
                   borderRadius={RADIUS_MD}
                   boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
                   zIndex={10}
@@ -2630,14 +2701,14 @@ function PostCardImpl(props: PostCardProps) {
                       size="sm"
                       rows={2}
                       resize="none"
-                      borderRadius="var(--tt-radius-sm, 9px)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       placeholder="Add your thoughts…"
                       value={quoteText}
                       onChange={(event) => setQuoteText(event.target.value)}
                     />
                     <Select
                       size="sm"
-                      borderRadius="var(--tt-radius-sm, 9px)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       value={quoteVisibility}
                       onChange={(event) => setQuoteVisibility(event.target.value as PostVisibility)}
                     >
@@ -2693,16 +2764,19 @@ function PostCardImpl(props: PostCardProps) {
           )}
 
           {/* public view stats (X-style, right edge): count = unique viewers;
-          the tooltip carries impressions + average time on screen */}
+          the tooltip carries impressions + average time on screen. The
+          author can click through to WHO viewed and how many times. */}
           {(!commentCollection || typeof post.viewCount === 'number') && <Tooltip
             label={`${post.viewCount || 0} unique ${(post.viewCount || 0) === 1 ? 'viewer' : 'viewers'} · ${
               post.viewStats?.impressions || 0
-            } impressions · avg ${formatDwell(post.viewStats?.avgDwellMs || 0)} on screen`}
+            } impressions · avg ${formatDwell(post.viewStats?.avgDwellMs || 0)} on screen${canSeeViewers ? ' · click to see who viewed' : ''}`}
             fontSize="xs"
             borderRadius="8px"
             hasArrow
           >
             <Flex
+              as={canSeeViewers ? 'button' : undefined}
+              type={canSeeViewers ? 'button' : undefined}
               alignItems="center"
               columnGap={1.5}
               paddingX={2}
@@ -2712,13 +2786,20 @@ function PostCardImpl(props: PostCardProps) {
               fontSize="sm"
               fontWeight={600}
               color={MUTED}
-              cursor="default"
-              aria-label={`${post.viewCount || 0} views`}
+              cursor={canSeeViewers ? 'pointer' : 'default'}
+              _hover={canSeeViewers ? { background: 'var(--tt-surface-hover, #ececee)', color: INK } : undefined}
+              onClick={canSeeViewers ? () => setViewersOpen(true) : undefined}
+              aria-haspopup={canSeeViewers ? 'dialog' : undefined}
+              aria-label={`${post.viewCount || 0} ${(post.viewCount || 0) === 1 ? 'view' : 'views'}${canSeeViewers ? ' — see who viewed' : ''}`}
+              data-testid="post-view-count"
             >
               <Eye size={18} strokeWidth={2.2} />
               <Text as="span">{formatCompactCount(post.viewCount || 0)}</Text>
             </Flex>
           </Tooltip>}
+          {canSeeViewers && user && viewersOpen && (
+            <PostViewersModal isOpen={viewersOpen} onClose={() => setViewersOpen(false)} postId={post.id} accountId={user.id} />
+          )}
         </Flex>
 
         {/* comments — the post's conversation, or a FOCUSED thread panel:
@@ -2820,7 +2901,10 @@ function PostCardImpl(props: PostCardProps) {
                 fontWeight={600}
                 color={MUTED}
                 _hover={{ color: INK }}
-                onClick={() => setVisibleComments((count) => count + 5)}
+                onClick={() => {
+                  signalConversationIntent();
+                  setVisibleComments((count) => count + 5);
+                }}
                 data-testid="comments-reveal"
               >
                 {commentSort ? 'Show more comments 💬' : 'Show previous comments 💬'}
@@ -2839,14 +2923,13 @@ function PostCardImpl(props: PostCardProps) {
                 <Flex columnGap={2}>
                   <Input
                     size="sm"
-                    borderRadius="999px"
-                    borderColor="var(--tt-border, #ececef)"
+                    borderRadius="var(--tt-radius-sm, 8px)"
                     color="var(--tt-ink-soft, #4f4f58)"
-                    _placeholder={{ color: MUTED }}
-                    _hover={{ borderColor: MUTED }}
+                    _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                     focusBorderColor={MUTED}
                     placeholder="Write a comment… 💬"
                     value={commentText}
+                    onFocus={beginCommenting}
                     onChange={(event) => setCommentText(event.target.value)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' && !event.shiftKey) {
@@ -2862,7 +2945,10 @@ function PostCardImpl(props: PostCardProps) {
                       size="sm"
                       variant={richCommentOpen ? 'solid' : 'outline'}
                       borderRadius="999px"
-                      onClick={() => setRichCommentOpen((open) => !open)}
+                      onClick={() => {
+                        beginCommenting();
+                        setRichCommentOpen((open) => !open);
+                      }}
                     />
                   </Tooltip>
                   <IconButton

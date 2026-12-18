@@ -194,12 +194,11 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 				paddingX={2}
 				height="24px"
 				borderRadius="999px"
-				border={LOPU_UI.border}
 				background={LOPU_UI.surfaceAlt}
-				color={LOPU_UI.muted}
+				color="var(--tt-text, #5a5a66)"
 				cursor="pointer"
-				transition={`color ${LOPU_UI.transitionFast}, border-color ${LOPU_UI.transitionFast}`}
-				_hover={{ color: LOPU_UI.ink, borderColor: LOPU_UI.faint }}
+				transition={`color ${LOPU_UI.transitionFast}, background ${LOPU_UI.transitionFast}`}
+				_hover={{ color: LOPU_UI.ink, background: LOPU_UI.surfaceHover }}
 				_focusVisible={{ outline: `2px solid ${LOPU_UI.ink}`, outlineOffset: '1px' }}
 				onClick={() => setMenuOpen((prev) => !prev)}
 			>
@@ -222,7 +221,6 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 					overflowY="auto"
 					padding={1}
 					background={LOPU_UI.card}
-					border={LOPU_UI.border}
 					borderRadius={LOPU_UI.radiusMd}
 					boxShadow={LOPU_UI.shadowFloating}
 				>
@@ -352,7 +350,7 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 // so the same controls land in both surfaces without duplicating the logic.
 export const LopuSettingsRows = (props: { renderRow: (label: string, control: React.ReactNode, hint?: string) => React.ReactNode }) => {
 	const { renderRow } = props;
-	const { settings, setLauncher, setDock, setApplyPatches, setConfirmDeletes, setEnterSends, setSpokenReplies, setTranscribe, setDirectVoice, setDockMode, setAttachCurrentPage, setManagement } =
+	const { settings, setLauncher, setDock, setApplyPatches, setConfirmDeletes, setEnterSends, setSpokenReplies, setTranscribe, setDirectVoice, setDockMode, setAttachCurrentPage, setManagement, setNetworkInspector, setNetworkInspectorView } =
 		useLopuSettings();
 	return (
 		<>
@@ -390,6 +388,21 @@ export const LopuSettingsRows = (props: { renderRow: (label: string, control: Re
 				<Switch isChecked={settings.enterSends} onChange={(event) => setEnterSends(event.target.checked)} aria-label="Enter sends the message" />,
 				'Enter sends your message and Shift+Enter adds a line'
 			)}
+			{renderRow(
+				'Network inspector',
+				<Switch isChecked={settings.networkInspector} onChange={(event) => setNetworkInspector(event.target.checked)} aria-label="Show the network inspector on replies" />,
+				'Show an ⓘ beside “Thinking…” and under each reply that opens the HTTP requests, status codes, responses and streamed events this tab saw for it. Credentials are masked and nothing is saved.'
+			)}
+			{settings.networkInspector
+				? renderRow(
+						'Inspector detail',
+						<Select size="sm" aria-label="Network inspector detail" value={settings.networkInspectorView} onChange={(event) => setNetworkInspectorView(event.target.value === 'full' ? 'full' : 'short')}>
+							<option value="short">Short</option>
+							<option value="full">Full</option>
+						</Select>,
+						'Short: one line per request with its status code, and the stream folded into readable rows. Full: every raw request and response with headers and bodies, then every NDJSON line. The inspector remembers whichever you pick there.'
+					)
+				: null}
 			<Text fontSize="sm" fontWeight={600} pt={4}>Voice transcription</Text>
 			<LopuDictationSettings renderRow={renderRow} />
 			{renderRow(
@@ -784,7 +797,7 @@ export const LopuHost = () => {
 			{chipVisible && <ModelChip catalog={catalog} hasCatalog={hasCatalog} providerId={chatProviderId} providerName={chatProviderName} vaultProviders={chatStore.vaultProviders} />}
 			{variant === 'frame' && <Box position="relative" ref={layoutRef} data-lopu-control>
 				<button type="button" aria-label="Window layout" aria-expanded={layoutOpen} onClick={() => setLayoutOpen(!layoutOpen)} style={{ padding: 6, display: 'flex' }}><PanelsTopLeft size={15} /></button>
-				{layoutOpen && <Flex position="absolute" right={0} top="34px" zIndex={3} width="220px" maxW="calc(100vw - 24px)" p={3} gap={2} direction="column" bg={LOPU_UI.card} border={LOPU_UI.border} borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setLayoutOpen(false); } }}>
+				{layoutOpen && <Flex position="absolute" right={0} top="34px" zIndex={3} width="220px" maxW="calc(100vw - 24px)" p={3} gap={2} direction="column" bg={LOPU_UI.card} borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setLayoutOpen(false); } }}>
 					<Text fontSize="xs" fontWeight={700}>Window position</Text>
 					<Select size="sm" aria-label="Dock Lopu" value={settings.dock} onChange={event => setDock(event.target.value as LopuDock)}>
 						<option value="free">Floating</option>{(['top', 'left', 'bottom', 'right'] as const).map(side => <option key={side} value={side}>{side[0].toUpperCase() + side.slice(1)}</option>)}
@@ -837,7 +850,6 @@ export const LopuHost = () => {
 					height={`${frameHeight}px`}
 					flexDirection="column"
 					background={LOPU_UI.card}
-					border={LOPU_UI.border}
 					borderRadius={docked ? 0 : LOPU_UI.radiusLg}
 					boxShadow={LOPU_UI.shadowFloating}
 					overflow="hidden"
@@ -903,7 +915,8 @@ export const LopuHost = () => {
 					left={launcherPos ? `${launcherPos.x}px` : undefined}
 					top={launcherPos ? `${launcherPos.y}px` : undefined}
 					right={launcherPos ? undefined : `calc(var(--thingtime-safe-area-right, env(safe-area-inset-right, 0px)) + ${LOPU_LAUNCHER_INSET}px)`}
-					bottom={launcherPos ? undefined : `calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + ${LOPU_LAUNCHER_BOTTOM_INSET}px)`}
+					// An app-shell navbar's bottom dock (--tt-shell-inset-bottom) already includes the safe area.
+					bottom={launcherPos ? undefined : `calc(max(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)), var(--tt-shell-inset-bottom, 0px)) + ${LOPU_LAUNCHER_BOTTOM_INSET}px)`}
 					width={`${LOPU_LAUNCHER_SIZE}px`}
 					height={`${LOPU_LAUNCHER_SIZE}px`}
 				>

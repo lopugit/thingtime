@@ -12,6 +12,30 @@ privilege or business-data changes. Test `test:migrations`,
 
 # API endpoints and capabilities
 
+Device commands and node command leases 1.12.0 support empty-input display
+sleep and wake for Macs advertising the matching per-action capabilities.
+Existing owner and approval checks apply. Run `test:devices` and
+`test:api-capabilities` for the command and manifest contracts.
+
+**Cloudflare runtime (2026-11-27).** An endpoint can also run on the Cloudflare
+API Worker (`cloudflare/api`) behind the thingtime.com router
+(`cloudflare/router`). To enable one:
+
+1. Add `cloudflare: { methods }` to its doc in `apiDocs.ts`, plus
+   `sessionFree: true` only if the handler never reads a session.
+   `endpoint()` adds the "Cloudflare deployment" docs note.
+2. Run `npm --prefix cloudflare/api run generate`, then commit
+   `src/routes.generated.ts`.
+
+The same handler and the shared pipeline
+(`app/api/utils/http/routeExecution.ts`, also used by Nitro's dispatcher) run on
+both runtimes. Never fork a handler for Cloudflare. A handler whose imports
+include a native module stays Vercel-only. The Worker serves a route only in production mode, and with the JWT keys unless it is `sessionFree`. MongoDB state for each runtime lives
+in `mongodb/runtimeState.ts`; Cloudflare runs it in a fixed pool of Durable
+Object shards. Run `npm --prefix cloudflare/api test`,
+`npm --prefix cloudflare/router test` and `test:api-capabilities`. See
+`cloudflare/api/README.md`.
+
 Private diagnostics use `api.devices-diagnostics` and
 `api.devices-node-diagnostics` 1.0.0: home-only, private owner management and
 narrow paired safe-event append. The service owns live-session/pairing fences,
@@ -50,6 +74,91 @@ tool dispatch. The read-only MCP Lab hosts the same handshake and refuses tool
 execution. Run `test:chatgpt`, `test:api-capabilities` and `test:mcp-demo`, then
 complete the connected-host and desktop/mobile checklist in `TESTING.md`.
 
+
+`api.links-preview` 1.0.0 (`POST /api/v1/links/preview { url }`) unfurls one
+public link for the Editor.js link-preview block. The route
+(`routes/api/v1/links/preview/_preview.tsx`) is signed-in, same-origin JSON and
+fail-closed rate limited (`links.preview`). `api/utils/linkPreview/linkPreview.server.ts`
+is the only preview fetcher: public-unicast DNS with a pinned socket
+(`api/utils/network/publicAddress.ts`, shared with archive avatars),
+re-validated redirects, no credentials, head-only bounded reads, a 10 s
+deadline and a short per-process memo. `linkPreviewCore.ts` parses Open Graph /
+Twitter / oEmbed and never returns provider HTML. Clients negotiate the feature
+in `components/LinkPreview/linkPreviewClient.ts`. Run `test:editorjs` and
+`test:api-capabilities`.
+
+`api.ai-models-check` 1.0.0 (`POST /api/v1/ai/models/check`) backs the Lopu model
+picker's **Check Models** button. The route (`routes/api/v1/ai/models/check/_check.tsx`)
+checks one `{ model }` or `{ providerId }` per request; `api/utils/ai/modelCheck.ts`
+sends that choice only "Live? Y/N" on the same client a chat turn uses (no tools,
+history or provider fallback), runs the Lopu access gate first and records a
+`model-check` usage row (`api.lopu-account-history` 1.1.0). The client store
+`components/Lopu/lopuModelCheck.ts` runs rows two at a time, fenced per viewer and
+run, and retries short-`Retry-After` 429s boundedly. Rate bucket `ai.models.check`.
+Run `test:ai-models`, `test:lopu-ui` and `test:api-capabilities`, then the Lopu
+picker checklist in `TESTING.md`.
+
+`api.lopu-chats-reply` 1.27.0 streams `{ type: 'accepted', chatId,
+userMessageId, requestId }` first, as soon as `routes/api/v1/lopu/chats/reply/_reply.tsx`
+has persisted the user turn; `meta` (provider/model/billing) follows when a
+provider starts answering. Clients treat whichever arrives first as acceptance
+(`isLopuTurnAccepted` in `components/Lopu/lopuTurnCore.ts`, consumed by
+`sendLopuMessagePart` in `lopuChatStore.ts`), and `api/utils/lopu/backgroundTasks.ts`
+binds the task's chat from either. Run `test:lopu`, `test:lopu-ui`,
+`test:lopu-chat-streaming` and `test:api-capabilities` (Node 24).
+
+`api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
+or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
+a person (people search, **New message**, incoming shares). The stable id is
+`lopuDirectChatId` in `api/utils/messenger/lopuChats.ts`
+(`findLopuDirectChat` / `openLopuDirectChat`); reopening is ungated and restores
+an archived chat, a first creation runs the normal Lopu access gate. The chat
+row's `externalSource.direct: true` is projected by `publicExternalAiSource`
+(`api.chats` and `api.chats-get` 1.3.0). Clients use
+`useMessengerApi().openLopuChat`, `components/Messenger/lopuContact.ts` for the
+search match, `isDirectLopuChat`/`shareableChats` for visibility, and
+`LopuChatView`'s `share` prop for share delivery. Run `test:lopu`,
+`test:messenger`, `test:lopu-ui`, `test:api-capabilities` and
+`/scripts/share-lopu.browser.html`.
+
+**Tier item-count allowances (2026-12-02).** `TierQuotas` gains five optional
+allowances (`TIER_ALLOWANCE_FIELDS` in `api/utils/subscriptions/tierCatalog.ts`,
+`null` = Unlimited, every built-in tier Unlimited): `lopuFilesPerMessage`,
+`lopuThingsPerMessage`, `lopuPagesPerMessage`, `lopuRecalledFiles`,
+`reminderRelatedThings`. Historical revisions inherit the built-in value
+(`optionalTierQuota`, `withResolvedOptionalQuotas`); admins set them per
+revision (TierManager, `api.admin-tiers` 1.2.0) or per account
+(SubscriptionEditorModal, `api.admin-subscriptions` 1.2.0). `toPublicUser`
+projects the resolved `tierAllowances` (`api.auth-me` 1.4.0) for the UI;
+servers enforce through `accountTierAllowances` + `checkTierAllowances`
+(403 `TIER_ALLOWANCE`) in the Lopu reply route (`api.lopu-chats-reply` 1.25.0,
+which also drops the ten-page ceiling) and reminders (`api.lopu-reminders`
+1.2.0, body bound 256 KiB). Run `test:subscriptions`, `test:lopu`,
+`test:api-capabilities` and `/scripts/tier-allowances.browser.html`.
+
+**Live Claude subscription streaming (2026-12-04).** `api.lopu-chats-reply`
+1.26.0: the Claude Code adapter (`createClaudeOAuthClient` in
+`api/utils/ai/claudeOAuth.ts`) forwards Claude Code's stream-json reasoning as
+`thinking` events and opens SSE blocks in arrival order — a tool starts once
+`createTtToolTextParser` (`api/utils/lopu/toolTextParser.ts`) has a closed name,
+streams exact input-JSON prefixes and closes when its fence closes; a mismatch
+between streamed and parsed arguments fails the reply. `claudeOAuthPrompt`
+drops reasoning from later hops. The waiting bubble (`Thinking` in
+`components/Lopu/LopuChatView.tsx`, helpers `lopuThinkingPreview` /
+`formatLopuElapsed`) shows elapsed time and the newest reasoning. Run
+`test:ai-models`, `test:lopu-chat-streaming`, `test:lopu-ui`,
+`test:api-capabilities` and `/scripts/lopu-thinking.browser.html`.
+
+`api.lopu-chats-reply` 1.24.0 removes the ten-item ceiling on `attachmentIds`
+and `thingIds` (`lopuReferenceIds` in `api/utils/lopu/chatAttachments.ts`);
+`api.lopu-background-tasks` 1.4.0 raises the shared request-body bound to
+`AI_TASK_MAX_REQUEST_BYTES` (1 MiB). `resolveLopuMedia`
+(`api/utils/lopu/chatMedia.server.ts`) lists every file and sends contents
+within `LOPU_MEDIA_MAX_ITEMS` (Claude's 20-block many-image rule) and the byte
+budgets; `lopuReferenceContext` inlines whole Things and names the rest for
+`get_thing`. Clients negotiate only when a turn exceeds ten files/Things
+(`lopuReplyNeedsUncappedReferences`) or 256 KiB (`aiTaskFetch`). Run
+`test:lopu`, `test:lopu-ui` and `test:api-capabilities`.
 
 `api.lopu-chats-reply` 1.23.2 provides fixed safe Console failure diagnostics
 for recognized structured billing, spend-limit, model-access and unsupported
@@ -102,11 +211,33 @@ Archive remains saved task data updated through authorized saved Actions; this
 read adapter does not mutate it or use owner-home library Archive. The cursor
 includes archive selection. See [the overview adapter](../agent-overview.md).
 
+`api.agent-overview` 2.3.0 adds optional `pageSize` (1 to 500, default 50; a
+response batch that `nextCursor` continues, never a record limit) and
+allowlisted task-row `priority`, `priorityRank`, `dueAt` and `projectTitle`. Saved pages may
+name 2.3.0 in a live source (`remix/app/schemas/liveSources.ts`). 2.4.0 adds
+a `Server-Timing` header to the JSON read (durations and page/record counts
+per source, no record content). 2.5.0 adds optional `fields` (send only the
+named record lists; counts unchanged) and `query`/`project` durations per
+source in that header. Run
+`test:agent-overview` and `test:api-capabilities`.
+
 Saved source `retainOnInputChange` is an additive Builder composition contract:
 `api.things` 1.65.0, `api.things-update` 1.29.0 and
 `api.webpages-resolve` 1.20.0 validate and preserve unique non-ID source
 input names. Runtime retention remains scoped to the same authorized page,
 source and identity. See [the overview adapter](../agent-overview.md).
+The Builder endpoint docs (`things`, `things-update`, `webpages-resolve`,
+`components-browse`, `actions-run`, `webpages-demos`, `webpages-suites-install`,
+`builder-workspaces`) carry the shared `BUILDER_FAST_PAGES_NOTE` from
+`app/docs/apiDocs.ts`; see [fast Builder pages](../builder-performance.md).
+`api.things` 1.73.0, `api.things-update` 1.33.0 and `api.webpages-resolve`
+1.22.0 carry `BUILDER_LISTS_NOTE` (keyed/windowed `ttEach`, `$ui`
+scroll/focus/batch/toast, component-block `props`); clients negotiate them
+through `LIST_WINDOW_REQUIREMENTS` / `usesListWindows` in
+`app/schemas/authoredControls.ts`. Agent-readable docs (`/llms.txt`,
+`/docs/builder/<section>.md`, `/docs/template-schema.json`) are page-shell
+routes, not API endpoints; they are listed in the `/api/docs` entry. See
+[Builder lists, scrolling and state](../builder-lists-and-scrolling.md).
 Run `node scripts/live-source-navigation.browser.mjs` from `remix/` for the
 synthetic desktop/mobile query, cache, focus and target-identity regression;
 the Agent overview checklist in `TESTING.md` covers saved-page acceptance.
@@ -216,7 +347,17 @@ first-party browser session. `api.chatgpt-oauth-token` 1.1.0 issues and rotates
 the approved OAuth scopes, with PKCE, one-use and live backing PAT checks.
 `api.chatgpt-oauth-register` 1.1.0 validates optional scope metadata. The MCP's
 own manifest publishes `chatgpt.oauth` 1.12.0 and maps its existing discovery and
-token routes. Test both public manifests and run the built scoped reconnect
+token routes. `api.chatgpt-oauth-authorize` 1.4.0, `api.chatgpt-oauth-register`
+1.2.0 and `chatgpt.oauth` 1.13.0 add Claude clients: the pinned Claude Code CIMD
+with a loopback `/callback`, and registered exact Claude callbacks
+(`claude://claude.ai/mcp-auth-callback/sdk` for the desktop app, plus the
+`claude.ai`/`claude.com` hosted connector callbacks) in `pluginCore.ts`.
+`api.chatgpt-oauth-authorize` 1.5.0, `api.chatgpt-oauth-register` 1.3.0 and
+`chatgpt.oauth` 1.14.0 default new connections to `things` plus
+`agents.report` (`DEFAULT_MCP_CONNECTION_SCOPES`), open the access rules with
+covered capabilities ticked and locked, name tokens per app through
+`oauthClientIdentity`/`mcpConnectionTokenName`, and sign a bounded
+`client_name` hint into DCR client IDs. Test both public manifests and run the built scoped reconnect
 check in [reporting](../agent-reporting.md).
 
 `api.devices` and `api.devices-node-state` 1.14.0 add optional host resource
@@ -255,7 +396,7 @@ the Nitro route map. Version 1.1.0 can reconcile an already saved coordination
 post with the same receipt and payload after moderation release, without
 writing the post again. The ChatGPT MCP surface publishes `api.chatgpt-mcp`
 2.2.0 and its separate `chatgpt.agent-reporting` 1.0.0 contract. OAuth authorization
-publishes `api.chatgpt-oauth-authorize` 1.3.0 and `chatgpt.oauth` 1.12.0.
+publishes `api.chatgpt-oauth-authorize` 1.5.0 and `chatgpt.oauth` 1.14.0.
 The reporting tools
 negotiate reporting, Characters and overview at the connected account's exact
 origin, and require `agents.report` independently of `things`. Run
@@ -747,6 +888,22 @@ so decrypted fields never enter shared client history/cache. The reusable
 Native integrations live in `apple/Passwords`, `apple/PasswordProvider`,
 `iOS/Thingtime/Web/PasswordBridge.swift` and `electron/lib/password-provider.cjs`.
 
+Vaults and sharing (`api.passwords` 1.11.0): `passwords/vaults.ts` is the shared
+role/validation contract and `vaults.client.ts` its client.
+`api/utils/passwords/access.ts` resolves the caller (user plus home-plane audience
+groups), roles, per-vault and per-item key domains and the grant fence;
+`api/utils/passwords/vaults.ts` owns vault and grant lifecycle;
+`passwords.ts` scopes listing, access-checked read/save/delete and `move`
+re-encryption, and `files.ts` applies the same roles to attachments. Vault and
+grant records are protected `password-vault`/`password-grant` Things.
+`test:passwords:vaults` is the disposable-replica integration flow.
+Invites (1.12.0): a user grant starts with root `passwordGrantPending` and
+`access.ts` `grantRole` ignores it; `vaults.ts` lists invites in `vault-list`,
+accepts with `invite-accept` and notifies through `emitSystemNotification`.
+Field dates (1.13.0): `model.ts` `validatePasswordEntry` accepts an optional
+`fields[].addedAt` ISO 8601 UTC timestamp; `totp.ts` `totpField` sets it on every
+new verification code field.
+
 
 ## Incoming mail
 
@@ -1197,3 +1354,42 @@ The environment gateway 1.3.0 adds an optional enrolled Vercel workload relay.
 Its build inputs, preview-only data boundary and production cutover dependency
 are documented in [the environment gateway runbook](../environment-api-gateway.md).
 Run `test:environment-gateway` and `test:api-capabilities` from Remix.
+
+## GET-only agents: `-get` twins and agent token requests
+
+Every documented `/api/v1/<endpoint>` also answers
+`GET /api/v1/<endpoint>-get?payload=<JSON|base64url>` (`api.get-layer` 1.0.0).
+`apiV1GetRouteKeys` in `apiDocs.ts` adds the twins to Nitro's route table, and
+`server/routes/api/[...].ts` serves them through
+`api/utils/http/getLayerServe.ts`. That module rebuilds the real request in
+`getLayer.ts`, forwarding `payload.token` only as Bearer and never cookies, then
+runs it through the same dispatcher. Raw-credential families listed in
+`getLayerContract.ts` are refused. A new endpoint gets its twin by being
+documented; add its prefix to `GET_LAYER_REFUSED_PREFIXES` only when its
+request carries passwords, secrets or a sign-in ceremony.
+
+Agents ask a user for a token with the anonymous
+`user-request-token` (`api.user-request-token` 1.1.0: `presets` and `scopes`
+lists), poll `user-request-token-status` (`api.user-request-token-status`
+1.0.0), and the owner decides through `tokens/requests` (`api.tokens-requests`
+1.1.0: any combination of rules plus explicit scopes, full session only).
+`api.tokens` 1.2.0 adds `sandboxReads` and 1.3.0 the feature capability scopes
+(`actions.run`, `lopu.chat`, `lopu.voice`, `lopu.recordings`); notifications
+1.10.0 add the `agent-request` type. Routes gated by `getScopedActor` accept a
+PAT holding the literal capability, so the Lopu chat, voice and recordings
+features and `actions-run` took a minor bump. Logic is in `api/utils/agents/tokenRequestCore.ts`
+(pure) and `tokenRequests.ts`, with rate limits under `agent-requests.*`.
+Status and usage links use `resolvePublicOrigin(request)`, never the internal
+Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
+[agent GET requests](../agent-get-requests.md).
+
+## Tier feature limits
+
+`app/api/utils/subscriptions/featureLimits.ts` is the only place a Builder,
+component, page, Action or Builder-API limit may live. `accountFeatureLimits.ts`
+resolves an account's values on the server; the page owner's values reach the
+renderers through `webpages/resolve` and `Builder/featureLimitsContext.ts`.
+`definitionMeasurements.ts` measures saves, `rateLimit/enforce.ts` reads rates,
+`utils/workGuard.ts` holds the runaway guards. Admin editing is
+`Admin/FeatureLimitsEditor.tsx`. Never add a constant cap. See
+[tier feature limits](../tier-feature-limits.md); run `test:subscriptions`.

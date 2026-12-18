@@ -18,7 +18,15 @@ export type UserStorageAccountingReadiness = {
 	migrationId: typeof USER_STORAGE_ACCOUNTING_MIGRATION_ID;
 };
 
+// The source check scans the whole `things` collection for one unaccounted
+// row (~2.8 s in production, plus scan load on Atlas). Its only caller is the
+// health endpoint, which the storage release monitor polls every 15 minutes
+// and after every production build. A `ready` result is kept for 15 minutes;
+// recovering or migration-required results are re-checked after 30 s so a
+// completed recovery shows quickly. A fresh deployment starts with an empty
+// cache, so each new release is still checked on its first health read.
 const CACHE_MS = 30_000;
+export const READY_CACHE_MS = 15 * 60_000;
 let cachedReadiness: { expiresAt: number; promise: Promise<UserStorageAccountingReadiness> } | null = null;
 
 export const userStorageLedgersAreReady = (ownerIds: readonly string[], ledgers: readonly any[]): boolean => {
@@ -42,7 +50,10 @@ export const userStorageLedgersAreReady = (ownerIds: readonly string[], ledgers:
 
 // Recovering means durable pending work, never a claim of exact accounting or
 // worker success. Invalid/blocked state takes precedence and remains explicit.
-export const userStorageLedgersState = (ownerIds: readonly string[], ledgers: readonly any[], jobs: readonly any[], now = new Date()): UserStorageAccountingReadiness['state'] => {
+// A running job whose lease expired is still durable pending work: the run
+// disappeared with its request, and the due-work engine resumes exactly those
+// jobs at lease expiry. It needs a worker, not a migration.
+export const userStorageLedgersState = (ownerIds: readonly string[], ledgers: readonly any[], jobs: readonly any[], _now = new Date()): UserStorageAccountingReadiness['state'] => {
 	if (userStorageLedgersAreReady(ownerIds, ledgers)) return 'ready';
 	const byShareId = new Map(ledgers.map(doc => [String(doc?.shareId || ''), doc]));
 	const byJobId = new Map(jobs.map(doc => [String(doc?.shareId || ''), doc]));
@@ -55,8 +66,7 @@ export const userStorageLedgersState = (ownerIds: readonly string[], ledgers: re
 			ledger.crystal.storageLedgerStatus !== USER_STORAGE_STATUS.needsReconcile ||
 			!userStorageAllowanceIsValid(ledger.crystal) || !userStoragePendingStateIsTrusted(ledger.crystal) ||
 			!Number.isSafeInteger(ledger.crystal.storageUsedBytes) || ledger.crystal.storageUsedBytes < 0 ||
-			!userStorageRecoveryJobIsTrusted(job) || !['queued', 'running', 'retry'].includes(job.crystal.status) ||
-			(job.crystal.status === 'running' && job.crystal.leaseUntil <= now)) return 'migration-required';
+			!userStorageRecoveryJobIsTrusted(job) || !['queued', 'running', 'retry'].includes(job.crystal.status)) return 'migration-required';
 	}
 	return 'recovering';
 };
@@ -103,14 +113,27 @@ const readUserStorageAccountingReadiness = async (): Promise<UserStorageAccounti
 	};
 };
 
+// A caller that has just run the storage migration must observe its result,
+// not the pre-run answer for another 30 s (or 15 min once ready). This clears
+// only this instance's cache; other instances still expire on their own TTL.
+export const invalidateUserStorageAccountingReadiness = () => {
+	cachedReadiness = null;
+};
+
 export const getUserStorageAccountingReadiness = (): Promise<UserStorageAccountingReadiness> => {
 	const now = Date.now();
 	if (cachedReadiness && cachedReadiness.expiresAt > now) return cachedReadiness.promise;
 
 	const promise = readUserStorageAccountingReadiness();
-	cachedReadiness = { expiresAt: now + CACHE_MS, promise };
-	promise.catch(() => {
-		if (cachedReadiness?.promise === promise) cachedReadiness = null;
-	});
+	const entry = { expiresAt: now + CACHE_MS, promise };
+	cachedReadiness = entry;
+	promise.then(
+		(readiness) => {
+			if (cachedReadiness === entry && readiness.state === 'ready') entry.expiresAt = Date.now() + READY_CACHE_MS;
+		},
+		() => {
+			if (cachedReadiness === entry) cachedReadiness = null;
+		}
+	);
 	return promise;
 };

@@ -12,11 +12,10 @@ import { BORDER_STYLES, collapseShorthand, expandShorthand, parseBorder, parseSh
 
 const inputStyles = {
 	size: 'sm' as const,
-	border: '1px solid',
-	borderColor: 'var(--tt-border, #ececef)',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
-	background: 'var(--tt-card, #ffffff)',
-	_placeholder: { color: 'var(--tt-faint, #b6b6c0)' }
+	border: 0,
+	borderRadius: 'var(--tt-radius-sm, 8px)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
+	_placeholder: { color: 'var(--tt-text, #5a5a66)' }
 };
 
 const MICRO_LABEL = {
@@ -52,10 +51,8 @@ const ModeButton = ({
 		lineHeight="1"
 		paddingX="6px"
 		paddingY="4px"
-		borderRadius="var(--tt-radius-xs, 7px)"
-		border="1px solid"
-		borderColor={active ? 'var(--tt-muted, #9a9aa6)' : 'transparent'}
-		background={active ? 'var(--tt-surface, #fafafb)' : 'transparent'}
+		borderRadius="var(--tt-radius-xs, 6px)"
+		background={active ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
 		color={active ? 'var(--tt-ink, #16161a)' : 'var(--tt-faint, #b6b6c0)'}
 		cursor="pointer"
 		_hover={{ color: 'var(--tt-ink, #16161a)' }}
@@ -313,9 +310,8 @@ export const SegmentedControl = ({
 			{label}
 		</Text>
 		<Flex
-			border="1px solid"
-			borderColor="var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-sm, 9px)"
+			background="var(--tt-surface-alt, #f5f5f7)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			overflow="hidden"
 			width="fit-content"
 		>

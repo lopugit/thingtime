@@ -1,11 +1,11 @@
 import { requestActionPages } from './actionRequestPagination';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
 import { evaluateExpression, type ExpressionContext, type ExpressionLambdaScope } from '~/schemas/actionExpressions';
-import { ACTION_LIMIT_CEILINGS, ACTION_LIMIT_DEFAULTS, MAX_ACTION_EACH_ITEMS, parseActionRef, sanitizeActionCrystal } from '~/schemas/registry';
+import { actionRunLimits, parseActionRef, sanitizeActionCrystal } from '~/schemas/registry';
+import { UNLIMITED, exceedsLimit, featureLimitsFromWire, isUnlimited, tighterLimit, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 import {
-	BROWSER_ACTION_EXPANDED_LIMITS,
-	BROWSER_EXPRESSION_DEFAULTS,
 	actionHttpEndpoint,
+	type BrowserExpressionLimits,
 	type PreparedBrowserAction
 } from '~/schemas/browserActions';
 
@@ -16,7 +16,7 @@ type RequestStep = {
 	body?: unknown;
 	feature: string;
 	minimumVersion: string;
-	maxResultBytes: number;
+	maxResultBytes: LimitValue;
 	runtimeVersion?: string;
 };
 export type BrowserActionTrace = { step: string; op: string; ms: number; status: 'ok' | 'skipped' | 'error' };
@@ -28,7 +28,16 @@ export type BrowserActionHost = {
 	now?: () => number;
 	recordStep?: (entry: BrowserActionTrace) => void;
 };
-type Frame = { deadline: number; remaining: number; children: number; maxDepth: number; expression: { nodes: number }; maxListItems: number };
+// null = unlimited
+type Frame = { deadline: LimitValue; remaining: LimitValue; children: LimitValue; maxDepth: LimitValue; nodes: LimitValue; maxListItems: LimitValue };
+const spend = (frames: Frame[], field: 'remaining' | 'children', message: string): void => {
+	for (const frame of frames) {
+		const left = frame[field];
+		if (isUnlimited(left)) continue;
+		if (left <= 0) refuse(message);
+		frame[field] = left - 1;
+	}
+};
 type Budget = { stack: string[]; frames: Frame[]; signal: AbortSignal };
 const refuse = (message: string): never => {
 	throw new Error(message);
@@ -74,31 +83,29 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 		return refuse('This action was not prepared for browser execution');
 	const program = checked.crystal;
 	const now = host.now ?? Date.now;
-	const limits = Object.fromEntries(
-		Object.entries(ACTION_LIMIT_DEFAULTS).map(([key, fallback]) => [
-			key,
-			Math.min(Number((program.limits as any)?.[key]) || fallback, ({ ...ACTION_LIMIT_CEILINGS, ...BROWSER_ACTION_EXPANDED_LIMITS } as any)[key])
-		])
-	);
-	const expressionLimits = { ...BROWSER_EXPRESSION_DEFAULTS, ...(program.expressionLimits as Record<string, number> | undefined) };
-	const shared = budget ?? { stack: [], frames: [], signal: AbortSignal.timeout(limits.timeoutMs) };
-	if (bytes(prepared.inputs) > limits.maxInputBytes) refuse('The action inputs exceed their byte budget');
-	if (shared.stack.includes(prepared.actionId) || shared.frames.some((frame, index) => shared.stack.length - index >= frame.maxDepth))
+	// The server prepares the program with the account's own tier limits.
+	const tier = featureLimitsFromWire(prepared.featureLimits);
+	const limits = actionRunLimits(program, tier);
+	const own = (program.expressionLimits ?? {}) as BrowserExpressionLimits;
+	const timeout = isUnlimited(limits.timeoutMs) ? null : AbortSignal.timeout(limits.timeoutMs);
+	const shared = budget ?? { stack: [], frames: [], signal: timeout ?? new AbortController().signal };
+	if (!isUnlimited(limits.maxInputBytes) && exceedsLimit(limits.maxInputBytes, bytes(prepared.inputs))) refuse('The action inputs exceed their byte budget');
+	if (shared.stack.includes(prepared.actionId) || shared.frames.some((frame, index) => !isUnlimited(frame.maxDepth) && shared.stack.length - index >= frame.maxDepth))
 		return refuse('Recursive or overly deep action flow');
 	shared.stack.push(prepared.actionId);
 	shared.frames.push({
-		deadline: now() + limits.timeoutMs,
+		deadline: isUnlimited(limits.timeoutMs) ? UNLIMITED : now() + limits.timeoutMs,
 		remaining: limits.maxOperations,
 		children: limits.maxChildActions,
 		maxDepth: limits.maxDepth,
-		expression: { nodes: expressionLimits.nodes },
-		maxListItems: expressionLimits.listItems
+		nodes: tighterLimit(own.nodes, tier.actionComputeNodes),
+		maxListItems: tighterLimit(own.listItems, tier.actionListItems)
 	});
-	const signal = AbortSignal.any([shared.signal, AbortSignal.timeout(limits.timeoutMs)]);
+	const signal = timeout ? AbortSignal.any([shared.signal, timeout]) : shared.signal;
 	const steps: unknown[] = [];
 	const ensure = () => {
 		host.assertIdentity(prepared.viewer.id);
-		if (signal.aborted || shared.frames.some((frame) => now() >= frame.deadline)) refuse('The action flow timed out');
+		if (signal.aborted || shared.frames.some((frame) => !isUnlimited(frame.deadline) && now() >= frame.deadline)) refuse('The action flow timed out');
 	};
 	const resolve = (value: unknown, lambda?: ExpressionLambdaScope): unknown => {
 		if (typeof value === 'string') {
@@ -130,18 +137,20 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 		return value;
 	};
 	const expressionBudget = {
-		get nodes() {
-			return Math.min(...shared.frames.map((frame) => frame.expression.nodes));
+		get nodes(): LimitValue {
+			return tighterLimit(...shared.frames.map((frame) => frame.nodes));
 		},
-		set nodes(value: number) {
-			const spent = this.nodes - value;
-			for (const frame of shared.frames) frame.expression.nodes -= spent;
+		set nodes(value: LimitValue) {
+			const before = this.nodes;
+			if (isUnlimited(before) || isUnlimited(value)) return;
+			for (const frame of shared.frames) if (!isUnlimited(frame.nodes)) frame.nodes -= before - value;
 		}
 	};
 	const expressions: ExpressionContext = {
 		resolve,
 		budget: expressionBudget,
-		maxListItems: Math.min(...shared.frames.map((frame) => frame.maxListItems)),
+		maxListItems: tighterLimit(...shared.frames.map((frame) => frame.maxListItems)),
+		maxTextChars: tier.actionComputedTextChars,
 		checkpoint: ensure,
 		packs: Object.create(null),
 		random: Math.random,
@@ -150,7 +159,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 	try {
 		for (const [index, step] of (program.steps as Record<string, any>[]).entries()) {
 			ensure();
-			if (shared.frames.some((frame) => --frame.remaining < 0)) refuse('The action operation budget was exceeded');
+			spend(shared.frames, 'remaining', 'The action operation budget was exceeded');
 			const started = now();
 			const trace: BrowserActionTrace = { step: `${shared.stack.join('/')}:${index + 1}`, op: step.op, ms: 0, status: 'error' };
 			try {
@@ -166,7 +175,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						refuse('Request is outside this action’s declared endpoints');
 					const request = async (query: Record<string, unknown>, page = 1) => {
 						ensure();
-						if (page > 1 && shared.frames.some((frame) => --frame.remaining < 0)) refuse('The action operation budget was exceeded');
+						if (page > 1) spend(shared.frames, 'remaining', 'The action operation budget was exceeded');
 						const started = now();
 						const pageTrace: BrowserActionTrace = { step: `${trace.step}.page.${page}`, op: step.op, ms: 0, status: 'error' };
 						try {
@@ -198,13 +207,13 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						}
 					};
 					const query = object(resolve(step.query ?? {}));
-					result = step.pagination ? await requestActionPages(step.pagination, query, request, limits.maxResultBytes) : await request(query);
+					result = step.pagination ? await requestActionPages({ ...step.pagination, maxPages: tighterLimit(step.pagination.maxPages, tier.actionRequestPages) ?? undefined, maxItems: tighterLimit(step.pagination.maxItems, tier.actionRequestItems) ?? undefined }, query, request, limits.maxResultBytes) : await request(query);
 				} else if (step.op === 'actions.invoke' || step.op === 'each') {
 					if (!(program.capabilities as any[])?.some((cap) => cap.capability === 'actions.invoke' && cap.actions?.includes(step.action)))
 						refuse('Child action is outside this action’s allowlist');
 					const invoke = async (lambda?: ExpressionLambdaScope) => {
 						ensure();
-						if (shared.frames.some((frame) => --frame.children < 0)) refuse('The child action budget was exceeded');
+						spend(shared.frames, 'children', 'The child action budget was exceeded');
 						const child = await bounded(host.prepare(step.action, object(resolve(step.inputs ?? {}, lambda)), prepared.viewer.id, signal), signal);
 						ensure();
 						if (child.viewer.id !== prepared.viewer.id) refuse('Account changed while preparing the child action');
@@ -215,11 +224,11 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						if (!Array.isArray(list)) refuse('Each needs a list');
 						// Refuse before the first child instead of reporting a partial
 						// operation as success. Authors can explicitly slice a batch.
-						if ((list as unknown[]).length > (step.max ?? MAX_ACTION_EACH_ITEMS)) refuse('Each list exceeds its item budget');
+						if (exceedsLimit(tighterLimit(step.max, tier.actionEachItems), (list as unknown[]).length)) refuse('Each list exceeds its item budget');
 						const results: unknown[] = [];
 						for (const [position, item] of (list as unknown[]).entries()) {
 							results.push((await invoke({ item, index: position })) ?? null);
-							if (bytes(results) > limits.maxResultBytes) refuse('The action result exceeds its byte budget');
+							if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, bytes(results))) refuse('The action result exceeds its byte budget');
 						}
 						result = results;
 					} else result = await invoke();
@@ -227,7 +236,7 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 				else if (step.op === 'fail') return refuse(String(resolve(step.message) || 'Action refused'));
 				else return refuse('Unsupported browser action step');
 				ensure();
-				if (bytes(result) > limits.maxResultBytes) refuse('The action result exceeds its byte budget');
+				if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, bytes(result))) refuse('The action result exceeds its byte budget');
 				steps.push(result);
 				trace.status = 'ok';
 				if (step.op === 'return') return result;

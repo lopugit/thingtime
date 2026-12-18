@@ -1,5 +1,5 @@
 import { CHAT_ARCHIVE_KINDS, validateChatArchiveRecords, type ChatArchiveGroup } from '../../../utils/thingTransfer/chatArchive';
-import { TRANSFER_LIMITS, type TransferThing } from '../../../utils/thingTransfer/format';
+import { type TransferThing } from '../../../utils/thingTransfer/format';
 import { customReactionEmojiId } from '../../../utils/reactionTokens';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
@@ -38,7 +38,7 @@ export const readArchiveReactionEmojis = async (
   ownerId: string, ids: string[]
 ): Promise<NonNullable<OwnedChatArchive['emojis']>> => {
   if (!ids.length) return [];
-  if (ids.length > TRANSFER_LIMITS.things || ids.some(id => !validId(id))) reject();
+  if (ids.some(id => !validId(id))) reject();
   const home = (row: any) => row.ownerId === ownerId && row.appId == null && row.sandbox == null && row.sandboxSpace == null;
   const hidden = (row: any) => ['blocked', 'pending', 'nsfw'].includes(row.moderation?.status);
   const docs = await collection.find({ ownerId, thingtime: ['custom-emoji'], targetId: null, shareId: { $in: ids } } as any,
@@ -80,8 +80,8 @@ export const readOwnedChatArchive = async (ownerId: string | undefined, rootId: 
     const root = await collection.findOne({ ...scope, shareId: rootId, thingtime: ['chat-archive'] } as any, { session, maxTimeMS: 5000 });
     if (!root || root.ownerId !== ownerId || root.archiveDeleting || root.appId != null || root.sandbox != null || root.sandboxSpace != null) return null;
     if (!(root.updatedAt instanceof Date) || !Number.isFinite(root.updatedAt.getTime())) reject();
-    const rows = await collection.find(scope as any, { session, maxTimeMS: 5000 }).sort({ createdAt: 1, shareId: 1 }).limit(TRANSFER_LIMITS.things + 1).toArray();
-    if (rows.length > TRANSFER_LIMITS.things || new Set(rows.map(row => row.shareId)).size !== rows.length ||
+    const rows = await collection.find(scope as any, { session, maxTimeMS: 5000 }).sort({ createdAt: 1, shareId: 1 }).toArray();
+    if (new Set(rows.map(row => row.shareId)).size !== rows.length ||
       rows.filter(row => row.shareId === rootId && row.thingtime?.[0] === 'chat-archive').length !== 1) reject();
     const selfId = root.crystal?.selfParticipantId;
     const things: TransferThing[] = rows.map(row => {
@@ -102,8 +102,8 @@ export const readOwnedChatArchive = async (ownerId: string | undefined, rootId: 
         attachmentPurpose: 1, attachmentSortIndex: 1, createdAt: 1, appId: 1, sandbox: 1, sandboxSpace: 1,
         'crystal.contentType': 1, 'crystal.size': 1, 'crystal.name': 1, 'crystal.mediaKind': 1,
         'crystal.title': 1, 'crystal.description': 1, 'crystal.filenamePreview': 1,
-        'crystal.detectedContentType': 1, 'crystal.url': 1, 'moderation.status': 1 } }).limit(TRANSFER_LIMITS.files + 1).toArray();
-    if (attachments.length > TRANSFER_LIMITS.files || new Set(attachments.map(row => row.shareId)).size !== attachments.length || attachments.some(row =>
+        'crystal.detectedContentType': 1, 'crystal.url': 1, 'moderation.status': 1 } }).toArray();
+    if (new Set(attachments.map(row => row.shareId)).size !== attachments.length || attachments.some(row =>
       !validId(row.shareId) || targets.includes(row.shareId) || row.ownerId !== ownerId || !targets.includes(row.targetId) ||
       row.attachmentState !== 'ready' || row.attachmentPurpose !== 'post' || row.appId != null || row.sandbox != null || row.sandboxSpace != null)) reject();
     const emojiIds = [...new Set(things.filter(row => row.thingtime[0] === 'chat-archive-reaction')
@@ -126,8 +126,6 @@ export const readOwnedChatArchive = async (ownerId: string | undefined, rootId: 
       }),
       attachmentTargets: orderAttachmentDocsByStoredSort<{ shareId: string; targetId: string; attachmentSortIndex?: unknown }>(attachments as any)
         .map(row => ({ id: row.shareId, targetId: row.targetId })) };
-    const encoded = JSON.stringify(result);
-    if (Buffer.byteLength(encoded) > TRANSFER_LIMITS.manifestBytes) reject();
-    return JSON.parse(encoded) as OwnedChatArchive;
+    return JSON.parse(JSON.stringify(result)) as OwnedChatArchive;
   });
 };

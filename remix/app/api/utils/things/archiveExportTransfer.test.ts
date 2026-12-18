@@ -5,6 +5,7 @@ import { validateChatArchiveRecords } from '../../../utils/thingTransfer/chatArc
 import type { TransferThing } from '../../../utils/thingTransfer/format';
 import type { OwnedChatArchive } from './chatArchiveReadTransfer';
 import { customEmojiIdForAttachment } from '../messenger/messengerMediaCore';
+import { DEFAULT_FEATURE_LIMITS } from '../subscriptions/featureLimits';
 
 const at = '2026-09-01T00:00:00.000Z';
 const fixture = (): OwnedChatArchive => {
@@ -161,7 +162,15 @@ test('archive export fails closed on partial media, corrupt history, limits, abo
   assert.equal((await run()).ok, false);
   archive.group.messages[0].crystal.participantId = 'self';
   archive.group.messages.push(...Array.from({ length: 1000 }, (_, index) => ({ ...archive.group.messages[0], id: `extra-${index}` })));
-  assert.equal((await run()).ok, false);
+  // Past the old 1,000-Thing cap: exports whole on every tier...
+  const whole = await run();
+  assert.equal(whole.ok, true);
+  if (whole.ok) assert.ok(whole.plan.things.length > 1000);
+  // ...and a finite tier setting still refuses before anything is downloaded.
+  const capped = await exportTransferPlan({ id: 'owner' }, { ids: ['archive'] }, undefined, deps,
+    { archiveOwnerId: 'owner', limits: { ...DEFAULT_FEATURE_LIMITS, transferThings: 1000 } });
+  assert.equal(capped.ok, false);
+  if (!capped.ok) { assert.equal(capped.status, 413); assert.match(capped.error, /1,000/); }
   const aborted = new AbortController(); aborted.abort();
   assert.equal((await exportTransferPlan({ id: 'owner' }, { ids: ['archive'] }, aborted.signal, deps, { archiveOwnerId: 'owner' })).ok, false);
   const failure = await exportTransferPlan({ id: 'owner' }, { ids: ['archive'] }, undefined, { ...deps, readArchive: async () => { throw new Error('private database details'); } }, { archiveOwnerId: 'owner' });

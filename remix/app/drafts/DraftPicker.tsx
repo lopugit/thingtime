@@ -137,7 +137,7 @@ export function DraftPicker({
 			<Button
 				size="xs"
 				variant="outline"
-				borderRadius="999px"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				isDisabled={disabled}
 				onClick={() => {
 					setOpen(true);

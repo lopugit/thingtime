@@ -18,14 +18,19 @@ import {
 } from '@chakra-ui/react';
 
 import {
-  QUOTA_OVERRIDE_FIELDS,
+  ACCOUNT_QUOTA_FIELDS,
   SUBSCRIPTION_TIER_CATALOG,
+  TIER_ALLOWANCE_FIELDS,
+  TIER_ALLOWANCE_META,
   type SubscriptionTierDescriptor,
+  type TierAllowanceField,
   type TierQuotas
 } from '~/api/utils/subscriptions/tierCatalog';
 import { formatBytes } from '~/components/Apps/ConnectedAppsSection';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
+import { FeatureLimitsEditor, featureLimitDraft, readFeatureLimitDraft, type FeatureLimitDraft } from './FeatureLimitsEditor';
+import { FEATURE_LIMIT_META, resolveFeatureLimits, type FeatureLimitField } from '~/api/utils/subscriptions/featureLimits';
 
 // Admin subscription editor — one modal for both subject kinds (user / app).
 // Tier picker from the shared pure catalog (patScopes-style single source of
@@ -33,25 +38,29 @@ import { useApi } from '~/hooks/useApi';
 // unlimited. Saving POSTs /api/v1/admin/subscriptions; "Reset to default"
 // clears the assignment entirely.
 
-const FIELD_LABELS: Record<keyof TierQuotas, { label: string; unit: 'bytes' | 'count' }> = {
+type AccountQuotaField = (typeof ACCOUNT_QUOTA_FIELDS)[number];
+
+const FIELD_LABELS: Record<AccountQuotaField, { label: string; unit: 'bytes' | 'count' }> = {
   appStorageBytes: { label: 'Whole-app storage', unit: 'bytes' },
 	userStorageBytes: { label: 'Whole-account storage allowance', unit: 'bytes' },
   maxApps: { label: 'Max registered apps', unit: 'count' },
   maxPats: { label: 'Max personal access tokens', unit: 'count' },
-  speedTestsPerHour: { label: 'Speed tests per hour', unit: 'count' }
+  speedTestsPerHour: { label: 'Speed tests per hour', unit: 'count' },
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { label: TIER_ALLOWANCE_META[field].label, unit: 'count' as const }])) as Record<TierAllowanceField, { label: string; unit: 'count' }>)
 };
 
 const MB = 1024 * 1024;
 
 type OverrideMode = 'inherit' | 'custom' | 'unlimited';
-type OverrideState = Record<keyof TierQuotas, { mode: OverrideMode; value: string }>;
+type OverrideState = Record<AccountQuotaField, { mode: OverrideMode; value: string }>;
 
 const emptyOverrides = (): OverrideState => ({
   appStorageBytes: { mode: 'inherit', value: '' },
   userStorageBytes: { mode: 'inherit', value: '' },
   maxApps: { mode: 'inherit', value: '' },
   maxPats: { mode: 'inherit', value: '' },
-  speedTestsPerHour: { mode: 'inherit', value: '' }
+  speedTestsPerHour: { mode: 'inherit', value: '' },
+  ...(Object.fromEntries(TIER_ALLOWANCE_FIELDS.map((field) => [field, { mode: 'inherit' as OverrideMode, value: '' }])) as Record<TierAllowanceField, { mode: OverrideMode; value: string }>)
 });
 
 export const tierLabel = (id: string, catalog = SUBSCRIPTION_TIER_CATALOG): string => {
@@ -86,6 +95,7 @@ export const SubscriptionEditorModal = ({
   const [isDefault, setIsDefault] = React.useState(true);
   const [note, setNote] = React.useState('');
   const [overrides, setOverrides] = React.useState<OverrideState>(emptyOverrides);
+  const [features, setFeatures] = React.useState<FeatureLimitDraft>({});
 
   const apiRef = React.useRef(api);
   apiRef.current = api;
@@ -112,7 +122,7 @@ export const SubscriptionEditorModal = ({
         setIsDefault(sub?.isDefault !== false);
         setNote(sub?.note ?? '');
         const next = emptyOverrides();
-        for (const field of QUOTA_OVERRIDE_FIELDS) {
+        for (const field of ACCOUNT_QUOTA_FIELDS) {
           if (sub?.overrides && field in sub.overrides) {
             const value = sub.overrides[field];
             next[field] =
@@ -125,6 +135,7 @@ export const SubscriptionEditorModal = ({
           }
         }
         setOverrides(next);
+        setFeatures(featureLimitDraft(sub?.overrides));
       })
       .catch((error: any) => {
         if (!cancelled) setLoadError(error?.error || error?.message || 'Could not load this subscription');
@@ -140,7 +151,7 @@ export const SubscriptionEditorModal = ({
     catalog.find((entry) => entry.id === tier) ??
     catalog[0] ??
     SUBSCRIPTION_TIER_CATALOG[0];
-  const visibleFields: Array<keyof TierQuotas> = subjectType === 'app' ? ['appStorageBytes'] : ['userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour'];
+  const visibleFields: AccountQuotaField[] = subjectType === 'app' ? ['appStorageBytes'] : ['userStorageBytes', 'maxApps', 'maxPats', 'speedTestsPerHour', ...TIER_ALLOWANCE_FIELDS];
 
   const save = async () => {
     if (loadError) return;
@@ -156,6 +167,14 @@ export const SubscriptionEditorModal = ({
         }
         payload[field] = FIELD_LABELS[field].unit === 'bytes' ? Math.round(raw * MB) : Math.round(raw);
       }
+    }
+    if (subjectType === 'user') {
+      const { values, invalid } = readFeatureLimitDraft(features);
+      if (invalid) {
+        lopu({ title: `${FEATURE_LIMIT_META[invalid as FeatureLimitField].label}: enter a whole number ≥ 0`, status: 'error', duration: 6000 });
+        return;
+      }
+      Object.assign(payload, values);
     }
     setSaving(true);
     try {
@@ -218,7 +237,7 @@ export const SubscriptionEditorModal = ({
               <Spinner />
             </Flex>
           ) : loadError ? (
-            <Box borderWidth="1px" borderRadius="md" p={4} textAlign="center">
+            <Box py={4} textAlign="center">
               <Text fontSize="sm" mb={3}>
                 {loadError}
               </Text>
@@ -305,6 +324,12 @@ export const SubscriptionEditorModal = ({
                   </Flex>
                 );
               })}
+
+              {subjectType === 'user' ? (
+                <Box mt={4}>
+                  <FeatureLimitsEditor value={features} inherited={resolveFeatureLimits(selectedTier.id, selectedTier.quotas)} inheritLabel="Tier default" onChange={setFeatures} />
+                </Box>
+              ) : null}
 
               <Text fontSize="xs" fontWeight={600} textTransform="uppercase" letterSpacing="0.08em" opacity={0.45} mt={4} mb={2}>
                 Note

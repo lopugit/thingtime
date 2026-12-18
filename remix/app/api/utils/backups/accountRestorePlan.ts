@@ -122,13 +122,17 @@ export async function prepareAccountRestorePlan(
 			if (family === 'ordinary') {
 				add(item.thingId, value.folderId, 'folder'); add(item.thingId, value.targetId, 'thing');
 				if (kinds.includes('data')) add(item.thingId, crystal.parentId, 'thing');
-				for (const ref of compositionReferences(kinds, crystal)) {
+				// A definition built to run away is reported, not allowed to end the plan.
+				const scan = <T,>(work: () => Iterable<T>): T[] | null => { try { return [...work()]; } catch { return null; } };
+				const references = scan(() => compositionReferences(kinds, crystal)), attachments = scan(() => compositionAttachmentIds(kinds, crystal));
+				if (!references || !attachments) await issue('incomplete-reference-discovery', item.thingId);
+				for (const ref of references ?? []) {
 					add(item.thingId, ref.ref, ref.kind);
 					// Context-dependent traversal needs a future full closure adapter.
 					if (ref.args) await issue('incomplete-reference-discovery', item.thingId, ref.ref);
 				}
-				rewriteComposition(kinds, crystal, (kind, ref) => { add(item.thingId, ref, kind); return ref; });
-				for (const attachmentId of compositionAttachmentIds(kinds, crystal)) add(item.thingId, attachmentId, 'attachment');
+				if (references) rewriteComposition(kinds, crystal, (kind, ref) => { add(item.thingId, ref, kind); return ref; });
+				for (const attachmentId of attachments ?? []) add(item.thingId, attachmentId, 'attachment');
 				const renderer = renderComponentDeclaration(crystal);
 				if (renderer?.kind === 'reference') add(item.thingId, renderer.id, 'component');
 				if (renderer?.kind === 'invalid' || renderer?.kind === 'embedded' || kinds.some(kind => ['webpage', 'component', 'schema'].includes(kind)))

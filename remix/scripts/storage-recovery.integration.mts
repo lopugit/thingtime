@@ -44,7 +44,7 @@ if (!process.argv.includes('--child')) {
     await admin.db('admin').command({ replSetInitiate: { _id: 'storage_recovery', members: [{ _id: 0, host: `127.0.0.1:${port}` }] } });
     for (let n = 0; !(await admin.db('admin').command({ hello: 1 })).isWritablePrimary; n++) { if (n > 100) throw new Error('Replica primary timeout'); await delay(100); }
     await admin.close();
-    child = spawn(process.execPath, ['--import', 'tsx', script, '--child', ...process.argv.filter(arg=>['--password-records','--password-verification','--verification-ui','--native-approval-ui'].includes(arg))], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    child = spawn(process.execPath, ['--import', 'tsx', script, '--child', ...process.argv.filter(arg=>['--password-records','--password-vaults','--password-verification','--verification-ui','--native-approval-ui'].includes(arg))], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = ''; child.stdout!.on('data', data => output += data); child.stderr!.on('data', data => output += data);
     const timeout = setTimeout(() => child?.kill('SIGTERM'), 180_000);
     const [code] = await once(child, 'exit'); clearTimeout(timeout);
@@ -66,7 +66,7 @@ if (!process.argv.includes('--child')) {
     const plans = await load('api/utils/subscriptions/subscriptions.ts'), storage = await load('api/utils/storage/userStorage.ts');
     const accounted = await load('api/utils/storage/accountedThings.ts'), core = await load('api/utils/storage/storageCore.ts');
     const db = await load('api/utils/mongodb/collections.ts'), recovery = await load('api/utils/storage/userStorageRecovery.ts'), registry = await load('schemas/registry.ts');
-    const origin = process.argv.includes('--password-verification') ? 'https://verification-api.test' : 'http://127.0.0.1:19897', username = `storage-${randomUUID().slice(0, 8)}`;
+    const origin = process.argv.includes('--password-verification') ? 'https://verification-api.test' : 'http://127.0.0.1:19897', username = `storage_${randomUUID().slice(0, 8)}`;
     const fixturePassword = randomBytes(32).toString('hex');
     const response = await register.action({ request: new Request(origin + '/api/v1/auth/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email: username + '@example.invalid', password: fixturePassword }) }) });
     const registered = await response.json(); assert.equal(registered.ok, true, registered.error);
@@ -77,6 +77,8 @@ if (!process.argv.includes('--child')) {
     };
     if (process.argv.includes('--password-verification')) {
       await (await import('./password-verification.integration')).runPasswordVerificationIntegration({load,vite,origin,ownerId,cookie,password:fixturePassword,username});
+    } else if (process.argv.includes('--password-vaults')) {
+      await (await import('./password-vaults.integration')).runPasswordVaultsIntegration({ load, origin, ownerId, cookie });
     } else if (process.argv.includes('--password-records')) {
       const passwords = await load('routes/api/v1/passwords/_passwords.tsx');
       const material = await load('passwords/browserPasskey.ts');
@@ -102,7 +104,7 @@ if (!process.argv.includes('--child')) {
       const catalog = await callPasswords({ operation: 'catalog' }); assert.equal(catalog.status, 200);
       assert.equal(catalog.body.catalog.filter((item: any) => item.relyingParty === request.publicKey.rp.id && item.userHandle === request.publicKey.user.id).length, 2);
       assert.deepEqual(new Set(catalog.body.catalog.map((item: any) => item.id)), new Set(payloads.map(payload => payload.id)));
-      const otherName = 'other-' + randomUUID().slice(0, 8);
+      const otherName = 'other_' + randomUUID().slice(0, 8);
       const otherResponse = await register.action({ request: new Request(origin + '/api/v1/auth/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: otherName, email: otherName + '@example.invalid', password: randomBytes(32).toString('hex') }) }) });
       const other = await otherResponse.json(); assert.equal(other.ok, true);
       const otherCookie = otherResponse.headers.getSetCookie().map((value: string) => value.split(';')[0]).join('; ');

@@ -6,7 +6,7 @@ import { menuPosition, setMenuDisplay } from './componentMenuPosition';
 import { COMPONENT_CONTROL_ACTIVATED } from './componentControlActivation';
 
 const menuStyles: ComponentStyleRule[] = [
-	{ selector: ':where(.tt-native-menu-content)', declarations: { padding: '8px 0', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '6px', background: 'var(--tt-card, white)', color: 'inherit', 'min-width': '180px', 'max-width': 'calc(100vw - 24px)', 'max-height': 'min(480px, 90dvh)', overflow: 'auto', 'box-shadow': '0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1)' } },
+	{ selector: ':where(.tt-native-menu-content)', declarations: { padding: '8px 0', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: 'var(--tt-card, white)', color: 'inherit', 'min-width': '180px', 'max-width': 'calc(100vw - 24px)', 'max-height': 'min(480px, 90dvh)', overflow: 'auto', 'box-shadow': 'var(--tt-shadow-popover, 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1))' } },
 	{ selector: ':where(.tt-native-menu-content) [role="menuitem"]', declarations: { display: 'flex', width: '100%', 'text-align': 'left' } }
 ];
 

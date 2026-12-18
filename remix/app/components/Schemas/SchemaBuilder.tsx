@@ -1,3 +1,4 @@
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit } from '~/api/utils/subscriptions/featureLimits';
 import { useAccountDraft } from '~/drafts/useAccountDraft';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { DraftSaveStatus } from '~/drafts/DraftPicker';
@@ -8,9 +9,7 @@ import { CornerDownRight, Plus, Trash2, X } from 'lucide-react';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
 import {
-  MAX_SCHEMA_FIELD_DEPTH,
   MAX_SCHEMA_FIELD_NAME_CHARS,
-  MAX_SCHEMA_NAME_CHARS,
   SCHEMA_FIELD_NAME_PATTERN,
   SCHEMA_FIELD_TYPES,
   SCHEMA_RESERVED_TOP_LEVEL_FIELD_NAMES,
@@ -116,7 +115,7 @@ const compileDrafts = (drafts: DraftField[], depth: number, path: string): Compi
     const name = draft.name.trim();
     if (!SCHEMA_FIELD_NAME_PATTERN.test(name) || name.length > MAX_SCHEMA_FIELD_NAME_CHARS) {
       issues.push(
-        `${name}: names are letters/numbers/_/- (nest with object fields, not dots), max ${MAX_SCHEMA_FIELD_NAME_CHARS} chars`
+        `${name}: names are letters/numbers/_/- (nest with object fields, not dots)`
       );
       continue;
     }
@@ -129,8 +128,8 @@ const compileDrafts = (drafts: DraftField[], depth: number, path: string): Compi
       continue;
     }
     seen.add(name.toLowerCase());
-    if (depth > MAX_SCHEMA_FIELD_DEPTH) {
-      issues.push(`${name}: nests deeper than ${MAX_SCHEMA_FIELD_DEPTH} levels`);
+    if (exceedsLimit(DEFAULT_FEATURE_LIMITS.schemaFieldDepth, depth)) {
+      issues.push(`${name}: nests deeper than ${DEFAULT_FEATURE_LIMITS.schemaFieldDepth} levels`);
       continue;
     }
 
@@ -220,7 +219,7 @@ const compileDrafts = (drafts: DraftField[], depth: number, path: string): Compi
 const inputSx = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: '1px solid transparent',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   fontSize: '13px',
   height: '30px',
   paddingX: 2.5,
@@ -248,12 +247,10 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
 
   return (
     <Flex
-      background={depth % 2 ? 'var(--tt-surface, #fafafb)' : 'var(--tt-card, #ffffff)'}
-      border="1px solid var(--tt-border, #ececef)"
-      borderRadius="var(--tt-radius-md, 12px)"
+      borderTop="1px solid var(--tt-border-light, #f0f0f2)"
       direction="column"
       gap={2}
-      padding={2.5}
+      paddingY={2.5}
     >
       <Flex align="center" gap={2} wrap="wrap">
         {isItems ? (
@@ -274,7 +271,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
           aria-label="Field type"
           background="var(--tt-surface-alt, #f5f5f7)"
           border="1px solid transparent"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           fontSize="13px"
           height="30px"
           maxWidth="120px"
@@ -352,7 +349,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
       />
 
       {draft.type === 'object' && (
-        <Flex direction="column" gap={2} paddingLeft={4}>
+        <Flex direction="column" gap={2}>
           {draft.children.map((child, index) => (
             <FieldEditor
               depth={depth + 1}
@@ -364,7 +361,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
           ))}
           <Button
             alignSelf="flex-start"
-            isDisabled={depth + 1 > MAX_SCHEMA_FIELD_DEPTH}
+            isDisabled={exceedsLimit(DEFAULT_FEATURE_LIMITS.schemaFieldDepth, depth + 1)}
             leftIcon={<Plus size={12} />}
             onClick={() => set({ children: [...draft.children, blankField()] })}
             size="xs"
@@ -376,7 +373,7 @@ const FieldEditor = ({ draft, depth, isItems, onChange, onRemove }: FieldEditorP
       )}
 
       {draft.type === 'array' && draft.items && (
-        <Box paddingLeft={4}>
+        <Box>
           <FieldEditor
             depth={depth + 1}
             draft={draft.items}
@@ -424,7 +421,6 @@ export const SchemaBuilder = ({ prefill, onClose, onCreated }: SchemaBuilderProp
   const compiled = React.useMemo(() => compileDrafts(drafts, 1, ''), [drafts]);
   const issues = [...compiled.issues];
   if (!name.trim()) issues.unshift('Give your schema a name');
-  if (name.length > MAX_SCHEMA_NAME_CHARS) issues.unshift(`Name caps at ${MAX_SCHEMA_NAME_CHARS} chars`);
   if (!drafts.length) issues.push('Add at least one field');
 
   const sample = React.useMemo(
@@ -464,7 +460,6 @@ export const SchemaBuilder = ({ prefill, onClose, onCreated }: SchemaBuilderProp
   return (
     <Flex
       background="var(--tt-card, #ffffff)"
-      border="1px solid var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-lg, 16px)"
       direction="column"
       gap={3}
@@ -496,7 +491,7 @@ export const SchemaBuilder = ({ prefill, onClose, onCreated }: SchemaBuilderProp
         <Textarea
           background="var(--tt-surface-alt, #f5f5f7)"
           border="1px solid transparent"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           flex={1}
           fontSize="13px"
           minHeight="30px"

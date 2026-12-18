@@ -9,6 +9,11 @@ export const AI_TASK_LEASE_MS = 30_000;
 // worker ever claims it. This is separate from a running worker heartbeat.
 export const AI_TASK_ADMISSION_LEASE_MS = 5 * 60_000;
 export const AI_TASK_MAX_BYTES = 2 * 1024 * 1024;
+// Request-body transport bound (1.4.0; was 256 KiB). It leaves room for a Lopu
+// turn naming tens of thousands of attachments/Things — there is no item cap.
+export const AI_TASK_MAX_REQUEST_BYTES = 1024 * 1024;
+// Bodies above the pre-1.4.0 bound need an origin that negotiated 1.4.0.
+export const AI_TASK_LEGACY_REQUEST_BYTES = 256 * 1024;
 export const AI_TASK_OPERATIONS: Record<string, { method: string; label: string; feature: string }> = {
 	'/api/v1/lopu/chats/reply': { method: 'POST', label: 'Lopu chat', feature: 'api.lopu-chats-reply' },
 	'/api/v1/lopu/voice/reply': { method: 'POST', label: 'Voice reply', feature: 'api.lopu-voice-reply' },

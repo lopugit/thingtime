@@ -43,6 +43,7 @@ public enum ThingtimeNodeXPCRequestAccess: Equatable, Sendable {
     case pairingMutation
     case permissionMutation
     case folderSync
+    case localAIProxy
     case forbidden
 }
 
@@ -68,6 +69,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
 
     public static func access(for method: String) -> ThingtimeNodeXPCRequestAccess {
         if method == "folder-sync.request" { return .folderSync }
+        if method == "local-ai-proxy.manage" { return .localAIProxy }
         if onboardingReads.contains(method) { return .onboardingRead }
         if pairingMutations.contains(method) { return .pairingMutation }
         if permissionMutations.contains(method) { return .permissionMutation }

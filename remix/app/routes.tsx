@@ -30,6 +30,7 @@ import { fetchRootData } from './utils/rootDataRecovery';
 import { createRootDataLoader } from './utils/rootDataLoader';
 import { rootIdentity } from './utils/rootIdentity';
 import { RootRecovery } from './components/Layout/RootRecovery';
+import { galleryRedirectPath } from './components/Attachments/mediaGalleryCore';
 
 // Everything else is code-split. Statically importing every route put the
 // admin dashboard, the migrations console and the whole API-docs registry into
@@ -135,6 +136,12 @@ const vercelDeploymentsLoader = async ({ request }: LoaderFunctionArgs) => {
   return fetchJson(`/api/v1/vercel/deployments${url.search}`);
 };
 
+// A gallery deeplink opened in a new page load (shared, pasted or reloaded)
+// moves to the Thing's own post page before the router reads the address, so
+// nothing else paints first. In-app Back/Forward keep the feed's own popup.
+const galleryRedirect = typeof window === 'undefined' ? null : galleryRedirectPath(window.location.href);
+if (galleryRedirect) window.history.replaceState(window.history.state, '', galleryRedirect);
+
 export const router = createBrowserRouter([
   {
     id: 'root',
@@ -162,6 +169,9 @@ export const router = createBrowserRouter([
       // non-admins (same idiom as the MongoDB workbench)
       { path: 'admin', lazy: lazyRoute(() => import('./routes/admin')) },
       { path: 'admin/:section', lazy: lazyRoute(() => import('./routes/admin')) },
+      // One item inside a section — today the moderation review of a flagged
+      // Thing (/admin/moderation/<thingId>); other sections fall back to their tab.
+      { path: 'admin/:section/:item', lazy: lazyRoute(() => import('./routes/admin')) },
       // browse everything each connected app stores for you — no guard: it
       // renders its own signed-out quiet state, like /settings
       { path: 'apps', lazy: lazyRoute(() => import('./routes/apps')) },
@@ -270,6 +280,8 @@ export const router = createBrowserRouter([
       // unread/date filters in the URL) — same signed-out quiet state posture
       { path: 'history', lazy: lazyRoute(() => import('./routes/history')) },
       { path: 'notifications', lazy: lazyRoute(() => import('./routes/notifications')) },
+      // agent token requests: the approve/deny popup a notification opens
+      { path: 'agent-requests', lazy: lazyRoute(() => import('./routes/agent-requests')) },
       { path: 'lopu/recordings', lazy: lazyRoute(() => import('./routes/lopu.recordings')) },
       // Schema BROWSING/BUILDING lives at /schemas (standalone, like /search);
       // the registry reference docs moved to /docs/schemas.

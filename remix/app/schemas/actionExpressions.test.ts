@@ -4,8 +4,6 @@ import { test } from 'node:test';
 import {
 	EXPRESSION_CATALOGUE,
 	EXPRESSION_FUNCTION_NAMES,
-	MAX_EXPRESSION_LIST_LENGTH,
-	MAX_EXPRESSION_STRING_CHARS,
 	evaluateExpression,
 	isLambdaArg,
 	type ExpressionContext,
@@ -17,10 +15,16 @@ import {
 // and a `$x` scope the way the executor's resolveValue does, so the
 // catalogue's semantics are pinned independently of Mongo.
 
+// A tier with finite values, to prove they are enforced before anything is built.
+const MAX_EXPRESSION_LIST_LENGTH = 1000;
+const MAX_EXPRESSION_STRING_CHARS = 20_000;
+
 const makeContext = (scope: Record<string, unknown> = {}, random = () => 0.5): ExpressionContext => {
 	const ctx: ExpressionContext = {
 		resolve: (value, lambda) => resolve(value, lambda),
 		budget: { nodes: 5000 },
+		maxListItems: MAX_EXPRESSION_LIST_LENGTH,
+		maxTextChars: MAX_EXPRESSION_STRING_CHARS,
 		packs: { 'astro.meta': () => ({ pack: true }) },
 		random,
 		fail: (message) => {
@@ -61,7 +65,7 @@ test('civil date ranges validate exact dates and cross months, leap days and yea
 	assert.deepEqual(run(['civilDateRange', '2026-12-31', '2']), ['2026-12-31', '2027-01-01']);
 	assert.deepEqual(run(['civilDateRange', '2026-12-31', 0]), []);
 	assert.throws(() => run(['civilDateRange', '2026-02-29', 1]), /valid YYYY-MM-DD/);
-	assert.throws(() => run(['civilDateRange', '2026-03-01', 1.5]), /range budget/);
+	assert.throws(() => run(['civilDateRange', '2026-03-01', 1.5]), /whole number/);
 	assert.throws(() => run(['civilDateRange', '9999-12-31', 2]), /supported calendar/);
 });
 
@@ -322,7 +326,7 @@ test('budgets refuse runaway evaluation and oversized lists', () => {
 	const ctx = makeContext();
 	ctx.budget.nodes = 3;
 	assert.throws(() => evaluateExpression(['map', [1, 2, 3, 4, 5], { ttExpr: ['add', '$item', 1] }], ctx), /budget exhausted/);
-	assert.throws(() => run(['range', MAX_EXPRESSION_LIST_LENGTH + 1]), /caps at/);
+	assert.throws(() => run(['range', MAX_EXPRESSION_LIST_LENGTH + 1]), /lists cap at/);
 });
 
 test('flatten refuses an oversized result without building it first', () => {

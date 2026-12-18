@@ -43,7 +43,7 @@ export function CharactersSettings() {
     {roster?.activeCharacterId && <Button mb={4} maxW="100%" whiteSpace="normal" height="auto" py={2} overflowWrap="anywhere" isDisabled={busy} onClick={() => run({ operation: 'select', characterId: null })}>Return this session to {roster.principal.displayName || roster.principal.username}</Button>}
     {roster && !roster.canManage && <Text>Sign in to your owning account to create or manage Characters. This login can act only as {roster.principal.displayName || roster.principal.username}.</Text>}
     {roster?.canManage && <>
-      <Box as="form" border="1px solid var(--tt-border, #ececef)" borderRadius="12px" p={4} mb={5} onSubmit={event => { event.preventDefault(); void run({ operation: 'create', requestId, displayName, username, loginMode, ...(loginMode === 'password' ? { password } : {}) }); }}>
+      <Box as="form" borderBottom="1px solid var(--tt-border-light, #f0f0f2)" pb={4} mb={5} onSubmit={event => { event.preventDefault(); void run({ operation: 'create', requestId, displayName, username, loginMode, ...(loginMode === 'password' ? { password } : {}) }); }}>
         <Text fontWeight={600} mb={3}>Create a Character</Text>
         <Text as="label" htmlFor="character-display-name" fontSize="sm">Display name</Text>
         <Input id="character-display-name" value={displayName} onChange={e => setDisplayName(e.target.value)} mb={3} required isDisabled={busy} />
@@ -51,8 +51,8 @@ export function CharactersSettings() {
         <Input id="character-username" value={username} autoCapitalize="none" autoCorrect="off" spellCheck={false} isDisabled={busy}
           aria-describedby={`character-username-help${usernameError ? ' character-username-error' : ''}`} aria-invalid={!!usernameError}
           onChange={event => { setUsername(event.target.value); setUsernameError(''); }}
-          onBlur={() => setUsernameError(normalizeCharacterUsername(username) === null ? 'Start with a letter or number; use letters, numbers, dots, underscores or hyphens.' : '')} />
-        <Text id="character-username-help" fontSize="sm" mt={1} mb={3}>Choose a public login ID, such as thingtime-platform. Leave blank to generate one. Uppercase letters become lowercase.</Text>
+          onBlur={() => setUsernameError(normalizeCharacterUsername(username) === null ? 'Start with a letter or number; use letters, numbers, dots or underscores. Hyphens start sign-in aliases.' : '')} />
+        <Text id="character-username-help" fontSize="sm" mt={1} mb={3}>Choose a public login ID, such as thingtime_platform. Leave blank to generate one. Uppercase letters become lowercase.</Text>
         {usernameError && <Text id="character-username-error" role="alert" color="var(--tt-error, #b42318)" fontSize="sm" mb={3}>{usernameError}</Text>}
         <Text as="label" htmlFor="character-login-mode" fontSize="sm">Sign-in method</Text>
         <Select id="character-login-mode" isDisabled={busy} value={loginMode} onChange={e => setLoginMode(e.target.value)} mb={3}>
@@ -83,7 +83,7 @@ export function CharactersSettings() {
 }
 function CharacterRow({ character, busy, run }: { character: any; busy: boolean; run: (input: Record<string, unknown>) => Promise<unknown> }) {
   const [name, setName] = React.useState(character.user.displayName || '');
-  return <Box border="1px solid var(--tt-border, #ececef)" borderRadius="12px" p={4} minW={0}>
+  return <Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" py={4} minW={0}>
     <Flex gap={2} flexWrap="wrap"><Input aria-label={`Display name for ${character.user.username}`} value={name} onChange={e => setName(e.target.value)} flex="1" minW="150px" /><Button isDisabled={busy || !name.trim()} onClick={() => run({ operation: 'rename', characterId: character.user.id, displayName: name })}>Save name</Button></Flex>
     <Text mt={2} fontSize="xs" wordBreak="break-all">Login ID: {character.user.username}</Text>
     <Text fontSize="xs" wordBreak="break-all">User ID: {character.user.id}</Text>

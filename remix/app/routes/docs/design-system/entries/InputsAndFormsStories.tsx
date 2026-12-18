@@ -6,8 +6,8 @@ import type { DesignSystemStory } from '../ThingContextMenuStories';
 
 // Live stories for the Inputs & forms entry. Input/Select/Switch/Textarea are
 // the REAL themed Chakra primitives — the provider overrides in
-// Providers/Chakra/theme.tsx (focus-ring strip, Switch checked = rainbow-3,
-// borderless Select) apply here exactly as in the app. SettingsSection and
+// Providers/Chakra (wash fields with a 2px accent focus outline, Switch
+// checked = rainbow-3) apply here exactly as in the app. SettingsSection and
 // SettingRow are imported from the live /settings surface. All state is
 // local; no fetches.
 
@@ -43,25 +43,13 @@ const MicroLabel = (props: { children: React.ReactNode }) => (
 	</Text>
 );
 
-// The tokened field recipe shared by admin / tests / builder surfaces:
-// 1px --tt-border, radius --tt-radius-sm, card bg, accent focus border
-// (TierManager INPUT_STYLES; BuilderDrawer inputStyles adds bg + size sm;
-// tests.tsx applies border + radius inline).
-const FIELD_RECIPE = {
-	bg: 'var(--tt-card, #ffffff)',
-	border: '1px solid',
-	borderColor: 'var(--tt-border, #ececef)',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
-	focusBorderColor: 'var(--tt-accent, hotpink)'
-} as const;
-
 const SettingsFormStory = () => {
 	const [motion, setMotion] = React.useState(true);
 	const [icons, setIcons] = React.useState('emoji');
 
 	return (
 		<Box maxWidth="560px">
-			<SettingsSection eyebrow="appearance · example" description="The live /settings idiom: SettingsSection card + SettingRow rows, control on the right.">
+			<SettingsSection eyebrow="appearance · example" description="The live /settings idiom: a SettingsSection disclosure row holding SettingRow rows, control on the right.">
 				<SettingRow label="Motion" hint="Rainbow + decorative animation">
 					<Switch isChecked={motion} onChange={(e) => setMotion(e.target.checked)}></Switch>
 				</SettingRow>
@@ -76,7 +64,7 @@ const SettingsFormStory = () => {
 				</SettingRow>
 			</SettingsSection>
 			<Text fontFamily={MONO} fontSize="10px" color="var(--tt-muted, #9a9aa6)" marginTop="10px">
-				Switch checked track = var(--tt-rainbow-3) · the settings Select keeps the theme’s borderless inline look
+				Switch checked track = var(--tt-rainbow-3) · the Select is the themed wash field
 			</Text>
 		</Box>
 	);
@@ -91,11 +79,11 @@ const TokenedFieldsStory = () => {
 		<Flex flexDirection="column" rowGap={5} maxWidth="560px">
 			<Box>
 				<MicroLabel>Search</MicroLabel>
-				<Input {...FIELD_RECIPE} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="route, group, or test" />
+				<Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="route, group, or test" />
 			</Box>
 			<Box>
 				<MicroLabel>Group</MicroLabel>
-				<Select {...FIELD_RECIPE} value={group} onChange={(e) => setGroup(e.target.value)}>
+				<Select value={group} onChange={(e) => setGroup(e.target.value)}>
 					<option value="all">All groups</option>
 					<option value="auth">Auth</option>
 					<option value="things">Things</option>
@@ -112,29 +100,24 @@ const TokenedFieldsStory = () => {
 					fontSize="xs"
 					minH="96px"
 					resize="vertical"
-					bg="var(--tt-surface-alt, #f5f5f7)"
-					borderColor="var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-sm, 9px)"
 					whiteSpace="pre"
 					overflowX="auto"
 				/>
 				<Text fontFamily={MONO} fontSize="10px" color="var(--tt-muted, #9a9aa6)" marginTop="6px">
-					Code/payload textareas go mono on --tt-surface-alt (tests.tsx payload editor) — the inset wash marks
-					machine text.
+					Code/payload textareas are the same wash field in mono type with whiteSpace pre (tests.tsx payload editor).
 				</Text>
 			</Box>
 			<Text fontFamily={MONO} fontSize="10px" color="var(--tt-muted, #9a9aa6)">
-				Focus a field: the global theme strips Chakra’s blue ring, and the recipe answers with
-				focusBorderColor var(--tt-accent) instead.
+				Focus a field: the theme draws one 2px var(--tt-accent) outline on :focus-visible. No border changes.
 			</Text>
 		</Flex>
 	);
 };
 
 // The house number editor recipe — a faithful rendering of NumberValueInput
-// (components/Thingtime/Thingtime.tsx): light rounded input sized to its
+// (components/Thingtime/Thingtime.tsx): wash input sized to its
 // content, − / + steppers, draft state so partial input ('-', '1.', '')
-// doesn't fight the committed value, accent-tint focus halo. The real
+// doesn't fight the committed value, 2px accent focus outline. The real
 // component lives in the Thingtime tree module (it ships with the whole
 // editor stack, so this story re-renders the recipe instead of importing it).
 const stepButtonStyles = {
@@ -142,10 +125,9 @@ const stepButtonStyles = {
 	justifyContent: 'center',
 	width: '30px',
 	height: '30px',
-	border: '1px solid var(--tt-border, #ececef)',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
-	background: 'var(--tt-card, #ffffff)',
-	color: 'var(--tt-muted, #9a9aa6)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
+	color: 'var(--tt-text, #5a5a66)',
 	fontSize: '15px',
 	lineHeight: 1,
 	cursor: 'pointer',
@@ -184,17 +166,15 @@ const NumberEditorStory = () => {
 					minWidth="5ch"
 					paddingX="12px"
 					paddingY="4px"
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-sm, 9px)"
-					background="var(--tt-card, #ffffff)"
+					border="0"
+					borderRadius="var(--tt-radius-sm, 8px)"
+					background="var(--tt-surface-alt, #f5f5f7)"
 					fontSize="inherit"
 					fontFamily="inherit"
 					outline="none"
-					transition="border-color 0.15s ease, box-shadow 0.15s ease"
-					_focus={{
-						borderColor: 'var(--tt-faint, #b6b6c0)',
-						boxShadow: '0 0 0 3px var(--tt-accent-tint, #fff5fa)'
-					}}
+					transition="background 0.15s ease"
+					_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
+					_focusVisible={{ outline: '2px solid var(--tt-accent, #ff4fa3)', outlineOffset: '2px' }}
 					onBlur={(e) => {
 						commitText((e.target as HTMLInputElement).value);
 						setDraft(String(value ?? 0));
@@ -234,23 +214,23 @@ export const inputsAndFormsStories: DesignSystemStory[] = [
 		id: 'settings-form',
 		title: 'Settings form idiom',
 		description:
-			'The live /settings composition: a SettingsSection card (eyebrow header + description) holding SettingRow rows — label and hint on the left, the control pushed right. The Switch is the real themed Chakra Switch: its checked track is var(--tt-rainbow-3), its resting track the grays.medium alias of --tt-faint. The inline Select keeps the theme’s stripped, borderless look for in-place value pickers.',
+			'The live /settings composition: a SettingsSection disclosure row (eyebrow label + description) holding SettingRow rows — label and hint on the left, the control pushed right. The Switch is the real themed Chakra Switch: its checked track is var(--tt-rainbow-3), its resting track the grays.medium alias of --tt-faint. The Select is the same themed wash field as Input.',
 		render: SettingsFormStory,
 		note: 'SettingRow + SettingsSection are imported from components/Settings/SettingsSection.tsx — the same modules /settings renders.'
 	},
 	{
 		id: 'tokened-field-recipe',
-		title: 'The tokened field recipe',
+		title: 'The wash field',
 		description:
-			'The form-field recipe shared by admin, /tests, and the builder drawer: mono uppercase micro-label above the field, 1px --tt-border, radius --tt-radius-sm, --tt-card fill, and focusBorderColor --tt-accent standing in for the globally-stripped Chakra focus ring. Payload/code textareas switch to mono type on the --tt-surface-alt wash.',
+			'The one field look for admin, /tests, the builder drawer and settings: a mono uppercase micro-label above a themed Input, Select or Textarea. A wash (--tt-surface-alt) with no border, radius --tt-radius-sm, hover --tt-surface-hover and a 2px --tt-accent outline on focus-visible. No local recipe is needed; block files spread QUIET.field. See Quiet surfaces, rule 5.',
 		render: TokenedFieldsStory,
-		note: 'The global theme removes every default focus ring (theme.tsx styles.global) — a tokened field MUST bring its own focus voice: accent border, or the accent-tint halo below.'
+		note: 'The theme removes Chakra’s blue ring and draws the 2px accent outline on :focus-visible for every field. Never remove it or swap it for a border colour.'
 	},
 	{
 		id: 'number-editor',
 		title: 'Number editor',
 		description:
-			'The house number editor from the Thingtime tree (NumberValueInput): a content-sized rounded input with − / + steppers replacing the heavy bordered Chakra NumberInput (the theme sets NumberInput to variant unstyled). A local draft keeps partial input like "-" or "1." from fighting the committed value; focus is the second focus voice — border --tt-faint plus a 3px --tt-accent-tint halo.',
+			'The house number editor from the Thingtime tree (NumberValueInput): a content-sized wash input with − / + steppers replacing the heavy Chakra NumberInput (the theme sets NumberInput to variant unstyled). A local draft keeps partial input like "-" or "1." from fighting the committed value; focus is the same 2px --tt-accent outline as every field.',
 		render: NumberEditorStory,
 		note: 'The real component is exported from components/Thingtime/Thingtime.tsx and reused verbatim by the concept viewers; this story re-renders its recipe so the docs chunk does not pull in the whole editor stack.'
 	}

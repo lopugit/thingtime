@@ -4,21 +4,28 @@ import { visitAuthoredHtmlMedia } from './authoredHtmlMedia';
 import {
 	createTemplateResolver,
 	defaultsFromArgs,
-	MAX_RESOLVED_NODES,
 	sanitizeArgSpecs
 } from '../../../components/ComponentsLibrary/componentTemplate';
-import { iterateStoredTemplateNodes, componentScopeValue, storedReferenceText, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
+import { iterateStoredTemplateNodes, componentScopeValue, storedReferenceText, StoredReferenceUnsupportedError, TEMPLATE_WRAPPER_KEYS } from '../../../components/ComponentsLibrary/componentTemplate';
 import { copiedMediaRefs, copiedMediaUrl } from '../../../components/Sharing/copiedMediaRefs';
+import type { WorkGuard } from '../../../utils/workGuard';
+import { serverScanGuard } from '../serverWorkGuard';
 
 // Media capabilities come only from literal first-party URLs in stored render
 // positions. Input values, arbitrary metadata and external links are not grants.
 export type CompositionMediaOptions = {
 	args?: Record<string, unknown>;
 	component?: (ref: string) => Record<string, any> | undefined;
+	guard?: WorkGuard;
+	/** Filled as ids are found, for a caller that keeps a stopped scan's finds. */
+	found?: Set<string>;
 };
 
+/** Every attachment a saved definition draws, however many there are. Throws when
+ * a template built to run away is stopped, so a copy, export or restore never
+ * silently leaves files out. */
 export const compositionAttachmentIds = (kinds: string[], crystal: Record<string, any>, options: CompositionMediaOptions = {}): Set<string> => {
-	const ids = new Set<string>();
+	const ids = options.found ?? new Set<string>();
 	const rootRefs = kinds.includes('component') ? copiedMediaRefs(crystal.render?.ttMediaRefs) : new Map<string, string>();
 	let resolvedRoot = true;
 	const url = (value: unknown) => {
@@ -29,21 +36,20 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		url(value);
 		return value;
 	};
-	const resolveStored = createTemplateResolver({ preserveUnboundTokens: true });
+	const guard = options.guard ?? serverScanGuard();
+	const resolveStored = createTemplateResolver({ preserveUnboundTokens: true, guard });
 	const storedScope = {
 		...defaultsFromArgs(sanitizeArgSpecs(crystal.args)),
 		...(crystal.savedArgs && typeof crystal.savedArgs === 'object' && !Array.isArray(crystal.savedArgs) ? crystal.savedArgs : {}),
 		...options.args
 	};
-	let visited = 0;
-	let propertyVisits = 0;
 	type Mode = 'literal' | 'stored' | 'resolved';
 	type Position = 'props' | 'style' | 'url';
 	// A wrapper can occupy the whole props record or any individual media
 	// value. Follow only output branches, keeping their rendering position;
 	// condition operands, map keys and arbitrary metadata are never outputs.
 	const mediaValue = (value: any, position: Position, mode: Mode, depth = 0, scope = storedScope): void => {
-		if (depth > 48 || ++propertyVisits > MAX_RESOLVED_NODES) return;
+		guard.step();
 		if (typeof value === 'string') {
 			const text = mode === 'stored' ? resolveStored(value, scope) : value;
 			if (position === 'url') url(text);
@@ -55,14 +61,14 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		if (Array.isArray(value)) {
 			if (position === 'style')
 				for (const child of value) {
-					if (propertyVisits >= MAX_RESOLVED_NODES) break;
 					visit(child);
 				}
 			return;
 		}
 		if (mode !== 'resolved') {
 			// Match template precedence; ttArg values are data, not fresh syntax.
-			if ('ttArg' in value || (!('ttMap' in value) && !('ttIf' in value) && 'ttFormat' in value)) {
+			if ('ttArg' in value || 'ttExpr' in value || (!('ttMap' in value) && !('ttIf' in value) && 'ttFormat' in value)) {
+				if ('ttExpr' in value) visit(value.onError);
 				if (mode === 'stored') mediaValue(resolveStored(value, scope), position, 'resolved', depth + 1, scope);
 				return;
 			}
@@ -70,8 +76,7 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 				visit(value.ttMap?.default);
 				if (value.ttMap?.values && typeof value.ttMap.values === 'object' && !Array.isArray(value.ttMap.values)) {
 					for (const child of Object.values(value.ttMap.values)) {
-						if (propertyVisits >= MAX_RESOLVED_NODES) break;
-						visit(child);
+							visit(child);
 					}
 				}
 				return;
@@ -81,11 +86,15 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 				visit(value.ttIf?.else);
 				return;
 			}
+			if ('ttLet' in value) {
+				visit(value.ttLet?.node);
+				visit(value.ttLet?.onError);
+				return;
+			}
 			if ('ttMerge' in value) {
 				if (position !== 'url' && Array.isArray(value.ttMerge))
 					for (const part of value.ttMerge) {
-						if (propertyVisits >= MAX_RESOLVED_NODES) break;
-						if (part && typeof part === 'object' && !Array.isArray(part)) visit(part);
+							if (part && typeof part === 'object' && !Array.isArray(part)) visit(part);
 					}
 				return;
 			}
@@ -96,11 +105,12 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			if ('ttEach' in value) {
 				if (position === 'style') visit(value.ttEach?.node);
 				visit(value.ttEach?.empty);
+				visit(value.ttEach?.before);
+				visit(value.ttEach?.after);
 				return;
 			}
 		}
 		for (const [key, child] of Object.entries(value)) {
-			if (propertyVisits >= MAX_RESOLVED_NODES) break;
 			if (position === 'style') visit(child);
 			else if (position === 'props') {
 				if (['src', 'poster', 'href'].includes(key)) mediaValue(child, 'url', mode, depth + 1, scope);
@@ -109,8 +119,20 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			}
 		}
 	};
+	// Props given to a child template (ttUse) can be drawn anywhere in it, a
+	// src included, so every value in them is a possible media URL.
+	const usedProps = (value: any, mode: Mode, scope: Record<string, unknown>, depth = 0): void => {
+		guard.step();
+		if (typeof value === 'string' || (value && typeof value === 'object' && !Array.isArray(value) && TEMPLATE_WRAPPER_KEYS.some((key) => key in value))) {
+			mediaValue(value, 'url', mode, depth, scope);
+			return;
+		}
+		if (Array.isArray(value)) for (const child of value) usedProps(child, mode, scope, depth + 1);
+		else if (value && typeof value === 'object') for (const child of Object.values(value)) usedProps(child, mode, scope, depth + 1);
+	};
 	const render = (node: any, depth = 0, mode: Mode = 'literal', scope = storedScope): void => {
-		if (!node || typeof node !== 'object' || depth > 64 || ++visited > 1600) return;
+		if (!node || typeof node !== 'object') return;
+		guard.step();
 		if (Array.isArray(node)) {
 			node.forEach((child) => render(child, depth + 1, mode, scope));
 			return;
@@ -129,7 +151,15 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			});
 			resolvedRoot = previousResolved;
 		}
+		if (node.ttUse !== undefined) usedProps(node.props, mode, scope);
+		if (node.ttTemplates && typeof node.ttTemplates === 'object' && !Array.isArray(node.ttTemplates))
+			// A template body sees only its props and page context, never args.
+			for (const body of Object.values(node.ttTemplates)) render(body, depth + 1, mode, {});
+		if (node.slots && typeof node.slots === 'object' && !Array.isArray(node.slots) && node.ttUse !== undefined)
+			for (const content of Object.values(node.slots)) render(content, depth + 1, mode, scope);
 		for (const child of [
+			node.node !== undefined && node.ttTemplates !== undefined ? node.node : undefined,
+			node.fallback !== undefined && (node.ttUse !== undefined || node.ttSlot !== undefined) ? node.fallback : undefined,
 			node.children,
 			node.rawChildren,
 			node.ttMerge,
@@ -138,23 +168,25 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			node.ttRepeat?.node,
 			node.ttEach?.node,
 			node.ttEach?.empty,
-			node.ttMap?.default
+			node.ttEach?.before,
+			node.ttEach?.after,
+			node.ttMap?.default,
+			node.ttLet?.node,
+			node.ttLet?.onError,
+			node.onError
 		])
 			render(child, depth + 1, mode, scope);
 		if (node.ttMap?.values && typeof node.ttMap.values === 'object')
 			Object.values(node.ttMap.values).forEach((child) => render(child, depth + 1, mode, scope));
 	};
 	const blocks = (nodes: unknown): void => visitStoredBlocks(nodes, (block,scope) => {
-   // Each validated block has its own render-expression budget. The page tree
-   // must never silently drop dependencies after an unrelated sibling.
-   visited = 0; propertyVisits = 0;
    mapStyleMediaUrls(block.css,cssUrl);
    if (block.type === 'media') url(block.src);
    if (block.type === 'text') url(block.href);
    if (block.type === 'text' || block.type === 'html') visitAuthoredHtmlMedia(block.html,url);
    if (block.type === 'component' && typeof block.component === 'string') {
     const component=options.component?.(block.component);
-    if(component) for(const id of compositionAttachmentIds(['component'],component,{args:block.args})) ids.add(id);
+    if(component) for(const id of compositionAttachmentIds(['component'],component,{args:block.args,guard})) ids.add(id);
    }
    if(block.type === 'element') {
     render({tag:block.tag,props:block.props});
@@ -261,11 +293,26 @@ export function* iterateStoredCompositionMedia(kinds: string[], crystal: Record<
 			stack.push(children());
 		}
 	}
+	// Child-template props: URL-shaped values (a path, an http(s) URL or one
+	// bound token) may become a src inside the template. Other text is prose.
+	function* usedValues(value: unknown, current: Record<string, unknown>): Generator<string | null> {
+		if (typeof value === 'string') {
+			if (/^(\/|https?:|\{)\S*$/.test(value)) yield* values(value, 'url', current, false);
+			return;
+		}
+		if (!value || typeof value !== 'object') return;
+		if (!Array.isArray(value) && TEMPLATE_WRAPPER_KEYS.some((key) => key in value)) {
+			if ('ttArg' in value || 'ttMap' in value || 'ttIf' in value) yield* values(value, 'url', current, false);
+			return;
+		}
+		for (const child of Array.isArray(value) ? value : Object.values(value)) yield* usedValues(child, current);
+	}
 	function* render(root: unknown, current: Record<string, unknown>) {
 		for (const step of iterateStoredTemplateNodes(root, current, options.signal)) {
 			if (!step) { yield null; continue; }
 			const { node, scope, opaque } = step;
-			if (!opaque && ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttMerge', 'ttRepeat', 'ttEach'].some(key => key in node)) continue;
+			if (!opaque && 'ttUse' in node) { yield* usedValues(node.props, scope); continue; }
+			if (!opaque && TEMPLATE_WRAPPER_KEYS.some(key => key in node)) continue;
 			yield* values(node.props, 'props', scope, opaque);
 		}
 	}

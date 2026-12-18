@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDraftSession } from './draftSession';
-import { draftConflict, validateDraftContent, type AccountDraft, type DraftContent } from './draftCore';
+import { draftConflict, DraftLimitError, validateDraftContent, type AccountDraft, type DraftContent } from './draftCore';
+import { DEFAULT_FEATURE_LIMITS, everyFeatureLimit, UNLIMITED } from '../api/utils/subscriptions/featureLimits';
 const content = (text: string): DraftContent => ({
 	name: text,
 	context: 'post:new:',
@@ -151,7 +152,9 @@ test('draft validation bounds JSON, unsafe fields, files and compare-and-swap re
 	assert.throws(() => validateDraftContent({ ...content('x'), snapshot: '{"__proto__":{}}' }));
 	assert.throws(() => validateDraftContent({ ...content('x'), snapshot: '[' }));
 	assert.throws(() => validateDraftContent({ ...content('x'), attachmentIds: ['file', 'file'] }));
-	assert.throws(() => validateDraftContent(content('x'.repeat(512 * 1024))));
+	let deep = '"end"';
+	for (let level = 0; level <= 64; level++) deep = `{"a":${deep}}`;
+	assert.throws(() => validateDraftContent({ ...content('x'), snapshot: deep }), /nested/);
 	assert.equal(draftConflict(2, 1, 'write2', 'write1'), 'conflict');
 	assert.equal(draftConflict(2, 1, 'write2', 'write2'), 'retry');
 	assert.equal(draftConflict(2, 2, 'write2', 'write3'), 'write');
@@ -260,4 +263,23 @@ test('retirement cancels an unsent draft rather than saving it before cleanup', 
 	assert.equal(removals, 0);
 	assert.equal(session.current(), null);
 	session.dispose();
+});
+
+test('draft size, files and name length are tier settings: unlimited on every tier, a finite value refuses', () => {
+	// Past the old 512 KB, 4,096 files, 160-character name and 30,000 values.
+	const large: DraftContent = {
+		...content('x'.repeat(600 * 1024)),
+		name: 'n'.repeat(400),
+		context: `thing:${'deep.'.repeat(100)}`,
+		snapshot: JSON.stringify({ text: 'x'.repeat(600 * 1024), blocks: Array.from({ length: 40_000 }, (_, i) => ({ i })) }),
+		attachmentIds: Array.from({ length: 5000 }, (_, i) => `file-${i}`)
+	};
+	for (const limits of [undefined, DEFAULT_FEATURE_LIMITS, everyFeatureLimit(UNLIMITED)])
+		assert.deepEqual(validateDraftContent(large, limits), large);
+	for (const [field, pattern] of [
+		['draftBytes', /bytes/],
+		['draftAttachments', /5,000/],
+		['draftNameChars', /400/]
+	] as const)
+		assert.throws(() => validateDraftContent(large, { ...DEFAULT_FEATURE_LIMITS, [field]: 100 }), (error: Error) => error instanceof DraftLimitError && pattern.test(error.message));
 });

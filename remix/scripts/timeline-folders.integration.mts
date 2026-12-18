@@ -13,7 +13,7 @@ async function call(path: string, body?: unknown, method = body === undefined ? 
   const response = await fetch(base + path, { method, headers: { Cookie: cookie, Origin: base!, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { response, data: await response.json() };
 }
-const username = `timeline-folders-${randomUUID().slice(0, 8)}`;
+const username = `timeline_folders_${randomUUID().slice(0, 8)}`;
 const password = `Timeline-${randomUUID()}-9a!`;
 const registered = await call('/api/v1/auth/register', { username, password, email: `${username}@example.invalid` });
 assert.equal(registered.data.ok, true);

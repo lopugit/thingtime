@@ -31,7 +31,7 @@ const owner = client(),
 	stranger = client(),
 	anon = client();
 await owner('/api/v1/login', 'POST', { username: fixture.username, password: fixture.password });
-const otherName = `draftqa-${randomBytes(5).toString('hex')}`;
+const otherName = `draftqa_${randomBytes(5).toString('hex')}`;
 const registered = await stranger('/api/v1/auth/register', 'POST', {
 	username: otherName,
 	password: randomBytes(24).toString('base64url'),

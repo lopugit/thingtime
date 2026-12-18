@@ -1,6 +1,7 @@
 import { normalizeEditorJsHeadingLevel, type EditorJsBlock, type EditorJsDoc } from '../Editor/editorJsValue';
 import { inlineStyleToTokens, sanitizeStyleTokens, tokensToInlineStyle, sanitizeInlineStyle, hasStyleTokens } from '../Editor/styleTokens';
 import { isSafeUrl } from '../Kinds/safeUrl';
+import { normalizePreviewUrl } from '../../utils/linkPreview/mediaProviders';
 
 // Editor.js doc ↔ HTML for builder text blocks: the rich-editor modal edits an
 // Editor.js document, storage stays the block's bounded `html` (rendered only
@@ -129,6 +130,16 @@ const blockToHtml = (block: EditorJsBlock): string => {
 			const source = typeof data.source === 'string' ? data.source : '';
 			return source ? `<p><a href="${escapeHtml(source)}">${escapeHtml(data.caption || source)}</a></p>` : '';
 		}
+		case 'linkPreview': {
+			// Rendered by the allowlisted tt-link-preview element (card / player).
+			const link = normalizePreviewUrl(data.link);
+			if (!link) return '';
+			const meta = (data.meta || {}) as Record<string, unknown>;
+			const title = typeof meta.title === 'string' && meta.title ? ` title="${escapeHtml(meta.title)}"` : '';
+			const image = typeof meta.image === 'string' && /^https:\/\//i.test(meta.image) ? ` src="${escapeHtml(meta.image)}"` : '';
+			const description = typeof meta.description === 'string' ? escapeHtml(meta.description) : '';
+			return `<tt-link-preview href="${escapeHtml(link)}"${title}${image}>${description}</tt-link-preview>`;
+		}
 		default:
 			return typeof data.text === 'string' ? `<p>${data.text}</p>` : '';
 	}
@@ -140,7 +151,7 @@ export const editorJsToHtml = (doc: EditorJsDoc): string =>
 			const html = blockToHtml(block);
 			const tokens = sanitizeStyleTokens(block.tunes?.style);
 			const style = [tokensToInlineStyle(tokens), tokens.align ? `text-align:${tokens.align}` : ''].filter(Boolean).join(';');
-			return style ? html.replace(/^<([a-z][a-z0-9]*)/i, (_, tag) => `<${tag} style="${escapeHtml(style)}"`) : html;
+			return style ? html.replace(/^<([a-z][a-z0-9-]*)/i, (_, tag) => `<${tag} style="${escapeHtml(style)}"`) : html;
 		})
 		.filter(Boolean)
 		.join('\n');
@@ -183,6 +194,15 @@ const elementToUnstyledBlocks = (el: Element): EditorJsBlock[] => {
 	}
 	if (tag === 'hr') {
 		return [{ type: 'delimiter', data: {} }];
+	}
+	if (tag === 'tt-link-preview') {
+		const link = normalizePreviewUrl(el.getAttribute('href'));
+		if (!link) return [];
+		const title = el.getAttribute('title') || '';
+		const image = el.getAttribute('src') || '';
+		const description = (el.textContent || '').trim();
+		const meta = { ...(title ? { title } : {}), ...(/^https:\/\//i.test(image) ? { image } : {}), ...(description ? { description } : {}) };
+		return [{ type: 'linkPreview', data: { link, ...(Object.keys(meta).length ? { meta } : {}) } }];
 	}
 	if (tag === 'table') {
 		const rows = Array.from(el.querySelectorAll('tr'));
@@ -246,6 +266,15 @@ const nodesToBlocks = (nodes: NodeListOf<ChildNode> | ChildNode[]): EditorJsBloc
 	flushInline();
 	return blocks;
 };
+
+/** A text block's plain text as one escaped paragraph (newlines → <br>). */
+export const builderTextToHtml = (text: string): string =>
+	`<p>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>`;
+
+/** Every Builder text editor (inline canvas and modal) edits an Editor.js
+ * document, so rich blocks such as link previews are always available. */
+export const builderTextToEditorJs = (html: string | undefined, text: string | undefined): EditorJsDoc =>
+	htmlToEditorJs(html || (text ? builderTextToHtml(text) : '<p></p>'));
 
 export const htmlToEditorJs = (html: string): EditorJsDoc => {
 	const fallback: EditorJsDoc = { blocks: [{ type: 'paragraph', data: { text: html } }] };

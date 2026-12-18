@@ -6,7 +6,7 @@ import { readLiveChatArchiveSource } from './liveChatArchiveRead';
 import { normalizeLiveChatArchive } from './liveChatArchiveNormalize';
 import { attachmentContentPath } from '../../../utils/attachmentContentUrl';
 import { withExportDeadline } from '../../../utils/thingTransfer/exportDeadline';
-import { TRANSFER_LIMITS } from '../../../utils/thingTransfer/format';
+import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { LiveChatArchiveSnapshot } from './liveChatArchiveCore';
 import type { OwnedChatArchive } from './chatArchiveReadTransfer';
 import { readLiveChatArchiveEmojis } from './liveChatArchiveEmojiTransfer';
@@ -52,7 +52,6 @@ export const readLiveChatArchiveTransfer = async (viewer: Viewer, id: string, fi
         avatar: false, linked: row.attachmentLinked === true }));
     const avatars = new Map<string, string>();
     const inlineAvatarFiles: NonNullable<OwnedChatArchive['inlineAvatarFiles']> = [];
-    let avatarBytes = 0;
     for (const member of source.members) {
       const profile = profiles.get(member.ownerId);
       if (!profile || profile.id !== member.ownerId) reject();
@@ -60,8 +59,7 @@ export const readLiveChatArchiveTransfer = async (viewer: Viewer, id: string, fi
       if (/^https:\/\//i.test(profile!.avatarUrl)) {
         const image = await deps.avatar(profile!.avatarUrl, signal);
         check();
-        avatarBytes += image.bytes.length;
-        if (!image.bytes.length || image.bytes.length > 2 * 1024 * 1024 || avatarBytes > TRANSFER_LIMITS.fileBytes ||
+        if (!image.bytes.length || image.bytes.length > 2 * 1024 * 1024 ||
           !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(image.mime)) reject();
         const avatarId = `avatar-file:${randomUUID()}`;
         avatars.set(member.ownerId, avatarId);
@@ -73,10 +71,9 @@ export const readLiveChatArchiveTransfer = async (viewer: Viewer, id: string, fi
       avatars.set(member.ownerId, avatarId);
       targets.push({ id: avatarId, targetId: member.shareId, avatar: true, linked: false });
     }
-    if (targets.length + inlineAvatarFiles.length > TRANSFER_LIMITS.files || new Set([...targets, ...inlineAvatarFiles].map(row => row.id)).size !== targets.length + inlineAvatarFiles.length) reject();
+    if (new Set([...targets, ...inlineAvatarFiles].map(row => row.id)).size !== targets.length + inlineAvatarFiles.length) reject();
     const files: LiveChatArchiveSnapshot['files'] = inlineAvatarFiles.map(({ id, targetId, mime, bytes }) => ({ id, targetId, mime, bytes }));
     const links: LiveChatArchiveSnapshot['links'] = [];
-    let bytes = avatarBytes;
     for (const target of targets) {
       check();
       const result = await deps.describe(viewer, target.id, { includeFiles: true, includeLinks: true });
@@ -91,8 +88,6 @@ export const readLiveChatArchiveTransfer = async (viewer: Viewer, id: string, fi
         links.push({ id: target.id, targetId: target.targetId });
       } else {
         if (!Number.isSafeInteger(file.size) || file.size < 0) reject();
-        bytes += file.size;
-        if (bytes > TRANSFER_LIMITS.fileBytes) reject();
         files.push({ id: target.id, targetId: target.targetId, mime: file.contentType, bytes: file.size });
       }
     }
@@ -105,5 +100,6 @@ export const readLiveChatArchiveTransfer = async (viewer: Viewer, id: string, fi
     return { ...archive, transferEmojis, inlineAvatarFiles,
       attachmentTargets: [...targets, ...inlineAvatarFiles].map(({ id, targetId }) => ({ id, targetId })),
       updatedAt: source.chat.updatedAt.toISOString() };
-  }, parent);
+  // Part of preparing one export, which the export's own deadline bounds.
+  }, parent, HOST_RUN_MS);
 };

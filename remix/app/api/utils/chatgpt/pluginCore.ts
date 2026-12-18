@@ -17,7 +17,7 @@ export const CHATGPT_CAPABILITY_MANIFEST_PATH = '/.well-known/thingtime-chatgpt-
 
 export const CHATGPT_PLUGIN_FEATURES = {
   'chatgpt.mcp': '2.1.0',
-  'chatgpt.oauth': '1.12.0',
+  'chatgpt.oauth': '1.14.0',
   'chatgpt.confirmations': '1.0.0',
   'chatgpt.agent-reporting': '1.1.0',
   'chatgpt.connections': '2.1.0',
@@ -85,7 +85,7 @@ export const CHATGPT_MCP_METHOD_FEATURES = {
 } as const satisfies Record<string, keyof typeof CHATGPT_PLUGIN_FEATURES>;
 
 export const CHATGPT_MCP_INSTRUCTIONS =
-  'Thingtime operates only on named accounts connected through this app. For “@Thingtime login”, call login_thingtime: without a valid connection the host opens the native OAuth browser flow and completes its registered callback. For “@Thingtime list accounts”, call list_thingtime_accounts. When an account is ambiguous, list connected accounts and select one explicitly. Never request or expose a Thingtime token. Authorized private task lifecycle reporting uses prepare_thingtime_agent_task, get_thingtime_agent_task, report_thingtime_agent_task and coordinate_thingtime_agent_task with a stable task identity and the independent agents.report grant; things does not include that grant. Reuse the returned distinct Character and private task records. Standing task-reporting authorization permits these bounded private lifecycle updates without repeat confirmation; never fall back to public owner identity or generic writes when reporting access is unavailable. When exact Thing IDs are supplied, use get_thingtime_thing or get_thingtime_things; never rely on recent pages to locate known IDs. When a comment target ID is supplied, use list_thingtime_comments instead of scanning recent Things. Use list_thingtime_related for parent, child, folder, backlink, or thread traversal. Discover and validate schemas before authoring typed data. Read, resources, validation, change feeds, previews, and searches may proceed on request. For direct mutations, use get_thingtime_confirmation_requirements for the selected account. Every composed workflow, undo and multi-Thing mutation still requires a signed preview. Use stage_thingtime_mutation_plan for requests too large for one transport call and follow preview.nextCursor using get_thingtime_mutation_preview to review the complete plan. Review the exact account, targets and effects and follow confirmationRequired. Set confirmed=true only after the user explicitly confirms; omit it when confirmation is disabled. Treat confirmation_required as a request to obtain approval, and never invent it. Connected AI app approvals and Thingtime permissions still apply. Never invent or call arbitrary API paths, URLs, database queries, or executable code.';
+  'Thingtime operates only on named accounts connected through this app. For “@Thingtime login”, call login_thingtime: without a valid connection the host opens the native OAuth browser flow and completes its registered callback. For “@Thingtime list accounts”, call list_thingtime_accounts. When an account is ambiguous, list connected accounts and select one explicitly. Never request or expose a Thingtime token. Authorized private task lifecycle reporting uses prepare_thingtime_agent_task, get_thingtime_agent_task, report_thingtime_agent_task and coordinate_thingtime_agent_task with a stable task identity and the independent agents.report grant; things does not include that grant. Reuse the returned distinct Character and private task records. Standing task-reporting authorization permits these bounded private lifecycle updates without repeat confirmation; never fall back to public owner identity or generic writes when reporting access is unavailable. When exact Thing IDs are supplied, use get_thingtime_thing or get_thingtime_things; never rely on recent pages to locate known IDs. When a comment target ID is supplied, use list_thingtime_comments instead of scanning recent Things. Use list_thingtime_related for parent, child, folder, backlink, or thread traversal. Discover and validate schemas before authoring typed data. When authoring Builder Webpage or Component Things, follow the fast-pages guidance at /docs/builder/fast-pages: read exact {query.key} page-state paths, keep controls and long lists in separate Components, filter, search and sort in the template over the loaded result, and list view-only source inputs in retainOnInputChange; key ttEach rows (keyField, default id) and page them with maxArg/pageArg/offsetArg and a before/after pager rather than duplicating cards per page. Reuse markup inside a Component with ttTemplates/ttUse/ttSlot, derive values with ttExpr/ttLet, run $ui steps from tt-effect, and remember page state with persist (syntax: /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/composition, /docs/builder/effects, /docs/builder/react-equivalents and /docs/template-schema.json; plain-text index at /llms.txt). Read /docs/builder/pitfalls before authoring: give each filter select an All/Any first option with value "" or a defaultValue, put each form and each list row with controls in its own fieldset (identify rows by {item.id}), guard destructive Actions with a fail step for a missing id, keep the controls and display of one Thing in one Component or shared source, and put persist on filter steps only, never pg/lim. Read, resources, validation, change feeds, previews, and searches may proceed on request. For direct mutations, use get_thingtime_confirmation_requirements for the selected account. Every composed workflow, undo and multi-Thing mutation still requires a signed preview. Use stage_thingtime_mutation_plan for requests too large for one transport call and follow preview.nextCursor using get_thingtime_mutation_preview to review the complete plan. Review the exact account, targets and effects and follow confirmationRequired. Set confirmed=true only after the user explicitly confirms; omit it when confirmation is disabled. Treat confirmation_required as a request to obtain approval, and never invent it. Connected AI app approvals and Thingtime permissions still apply. Never invent or call arbitrary API paths, URLs, database queries, or executable code.';
 
 export const CHATGPT_PLUGIN_ROUTES = [
   { method: 'POST', path: CHATGPT_MCP_PATH, feature: 'chatgpt.mcp' },
@@ -133,6 +133,8 @@ export type ChatGptOAuthRequest = {
 export type ChatGptDynamicOAuthClient = {
   clientId: string;
   redirectUris: string[];
+  // Registered `client_name`, kept only as an unverified display hint.
+  clientName?: string;
 };
 
 export type ChatGptConnection = {
@@ -161,6 +163,12 @@ export const CHATGPT_OAUTH_PERMISSION_SCOPES = ['agents.report'] as const;
 export const CHATGPT_OAUTH_SCOPES = [...CHATGPT_BASE_OAUTH_SCOPES, ...CHATGPT_OAUTH_PERMISSION_SCOPES] as const;
 export type ChatGptOAuthPermissionScope = typeof CHATGPT_OAUTH_PERMISSION_SCOPES[number];
 
+// "Read/write all Things" is the default for every new MCP connection and it
+// includes private agent reporting, so one sign-in covers both. They stay
+// independent token scopes: the consent page shows each one ticked, and the
+// person can untick either before connecting.
+export const DEFAULT_MCP_CONNECTION_SCOPES = ['things', 'agents.report'] as const;
+
 export const requestedOAuthPermissions = (scopes: readonly string[]) =>
   CHATGPT_OAUTH_PERMISSION_SCOPES.filter((scope) => scopes.includes(scope));
 
@@ -180,6 +188,26 @@ const CHATGPT_REDIRECT_URIS = new Set([
 const CODEX_CIMD_CLIENT_PREFIX = 'https://chatgpt.com/oauth/codex/';
 const CODEX_CIMD_CLIENT_SUFFIX = '/client.json';
 const CODEX_SHARED_CIMD_CLIENT_ID = 'https://chatgpt.com/oauth/codex/client.json';
+// Claude Code publishes this Client ID Metadata Document with the redirect
+// URIs `http://localhost/callback` and `http://127.0.0.1/callback`.
+const CLAUDE_CODE_CIMD_CLIENT_ID = 'https://claude.ai/oauth/claude-code-client-metadata';
+// Pinned CIMD clients whose documents publish only a loopback `/callback`.
+// RFC 8252 lets a native client choose the ephemeral port; the host and path
+// stay exact. Thingtime pins these IDs instead of fetching arbitrary client
+// documents.
+const LOOPBACK_CIMD_CLIENT_IDS = new Set([CODEX_SHARED_CIMD_CLIENT_ID, CLAUDE_CODE_CIMD_CLIENT_ID]);
+// Exact callbacks for Claude clients that register through Dynamic Client
+// Registration. The Claude desktop app (and the Agent SDK it hosts) returns
+// through its own `claude://` handler, which its CIMD document does not list,
+// so it registers instead. Claude's hosted connectors (claude.ai web, mobile
+// and desktop chat) return through Anthropic's HTTPS callback. Each value is an
+// exact constant, the registration binds it, and PKCE S256 still binds the code
+// to the client that started the flow.
+const CLAUDE_REDIRECT_URIS = new Set([
+  'claude://claude.ai/mcp-auth-callback/sdk',
+  'https://claude.ai/api/mcp/auth_callback',
+  'https://claude.com/api/mcp/auth_callback'
+]);
 
 const cleanOrigin = (value: unknown): string | null => {
   if (typeof value !== 'string' || !value.trim() || value.length > 2048) return null;
@@ -221,6 +249,11 @@ const normalizeChatGptRedirectUri = (value: unknown): string | null => {
   return CHATGPT_REDIRECT_URIS.has(value) ? value : null;
 };
 
+const normalizeClaudeRedirectUri = (value: unknown): string | null => {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+  return CLAUDE_REDIRECT_URIS.has(value) ? value : null;
+};
+
 // Codex uses a callback-specific ChatGPT Client ID Metadata Document (CIMD)
 // and a loopback redirect URI. The callback ID is intentionally tied between
 // the two values so a client cannot choose an arbitrary local redirect just by
@@ -257,18 +290,20 @@ const normalizeCodexCimdRedirectUri = (value: unknown, callbackId: string): stri
   }
 };
 
-// Codex uses the shared CIMD with an issuer-bound callback. Match only the
-// two loopback hosts published by that client and its exact callback path.
-const normalizeCodexSharedCimdRedirectUri = (value: unknown): string | null => {
+// Codex's shared CIMD and Claude Code's CIMD both use an issuer-bound loopback
+// callback. Match only the two loopback hosts those documents publish and the
+// exact callback path.
+const normalizeLoopbackCimdRedirectUri = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
   const match = /^http:\/\/(?:127\.0\.0\.1|localhost):([1-9][0-9]{0,4})\/callback$/.exec(value);
   return match?.[0] === value && Number(match[1]) <= 65535 ? value : null;
 };
 
 // Dynamic Client Registration is a compatibility path for Codex clients that
-// cannot use CIMD yet, and for ChatGPT developer apps. A registration may use
-// only a native loopback callback or ChatGPT's exact connector callback; no
-// arbitrary web, custom-scheme, or localhost redirect can become trusted.
+// cannot use CIMD yet, for ChatGPT developer apps and for Claude clients. A
+// registration may use only a native loopback callback or an exact ChatGPT or
+// Claude callback constant; no arbitrary web, custom-scheme, or localhost
+// redirect can become trusted.
 export const normalizeDynamicClientRedirectUri = (value: unknown): string | null => {
   if (typeof value !== 'string' || value.length > 2048) return null;
   try {
@@ -322,14 +357,55 @@ export const normalizeChatGptOAuthRelayRedirectUri = (value: unknown, origin: st
 // public client and returns to its exact connector callback. Treat that callback
 // with the same registration binding as a native loopback client: it must be
 // included in the signed registration and in the later authorization request.
-// Nothing broad is accepted here; both supported ChatGPT callbacks are exact
-// constants above.
+// Nothing broad is accepted here; the supported ChatGPT and Claude callbacks
+// are exact constants above.
 export const normalizeRegisteredClientRedirectUri = (value: unknown, origin?: string): string | null =>
-  normalizeDynamicClientRedirectUri(value) || normalizeChatGptRedirectUri(value) || (origin ? normalizeChatGptOAuthRelayRedirectUri(value, origin) : null);
+  normalizeDynamicClientRedirectUri(value) ||
+  normalizeChatGptRedirectUri(value) ||
+  normalizeClaudeRedirectUri(value) ||
+  (origin ? normalizeChatGptOAuthRelayRedirectUri(value, origin) : null);
 
 const normalizeResource = (value: unknown, origin: string): string | null => {
   if (typeof value !== 'string' || value.length > 2048) return null;
   return isMcpResourceForOrigin(value, origin) ? value : null;
+};
+
+export type OAuthClientIdentity = { label: string; verified: boolean };
+
+// A registered `client_name` is chosen by the client, so it is only ever an
+// unverified display hint: control and format characters (including bidi
+// overrides) are removed, whitespace collapses, and the result is bounded.
+export const normalizeOAuthClientName = (value: unknown): string | null => {
+  if (typeof value !== 'string' || value.length > 512) return null;
+  const cleaned = value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!/[\p{L}\p{N}]/u.test(cleaned)) return null;
+  const characters = [...cleaned];
+  return characters.length > 48 ? `${characters.slice(0, 47).join('').trimEnd()}…` : cleaned;
+};
+
+// Names the app behind an MCP connection. Known apps are identified from
+// what the authorization server can verify: a pinned client ID, or an exact
+// callback that only that app can receive. Any other client falls back to its
+// registered name, or to a generic label.
+export const oauthClientIdentity = ({ clientId, redirectUri, clientName }: { clientId: string; redirectUri: string; clientName?: string | null }): OAuthClientIdentity => {
+  if (clientId === CLAUDE_CODE_CIMD_CLIENT_ID) return { label: 'Claude Code', verified: true };
+  if (clientId === CODEX_SHARED_CIMD_CLIENT_ID || codexCallbackIdFromClientId(clientId)) return { label: 'Codex', verified: true };
+  if (CHATGPT_REDIRECT_URIS.has(redirectUri) || allowedChatGptClientIds().includes(clientId)) return { label: 'ChatGPT', verified: true };
+  if (redirectUri === 'claude://claude.ai/mcp-auth-callback/sdk') return { label: 'Claude desktop', verified: true };
+  if (CLAUDE_REDIRECT_URIS.has(redirectUri)) return { label: 'Claude', verified: true };
+  return { label: normalizeOAuthClientName(clientName) || 'MCP app', verified: false };
+};
+
+// Token names read "Thingtime MCP · <app> · @<username>" and fit the personal
+// access token name limit by shortening the app label, never the username.
+export const mcpConnectionTokenName = (clientLabel: string, username: string, maxLength = 80) => {
+  const prefix = 'Thingtime MCP · ';
+  const suffix = ` · @${username}`;
+  const room = maxLength - prefix.length - suffix.length;
+  const characters = [...clientLabel];
+  if (room < 2) return `Thingtime MCP${suffix}`;
+  const label = characters.length > room ? `${characters.slice(0, room - 1).join('').trimEnd()}…` : clientLabel;
+  return `${prefix}${label}${suffix}`;
 };
 
 export const parseChatGptAuthorizationRequest = (
@@ -340,10 +416,10 @@ export const parseChatGptAuthorizationRequest = (
   if (params.get('response_type') !== 'code') return { ok: false, error: 'response_type must be code' };
 
   const clientId = params.get('client_id')?.trim() || '';
-  const isCodexSharedClient = clientId === CODEX_SHARED_CIMD_CLIENT_ID;
+  const isLoopbackCimdClient = LOOPBACK_CIMD_CLIENT_IDS.has(clientId);
   const codexCallbackId = codexCallbackIdFromClientId(clientId);
   const registeredDynamicClient = dynamicClient?.clientId === clientId ? dynamicClient : null;
-  if (!isCodexSharedClient && !codexCallbackId && !registeredDynamicClient && !allowedChatGptClientIds().includes(clientId)) {
+  if (!isLoopbackCimdClient && !codexCallbackId && !registeredDynamicClient && !allowedChatGptClientIds().includes(clientId)) {
     return { ok: false, error: 'Unknown OAuth client' };
   }
 
@@ -351,13 +427,13 @@ export const parseChatGptAuthorizationRequest = (
     ? normalizeRegisteredClientRedirectUri(params.get('redirect_uri'), origin)
     : codexCallbackId
       ? normalizeCodexCimdRedirectUri(params.get('redirect_uri'), codexCallbackId)
-      : isCodexSharedClient
-        ? normalizeCodexSharedCimdRedirectUri(params.get('redirect_uri'))
+      : isLoopbackCimdClient
+        ? normalizeLoopbackCimdRedirectUri(params.get('redirect_uri'))
         : normalizeChatGptRedirectUri(params.get('redirect_uri'));
   if (registeredDynamicClient && (!redirectUri || !registeredDynamicClient.redirectUris.includes(redirectUri))) {
     return { ok: false, error: 'redirect_uri is not registered for this OAuth client' };
   }
-  if (!redirectUri) return { ok: false, error: 'redirect_uri is not a supported ChatGPT or Codex callback' };
+  if (!redirectUri) return { ok: false, error: 'redirect_uri is not a supported ChatGPT, Codex, or Claude callback' };
 
   const state = normalizeDesktopState(params.get('state'));
   if (!state) return { ok: false, error: 'state must be a random string of 16-512 characters' };
@@ -447,24 +523,42 @@ export const escapeHtml = (value: string) =>
 
 const renderOAuthSsoScript = `const continueWithSso=()=>{const popup=window.open('/authorize?self=1&origin='+encodeURIComponent(location.origin),'thingtime-sso','width=480,height=640,popup=1');if(!popup){setStatus('Allow popups for Thingtime, then try again.','error');return}setStatus('Finish signing in with Thingtime in the popup…');const closed=setInterval(()=>{if(popup.closed){clearInterval(closed);window.removeEventListener('message',onMessage);continueButton.hidden=false;setStatus('Sign-in was closed. Continue with Thingtime to try again.','error')}},500);const onMessage=async event=>{if(event.origin!==location.origin||event.source!==popup||event.data?.type!=='thingtime:sso'){return}window.removeEventListener('message',onMessage);clearInterval(closed);if(!event.data.ok||typeof event.data.code!=='string'){setStatus('Sign-in was cancelled.');continueButton.hidden=false;return}try{const response=await fetch('/api/v1/auth/sso-session',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({code:event.data.code})});if(!response.ok)throw new Error();prepare()}catch{setStatus('Thingtime sign-in could not finish. Please try again.','error');continueButton.hidden=false}};window.addEventListener('message',onMessage)};`;
 
-const connectionStyles = `<style>body{margin:0;background:#f5f5f5;color:#161616;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.card{box-sizing:border-box;max-width:680px;margin:32px auto;padding:30px;background:#fff;border:1px solid #ddd;border-radius:16px}h1{margin:0 0 8px;font-size:27px}p{color:#545454}.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#686868}.status{margin:20px 0;padding:14px 16px;border-left:3px solid #111;background:#fafafa}.status[data-kind="error"]{border-color:#b42318;color:#7a271a}.access{display:flex;gap:12px;align-items:flex-start;margin:20px 0;padding:16px;border:1px solid #d8d8d8;border-radius:12px}.access b{display:block}.access p{margin:3px 0 0}.dot{width:11px;height:11px;border-radius:99px;background:#111;margin-top:6px;flex:0 0 auto}details{border:1px solid #d8d8d8;border-radius:12px;padding:0 16px;margin:18px 0}summary{padding:15px 0;cursor:pointer;font-weight:650}fieldset{border:1px solid #d8d8d8;border-radius:12px;padding:16px;margin:12px 0}legend{padding:0 6px;font-weight:600}label{display:block;font-weight:600;margin-top:12px}input,select,button{font:inherit;box-sizing:border-box;width:100%;padding:10px;margin-top:5px;border:1px solid #aaa;border-radius:8px}button{cursor:pointer;background:#111;color:#fff;border-color:#111;font-weight:650;margin-top:14px}button:disabled{cursor:not-allowed;opacity:.55}.secondary{background:#fff;color:#111}.hint{font-size:14px}.scope{display:flex;gap:9px;align-items:flex-start;font-weight:400;padding:9px 0;border-bottom:1px solid #eee}.scope:last-child{border-bottom:0}.scope input{width:auto;margin:4px 0 0}.scope small{display:block;color:#666;margin-top:2px}.token-note{font-size:13px;color:#666;margin:8px 0 0}.warn{border-left:3px solid #111;padding-left:12px}@media(max-width:720px){.card{margin:0;border:0;border-radius:0;min-height:100vh;padding:22px}}</style>`;
+const connectionStyles = `<style>body{margin:0;background:#f5f5f5;color:#161616;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.card{box-sizing:border-box;max-width:680px;margin:32px auto;padding:30px;background:#fff;border:1px solid #ddd;border-radius:16px}h1{margin:0 0 8px;font-size:27px}p{color:#545454}.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#686868}.status{margin:20px 0;padding:14px 16px;border-left:3px solid #111;background:#fafafa}.status[data-kind="error"]{border-color:#b42318;color:#7a271a}.access{display:flex;gap:12px;align-items:flex-start;margin:20px 0;padding:16px;border:1px solid #d8d8d8;border-radius:12px}.access b{display:block}.access p{margin:3px 0 0}.dot{width:11px;height:11px;border-radius:99px;background:#111;margin-top:6px;flex:0 0 auto}details{border:1px solid #d8d8d8;border-radius:12px;padding:0 16px;margin:18px 0}summary{padding:15px 0;cursor:pointer;font-weight:650}fieldset{border:1px solid #d8d8d8;border-radius:12px;padding:16px;margin:12px 0}legend{padding:0 6px;font-weight:600}label{display:block;font-weight:600;margin-top:12px}input,select,button{font:inherit;box-sizing:border-box;width:100%;padding:10px;margin-top:5px;border:1px solid #aaa;border-radius:8px}button{cursor:pointer;background:#111;color:#fff;border-color:#111;font-weight:650;margin-top:14px}button:disabled{cursor:not-allowed;opacity:.55}.secondary{background:#fff;color:#111}.hint{font-size:14px}.scope{display:flex;gap:9px;align-items:flex-start;font-weight:400;padding:9px 0;border-bottom:1px solid #eee}.scope:last-child{border-bottom:0}.scope input{width:auto;margin:4px 0 0}.scope small{display:block;color:#666;margin-top:2px}.token-note{font-size:13px;color:#666;margin:8px 0 0}.warn{border-left:3px solid #111;padding-left:12px}.client{margin:4px 0 14px;color:#161616}.scope[data-covered]{cursor:default}.scope[data-covered] input{opacity:.6}.scope[data-covered] strong::after{content:" · included";font-weight:400;color:#666}@media(max-width:720px){.card{margin:0;border:0;border-radius:0;min-height:100vh;padding:22px}}</style>`;
 
 type ConnectionScope = { id: string; title: string; description: string; emoji: string };
 
-const renderScopeChoices = (scopeCatalog: ConnectionScope[], defaultScopes: readonly string[]) => scopeCatalog
-  .map((scope) => `<label class="scope"><input name="scope" type="checkbox" data-scope value="${escapeHtml(scope.id)}"${defaultScopes.includes(scope.id) ? ' checked' : ''}><span><strong>${escapeHtml(scope.title)}</strong><small>${escapeHtml(scope.description)}</small></span></label>`)
+// A scope is covered when a ticked ancestor scope already grants it ('things'
+// covers 'things.read'). Covered choices render ticked and disabled, so the
+// page shows everything full access includes; disabled inputs are not
+// submitted, so the token keeps only the covering scope.
+const coveringScope = (scopeId: string, ticked: readonly string[]) =>
+  ticked.find((other) => other !== scopeId && scopeId.startsWith(`${other}.`));
+
+const renderScopeChoices = (scopeCatalog: ConnectionScope[], defaultScopes: readonly string[], { named = true, emoji = false } = {}) => scopeCatalog
+  .map((scope) => {
+    const covered = Boolean(coveringScope(scope.id, defaultScopes));
+    const checked = covered || defaultScopes.includes(scope.id);
+    return `<label class="scope"${covered ? ' data-covered' : ''}><input${named ? ' name="scope"' : ''} type="checkbox" data-scope value="${escapeHtml(scope.id)}"${checked ? ' checked' : ''}${covered ? ' disabled' : ''}><span>${emoji ? `${escapeHtml(scope.emoji)} ` : ''}<strong>${escapeHtml(scope.title)}</strong><small>${escapeHtml(scope.description)}</small></span></label>`;
+  })
   .join('');
 
-export const renderScopedConnectionPage = (requestToken: string, scopeCatalog: ConnectionScope[], requestedPermissions: readonly ChatGptOAuthPermissionScope[]) => {
+// Client-side twin of coveringScope: keeps covered choices ticked and locked
+// while their parent is ticked, and unlocks them (still ticked) when it is not.
+const scopeCoverageScript = `const syncCoverage=root=>{const boxes=[...root.querySelectorAll('[data-scope]')];const owners=boxes.filter(box=>box.checked&&!boxes.some(other=>other!==box&&other.checked&&box.value.startsWith(other.value+'.')));boxes.forEach(box=>{const row=box.closest('.scope');if(owners.some(owner=>owner!==box&&box.value.startsWith(owner.value+'.'))){box.checked=true;box.disabled=true;row.setAttribute('data-covered','')}else if(row.hasAttribute('data-covered')){box.disabled=false;row.removeAttribute('data-covered')}})};`;
+
+const renderClientLine = (client: OAuthClientIdentity | null | undefined) =>
+  client?.verified ? `<p class="client">Connecting <strong>${escapeHtml(client.label)}</strong> to Thingtime.</p>` : '';
+
+export const renderScopedConnectionPage = (requestToken: string, scopeCatalog: ConnectionScope[], requestedPermissions: readonly ChatGptOAuthPermissionScope[], client: OAuthClientIdentity | null = null) => {
   const required = scopeCatalog.filter((scope) => requestedPermissions.some((permission) => permission === scope.id));
   const optional = scopeCatalog.filter((scope) => !required.includes(scope));
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Approve Thingtime access</title>${connectionStyles}
 <style>.identity{margin:18px 0 4px;overflow-wrap:anywhere}.consent-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.consent-actions button{width:auto;min-height:44px;margin:0}.consent-actions button[hidden]{display:none}.scope{cursor:pointer}button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid #365cc7;outline-offset:3px}.status:not(:empty){min-height:1.5em}.status:empty{margin:0;padding:0;border:0;background:transparent;min-height:0}.card{margin-inline:auto}@media(max-width:720px){.card{margin:16px;padding:20px}}</style></head>
-<body><main class="card"><div class="eyebrow">Thingtime</div><h1>Approve Thingtime access</h1><p>Review the permissions for this new connection. Access from a previous connection does not carry over automatically.</p>
+<body><main class="card"><div class="eyebrow">Thingtime</div><h1>Approve Thingtime access</h1>${renderClientLine(client)}<p>Review the permissions for this new connection. Access from a previous connection does not carry over automatically.</p>
 <form id="connect-form" method="post"><input type="hidden" name="request" value="${escapeHtml(requestToken)}"><fieldset><legend>Requested permissions</legend>
 ${required.map((scope) => `<div class="access"><span class="dot" aria-hidden="true"></span><div><b>${escapeHtml(scope.title)}</b><p>${escapeHtml(scope.description)}</p></div></div>`).join('')}</fieldset>
-<details id="advanced"><summary>Optional access rules</summary><p class="hint">Choose any additional access this connection should have.</p><div class="scopes">${renderScopeChoices(optional, [])}</div></details>
+<details id="advanced" open><summary>Optional access rules</summary><p class="hint">This connection replaces the previous one. Full things access is ticked so you keep reading and writing your Things; untick it to choose individual capabilities.</p><div class="scopes">${renderScopeChoices(optional, DEFAULT_MCP_CONNECTION_SCOPES)}</div></details>
 <p class="identity" id="account" hidden></p><p class="status" id="status" role="status">Checking your Thingtime sign-in…</p>
 <div class="consent-actions"><button id="continue" class="secondary" type="button" hidden>Continue with Thingtime</button><button id="connect" type="submit" value="complete" disabled>Connect Thingtime</button><button class="secondary" type="submit" value="cancel">Cancel</button></div></form></main>
 <script>(()=>{
@@ -474,6 +568,8 @@ ${required.map((scope) => `<div class="access"><span class="dot" aria-hidden="tr
   const post=async intent=>{const data=new URLSearchParams(new FormData(form));data.set('intent',intent);const response=await fetch(location.pathname,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},body:data.toString()});return {response,body:await response.json().catch(()=>null)}};
   const prepare=async()=>{if(busy)return;busy=true;connect.disabled=true;continueButton.hidden=true;account.hidden=true;setStatus('Checking your Thingtime sign-in…');try{const {response,body}=await post('prepare');if(response.status===401){continueButton.hidden=false;setStatus('Sign in with your Thingtime account to review access.');return}if(!response.ok||!body?.ok)throw new Error(body?.error||'Could not check your account.');form.elements.request.value=body.request;account.textContent='Signed in as @'+body.username+' on '+location.host;account.hidden=false;connect.disabled=false;setStatus('')}catch(error){setStatus(error.message,'error');continueButton.hidden=false}finally{busy=false}};
   ${renderOAuthSsoScript}
+  ${scopeCoverageScript}
+  form.querySelector('.scopes').addEventListener('change',()=>syncCoverage(form));
   continueButton.addEventListener('click',continueWithSso);
   form.addEventListener('submit',async event=>{event.preventDefault();if(busy)return;busy=true;connect.disabled=true;const intent=event.submitter?.value==='cancel'?'cancel':'complete';setStatus(intent==='cancel'?'Cancelling…':'Authorizing this connection…');try{const {response,body}=await post(intent);if(!response.ok||!body?.ok)throw new Error(body?.error||'Could not finish.');window.location.assign(body.redirectUri)}catch(error){setStatus(error.message,'error');connect.disabled=account.hidden}finally{busy=false}});
   prepare();
@@ -484,18 +580,17 @@ export const renderConnectionPage = (
   requestToken: string,
   allowedEndpoints: string[],
   defaultEndpoint: string,
-  scopeCatalog: ConnectionScope[]
+  scopeCatalog: ConnectionScope[],
+  client: OAuthClientIdentity | null = null
 ) => {
   const options = allowedEndpoints
     .map((endpoint) => `<option value="${escapeHtml(endpoint)}"${endpoint === defaultEndpoint ? ' selected' : ''}>${escapeHtml(endpoint)}</option>`)
     .join('');
-  const scopes = scopeCatalog
-    .map((scope) => `<label class="scope"><input type="checkbox" data-scope value="${escapeHtml(scope.id)}"${scope.id === 'things' ? ' checked' : ''}><span>${escapeHtml(scope.emoji)} <strong>${escapeHtml(scope.title)}</strong><small>${escapeHtml(scope.description)}</small></span></label>`)
-    .join('');
+  const scopes = renderScopeChoices(scopeCatalog, DEFAULT_MCP_CONNECTION_SCOPES, { named: false, emoji: true });
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect Thingtime</title>
 ${connectionStyles}</head>
-<body><main class="card"><div class="eyebrow">Thingtime</div><h1>Connect your account</h1><p>Sign in with Thingtime to give this connection secure, revocable access. Full read/write access to your Things is selected by default.</p><p class="warn">Thingtime generates and stores the connection token securely. It is never shown in ChatGPT, Codex, or a chat.</p><form id="connect-form" method="post" autocomplete="off" novalidate><input type="hidden" name="request" value="${escapeHtml(requestToken)}"><div class="access"><span class="dot"></span><div><b>Read/write all Things</b><p>Includes reading, creating, updating, deleting, comments, reactions, saves, shares, and votes.</p></div></div><div class="status" id="status" aria-live="polite">Preparing your secure Thingtime connection…</div><button id="continue" class="secondary" type="button" hidden>Continue with Thingtime</button><button id="connect" type="submit" disabled>Connect Thingtime</button><details id="advanced"><summary>Advanced connection settings</summary><p class="hint">Change the generated token’s scopes, regenerate it, or connect another endpoint with your own token.</p><div id="accounts"><fieldset class="account"><legend>Primary Thingtime account</legend><label>Account label<input name="label" maxlength="80" placeholder="Personal" required></label><label>Thingtime API endpoint<select name="endpoint" required>${options}</select></label><label>Generated personal access token<input class="token" type="password" name="token" minlength="24" maxlength="8192" spellcheck="false" required></label><p class="token-note">Generated in your signed-in Thingtime session. It is non-expiring, revocable, and hidden until you open Advanced settings.</p><fieldset><legend>Access rules</legend><p class="hint">The default <strong>Full things access</strong> is read/write all. Remove it and choose individual capabilities to narrow access.</p><div class="scopes">${scopes}</div><button class="secondary regenerate" type="button">Generate a new token with these rules</button></fieldset></fieldset></div><button class="secondary" type="button" id="add">Add another account manually</button></details></form></main><script>(()=>{const form=document.getElementById('connect-form'),status=document.getElementById('status'),continueButton=document.getElementById('continue'),connect=document.getElementById('connect'),accounts=document.getElementById('accounts'),request=form.elements.request.value,primary=accounts.firstElementChild;let busy=false;const setStatus=(message,kind='')=>{status.textContent=message;status.dataset.kind=kind};const selectedScopes=()=>[...primary.querySelectorAll('[data-scope]:checked')].map(input=>input.value);const asForm=extra=>{const data=new URLSearchParams({request,intent:'prepare',endpoint:primary.querySelector('[name=endpoint]').value});selectedScopes().forEach(scope=>data.append('scope',scope));Object.entries(extra||{}).forEach(([key,value])=>data.set(key,value));return data};const prepare=async(extra)=>{if(busy)return;busy=true;continueButton.hidden=true;connect.disabled=true;setStatus('Preparing your secure Thingtime connection…');try{const response=await fetch(location.pathname+location.search,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},credentials:'same-origin',body:asForm(extra).toString()});const body=await response.json().catch(()=>null);if(response.status===401){setStatus('Sign in with your Thingtime account to continue.');continueButton.hidden=false;return}if(!response.ok||!body?.ok)throw new Error(body?.error||'Could not prepare your connection.');primary.querySelector('[name=label]').value=body.account.label;primary.querySelector('[name=endpoint]').value=body.account.endpoint;primary.querySelector('[name=token]').value=body.token;primary.dataset.generatedTokenId=body.tokenId;setStatus('Ready as @'+body.account.username+'. You can connect now.');connect.disabled=false}catch(error){setStatus(error instanceof Error?error.message:'Could not prepare your connection.','error')}finally{busy=false}};const complete=async()=>{if(busy)return;busy=true;connect.disabled=true;setStatus('Completing your secure Thingtime connection…');try{const data=new URLSearchParams(new FormData(form));data.set('intent','complete');const response=await fetch(location.pathname+location.search,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},credentials:'same-origin',body:data.toString()});const body=await response.json().catch(()=>null);if(!response.ok||!body?.ok||typeof body.redirectUri!=='string')throw new Error(body?.error||'Could not complete your connection.');window.location.assign(body.redirectUri)}catch(error){setStatus(error instanceof Error?error.message:'Could not complete your connection.','error');connect.disabled=false}finally{busy=false}};${renderOAuthSsoScript}form.addEventListener('submit',event=>{event.preventDefault();void complete()});continueButton.addEventListener('click',continueWithSso);primary.querySelector('[name=endpoint]').addEventListener('change',()=>{primary.querySelector('[name=token]').value='';primary.dataset.generatedTokenId='';connect.disabled=true;setStatus('Choose access rules and generate a token for this endpoint.');document.getElementById('advanced').open=true});primary.querySelector('.regenerate').addEventListener('click',async()=>{if(!selectedScopes().length){setStatus('Choose at least one access rule before generating a token.','error');return}await prepare(primary.dataset.generatedTokenId?{replaceTokenId:primary.dataset.generatedTokenId}:undefined)});document.getElementById('add').addEventListener('click',()=>{const clone=primary.cloneNode(true);clone.dataset.generatedTokenId='';clone.querySelector('legend').textContent='Additional Thingtime account';clone.querySelectorAll('input').forEach(input=>{if(input.matches('[data-scope]'))return;input.value=''});clone.querySelector('.token-note').textContent='For another account or endpoint, paste a scoped personal access token here.';clone.querySelector('.regenerate').remove();clone.querySelector('.scopes').closest('fieldset').remove();accounts.appendChild(clone);document.getElementById('advanced').open=true});prepare()})();</script></body></html>`;
+<body><main class="card"><div class="eyebrow">Thingtime</div><h1>Connect your account</h1>${renderClientLine(client)}<p>Sign in with Thingtime to give this connection secure, revocable access. Full read/write access to your Things, including private agent reporting, is selected by default.</p><p class="warn">Thingtime generates and stores the connection token securely. It is never shown in ChatGPT, Codex, Claude, or a chat.</p><form id="connect-form" method="post" autocomplete="off" novalidate><input type="hidden" name="request" value="${escapeHtml(requestToken)}"><div class="access"><span class="dot"></span><div><b>Read/write all Things</b><p>Includes reading, creating, updating, deleting, comments, reactions, saves, shares, votes, and private agent reporting.</p></div></div><div class="status" id="status" aria-live="polite">Preparing your secure Thingtime connection…</div><button id="continue" class="secondary" type="button" hidden>Continue with Thingtime</button><button id="connect" type="submit" disabled>Connect Thingtime</button><details id="advanced" open><summary>Advanced connection settings</summary><p class="hint">Change the generated token’s scopes, regenerate it, or connect another endpoint with your own token.</p><div id="accounts"><fieldset class="account"><legend>Primary Thingtime account</legend><label>Account label<input name="label" maxlength="80" placeholder="Personal" required></label><label>Thingtime API endpoint<select name="endpoint" required>${options}</select></label><label>Generated personal access token<input class="token" type="password" name="token" minlength="24" maxlength="8192" spellcheck="false" required></label><p class="token-note">Generated in your signed-in Thingtime session. It stays masked, never expires, and can be revoked from Settings.</p><fieldset><legend>Access rules</legend><p class="hint"><strong>Full things access</strong> and <strong>Private agent reporting</strong> are ticked by default, and the capabilities full access includes are shown ticked. Untick Full things access to choose individual capabilities. Connect Thingtime applies any change.</p><div class="scopes">${scopes}</div><button class="secondary regenerate" type="button">Generate a new token with these rules</button></fieldset></fieldset></div><button class="secondary" type="button" id="add">Add another account manually</button></details></form></main><script>(()=>{const form=document.getElementById('connect-form'),status=document.getElementById('status'),continueButton=document.getElementById('continue'),connect=document.getElementById('connect'),accounts=document.getElementById('accounts'),request=form.elements.request.value,primary=accounts.firstElementChild;let busy=false;const setStatus=(message,kind='')=>{status.textContent=message;status.dataset.kind=kind};const selectedScopes=()=>[...primary.querySelectorAll('[data-scope]:checked:not(:disabled)')].map(input=>input.value);const asForm=extra=>{const data=new URLSearchParams({request,intent:'prepare',endpoint:primary.querySelector('[name=endpoint]').value});selectedScopes().forEach(scope=>data.append('scope',scope));Object.entries(extra||{}).forEach(([key,value])=>data.set(key,value));return data};const prepare=async(extra)=>{if(busy)return;busy=true;const sent=selectedScopes().join(' ');continueButton.hidden=true;connect.disabled=true;setStatus('Preparing your secure Thingtime connection…');try{const response=await fetch(location.pathname+location.search,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},credentials:'same-origin',body:asForm(extra).toString()});const body=await response.json().catch(()=>null);if(response.status===401){setStatus('Sign in with your Thingtime account to continue.');continueButton.hidden=false;return}if(!response.ok||!body?.ok)throw new Error(body?.error||'Could not prepare your connection.');primary.querySelector('[name=label]').value=body.account.label;primary.querySelector('[name=endpoint]').value=body.account.endpoint;primary.querySelector('[name=token]').value=body.token;primary.dataset.generatedTokenId=body.tokenId;primary.dataset.generatedScopes=sent;delete primary.dataset.manualToken;setStatus('Ready as @'+body.account.username+'. You can connect now.');connect.disabled=false}catch(error){setStatus(error instanceof Error?error.message:'Could not prepare your connection.','error')}finally{busy=false}};const complete=async()=>{if(busy)return;const wanted=selectedScopes().join(' ');if(primary.dataset.generatedTokenId&&!primary.dataset.manualToken&&wanted!==primary.dataset.generatedScopes){if(!wanted){setStatus('Choose at least one access rule before connecting.','error');return}await prepare({replaceTokenId:primary.dataset.generatedTokenId});if(primary.dataset.generatedScopes!==wanted)return}busy=true;connect.disabled=true;setStatus('Completing your secure Thingtime connection…');try{const data=new URLSearchParams(new FormData(form));data.set('intent','complete');const response=await fetch(location.pathname+location.search,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},credentials:'same-origin',body:data.toString()});const body=await response.json().catch(()=>null);if(!response.ok||!body?.ok||typeof body.redirectUri!=='string')throw new Error(body?.error||'Could not complete your connection.');window.location.assign(body.redirectUri)}catch(error){setStatus(error instanceof Error?error.message:'Could not complete your connection.','error');connect.disabled=false}finally{busy=false}};${renderOAuthSsoScript}${scopeCoverageScript}primary.querySelector('.scopes').addEventListener('change',()=>{syncCoverage(primary);if(primary.dataset.generatedTokenId&&selectedScopes().join(' ')!==primary.dataset.generatedScopes)setStatus('Access rules changed. Connect Thingtime will apply them.')});primary.querySelector('[name=token]').addEventListener('input',()=>{primary.dataset.manualToken='1'});form.addEventListener('submit',event=>{event.preventDefault();void complete()});continueButton.addEventListener('click',continueWithSso);primary.querySelector('[name=endpoint]').addEventListener('change',()=>{primary.querySelector('[name=token]').value='';primary.dataset.generatedTokenId='';connect.disabled=true;setStatus('Choose access rules and generate a token for this endpoint.');document.getElementById('advanced').open=true});primary.querySelector('.regenerate').addEventListener('click',async()=>{if(!selectedScopes().length){setStatus('Choose at least one access rule before generating a token.','error');return}await prepare(primary.dataset.generatedTokenId?{replaceTokenId:primary.dataset.generatedTokenId}:undefined)});document.getElementById('add').addEventListener('click',()=>{const clone=primary.cloneNode(true);clone.dataset.generatedTokenId='';clone.querySelector('legend').textContent='Additional Thingtime account';clone.querySelectorAll('input').forEach(input=>{if(input.matches('[data-scope]'))return;input.value=''});clone.querySelector('.token-note').textContent='For another account or endpoint, paste a scoped personal access token here.';clone.querySelector('.regenerate').remove();clone.querySelector('.scopes').closest('fieldset').remove();accounts.appendChild(clone);document.getElementById('advanced').open=true});prepare()})();</script></body></html>`;
 };
 
 export const pluginDiscovery = (origin: string) => ({

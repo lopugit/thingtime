@@ -56,7 +56,7 @@ export type SchemaThingFormBodyProps = {
 const inputSx = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
   border: '1px solid transparent',
-  borderRadius: 'var(--tt-radius-sm, 9px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   fontSize: '13px',
   height: '32px',
   paddingX: 2.5,
@@ -120,7 +120,7 @@ const LeafInput = ({ field, value, onChange }: LeafInputProps) => {
         <Select
           background="var(--tt-surface-alt, #f5f5f7)"
           border="1px solid transparent"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           fontSize="13px"
           maxWidth="240px"
           onChange={(event) => onChange(event.target.value || undefined)}
@@ -207,11 +207,9 @@ const FieldRow = ({ field, value, onChange, base }: FieldRowProps) => {
       !!current && typeof current === 'object' && !Array.isArray(current) && Object.keys(current).length > 0;
     return (
       <Flex
-        border="1px solid var(--tt-border, #ececef)"
-        borderRadius="var(--tt-radius-md, 12px)"
         direction="column"
         gap={2}
-        padding={2.5}
+        paddingY={2}
       >
         <Flex align="center" justify="space-between">
           <Text color="var(--tt-ink, #16161a)" fontSize="13px" fontWeight={600}>
@@ -246,11 +244,9 @@ const FieldRow = ({ field, value, onChange, base }: FieldRowProps) => {
     const spec = field.items;
     return (
       <Flex
-        border="1px solid var(--tt-border, #ececef)"
-        borderRadius="var(--tt-radius-md, 12px)"
         direction="column"
         gap={2}
-        padding={2.5}
+        paddingY={2}
       >
         <Flex align="center" gap={2}>
           <Text color="var(--tt-ink, #16161a)" fontSize="13px" fontWeight={600}>
@@ -265,7 +261,7 @@ const FieldRow = ({ field, value, onChange, base }: FieldRowProps) => {
           <Flex align="flex-start" gap={2} key={index}>
             <Box flex={1}>
               {spec?.type === 'object' ? (
-                <Flex border="1px dashed var(--tt-border, #ececef)" borderRadius="var(--tt-radius-sm, 9px)" direction="column" gap={2} padding={2}>
+                <Flex borderTop="1px solid var(--tt-border-light, #f0f0f2)" direction="column" gap={2} paddingY={2}>
                   {(spec.children || []).map((child) => {
                     const childPath = child.name.split('.');
                     const childValue = getPath((item || {}) as Record<string, unknown>, childPath);

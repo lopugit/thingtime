@@ -30,7 +30,7 @@ function EmailSettingsScope({ ownerId }: { ownerId: string }) {
 		<Flex direction="column" gap={4} minW={0}>
 			<SettingsSection
 				eyebrow="Email accounts"
-				description="Connect as many accounts as you need. Choose cloud storage, a device copy, both, or pause syncing while keeping your saved mail. API relay works in browsers and native apps without an extra installation."
+				description="Email setup syncs across your Thingtime devices. Choose cloud storage, a device copy, both, or pause syncing. Device app passwords and connector pairing stay on this device."
 			>
 				<Flex gap={2} wrap="wrap">
 					<RainbowButton onClick={() => setDraft(newMailAccount())} isDisabled={!mail.ready || mail.busy}>
@@ -46,7 +46,7 @@ function EmailSettingsScope({ ownerId }: { ownerId: string }) {
 				<GoogleMailConnect ownerId={ownerId} onConnected={mail.refresh} />
 				{!mail.data.state.accounts.length && <Text fontSize="sm">Your connected accounts will appear here.</Text>}
 				{mail.data.state.accounts.map((account) => (
-					<Flex key={account.id} direction="column" gap={2} py={3} borderBottom="1px solid var(--tt-border, #ececef)">
+					<Flex key={account.id} direction="column" gap={2} py={3} borderBottom="1px solid var(--tt-border-light, #f0f0f2)">
 						<Text fontWeight="600" overflowWrap="anywhere">
 							{account.name}
 						</Text>

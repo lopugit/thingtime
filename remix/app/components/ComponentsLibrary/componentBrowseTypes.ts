@@ -1,10 +1,10 @@
 import {
   ACTION_KEY_PATTERN,
   DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS,
-  MAX_ACTION_KEY_CHARS,
-  MAX_WEBPAGE_SOURCE_INTERVAL_MS,
-  MIN_WEBPAGE_SOURCE_INTERVAL_MS
+  LONGEST_TIMER_MS,
+  MAX_ACTION_KEY_CHARS
 } from '~/schemas/registry';
+import { DEFAULT_FEATURE_LIMITS, exceedsLimit } from '~/api/utils/subscriptions/featureLimits';
 import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourceInputs';
 
 import type { ThingSourceBinding } from '../Builder/liveComponent';
@@ -256,9 +256,7 @@ export const catalogEntryFrom = (shareId: string, crystal: Record<string, unknow
 export const SOURCE_PARAM_KEYS = ['source', 'refresh', 'interval', 'inputs'] as const;
 export type SourceRefreshMode = NonNullable<ThingSourceBinding['refresh']>;
 export const SOURCE_REFRESH_MODES: SourceRefreshMode[] = ['load', 'manual', 'interval'];
-const MAX_SOURCE_INPUT_KEYS = 32;
-const MAX_SOURCE_INPUT_CHARS = 4000;
-const SOURCE_INPUT_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
+const SOURCE_INPUT_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export const isSourceActionKey = (value: string): boolean =>
   value.length > 0 && value.length <= MAX_ACTION_KEY_CHARS && ACTION_KEY_PATTERN.test(value);
@@ -266,7 +264,7 @@ export const isSourceActionKey = (value: string): boolean =>
 export const clampSourceInterval = (raw: unknown): number => {
   const value = Number(raw);
   if (!Number.isFinite(value)) return DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS;
-  return Math.max(MIN_WEBPAGE_SOURCE_INTERVAL_MS, Math.min(MAX_WEBPAGE_SOURCE_INTERVAL_MS, Math.round(value)));
+  return Math.max(1, Math.min(LONGEST_TIMER_MS, Math.round(value)));
 };
 
 export type SourceInputs = Record<string, SourceInputValue>;
@@ -286,7 +284,7 @@ export const parseSourceInputsJson = (raw: string): { ok: true; inputs: SourceIn
   for (const [name, value] of Object.entries(parsed as Record<string, unknown>)) {
     if (!SOURCE_INPUT_KEY_PATTERN.test(name) || ['__proto__', 'constructor', 'prototype'].includes(name)) return { ok: false, error: `Input name “${name}” must be a simple identifier` };
     if (typeof value === 'string') {
-      if (value.length > MAX_SOURCE_INPUT_CHARS) return { ok: false, error: `Input “${name}” is too long` };
+      if (exceedsLimit(DEFAULT_FEATURE_LIMITS.stateValueChars, value.length)) return { ok: false, error: `Input “${name}” is too long` };
       inputs[name] = value;
     } else if ((typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean') {
       inputs[name] = value;
@@ -296,7 +294,7 @@ export const parseSourceInputsJson = (raw: string): { ok: true; inputs: SourceIn
       inputs[name] = binding;
     }
     count += 1;
-    if (count > MAX_SOURCE_INPUT_KEYS) return { ok: false, error: `At most ${MAX_SOURCE_INPUT_KEYS} inputs` };
+    if (exceedsLimit(DEFAULT_FEATURE_LIMITS.sourceInputs, count)) return { ok: false, error: `At most ${DEFAULT_FEATURE_LIMITS.sourceInputs} inputs` };
   }
   return { ok: true, inputs: count ? inputs : undefined };
 };

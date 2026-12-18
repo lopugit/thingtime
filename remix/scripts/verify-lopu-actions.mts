@@ -21,7 +21,7 @@ async function api(path: string, body?: unknown) {
   return result;
 }
 const suffix = randomUUID().slice(0, 8);
-const registered = await api('/api/v1/auth/register', { username: `lopu-actions-${suffix}`, password: 'Synthetic-only-Local-2026!', email: `lopu-actions-${suffix}@example.invalid` });
+const registered = await api('/api/v1/auth/register', { username: `lopu_actions_${suffix}`, password: 'Synthetic-only-Local-2026!', email: `lopu-actions-${suffix}@example.invalid` });
 const actor = () => getCurrentUser(new Request(base + '/api/v1/lopu/chats/reply', { headers: { Cookie: cookie } }));
 const viewer = { id: registered.user.id, username: registered.user.username };
 const rootId = randomUUID(), equipmentId = randomUUID();

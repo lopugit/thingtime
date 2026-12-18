@@ -68,7 +68,7 @@ assert.match(
 );
 assert.match(
   codeqlCaller,
-  /^  control-plane:\n    if: github\.event_name != 'pull_request_target'\n    uses: lopugit\/thingtime\/\.github\/workflows\/codeql-analysis\.yml@github-actions$/m,
+  /^  thingtime-github-actions:\n    if: github\.event_name != 'pull_request_target'\n    uses: lopugit\/thingtime\/\.github\/workflows\/codeql-analysis\.yml@github-actions$/m,
   'read-capped PR events must call only the unprivileged CodeQL analyzer'
 );
 assert.match(

@@ -1,3 +1,5 @@
+import { AttachmentPresentationContext, AttachmentPresentationControls } from './AttachmentPresentationControls';
+import type { AttachmentPresentation } from '~/schemas/attachmentPresentation';
 import React from 'react';
 import {
 	Button,
@@ -11,7 +13,8 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 	Portal,
-	Textarea
+	Textarea,
+	useOutsideClick
 } from '@chakra-ui/react';
 import { Check, Pencil, X } from 'lucide-react';
 
@@ -21,7 +24,7 @@ import { attachmentDisplayName, normalizePublicAttachment } from './attachmentUi
 import type { PublicAttachment } from './attachmentTypes';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 // Pencil affordance on a READY attachment tile: a compact popover editing the
 // owner-authored title/description, saved through attachments/annotate (empty
@@ -39,18 +42,40 @@ export type AttachmentAnnotatePopoverProps = {
 export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps) => {
 	const { attachment, onApply, disabled, triggerProps } = props;
 	const api = useApi();
+	const { mediaStyles, onStyle } = React.useContext(AttachmentPresentationContext);
+	const canStyle = !!onStyle && (attachment.mediaKind === 'image' || attachment.mediaKind === 'video');
+	const [styleDraft, setStyleDraft] = React.useState<AttachmentPresentation>({});
 	const lopu = useLopu();
 	const [isOpen, setIsOpen] = React.useState(false);
 	const [titleDraft, setTitleDraft] = React.useState('');
 	const [descriptionDraft, setDescriptionDraft] = React.useState('');
 	const [filenamePreviewDraft, setFilenamePreviewDraft] = React.useState('');
 
-	const close = () => setIsOpen(false);
+	const close = React.useCallback(() => setIsOpen(false), []);
+	const triggerRef = React.useRef<HTMLButtonElement>(null);
+	const contentRef = React.useRef<HTMLDivElement>(null);
+
+	// Native select pickers can blur the control without a DOM focus target.
+	// Dismiss on an outside tap or click, so picker focus loss keeps the draft open.
+	useOutsideClick({
+		ref: contentRef,
+		enabled: isOpen,
+		handler(event) {
+			const target = event.composedPath()[0] ?? event.target;
+			if (target instanceof Node && !triggerRef.current?.contains(target)) close();
+		}
+	});
 
 	const save = () => {
 		const title = titleDraft.trim();
 		const description = descriptionDraft.trim();
 		const filenamePreview = filenamePreviewDraft.trim();
+		if (canStyle) onStyle?.(attachment.id, Object.keys(styleDraft).length ? styleDraft : undefined);
+		if (title === (attachment.title || '') && description === (attachment.description || '') &&
+			filenamePreview === (attachment.filenamePreview || '')) {
+			close();
+			return;
+		}
 		const previous = attachment;
 		const optimistic: PublicAttachment = { ...attachment };
 		if (filenamePreview) optimistic.filenamePreview = filenamePreview;
@@ -74,11 +99,20 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 	};
 
 	return (
-		<Popover isOpen={isOpen} onClose={close} placement="bottom-end" isLazy>
+		<Popover
+			isOpen={isOpen}
+			onClose={close}
+			closeOnBlur={false}
+			placement="bottom-end"
+			strategy="fixed"
+			modifiers={[{ name: 'preventOverflow', options: { padding: 12, altAxis: true, tether: false } }, { name: 'flip', options: { padding: 12 } }]}
+			isLazy
+		>
 			<PopoverTrigger>
 				<IconButton
-					aria-label={`Edit display filename, title and description for ${attachmentDisplayName(attachment)}`}
-					title="Edit filename preview, title & description"
+					ref={triggerRef}
+					aria-label={`Edit ${attachmentDisplayName(attachment)}`}
+					title={canStyle ? 'Edit details and styling' : 'Edit filename preview, title & description'}
 					icon={<Pencil size={14} />}
 					size="sm"
 					variant="ghost"
@@ -98,6 +132,7 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 						setTitleDraft(attachment.title || '');
 						setDescriptionDraft(attachment.description || '');
 						setFilenamePreviewDraft(attachment.filenamePreview || '');
+						setStyleDraft(mediaStyles?.[attachment.id] ?? {});
 						setIsOpen(true);
 					}}
 					{...triggerProps}
@@ -105,15 +140,15 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 			</PopoverTrigger>
 			<Portal>
 				<PopoverContent
+					ref={contentRef}
 					width="min(320px, calc(100vw - 24px))"
 					maxWidth="calc(100vw - 24px)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="var(--tt-radius-md, 12px)"
 					boxShadow="var(--tt-shadow-popover, 0 8px 30px rgba(0,0,0,0.12))"
 					zIndex={10220}
 					onClick={(event) => event.stopPropagation()}
 				>
-					<PopoverBody padding={3}>
+					<PopoverBody padding={3} maxHeight="min(75dvh, 600px)" overflowY="auto">
 						<Flex flexDirection="column" rowGap={2}>
 							<FormControl>
 								<FormLabel fontSize="11px" fontWeight={600} color={MUTED} marginBottom={1}>
@@ -153,6 +188,9 @@ export const AttachmentAnnotatePopover = (props: AttachmentAnnotatePopoverProps)
 									onChange={(event) => setDescriptionDraft(event.target.value)}
 								/>
 							</FormControl>
+							{
+								canStyle && <AttachmentPresentationControls value={styleDraft} onChange={setStyleDraft} inherited />
+							}
 							<Flex columnGap={2}>
 								<Button type="button" size="xs" leftIcon={<Check size={13} />} borderRadius={RADIUS_SM} onClick={save}>
 									Save details ✨

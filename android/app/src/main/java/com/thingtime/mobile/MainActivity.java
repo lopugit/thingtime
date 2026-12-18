@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
           };
           window.thingtimeDeviceTransport.onmessage = event => { try { receive(event.data instanceof ArrayBuffer ? {type:"mobile-files-read-frame",payload:{frame:event.data}} : JSON.parse(event.data)); } catch {} };
           window.thingtimeNativeBridge = {
-            version:'1.4.0', platform:'android', isNativeWebView:true, devicePairingVersion:'1.0.0', fileUploadVersion:'1.3.0', fileAccessVersion:'__ACCESS_VERSION__', fileStagingVersion:'__STAGING_VERSION__', filePublicationVersion:'1.1.0', fileTrashVersion:'1.2.0', fileVersionsVersion:'1.0.0', fileExportVersion:'1.0.0',
+            version:'1.4.0', platform:'android', isNativeWebView:true, browserReturnVersion:'1.0.0', devicePairingVersion:'1.0.0', fileUploadVersion:'1.3.0', fileAccessVersion:'__ACCESS_VERSION__', fileStagingVersion:'__STAGING_VERSION__', filePublicationVersion:'1.1.0', fileTrashVersion:'1.2.0', fileVersionsVersion:'1.0.0', fileExportVersion:'1.0.0',
             postMessage:message => window.thingtimeDeviceTransport.postMessage(JSON.stringify(message)),
             __BINARY_METHOD__
             onMessage:listener => { listeners.add(listener); return () => listeners.delete(listener); },
@@ -107,6 +107,15 @@ public final class MainActivity extends Activity {
     private void unavailable(String message) { TextView text=new TextView(this); text.setText(message); text.setPadding(32,96,32,32); setContentView(text); }
     private void cancel() { generation.incrementAndGet(); runningRequest=null; }
     private void handle(JSONObject message,JavaScriptReplyProxy reply) throws Exception {
+        if ("browser-return-open".equals(message.optString("type"))) {
+            JSONObject payload=message.optJSONObject("payload");
+            if (payload==null) return;
+            java.net.URI target=new java.net.URI(payload.optString("url"));
+            if ("https".equals(target.getScheme()) && target.getHost()!=null && target.getUserInfo()==null) {
+                startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(target.toASCIIString())));
+            }
+            return;
+        }
         if("file-export".equals(message.optString("type"))) { exports.handle(message,reply);return; }
         if("mobile-files".equals(message.optString("type"))) { folders.handle(message,reply);return; }
         if(!"mobile-device".equals(message.optString("type"))) return;

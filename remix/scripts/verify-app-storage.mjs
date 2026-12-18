@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomBytes } from 'node:crypto';
 // Live, public-API-only verification for registered-app storage accounting.
 // Creates one app and two users against the supplied disposable environment,
 // proves owner plan/default/single/bulk sub-tier management, then proves the
@@ -23,7 +24,7 @@ const USER_ALLOWANCE = 50 * 1024 * 1024;
 const MANAGED_DEFAULT_ALLOWANCE = 64 * 1024 * 1024;
 const MANAGED_USER_ALLOWANCE = 80 * 1024 * 1024;
 const MANAGED_SINGLE_USER_ALLOWANCE = 96 * 1024 * 1024;
-const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+const suffix = `${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
 
 let passed = 0;
 const failures = [];
@@ -62,7 +63,7 @@ const api = async (path, { cookie, token, method = 'GET', body, origin } = {}) =
 };
 
 const register = async (label) => {
-  const username = `quota-${label}-${suffix}`;
+  const username = `quota_${label}_${suffix}`;
   const response = await fetch(`${BASE.replace(/\/$/, '')}/api/v1/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

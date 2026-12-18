@@ -27,6 +27,7 @@ mock.module('./accounting', { namedExports: {
 mock.module('../rateLimit/enforce', { namedExports: { enforceRateLimit: async () => ({ allowed: true }), rateLimitedResponseInit: () => ({ status: 429 }) } });
 mock.module('../ai/models', { namedExports: { listAiModels: async () => ({ models: [], defaults: {} }), resolveLopuModelChoice: () => ({ ok: true, choice: null }) } });
 mock.module('./chatMedia.server', { namedExports: { resolveLopuMedia: async () => ({ text: '', media: [] }) } });
+mock.module('../subscriptions/tierAllowances', { namedExports: { accountTierAllowances: async () => ({ lopuFilesPerMessage: null, lopuThingsPerMessage: null, lopuPagesPerMessage: null, lopuRecalledFiles: null, reminderRelatedThings: null }) } });
 mock.module('./chatAttachments', { namedExports: { lopuReferenceIds: () => [], resolveLopuThingReferences: async () => [], lopuReferenceContext: () => '' } });
 mock.module('./chat', { namedExports: {
   hasLopuChatProviderConfigured: () => false, lopuChatProviderMode: () => 'auto',

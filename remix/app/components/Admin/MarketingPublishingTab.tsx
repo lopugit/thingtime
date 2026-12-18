@@ -52,7 +52,7 @@ const StateDot = ({ on }: { on: boolean }) => (
 );
 
 const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (
-	<Box px={3} py={2} border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 10px)" minWidth="120px">
+	<Box px={3} py={2} background="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" minWidth="120px">
 		<Text {...eyebrow}>{label}</Text>
 		<Text fontWeight={700} fontSize="15px" color="var(--tt-ink, #16161a)" marginTop={0.5}>
 			{value}
@@ -431,9 +431,7 @@ const CategoryPages = ({ category, published, busy, setState }: { category: stri
 							align="center"
 							px={2}
 							py={1.5}
-							border="1px solid var(--tt-border, #ececef)"
-							borderRadius="var(--tt-radius-md, 10px)"
-							background="var(--tt-card, #ffffff)"
+							_notFirst={{ borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }}
 							data-testid="admin-marketing-page-row"
 							data-published={on ? 'true' : 'false'}
 						>

@@ -9,9 +9,11 @@ import { useLocalThingtimeNode } from '~/components/Devices/useLocalThingtimeNod
 import { useDeviceStore } from '~/components/Devices/useDeviceStore';
 import { useNodePanelPreference } from '~/components/Devices/useNodePanelPreference';
 import { getElectronBridge } from '~/utils/electronBridge';
+import { useCurrentPageBuilder } from '~/components/Builder/CurrentPageBuilder';
 import { SettingsSection, SettingRow } from './SettingsSection';
 export function ThingsSettings() {
 	const user = useCurrentUser();
+	const { enabled: builderEnabled, setEnabled: setBuilderEnabled } = useCurrentPageBuilder();
 	const mobile = supportsMobileDevice();
 	const available = mobile || Boolean(getElectronBridge()?.nodeGetStatus);
 	const devices = useDeviceStore({ userId: user?.id, enabled: available && !!user && !user.temporary && user.accountKind === 'user' });
@@ -21,6 +23,13 @@ export function ThingsSettings() {
 	const [dismissed, setDismissed] = useNodePanelPreference(user?.id);
 	return (
 		<>
+			{user && (
+				<SettingsSection eyebrow="Builder" summary={builderEnabled ? 'On' : 'Off'}>
+					<SettingRow label="Builder mode" hint="Show layout editing controls throughout Thingtime in this browser.">
+						<Switch aria-label="Builder mode" isChecked={builderEnabled} onChange={event => setBuilderEnabled(event.target.checked)} />
+					</SettingRow>
+				</SettingsSection>
+			)}
 			<SettingsSection eyebrow={mobile ? "This device" : "This Mac"} description="Local connection, folder access and privacy settings." open={localOpen} onToggle={setLocalOpen} summary={node.available ? node.pairedToCurrentAccount ? "Paired to this account" : "Connection settings available" : "Desktop connection unavailable"}>
                 {mobile && user?.id && !user.temporary && user.accountKind === 'user' ? <MobileDeviceSetupCard ownerId={user.id} onPaired={devices.refreshList} /> : null}
 				{node.available ? (

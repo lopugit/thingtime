@@ -1,6 +1,10 @@
-// Inline @mention tokenization shared by the composer autocomplete
-// (components/Feed/MentionAutocomplete.tsx), the PostCard renderer, and the
-// server's mention-notification emitter (api/utils/notifications/mentions.ts).
+// Inline @mention tokenization shared by the app-wide autocomplete
+// (components/Mentions/MentionAutocompleteHost.tsx via ~/utils/mentionInput),
+// every renderer (PostCard, rich-text blocks, messenger rows, profile bios —
+// components/Mentions/MentionText.tsx and components/Editor/inlineHtmlText.ts),
+// and the server's mention-notification emitters (api/utils/notifications/
+// mentions.ts for posts/comments, api/utils/messenger/messageNotifications.ts
+// for chat messages).
 // One grammar in one module — what the composer suggests, what the card
 // linkifies, and who the server notifies can never drift apart. Mirrors
 // components/Feed/hashtags.ts, but lives in ~/utils (like reactionTokens)

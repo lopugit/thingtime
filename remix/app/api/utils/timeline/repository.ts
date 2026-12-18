@@ -6,7 +6,7 @@ import {
 } from '../../../timeline/contract.ts';
 import type { TimelinePage, TimelinePageRequest } from '../../../timeline/sync.ts';
 import { packTimelineEntry, unpackTimelineEntry, packTimelineLink, unpackTimelineLink } from './envelope.ts';
-import { splitTimelineEvent, timelineLinkId, TIMELINE_MAX_LINKS, type TimelineLink } from '../../../timeline/records.ts';
+import { splitTimelineEvent, timelineLinkId, type TimelineLink } from '../../../timeline/records.ts';
 import { StorageMutationError, thingStorageSizeBytes, USER_STORAGE_ACCOUNTING_VERSION } from '../storage/storageCore.ts';
 import { applyUserStorageDelta } from '../storage/userStorage';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
@@ -40,8 +40,9 @@ export async function readTimelineLinks(things: any, ownerId: string, eventThing
 	if (eventThingIds.length > 128) throw new Error('Too many Timeline link sources requested.');
 	const result = new Map<string, TimelineLink[]>();
 	if (!eventThingIds.length) return result;
-	const docs = await things.find({ ownerId, thingtime: TIMELINE_LINK_KIND, targetId: { $in: eventThingIds } }, { ...(session ? { session } : {}), projection: { shareId: 1, targetId: 1, thingtime: 1, timelineLinkVersion: 1, secure: 1, 'crystal.targetId': 1, 'crystal.linkKind': 1 } }).limit(eventThingIds.length * TIMELINE_MAX_LINKS + 1).toArray();
-	if (docs.length > eventThingIds.length * TIMELINE_MAX_LINKS) throw new Error('Too many Timeline links.');
+	const docs = await things.find({ ownerId, thingtime: TIMELINE_LINK_KIND, targetId: { $in: eventThingIds } }, { ...(session ? { session } : {}), projection: { shareId: 1, targetId: 1, thingtime: 1, timelineLinkVersion: 1, secure: 1, 'crystal.targetId': 1, 'crystal.linkKind': 1 } }).toArray();
+	// Every link is read: a version has as many as it has components. The join
+	// (records.ts) checks each event against its own stored link counts.
 	for (const doc of docs) {
 		const link = unpackTimelineLink(doc);
 		if (link.ownerId !== ownerId || doc.shareId !== timelineLinkThingId(ownerId, link.id) || doc.targetId !== timelineEventThingId(ownerId, link.eventId) || doc.crystal?.targetId !== timelineLinkTargetKey(link) || doc.crystal?.linkKind !== link.relation) throw new Error('Timeline link envelope does not match its payload');

@@ -31,3 +31,21 @@ test('builder serialization drops hostile style tokens', () => {
 	});
 	assert.equal(result, '<p>Safe</p>');
 });
+
+test('link preview blocks become an allowlisted tt-link-preview element with escaped metadata', () => {
+	const html = editorJsToHtml({
+		blocks: [
+			{
+				type: 'linkPreview',
+				data: { link: 'https://vimeo.com/76979871?a=1&b="2"', meta: { title: 'A <b>"title"</b>', image: 'https://i.example/x.jpg', description: 'Desc & more' } },
+				tunes: { style: { align: 'center' } }
+			},
+			{ type: 'linkPreview', data: { link: 'javascript:alert(1)' } },
+			{ type: 'linkPreview', data: { link: 'https://a.example', meta: { image: 'http://insecure.example/x.jpg' } } }
+		]
+	});
+	assert.equal(
+		html,
+		'<tt-link-preview style="text-align:center" href="https://vimeo.com/76979871?a=1&amp;b=%222%22" title="A &lt;b&gt;&quot;title&quot;&lt;/b&gt;" src="https://i.example/x.jpg">Desc &amp; more</tt-link-preview>\n<tt-link-preview href="https://a.example/"></tt-link-preview>'
+	);
+});

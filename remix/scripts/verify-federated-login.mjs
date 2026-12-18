@@ -85,7 +85,7 @@ const api = async (base, jar, method, path, body, headers = {}) => {
 };
 
 const suffix = `${Date.now().toString(36)}${randomBytes(5).toString('hex')}`;
-const username = `fed-${suffix}`;
+const username = `fed_${suffix}`;
 const password = `Fed-${suffix}-9!`;
 
 const main = async () => {

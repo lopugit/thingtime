@@ -1,3 +1,5 @@
+import { AttachmentPresentationContext, GalleryPresentationControls } from '~/components/Attachments/AttachmentPresentationControls';
+import type { AttachmentPresentation, GalleryPresentation } from '~/schemas/attachmentPresentation';
 import { CharacterComposer } from '~/components/Characters/CharacterComposer';
 import { useAccountDraft } from '~/drafts/useAccountDraft';
 import { DraftPicker, DraftSaveStatus } from '~/drafts/DraftPicker';
@@ -5,7 +7,7 @@ import { PostThingPicker } from './PostThingPicker';
 import { composePostThing, postThingDraft, postThingReferences, type PostThingReference } from './postThingReferences';
 import React from 'react';
 import { Box, Button, Flex, IconButton, Input, Modal, ModalContent, ModalOverlay, Select, Text } from '@chakra-ui/react';
-import { PictureInPicture2, Plus, X } from 'lucide-react';
+import { PictureInPicture2, Plus, Trash2, X } from 'lucide-react';
 
 import { useApi } from '~/hooks/useApi';
 import { withPostRequestDeadline } from '~/hooks/postRequest';
@@ -41,7 +43,6 @@ import { useThingtime } from '~/components/Thingtime/useThingtime';
 import { apiErrorMessage, hasUnknownMutationOutcome } from '~/hooks/apiFailure';
 import { RAINBOW } from '~/theme/rainbow';
 import { extractInlineHashtags } from './hashtags';
-import { MentionAutocomplete } from './MentionAutocomplete';
 import { CIRCLE_META, MARKETPLACE_CATEGORY_META, POST_TYPE_META } from './feedTypes';
 import { CustomAudienceModal } from './CustomAudienceModal';
 import type { MarketplaceCategory, PostType, PostVisibility, PublicPost } from './feedTypes';
@@ -70,8 +71,9 @@ import { composerContextOf, type PublicSubspace, type SubspaceComposerContext } 
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const DANGER = 'var(--tt-danger, #d6455a)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 
 const CURRENCIES = ['AUD', 'USD', 'EUR'];
@@ -255,15 +257,23 @@ const AccountPostComposer = (props: PostComposerProps) => {
 	);
   const [posting, setPosting] = React.useState(false);
 	const [submissionUncertain, setSubmissionUncertain] = React.useState(!!props.initialSubmission);
+	const [mediaDefaults, setMediaDefaults] = React.useState(editPost?.mediaLayout?.mediaDefaults);
+	const [mediaStyles, setMediaStyles] = React.useState<NonNullable<GalleryPresentation['mediaStyles']>>(editPost?.mediaLayout?.mediaStyles ?? {});
+	const setAttachmentStyle = React.useCallback((id: string, style: AttachmentPresentation | undefined) => {
+		setMediaStyles((current) => {
+			const next = { ...current };
+			if (style) next[id] = style;
+			else delete next[id];
+			return next;
+		});
+	}, []);
+	const presentation = React.useMemo(() => ({ mediaDefaults, mediaStyles, onStyle: setAttachmentStyle }), [mediaDefaults, mediaStyles, setAttachmentStyle]);
 	const [attachmentSnapshot, setAttachmentSnapshot] = React.useState<AttachmentComposerSnapshot>(EMPTY_ATTACHMENT_SNAPSHOT);
 
   // the thing edits in a bottom-sheet modal (nested comment composers can't
   // host a full editor inline, and mobile needs the room)
   const [thingModalOpen, setThingModalOpen] = React.useState(false);
   const editorApiRef = React.useRef<{ popOutDuplicate: () => void } | null>(null);
-	// the Box around the body editor — MentionAutocomplete watches typing inside
-	// it and inserts `@username ` at the caret (posts and comments both)
-	const editorBoxRef = React.useRef<HTMLDivElement | null>(null);
 	const attachmentComposerRef = React.useRef<AttachmentComposerHandle | null>(null);
 	const pendingMediaFilesRef = React.useRef<File[]>([]);
 	const postTextEditorRef = React.useRef<LongTextEditorHandle | null>(null);
@@ -532,7 +542,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
   const draftSnapshot = JSON.stringify({
     photosOn, marketOn, thingOn, pickedThings, pollOn, pollOptions, postEditorValue: postEditorDraft || postEditorValue,
     title, price, currency, category, condition, listingLocation, tagsInput, visibility, customAcl,
-    postTitle, subspaceId, flairId, layoutMode, layoutPattern, layoutColumns, layoutSpans,
+    postTitle, subspaceId, flairId, layoutMode, layoutPattern, layoutColumns, layoutSpans, mediaDefaults, mediaStyles,
     thing: getThingtime(draftPath) ?? null, attachments: [...draftAttachments, ...attachmentSnapshot.attachments],
     editAttachments, legacyImages, pendingSubmission: pendingPostSubmissionRef.current
   });
@@ -554,7 +564,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
       setTagsInput(value.tagsInput || ''); setVisibility(value.visibility || 'public'); setCustomAcl(value.customAcl || null);
       audienceAppliedRef.current = !!value.customAcl;
       setPostTitle(value.postTitle || ''); setSubspaceId(subspace?.id || value.subspaceId || null); setFlairId(value.flairId || null);
-      setLayoutMode(value.layoutMode || 'auto'); setLayoutPattern(value.layoutPattern || [1, 2]); setLayoutColumns(value.layoutColumns || 3); setLayoutSpans(value.layoutSpans || {});
+      setLayoutMode(value.layoutMode === 'masonry' ? 'auto' : value.layoutMode || 'auto'); setLayoutPattern(value.layoutPattern || [1, 2]); setLayoutColumns(value.layoutColumns || 3); setLayoutSpans(value.layoutSpans || {});
+      setMediaDefaults(value.mediaDefaults); setMediaStyles(value.mediaStyles || {});
       setDraftAttachments(value.attachments || []); setLegacyImages(value.legacyImages || []);
       if (isEdit && value.editAttachments) setEditAttachments(value.editAttachments);
       setAttachmentSnapshot(EMPTY_ATTACHMENT_SNAPSHOT);
@@ -585,6 +596,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
   const reset = () => {
 		pendingPostSubmissionRef.current = null;
 		setSubmissionUncertain(false);
+		setMediaDefaults(undefined);
+		setMediaStyles({});
     setExpanded(isComment);
     setDraftAttachments([]);
     setLegacyImages([]);
@@ -609,6 +622,37 @@ const AccountPostComposer = (props: PostComposerProps) => {
     setFlairId(null);
     if (!subspace) setSubspaceId(null);
 		setAttachmentSnapshot(EMPTY_ATTACHMENT_SNAPSHOT);
+  };
+
+  // Trash beside Close: first press arms a danger confirm, the second deletes
+  // the account draft and leaves a blank composer open for a new post.
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  const discardConfirmRef = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!confirmDiscard) return;
+    // Cancel on a press anywhere else, not on blur: WebKit (iOS, Safari) does
+    // not focus a tapped button, so it blurs the confirm before its click lands.
+    const cancel = (event: PointerEvent) => {
+      if (!discardConfirmRef.current?.contains(event.target as Node)) setConfirmDiscard(false);
+    };
+    document.addEventListener('pointerdown', cancel, true);
+    return () => document.removeEventListener('pointerdown', cancel, true);
+  }, [confirmDiscard]);
+  const discardDraft = async () => {
+    setConfirmDiscard(false);
+    try {
+      // Clear before reset: a reset first would autosave the blank composer
+      // into the draft that is being discarded.
+      await accountDraft.clear();
+    } catch (failure) {
+      lopu({ title: 'Could not discard this draft', description: apiErrorMessage(failure, 'Please try again.'), status: 'error' });
+      return;
+    }
+    pendingMediaFilesRef.current = [];
+    setThingtime(`${DRAFT_TMP_KEY}.${draftSessionId}`, {}, { namespace: 'default', tabLocal: true });
+    reset();
+    setExpanded(true);
+    lopu({ title: 'Draft discarded 🗑️', status: 'success' });
   };
 
   const handlePost = async () => {
@@ -666,20 +710,21 @@ const AccountPostComposer = (props: PostComposerProps) => {
 			setPosting(false);
 			return;
 		}
-		// gallery layout: auto stores null; spans are pruned to the visual
-		// attachments actually going out with this post
-		const visualIdsForLayout = composerAttachments
-			.filter((attachment) => attachment.mediaKind === 'image' || attachment.mediaKind === 'video')
-			.map((attachment) => attachment.id);
-		const prunedSpans = Object.fromEntries(
-			Object.entries(layoutSpans).filter(([id, span]) => span !== 'normal' && visualIdsForLayout.includes(id))
-		) as Record<string, MediaLayoutSpan>;
+		const visualIds = new Set(composerAttachments
+			.filter(({ mediaKind }) => mediaKind === 'image' || mediaKind === 'video')
+			.map(({ id }) => id));
+		const spans = Object.fromEntries(Object.entries(layoutSpans).filter(([id, span]) => visualIds.has(id) && span !== 'normal'));
+		const styles = Object.fromEntries(Object.entries(mediaStyles).filter(([id]) => visualIds.has(id)));
+		const savedPresentation: GalleryPresentation = {
+			...(mediaDefaults && visualIds.size ? { mediaDefaults } : {}),
+			...(Object.keys(styles).length ? { mediaStyles: styles } : {})
+		};
 		const canonicalMediaLayout: PostMediaLayout | null =
-			visualIdsForLayout.length < 2 || layoutMode === 'auto'
-				? null
+			visualIds.size < 2 || layoutMode === 'auto'
+				? Object.keys(savedPresentation).length ? { mode: 'masonry', ...savedPresentation } : null
 				: layoutMode === 'rows'
-				? { mode: 'rows', pattern: layoutPattern }
-				: { mode: 'grid', columns: layoutColumns, ...(Object.keys(prunedSpans).length ? { spans: prunedSpans } : {}) };
+				? { mode: 'rows', pattern: layoutPattern, ...savedPresentation }
+				: { mode: 'grid', columns: layoutColumns, ...(Object.keys(spans).length ? { spans } : {}), ...savedPresentation };
 		const canonicalTags = [...parsedTags, ...(canonicalListing ? [canonicalListing.category] : [])].filter(
 			(tag, index, all) => all.indexOf(tag) === index
 		);
@@ -823,6 +868,13 @@ const AccountPostComposer = (props: PostComposerProps) => {
 					})
 				);
 				const editAttachmentsChanged = resolvedPanelIds.length > 0 || editAttachmentOrderChanged;
+				const idMap = new Map([...draftAttachments, ...attachmentSnapshot.attachments].map(({ id }, index) => [id, resolvedPanelIds[index]]));
+				const editedLayout = canonicalMediaLayout && {
+					...canonicalMediaLayout,
+					...(canonicalMediaLayout.mediaStyles ? {
+						mediaStyles: Object.fromEntries(Object.entries(canonicalMediaLayout.mediaStyles).map(([id, style]) => [idMap.get(id) ?? id, style]))
+					} : {})
+				};
 				const updated = await api.v1.things.update({
 					id: editPost!.id,
 					crystal: {
@@ -832,7 +884,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 						images: canonicalImages,
 						listing: canonicalListing,
 						thing: canonicalThing,
-						mediaLayout: canonicalMediaLayout,
+						mediaLayout: editedLayout,
 						// empty/null clear — the sanitizer drops the keys, so a post can
 						// lose its title or leave its subspace from here
 						title: postTitle.trim(),
@@ -906,7 +958,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
         onDragOverCapture={handleComposerDragOver}
         onDropCapture={handleComposerDrop}
         background="var(--tt-card, #ffffff)"
-        border={BORDER}
         borderRadius="var(--tt-radius-lg, 16px)"
         boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
         padding={3}
@@ -924,7 +975,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
           paddingX={4}
           paddingY={2}
           fontSize="sm"
-          color={MUTED}
+          color="var(--tt-text, #5a5a66)"
           _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
           onClick={() => setExpanded(true)}
         >
@@ -941,7 +992,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
       flexDirection="column"
       rowGap={3}
       background="var(--tt-card, #ffffff)"
-      border={BORDER}
       borderRadius="var(--tt-radius-lg, 16px)"
       boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       padding={4}
@@ -1057,13 +1107,44 @@ const AccountPostComposer = (props: PostComposerProps) => {
 							{COMPOSE_MODE_META.poll.emoji} {COMPOSE_MODE_META.poll.label}
 						</Button>
 					)}
+        <Flex marginLeft="auto" gap={1} alignItems="center">
+        {!isEdit && accountDraft.status !== 'idle' && (confirmDiscard ? (
+          <Button
+            size="xs"
+            autoFocus
+            borderRadius="8px"
+            bg={DANGER}
+            color="#ffffff"
+            _hover={{ bg: DANGER, opacity: 0.9 }}
+            _active={{ bg: DANGER }}
+            isDisabled={posting}
+            ref={discardConfirmRef}
+            onBlur={(event) => { if (event.relatedTarget) setConfirmDiscard(false); }}
+            onKeyDown={(event) => { if (event.key === 'Escape') setConfirmDiscard(false); }}
+            onClick={() => { void discardDraft(); }}
+          >
+            Discard draft
+          </Button>
+        ) : (
+          <IconButton
+            aria-label="Discard draft"
+            title="Discard this draft and start a new post"
+            icon={<Trash2 size={14} />}
+            size="xs"
+            variant="ghost"
+            color={MUTED}
+            _hover={{ color: DANGER }}
+            borderRadius="8px"
+            isDisabled={posting}
+            onClick={() => setConfirmDiscard(true)}
+          />
+        ))}
         <IconButton
           aria-label="Close composer"
           icon={<X size={14} />}
           size="xs"
           variant="ghost"
           color={MUTED}
-          marginLeft="auto"
           borderRadius="8px"
 						isDisabled={posting}
 						onClick={() => {
@@ -1076,6 +1157,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 							}
 						}}
         />
+        </Flex>
       </Flex>
 
       {!isComment && (subspaceId || subspace || postTitle) && (
@@ -1095,7 +1177,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
       )}
       <Flex columnGap={3}>
         <UserAvatarCircle size="36px" fontSize="sm" />
-        <Box flex="1" minWidth={0} ref={editorBoxRef}>
+        {/* @mention suggestions come from the app-wide MentionAutocompleteHost */}
+        <Box flex="1" minWidth={0}>
           <LongTextEditor
             ref={postTextEditorRef}
             // Editor.js reads its placeholder once at init, so entering/leaving
@@ -1110,7 +1193,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
             placeholder={TEXTAREA_PLACEHOLDERS[type]}
             minHeight="72px"
           />
-          <MentionAutocomplete containerRef={editorBoxRef} />
         </Box>
       </Flex>
 
@@ -1130,7 +1212,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
             textAlign="left"
             width="100%"
             minHeight="88px"
-            border={BORDER}
             borderRadius={RADIUS_MD}
             background="var(--tt-surface, #fafafb)"
             padding={3}
@@ -1263,6 +1344,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
       lands in the grid, field clears for the next one). */}
       {(showPhotos || attachmentSnapshot.attachments.length > 0 || draftAttachments.length > 0) && (
         <Flex display={showPhotos ? "flex" : "none"} flexDirection="column" rowGap={2}>
+          <AttachmentPresentationContext.Provider value={presentation}>
           <Eyebrow>Photos {type !== 'image' ? '(optional) ' : ''}🖼️</Eyebrow>
 
 					{user && (
@@ -1311,6 +1393,13 @@ const AccountPostComposer = (props: PostComposerProps) => {
 						/>
 					)}
 
+					{visualLayoutCount > 0 && (
+						<GalleryPresentationControls value={mediaDefaults} disabled={posting || submissionUncertain} onApply={(style) => {
+							setMediaDefaults(Object.keys(style).length ? style : undefined);
+							setMediaStyles({});
+						}} />
+					)}
+
 					{/* tier 3: the grid canvas — live preview with drag-resize handles */}
 					{visualLayoutCount >= 2 && layoutMode === 'grid' && (
 						<MediaLayoutCanvas
@@ -1322,13 +1411,14 @@ const AccountPostComposer = (props: PostComposerProps) => {
 							disabled={posting || submissionUncertain}
 						/>
 					)}
-						{visualLayoutCount >= 2 && layoutMode !== 'grid' && (
+						{visualLayoutCount > 0 && (visualLayoutCount === 1 || layoutMode !== 'grid') && (
 							<MediaLayoutFinalPreview
 								attachments={composerAttachments.filter((attachment) => attachment.mediaKind === 'image' || attachment.mediaKind === 'video')}
-								mode={layoutMode}
+								mode={layoutMode === 'rows' && visualLayoutCount > 1 ? 'rows' : 'auto'}
 								pattern={layoutPattern}
 							/>
 						)}
+          </AttachmentPresentationContext.Provider>
             </Flex>
       )}
 
@@ -1440,7 +1530,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
             fontSize="xs"
             fontWeight={700}
             color={INK}
-            border={BORDER}
+            background="var(--tt-surface-alt, #f5f5f7)"
             borderRadius="999px"
             paddingX={2}
             height="32px"

@@ -161,7 +161,7 @@ test('converted ttEach preserves primitive rows, object entries, aliases and emp
   parent: 'kept', item: 0, index: 1, n: 2, count: 2, first: false, last: true, collection: { index: 1, count: 2 }
  });
  assert.deepEqual(templateEachRows({ alpha: 'A', beta: 2 }, undefined), [{ key: 'alpha', value: 'A' }, { key: 'beta', value: 2 }]);
- assert.equal(templateEachRows(Array.from({ length: 200 }, (_, i) => i), -1).length, 160);
+ assert.equal(templateEachRows(Array.from({ length: 200 }, (_, i) => i), -1).length, 200);
  const converted = templateToBlocks({ ttEach: { arg: 'result.items', empty: 'None for {query.name}', node: { tag: 'span', children: ['{n}/{count}: {item}'] } } }, id);
  assert.equal(converted[0].props?.templateEach, true);
  assert.equal(converted[0].props?.empty, 'None for {query.name}');

@@ -1,5 +1,5 @@
 import { StorageMutationError } from '../storage/storageCore';
-import { COMPONENT_BINDING_PREFIX, MAX_COMPONENT_BINDINGS, readComponentBinding } from '../../../timeline/componentBindings.ts';
+import { COMPONENT_BINDING_PREFIX, readComponentBinding } from '../../../timeline/componentBindings.ts';
 import {
 	TIMELINE_EVENT_KIND,
 	TIMELINE_EVENT_MAX_BYTES,
@@ -58,8 +58,6 @@ export async function readRecordedComponentEntries(
 			throw new Error('Invalid recorded component links');
 		expected.set(link.eventId, link.thingId);
 	}
-	if (expected.size > MAX_COMPONENT_BINDINGS * 3)
-		throw new StorageMutationError(413, 'storage_invariant', 'Too many recorded components to compare together.');
 	const ids = [...expected.keys()];
 	if (!ids.length) return [];
 	const sizes = await things
@@ -93,8 +91,6 @@ export function createTimelineComponentReader(overrides: Partial<typeof componen
 		const source = (await deps.entries(things, ownerId, [eventId]))[0];
 		if (!source || source.event.ownerId !== ownerId || source.event.id !== eventId) return null;
 		const wanted = source.event.dependencies.filter((item) => item.thingId.startsWith(COMPONENT_BINDING_PREFIX));
-		if (wanted.length > MAX_COMPONENT_BINDINGS)
-			throw new StorageMutationError(413, 'storage_invariant', 'Too many recorded components to preview together.');
 		return { eventId, entries: await readRecordedComponentEntries(things, ownerId, wanted, deps.entries) };
 	};
 }

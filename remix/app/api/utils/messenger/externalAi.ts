@@ -52,6 +52,9 @@ export type PublicLopuExternalAiSource = PublicExternalAiSourceBase & {
 	access: 'lopu';
 	connector: string;
 	readOnly: boolean;
+	// Only on the chat row of the viewer's fixed 1:1 Lopu conversation (the
+	// one "New message → Lopu" and incoming shares open), never on turn rows.
+	direct?: true;
 };
 
 export type PublicExternalAiSource = PublicImportedExternalAiSource | PublicLiveExternalAiSource | PublicLopuExternalAiSource;
@@ -93,7 +96,7 @@ export const publicExternalAiSource = (value: unknown): PublicExternalAiSource |
 		if (access !== 'lopu') return null;
 		const connector = text(raw.connector, 80);
 		if (!connector) return null;
-		return { ...details, provider, access, connector, readOnly: raw.readOnly === true };
+		return { ...details, provider, access, connector, readOnly: raw.readOnly === true, ...(raw.direct === true ? { direct: true as const } : {}) };
 	}
 	if (access === 'lopu') return null;
 

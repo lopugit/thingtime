@@ -127,8 +127,8 @@ if (process.argv[2] === '--server') {
       const username = prefix + randomBytes(6).toString('hex');
       return api('/api/v1/auth/register', { body: { username, email: `${username}@example.invalid`, password: randomBytes(32).toString('base64url') } });
     }
-    const owner = await register('message-owner-');
-    const stranger = await register('message-stranger-');
+    const owner = await register('message_owner_');
+    const stranger = await register('message_stranger_');
     const ownerId = owner.data.user.id;
     const character = (await api('/api/v1/auth/characters', { cookie: owner.cookie, body: {
       operation: 'create', requestId: randomUUID(), loginMode: 'switch', displayName: 'Disposable Watchdog'

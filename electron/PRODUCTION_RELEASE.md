@@ -7,7 +7,9 @@ supplies its own signing, notarization, or publishing steps.
 Two centrally maintained workflows serve different release lanes:
 
 - `electron-release.yml` builds the ordinary stable Electron release after a
-  `main` change.
+  `main` change, including web-only (`remix/**`) changes because the app
+  bundles the web UI. Runs are serialized: one release builds while only the
+  newest waiting merge stays queued.
 - `electron-pr-release.yml` builds a reviewable signed prerelease for an
   explicitly approved PR and also attaches the independent Thingtime Recovery
   application.
@@ -68,6 +70,23 @@ either trusted or unsigned. UNSIGNED means no Developer ID certificate and no
 notarization; the bundles use only ad-hoc signatures so their nested macOS code
 can execute after the user has explicitly approved macOS's warning.
 
+## Password AutoFill helper provisioning
+
+The bundled `Thingtime Passwords.app` host and its AutoFill extension carry
+restricted entitlements, so each needs an embedded Developer ID provisioning
+profile. CI runners have no Xcode account, so Xcode's automatic signing cannot
+create one, and `xcodebuild` refuses Xcode-managed profiles under manual
+signing. After importing the Developer ID certificate, the signed lane runs
+the controller helper `.github/scripts/developer-id-profiles.mjs` from the
+protected `github-actions` ref. It uses the App Store Connect API key to find
+(or create once) one manually managed `MAC_APP_DIRECT` profile per bundle ID,
+named `Thingtime Developer ID <bundle-id> <certificate-id>`, installs both, and
+exports `THINGTIME_PASSWORD_HOST_PROFILE` and
+`THINGTIME_PASSWORD_PROVIDER_PROFILE`. `build-native-passwords.mjs` then builds
+with manual signing and a secure timestamp. Profiles are tied to the
+certificate, so a renewed Developer ID certificate gets fresh profiles
+automatically. The runner also installs `xcodegen` for this helper.
+
 ## Desktop and Recovery artifacts
 
 After source validation, a fully configured worker runs `corepack pnpm --dir
@@ -97,6 +116,27 @@ badge and requires an explicit acknowledgement before it can cache, launch, or
 atomically install that bundle. macOS can independently require the user to
 choose **System Settings → Privacy & Security → Open Anyway** before first
 launch; Recovery never calls an unsigned bundle a verified update.
+
+## Automatic updates on installed Macs
+
+Installed apps update themselves from this lane only (see
+[README → Automatic app updates](./README.md#automatic-app-updates)). The
+updater accepts the main tag shape `electron-v<base>+build.<run>.g<sha12>` and
+requires a non-prerelease release whose `target_commitish` is the full commit.
+That commit must be on `main` according to GitHub's compare API. The bundle
+must also pass production verification, match the installed app's Developer
+ID team, and carry `metadata.json` with the same `desktopRelease.tag` and
+`gitCommit`. Keep these properties when changing the release worker: PR
+prereleases, `.unsigned` builds and a main-shaped tag built from a branch
+never reach installed apps.
+
+Every packaged script that `verify-signed-app.mjs` imports must be listed in
+`build.files`. `test/packaged-files.test.cjs` enforces this. From
+2026-10-19 to `0.1.2+build.128`, releases shipped without
+`verify-password-provider.mjs`, so in-app verification failed with
+`ERR_MODULE_NOT_FOUND`. Those releases also predate the updater. Each Mac
+running one needs one manual install of a newer release; after that, updates
+are automatic.
 
 ## Local versus production proof
 

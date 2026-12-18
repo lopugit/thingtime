@@ -6,6 +6,7 @@ import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { quietStyle, quietSx } from '~/theme/quiet';
 import { RAINBOW, RAINBOW_TEXT } from '~/theme/rainbow';
 import { CreateSubspaceModal } from './CreateSubspaceModal';
 import { SubspaceCard } from './SubspaceCard';
@@ -20,8 +21,7 @@ import { SUBSPACE_LIST_SORTS, subspaceListSortOf, type PublicSubspace, type Subs
 
 const INK = 'var(--tt-ink, #16161a)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_MD = 'var(--tt-radius-md, 12px)';
+const RADIUS_MD = 'var(--tt-radius-sm, 8px)';
 
 type CachedDirectory = { at: number; subspaces: PublicSubspace[] };
 // the default (new) keeps the key it always had; a ranked sort gets its own slot
@@ -211,17 +211,14 @@ export const SubspacesDirectoryPage = () => {
 					/>
 					{/* sort chips — New walks newest first; Most members / Most active are
 					ranked server-side over the newest 200 matching subspaces */}
-					<Flex border={BORDER} borderRadius="999px" padding="2px" columnGap="2px" role="group" aria-label="Sort subspaces" data-testid="subspaces-sort">
+					<Flex sx={quietStyle('segmented')} role="group" aria-label="Sort subspaces" data-testid="subspaces-sort">
 						{SUBSPACE_LIST_SORTS.map((option) => {
 							const active = option.id === sort;
 							return (
 								<Button
 									key={option.id}
-									size="xs"
-									borderRadius="999px"
-									variant="ghost"
-									background={active ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
-									color={active ? INK : MUTED}
+									variant="unstyled"
+									sx={quietSx(active ? 'segmentOn' : 'segment')}
 									onClick={() => setParam('sort', option.id === 'new' ? null : option.id)}
 									aria-pressed={active}
 									title={option.hint}
@@ -233,7 +230,7 @@ export const SubspacesDirectoryPage = () => {
 						})}
 					</Flex>
 					{user && (
-						<Flex border={BORDER} borderRadius="999px" padding="2px" columnGap="2px">
+						<Flex sx={quietStyle('segmented')}>
 							{[
 								{ id: 'all', label: 'All' },
 								{ id: 'mine', label: 'Mine ⭐' }
@@ -242,11 +239,8 @@ export const SubspacesDirectoryPage = () => {
 								return (
 									<Button
 										key={tab.id}
-										size="xs"
-										borderRadius="999px"
-										variant="ghost"
-										background={active ? 'var(--tt-surface-hover, #ececee)' : 'transparent'}
-										color={active ? INK : MUTED}
+										variant="unstyled"
+										sx={quietSx(active ? 'segmentOn' : 'segment')}
 										onClick={() => setParam('mine', tab.id === 'mine' ? '1' : null)}
 										aria-pressed={active}
 									>
@@ -270,8 +264,6 @@ export const SubspacesDirectoryPage = () => {
 							alignItems="center"
 							rowGap={2}
 							paddingY={16}
-							border="1px dashed var(--tt-border, #ececef)"
-							borderRadius="var(--tt-radius-lg, 16px)"
 						>
 							<Text fontSize="3xl">🪐</Text>
 							<Text fontSize="sm" color={MUTED} textAlign="center" whiteSpace="normal" paddingX={6}>
@@ -285,7 +277,7 @@ export const SubspacesDirectoryPage = () => {
 						</Text>
 					)}
 					{nextCursor && !loading && (
-						<Button size="sm" variant="outline" borderRadius={RADIUS_MD} borderColor="var(--tt-border, #ececef)" alignSelf="center" onClick={() => load({ cursor: nextCursor })}>
+						<Button size="sm" variant="outline" borderRadius={RADIUS_MD} alignSelf="center" onClick={() => load({ cursor: nextCursor })}>
 							Load more ⬇️
 						</Button>
 					)}

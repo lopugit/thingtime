@@ -1,4 +1,4 @@
-import type { MailAccount } from './model';
+import type { MailAccount, MailInbox } from './model';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 export class MailRequestError extends Error {
 	constructor(message: string, public status: number, public actionOutcome?: string) {
@@ -8,7 +8,11 @@ export class MailRequestError extends Error {
 export async function mailRequest(ownerId: string, body?: Record<string, unknown>, query: Record<string, string> = {}, signal?: AbortSignal) {
 	await requireThingtimeCapability(
 		'api.mail',
-		String(body?.operation || '').startsWith('google-') || (body?.account as MailAccount)?.provider === 'gmail' ? '1.2.0' : '1.1.0'
+		(body?.inbox as MailInbox)?.sourceFolders !== undefined || body?.operation === 'save-draft' || body?.kind === 'mail-draft' || query.kind === 'mail-draft'
+			? '1.3.0'
+			: String(body?.operation || '').startsWith('google-') || (body?.account as MailAccount)?.provider === 'gmail'
+				? '1.2.0'
+				: '1.1.0'
 	);
 	const timeout = AbortSignal.timeout(body?.operation === 'sync' || String(body?.operation || '').startsWith('google-') ? 60000 : 15000);
 	signal = signal ? AbortSignal.any([signal, timeout]) : timeout;

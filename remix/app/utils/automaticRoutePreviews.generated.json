@@ -40,8 +40,18 @@
     "preview": {}
   },
   {
+    "pattern": "/admin/:section/:item",
+    "label": "Admin",
+    "preview": {}
+  },
+  {
     "pattern": "/agent-browsers/:taskId?",
     "label": "Agent Browsers",
+    "preview": {}
+  },
+  {
+    "pattern": "/agent-requests",
+    "label": "Agent Requests",
     "preview": {}
   },
   {

@@ -5,10 +5,11 @@ import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { passwordVerificationRequest } from '~/passwords/client';
+import { QUIET } from '~/theme/quiet';
 import { VERIFICATION_WINDOWS, entryVerificationWindow, type EntryVerificationWindow, type VerificationContext } from '~/passwords/verificationPolicy';
 
 export const verificationOptions = (global = false) => [...(global ? [{id:'global',label:'Use global setting'}] : []), ...VERIFICATION_WINDOWS.map(([id,label]) => ({id,label}))];
-const element = (id: string, tag: string, text = '', props = {}, children?: WebpageBlock[]): WebpageBlock => ({id:`pv-${id}`,type:'element',tag,text,props,children,css:{'min-width':'0','overflow-wrap':'anywhere','line-height':'1.5',...(tag === 'section' ? {display:'flex','flex-direction':'column',gap:'10px',padding:'16px',border:'1px solid var(--tt-border, #ddd)','border-radius':'12px'} : {}),...(['select','button'].includes(tag) ? {font:'inherit',padding:'10px','min-height':'44px',border:'1px solid var(--tt-border, #ddd)','border-radius':'8px',background:'var(--tt-card, white)',color:'inherit'} : {})}} as WebpageBlock);
+const element = (id: string, tag: string, text = '', props = {}, children?: WebpageBlock[]): WebpageBlock => ({id:`pv-${id}`,type:'element',tag,text,props,children,css:{'min-width':'0','overflow-wrap':'anywhere','line-height':'1.5',...(tag === 'section' ? {display:'flex','flex-direction':'column',gap:'10px'} : {}),...(tag === 'select' ? QUIET.field : {}),...(tag === 'button' ? {...QUIET.buttonQuiet,cursor:'pointer','align-self':'flex-start'} : {})}} as WebpageBlock);
 export const PASSWORD_VERIFICATION_SETTINGS_BLOCKS: WebpageBlock[] = [element('section','section','',{'aria-label':'Password confirmation preferences'},[
   element('title','h2','{result.title}'),
   {id:'pv-reuse-toggle',type:'condition',condition:{arg:'result.global',equals:true},children:[element('reuse-label','label','',{},[element('reuse','input','',{type:'checkbox',name:'reuse',checked:'{result.reuseRecentDeviceVerification}','data-tt-action':'$transient','data-tt-action-inputs':{operation:'verification.reuse'},'aria-label':'Reuse recent device verification'}),element('reuse-text','span','Reuse recent device verification')])]} as WebpageBlock,

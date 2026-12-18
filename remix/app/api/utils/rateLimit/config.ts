@@ -124,6 +124,10 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // units — so one signed-in account must not be able to exhaust the feature
   // for everyone. Deliberately much tighter than the local reads above.
   'connections.provider': { limit: 20, windowMs: 60_000, enabled: true },
+  // publishing posts through /api/v1/things — the windows things.write carried
+  // before saving Things became a subscription-tier setting
+  'things.post': { limit: 60, windowMs: 60_000, enabled: true },
+  'things.post.service': { limit: 600, windowMs: 60_000, enabled: true },
   // any other mutating write through /api/v1/things (create/upsert/patch/delete
   // posts and other thing kinds) — reactions/comments route to their own keys
   'things.write': { limit: 60, windowMs: 60_000, enabled: true },
@@ -164,6 +168,8 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // batched beacons; one flush covers a whole scroll session, so this window
   // is generous for humans and a wall for replay scripts (anon keys by IP)
   'things.views': { limit: 60, windowMs: 60_000, enabled: true },
+  // owner-only viewer list (GET /api/v1/things/views): paging + sort flips
+  'things.views.read': { limit: 120, windowMs: 60_000, enabled: true },
   // Managed replica workflows fence source/policy before and after local effects.
   'things.storagePolicy.read': { limit: 240, windowMs: 60_000, enabled: true },
   // The worker validates the sparse generation before transfer and publication.
@@ -239,6 +245,8 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'auth.passkeyOptions': { limit: 60, windowMs: 60_000, enabled: true },
   'auth.passkeyLogin': { limit: 30, windowMs: 60_000, enabled: true },
   'auth.passkeyManage': { limit: 30, windowMs: 60_000, enabled: true },
+  // sign-in alias changes (create/delete/passkey name): session-authed, per user
+  'auth.signInAliases': { limit: 30, windowMs: 60_000, enabled: true },
   // cross-deployment auto-login suggestions: resolves at most a handful of
   // roster/session docs per call, unauthenticated, so bound per IP
   'auth.accountHints': { limit: 60, windowMs: 60_000, enabled: true },
@@ -272,6 +280,15 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'ai.chatgpt-plan': { limit: 120, windowMs: 60_000, enabled: true },
   'ai.models': { limit: 120, windowMs: 60_000, enabled: true },
   'ai.complete': { limit: 20, windowMs: 600_000, enabled: true },
+  // the model picker's Check Models (POST /api/v1/ai/models/check): one tiny
+  // provider call per selectable model, so one click spends one hit per row —
+  // roomy enough for a few full checks of a large catalogue in ten minutes;
+  // enforced fail-closed at the route, per user
+  'ai.models.check': { limit: 200, windowMs: 600_000, enabled: true },
+  // link previews (POST /api/v1/links/preview): each call may make a few
+  // guarded outbound requests, so bound it per user; clients memo per link and
+  // auto-detection only previews newly typed/pasted links. Fail-closed route.
+  'links.preview': { limit: 300, windowMs: 600_000, enabled: true },
   // admin catalog toggles, on-demand re-seed and provider-key re-check
   // (POST /api/v1/admin/ai/models { id, enabled } | { seed } | { probe }) —
   // the seed is a batch write and the probe dials the providers (5 s cap
@@ -299,6 +316,16 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'tokens.read': { limit: 60, windowMs: 60_000, enabled: true },
   // PAT revocation — cheap owner-bound update, still bounded
   'tokens.revoke': { limit: 60, windowMs: 60_000, enabled: true },
+  // Agent token requests (agents/tokenRequests.ts). Asking is anonymous and
+  // notifies a real person on every device, so it is bounded twice — per
+  // caller IP and per target account — and both checks fail closed. The
+  // agent's status poll is cheap (one unique-index read) but anonymous; the
+  // owner's list/decide pair is an interactive session surface.
+  'agent-requests.create': { limit: 20, windowMs: 3_600_000, enabled: true },
+  'agent-requests.create-target': { limit: 30, windowMs: 3_600_000, enabled: true },
+  'agent-requests.status': { limit: 120, windowMs: 60_000, enabled: true },
+  'agent-requests.read': { limit: 120, windowMs: 60_000, enabled: true },
+  'agent-requests.decide': { limit: 60, windowMs: 60_000, enabled: true },
   // Cross-deployment account links. Linking/unlinking makes the SERVER dial
   // whatever base URL the caller supplied (login probe + identity check) — the
   // same outbound-fetch abuse surface as mongodb.endpoint, so the window stays

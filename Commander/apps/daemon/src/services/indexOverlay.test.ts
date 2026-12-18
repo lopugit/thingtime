@@ -296,3 +296,123 @@ describe('live index overlay', () => {
     }
   });
 });
+
+describe('live index overlay retirement under continuous filesystem activity', () => {
+  const configuration: IndexConfiguration = {
+    sources: [{ id: 'fixture', root: '/fixture', kinds: ['file', 'directory'] }],
+  };
+  const record = (itemPath: string, version: number, kind: IndexRecord['kind'] = 'file'): IndexRecord => ({
+    path: itemPath,
+    name: path.basename(itemPath),
+    parent: path.dirname(itemPath),
+    kind,
+    modifiedAtMs: version,
+    size: version,
+    score: 0,
+  });
+
+  /** In-memory filesystem plus the writer's committed rows. */
+  function harness() {
+    const disk = new Map<string, IndexRecord>();
+    const committed = new Map<string, IndexRecord>();
+    const overlay = new IndexOverlay(
+      async (_config, paths) => ({
+        observations: paths.map((itemPath) => ({
+          path: itemPath,
+          ...(disk.has(itemPath) ? { record: disk.get(itemPath)! } : {}),
+          descend: false,
+        })),
+      }),
+      async (paths) => ({
+        entries: paths.map((itemPath) => ({
+          path: itemPath,
+          records: committed.has(itemPath) ? [committed.get(itemPath)!] : [],
+          hasDescendants: [...committed.keys()].some((candidate) => candidate.startsWith(`${itemPath}/`)),
+        })),
+      }),
+      () => undefined,
+      async () => ({ paths: [] }),
+    );
+    const commit = () => {
+      committed.clear();
+      for (const [itemPath, value] of disk) committed.set(itemPath, value);
+    };
+    return { disk, committed, overlay, commit };
+  }
+
+  it('retires every committed observation while one file keeps changing', async () => {
+    const { disk, overlay, commit } = harness();
+    const files = Array.from({ length: 300 }, (_, index) => `/fixture/dir${index % 10}/file${index}.txt`);
+    const busy = '/fixture/logs/busy.log';
+    for (const file of files) disk.set(file, record(file, 1));
+    disk.set(busy, record(busy, 1));
+    await overlay.apply(configuration, [...files, busy]);
+    expect(overlay.footprint.entries).toBe(301);
+
+    commit(); // the writer catches up...
+    disk.set(busy, record(busy, 2)); // ...but the log is written again before retirement
+    expect(await overlay.retireAfterReadback()).toBe(false);
+    // Only the changing file stays in memory. Before, all 301 stayed until a
+    // moment when nothing at all was changing, which a busy Mac may never reach.
+    expect(overlay.footprint).toEqual({ entries: 1, applications: 0, ancestors: 3, subtreeEpochs: 0 });
+    expect((await overlay.query('busy', 20)).map((item) => item.path)).toEqual([busy]);
+    expect(await overlay.query('file1', 20)).toEqual([]); // served by the committed index again
+
+    await overlay.apply(configuration, [busy]);
+    commit();
+    expect(await overlay.retireAfterReadback()).toBe(true);
+    expect(overlay.footprint).toEqual({ entries: 0, applications: 0, ancestors: 0, subtreeEpochs: 0 });
+  });
+
+  it('forgets subtree epochs as soon as no scan is running', async () => {
+    const { disk, overlay } = harness();
+    const deep = '/fixture/a/b/c/d/e/f/g/file.txt';
+    disk.set(deep, record(deep, 1));
+    await overlay.apply(configuration, [deep, '/fixture/a/b/c/gone.txt']);
+    expect(overlay.footprint.subtreeEpochs).toBe(0);
+    expect(overlay.footprint.entries).toBe(2);
+  });
+
+  it('keeps a deleted folder hiding its committed children until the writer removes them', async () => {
+    const { disk, committed, overlay } = harness();
+    const gone = '/fixture/gone';
+    const child = '/fixture/gone/child.txt';
+    const other = '/fixture/other.txt';
+    committed.set(gone, record(gone, 1, 'directory'));
+    committed.set(child, record(child, 1));
+    disk.set(other, record(other, 2));
+    await overlay.apply(configuration, [gone, other]);
+    committed.set(other, record(other, 2));
+
+    expect(await overlay.retireAfterReadback()).toBe(false);
+    expect(overlay.masks(child)).toBe(true);
+    expect(overlay.resolve(other)).toBeUndefined(); // retired: committed copy is current
+    expect(overlay.footprint.entries).toBe(1);
+
+    committed.delete(gone);
+    committed.delete(child);
+    expect(await overlay.retireAfterReadback()).toBe(true);
+    expect(overlay.masks(child)).toBe(false);
+  });
+
+  it('keeps a recreated child visible while its older parent tombstone is unverified', async () => {
+    const { disk, committed, overlay } = harness();
+    const parent = '/fixture/parent';
+    const child = '/fixture/parent/new.txt';
+    committed.set(parent, record(parent, 1, 'directory'));
+    await overlay.apply(configuration, [parent]); // deleted: tombstone
+    disk.set(parent, record(parent, 2, 'directory'));
+    disk.set(child, record(child, 2));
+    await overlay.apply(configuration, [child]); // only the child's event arrives
+    committed.set(child, record(child, 2)); // the writer has the child, not the new parent
+
+    expect(await overlay.retireAfterReadback()).toBe(false);
+    expect((await overlay.query('new', 20)).map((item) => item.path)).toEqual([child]);
+    expect(overlay.footprint.entries).toBe(2);
+
+    committed.set(parent, record(parent, 2, 'directory'));
+    // Parent and child verify together and retire as one subtree.
+    expect(await overlay.retireAfterReadback()).toBe(true);
+    expect(overlay.masks(child)).toBe(false);
+  });
+});

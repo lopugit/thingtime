@@ -7,7 +7,9 @@ connection under “Use a saved connection”. Existing authorizations do not ga
 new operations automatically: reconnect the same external identity and explicitly
 allow the operation. Removing one authorization preserves its siblings.
 
-The client requires selected-origin `api.connections` 2.3.0 and `api.connections-named` 1.1.0 and compatible
+The client requires selected-origin `api.connections` 2.3.0 and `api.connections-named` 1.1.0 (1.2.0 for
+YouTube operations and the YouTube/ChatGPT permission choices, 1.3.0 for Gemini API
+grants and `gemini.list-models`) and compatible
 `api.connections-oauth-begin` / `api.connections-oauth-callback` 2.2.0 before
 starting the expanded flow. Both capability manifests derive these versions
 from the canonical endpoint registry in `apiDocs.ts`.
@@ -20,6 +22,25 @@ from the canonical endpoint registry in `apiDocs.ts`.
 | `docs.get-document` | `google-docs` | `documents.readonly` | Document ID |
 | `sheets.get-spreadsheet` | `google-sheets` | `spreadsheets.readonly` | Spreadsheet ID |
 | `contacts.list-contacts` | `google-contacts` | `contacts.readonly` | Optional page token |
+| `youtube.my-channel` | `youtube-account` | `youtube.readonly` | None |
+| `youtube.list-subscriptions` | `youtube-account` | `youtube.readonly` | Optional page token |
+| `youtube.list-playlists` | `youtube-account` | `youtube.readonly` | Optional page token |
+| `gemini.list-models` | `gemini-account` | `generative-language.retriever` | Optional page token |
+
+YouTube named grants can request `youtube.readonly`, `youtube`, `youtube.upload`,
+`youtube.force-ssl` and `yt-analytics.readonly` independently; at least one is
+required. Only the three read operations above are executable. A broader grant
+such as `youtube` does not stand in for a confirmed `youtube.readonly` grant.
+Enable YouTube Data API v3 in the Google Cloud project that owns the client.
+
+Gemini API named grants can request `generative-language.retriever` and the broad
+`cloud-platform` scope independently, matching Google's
+[Gemini API OAuth quickstart](https://ai.google.dev/gemini-api/docs/oauth); at
+least one is required and `cloud-platform` is never preselected. Only
+`gemini.list-models` (GET `generativelanguage.googleapis.com/v1beta/models`) is
+executable; no generation, file, tuning or corpus operation is registered, and
+Lopu's Gemini chat keeps using saved API keys. Enable the Generative Language API
+in the project that owns the client. Calls run under that project's quota.
 
 Scope prefixes are `https://www.googleapis.com/auth/`. Scope selection alone
 does not authorize an operation. Each request checks the owning user, selected

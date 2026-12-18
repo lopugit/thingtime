@@ -8,7 +8,6 @@ import React from 'react';
 import { useApi, type ThingRequestOptions } from '~/hooks/useApi';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { resolveDesktopFileUpload } from './desktopAttachmentUpload';
-import { TRANSFER_LIMITS } from '~/utils/thingTransfer/format';
 import {
 	attachmentCleanupAction,
 	attachmentCompleteRetryPhase,
@@ -162,9 +161,13 @@ export const useAttachmentUploads = (
 	const convertHeic = options.selectionScope !== 'transfer';
 	const purposeForFileRef = React.useRef(options.purposeForFile);
 	purposeForFileRef.current = options.purposeForFile;
-	const maxFiles = Number.isSafeInteger(options.maxFiles)
-		? Math.max(1, Math.min(options.selectionScope === 'transfer' ? TRANSFER_LIMITS.files : attachmentCountLimit(uploadPurpose), Number(options.maxFiles)))
-		: attachmentCountLimit(uploadPurpose);
+	// An import uploads every file of its archive: how many an import may carry
+	// is the account's tier setting (transferFiles), checked by the server.
+	const maxFiles = options.selectionScope === 'transfer'
+		? Number.POSITIVE_INFINITY
+		: Number.isSafeInteger(options.maxFiles)
+			? Math.max(1, Math.min(attachmentCountLimit(uploadPurpose), Number(options.maxFiles)))
+			: attachmentCountLimit(uploadPurpose);
 	const imageOnly = options.imageOnly === true;
 	const maxBytesPerFile =
 		Number.isSafeInteger(options.maxBytesPerFile) && Number(options.maxBytesPerFile) > 0 ? Number(options.maxBytesPerFile) : null;
@@ -677,6 +680,19 @@ export const useAttachmentUploads = (
 		setUploads(next);
 	}, []);
 
+	// Apply a whole new order (Reverse order, group moves). Only an exact
+	// permutation of the current uploads lands, so an upload added or removed
+	// since the caller read the list can never be dropped or duplicated.
+	const applyOrder = React.useCallback((localIds: readonly string[]) => {
+		const current = uploadsRef.current;
+		const byId = new Map(current.map((upload) => [upload.localId, upload]));
+		if (localIds.length !== current.length || new Set(localIds).size !== current.length) return;
+		const next = localIds.map((localId) => byId.get(localId));
+		if (next.some((upload) => !upload) || next.every((upload, index) => upload === current[index])) return;
+		uploadsRef.current = next as ComposerAttachmentUpload[];
+		setUploads(next as ComposerAttachmentUpload[]);
+	}, []);
+
 	const markCommitted = React.useCallback((attachmentIds: string[]) => {
 		for (const id of attachmentIds) committedAttachmentIdsRef.current.add(id);
 	}, []);
@@ -785,6 +801,7 @@ export const useAttachmentUploads = (
 		retryAll,
 		remove,
 		reorder,
+		applyOrder,
 		markCommitted,
 		updateAttachment,
 		snapshot

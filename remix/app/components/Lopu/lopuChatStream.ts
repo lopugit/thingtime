@@ -5,6 +5,7 @@ import type { LopuPageReference } from '~/utils/lopuPageContext';
 // parses the stream identically. Pure fetch/Response code, no React.
 
 import { aiTaskFetch } from './aiTasks.client';
+import { traceLopuDirectFetch } from './lopuHttpTrace';
 import { recordApiCall } from '~/hooks/apiRequestLog';
 import { isDeviceAiProvider } from '~/utils/deviceAiProvider';
 import { isLopuChatEvent, type LopuChatEvent } from './lopuTurnCore';
@@ -55,6 +56,15 @@ export type LopuReplyBody = {
 	confirmations?: LopuReplyConfirmation[];
 };
 
+// api.lopu-chats-reply 1.24.0 removed the ten-item ceiling on files/Things and
+// 1.25.0 the one on pages. Only a turn that relies on that negotiates it, so
+// older origins keep working for ordinary turns.
+export const LOPU_UNCAPPED_REFERENCES_VERSION = '1.24.0';
+export const LOPU_UNCAPPED_PAGES_VERSION = '1.25.0';
+export const lopuReplyNeedsUncappedReferences = (body: Pick<LopuReplyBody, 'attachmentIds' | 'thingIds'>): boolean =>
+	(body.attachmentIds?.length ?? 0) > 10 || (body.thingIds?.length ?? 0) > 10;
+export const lopuReplyNeedsUncappedPages = (body: Pick<LopuReplyBody, 'context'>): boolean => (body.context?.pages?.length ?? 0) > 10;
+
 // A non-OK reply response (401/409/429/5xx) — carries the API's `{ ok:false,
 // error }` payload so callers can `catch (err) { err?.error }` like every other
 // useApi failure.
@@ -89,6 +99,9 @@ export const postLopuReply = async (body: LopuReplyBody, options?: { signal?: Ab
 	{ // Includes Astra's Responses transport and the checkpoint-capable contract.
 		const { requireThingtimeCapability, requireActiveThingtimeCapability } = await import('~/api/utils/capabilities/requireCapability.client');
 		await requireThingtimeCapability('api.lopu-chats-reply', !device && body.providerId !== null && !body.providerId?.startsWith('chatgpt-plan-') ? '1.23.2' : device ? '1.22.0' : body.providerId?.startsWith('chatgpt-plan-') ? '1.21.1' : '1.23.0');
+		// More than ten files or Things per turn needs the uncapped contract.
+		if (lopuReplyNeedsUncappedReferences(body)) await requireThingtimeCapability('api.lopu-chats-reply', LOPU_UNCAPPED_REFERENCES_VERSION);
+		if (lopuReplyNeedsUncappedPages(body)) await requireThingtimeCapability('api.lopu-chats-reply', LOPU_UNCAPPED_PAGES_VERSION);
 		// The frontend may be newer than its selected environment API gateway.
 		if (!device && body.providerId !== null && !body.providerId?.startsWith('chatgpt-plan-'))
 			await requireActiveThingtimeCapability('api.lopu-chats-reply', '1.23.2');
@@ -99,7 +112,8 @@ export const postLopuReply = async (body: LopuReplyBody, options?: { signal?: Ab
 		const owner = device ? options?.ownerId : null;
 		if (device && !owner) throw new LopuStreamError(401, 'Sign in to send a desktop ChatGPT message.');
 		if (device && options?.dataPlane !== 'home') throw new LopuStreamError(409, 'Use your home Thingtime storage for desktop chat.');
-		const transport = device ? fetch : aiTaskFetch;
+		// a device turn streams straight back; the inspector tees that stream
+		const transport = device ? traceLopuDirectFetch : aiTaskFetch;
 		response = await transport(LOPU_REPLY_PATH, {
 			method: 'POST',
 			credentials: 'include',
@@ -162,7 +176,9 @@ const errorFromResponse = async (response: Response): Promise<LopuStreamError> =
 export const readNdjson = async (
 	response: Response,
 	onEvent: (event: LopuChatEvent) => void,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	// every non-blank raw line, valid or not, before it is parsed (the network inspector)
+	onLine?: (line: string) => void
 ): Promise<{ events: number }> => {
 	if (!response.ok) throw await errorFromResponse(response);
 	if (!response.body) throw new LopuStreamError(response.status, 'Lopu sent an empty reply');
@@ -185,6 +201,13 @@ export const readNdjson = async (
 
 	const deliver = (line: string) => {
 		if (!line.trim()) return;
+		if (onLine) {
+			try {
+				onLine(line);
+			} catch {
+				// an observer must never drop a frame of the reply
+			}
+		}
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(line);

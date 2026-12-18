@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDraftComponentsAction } from './componentPreview';
+import { DEFAULT_FEATURE_LIMITS } from '../subscriptions/featureLimits';
 function setup() {
-	const state = { owner: 'owner', plane: 'home', limited: false };
+	const state = { owner: 'owner', plane: 'home', limited: false, requestBytes: null as number | null };
 	const calls: any[] = [];
 	const action = createDraftComponentsAction({
+		limits: async () => ({ ...DEFAULT_FEATURE_LIMITS, requestBytes: state.requestBytes }),
 		user: async () => (state.owner ? ({ id: state.owner, username: 'test-owner' } as any) : null),
 		plane: () => state.plane,
 		limit: async () => ({ allowed: !state.limited, retryAfterSeconds: 3 } as any),
@@ -33,12 +35,15 @@ test('draft component resolution uses only the authenticated viewer and bounded 
 	for (const body of [
 		{ blocks, page: { ownerId: 'victim' } },
 		{ blocks, ownerId: 'victim' },
-		{ blocks: null },
-		{ blocks: [{ id: 'text', type: 'text', text: 'x'.repeat(200 * 1024) }] }
+		{ blocks: null }
 	]) {
 		assert.ok([400, 413].includes((await h.action({ request: request(body) })).status));
 	}
 	assert.equal(h.calls.length, 1);
+	const large = { blocks: [{ id: 'text', type: 'text', text: 'x'.repeat(200 * 1024) }] };
+	assert.equal((await h.action({ request: request(large) })).status, 200, 'an unlimited tier has no body size');
+	h.state.requestBytes = 64 * 1024;
+	assert.equal((await h.action({ request: request(large) })).status, 413, 'a finite tier is enforced');
 });
 test('draft preview refuses signed-out, switched accounts/databases, missing scope and rate-limited requests before resolving', async () => {
 	const h = setup();

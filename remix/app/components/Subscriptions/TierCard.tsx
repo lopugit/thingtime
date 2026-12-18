@@ -5,6 +5,7 @@ import {
   TIER_DISCOUNT_COMPARISONS,
   currencyMinorUnitFactor,
   speedTestsPerHour,
+  tierAllowanceSummary,
   speedTestAllowanceLabel,
   type SubscriptionTierDescriptor,
   type TierPricePeriod
@@ -76,12 +77,10 @@ export const TierCard = ({
       direction="column"
       minW={0}
       height="100%"
-      borderWidth="1px"
       borderRadius="var(--tt-radius-lg, 16px)"
-      borderColor={current ? 'purple.400' : 'var(--tt-border, #ececef)'}
       overflow="hidden"
       background="var(--tt-card, white)"
-      boxShadow={current ? '0 0 0 2px rgba(128, 90, 213, 0.12)' : 'var(--tt-shadow-card, 0 8px 30px rgba(0,0,0,0.05))'}
+      boxShadow={current ? '0 0 0 2px var(--chakra-colors-purple-400)' : 'var(--tt-shadow-card, 0 8px 30px rgba(0,0,0,0.05))'}
     >
       <Box height="104px" background="linear-gradient(125deg, var(--tt-rainbow-2, #ff9dca), var(--tt-rainbow-5, #8c6cff))" overflow="hidden">
         {banner && !bannerFailed ? (
@@ -118,7 +117,7 @@ export const TierCard = ({
         {pricedPeriods.length ? (
           <SimpleGrid columns={{ base: 2, sm: Math.min(4, pricedPeriods.length) }} spacing={2}>
             {pricedPeriods.map((period) => (
-              <Box key={period} borderWidth="1px" borderRadius="md" p={2} minW={0}>
+              <Box key={period} py={1} minW={0}>
                 <Text fontSize="10px" textTransform="uppercase" letterSpacing="0.06em" opacity={0.5}>
                   {PERIOD_LABELS[period]}
                 </Text>
@@ -160,6 +159,7 @@ export const TierCard = ({
         ) : null}
 
         {showStatus ? <Text fontSize="sm">Account speed tests: {speedTestAllowanceLabel(speedTestsPerHour(tier.id, tier.quotas))}</Text> : null}
+        {showStatus ? tierAllowanceSummary(tier.id, tier.quotas).map((line) => <Text key={line} fontSize="sm" overflowWrap="anywhere">{line}</Text>) : null}
 
         <Box mt="auto" pt={1}>
           {onAction && actionLabel ? (

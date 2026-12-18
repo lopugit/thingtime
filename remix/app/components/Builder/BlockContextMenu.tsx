@@ -2,21 +2,22 @@ import { builderDocuments } from './builderCoordinates';
 import React from 'react';
 import { Box, Flex, Input, Text } from '@chakra-ui/react';
 
+import { QuietChevron } from '../Quiet';
 import { DRAWER_POPUP_Z } from '../Nav/Drawer/useDrawer';
 import { CARD_STYLES } from '../../theme/card';
 import { blockLabel, type WebpageBlock, type WebpageContainerDirection, type BlockInsertDirection } from './webpageBlocks';
 import type { BlockStructureScope } from './blockStructure';
 
 // Right-click menu for a block (also opened by the chip's ⊞ shortcut, which
-// jumps straight to the wrap drill-down). Wrap targets are the container
-// blocks — the only block kind that can hold children in the block model;
-// the searchable drill-down filters them, and the note says why a component
-// can't be a wrapper (no children slot — yet).
+// jumps straight to the wrap drill-down). Wrap targets are the Column, Row and
+// Grid element presets: a plain div whose css sets the layout, editable like
+// any other element afterwards. The searchable drill-down filters them, and the
+// note says why a component can't be a wrapper (no children slot — yet).
 
 const WRAP_TARGETS: Array<{ direction: WebpageContainerDirection; icon: string; label: string; hint: string }> = [
-	{ direction: 'column', icon: '⬇️', label: 'Column', hint: 'stack vertically' },
-	{ direction: 'row', icon: '➡️', label: 'Row', hint: 'sit side by side' },
-	{ direction: 'grid', icon: '🔲', label: 'Grid', hint: 'cells in columns' }
+	{ direction: 'column', icon: '⬇️', label: 'Column', hint: 'div · stack vertically' },
+	{ direction: 'row', icon: '➡️', label: 'Row', hint: 'div · sit side by side' },
+	{ direction: 'grid', icon: '🔲', label: 'Grid', hint: 'div · cells in columns' }
 ];
 
 const MenuRow = ({
@@ -47,7 +48,7 @@ const MenuRow = ({
 		paddingX={3}
 		paddingY="8px"
 		minHeight="44px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		color={danger ? 'var(--tt-danger, #d6455a)' : 'var(--tt-ink, #16161a)'}
 		fontSize="13px"
 		cursor="pointer"
@@ -67,7 +68,7 @@ const MenuRow = ({
 		</Box>
 		{chevron ? (
 			<Box as="span" color="var(--tt-muted, #9a9aa6)" aria-hidden>
-				▸
+				<QuietChevron />
 			</Box>
 		) : null}
 	</Flex>
@@ -171,11 +172,11 @@ export const BlockContextMenu = ({
 						['left', '←', 'Insert block beside left'], ['right', '→', 'Insert block beside right']
 					] as const).map(([direction, icon, label]) => <MenuRow key={direction} icon={icon} label={label}
 						testId={`ctx-insert-${direction}`} onClick={event => onInsert(direction, event.currentTarget)} />)}
-					<Box borderTop="1px solid var(--tt-border, #ececef)" my={1} />
+					<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" my={1} />
 					{([
 						['page', 'Show block structure for page'], ['parent', 'Show block structure up to parent'], ['block', 'Show block structure for this block']
 					] as const).map(([scope, label]) => <MenuRow key={scope} icon="☷" label={label} testId={`ctx-structure-${scope}`} onClick={() => onShowStructure(scope)} />)}
-					<Box borderTop="1px solid var(--tt-border, #ececef)" my={1} />
+					<Box borderTop="1px solid var(--tt-border-light, #f0f0f2)" my={1} />
 					{block.type === 'text' && onOpenRichEditor ? (
 						<MenuRow icon="📝" label="Advanced rich editor…" testId="ctx-rich-editor" onClick={onOpenRichEditor} />
 					) : null}
@@ -209,10 +210,10 @@ export const BlockContextMenu = ({
 							size="sm"
 							autoFocus
 							placeholder="Wrap with… 🔍"
-							border="1px solid"
-							borderColor="var(--tt-border, #ececef)"
-							borderRadius="var(--tt-radius-sm, 9px)"
-							_placeholder={{ color: 'var(--tt-faint, #b6b6c0)' }}
+							border="0"
+							background="var(--tt-surface-alt, #f5f5f7)"
+							borderRadius="var(--tt-radius-sm, 8px)"
+							_placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
 							value={filter}
 							onChange={(event) => setFilter(event.target.value)}
 							data-testid="ctx-wrap-filter"

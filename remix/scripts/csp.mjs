@@ -19,10 +19,12 @@
 // - fonts.gstatic.com      Google Fonts font files
 // - va.vercel-scripts.com  @vercel/analytics debug script (dev; harmless in prod)
 // User content (posts, avatars, audio) may reference arbitrary https URLs, so
-// img-src / media-src allow https:. Embeds render as link-out cards, never
-// iframes, so frame-src stays 'self' (docs design-bundle previews).
+// img-src / media-src allow https:. frame-src allows 'self' (docs
+// design-bundle previews) plus the exact click-to-load media players listed in
+// app/utils/linkPreview/embedOrigins.mjs — never a wildcard or https:.
 
 import { FIRST_PARTY_SSO_HUB_ORIGINS } from '../app/components/Account/ssoHubOrigins.mjs';
+import { LINK_PREVIEW_FRAME_ORIGINS } from '../app/utils/linkPreview/embedOrigins.mjs';
 
 // The virtual-hosted S3 endpoint the signed part/content URLs use. Mirrors
 // api/utils/attachments/config.ts (getPrivateS3Config) without importing
@@ -87,7 +89,9 @@ const directives = ({ dev = false } = {}) => ({
 		...(dev ? ['ws:', 'wss:', 'https://va.vercel-scripts.com'] : [])
 	],
 	'worker-src': ["'self'", 'blob:'],
-	'frame-src': ["'self'"],
+	// Link-preview players (YouTube, Vimeo, …) load only after the viewer
+	// presses play, rebuilt from a parsed provider id (mediaProviders.ts).
+	'frame-src': ["'self'", ...LINK_PREVIEW_FRAME_ORIGINS],
 	'object-src': ["'none'"],
 	'base-uri': ["'self'"],
 	'form-action': ["'self'"]

@@ -1,3 +1,4 @@
+import { DEFAULT_FEATURE_LIMITS } from '../../api/utils/subscriptions/featureLimits';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MAX_PAGINATION_CURSOR_CHARS, INVALID_PAGINATION_CURSOR } from '~/schemas/paginationCursor';
@@ -65,7 +66,7 @@ test('a sharing bearer key never enters the template or action input query scope
 	assert.deepEqual(queryScopeOf('?key=private-link-key&question=hello'), { question: 'hello' });
 });
 
-test('query selection preserves long lists through navigation while bounding key count', () => {
+test('query selection preserves long lists through navigation and a finite tier bounds its keys', () => {
 	const projectIds = Array.from({ length: 8 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
 	const href = localQueryHref('overview-page', { projectIds });
 	assert.ok(href);
@@ -73,7 +74,8 @@ test('query selection preserves long lists through navigation while bounding key
 	assert.equal(query.projectIds, JSON.stringify(projectIds));
 	assert.equal(localQueryHref('overview-page', { ...query, view: 'list' }), `${href}&view=list`);
 	const many = Array.from({ length: 80 }, (_value, index) => `k${index}=${index}`).join('&');
-	assert.ok(Object.keys(queryScopeOf(`?${many}`)).length <= 32);
+	assert.equal(Object.keys(queryScopeOf(`?${many}`)).length, 80);
+	assert.equal(Object.keys(queryScopeOf(`?${many}`, { ...DEFAULT_FEATURE_LIMITS, pageStateValues: 32 })).length, 32);
 });
 
 test('source input fallback fills a missing selection and preserves explicit empty, false and zero values', () => {
@@ -224,6 +226,16 @@ test('multiple select Action fields preserve DOM order, empty selection and form
   field('constructor', [option('ignored')])
  ] } as unknown as HTMLElement;
  assert.deepEqual(gatherFormFields(form), { topics: ['html', 'css'], cleared: [], single: 'html' });
+});
+
+test('form gathering skips fields inside shell slot content (the viewer’s own logo)', () => {
+	const field = (name: string, slot: boolean) => ({
+		tagName: 'INPUT', type: 'text', value: `${name}-value`, matches: () => false,
+		closest: (selector: string) => (slot && selector === '[data-tt-shell-slot-content]' ? {} : null),
+		getAttribute: (key: string) => (key === 'name' ? name : null)
+	});
+	const form = { querySelectorAll: () => [field('page', false), field('logo', true)] } as unknown as HTMLElement;
+	assert.deepEqual(gatherFormFields(form), { page: 'page-value' });
 });
 
 test('a source cache paints only the matching action and resolved input binding', () => {

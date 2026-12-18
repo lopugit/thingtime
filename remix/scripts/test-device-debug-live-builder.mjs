@@ -1,3 +1,4 @@
+import { enableCurrentPageBuilder } from './lib/current-page-builder.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -16,8 +17,7 @@ try {
 	assert.equal((await context.request.post(account.base + '/api/v1/login', { data: { username: account.username, password: account.password } })).status(), 200);
 	assert.equal((await (await context.request.get(account.base + '/api/v1/auth/me')).json()).user.id, account.userId);
 	page = context.pages()[0]; await page.goto(account.base + '/things/debug'); await page.getByRole('heading', { name: 'Debug', exact: true }).waitFor();
-	await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-	await page.getByRole('button', { name: 'Builder on current page', exact: true }).click();
+	await enableCurrentPageBuilder(page);
 	if (await page.getByRole('button', { name: 'Close menu', exact: true }).isVisible()) await page.getByRole('button', { name: 'Close menu', exact: true }).click();
 	await page.getByRole('button', { name: 'Edit layout', exact: true }).click();
 	for (const [id, text] of [['debug-title', 'Device activity'], ['debug-field-reason-label', 'Wait reason']]) {

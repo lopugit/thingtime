@@ -45,7 +45,7 @@ const AccountRow = (props: { account: DemoAccount }) => (
 		columnGap="10px"
 		paddingX="10px"
 		paddingY="7px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		background={props.account.active ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
 	>
 		<Flex
@@ -74,7 +74,6 @@ const AccountRow = (props: { account: DemoAccount }) => (
 
 const SwitcherFrame = (props: { children: React.ReactNode; footer: React.ReactNode }) => (
 	<Box
-		border="1px solid var(--tt-border, #ececef)"
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-card, #ffffff)"
 		boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
@@ -170,12 +169,11 @@ const CachedVsSpinnerStory = () => {
 				<Box
 					as="button"
 					type="button"
-					paddingX="14px"
-					paddingY="8px"
-					minHeight="44px"
+					paddingX="12px"
+					minHeight="32px"
 					background="var(--tt-accent, hotpink)"
 					color="var(--tt-accent-contrast, #ffffff)"
-					borderRadius="var(--tt-radius-md, 12px)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					fontSize="13px"
 					fontWeight={600}
 					cursor="pointer"
@@ -187,13 +185,11 @@ const CachedVsSpinnerStory = () => {
 					as="button"
 					type="button"
 					paddingX="12px"
-					paddingY="8px"
-					minHeight="44px"
-					background="var(--tt-card, #ffffff)"
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="var(--tt-radius-md, 12px)"
+					minHeight="32px"
+					background="var(--tt-surface-alt, #f5f5f7)"
+					borderRadius="var(--tt-radius-sm, 8px)"
 					fontSize="12px"
-					color="var(--tt-text, #5a5a66)"
+					color="var(--tt-ink, #16161a)"
 					cursor="pointer"
 					onClick={() => {
 						demoDeviceMirror = null;
@@ -280,12 +276,11 @@ const OptimisticReactionStory = () => {
 					aria-label={reacted ? 'Remove your 🌻 reaction' : 'React with 🌻'}
 					alignItems="center"
 					columnGap="6px"
-					minHeight="44px"
-					paddingX="14px"
-					border="1px solid"
-					borderColor={reacted ? 'var(--tt-accent, hotpink)' : 'var(--tt-border, #ececef)'}
+					minHeight="32px"
+					paddingX="12px"
+					border="0"
 					borderRadius="var(--tt-radius-pill, 999px)"
-					background={reacted ? 'var(--tt-accent-tint, #ffe3f1)' : 'var(--tt-card, #ffffff)'}
+					background={reacted ? 'var(--tt-accent-tint, #ffe3f1)' : 'var(--tt-surface-alt, #f5f5f7)'}
 					cursor="pointer"
 					onClick={react}
 				>
