@@ -15544,11 +15544,21 @@ separate from deterministic discovery/lease tests.
       **Save**, `/settings/appearance` shows it above Link previews, also after
       a reload. **Reset to default** puts it back. The popup at 360 px shows
       the Builder page with no sideways scroll.
-- [ ] Builder settings pages, not yet checked: the admin category as an
-      administrator, the desktop app (keeps the native settings), and editing a
-      category other than Appearance. Found on main too: on a cold first load
-      `/settings#lopu-credits` lands on the Account tab but does not scroll to
-      the section; a second visit does.
+- [x] 2026-12-18: Builder settings pages, the Admin category and editing other
+      categories. Sign in as a local test administrator (register a throwaway
+      user, restart the dev stack with `ADMIN_USERNAMES=<username>`):
+      `/settings/admin` and `?settings=admin` show the Admin tab, select it and
+      draw Global controls in native and Builder. A non-admin sees no Admin tab
+      on either route, in both layouts. Admin pixels match main at 1280 and
+      360 px, light and Midnight, closed and with every section open (the only
+      differences are live counts and refresh times in the admin panels). No
+      horizontal overflow, no page errors. In the Builder, edit Account (move
+      Plan above Lopu credits) and Security (move Tokens above Sign-in
+      aliases): each saves, stays after a reload, and Reset restores the
+      default order.
+- [ ] Builder settings pages, not yet checked: the desktop app (keeps the
+      native settings). The cold-load `/settings#lopu-credits` jump back to the
+      top is fixed separately in PR #1699 (scroll restoration keyed by URL).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
