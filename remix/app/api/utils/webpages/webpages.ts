@@ -200,6 +200,34 @@ const findSitePage = async (
 	return system ? { doc: system, source: 'system' } : { doc: null, source: null };
 };
 
+/** Of the pages a viewer can see that carry one page key (newest first), the
+ * one a shared `/p/<pageKey>` link opens: only when every match has the same
+ * owner. Two owners' pages with the same key resolve neither, so a stranger who
+ * shares a same-key page can never take over another owner's link. */
+export const sharedPageForKey = <T extends { ownerId?: string | null }>(visible: readonly T[]): T | null =>
+	visible.length && visible.every((doc) => doc.ownerId === visible[0].ownerId) ? visible[0] : null;
+
+// A page shared with the viewer answers its key with the same audience check as
+// opening it by id: the visibility superset in the query, then canViewInherited
+// on each candidate (resultFor checks the chosen one again).
+const findSharedPageByKey = async (viewer: Viewer, pageKey: string): Promise<ThingDoc | null> => {
+	const collection = await getThingsCollection();
+	const visibility = visibilityQueryFor(viewer, []);
+	const candidates = (await collection.aggregate([
+		{ $match: { thingtime: 'webpage', 'crystal.pageKey': pageKey } },
+		...relationalAclCandidateStages(collection.collectionName, viewer),
+		{ $match: visibility || aclMarkerClause('tt:all') },
+		{ $unset: '_aclCandidate' },
+		{ $sort: { updatedAt: -1, shareId: 1 } },
+		// enough to see a second owner; processing batch, not a page-count limit
+		{ $limit: 16 }
+	]).toArray()) as unknown as ThingDoc[];
+	const visible: ThingDoc[] = [];
+	// No link grant here: knowing a key is not holding a hidden page's exact link.
+	for (const doc of candidates) if (await canViewInherited(doc, viewer)) visible.push(doc);
+	return sharedPageForKey(visible);
+};
+
 export const resolveWebpage = async (
 	viewer: Viewer,
 	query: { id?: unknown; path?: unknown; global?: unknown }
@@ -242,13 +270,18 @@ export const resolveWebpage = async (
 	// pageKey ahead of the system-seeded one. This is what makes an installed
 	// app suite work — its pages link to each other by key, the seeded copy
 	// answers for visitors, and the moment a viewer installs the suite the same
-	// URLs serve their own (interactive) twins. Only viewer-owned and
-	// system-owned docs take part: a stranger's page never resolves by key.
+	// URLs serve their own (interactive) twins. After those, a page the viewer
+	// can already open by id answers its key too, when only one owner's
+	// visible pages carry it.
+	let sharedByKey = false;
 	if (!doc || doc.ownerId === 'system') {
 		const pageKey = doc ? (typeof doc.crystal?.pageKey === 'string' ? doc.crystal.pageKey : null) : id;
 		if (pageKey && pageKey.length <= MAX_WEBPAGE_ROUTE_CHARS && COMPONENT_KEY_PATTERN.test(pageKey)) {
 			const { doc: keyed } = await findSitePage(viewer, { 'crystal.pageKey': pageKey });
 			if (keyed) doc = keyed;
+			// Neither the viewer's own nor a system page: a page shared with the
+			// viewer answers its key, as it already answers its id.
+			if (!doc) { doc = await findSharedPageByKey(viewer, pageKey); sharedByKey = !!doc; }
 		}
 	}
 	if (!doc) return fail(404, 'Webpage not found');
@@ -256,5 +289,6 @@ export const resolveWebpage = async (
 	// Someone else's shared page must report as 'system' so a viewer who edits
 	// it takes the fork path (their own twin) instead of a doomed update.
 	const source: 'user' | 'system' = viewer?.id && doc.ownerId === viewer.id ? 'user' : 'system';
-	return resultFor(withThingLink(viewer, doc.shareId), doc, source);
+	// A key is not the exact link: a page found by key renders without link grants.
+	return resultFor(sharedByKey ? viewer : withThingLink(viewer, doc.shareId), doc, source);
 };
