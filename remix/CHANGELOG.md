@@ -327,6 +327,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **Builder Thingtime: settings rows are editable row
+  templates.** Mentions, Comments, Post width, Subspaces, Media & downloads,
+  File previews and Link previews now describe their rows once as data. In
+  Builder settings pages each row's label, hint and switch are blocks, and
+  selects stay native in place. Pages saved before still show the whole
+  native sections.
+  [PR #1708 notes](../PRs/1708-claude-builder-settings-rows--editable-row-templates-settings-section-rows.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: Messages Spaces rows are editable row
   templates.** On the Builder Messages page the Spaces list's community
   switcher, community name, sections, channels, Add channel, the
