@@ -26,11 +26,11 @@ Now, when the root route error is a chunk-load failure (`isStaleChunkLoadError`,
 - Live: the built output ran on a local server with the `/branding_old` chunk hidden, in headless Chromium.
   - A direct load at 1280 and 360 px and a stale tab navigating client-side all end on the new message, with one Reload button and no horizontal overflow.
   - 3 loads, then none (the guard reload, then the session back-off reload).
+- Reload, live: with the message showing, the chunk was restored and Reload clicked. One load follows, the chunk is served with 200, and the `/branding_old` page draws. The message does not come back, and nothing else reloads in the next 8 s.
 - `npm run build` passes, typecheck has 0 errors, and lint is clean on the changed files.
 
-## Not checked
+## Not checked (post-merge)
 
 - Safari and Firefox in a real browser. Their error messages are covered by the unit test only.
 - A real deploy replacing a chunk on thingtime.com.
-- Clicking Reload in the browser (it calls `window.location.reload()`).
 

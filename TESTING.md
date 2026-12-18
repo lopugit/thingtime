@@ -2007,6 +2007,8 @@ persisted; every check is client-side.
   is available" with one Reload button, no horizontal overflow; 3 loads, then
   none (the session back-off is unchanged). `RootRecovery.test.tsx` renders
   the three browsers' chunk-error messages and a session error.
+  With the chunk restored, clicking Reload loads `/branding_old` once and
+  draws it; the message does not return.
 
 - [ ] Keep an unsaved draft and an expanded panel open, fail both background
   `/api/root-data` reads, and return to the tab: the same page and component
