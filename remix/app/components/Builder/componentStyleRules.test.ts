@@ -159,3 +159,8 @@ test('gradient text keeps its two -webkit- properties and other vendor propertie
 	const css = componentStyleRules([{ selector: '.t', declarations: { '-webkit-background-clip': 'text', '-webkit-text-fill-color': 'transparent', '-webkit-user-modify': 'read-write', '-moz-binding': 'none' } }], 'safe');
 	assert.equal(css, ':where([data-tt-style="safe"]) .t{-webkit-background-clip:text;-webkit-text-fill-color:transparent}');
 });
+
+test('a one-line clamp and the tap flash keep their -webkit- properties', () => {
+	const css = componentStyleRules([{ selector: '.t', declarations: { display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': '1', '-webkit-tap-highlight-color': 'transparent' } }], 'safe');
+	assert.equal(css, ':where([data-tt-style="safe"]) .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;-webkit-tap-highlight-color:transparent}');
+});
