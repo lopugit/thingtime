@@ -396,9 +396,14 @@ and the appearance settings.
   password screens, mounted, signed-in owner) stays in code. Native
   Thingtime and the desktop app always draw the built-in layout from the
   bundle. Builder Thingtime draws the viewer's own `thingtime-app` page
-  (paint from cache, refresh in the background, like the navbar) when it
-  draws every region exactly once and no other block takes a region's id;
-  otherwise, or if it throws, the built-in layout draws. Accepted copies get
+  (paint from cache, refresh in the background, like the navbar). A region
+  the copy lacks (a newer build added it) is put in its built-in place next
+  to the same neighbours, keeping the viewer's order of the rest (the Builder
+  opens the copy the same way through `repairAppLayoutBlocks` in
+  `useWebpage.ts`, lists the added regions in `SuitePageControls` and enables
+  Save; nothing is written until Save); a repeated
+  or unknown region, another block holding a region's id, or a throw draws
+  the built-in layout instead. Accepted copies get
   the built-in block ids, so switching interface or receiving the saved copy
   never remounts a region. Regions draw only in the root: pages and the
   Builder canvas pass their own native renderers, where an app region shows

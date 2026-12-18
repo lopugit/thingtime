@@ -15334,8 +15334,19 @@ separate from deterministic discovery/lease tests.
       drawer, also after reload. Switch to native: the built-in order returns
       and stays (no region remounts, so the interface switch is not undone);
       back to Builder: the saved order. Save a copy without the `lopu` region
-      (request edited in flight): the app draws the built-in layout with the
-      Lopu launcher. **Reset to default** restores all 33 regions in order.
+      (request edited in flight; before the repair rule): the app drew the
+      built-in layout with the Lopu launcher. **Reset to default** restores all 33 regions in order.
+- [x] 2026-12-18: A saved app layout missing a region is repaired. Move
+      `nav` down and save a copy without the `lopu` region (request edited in
+      flight): in Builder Thingtime `#lopuPageViewport` keeps the viewer's
+      order (devkit, page scroll, nav, drawer) and the Lopu launcher still
+      draws. Open that copy in the Builder: the block picker lists `lopu` in
+      its built-in place, the page section says "Added since your copy was
+      made: Lopu", Save is enabled and Reset to default still works. Save and
+      reload: the saved copy has all 33 regions with the viewer's order, the
+      note is gone and Save is disabled. **Reset to default** restores the
+      built-in order. Repeated and unknown regions still fall back (unit
+      tests in `appLayout.test.ts`).
 - [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
       the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
       apps) holding five pages and four Components. `/p/thingtime` shows the
@@ -15568,8 +15579,13 @@ separate from deterministic discovery/lease tests.
       writes the transfer text to the clipboard; the **Paste** pill opens
       **Import Things** with it. Midnight at 1280 and 360 px: dark surfaces,
       readable pills, no horizontal scroll. Test folders deleted afterwards.
-- [ ] Builder Things page, not yet checked: **Cut** and the "waiting to be
-      pasted" pill, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Builder Things page **Cut**. Right-click a folder → **Cut**:
+      the toolbar shows "📥 Paste 1 here" and a ✕. Open another folder in the
+      app: the pill stays; click it: the folder moves there (its `folderId` is
+      the target) and the pill clears. A full reload drops the pill in both
+      interfaces: the cut intent is tab memory only (`utils/thingTransfer/intent.ts`).
+- [ ] Builder Things page, not yet checked: the desktop app (keeps the native
+      page).
 - [x] 2026-12-18: Builder feed page (`/feed`). Local isolated stack, a test
       identity registered through the API with 24 public posts. With the
       Builder interface on, the native feed (main's `Feed.tsx`) against the
