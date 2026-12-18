@@ -22,6 +22,11 @@ import { SEARCH_SUBSPACE_RESULTS, type PublicSubspace } from '~/components/Subsp
 import { searchTagHref } from '~/components/Feed/hashtags';
 import { ThingView } from '~/components/Thingtime/ThingView';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellSearchPageScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import {
   SEARCHABLE_CRYSTAL_KINDS,
   entryToSearchSource,
@@ -411,8 +416,17 @@ const StandardThingResult = React.memo(function StandardThingResult({
   );
 });
 
+// Builder Thingtime draws the viewer's search page (Shell/ShellPageHost.tsx, page
+// `thingtime-search`) with the same parts; the desktop app keeps this native
+// page. Load its module early when the cached style is Builder.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+
 export const SearchPage = () => {
   const api = useApi();
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
   const lopu = useLopu();
   const location = useLocation();
   const navigate = useNavigate();
@@ -946,8 +960,134 @@ export const SearchPage = () => {
   // can be counted but never shown), so present it as such
   const totalLabel =
     total === null ? null : `${totalCapped ? `${total}+` : `~${total}`} thing${total === 1 && !totalCapped ? '' : 's'}`;
+  const orderLabel = ranked ? ' · best match first' : sort === 'oldest' ? ' · oldest first' : ' · newest first';
+  const emptyText = hasSearched
+    ? 'Nothing matched — loosen a filter, or try plain words up top ✨'
+    : 'Type a few words, add a filter, or pick a schema — then hit Search ✨';
+  const showEmpty = !things.length && !people.length && !subspaces.length && !loading && !urlSchema;
 
-  return (
+  // The native parts both layouts draw.
+  const queryInput = (
+    <Input
+      _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
+      border="none"
+      fontSize="md"
+      height="100%"
+      onChange={(event) => setQ(event.target.value)}
+      outline="none"
+      padding={0}
+      placeholder="Search every thing…"
+      value={q}
+      variant="unstyled"
+    />
+  );
+  const modeSelect = (
+    <Select
+      maxWidth="150px"
+      onChange={(event) => setMode(event.target.value === 'any' ? 'any' : 'all')}
+      size="xs"
+      value={mode}
+    >
+      <option value="all">match all filters</option>
+      <option value="any">match any filter</option>
+    </Select>
+  );
+  const kindSelect = (
+    <Select maxWidth="140px" onChange={(event) => setKind(event.target.value)} size="xs" value={kind}>
+      <option value="">any kind</option>
+      {[...SEARCHABLE_CRYSTAL_KINDS].map((kindOption) => (
+        <option key={kindOption} value={kindOption}>
+          {KIND_OPTION_LABELS[kindOption] || kindOption}
+        </option>
+      ))}
+    </Select>
+  );
+  const sortSelect = (
+    <Select maxWidth="130px" onChange={(event) => setSort(event.target.value)} size="xs" value={sort}>
+      <option value="auto">auto sort</option>
+      <option value="relevance">relevance</option>
+      <option value="newest">newest</option>
+      <option value="oldest">oldest</option>
+    </Select>
+  );
+  const schemaFind = (
+    <Input
+      maxWidth="180px"
+      onChange={(event) => setSchemaQ(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          loadSchemas();
+        }
+      }}
+      placeholder="find a schema…"
+      size="xs"
+      value={schemaQ}
+    />
+  );
+  const filterRows = (
+    <ConditionRowsEditor
+      rows={rows}
+      onUpdateRow={updateRow}
+      onRemoveRow={removeRow}
+      fieldSuggestions={fieldSuggestions}
+      datalistId="tt-search-fields"
+      renderRow={(row) => {
+        // ONLY the row applySchema pinned for a community schema renders
+        // as the locked chip (removing it un-scopes the search) — a
+        // hand-typed `schema eq X` row stays editable
+        if (activeSchemaSource?.origin !== 'community' || row.id !== pinnedRowId) return undefined;
+        return (
+          <Flex align="center" gap={2}>
+            <Flex
+              align="center"
+              background="var(--tt-surface-alt, #f5f5f7)"
+              borderRadius="full"
+              gap={1.5}
+              paddingX={3}
+              paddingY={1}
+            >
+              <Sparkles size={12} />
+              <Text color="var(--tt-text, #33333c)" fontSize="xs" fontWeight="600">
+                shape · {row.value}
+              </Text>
+            </Flex>
+            <IconButton
+              aria-label="Remove shape scope"
+              icon={<X size={14} />}
+              onClick={() => {
+                removeRow(row.id);
+                setActiveSchema(null);
+                setPinnedRowId(null);
+              }}
+              size="sm"
+              variant="ghost"
+            />
+          </Flex>
+        );
+      }}
+    />
+  );
+  const subspaceCard = (subspace: PublicSubspace) => <SubspaceCard key={subspace.id} subspace={subspace} compact />;
+  const personCard = (person: SearchPerson) => <PersonCard key={person.id} person={person} />;
+  const resultCard = (thing: SearchThing) =>
+    presentation === 'standard' ? (
+      <StandardThingResult key={thing.id} onPostChanged={updateResultPost} post={posts[thing.id] || null} thing={thing} />
+    ) : (
+      <ThingResultCard key={thing.id} post={posts[thing.id] || null} thing={thing} />
+    );
+  const clearFilters = () => {
+    setRows([]);
+    setActiveSchema(null);
+    setPinnedRowId(null);
+    setKind('');
+  };
+  const sortSchemas = (next: 'newest' | 'popular') => {
+    setSchemaSort(next);
+    loadSchemas({ sort: next });
+  };
+
+  const renderNative = () => (
     <Flex background="var(--tt-surface, #fafafb)" justifyContent="center" minHeight="100vh" width="100%">
       <Flex direction="column" gap={5} maxWidth="760px" pb={24} paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 36px)" px={4} width="100%">
         {/* Commander, grown up: one wash field, page-sized */}
@@ -973,18 +1113,7 @@ export const SearchPage = () => {
                 zIndex={1}
               >
                 <SearchIcon color="var(--tt-muted, #9a9aa6)" size={18} />
-                <Input
-                  _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
-                  border="none"
-                  fontSize="md"
-                  height="100%"
-                  onChange={(event) => setQ(event.target.value)}
-                  outline="none"
-                  padding={0}
-                  placeholder="Search every thing…"
-                  value={q}
-                  variant="unstyled"
-                />
+                {queryInput}
                 <Button colorScheme="pink" isLoading={loading} size="sm" type="submit" variant="solid">
                   Search
                 </Button>
@@ -1011,42 +1140,11 @@ export const SearchPage = () => {
           >
             Search by schema
           </Button>
-          {rows.length > 1 ? (
-            <Select
-              maxWidth="150px"
-              onChange={(event) => setMode(event.target.value === 'any' ? 'any' : 'all')}
-              size="xs"
-              value={mode}
-            >
-              <option value="all">match all filters</option>
-              <option value="any">match any filter</option>
-            </Select>
-          ) : null}
-          <Select maxWidth="140px" onChange={(event) => setKind(event.target.value)} size="xs" value={kind}>
-            <option value="">any kind</option>
-            {[...SEARCHABLE_CRYSTAL_KINDS].map((kindOption) => (
-              <option key={kindOption} value={kindOption}>
-                {KIND_OPTION_LABELS[kindOption] || kindOption}
-              </option>
-            ))}
-          </Select>
-          <Select maxWidth="130px" onChange={(event) => setSort(event.target.value)} size="xs" value={sort}>
-            <option value="auto">auto sort</option>
-            <option value="relevance">relevance</option>
-            <option value="newest">newest</option>
-            <option value="oldest">oldest</option>
-          </Select>
+          {rows.length > 1 ? modeSelect : null}
+          {kindSelect}
+          {sortSelect}
           {rows.length ? (
-            <Button
-              onClick={() => {
-                setRows([]);
-                setActiveSchema(null);
-                setPinnedRowId(null);
-                setKind('');
-              }}
-              size="xs"
-              variant="ghost"
-            >
+            <Button onClick={clearFilters} size="xs" variant="ghost">
               Clear filters
             </Button>
           ) : null}
@@ -1060,34 +1158,16 @@ export const SearchPage = () => {
                 Pick a shape to search by
               </Text>
               <Box flex={1} />
-              <Input
-                maxWidth="180px"
-                onChange={(event) => setSchemaQ(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    loadSchemas();
-                  }
-                }}
-                placeholder="find a schema…"
-                size="xs"
-                value={schemaQ}
-              />
+              {schemaFind}
               <Button
-                onClick={() => {
-                  setSchemaSort('newest');
-                  loadSchemas({ sort: 'newest' });
-                }}
+                onClick={() => sortSchemas('newest')}
                 size="xs"
                 variant={schemaSort === 'newest' ? 'solid' : 'ghost'}
               >
                 Recent
               </Button>
               <Button
-                onClick={() => {
-                  setSchemaSort('popular');
-                  loadSchemas({ sort: 'popular' });
-                }}
+                onClick={() => sortSchemas('popular')}
                 size="xs"
                 variant={schemaSort === 'popular' ? 'solid' : 'ghost'}
               >
@@ -1155,47 +1235,7 @@ export const SearchPage = () => {
         ) : null}
 
         {/* builder rows */}
-        <ConditionRowsEditor
-          rows={rows}
-          onUpdateRow={updateRow}
-          onRemoveRow={removeRow}
-          fieldSuggestions={fieldSuggestions}
-          datalistId="tt-search-fields"
-          renderRow={(row) => {
-            // ONLY the row applySchema pinned for a community schema renders
-            // as the locked chip (removing it un-scopes the search) — a
-            // hand-typed `schema eq X` row stays editable
-            if (activeSchemaSource?.origin !== 'community' || row.id !== pinnedRowId) return undefined;
-            return (
-              <Flex align="center" gap={2}>
-                <Flex
-                  align="center"
-                  background="var(--tt-surface-alt, #f5f5f7)"
-                  borderRadius="full"
-                  gap={1.5}
-                  paddingX={3}
-                  paddingY={1}
-                >
-                  <Sparkles size={12} />
-                  <Text color="var(--tt-text, #33333c)" fontSize="xs" fontWeight="600">
-                    shape · {row.value}
-                  </Text>
-                </Flex>
-                <IconButton
-                  aria-label="Remove shape scope"
-                  icon={<X size={14} />}
-                  onClick={() => {
-                    removeRow(row.id);
-                    setActiveSchema(null);
-                    setPinnedRowId(null);
-                  }}
-                  size="sm"
-                  variant="ghost"
-                />
-              </Flex>
-            );
-          }}
-        />
+        {filterRows}
 
         {/* results */}
         <Flex
@@ -1207,7 +1247,7 @@ export const SearchPage = () => {
           {totalLabel ? (
             <Text color="var(--tt-muted, #9a9aa6)" fontSize="sm">
               {totalLabel}
-              {ranked ? ' · best match first' : sort === 'oldest' ? ' · oldest first' : ' · newest first'}
+              {orderLabel}
             </Text>
           ) : null}
           <Flex
@@ -1250,9 +1290,7 @@ export const SearchPage = () => {
               Subspaces 🪐
             </Text>
             <Flex direction="column" gap={2}>
-              {subspaces.map((subspace) => (
-                <SubspaceCard key={subspace.id} subspace={subspace} compact />
-              ))}
+              {subspaces.map(subspaceCard)}
             </Flex>
           </Flex>
         ) : null}
@@ -1263,35 +1301,18 @@ export const SearchPage = () => {
               People
             </Text>
             <Flex direction="column" gap={2}>
-              {people.map((person) => (
-                <PersonCard key={person.id} person={person} />
-              ))}
+              {people.map(personCard)}
             </Flex>
           </Flex>
         ) : null}
 
         <Flex direction="column" gap={3}>
-          {things.map((thing) =>
-            presentation === 'standard' ? (
-              <StandardThingResult
-                key={thing.id}
-                onPostChanged={updateResultPost}
-                post={posts[thing.id] || null}
-                thing={thing}
-              />
-            ) : (
-              <ThingResultCard key={thing.id} post={posts[thing.id] || null} thing={thing} />
-            )
-          )}
+          {things.map(resultCard)}
           {/* while a ?schema deep link resolves, neither copy is true yet —
               hold the box until its search settles (which strips ?schema) */}
-          {!things.length && !people.length && !subspaces.length && !loading && !urlSchema ? (
+          {showEmpty ? (
             <Box {...CARD_STYLES} p={8} textAlign="center">
-              <Text color="var(--tt-muted, #9a9aa6)">
-                {hasSearched
-                  ? 'Nothing matched — loosen a filter, or try plain words up top ✨'
-                  : 'Type a few words, add a filter, or pick a schema — then hit Search ✨'}
-              </Text>
+              <Text color="var(--tt-muted, #9a9aa6)">{emptyText}</Text>
             </Box>
           ) : null}
         </Flex>
@@ -1305,5 +1326,93 @@ export const SearchPage = () => {
         ) : null}
       </Flex>
     </Flex>
+  );
+
+  if (interfaceMode !== 'builder' || electron) return renderNative();
+
+  // Builder Thingtime: the same parts in the viewer's search page. Until its
+  // module arrives the native layout shows, so the page is never empty.
+  const searchPage: ShellSearchPageScope = {
+    busy: loading,
+    filtersOn: rows.length > 0,
+    schemasOpen,
+    schemaSort: { recent: schemaSort === 'newest', popular: schemaSort === 'popular' },
+    schemas: schemaSources.map((source) => ({
+      key: source.key,
+      name: source.name,
+      title: [source.description, source.usageCount ? `${source.usageCount} things use this` : ''].filter(Boolean).join(' · '),
+      active: activeSchema === source.key,
+      community: source.origin === 'community',
+      meta:
+        source.origin === 'community'
+          ? `${source.author ? `@${source.author}` : 'community'}${source.usageCount ? ` · ${source.usageCount}` : ''}${source.reactions ? ` · ${source.reactions}❤` : ''}`
+          : ''
+    })),
+    schemasEmpty: !schemaSources.length && !schemasLoading,
+    schemasMore: { visible: !!schemaCursor, busy: schemasLoading },
+    refine: { visible: !!activeSchemaSource, name: activeSchemaSource?.name || '', author: activeSchemaSource?.author || '' },
+    total: { visible: !!totalLabel, text: totalLabel ? `${totalLabel}${orderLabel}` : '' },
+    view: { standard: presentation === 'standard', data: presentation === 'data' },
+    subspaces: { visible: subspaces.length > 0, rows: subspaces.map(({ id }) => ({ id })) },
+    people: { visible: people.length > 0, rows: people.map(({ id }) => ({ id })) },
+    results: things.map(({ id }) => ({ id })),
+    empty: { visible: showEmpty, text: emptyText },
+    more: { visible: !!nextCursor },
+    has: { query: true, mode: rows.length > 1, kind: true, sort: true, find: true, filters: rows.length > 0 }
+  };
+  const byId = <T extends { id: string }>(list: T[], id: string) => list.find((entry) => entry.id === id);
+  return (
+    <React.Suspense fallback={renderNative()}>
+      <ShellPageHost
+        page="search"
+        scope={{ searchPage }}
+        parts={{
+          // A form of its own, so Enter in the query box still searches.
+          'search-query': (
+            <Box as="form" display="contents" onSubmit={submit}>
+              {queryInput}
+            </Box>
+          ),
+          'search-mode': modeSelect,
+          'search-kind': kindSelect,
+          'search-sort': sortSelect,
+          'search-schema-find': schemaFind,
+          'search-filters': filterRows
+        }}
+        keyedParts={{
+          'search-subspace': (id) => {
+            const subspace = byId(subspaces, id);
+            return subspace ? subspaceCard(subspace) : null;
+          },
+          'search-person': (id) => {
+            const person = byId(people, id);
+            return person ? personCard(person) : null;
+          },
+          'search-result': (id) => {
+            const thing = byId(things, id);
+            return thing ? resultCard(thing) : null;
+          }
+        }}
+        handlers={{
+          'search.submit': () => submit(),
+          'search.add-filter': () => setRows((prev) => [...prev, newRow()]),
+          'search.schemas': () => setSchemasOpen((prev) => !prev),
+          'search.clear': clearFilters,
+          'search.schema-sort': ({ input }) => sortSchemas(input.sort === 'popular' ? 'popular' : 'newest'),
+          'search.schema': ({ input }) => {
+            const source = schemaSources.find((entry) => entry.key === input.key);
+            if (source) applySchema(source);
+          },
+          'search.schemas-more': () => {
+            if (schemaCursor) loadSchemas({ cursor: schemaCursor });
+          },
+          'search.open-schemas': () => navigate('/schemas'),
+          'search.view': ({ input }) => setPresentation(input.view === 'data' ? 'data' : 'standard'),
+          'search.more': () => {
+            if (nextCursor) runSearch({ cursor: nextCursor });
+          }
+        }}
+      />
+    </React.Suspense>
   );
 };

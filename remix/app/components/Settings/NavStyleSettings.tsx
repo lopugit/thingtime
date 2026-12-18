@@ -14,8 +14,8 @@ import { SettingRow } from './SettingsSection';
 const THINGTIME_APP = 'thingtime';
 
 // The parts a viewer can open in the Builder; each is a page of the Thingtime app.
-type Part = 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'settings';
-const PART_NAMES: Record<Part, string> = { nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', settings: 'the settings' };
+type Part = 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'settings';
+const PART_NAMES: Record<Part, string> = { nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', search: 'the search page', settings: 'the settings' };
 const CUSTOMISE: [Part, string][] = [
 	['nav', 'Customise in Builder'],
 	['drawer', 'Customise drawer in Builder'],
@@ -25,6 +25,7 @@ const CUSTOMISE: [Part, string][] = [
 	['feed', 'Customise feed in Builder'],
 	['messages', 'Customise Messages in Builder'],
 	['notifications', 'Customise notifications in Builder'],
+	['search', 'Customise search in Builder'],
 	// Each settings category is its own page; this opens Appearance's, and the Builder's page list has the rest.
 	['settings', 'Customise settings in Builder']
 ];
