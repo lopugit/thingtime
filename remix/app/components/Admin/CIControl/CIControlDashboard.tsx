@@ -94,6 +94,7 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { CARD_STYLES } from '~/theme/card';
 import { QuietChevron } from '~/components/Quiet';
 import { PlatformCredentials } from '../PlatformCredentials';
+import { quietStatusText } from '~/theme/quiet';
 import {
 	ALL_PULL_REQUEST_STATUS_FILTER_IDS,
 	matchesPullRequestStatusFilter,
@@ -1227,7 +1228,7 @@ const AutomationProviders = ({
     <Collapse in={!collapsed} animateOpacity>
     <Box id="lopu-automation-compute-section">
     {!vercelRunnerReady && (
-      <Text px={4} pb={3} mt={-1} fontSize="xs" color="orange.700" overflowWrap="anywhere">
+      <Text px={4} pb={3} mt={-1} fontSize="xs" color={quietStatusText('--tt-warning')} overflowWrap="anywhere">
 				Setup needed: {vercelRunnerMissing.join(', ') || 'server-side Vercel provider configuration'}. GitHub-hosted Actions remains active until
 				every dependency is ready.
       </Text>
