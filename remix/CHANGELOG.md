@@ -355,6 +355,23 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
   `ComponentElementChrome.tsx`. — **Claude (AI)**
 
+- 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
+  feed, settings and Thing page Builder templates now turn the theme's text
+  colour on hover and press, as native Chakra buttons do. One test checks
+  every ink-filled block in every Thingtime app Component.
+  [PR #1702 notes](../PRs/1702-claude-builder-dark-hover--builder-dark-buttons-hover-like-native.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: search is a Builder page.** In Builder
+  Thingtime (not the desktop app) `/search` draws its own page from the
+  Thingtime app. The query frame and Search button, the filter buttons, the
+  schema browser, the refine header, the result count, the Standard/Data
+  switch, the empty card and Load more are individually editable blocks; the
+  query box, menus, filter rows and each result, person and subspace card
+  stay native in named slots. Native stays the default. Settings → Appearance
+  → **Customise search in Builder** opens the page. Dark pressed buttons on
+  the notifications page now hover like native too.
+  [PR #1701 notes](../PRs/1701-claude-builder-search-page--search-page-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: the notification history is a Builder
   page.** In Builder Thingtime (not the desktop app) `/notifications` draws its
   own page from the Thingtime app. The header, category chips, Unread only, the
