@@ -15495,10 +15495,16 @@ separate from deterministic discovery/lease tests.
       status, loading, empty state, Load more); after **Expand into editable
       blocks** the title row and the **Grid** label inside its pill select on
       their own.
-- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
-      pill up (the hidden Browser pane cannot write the clipboard: "Document
-      is not focused", natively too), Load more with more than one page of
-      Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Builder Things page with more than one page and the
+      clipboard. Local isolated stack, signed in, Builder Thingtime, headless
+      Chromium with clipboard permission (the hidden Browser pane cannot write
+      the clipboard). 55 folders created through the API: 50 show, **Load
+      more** shows the other 5 and then hides. Right-click a folder → **Copy**
+      writes the transfer text to the clipboard; the **Paste** pill opens
+      **Import Things** with it. Midnight at 1280 and 360 px: dark surfaces,
+      readable pills, no horizontal scroll. Test folders deleted afterwards.
+- [ ] Builder Things page, not yet checked: **Cut** and the "waiting to be
+      pasted" pill, and the desktop app (keeps the native page).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
