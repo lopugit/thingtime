@@ -26634,9 +26634,9 @@
     "semantic_hash": "2147477c215b8b3975078ace39bca6e2"
   },
   "DECISIONS.md": {
-    "mtime": 1797589421.2666082,
-    "seen": 1797589566.166817,
-    "ast_hash": "cda495b15fe10b3d727369a5ceb59e3b",
+    "mtime": 1797590582.1366377,
+    "seen": 1797590704.783672,
+    "ast_hash": "04d1439a9d7acf42f9381fc7cda5677c",
     "semantic_hash": ""
   },
   "FUNDAMENTALS.md": {
@@ -29094,9 +29094,9 @@
     "semantic_hash": "5935a79a6033f4540a084131c4badb54"
   },
   "TESTING.md": {
-    "mtime": 1797589411.4110239,
-    "seen": 1797589566.184574,
-    "ast_hash": "e58289a6ea39fa07e3c90c016c28e30a",
+    "mtime": 1797590582.13611,
+    "seen": 1797590704.798026,
+    "ast_hash": "3e5a9e2a4ff43ea83524aca44632c326",
     "semantic_hash": ""
   },
   "TODO/TODO.md": {
@@ -29940,9 +29940,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/ui-shell-menus-and-design-system.md": {
-    "mtime": 1797589421.2670107,
-    "seen": 1797589566.190917,
-    "ast_hash": "864e61a5308fd4ae20e4dfdaa6923920",
+    "mtime": 1797590582.1369653,
+    "seen": 1797590704.802376,
+    "ast_hash": "0c731af57d215528f7817313bd8fd0d0",
     "semantic_hash": ""
   },
   "docs/funding-launch-plan.md": {
@@ -30186,9 +30186,9 @@
     "semantic_hash": "206103177ef24727b10304e655440e4c"
   },
   "remix/CHANGELOG.md": {
-    "mtime": 1797589485.8934252,
-    "seen": 1797589566.1928802,
-    "ast_hash": "a43732cc582810a2e4aa6240d6f23c2a",
+    "mtime": 1797590625.8105803,
+    "seen": 1797590704.803963,
+    "ast_hash": "ee00534c0c19c0121e929effdfc7ea75",
     "semantic_hash": ""
   },
   "remix/README.md": {
@@ -47430,9 +47430,9 @@
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/thingPageComponent.ts": {
-    "mtime": 1797586257.134441,
-    "seen": 1797587013.552898,
-    "ast_hash": "a0f3e11b0b7738770fbebf11be2afdbf",
+    "mtime": 1797589847.9361246,
+    "seen": 1797590704.757387,
+    "ast_hash": "9e16d70d3a70288bee7881d9fea6a0e1",
     "semantic_hash": ""
   },
   "PRs/1673-claude-thing-page-builder--thing-page-rebuilt-from-builder-blocks-behind-the-interface-switch.md": {
@@ -47544,9 +47544,9 @@
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/feedPageComponent.ts": {
-    "mtime": 1797586257.1317177,
-    "seen": 1797587013.552875,
-    "ast_hash": "acb0352736e362a737c54ebebf68b6d5",
+    "mtime": 1797589847.9256973,
+    "seen": 1797590704.756921,
+    "ast_hash": "251151eba383949ad2c61e2d1ef7221a",
     "semantic_hash": ""
   },
   "PRs/1696-claude-builder-home-feed--draw-the-home-feed-as-a-builder-page.md": {
@@ -47568,9 +47568,9 @@
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/settingsPageComponents.ts": {
-    "mtime": 1797586257.1341274,
-    "seen": 1797587013.552895,
-    "ast_hash": "245b03f73ed1e8ec0b0f2e1dd80bb406",
+    "mtime": 1797589847.9325798,
+    "seen": 1797590704.757353,
+    "ast_hash": "bf9f41d4622cad93ed25e8ae9684473b",
     "semantic_hash": ""
   },
   "PRs/1697-claude-builder-settings-pages--draw-every-settings-category-as-a-builder-page.md": {
@@ -47637,6 +47637,18 @@
     "mtime": 1797589485.8686237,
     "seen": 1797589717.469704,
     "ast_hash": "8fa4aa25ccbb4034310f092ee05ef08f",
+    "semantic_hash": ""
+  },
+  "remix/app/schemas/thingtimeApp/darkButtonHover.test.ts": {
+    "mtime": 1797589840.1853724,
+    "seen": 1797590704.7568152,
+    "ast_hash": "0c2a6a123f0e9dd7728d282bcb02093e",
+    "semantic_hash": ""
+  },
+  "PRs/1702-claude-builder-dark-hover--builder-dark-buttons-hover-like-native.md": {
+    "mtime": 1797590625.7916007,
+    "seen": 1797590847.832932,
+    "ast_hash": "ac09a3ffaf48c4d0a7495910eccda1a6",
     "semantic_hash": ""
   }
 }
