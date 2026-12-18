@@ -152,6 +152,15 @@ Browser tests find Playwright in `MCP/node_modules` or at
 - [ ] `tt-style` `minWidth`, `containerMaxWidth` with `container: true`,
       `colorScheme: "dark"` and `keyframes` produce scoped CSS; an invalid
       condition drops the rule instead of applying it everywhere.
+- [ ] **Expand into editable blocks** on a Component that uses
+      `ttTemplates`/`ttUse` with a slot, `ttLet`, `ttExpr` and `ttCount`
+      children, a keyed `ttEach` with `before`/`after`, `tt-effect` and a
+      `tt-dialog` with an element trigger: the page looks the same before and
+      after expanding; a heading inside a template use, a slot button and a
+      repeated-row field each select and edit on their own; save, reload and
+      the edits stay. A template that uses itself or is never used refuses
+      with a message instead of flattening. Covered by
+      `templateBlocksParity.test.ts` (render parity, save, discovery, copy).
 - [ ] Logged out, `curl` `/docs/builder/composition.md`,
       `/docs/builder/effects.md`, `/docs/builder/react-equivalents.md` and
       `/docs/template-schema.json` (with `$defs.ttUse`) return 200.
