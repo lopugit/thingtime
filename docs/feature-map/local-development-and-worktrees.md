@@ -170,6 +170,20 @@ Keep dedicated test credentials in place. Backend/browser network isolation is
 optional and is not required for AI-agent work.
 
 
+## Local workflow steps and Lopu chat
+
+Lopu replies run as workflow steps (`app/api/utils/lopu/continuationSteps.server.ts`,
+`runLopuPart`). In dev, `workflow/nitro` builds `remix/node_modules/.nitro/workflow/steps.mjs`
+and loads it with Node's native ESM loader. Local step state is kept in
+`remix/.workflow-data/`. Every external import in that bundle must therefore
+load in plain Node. `remix/patches/@workflow__builders@4.1.6.patch`
+(vercel/workflow#3157, #4442) inlines JSON so attribute-less and named JSON
+imports work. Run `test:dependencies` (`scripts/workflow-step-bundle.test.mjs`)
+when you change workflow versions, add JSON imports to step code or touch the
+patch. For a live reply without model credits, use `LOPU_CHAT_PROVIDER=test`
+and a local admin account. Grant it local test credits through
+`POST /api/v1/admin/lopu/credits`.
+
 ## Commander native background indexing
 
 `Commander/apps/daemon/src/services/indexing.ts` schedules coalesced subtree updates and periodic full reconciliation;
