@@ -26,7 +26,7 @@ export type PostListProps = {
   expandAllComments?: boolean;
 };
 
-const SkeletonCard = () => (
+export const SkeletonCard = () => (
   <Box
     background="var(--tt-card, #ffffff)"
     boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
@@ -63,7 +63,7 @@ const SkeletonCard = () => (
 // The j/k focus ring lives here too, as a plain boolean prop rather than the
 // focused id: only the row losing focus and the row gaining it change props,
 // so the memo still holds for every other mounted card.
-const PostRow = React.memo(function PostRow({
+export const PostRow = React.memo(function PostRow({
   post,
   focused,
   expandAllComments,
@@ -99,13 +99,12 @@ const PostRow = React.memo(function PostRow({
   );
 });
 
-export const PostList = (props: PostListProps) => {
-  const { posts, loading, hasMore, onLoadMore, onPostChanged, onEngagement, emptyLabel, focusedPostId, expandAllComments, active = true } = props;
-
-  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
-  // public view-count telemetry — wired here so every PostList surface (feed,
-  // profile) reports views without per-page plumbing
-  const { observeView } = useViewTracking();
+// Infinite scroll: calls onLoadMore when the returned ref's element comes
+// within 600px of the viewport, unless a page is loading, there is no next
+// page or the list is inactive. The Builder feed (Feed.tsx) draws its sentinel
+// in a slot, so the observer starts whenever the element mounts.
+export const useLoadMoreSentinel = ({ loading, hasMore, active = true, onLoadMore }: { loading: boolean; hasMore: boolean; active?: boolean; onLoadMore: () => void }) => {
+  const [sentinel, setSentinel] = React.useState<HTMLDivElement | null>(null);
 
   // refs so the observer callback always sees fresh state without re-wiring
   const loadMoreRef = React.useRef(onLoadMore);
@@ -114,7 +113,6 @@ export const PostList = (props: PostListProps) => {
   stateRef.current = { loading, hasMore, active };
 
   React.useEffect(() => {
-    const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
     const observer = new IntersectionObserver(
@@ -131,7 +129,18 @@ export const PostList = (props: PostListProps) => {
     observer.observe(sentinel);
 
     return () => observer.disconnect();
-  }, []);
+  }, [sentinel]);
+
+  return setSentinel;
+};
+
+export const PostList = (props: PostListProps) => {
+  const { posts, loading, hasMore, onLoadMore, onPostChanged, onEngagement, emptyLabel, focusedPostId, expandAllComments, active = true } = props;
+
+  const sentinelRef = useLoadMoreSentinel({ loading, hasMore, active, onLoadMore });
+  // public view-count telemetry — wired here so every PostList surface (feed,
+  // profile) reports views without per-page plumbing
+  const { observeView } = useViewTracking();
 
   return (
     <Flex flexDirection="column" rowGap={4} width="100%">
