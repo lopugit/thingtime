@@ -2,12 +2,12 @@
 // and pages so every part of it can be edited.
 //
 // This is the entry point for that migration. It starts with the navigation
-// (three styles, each a separate Component), the drawer body, the Thing page
-// and the appearance settings; posts and profiles join as they are rebuilt.
+// (three styles, each a separate Component), the drawer body, the Thing page,
+// the profile page and the appearance settings; posts join as they are rebuilt.
 //
-// The `nav-<style>` pages, the `drawer` page and the `thing` page are what the
-// app shell draws in place of the classic navigation, the native drawer body
-// and the native Thing page (components/Shell): each holds one Component block, so a viewer who installs
+// The `nav-<style>` pages and the `drawer`, `thing` and `profile` pages are
+// what the app shell draws in place of the classic navigation, the native
+// drawer body, the native Thing page and the native profile (components/Shell): each holds one Component block, so a viewer who installs
 // the app can open the page in the Builder, change its arguments, expand it
 // into blocks or replace it. Keep those pages to that one surface's blocks
 // only; the showcase lives on the entry page.
@@ -17,6 +17,7 @@ import type { DemoBlock, DemoBlockCtx } from '../webpageDemos';
 import { thingtimeDrawerComponent } from '../thingtimeApp/drawerComponent';
 import { THINGTIME_APP_KEY, THINGTIME_NAV_LABELS, THINGTIME_NAV_VARIANTS, thingtimeNavComponents, type ThingtimeNavVariant } from '../thingtimeApp/navComponents';
 import { thingtimeSettingsComponent } from '../thingtimeApp/settingsComponent';
+import { thingtimeProfilePageComponent } from '../thingtimeApp/profilePageComponent';
 import { thingtimeThingPageComponent } from '../thingtimeApp/thingPageComponent';
 
 type Css = Record<string, string>;
@@ -74,7 +75,7 @@ export const thingtimeSuite: BehaviourSuite = {
 	title: 'Thingtime',
 	emoji: '🦄',
 	tone: 'paper',
-	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page and appearance settings as editable Components.',
+	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page, the profile page and appearance settings as editable Components.',
 	story: [
 		'Each navigation style is a Component made of ordinary blocks. Pick one in Settings, Appearance, then open its page in the Builder to change it.',
 		'Controls send shell commands (drawer, search, Lopu, notifications, page menu), so a rebuilt bar does everything the classic one does.'
@@ -91,6 +92,7 @@ export const thingtimeSuite: BehaviourSuite = {
 		}),
 		{ key: thingtimeDrawerComponent.key, name: thingtimeDrawerComponent.name, description: thingtimeDrawerComponent.description, args: [], render: () => thingtimeDrawerComponent.render },
 		{ key: thingtimeThingPageComponent.key, name: thingtimeThingPageComponent.name, description: thingtimeThingPageComponent.description, args: [], render: () => thingtimeThingPageComponent.render },
+		{ key: thingtimeProfilePageComponent.key, name: thingtimeProfilePageComponent.name, description: thingtimeProfilePageComponent.description, args: [], render: () => thingtimeProfilePageComponent.render },
 		{ key: thingtimeSettingsComponent.key, name: thingtimeSettingsComponent.name, description: thingtimeSettingsComponent.description, args: [], render: () => thingtimeSettingsComponent.render }
 	],
 	pages: [
@@ -132,6 +134,12 @@ export const thingtimeSuite: BehaviourSuite = {
 			name: 'Thing page',
 			description: 'Every Thing page (/thing/…) as the app shell draws it. Edit this page to change how your Thing pages look.',
 			blocks: (ctx, refs) => [component(ctx, refs, 'thing', thingtimeThingPageComponent.key)]
+		},
+		{
+			key: thingtimeProfilePageComponent.key,
+			name: 'Profile page',
+			description: 'Every profile (/profile, /profile/…) as the app shell draws it. Edit this page to change how profiles look to you.',
+			blocks: (ctx, refs) => [component(ctx, refs, 'profile', thingtimeProfilePageComponent.key)]
 		},
 		{
 			key: 'settings',

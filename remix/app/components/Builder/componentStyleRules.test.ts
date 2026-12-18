@@ -154,3 +154,8 @@ test('keyframes are scoped to their instance and only its own animations are ren
 	);
 	assert.equal(componentStyleRules([{ selector: '.x', declarations: { color: 'red' } }], 's', undefined, { a: { '101%': { opacity: '1' } } }), ':where([data-tt-style="s"]) .x{color:red}');
 });
+
+test('gradient text keeps its two -webkit- properties and other vendor properties stay out', () => {
+	const css = componentStyleRules([{ selector: '.t', declarations: { '-webkit-background-clip': 'text', '-webkit-text-fill-color': 'transparent', '-webkit-user-modify': 'read-write', '-moz-binding': 'none' } }], 'safe');
+	assert.equal(css, ':where([data-tt-style="safe"]) .t{-webkit-background-clip:text;-webkit-text-fill-color:transparent}');
+});
