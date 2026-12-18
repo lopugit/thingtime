@@ -40,9 +40,12 @@ const sameValues = (a: readonly unknown[], b: readonly unknown[]) => a.length ==
 
 // One expanded row. While its scope object is the same one, its blocks are not
 // rendered again (only when this collection knows the row's blocks).
+// The item key of the expanded row being drawn. Its root element block marks
+// the row with it, even under a child template that hides `itemKey`.
+export const RowItemKey = React.createContext<string | undefined>(undefined);
 const ExpandedRow = React.memo(
 	function ExpandedRow({ scope, depth, render }: { scope: Record<string, unknown>; depth: number; blocks: unknown; render: (scope: Record<string, unknown>) => React.ReactNode }) {
-		return <Nesting.Provider value={depth + 1}><ComponentDataScope.Provider value={scope}>{render(scope)}</ComponentDataScope.Provider></Nesting.Provider>;
+		return <Nesting.Provider value={depth + 1}><ComponentDataScope.Provider value={scope}><RowItemKey.Provider value={typeof scope.itemKey === 'string' ? scope.itemKey : undefined}>{render(scope)}</RowItemKey.Provider></ComponentDataScope.Provider></Nesting.Provider>;
 	},
 	(before, after) => before.blocks !== undefined && before.blocks === after.blocks && before.scope === after.scope && before.depth === after.depth
 );
@@ -83,6 +86,7 @@ export function ComponentCollection({
 	filterValue,
 	countStateKey,
 	renderItem,
+	renderPart,
 	transparent,
 	maxItems,
 	templateEach,
@@ -185,7 +189,12 @@ export function ComponentCollection({
 		const rows = placeholder ? <ProgressiveRows count={repeated.length} rowCost={60} placeholder={placeholder} render={row} keyOf={keys ? (index) => keys[index] ?? index : undefined} /> : repeated.map((_, index) => row(index));
 		// Rows no longer drawn give up their kept scope.
 		if (!placeholder) for (const key of rowScopes.current.keys()) if (!seen.has(key)) rowScopes.current.delete(key);
-		return <>{repeated.length === 0 && typeof empty === 'string' ? resolveTemplate(empty, scope) : null}{rows}</>;
+		// An expanded ttEach draws its before/after/empty blocks as the template
+		// does: around the rows of a window with items, with `list` in scope.
+		const frame = info ? { ...scope, list: info, total: info.total } : scope;
+		const part = (name: string) => (typeof renderPart === 'function' ? (renderPart as (name: string, scope: Record<string, unknown>) => React.ReactNode)(name, frame) : null);
+		const body = <>{repeated.length === 0 ? (typeof empty === 'string' ? resolveTemplate(empty, frame) : part('empty')) : null}{rows}</>;
+		return info?.total ? <>{part('before')}{body}{part('after')}</> : body;
 	}
 	return (
 		<>

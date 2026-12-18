@@ -334,11 +334,11 @@ const RichTextEditorButton = ({
 	);
 };
 
-const StructuredValue = ({value,onChange}:{value:unknown;onChange:(value:unknown)=>void}) => {
+const StructuredValue = ({value,onChange,label='Action inputs'}:{value:unknown;onChange:(value:unknown)=>void;label?:string}) => {
  const encoded=value === undefined ? '' : JSON.stringify(value,null,2);
  const [draft,setDraft]=React.useState(encoded),[error,setError]=React.useState('');
  React.useEffect(()=>{setDraft(encoded);setError('');},[encoded]);
- return <><Textarea aria-label="Action inputs" value={draft} onChange={e=>{const text=e.target.value;setDraft(text);try { const parsed=text.trim() ? JSON.parse(text) : undefined;onChange(parsed);setError(''); } catch {setError('Enter valid JSON; the saved inputs stay unchanged until it is valid.');}}}/>{error && <Text role="alert" fontSize="xs">{error}</Text>}</>;
+ return <><Textarea aria-label={label} value={draft} onChange={e=>{const text=e.target.value;setDraft(text);try { const parsed=text.trim() ? JSON.parse(text) : undefined;onChange(parsed);setError(''); } catch {setError('Enter valid JSON; the saved inputs stay unchanged until it is valid.');}}}/>{error && <Text role="alert" fontSize="xs">{error}</Text>}</>;
 };
 
 // Suggested in the tag picker; any other allowed tag can still be typed.
@@ -528,7 +528,13 @@ const BlockInspector = ({
    {['element', 'collection', 'condition'].includes(block.type) ? <>
     {block.type === 'element' ? <>
      <ElementTagPicker key={block.id} tag={block.tag || 'div'} onChange={tag => patch({ tag })} />
-     <FieldRow label="Text"><Textarea {...inputStyles} aria-label="Block text" value={block.text || ''} onChange={e => patch({ text: e.target.value })} /></FieldRow>
+     {block.value === undefined ? <FieldRow label="Text"><Textarea {...inputStyles} aria-label="Block text" value={block.text || ''} onChange={e => patch({ text: e.target.value })} /></FieldRow>
+      // A text run expanded from a Component: plain text, or one ttExpr / ttCount / ttArg.
+      : typeof block.value === 'string' ? <FieldRow label="Value"><Textarea {...inputStyles} aria-label="Block value" value={block.value} onChange={e => patch({ value: e.target.value })} /></FieldRow>
+      : <FieldRow label="Value"><StructuredValue key={`${block.id}-value`} label="Block value" value={block.value} onChange={value => value !== undefined && patch({ value })} /></FieldRow>}
+     {block.wrap ? <FieldRow label={'ttUse' in block.wrap ? 'Child template use' : 'ttSlot' in block.wrap ? 'Slot' : 'Named values'}>
+      <StructuredValue key={`${block.id}-wrap`} label="Block wrap" value={block.wrap} onChange={value => value && typeof value === 'object' && patch({ wrap: value as typeof block.wrap })} />
+     </FieldRow> : null}
      {block.tag?.startsWith('tt-') ? ['name', 'placeholder', 'defaultValue', 'href', 'src', 'alt', 'title', 'type', 'data-tt-action'].map(key => <FieldRow key={key} label={key}>
       <Input {...inputStyles} aria-label={`Element ${key}`} value={String(block.props?.[key] ?? '')} onChange={event => patch({ props: { ...block.props, [key]: event.target.value } })} />
      </FieldRow>) : <HtmlAttributeEditor
