@@ -86,6 +86,13 @@ export const SHELL_COMMANDS = [
 	'search.open-schemas',
 	'search.view',
 	'search.more',
+	'components.submit',
+	'components.schemas',
+	'components.lib',
+	'components.view',
+	'components.sort',
+	'components.scope',
+	'components.more',
 	'settings.tab',
 	'settings.login'
 ] as const;
