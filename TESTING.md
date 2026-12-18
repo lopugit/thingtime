@@ -2387,6 +2387,9 @@ is fixed, and cite the checklist you ran in the PR description.
       without stopping the service … reopening" line and a new "started" line.
 - [ ] Quit Commander from its menu: it stays closed and the log says "quit
       normally". An app that dies within its first minute is not reopened.
+- [ ] Force Quit (Activity Monitor, Option-Command-Esc, or `kill -KILL`) after
+      a minute: Commander stays closed, its service exits, and the log says
+      "was force quit or killed; not reopening it".
 - [ ] No `commander-daemon.mjs` process outlives its app by more than ~12 s
       (`ps -axo pid,ppid,command | grep commander-daemon`; ppid 1 means orphaned).
 

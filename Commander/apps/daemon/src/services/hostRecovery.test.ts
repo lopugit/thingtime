@@ -1,23 +1,39 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseRuntimeOptions } from './config.js';
 import {
   appendRecoveryLog,
+  consumeCrashMarker,
   MIN_SERVICE_UPTIME_FOR_REOPEN_MS,
   shouldReopenHost,
 } from './hostRecovery.js';
 
 describe('host recovery', () => {
+  const app = '/Applications/Commander.app';
+
   it('reopens a host that crashed after running for a while', () => {
-    expect(shouldReopenHost(MIN_SERVICE_UPTIME_FOR_REOPEN_MS, '/Applications/Commander.app')).toBe(true);
-    expect(shouldReopenHost(5 * 24 * 60 * 60 * 1000, '/Applications/Commander.app')).toBe(true);
+    expect(shouldReopenHost(MIN_SERVICE_UPTIME_FOR_REOPEN_MS, app, true)).toBe(true);
+    expect(shouldReopenHost(5 * 24 * 60 * 60 * 1000, app, true)).toBe(true);
+  });
+
+  it('leaves a force-quit host closed', () => {
+    expect(shouldReopenHost(5 * 24 * 60 * 60 * 1000, app, false)).toBe(false);
   });
 
   it('does not reopen a host that crashed during launch, or without an app path', () => {
-    expect(shouldReopenHost(MIN_SERVICE_UPTIME_FOR_REOPEN_MS - 1, '/Applications/Commander.app')).toBe(false);
-    expect(shouldReopenHost(MIN_SERVICE_UPTIME_FOR_REOPEN_MS * 10, undefined)).toBe(false);
+    expect(shouldReopenHost(MIN_SERVICE_UPTIME_FOR_REOPEN_MS - 1, app, true)).toBe(false);
+    expect(shouldReopenHost(MIN_SERVICE_UPTIME_FOR_REOPEN_MS * 10, undefined, true)).toBe(false);
+  });
+
+  it('reads the crash marker once and removes it', () => {
+    const marker = path.join(mkdtempSync(path.join(os.tmpdir(), 'commander-marker-')), '.crashed-1');
+    expect(consumeCrashMarker(marker)).toBe(false);
+    writeFileSync(marker, '');
+    expect(consumeCrashMarker(marker)).toBe(true);
+    expect(existsSync(marker)).toBe(false);
+    expect(consumeCrashMarker(undefined)).toBe(false);
   });
 
   it('appends timestamped lines and creates the log folder', () => {

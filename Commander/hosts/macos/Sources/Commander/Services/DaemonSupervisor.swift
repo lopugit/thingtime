@@ -101,7 +101,9 @@ final class DaemonSupervisor: @unchecked Sendable {
       "--port", String(port),
       "--parent-pid", String(getpid()),
       // If this app crashes, the orphaned service reopens it and notes why.
+      // The crash marker tells a crash apart from a Force Quit.
       "--relaunch-app", Bundle.main.bundleURL.path,
+      "--crash-marker", CommanderCrashMarker.fileURL.path,
       "--log-file", CommanderLog.fileURL.path
     ]
     if FileManager.default.isExecutableFile(atPath: rustCore.path) {

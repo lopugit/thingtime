@@ -9,6 +9,7 @@ import {
 } from './services/memoryWatchdog.js';
 import {
   appendRecoveryLog,
+  consumeCrashMarker,
   REOPEN_GRACE_MS,
   reopenHost,
   SHUTDOWN_TIMEOUT_MS,
@@ -74,19 +75,16 @@ if (options.parentPid !== undefined) {
     if (process.ppid === parentPid) return;
     clearInterval(parentWatchdog);
     const uptimeMs = Math.round(process.uptime() * 1000);
-    if (!shouldReopenHost(uptimeMs, options.relaunchApp)) {
-      appendRecoveryLog(
-        options.logFile,
-        `Commander app (pid ${parentPid}) exited without stopping the service after ${uptimeMs} ms; not reopening it.`,
-      );
+    // The host's crash handler writes the marker before the process dies.
+    const crashed = consumeCrashMarker(options.crashMarker);
+    if (!shouldReopenHost(uptimeMs, options.relaunchApp, crashed)) {
+      const why = crashed ? `crashed ${uptimeMs} ms after starting` : 'was force quit or killed';
+      appendRecoveryLog(options.logFile, `Commander app (pid ${parentPid}) ${why}; not reopening it.`);
       void shutdown();
       return;
     }
     const appPath = options.relaunchApp!;
-    appendRecoveryLog(
-      options.logFile,
-      `Commander app (pid ${parentPid}) exited without stopping the service (crash or kill); reopening ${appPath}.`,
-    );
+    appendRecoveryLog(options.logFile, `Commander app (pid ${parentPid}) crashed; reopening ${appPath}.`);
     // A logout terminates this service too; the SIGTERM handler cancels this.
     pendingReopen = setTimeout(() => {
       void shutdown(0, () => {

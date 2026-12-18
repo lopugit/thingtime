@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -16,10 +16,23 @@ export const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 /**
  * The native host stops the service with SIGTERM before it quits normally.
- * The parent vanishing without that means the app crashed or was killed.
+ * The parent vanishing without that means it crashed or was killed. Only a
+ * crash writes the marker; a Force Quit (SIGKILL) means the user wants it
+ * closed.
  */
-export function shouldReopenHost(serviceUptimeMs: number, appPath: string | undefined): boolean {
-  return appPath !== undefined && serviceUptimeMs >= MIN_SERVICE_UPTIME_FOR_REOPEN_MS;
+export function shouldReopenHost(
+  serviceUptimeMs: number,
+  appPath: string | undefined,
+  crashed: boolean,
+): boolean {
+  return appPath !== undefined && crashed && serviceUptimeMs >= MIN_SERVICE_UPTIME_FOR_REOPEN_MS;
+}
+
+/** Reads and removes the host's crash marker. */
+export function consumeCrashMarker(markerFile: string | undefined): boolean {
+  if (!markerFile || !existsSync(markerFile)) return false;
+  rmSync(markerFile, { force: true });
+  return true;
 }
 
 /** Appends one timestamped line. Logging must never stop the recovery. */
