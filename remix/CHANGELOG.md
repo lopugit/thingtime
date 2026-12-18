@@ -327,6 +327,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **The schemas page is a Builder page in Builder Thingtime.**
+  `/schemas` draws the viewer's `thingtime-schemas` page around the native
+  query box, Schema builder and schema cards; the title, intro, Reference
+  docs, Search, the view, sort and show pills, Create a Schema, the count
+  line, the feed, grid and columns containers, the empty card and Load more
+  are editable blocks. The desktop app and native mode keep the native page.
+  [PR #1717 notes](../PRs/1717-claude-builder-schemas-page--schemas-page-as-a-builder-page.md) **Claude (AI)**
+
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one

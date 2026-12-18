@@ -217,6 +217,22 @@ These patterns show up again and again — default to them when unsure:
   pink (`colorScheme="pink"`), because native Search does, so no theme
   (Contrast included) changes them yet; moving both layouts to the theme
   accent (`--tt-accent`) is one later change.
+- **Schemas: the browse page's frame is a Builder page; the cards stay
+  native.** In Builder Thingtime `/schemas` draws one page
+  (`thingtime-schemas`): the title, the intro line, Reference docs, the query
+  frame and Search, the view, sort and show pills, Create a Schema, the count
+  line, the feed, grid and columns containers, the empty card and Load more
+  are editable blocks. The query box, the Schema builder, the infinite-scroll
+  marker and each schema card (its live sample render, reactions, library,
+  fork and create controls) are native parts in slots. Cards repeat one keyed
+  slot rather than a row template of blocks, because each card is a live,
+  stateful editor surface (pickers, popovers, sample renders) that would not
+  survive being drawn as plain blocks. The containers are blocks, so a person
+  can change the grid's column width or the columns count. Only `/schemas` is
+  rebuilt: `/schemas/:key`, `/docs/schemas` and the Schema builder keep their
+  native pages. Reference docs navigates inside the app in Builder mode (the
+  native link reloads the page). Native stays the default; **Customise
+  schemas in Builder** opens the page.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

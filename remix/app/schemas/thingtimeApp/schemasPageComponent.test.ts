@@ -125,7 +125,7 @@ test('Schemas page: every shell value it reads has a default outside the app, an
 test('Schemas page: the title, labels and button texts are blocks a person can edit', () => {
 	const texts: string[] = [];
 	walk(root, (node) => {
-		for (const child of node.children || []) if (typeof child === 'string' && child.trim()) texts.push(child);
+		for (const child of node.children || []) if (typeof child === 'string' && child.trim()) texts.push(child.trim());
 	});
 	for (const text of ['Schemas', 'shapes for every thing — browse, fork, build your own', 'Reference docs', 'Search', 'view', 'Feed', 'Grid', 'Columns', 'sort', 'Newest', 'Popular', 'Oldest', 'show', 'All', 'Mine', 'Library', 'Create a Schema', 'Load more'])
 		assert.ok(texts.includes(text), `${text} is not its own text`);

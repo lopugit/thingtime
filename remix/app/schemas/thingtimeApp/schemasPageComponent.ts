@@ -41,7 +41,6 @@ const card = (className = 'ttsc-part'): Node => el('div', { className, 'data-use
 const cards = (node: Node): Node => ({ ttEach: { arg: 'shell.schemasPage.cards', keyField: 'id', node } });
 
 const INK = 'var(--tt-ink, #16161a)';
-const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const FAINT = 'var(--tt-faint, #b6b6c0)';
 const CARD = 'var(--tt-card, #ffffff)';
@@ -60,11 +59,12 @@ const MD = 768;
 const XL = 1280;
 
 // lucide-react's shapes, as the native page draws them.
-const svg = (shapes: Node[], size: number, className = 'ttsc-icon'): Node =>
-	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className }, shapes);
+const svg = (shapes: Node[], size: number, className = 'ttsc-icon', stroke = 'currentColor'): Node =>
+	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className }, shapes);
 const rect = (x: number, y: number, size: number, rx: number): Node => el('rect', { width: size, height: size, x, y, rx });
 const ICONS = {
-	search: () => svg([path('m21 21-4.34-4.34'), el('circle', { cx: 11, cy: 11, r: 8 })], 18, 'ttsc-icon ttsc-field-icon'),
+	// Native strokes the query icon muted and leaves its colour alone.
+	search: () => svg([path('m21 21-4.34-4.34'), el('circle', { cx: 11, cy: 11, r: 8 })], 18, 'ttsc-icon', MUTED),
 	book: () => svg([path('M12 7v14'), path('M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z')], 13, 'ttsc-icon ttsc-docs-icon'),
 	feed: () => svg([rect(3, 3, 18, 2), path('M21 9H3'), path('M21 15H3')], 13),
 	grid: () => svg([rect(3, 3, 7, 1), rect(14, 3, 7, 1), rect(14, 14, 7, 1), rect(3, 14, 7, 1)], 13),
@@ -97,10 +97,9 @@ const RULES: Rule[] = [
 	{ selector: '.ttsc-frame', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'center', width: '100%', height: '36px', overflow: 'hidden', 'border-radius': 'var(--tt-radius-sm, 8px)' } },
 	{ selector: '.ttsc-field', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '8px', width: '100%', height: '100%', 'padding-inline': '12px', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH } },
 	{ selector: '.ttsc-field:focus-within', declarations: { 'box-shadow': 'inset 0 0 0 2px var(--tt-accent, hotpink)' } },
-	{ selector: '.ttsc-field-icon', declarations: { color: MUTED } },
 
 	// Chakra Button (Providers/Chakra/Components/Button.tsx), sizes xs and sm.
-	{ selector: '.ttsc-button', declarations: { display: 'inline-flex', 'align-items': 'center', 'justify-content': 'center', position: 'relative', height: '24px', 'min-width': '24px', padding: '0 8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-sm, 8px)', 'font-family': 'inherit', 'font-size': '12px', 'font-weight': '600', 'line-height': '1.2', 'white-space': 'nowrap', 'vertical-align': 'middle', 'text-decoration': 'none', 'user-select': 'none', cursor: 'pointer', outline: 'none', transition: 'background-color .2s, color .2s, opacity .2s, box-shadow .2s' } },
+	{ selector: '.ttsc-button', declarations: { display: 'inline-flex', 'align-items': 'center', 'justify-content': 'center', position: 'relative', height: '24px', 'min-width': '24px', padding: '0 8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-sm, 8px)', 'font-family': 'inherit', 'font-size': '12px', 'font-weight': '600', 'line-height': '1.2', 'vertical-align': 'middle', 'text-decoration': 'none', 'user-select': 'none', cursor: 'pointer', outline: 'none', transition: 'background-color .2s, color .2s, opacity .2s, box-shadow .2s' } },
 	{ selector: '.ttsc-sm', declarations: { height: '32px', 'min-width': '32px', padding: '0 12px', 'font-size': '14px' } },
 	{ selector: '.ttsc-button:focus-visible', declarations: { outline: '2px solid var(--tt-accent, hotpink)', 'outline-offset': '2px', 'box-shadow': 'none' } },
 	// Chakra's _disabled, which isLoading also sets.
@@ -128,11 +127,12 @@ const RULES: Rule[] = [
 	{ selector: '.ttsc-group', declarations: { display: 'contents' } },
 	{ selector: '.ttsc-gap', declarations: { width: '8px' } },
 	{ selector: '.ttsc-label', declarations: { margin: '0', color: MUTED, 'font-family': MONO, 'font-size': '11px', 'letter-spacing': '0.08em', 'text-transform': 'uppercase', 'line-height': '1.5' } },
-	// A pill: the ink fill when chosen, the wash otherwise. Native hovers dim it.
+	// A pill: the ink fill when chosen, the wash otherwise. Native keeps the
+	// chosen pill's ink on hover and dims either pill while pressed.
 	{ selector: '.ttsc-pill', declarations: { height: '28px', 'min-width': '32px', padding: '0 12px', 'border-radius': '9999px', background: WASH, color: 'var(--tt-text, #33333c)' } },
-	{ selector: '.ttsc-pill:hover', declarations: { background: WASH_HOVER, opacity: '0.85' } },
+	{ selector: '.ttsc-pill:hover', declarations: { background: WASH_HOVER } },
 	{ selector: '.ttsc-pill[aria-pressed="true"]', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttsc-pill:active', declarations: { background: TEXT, opacity: '0.75' } },
+	{ selector: '.ttsc-pill:active', declarations: { opacity: '0.75' } },
 
 	// The count line, the cards and the empty card.
 	{ selector: '.ttsc-count', declarations: { margin: '0', color: FAINT, 'font-size': '12px', 'line-height': '1.5' } },
@@ -168,7 +168,7 @@ const header = (): Node =>
 		el('p', { className: 'ttsc-title' }, ['Schemas']),
 		el('p', { className: 'ttsc-subtitle' }, ['shapes for every thing — browse, fork, build your own']),
 		el('div', { className: 'ttsc-spacer' }),
-		act(el('a', { href: '/docs/schemas', className: 'ttsc-button ttsc-ghost ttsc-docs' }, [ICONS.book(), 'Reference docs']), 'schemas.docs')
+		act(el('a', { href: '/docs/schemas', className: 'ttsc-button ttsc-ghost ttsc-docs' }, [ICONS.book(), ' Reference docs']), 'schemas.docs')
 	]);
 
 const query = (): Node =>
