@@ -348,3 +348,24 @@ test('pageSize sets the response batch without capping records; rows carry prior
 	for (const bad of ['0', '501', '2.5', 'all', '-1']) assert.throws(() => read(`pageSize=${bad}`), error => (error as any).status === 400 && /pageSize/.test((error as Error).message));
 	assert.throws(() => read('pageSize=10&pageSize=20'), error => (error as any).status === 400);
 });
+
+test('task rows roll up their direct sub tasks and assigned agent', () => {
+	const data = records();
+	data.task.push(thing('parent', { title: 'Parent', status: 'active' }),
+		thing('sub-done', { parentId: 'parent', status: 'complete' }), thing('sub-open', { parentId: 'parent', status: 'todo' }),
+		thing('sub-archived', { parentId: 'parent', status: 'complete', archived: true }),
+		thing('grandchild', { parentId: 'sub-open', status: 'complete' }),
+		thing('named', { title: 'Named', agentId: 'agent-named' }), thing('plain', { title: 'Plain' }));
+	data.agent.push({ ...thing('agent-old', { title: 'Old helper', taskId: 'parent', model: 'm-old' }), updatedAt: '2026-01-01T00:00:00.000Z' },
+		{ ...thing('agent-new', { title: 'Opus helper', parentId: 'parent', model: 'claude-opus-5-5' }), updatedAt: '2026-02-01T00:00:00.000Z' },
+		thing('agent-named', { title: 'Named agent', model: 'claude-fable-5-2' }));
+	const rows = new Map(buildOverview(input(), data, true, 'now').rows.map(row => [row.id, row]));
+	const parent = rows.get('parent')!;
+	// direct children only, archived ones left out of the active view
+	assert.deepEqual([parent.subtaskCount, parent.subtaskCompleteCount, parent.subtaskPercent, parent.hasSubtasks], [2, 1, 50, true]);
+	assert.deepEqual([rows.get('sub-open')!.subtaskCount, rows.get('sub-open')!.subtaskPercent], [1, 100]);
+	assert.deepEqual([parent.assignee, parent.assigneeId, parent.assigneeModel, parent.hasAssignee], ['Opus helper', 'agent-new', 'claude-opus-5-5', true]);
+	assert.deepEqual([rows.get('named')!.assignee, rows.get('named')!.assigneeModel], ['Named agent', 'claude-fable-5-2']);
+	const plain = rows.get('plain')!;
+	assert.deepEqual([plain.subtaskCount, plain.subtaskPercent, plain.hasSubtasks, plain.assignee, plain.hasAssignee], [0, null, false, '', false]);
+});
