@@ -664,15 +664,30 @@ and the appearance settings.
   chat details) stay outside the host, so they open the same in both layouts.
   - **Data.** `shell.messages.*` (`ShellMessagesScope`): `mode` (`slack` for
     Spaces, `messenger` for Chats), `show` (`list`, `conversation`: a phone
-    shows one at a time), `empty` (`visible`, `icon`, `text`) and
-    `has.<part>`. The editor shows `EXAMPLE_SHELL_MESSAGES`, which turns every
-    part on.
+    shows one at a time), `empty` (`visible`, `icon`, `text`), `chats`
+    (`requests`, `rows` as `ShellChatRow` from `Messenger/chatRowFields.ts`,
+    `empty`) and `has.<part>`. The editor shows `EXAMPLE_SHELL_MESSAGES`,
+    which turns every part on and has one row of each kind.
   - **Commands.** `messages.mode {mode}` (the Spaces / Chats switch, with
-    `aria-pressed` on the current one) and `messages.ai` (opens AI apps).
-  - **Slots.** `messages-lopu-toggle`, `messages-list` (the Spaces or Chats
-    sidebar) and `messages-conversation` (the open chat, requests or a Space's
-    overview). The column card, header, switch, ✦ AI button and empty message
-    are editable blocks.
+    `aria-pressed` on the current one), `messages.ai` (opens AI apps),
+    `messages.new-group`, `messages.requests` and `messages.open {id}` (a
+    Chats row).
+  - **Slots.** `messages-lopu-toggle`, `messages-search` and
+    `messages-search-results` (the people search; `useInboxSearch` in
+    `Messenger/InboxSidebar.tsx` is shared with the native inbox),
+    `messages-chat-photo` (a person's photo in a Chats row, keyed
+    `<chat id>~1` or `~2`, so it keeps its crop), `messages-list` (the Spaces
+    sidebar, and the whole list for pages saved before the Chats rows) and
+    `messages-conversation` (the open chat, requests or a Space's overview).
+    The column card, header, switch, ✦ AI button and empty message are
+    editable blocks.
+  - **Chats rows.** In Chats the list is blocks: the title, New group,
+    Message requests with its count, the empty message, and a keyed `ttEach`
+    over `chats.rows` drawing each conversation as one button
+    (`messages.open`, `aria-current` on the open one) with its avatar (a
+    ChatGPT, Claude or Lopu disc, one person, two overlapping in one grid
+    cell, or an empty disc), name, time, preview, 🔕 and unread dot, each its
+    own block.
   - **Note.** Authored CSS allows only `position: static | relative`, so the
     header is a three-column grid (switch centred, ✦ AI at the right edge).
   - **Parity.** `messagesPageComponent.test.ts` checks the rules, commands and

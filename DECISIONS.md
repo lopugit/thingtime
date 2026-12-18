@@ -173,6 +173,12 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **In Builder Chats rows, photos and the people search stay native.** A
+  person's photo can carry its own crop and zoom, which only the native
+  image draws, so it is a keyed slot inside the row while letters and AI
+  discs are blocks. The search box keeps its typeahead state in a hook both
+  layouts share. Spaces keeps its native list until blocks can open a native
+  right-click menu (channel rename).
 - **List rows on Builder pages are row templates; only rich bodies stay
   native.** A row's fields come from one plain function
   (`notificationRowFields` for notifications) that the native row also
