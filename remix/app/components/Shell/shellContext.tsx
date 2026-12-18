@@ -33,8 +33,8 @@ const readCurrent = () => current;
 // The drawer host fills `shell.drawer` for its own subtree only, so the
 // navbar and pages keep the cheap defaults and do not redraw with the menu.
 export const ShellDrawerScopeContext = React.createContext<ShellDrawerScope | null>(null);
-// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage` and `shell.settings`, filled by their page host only.
-export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'settings'>>;
+// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage`, `shell.searchPage` and `shell.settings`, filled by their page host only.
+export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'searchPage' | 'settings'>>;
 export const ShellPageScopeContext = React.createContext<ShellPageScope | null>(null);
 
 /** The live `shell` scope; the default when `enabled` is false. */
@@ -89,7 +89,8 @@ export const FEED_PAGE_SLOT_NAMES = ['feed-algorithm', 'feed-filters', 'feed-loc
 export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-list', 'messages-conversation'] as const;
 // The notification history's; `notifications-row` repeats, one per notification, keyed by data-user-shell-key.
 export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row'] as const;
-export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
+export const SEARCH_PAGE_SLOT_NAMES = ['search-query', 'search-mode', 'search-kind', 'search-sort', 'search-schema-find', 'search-filters', 'search-subspace', 'search-person', 'search-result'] as const;
+export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...SEARCH_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
 export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
 /** A slot's content, or content drawn from the slot element's own rendered attributes. */
 export type ShellSlotContent = React.ReactNode | ((element: Readonly<Record<string, unknown>>) => React.ReactNode);
