@@ -640,28 +640,50 @@ and the appearance settings.
     the native layout as the Suspense fallback. Section bodies are native parts
     in `settings-<item>` slots; the tabs, section cards, titles, descriptions,
     summaries, hairlines and the signed-out card are editable blocks.
-  - **Rows.** A section with `rows` (Mentions, Comments, Post width,
-    Subspaces, Media & downloads, File previews, Link previews) builds its
-    rows as data in its own file (`useMentionRows()` and so on, returning
-    `SettingsRowsSection` from `Settings/settingsRows.ts`). The native list
-    draws them with `SettingRows`; the Builder page draws them with a keyed
-    `ttEach` over `shell.settings.rows.<section>`. In each row, the label, hint
-    and switch (`button role="switch"`, `settings.switch {section, id}`) are
-    blocks. Another control (a select) fills the `settings-row-control` slot,
-    and a row with no label (the media cache status and Clear) fills
-    `settings-row`, both keyed `<section>~<row>`. The section's own
-    `settings-<item>` slot is still filled with the whole native section
-    (`SettingRowsSection`) for pages saved before the rows. To add a row, add
-    it to the section's hook. To give another section rows, move its rows into
-    a hook and set `rows: true` on its item.
+  - **Rows.** A section with `rows` (Privacy, Builder, This Mac / This
+    device, Mentions, Comments, Post width, Subspaces, Appearance, Drawer,
+    Close menu after click, Media & downloads, File previews, Link previews,
+    Security) builds its rows as data (`useMentionRows()`,
+    `useDrawerCloseRows()`, `useThisDeviceRows()` and so on, or inline in
+    `SettingsContent.tsx`, returning `SettingsRowsSection` from
+    `Settings/settingsRows.ts`). The native list draws them with
+    `SettingRows`; the Builder page draws them with a keyed `ttEach` over
+    `shell.settings.rows.<section>`. In each row, the label, hint and switch
+    (`button role="switch"`, `settings.switch {section, id}`) are blocks.
+    Another control (a select, the theme picker, Reset) fills the
+    `settings-row-control` slot, and a row with no label (the media cache
+    status, the passkeys list, the desktop node cards) fills `settings-row`,
+    both keyed `<section>~<row>`. A row's `anchor` is its id in both layouts
+    (`#view-reporting`).
+    - Layout (`rows` on the item): `true` sets rows apart by the section's
+      gap; `'packed'` stacks them with no gap (Privacy, Appearance, Drawer,
+      Security); `'dense'` is a heading row then compact rows with small
+      switches, a `level: 1` row indented under the one before (Close menu
+      after click; `.ttsp-dense*` in the template).
+    - `title: true` (This Mac / This device): the title changes with the
+      device, from `entry.title`; the Builder page reads
+      `shell.settings.title.<item>`.
+    - Pages saved before the rows: the section's own `settings-<item>` slot
+      draws the whole native section (`SettingRowsSection`) for sections
+      that were parts, and only the rows for those that were sections
+      (`bodySlot`: their saved page draws the title around the slot). A part
+      split into sections (`SETTINGS_SPLIT_PARTS`: `things` into Builder and
+      This Mac) keeps its slot, drawing both sections whole.
+    - Hooks run for every tab, so one that loads (the desktop node's status
+      and the device list) takes `active` and loads only while its tab shows
+      (`useLocalThingtimeNode(..., enabled)`).
+    - To add a row, add it to the section's hook. To give another section
+      rows, move its rows into a hook and set `rows` on its item. The Lopu
+      section keeps its native body (shared with the user settings modal).
   - **Data.** `shell.settings.*` (`ShellSettingsScope`): `tabs` (`id`,
     `label`, `href`), `has.<item>` (plus `signIn` and `adminOnly`),
     `line.<item>` (the hairline between two bare parts, from
-    `settingsHairlines`), `summary.<item>` and `rows.<section>`
-    (`ShellSettingsRow`: `key`, `label`, `hint`, `switch`, `checked`,
-    `disabled`, `switchLabel`, `control`, `native`). The editor shows
-    `EXAMPLE_SHELL_SETTINGS`, which turns every item on and gives each rows
-    section one row of each kind.
+    `settingsHairlines`), `summary.<item>`, `title.<item>` and
+    `rows.<section>` (`ShellSettingsRow`: `key`, `label`, `hint`, `switch`,
+    `checked`, `disabled`, `switchLabel`, `control`, `native`, `anchor`,
+    `level`). The editor shows `EXAMPLE_SHELL_SETTINGS`, which turns every
+    item on and gives each rows section one row of each kind (a dense list:
+    a heading, a row and a row under it).
   - **Commands.** `settings.tab {id}` (a tab is an `a[href]`, so a modified
     click opens the category in a new tab), `settings.login` and
     `settings.switch {section, id}` (flips that row's switch unless it is

@@ -189,6 +189,28 @@ These patterns show up again and again — default to them when unsure:
   the whole native section in its old slot. The first seven sections are the
   ones whose bodies are only rows. Privacy, Appearance and Security mix rows
   with other content and follow later.
+- **Mixed settings sections are rows too; anything richer is a native row in
+  its place.** Privacy, Appearance, Drawer, Close menu after click, Security,
+  Builder and This Mac now build rows the same way. A row with a label and
+  a switch is blocks. A picker, a select, the passkeys list or the desktop
+  node cards stay native, each in its own keyed slot in its place in the
+  list, so the section's order is the same in both layouts. Drawer was not
+  on the request, but it has the same mix, so it moved with Appearance.
+  - Spacing: three layouts copy what native drew. Sections whose rows sat
+    in one column with no gap are `packed`. Close menu after click is
+    `dense` (a heading, then small switches, children indented). Nothing
+    native moved by a pixel.
+  - Pages saved before: a section that was a part draws the whole native
+    section in its old slot. One that was a section draws only its rows
+    there, because the saved page already draws its title. The old Things
+    part, now split into Builder and This Mac, draws both in its slot.
+  - This Mac's title (This device on a phone) is data, so the Builder page
+    reads it like a summary. It still has no summary line.
+  - The settings hooks now run for every tab, not only the open one. The
+    desktop node status (polled every 30 seconds in the desktop app) and the
+    device list therefore load only while the Things tab shows, as before.
+  - Lopu stays one native section: its body is shared with the user
+    settings modal and has nested dictation rows, so it needs its own pass.
 - **A block can open a native right-click menu by name.** Builder blocks
   have no context menus of their own, and the Spaces channel rows need
   Rename. Rather than keep each row native, a block marks itself with

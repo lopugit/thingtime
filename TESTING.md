@@ -15864,10 +15864,41 @@ separate from deterministic discovery/lease tests.
       `scripts/encoded-file.browser.mjs` (renders `FilePreviewSettings`)
       passes on desktop and mobile with `TT_PLAYWRIGHT_MODULE` and
       `TT_CHROMIUM_EXECUTABLE` set.
+- [x] 2026-12-19: Builder settings rows for the mixed sections (Privacy,
+      Builder, This Mac, Appearance, Drawer, Close menu after click,
+      Security). Local stack, an account with no saved settings pages. Each
+      opened section was captured as an element at 1280 and 360 px, native
+      against Builder, in the default theme and Midnight at 1280, with the
+      fixed and sticky bars hidden:
+      - Privacy, Builder and Security: identical (0 levels). At 360 px,
+        Privacy differs by 14 pixels and Security by colour rounding (at
+        most 4 levels).
+      - This Mac, Drawer, Close menu after click: identical 1 px down (the
+        native hairline is the section's top border), except anti-aliasing
+        on the switch edges (Close menu after click: 83 pixels over 86
+        switches, at most 40 levels; Drawer: 10 pixels, at most 19).
+      - Appearance: the Navigation style row is taller in Builder Thingtime
+        because it shows the Customise buttons there; aligned at the bottom,
+        the rows under it are identical.
+      In Builder Thingtime: Motion, Search closes drawer, a top item and a
+      child item of Close menu after click, Hide email on profile and
+      Builder mode each flip and flip back; the theme picker in its row
+      changes the theme; the Lopu messages and Private views selects are in
+      their rows; `#view-reporting` is the row's id; Email 2FA is disabled
+      while the email is unverified; Reset and the passkeys list are there;
+      the Things page says This Mac. No page errors. An account whose
+      settings pages were saved before draws each of these sections in its
+      old slot at the native height and pixels (only the rows in the slot
+      for the ones that were sections; Builder and This Mac both in the old
+      Things slot). In the editor the Appearance page expands into 217
+      blocks with the dense list's heading, rows and small switch each
+      selectable; moving the dense heading's hint above its label and saving
+      changes Close menu after click only, also after a reload, and the
+      switches still toggle. Reset afterwards.
 - [ ] Builder settings rows, not yet checked: the drawer's settings popup
-      (same `SettingsContent`), the desktop app, and the sections that still
-      keep their rows native (Privacy, Appearance, Close menu after click,
-      Security, Builder and this device).
+      (same `SettingsContent`), and the desktop app (This Mac's node cards,
+      folder access and connection panel switch only draw there, as does
+      the polling that now runs only while the Things tab shows).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
