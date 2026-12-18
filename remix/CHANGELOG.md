@@ -327,6 +327,40 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **Builder Thingtime: settings rows are editable row
+  templates.** Mentions, Comments, Post width, Subspaces, Media & downloads,
+  File previews and Link previews now describe their rows once as data. In
+  Builder settings pages each row's label, hint and switch are blocks, and
+  selects stay native in place. Pages saved before still show the whole
+  native sections.
+  [PR #1708 notes](../PRs/1708-claude-builder-settings-rows--editable-row-templates-settings-section-rows.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages Spaces rows are editable row
+  templates.** On the Builder Messages page the Spaces list's community
+  switcher, community name, sections, channels, Add channel, the
+  no-communities message and direct messages are now blocks; the ＋, ⚙️ and
+  ⋯ menus stay native. Any Builder block can now open a native right-click
+  menu (`data-user-shell-menu`); channel rows use it for Rename.
+  [PR #1706 notes](../PRs/1706-claude-builder-spaces-rows--editable-row-templates-messages-spaces-rows.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages Chats rows are editable row
+  templates.** On the Builder Messages page the Chats list's title, New
+  group, Message requests and each conversation's avatar, name, time,
+  preview and unread dot are now their own blocks; the people search and
+  profile photos stay native. Spaces and pages saved before keep the native
+  list.
+  [PR #1704 notes](../PRs/1704-claude-builder-chats-rows--editable-row-templates-messages-chats-rows.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: notification rows are editable row
+  templates.** On the Builder notifications page each notification's avatar,
+  type emoji, headline, detail, picture, time, category and Unread are now
+  their own blocks; only a rich-text body stays native. A plain click inside
+  any native part of a Builder page now reaches the Builder control around
+  it, so a row opens wherever it is clicked. Pages saved before keep their
+  whole native rows.
+  [PR #1703 notes](../PRs/1703-claude-builder-row-templates--editable-row-templates-notification-rows.md).
+  **Claude (AI)**
+
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
