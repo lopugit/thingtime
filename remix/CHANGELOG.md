@@ -327,6 +327,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **A missing script or build asset is a 404, not the page
+  shell.** Anything missing under `/assets/`, and a missing `.js`, `.mjs`,
+  `.css` or `.map` at the root, under `/_vercel/` or under a `public/` folder,
+  now gets a plain-text 404 with `no-store` from the Nitro catch-all (web and
+  the desktop app's local server). On Vercel, a new route after the
+  filesystem and API routes sends these misses there. Before, they got the
+  HTML shell with 200, which browsers parsed as the script ("Unexpected token
+  '<'") and the `/assets/` immutable header could cache as the file. Profile
+  and other named pages keep the shell (`/profile/john.js`).
+  `verify:vercel-output` checks the route order; `test:vercel-config` and
+  `test:agent-docs:built` cover it. A hidden route chunk in headless Chromium
+  still reloads once through the stale-chunk guard and stops.
+  [PR #1713 notes](../PRs/1713-claude-static-asset-404--answer-a-missing-script-or-build-asset-with-a-404-not-the-page-shell.md)
+  **Claude (AI)**
+
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
