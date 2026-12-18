@@ -206,6 +206,19 @@ row's title, hint, chevron and chip remain separate, selectable blocks.
   theme, and `--tt-faint` at least 3.5:1 on the wash (`quiet.test.ts` checks
   this). Faint is for timestamps, counts and small section labels, never body
   text.
+- The default pink (`hotpink`) is the brand and stays the default, but white on
+  it is only 2.6:1. The built-in **Contrast** theme (18 December 2026) is
+  Thingtime with a deeper pink, `#d6127a`: white on it, and it on the accent
+  tint or the wash, are all at least 4.5:1 (`quiet.test.ts` checks this). Pick
+  it in Settings → Appearance. It changes accent text and fills only; logos and
+  brand artwork keep their own colours.
+- Status text and icons (paired, Always allow, setup needed, the Locked icon)
+  use `quietStatusText('--tt-positive' | '--tt-warning' | '--tt-danger' |
+  '--tt-link')`: half the status colour, half ink. A callout fill uses
+  `quietStatusTint(...)`, 14% of the status colour over the card, with ink
+  text. Both read at 4.5:1 or better in every built-in theme; the raw warning
+  yellow is only 1.7:1 on white. The Chakra `Alert` theme uses them, so every
+  `<Alert status="warning">` follows the theme in dark mode too.
 - The chevron uses `--tt-text`. It is `aria-hidden` because the state is in
   `aria-expanded`, but sighted readers depend on it, so it is not faint.
 - Danger text on a card, and white on the danger fill, are 4.3:1 in the default
