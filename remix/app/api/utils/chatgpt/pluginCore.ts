@@ -16,7 +16,7 @@ export const CHATGPT_AUTHORIZATION_SERVER_METADATA_PATH = '/.well-known/oauth-au
 export const CHATGPT_CAPABILITY_MANIFEST_PATH = '/.well-known/thingtime-chatgpt-capabilities.json';
 
 export const CHATGPT_PLUGIN_FEATURES = {
-  'chatgpt.mcp': '2.1.0',
+  'chatgpt.mcp': '2.1.1',
   'chatgpt.oauth': '1.14.0',
   'chatgpt.confirmations': '1.0.0',
   'chatgpt.agent-reporting': '1.1.0',
