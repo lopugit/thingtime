@@ -1,4 +1,6 @@
 import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav/navVariant';
+import { SETTINGS_PAGE_ITEMS, settingsHairlines } from '../Settings/settingsPageItems';
+import { SETTINGS_TABS, settingsTabHref } from '../Settings/settingsTabs';
 
 // The `shell` template scope: what an app-shell navbar needs to draw itself.
 // Every field is plain data. Outside the app shell (a test, an embed, a
@@ -264,6 +266,192 @@ export const EXAMPLE_SHELL_THINGS: ShellThingsScope = Object.freeze({
 	more: { visible: true, label: 'Load more' }
 }) as ShellThingsScope;
 
+// The home feed (/feed; Shell/ShellPageHost.tsx). Only its page host fills it.
+// The algorithm and filter menus, the location and advanced panels, the
+// composer, memories, loading cards, the scroll sentinel and each post are slots.
+export const FEED_PAGE_PARTS = ['algorithm', 'filters', 'local', 'advanced', 'composer', 'memories', 'loading'] as const;
+export type FeedPagePart = (typeof FEED_PAGE_PARTS)[number];
+
+export type ShellFeedScope = {
+	// Which feed this is, e.g. "Thingtime · Fresh things first ⏱️".
+	eyebrow: string;
+	// A shared feed brain (?algorithm=) the viewer can branch.
+	shared: { visible: boolean; intro: string; name: string; trained: string; busy: boolean };
+	// A tag feed (?tag=).
+	tag: { visible: boolean; intro: string; tag: string };
+	// The 🪐 My subspaces chip.
+	scope: { on: boolean; disabled: boolean; title: string };
+	// The posts in order; each one draws in its own `feed-post` slot.
+	posts: { id: string }[];
+	empty: { visible: boolean; text: string };
+	more: boolean;
+	has: Record<FeedPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_FEED: ShellFeedScope = Object.freeze({
+	eyebrow: '',
+	shared: { visible: false, intro: '', name: '', trained: '', busy: false },
+	tag: { visible: false, intro: '', tag: '' },
+	scope: { on: false, disabled: false, title: '' },
+	posts: [],
+	empty: { visible: false, text: '' },
+	more: false,
+	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, false])) as Record<FeedPagePart, boolean>
+}) as ShellFeedScope;
+
+// What the Builder canvas shows while the feed is being edited: every banner,
+// control and message the page can show, so each one is there to select.
+export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
+	...DEFAULT_SHELL_FEED,
+	eyebrow: 'Thingtime · Fresh things first ⏱️',
+	shared: { visible: true, intro: '@someone shared their feed brain', name: '“Cosy” 🧠', trained: ' — trained on 1,234 scrolls', busy: false },
+	tag: { visible: true, intro: 'Posts tagged', tag: '#gardening' },
+	scope: { on: false, disabled: false, title: 'Only posts from the subspaces you belong to' },
+	posts: [{ id: 'example-post-1' }, { id: 'example-post-2' }],
+	empty: { visible: true, text: 'Nothing here yet — be the first to post ✨' },
+	more: true,
+	// Each native part shows its label in the canvas, so it can be selected and moved.
+	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, true])) as Record<FeedPagePart, boolean>
+}) as ShellFeedScope;
+
+// The Messenger (/messages; Messenger/MessengerPage.tsx). Only its page host
+// fills it. The Show Lopu chats switch, the Spaces or Chats list and the open
+// conversation (or message requests) are slots.
+export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'list', 'conversation'] as const;
+export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number];
+
+export type ShellMessagesScope = {
+	// 'slack' (Spaces) or 'messenger' (Chats).
+	mode: 'slack' | 'messenger';
+	// Which columns show: on a phone the list and the conversation take turns.
+	show: { list: boolean; conversation: boolean };
+	// Nothing open yet.
+	empty: { visible: boolean; icon: string; text: string };
+	has: Record<MessagesPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
+	mode: 'messenger',
+	show: { list: false, conversation: false },
+	empty: { visible: false, icon: '', text: '' },
+	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, false])) as Record<MessagesPagePart, boolean>
+}) as ShellMessagesScope;
+
+// What the Builder canvas shows while Messages is being edited: both columns,
+// every native part's label and the empty message.
+export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
+	mode: 'messenger',
+	show: { list: true, conversation: true },
+	empty: { visible: true, icon: '💬', text: 'Pick a conversation, or search for someone to message' },
+	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, true])) as Record<MessagesPagePart, boolean>
+}) as ShellMessagesScope;
+
+// The notification history (/notifications; Notifications/NotificationsPage.tsx).
+// Only its page host fills it. `shell.notifications` is the bell's own state.
+// The search box, the type menu, the two day fields and each notification are
+// slots; notifications repeat one keyed slot each.
+export const NOTIFICATIONS_PAGE_PARTS = ['search', 'type', 'since', 'until'] as const;
+export type NotificationsPagePart = (typeof NOTIFICATIONS_PAGE_PARTS)[number];
+
+export type ShellNotificationsPageScope = {
+	signedIn: boolean;
+	// The category chips after All; `title` is the chip's spoken name.
+	categories: { id: string; label: string; title: string; active: boolean }[];
+	allCategories: boolean;
+	unreadOnly: boolean;
+	// Any filter is set (shows Reset filters and Clear filters).
+	filtered: boolean;
+	// "12 notifications · 3 unread".
+	summary: string;
+	marking: boolean;
+	// Nothing is unread, so Mark all read is off.
+	allRead: boolean;
+	// busy: loading or refreshing; dimmed: refreshing over rows already shown.
+	busy: boolean;
+	dimmed: boolean;
+	loading: boolean;
+	error: { visible: boolean; text: string };
+	empty: { visible: boolean; icon: string; title: string; text: string };
+	rows: { id: string }[];
+	more: { visible: boolean; busy: boolean };
+	has: Record<NotificationsPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Object.freeze({
+	signedIn: false,
+	categories: [],
+	allCategories: true,
+	unreadOnly: false,
+	filtered: false,
+	summary: '',
+	marking: false,
+	allRead: true,
+	busy: false,
+	dimmed: false,
+	loading: false,
+	error: { visible: false, text: '' },
+	empty: { visible: false, icon: '', title: '', text: '' },
+	rows: [],
+	more: { visible: false, busy: false },
+	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, false])) as Record<NotificationsPagePart, boolean>
+}) as ShellNotificationsPageScope;
+
+// What the Builder canvas shows while the page is being edited: the signed-in
+// page with every control, message and native part's label.
+export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Object.freeze({
+	...DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+	signedIn: true,
+	categories: [
+		{ id: 'social', label: '👥 Social', title: 'Social — follows, comments and mentions', active: false },
+		{ id: 'system', label: '🦄 System', title: 'System — notes from Lopu', active: false }
+	],
+	filtered: true,
+	summary: '12 notifications · 3 unread',
+	allRead: false,
+	loading: true,
+	error: { visible: true, text: 'Could not load your notifications — try again in a moment.' },
+	empty: { visible: true, icon: '🔍', title: 'Nothing matches these filters', text: 'Loosen a filter or clear them all.' },
+	rows: [{ id: 'example-notification-1' }, { id: 'example-notification-2' }],
+	more: { visible: true, busy: false },
+	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, true])) as Record<NotificationsPagePart, boolean>
+}) as ShellNotificationsPageScope;
+
+// The settings (the /settings page and the drawer's settings popup;
+// Settings/SettingsContent.tsx). Only its page host fills it. Section and part
+// ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
+export type ShellSettingsScope = {
+	// The categories the viewer can open (Admin only for administrators).
+	tabs: { id: string; label: string; href: string }[];
+	// Which sections and parts show, plus `signIn` (the signed-out prompt) and `adminOnly`.
+	has: Record<string, boolean>;
+	// Where a hairline separates a section from the one before it.
+	line: Record<string, boolean>;
+	// The short line under a section's description (the account's name, "Email 2FA off"…).
+	summary: Record<string, string>;
+};
+
+const SETTINGS_ITEMS = Object.values(SETTINGS_PAGE_ITEMS).flat();
+const settingsFlags = (value: boolean): Record<string, boolean> => Object.fromEntries(SETTINGS_ITEMS.map((item) => [item.id, value]));
+const settingsSummaries = Object.fromEntries(SETTINGS_ITEMS.flatMap((item) => ('summary' in item && item.summary ? [[item.id, '']] : [])));
+
+export const DEFAULT_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
+	tabs: [],
+	has: { ...settingsFlags(false), signIn: false, adminOnly: false },
+	line: settingsFlags(false),
+	summary: settingsSummaries
+}) as ShellSettingsScope;
+
+const allSettingsShown = settingsFlags(true);
+
+// What the Builder canvas shows while a settings page is being edited: every
+// category, section and message, so each one is there to select.
+export const EXAMPLE_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
+	tabs: SETTINGS_TABS.map(({ id, label }) => ({ id, label, href: settingsTabHref(id) })),
+	has: { ...allSettingsShown, signIn: true, adminOnly: true },
+	line: Object.assign({}, ...SETTINGS_TABS.map(({ id }) => settingsHairlines(id, allSettingsShown))),
+	summary: { ...settingsSummaries, account: 'Ada Lovelace', privacy: 'Email hidden · Your name shows on your views', appearance: 'Thingtime', security: 'Email 2FA off' }
+}) as ShellSettingsScope;
+
 export type ShellScope = {
 	path: string;
 	// First path segment; '' at /.
@@ -277,6 +465,10 @@ export type ShellScope = {
 	thing: ShellThingScope;
 	profile: ShellProfileScope;
 	things: ShellThingsScope;
+	feed: ShellFeedScope;
+	messages: ShellMessagesScope;
+	notificationsPage: ShellNotificationsPageScope;
+	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -299,6 +491,10 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	thing: DEFAULT_SHELL_THING,
 	profile: DEFAULT_SHELL_PROFILE,
 	things: DEFAULT_SHELL_THINGS,
+	feed: DEFAULT_SHELL_FEED,
+	messages: DEFAULT_SHELL_MESSAGES,
+	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -374,6 +570,10 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		thing: DEFAULT_SHELL_THING,
 		profile: DEFAULT_SHELL_PROFILE,
 		things: DEFAULT_SHELL_THINGS,
+		feed: DEFAULT_SHELL_FEED,
+		messages: DEFAULT_SHELL_MESSAGES,
+		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },
