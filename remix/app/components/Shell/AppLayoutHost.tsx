@@ -47,6 +47,11 @@ import type { WebpageBlock } from '../Builder/webpageBlocks';
 // outlet or a global host.
 
 /** What the regions need from the root. */
+// Vercel serves /_vercel/insights only to its own deployments. The desktop
+// app's local server answers that script with the HTML shell, which the
+// browser fails to parse ("Unexpected token '<'").
+export const VercelAnalytics = () => (useElectronDesktop() ? null : <Analytics />);
+
 export type RootApp = {
 	/** False on the first render, before effects run. */
 	mounted: boolean;
@@ -157,7 +162,7 @@ export const APP_REGION_COMPONENTS: Record<AppRegionKey, Region> = {
 	confetti: region('confetti', (app) => !app.standalone, () => <ConfettiCanvas />),
 	'easter-eggs': region('easter-eggs', (app) => app.mounted && !app.standalone, () => <EasterEggs />),
 	'scroll-restoration': region('scroll-restoration', always, () => <ScrollRestoration />),
-	analytics: region('analytics', (app) => app.mounted, () => <Analytics />)
+	analytics: region('analytics', (app) => app.mounted, () => <VercelAnalytics />)
 };
 
 const renderRegion = (key: string, _block: WebpageBlock, children?: React.ReactNode): React.ReactNode => {

@@ -15326,6 +15326,13 @@ separate from deterministic discovery/lease tests.
       DOM tag/id/class tree to depth 9. Native and Builder interface: 48 of 48
       pairs have the same DOM, and pixels match except a 0.01% band on signed-in
       `/things` that also differs between two runs of the same code.
+- [x] 2026-12-19: The desktop app loads no script that only Vercel serves.
+      Dev lane (`dev:parallel --workspace=…`), CDP: open `/`, `/things` and
+      `/settings` and list every non-document response with `text/html`.
+      Before the fix `/_vercel/insights/script.js` came back as the HTML shell
+      on each load, with an "Unexpected token '<'" page error; after it there
+      are no HTML responses and no page errors. The web app still loads Vercel
+      Analytics (`thingtime.com/_vercel/insights/script.js` is JavaScript).
 - [x] 2026-12-18: Settings → Appearance → **Customise app layout in Builder**
       installs the app (only missing pages) and opens `thingtime-app`. The
       block picker lists every region, nested under its frame; each is a
