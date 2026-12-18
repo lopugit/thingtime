@@ -43,6 +43,7 @@ export const drawerMenuItems: DrawerTopItem[] = [
 		children: [
 			{ id: 'home-welcome', label: 'Welcome', icon: '✨', to: '/welcome' },
 			{ id: 'home-ode', label: 'Ode', icon: '📖', to: '/ode' },
+			{ id: 'home-downloads', label: 'Downloads', icon: '⬇️', to: '/downloads' },
 			{ id: 'home-branding', label: 'Branding', icon: '🌈', to: '/branding' }
 		]
 	},
