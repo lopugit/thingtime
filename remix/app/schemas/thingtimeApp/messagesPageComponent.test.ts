@@ -11,8 +11,13 @@ import { thingtimeComponentKey } from './navComponents';
 import { thingtimeMessagesPageComponent } from './messagesPageComponent';
 
 // What a person can do on the native Messenger (Messenger/MessengerPage.tsx)
-// outside its native parts: pick Spaces or Chats, and open the AI apps dialog.
-const NATIVE_COMMANDS = ['messages.mode', 'messages.ai'];
+// outside its native parts: pick Spaces or Chats, open the AI apps dialog; in
+// Chats start a group, open message requests or open a conversation; in Spaces
+// pick a community, fold a section, open a channel or direct message, add a
+// channel, start a direct message, and create or join a community.
+const NATIVE_COMMANDS = ['messages.mode', 'messages.ai', 'messages.new-group', 'messages.requests', 'messages.open', 'messages.community', 'messages.section', 'messages.add-channel', 'messages.new-dm', 'messages.create-community', 'messages.join-community'];
+// Slots repeated inside each row (a Chats photo, a Spaces section's ⋯), rather than page parts.
+const ROW_SLOTS = ['messages-chat-photo', 'messages-section-menu'];
 
 const root = thingtimeMessagesPageComponent.render as Record<string, any>;
 
@@ -66,6 +71,63 @@ test('Messages page: offers every native command, each on a named button', () =>
 	// Spaces, then Chats, as the native switch; the AI button takes no input.
 	assert.deepEqual(commands.get('messages.mode'), [{ mode: 'slack' }, { mode: 'messenger' }]);
 	assert.deepEqual(commands.get('messages.ai'), [{}]);
+	assert.deepEqual(commands.get('messages.new-group'), [{}]);
+	assert.deepEqual(commands.get('messages.requests'), [{}]);
+	// A Chats row, a channel and a direct message.
+	assert.deepEqual(commands.get('messages.open'), [{ id: '{item.id}' }, { id: '{item.id}' }, { id: '{item.id}' }]);
+	assert.deepEqual(commands.get('messages.community'), [{ id: '{item.id}' }]);
+	assert.deepEqual(commands.get('messages.section'), [{ id: '{item.id}' }]);
+	for (const name of ['messages.add-channel', 'messages.new-dm', 'messages.create-community', 'messages.join-community']) assert.deepEqual(commands.get(name), [{}], name);
+});
+
+test('Messages page: Spaces is row templates (communities, sections with their channels inside, direct messages)', () => {
+	const each = new Map<string, Record<string, any>>();
+	walk(root, (node) => {
+		if (node.ttEach) each.set(node.ttEach.arg, node.ttEach);
+	});
+	for (const arg of ['shell.messages.spaces.communities', 'shell.messages.spaces.sections', 'shell.messages.spaces.dms', 'item.channels']) assert.equal(each.get(arg)?.keyField, 'id', `${arg} is not a keyed row template`);
+	// Channels repeat inside each section, only while it is open.
+	const sectionJson = JSON.stringify(each.get('shell.messages.spaces.sections')!.node);
+	assert.ok(sectionJson.includes('"ttEach":{"arg":"item.channels"'));
+	assert.ok(sectionJson.includes('"ttIf":{"arg":"item.open","then":{"ttEach"'));
+	// A channel opens its native right-click menu; a direct message has none.
+	const channel = each.get('item.channels')!.node;
+	assert.equal(channel.props['data-user-shell-menu'], 'messages-channel');
+	assert.equal(channel.props['data-user-shell-key'], '{item.id}');
+	assert.equal(each.get('shell.messages.spaces.dms')!.node.props['data-user-shell-menu'], undefined);
+	for (const field of ['prefix', 'name', 'unread', 'active']) assert.ok(JSON.stringify(channel).includes(`item.${field}`), `${field} is not drawn`);
+	// The editor example covers an unread and an open channel, a folded section and a section menu.
+	const sections = EXAMPLE_SHELL_MESSAGES.spaces.sections;
+	assert.ok(sections.some((entry) => !entry.open) && sections.some((entry) => entry.menu));
+	const channels = sections.flatMap((entry) => entry.channels);
+	assert.ok(channels.some((row) => row.unread) && channels.some((row) => row.active));
+});
+
+test('Messages page: each conversation in Chats is a row template that draws every field as its own block', () => {
+	let each: Record<string, any> | undefined;
+	walk(root, (node) => {
+		if (node.ttEach?.arg === 'shell.messages.chats.rows') each = node.ttEach;
+	});
+	assert.ok(each, 'no row template');
+	assert.equal(each.keyField, 'id');
+	const row = each.node;
+	assert.equal(row.tag, 'button');
+	assert.deepEqual(row.ttActionInputs, { op: 'command', name: 'messages.open', id: '{item.id}' });
+	const json = JSON.stringify(row);
+	for (const field of ['name', 'time', 'preview', 'muted', 'unread', 'active', 'avatar', 'source', 'glyph', 'sourceLabel', 'firstPhoto', 'firstLetter', 'secondPhoto', 'secondLetter'])
+		assert.ok(json.includes(`item.${field}`), `${field} is not drawn`);
+	// Each avatar kind, and a photo per person keyed by the chat and the person.
+	for (const kind of ['source', 'one', 'two', 'none']) assert.ok(json.includes(`"arg":"item.avatar","equals":"${kind}"`), `${kind} avatar missing`);
+	const keys: string[] = [];
+	walk(row, (node) => {
+		if (node.props?.['data-user-shell-slot'] === 'messages-chat-photo') keys.push(node.props['data-user-shell-key']);
+	});
+	assert.deepEqual([...new Set(keys)].sort(), ['{item.id}~1', '{item.id}~2']);
+	// The editor example covers every kind of row.
+	const rows = EXAMPLE_SHELL_MESSAGES.chats.rows;
+	for (const kind of ['source', 'one', 'two']) assert.ok(rows.some((example) => example.avatar === kind), `no ${kind} example`);
+	assert.ok(rows.some((example) => example.unread) && rows.some((example) => example.active) && rows.some((example) => example.muted) && rows.some((example) => example.firstPhoto));
+	assert.equal(new Set(rows.map((example) => example.id)).size, rows.length);
 });
 
 test('Messages page: the Spaces / Chats switch marks the current mode pressed', () => {
@@ -90,9 +152,9 @@ test('Messages page: every native part is a slot, shown only when it has content
 		slots.push(name);
 		assert.ok(textOf(node).trim(), `${name} has no label in the editor`);
 	});
-	assert.deepEqual(slots, [...MESSAGES_PAGE_SLOT_NAMES]);
+	assert.deepEqual([...new Set(slots)], [...MESSAGES_PAGE_SLOT_NAMES]);
 	for (const name of MESSAGES_PAGE_SLOT_NAMES) assert.ok((SHELL_SLOT_NAMES as readonly string[]).includes(name));
-	assert.equal(MESSAGES_PAGE_PARTS.length, MESSAGES_PAGE_SLOT_NAMES.length);
+	assert.equal(MESSAGES_PAGE_PARTS.length, MESSAGES_PAGE_SLOT_NAMES.length - ROW_SLOTS.length);
 	const json = JSON.stringify(root);
 	for (const part of MESSAGES_PAGE_PARTS) assert.ok(json.includes(`"arg":"shell.messages.has.${part}"`), `${part} is always shown`);
 	// The list column and the conversation column each show only when the page shows them (phones take turns).
@@ -125,6 +187,7 @@ test('Messages page: expands into editable blocks that pass the page gate and ke
 	for (const name of NATIVE_COMMANDS) assert.ok(saved.includes(name), `${name} lost`);
 	for (const slot of MESSAGES_PAGE_SLOT_NAMES) assert.ok(saved.includes(`"data-user-shell-slot":"${slot}"`), `${slot} slot lost`);
 	assert.ok(saved.includes('"data-user-mode":"{shell.messages.mode}"'), 'the list column lost its mode');
+	assert.ok(saved.includes('"data-user-shell-menu":"messages-channel"'), 'a channel row lost its right-click menu');
 });
 
 test('Messages page: every attribute it writes and every selector it relies on survives the render policy', () => {

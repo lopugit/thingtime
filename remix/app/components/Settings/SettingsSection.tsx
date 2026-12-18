@@ -1,9 +1,11 @@
 import React from 'react';
-import { Box, Button, type ButtonProps, Flex, Text } from '@chakra-ui/react';
+import { Box, Button, type ButtonProps, Flex, Switch, Text } from '@chakra-ui/react';
 import { useLocation } from 'react-router';
 import { ChevronRight } from 'lucide-react';
 import { RAINBOW } from '~/theme/rainbow';
 import { quietStyle, quietSx } from '~/theme/quiet';
+import { SETTINGS_PAGE_ITEMS } from './settingsPageItems';
+import type { SettingRowModel, SettingsRowsSection } from './settingsRows';
 
 // Native disclosures keep form state mounted while collapsed and provide
 // keyboard/screen-reader support without putting controls inside the trigger.
@@ -98,6 +100,43 @@ export const SettingRow = (props: { label: React.ReactNode; hint?: string; child
     </Box>
   </Flex>
 );
+
+/** A section's rows (settingsRows.ts): each a SettingRow with its switch or control, or a native part. */
+export const SettingRows = ({ rows }: { rows: readonly SettingRowModel[] }) => (
+  <>
+    {rows.map((row) =>
+      row.label === undefined ? (
+        <React.Fragment key={row.id}>{row.node}</React.Fragment>
+      ) : (
+        <SettingRow key={row.id} label={row.label} hint={row.hint}>
+          {row.switch ? (
+            <Switch
+              aria-label={row.switch.label || row.label}
+              isDisabled={row.switch.disabled}
+              isChecked={row.switch.checked}
+              onChange={(event) => row.switch?.onChange(event.target.checked)}
+            />
+          ) : (
+            row.control
+          )}
+        </SettingRow>
+      )
+    )}
+  </>
+);
+
+/** A rows section drawn whole, with its title and description from settingsPageItems.ts. */
+export const SettingRowsSection = ({ id, section }: { id: string; section: SettingsRowsSection }) => {
+  const item = Object.values(SETTINGS_PAGE_ITEMS)
+    .flat()
+    .find((entry) => entry.id === id);
+  if (!item || !('eyebrow' in item)) return null;
+  return (
+    <SettingsSection eyebrow={item.eyebrow} description={item.description} summary={item.summary ? section.summary : undefined}>
+      <SettingRows rows={section.rows} />
+    </SettingsSection>
+  );
+};
 
 export const RainbowButton = (props: ButtonProps) => (
   <Button

@@ -1,12 +1,15 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { partClickControl } from './shellPartClicks';
+import { useBlockMenu } from './BlockMenu';
+import type { BlockMenuSpec } from './blockMenuCore';
 import { Box } from '@chakra-ui/react';
 
 import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
-import { FEED_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
+import { FEED_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
 import { FEED_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
@@ -28,6 +31,11 @@ import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
 // page's slots from outside its trusted action surface: they keep the native
 // page's context, so a previewed Component's controls never run with this
 // page's trust, and their clicks never reach its command handler.
+//
+// A block marked `data-user-shell-menu="<name>"` opens that page's menu of that
+// name for the block's `data-user-shell-key` (a channel's Rename): on
+// right-click, a touch long-press, the context-menu key or Shift+F10
+// (`BlockMenu.tsx`).
 
 type PageRow = {
 	className: string;
@@ -51,8 +59,8 @@ const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'noti
 	profile: { className: 'ttShellProfilePage', pageKey: PROFILE_PAGE_KEY, cacheKeyFor: profilePageDocumentCacheKey, fallback: defaultProfilePageDocument, slotNames: PROFILE_PAGE_SLOT_NAMES },
 	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES },
 	feed: { className: 'ttShellFeedPage', pageKey: FEED_PAGE_KEY, cacheKeyFor: feedPageDocumentCacheKey, fallback: defaultFeedPageDocument, slotNames: FEED_PAGE_SLOT_NAMES },
-	messages: { className: 'ttShellMessagesPage', pageKey: MESSAGES_PAGE_KEY, cacheKeyFor: messagesPageDocumentCacheKey, fallback: defaultMessagesPageDocument, slotNames: MESSAGES_PAGE_SLOT_NAMES },
-	notifications: { className: 'ttShellNotificationsPage', pageKey: NOTIFICATIONS_PAGE_KEY, cacheKeyFor: notificationsPageDocumentCacheKey, fallback: defaultNotificationsPageDocument, slotNames: NOTIFICATIONS_PAGE_SLOT_NAMES },
+	messages: { className: 'ttShellMessagesPage', pageKey: MESSAGES_PAGE_KEY, cacheKeyFor: messagesPageDocumentCacheKey, fallback: defaultMessagesPageDocument, slotNames: [...MESSAGES_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
+	notifications: { className: 'ttShellNotificationsPage', pageKey: NOTIFICATIONS_PAGE_KEY, cacheKeyFor: notificationsPageDocumentCacheKey, fallback: defaultNotificationsPageDocument, slotNames: [...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	search: { className: 'ttShellSearchPage', pageKey: SEARCH_PAGE_KEY, cacheKeyFor: searchPageDocumentCacheKey, fallback: defaultSearchPageDocument, slotNames: SEARCH_PAGE_SLOT_NAMES },
 	...SETTINGS_PAGES
 };
@@ -68,16 +76,30 @@ export type ShellPageHostProps = {
 	keyedParts?: Partial<Record<string, (key: string) => React.ReactNode>>;
 	// Each handler validates its own input; unknown commands go to the app shell.
 	handlers: ShellCommandHandlers;
+	// Block menus by name: the menu for a key, or none for the browser's own menu.
+	menus?: Partial<Record<string, (key: string) => BlockMenuSpec | null>>;
 };
 
 // The execution fieldset sizes to its content by default; let long content wrap.
-const HOST_SX = { '& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 } };
+// A long-press on a block with a menu opens the menu, not the phone's callout.
+const HOST_SX = {
+	'& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 },
+	'& [data-user-shell-menu]': { WebkitTouchCallout: 'none' }
+};
 
 // A keyed slot's anchor id: its name and key.
 const KEY_SEPARATOR = '\u0000';
 const SHELL_KEY_ATTRIBUTE = 'data-user-shell-key';
+const SHELL_MENU_ATTRIBUTE = 'data-user-shell-menu';
 
-export default function ShellPageHost({ page, scope, parts, keyedParts, handlers }: ShellPageHostProps) {
+// A plain click inside a native part reaches the Builder control its slot sits in.
+const forwardPartClick = (event: React.MouseEvent) => {
+	if (event.defaultPrevented) return;
+	const control = partClickControl(event.target instanceof Element ? event.target : null);
+	if (control instanceof HTMLElement) control.click();
+};
+
+export default function ShellPageHost({ page, scope, parts, keyedParts, handlers, menus }: ShellPageHostProps) {
 	const { className, pageKey, cacheKeyFor, fallback, slotNames } = PAGES[page];
 	const fallbackDocument = React.useMemo(() => fallback(), [fallback]);
 	const pageDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument);
@@ -127,8 +149,13 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 	);
 	const slots = React.useMemo<ShellSlots>(() => ({ ...outerSlots, ...anchorSlots }), [outerSlots, anchorSlots]);
 
-	const latestRef = React.useRef({ handlers, outerRun, lopu });
-	latestRef.current = { handlers, outerRun, lopu };
+	const latestRef = React.useRef({ handlers, outerRun, lopu, menus });
+	latestRef.current = { handlers, outerRun, lopu, menus };
+
+	const blockMenu = useBlockMenu((target) => {
+		const block = target.closest(`[${SHELL_MENU_ATTRIBUTE}]`);
+		return block ? latestRef.current.menus?.[block.getAttribute(SHELL_MENU_ATTRIBUTE) || '']?.(block.getAttribute(SHELL_KEY_ATTRIBUTE) || '') ?? null : null;
+	});
 
 	// The Builder canvas can show this page's data in place of its example.
 	const viewerId = useCurrentUser()?.id;
@@ -148,7 +175,7 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 
 	return (
 		<>
-			<Box className={className} data-shell-page={pageDocument.pageId || undefined} width="100%" minW={0} sx={HOST_SX}>
+			<Box className={className} data-shell-page={pageDocument.pageId || undefined} width="100%" minW={0} sx={HOST_SX} {...blockMenu.triggerProps}>
 				{/* The code-defined page and the viewer's own saved page are trusted like the navbar. */}
 				<ShellTrustContext.Provider value={true}>
 					<ShellCommandContext.Provider value={run}>
@@ -162,11 +189,15 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 					</ShellCommandContext.Provider>
 				</ShellTrustContext.Provider>
 			</Box>
-			{Object.entries(anchors).map(([id, anchor]) => {
-				const cut = id.indexOf(KEY_SEPARATOR);
-				const part = cut < 0 ? parts[id] : keyedParts?.[id.slice(0, cut)]?.(id.slice(cut + 1));
-				return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={id}>{createPortal(part, anchor)}</React.Fragment> : null;
-			})}
+			{/* React bubbles a part's clicks through here, not through its slot's blocks. */}
+			<span style={{ display: 'contents' }} onClick={forwardPartClick}>
+				{Object.entries(anchors).map(([id, anchor]) => {
+					const cut = id.indexOf(KEY_SEPARATOR);
+					const part = cut < 0 ? parts[id] : keyedParts?.[id.slice(0, cut)]?.(id.slice(cut + 1));
+					return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={id}>{createPortal(part, anchor)}</React.Fragment> : null;
+				})}
+			</span>
+			{blockMenu.menu}
 		</>
 	);
 }
