@@ -7,6 +7,7 @@ import { test } from 'node:test';
 
 import { DRAWER_KEEP_OPEN_DEFAULT_IDS, drawerMenuItems, filterDrawerItemsByAuth } from './Drawer/drawerMenu';
 import { resolveSettingsTab } from '~/components/Settings/settingsTabs';
+import { BUILT_IN_APP_LAYOUT, appLayoutRegions } from '../../schemas/thingtimeApp/appLayout';
 
 // 🦄 Lopu's chrome wiring: the drawer entry, the z rungs the floating host
 // layers on, the root mount, and the tab-local open state. Source-level
@@ -84,16 +85,19 @@ test('useDrawer exports the Lopu z rungs and documents them in the ladder', () =
 	assert.ok(drawerZ + 200 > hoverZ && drawerZ + 200 < popupZ, 'LOPU_LAUNCHER_Z must sit above the hovered drawer and below popups');
 });
 
-test('root mounts the floating host after DrawerSystem, client-only and outside popup/password surfaces', () => {
-	const source = read('root.tsx');
-	assert.match(source, /import \{ LopuHost \} from '\.\/components\/Lopu\/LopuHost';/);
-	const drawerAt = source.indexOf('<DrawerSystem />');
-	const hostAt = source.indexOf('{mounted && !isAuthorizePopup && !isPasswordSurface ? <LopuHost /> : null}');
-	assert.notEqual(drawerAt, -1);
-	assert.notEqual(hostAt, -1);
-	assert.ok(hostAt > drawerAt, 'LopuHost must mount after DrawerSystem');
-	assert.match(source, /const isPasswordSurface = pathname === '\/passwords' \|\| pathname === '\/settings\/passwords';/);
-	assert.match(source, /const isAuthorizePopup = .*pathname === '\/passwords\/provider'/);
+test('the app layout mounts the floating host after the drawer, client-only and outside popup/password surfaces', () => {
+	// The root draws the app layout (schemas/thingtimeApp/appLayout.ts); each
+	// region's gate lives in the registry (components/Shell/AppLayoutHost.tsx).
+	const regions = appLayoutRegions(BUILT_IN_APP_LAYOUT.blocks);
+	assert.ok(regions.indexOf('lopu') > regions.indexOf('drawer'), 'LopuHost must mount after DrawerSystem');
+	const host = read('components/Shell/AppLayoutHost.tsx');
+	assert.match(host, /import \{ LopuHost \} from '\.\.\/Lopu\/LopuHost';/);
+	assert.match(host, /const live: Gate = \(app\) => app\.mounted && !app\.popup;/);
+	assert.match(host, /lopu: region\('lopu', \(app\) => live\(app\) && !app\.passwordSurface, \(\) => <LopuHost \/>\)/);
+	const root = read('root.tsx');
+	assert.match(root, /const isPasswordSurface = pathname === '\/passwords' \|\| pathname === '\/settings\/passwords';/);
+	assert.match(root, /const isAuthorizePopup = .*pathname === '\/passwords\/provider'/);
+	assert.match(root, /popup: isAuthorizePopup,\n\s*passwordSurface: isPasswordSurface,/);
 });
 
 test('the drawer row and the floating host show the shared streaming badge', () => {
