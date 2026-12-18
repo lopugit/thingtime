@@ -327,6 +327,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
+  feed, settings and Thing page Builder templates now turn the theme's text
+  colour on hover and press, as native Chakra buttons do. One test checks
+  every ink-filled block in every Thingtime app Component.
+  [PR #1702 notes](../PRs/1702-claude-builder-dark-hover--builder-dark-buttons-hover-like-native.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: search is a Builder page.** In Builder
   Thingtime (not the desktop app) `/search` draws its own page from the
   Thingtime app. The query frame and Search button, the filter buttons, the

@@ -15726,6 +15726,18 @@ separate from deterministic discovery/lease tests.
 - [ ] Builder search page, not yet checked: the desktop app (keeps the native
       page) and the community chips' **more…** page with more than one page of
       schemas.
+- [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
+      Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
+      the theme's text colour) with the theme's dimming, so a native dark
+      button turns `rgb(90, 90, 102)` at 85% while hovered and 75% while
+      pressed. Measured live at 1280 px, native and Builder each: the current
+      settings category tab and the Thing page's **Copy Thing** match after
+      the fix (the settings tab only dimmed the ink before).
+      `darkButtonHover.test.ts` checks every ink-filled block in every
+      Thingtime app Component and fails on the old feed rules.
+- [ ] Dark-button hover, not yet checked live: the feed's **Branch a copy**
+      (shows only on a shared feed) and signed-out Settings **Log in** (an
+      overlay covers it in both layouts, so the pointer never reaches it).
 - [x] 2026-12-18: Builder settings pages, the Admin category and editing other
       categories. Sign in as a local test administrator (register a throwaway
       user, restart the dev stack with `ADMIN_USERNAMES=<username>`):

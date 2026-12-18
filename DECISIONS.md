@@ -173,6 +173,14 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **Builder dark buttons hover with the theme's text colour, like native.**
+  Native dark buttons are Chakra's neutral solid Button. The theme's hover
+  only dims (`opacity: 0.85`), but Chakra merges its own solid hover
+  (`bg: ttInk.600`, which is `--tt-text`) under it, so hovered and pressed
+  they show the text colour. The Builder pages copy what native shows, not
+  what the theme file intends; one test checks every ink-filled block. If
+  the merged hover is ever judged a bug, fix the theme and the Builder rules
+  together.
 - **Search: the page's frame is a Builder page; the inputs and cards stay
   native.** In Builder Thingtime `/search` draws one page
   (`thingtime-search`): the query frame and Search button, Add filter, Search

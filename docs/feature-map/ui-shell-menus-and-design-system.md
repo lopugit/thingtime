@@ -518,6 +518,10 @@ and the appearance settings.
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
     `ttEach` carries `data-user-shell-key`; the host fills each instance from
     `keyedParts[name](key)`.
+  - **Dark buttons.** An ink-filled block's `:hover` and `:active` use
+    `--tt-text` (85% and 75%), matching Chakra's merged solid hover on native
+    buttons. `schemas/thingtimeApp/darkButtonHover.test.ts` checks every
+    Thingtime app Component, so a new page gets the check for free.
   - **Data.** `shell.profile.*` (`ShellProfileScope`): exactly one of
     `anonymous`, `missing`, `loading` and `ready`; `username`, `name`,
     `identity`, `email`, `bioPlaceholder`, `meta`, `share`, `worn` (the theme
