@@ -471,8 +471,9 @@ and the appearance settings.
   **Customise profile page in Builder** for `thingtime-profile`,
   **Customise Things page in Builder** for `thingtime-things`,
   **Customise Messages in Builder** for `thingtime-messages`,
-  **Customise notifications in Builder** for `thingtime-notifications`, and
-  **Customise search in Builder** for `thingtime-search`.
+  **Customise notifications in Builder** for `thingtime-notifications`,
+  **Customise search in Builder** for `thingtime-search`, and
+  **Customise Lopu page in Builder** for `thingtime-lopu`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -550,7 +551,7 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the Lopu page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -780,6 +781,36 @@ and the appearance settings.
     their inputs, the pressed and busy states, hover and press, the query
     icon, slots and the card keys, example data, block expansion and the
     render policy.
+- **Builder Lopu page.** In Builder Thingtime (not the desktop app) `/lopu`
+  and `/lopu/:chatId` draw `schemas/thingtimeApp/lopuPageComponent.ts`
+  (classes `ttlp-`) around the native conversations list and chat.
+  `Lopu/LopuPage.tsx` is the seam: it builds the conversations list, the chat
+  surface and the phone's conversations sheet once, draws the native layout in
+  native mode and in voice mode (`/lopu/voice` stays native), and in Builder
+  chat mode loads `ShellPageHost` (`page="lopu"`) lazily with the native
+  layout as the Suspense fallback. The sheet is a dialog outside the page.
+  - **Data.** `shell.lopuPage.*` (`ShellLopuPageScope`; `shell.lopu` is the
+    navbar's Lopu button): `signedIn`, `status` (the model/verification
+    line), `chatHref`, `voiceHref`, `sidebarOpen` and `has.<part>`. The phone
+    layout follows `shell.mobile`, the native page's breakpoint. The editor
+    shows `EXAMPLE_SHELL_LOPU_PAGE`.
+  - **Commands.** `lopu.mode {mode}` (Chat and Voice, links with their
+    hrefs), `lopu.sidebar` (show or hide the conversations column),
+    `lopu.conversations` (the phone's conversations sheet), `lopu.login` and
+    `lopu.register`. `lopu.toggle` stays the navbar's button.
+  - **Slots.** `lopu-conversations` (desktop, while the column is open) and
+    `lopu-chat` (thread, composer, model and attachment pickers, streaming).
+    The eyebrow, title, status, the 🦄 avatar (ring and disc), Chat | Voice,
+    the toggles, the phone header, the column frames and the signed-out
+    welcome (each of its five lines, Sign in, Create an account) are editable
+    blocks.
+  - **Keyboard.** The native page passes the visual viewport to the phone
+    layout as `--tt-lopu-page-height` and `--tt-lopu-page-bottom`, so the
+    composer stays above an open keyboard; the template falls back to `100dvh`.
+  - **Parity.** `lopuPageComponent.test.ts` checks the rules, commands and
+    their inputs, Chat's `aria-current`, the toggle's label and pressed
+    state, slots, example data, editable text, block expansion and the render
+    policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
