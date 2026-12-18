@@ -100,7 +100,8 @@ export const SHELL_COMMANDS = [
 	'search.view',
 	'search.more',
 	'settings.tab',
-	'settings.login'
+	'settings.login',
+	'settings.switch'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
