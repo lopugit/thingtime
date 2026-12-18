@@ -166,7 +166,7 @@ export const staticSitemapUrls = (origin: string, manifest: BrandingAssetsManife
 		loc: absoluteUrl(origin, path),
 		...(lastmod ? { lastmod } : {}),
 		changefreq: path === '/' || path === '/feed' || path === '/explore' ? 'daily' : 'weekly',
-		priority: path === '/' ? 1 : path === '/branding' || path === '/welcome' ? 0.8 : 0.6,
+		priority: path === '/' ? 1 : path === '/branding' || path === '/welcome' || path === '/downloads' ? 0.8 : 0.6,
 		images: brandImagesFor(origin, path, manifest)
 	}));
 
