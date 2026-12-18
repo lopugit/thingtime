@@ -51,7 +51,7 @@ so an unconditional map does not need a source wrapper. Place route-bound forms
 and record panels in their own source subtrees. Inert Builder previews retain
 their inherited inspection scope and do not execute the sources.
 
-Builder's **Expand into editable blocks** converts guarded `tt-form`, `tt-select`,
+Builder edits every element of a Component in place (Expand into editable blocks was retired on 18 December 2026; pages expanded earlier keep the blocks described here). Expansion converted guarded `tt-form`, `tt-select`,
 `tt-style`, `tt-change`, `tt-mapbox`, `tt-collection` and repeated `ttEach` nodes
 into normal nested blocks. Each form field, button and repeated-card template
 child keeps its own selection identity. Expansion retains the Component's source
