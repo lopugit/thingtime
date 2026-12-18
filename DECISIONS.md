@@ -173,6 +173,16 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **List rows on Builder pages are row templates; only rich bodies stay
+  native.** A row's fields come from one plain function
+  (`notificationRowFields` for notifications) that the native row also
+  reads, and the Builder page draws each field as its own block in a keyed
+  `ttEach`. Content only a native renderer can draw (a rich-text body) stays
+  a keyed slot inside the row. Pages saved before a row template keep their
+  whole-row slot, so nobody's saved page loses its rows. A plain click
+  inside a native part counts as a click on the Builder control around it,
+  as it would in the DOM; links and controls inside the part keep their own
+  clicks.
 - **Builder dark buttons hover with the theme's text colour, like native.**
   Native dark buttons are Chakra's neutral solid Button. The theme's hover
   only dims (`opacity: 0.85`), but Chakra merges its own solid hover
