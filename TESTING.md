@@ -8191,6 +8191,13 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       readable after reload. Credential-like text and link query keys are redacted.
 - [ ] Disable both delivery masters and action-run; generate a message and a
       component run. Both remain in history=1, while the muted bell stays empty.
+- [ ] Make a history load fail (offline, or a 503 from
+      `/api/v1/notifications`), then press **Retry** once the network is back:
+      exactly one new history request goes out, the rows come back and the
+      error clears. Check both the native and the Builder page. Before
+      18 December 2026 Retry set the same filters again, which changed nothing,
+      so nothing refetched and the error stayed
+      (`Notifications/notificationsRetry.test.ts`).
 - [ ] Retry the same eventId, mark it read, then retry again: exactly one row,
       with unchanged readAt. A new eventId with equal text is a separate row.
       Another account cannot submit or read the first account's messages;
@@ -15625,6 +15632,36 @@ separate from deterministic discovery/lease tests.
       identity cannot open one), a group chat, threads, a Space's overview
       with several channels, invites, and the desktop app (keeps the native
       Messenger).
+- [x] 2026-12-18: Builder notifications page (`/notifications`). Local
+      isolated stack. Through the API a second test identity followed the
+      owner, reacted to 24 of their posts and commented on 6, the owner sent
+      3 test notifications and marked 2 read: 63 notifications, 33 unread,
+      two pages. A fresh third identity gave the "All quiet" state. Captured
+      at 1280 and 360 px on a fixed clock: all, unread only, Social, System
+      (Midnight), all in Midnight, no matches, all quiet, signed out, and a
+      cold load that fails (18 shots per run). Three comparisons:
+      - Native interface, main's `NotificationsPage.tsx` against the
+        refactor: 0.000% of pixels on all 18.
+      - Builder interface, main's page against the Builder page: 0.001% to
+        0.207%, only anti-aliasing on emoji and the Lopu bubble.
+      - Native against Builder: only the nav differs (the Builder interface
+        draws the command nav).
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      a category chip and **All** filter and show pressed; **Unread only**,
+      the search box, the type menu and **From** write to the URL;
+      **Clear filters** and **Reset filters** clear it; **Load older**
+      appends 4 rows; **Retry** after a failed load sends one request and
+      clears the error; a row click marks it read; **Mark all read** takes
+      unread to 0 and turns itself off; **Settings** opens `/settings`;
+      signed out, **Log in** opens `/login`. Settings → Appearance →
+      **Customise notifications in Builder** opens the page with every part
+      labelled and every state shown. After **Expand into editable blocks**
+      (79 blocks), moving the type menu before the search box and **Save**,
+      `/notifications` draws the type menu first, also after a reload, and it
+      still filters. **Reset to default** puts it back.
+- [ ] Builder notifications page, not yet checked: the desktop app (keeps the
+      native page), a notification with an image or rich text opened from a
+      row, and a phone with a long category list wrapping.
 - [x] 2026-12-18: Builder settings pages, the Admin category and editing other
       categories. Sign in as a local test administrator (register a throwaway
       user, restart the dev stack with `ADMIN_USERNAMES=<username>`):
