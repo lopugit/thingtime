@@ -113,3 +113,17 @@ test('profile, comment and generic Thing types do not invent commerce or rich-re
 	const meta = fallbackSocialMeta(new Request(`${origin}/index.html?source=chat`));
 	assert.equal(meta.canonical, `${origin}/`);
 });
+
+test('/downloads is indexable and lists each installable app as a SoftwareApplication', () => {
+	const meta = socialMetaFromPreview(origin, staticSocialPreview('/downloads'));
+	assert.equal(meta.tags.find((tag) => tag.key === 'og:title')?.content, 'Download Thingtime');
+	assert.match(meta.tags.find((tag) => tag.key === 'robots')!.content, /^index/);
+	const apps = (meta.structuredData['@graph'] as any[]).filter((node) => node['@type'] === 'SoftwareApplication');
+	assert.deepEqual(apps.map((app) => app.name), ['Thingtime Desktop', 'Thingtime Recovery', 'Commander', 'Thingtime Widgets']);
+	for (const app of apps) {
+		assert.equal(app.downloadUrl, `${origin}/downloads`);
+		assert.equal(app.publisher['@id'], `${origin}/#organization`);
+	}
+	const other = socialMetaFromPreview(origin, staticSocialPreview('/branding'));
+	assert.equal((other.structuredData['@graph'] as any[]).some((node) => node['@type'] === 'SoftwareApplication'), false);
+});
