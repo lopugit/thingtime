@@ -64,7 +64,12 @@ Branch `claude/builder-lopu-page`, from `main`.
 ## Not checked
 
 - The desktop app.
-- A verified account with a real thread: streaming, a long thread scrolling,
-  and the model and attachment pickers open. No prompt was sent, so no credits
-  were spent.
+- A streamed reply, a long thread scrolling, and the model and attachment
+  pickers open (post-merge check). Tried locally with the built-in scripted
+  provider (`LOPU_CHAT_PROVIDER=test`, a local admin test account, no real
+  credits): the message sends in the Builder page at 1280 and 360 px, but the
+  reply never starts. The local job runner fails before Lopu runs, with
+  `ERR_IMPORT_ATTRIBUTE_MISSING` for `unicode-emoji-json/data-by-emoji.json`
+  in `continuationSteps.server` → `runLopuPart`. This PR does not touch that
+  code, so main fails the same way locally.
 - The iOS keyboard resizing the phone layout.
