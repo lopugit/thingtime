@@ -68,9 +68,37 @@ test('regions of an installed copy take their built-in ids, so switching layouts
 	assert.equal(acceptAppLayout(document([{ id: 'app-nav', type: 'text', text: 'Hi' } as WebpageBlock, ...installed.blocks])), null);
 });
 
-test('a saved layout that drops, repeats or invents a region falls back to the built-in one', () => {
+const without = (blocks: readonly WebpageBlock[], ...natives: string[]): WebpageBlock[] =>
+	blocks.filter((block) => !natives.includes(block.native as string)).map((block) => (block.children ? { ...block, children: without(block.children, ...natives) } : block));
+
+test('a saved layout missing a region draws it in its built-in place and keeps the viewer order', () => {
+	// The viewer moved the navigation below the page area; a newer build added `lopu` and `footer`.
+	const moved = moveBlockRelative(appLayoutBlocks(), 'app-nav', 1);
+	const saved = without(moved, 'lopu', 'footer');
+	const repaired = acceptAppLayout(document(saved));
+	assert.ok(repaired);
+	const regions = appLayoutRegions(repaired.blocks);
+	assert.deepEqual([...regions].sort(), [...APP_REGION_KEYS].sort());
+	// Every region the viewer arranged keeps its place.
+	assert.deepEqual(find(repaired.blocks, 'shell')?.children?.map((child) => child.native), ['devkit', 'page-scroll', 'nav', 'drawer']);
+	// The new regions sit where the built-in layout has them, next to the same neighbours.
+	assert.deepEqual(regions, appLayoutRegions(moved));
+	assert.deepEqual(find(repaired.blocks, 'main')?.children?.map((child) => child.id), ['app-page', 'app-footer']);
+	// The saved copy itself is left as it was.
+	assert.deepEqual(appLayoutRegions(saved).includes('lopu'), false);
+});
+
+test('a missing region goes next to its nearest neighbour wherever the viewer moved it', () => {
+	// devkit is gone and nav, its next built-in neighbour, moved after page-scroll: devkit goes just before nav.
+	const saved = without(moveBlockRelative(appLayoutBlocks(), 'app-nav', 1), 'devkit');
+	assert.deepEqual(find(acceptAppLayout(document(saved))!.blocks, 'shell')?.children?.map((child) => child.native), ['page-scroll', 'devkit', 'nav', 'drawer']);
+	// A missing frame comes back inside its own frame, with its missing regions inside it.
+	const noMain = acceptAppLayout(document(without(appLayoutBlocks(), 'main', 'page', 'footer')));
+	assert.deepEqual(noMain?.blocks, appLayoutBlocks());
+});
+
+test('a saved layout that repeats or invents a region falls back to the built-in one', () => {
 	const blocks = appLayoutBlocks();
-	assert.equal(acceptAppLayout(document(blocks.filter((block) => block.native !== 'lopu'))), null);
 	assert.equal(acceptAppLayout(document([...blocks, { id: 'again', type: 'native', native: 'lopu' } as WebpageBlock])), null);
 	const invented = blocks.map((block) => (block.native === 'confetti' ? { ...block, native: 'something-else' } : block));
 	assert.equal(acceptAppLayout(document(invented)), null);
