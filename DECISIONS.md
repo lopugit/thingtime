@@ -194,6 +194,71 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **Any block can open a menu by mouse, touch or keyboard.** A context menu
+  opens on right-click, on a 500 ms touch long-press and on the context-menu
+  key or Shift+F10. A press blocks a drag and drops the click it ends with,
+  and the keyboard puts focus in the menu and back. The menu is the shared
+  Thing context menu, or a native part where a page needs one. The Builder
+  pages and the native rows use the same hook, so both layouts behave the
+  same. This replaced the small right-click list added for channel Rename.
+- **Settings rows are data the section owns.** Each settings section with
+  simple rows now returns them from a hook in its own file: a label, a hint,
+  and a switch or a native control. The native list and the Builder page both
+  draw from that, so a row is written once. The Builder draws the label, hint
+  and switch as blocks; a select or a button stays native in a slot keyed by
+  section and row, in its place in the row. A page saved before still gets
+  the whole native section in its old slot. The first seven sections are the
+  ones whose bodies are only rows. Privacy, Appearance and Security mix rows
+  with other content and follow later.
+- **Mixed settings sections are rows too; anything richer is a native row in
+  its place.** Privacy, Appearance, Drawer, Close menu after click, Security,
+  Builder, This Mac and Lopu now build rows the same way. A row with a label and
+  a switch is blocks. A picker, a select, the passkeys list or the desktop
+  node cards stay native, each in its own keyed slot in its place in the
+  list, so the section's order is the same in both layouts. Drawer was not
+  on the request, but it has the same mix, so it moved with Appearance.
+  - Spacing: three layouts copy what native drew. Sections whose rows sat
+    in one column with no gap are `packed`. Close menu after click is
+    `dense` (a heading, then small switches, children indented). Nothing
+    native moved by a pixel.
+  - Pages saved before: a section that was a part draws the whole native
+    section in its old slot. One that was a section draws only its rows
+    there, because the saved page already draws its title. The old Things
+    part, now split into Builder and This Mac, draws both in its slot.
+  - This Mac's title (This device on a phone) is data, so the Builder page
+    reads it like a summary. It still has no summary line.
+  - The settings hooks now run for every tab, not only the open one. The
+    desktop node status (polled every 30 seconds in the desktop app) and the
+    device list therefore load only while the Things tab shows, as before.
+  - Lopu: the old reason to keep it native (a body shared with the user
+    settings modal) was stale, because the modal draws the same
+    `SettingsContent`. Its dictation rows are still shared with the voice
+    controls, so `LopuDictationSettings` keeps its render prop over the same
+    row hook. The "Voice transcription" heading and the AI defaults editor
+    are native rows.
+- **A block can open a native right-click menu by name.** Builder blocks
+  have no context menus of their own, and the Spaces channel rows need
+  Rename. Rather than keep each row native, a block marks itself with
+  `data-user-shell-menu="<name>"` and the page host opens that page's native
+  menu for the block's `data-user-shell-key`. Any page can use it, and the
+  menu itself stays native code. The Chakra menus that open from a button
+  (＋, ⚙️, ⋯) stay native slots, so their placement and styling match.
+- **In Builder Chats rows, photos and the people search stay native.** A
+  person's photo can carry its own crop and zoom, which only the native
+  image draws, so it is a keyed slot inside the row while letters and AI
+  discs are blocks. The search box keeps its typeahead state in a hook both
+  layouts share. Spaces keeps its native list until blocks can open a native
+  right-click menu (channel rename).
+- **List rows on Builder pages are row templates; only rich bodies stay
+  native.** A row's fields come from one plain function
+  (`notificationRowFields` for notifications) that the native row also
+  reads, and the Builder page draws each field as its own block in a keyed
+  `ttEach`. Content only a native renderer can draw (a rich-text body) stays
+  a keyed slot inside the row. Pages saved before a row template keep their
+  whole-row slot, so nobody's saved page loses its rows. A plain click
+  inside a native part counts as a click on the Builder control around it,
+  as it would in the DOM; links and controls inside the part keep their own
+  clicks.
 - **Builder dark buttons hover with the theme's text colour, like native.**
   Native dark buttons are Chakra's neutral solid Button. The theme's hover
   only dims (`opacity: 0.85`), but Chakra merges its own solid hover

@@ -1,5 +1,7 @@
 # Thingtime notes
 
+[Community direct messages never appear in a community](community-direct-messages-gap-2026-12-19.md) — `createChat` sets `communityId` only on channels and New message sends none, so a community's Direct messages section is always empty; what would close it (2026-12-19).
+
 [Scheduled work, storage readiness and the cost of waking up](scheduled-work-and-storage-readiness-2026-12-13.md) — why storage repair depended on a switched-off notification job, why an interrupted repair read as a missing migration, and what event-driven work costs (2026-12-13).
 
 [Hosting options and cost per call and per user](hosting-options-2026-11-26.md) — two months of Vercel billing per call and per user, compared with cheaper hosts; why Hobby can't hold production (2026-11-26).

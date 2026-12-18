@@ -1,0 +1,47 @@
+import { timeAgo } from '~/components/Feed/feedTypes';
+import type { ShellNotificationRow } from '~/components/Shell/shellScope';
+import { NOTIFICATION_CATEGORY_META } from '~/schemas/registry';
+import { isSystemNotification, notificationCategory, notificationEmoji, notificationHeadline, notificationHref, type NotificationItem } from './notificationCore';
+
+// The illustration a test notification carries; no other image is drawn.
+export const NOTIFICATION_TEST_IMAGE = '/notification-test.svg';
+
+const absoluteTime = (iso: string): string => {
+	const date = new Date(iso);
+	return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+};
+
+/**
+ * One notification as plain fields: what the history page's row shows, so the
+ * native row (NotificationRow.tsx) and the Builder page's row template
+ * (schemas/thingtimeApp/notificationsPageComponent.ts) draw the same thing.
+ */
+export const notificationRowFields = (item: NotificationItem): ShellNotificationRow => {
+	const headline = notificationHeadline(item);
+	const system = isSystemNotification(item);
+	const category = NOTIFICATION_CATEGORY_META[notificationCategory(item)];
+	const unread = !item.readAt;
+	const photo = system ? '' : (item.actorAvatarUrl || '').trim();
+	const name = item.actorName || item.actorUsername || '?';
+	const rich = !!item.richText;
+	return {
+		id: item.id,
+		label: `${headline.actor ? `${headline.actor} ${headline.text}` : headline.text}${unread ? ' (unread)' : ''}`,
+		state: unread ? 'unread' : notificationHref(item) ? 'read' : 'quiet',
+		unread,
+		system,
+		photo,
+		initial: system || photo ? '' : name.trim().charAt(0).toUpperCase() || '?',
+		emoji: notificationEmoji(item.type),
+		actor: headline.actor || '',
+		text: headline.text,
+		rich,
+		detail: rich || item.type === 'reaction' ? '' : item.detail || item.preview || '',
+		error: item.outcome === 'error',
+		image: item.image === NOTIFICATION_TEST_IMAGE ? NOTIFICATION_TEST_IMAGE : '',
+		time: timeAgo(item.createdAt),
+		timeTitle: absoluteTime(item.createdAt),
+		createdAt: item.createdAt,
+		category: `${category.emoji} ${category.label}`
+	};
+};
