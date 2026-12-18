@@ -110,6 +110,27 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
+**The app layout is a Builder page (2026-12-18)**
+- **The root draws one Builder page, the Thingtime app; native and Builder
+  parts are both blocks of it.** Owner: "Instead of having a layout file with
+  all the native React components, it just renders the builder component with
+  the ThingTime app. Everything renders the same, like with the native nav,
+  and it's switchable to the builder nav. All the components are now defined
+  in a builder app, with builder pages, layouts, and component ordering. The
+  components are either the existing native components just rendered through
+  builder, or they're builder components." `root.tsx` keeps only the
+  providers; the layout is `schemas/thingtimeApp/appLayout.ts`, one native
+  block per region (every global host, the navbar, the page, the footer and
+  the drawer), and frame regions (the shell, the page scroll, the page area)
+  wrap their child blocks so the DOM is exactly what the hand-written root
+  drew. One registry (`components/Shell/AppLayoutHost.tsx`) maps each region
+  key to its component and keeps its gate (popup, password screens, signed-in
+  owner) in code. Native Thingtime always draws the built-in layout; Builder
+  Thingtime draws the viewer's own copy (the Thingtime app's `app` page) when
+  it still has every region exactly once, and the built-in one otherwise, so
+  no edit can lose the page, the navigation or a host. Regions only draw in
+  the root, never inside a page.
+
 **Moderation and privacy (2026-12-13)**
 - **Moderators only see public and link-shared content.** Owner: "Private
   content should stay private, only content which is accessible via a public
