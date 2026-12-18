@@ -339,8 +339,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   arguments there (saved with Save). **Make its own Component** on an
   element inside a deprecated `ttTemplates` part turns that part into a
   private Component with arguments and replaces each use in the parent with
-  ordinary elements that draw the same output. `api.things` 1.77.0 and
-  `api.things-update` 1.37.0; template schema 1.13.0. (Claude (AI))
+  ordinary elements that draw the same output. `api.things` 1.78.0 and
+  `api.things-update` 1.38.0; template schema 1.13.0. (Claude (AI))
 
 - 2026-12-18: **Components are edited in place in the Builder.** In Edit, a
   Components | Elements switch sets what a click picks; a click inside a
@@ -354,6 +354,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
   Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
   `ComponentElementChrome.tsx`. — **Claude (AI)**
+- 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
+  providers and renders one Builder page, the Thingtime app's layout
+  (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
+  native block per region (every global host, the navbar, the page, the
+  footer, the drawer), with frame regions wrapping their child blocks so the
+  page's DOM is unchanged. `components/Shell/AppLayoutHost.tsx` maps each
+  region to its component and keeps its gate in code. Native Thingtime draws
+  the built-in layout; Builder Thingtime draws the viewer's own `thingtime-app`
+  page when it keeps every region once, and the built-in layout otherwise.
+  Settings → Appearance gains **Customise app layout in Builder**. Native
+  blocks keep a `children` list on the server (`api.things` 1.77.0,
+  `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
+  signed in and out, light and dark, in both interfaces. **Claude (AI)**
 
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text

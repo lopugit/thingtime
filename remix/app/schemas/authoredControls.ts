@@ -152,8 +152,8 @@ export const EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS = {
 // no input hint or a Thing/list default, and block args holding a Thing or a
 // list. Older writers refuse them (they took only text, numbers and yes/no).
 export const THING_ARGUMENT_REQUIREMENTS = {
-	'api.things': '1.77.0',
-	'api.things-update': '1.37.0'
+	'api.things': '1.78.0',
+	'api.things-update': '1.38.0'
 } as const;
 
 const isThingArgValue = (value: unknown) => !!value && typeof value === 'object';
