@@ -135,8 +135,10 @@ These patterns show up again and again — default to them when unsure:
   to its neighbours." `acceptAppLayout` puts a missing region after its
   nearest earlier built-in neighbour (else before the nearest later one, else
   at the end of its frame) and keeps the viewer's order of everything else,
-  at draw time; the Builder's "newer built-in version" note and Reset still
-  apply. Only a repeated or unknown region, a viewer block holding a region's
+  at draw time. The Builder opens the same repaired copy so what the viewer
+  edits matches what they see, lists the added regions, and writes them only
+  when the viewer saves (project manager: "Don't write it to storage on
+  open"). The "newer built-in version" note and Reset still apply. Only a repeated or unknown region, a viewer block holding a region's
   id, or a layout that throws draws the built-in layout instead.
 
 **Moderation and privacy (2026-12-13)**

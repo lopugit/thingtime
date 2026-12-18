@@ -51,7 +51,28 @@ surface when someone needs interactive blocks in the app layout.
 
 ## Not checked
 
-- The desktop app (it always draws the built-in layout).
+- The desktop app (it always draws the built-in layout); checked after it
+  rebuilds from main.
 - The preview deployment.
-- The Builder editor shows the saved copy as saved (without the new region)
-  until Reset; only the drawn app is repaired.
+
+## Editor repair (second round)
+
+Project manager: "The editor should open the same repaired layout the viewer
+sees drawn, so what they edit matches what they see. Don't write it to
+storage on open. It saves only when the viewer saves."
+
+- `repairAppLayoutBlocks(crystal)` (`appLayout.ts`) returns the saved
+  `thingtime-app` blocks with the missing regions inserted (same placement as
+  the app) and the list of added region keys; null for other pages, complete
+  copies and copies the app would not draw.
+- `useWebpage.ts` opens and discards to those blocks and exposes
+  `draft.repaired`, derived from the saved crystal, so it clears by itself
+  after a save. `dirty` stays false: Reset to default and leaving the page
+  work as before.
+- `BuilderDrawer` enables Save while `draft.repaired` is non-empty;
+  `SuitePageControls` lists the added regions by name.
+- Checked live: a copy without `lopu` opens with `lopu` in the picker, the
+  note "Added since your copy was made: Lopu", Save and Reset enabled. Save
+  and reload: 33 regions, viewer order kept, note gone, Save disabled.
+- `test:schemas` 397/0, `test:nav` 134/0, `test:webpages` 284/0,
+  `test:components` 89/0, typecheck 0 errors.

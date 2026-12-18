@@ -332,7 +332,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   build added one), `acceptAppLayout` puts that region next to its built-in
   neighbours and keeps the viewer's order of everything else, instead of
   drawing the whole built-in layout. Only a repeated or unknown region, a
-  block holding a region's id, or a throw still falls back. The Builder's
+  block holding a region's id, or a throw still falls back. The Builder opens
+  the copy with the same regions in place and lists them ("Added since your
+  copy was made: …"); Save keeps them, nothing is written on open. The
   "newer built-in version" note and Reset are unchanged. **Claude (AI)**
 
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the

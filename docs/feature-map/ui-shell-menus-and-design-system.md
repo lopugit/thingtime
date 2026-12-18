@@ -385,7 +385,10 @@ and the appearance settings.
   bundle. Builder Thingtime draws the viewer's own `thingtime-app` page
   (paint from cache, refresh in the background, like the navbar). A region
   the copy lacks (a newer build added it) is put in its built-in place next
-  to the same neighbours, keeping the viewer's order of the rest; a repeated
+  to the same neighbours, keeping the viewer's order of the rest (the Builder
+  opens the copy the same way through `repairAppLayoutBlocks` in
+  `useWebpage.ts`, lists the added regions in `SuitePageControls` and enables
+  Save; nothing is written until Save); a repeated
   or unknown region, another block holding a region's id, or a throw draws
   the built-in layout instead. Accepted copies get
   the built-in block ids, so switching interface or receiving the saved copy

@@ -158,3 +158,18 @@ export const acceptAppLayout = (document: ShellNavDocument): ShellNavDocument | 
 	for (const key of APP_REGION_KEYS) if (!present.has(key)) insertRegion(blocks, key);
 	return { ...document, blocks };
 };
+
+/** The Builder opens a viewer's saved app layout page with the same repair the
+ * app draws, so what they edit matches what they see; it is written only when
+ * they save. Null for other pages, when nothing is missing, or when the copy
+ * repeats or invents a region (the app draws the built-in layout then). */
+export const repairAppLayoutBlocks = (crystal: { pageKey?: unknown; blocks?: unknown } | null | undefined): { blocks: WebpageBlock[]; added: AppRegionKey[] } | null => {
+	if (crystal?.pageKey !== APP_LAYOUT_PAGE_KEY || !Array.isArray(crystal.blocks)) return null;
+	const regions = appLayoutRegions(crystal.blocks);
+	const present = new Set(regions);
+	const added = APP_REGION_KEYS.filter((key) => !present.has(key));
+	if (!added.length || !regions.every(isAppRegionKey) || present.size !== regions.length) return null;
+	const blocks = structuredClone(crystal.blocks) as WebpageBlock[];
+	for (const key of added) insertRegion(blocks, key);
+	return { blocks, added };
+};

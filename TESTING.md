@@ -15275,8 +15275,13 @@ separate from deterministic discovery/lease tests.
       `nav` down and save a copy without the `lopu` region (request edited in
       flight): in Builder Thingtime `#lopuPageViewport` keeps the viewer's
       order (devkit, page scroll, nav, drawer) and the Lopu launcher still
-      draws. **Reset to default** restores all 33 regions. Repeated and
-      unknown regions still fall back (unit tests in `appLayout.test.ts`).
+      draws. Open that copy in the Builder: the block picker lists `lopu` in
+      its built-in place, the page section says "Added since your copy was
+      made: Lopu", Save is enabled and Reset to default still works. Save and
+      reload: the saved copy has all 33 regions with the viewer's order, the
+      note is gone and Save is disabled. **Reset to default** restores the
+      built-in order. Repeated and unknown regions still fall back (unit
+      tests in `appLayout.test.ts`).
 - [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
       the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
       apps) holding five pages and four Components. `/p/thingtime` shows the
