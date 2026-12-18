@@ -951,6 +951,10 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       seconds. With the Mongo profiler on, one read issues a constant number
       of `acl-entry` and viewer friend/group reads, not several per record.
       `relationalPageVisibility.test.mts` pins this for a 500-record page.
+- [ ] Shared page by key (`api.webpages-resolve` 1.30.0): a member who can
+      open a shared page at `/p/<id>` also opens it at `/p/<pageKey>`; an
+      outsider gets not-found at both; a hidden-link page is not opened by its
+      key; two owners sharing pages with the same key resolve neither.
 - [ ] Agent overview task rollups (`api.agent-overview` 2.6.0): a task with
       one complete and one open direct sub task shows `subtaskCount` 2,
       `subtaskPercent` 50 with sub tasks hidden by `taskLevels=top-level`;
