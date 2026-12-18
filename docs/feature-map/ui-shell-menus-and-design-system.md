@@ -509,10 +509,12 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library): `page` picks the saved
+    profile, Things library, feed): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
-    `shellContext.tsx` and commands in `shellCommands.ts`.
+    `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
+    `ttEach` carries `data-user-shell-key`; the host fills each instance from
+    `keyedParts[name](key)`.
   - **Data.** `shell.profile.*` (`ShellProfileScope`): exactly one of
     `anonymous`, `missing`, `loading` and `ready`; `username`, `name`,
     `identity`, `email`, `bioPlaceholder`, `meta`, `share`, `worn` (the theme
@@ -578,6 +580,37 @@ and the appearance settings.
     of Chakra's spinner. `thingsPageComponent.test.ts` checks the rules,
     commands, slots, the kind list, the background marker, the example data and
     the render policy.
+- **Builder feed page.** In Builder Thingtime (not the desktop app) the home
+  feed (`/feed`) draws `schemas/thingtimeApp/feedPageComponent.ts` (classes
+  `ttf-`) around the native parts. `Feed/Feed.tsx` is the seam: it builds each
+  part once, keeps the native JSX in `renderNative(withHelp)`, and in Builder
+  mode loads `ShellPageHost` (`page="feed"`) lazily with the native layout as
+  the Suspense fallback. The shortcut help modal stays outside the host.
+  Pagination, refresh, optimistic posts, reaction overlays, engagement and view
+  reporting are the same code in both modes: `FeedBuilderLayout` (in
+  `Feed.tsx`) only rewires the sentinel and the per-card observers.
+  - **Each post is the native card.** The template repeats
+    `[data-user-shell-slot="feed-post"][data-user-shell-key="{item.id}"]` with
+    `ttEach` over `shell.feed.posts` (ids only). `ShellPageHost` gives each
+    keyed slot its own anchor (`keyedParts['feed-post'](id)`) and portals the
+    native `PostRow` from `Feed/PostList.tsx` into it. `PostCard` is unchanged
+    and renders in the feed's React tree, never under the host's trust context.
+  - **Data.** `shell.feed.*` (`ShellFeedScope`): `eyebrow`, `shared`
+    (`visible`, `intro`, `name`, `trained`, `busy`), `tag` (`visible`,
+    `intro`, `tag`), `scope` (`on`, `disabled`, `title`), `posts`, `empty`
+    (`visible`, `text`), `more` and `has.<part>`. The editor shows
+    `EXAMPLE_SHELL_FEED`, which turns every part on so each placeholder can be
+    selected.
+  - **Commands.** `feed.shared.branch`, `feed.shared.dismiss`,
+    `feed.tag.clear`, `feed.scope.toggle` and `feed.more`, each run by the
+    native handler.
+  - **Slots.** `feed-algorithm`, `feed-filters`, `feed-local`,
+    `feed-advanced`, `feed-composer`, `feed-memories`, `feed-loading`,
+    `feed-sentinel` (infinite scroll) and the keyed `feed-post`.
+  - **Parity.** `feedPageComponent.test.ts` checks the rules, commands, slots,
+    the keyed list order, the example data and the render policy.
+    `PostList.tsx` exports `PostRow`, `SkeletonCard` and
+    `useLoadMoreSentinel` so both layouts share them.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,

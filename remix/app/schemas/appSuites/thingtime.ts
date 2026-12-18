@@ -3,13 +3,13 @@
 //
 // This is the entry point for that migration. It starts with the navigation
 // (three styles, each a separate Component), the drawer body, the Thing page,
-// the profile page, the Things library and the appearance settings; posts join
-// as they are rebuilt.
+// the profile page, the Things library, the home feed and the appearance
+// settings; posts join as they are rebuilt.
 //
-// The `nav-<style>` pages and the `drawer`, `thing`, `profile` and `things`
-// pages are what the app shell draws in place of the classic navigation, the
-// native drawer body, the native Thing page, the native profile and the native
-// Things library (components/Shell): each holds one Component block, so a viewer who installs
+// The `nav-<style>` pages and the `drawer`, `thing`, `profile`, `things` and
+// `feed` pages are what the app shell draws in place of the classic navigation,
+// the native drawer body, the native Thing page, the native profile, the native
+// Things library and the native feed (components/Shell): each holds one Component block, so a viewer who installs
 // the app can open the page in the Builder, change its arguments, expand it
 // into blocks or replace it. Keep those pages to that one surface's blocks
 // only; the showcase lives on the entry page.
@@ -17,6 +17,7 @@
 import type { BehaviourSuite, SuiteRefs } from '../behaviourSuites';
 import type { DemoBlock, DemoBlockCtx } from '../webpageDemos';
 import { thingtimeDrawerComponent } from '../thingtimeApp/drawerComponent';
+import { thingtimeFeedPageComponent } from '../thingtimeApp/feedPageComponent';
 import { THINGTIME_APP_KEY, THINGTIME_NAV_LABELS, THINGTIME_NAV_VARIANTS, thingtimeNavComponents, type ThingtimeNavVariant } from '../thingtimeApp/navComponents';
 import { thingtimeSettingsComponent } from '../thingtimeApp/settingsComponent';
 import { thingtimeProfilePageComponent } from '../thingtimeApp/profilePageComponent';
@@ -78,7 +79,7 @@ export const thingtimeSuite: BehaviourSuite = {
 	title: 'Thingtime',
 	emoji: '🦄',
 	tone: 'paper',
-	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page, the profile page, the Things library and appearance settings as editable Components.',
+	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page, the profile page, the Things library, the home feed and appearance settings as editable Components.',
 	story: [
 		'Each navigation style is a Component made of ordinary blocks. Pick one in Settings, Appearance, then open its page in the Builder to change it.',
 		'Controls send shell commands (drawer, search, Lopu, notifications, page menu), so a rebuilt bar does everything the classic one does.'
@@ -97,6 +98,7 @@ export const thingtimeSuite: BehaviourSuite = {
 		{ key: thingtimeThingPageComponent.key, name: thingtimeThingPageComponent.name, description: thingtimeThingPageComponent.description, args: [], render: () => thingtimeThingPageComponent.render },
 		{ key: thingtimeProfilePageComponent.key, name: thingtimeProfilePageComponent.name, description: thingtimeProfilePageComponent.description, args: [], render: () => thingtimeProfilePageComponent.render },
 		{ key: thingtimeThingsPageComponent.key, name: thingtimeThingsPageComponent.name, description: thingtimeThingsPageComponent.description, args: [], render: () => thingtimeThingsPageComponent.render },
+		{ key: thingtimeFeedPageComponent.key, name: thingtimeFeedPageComponent.name, description: thingtimeFeedPageComponent.description, args: [], render: () => thingtimeFeedPageComponent.render },
 		{ key: thingtimeSettingsComponent.key, name: thingtimeSettingsComponent.name, description: thingtimeSettingsComponent.description, args: [], render: () => thingtimeSettingsComponent.render }
 	],
 	pages: [
@@ -150,6 +152,12 @@ export const thingtimeSuite: BehaviourSuite = {
 			name: 'Things page',
 			description: 'The Things library (/things) as the app shell draws it. Edit this page to change how your Things page looks.',
 			blocks: (ctx, refs) => [component(ctx, refs, 'things', thingtimeThingsPageComponent.key)]
+		},
+		{
+			key: thingtimeFeedPageComponent.key,
+			name: 'Feed page',
+			description: 'The home feed (/feed) as the app shell draws it. Edit this page to change how your feed looks; each post stays the native post card.',
+			blocks: (ctx, refs) => [component(ctx, refs, 'feed', thingtimeFeedPageComponent.key)]
 		},
 		{
 			key: 'settings',

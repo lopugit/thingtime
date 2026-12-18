@@ -327,6 +327,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: the home feed is a Builder page.** In
+  Builder Thingtime (not the desktop app) `/feed` draws the viewer's own "Feed
+  page" from the Thingtime app, built from individually editable blocks: the
+  eyebrow and title, the shared-feed-brain card with **Branch a copy** and
+  **Dismiss**, the tag banner with **Clear**, the **My subspaces** chip, the
+  empty message and **Load more**. The algorithm menu, filters, location and
+  advanced panels, composer, memories and loading cards stay native in named
+  slots, and every post is the unchanged native post card in its own slot.
+  Pagination, infinite scroll, keyboard shortcuts, optimistic posts and view
+  reporting work as before. Native stays the default. Settings → Appearance →
+  **Customise feed in Builder** opens it, adding the page to an existing app
+  copy. **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
   In Builder Thingtime (not the desktop app) the main `/things` view draws the
   viewer's own "Things page" from the Thingtime app, built from individually

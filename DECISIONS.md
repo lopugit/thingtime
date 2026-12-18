@@ -124,6 +124,24 @@ These patterns show up again and again — default to them when unsure:
   overridden; the excerpt, file name, label and text are withheld, and a
   deleted Thing counts as hidden.
 
+**Builder Thingtime pages (2026-12-18)**
+- **All of Thingtime becomes customisable as Builder pages, one surface at a
+  time, with choice over replacement.** Owner goal, run by the project
+  manager: rebuild each surface as a Builder page the viewer can edit, in this
+  order after the Things library: the home feed, then Settings (one page per
+  section), then Messages, one PR each. Native stays the default, Builder is
+  switchable (logo menu or Settings → Appearance), and there is always a way
+  back (Reset to default, or switch to native).
+- **Home feed: each post stays the native post card.** The feed page is
+  editable blocks around native parts; every post is the unchanged `PostCard`
+  portalled into its own keyed slot (`data-user-shell-key`), so the post card
+  keeps one owner and a post author's own components never run inside the
+  shell's trusted context. Pagination, refresh, optimistic posts, reactions,
+  engagement and view reporting are the same code in both layouts
+  (`PostRow`, `SkeletonCard` and `useLoadMoreSentinel` are shared from
+  `PostList.tsx`). In the editor every feed part shows a labelled placeholder
+  so the viewer can select and move it.
+
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
   already hand-write `tt:app/<x>` acl entries through the site API

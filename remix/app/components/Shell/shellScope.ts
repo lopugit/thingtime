@@ -264,6 +264,54 @@ export const EXAMPLE_SHELL_THINGS: ShellThingsScope = Object.freeze({
 	more: { visible: true, label: 'Load more' }
 }) as ShellThingsScope;
 
+// The home feed (/feed; Shell/ShellPageHost.tsx). Only its page host fills it.
+// The algorithm and filter menus, the location and advanced panels, the
+// composer, memories, loading cards, the scroll sentinel and each post are slots.
+export const FEED_PAGE_PARTS = ['algorithm', 'filters', 'local', 'advanced', 'composer', 'memories', 'loading'] as const;
+export type FeedPagePart = (typeof FEED_PAGE_PARTS)[number];
+
+export type ShellFeedScope = {
+	// Which feed this is, e.g. "Thingtime · Fresh things first ⏱️".
+	eyebrow: string;
+	// A shared feed brain (?algorithm=) the viewer can branch.
+	shared: { visible: boolean; intro: string; name: string; trained: string; busy: boolean };
+	// A tag feed (?tag=).
+	tag: { visible: boolean; intro: string; tag: string };
+	// The 🪐 My subspaces chip.
+	scope: { on: boolean; disabled: boolean; title: string };
+	// The posts in order; each one draws in its own `feed-post` slot.
+	posts: { id: string }[];
+	empty: { visible: boolean; text: string };
+	more: boolean;
+	has: Record<FeedPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_FEED: ShellFeedScope = Object.freeze({
+	eyebrow: '',
+	shared: { visible: false, intro: '', name: '', trained: '', busy: false },
+	tag: { visible: false, intro: '', tag: '' },
+	scope: { on: false, disabled: false, title: '' },
+	posts: [],
+	empty: { visible: false, text: '' },
+	more: false,
+	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, false])) as Record<FeedPagePart, boolean>
+}) as ShellFeedScope;
+
+// What the Builder canvas shows while the feed is being edited: every banner,
+// control and message the page can show, so each one is there to select.
+export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
+	...DEFAULT_SHELL_FEED,
+	eyebrow: 'Thingtime · Fresh things first ⏱️',
+	shared: { visible: true, intro: '@someone shared their feed brain', name: '“Cosy” 🧠', trained: ' — trained on 1,234 scrolls', busy: false },
+	tag: { visible: true, intro: 'Posts tagged', tag: '#gardening' },
+	scope: { on: false, disabled: false, title: 'Only posts from the subspaces you belong to' },
+	posts: [{ id: 'example-post-1' }, { id: 'example-post-2' }],
+	empty: { visible: true, text: 'Nothing here yet — be the first to post ✨' },
+	more: true,
+	// Each native part shows its label in the canvas, so it can be selected and moved.
+	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, true])) as Record<FeedPagePart, boolean>
+}) as ShellFeedScope;
+
 export type ShellScope = {
 	path: string;
 	// First path segment; '' at /.
@@ -277,6 +325,7 @@ export type ShellScope = {
 	thing: ShellThingScope;
 	profile: ShellProfileScope;
 	things: ShellThingsScope;
+	feed: ShellFeedScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -299,6 +348,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	thing: DEFAULT_SHELL_THING,
 	profile: DEFAULT_SHELL_PROFILE,
 	things: DEFAULT_SHELL_THINGS,
+	feed: DEFAULT_SHELL_FEED,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -374,6 +424,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		thing: DEFAULT_SHELL_THING,
 		profile: DEFAULT_SHELL_PROFILE,
 		things: DEFAULT_SHELL_THINGS,
+		feed: DEFAULT_SHELL_FEED,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },

@@ -6,15 +6,15 @@ import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
-import { PROFILE_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
-import { PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { FEED_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
+import { FEED_PAGE_KEY, PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 
 // A Builder page drawn in place of a native page's layout (the Thing page in
 // routes/thing.tsx, the profile in Profile/ProfilePage.tsx, the Things library
-// in Things/ThingsPage.tsx): the code-defined
+// in Things/ThingsPage.tsx, the feed in Feed/Feed.tsx): the code-defined
 // Component, or the viewer's own saved page for that key. The native page
 // keeps loading, caching and permissions, and loads this host lazily in
 // Builder Thingtime only.
@@ -29,7 +29,8 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 const PAGES = {
 	thing: { className: 'ttShellThingPage', pageKey: THING_PAGE_KEY, cacheKeyFor: thingPageDocumentCacheKey, fallback: defaultThingPageDocument, slotNames: THING_PAGE_SLOT_NAMES },
 	profile: { className: 'ttShellProfilePage', pageKey: PROFILE_PAGE_KEY, cacheKeyFor: profilePageDocumentCacheKey, fallback: defaultProfilePageDocument, slotNames: PROFILE_PAGE_SLOT_NAMES },
-	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES }
+	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES },
+	feed: { className: 'ttShellFeedPage', pageKey: FEED_PAGE_KEY, cacheKeyFor: feedPageDocumentCacheKey, fallback: defaultFeedPageDocument, slotNames: FEED_PAGE_SLOT_NAMES }
 } as const;
 
 export type ShellPageName = keyof typeof PAGES;
@@ -38,6 +39,9 @@ export type ShellPageHostProps = {
 	page: ShellPageName;
 	scope: ShellPageScope;
 	parts: Partial<Record<string, React.ReactNode>>;
+	// Repeated parts: a slot element that carries data-user-shell-key draws the
+	// part for that key (one post of a list), so a template can repeat the slot.
+	keyedParts?: Partial<Record<string, (key: string) => React.ReactNode>>;
 	// Each handler validates its own input; unknown commands go to the app shell.
 	handlers: ShellCommandHandlers;
 };
@@ -45,7 +49,11 @@ export type ShellPageHostProps = {
 // The execution fieldset sizes to its content by default; let long content wrap.
 const HOST_SX = { '& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 } };
 
-export default function ShellPageHost({ page, scope, parts, handlers }: ShellPageHostProps) {
+// A keyed slot's anchor id: its name and key.
+const KEY_SEPARATOR = '\u0000';
+const SHELL_KEY_ATTRIBUTE = 'data-user-shell-key';
+
+export default function ShellPageHost({ page, scope, parts, keyedParts, handlers }: ShellPageHostProps) {
 	const { className, pageKey, cacheKeyFor, fallback, slotNames } = PAGES[page];
 	const fallbackDocument = React.useMemo(() => fallback(), [fallback]);
 	const pageDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument);
@@ -53,26 +61,47 @@ export default function ShellPageHost({ page, scope, parts, handlers }: ShellPag
 	const outerRun = React.useContext(ShellCommandContext);
 	const outerSlots = React.useContext(ShellSlotContext);
 
-	// Each slot draws an empty anchor; the part is portalled into it below.
-	// shortcut: one anchor per slot name; a saved page that repeats a slot shows the part once.
+	// Each slot draws an empty anchor; the part is portalled into it below, so
+	// it renders in the native page's tree and never under this host's trust.
+	// A slot with data-user-shell-key gets its own anchor per key.
+	// shortcut: one anchor per unkeyed slot name; a saved page that repeats an unkeyed slot shows the part once.
 	const [anchors, setAnchors] = React.useState<Partial<Record<string, HTMLElement>>>({});
-	const anchorNodes = React.useMemo(
+	// One stable ref per anchor, so a re-render does not detach and re-attach it.
+	const anchorRefs = React.useRef(new Map<string, (element: HTMLElement | null) => void>());
+	const anchorRef = React.useCallback((id: string) => {
+		let ref = anchorRefs.current.get(id);
+		if (!ref) {
+			const own = (element: HTMLElement | null) => {
+				// Forget the ref when its slot unmounts, unless a newer ref already took its place.
+				if (!element && anchorRefs.current.get(id) === own) anchorRefs.current.delete(id);
+				setAnchors((previous) => {
+					if (previous[id] === (element ?? undefined)) return previous;
+					const next = { ...previous };
+					if (element) next[id] = element;
+					else delete next[id];
+					return next;
+				});
+			};
+			ref = own;
+			anchorRefs.current.set(id, ref);
+		}
+		return ref;
+	}, []);
+	const anchorSlots = React.useMemo<ShellSlots>(
 		() =>
 			Object.fromEntries(
 				slotNames.map((name) => [
 					name,
-					<span
-						key={name}
-						style={{ display: 'contents' }}
-						ref={(element) => {
-							setAnchors((previous) => (previous[name] === (element ?? undefined) ? previous : { ...previous, [name]: element ?? undefined }));
-						}}
-					/>
+					(element: Readonly<Record<string, unknown>>) => {
+						const key = element[SHELL_KEY_ATTRIBUTE];
+						const id = typeof key === 'string' && key ? `${name}${KEY_SEPARATOR}${key}` : name;
+						return <span key={id} style={{ display: 'contents' }} ref={anchorRef(id)} />;
+					}
 				])
 			),
-		[slotNames]
+		[slotNames, anchorRef]
 	);
-	const slots = React.useMemo<ShellSlots>(() => ({ ...outerSlots, ...anchorNodes }), [outerSlots, anchorNodes]);
+	const slots = React.useMemo<ShellSlots>(() => ({ ...outerSlots, ...anchorSlots }), [outerSlots, anchorSlots]);
 
 	const latestRef = React.useRef({ handlers, outerRun, lopu });
 	latestRef.current = { handlers, outerRun, lopu };
@@ -109,10 +138,10 @@ export default function ShellPageHost({ page, scope, parts, handlers }: ShellPag
 					</ShellCommandContext.Provider>
 				</ShellTrustContext.Provider>
 			</Box>
-			{slotNames.map((name) => {
-				const anchor = anchors[name];
-				const part = parts[name];
-				return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={name}>{createPortal(part, anchor)}</React.Fragment> : null;
+			{Object.entries(anchors).map(([id, anchor]) => {
+				const cut = id.indexOf(KEY_SEPARATOR);
+				const part = cut < 0 ? parts[id] : keyedParts?.[id.slice(0, cut)]?.(id.slice(cut + 1));
+				return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={id}>{createPortal(part, anchor)}</React.Fragment> : null;
 			})}
 		</>
 	);

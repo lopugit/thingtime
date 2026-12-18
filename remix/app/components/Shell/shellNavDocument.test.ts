@@ -5,7 +5,8 @@ import { THINGTIME_APP_KEY, THINGTIME_NAV_VARIANTS } from '~/schemas/thingtimeAp
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
-import { DRAWER_PAGE_KEY, PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultNavDocument, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, navComponentRef, navDocumentCacheKey, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultNavDocument, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, navComponentRef, navDocumentCacheKey, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
 import { thingtimeProfilePageComponent } from '../../schemas/thingtimeApp/profilePageComponent';
 import { thingtimeThingsPageComponent } from '../../schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '../../schemas/thingtimeApp/thingPageComponent';
@@ -107,4 +108,18 @@ test('the Things document is one Component block over the code-defined page, on 
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THINGS_PAGE_KEY)?.pageId, 'page-5');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', PROFILE_PAGE_KEY), null);
 	assert.notEqual(thingsPageDocumentCacheKey('a', 'home'), profilePageDocumentCacheKey('a', 'home'));
+});
+
+test('the feed document is one Component block over the code-defined page, on the suite\'s feed page', () => {
+	const document = defaultFeedPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-feed');
+	assert.equal(document.componentsByRef['app-thingtime-feed']?.crystal?.render, thingtimeFeedPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'feed'), FEED_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeFeedPageComponent.key));
+	const page = { id: 'page-6', author: { id: 'viewer' }, crystal: { pageKey: FEED_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', FEED_PAGE_KEY)?.pageId, 'page-6');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THINGS_PAGE_KEY), null);
+	assert.notEqual(feedPageDocumentCacheKey('a', 'home'), thingsPageDocumentCacheKey('a', 'home'));
 });

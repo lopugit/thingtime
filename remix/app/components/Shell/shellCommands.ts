@@ -56,7 +56,13 @@ export const SHELL_COMMANDS = [
 	'things.clipboard.clear',
 	'things.selection',
 	'things.more',
-	'things.go'
+	'things.go',
+	// The home feed. Each names one of the feed's own controls, never a URL.
+	'feed.shared.branch',
+	'feed.shared.dismiss',
+	'feed.tag.clear',
+	'feed.scope.toggle',
+	'feed.more'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];

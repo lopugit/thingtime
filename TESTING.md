@@ -15481,6 +15481,34 @@ separate from deterministic discovery/lease tests.
       pill up (the hidden Browser pane cannot write the clipboard: "Document
       is not focused", natively too), Load more with more than one page of
       Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Builder feed page (`/feed`). Local isolated stack, a test
+      identity registered through the API with 24 public posts. With the
+      Builder interface on, the native feed (main's `Feed.tsx`) against the
+      Builder feed, signed in and out, light and dark, at 1280 and 360 px,
+      same fixed clock: pages are the same height and differ in 0.001% of
+      pixels or less (one character of the eyebrow's font hinting). Both show
+      20 posts with no sideways scroll. In Builder mode: each post is the
+      native card in its own slot; **Load more** adds the next page and hides
+      when everything is loaded; scrolling to the bottom loads the next page;
+      **j** puts the focus ring on the first post; **🪐 My subspaces** toggles
+      its pressed state and refetches; `?tag=` shows the tag banner and
+      **Clear ✕** drops it; a new post appears at the top at once; view
+      reports send the same posts as native (automated browsers are skipped
+      by design, so the check overrides `navigator.webdriver` in the test
+      page). The algorithm menu and the Filters panel open at 360 px with no
+      sideways scroll. Settings → Appearance → (Appearance section) →
+      **Customise feed in Builder** opens "Thingtime · Feed page" with the
+      example data (shared-brain card, tag banner, labelled placeholders for
+      every native part, two example posts, empty state, Load more). After
+      **Expand into editable blocks**, moving the composer block above the
+      controls and **Save**, `/feed` shows the composer first with all 20
+      posts, also after a reload; **Reset to default** puts it back.
+- [ ] Builder feed page, not yet checked: the shared-feed-brain link
+      (`?shared=`) and **Branch a copy** with a real shared algorithm, the
+      location and advanced panels, memories, the Midnight theme, and the
+      desktop app (keeps the native feed). The Filters panel ends 2 px past
+      the right edge at 360 px in both layouts (no sideways scroll; same on
+      main).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
