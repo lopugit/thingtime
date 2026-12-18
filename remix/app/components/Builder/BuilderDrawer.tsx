@@ -479,7 +479,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 	const user = useCurrentUser();
 	const api = useApi();
 	const [error, setError] = React.useState('');
-	const [notice, setNotice] = React.useState('');
+	const lopu = useLopu();
 	const [converting, setConverting] = React.useState(false);
 	const render = component.crystal?.render;
 	const node = nodeAt(render, element.path);
@@ -524,7 +524,6 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 	const partName = kind === 'subcomponent' ? decodeURIComponent(element.path.split('.').pop() || '') : '';
 	const convertPart = async () => {
 		setError('');
-		setNotice('');
 		let converted: ReturnType<typeof convertTemplatePart>;
 		try {
 			converted = convertTemplatePart(render, partName);
@@ -541,7 +540,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 			draft.editComponentRender!(component.id, converted.render);
 			select(null);
 			const args = converted.component.args.map((arg) => arg.name);
-			setNotice(`Saved “${name}” as its own Component${args.length ? ` with arguments ${args.join(', ')}` : ''}. ${converted.uses ? `${converted.uses} place${converted.uses === 1 ? '' : 's'} in this component now draw${converted.uses === 1 ? 's' : ''} its elements directly; ` : ''}Save to keep this component's change.`);
+			lopu({ status: 'success', title: `Saved “${name}” as its own Component`, description: `${args.length ? `Arguments: ${args.join(', ')}. ` : ''}${converted.uses ? `${converted.uses} place${converted.uses === 1 ? '' : 's'} in this component now draw${converted.uses === 1 ? 's' : ''} its elements directly. ` : ''}Save to keep this component's change.` });
 		} catch (problem) {
 			setError(problem instanceof Error ? problem.message : 'The new Component was not saved.');
 		} finally {
@@ -643,7 +642,6 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 				</Flex>
 			) : null}
 			{error ? <Text role="alert" fontSize="xs" color="var(--tt-danger, #c53030)">{error}</Text> : null}
-			{notice ? <Text role="status" fontSize="xs" color="var(--tt-text, #5a5a66)" lineHeight="1.6">{notice}</Text> : null}
 		</Flex>
 	);
 };
@@ -707,7 +705,7 @@ const ComponentArgumentsSection = ({ draft, block, component, specs, patch }: {
 						{spec.type && KNOWN_HINTS.has(spec.type) && !bound ? (
 							<ArgField spec={spec} value={valueOf(spec) as string | number | boolean | undefined} onChange={(next) => setValue(spec.name, next)} />
 						) : !bound ? (
-							<ThingValueField label={`{${spec.name}}${spec.label ? ` · ${spec.label}` : ''}`} value={valueOf(spec)} onChange={(next) => setValue(spec.name, next)} />
+							<ThingValueField label={`{${spec.name}}${spec.label ? ` · ${spec.label}` : ''}`} path={spec.name} value={valueOf(spec)} onChange={(next) => setValue(spec.name, next)} />
 						) : (
 							<FieldRow label={title}>
 								<Input {...inputStyles} aria-label={`Parent data binding for ${title}`}
@@ -746,7 +744,7 @@ const BlockArgumentsSection = ({ block, patch }: { block: WebpageBlock; patch: (
 				Values this block and everything inside it can show as {'{name}'} or read as a path such as {'{person.name}'}.
 			</Text>
 			{names.map((name) => (
-				<ThingValueField key={name} label={`{${name}}`} value={block.args![name]} testId={`block-argument-${name}`}
+				<ThingValueField key={name} label={`{${name}}`} path={name} value={block.args![name]} testId={`block-argument-${name}`}
 					onChange={(next) => patch({ args: withArgValue(block.args, name, next) })}
 					onRemove={() => patch({ args: withArgValue(block.args, name, undefined) })} />
 			))}

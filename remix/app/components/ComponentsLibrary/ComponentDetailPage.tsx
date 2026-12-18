@@ -1162,7 +1162,7 @@ const ArgRow = ({
   value: unknown;
   onChange: (spec: ComponentArgSpec, raw: unknown) => void;
 }) => !hasInputHint(spec) ? (
-  <ThingValueField label={spec.label || spec.name} value={value ?? ''} onChange={(next) => onChange(spec, next)} />
+  <ThingValueField label={spec.label || spec.name} path={spec.name} value={value ?? ''} onChange={(next) => onChange(spec, next)} />
 ) : (
   <Flex align="center" gap={2}>
     <Text

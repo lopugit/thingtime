@@ -175,7 +175,7 @@ const ArgInput = ({
   onChange: (spec: ComponentArgSpec, raw: unknown) => void;
 }) => {
   const label = spec.label || spec.name;
-  if (!hasInputHint(spec)) return <ThingValueField label={label} value={value ?? ''} onChange={(next) => onChange(spec, next)} />;
+  if (!hasInputHint(spec)) return <ThingValueField label={label} path={spec.name} value={value ?? ''} onChange={(next) => onChange(spec, next)} />;
   const inputProps = {
     fontSize: '13px',
     size: 'sm' as const

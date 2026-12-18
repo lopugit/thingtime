@@ -66,9 +66,15 @@ export const ThingValueField = ({
 	value,
 	onChange,
 	onRemove,
-	testId
+	testId,
+	shown,
+	path
 }: {
 	label: string;
+	/** What the row shows; label stays the full path for screen readers. */
+	shown?: string;
+	/** The value's path (person), which nested rows extend: person.name. */
+	path?: string;
 	value: unknown;
 	onChange: (next: unknown) => void;
 	onRemove?: () => void;
@@ -77,22 +83,22 @@ export const ThingValueField = ({
 	const kind = argValueKind(value);
 	return (
 		<Flex direction="column" gap={2} data-testid={testId}>
-			<Flex alignItems="center" gap={2} wrap="wrap">
-				<Text fontSize="xs" fontWeight={600} color="var(--tt-ink, #16161a)" minWidth={0} flex="1 1 auto" wordBreak="break-word">{label}</Text>
-				<Flex role="radiogroup" aria-label={`${label} holds`} sx={quietSx('segmented')}>
-					{KINDS.map((option) => (
-						<Box key={option.kind} as="button" type="button" role="radio" aria-checked={kind === option.kind}
-							sx={quietSx(kind === option.kind ? 'segmentOn' : 'segment', { 'min-height': '24px', padding: '0 6px', 'font-size': '11px' })}
-							onClick={() => kind !== option.kind && onChange(asArgKind(value, option.kind))}>
-							{option.label}
-						</Box>
-					))}
-				</Flex>
+			<Flex alignItems="center" gap={2}>
+				<Text fontSize="xs" fontWeight={600} color="var(--tt-ink, #16161a)" minWidth={0} flex="1 1 auto" wordBreak="break-word">{shown ?? label}</Text>
 				{onRemove ? (
-					<Box as="button" type="button" sx={quietSx('buttonPlain', { 'min-height': '24px', padding: '0 6px' })} aria-label={`Remove ${label}`} onClick={onRemove}>
+					<Box as="button" type="button" sx={quietSx('buttonPlain', { 'min-height': '24px', padding: '0 6px' })} flexShrink={0} aria-label={`Remove ${label}`} onClick={onRemove}>
 						Remove
 					</Box>
 				) : null}
+			</Flex>
+			<Flex role="radiogroup" aria-label={`${label} holds`} sx={quietSx('segmented')} alignSelf="flex-start" maxWidth="100%" overflowX="auto">
+				{KINDS.map((option) => (
+					<Box key={option.kind} as="button" type="button" role="radio" aria-checked={kind === option.kind}
+						sx={quietSx(kind === option.kind ? 'segmentOn' : 'segment', { 'min-height': '24px', padding: '0 6px', 'font-size': '11px' })}
+						onClick={() => kind !== option.kind && onChange(asArgKind(value, option.kind))}>
+						{option.label}
+					</Box>
+				))}
 			</Flex>
 			{kind === 'text' ? (
 				<Input {...field} aria-label={label} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} />
@@ -106,7 +112,7 @@ export const ThingValueField = ({
 			) : kind === 'thing' ? (
 				<>
 					{Object.entries(value as Record<string, unknown>).map(([key, entry]) => (
-						<ThingValueField key={key} label={`${label}.${key}`} value={entry}
+						<ThingValueField key={key} label={`${label}.${key}`} shown={`${path ?? label}.${key}`} path={`${path ?? label}.${key}`} value={entry}
 							onChange={(next) => onChange({ ...(value as Record<string, unknown>), [key]: next })}
 							onRemove={() => {
 								const { [key]: _gone, ...rest } = value as Record<string, unknown>;
@@ -118,7 +124,7 @@ export const ThingValueField = ({
 			) : (
 				<>
 					{(value as unknown[]).map((entry, index) => (
-						<ThingValueField key={index} label={`${label}.${index}`} value={entry}
+						<ThingValueField key={index} label={`${label}.${index}`} shown={`${path ?? label} item ${index + 1}`} path={`${path ?? label}.${index}`} value={entry}
 							onChange={(next) => onChange((value as unknown[]).map((item, at) => (at === index ? next : item)))}
 							onRemove={() => onChange((value as unknown[]).filter((_item, at) => at !== index))} />
 					))}

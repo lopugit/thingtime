@@ -332,7 +332,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   optional input hint, and an argument's default, the Component's saved value
   and each page block's `args` value can be text, a number, yes/no, an object
   or a list, read as `{person.name}` or `ttEach arg: "person.langs"`. Element
-  blocks take `args` too. The Builder inspector shows an **Arguments**
+  blocks take `args` too, and a plain text block now draws `{tokens}` from
+  its own arguments. The Builder inspector shows an **Arguments**
   section on Component and element blocks with a Text / Number / Yes/no /
   Thing / List value editor, and the Component's owner can add and remove
   arguments there (saved with Save). **Make its own Component** on an
