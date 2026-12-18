@@ -76,6 +76,16 @@ export const SHELL_COMMANDS = [
 	'notifications.more',
 	'notifications.settings',
 	'notifications.login',
+	'search.submit',
+	'search.add-filter',
+	'search.schemas',
+	'search.clear',
+	'search.schema-sort',
+	'search.schema',
+	'search.schemas-more',
+	'search.open-schemas',
+	'search.view',
+	'search.more',
 	'settings.tab',
 	'settings.login'
 ] as const;
