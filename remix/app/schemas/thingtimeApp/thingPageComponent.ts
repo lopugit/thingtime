@@ -31,6 +31,7 @@ const act = (node: Record<string, unknown>, name: string, inputs: Record<string,
 const slot = (part: string, name: string, className = 'ttt-section'): Node => when(`shell.thing.has.${part}`, el('div', { className, 'data-user-shell-slot': name }));
 
 const INK = 'var(--tt-ink, #16161a)';
+const TEXT = 'var(--tt-text, #5a5a66)';
 const CARD = 'var(--tt-card, #ffffff)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
@@ -66,8 +67,10 @@ const RULES: Rule[] = [
 	{ selector: '.ttt-quiet', declarations: { background: WASH, color: INK } },
 	{ selector: '.ttt-quiet:hover, .ttt-quiet:active', declarations: { background: WASH_HOVER } },
 	{ selector: '.ttt-ink', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttt-ink:hover', declarations: { opacity: '0.85' } },
-	{ selector: '.ttt-ink:active', declarations: { opacity: '0.75' } },
+	// Chakra merges its own solid hover (bg ttInk.600, the theme's text colour)
+	// with the theme's dimming, so native hover and press both show TEXT.
+	{ selector: '.ttt-ink:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttt-ink:active', declarations: { background: TEXT, opacity: '0.75' } },
 	{ selector: '.ttt-plain', declarations: { height: '24px', 'min-width': '24px', padding: '0 8px', 'font-size': '12px', background: 'transparent', color: 'var(--tt-text, #5a5a66)' } },
 	{ selector: '.ttt-plain:hover', declarations: { background: WASH } },
 	{ selector: '.ttt-plain:active', declarations: { background: WASH_HOVER } },
