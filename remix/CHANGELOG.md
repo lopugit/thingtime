@@ -327,6 +327,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: every settings category is a Builder
+  page.** In Builder Thingtime (not the desktop app) each settings category
+  (Account, Characters, Email, Profile, Things, Appearance, Notifications,
+  Security, Password manager, Connections, Lopu, AI waterfalls, Admin) draws
+  its own page from the Thingtime app, on the settings page and in the
+  settings popup alike. The category tabs, section cards, titles, descriptions,
+  summaries and the signed-out card are individually editable blocks; each
+  section's controls stay native in named slots. Tab links, the popup's
+  `?settings=` links, deep links such as `#lopu-credits` and `#secure-vault`,
+  and Drawer layouts loading only once opened all work as before. One shared
+  table (`Settings/settingsPageItems.ts`) now lists every category's items for
+  both layouts. Native stays the default. Settings → Appearance → **Customise
+  settings in Builder** opens the Appearance page. Builder block ids no longer
+  end with a dash when a long name is cut short. **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: the home feed is a Builder page.** In
   Builder Thingtime (not the desktop app) `/feed` draws the viewer's own "Feed
   page" from the Thingtime app, built from individually editable blocks: the

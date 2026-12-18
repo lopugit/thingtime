@@ -1,4 +1,6 @@
 import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav/navVariant';
+import { SETTINGS_PAGE_ITEMS, settingsHairlines } from '../Settings/settingsPageItems';
+import { SETTINGS_TABS, settingsTabHref } from '../Settings/settingsTabs';
 
 // The `shell` template scope: what an app-shell navbar needs to draw itself.
 // Every field is plain data. Outside the app shell (a test, an embed, a
@@ -312,6 +314,42 @@ export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
 	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, true])) as Record<FeedPagePart, boolean>
 }) as ShellFeedScope;
 
+// The settings (the /settings page and the drawer's settings popup;
+// Settings/SettingsContent.tsx). Only its page host fills it. Section and part
+// ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
+export type ShellSettingsScope = {
+	// The categories the viewer can open (Admin only for administrators).
+	tabs: { id: string; label: string; href: string }[];
+	// Which sections and parts show, plus `signIn` (the signed-out prompt) and `adminOnly`.
+	has: Record<string, boolean>;
+	// Where a hairline separates a section from the one before it.
+	line: Record<string, boolean>;
+	// The short line under a section's description (the account's name, "Email 2FA off"…).
+	summary: Record<string, string>;
+};
+
+const SETTINGS_ITEMS = Object.values(SETTINGS_PAGE_ITEMS).flat();
+const settingsFlags = (value: boolean): Record<string, boolean> => Object.fromEntries(SETTINGS_ITEMS.map((item) => [item.id, value]));
+const settingsSummaries = Object.fromEntries(SETTINGS_ITEMS.flatMap((item) => ('summary' in item && item.summary ? [[item.id, '']] : [])));
+
+export const DEFAULT_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
+	tabs: [],
+	has: { ...settingsFlags(false), signIn: false, adminOnly: false },
+	line: settingsFlags(false),
+	summary: settingsSummaries
+}) as ShellSettingsScope;
+
+const allSettingsShown = settingsFlags(true);
+
+// What the Builder canvas shows while a settings page is being edited: every
+// category, section and message, so each one is there to select.
+export const EXAMPLE_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
+	tabs: SETTINGS_TABS.map(({ id, label }) => ({ id, label, href: settingsTabHref(id) })),
+	has: { ...allSettingsShown, signIn: true, adminOnly: true },
+	line: Object.assign({}, ...SETTINGS_TABS.map(({ id }) => settingsHairlines(id, allSettingsShown))),
+	summary: { ...settingsSummaries, account: 'Ada Lovelace', privacy: 'Email hidden · Your name shows on your views', appearance: 'Thingtime', security: 'Email 2FA off' }
+}) as ShellSettingsScope;
+
 export type ShellScope = {
 	path: string;
 	// First path segment; '' at /.
@@ -326,6 +364,7 @@ export type ShellScope = {
 	profile: ShellProfileScope;
 	things: ShellThingsScope;
 	feed: ShellFeedScope;
+	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -349,6 +388,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	profile: DEFAULT_SHELL_PROFILE,
 	things: DEFAULT_SHELL_THINGS,
 	feed: DEFAULT_SHELL_FEED,
+	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -425,6 +465,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		profile: DEFAULT_SHELL_PROFILE,
 		things: DEFAULT_SHELL_THINGS,
 		feed: DEFAULT_SHELL_FEED,
+		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },

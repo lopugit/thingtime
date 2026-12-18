@@ -7,6 +7,7 @@ import { BuilderEditing } from '../Builder/NativeComponentControls';
 import { HtmlBlockElement, HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
 import { Icon } from '../Icon/Icon';
 import { shellIconSlot } from './ShellIconSlot';
+import { SETTINGS_PAGE_SLOT_NAMES } from '../Settings/settingsPageItems';
 import { FEED_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SHELL_SLOT_NAMES, ShellSlotContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellSlots } from './shellContext';
 
 // data-user-shell-slot: an authored element draws the app shell's content for
@@ -58,9 +59,10 @@ test('slot content that holds the same slot draws its fallback instead of itself
 	assert.equal(markup, '<span class="mark" data-user-shell-slot="logo"><span data-tt-shell-slot-content="" style="display:contents"><i data-user-shell-slot="logo">inner fallback</i></span></span>');
 });
 
-test('the slot list is closed: the logo, icons, and the drawer body\'s, Thing page\'s, profile\'s, Things page\'s and feed\'s native pieces', () => {
-	assert.deepEqual([...SHELL_SLOT_NAMES], ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES]);
+test('the slot list is closed: the logo, icons, and the drawer body\'s, Thing page\'s, profile\'s, Things page\'s, feed\'s and settings\' native pieces', () => {
+	assert.deepEqual([...SHELL_SLOT_NAMES], ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES]);
 	assert.ok(FEED_PAGE_SLOT_NAMES.every((name) => name.startsWith('feed-')));
+	assert.ok(SETTINGS_PAGE_SLOT_NAMES.every((name) => name.startsWith('settings-')));
 	assert.ok(PROFILE_PAGE_SLOT_NAMES.every((name) => name.startsWith('profile-')));
 	assert.ok(THINGS_PAGE_SLOT_NAMES.every((name) => name.startsWith('things-')));
 	assert.ok(THING_PAGE_SLOT_NAMES.every((name) => name.startsWith('thing-')));

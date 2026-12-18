@@ -15509,6 +15509,42 @@ separate from deterministic discovery/lease tests.
       desktop app (keeps the native feed). The Filters panel ends 2 px past
       the right edge at 360 px in both layouts (no sideways scroll; same on
       main).
+- [x] 2026-12-18: Builder settings pages (`/settings/<tab>` and the
+      `?settings=` popup). Local isolated stack, a test identity registered
+      through the API. Every category was captured signed in (13) and signed
+      out (account, profile, security, password manager, Lopu) at 1280 and
+      360 px, with Account, Profile, Appearance, Lopu and Security also fully
+      opened, and Appearance and Security in Midnight. That is 43 shots per
+      run on the same fixed clock. Two comparisons:
+      - Native interface, main's `SettingsContent.tsx` against the new
+        table-driven one: same DOM shape everywhere except the Drawer layouts
+        body (now a `span` that reads its section's open state), and 0.007%
+        of pixels or less.
+      - Builder interface, main's native settings against the Builder pages:
+        0.000% of pixels on all 43.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      - A tab click moves to `/settings/<tab>` (or `?settings=<tab>` in the
+        popup, which stays open), and `aria-current` moves with it.
+      - A Cmd-click opens the category in a new tab.
+      - `/settings#lopu-credits`, `#gift-invites`, `#password-manager`,
+        `#connector-confirmations`, `#secure-vault`, `#sign-in-aliases`,
+        `#account-passkeys`, `#lopu`, `#lopu-instructions` and
+        `#view-reporting` land on the right category, open their section and
+        scroll to it.
+      - Drawer layouts read the account's layouts only once their section
+        opens.
+      - Signed out, **Log in** goes to `/login`.
+      Settings → Appearance → (Appearance section) → **Customise settings in
+      Builder** opens the Appearance page with every item labelled. After
+      **Expand into editable blocks**, moving the Navigation logo block up and
+      **Save**, `/settings/appearance` shows it above Link previews, also after
+      a reload. **Reset to default** puts it back. The popup at 360 px shows
+      the Builder page with no sideways scroll.
+- [ ] Builder settings pages, not yet checked: the admin category as an
+      administrator, the desktop app (keeps the native settings), and editing a
+      category other than Appearance. Found on main too: on a cold first load
+      `/settings#lopu-credits` lands on the Account tab but does not scroll to
+      the section; a second visit does.
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)

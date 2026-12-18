@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { SETTINGS_PAGE_SLOT_NAMES } from '../Settings/settingsPageItems';
 import { DEFAULT_SHELL_SCOPE, type ShellDrawerScope, type ShellScope } from './shellScope';
 
 // The app shell publishes one `shell` scope for the whole window. Templates
@@ -32,8 +33,8 @@ const readCurrent = () => current;
 // The drawer host fills `shell.drawer` for its own subtree only, so the
 // navbar and pages keep the cheap defaults and do not redraw with the menu.
 export const ShellDrawerScopeContext = React.createContext<ShellDrawerScope | null>(null);
-// Likewise `shell.thing`, `shell.profile`, `shell.things` and `shell.feed`, filled by their page host only.
-export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed'>>;
+// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed` and `shell.settings`, filled by their page host only.
+export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'settings'>>;
 export const ShellPageScopeContext = React.createContext<ShellPageScope | null>(null);
 
 /** The live `shell` scope; the default when `enabled` is false. */
@@ -84,7 +85,7 @@ export const PROFILE_PAGE_SLOT_NAMES = ['profile-banner', 'profile-avatar', 'pro
 export const THINGS_PAGE_SLOT_NAMES = ['things-settings', 'things-create', 'things-search', 'things-sort', 'things-group', 'things-breadcrumbs', 'things-tree', 'things-pinned', 'things-content'] as const;
 // The feed's; `feed-post` repeats, one per post, keyed by data-user-shell-key.
 export const FEED_PAGE_SLOT_NAMES = ['feed-algorithm', 'feed-filters', 'feed-local', 'feed-advanced', 'feed-composer', 'feed-memories', 'feed-post', 'feed-loading', 'feed-sentinel'] as const;
-export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES] as const;
+export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
 export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
 /** A slot's content, or content drawn from the slot element's own rendered attributes. */
 export type ShellSlotContent = React.ReactNode | ((element: Readonly<Record<string, unknown>>) => React.ReactNode);

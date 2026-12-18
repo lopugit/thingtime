@@ -1,0 +1,145 @@
+// The settings categories' sections, in order: the one list both the native
+// settings (Settings/SettingsContent.tsx) and the Builder settings pages
+// (schemas/thingtimeApp/settingsPageComponents.ts) draw, so the two never drift.
+// A section's title and description live here; its controls are native.
+
+import type { SettingsTab } from './settingsTabs';
+
+/** A section (its title and description, and native controls), or a part a component draws whole. */
+export type SettingsPageItem =
+	| { id: string; eyebrow: string; description: string; summary?: true; anchor?: string; open?: true }
+	| { id: string; part: string; bare: boolean };
+
+// `bare`: the part's outer element is a settings section, so a section right
+// before or after it gets the hairline the native list draws between two
+// adjacent sections. A part wrapped in its own box breaks that, as do anchored
+// sections (wrapped in their anchor, so a deep link scrolls to them).
+const part = (id: string, label: string, bare = true): SettingsPageItem => ({ id, part: label, bare });
+
+export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
+	account: [
+		{ id: 'account', eyebrow: 'Account', description: 'Your signed-in accounts, storage, and session.', summary: true },
+		{ id: 'invitations', eyebrow: 'Invitations', description: 'Invite someone to Thingtime and manage your invitations.' },
+		{
+			id: 'lopuCredits',
+			eyebrow: 'Lopu credits & usage 🦄',
+			description:
+				"What Lopu's turns on Thingtime's own models cost you, in credits (1 credit = 1 USD of list price). Turns on your own Secure Vault providers are free here.",
+			anchor: 'lopu-credits'
+		},
+		{ id: 'plan', eyebrow: 'Plan & features', description: 'Compare account plans, storage, and available features.' }
+	],
+	characters: [{ id: 'characters', eyebrow: 'Characters', description: 'Private identities for you and your agents.', open: true }],
+	email: [part('email', 'Email', false)],
+	profile: [
+		{ id: 'privacy', eyebrow: 'Privacy', description: 'Choose what other people can see on your profile and when you view their posts.', summary: true },
+		{ id: 'profile', eyebrow: 'Profile', description: 'How you show up on your profile page and in the feed.' }
+	],
+	things: [
+		part('things', 'Builder and this device'),
+		part('mentions', 'Mentions'),
+		part('comments', 'Comments'),
+		part('postWidth', 'Post width'),
+		part('subspaces', 'Subspaces'),
+		{
+			id: 'algorithms',
+			eyebrow: 'Feed algorithms',
+			description:
+				'Algorithms learn from what you linger on in the feed — the active one trains as you scroll. Keep a few for different moods, branch the ones you like, and switch anytime.'
+		},
+		part('desktop', 'Desktop app')
+	],
+	appearance: [
+		part('mediaCache', 'Media & downloads'),
+		part('filePreviews', 'File previews'),
+		part('linkPreviews', 'Link previews'),
+		part('navLogo', 'Navigation logo'),
+		{ id: 'appearance', eyebrow: 'Appearance', description: 'Colours, type, shadows, and the look of Thingtime.', summary: true },
+		{ id: 'drawerLayouts', eyebrow: 'Drawer layouts', description: 'Sync your drawer across devices, or switch between saved layouts.' },
+		{ id: 'drawer', eyebrow: 'Drawer', description: 'Choose how the navigation menu looks and behaves.' },
+		{ id: 'drawerItems', eyebrow: 'Custom drawer items', description: 'Add links and Things to your drawer.' },
+		{ id: 'drawerClose', eyebrow: 'Close menu after click', description: 'Choose which navigation items close the drawer on desktop and mobile.' }
+	],
+	notifications: [
+		part('notifications', 'Notifications'),
+		{
+			id: 'recordings',
+			eyebrow: 'Watch recordings 🦄',
+			description: 'Turn private Watch recordings into transcripts, notes and todos, with daily reminders you can pause or complete.'
+		}
+	],
+	security: [
+		{ id: 'security', eyebrow: 'Security', description: 'Extra checks between a password and a session.', summary: true },
+		{
+			id: 'signInAliases',
+			eyebrow: 'Sign-in aliases',
+			description: 'Extra sign-in names like yourname-dev, so your password manager can tell Thingtime environments apart.'
+		},
+		{
+			id: 'tokens',
+			eyebrow: 'Token minter 🪙',
+			description:
+				'Mint scoped API tokens to hand to an AI, agent, or script — it can push new things, update things, and scan your things, without your password. Expire them by time (1ms to never) or by number of uses, optionally sandbox one to only the things it creates, and revoke anytime.'
+		},
+		{
+			id: 'secureVault',
+			eyebrow: 'Secure Vault 🔐',
+			description: 'Encrypted passwords, keys, environments, and the AI provider connections Lopu can use for this account.',
+			anchor: 'secure-vault'
+		}
+	],
+	passwords: [part('passwords', 'Password manager', false)],
+	connections: [
+		part('apps', 'Connected apps'),
+		part('protections', 'Connector confirmations', false),
+		{
+			id: 'deployments',
+			eyebrow: 'Linked deployments',
+			description:
+				'Link your account on another Thingtime deployment (production, develop, a fork…) and keep your data in sync — push, pull, two-way, or per-path rules.'
+		}
+	],
+	lopu: [
+		{
+			id: 'lopu',
+			eyebrow: 'Lopu 🦄',
+			description:
+				'Your Thingtime assistant: the floating bubble, how its chat window sits, whether its builder edits paint live, its voice, and the model it thinks with.',
+			anchor: 'lopu'
+		},
+		{ id: 'lopuPrompt', eyebrow: 'Lopu prompt', description: 'Shared guidance and your personal instructions.' }
+	],
+	'ai-waterfalls': [{ id: 'aiWaterfalls', eyebrow: 'Saved AI waterfalls', description: 'Private, reusable AI model and endpoint configurations.' }],
+	admin: [{ id: 'admin', eyebrow: 'Admin', description: 'Global controls — AI conflict resolution, rate limits, and admin access.' }]
+};
+
+/** Categories whose sections are the page's only children (no column of their own) in the native layout. */
+export const SETTINGS_FLAT_TABS: ReadonlySet<SettingsTab> = new Set(['email', 'passwords', 'characters', 'ai-waterfalls']);
+
+/** Categories that show "Sign in to manage these account settings." to a signed-out viewer. */
+export const SETTINGS_SIGN_IN_TABS: ReadonlySet<SettingsTab> = new Set(['profile', 'notifications', 'security', 'passwords', 'connections']);
+
+const kebab = (id: string) => id.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+/** The slot a section's controls (or a whole part) fill. */
+export const settingsSlotName = (id: string) => `settings-${kebab(id)}`;
+
+/** Every settings slot, across all categories. */
+export const SETTINGS_PAGE_SLOT_NAMES: readonly string[] = Object.values(SETTINGS_PAGE_ITEMS).flatMap((items) => items.map((item) => settingsSlotName(item.id)));
+
+const isBare = (item: SettingsPageItem) => ('part' in item ? item.bare : !item.anchor);
+
+/**
+ * Where the native list draws a hairline: above a bare section or part whose
+ * previous shown neighbour is bare too (Settings/SettingsSection.tsx `& + &`).
+ */
+export const settingsHairlines = (tab: SettingsTab, has: Readonly<Record<string, boolean>>): Record<string, boolean> => {
+	const lines: Record<string, boolean> = {};
+	let previousBare: boolean | null = null;
+	for (const item of SETTINGS_PAGE_ITEMS[tab]) {
+		if (!has[item.id]) continue;
+		lines[item.id] = previousBare === true && isBare(item);
+		previousBare = isBare(item);
+	}
+	return lines;
+};

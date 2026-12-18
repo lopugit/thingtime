@@ -2,10 +2,12 @@ import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localC
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
 import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
+import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
 import { thingtimeThingsPageComponent } from '~/schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '~/schemas/thingtimeApp/thingPageComponent';
 import { thingtimeComponentKey, thingtimeNavComponents, type ShellComponentDef } from '~/schemas/thingtimeApp/navComponents';
 import type { BuilderNavVariant } from '../Nav/navVariant';
+import type { SettingsTab } from '../Settings/settingsTabs';
 import type { ComponentThingLike, ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 
@@ -63,6 +65,11 @@ export const FEED_PAGE_KEY = 'thingtime-feed';
 
 export const defaultFeedPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeFeedPageComponent, 'shell-feed');
 
+// Each settings category's: suiteAppPageKey('thingtime', 'settings-<category>').
+export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-settings-${tab}`;
+
+export const defaultSettingsPageDocument = (tab: SettingsTab) => (): ShellNavDocument => shellComponentDocument(thingtimeSettingsPageComponents[tab], `shell-settings-${tab}`);
+
 type ResolvedNavPage = {
 	page: { id?: unknown; executionHeld?: boolean; crystal?: { pageKey?: unknown; blocks?: unknown } | null; author?: { id?: string } | null } | null;
 	source: 'user' | 'system' | null;
@@ -89,6 +96,10 @@ export const thingPageDocumentCacheKey = (viewerId: string, dataPlane: string): 
 export const profilePageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-profile:${dataPlane}:${viewerId}`;
 export const thingsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-things:${dataPlane}:${viewerId}`;
 export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-feed:${dataPlane}:${viewerId}`;
+export const settingsPageDocumentCacheKey =
+	(tab: SettingsTab) =>
+	(viewerId: string, dataPlane: string): string =>
+		`tt-shell-settings-${tab}:${dataPlane}:${viewerId}`;
 
 const isDocument = (value: unknown): value is ShellNavDocument =>
 	!!value &&

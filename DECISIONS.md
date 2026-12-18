@@ -141,6 +141,17 @@ These patterns show up again and again — default to them when unsure:
   (`PostRow`, `SkeletonCard` and `useLoadMoreSentinel` are shared from
   `PostList.tsx`). In the editor every feed part shows a labelled placeholder
   so the viewer can select and move it.
+- **Settings: one Builder page per category, drawn from one item table.**
+  Each settings category is its own page (`settings-<tab>`) in the Thingtime
+  app, used by both the settings page and the popup, so a change to a
+  category shows in both. The items of every category live in one table
+  (`Settings/settingsPageItems.ts`) that the native layout reads too, so the
+  two layouts cannot list different settings. Section cards, titles,
+  descriptions, summaries and tabs are editable blocks; each section's
+  controls stay native (they are forms with their own state, saving and
+  permission checks). **Customise settings in Builder** opens the Appearance
+  page; the other categories are pages of the same app. The earlier
+  appearance `settings` Component stays as it is for apps that already use it.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

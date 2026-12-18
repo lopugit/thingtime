@@ -509,7 +509,7 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed): `page` picks the saved
+    profile, Things library, feed, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -611,6 +611,36 @@ and the appearance settings.
     the keyed list order, the example data and the render policy.
     `PostList.tsx` exports `PostRow`, `SkeletonCard` and
     `useLoadMoreSentinel` so both layouts share them.
+- **Builder settings pages.** In Builder Thingtime (not the desktop app) each
+  settings category draws its own page, `settings-<tab>` from
+  `schemas/thingtimeApp/settingsPageComponents.ts` (classes `ttsp-`), on both
+  `/settings/<tab>` and the `?settings=<tab>` popup. One table,
+  `Settings/settingsPageItems.ts`, lists each category's items in order: a
+  section (title, description, optional summary and anchor) or a bare part.
+  Both the native layout and the Builder template are drawn from it, so a new
+  setting is one row there plus its body in `SettingsContent.tsx`.
+  - **Seam.** `SettingsContent.tsx` builds each item's body once (`entries`,
+    with its `has` condition), draws the native list from the table, and in
+    Builder mode loads `ShellPageHost` (`page="settings-<tab>"`) lazily with
+    the native layout as the Suspense fallback. Section bodies are native parts
+    in `settings-<item>` slots; the tabs, section cards, titles, descriptions,
+    summaries, hairlines and the signed-out card are editable blocks.
+  - **Data.** `shell.settings.*` (`ShellSettingsScope`): `tabs` (`id`,
+    `label`, `href`), `has.<item>` (plus `signIn` and `adminOnly`),
+    `line.<item>` (the hairline between two bare parts, from
+    `settingsHairlines`) and `summary.<item>`. The editor shows
+    `EXAMPLE_SHELL_SETTINGS`, which turns every item on.
+  - **Commands.** `settings.tab {id}` (a tab is an `a[href]`, so a modified
+    click opens the category in a new tab) and `settings.login`.
+  - **Deep links.** Anchors (`lopu`, `lopu-credits`, `secure-vault`) are
+    template ids; the hash handler opens the enclosing `details.ttsp-section`
+    as it does `SettingsSection`. Drawer layouts read the account's layouts only
+    when their section opens, in both layouts (`DrawerLayoutsBody`).
+  - **Customise.** Settings → Appearance → **Customise settings in Builder**
+    opens the Appearance page. The other categories are pages of the same app.
+  - **Parity.** `settingsPageComponents.test.ts` checks the rules, commands,
+    tab links, slot order, anchors, hairlines, example data, block expansion and
+    the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
@@ -790,7 +820,10 @@ mounted, exposes a title/description/summary, and opens enclosing cards for
 fragment links. `SettingRow` gives labels a readable wrapping basis before
 controls move to the next line. Admin categories live in `adminRoutesCore.ts`:
 AI Providers, Lopu, Platform, and Access & limits replace System; legacy System
-links resolve to AI Providers or to Lopu for Lopu anchors. Browser regression:
+links resolve to AI Providers or to Lopu for Lopu anchors. Each personal
+settings category's items and their order come from
+`Settings/settingsPageItems.ts`, shared by the native layout and the Builder
+settings pages. Browser regression:
 `/scripts/settings-sections.browser.html`; route coverage: `test:admin-integrations`.
 
 ## Native Commander controls

@@ -62,7 +62,9 @@ export const SHELL_COMMANDS = [
 	'feed.shared.dismiss',
 	'feed.tag.clear',
 	'feed.scope.toggle',
-	'feed.more'
+	'feed.more',
+	'settings.tab',
+	'settings.login'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
