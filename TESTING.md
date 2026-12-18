@@ -15684,6 +15684,52 @@ separate from deterministic discovery/lease tests.
       because Chakra merges its own solid hover with the theme's dimming.
 - [ ] Builder notifications page, not yet checked: the desktop app (keeps the
       native page).
+- [x] 2026-12-18: Builder search page (`/search`). Local isolated stack; two
+      public subspaces made through the API so a text search shows the
+      Subspaces and People sections. Captured at 1280 and 360 px on a fixed
+      clock: first visit (empty card), `?q=parity` (31 results, subspaces,
+      people, Load more) in light, Midnight and Contrast, no matches, the
+      schema browser open, the Post schema picked and searched (Midnight
+      and Contrast), the Data view, and signed out (20 shots per run):
+      - Native interface, main's `SearchPage.tsx` against the refactor:
+        0.000% of pixels on all 20.
+      - Builder interface, main's page against the Builder page: 0.000% on
+        18; the two 360 px shots differ by at most 225 pixels per band (nav,
+        footer status and emoji anti-aliasing).
+      - Native against Builder: the nav differs, and the Builder interface's
+        nav clearance sits the page 2 px higher, as it does for main's page.
+      No sideways scroll, no page errors. Under Contrast both layouts keep
+      Chakra's fixed pink (`#D53F8C`) on Search and the picked schema,
+      because native Search uses `colorScheme="pink"`, not the theme accent.
+      Native and Builder behave the same: Enter in the query box and the
+      **Search** button search and write `?q=`; **Load more** adds 4;
+      **Data** and **Standard** switch the view; **Search by schema**,
+      **Popular** and **Recent** open and sort the browser; picking **Post**
+      prefills the filter rows and the refine header; the sort menu sorts
+      oldest first; **Clear filters** clears; **Add filter** twice adds two
+      rows; the `/schemas` link opens `/schemas`. Hovered and pressed, the
+      pressed pills turn the theme's text colour at 85% (75% pressed) in
+      both. Settings → Appearance → **Customise search in Builder** opens
+      the page with every part labelled and every state shown. After
+      **Expand into editable blocks** (128 blocks), moving the sort menu
+      before the kind menu and **Save**, `/search` draws sort first, also
+      after a reload, and it still sorts. **Reset to default** puts it back.
+- [ ] Builder search page, not yet checked: the desktop app (keeps the native
+      page), community schemas from another account (the local stack has
+      none, so the community chip and **more…** were only seen on the editor
+      canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
+      Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
+      the theme's text colour) with the theme's dimming, so a native dark
+      button turns `rgb(90, 90, 102)` at 85% while hovered and 75% while
+      pressed. Measured live at 1280 px, native and Builder each: the current
+      settings category tab and the Thing page's **Copy Thing** match after
+      the fix (the settings tab only dimmed the ink before).
+      `darkButtonHover.test.ts` checks every ink-filled block in every
+      Thingtime app Component and fails on the old feed rules.
+- [ ] Dark-button hover, not yet checked live: the feed's **Branch a copy**
+      (shows only on a shared feed) and signed-out Settings **Log in** (an
+      overlay covers it in both layouts, so the pointer never reaches it).
 - [x] 2026-12-18: Builder settings pages, the Admin category and editing other
       categories. Sign in as a local test administrator (register a throwaway
       user, restart the dev stack with `ADMIN_USERNAMES=<username>`):

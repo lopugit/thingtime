@@ -432,8 +432,9 @@ and the appearance settings.
   **Customise Thing page in Builder** for `thingtime-thing`,
   **Customise profile page in Builder** for `thingtime-profile`,
   **Customise Things page in Builder** for `thingtime-things`,
-  **Customise Messages in Builder** for `thingtime-messages`, and
-  **Customise notifications in Builder** for `thingtime-notifications`.
+  **Customise Messages in Builder** for `thingtime-messages`,
+  **Customise notifications in Builder** for `thingtime-notifications`, and
+  **Customise search in Builder** for `thingtime-search`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -511,12 +512,16 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
     `ttEach` carries `data-user-shell-key`; the host fills each instance from
     `keyedParts[name](key)`.
+  - **Dark buttons.** An ink-filled block's `:hover` and `:active` use
+    `--tt-text` (85% and 75%), matching Chakra's merged solid hover on native
+    buttons. `schemas/thingtimeApp/darkButtonHover.test.ts` checks every
+    Thingtime app Component, so a new page gets the check for free.
   - **Data.** `shell.profile.*` (`ShellProfileScope`): exactly one of
     `anonymous`, `missing`, `loading` and `ready`; `username`, `name`,
     `identity`, `email`, `bioPlaceholder`, `meta`, `share`, `worn` (the theme
@@ -700,6 +705,43 @@ and the appearance settings.
   - **Parity.** `notificationsPageComponent.test.ts` checks the rules,
     commands and their inputs, the pressed and busy states, slots and the row
     key, example data, block expansion and the render policy.
+- **Builder search page.** In Builder Thingtime (not the desktop app)
+  `/search` draws `schemas/thingtimeApp/searchPageComponent.ts` (classes
+  `ttse-`) around the native inputs and cards. `Search/SearchPage.tsx` is the
+  seam: it builds the query box, the three menus, the schema finder, the
+  filter rows and the subspace, person and result cards once, draws the
+  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  (`page="search"`) lazily with the native layout as the Suspense fallback.
+  - **Data.** `shell.searchPage.*` (`ShellSearchPageScope`): `busy`,
+    `filtersOn`, `schemasOpen`, `schemaSort` (`recent`, `popular`), `schemas`
+    (`key`, `name`, `title`, `active`, `community`, `meta`), `schemasEmpty`,
+    `schemasMore` (`visible`, `busy`), `refine` (`visible`, `name`, `author`),
+    `total` (`visible`, `text`), `view` (`standard`, `data`), `subspaces` and
+    `people` (`visible`, `rows`), `results` (ids), `empty` (`visible`, `text`),
+    `more` (`visible`) and `has.<part>`. The editor shows
+    `EXAMPLE_SHELL_SEARCH_PAGE`.
+  - **Commands.** `search.submit`, `search.add-filter`, `search.schemas`
+    (open or close the schema browser), `search.clear`, `search.schema-sort
+    {sort}`, `search.schema {key}`, `search.schemas-more`,
+    `search.open-schemas` (the `/schemas` link), `search.view {view}` and
+    `search.more` (Load more). `search.open` stays the nav's search button.
+  - **Slots.** `search-query` (wrapped in its own form, so Enter still
+    searches), `search-mode`, `search-kind`, `search-sort`,
+    `search-schema-find`, `search-filters` (the condition rows), and
+    `search-subspace`, `search-person` and `search-result`, each repeated by a
+    keyed `ttEach`. The query frame, the Search button, the filter buttons,
+    the schema browser and its chips, the refine header, the result count,
+    the Standard/Data switch, the section labels, the empty card and Load more
+    are editable blocks.
+  - **Colours.** The Search button and the picked schema use Chakra's fixed
+    pink, like native Search's `colorScheme="pink"`; a `shortcut:` note in
+    the component names `--tt-accent` for when native moves. Pressed pills
+    hover and press with the theme's text colour, as Chakra's merged solid
+    hover does natively.
+  - **Parity.** `searchPageComponent.test.ts` checks the rules, commands and
+    their inputs, the pressed and busy states, hover and press, the query
+    icon, slots and the card keys, example data, block expansion and the
+    render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
