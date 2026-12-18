@@ -26634,9 +26634,9 @@
     "semantic_hash": "2147477c215b8b3975078ace39bca6e2"
   },
   "DECISIONS.md": {
-    "mtime": 1797568683.781039,
-    "seen": 1797568987.062644,
-    "ast_hash": "e1044278ba65d2467670398829781c95",
+    "mtime": 1797569852.1232438,
+    "seen": 1797570265.999061,
+    "ast_hash": "3b29bb3ece26de682df566dbc74508b0",
     "semantic_hash": ""
   },
   "FUNDAMENTALS.md": {
@@ -29094,9 +29094,9 @@
     "semantic_hash": "5935a79a6033f4540a084131c4badb54"
   },
   "TESTING.md": {
-    "mtime": 1797569463.541495,
-    "seen": 1797569543.450915,
-    "ast_hash": "77ca56b84745eca57b7495423baa8a39",
+    "mtime": 1797569988.7694314,
+    "seen": 1797570266.025745,
+    "ast_hash": "d1c80b11deb27d0062f1adf40c95f073",
     "semantic_hash": ""
   },
   "TODO/TODO.md": {
@@ -29940,9 +29940,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/ui-shell-menus-and-design-system.md": {
-    "mtime": 1797568798.9065163,
-    "seen": 1797568987.0972679,
-    "ast_hash": "0d814c5f3e797babeffc537467a548db",
+    "mtime": 1797569852.124132,
+    "seen": 1797570266.033323,
+    "ast_hash": "3268669b9ec8998f365b419a9b915257",
     "semantic_hash": ""
   },
   "docs/funding-launch-plan.md": {
@@ -30186,9 +30186,9 @@
     "semantic_hash": "206103177ef24727b10304e655440e4c"
   },
   "remix/CHANGELOG.md": {
-    "mtime": 1797568798.851048,
-    "seen": 1797568987.1001868,
-    "ast_hash": "19b193a9ee3a8b77787eeea7be473325",
+    "mtime": 1797569983.9795237,
+    "seen": 1797570266.036272,
+    "ast_hash": "42fadd2d8a4d456ce40f6412f9c1c600",
     "semantic_hash": ""
   },
   "remix/README.md": {
@@ -47538,9 +47538,9 @@
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/appLayout.ts": {
-    "mtime": 1797567592.8301175,
-    "seen": 1797568987.008136,
-    "ast_hash": "b27acc6413389ed999c9a6449a348495",
+    "mtime": 1797569800.9203935,
+    "seen": 1797570265.957024,
+    "ast_hash": "cbd17787d48f780283c3fb960fdc1b94",
     "semantic_hash": ""
   },
   "remix/app/components/Shell/appLayoutRender.test.ts": {
@@ -47550,9 +47550,9 @@
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/appLayout.test.ts": {
-    "mtime": 1797567898.2984338,
-    "seen": 1797568987.0081332,
-    "ast_hash": "870771155aa7d8e460798fbb984258bf",
+    "mtime": 1797569823.8866558,
+    "seen": 1797570265.9570189,
+    "ast_hash": "ffb85e63db91274893fc1d0d175cedc3",
     "semantic_hash": ""
   },
   "remix/app/components/Builder/templateBlocksParity.test.ts": {
@@ -47565,6 +47565,12 @@
     "mtime": 1797568952.6647887,
     "seen": 1797569172.927695,
     "ast_hash": "8cae26af996317b569026721c9a33deb",
+    "semantic_hash": ""
+  },
+  "PRs/1694-claude-app-layout-repair--repair-a-saved-app-layout-that-lacks-a-region-instead-of-replacing-it.md": {
+    "mtime": 1797570107.5125177,
+    "seen": 1797570449.589495,
+    "ast_hash": "b79ce6ff7c1ac394405aa570cd0fe9f9",
     "semantic_hash": ""
   }
 }
