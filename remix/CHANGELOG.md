@@ -327,6 +327,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **Lopu replies stream on a local dev stack again.** In dev,
+  `workflow/nitro` loads the generated workflow steps bundle with Node's
+  native ESM loader. `@workflow/builders` left JSON imports external there
+  and dropped `with { type: 'json' }`, and Node also rejects named JSON
+  imports. So every local step, including Lopu's `runLopuPart`, failed with
+  `ERR_IMPORT_ATTRIBUTE_MISSING`. A pnpm patch (`remix/patches/`,
+  vercel/workflow#3157, #4442) makes the steps bundler inline JSON, as the
+  production build already does. `test:dependencies` now builds the bundle the
+  way dev does and loads it natively.
+  [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
+
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one

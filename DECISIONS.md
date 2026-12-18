@@ -110,6 +110,24 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
+**The local workflow steps bundle inlines JSON (2026-12-19)**
+- **Fix the shared bundler, not each JSON import.** In dev, `workflow/nitro`
+  loads its steps bundle with Node's native ESM loader. Upstream
+  `@workflow/builders` left JSON external and dropped `with { type: 'json' }`
+  (vercel/workflow#3157, #4442), so every local step failed, including Lopu's
+  replies. A small pnpm patch (`remix/patches/`) inlines JSON, as the
+  production build does, so dev and production load the same data the same way.
+- **Inline rather than preserve the attribute.** The unmerged upstream fix,
+  #3160, only kept the attribute. Our step code also has attribute-less and
+  named JSON imports (`import { features } from './generated/inventory.json'`),
+  which Node's native loader can never load. Inlining covers every case
+  without touching app code.
+- **A patch, not a loader hook or a per-file workaround.** `workflow/nitro`
+  exposes no esbuild hook and no option that inlines JSON. Drop the patch once
+  upstream inlines JSON or keeps the attributes. The regression test
+  (`scripts/workflow-step-bundle.test.mjs`) will show whether an upgrade still
+  needs it.
+
 **The app layout is a Builder page (2026-12-18)**
 - **The root draws one Builder page, the Thingtime app; native and Builder
   parts are both blocks of it.** Owner: "Instead of having a layout file with
