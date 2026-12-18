@@ -141,6 +141,38 @@ These patterns show up again and again — default to them when unsure:
   (`PostRow`, `SkeletonCard` and `useLoadMoreSentinel` are shared from
   `PostList.tsx`). In the editor every feed part shows a labelled placeholder
   so the viewer can select and move it.
+- **Settings: one Builder page per category, drawn from one item table.**
+  Each settings category is its own page (`settings-<tab>`) in the Thingtime
+  app, used by both the settings page and the popup, so a change to a
+  category shows in both. The items of every category live in one table
+  (`Settings/settingsPageItems.ts`) that the native layout reads too, so the
+  two layouts cannot list different settings. Section cards, titles,
+  descriptions, summaries and tabs are editable blocks; each section's
+  controls stay native (they are forms with their own state, saving and
+  permission checks). **Customise settings in Builder** opens the Appearance
+  page; the other categories are pages of the same app. The earlier
+  appearance `settings` Component stays as it is for apps that already use it.
+
+- **Messages: the Messenger frame is a Builder page; lists, chats and
+  dialogs stay native.** In Builder Thingtime `/messages` draws one page
+  (`thingtime-messages`): the column card, the Spaces / Chats switch, the
+  ✦ AI button and the empty message are editable blocks. The chat list, the
+  open conversation and the Lopu-chats checkbox are native parts in slots,
+  because they hold live polling, drafts, read state and composer focus.
+  The dialogs stay outside the page so they open the same in both layouts.
+  Native stays the default; **Customise Messages in Builder** opens the page.
+- **Notifications: the history page's frame is a Builder page; the inputs and
+  rows stay native.** In Builder Thingtime `/notifications` draws one page
+  (`thingtime-notifications`): the header, category chips, Unread only, the
+  summary, Mark all read, the messages, Load older and the signed-out card are
+  editable blocks. The search box (debounced into the URL), the type menu, the
+  two day fields and each notification row are native parts in slots; the
+  rows repeat one keyed slot each, and a Builder row template is the next
+  step. The page reads `shell.notificationsPage`, because `shell.notifications`
+  already holds the bell's count. Native stays the default; **Customise
+  notifications in Builder** opens the page. Retry on a failed load now
+  reloads: it used to set the same filters again, which changed nothing and
+  so never refetched.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

@@ -14,15 +14,19 @@ import { SettingRow } from './SettingsSection';
 const THINGTIME_APP = 'thingtime';
 
 // The parts a viewer can open in the Builder; each is a page of the Thingtime app.
-type Part = 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed';
-const PART_NAMES: Record<Part, string> = { nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed' };
+type Part = 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'settings';
+const PART_NAMES: Record<Part, string> = { nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', settings: 'the settings' };
 const CUSTOMISE: [Part, string][] = [
 	['nav', 'Customise in Builder'],
 	['drawer', 'Customise drawer in Builder'],
 	['thing', 'Customise Thing page in Builder'],
 	['profile', 'Customise profile page in Builder'],
 	['things', 'Customise Things page in Builder'],
-	['feed', 'Customise feed in Builder']
+	['feed', 'Customise feed in Builder'],
+	['messages', 'Customise Messages in Builder'],
+	['notifications', 'Customise notifications in Builder'],
+	// Each settings category is its own page; this opens Appearance's, and the Builder's page list has the rest.
+	['settings', 'Customise settings in Builder']
 ];
 
 /** Settings, Appearance: which navbar the app draws, and ways into the
@@ -35,7 +39,7 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 	const navigate = useNavigate();
 	const lopu = useLopu();
 	const sync = useInterfaceSync();
-	// Which page is being opened: the navbar's, the drawer's, the Thing page's, the profile's, the Things page's or the feed's.
+	// Which page is being opened: the navbar's, the drawer's, the Thing page's, the profile's, the Things page's, the feed's, Messages' or the settings'.
 	const [opening, setOpening] = React.useState<Part | null>(null);
 
 	// Install the Thingtime app only where the viewer has no copy yet (their
@@ -46,7 +50,7 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 		setOpening(part);
 		try {
 			const installed = await installSuiteOnServer(THINGTIME_APP, { onlyMissing: true });
-			const pageId = installed.pageIds?.[part === 'nav' ? `nav-${variant}` : part];
+			const pageId = installed.pageIds?.[part === 'nav' ? `nav-${variant}` : part === 'settings' ? 'settings-appearance' : part];
 			if (!pageId) throw new Error('missing page');
 			onNavigate?.();
 			navigate(`/builder?page=${encodeURIComponent(pageId)}`);

@@ -62,7 +62,22 @@ export const SHELL_COMMANDS = [
 	'feed.shared.dismiss',
 	'feed.tag.clear',
 	'feed.scope.toggle',
-	'feed.more'
+	'feed.more',
+	// Messages: Spaces or Chats ({mode}), and the AI apps dialog.
+	'messages.mode',
+	'messages.ai',
+	// The notification history: a category chip ({category}), Unread only, Reset
+	// filters, Mark all read, Retry, Load older, Settings and Log in.
+	'notifications.category',
+	'notifications.unread',
+	'notifications.reset',
+	'notifications.read-all',
+	'notifications.retry',
+	'notifications.more',
+	'notifications.settings',
+	'notifications.login',
+	'settings.tab',
+	'settings.login'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
