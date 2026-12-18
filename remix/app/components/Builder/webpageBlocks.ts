@@ -203,6 +203,8 @@ export const withLayoutCss = (css: Record<string, string> | undefined, kind: Blo
  * leaves or controls with a specialised option/value grammar. */
 export const canAddBlockChildren = (block: WebpageBlock): boolean =>
 	['container', 'collection', 'condition'].includes(block.type) ||
+	// a frame native (it holds child blocks, as the app layout's page frame does)
+	(block.type === 'native' && Array.isArray(block.children)) ||
 	(block.type === 'element' && !['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr', 'select', 'option', 'textarea'].includes((block.tag || 'div').toLowerCase()) && block.props?.transparent !== true);
 
 const mapTree = (blocks: WebpageBlock[], fn: (list: WebpageBlock[], parentId: string | null) => WebpageBlock[]): WebpageBlock[] => {
