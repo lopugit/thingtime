@@ -542,3 +542,45 @@ func cachedReleaseDatesSurviveOffline() throws {
     try offline.updateReleaseDates(from: [release])
     #expect(try Data(contentsOf: cache.root.appendingPathComponent("manifest.json")) == before)
 }
+
+@Test("production installs accept only Gatekeeper's notarized Developer ID result")
+func productionInstallsRequireNotarizedAssessment() throws {
+    let notarized = "/Applications/Thingtime.app: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: Example (TEAMID1234)\n"
+    try BundleVerifier.requireNotarized(notarized, component: .desktop)
+    for assessment in [
+        "/Applications/Thingtime.app: rejected\nsource=Unnotarized Developer ID\n",
+        "/Applications/Thingtime.app: accepted\noverride=security disabled\n",
+        "/Applications/Thingtime.app: accepted\nsource=Notarized Developer ID (spoofed)\n"
+    ] {
+        #expect(throws: RecoveryError.self) { try BundleVerifier.requireNotarized(assessment, component: .desktop) }
+    }
+}
+
+// Regression (Dec 2026): Recovery verified notarization with `xcrun stapler`.
+// On a Mac without the Command Line Tools that shim fails and macOS asks to
+// install them, so no one could install Thingtime Desktop. Code that runs on
+// users' Macs may only start tools that ship with macOS. Every developer-tool
+// shim links libxcselect (`otool -L /usr/bin/git`).
+@Test("Recovery never starts a developer-tool shim on users' Macs")
+func recoveryNeverStartsDeveloperTools() throws {
+    let packageRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let shims = "xcrun|xcodebuild|xcode-select|stapler|notarytool|altool|otool|lipo|nm|strings|strip|size|vtool|dyld_info|install_name_tool|codesign_allocate|ld|clang|cc|gcc|swift|swiftc|make|git|python3|pip3|lldb|dwarfdump|dsymutil|objdump"
+    let call = try Regex("/usr/bin/(?:\(shims))\\b|/Applications/Xcode|/Library/Developer/CommandLineTools|\"(?:xcrun|xcodebuild|xcode-select|stapler|notarytool|otool|lipo|git|python3)\"")
+    var calls: [String] = []
+    var scanned = 0
+    for folder in ["App", "Models", "Services", "Stores", "Views"] {
+        let directory = packageRoot.appendingPathComponent(folder, isDirectory: true)
+        guard let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil) else { continue }
+        for case let file as URL in files where file.pathExtension == "swift" {
+            scanned += 1
+            for (index, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n").enumerated() {
+                if let match = line.firstMatch(of: call) {
+                    calls.append("\(folder)/\(file.lastPathComponent):\(index + 1) \(line[match.range])")
+                }
+            }
+        }
+    }
+    #expect(scanned > 5)
+    #expect(calls == [])
+}
