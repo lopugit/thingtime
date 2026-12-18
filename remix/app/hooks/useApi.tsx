@@ -1130,10 +1130,10 @@ export function useApi() {
 				)
 			},
 			remove: useCallback(
-				async (args: { id: string; targetId?: string }) => {
+				async (args: { id: string; targetId?: string }, options?: ThingRequestOptions) => {
 					const ret = asyncFetcher.submit(
 						{ id: args?.id, ...(args.targetId ? { targetId: args.targetId } : {}) },
-						{ action: '/api/v1/attachments/delete', errorContext: args.targetId ? 'delete an attached file' : 'remove a draft file' }
+						{ action: '/api/v1/attachments/delete', ...options, errorContext: args.targetId ? 'delete an attached file' : 'remove a draft file' }
 					);
 					ret.then(refreshRootData).catch(() => {});
 					return ret;
@@ -1307,6 +1307,12 @@ export function useApi() {
         [asyncFetcher]
       )
     },
+    deleteDevice: useCallback(async (deviceId: string, options: ThingRequestOptions) => {
+      await requireThingtimeCapability('api.devices-disconnect', '1.1.0', options.expectedApiOrigin);
+      return asyncFetcher.submit({ deviceId, deleteDevice: true }, {
+        action: '/api/v1/devices/disconnect', ...options, errorContext: 'delete the device'
+      });
+    }, [asyncFetcher]),
     deviceFolders: {
       inspect: useCallback(async (deviceId?: string, options?: ThingRequestOptions, cursor?: string) => {
         await requireThingtimeCapability('api.devices-folders', '1.0.0', options?.expectedApiOrigin);
@@ -1794,9 +1800,9 @@ export function useApi() {
         [asyncFetcher]
       ),
 			remove: useCallback(
-				async (args) => {
-					await requireThingtimeCapability('api.things', '1.12.0');
-					const ret = asyncFetcher.submit({ id: args?.id, expectedUpdatedAt: args?.expectedUpdatedAt }, { action: '/api/v1/things', method: 'DELETE' });
+				async (args: { id?: string; expectedUpdatedAt?: string }, options?: ThingRequestOptions) => {
+					await requireThingtimeCapability('api.things', '1.12.0', options?.expectedApiOrigin);
+					const ret = asyncFetcher.submit({ id: args?.id, expectedUpdatedAt: args?.expectedUpdatedAt }, { action: '/api/v1/things', method: 'DELETE', ...options });
 					ret.then(refreshRootData).catch(() => {});
 					return ret;
 				},
@@ -2058,9 +2064,9 @@ export function useApi() {
         [asyncFetcher]
       ),
       remove: useCallback(
-        async (args) => {
+        async (args: { id: string }, options?: ThingRequestOptions) => {
           await requireAccountCollectionCapability('api.algorithms-delete');
-          const ret = asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/algorithms/delete' });
+          const ret = asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/algorithms/delete', ...options });
           // deleting the active algorithm clears the server-side pointer —
           // refresh so the feed doesn't keep requesting a dead algorithm
           ret.then(refreshRootData).catch(() => {});
@@ -2171,7 +2177,7 @@ export function useApi() {
         },
         [asyncFetcher]
       ),
-      remove: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/themes/delete' }), [asyncFetcher]),
+      remove: useCallback(async (args: { id: string }, options?: ThingRequestOptions) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/themes/delete', ...options }), [asyncFetcher]),
       setActive: useCallback(
         async (args) => {
           const ret = asyncFetcher.submit({ themeId: args?.themeId ?? null }, { action: '/api/v1/themes/active' });

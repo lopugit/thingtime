@@ -391,14 +391,16 @@ const deviceEndpointDocs: ApiEndpointDoc[] = [
 		]
 	}),
 	endpoint({
-        id: 'devices-disconnect', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'devices',
-        title: 'Disconnect a paired device', endpoint: '/api/v1/devices/disconnect',
-        summary: 'Revoke the device credentials owned by the current account.',
-        detail: 'The exact deviceId must belong to the authenticated full account. All live device sessions for that owner/device are revoked in the home identity plane. Repeated calls are safe; unrelated devices and browser sessions remain active. Device history, sync configurations and local/cloud files are retained. Native hosts must pair again; replaying the old completed claim cannot reactivate a revoked credential. This does not recall work already authorized before revocation.',
+        id: 'devices-disconnect', featureVersion: '1.1.0', contractVersion: '1.1.0', group: 'devices',
+        title: 'Disconnect or delete a paired device', endpoint: '/api/v1/devices/disconnect',
+        summary: 'Revoke the device credentials owned by the current account and optionally delete the device Thing.',
+        detail: 'The exact deviceId must belong to the authenticated full account. All live device sessions for that owner/device are revoked in the home identity plane. Pass deleteDevice: true to remove the device Thing from the list in the same transaction. A subsequent request for the deleted ID returns 404. Unrelated devices and browser sessions remain active. Device history, sync configurations and local/cloud files are retained. Native hosts must pair again; replaying the old completed claim cannot reactivate a revoked credential. This does not recall work already authorized before revocation.',
         auth: { mode: 'session-or-bearer', description: 'Full signed-in user session; scoped device, app and PAT credentials are refused.' },
         methods: ['POST'], steps: ['Choose one of your paired devices.', 'Disconnect its account access.'],
-        requestExamples: [{ name: 'Disconnect', description: 'Revoke one owned connection.', method: 'POST', body: { deviceId: 'device-id' } }],
-        responseExamples: [{ status: 200, description: 'Disconnected; files and history retained.', body: { ok: true, deviceId: 'device-id', disconnected: true } }]
+        requestExamples: [{ name: 'Disconnect', description: 'Revoke one owned connection.', method: 'POST', body: { deviceId: 'device-id' } },
+            { name: 'Delete device', description: 'Remove the owned Device Thing and revoke its connection.', method: 'POST', body: { deviceId: 'device-id', deleteDevice: true } }],
+        responseExamples: [{ status: 200, description: 'Disconnected; files and history retained.', body: { ok: true, deviceId: 'device-id', disconnected: true } },
+            { status: 200, description: 'Device deleted; files and history retained.', body: { ok: true, deviceId: 'device-id', disconnected: true, deleted: true } }]
     }),
 	endpoint({
 		id: 'devices-node-identity', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'devices',
