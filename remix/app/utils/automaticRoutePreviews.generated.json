@@ -246,6 +246,15 @@
     "preview": {}
   },
   {
+    "pattern": "/downloads",
+    "label": "Downloads",
+    "preview": {
+      "title": "Download Thingtime",
+      "description": "Thingtime for Mac and every other platform: Thingtime Desktop, Recovery, Commander and Widgets, with every version.",
+      "pageTitle": "Downloads"
+    }
+  },
+  {
     "pattern": "/email",
     "label": "Email",
     "preview": {}
