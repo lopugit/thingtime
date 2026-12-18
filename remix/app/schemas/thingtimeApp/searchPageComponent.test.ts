@@ -132,6 +132,29 @@ test('Search page: expands into editable blocks that pass the page gate and keep
 	assert.ok(saved.includes('"data-user-shell-key":"{item.id}"'), 'the card key lost');
 });
 
+// Chakra merges its own solid hover (bg ttInk.600) with the theme's dimming, so a
+// dark button shows the theme's text colour while hovered and pressed.
+test('Search page: dark buttons hover and press like native', () => {
+	const rules = root.props.rules as { selector: string; declarations: Record<string, string> }[];
+	const dark = rules.filter((rule) => /^\.ttse-(toggle|pill)\[aria-pressed="true"\]:(hover|active)$/.test(rule.selector));
+	assert.equal(dark.length, 4);
+	for (const rule of dark) assert.equal(rule.declarations.background, 'var(--tt-text, #5a5a66)', rule.selector);
+});
+
+// Native's icon is a bare flex item beside the full-width query box, so it gives
+// up width (about 16px at 1280, 13px at 360). Wrapped, it kept 18px and moved
+// the query text 2-5px right.
+test('Search page: the query icon is the field\'s own flex item, like native', () => {
+	let field: Record<string, any> | undefined;
+	walk(root, (node) => {
+		if (node.props?.className === 'ttse-field') field = node;
+	});
+	assert.ok(field, 'no query field');
+	const first = field!.children[0];
+	assert.equal(first.tag, 'svg');
+	assert.match(first.props.className, /\bttse-field-icon\b/);
+});
+
 test('Search page: every attribute it writes and every selector it relies on survives the render policy', () => {
 	walk(root.props.children, (node) => {
 		if (typeof node.tag !== 'string' || !node.props) return;

@@ -46,7 +46,10 @@ const CARD = 'var(--tt-card, #ffffff)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
-// Chakra's own solid variant for `colorScheme="pink"`.
+// Chakra's own solid variant for `colorScheme="pink"`, which native Search
+// uses: a fixed pink that no theme changes (Contrast included).
+// shortcut: matches native for parity; move both to --tt-accent and
+// --tt-accent-contrast once native Search uses the theme's accent.
 const PINK = 'var(--chakra-colors-pink-500, #D53F8C)';
 const PINK_HOVER = 'var(--chakra-colors-pink-600, #B83280)';
 const PINK_ACTIVE = 'var(--chakra-colors-pink-700, #97266D)';
@@ -54,10 +57,10 @@ const PINK_ACTIVE = 'var(--chakra-colors-pink-700, #97266D)';
 const SM = 480;
 
 // lucide-react's shapes, as the native page draws them.
-const svg = (shapes: Node[], size: number): Node =>
-	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className: 'ttse-icon' }, shapes);
+const svg = (shapes: Node[], size: number, className = 'ttse-icon'): Node =>
+	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className }, shapes);
 const ICONS = {
-	search: () => svg([path('m21 21-4.34-4.34'), el('circle', { cx: 11, cy: 11, r: 8 })], 18),
+	search: (className?: string) => svg([path('m21 21-4.34-4.34'), el('circle', { cx: 11, cy: 11, r: 8 })], 18, className),
 	plus: () => svg([path('M5 12h14'), path('M12 5v14')], 14),
 	sparkles: () =>
 		svg(
@@ -88,7 +91,9 @@ const RULES: Rule[] = [
 	{ selector: '.ttse-frame', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'center', width: '100%', height: '36px', overflow: 'hidden', 'border-radius': 'var(--tt-radius-sm, 8px)' } },
 	{ selector: '.ttse-field', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '8px', width: '100%', height: '100%', 'padding-inline': '12px', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH } },
 	{ selector: '.ttse-field:focus-within', declarations: { 'box-shadow': 'inset 0 0 0 2px var(--tt-accent, hotpink)' } },
-	{ selector: '.ttse-field-icon', declarations: { display: 'inline-flex', color: MUTED } },
+	// The icon is the field's own flex item, so like native's it gives up width
+	// to the full-width query box (about 16px wide at 1280, 13px at 360).
+	{ selector: '.ttse-field-icon', declarations: { color: MUTED } },
 
 	// Chakra Button (Providers/Chakra/Components/Button.tsx), sizes xs and sm.
 	{ selector: '.ttse-button', declarations: { display: 'inline-flex', 'align-items': 'center', 'justify-content': 'center', position: 'relative', height: '24px', 'min-width': '24px', padding: '0 8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-sm, 8px)', 'font-family': 'inherit', 'font-size': '12px', 'font-weight': '600', 'line-height': '1.2', 'white-space': 'nowrap', 'vertical-align': 'middle', 'text-decoration': 'none', 'user-select': 'none', cursor: 'pointer', outline: 'none', transition: 'background-color .2s, color .2s, opacity .2s, box-shadow .2s' } },
@@ -96,10 +101,6 @@ const RULES: Rule[] = [
 	{ selector: '.ttse-button:focus-visible', declarations: { outline: '2px solid var(--tt-accent, hotpink)', 'outline-offset': '2px', 'box-shadow': 'none' } },
 	// Chakra's _disabled, which isLoading also sets.
 	{ selector: '.ttse-button[aria-disabled="true"]', declarations: { opacity: '0.4', cursor: 'not-allowed', 'box-shadow': 'none' } },
-	// solid: the ink fill.
-	{ selector: '.ttse-solid', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttse-solid:hover', declarations: { opacity: '0.85' } },
-	{ selector: '.ttse-solid:active', declarations: { opacity: '0.75' } },
 	// solid pink: Chakra's own fill for colorScheme pink.
 	{ selector: '.ttse-pink', declarations: { background: PINK, color: CARD } },
 	{ selector: '.ttse-pink:hover', declarations: { background: PINK_HOVER } },
@@ -113,13 +114,16 @@ const RULES: Rule[] = [
 	{ selector: '.ttse-ghost:hover', declarations: { background: WASH } },
 	{ selector: '.ttse-ghost:active', declarations: { background: WASH_HOVER } },
 	// A toggle that is solid when on and outline otherwise.
+	// Pressed, a toggle or pill is Chakra's ink solid. Chakra merges its own
+	// solid hover (bg ttInk.600, the theme's text colour) with the theme's
+	// dimming, so native hover and press both show TEXT.
 	{ selector: '.ttse-toggle[aria-pressed="true"]', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttse-toggle[aria-pressed="true"]:hover', declarations: { background: INK, opacity: '0.85' } },
-	{ selector: '.ttse-toggle[aria-pressed="true"]:active', declarations: { background: INK, opacity: '0.75' } },
+	{ selector: '.ttse-toggle[aria-pressed="true"]:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttse-toggle[aria-pressed="true"]:active', declarations: { background: TEXT, opacity: '0.75' } },
 	// A pill that is solid when on and ghost otherwise.
 	{ selector: '.ttse-pill[aria-pressed="true"]', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttse-pill[aria-pressed="true"]:hover', declarations: { background: INK, opacity: '0.85' } },
-	{ selector: '.ttse-pill[aria-pressed="true"]:active', declarations: { background: INK, opacity: '0.75' } },
+	{ selector: '.ttse-pill[aria-pressed="true"]:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttse-pill[aria-pressed="true"]:active', declarations: { background: TEXT, opacity: '0.75' } },
 	// A schema: solid pink when chosen, outline otherwise.
 	{ selector: '.ttse-schema[aria-pressed="true"]', declarations: { background: PINK, color: CARD } },
 	{ selector: '.ttse-schema[aria-pressed="true"]:hover', declarations: { background: PINK_HOVER } },
@@ -182,7 +186,7 @@ const busyButton = (className: string, label: string, command: string, busy: str
 const query = (): Node =>
 	el('div', { className: 'ttse-frame' }, [
 		el('div', { className: 'ttse-field' }, [
-			el('span', { className: 'ttse-field-icon' }, [ICONS.search()]),
+			ICONS.search('ttse-icon ttse-field-icon'),
 			slot('query', 'search-query', 'Search every thing…'),
 			busyButton('ttse-sm ttse-pink', 'Search', 'search.submit', 'shell.searchPage.busy')
 		])
