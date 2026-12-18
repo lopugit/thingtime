@@ -327,6 +327,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **A screen whose code a deploy replaced says a newer version is
+  available.** When the root route error is a chunk-load failure and the one
+  guarded reload did not fix it, the error page reads "A newer version of
+  Thingtime is available" with one Reload button, instead of "We couldn’t
+  load your session", Try again and the desktop-connection help. The session
+  probe and its back-off still run; other root failures keep the session page.
+  `RootRecovery.test.tsx` covers both; checked live with a hidden route chunk
+  at 1280 and 360 px.
+  [PR #1715 notes](../PRs/1715-claude-chunk-error-message--say-a-newer-version-is-available-when-a-screens-code-is-gone.md)
+  **Claude (AI)**
+
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
