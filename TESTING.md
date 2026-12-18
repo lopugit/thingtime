@@ -15447,6 +15447,26 @@ separate from deterministic discovery/lease tests.
       loaded. Logo menu → **⚛️Classic** puts it back.
 - [ ] Builder profile, not yet checked: the desktop app (keeps the native
       profile).
+- [x] 2026-12-18: Builder Things page (`/things`). Local isolated stack, a
+      test identity registered through the API with five Things, native
+      against Builder at 1024 and 360 px: every text run, button and pill
+      matches in position, size, colour and weight, with no sideways scroll.
+      In Builder mode **Grid**, **List**, **Columns**, **Names**,
+      **Previews** and the kind pills change the URL and their pressed state;
+      **📁 Folders** hides **Mail**. **Archived** shows "Archived Things" and
+      reads **Active Things** while pressed. A right-click on the empty area
+      opens the background menu, and on the folder tree it does not. **Select
+      all** shows "5 selected" with Move, Share, Copy, Cut, Delete and Clear;
+      **Clear** hides the bar. Settings → Appearance → **Customise Things page
+      in Builder** installs the new page into an existing app copy and opens
+      "Thingtime · Things page" with the example data (selection bar, search
+      status, loading, empty state, Load more); after **Expand into editable
+      blocks** the title row and the **Grid** label inside its pill select on
+      their own.
+- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
+      pill up (the hidden Browser pane cannot write the clipboard: "Document
+      is not focused", natively too), Load more with more than one page of
+      Things, the Midnight theme, and the desktop app (keeps the native page).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)

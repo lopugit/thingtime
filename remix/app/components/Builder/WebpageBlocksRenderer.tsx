@@ -1469,7 +1469,7 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
 };
 
 // While editing, page blocks that read `shell` see the same example (or, with
-// "Show my data" on, remembered) Thing page and profile as a Component's
+// "Show my data" on, remembered) Thing page, profile and Things page as a Component's
 // template does, in place of the empty defaults outside those pages.
 const CanvasShellScope = ({ blocks, children }: { blocks: unknown; children: React.ReactNode }) => {
  const inherited = React.useContext(ComponentDataScope);

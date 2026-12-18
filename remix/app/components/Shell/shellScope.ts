@@ -191,6 +191,79 @@ export const EXAMPLE_SHELL_PROFILE: ShellProfileScope = Object.freeze({
 	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' }
 }) as ShellProfileScope;
 
+// The Things library (/things; Shell/ShellPageHost.tsx). Only its page host
+// fills it. The menus, the search box, the breadcrumbs, the folder tree, the
+// pinned Things and the Things themselves are slots.
+export const THINGS_PAGE_PARTS = ['settings', 'create', 'search', 'sort', 'group', 'breadcrumbs', 'tree', 'pinned', 'content'] as const;
+export type ThingsPagePart = (typeof THINGS_PAGE_PARTS)[number];
+
+export type ShellThingsScope = {
+	title: string;
+	// The Archived ⇄ Active Things toggle; busy while the archive loads or changes.
+	archive: { visible: boolean; on: boolean; label: string };
+	busy: { visible: boolean; label: string };
+	// Signed in: Import and Paste (not in the archive), Download (a selection).
+	transfer: { import: boolean; paste: boolean; download: boolean };
+	// Every stored file in the open folder as one ZIP.
+	folderArchive: { visible: boolean; label: string };
+	view: { grid: boolean; list: boolean; columns: boolean; columnsAvailable: boolean };
+	display: { names: boolean; previews: boolean };
+	kinds: { id: string; label: string; active: boolean }[];
+	// Cut or copied Things waiting to be pasted here.
+	clipboard: { visible: boolean; label: string };
+	selection: { visible: boolean; label: string };
+	mail: boolean;
+	search: { active: boolean; status: string };
+	loading: { visible: boolean; text: string };
+	empty: { visible: boolean; icon: string; text: string };
+	more: { visible: boolean; label: string };
+	has: Record<ThingsPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_THINGS: ShellThingsScope = Object.freeze({
+	title: '',
+	archive: { visible: false, on: false, label: '' },
+	busy: { visible: false, label: '' },
+	transfer: { import: false, paste: false, download: false },
+	folderArchive: { visible: false, label: '' },
+	view: { grid: false, list: false, columns: false, columnsAvailable: false },
+	display: { names: false, previews: false },
+	kinds: [],
+	clipboard: { visible: false, label: '' },
+	selection: { visible: false, label: '' },
+	mail: false,
+	search: { active: false, status: '' },
+	loading: { visible: false, text: '' },
+	empty: { visible: false, icon: '', text: '' },
+	more: { visible: false, label: '' },
+	has: Object.fromEntries(THINGS_PAGE_PARTS.map((part) => [part, false])) as Record<ThingsPagePart, boolean>
+}) as ShellThingsScope;
+
+// What the Builder canvas shows while the Things page is being edited: every
+// control and message the page can show, so each one is there to select.
+export const EXAMPLE_SHELL_THINGS: ShellThingsScope = Object.freeze({
+	...DEFAULT_SHELL_THINGS,
+	title: 'Things',
+	archive: { visible: true, on: false, label: 'Archived' },
+	busy: { visible: true, label: 'Loading Things' },
+	transfer: { import: true, paste: true, download: true },
+	folderArchive: { visible: true, label: 'Download all (3 files · 2 MB)' },
+	view: { grid: true, list: false, columns: false, columnsAvailable: true },
+	display: { names: true, previews: false },
+	kinds: [
+		{ id: 'all', label: '🌀 All', active: true },
+		{ id: 'folder', label: '📁 Folders', active: false },
+		{ id: 'attachment', label: '💾 Files', active: false }
+	],
+	clipboard: { visible: true, label: '📥 Paste 2 here' },
+	selection: { visible: true, label: '2 selected' },
+	mail: true,
+	search: { active: true, status: '3 results across your things and computers' },
+	loading: { visible: true, text: 'Loading your things… 🌀' },
+	empty: { visible: true, icon: '🪺', text: 'Nothing here yet — create something with New ✨' },
+	more: { visible: true, label: 'Load more' }
+}) as ShellThingsScope;
+
 export type ShellScope = {
 	path: string;
 	// First path segment; '' at /.
@@ -203,6 +276,7 @@ export type ShellScope = {
 	drawer: ShellDrawerScope;
 	thing: ShellThingScope;
 	profile: ShellProfileScope;
+	things: ShellThingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -224,6 +298,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	drawer: DEFAULT_SHELL_DRAWER,
 	thing: DEFAULT_SHELL_THING,
 	profile: DEFAULT_SHELL_PROFILE,
+	things: DEFAULT_SHELL_THINGS,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -298,6 +373,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		drawer: { ...DEFAULT_SHELL_DRAWER, open: inputs.drawerOpen, direction: inputs.drawerDirection },
 		thing: DEFAULT_SHELL_THING,
 		profile: DEFAULT_SHELL_PROFILE,
+		things: DEFAULT_SHELL_THINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },
