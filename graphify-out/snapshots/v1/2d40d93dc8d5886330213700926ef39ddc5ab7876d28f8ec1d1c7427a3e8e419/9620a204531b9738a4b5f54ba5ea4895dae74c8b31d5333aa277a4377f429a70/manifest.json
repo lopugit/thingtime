@@ -16272,10 +16272,10 @@
     "semantic_hash": ""
   },
   "remix/app/components/Settings/MediaCacheSettings.tsx": {
-    "mtime": 1797586256.8803859,
-    "seen": 1797587013.550901,
-    "ast_hash": "9c6fc6a90750505c96fb0d4b5be42bfe",
-    "semantic_hash": "9c6fc6a90750505c96fb0d4b5be42bfe"
+    "mtime": 1797598329.2475333,
+    "seen": 1797599367.0777678,
+    "ast_hash": "e6ed3ee835d7d1a76bc671947984145e",
+    "semantic_hash": ""
   },
   "remix/app/components/Settings/NativePushSettings.tsx": {
     "mtime": 1797586256.880544,
@@ -16320,9 +16320,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Settings/SettingsContent.tsx": {
-    "mtime": 1797586256.881729,
-    "seen": 1797587013.550915,
-    "ast_hash": "bef20c405166182f3ff41a5ff8b98db8",
+    "mtime": 1797598329.2480757,
+    "seen": 1797599367.078071,
+    "ast_hash": "752e02ae4715e29e1b11eee0d04948e5",
     "semantic_hash": ""
   },
   "remix/app/components/Settings/SettingsDocumentHost.tsx": {
@@ -16338,9 +16338,9 @@
     "semantic_hash": "8ad89759d8082383105617cb2b15f4d3"
   },
   "remix/app/components/Settings/SettingsSection.tsx": {
-    "mtime": 1797586256.8820767,
-    "seen": 1797587013.5509179,
-    "ast_hash": "5dc1a7f1bda47351a94fd2533d87c0c7",
+    "mtime": 1797598329.2473154,
+    "seen": 1797599367.0781388,
+    "ast_hash": "d04095de8e3496285667bde8cfff29d0",
     "semantic_hash": ""
   },
   "remix/app/components/Settings/ThingsSettings.tsx": {
@@ -16608,9 +16608,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Subspaces/SubspacePreferencesSection.tsx": {
-    "mtime": 1797586256.8903978,
-    "seen": 1797587013.551009,
-    "ast_hash": "93842be3476d29db788277390c6f6b57",
+    "mtime": 1797598180.8510592,
+    "seen": 1797599367.0806458,
+    "ast_hash": "766bb6d26392b9e8d066d022f16b3913",
     "semantic_hash": ""
   },
   "remix/app/components/Subspaces/SubspaceViewControls.tsx": {
@@ -26634,9 +26634,9 @@
     "semantic_hash": "2147477c215b8b3975078ace39bca6e2"
   },
   "DECISIONS.md": {
-    "mtime": 1797597675.3033898,
-    "seen": 1797597814.163717,
-    "ast_hash": "9b294531ea93fa385cfaca333aade1b1",
+    "mtime": 1797599212.775728,
+    "seen": 1797599367.1531048,
+    "ast_hash": "9490b0af989dccd8967e5f6e53c18799",
     "semantic_hash": ""
   },
   "FUNDAMENTALS.md": {
@@ -29094,9 +29094,9 @@
     "semantic_hash": "5935a79a6033f4540a084131c4badb54"
   },
   "TESTING.md": {
-    "mtime": 1797597675.3028548,
-    "seen": 1797597814.178787,
-    "ast_hash": "fa3a1a4a460caddb36adf12516f1f251",
+    "mtime": 1797599204.4590404,
+    "seen": 1797599367.168252,
+    "ast_hash": "c5b15c31ee39673fa82200488cfc8462",
     "semantic_hash": ""
   },
   "TODO/TODO.md": {
@@ -29940,9 +29940,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/ui-shell-menus-and-design-system.md": {
-    "mtime": 1797597675.2959096,
-    "seen": 1797597814.183703,
-    "ast_hash": "be601cfe5a965db706ea29ee13c54928",
+    "mtime": 1797599204.452682,
+    "seen": 1797599367.1728342,
+    "ast_hash": "0960fd0f810588b04505f3335b88bbd9",
     "semantic_hash": ""
   },
   "docs/funding-launch-plan.md": {
@@ -30186,9 +30186,9 @@
     "semantic_hash": "206103177ef24727b10304e655440e4c"
   },
   "remix/CHANGELOG.md": {
-    "mtime": 1797597728.2601912,
-    "seen": 1797597814.185399,
-    "ast_hash": "8ef9993241610965ae1b100520a13f43",
+    "mtime": 1797599267.1198816,
+    "seen": 1797599367.1747,
+    "ast_hash": "53eacaf0d346da1769f47a111d66b32c",
     "semantic_hash": ""
   },
   "remix/README.md": {
@@ -45624,10 +45624,10 @@
     "semantic_hash": "46cff51a7ff3a67eb2c9dc2eb5791ff1"
   },
   "remix/app/components/Settings/FilePreviewSettings.tsx": {
-    "mtime": 1797586256.8797538,
-    "seen": 1797587013.5508952,
-    "ast_hash": "874582782e368958dc65c80afa0fa20a",
-    "semantic_hash": "874582782e368958dc65c80afa0fa20a"
+    "mtime": 1797598329.2476923,
+    "seen": 1797599367.077662,
+    "ast_hash": "31f45b079f04cb7065830e48766a73e8",
+    "semantic_hash": ""
   },
   "remix/app/routes/api/v1/things/views/viewsRoute.test.ts": {
     "mtime": 1797586257.0881162,
@@ -45744,10 +45744,10 @@
     "semantic_hash": "2848a36a2e0ab22e20a6bbacf228dcd8"
   },
   "remix/app/components/Settings/LinkPreviewSettings.tsx": {
-    "mtime": 1797586256.8798313,
-    "seen": 1797587013.5508962,
-    "ast_hash": "d531c9dff80fdd555051688c3030fdd1",
-    "semantic_hash": "d531c9dff80fdd555051688c3030fdd1"
+    "mtime": 1797598154.699462,
+    "seen": 1797599367.077664,
+    "ast_hash": "2a992e9c814fa9b068136ffdd0ca4043",
+    "semantic_hash": ""
   },
   "remix/app/routes/api/v1/links/preview/_preview.tsx": {
     "mtime": 1797586257.0567944,
@@ -45792,10 +45792,10 @@
     "semantic_hash": "2f5087307ac0532cb6aad87d5cbad88e"
   },
   "remix/app/components/Settings/MentionSettings.tsx": {
-    "mtime": 1797586256.8804653,
-    "seen": 1797587013.5509021,
-    "ast_hash": "a83b69610f7e591fbe23d4380ebde972",
-    "semantic_hash": "a83b69610f7e591fbe23d4380ebde972"
+    "mtime": 1797598154.7239149,
+    "seen": 1797599367.077769,
+    "ast_hash": "614e8c30e4ec3198918120f4dddefeb1",
+    "semantic_hash": ""
   },
   "remix/app/utils/mentionInput.test.ts": {
     "mtime": 1797586257.15423,
@@ -46032,10 +46032,10 @@
     "semantic_hash": "1a0a479858cad02e5142a32c491fd9b5"
   },
   "remix/app/components/Settings/CommentSettings.tsx": {
-    "mtime": 1797586256.8790433,
-    "seen": 1797587013.5508852,
-    "ast_hash": "1374d23ac1c8bcaeff9be59b4719edf7",
-    "semantic_hash": "1374d23ac1c8bcaeff9be59b4719edf7"
+    "mtime": 1797598154.7237778,
+    "seen": 1797599367.0773928,
+    "ast_hash": "c5ff1501225d78818aad6342e36902c6",
+    "semantic_hash": ""
   },
   "remix/app/components/Attachments/AttachmentPresentationControls.tsx": {
     "mtime": 1797586256.753204,
@@ -47094,9 +47094,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Settings/PostWidthSettings.tsx": {
-    "mtime": 1797586256.8813224,
-    "seen": 1797587013.550912,
-    "ast_hash": "a97e923e27ced0d9ec2d3197388da5ac",
+    "mtime": 1797598154.7022588,
+    "seen": 1797599367.078003,
+    "ast_hash": "3a73b1840ad7e99825f0b2a2a372aafa",
     "semantic_hash": ""
   },
   "remix/app/schemas/postWidth.test.ts": {
@@ -47232,9 +47232,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellCommands.ts": {
-    "mtime": 1797596240.000483,
-    "seen": 1797597814.086088,
-    "ast_hash": "1cf7b6d3e1628c070bfca3d721f7b753",
+    "mtime": 1797598237.2492745,
+    "seen": 1797599367.079679,
+    "ast_hash": "64c0102b6583814c5409be502df7ae4b",
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellContext.tsx": {
@@ -47274,9 +47274,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Shell/shellScope.ts": {
-    "mtime": 1797596467.629564,
-    "seen": 1797597814.086462,
-    "ast_hash": "24f1a9960a8fa4fd212503dddb22bcc2",
+    "mtime": 1797598245.292701,
+    "seen": 1797599367.0800462,
+    "ast_hash": "ef9471446e22471351d964ba8724c09d",
     "semantic_hash": ""
   },
   "remix/app/schemas/appSuites/thingtime.ts": {
@@ -47556,21 +47556,21 @@
     "semantic_hash": ""
   },
   "remix/app/components/Settings/settingsPageItems.ts": {
-    "mtime": 1797586256.8836167,
-    "seen": 1797587013.5509381,
-    "ast_hash": "184399986082f17075bf8a1797b14550",
+    "mtime": 1797598193.385503,
+    "seen": 1797599367.078669,
+    "ast_hash": "47c70cb71386a98970de689ac4557945",
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/settingsPageComponents.test.ts": {
-    "mtime": 1797586257.1339023,
-    "seen": 1797587013.552893,
-    "ast_hash": "2a2a815a9cbba27f67e84006adfedd8c",
+    "mtime": 1797598410.4718616,
+    "seen": 1797599367.1260648,
+    "ast_hash": "1cac5c8eccf90983f4fb5abcfbf81e37",
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/settingsPageComponents.ts": {
-    "mtime": 1797589847.9325798,
-    "seen": 1797590704.757353,
-    "ast_hash": "bf9f41d4622cad93ed25e8ae9684473b",
+    "mtime": 1797598223.12173,
+    "seen": 1797599367.126066,
+    "ast_hash": "f4293ef31232e9da818a1624afb43892",
     "semantic_hash": ""
   },
   "PRs/1697-claude-builder-settings-pages--draw-every-settings-category-as-a-builder-page.md": {
@@ -47721,6 +47721,24 @@
     "mtime": 1797597728.2335727,
     "seen": 1797597950.44903,
     "ast_hash": "486baf703cb468a86ca191b63d8bbb8e",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Settings/settingsRows.test.ts": {
+    "mtime": 1797598362.80968,
+    "seen": 1797599367.0786738,
+    "ast_hash": "6d808a8a4a2e5c6cc6263ca1ebc97c10",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Settings/settingsRows.ts": {
+    "mtime": 1797598120.0071287,
+    "seen": 1797599367.078675,
+    "ast_hash": "a53015ea166f74bf82fb6a420130c811",
+    "semantic_hash": ""
+  },
+  "PRs/1708-claude-builder-settings-rows--editable-row-templates-settings-section-rows.md": {
+    "mtime": 1797599267.0738616,
+    "seen": 1797599502.4054642,
+    "ast_hash": "fa766be6fb22112a7d8e21c8d077285d",
     "semantic_hash": ""
   }
 }
