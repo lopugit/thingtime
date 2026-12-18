@@ -15697,10 +15697,19 @@ separate from deterministic discovery/lease tests.
 - [ ] Block menus, not yet checked: a real phone (iOS has no contextmenu
       event; Android fires its own, which the press claims), a menu drawn
       from a native part (`node`, no user yet), and the desktop app.
+- [x] 2026-12-19: Builder Spaces rows at 360 px (touch, mobile), native and
+      Builder layouts, identical results, no page errors. A disposable local
+      account made both communities through the API:
+      - An 80-character community name (the server's limit) shows on one line
+        with an ellipsis (311 px of 533). The page stays 360 px wide.
+      - An AI app's community (`POST /api/v1/ai/connections`, one imported
+        project and conversation) has no Add channel. Its channel row has no
+        menu: Shift+F10 opens none, and a long-press opens the conversation
+        and its imported message.
 - [ ] Builder Spaces rows, not yet checked: direct messages inside a
-      community (the API does not scope a new chat to one locally), an AI
-      app's community (no Add channel, no Rename), a long community name, and
-      the desktop app.
+      community. None can exist yet: `createChat` sets `communityId` only on
+      channels, and New message sends none, so no API route or UI makes one.
+      Also the desktop app.
 - [x] 2026-12-18: Builder notifications page (`/notifications`). Local
       isolated stack. Through the API a second test identity followed the
       owner, reacted to 24 of their posts and commented on 6, the owner sent
