@@ -337,8 +337,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   the built-in layout; Builder Thingtime draws the viewer's own `thingtime-app`
   page when it keeps every region once, and the built-in layout otherwise.
   Settings → Appearance gains **Customise app layout in Builder**. Native
-  blocks keep a `children` list on the server (`api.things` 1.76.0,
-  `api.things-update` 1.36.0). Parity checked side by side at 1280 and 360 px,
+  blocks keep a `children` list on the server (`api.things` 1.77.0,
+  `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
   signed in and out, light and dark, in both interfaces. **Claude (AI)**
 
 - 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**

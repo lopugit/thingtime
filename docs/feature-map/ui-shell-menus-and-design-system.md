@@ -376,8 +376,8 @@ and the appearance settings.
   `drawer`), in today's order. Frame regions (`shell`, `page-scroll`, `main`)
   are natives whose children are blocks, so the DOM is exactly the
   hand-written one (`#lopuPageViewport > #lopuPageScroll`). Native blocks keep
-  a `children` list on the server from `api.things` 1.76.0 and
-  `api.things-update` 1.36.0. `Shell/AppLayoutHost.tsx` is the one registry
+  a `children` list on the server from `api.things` 1.77.0 and
+  `api.things-update` 1.37.0. `Shell/AppLayoutHost.tsx` is the one registry
   from region key to component, typed against the region list so a key
   without a component fails the typecheck; each region's gate (popup,
   password screens, mounted, signed-in owner) stays in code. Native

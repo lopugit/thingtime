@@ -12,6 +12,8 @@ import { parseSourceInputArgument } from './sourceInputs';
 import { parseWebpageActivation } from './webpageActivation.ts';
 import { fileSyncSchema, parseFileSyncConfiguration, FILE_SYNC_KIND } from '../fileSync/configuration';
 import { HTML_ALLOWED_TAGS } from '../components/Kinds/htmlRenderPolicy';
+import { TEMPLATE_NAME } from '../components/ComponentsLibrary/componentTemplate';
+import { WEBPAGE_BLOCK_PARTS } from '../components/Builder/webpageBlocks';
 import { PASSWORD_TYPES, FIELD_TYPES } from '../passwords/model';
 import { TIMELINE_SNAPSHOT_PART_KIND } from '../timeline/snapshotParts.ts';
 import { DEVICE_PLATFORMS } from '../devices/platform.ts';
@@ -5851,6 +5853,32 @@ const isSafeWebpageHref = (value: string): boolean =>
  * data-tt-reveal binding that scrolls the block into view. */
 export const COMPONENT_BLOCK_PROPS = ['id', 'data-tt-reveal', 'data-tt-reveal-block', 'data-tt-reveal-behavior'] as const;
 
+/** An expanded ttUse / ttSlot / ttLet: one operator, literal names, data-only
+ * props and bindings. It draws only its own children, so it grants nothing. */
+const sanitizeBlockWrap = (input: unknown, id: string): { ok: true; wrap: Record<string, unknown> } | Fail => {
+	const refuse = () => fail(400, `Block ${id} wrap must be { ttUse, props? }, { ttSlot, bind? } or { ttLet: { bind, onError? } }`);
+	if (!input || typeof input !== 'object' || Array.isArray(input)) return refuse();
+	const raw = input as Record<string, unknown>;
+	const object = (value: unknown) => value === undefined || (!!value && typeof value === 'object' && !Array.isArray(value));
+	const keys = Object.keys(raw);
+	let wrap: Record<string, unknown>;
+	if ('ttUse' in raw) {
+		if (typeof raw.ttUse !== 'string' || !TEMPLATE_NAME.test(raw.ttUse) || !object(raw.props) || keys.some((key) => !['ttUse', 'props'].includes(key))) return refuse();
+		wrap = { ttUse: raw.ttUse, ...(raw.props === undefined ? {} : { props: raw.props }) };
+	} else if ('ttSlot' in raw) {
+		if (typeof raw.ttSlot !== 'string' || !TEMPLATE_NAME.test(raw.ttSlot) || !object(raw.bind) || keys.some((key) => !['ttSlot', 'bind'].includes(key))) return refuse();
+		wrap = { ttSlot: raw.ttSlot, ...(raw.bind === undefined ? {} : { bind: raw.bind }) };
+	} else if ('ttLet' in raw) {
+		const spec = raw.ttLet as Record<string, unknown> | undefined;
+		if (keys.length !== 1 || !spec || typeof spec !== 'object' || Array.isArray(spec) || !object(spec.bind) || spec.bind === undefined ||
+			(spec.onError !== undefined && typeof spec.onError !== 'string' && typeof spec.onError !== 'number') ||
+			Object.keys(spec).some((key) => !['bind', 'onError'].includes(key))) return refuse();
+		wrap = { ttLet: spec };
+	} else return refuse();
+	const checked = checkSchemaRenderTree(wrap);
+	return checked === true ? { ok: true, wrap } : checked;
+};
+
 const sanitizeWebpageBlock = (
 	input: unknown,
 	depth: number,
@@ -5939,12 +5967,30 @@ const sanitizeWebpageBlock = (
 	if (type === 'element' || type === 'collection' || type === 'condition') {
 		if (type === 'element') {
 			const tag = typeof raw.tag === 'string' ? raw.tag.toLowerCase() : 'div';
-			if (!HTML_ALLOWED_TAGS.has(tag) || (tag.startsWith('tt-') && !['tt-pdf', 'tt-pdf-page', 'tt-media-pipeline', 'tt-mapbox', 'tt-form', 'tt-select', 'tt-style', 'tt-change', 'tt-upload', 'tt-menu', 'tt-rich-text'].includes(tag))) return fail(400, 'Element blocks require a safe HTML tag');
+			if (!HTML_ALLOWED_TAGS.has(tag) || (tag.startsWith('tt-') && !['tt-pdf', 'tt-pdf-page', 'tt-media-pipeline', 'tt-mapbox', 'tt-form', 'tt-select', 'tt-style', 'tt-change', 'tt-upload', 'tt-menu', 'tt-rich-text', 'tt-effect', 'tt-dialog'].includes(tag))) return fail(400, 'Element blocks require a safe HTML tag');
 			if (tag === 'tt-media-pipeline') {
 				try { validateMediaPipeline((raw.props as any)?.pipeline); } catch (error) { return fail(400, error instanceof Error ? error.message : 'Invalid media pipeline'); }
 			}
 			block.tag = tag;
 			if (typeof raw.text === 'string') block.text = raw.text;
+			if (raw.value != null) {
+				// A text run: a string, or the ttExpr / ttCount / ttArg it draws.
+				const value = raw.value;
+				const operator = !!value && typeof value === 'object' && !Array.isArray(value) && ['ttExpr', 'ttCount', 'ttArg'].filter((key) => key in value).length === 1;
+				if (typeof value !== 'string' && typeof value !== 'number' && !operator) return fail(400, `Block ${id} value must be text or one ttExpr, ttCount or ttArg`);
+				const checked = checkSchemaRenderTree(value);
+				if (checked !== true) return checked;
+				block.value = value;
+			}
+			if (raw.wrap != null) {
+				const checked = sanitizeBlockWrap(raw.wrap, id);
+				if (isFail(checked)) return checked;
+				block.wrap = checked.wrap;
+			}
+		}
+		if (raw.part != null) {
+			if (!(WEBPAGE_BLOCK_PARTS as readonly unknown[]).includes(raw.part)) return fail(400, `Block ${id} part must be ${WEBPAGE_BLOCK_PARTS.join('/')}`);
+			block.part = raw.part;
 		}
 		for (const key of ['props', 'condition', 'format']) {
 			if (raw[key] == null) continue;

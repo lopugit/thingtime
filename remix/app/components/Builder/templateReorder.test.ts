@@ -189,7 +189,8 @@ test('expanded blocks draw the same live list: rows name their item, Builder pre
 	assert.match(live, /<ul data-tt-reorder="reorder-tasks" data-block-id="ul-1" data-tt-reorder-live="">/);
 	assert.match(live, /<li data-block-id="li-3" data-tt-row="a">Alpha<\/li><li data-block-id="li-3" data-tt-row="b">Beta<\/li><button[^>]*data-tt-action="reorder-tasks">/);
 	const inert = draw(false);
-	assert.doesNotMatch(inert, /data-tt-row|data-tt-reorder-live|<button/);
+	// Keyed rows stay their own form scope (an empty data-tt-row), as template rows are; no row names an item.
+	assert.doesNotMatch(inert, /data-tt-row="[^"]|data-tt-reorder-live|<button/);
 });
 
 test('sharing and copying find and rebind a ttReorder Action', () => {

@@ -15,6 +15,12 @@ export type WebpageContainerDirection = 'column' | 'row' | 'grid';
 export type WebpageTextStyle = 'body' | 'heading' | 'eyebrow';
 export type WebpageBlockAlign = 'start' | 'center' | 'end' | 'stretch';
 export type WebpageMediaKind = 'image' | 'video' | 'audio';
+export const WEBPAGE_BLOCK_PARTS = ['before', 'after', 'empty', 'trigger', 'close'] as const;
+export type WebpageBlockPart = (typeof WEBPAGE_BLOCK_PARTS)[number];
+export type WebpageBlockWrap =
+	| { ttUse: string; props?: Record<string, unknown> }
+	| { ttSlot: string; bind?: Record<string, unknown> }
+	| { ttLet: { bind: Record<string, unknown>; onError?: string | number } };
 
 export interface WebpageBlockSource {
 	action: string;
@@ -56,6 +62,15 @@ export interface WebpageBlock {
 	props?: Record<string, unknown>;
 	condition?: Record<string, unknown>;
 	format?: Record<string, unknown>;
+	// element: a text run drawn bare like a template child — a string, or a
+	// ttExpr / ttCount / ttArg value (a span only while editing)
+	value?: unknown;
+	// a child drawn in its parent's named place: a ttEach's before/after/empty
+	// nodes, or a tt-dialog's trigger/close content
+	part?: WebpageBlockPart;
+	// element: an expanded ttUse / ttSlot / ttLet. Its children draw in that
+	// operator's scope and nothing of its own is drawn outside the Builder.
+	wrap?: WebpageBlockWrap;
 	html?: string;
 	// text: optional link target (https / site-relative / mailto: / tel:) —
 	// the text renders as an anchor, so a styled text block IS a button
