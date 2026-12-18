@@ -87,10 +87,14 @@ type StyleLimits = Pick<FeatureLimits, 'styleRules' | 'styleDeclarations' | 'sty
 const KEYFRAME_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,40}$/;
 const KEYFRAME_OFFSET = /^(from|to|(?:100|\d{1,2})(?:\.\d{1,3})?%)$/;
 
+// The vendor-prefixed properties a template may set: gradient text needs both
+// in Safari. Other prefixed properties stay out.
+const VENDOR_PROPERTIES = new Set(['-webkit-background-clip', '-webkit-text-fill-color']);
+
 // One declaration, or null when it could escape its block, load a resource or
 // leave the instance's containment.
 function declaration(key: string, value: unknown, limits: StyleLimits, animations: ReadonlyMap<string, string>): string | null {
-	if (!/^(--)?[a-z][a-z0-9-]{0,60}$/.test(key) || typeof value !== 'string' || exceedsLimit(limits.styleTextChars, value.length)) return null;
+	if (!(/^(--)?[a-z][a-z0-9-]{0,60}$/.test(key) || VENDOR_PROPERTIES.has(key)) || typeof value !== 'string' || exceedsLimit(limits.styleTextChars, value.length)) return null;
 	if (/[{};@\\<>]/.test(value) || /url\s*\(|expression\s*\(|javascript:|image-set\s*\(/i.test(value)) return null;
 	// `/` stays legal for `font`, `grid-area` and `aspect-ratio`, but a
 	// comment delimiter would run past this declaration and silently
