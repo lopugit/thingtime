@@ -331,7 +331,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Components | Elements switch sets what a click picks; a click inside a
   selected component picks the element under the pointer, and Esc steps back
   out. The element inspector edits tag, text, class, attributes and CSS and
-  moves, duplicates, deletes or adds elements. Edits show everywhere the
+  moves, duplicates, deletes or adds elements; parts with no box of their own
+  (`tt-style`, `tt-effect`, Shown if, Each item, Repeat, Use) are reached
+  through the path and an Inside list and edited as settings. Edits show everywhere the
   Component is drawn and save to the Component Thing with Save (owner only).
   "Expand into editable blocks" is removed, and child templates
   (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,

@@ -315,6 +315,7 @@ export const builderGuideSections = [
 		paragraphs: [
 			'Every element inside a Component is its own Builder element. In Edit, nothing needs expanding: the Components | Elements switch in the toolbar sets what a click picks. With Components, the first click selects the whole component; a click inside the selected component then picks the element under the pointer. With Elements, the first click picks the element straight away. Esc steps out: element, then the element around it, then the component.',
 			'The inspector shows the selected element’s path, its tag, text, class, attributes and CSS, with Select parent, Move up, Move down, Duplicate, Delete and Add inside (text, box, image, button, link). Click selected literal text on the canvas to type over it. Text with {placeholders} shows data and is changed in the inspector.',
+			'Parts that draw no box of their own (tt-style, tt-effect and other built-in controls, and wrappers such as Shown if, Each item, Repeat, Values and Use) cannot be clicked. They show in the path above the selected element and in its Inside list; select one there and edit its Settings as data. A wrapper keeps its content when its settings change.',
 			'An element drawn once per list item is one element: an edit changes every copy, and the canvas outlines them all. Changes show at once everywhere the Component is used on the page and save to the Component Thing with Save. Only the Component’s owner can change it; someone else’s Component stays read-only until you make your own copy.'
 		]
 	},

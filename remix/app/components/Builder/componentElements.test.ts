@@ -6,7 +6,11 @@ import {
 	cssToStyle,
 	duplicateNode,
 	editableText,
+	childNodePaths,
 	elementTrail,
+	nodeSettings,
+	nodeTrail,
+	withNodeSettings,
 	isRepeated,
 	moveNode,
 	nodeAt,
@@ -56,7 +60,8 @@ test('kinds, repetition, labels and the element trail', () => {
 	assert.equal(nodeLabel(card), 'section.card');
 	assert.equal(nodeLabel({ tag: 'p' }), 'p');
 	assert.deepEqual(elementTrail(card, '$.children.1.ttEach.node.children.1'), ['$', '$.children.1.ttEach.node', '$.children.1.ttEach.node.children.1']);
-	assert.equal(parentElementPath(card, '$.children.1.ttEach.node'), '$');
+	assert.equal(parentElementPath(card, '$.children.1.ttEach.node'), '$.children.1');
+	assert.equal(parentElementPath(card, '$.children.1'), '$');
 	assert.equal(parentElementPath(card, '$'), null);
 });
 
@@ -91,4 +96,27 @@ test('rearrange, duplicate, delete and add inside sibling lists only', () => {
 test('style objects and CSS declarations convert both ways', () => {
 	assert.deepEqual(styleToCss({ marginTop: 4, '--tt-x': 'red', bad: {} }), { 'margin-top': '4', '--tt-x': 'red' });
 	assert.deepEqual(cssToStyle({ 'margin-top': '4px', '--tt-x': 'red' }), { marginTop: '4px', '--tt-x': 'red' });
+});
+
+test('wrappers and built-in controls are reachable nodes with editable settings', () => {
+	assert.deepEqual(nodeTrail(card, '$.children.1.ttEach.node'), ['$', '$.children.1', '$.children.1.ttEach.node']);
+	assert.equal(nodeLabel(nodeAt(card, '$.children.1')), 'Each item');
+	assert.equal(nodeLabel(nodeAt(card, '$.children.1.ttEach.node.children.0')), 'Use head part');
+	// The Inside list reaches what cannot be clicked: the tt-style control and the Each wrapper.
+	assert.deepEqual(childNodePaths(card, '$'), ['$.ttTemplates.head%20part', '$.children.0', '$.children.1', '$.children.2']);
+	assert.deepEqual(childNodePaths(card, '$.children.1'), ['$.children.1.ttEach.node']);
+	assert.deepEqual(childNodePaths(card, '$.children.2'), ['$.children.2.children.0']);
+	// A wrapper's settings leave out its drawn content and keep it on write.
+	const each = nodeAt(card, '$.children.1');
+	assert.deepEqual(nodeSettings(each), { ttEach: { arg: 'result.posts' } });
+	const edited = withNodeSettings(each, { ttEach: { arg: 'result.posts', max: 3 } });
+	assert.equal(edited.ttEach.max, 3);
+	assert.equal(edited.ttEach.node, each.ttEach.node);
+	assert.throws(() => withNodeSettings(each, {}), /Keep the ttEach setting/);
+	// A tt-* control's settings are its props.
+	const style = nodeAt(card, '$.children.2');
+	assert.deepEqual(nodeSettings(style), { rules: [] });
+	assert.deepEqual(withNodeSettings(style, { rules: [{ selector: 'p' }] }).children, style.children);
+	// ttUse: its props are settings, its slots and children stay.
+	assert.deepEqual(nodeSettings({ ttUse: 'x', props: { a: 1 }, children: [{ tag: 'b' }] }), { ttUse: 'x', props: { a: 1 } });
 });

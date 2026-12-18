@@ -69,25 +69,98 @@ export const nodeKind = (path: string): TemplateNodeKind => {
 /** Drawn once per list item: a ttEach row or anything inside one. */
 export const isRepeated = (path: string) => segments(path).some((part, index, all) => part === 'ttEach' && all[index + 1] === 'node');
 
-/** The stamped element ancestors of a node, outermost first, node last. */
-export function elementTrail(render: unknown, path: string): string[] {
+// Wrappers (ttIf, ttEach, ttLet, ttUse, ...) and built-in tt-* controls draw no
+// element of their own, so they cannot be clicked. They are still nodes of the
+// Component: the inspector reaches them through the path and the Inside list.
+const WRAPPER_KEYS = ['ttIf', 'ttEach', 'ttLet', 'ttUse', 'ttTemplates', 'ttSlot', 'ttRepeat', 'ttMap', 'ttMerge', 'ttFormat', 'ttCount', 'ttExpr', 'ttArg'];
+// Keys whose values are drawn content rather than settings.
+const CONTENT_KEYS = new Set(['node', 'then', 'else', 'empty', 'before', 'after', 'children', 'slots', 'fallback', 'ttTemplates']);
+
+export const wrapperKey = (node: unknown): string | null =>
+	node && typeof node === 'object' && !Array.isArray(node) && typeof (node as Node).tag !== 'string'
+		? WRAPPER_KEYS.find((key) => key in (node as Node)) ?? null
+		: null;
+export const isTemplateNode = (node: unknown) => isElementNode(node) || !!wrapperKey(node);
+
+/** Every element and wrapper above a node, outermost first, node last. */
+export function nodeTrail(render: unknown, path: string): string[] {
 	const parts = segments(path);
 	const trail: string[] = [];
 	for (let index = 0; index <= parts.length; index += 1) {
 		const candidate = join(parts.slice(0, index));
-		const node = nodeAt(render, candidate);
-		if (isElementNode(node) && stampable(node)) trail.push(candidate);
+		if (isTemplateNode(nodeAt(render, candidate))) trail.push(candidate);
 	}
 	return trail;
 }
 
-/** The nearest element above this one, skipping ttEach/ttIf wrappers. */
+/** The nearest element or wrapper inside a node, in drawing order. */
+export function childNodePaths(render: unknown, path: string): string[] {
+	const found: string[] = [];
+	const visit = (value: unknown, at: string, top: boolean) => {
+		if (Array.isArray(value)) return value.forEach((item, index) => visit(item, `${at}.${index}`, false));
+		if (!value || typeof value !== 'object') return;
+		if (!top && isTemplateNode(value)) return void found.push(at);
+		const key = wrapperKey(value);
+		const spec = key && (value as Node)[key] && typeof (value as Node)[key] === 'object' && !Array.isArray((value as Node)[key]) ? (value as Node)[key] : null;
+		for (const [name, child] of Object.entries(value as Node)) {
+			if (!CONTENT_KEYS.has(name)) continue;
+			// ttTemplates and slots map names to nodes: each named part is a child.
+			if ((name === 'ttTemplates' || name === 'slots') && child && typeof child === 'object' && !Array.isArray(child))
+				for (const [part, body] of Object.entries(child)) visit(body, `${at}.${encodeURIComponent(name)}.${encodeURIComponent(part)}`, false);
+			else visit(child, `${at}.${encodeURIComponent(name)}`, false);
+		}
+		if (spec) for (const [name, child] of Object.entries(spec)) if (CONTENT_KEYS.has(name)) visit(child, `${at}.${encodeURIComponent(key!)}.${encodeURIComponent(name)}`, false);
+	};
+	visit(nodeAt(render, path), path, true);
+	return found;
+}
+
+/** A node's own settings: an element's props, or a wrapper's options without its content. */
+export function nodeSettings(node: unknown): Record<string, unknown> {
+	if (isElementNode(node)) {
+		const { [TEMPLATE_NODE_ATTRIBUTE]: _path, ...props } = (node.props || {}) as Node;
+		return props;
+	}
+	const key = wrapperKey(node);
+	if (!key) return {};
+	const own = (value: Node) => Object.fromEntries(Object.entries(value).filter(([name]) => !CONTENT_KEYS.has(name)));
+	const spec = (node as Node)[key];
+	return spec && typeof spec === 'object' && !Array.isArray(spec) ? { ...own(node as Node), [key]: own(spec) } : own(node as Node);
+}
+
+/** Apply edited settings and keep the node's drawn content. */
+export function withNodeSettings(node: Node, settings: Record<string, any>): Node {
+	if (isElementNode(node)) return { ...node, props: settings };
+	const key = wrapperKey(node);
+	if (!key) return node;
+	const content = (value: Node) => Object.fromEntries(Object.entries(value).filter(([name]) => CONTENT_KEYS.has(name)));
+	if (!(key in settings)) throw new Error(`Keep the ${key} setting; it says what this part does.`);
+	const spec = node[key];
+	const next: Node = { ...settings, ...content(node) };
+	if (spec && typeof spec === 'object' && !Array.isArray(spec)) next[key] = { ...(settings[key] && typeof settings[key] === 'object' ? settings[key] : {}), ...content(spec) };
+	return next;
+}
+
+/** The stamped element ancestors of a node, outermost first, node last. */
+export const elementTrail = (render: unknown, path: string): string[] =>
+	nodeTrail(render, path).filter((candidate) => {
+		const node = nodeAt(render, candidate);
+		return isElementNode(node) && stampable(node);
+	});
+
+/** The nearest element or wrapper above this one. */
 export const parentElementPath = (render: unknown, path: string): string | null => {
-	const trail = elementTrail(render, path);
-	return trail.length > 1 ? trail[trail.length - 2] : null;
+	const trail = nodeTrail(render, path);
+	const index = trail.indexOf(path);
+	return index > 0 ? trail[index - 1] : trail.length && trail[trail.length - 1] !== path ? trail[trail.length - 1] : null;
 };
 
+const WRAPPER_LABELS: Record<string, string> = { ttIf: 'Shown if', ttEach: 'Each item', ttLet: 'Values', ttRepeat: 'Repeat', ttMap: 'Choose by value', ttSlot: 'Slot' };
+
 export const nodeLabel = (node: unknown): string => {
+	const key = wrapperKey(node);
+	if (key === 'ttUse') return `Use ${String((node as Node).ttUse)}`;
+	if (key) return WRAPPER_LABELS[key] || key;
 	if (!isElementNode(node)) return 'element';
 	const name = String(node.props?.className ?? node.props?.class ?? '').trim().split(/\s+/)[0];
 	return name ? `${node.tag}.${name}` : node.tag;

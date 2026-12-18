@@ -38,7 +38,7 @@ import { VIEWPORT_PRESETS, boundViewportDimension, type BuilderViewportSize } fr
 import { matchingTextArg, type SeamlessMode } from './seamlessMode';
 import { openThingHistory } from '~/components/Timeline/TimelineHost';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { editableText, isRepeated, nodeAt, nodeKind, nodeLabel, parentElementPath, updateNodeAt, withNodeText, type ComponentElementSelection } from './componentElements';
+import { editableText, elementTrail, isRepeated, nodeAt, nodeKind, nodeLabel, updateNodeAt, withNodeText, type ComponentElementSelection } from './componentElements';
 import { ComponentElementChrome, drawnCopies, pickTemplateElement, type SelectionLevel } from './ComponentElementChrome';
 
 const EDITOR_MODES = ['builder', 'edit', 'layout', 'view'] as const;
@@ -185,7 +185,9 @@ export default function SeamlessPageEditor({
 			if (target?.closest?.('input, textarea, select, [role="dialog"], [role="menu"]')) return;
 			event.preventDefault();
 			event.stopPropagation();
-			const parent = parentElementPath(elementRender, element.path);
+			// Esc walks visible elements only, so the outline always follows.
+			const above = elementTrail(elementRender, element.path).filter((path) => path !== element.path);
+			const parent = above[above.length - 1] ?? null;
 			setElement(parent ? { ...element, path: parent, index: 0 } : null);
 		};
 		const owner = page.ownerDocument;

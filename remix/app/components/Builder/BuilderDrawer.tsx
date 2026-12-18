@@ -4,7 +4,11 @@ import {
 	canRearrange,
 	cssToStyle,
 	duplicateNode,
-	elementTrail,
+	childNodePaths,
+	isTemplateNode,
+	nodeSettings,
+	nodeTrail,
+	withNodeSettings,
 	isElementNode,
 	isRepeated,
 	moveNode,
@@ -355,11 +359,11 @@ const RichTextEditorButton = ({
 	);
 };
 
-const StructuredValue = ({value,onChange}:{value:unknown;onChange:(value:unknown)=>void}) => {
+const StructuredValue = ({value,onChange,label='Action inputs'}:{value:unknown;onChange:(value:unknown)=>void;label?:string}) => {
  const encoded=value === undefined ? '' : JSON.stringify(value,null,2);
  const [draft,setDraft]=React.useState(encoded),[error,setError]=React.useState('');
  React.useEffect(()=>{setDraft(encoded);setError('');},[encoded]);
- return <><Textarea aria-label="Action inputs" value={draft} onChange={e=>{const text=e.target.value;setDraft(text);try { const parsed=text.trim() ? JSON.parse(text) : undefined;onChange(parsed);setError(''); } catch {setError('Enter valid JSON; the saved inputs stay unchanged until it is valid.');}}}/>{error && <Text role="alert" fontSize="xs">{error}</Text>}</>;
+ return <><Textarea aria-label={label} value={draft} onChange={e=>{const text=e.target.value;setDraft(text);try { const parsed=text.trim() ? JSON.parse(text) : undefined;onChange(parsed);setError(''); } catch {setError('Enter valid JSON; the saved inputs stay unchanged until it is valid.');}}}/>{error && <Text role="alert" fontSize="xs">{error}</Text>}</>;
 };
 
 // Suggested in the tag picker; any other allowed tag can still be typed.
@@ -492,14 +496,18 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 			const { props: _old, ...rest } = current;
 			return Object.keys(props).length ? { ...rest, props } : rest;
 		});
-	if (!isElementNode(node))
+	if (!isTemplateNode(node))
 		return <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">This element is no longer in the component. Click another one.</Text>;
 	const kind = nodeKind(element.path);
 	const text = nodeText(node);
-	const trail = elementTrail(render, element.path);
-	const tag = node.tag;
+	const trail = nodeTrail(render, element.path);
+	const inside = childNodePaths(render, element.path);
+	// Built-in tt-* controls and wrappers (Shown if, Each item, Values, Use …)
+	// draw no element of their own: their settings are edited as data.
+	const html = isElementNode(node) && !node.tag.startsWith('tt-');
+	const tag = isElementNode(node) ? node.tag : '';
 	const attributes: Record<string, string> = Object.create(null);
-	for (const [key, value] of Object.entries(node.props || {}))
+	if (html) for (const [key, value] of Object.entries(node.props || {}))
 		if (!TEMPLATE_PROPS_ELSEWHERE.has(key) && ['string', 'number', 'boolean'].includes(typeof value)) attributes[authoredHtmlAttributeName(key)] = String(value);
 	const rearrange = canRearrange(render, element.path);
 	return (
@@ -515,12 +523,18 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 				))}
 			</Flex>
 			<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" lineHeight="1.6">
-				{kind === 'subcomponent' ? 'Subcomponent: every place this component draws it shows your change.' : kind === 'root' ? 'The outer element of this component.' : 'Element of this component.'}
+				{kind === 'subcomponent' ? 'Subcomponent: every place this component draws it shows your change.' : kind === 'root' ? 'The outer element of this component.' : html ? 'Element of this component.' : 'Part of this component that draws no box of its own; edit its settings below.'}
 				{isRepeated(element.path) ? ' It is drawn once for each item, so an edit changes every copy.' : ''}
 				{editable ? ' Changes save to the component with Save.' : draft.editComponentRender ? ` This component belongs to @${component.author?.username || 'someone else'}; make your own copy to edit it.` : ' Components cannot be edited from this draft.'}
 			</Text>
 			<Box as="fieldset" disabled={!editable} minW={0} border={0} p={0}>
 				<Flex direction="column" gap={3}>
+					{!html ? (
+						<FieldRow label="Settings">
+							<StructuredValue key={element.path} label="Element settings" value={nodeSettings(node)}
+								onChange={(value) => change((current) => withNodeSettings(current, value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, any>) : {}))} />
+						</FieldRow>
+					) : <>
 					<ElementTagPicker key={element.path} tag={tag} onChange={(next) => change((current) => ({ ...current, tag: next }))} />
 					{text !== null && !HTML_VOID_TAGS.has(tag) ? (
 						<FieldRow label="Text">
@@ -550,6 +564,18 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 					/>
 					<CssPropertyEditor key={`${element.path}-css`} value={styleToCss(node.props?.style)} tagName={tag}
 						onChange={(css) => setProps((props) => ({ ...props, style: Object.keys(css).length ? cssToStyle(css) : undefined }))} />
+					</>}
+					{inside.length ? (
+						<FieldRow label="Inside">
+							<Flex direction="column" alignItems="stretch" gap={0}>
+								{inside.map((path) => (
+									<Button key={path} size="sm" variant="ghost" justifyContent="flex-start" fontWeight="normal" onClick={() => select(path)}>
+										{nodeLabel(nodeAt(render, path))}
+									</Button>
+								))}
+							</Flex>
+						</FieldRow>
+					) : null}
 					<Flex wrap="wrap" gap={1}>
 						<Button size="sm" variant="ghost" isDisabled={!parentElementPath(render, element.path)} onClick={() => select(parentElementPath(render, element.path))}>Select parent</Button>
 						<Button size="sm" variant="ghost" isDisabled={!rearrange} onClick={() => attempt(() => moveNode(render, element.path, -1))}>Move up</Button>
@@ -558,7 +584,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 						<Button size="sm" variant="ghost" color="var(--tt-danger, #c53030)" isDisabled={!rearrange}
 							onClick={() => attempt(() => ({ render: removeNode(render, element.path), path: parentElementPath(render, element.path) }))}>Delete</Button>
 					</Flex>
-					{!HTML_VOID_TAGS.has(tag) ? (
+					{isElementNode(node) && !HTML_VOID_TAGS.has(tag) ? (
 						<FieldRow label="Add inside">
 							<Flex wrap="wrap" gap={1}>
 								{ADD_INSIDE.map((option) => (

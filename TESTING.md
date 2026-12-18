@@ -16,9 +16,20 @@
       the selected element; Esc steps element → parent → component.
 - [x] 2026-12-18: At 360 px the toolbar (with the Components | Elements
       switch) fits with no horizontal scroll.
-- [ ] Another user's Component on your page: the inspector says it belongs to
-      them and its fields are disabled; per-page label overrides still work.
-- [ ] A branch draft: element editing stays read-only.
+- [x] 2026-12-18: Another user's public Component on your page: the inspector
+      says it belongs to them and its fields are disabled. Typing over its text
+      on the canvas saves a per-page label override (`ttLabel_*` on the page
+      block) and the Component is unchanged; a direct
+      `POST /api/v1/things/update` on it is refused (404).
+- [x] 2026-12-18: A branch draft (History → Try a variation → Open in
+      Builder): the inspector says Components cannot be edited from this draft
+      and its fields are disabled.
+- [x] 2026-12-18: Parts that draw no box of their own are reached in place: on
+      a Component with a `tt-style` root, a `ttTemplates` row part drawn by
+      `ttRepeat` + `ttUse` and a `tt-effect`, the path and the **Inside** list
+      select `tt-style`, the row part, `tt-effect` and **Repeat**; editing
+      their **Settings** (effect steps, repeat count) redraws at once and
+      saves to the Component with the template kept.
 
 ## Builder lists, scrolling and transitions (2026-12-12)
 
