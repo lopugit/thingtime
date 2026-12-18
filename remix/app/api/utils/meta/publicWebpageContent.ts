@@ -280,7 +280,7 @@ export const inferPublicWebpageContent = (input: PublicWebpageContentInput): Pub
 				else if (['text', 'html', 'element'].includes(node.type)) {
 					if (node.type === 'element')
 						rendered(
-							resolve(template({ tag: node.tag, props: node.props, children: node.text || node.html }, local), local),
+							resolve(template({ tag: node.tag, props: node.props, children: node.text || (typeof node.value === 'string' ? node.value : '') || node.html }, local), local),
 							node.style === 'heading',
 							depth + 1
 						);
