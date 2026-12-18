@@ -99,7 +99,10 @@ final class DaemonSupervisor: @unchecked Sendable {
       daemonURL.path,
       "--ui", uiURL.path,
       "--port", String(port),
-      "--parent-pid", String(getpid())
+      "--parent-pid", String(getpid()),
+      // If this app crashes, the orphaned service reopens it and notes why.
+      "--relaunch-app", Bundle.main.bundleURL.path,
+      "--log-file", CommanderLog.fileURL.path
     ]
     if FileManager.default.isExecutableFile(atPath: rustCore.path) {
       arguments += ["--rust-core", rustCore.path]
