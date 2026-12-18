@@ -149,6 +149,8 @@ jobs:
           PR_NUMBER: ${{ inputs.pr_number }}
           EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
           BACKFILL_LISTENER_OWNED: ${{ inputs.backfill_listener_owned }}
+          EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
 
@@ -323,6 +325,25 @@ jobs:
                   echo "PR #$PR_NUMBER@$analysis_sha already has both Lopu CodeQL language analyses."
                 fi
               fi
+            fi
+          elif [ "$EVENT_NAME" = pull_request ] && [ -n "$EVENT_PR_NUMBER" ] && [ -n "$EVENT_HEAD_SHA" ]; then
+            # Runs wait in GitHub's job queue for up to an hour when many PRs
+            # are open. By then a newer push often owns the PR and this run
+            # would scan a superseded head, holding two runners for minutes
+            # and delaying the live heads' required checks. Skip it instead.
+            # A failed lookup keeps the old behavior and analyzes.
+            if pr_json="$(gh api "repos/$REPO/pulls/$EVENT_PR_NUMBER")"; then
+              state="$(jq -r '.state' <<<"$pr_json")"
+              live_head_sha="$(jq -r '.head.sha' <<<"$pr_json")"
+              if [ "$state" != open ]; then
+                analyze=false
+                echo "PR #$EVENT_PR_NUMBER is no longer open; the stale scan is a no-op."
+              elif [ "$live_head_sha" != "$EVENT_HEAD_SHA" ]; then
+                analyze=false
+                echo "PR #$EVENT_PR_NUMBER advanced from $EVENT_HEAD_SHA to $live_head_sha; its newer event owns analysis."
+              fi
+            else
+              echo "::warning::Could not read PR #$EVENT_PR_NUMBER; analyzing this head anyway."
             fi
           elif [ "$EVENT_NAME" = push ]; then
             # This pre-flight fires within seconds of the push, and BOTH of the
