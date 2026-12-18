@@ -187,6 +187,29 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **Builder dark buttons hover with the theme's text colour, like native.**
+  Native dark buttons are Chakra's neutral solid Button. The theme's hover
+  only dims (`opacity: 0.85`), but Chakra merges its own solid hover
+  (`bg: ttInk.600`, which is `--tt-text`) under it, so hovered and pressed
+  they show the text colour. The Builder pages copy what native shows, not
+  what the theme file intends; one test checks every ink-filled block. If
+  the merged hover is ever judged a bug, fix the theme and the Builder rules
+  together.
+- **Search: the page's frame is a Builder page; the inputs and cards stay
+  native.** In Builder Thingtime `/search` draws one page
+  (`thingtime-search`): the query frame and Search button, Add filter, Search
+  by schema, Clear filters, the schema browser with its chips, sort pills and
+  `/schemas` link, the refine header, the result count, the Standard/Data
+  switch, the empty card and Load more are editable blocks. The query box, the
+  match/kind/sort menus, the schema finder, the condition rows and each
+  subspace, person and result card are native parts in slots. The query box
+  sits in its own form inside its slot, so Enter still searches. Schema chips
+  are buttons in a keyed `ttEach` and now say which one is picked with
+  `aria-pressed`. Native stays the default; **Customise search in Builder**
+  opens the page. The Search button and the picked schema keep Chakra's fixed
+  pink (`colorScheme="pink"`), because native Search does, so no theme
+  (Contrast included) changes them yet; moving both layouts to the theme
+  accent (`--tt-accent`) is one later change.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
