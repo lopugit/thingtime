@@ -36,7 +36,7 @@ import { ConnectedAppsSection } from '~/components/Apps/ConnectedAppsSection';
 import { LopuCreditsPanel } from '~/components/Lopu/LopuCreditsPanel';
 import { LopuPositionSelect } from '~/components/Lopu/LopuPositionSelect';
 import { useLopu } from '~/components/Lopu/useLopu';
-import { LopuSettingsRows } from '~/components/Lopu/LopuHost';
+import { useLopuSettingRows } from '~/components/Lopu/LopuHost';
 import { DRAWER_TOP_LEVEL_DEFAULT_LIMIT, useDrawer } from '~/components/Nav/Drawer/useDrawer';
 import { ColorControl, ThingsBadgePaddingControl } from '~/components/ThemeSettings/controls';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -600,6 +600,7 @@ export const SettingsContent = ({
 	};
 
 	const navStyleRow = useNavStyleRow(onNavigate);
+	const lopuRows = useLopuSettingRows();
 	// Sections whose rows come from their own hooks (settingsRows.ts).
 	const rowSections: Record<string, SettingsRowsSection> = {
 		mentions: useMentionRows(),
@@ -611,6 +612,32 @@ export const SettingsContent = ({
 		linkPreviews: useLinkPreviewRows(),
 		drawerClose: { rows: useDrawerCloseRows() },
 		builderMode: useBuilderModeRows(),
+		// Lopu works signed out too (local-first).
+		lopu: {
+			rows: [
+				...lopuRows,
+				{
+					id: 'talk',
+					label: 'Talk to Lopu',
+					hint: 'The full chat page with every conversation',
+					control: (
+						<Button size="xs" variant="outline" onClick={() => navigate('/lopu')}>
+							Open 🦄
+						</Button>
+					)
+				},
+				{
+					id: 'voice',
+					label: 'Voice mode',
+					hint: 'Talk to Lopu hands-free — spoken replies and transcribe mode live here too',
+					control: (
+						<Button size="xs" variant="outline" onClick={() => navigate('/lopu/voice')}>
+							Open 🎙️
+						</Button>
+					)
+				}
+			]
+		},
 		thisDevice: useThisDeviceRows(tab === 'things')
 	};
 	// A section whose rows are data: the native list draws them (SettingRows), and a Builder page draws each as blocks.
@@ -915,30 +942,7 @@ export const SettingsContent = ({
 		characters: { has: !!user, body: user && <CharactersSettings key={user.id} /> },
 		// Lopu is local-first, so it works logged out too. Anchored: the drawer's
 		// Lopu → Settings row deep-links #lopu.
-		lopu: {
-			has: true,
-			body: (
-				<Flex flexDirection="column">
-					<LopuSettingsRows
-						renderRow={(label, control, hint) => (
-							<SettingRow key={label} label={label} hint={hint}>
-								{control}
-							</SettingRow>
-						)}
-					/>
-					<SettingRow label="Talk to Lopu" hint="The full chat page with every conversation">
-						<Button size="xs" variant="outline" onClick={() => navigate('/lopu')}>
-							Open 🦄
-						</Button>
-					</SettingRow>
-					<SettingRow label="Voice mode" hint="Talk to Lopu hands-free — spoken replies and transcribe mode live here too">
-						<Button size="xs" variant="outline" onClick={() => navigate('/lopu/voice')}>
-							Open 🎙️
-						</Button>
-					</SettingRow>
-				</Flex>
-			)
-		},
+		lopu: rowsEntry('lopu', true),
 		lopuPrompt: { has: true, body: <LopuPromptSettings key={user?.id ?? 'anonymous'} userId={user?.accountKind !== 'service' ? user?.id : undefined} /> },
 		aiWaterfalls: {
 			has: true,

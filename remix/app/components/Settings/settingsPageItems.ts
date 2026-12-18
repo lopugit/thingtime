@@ -137,7 +137,9 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 			eyebrow: 'Lopu 🦄',
 			description:
 				'Your Thingtime assistant: the floating bubble, how its chat window sits, whether its builder edits paint live, its voice, and the model it thinks with.',
-			anchor: 'lopu'
+			anchor: 'lopu',
+			rows: 'packed',
+			bodySlot: true
 		},
 		{ id: 'lopuPrompt', eyebrow: 'Lopu prompt', description: 'Shared guidance and your personal instructions.' }
 	],

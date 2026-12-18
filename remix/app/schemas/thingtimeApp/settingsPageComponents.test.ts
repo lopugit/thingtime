@@ -195,7 +195,8 @@ test('Settings rows: each row is its label, hint and switch as blocks, or a nati
 		'appearance',
 		'drawer',
 		'drawerClose',
-		'security'
+		'security',
+		'lopu'
 	]);
 	for (const { id, root } of pages)
 		walk(root, (node) => {
@@ -224,7 +225,7 @@ test('Settings rows: each row is its label, hint and switch as blocks, or a nati
 	// A page saved before still finds each section whole in its own slot.
 	for (const item of sections) assert.ok(SETTINGS_PAGE_SLOT_NAMES.includes(settingsSlotName(item.id)));
 	// Those that were sections (their title already around the slot) draw only their rows there.
-	assert.deepEqual(sections.filter((item) => 'bodySlot' in item).map((item) => item.id), ['privacy', 'appearance', 'drawer', 'drawerClose', 'security']);
+	assert.deepEqual(sections.filter((item) => 'bodySlot' in item).map((item) => item.id), ['privacy', 'appearance', 'drawer', 'drawerClose', 'security', 'lopu']);
 	for (const name of SETTINGS_ROW_SLOT_NAMES) assert.ok((SHELL_SLOT_NAMES as readonly string[]).includes(name));
 });
 
@@ -232,7 +233,7 @@ test('Settings rows: each row is its label, hint and switch as blocks, or a nati
 test('Settings rows: packed rows sit in one column, a dense list draws small switches indented by level, and a row keeps its deep-link id', () => {
 	const json = (tab: (typeof SETTINGS_TABS)[number]['id']) => JSON.stringify(pages.find((page) => page.id === tab)!.root);
 	// Privacy, Appearance, Drawer and Security stacked their rows with no gap; the per-browser sections keep the section's gap.
-	for (const [tab, id] of [['profile', 'privacy'], ['appearance', 'appearance'], ['appearance', 'drawer'], ['security', 'security']] as const)
+	for (const [tab, id] of [['profile', 'privacy'], ['appearance', 'appearance'], ['appearance', 'drawer'], ['security', 'security'], ['lopu', 'lopu']] as const)
 		assert.ok(json(tab).includes(`{"className":"ttsp-rows"},"children":[{"ttEach":{"arg":"shell.settings.rows.${id}"`), `${id} rows not packed`);
 	assert.ok(!json('things').includes('"className":"ttsp-rows"'));
 	const appearance = json('appearance');
