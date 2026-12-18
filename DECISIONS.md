@@ -173,6 +173,15 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **Settings rows are data the section owns.** Each settings section with
+  simple rows now returns them from a hook in its own file: a label, a hint,
+  and a switch or a native control. The native list and the Builder page both
+  draw from that, so a row is written once. The Builder draws the label, hint
+  and switch as blocks; a select or a button stays native in a slot keyed by
+  section and row, in its place in the row. A page saved before still gets
+  the whole native section in its old slot. The first seven sections are the
+  ones whose bodies are only rows. Privacy, Appearance and Security mix rows
+  with other content and follow later.
 - **A block can open a native right-click menu by name.** Builder blocks
   have no context menus of their own, and the Spaces channel rows need
   Rename. Rather than keep each row native, a block marks itself with
