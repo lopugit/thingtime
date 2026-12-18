@@ -907,9 +907,11 @@ export type WebpageBlocksRendererProps = {
 	// own (demo surfaces install the suite, then re-run); see useTtActionClicks
 	onTtActionUnowned?: TtActionUnownedHandler;
 	confirm?: TtActionConfirmHandler;
-	// how native blocks render (site pages pass the app screen; builders pass
-	// a placeholder; /p/ pages omit → native blocks render nothing)
-	renderNative?: (key: string, block: WebpageBlock) => React.ReactNode;
+	// how native blocks render (site pages pass the app screen; the app layout
+	// passes its regions; builders pass a placeholder; /p/ pages omit → native
+	// blocks render nothing). `children` is the native block's own child blocks,
+	// drawn: a frame native (the app layout's page frame) wraps them.
+	renderNative?: (key: string, block: WebpageBlock, children?: React.ReactNode) => React.ReactNode;
 	chrome?: BuilderChrome | null;
 	// full-bleed surfaces (the in-place site editor): root-level non-native
 	// blocks center at this readable width while native screens span full
@@ -1297,9 +1299,11 @@ const BlockView = (
 			/>
 		);
 	} else if (block.type === 'native') {
-		body = renderNative ? renderNative(block.native || '', block) : null;
+		const nativeChildren = block.children?.length ? <BlockList {...props} blocks={block.children} containerId={block.id} parentDirection="column" /> : undefined;
+		body = renderNative ? renderNative(block.native || '', block, nativeChildren) : null;
 		if (!body && chrome) {
 			body = (
+				<>
 				<Flex
 					alignItems="center"
 					columnGap={2}
@@ -1311,8 +1315,10 @@ const BlockView = (
 					fontFamily="var(--tt-font-mono, ui-monospace, monospace)"
 					fontSize="12px"
 				>
-					🖥 native screen · {block.native} (renders on its site page)
+					🖥 native screen · {block.native} (Thingtime draws it here)
 				</Flex>
+				{nativeChildren ? <Flex flexDirection="column" rowGap={2} paddingLeft={4} marginTop={2}>{nativeChildren}</Flex> : null}
+				</>
 			);
 		}
 	} else if (block.type === 'container') {
