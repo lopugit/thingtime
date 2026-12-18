@@ -15519,6 +15519,19 @@ separate from deterministic discovery/lease tests.
       pill up (the hidden Browser pane cannot write the clipboard: "Document
       is not focused", natively too), Load more with more than one page of
       Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Interface style on all my devices, on by default (two
+      separate browser contexts as two devices, one test identity registered
+      through the API, local isolated stack). Device A's switch is on with no
+      action and its first load saves one account style (native). A picks
+      Orbit: the saved style becomes Orbit with a `chosenAt` stamp. A new
+      device B loads with its switch on and takes Orbit without overwriting
+      the stamp. B turns the switch off and picks Halo: the account keeps
+      Orbit, A still shows Orbit, B keeps Halo after a reload with its switch
+      off. A turns its switch off and keeps Orbit. B turns it on again: Halo
+      becomes the account's, newer stamp, and A (off) keeps Orbit. With the
+      account style deleted, device C (never picked a style) loads first and
+      saves the default; device D, holding an unstamped Halo, then loads and
+      its Halo wins, and C takes Halo on reload.
 - [x] 2026-12-18: Builder feed page (`/feed`). Local isolated stack, a test
       identity registered through the API with 24 public posts. With the
       Builder interface on, the native feed (main's `Feed.tsx`) against the
