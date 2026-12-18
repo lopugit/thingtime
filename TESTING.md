@@ -429,6 +429,18 @@ same previously failed reporting task identity after the compatible deployment.
 
 # TESTING.md — per-area manual test checklists
 
+## Downloads page (`/downloads`, `GET /api/v1/downloads`, 2026-12-18)
+
+- [ ] `curl -sI https://thingtime.com/api/v1/downloads` returns 200 with `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=86400`. The newest `electron-v*` release appears as Thingtime Desktop's `versions[0]` within about five minutes of publishing.
+- [ ] Open `/downloads` on a Mac: macOS is first and open. Thingtime Desktop's Download for Mac button downloads the newest `.dmg` from `github.com/lopugit/thingtime/releases/download/…`; no link points anywhere else.
+- [ ] Expand All versions for each Mac app. Every row shows version, date, size, Apple silicon and a 7-character commit linking to the GitHub commit. Pre-releases (`-pr.` tags) are absent.
+- [ ] Windows, Linux, iOS and iPadOS, Android, the browser extension and Raycast show "Not available yet" with a reason and no button. Re-check this list whenever a new app gets a public release, and add it to `DOWNLOAD_PRODUCTS` in `remix/app/api/utils/downloads/releases.ts`.
+- [ ] On a phone (or 360 px with a mobile user agent) the visitor's section opens first; when it has nothing to install, Browser and extensions also opens. No horizontal scroll at 360 px in light and dark; scroll to the bottom with every disclosure open.
+- [ ] Block `api.github.com` (or test before any fetch on a cold instance): the API answers 503 with `Retry-After`, and the page shows one inline error with Try again. With a catalog already cached on the device, the page keeps showing it with the error above.
+- [ ] View source of `/downloads`: the title is "Download Thingtime", robots is `index`, and the JSON-LD graph has one `SoftwareApplication` per Mac app. `/sitemap.xml?section=static` lists `/downloads`.
+- [ ] Landing page: the "Works everywhere" row has Mac (`/downloads#macos`) and Downloads chips; the footer has a Downloads link.
+- [ ] `npm --prefix remix run test:api-capabilities` (includes `app/api/utils/downloads/releases.test.ts`) and `npm --prefix remix run test:social-previews` pass.
+
 ## Connector confirmation and composed-map regressions
 
 Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
