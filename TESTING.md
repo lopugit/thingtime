@@ -15760,10 +15760,23 @@ separate from deterministic discovery/lease tests.
       **Expand into editable blocks** (128 blocks), moving the sort menu
       before the kind menu and **Save**, `/search` draws sort first, also
       after a reload, and it still sorts. **Reset to default** puts it back.
+- [x] 2026-12-19: Builder search page with another account's schema.
+      Local stack. A second test identity (registered through the API)
+      published a public schema with two fields and two public data Things
+      that follow it. The first account then ran each step below in both the
+      native and the Builder layout, with no page errors:
+      - **Search by schema**: typing the name in **find a schema…** shows its
+        chip with `@<author> · 2`. Picking it shows **Refine <name>**, and
+        Search lists both data Things.
+      - A cold load of `/search?schema=<id>`, with the cached search cleared
+        first, shows the same header and results, then strips `?schema=`.
+      - `/schemas/<id>` → **Search things** does the same within the same
+        document.
+      - A dead `?schema=` shows the "isn’t visible from here" toast and drops
+        the parameter.
 - [ ] Builder search page, not yet checked: the desktop app (keeps the native
-      page), community schemas from another account (the local stack has
-      none, so the community chip and **more…** were only seen on the editor
-      canvas), and a `?schema=` deep link from `/schemas`.
+      page) and the community chips' **more…** page with more than one page of
+      schemas.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark
