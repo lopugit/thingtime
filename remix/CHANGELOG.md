@@ -327,6 +327,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **New public downloads page at `/downloads`.** It lists every
+  installable Thingtime app by platform (macOS, Windows, Linux, iOS and iPadOS,
+  Android, Browser and extensions, Developer tools). Thingtime Desktop,
+  Thingtime Recovery, Commander and Thingtime Widgets show their latest
+  version with one Download button and a collapsed list of every published
+  version (date, size, architecture, the commit it was built from and a
+  download link). Apps with no public build say "Not available yet" and have
+  no link. The page detects the visitor's device and opens that section first.
+  The release list comes from the new `GET /api/v1/downloads` (`api.downloads`
+  1.0.0), which reads GitHub releases at request time and caches the result
+  (`s-maxage=300, stale-while-revalidate=86400`); links go straight to GitHub
+  release assets. The landing page's "Works everywhere" row gains Mac and
+  Downloads chips, and `/downloads` is in the sitemap, the site footer, the
+  drawer's Home menu and the marketing footer, with `SoftwareApplication`
+  JSON-LD for each Mac app. (Claude (AI))
 - 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
   In Builder Thingtime (not the desktop app) the main `/things` view draws the
   viewer's own "Things page" from the Thingtime app, built from individually
