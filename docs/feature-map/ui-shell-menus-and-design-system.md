@@ -382,15 +382,22 @@ and the appearance settings.
   desktop app stays classic. Every later Builder rebuild of a native surface
   (the drawer next) reads the same mode; do not add a second switch.
   **Same on all my devices** (Settings → Appearance → Navigation style,
-  `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is off by default: each
-  device keeps its own choice. Turning it on writes this device's mode and
-  Builder style to one private `settings-config` Thing (`surface:
-  'interface'`, api.things 1.70.0, fenced with `expectedUpdatedAt`) and sets
-  the local `settings.interface.sync` to `account`; while on, every change
-  here is written there, and on load the device takes the saved style. Off
-  (`device`) keeps this device's choice and leaves the saved one for the
-  others. Racing devices settle on the oldest config. Signed-out, temporary
-  and desktop-app sessions neither follow nor write.
+  `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is on by default (owner
+  decision, `DECISIONS.md` "User preferences"). The account's mode and Builder
+  style live in one private `settings-config` Thing (`surface: 'interface'`,
+  api.things 1.70.0, fenced with `expectedUpdatedAt`). Every pick stamps
+  `settings.interface.chosenAt` on this device and is written there with the
+  stamp. On load a following device runs `interfaceLoadStep`: it saves its
+  own choice when none is saved yet (an account from before the default
+  changed) or its own is newer, and otherwise takes the saved one with its
+  stamp. Ranking: a stamped choice, then a picked style with no stamp (chosen
+  before stamps existed), then the built-in default; a tie keeps the saved
+  one, so the first device to load wins. Turning the switch off sets the
+  local `settings.interface.sync` to `device`: this device keeps its own
+  choice and leaves the saved one for the others. Turning it on again makes
+  this device's style the account's, as a new choice. Racing devices settle
+  on the oldest config. Signed-out, temporary and desktop-app sessions neither
+  follow nor write.
   The host renders a block document through `WebpageBlocksRenderer`
   (`shellNavDocument.ts`): the built-in Component first, with no request, then
   the viewer's own page `thingtime-nav-<style>` when one exists. A page counts

@@ -327,6 +327,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **"Same on all my devices" is now on by default.** The owner
+  decided that preferences sync across devices by default, as drawer layouts
+  do. The interface style (native or Builder Thingtime, and the Builder
+  navbar) now follows the account on every device unless that device turns
+  the switch off, which keeps its own style. Each pick is stamped, and the
+  choice picked most recently wins. An account with no saved style yet takes
+  it from the first device that loads, except that a device that never picked
+  a style never overwrites one that did. **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
   In Builder Thingtime (not the desktop app) the main `/things` view draws the
   viewer's own "Things page" from the Thingtime app, built from individually

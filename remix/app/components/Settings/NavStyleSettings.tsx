@@ -82,7 +82,7 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 					</>
 				) : null}
 				{sync.available ? (
-					<Flex as="label" width="100%" justifyContent="flex-end" alignItems="center" gap={2} fontSize="12px" cursor="pointer" title="Off: this device keeps its own style. On: every device you sign in on uses the same style, unless you turn this off there.">
+					<Flex as="label" width="100%" justifyContent="flex-end" alignItems="center" gap={2} fontSize="12px" cursor="pointer" title="On (the default): every device you sign in on uses the style you picked most recently, unless you turn this off there. Off: this device keeps its own style.">
 						<Switch size="sm" isChecked={sync.following} isDisabled={sync.busy} onChange={(event) => void sync.setFollowing(event.target.checked)} data-testid="interface-sync" />
 						Same on all my devices
 					</Flex>
