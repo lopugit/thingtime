@@ -42,7 +42,21 @@ export const SHELL_COMMANDS = [
 	'profile.share',
 	'profile.theme',
 	'profile.filters.toggle',
-	'profile.go'
+	'profile.go',
+	// The Things library. Each names one of the page's own choices (a view, a
+	// kind, a selection action, a place it already links to), never a URL.
+	'things.archive.toggle',
+	'things.import',
+	'things.paste',
+	'things.download',
+	'things.download.folder',
+	'things.view',
+	'things.display',
+	'things.kind',
+	'things.clipboard.clear',
+	'things.selection',
+	'things.more',
+	'things.go'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
