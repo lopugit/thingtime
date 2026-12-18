@@ -416,6 +416,76 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, true])) as Record<NotificationsPagePart, boolean>
 }) as ShellNotificationsPageScope;
 
+// The search page (/search; Search/SearchPage.tsx). Only its page host fills
+// it. The query box, the three menus, the schema finder and the filter rows are
+// slots; subspaces, people and results repeat one keyed slot each.
+export const SEARCH_PAGE_PARTS = ['query', 'mode', 'kind', 'sort', 'find', 'filters'] as const;
+export type SearchPagePart = (typeof SEARCH_PAGE_PARTS)[number];
+
+export type ShellSearchPageScope = {
+	// A search is running (Search and Load more show their spinner).
+	busy: boolean;
+	// There are filter rows, so Clear filters shows.
+	filtersOn: boolean;
+	schemasOpen: boolean;
+	schemaSort: { recent: boolean; popular: boolean };
+	// The schemas to search by. `title` is the hover text; `meta` the community line.
+	schemas: { key: string; name: string; title: string; active: boolean; community: boolean; meta: string }[];
+	schemasEmpty: boolean;
+	schemasMore: { visible: boolean; busy: boolean };
+	refine: { visible: boolean; name: string; author: string };
+	// "~42 things · newest first".
+	total: { visible: boolean; text: string };
+	view: { standard: boolean; data: boolean };
+	subspaces: { visible: boolean; rows: { id: string }[] };
+	people: { visible: boolean; rows: { id: string }[] };
+	results: { id: string }[];
+	empty: { visible: boolean; text: string };
+	more: { visible: boolean };
+	has: Record<SearchPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
+	busy: false,
+	filtersOn: false,
+	schemasOpen: false,
+	schemaSort: { recent: true, popular: false },
+	schemas: [],
+	schemasEmpty: false,
+	schemasMore: { visible: false, busy: false },
+	refine: { visible: false, name: '', author: '' },
+	total: { visible: false, text: '' },
+	view: { standard: true, data: false },
+	subspaces: { visible: false, rows: [] },
+	people: { visible: false, rows: [] },
+	results: [],
+	empty: { visible: false, text: '' },
+	more: { visible: false },
+	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, false])) as Record<SearchPagePart, boolean>
+}) as ShellSearchPageScope;
+
+// What the Builder canvas shows while the page is being edited: every control,
+// the open schema browser, every section and each native part's label.
+export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
+	...DEFAULT_SHELL_SEARCH_PAGE,
+	filtersOn: true,
+	schemasOpen: true,
+	schemas: [
+		{ key: 'post', name: 'Post', title: 'A post', active: true, community: false, meta: '' },
+		{ key: 'example-recipe', name: 'Recipe', title: 'A community recipe · 12 things use this', active: false, community: true, meta: '@lopu · 12 · 3❤' }
+	],
+	schemasEmpty: true,
+	schemasMore: { visible: true, busy: false },
+	refine: { visible: true, name: 'Post', author: 'lopu' },
+	total: { visible: true, text: '~42 things · newest first' },
+	subspaces: { visible: true, rows: [{ id: 'example-subspace-1' }] },
+	people: { visible: true, rows: [{ id: 'example-person-1' }] },
+	results: [{ id: 'example-result-1' }, { id: 'example-result-2' }],
+	empty: { visible: true, text: 'Type a few words, add a filter, or pick a schema — then hit Search ✨' },
+	more: { visible: true },
+	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, true])) as Record<SearchPagePart, boolean>
+}) as ShellSearchPageScope;
+
 // The settings (the /settings page and the drawer's settings popup;
 // Settings/SettingsContent.tsx). Only its page host fills it. Section and part
 // ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
@@ -468,6 +538,7 @@ export type ShellScope = {
 	feed: ShellFeedScope;
 	messages: ShellMessagesScope;
 	notificationsPage: ShellNotificationsPageScope;
+	searchPage: ShellSearchPageScope;
 	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
@@ -494,6 +565,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	feed: DEFAULT_SHELL_FEED,
 	messages: DEFAULT_SHELL_MESSAGES,
 	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+	searchPage: DEFAULT_SHELL_SEARCH_PAGE,
 	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
@@ -573,6 +645,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		feed: DEFAULT_SHELL_FEED,
 		messages: DEFAULT_SHELL_MESSAGES,
 		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+		searchPage: DEFAULT_SHELL_SEARCH_PAGE,
 		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },

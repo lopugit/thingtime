@@ -66,9 +66,12 @@ const RULES: Rule[] = [
 	{ selector: '.ttf-button[aria-disabled="true"]', declarations: { opacity: '0.4', cursor: 'not-allowed' } },
 	// solid: ink fill.
 	{ selector: '.ttf-solid', declarations: { background: INK, color: CARD } },
-	{ selector: '.ttf-solid:hover', declarations: { opacity: '0.85' } },
-	{ selector: '.ttf-solid:active', declarations: { opacity: '0.75' } },
-	{ selector: '.ttf-solid[aria-disabled="true"]', declarations: { opacity: '0.4' } },
+	// Chakra merges its own solid hover (bg ttInk.600, the theme's text colour)
+	// with the theme's dimming, so native hover and press both show TEXT;
+	// a disabled (busy) button keeps the ink fill.
+	{ selector: '.ttf-solid:hover', declarations: { background: TEXT, opacity: '0.85' } },
+	{ selector: '.ttf-solid:active', declarations: { background: TEXT, opacity: '0.75' } },
+	{ selector: '.ttf-solid[aria-disabled="true"]', declarations: { background: INK, opacity: '0.4' } },
 	// ghost: text only.
 	{ selector: '.ttf-ghost', declarations: { background: 'transparent', color: MUTED } },
 	{ selector: '.ttf-ghost:hover', declarations: { background: WASH } },
