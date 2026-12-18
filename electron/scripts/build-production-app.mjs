@@ -110,6 +110,9 @@ if (!appPath) throw new Error('electron-builder did not retain an unpacked Thing
 run(process.execPath, [path.join(electronDir, 'scripts', 'verify-signed-app.mjs'), '--require-bundled-mongo', '--require-agent-browser', '--mode', 'production', appPath], {
 	env: releaseEnvironment
 });
+// Build machines have Xcode. The packaged verifier cannot use stapler because
+// it also runs on users' Macs, so the release build checks the staple here.
+run('/usr/bin/xcrun', ['stapler', 'validate', appPath], { env: releaseEnvironment });
 const archives = await findReleaseArchives();
 if (!archives.length) throw new Error('electron-builder did not produce an updater-compatible Thingtime ZIP for publication.');
 for (const archive of archives) {
