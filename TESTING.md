@@ -1,3 +1,25 @@
+## Editing Components in place (2026-12-18)
+
+- [x] 2026-12-18: In Edit with **Components** selected, the first click on a
+      post in the Post kit selects the whole Component; a second click on the
+      post text picks the `p.pk-text` element, outlines all three repeated
+      copies and shows the path Post · Quiet › section.pk › div.pk-list ›
+      article.pk-card › p.pk-text.
+- [x] 2026-12-18: Changing that element's text in the inspector updates all
+      three posts at once, not the other designs. **Save** writes the
+      Component Thing (no `data-tt-node` saved); `/p/post-kit` shows the change
+      after reload.
+- [x] 2026-12-18: With **Elements** selected the first click picks the `h1`;
+      a second click types over its literal text, Enter commits, Save stores
+      it in the Component, not as a page label override.
+- [x] 2026-12-18: Duplicate, Move down, Delete and Add inside → Text work on
+      the selected element; Esc steps element → parent → component.
+- [x] 2026-12-18: At 360 px the toolbar (with the Components | Elements
+      switch) fits with no horizontal scroll.
+- [ ] Another user's Component on your page: the inspector says it belongs to
+      them and its fields are disabled; per-page label overrides still work.
+- [ ] A branch draft: element editing stays read-only.
+
 ## Builder lists, scrolling and transitions (2026-12-12)
 
 Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,

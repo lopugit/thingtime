@@ -310,9 +310,19 @@ export const builderGuideSections = [
 		examples: [{ title: 'Change one query key', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'query', scope: 'page', merge: true, params: { sort: 'price' } }, children: ['Cheapest first'] } }]
 	},
 	{
+		id: 'editing-components',
+		title: 'Editing a Component in place',
+		paragraphs: [
+			'Every element inside a Component is its own Builder element. In Edit, nothing needs expanding: the Components | Elements switch in the toolbar sets what a click picks. With Components, the first click selects the whole component; a click inside the selected component then picks the element under the pointer. With Elements, the first click picks the element straight away. Esc steps out: element, then the element around it, then the component.',
+			'The inspector shows the selected element’s path, its tag, text, class, attributes and CSS, with Select parent, Move up, Move down, Duplicate, Delete and Add inside (text, box, image, button, link). Click selected literal text on the canvas to type over it. Text with {placeholders} shows data and is changed in the inspector.',
+			'An element drawn once per list item is one element: an edit changes every copy, and the canvas outlines them all. Changes show at once everywhere the Component is used on the page and save to the Component Thing with Save. Only the Component’s owner can change it; someone else’s Component stays read-only until you make your own copy.'
+		]
+	},
+	{
 		id: 'composition',
 		title: 'Child templates: props, slots and children inside a Component',
 		paragraphs: [
+			'Deprecated (18 December 2026): existing pages keep working, but do not author new ttTemplates, ttUse or ttSlot. Hidden named parts cannot be selected or edited as blocks. Write each part as ordinary elements in the Component (every element is selected and edited in place in the Builder) or place another saved Component as its own block. Templates will merge into Components, which with element blocks will take arguments shown in the Builder inspector.',
 			'Name parts of a Component’s template with ttTemplates and draw them with ttUse, the way a React component draws child components. ttTemplates: { name: node } sits on an element, usually the root (a saved render’s root must be an element): { tag: "section", ttTemplates: { card: … }, children: [ … ] }. It can also wrap a node: { ttTemplates: { … }, node: … }. The names reach that element, everything inside it and the templates themselves, so a template can use its siblings and itself (a tree, up to 32 levels deep). An inner ttTemplates adds names and can shadow an outer one. Names are literal: a letter or _ followed by up to 63 letters, digits, _ or -.',
 			'{ ttUse: "card", props: { title: "{item.name}", price: { ttArg: "item.price" } } } draws card. props is worked out in the caller’s scope (tokens, ttArg and ttExpr all work) and read inside the template as {props.title}. A template sees only props and the page’s own context (query, page, viewer, last, clock, itemStates), never the caller’s other names such as item or a component argument, so it draws the same wherever it is used. An unknown name draws fallback, or nothing.',
 			'Slots are React children. children: [ … ] (the default slot) and named slots: { actions: [ … ] } draw where the template puts { ttSlot: "default" } or { ttSlot: "actions", fallback: … }. Slot content is worked out in the caller’s scope, so a card used in a ttEach row can carry that row’s own buttons. A missing slot draws its fallback.',

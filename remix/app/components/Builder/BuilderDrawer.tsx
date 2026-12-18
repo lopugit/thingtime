@@ -1,6 +1,26 @@
 import { LIVE_SOURCES } from '~/schemas/liveSources';
-import { expandedComponentBlock, templateToBlocks } from './templateBlocks';
-import { collectBlockIds, newBlockId } from './webpageBlocks';
+import {
+	appendChild,
+	canRearrange,
+	cssToStyle,
+	duplicateNode,
+	elementTrail,
+	isElementNode,
+	isRepeated,
+	moveNode,
+	nodeAt,
+	nodeKind,
+	nodeLabel,
+	nodeText,
+	parentElementPath,
+	removeNode,
+	styleToCss,
+	TEMPLATE_NODE_ATTRIBUTE,
+	updateNodeAt,
+	withNodeText,
+	type ComponentElementSelection
+} from './componentElements';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { HEIC_IMAGE_ACCEPT } from '../Attachments/heicImage';
 import React from 'react';
 import { Box, Button, Checkbox, Flex, Input, Select, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -17,11 +37,12 @@ import { DRAWER_Z } from '../Nav/Drawer/useDrawer';
 import { sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { BorderControl, CornersControl, SegmentedControl, ShadowControl, SidesControl } from './FigmaControls';
 import { CssPropertyEditor, HtmlAttributeEditor, HtmlSourceEditor } from '~/components/ElementInspector/ElementInspector';
-import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName, BUILDER_EDIT_INERT_PROPS, HTML_ALLOWED_TAGS } from '~/components/Kinds/htmlRenderPolicy';
+import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName, BUILDER_EDIT_INERT_PROPS, HTML_ALLOWED_TAGS, HTML_VOID_TAGS } from '~/components/Kinds/htmlRenderPolicy';
 import {
 	blockLabel,
 	blockLayout,
 	canAddBlockChildren,
+	collectBlockIds,
 	findBlock,
 	gridColumnsCss,
 	gridColumnsOf,
@@ -428,13 +449,142 @@ const ElementLayoutControls = ({ block, onCss, onLayout }: {
 	);
 };
 
+const ADD_INSIDE: Array<{ label: string; node: Record<string, unknown> }> = [
+	{ label: 'Text', node: { tag: 'p', children: ['Text'] } },
+	{ label: 'Box', node: { tag: 'div', props: { style: { display: 'flex', gap: '8px' } }, children: [] } },
+	{ label: 'Image', node: { tag: 'img', props: { src: '', alt: '' } } },
+	{ label: 'Button', node: { tag: 'button', props: { type: 'button' }, children: ['Button'] } },
+	{ label: 'Link', node: { tag: 'a', props: { href: '#' }, children: ['Link'] } }
+];
+const TEMPLATE_PROPS_ELSEWHERE = new Set(['className', 'class', 'style', TEMPLATE_NODE_ATTRIBUTE]);
+
+// Edits one element of a saved Component's own template. The change shows at
+// once everywhere the Component is drawn on this page and saves to the
+// Component Thing with the page.
+const TemplateElementInspector = ({ draft, component, element, onElement }: {
+	draft: UseWebpageDraft;
+	component: NonNullable<UseWebpageDraft['componentsByRef'][string]>;
+	element: ComponentElementSelection;
+	onElement?: (next: ComponentElementSelection | null) => void;
+}) => {
+	const user = useCurrentUser();
+	const [error, setError] = React.useState('');
+	const render = component.crystal?.render;
+	const node = nodeAt(render, element.path);
+	const ownerId = component.author?.id;
+	const editable = !!draft.editComponentRender && (!ownerId || ownerId === user?.id);
+	const select = (path: string | null) => onElement?.(path ? { ...element, path, index: 0 } : null);
+	const attempt = (edit: () => { render: unknown; path?: string | null }) => {
+		if (!editable) return;
+		try {
+			const next = edit();
+			draft.editComponentRender!(component.id, next.render);
+			if (next.path !== undefined) select(next.path);
+			setError('');
+		} catch (problem) {
+			setError(problem instanceof Error ? problem.message : 'That change did not apply.');
+		}
+	};
+	const change = (update: (current: Record<string, any>) => Record<string, any>) => attempt(() => ({ render: updateNodeAt(render, element.path, update) }));
+	const setProps = (update: (props: Record<string, any>) => Record<string, any>) =>
+		change((current) => {
+			const props = Object.fromEntries(Object.entries(update({ ...current.props })).filter(([, value]) => value !== undefined && value !== ''));
+			const { props: _old, ...rest } = current;
+			return Object.keys(props).length ? { ...rest, props } : rest;
+		});
+	if (!isElementNode(node))
+		return <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">This element is no longer in the component. Click another one.</Text>;
+	const kind = nodeKind(element.path);
+	const text = nodeText(node);
+	const trail = elementTrail(render, element.path);
+	const tag = node.tag;
+	const attributes: Record<string, string> = Object.create(null);
+	for (const [key, value] of Object.entries(node.props || {}))
+		if (!TEMPLATE_PROPS_ELSEWHERE.has(key) && ['string', 'number', 'boolean'].includes(typeof value)) attributes[authoredHtmlAttributeName(key)] = String(value);
+	const rearrange = canRearrange(render, element.path);
+	return (
+		<Flex direction="column" gap={3} data-testid="component-element-inspector">
+			<Flex as="nav" aria-label="Element path" wrap="wrap" alignItems="center" gap={1}>
+				<Button size="xs" variant="ghost" onClick={() => select(null)}>{component.crystal?.name || 'Component'}</Button>
+				{trail.map((path) => (
+					<React.Fragment key={path}>
+						<Text as="span" color="var(--tt-muted, #9a9aa6)" fontSize="xs" aria-hidden>›</Text>
+						<Button size="xs" variant={path === element.path ? 'solid' : 'ghost'} aria-current={path === element.path ? 'true' : undefined}
+							onClick={() => select(path)}>{nodeLabel(nodeAt(render, path))}</Button>
+					</React.Fragment>
+				))}
+			</Flex>
+			<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" lineHeight="1.6">
+				{kind === 'subcomponent' ? 'Subcomponent: every place this component draws it shows your change.' : kind === 'root' ? 'The outer element of this component.' : 'Element of this component.'}
+				{isRepeated(element.path) ? ' It is drawn once for each item, so an edit changes every copy.' : ''}
+				{editable ? ' Changes save to the component with Save.' : draft.editComponentRender ? ` This component belongs to @${component.author?.username || 'someone else'}; make your own copy to edit it.` : ' Components cannot be edited from this draft.'}
+			</Text>
+			<Box as="fieldset" disabled={!editable} minW={0} border={0} p={0}>
+				<Flex direction="column" gap={3}>
+					<ElementTagPicker key={element.path} tag={tag} onChange={(next) => change((current) => ({ ...current, tag: next }))} />
+					{text !== null && !HTML_VOID_TAGS.has(tag) ? (
+						<FieldRow label="Text">
+							<Textarea {...inputStyles} aria-label="Element text" value={text} onChange={(event) => change((current) => withNodeText(current, event.target.value))} />
+							<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">Words in {'{ }'} show data, such as {'{item.text}'}.</Text>
+						</FieldRow>
+					) : null}
+					<FieldRow label="Class">
+						<Input {...inputStyles} aria-label="Element class" value={String(node.props?.className ?? node.props?.class ?? '')}
+							onChange={(event) => setProps((props) => ({ ...props, class: undefined, className: event.target.value }))} />
+					</FieldRow>
+					<HtmlAttributeEditor
+						key={`${element.path}-attributes`}
+						tagName={tag}
+						primaryAttributes={['title', ...(tag === 'a' ? ['href', 'target', 'rel', 'aria-label'] : []), ...(tag === 'img' ? ['src', 'alt'] : [])]}
+						inputLabelPrefix="Element"
+						showRestricted
+						isAllowed={(name) => name !== 'style' && allowsAuthoredHtmlAttribute(authoredHtmlPropName(name), tag)}
+						value={attributes}
+						onChange={(next) =>
+							setProps((props) => {
+								for (const name of Object.keys(attributes)) if (!Object.prototype.hasOwnProperty.call(next, name)) delete props[authoredHtmlPropName(name)];
+								for (const [name, value] of Object.entries(next)) props[authoredHtmlPropName(name)] = value;
+								return props;
+							})
+						}
+					/>
+					<CssPropertyEditor key={`${element.path}-css`} value={styleToCss(node.props?.style)} tagName={tag}
+						onChange={(css) => setProps((props) => ({ ...props, style: Object.keys(css).length ? cssToStyle(css) : undefined }))} />
+					<Flex wrap="wrap" gap={1}>
+						<Button size="sm" variant="ghost" isDisabled={!parentElementPath(render, element.path)} onClick={() => select(parentElementPath(render, element.path))}>Select parent</Button>
+						<Button size="sm" variant="ghost" isDisabled={!rearrange} onClick={() => attempt(() => moveNode(render, element.path, -1))}>Move up</Button>
+						<Button size="sm" variant="ghost" isDisabled={!rearrange} onClick={() => attempt(() => moveNode(render, element.path, 1))}>Move down</Button>
+						<Button size="sm" variant="ghost" isDisabled={!rearrange} onClick={() => attempt(() => ({ render: duplicateNode(render, element.path) }))}>Duplicate</Button>
+						<Button size="sm" variant="ghost" color="var(--tt-danger, #c53030)" isDisabled={!rearrange}
+							onClick={() => attempt(() => ({ render: removeNode(render, element.path), path: parentElementPath(render, element.path) }))}>Delete</Button>
+					</Flex>
+					{!HTML_VOID_TAGS.has(tag) ? (
+						<FieldRow label="Add inside">
+							<Flex wrap="wrap" gap={1}>
+								{ADD_INSIDE.map((option) => (
+									<Button key={option.label} size="sm" variant="ghost" background="var(--tt-surface-alt, #f1f1f4)" onClick={() => attempt(() => appendChild(render, element.path, structuredClone(option.node)))}>{option.label}</Button>
+								))}
+							</Flex>
+						</FieldRow>
+					) : null}
+				</Flex>
+			</Box>
+			{error ? <Text role="alert" fontSize="xs" color="var(--tt-danger, #c53030)">{error}</Text> : null}
+		</Flex>
+	);
+};
+
 const BlockInspector = ({
 	draft,
 	block,
 	onDeselect,
 	onUploadToBlock,
+	element,
+	onElement,
  allowDataSources = true
 }: {
+	element?: ComponentElementSelection | null;
+	onElement?: (next: ComponentElementSelection | null) => void;
 	allowDataSources?: boolean;
 	draft: UseWebpageDraft;
 	block: WebpageBlock;
@@ -451,7 +601,6 @@ const BlockInspector = ({
 		else css[key] = value;
 		patch({ css: Object.keys(css).length ? css : undefined });
 	};
-	const [expandError, setExpandError] = React.useState('');
 	const [mediaUrlEditor, setMediaUrlEditor] = React.useState<string | null>(null);
 	const isMediaElement = block.type === 'element' && ['img', 'video', 'audio'].includes(block.tag || '');
  const canEditAttribute = (name: string) => name !== 'style' && name !== 'data-tt-action-inputs' &&
@@ -757,17 +906,13 @@ const BlockInspector = ({
 
 			{block.type === 'component' ? (
 				<>
-     <Button size="sm" onClick={() => {
-      try {
-       const ids = collectBlockIds(draft.blocks);
-       const children = templateToBlocks(component?.crystal?.render, kind => { const id = newBlockId(kind, ids); ids.add(id); return id; });
-       const replace = (blocks: WebpageBlock[]): WebpageBlock[] => blocks.map(entry => entry.id === block.id
-        ? expandedComponentBlock(entry, component?.crystal, children)
-        : { ...entry, ...(entry.children ? { children: replace(entry.children) } : {}) });
-       draft.setBlocks(replace(draft.blocks)); setExpandError('');
-      } catch (error) { setExpandError(error instanceof Error ? error.message : 'Could not expand this component'); }
-     }}>Expand into editable blocks</Button>
-     {expandError && <Text role="alert" fontSize="xs">{expandError}</Text>}
+     {component && element?.blockId === block.id ? (
+      <TemplateElementInspector draft={draft} component={component} element={element} onElement={onElement} />
+     ) : component?.crystal?.render ? (
+      <Text color="var(--tt-muted, #9a9aa6)" fontSize="xs" lineHeight="1.6">
+       Click inside this component to select one of its elements and edit it here.
+      </Text>
+     ) : null}
 
 					<Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, ui-monospace, monospace)" fontSize="10px">
 						🧩 {block.component}
@@ -908,6 +1053,9 @@ export const BuilderDrawer = (props: {
 	// upload files at the selected block (media blocks swap src in place) —
 	// powers the inspector's ⬆️ Upload button
 	onUploadToBlock?: (blockId: string, files: File[]) => void;
+	// the element selected inside a component block, if any
+	element?: ComponentElementSelection | null;
+	onElement?: (next: ComponentElementSelection | null) => void;
 }) => {
 	const {
 		title,
@@ -1069,7 +1217,7 @@ export const BuilderDrawer = (props: {
 								{regionLabel}
 							</Text>
 						) : null}
-						<Box as="fieldset" disabled={!!draft.branch?.locked} minW={0} border={0} p={0}><BlockInspector key={JSON.stringify([draft.editorScope, draft.resolved?.page?.id, draft.branch?.id, selected.id])} allowDataSources={props.allowDataSources} draft={draft} block={selected} onDeselect={onDeselect} onUploadToBlock={onUploadToBlock} /></Box>
+						<Box as="fieldset" disabled={!!draft.branch?.locked} minW={0} border={0} p={0}><BlockInspector key={JSON.stringify([draft.editorScope, draft.resolved?.page?.id, draft.branch?.id, selected.id])} allowDataSources={props.allowDataSources} draft={draft} block={selected} onDeselect={onDeselect} onUploadToBlock={onUploadToBlock} element={props.element} onElement={props.onElement} /></Box>
 					</>
 				) : !props.helpText ? (
 					<Text color="var(--tt-muted, #9a9aa6)" fontSize="xs" lineHeight="1.7">

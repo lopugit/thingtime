@@ -327,6 +327,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Components are edited in place in the Builder.** In Edit, a
+  Components | Elements switch sets what a click picks; a click inside a
+  selected component picks the element under the pointer, and Esc steps back
+  out. The element inspector edits tag, text, class, attributes and CSS and
+  moves, duplicates, deletes or adds elements. Edits show everywhere the
+  Component is drawn and save to the Component Thing with Save (owner only).
+  "Expand into editable blocks" is removed, and child templates
+  (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
+  Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
+  `ComponentElementChrome.tsx`. — **Claude (AI)**
+
 - 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
   In Builder Thingtime (not the desktop app) the main `/things` view draws the
   viewer's own "Things page" from the Thingtime app, built from individually
