@@ -106,8 +106,23 @@ a failed load, Retry sent 0 requests and the error stayed. Retry now bumps
   same in both layouts. The editor customise, save, reload and reset steps
   work.
 
+## Follow-up checks (project manager review)
+
+- Rows with media: the illustrated and rich-text test notifications draw the
+  same in native and Builder at 1280, 360 and 320 px (picture size, bold,
+  list, italics, row size). Clicking either marks it read and stays on
+  `/notifications`, because test notifications have no link.
+- The five category chips: one line at 1280, two lines at 360 and 320, same
+  positions in both layouts, no sideways scroll.
+- Found and fixed: dark buttons hovered differently. Native Chakra merges its
+  own solid hover (`bg: ttInk.600`, the theme's text colour) with the theme's
+  dimming, so a pressed chip, a pressed **Unread only** and a dark button turn
+  `#5a5a66` at 85% (75% pressed). The Builder page only dimmed the ink fill.
+  Its rules now match, and a disabled dark button keeps the ink fill. New test:
+  "dark buttons hover and press like native".
+- Feed, settings and the Thing page templates have the same hover gap. A
+  separate small PR fixes those.
+
 ## Not checked
 
 - The desktop app.
-- Opening an image or rich-text notification from a row.
-- A long category list wrapping on a phone.
