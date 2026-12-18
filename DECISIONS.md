@@ -131,7 +131,7 @@ These patterns show up again and again — default to them when unsure:
   ordering stuff". This follows the synced drawer layouts (PR #1583). The
   interface style ("Same on all my devices", Settings → Appearance →
   Navigation style) was the first preference to change: it shipped off by
-  default in PR #1676 and is on by default from PR #1678. Each device keeps the switch,
+  default in PR #1676 and is on by default from PR #1679. Each device keeps the switch,
   so turning it off on one device keeps that device's own style. When devices
   disagree, the choice picked most recently wins; a choice from before the
   stamps existed ranks above the built-in default and below any stamped
