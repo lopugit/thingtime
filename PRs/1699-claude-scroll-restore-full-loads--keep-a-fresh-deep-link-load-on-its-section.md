@@ -32,7 +32,7 @@ page's own scroll to the section, which had already stopped. Tracing
 - `remix/app/components/Shell/scrollRestorationKey.ts` keys a full page load
   by its URL (`pathname + search + hash`). In-app navigations keep their own
   history entry key.
-- `remix/app/root.tsx` passes it as `getKey`.
+- The `scroll-restoration` region in `remix/app/components/Shell/AppLayoutHost.tsx` passes it as `getKey` (it was `root.tsx` until #1689 moved the app's regions into `AppLayoutHost`).
 - Effect: a reload still returns to its saved position, a new page starts at
   the top, and Back still returns to where it was.
 

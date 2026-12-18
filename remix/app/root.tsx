@@ -1,51 +1,20 @@
-import { BrowserExtensionAccountBridge } from './components/Passwords/BrowserExtensionAccountBridge';
 import { ThingDraftsProvider } from './drafts/ThingDrafts';
-import { MobileDevicePresenceBootstrap } from './components/Devices/MobileDevicePresenceBootstrap';
-import { NativeSyncBootstrap } from './fileSync/NativeSyncBootstrap';
-import { SyncStartupNotice } from './fileSync/SyncStartupNotice';
-import { RemoteSyncBootstrap } from './fileSync/RemoteSyncBootstrap';
 import { PAGE_VIEWPORT_CSS } from './components/Layout/pageViewport';
 import { LOPU_WINDOW_Z } from './components/Nav/Drawer/useDrawer';
 import { useBackgroundRefresh } from '~/hooks/useBackgroundRefresh';
-import { Outlet, ScrollRestoration, useLoaderData, useLocation, useRevalidator } from 'react-router';
-import { scrollRestorationKey } from '~/components/Shell/scrollRestorationKey';
-import { Box } from '@chakra-ui/react';
-import { Analytics } from '@vercel/analytics/react';
+import { useLoaderData, useLocation, useRevalidator } from 'react-router';
 import React from 'react';
 import { pageTitle } from './utils/pageTitle';
 
 import type { RootLoaderData } from './root-data.server';
 import { GlobalStyles } from './globals/GlobalStyles';
-import { Main } from './components/Layout/Main';
-import { AppNav } from './components/Shell/AppNav';
-import { ShellProvider } from './components/Shell/ShellProvider';
-import { NavVariantSync } from './components/Nav/useNavVariant';
-import { InterfaceSyncHost } from './components/Nav/InterfaceSyncHost';
-import { DrawerSystem } from './components/Nav/Drawer/DrawerSystem';
+import { AppLayoutHost, type RootApp } from './components/Shell/AppLayoutHost';
 import { ChakraWrapper } from './Providers/Chakra/ChakraWrapper';
 import { ThingtimeProvider } from './Providers/ThingtimeProvider';
-import { SharePreviewHost } from './components/Sharing/SharePreviewHost';
-import { TimelineHost } from './components/Timeline/TimelineHost';
-import { ThingReplicaSyncHost } from './storage/ThingReplicaSyncHost';
 import { TimelineProvider } from './timeline/TimelineProvider';
-import { CurrentPageBuilderProvider, CurrentPageBuilderToggle } from './components/Builder/CurrentPageBuilder';
+import { CurrentPageBuilderProvider } from './components/Builder/CurrentPageBuilder';
 import { BUILDER_OVERLAY_CHROME_CSS } from './components/Builder/BuilderOverlayHost';
-import { DevKit } from './components/DevKit/DevKit';
-import { ElectronBridgeHost } from './components/Electron/ElectronBridgeHost';
-import { NativeBridgeHost } from './components/NativeBridge/NativeBridgeHost';
 import { LidarScanProvider } from './components/NativeBridge/LidarScanProvider';
-import { VisualSettingsHost } from './components/VisualSettings/VisualSettingsHost';
-import { ThemeHost } from './components/ThemeSettings/ThemeHost';
-import { ConfettiCanvas } from './components/Landing/ConfettiCanvas';
-import { EasterEggs } from './components/EasterEggs/EasterEggs';
-import { LopuPositionSync } from './components/Lopu/useLopuPosition';
-import { MessengerNotifications } from './components/Messenger/MessengerNotifications';
-import { MentionAutocompleteHost } from './components/Mentions/MentionAutocompleteHost';
-import { AutoLoginPopup } from './components/Account/AutoLoginPopup';
-import { WatchPendingApprovals } from './components/Watch/WatchPendingApprovals';
-import { SiteBlocksHost } from './components/Builder/SiteBlocksHost';
-import { LopuPageTracker } from './components/Lopu/useLopuPages';
-import { LopuHost } from './components/Lopu/LopuHost';
 import { rememberAuthReturnTo } from './utils/authReturn';
 import { bindTransferIdentity } from './utils/thingTransfer/intent';
 import { rootIdentity } from './utils/rootIdentity';
@@ -142,11 +111,23 @@ export default function App() {
 
   useBackgroundRefresh('root-data', () => revalidator.state === 'idle' ? revalidator.revalidate() : undefined, 60_000, false);
 
+  const nativeOwnerId = !identity.pending && rootData.dataPlane === 'home' && rootData.user?.accountKind === 'user' &&
+    !rootData.user.temporary && !rootData.user.isCharacter ? rootData.user.id : undefined;
+  const app = React.useMemo<RootApp>(() => ({
+    mounted,
+    popup: isAuthorizePopup,
+    passwordSurface: isPasswordSurface,
+    standalone: isStandalonePage,
+    nativeOwner: nativeOwnerId,
+    generation: identity.generation,
+    dataPlane: rootData.dataPlane,
+    pathname
+  }), [mounted, isAuthorizePopup, isPasswordSurface, isStandalonePage, nativeOwnerId, identity.generation, rootData.dataPlane, pathname]);
+
   if (identity.pending && rootData.clientIdentityGeneration !== identity.generation) return <RootRecovery refreshing />;
 
-  const nativeOwner = !identity.pending && rootData.dataPlane === 'home' && rootData.user?.accountKind === 'user' &&
-    !rootData.user.temporary && !rootData.user.isCharacter ? rootData.user.id : undefined;
-
+  // The layout itself is Builder data: the Thingtime app's page document
+  // (schemas/thingtimeApp/appLayout.ts), drawn region by region.
   return (
     <ChakraWrapper>
       <GlobalStyles />
@@ -159,79 +140,15 @@ export default function App() {
       `}</style>
       <ThingtimeProvider key={rootData.user?.id || 'guest'} accountId={rootData.user?.id} storageKey={rootData.user?.id ? `thingtime:account:${rootData.user.id}` : 'thingtime'}>
         <CurrentPageBuilderProvider accountId={rootData.user?.id}>
-        <ThingDraftsProvider>
-         <TimelineProvider>
-         <LidarScanProvider ownerId={nativeOwner} generation={identity.generation}>
-         {mounted && !isAuthorizePopup ? <><TimelineHost /><ThingReplicaSyncHost ownerId={nativeOwner} generation={identity.generation} dataPlane={rootData.dataPlane} /><SharePreviewHost /></> : null}
-        <VisualSettingsHost />
-        {mounted ? <BrowserExtensionAccountBridge /> : null}
-        <LopuPageTracker />
-        <ThemeHost />
-        {/* Mirrors settings.lopu.position into the cache useLopu reads at fire time. */}
-        <LopuPositionSync />
-        {/* Mirrors settings.nav.variant into the cache the first frame reads. */}
-        <NavVariantSync />
-        {/* Follows the account's interface style when this device opted in. */}
-        {mounted ? <InterfaceSyncHost /> : null}
-        {mounted ? <ElectronBridgeHost /> : null}
-        {mounted && nativeOwner ?
-          <><MobileDevicePresenceBootstrap ownerId={nativeOwner} generation={identity.generation} />
-          <NativeSyncBootstrap ownerId={nativeOwner} generation={identity.generation} />
-          <SyncStartupNotice ownerId={nativeOwner} generation={identity.generation} />
-          <RemoteSyncBootstrap ownerId={nativeOwner} generation={identity.generation} /></> : null}
-        {mounted ? <NativeBridgeHost /> : null}
-        {/* Invite signup and authorization/pairing use a focused auth
-            surface with their own chrome, so the app shell (nav, drawer trigger,
-            DevKit bubble, Main's footer + its 900px spacer) stays out of it. */}
-        {/* The app shell: navbar commands, the `shell` template scope and the
-            shared notifications store, around the navbar and the page. */}
-        <ShellProvider enabled={!isAuthorizePopup}>
-        <div id="lopuPageViewport">
-        {isAuthorizePopup || isPasswordSurface ? null : <DevKit />}
-        {isAuthorizePopup ? null : <AppNav />}
-        <div id="lopuPageScroll">
-        {isAuthorizePopup ? (
-          <>
-            {pathname === '/passwords/provider' && nativeOwner ? (
-              <Box display="flex" justifyContent="flex-end" px={4} pt={2} _empty={{ display: 'none' }}>
-                <CurrentPageBuilderToggle />
-              </Box>
-            ) : null}
-            <Outlet />
-          </>
-        ) : (
-          <Main>
-            {/* Per-route and global blocks render around the native screen. */}
-            <SiteBlocksHost>
-              <Outlet />
-            </SiteBlocksHost>
-          </Main>
-        )}
-        </div>
-        {isAuthorizePopup ? null : <DrawerSystem />}
-        </div>
-        </ShellProvider>
-        {/* 🦄 Lopu: global floating launcher + draggable chat window (hidden on /lopu). */}
-        {mounted && !isAuthorizePopup && !isPasswordSurface ? <LopuHost /> : null}
-        {/* ⌘K quick switcher — global palette; renders nothing until opened. */}
-        {/* Messenger: global new-message watcher (Lopu toasts + unread badge). */}
-        {mounted && !isAuthorizePopup ? <MessengerNotifications /> : null}
-        {/* @mention people suggestions for every prose field in the app. */}
-        {mounted && !isAuthorizePopup && !isPasswordSurface ? <MentionAutocompleteHost /> : null}
-        {mounted && !isAuthorizePopup ? <WatchPendingApprovals /> : null}
-        {/* Signed out here but signed in on another Thingtime deployment →
-            "continue as" suggestions (cross-deployment auto-login). */}
-        {mounted && !isAuthorizePopup ? <AutoLoginPopup /> : null}
-        {/* App-wide confetti canvas + easter eggs (🥚 party mode, window.tt). */}
-        {!isStandalonePage ? <ConfettiCanvas /> : null}
-        {mounted && !isStandalonePage ? <EasterEggs /> : null}
-         </LidarScanProvider>
-         </TimelineProvider>
-        </ThingDraftsProvider>
+          <ThingDraftsProvider>
+            <TimelineProvider>
+              <LidarScanProvider ownerId={nativeOwnerId} generation={identity.generation}>
+                <AppLayoutHost app={app} />
+              </LidarScanProvider>
+            </TimelineProvider>
+          </ThingDraftsProvider>
         </CurrentPageBuilderProvider>
       </ThingtimeProvider>
-      <ScrollRestoration getKey={scrollRestorationKey} />
-      {mounted ? <Analytics /> : null}
     </ChakraWrapper>
   );
 }

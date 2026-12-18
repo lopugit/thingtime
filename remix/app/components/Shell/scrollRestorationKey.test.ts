@@ -22,6 +22,6 @@ test('an in-app navigation keeps its own history entry key, so Back still return
 });
 
 test('the app shell restores scroll with this key', () => {
-	const root = readFileSync(new URL('../../root.tsx', import.meta.url), 'utf8');
-	assert.match(root, /<ScrollRestoration getKey=\{scrollRestorationKey\} \/>/);
+	const host = readFileSync(new URL('./AppLayoutHost.tsx', import.meta.url), 'utf8');
+	assert.match(host, /<ScrollRestoration getKey=\{scrollRestorationKey\} \/>/);
 });
