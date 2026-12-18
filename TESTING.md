@@ -15409,6 +15409,30 @@ separate from deterministic discovery/lease tests.
       member (the fork and seeded badges), the loading spinner and the error
       card with **Try again**, an attachment, a file and a scheduled Thing, the
       comments of a long thread, and saving an edit to the page.
+- [x] 2026-12-18: Builder profile equals the native profile. Local isolated
+      stack, 1280 and 360 px: your own profile and another member's in
+      Midnight, another member's and a missing username (`/profile/<none>`)
+      signed out in the light theme, and the signed-out `/profile` hero. Open
+      each in native Thingtime, then **Switch to Builder Thingtime**: every
+      text run and every coloured box at the same place, size and colour, no
+      horizontal scroll. Only the page height differs, by the Builder
+      navbar's own height. The rainbow headings stay gradient text in both.
+- [x] 2026-12-18: Builder profile controls. **Advanced 🔬** opens and closes
+      the search filters (its pressed state follows), **Edit profile ✏️**
+      opens the edit dialog, **Share link & customise preview** opens the share
+      dialog, **All settings ⚙️** goes to Settings, **Resend verification
+      email 📬** shows the sent notice and **Log out 🗝️** signs out to the
+      login page, all through the native handlers.
+- [x] 2026-12-18: Settings → Appearance → **Customise profile page in
+      Builder** opens a private page "Thingtime · Profile page" with an example
+      profile (name, email, bio note, joined line, theme chip, actions and the
+      posts heading). A profile in Builder Thingtime then loads the viewer's
+      own copy.
+- [ ] Builder profile, not yet checked: a temporary account (the log-in and
+      create-account buttons), a worn public theme chip and its try-on, the
+      loading placeholder of a slow profile, a profile with a banner, avatar
+      and bio, the desktop app (keeps the native profile), and saving an edit
+      to the page.
 
 ## ChatGPT plan connections (local/self-hosted)
 
