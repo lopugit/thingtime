@@ -15492,9 +15492,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/MessengerPage.tsx": {
-    "mtime": 1797596364.9896736,
-    "seen": 1797597814.0769112,
-    "ast_hash": "802f6ab493662830b45242d40d53b864",
+    "mtime": 1797600719.012252,
+    "seen": 1797601220.2407959,
+    "ast_hash": "fa206b8e83540db654f62d8e4f07d3a0",
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/RequestsView.tsx": {
@@ -15504,9 +15504,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/SlackSidebar.tsx": {
-    "mtime": 1797596336.0380735,
-    "seen": 1797597814.076986,
-    "ast_hash": "7e24e65c35f8e2bf0b59e2c40a7cec6f",
+    "mtime": 1797600767.7668135,
+    "seen": 1797601220.240862,
+    "ast_hash": "3bc05665b064c1da3a7b89913d5a6b75",
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/agentSessionCache.test.ts": {
@@ -17010,9 +17010,9 @@
     "semantic_hash": "f034afc9f189c3c11ec98b2fc2f85f62"
   },
   "remix/app/components/Thingtime/ContextMenu/ThingContextMenu.tsx": {
-    "mtime": 1797586256.9067092,
-    "seen": 1797587013.551123,
-    "ast_hash": "2ebb4c409dd4c750785bce8d719d5169",
+    "mtime": 1797600680.6812522,
+    "seen": 1797601220.25175,
+    "ast_hash": "e35033f3059f468d622772afd420c288",
     "semantic_hash": ""
   },
   "remix/app/components/Thingtime/ContextMenu/ThingContextMenuTrigger.tsx": {
@@ -26634,9 +26634,9 @@
     "semantic_hash": "2147477c215b8b3975078ace39bca6e2"
   },
   "DECISIONS.md": {
-    "mtime": 1797599212.775728,
-    "seen": 1797599367.1531048,
-    "ast_hash": "9490b0af989dccd8967e5f6e53c18799",
+    "mtime": 1797601094.7430212,
+    "seen": 1797601220.3103318,
+    "ast_hash": "882b3482c713b88eab3d07c4eb2d4468",
     "semantic_hash": ""
   },
   "FUNDAMENTALS.md": {
@@ -29094,9 +29094,9 @@
     "semantic_hash": "5935a79a6033f4540a084131c4badb54"
   },
   "TESTING.md": {
-    "mtime": 1797599204.4590404,
-    "seen": 1797599367.168252,
-    "ast_hash": "c5b15c31ee39673fa82200488cfc8462",
+    "mtime": 1797601443.4704268,
+    "seen": 1797601513.852448,
+    "ast_hash": "19e711ef9ded85f9cca569a71358abf9",
     "semantic_hash": ""
   },
   "TODO/TODO.md": {
@@ -29940,9 +29940,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/ui-shell-menus-and-design-system.md": {
-    "mtime": 1797599204.452682,
-    "seen": 1797599367.1728342,
-    "ast_hash": "0960fd0f810588b04505f3335b88bbd9",
+    "mtime": 1797601094.7390165,
+    "seen": 1797601220.327734,
+    "ast_hash": "29913dd1850558a6a04aef6c186c03a6",
     "semantic_hash": ""
   },
   "docs/funding-launch-plan.md": {
@@ -30186,9 +30186,9 @@
     "semantic_hash": "206103177ef24727b10304e655440e4c"
   },
   "remix/CHANGELOG.md": {
-    "mtime": 1797599267.1198816,
-    "seen": 1797599367.1747,
-    "ast_hash": "53eacaf0d346da1769f47a111d66b32c",
+    "mtime": 1797601176.274525,
+    "seen": 1797601220.329133,
+    "ast_hash": "6e94f2c44f1986cdf90c0f60f27fa1a5",
     "semantic_hash": ""
   },
   "remix/README.md": {
@@ -47442,9 +47442,9 @@
     "semantic_hash": ""
   },
   "remix/app/components/Shell/ShellPageHost.tsx": {
-    "mtime": 1797596311.4030688,
-    "seen": 1797597814.086006,
-    "ast_hash": "84794a4490918116f0d8313df5c4a544",
+    "mtime": 1797600767.766451,
+    "seen": 1797601220.248148,
+    "ast_hash": "ee0bab813020454801a9620e52154e13",
     "semantic_hash": ""
   },
   "remix/app/schemas/thingtimeApp/profilePageComponent.test.ts": {
@@ -47700,21 +47700,15 @@
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/spaceRowFields.test.ts": {
-    "mtime": 1797596552.0291693,
-    "seen": 1797597814.07778,
-    "ast_hash": "f95b7e37d9da4960cb83e4edcbf28f26",
+    "mtime": 1797600719.011878,
+    "seen": 1797601220.241547,
+    "ast_hash": "8444ed2424394956c44102d920eea5df",
     "semantic_hash": ""
   },
   "remix/app/components/Messenger/spaceRowFields.ts": {
-    "mtime": 1797596467.6297138,
-    "seen": 1797597814.077782,
-    "ast_hash": "c9158ad79543a97fcfd04495a77650b5",
-    "semantic_hash": ""
-  },
-  "remix/app/components/Shell/PointerMenu.tsx": {
-    "mtime": 1797596092.882219,
-    "seen": 1797597814.08589,
-    "ast_hash": "3847bea782a80daf49918216355f77b6",
+    "mtime": 1797600767.7670934,
+    "seen": 1797601220.241549,
+    "ast_hash": "c60564bf96a208709e75a69e3df7eef4",
     "semantic_hash": ""
   },
   "PRs/1706-claude-builder-spaces-rows--editable-row-templates-messages-spaces-rows.md": {
@@ -47739,6 +47733,30 @@
     "mtime": 1797599267.0738616,
     "seen": 1797599502.4054642,
     "ast_hash": "fa766be6fb22112a7d8e21c8d077285d",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Shell/BlockMenu.tsx": {
+    "mtime": 1797600767.76605,
+    "seen": 1797601220.248062,
+    "ast_hash": "a6165fe546f224bbb68bbebd8ff6bfda",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Shell/blockMenuCore.test.ts": {
+    "mtime": 1797600816.623734,
+    "seen": 1797601220.2481768,
+    "ast_hash": "caf4e09a3db7465ab1fbbfef45b1dba8",
+    "semantic_hash": ""
+  },
+  "remix/app/components/Shell/blockMenuCore.ts": {
+    "mtime": 1797600767.811942,
+    "seen": 1797601220.248178,
+    "ast_hash": "ac7da309fe5a6fa3260e199bc80ae1f0",
+    "semantic_hash": ""
+  },
+  "PRs/1709-claude-builder-block-menus--open-a-blocks-menu-by-right-click-touch-long-press-or-keyboard.md": {
+    "mtime": 1797601176.255186,
+    "seen": 1797601345.37687,
+    "ast_hash": "dbfbfc3813b5dcb6ce247d3b044cbffe",
     "semantic_hash": ""
   }
 }
