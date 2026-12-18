@@ -6,14 +6,15 @@ import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
-import { PROFILE_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
-import { PROFILE_PAGE_KEY, THING_PAGE_KEY, defaultProfilePageDocument, defaultThingPageDocument, profilePageDocumentCacheKey, thingPageDocumentCacheKey } from './shellNavDocument';
+import { PROFILE_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
+import { PROFILE_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultProfilePageDocument, defaultThingPageDocument, defaultThingsPageDocument, profilePageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 
 // A Builder page drawn in place of a native page's layout (the Thing page in
-// routes/thing.tsx, the profile in Profile/ProfilePage.tsx): the code-defined
+// routes/thing.tsx, the profile in Profile/ProfilePage.tsx, the Things library
+// in Things/ThingsPage.tsx): the code-defined
 // Component, or the viewer's own saved page for that key. The native page
 // keeps loading, caching and permissions, and loads this host lazily in
 // Builder Thingtime only.
@@ -27,7 +28,8 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 // Each page: its host class, saved page key, cache key, built-in page and slots.
 const PAGES = {
 	thing: { className: 'ttShellThingPage', pageKey: THING_PAGE_KEY, cacheKeyFor: thingPageDocumentCacheKey, fallback: defaultThingPageDocument, slotNames: THING_PAGE_SLOT_NAMES },
-	profile: { className: 'ttShellProfilePage', pageKey: PROFILE_PAGE_KEY, cacheKeyFor: profilePageDocumentCacheKey, fallback: defaultProfilePageDocument, slotNames: PROFILE_PAGE_SLOT_NAMES }
+	profile: { className: 'ttShellProfilePage', pageKey: PROFILE_PAGE_KEY, cacheKeyFor: profilePageDocumentCacheKey, fallback: defaultProfilePageDocument, slotNames: PROFILE_PAGE_SLOT_NAMES },
+	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES }
 } as const;
 
 export type ShellPageName = keyof typeof PAGES;

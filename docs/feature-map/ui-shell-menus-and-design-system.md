@@ -429,8 +429,9 @@ and the appearance settings.
   app with `onlyMissing` (never a full install, which would overwrite an edited
   page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
   **Customise drawer in Builder** does the same for `thingtime-drawer`,
-  **Customise Thing page in Builder** for `thingtime-thing`, and
-  **Customise profile page in Builder** for `thingtime-profile`.
+  **Customise Thing page in Builder** for `thingtime-thing`,
+  **Customise profile page in Builder** for `thingtime-profile`, and
+  **Customise Things page in Builder** for `thingtime-things`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -507,7 +508,8 @@ and the appearance settings.
   shows the native layout in native mode, and in Builder mode loads
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
-  - **One host.** `ShellPageHost` serves both pages: `page` picks the saved
+  - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
+    profile, Things library): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`.
@@ -517,11 +519,11 @@ and the appearance settings.
     chip), `claim` (a temporary profile's log-in link), `self`, `resend`,
     `filters` and `has.<part>`. The editor shows `EXAMPLE_SHELL_PROFILE`.
   - **Editor data.** `useCanvasShellScope` (`Shell/shellPageMemory.ts`) gives
-    the Builder canvas the example Thing page and profile, for a Component's
+    the Builder canvas the example Thing page, profile and Things library, for a Component's
     template (`liveComponent.tsx`) and for expanded page blocks
     (`WebpageBlocksRenderer.tsx`). With **Show my data on the canvas**
-    (`Builder/SuitePageControls.tsx`) on, it gives the last Thing page and
-    profile this viewer opened in Builder mode in this tab instead:
+    (`Builder/SuitePageControls.tsx`) on, it gives the last Thing page,
+    profile and Things library this viewer opened in Builder mode in this tab instead:
     `ShellPageHost` remembers each loaded scope in memory only.
   - **Your copy.** A viewer's saved copy of an app page shows **Reset to
     default** in the Builder page panel. It reinstalls that page and the
@@ -543,6 +545,39 @@ and the appearance settings.
     `-webkit-text-fill-color`; `componentStyleRules.ts` allows only those two
     vendor properties. `profilePageComponent.test.ts` checks the rules, states,
     commands, slots and render policy.
+- **Builder Things page.** In Builder Thingtime (not the desktop app) the main
+  `/things` library view draws `schemas/thingtimeApp/thingsPageComponent.ts`
+  (classes `ttk-`) around the native parts. `Things/ThingsPage.tsx` is the
+  seam: it builds each part once, wraps the native JSX in
+  `renderLayout(withOverlays)`, and in Builder mode loads `ShellPageHost`
+  (`page="things"`) lazily with the native layout as the Suspense fallback.
+  Dialogs, drawers and context menus (`overlays`) render once, outside the
+  host. Device sync and device pages, the Builder library (`builderMode`) and
+  the location picker stay native.
+  - **Data.** `shell.things.*` (`ShellThingsScope`): `title`, `archive`
+    (`visible`, `on`, `label`), `busy`, `transfer` (`import`, `paste`,
+    `download`), `folderArchive`, `view` (`grid`, `list`, `columns`,
+    `columnsAvailable`), `display` (`names`, `previews`), `kinds` (one entry
+    per kind filter, repeated with `ttEach`), `clipboard`, `selection`,
+    `mail`, `search` (`active`, `status`), `loading`, `empty`, `more` and
+    `has.<part>`. The editor shows `EXAMPLE_SHELL_THINGS`.
+  - **Commands.** `things.archive.toggle`, `things.import`, `things.paste`,
+    `things.download`, `things.download.folder`, `things.view {view}`,
+    `things.display {mode}`, `things.kind {id}`, `things.clipboard.clear`,
+    `things.selection {action: move|share|copy|cut|delete|clear}`,
+    `things.more` and `things.go {to: files|mail}`, each run by the native
+    handler after checking its input.
+  - **Slots.** `things-settings`, `things-create`, `things-search`,
+    `things-sort`, `things-group`, `things-breadcrumbs` (drop targets),
+    `things-tree`, `things-pinned` and `things-content` (the grid, list or
+    columns view).
+  - **Background menu.** The element marked `data-user-things-background`
+    (pinned Things and the views) opens the native background context menu on
+    a right-click; the folder tree does not.
+  - **Parity.** The search **Load more** shows "Loading more results…" in place
+    of Chakra's spinner. `thingsPageComponent.test.ts` checks the rules,
+    commands, slots, the kind list, the background marker, the example data and
+    the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
