@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { WebpageBlock } from '../../components/Builder/webpageBlocks';
+import { canAddBlockChildren, moveBlockRelative } from '../../components/Builder/webpageBlocks';
+import { thingtimeSuite } from '../appSuites/thingtime';
+import { sanitizeWebpageBlocks } from '../registry';
+import { APP_REGION_KEYS, BUILT_IN_APP_LAYOUT, acceptAppLayout, appLayoutBlocks, appLayoutRegions } from './appLayout';
+
+const document = (blocks: WebpageBlock[]) => ({ pageId: 'saved-page', blocks, componentsByRef: {} });
+const find = (blocks: readonly WebpageBlock[], native: string): WebpageBlock | undefined => {
+	for (const block of blocks) {
+		if (block.native === native) return block;
+		const inner = find(block.children || [], native);
+		if (inner) return inner;
+	}
+	return undefined;
+};
+
+test('the built-in layout draws every region exactly once', () => {
+	const regions = appLayoutRegions(BUILT_IN_APP_LAYOUT.blocks);
+	assert.deepEqual([...regions].sort(), [...APP_REGION_KEYS].sort());
+	assert.equal(new Set(regions).size, regions.length);
+	assert.ok(BUILT_IN_APP_LAYOUT.blocks.every((block) => block.type === 'native'));
+});
+
+test('the built-in layout nests the page the way root.tsx did', () => {
+	const blocks = BUILT_IN_APP_LAYOUT.blocks;
+	const names = (block: WebpageBlock | undefined) => (block?.children || []).map((child) => child.native);
+	assert.deepEqual(names(find(blocks, 'shell')), ['devkit', 'nav', 'page-scroll', 'drawer']);
+	assert.deepEqual(names(find(blocks, 'page-scroll')), ['main']);
+	assert.deepEqual(names(find(blocks, 'main')), ['page', 'footer']);
+	// Hosts before the shell, the floating hosts after it, as before.
+	const top = blocks.map((block) => block.native);
+	assert.ok(top.indexOf('theme') < top.indexOf('shell'));
+	assert.ok(top.indexOf('lopu') > top.indexOf('shell'));
+	assert.equal(top.at(-1), 'analytics');
+});
+
+test('a saved layout keeps its frames through the server block check', () => {
+	const checked = sanitizeWebpageBlocks(appLayoutBlocks());
+	assert.equal(checked.ok, true);
+	assert.deepEqual(checked.ok && checked.blocks, appLayoutBlocks());
+	// Native children are validated like any other block list.
+	const bad = sanitizeWebpageBlocks([{ id: 'app-shell', type: 'native', native: 'shell', children: 'nav' }]);
+	assert.equal(bad.ok, false);
+	const unsafe = sanitizeWebpageBlocks([{ id: 'app-shell', type: 'native', native: 'shell', children: [{ id: 'x', type: 'native', native: 'Not A Key' }] }]);
+	assert.equal(unsafe.ok, false);
+});
+
+test('a saved layout that moves regions is used', () => {
+	const moved = moveBlockRelative(appLayoutBlocks(), 'app-nav', -1);
+	assert.deepEqual(find(moved, 'shell')?.children?.map((child) => child.native), ['nav', 'devkit', 'page-scroll', 'drawer']);
+	assert.deepEqual(acceptAppLayout(document(moved))?.blocks, moved);
+	// Blocks of the viewer's own beside the regions are kept.
+	const extra = document([{ id: 'banner', type: 'text', text: 'Hello' } as WebpageBlock, ...moved]);
+	assert.deepEqual(acceptAppLayout(extra)?.blocks, extra.blocks);
+});
+
+test('regions of an installed copy take their built-in ids, so switching layouts keeps them mounted', () => {
+	// The Thingtime app installs the layout with page-scoped block ids.
+	const installed = document(moveBlockRelative(appLayoutBlocks((name) => `app-thingtime-app-${name}`), 'app-thingtime-app-nav', 1));
+	const accepted = acceptAppLayout(installed);
+	assert.ok(accepted);
+	assert.deepEqual(find(accepted.blocks, 'shell')?.children?.map((child) => child.id), ['app-devkit', 'app-page-scroll', 'app-nav', 'app-drawer']);
+	assert.equal(find(accepted.blocks, 'footer')?.id, 'app-footer');
+	// A block of the viewer's own that takes a region's id falls back to the built-in layout.
+	assert.equal(acceptAppLayout(document([{ id: 'app-nav', type: 'text', text: 'Hi' } as WebpageBlock, ...installed.blocks])), null);
+});
+
+test('a saved layout that drops, repeats or invents a region falls back to the built-in one', () => {
+	const blocks = appLayoutBlocks();
+	assert.equal(acceptAppLayout(document(blocks.filter((block) => block.native !== 'lopu'))), null);
+	assert.equal(acceptAppLayout(document([...blocks, { id: 'again', type: 'native', native: 'lopu' } as WebpageBlock])), null);
+	const invented = blocks.map((block) => (block.native === 'confetti' ? { ...block, native: 'something-else' } : block));
+	assert.equal(acceptAppLayout(document(invented)), null);
+	assert.equal(acceptAppLayout(BUILT_IN_APP_LAYOUT), BUILT_IN_APP_LAYOUT);
+});
+
+test('frames accept blocks added inside them in the Builder; plain natives do not', () => {
+	assert.equal(canAddBlockChildren(find(appLayoutBlocks(), 'shell')!), true);
+	assert.equal(canAddBlockChildren(find(appLayoutBlocks(), 'nav')!), false);
+	assert.equal(canAddBlockChildren({ id: 'status', type: 'native', native: 'status-header' } as WebpageBlock), false);
+});
+
+test('the Thingtime app installs the layout as its app page', () => {
+	const page = thingtimeSuite.pages.find((candidate) => candidate.key === 'app');
+	assert.ok(page);
+	const blocks = page.blocks({ id: (name: string) => `thingtime-${name}` } as never, {} as never, thingtimeSuite) as WebpageBlock[];
+	assert.deepEqual(appLayoutRegions(blocks), appLayoutRegions(BUILT_IN_APP_LAYOUT.blocks));
+	assert.equal(sanitizeWebpageBlocks(blocks).ok, true);
+});
