@@ -270,6 +270,20 @@ requires `api.things` 1.53.0 and `api.things-update` 1.21.0. The import map and 
 `test:api-capabilities` checks negotiation and `test:files:transfer-admissions`
 exercises the built API. See [transfer admissions](../file-sync-transfer-admissions.md).
 
+## Public downloads catalog
+
+`GET /api/v1/downloads` (`api.downloads` 1.0.0, route
+`app/routes/api/v1/downloads/_downloads.tsx`) is public and identical for every
+caller. `app/api/utils/downloads/releases.ts` holds the product list
+(`DOWNLOAD_PRODUCTS`: platform, copy, install steps, and either a GitHub tag
+prefix plus asset pattern, a real link, or an unavailable reason), pages through
+the GitHub releases API, drops drafts and pre-releases, and keeps a 5-minute
+in-instance cache that also serves stale data when GitHub fails. The route sets
+`s-maxage=300, stale-while-revalidate=86400`. Asset URLs must start with
+`https://github.com/`. To list a newly published app, add one product row; the
+page at `/downloads` (`app/routes/downloads.tsx`) needs no change. Tests:
+`app/api/utils/downloads/releases.test.ts` (in `test:api-capabilities`).
+
 ## Private device observations and locate actions
 
 `deviceObservations.ts` implements owner-only location reads/settings and
