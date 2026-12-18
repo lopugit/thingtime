@@ -6,6 +6,7 @@ import React from 'react';
 import { Box, Button, Checkbox, Flex, Input, Select, Switch, Text, Textarea } from '@chakra-ui/react';
 
 import { RichTextModal } from './RichTextModal';
+import { SuitePageControls } from './SuitePageControls';
 import { ReusableProgramEditors } from './ReusableProgramEditors';
 
 import { useLopu } from '~/components/Lopu/useLopu';
@@ -1143,6 +1144,7 @@ export const BuilderDrawer = (props: {
 					</Flex>
 				</Box>
 
+				{mode === 'page' && !draft.branch ? <SuitePageControls draft={draft} /> : null}
 				{!props.hideTransfer && !draft.branch && <ThingTransferControls id={pageId} linkKey={draft.resolved?.page?.linkKey}
 					disabledReason={!pageId || source !== 'user' || draft.dirty || metaDirty || anyDirty ? 'Save this page before copying or downloading its saved content.' : undefined} />}
 				<Flex columnGap={2}>

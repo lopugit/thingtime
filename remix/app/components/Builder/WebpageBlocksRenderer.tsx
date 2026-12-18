@@ -14,6 +14,10 @@ import { ComponentDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { useWebpageRuntime } from './webpageRuntime';
 import React from 'react';
+import { templateUsesShell, useShellScope } from '../Shell/shellContext';
+import { useCanvasShellScope } from '../Shell/shellPageMemory';
+import type { ShellScope } from '../Shell/shellScope';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useContentExecutionHeld } from './ContentExecutionHold';
 import { createPortal } from 'react-dom';
 import { BuilderOverlayHost } from './BuilderOverlayHost';
@@ -1464,6 +1468,18 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
  </Flex>, overlayHost?.current || element.ownerDocument.body);
 };
 
+// While editing, page blocks that read `shell` see the same example (or, with
+// "Show my data" on, remembered) Thing page and profile as a Component's
+// template does, in place of the empty defaults outside those pages.
+const CanvasShellScope = ({ blocks, children }: { blocks: unknown; children: React.ReactNode }) => {
+ const inherited = React.useContext(ComponentDataScope);
+ const outer = inherited.shell as ShellScope | undefined;
+ const uses = React.useMemo(() => templateUsesShell(blocks), [blocks]);
+ const live = useShellScope(uses && !outer);
+ const shell = useCanvasShellScope(outer || live, uses, useCurrentUser()?.id);
+ return uses && shell !== outer ? <ComponentDataScope.Provider value={{ ...inherited, shell }}>{children}</ComponentDataScope.Provider> : <>{children}</>;
+};
+
 export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  const held = useContentExecutionHeld();
  const outerEditing = React.useContext(BuilderEditing);
@@ -1474,9 +1490,10 @@ export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  }, [elements]);
  const content = <BlockList {...props} interactive={!!props.interactive && !held} renderNative={held ? undefined : props.renderNative} containerId={null} />;
  const drawn = props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>;
+ const editing = outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view');
  return <BlockChromeElements.Provider value={register}>
   {/* Always mounted, so switching Edit and View does not remount the page. */}
-  <BuilderEditing.Provider value={outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view')}>{drawn}</BuilderEditing.Provider>
+  <BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider>
   {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} />}
  </BlockChromeElements.Provider>;
 };

@@ -68,13 +68,14 @@ export type ServerInstalledSuite = {
 	appId?: string | null;
 };
 
-export const installSuiteOnServer = async (key: string, options: { onlyMissing?: boolean } = {}): Promise<ServerInstalledSuite> => {
-	await requireThingtimeCapability('api.webpages-suites-install', key === 'thingtime' ? '1.7.0' : key === 'mac-menu-bar' ? '1.6.0' : key === 'agent-tasks' ? '1.5.0' : key === 'media-tools' ? '1.4.0' : key === 'web-standards' ? '1.3.0' : '1.1.0');
+// options.pages (1.8.0+) resets those suite pages and their Components to the built-in version.
+export const installSuiteOnServer = async (key: string, options: { onlyMissing?: boolean; pages?: string[] } = {}): Promise<ServerInstalledSuite> => {
+	await requireThingtimeCapability('api.webpages-suites-install', options.pages ? '1.8.0' : key === 'thingtime' ? '1.7.0' : key === 'mac-menu-bar' ? '1.6.0' : key === 'agent-tasks' ? '1.5.0' : key === 'media-tools' ? '1.4.0' : key === 'web-standards' ? '1.3.0' : '1.1.0');
 	const response = await fetch('/api/v1/webpages/suites/install', {
 		method: 'POST',
 		credentials: 'include',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ key, ...(options.onlyMissing ? { onlyMissing: true } : {}) })
+		body: JSON.stringify({ key, ...(options.onlyMissing ? { onlyMissing: true } : {}), ...(options.pages ? { pages: options.pages } : {}) })
 	});
 	const data = await response.json().catch(() => null);
 	if (!response.ok || !data?.ok) throw data || { error: `Install failed (${response.status})` };

@@ -381,6 +381,16 @@ and the appearance settings.
   The navbar drawn is cached in `tt-nav-variant` for the first paint. The
   desktop app stays classic. Every later Builder rebuild of a native surface
   (the drawer next) reads the same mode; do not add a second switch.
+  **Same on all my devices** (Settings → Appearance → Navigation style,
+  `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is off by default: each
+  device keeps its own choice. Turning it on writes this device's mode and
+  Builder style to one private `settings-config` Thing (`surface:
+  'interface'`, api.things 1.70.0, fenced with `expectedUpdatedAt`) and sets
+  the local `settings.interface.sync` to `account`; while on, every change
+  here is written there, and on load the device takes the saved style. Off
+  (`device`) keeps this device's choice and leaves the saved one for the
+  others. Racing devices settle on the oldest config. Signed-out, temporary
+  and desktop-app sessions neither follow nor write.
   The host renders a block document through `WebpageBlocksRenderer`
   (`shellNavDocument.ts`): the built-in Component first, with no request, then
   the viewer's own page `thingtime-nav-<style>` when one exists. A page counts
@@ -506,6 +516,20 @@ and the appearance settings.
     `identity`, `email`, `bioPlaceholder`, `meta`, `share`, `worn` (the theme
     chip), `claim` (a temporary profile's log-in link), `self`, `resend`,
     `filters` and `has.<part>`. The editor shows `EXAMPLE_SHELL_PROFILE`.
+  - **Editor data.** `useCanvasShellScope` (`Shell/shellPageMemory.ts`) gives
+    the Builder canvas the example Thing page and profile, for a Component's
+    template (`liveComponent.tsx`) and for expanded page blocks
+    (`WebpageBlocksRenderer.tsx`). With **Show my data on the canvas**
+    (`Builder/SuitePageControls.tsx`) on, it gives the last Thing page and
+    profile this viewer opened in Builder mode in this tab instead:
+    `ShellPageHost` remembers each loaded scope in memory only.
+  - **Your copy.** A viewer's saved copy of an app page shows **Reset to
+    default** in the Builder page panel. It reinstalls that page and the
+    Components it draws (`installSuiteOnServer(key, { pages: [pageKey] })`).
+    Built-in updates never overwrite a copy. When the built-in version differs
+    from the one the copy was made or last reset from
+    (`metadata.builtinRevisions` on the app folder, `suitePageRevision`), the
+    panel also says **A newer built-in version of this page is available.**
   - **Commands.** `profile.edit`, `profile.logout`, `profile.resend`,
     `profile.share`, `profile.theme`, `profile.filters.toggle` and
     `profile.go {to: login|register|feed|settings}`, each run by the native
