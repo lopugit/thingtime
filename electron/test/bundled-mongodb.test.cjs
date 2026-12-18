@@ -38,7 +38,7 @@ test('candidate MongoDB code runs only after trust verification and new builds r
 	const scripts = path.join(__dirname, '../scripts');
 	const signed = await fs.readFile(path.join(scripts, 'verify-signed-app.mjs'), 'utf8');
 	assert.ok(signed.indexOf('await verifyBundledMongo(') > signed.indexOf('await verifySignedArtifacts('));
-	assert.ok(signed.indexOf('await verifyBundledMongo(') > signed.indexOf("stapler', 'validate'"));
+	assert.ok(signed.indexOf('await verifyBundledMongo(') > signed.indexOf('source=Notarized Developer ID'));
 	assert.match(signed, /pinned: requireBundledMongo, execute: requireBundledMongo/u);
 	assert.match(signed, /requireBundledMongo \|\| existsSync\(mongoRoot\)/u);
 	for (const script of ['build-local-app.mjs', 'build-production-app.mjs', 'build-unsigned-release.mjs']) {
