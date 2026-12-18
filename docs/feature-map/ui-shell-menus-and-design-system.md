@@ -235,6 +235,19 @@ explicit saved choices survive. See the unified Lopu checklist in `TESTING.md`.
 
 Mobile native presence is owned by `Devices/MobileDevicePresenceBootstrap` in the authenticated root shell, separately from sync admissions and page lifetime. `mobileDevicePresence.ts` refreshes saved native pairing status while visible, on resume/online/bridge readiness, with bounded retry backoff and immediate identity cancellation. Settings/setup retains explicit pairing; it does not own a second polling loop. Run its deterministic lifecycle tests and the mobile-presence checklist in `TESTING.md`.
 
+## Downloads page
+
+`/downloads` (`remix/app/routes/downloads.tsx`) is built from the quiet-surface
+components: one `QuietDisclosure` per platform (the visitor's own platform is
+first and open), one primary button per section, "How to install" and "All
+versions" as nested disclosures. Data comes from `GET /api/v1/downloads` and is
+cached on the device under `tt-downloads` for instant repaint. Linked from the
+landing "Works everywhere" row, the landing footer, the site footer
+(`components/Nav/Footer.tsx`), the drawer's Home menu and the marketing footer.
+Social copy is the route's `socialPreview` export; `SoftwareApplication`
+JSON-LD comes from `downloadsSoftwareApplications` in
+`app/api/utils/meta/socialMeta.ts`.
+
 ## Where the code lives
 
 | Concern | Path |

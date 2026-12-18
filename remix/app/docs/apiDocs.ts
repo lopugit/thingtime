@@ -11138,6 +11138,73 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'downloads',
+    contractVersion: '1.0.0',
+    featureVersion: '1.0.0',
+    group: 'platform',
+    title: 'App downloads',
+    endpoint: '/api/v1/downloads',
+    summary: 'Lists every installable Thingtime app by platform, with each published version and its GitHub release download links.',
+    detail:
+      'Powers thingtime.com/downloads. The release list is read from the public GitHub releases API of lopugit/thingtime at request time (never at build time), reduced to the products and fields the page needs, and cached: shared CDN cache for 5 minutes with stale-while-revalidate for a day, plus a 5-minute in-instance cache. Drafts and pre-releases are excluded. Every product appears even with no public build: status is "available" (versions listed newest first), "link" (a real non-download destination such as the web app or API docs) or "unavailable" (with unavailableReason and no link). Asset url values are GitHub release asset URLs; nothing is proxied. When GitHub is unreachable the last catalog this instance fetched is returned with stale: true; with no catalog the route answers 503.',
+    auth: {
+      mode: 'none',
+      description: 'Public. Cookies and bearer tokens are ignored; the response is identical for every caller and shared-cacheable.'
+    },
+    methods: ['GET'],
+    steps: [
+      'GET the endpoint. Group products by platform using the platforms array order.',
+      'For an available product, versions[0] is the latest; offer its first asset as the primary download.',
+      'Show unavailableReason for unavailable products and never invent a link.'
+    ],
+    requestExamples: [{ name: 'Catalog', description: 'Read every product and version.', method: 'GET' }],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Catalog (one product shown).',
+        headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400' },
+        body: {
+          ok: true,
+          repository: 'lopugit/thingtime',
+          fetchedAt: '2026-12-18T04:00:00.000Z',
+          platforms: [{ id: 'macos', label: 'macOS' }],
+          products: [
+            {
+              id: 'thingtime-desktop',
+              name: 'Thingtime Desktop',
+              platform: 'macos',
+              summary: 'The full Thingtime app for your Mac.',
+              requirements: 'macOS 14 or later on a Mac with Apple silicon (M1 or newer).',
+              install: ['Open the downloaded file.', 'Drag Thingtime into the Applications folder.'],
+              status: 'available',
+              unavailableReason: null,
+              link: null,
+              versions: [
+                {
+                  version: '0.1.2+build.147.gd33604bf389f',
+                  tag: 'electron-v0.1.2+build.147.gd33604bf389f',
+                  publishedAt: '2026-12-18T03:16:07Z',
+                  commit: 'd33604bf389f472d2c6ce75110c010ea86bb448b',
+                  releaseUrl: 'https://github.com/lopugit/thingtime/releases/tag/electron-v0.1.2%2Bbuild.147.gd33604bf389f',
+                  assets: [
+                    {
+                      name: 'Thingtime-Electron-App-Release-0.1.2+build.147.gd33604bf389f-macos-arm64-0.dmg',
+                      kind: 'dmg',
+                      size: 351904334,
+                      architecture: 'Apple silicon',
+                      url: 'https://github.com/lopugit/thingtime/releases/download/electron-v0.1.2%2Bbuild.147.gd33604bf389f/Thingtime-Electron-App-Release-0.1.2%2Bbuild.147.gd33604bf389f-macos-arm64-0.dmg'
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      { status: 503, description: 'GitHub is unreachable and this instance has no earlier catalog.', body: { ok: false, error: 'The release list is temporarily unavailable. Try again in a minute.' } }
+    ]
+  }),
+  endpoint({
     id: 'sitemap',
     contractVersion: '1.0.0',
     featureVersion: '1.0.0',

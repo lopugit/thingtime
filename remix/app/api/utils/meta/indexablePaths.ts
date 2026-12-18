@@ -8,7 +8,7 @@
 // by the anonymous preview's `publicContent` flag, never by this list.
 
 export const INDEXABLE_STATIC_PATH_PATTERN =
-	/^(?:\/|\/(?:welcome|about|branding|feed|explore|legal|privacy|terms)(?:\/)?|\/(?:docs|design-system)(?:\/.*)?)$/;
+	/^(?:\/|\/(?:welcome|about|branding|downloads|feed|explore|legal|privacy|terms)(?:\/)?|\/(?:docs|design-system)(?:\/.*)?)$/;
 
 export const isIndexableStaticPath = (path: string): boolean => INDEXABLE_STATIC_PATH_PATTERN.test(path);
 
@@ -19,6 +19,7 @@ export const STATIC_SITEMAP_PATHS: readonly string[] = [
 	'/',
 	'/welcome',
 	'/branding',
+	'/downloads',
 	'/feed',
 	'/explore',
 	'/docs',
