@@ -19,6 +19,7 @@ import { Main } from './components/Layout/Main';
 import { AppNav } from './components/Shell/AppNav';
 import { ShellProvider } from './components/Shell/ShellProvider';
 import { NavVariantSync } from './components/Nav/useNavVariant';
+import { InterfaceSyncHost } from './components/Nav/InterfaceSyncHost';
 import { DrawerSystem } from './components/Nav/Drawer/DrawerSystem';
 import { ChakraWrapper } from './Providers/Chakra/ChakraWrapper';
 import { ThingtimeProvider } from './Providers/ThingtimeProvider';
@@ -169,6 +170,8 @@ export default function App() {
         <LopuPositionSync />
         {/* Mirrors settings.nav.variant into the cache the first frame reads. */}
         <NavVariantSync />
+        {/* Follows the account's interface style when this device opted in. */}
+        {mounted ? <InterfaceSyncHost /> : null}
         {mounted ? <ElectronBridgeHost /> : null}
         {mounted && nativeOwner ?
           <><MobileDevicePresenceBootstrap ownerId={nativeOwner} generation={identity.generation} />

@@ -1075,12 +1075,17 @@ ACL-checked search conditions, not client-only filtering. Coverage:
 `scripts/builder-entrypoint-acceptance.mjs` real API/browser check.
 
 Installing an app suite (`api/utils/webpages/suites.ts`,
-`POST /api/v1/webpages/suites/install`, `api.webpages-suites-install` 1.7.0)
+`POST /api/v1/webpages/suites/install`, `api.webpages-suites-install` 1.8.0)
 keeps one private Builder app per viewer and suite, found again by
 `crystal.metadata.suiteKey`. New parts are created inside it, parts still at
 the viewer's root move in, and parts filed in another folder stay put. The
 entry point is set only when empty or deleted, and the response carries
-`appId`. Coverage: the opt-in `suites.integration.test.ts`.
+`appId`. `pages: [pageKey]` (1.8.0) resets those pages and the Components they
+draw to the built-in version and keeps every other part. The app folder's
+`crystal.metadata.builtinRevisions` records, per page, the built-in revision
+(`schemas/suitePageRevision.ts`) each copy was made or last reset from; the
+Builder compares it to say a newer built-in version is available. Coverage:
+the opt-in `suites.integration.test.ts` and `suitePageRevision.test.ts`.
 
 ## Reviewed account recovery planning
 

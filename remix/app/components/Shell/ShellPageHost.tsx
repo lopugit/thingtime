@@ -8,7 +8,9 @@ import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
 import { PROFILE_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
 import { PROFILE_PAGE_KEY, THING_PAGE_KEY, defaultProfilePageDocument, defaultThingPageDocument, profilePageDocumentCacheKey, thingPageDocumentCacheKey } from './shellNavDocument';
+import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 
 // A Builder page drawn in place of a native page's layout (the Thing page in
 // routes/thing.tsx, the profile in Profile/ProfilePage.tsx): the code-defined
@@ -72,6 +74,12 @@ export default function ShellPageHost({ page, scope, parts, handlers }: ShellPag
 
 	const latestRef = React.useRef({ handlers, outerRun, lopu });
 	latestRef.current = { handlers, outerRun, lopu };
+
+	// The Builder canvas can show this page's data in place of its example.
+	const viewerId = useCurrentUser()?.id;
+	React.useEffect(() => {
+		if (viewerId) rememberShellPage(viewerId, scope);
+	});
 
 	const run = React.useCallback<ShellCommandRunner>((input, origin, trusted) => {
 		const current = latestRef.current;

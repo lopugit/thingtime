@@ -4,6 +4,7 @@ import { getThingsCollection } from '../mongodb/collections';
 import { createThing, fail, isFail, updateThing, type Fail, type Viewer } from '../things/things';
 import { ACL_OWNER } from '~/schemas/registry';
 import { materializeSuite, suiteEntryPageKey, suiteSlug, type BehaviourSuite } from '~/schemas/behaviourSuites';
+import { suitePageComponentKeys, suitePageRevision } from '~/schemas/suitePageRevision';
 // Import the app-suite REGISTRY, not just the lookup: registration is a
 // module side effect, and this route can be the first server module to run
 // after a dev rebuild — without this import `pokeworld` would 404 here until
@@ -70,6 +71,8 @@ const SAMPLE_STAMP = 'suiteSample';
 // crystal.metadata[APP_MARKER] = suite key: finds the same Builder app folder
 // again on every install, whatever the viewer has renamed it to
 const APP_MARKER = 'suiteKey';
+// crystal.metadata[REVISIONS_MARKER][pageKey] = the built-in revision that page copy was made from
+export const REVISIONS_MARKER = 'builtinRevisions';
 
 const ownSuiteApp = async (viewerId: string, suiteKey: string): Promise<OwnDoc | null> => {
 	const things = await getThingsCollection();
@@ -83,38 +86,48 @@ const ownSuiteApp = async (viewerId: string, suiteKey: string): Promise<OwnDoc |
 const thingExists = async (shareId: string): Promise<boolean> =>
 	!!(await (await getThingsCollection()).findOne({ shareId } as any, { projection: { _id: 1 } }));
 
-export const installSuiteForViewer = async (viewer: Viewer, key: unknown, options: { onlyMissing?: boolean } = {}): Promise<Fail | InstallSuiteResult> => {
+// options.pages resets those pages (suite page keys) and the Components their
+// built-in blocks reference to the built-in version; every other existing part
+// is kept, as with onlyMissing.
+export const installSuiteForViewer = async (viewer: Viewer, key: unknown, options: { onlyMissing?: boolean; pages?: string[] } = {}): Promise<Fail | InstallSuiteResult> => {
 	if (!viewer?.id) return fail(401, 'Sign in to install a suite');
 	const suiteKey = typeof key === 'string' ? key.trim() : '';
 	const suite: BehaviourSuite | null = suiteKey ? ALL_SUITES.find((entry) => entry.key === suiteKey) || null : null;
 	if (!suite) return fail(404, `No suite matches "${suiteKey.slice(0, 40)}"`);
 
 	const bundle = materializeSuite(suite, 'own');
+	const resetPages = new Set(options.pages || []);
+	const unknownPage = [...resetPages].find((page) => !bundle.pages.some((entry) => entry.key === page));
+	if (unknownPage !== undefined) return fail(400, `${suite.title} has no page "${unknownPage.slice(0, 40)}"`);
+	const resetComponents = new Set([...resetPages].flatMap((page) => suitePageComponentKeys(bundle, page)));
+	const preserve = !!options.onlyMissing || resetPages.size > 0;
 	let created = 0;
 	let updated = 0;
 	let appId: string | null = null;
 
-	const upsert = async (kind: string, existing: OwnDoc | undefined, crystal: Record<string, unknown>, label: string): Promise<string> => {
+	// `current`: the stored crystal is now the one passed in (created, rewritten or already equal).
+	const upsert = async (kind: string, existing: OwnDoc | undefined, crystal: Record<string, unknown>, label: string, reset = false): Promise<{ id: string; current: boolean }> => {
 		if (existing) {
 			// same content → nothing to write; otherwise refresh in place
-			const keepCrystal = options.onlyMissing || JSON.stringify(existing.crystal) === JSON.stringify(crystal);
+			const same = JSON.stringify(existing.crystal) === JSON.stringify(crystal);
+			const keepCrystal = same || (preserve && !reset);
 			// a root-level part joins the app; one the viewer filed elsewhere stays put
 			const adopt = appId !== null && existing.folderId === null;
-			if (keepCrystal && !adopt) return existing.shareId;
+			if (keepCrystal && !adopt) return { id: existing.shareId, current: same };
 			const result = await updateThing(viewer, existing.shareId, { ...(keepCrystal ? {} : { crystal }), ...(adopt ? { folderId: appId } : {}) });
 			if (isFail(result)) {
 				// A move alone never stops an install (an older crystal may no longer
 				// pass today's validator): the part stays where it was.
-				if (keepCrystal) return existing.shareId;
+				if (keepCrystal) return { id: existing.shareId, current: same };
 				throw new Error(`${label}: ${result.error}`);
 			}
 			updated += 1;
-			return existing.shareId;
+			return { id: existing.shareId, current: true };
 		}
 		const result = await createThing(viewer.id, { thingtime: [kind], crystal, acl: [ACL_OWNER], folderId: appId }, viewer);
 		if (isFail(result)) throw new Error(`${label}: ${result.error}`);
 		created += 1;
-		return (result as { ok: true; doc: { shareId: string } }).doc.shareId;
+		return { id: (result as { ok: true; doc: { shareId: string } }).doc.shareId, current: true };
 	};
 
 	try {
@@ -142,19 +155,22 @@ export const installSuiteForViewer = async (viewer: Viewer, key: unknown, option
 		const schemaByName = await ownDocsByKey(viewer.id, 'schema', 'name', bundle.schemas.map((schema) => schema.crystal.name as string));
 		const schemaIds: Record<string, string> = {};
 		for (const schema of bundle.schemas) {
-			schemaIds[schema.key] = await upsert('schema', schemaByName.get(schema.crystal.name as string), schema.crystal, `schema ${schema.slug}`);
+			schemaIds[schema.key] = (await upsert('schema', schemaByName.get(schema.crystal.name as string), schema.crystal, `schema ${schema.slug}`)).id;
 		}
 
 		const componentByKey = await ownDocsByKey(viewer.id, 'component', 'componentKey', bundle.components.map((component) => component.crystal.componentKey as string));
 		const componentIds: Record<string, string> = {};
+		const currentComponents = new Set<string>();
 		for (const component of bundle.components) {
-			componentIds[component.key] = await upsert('component', componentByKey.get(component.crystal.componentKey as string), component.crystal, `component ${component.slug}`);
+			const written = await upsert('component', componentByKey.get(component.crystal.componentKey as string), component.crystal, `component ${component.slug}`, resetComponents.has(component.key));
+			componentIds[component.key] = written.id;
+			if (written.current) currentComponents.add(component.key);
 		}
 
 		const actionByKey = await ownDocsByKey(viewer.id, 'action', 'actionKey', bundle.actions.map((action) => action.crystal.actionKey as string));
 		const actionIds: Record<string, string> = {};
 		for (const action of bundle.actions) {
-			actionIds[action.key] = await upsert('action', actionByKey.get(action.crystal.actionKey as string), action.crystal, `action ${action.slug}`);
+			actionIds[action.key] = (await upsert('action', actionByKey.get(action.crystal.actionKey as string), action.crystal, `action ${action.slug}`)).id;
 		}
 
 		// sample data is seeded ONCE per suite — a viewer's edits to their
@@ -167,25 +183,34 @@ export const installSuiteForViewer = async (viewer: Viewer, key: unknown, option
 			const existing = sampleByStamp.get(stamp);
 			// passing the existing crystal back keeps the viewer's edits
 			const crystal = existing ? existing.crystal : { ...entry.crystal, schemaId: schemaIds[entry.schemaKey], [SAMPLE_STAMP]: stamp };
-			dataIds.push(await upsert('data', existing, crystal, `data ${entry.shareId}`));
+			dataIds.push((await upsert('data', existing, crystal, `data ${entry.shareId}`)).id);
 		}
 
 		const pageIds: Record<string, string> = {};
+		// The built-in revision each page copy now holds (see suitePageRevision.ts).
+		const revisions: Record<string, string> = {};
 		for (const page of bundle.pages) {
 			const bindings = Object.fromEntries(Object.entries(componentIds).map(([key, id]) => [suiteSlug(suite.key, key), id]));
 			const crystal = { ...page.crystal, blocks: bindSuiteComponentRefs(page.crystal.blocks as DemoBlock[], bindings), forkOf: page.shareId };
-			pageIds[page.key] = await upsert('webpage', pageByKey.get(page.pageKey), crystal, `page ${page.slug}`);
+			const written = await upsert('webpage', pageByKey.get(page.pageKey), crystal, `page ${page.slug}`, resetPages.has(page.key));
+			pageIds[page.key] = written.id;
+			const revision = suitePageRevision(bundle, page.key);
+			if (written.current && revision && suitePageComponentKeys(bundle, page.key).every((part) => currentComponents.has(part))) revisions[page.key] = revision;
 		}
 		const entryPageId = pageIds[bundle.pages[0].key];
 
 		// Point the app at its entry page only when it has no entry point, or its
-		// entry point was deleted; a viewer's own choice of entry stays.
+		// entry point was deleted; a viewer's own choice of entry stays. Record
+		// the built-in revision of every page this install made current.
 		if (app) {
 			const metadata = (app.crystal.metadata as Record<string, unknown> | undefined) || {};
 			const current = metadata.entryPointThingId ?? metadata.entryPageId;
 			const valid = typeof current === 'string' && current !== '' && (current === entryPageId || (await thingExists(current)));
-			if (!valid) {
-				const result = await updateThing(viewer, app.shareId, { crystal: { metadata: { ...metadata, entryPointThingId: entryPageId } } });
+			const known = metadata[REVISIONS_MARKER] && typeof metadata[REVISIONS_MARKER] === 'object' ? (metadata[REVISIONS_MARKER] as Record<string, unknown>) : {};
+			const freshRevisions = Object.entries(revisions).some(([page, revision]) => known[page] !== revision);
+			if (!valid || freshRevisions) {
+				const next = { ...metadata, ...(valid ? {} : { entryPointThingId: entryPageId }), ...(freshRevisions ? { [REVISIONS_MARKER]: { ...known, ...revisions } } : {}) };
+				const result = await updateThing(viewer, app.shareId, { crystal: { metadata: next } });
 				if (isFail(result)) throw new Error(`app folder: ${result.error}`);
 				if (!appCreated) updated += 1;
 			}
