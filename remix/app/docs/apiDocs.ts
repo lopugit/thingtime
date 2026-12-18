@@ -10159,8 +10159,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.74.0: child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect
     // and tt-style keyframes/conditions are discovered, copied and rewritten.
     // 1.75.0: optional post crystal.width ('full') and the post projection's width.
-    featureVersion: '1.75.0',
-    contractVersion: '1.75.0',
+    // 1.76.0: Webpage native blocks keep an optional children list of blocks (frames, as in the app layout).
+    featureVersion: '1.76.0',
+    contractVersion: '1.76.0',
 
 
     group: 'things',
@@ -10170,6 +10171,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
+      'Version 1.76.0 keeps an optional children list on Webpage native blocks, validated like any other block list: a frame native, such as the Thingtime app layout\'s page frame, wraps its child blocks. ' +
       "Version 1.75.0 accepts an optional post crystal.width. 'full' lets the post span the page's content area in feeds, profiles, subspaces and its own page, so an attached interactive Thing or wide media gets the whole window; absent, null or 'column' keeps the reading column and is not stored. Post projections return width as 'full' or null. Any other value is refused with 400. Comments ignore it. " +
       'Version 1.70.0 accepts settings-config Things: a named, private set of preferences for one surface (crystal name, surface, optional schemaVersion and JSON settings). Devices that follow the same configuration ID write with expectedUpdatedAt and converge on it; ordinary ownership, ACL and storage checks apply. ' +
       'Version 1.69.1 accepts empty or cleared Webpage text/HTML blocks and preserves complete text without truncation. Access checks and render sanitization remain enforced. ' +
@@ -12326,8 +12328,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.33.0: component block props and ttEach before/after, as api.things 1.73.0.
     // 1.34.0: child templates, expressions, tt-effect and style additions, as api.things 1.74.0.
     // 1.35.0: optional post crystal.width ('full' or null), as api.things 1.75.0.
-    featureVersion: '1.35.0',
-    contractVersion: '1.35.0',
+    // 1.36.0: Webpage native blocks keep an optional children list, as api.things 1.76.0.
+    featureVersion: '1.36.0',
+    contractVersion: '1.36.0',
 
     group: 'things',
     title: 'Update thing',

@@ -6093,7 +6093,9 @@ const sanitizeWebpageBlock = (
 	}
 
 	// native — a built-in app screen slot; only the matching site route renders
-	// it, everywhere else it is inert (never markup, never fetched).
+	// it, everywhere else it is inert (never markup, never fetched). A frame
+	// native (the app layout's page frame) keeps its child blocks
+	// (sanitizeWebpageBlocks walks them).
 	const native = typeof raw.native === 'string' ? raw.native.trim() : '';
 	if (!native || native.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(native)) {
 		return fail(400, `Block ${id} needs a native screen key (lowercase-dashed slug)`);
@@ -6119,7 +6121,7 @@ export const sanitizeWebpageBlocks = (input: unknown): { ok: true; blocks: Recor
   if (isFail(sanitized)) return sanitized;
   target.push(sanitized.block);
   if (Array.isArray(raw.children)) {
-   if (!['container', 'element', 'collection', 'condition'].includes(String(raw.type))) return fail(400, 'This block type cannot contain children');
+   if (!['container', 'element', 'collection', 'condition', 'native'].includes(String(raw.type))) return fail(400, 'This block type cannot contain children');
    const children: Record<string, unknown>[] = [];
    sanitized.block.children = children;
    for (const child of raw.children) pending.push({ entry: child, target: children });
