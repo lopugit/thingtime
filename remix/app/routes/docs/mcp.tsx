@@ -26,7 +26,7 @@ import {
 
 const MCP_PATH = '/api/v1/integrations/chatgpt/mcp';
 const MANIFEST_PATH = '/.well-known/thingtime-chatgpt-capabilities.json';
-const REVIEW_RESOURCE_URI = 'ui://thingtime/review-v1.1.1.html';
+const REVIEW_RESOURCE_URI = 'ui://thingtime/review-v1.1.2.html';
 
 type RpcResult = Record<string, unknown>;
 
