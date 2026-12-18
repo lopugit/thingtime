@@ -199,7 +199,15 @@ const LandingNav = () => (
 /* Hero + waitlist                                                     */
 /* ------------------------------------------------------------------ */
 
-const PLATFORM_CHIPS = ['🌐 Web', '📱 iOS', '⌨️ Raycast', '🔌 API'];
+// A chip with `to` links to where that platform is installed.
+const PLATFORM_CHIPS: { label: string; to?: string }[] = [
+	{ label: '🌐 Web' },
+	{ label: '💻 Mac', to: '/downloads#macos' },
+	{ label: '📱 iOS' },
+	{ label: '⌨️ Raycast' },
+	{ label: '🔌 API', to: '/docs/api' },
+	{ label: '⬇️ Downloads', to: '/downloads' }
+];
 
 const Hero = () => {
 	const lopu = useLopu();
@@ -311,7 +319,8 @@ const Hero = () => {
 				</Text>
 				{PLATFORM_CHIPS.map((chip) => (
 					<Box
-						key={chip}
+						key={chip.label}
+						{...(chip.to ? { as: RouterLink, to: chip.to, textDecoration: 'none' } : {})}
 						border={`2px solid ${INK}`}
 						padding="6px 12px"
 						fontSize="13px"
@@ -319,7 +328,7 @@ const Hero = () => {
 						color={INK}
 						fontFamily={DISPLAY}
 					>
-						{chip}
+						{chip.label}
 					</Box>
 				))}
 			</Flex>
@@ -858,7 +867,7 @@ const FAQS = [
 	},
 	{
 		q: 'Where does it run?',
-		a: 'Web at thingtime.com, iOS, a Raycast extension, and a REST API (v1) — one brain, every surface.'
+		a: 'Web at thingtime.com, a Mac app (Thingtime Desktop, at thingtime.com/downloads) and a REST API (v1). iOS and a Raycast extension are in testing. One brain, every surface.'
 	},
 	{
 		q: 'How can I help?',
@@ -932,6 +941,9 @@ const LandingFooter = () => (
 			</Box>
 			<Box as="a" href="https://thingtime.com" target="_blank" rel="noopener" color="inherit">
 				thingtime.com
+			</Box>
+			<Box as={RouterLink} to="/downloads" color="inherit">
+				Downloads
 			</Box>
 			<Box as={RouterLink} to={SUPPORT_PATH} color="inherit">
 				Support Thingtime
