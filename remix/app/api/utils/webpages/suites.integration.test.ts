@@ -115,3 +115,76 @@ test('app suite install keeps one Builder app holding its parts', { skip: !base 
 		}
 	}
 });
+
+// Real API check for resetting one installed app page (api.webpages-suites-install 1.8.0).
+test('resetting one app page restores it and its Component, keeps the rest and records its revision', { skip: !base }, async () => {
+	assert.ok(['localhost', '127.0.0.1'].includes(new URL(base!).hostname), 'Use a local test server');
+	const { materializeSuite } = await import('~/schemas/behaviourSuites');
+	const { ALL_SUITES } = await import('~/schemas/appSuites/index');
+	const { suitePageRevision } = await import('~/schemas/suitePageRevision');
+	const bundle = materializeSuite(ALL_SUITES.find((suite) => suite.key === 'thingtime')!, 'own');
+	let cookie = '';
+	const created = new Set<string>();
+	const request = async (path: string, method = 'GET', body?: unknown) => {
+		const response = await fetch(new URL(path, base), {
+			method,
+			headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+			...(body === undefined ? {} : { body: JSON.stringify(body) })
+		});
+		return { response, data: await response.json() };
+	};
+	const username = `suitereset${randomBytes(5).toString('hex')}`;
+	const session = await request('/api/v1/auth/register', 'POST', { username, email: `${username}@example.invalid`, password: randomBytes(24).toString('hex') });
+	assert.ok(session.response.ok, `Test session failed (${session.response.status})`);
+	cookie = session.response.headers
+		.getSetCookie()
+		.map((value) => value.split(';')[0])
+		.join('; ');
+	const install = async (body: Record<string, unknown>) => {
+		const { response, data } = await request('/api/v1/webpages/suites/install', 'POST', { key: 'thingtime', ...body });
+		assert.equal(response.status, 200, data.error);
+		for (const group of ['componentIds', 'pageIds']) for (const id of Object.values(data[group] || {})) created.add(String(id));
+		if (data.appId) created.add(data.appId);
+		return data;
+	};
+	const thing = async (id: string) => (await request(`/api/v1/things?id=${encodeURIComponent(id)}`)).data.thing;
+	const patch = async (body: Record<string, unknown>) => {
+		const { response, data } = await request('/api/v1/things', 'PATCH', body);
+		assert.equal(response.status, 200, data.error);
+	};
+
+	try {
+		const first = await install({});
+		const revisions = (await thing(first.appId)).crystal.metadata.builtinRevisions;
+		assert.equal(revisions.profile, suitePageRevision(bundle, 'profile'));
+		assert.equal(revisions.thing, suitePageRevision(bundle, 'thing'));
+		const builtInProfile = (await thing(first.pageIds.profile)).crystal;
+		const builtInComponent = (await thing(first.componentIds.profile)).crystal;
+
+		// The viewer edits the profile page, its Component and the Thing page.
+		await patch({ id: first.pageIds.profile, crystal: { blocks: [{ id: 'mine', type: 'text', text: 'My profile', style: 'heading' }] } });
+		await patch({ id: first.componentIds.profile, crystal: { description: 'My own profile Component' } });
+		await patch({ id: first.pageIds.thing, crystal: { blocks: [{ id: 'mine', type: 'text', text: 'My Thing page', style: 'heading' }] } });
+
+		// onlyMissing keeps every edit; an unknown page or a malformed list is refused.
+		await install({ onlyMissing: true });
+		assert.equal((await thing(first.pageIds.profile)).crystal.blocks[0].text, 'My profile');
+		assert.equal((await request('/api/v1/webpages/suites/install', 'POST', { key: 'thingtime', pages: ['nope'] })).response.status, 400);
+		assert.equal((await request('/api/v1/webpages/suites/install', 'POST', { key: 'thingtime', pages: 'profile' })).response.status, 400);
+
+		// Reset the profile page: it and its Component match the built-in again,
+		// the Thing page keeps its edit, and the revision stays recorded.
+		const reset = await install({ pages: ['profile'] });
+		assert.deepEqual([reset.created, reset.pageIds.profile, reset.componentIds.profile], [0, first.pageIds.profile, first.componentIds.profile]);
+		assert.deepEqual((await thing(first.pageIds.profile)).crystal.blocks, builtInProfile.blocks);
+		assert.equal((await thing(first.componentIds.profile)).crystal.description, builtInComponent.description);
+		assert.equal((await thing(first.pageIds.thing)).crystal.blocks[0].text, 'My Thing page');
+		assert.equal((await thing(first.appId)).crystal.metadata.builtinRevisions.profile, suitePageRevision(bundle, 'profile'));
+	} finally {
+		// Exact fixture-created Things only; never discover and delete account data.
+		for (const id of created) {
+			const removed = await request(`/api/v1/things?id=${encodeURIComponent(id)}`, 'DELETE');
+			assert.ok(removed.response.ok || removed.response.status === 404, `Could not remove fixture Thing (${removed.response.status})`);
+		}
+	}
+});

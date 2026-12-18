@@ -34,7 +34,7 @@ import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Ki
 import { TemplateRowCache, createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { runPageUi } from './pageUi';
 import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
-import { DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_THING, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_THING } from '../Shell/shellScope';
+import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -473,16 +473,7 @@ export const LiveTemplate = ({
 	// The app shell's scope, read only by templates that mention `shell`.
 	const usesShell = React.useMemo(() => !alreadyResolved && templateUsesShell(render), [render, alreadyResolved]);
 	const liveShell = useShellScope(usesShell);
-	// While editing, a template outside a Thing page or profile reads an example
-	// one, so every section of those pages is on the canvas to select.
-	const editing = React.useContext(BuilderEditing);
-	const shell = React.useMemo(
-		() =>
-			editing
-				? { ...liveShell, thing: liveShell.thing === DEFAULT_SHELL_THING ? EXAMPLE_SHELL_THING : liveShell.thing, profile: liveShell.profile === DEFAULT_SHELL_PROFILE ? EXAMPLE_SHELL_PROFILE : liveShell.profile }
-				: liveShell,
-		[editing, liveShell]
-	);
+	const shell = useCanvasShellScope(liveShell, React.useContext(BuilderEditing), user?.id);
 	const command = useShellCommand();
 	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.

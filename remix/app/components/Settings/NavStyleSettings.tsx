@@ -1,11 +1,12 @@
 import React from 'react';
-import { Button, Flex } from '@chakra-ui/react';
+import { Button, Flex, Switch, Text } from '@chakra-ui/react';
 import { useNavigate } from 'react-router';
 
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { installSuiteOnServer } from '../Builder/installSuite';
 import { useLopu } from '../Lopu/useLopu';
 import { NAV_VARIANTS, NAV_VARIANT_LABELS, isBuilderNavVariant } from '../Nav/navVariant';
+import { useInterfaceSync } from '../Nav/InterfaceSyncHost';
 import { useNavVariant } from '../Nav/useNavVariant';
 import { useElectronDesktop } from '../Shell/ShellProvider';
 import { SettingRow } from './SettingsSection';
@@ -31,6 +32,7 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 	const electron = useElectronDesktop();
 	const navigate = useNavigate();
 	const lopu = useLopu();
+	const sync = useInterfaceSync();
 	// Which page is being opened: the navbar's, the drawer's, the Thing page's or the profile's.
 	const [opening, setOpening] = React.useState<Part | null>(null);
 
@@ -77,6 +79,17 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 							</Button>
 						))}
 					</>
+				) : null}
+				{sync.available ? (
+					<Flex as="label" width="100%" justifyContent="flex-end" alignItems="center" gap={2} fontSize="12px" cursor="pointer" title="Off: this device keeps its own style. On: every device you sign in on uses the same style, unless you turn this off there.">
+						<Switch size="sm" isChecked={sync.following} isDisabled={sync.busy} onChange={(event) => void sync.setFollowing(event.target.checked)} data-testid="interface-sync" />
+						Same on all my devices
+					</Flex>
+				) : null}
+				{sync.error ? (
+					<Text width="100%" textAlign="right" fontSize="11px" color="var(--tt-danger, #d6455a)">
+						{sync.error}
+					</Text>
 				) : null}
 			</Flex>
 		</SettingRow>

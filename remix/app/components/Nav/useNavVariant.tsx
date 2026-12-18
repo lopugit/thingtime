@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { useThingtime } from '~/components/Thingtime/useThingtime';
+import { pushInterfaceStyle } from './InterfaceSyncHost';
 import {
 	INTERFACE_MODE_SETTING_PATH,
 	NAV_VARIANT_SETTING_PATH,
@@ -39,8 +40,9 @@ export const useNavVariant = () => {
 			writeNavVariantCache(next);
 			if (choice.builderVariant) setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
 			setThingtime?.(INTERFACE_MODE_SETTING_PATH, choice.mode, SAVE);
+			pushInterfaceStyle({ mode: choice.mode, builderVariant: choice.builderVariant || builderVariant });
 		},
-		[setThingtime]
+		[setThingtime, builderVariant]
 	);
 
 	const setMode = React.useCallback((value: InterfaceMode) => setVariant(value === 'builder' ? builderVariant : 'classic'), [setVariant, builderVariant]);
