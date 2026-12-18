@@ -58,24 +58,38 @@ export const sharedOperationAllowed = (op: string): boolean =>
 /** Iterative stored-block traversal shares the same scope boundaries as the renderer.
  * Runtime rows/results never create persistent grants. Cycles are invalid input. */
 export function visitStoredBlocks(nodes: unknown, visit: (block: Record<string, any>, scope: Record<string, unknown>) => void): void {
- const pending = Array.isArray(nodes) ? nodes.map(block => ({block, scope:{} as Record<string,unknown>})).reverse() : [];
+ const pending = Array.isArray(nodes) ? nodes.map(block => ({block, frame:{ scope:{} as Record<string,unknown>, callers: [] as Record<string,unknown>[] }})).reverse() : [];
  const seen = new WeakSet<object>();
  while (pending.length) {
-  const {block,scope:parent} = pending.pop()!;
+  const {block,frame:parent} = pending.pop()!;
   if (!block || typeof block !== 'object') continue;
   if (seen.has(block)) throw new Error('Cyclic or repeated block reference');
   seen.add(block);
-  const scope = block.source || (block.args && block.type !== 'component') ? storedComponentScope({},block.args) : parent;
+  const scope = block.source || (block.args && block.type !== 'component') ? storedComponentScope({},block.args) : parent.scope;
   visit(block,scope);
-  if (Array.isArray(block.children)) for (const child of [...block.children].reverse()) pending.push({block:child,scope});
+  const frame = wrappedChildFrame(block, scope, parent.callers);
+  if (Array.isArray(block.children)) for (const child of [...block.children].reverse()) pending.push({block:child,frame});
  }
+}
+
+/** The stored scope an expanded ttUse / ttSlot / ttLet block gives its
+ * children, as discovery sees the template operator: a template body has its
+ * props and slot values unbound (its references must be literal), slot
+ * content is visited in the caller's scope, ttLet names are unbound. */
+export function wrappedChildFrame(block: Record<string, any>, scope: Record<string, unknown>, callers: Record<string, unknown>[]): { scope: Record<string, unknown>; callers: Record<string, unknown>[] } {
+ const wrap = block.type === 'element' && block.wrap && typeof block.wrap === 'object' ? block.wrap : undefined;
+ if (!wrap) return { scope, callers };
+ if ('ttUse' in wrap) return { scope: { props: undefined, slot: undefined }, callers: [...callers, scope] };
+ if ('ttSlot' in wrap) return { scope: { ...(callers[callers.length - 1] ?? scope), slot: undefined }, callers: callers.slice(0, -1) };
+ const names = wrap.ttLet?.bind && typeof wrap.ttLet.bind === 'object' ? Object.keys(wrap.ttLet.bind) : [];
+ return { scope: { ...scope, ...Object.fromEntries(names.map(name => [name, undefined])) }, callers };
 }
 // An element block keeps its ttReorder spec ({ action, inputs, handle, ttActionRefs }) whole in data-tt-reorder.
 export const blockActionTemplate = (block: Record<string,any>) => ({tag:block.tag,props:block.props,ttAction:block.props?.['data-tt-action'],ttActionRefs:block.props?.['data-tt-action-refs'],ttReorder:block.props?.['data-tt-reorder']});
 
 export function* iterateStoredBlocks(nodes: unknown, signal?: AbortSignal): Generator<{ block: Record<string, any>; scope: Record<string, unknown> } | null> {
-	const stack: { items: Iterator<any>; scope: Record<string, unknown>; owner?: object }[] = [];
-	if (Array.isArray(nodes)) stack.push({ items: nodes.values(), scope: {} });
+	const stack: { items: Iterator<any>; scope: Record<string, unknown>; callers: Record<string, unknown>[]; owner?: object }[] = [];
+	if (Array.isArray(nodes)) stack.push({ items: nodes.values(), scope: {}, callers: [] });
 	const active = new WeakSet<object>();
 	while (stack.length) {
 		signal?.throwIfAborted();
@@ -87,7 +101,7 @@ export function* iterateStoredBlocks(nodes: unknown, signal?: AbortSignal): Gene
 		if (active.has(block)) throw new StoredReferenceUnsupportedError('Cyclic stored block tree');
 		const scope = block.source || (block.args && block.type !== 'component') ? storedComponentScope({}, block.args) : frame.scope;
 		yield { block, scope };
-		if (Array.isArray(block.children)) { active.add(block); stack.push({ items: block.children.values(), scope, owner: block }); }
+		if (Array.isArray(block.children)) { active.add(block); stack.push({ items: block.children.values(), ...wrappedChildFrame(block, scope, frame.callers), owner: block }); }
 	}
 }
 
