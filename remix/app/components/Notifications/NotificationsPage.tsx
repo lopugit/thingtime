@@ -4,6 +4,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellNotificationsPageScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -78,6 +83,13 @@ const dedupeById = (items: NotificationItem[]): NotificationItem[] => {
   return items.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
 };
 
+// Builder Thingtime draws the viewer's notifications page (Shell/ShellPageHost.tsx,
+// page `thingtime-notifications`) with the same parts; the desktop app keeps
+// this native page. Load its module early when the cached style is Builder.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+
 const FieldLabel = (props: { children: React.ReactNode }) => (
   <Text fontSize="xs" fontWeight={600} color={MUTED} flexShrink={0}>
     {props.children}
@@ -96,6 +108,8 @@ export const NotificationsPage = () => {
   const lopu = useLopu();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
 
   const filters = React.useMemo(() => parseNotificationFilters(searchParams), [searchParams]);
   const filtersKey = notificationFiltersToParams(filters).toString();
@@ -253,10 +267,82 @@ export const NotificationsPage = () => {
     setSearchParams(new URLSearchParams(), { replace: true });
   };
 
+  // Reload the current view. The filters are unchanged, so the load keys on revision.
+  const retry = () => setRevision((value) => value + 1);
+
   const today = new Date().toISOString().slice(0, 10);
   const hasUnread = page.unreadCount > 0 || page.items.some((row) => !row.readAt);
 
-  return (
+  // The native controls both layouts draw.
+  const searchInput = (
+    <Input
+      size="sm"
+      aria-label="Search notifications"
+      placeholder="Search names, previews, action titles 🔍"
+      value={qDraft}
+      maxLength={100}
+      onChange={(event) => setQDraft(event.target.value)}
+      flex="1 1 220px"
+      minWidth={0}
+      {...inputStyles}
+    />
+  );
+  const typeSelect = (
+    <Select
+      size="sm"
+      aria-label="Type"
+      value={filters.type}
+      onChange={(event) => {
+        const value = event.target.value;
+        updateFilters(withNotificationType(filters, isNotificationType(value) ? value : 'all'));
+      }}
+      width="auto"
+      maxWidth="100%"
+      {...inputStyles}
+    >
+      <option value="all">All types</option>
+      {NOTIFICATION_CATEGORIES.map((category) => (
+        <optgroup key={category} label={NOTIFICATION_CATEGORY_META[category].label}>
+          {NOTIFICATION_TYPES_BY_CATEGORY[category].map((type) => (
+            <option key={type} value={type}>
+              {NOTIFICATION_TYPE_META[type].emoji} {NOTIFICATION_TYPE_META[type].label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </Select>
+  );
+  const sinceInput = (
+    <Input
+      size="sm"
+      type="date"
+      aria-label="From day"
+      value={filters.since}
+      max={filters.until || today}
+      onChange={(event) => updateFilters({ ...filters, since: event.target.value })}
+      width="auto"
+      {...inputStyles}
+    />
+  );
+  const untilInput = (
+    <Input
+      size="sm"
+      type="date"
+      aria-label="To day"
+      value={filters.until}
+      min={filters.since || undefined}
+      max={today}
+      onChange={(event) => updateFilters({ ...filters, until: event.target.value })}
+      width="auto"
+      {...inputStyles}
+    />
+  );
+  const renderRow = (id: string) => {
+    const item = page.items.find((row) => row.id === id);
+    return item ? <NotificationRow item={item} onClick={handleRowClick} /> : null;
+  };
+
+  const renderNative = () => (
     <PageShell width={760}>
       <PageHeader
         eyebrow="Thingtime · everything that reached you 🔔"
@@ -290,40 +376,8 @@ export const NotificationsPage = () => {
             </Flex>
 
             <Flex columnGap={2} rowGap={2} flexWrap="wrap" alignItems="center">
-              <Input
-                size="sm"
-                aria-label="Search notifications"
-                placeholder="Search names, previews, action titles 🔍"
-                value={qDraft}
-                maxLength={100}
-                onChange={(event) => setQDraft(event.target.value)}
-                flex="1 1 220px"
-                minWidth={0}
-                {...inputStyles}
-              />
-              <Select
-                size="sm"
-                aria-label="Type"
-                value={filters.type}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  updateFilters(withNotificationType(filters, isNotificationType(value) ? value : 'all'));
-                }}
-                width="auto"
-                maxWidth="100%"
-                {...inputStyles}
-              >
-                <option value="all">All types</option>
-                {NOTIFICATION_CATEGORIES.map((category) => (
-                  <optgroup key={category} label={NOTIFICATION_CATEGORY_META[category].label}>
-                    {NOTIFICATION_TYPES_BY_CATEGORY[category].map((type) => (
-                      <option key={type} value={type}>
-                        {NOTIFICATION_TYPE_META[type].emoji} {NOTIFICATION_TYPE_META[type].label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </Select>
+              {searchInput}
+              {typeSelect}
               <Button
                 size="sm"
                 variant={filters.unread ? 'solid' : 'outline'}
@@ -336,28 +390,9 @@ export const NotificationsPage = () => {
 
             <Flex columnGap={2} rowGap={2} flexWrap="wrap" alignItems="center">
               <FieldLabel>From</FieldLabel>
-              <Input
-                size="sm"
-                type="date"
-                aria-label="From day"
-                value={filters.since}
-                max={filters.until || today}
-                onChange={(event) => updateFilters({ ...filters, since: event.target.value })}
-                width="auto"
-                {...inputStyles}
-              />
+              {sinceInput}
               <FieldLabel>To</FieldLabel>
-              <Input
-                size="sm"
-                type="date"
-                aria-label="To day"
-                value={filters.until}
-                min={filters.since || undefined}
-                max={today}
-                onChange={(event) => updateFilters({ ...filters, until: event.target.value })}
-                width="auto"
-                {...inputStyles}
-              />
+              {untilInput}
               {active && (
                 <Button size="xs" variant="ghost" onClick={resetFilters}>
                   Reset filters ✕
@@ -398,7 +433,7 @@ export const NotificationsPage = () => {
                 <Text fontSize="xs" color="var(--tt-danger, #d6455a)">
                   {error}
                 </Text>
-                <Button size="xs" variant="outline" onClick={() => updateFilters({ ...filters })}>
+                <Button size="xs" variant="outline" onClick={retry}>
                   Retry
                 </Button>
               </Flex>
@@ -473,6 +508,68 @@ export const NotificationsPage = () => {
         </Flex>
       )}
     </PageShell>
+  );
+
+  if (interfaceMode !== 'builder' || electron) return renderNative();
+
+  // Builder Thingtime: the same parts in the viewer's notifications page. Until
+  // its module arrives the native layout shows, so the page is never empty.
+  const summaryCount =
+    page.total === null
+      ? loading
+        ? 'Loading…'
+        : `${page.items.length} shown`
+      : `${page.total.toLocaleString()} ${page.total === 1 ? 'notification' : 'notifications'}${active ? ' match' : ''}`;
+  const notificationsPage: ShellNotificationsPageScope = {
+    signedIn: !!user,
+    categories: NOTIFICATION_CATEGORIES.map((category) => {
+      const meta = NOTIFICATION_CATEGORY_META[category];
+      return { id: category, label: `${meta.emoji} ${meta.label}`, title: `${meta.label} — ${meta.hint}`, active: filters.category === category };
+    }),
+    allCategories: filters.category === 'all',
+    unreadOnly: filters.unread,
+    filtered: active,
+    summary: `${summaryCount} · ${page.unreadCount.toLocaleString()} unread`,
+    marking,
+    allRead: !hasUnread,
+    busy: refreshing || loading,
+    dimmed: refreshing && !loading,
+    loading,
+    error: { visible: !!error, text: error || '' },
+    empty: {
+      visible: !loading && !error && page.items.length === 0,
+      icon: active ? '🔍' : '🕊️',
+      title: active ? 'Nothing matches these filters' : 'All quiet — nothing here yet',
+      text: active ? 'Loosen a filter or clear them all.' : 'Follows, comments, reactions, mentions, and your action runs will collect here.'
+    },
+    rows: page.items.map((item) => ({ id: item.id })),
+    more: { visible: !!page.nextCursor && !loading, busy: loadingMore },
+    has: { search: true, type: true, since: true, until: true }
+  };
+  return (
+    <React.Suspense fallback={renderNative()}>
+      <ShellPageHost
+        page="notifications"
+        scope={{ notificationsPage }}
+        parts={{ 'notifications-search': searchInput, 'notifications-type': typeSelect, 'notifications-since': sinceInput, 'notifications-until': untilInput }}
+        keyedParts={{ 'notifications-row': renderRow }}
+        handlers={{
+          'notifications.category': ({ input }) => {
+            const category = input.category;
+            if (category === 'all' || isNotificationCategory(category)) updateFilters(withNotificationCategory(filters, category));
+          },
+          'notifications.unread': () => updateFilters({ ...filters, unread: !filters.unread }),
+          'notifications.reset': resetFilters,
+          'notifications.read-all': () => {
+            if (hasUnread) void handleMarkAllRead();
+          },
+          'notifications.retry': retry,
+          'notifications.more': () => void loadMore(),
+          'notifications.settings': () => navigate('/settings'),
+          'notifications.login': () => navigate('/login')
+        }}
+      />
+    </React.Suspense>
   );
 };
 
