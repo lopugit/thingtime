@@ -67,9 +67,9 @@ import { isElectronDesktop } from '~/utils/electronBridge';
 const DIAGNOSTIC_ID_PATTERN = /^migration-diagnostic-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // The Builder Thing page (Builder Thingtime only). Fetching starts as this file
 // loads when the saved interface is Builder Thingtime.
-const loadShellThingPageHost = () => import('~/components/Shell/ShellThingPageHost');
-if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellThingPageHost();
-const ShellThingPageHost = React.lazy(loadShellThingPageHost);
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const MONO = 'var(--tt-font-mono, ui-monospace, monospace)';
@@ -890,7 +890,7 @@ function GenericThingPage() {
 	) : null;
 
 	// Each native part once, drawn by the native layout below or, in Builder
-	// Thingtime, by the Builder Thing page (Shell/ShellThingPageHost.tsx) in its slots.
+	// Thingtime, by the Builder Thing page (Shell/ShellPageHost.tsx) in its slots.
 	const forkPart = thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? <ForkSharedThingButton id={thing.id} linkKey={linkKey} webpage={isWebpage} /> : null;
 	const transferPart = thing && !isMetadataThing ? <ThingTransferControls id={thing.id} linkKey={linkKey} /> : null;
 	const menuPart = thing && !isMetadataThing && !diagnosticRoute ? <PersistedThingMenu id={thing.id} initialThing={{ id: thing.id, thingtime: kinds,
@@ -1174,8 +1174,9 @@ function GenericThingPage() {
 	const pageLayout = builderPage ? (
 		// Until its module arrives the native layout shows, so the page is never empty.
 		<React.Suspense fallback={nativePage}>
-			<ShellThingPageHost
-				scope={{
+			<ShellPageHost
+				page="thing"
+				scope={{ thing: {
 					kind: thing ? primaryKind : 'Thing',
 					title: displayName || 'Thing',
 					back: { href: back.to, label: back.label },
@@ -1211,7 +1212,7 @@ function GenericThingPage() {
 						scheduled: !!scheduledPart,
 						comments: !!commentsPart
 					}
-				}}
+				} }}
 				parts={{
 					'thing-fork': forkPart,
 					'thing-transfer': transferPart,
@@ -1228,12 +1229,15 @@ function GenericThingPage() {
 					'thing-scheduled': scheduledPart,
 					'thing-comments': commentsPart
 				}}
-				commands={{
-					copy: () => void copyDetail(),
-					retry: refreshThing,
-					toggleView: (view) => (view === 'preview' ? setShowPreview(!showPreview) : setShowData(!showData)),
-					go: (to) => {
-						const target = to === 'back' ? back.to : to === 'page' ? (openVisible ? ownPage : null) : postPart ? postHref : null;
+				handlers={{
+					'thing.copy': () => void copyDetail(),
+					'thing.retry': () => refreshThing(),
+					'thing.view.toggle': ({ input }) => {
+						if (input.view === 'preview') setShowPreview(!showPreview);
+						else if (input.view === 'data') setShowData(!showData);
+					},
+					'thing.go': ({ input }) => {
+						const target = input.to === 'back' ? back.to : input.to === 'page' ? (openVisible ? ownPage : null) : input.to === 'post' && postPart ? postHref : null;
 						if (target) navigate(target);
 					}
 				}}

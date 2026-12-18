@@ -418,8 +418,9 @@ and the appearance settings.
   Navigation style) switches the style. **Customise in Builder** installs the
   app with `onlyMissing` (never a full install, which would overwrite an edited
   page) and opens the viewer's `thingtime-nav-<style>` page in the Builder.
-  **Customise drawer in Builder** does the same for `thingtime-drawer`, and
-  **Customise Thing page in Builder** for `thingtime-thing`.
+  **Customise drawer in Builder** does the same for `thingtime-drawer`,
+  **Customise Thing page in Builder** for `thingtime-thing`, and
+  **Customise profile page in Builder** for `thingtime-profile`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -464,14 +465,14 @@ and the appearance settings.
   `schemas/thingtimeApp/thingPageComponent.ts` (classes `ttt-`) around the
   native panels. `routes/thing.tsx` is the seam: it builds each part once,
   shows the native layout in native mode, and in Builder mode loads
-  `Shell/ShellThingPageHost.tsx` lazily with the native layout as the Suspense
+  `Shell/ShellPageHost.tsx` lazily with the native layout as the Suspense
   fallback.
   - **Data.** `shell.thing.*` (`ShellThingScope` in `shellScope.ts`): the
     header (`kind`, `title`, `back`), `loading`, `error`, `ready`, the summary
     (`name`, `id`, `author`, `kinds`, `audience`, `owner`, `seeded`, `open`),
     the Views card (`views`), `wide`, `preview`, `post.href`, and `has.<part>`
     for every slot. No raw Thing data or link key is in the scope; the data
-    view is a slot. `ShellThingScopeContext` carries it; a navbar or drawer
+    view is a slot. `ShellPageScopeContext` carries it; a navbar or drawer
     reads the empty default. While editing in the Builder a template outside
     a Thing page reads `EXAMPLE_SHELL_THING`, so every section is on the canvas.
   - **Commands.** `thing.copy`, `thing.retry`, `thing.view.toggle {view:
@@ -489,6 +490,35 @@ and the appearance settings.
     match only `ttt-` classes, so they never reach native slot content;
     `thingPageComponent.test.ts` checks this, the commands, the slots and the
     render policy.
+- **Builder profile page.** In Builder Thingtime (not the desktop app)
+  `/profile` and `/profile/:username` draw
+  `schemas/thingtimeApp/profilePageComponent.ts` (classes `ttp-`) around the
+  native parts. `Profile/ProfilePage.tsx` is the seam: it builds each part once,
+  shows the native layout in native mode, and in Builder mode loads
+  `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
+  the Suspense fallback. The Edit profile modal stays outside the host.
+  - **One host.** `ShellPageHost` serves both pages: `page` picks the saved
+    page key, cache key, built-in Component and slot names. A new page adds one
+    row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
+    `shellContext.tsx` and commands in `shellCommands.ts`.
+  - **Data.** `shell.profile.*` (`ShellProfileScope`): exactly one of
+    `anonymous`, `missing`, `loading` and `ready`; `username`, `name`,
+    `identity`, `email`, `bioPlaceholder`, `meta`, `share`, `worn` (the theme
+    chip), `claim` (a temporary profile's log-in link), `self`, `resend`,
+    `filters` and `has.<part>`. The editor shows `EXAMPLE_SHELL_PROFILE`.
+  - **Commands.** `profile.edit`, `profile.logout`, `profile.resend`,
+    `profile.share`, `profile.theme`, `profile.filters.toggle` and
+    `profile.go {to: login|register|feed|settings}`, each run by the native
+    handler.
+  - **Slots.** `profile-banner`, `profile-avatar`, `profile-bio`,
+    `profile-relationships`, `profile-heatmap`, `profile-filters`,
+    `profile-composer` and `profile-posts`.
+  - **Parity.** The template copies the Chakra values (Button sm and xs, the
+    outline variant's `border: 0px solid`, the rainbow buttons and title).
+    Gradient text needs `-webkit-background-clip` and
+    `-webkit-text-fill-color`; `componentStyleRules.ts` allows only those two
+    vendor properties. `profilePageComponent.test.ts` checks the rules, states,
+    commands, slots and render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,

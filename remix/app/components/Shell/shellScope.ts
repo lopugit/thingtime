@@ -41,7 +41,7 @@ export const DEFAULT_SHELL_DRAWER: ShellDrawerScope = Object.freeze({
 	account: { label: 'Log in', href: '/login' }
 }) as ShellDrawerScope;
 
-// The Thing page (/thing/:id, Shell/ShellThingPageHost.tsx). Only that host
+// The Thing page (/thing/:id, Shell/ShellPageHost.tsx). Only its page host
 // fills it, from what the native page shows. The Thing's own data, its link
 // key and the native panels never enter it: they are slots.
 export const THING_PAGE_PARTS = ['fork', 'transfer', 'menu', 'metadata', 'storage', 'paths', 'fileLocation', 'attachment', 'filePreview', 'post', 'preview', 'data', 'scheduled', 'comments'] as const;
@@ -121,6 +121,76 @@ export const EXAMPLE_SHELL_THING: ShellThingScope = Object.freeze({
 	has: { ...DEFAULT_SHELL_THING.has, preview: true, data: true }
 }) as ShellThingScope;
 
+// The profile page (/profile, /profile/:username; Shell/ShellPageHost.tsx).
+// Only its page host fills it. The banner, picture, bio, relationship counts,
+// activity, search filters, composer and posts are slots.
+export const PROFILE_PAGE_PARTS = ['banner', 'avatar', 'bio', 'relationships', 'heatmap', 'filters', 'composer', 'posts'] as const;
+export type ProfilePagePart = (typeof PROFILE_PAGE_PARTS)[number];
+
+export type ShellProfileScope = {
+	// Exactly one is true: signed out with no username, no such profile, still
+	// loading someone else's profile, or a profile to show.
+	anonymous: boolean;
+	missing: boolean;
+	loading: boolean;
+	ready: boolean;
+	// The username asked for (the not-found text).
+	username: string;
+	name: string;
+	identity: string;
+	// The owner's email line, when they show it.
+	email: { visible: boolean; text: string };
+	// Your own profile with no bio yet.
+	bioPlaceholder: boolean;
+	meta: { visible: boolean; text: string };
+	share: boolean;
+	// The owner's public theme chip.
+	worn: { visible: boolean; label: string; title: string };
+	// Your own temporary profile (log in or create an account) or your own profile.
+	claim: { visible: boolean; label: string };
+	self: boolean;
+	resend: boolean;
+	filters: { visible: boolean; open: boolean; active: boolean; label: string };
+	has: Record<ProfilePagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_PROFILE: ShellProfileScope = Object.freeze({
+	anonymous: false,
+	missing: false,
+	loading: false,
+	ready: false,
+	username: '',
+	name: '',
+	identity: '',
+	email: { visible: false, text: '' },
+	bioPlaceholder: false,
+	meta: { visible: false, text: '' },
+	share: false,
+	worn: { visible: false, label: '', title: '' },
+	claim: { visible: false, label: '' },
+	self: false,
+	resend: false,
+	filters: { visible: false, open: false, active: false, label: 'Advanced 🔬' },
+	has: Object.fromEntries(PROFILE_PAGE_PARTS.map((part) => [part, false])) as Record<ProfilePagePart, boolean>
+}) as ShellProfileScope;
+
+// What the Builder canvas shows while the profile page is being edited.
+export const EXAMPLE_SHELL_PROFILE: ShellProfileScope = Object.freeze({
+	...DEFAULT_SHELL_PROFILE,
+	ready: true,
+	username: 'you',
+	name: 'Example person',
+	identity: '@you',
+	email: { visible: true, text: 'you@example.com ✅' },
+	bioPlaceholder: true,
+	meta: { visible: true, text: 'Joined December 2026 · 3 posts' },
+	share: true,
+	worn: { visible: true, label: 'Wearing "Midnight" 🌈', title: 'Your active theme — open the Theme Studio' },
+	self: true,
+	resend: true,
+	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' }
+}) as ShellProfileScope;
+
 export type ShellScope = {
 	path: string;
 	// First path segment; '' at /.
@@ -132,6 +202,7 @@ export type ShellScope = {
 	electron: boolean;
 	drawer: ShellDrawerScope;
 	thing: ShellThingScope;
+	profile: ShellProfileScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -152,6 +223,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	electron: false,
 	drawer: DEFAULT_SHELL_DRAWER,
 	thing: DEFAULT_SHELL_THING,
+	profile: DEFAULT_SHELL_PROFILE,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -225,6 +297,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		electron: inputs.electron,
 		drawer: { ...DEFAULT_SHELL_DRAWER, open: inputs.drawerOpen, direction: inputs.drawerDirection },
 		thing: DEFAULT_SHELL_THING,
+		profile: DEFAULT_SHELL_PROFILE,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },
