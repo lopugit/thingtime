@@ -158,11 +158,35 @@ export const socialMetaFromPreview = (origin: string, preview: SocialPreview): S
 		'@graph': [
 			{ '@type': 'WebSite', '@id': websiteId, url: `${origin}/`, name: SITE_NAME, publisher: { '@id': publisherId } },
 			page,
-			organizationStructuredData(origin)
+			organizationStructuredData(origin),
+			...(path === '/downloads' ? downloadsSoftwareApplications(origin, pageId, publisherId) : [])
 		]
 		}
 	};
 };
+
+// One SoftwareApplication per publicly installable app on /downloads. Only
+// apps with a real public build are listed; versions change per release, so
+// they are left to the page rather than frozen into crawler markup.
+const DOWNLOADABLE_APPS = [
+	['Thingtime Desktop', 'The full Thingtime app for Mac.'],
+	['Thingtime Recovery', 'A guided installer for the Thingtime Mac apps.'],
+	['Commander', 'A keyboard launcher for macOS.'],
+	['Thingtime Widgets', 'Thingtime widgets for the macOS desktop.']
+] as const;
+
+export const downloadsSoftwareApplications = (origin: string, pageId: string, publisherId: string) =>
+	DOWNLOADABLE_APPS.map(([name, description]) => ({
+		'@type': 'SoftwareApplication',
+		name,
+		description,
+		applicationCategory: 'ProductivityApplication',
+		operatingSystem: 'macOS 14 or later (Apple silicon)',
+		downloadUrl: `${origin}/downloads`,
+		offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+		publisher: { '@id': publisherId },
+		mainEntityOfPage: { '@id': pageId }
+	}));
 
 // Path → meta. Any data-plane failure degrades to a safe, noindex page rather
 // than returning the static shell's wrong canonical/title on a deep URL.
