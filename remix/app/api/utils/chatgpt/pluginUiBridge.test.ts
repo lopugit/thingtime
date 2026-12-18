@@ -62,7 +62,7 @@ test('shipped MCP App initializes before readiness and renders early tool result
   assert.equal(ui.messages.length, 1);
   assert.equal(ui.messages[0].method, 'ui/initialize');
   assert.deepEqual(JSON.parse(JSON.stringify(ui.messages[0].params)), {
-    appInfo: { name: 'Thingtime', version: '1.1.1' }, appCapabilities: {}, protocolVersion: '2026-01-26'
+    appInfo: { name: 'Thingtime', version: '1.1.2' }, appCapabilities: {}, protocolVersion: '2026-01-26'
   });
   ui.result({ things: [{ title: 'Early result' }] });
   assert.match(ui.root.innerHTML, /Early result/);
@@ -171,6 +171,29 @@ test('legacy-only hosts are deliberately selected after unsupported initializati
   await ui.expire(); await click;
   assert.equal(ui.elements.get('#apply')!.disabled, true);
   assert.equal(ui.timers.size, 0);
+});
+
+test('tool errors show one inline error even when the host sends only text content', async () => {
+  // Claude Desktop marked report_thingtime_agent_task Failed while this card still read "Ready".
+  const cases = [
+    { isError: true, structuredContent: { error: 'Input body is required', status: 400 } },
+    { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: 'Input body is required', status: 400 }) }] },
+    { isError: true, content: [{ type: 'text', text: 'Input body is required' }] }
+  ];
+  for (const params of cases) {
+    const ui = app(); await ui.init();
+    ui.send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params });
+    assert.match(ui.root.innerHTML, /role="alert"><div class="title bad">Input body is required</);
+    assert.doesNotMatch(ui.root.innerHTML, />Ready</);
+    assert.match(ui.root.innerHTML, /role="status"><\/span>/, 'the status line does not repeat the error');
+  }
+  const unnamed = app(); await unnamed.init();
+  unnamed.send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { isError: true, content: [{ type: 'text', text: '{}' }] } });
+  assert.match(unnamed.root.innerHTML, /class="title bad">Thingtime could not complete this request\.</);
+  const ok = app(); await ok.init();
+  ok.send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: JSON.stringify({ result: { ok: true } }) }] } });
+  assert.match(ok.root.innerHTML, /<div class="title">Ready</);
+  assert.doesNotMatch(ok.root.innerHTML, /role="alert"/);
 });
 
 test('confirmation-required tool errors retain the signed plan and enable the explicit confirmation flow', async () => {
