@@ -143,7 +143,26 @@ add it to that list.
 
 ## Prioritized spec for the rest
 
-Shipped from the earlier list: P1 persisted page state, template expressions,
+Shipped from the earlier list: P1 Builder editing for the new syntax (18
+December 2026): **Expand into editable blocks** now expands `ttTemplates`,
+`ttUse`, `ttSlot`, `ttLet`, `ttExpr`/`ttCount`/`ttArg` children, `ttEach`
+`before`/`after`/`empty`, `tt-effect` and `tt-dialog` without new block types.
+Element blocks gained three fields: `value` (a text run: text or one
+`ttExpr`/`ttCount`/`ttArg`), `part` (`before`, `after` or `empty` under an
+expanded `ttEach`; `trigger` or `close` under a `tt-dialog`) and `wrap`
+(`{ ttUse, props }`, `{ ttSlot, bind }` or `{ ttLet: { bind, onError } }`).
+The expanded blocks draw the same HTML as the Component
+(`templateBlocksParity.test.ts`), each block edits on its own, and sharing
+discovery visits a `ttUse` wrap's children with only its props and page
+context, as for the template. Saving them needs `api.things` 1.76.0,
+`api.things-update` 1.36.0 and `api.webpages-resolve` 1.29.0. Expansion still
+refuses, with a message: a template that uses itself (blocks are a finite
+tree), a template that is never used (it would be lost), a `ttExpr`/`ttLet`
+whose `onError` is an element, and `ttMerge`. A template used twice becomes
+two independent copies: editing one use does not change the other.
+Re-collapsing blocks into one shared template is not built yet.
+
+Also shipped: P1 persisted page state, template expressions,
 effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
 `tt-component`; P2 key maps and blur, media control and download (as text),
 `tt-style` media/container/keyframes/colour scheme, and suite-level shared
@@ -161,32 +180,25 @@ state. What remains (tracked as a Priority 1 item in
    Components. Cycles and depth are refused. `ttUse` already proves the
    scope rules (props + page context only; slots in the caller scope).
    Acceptance: nested editing, sharing, private copy and reload.
-2. **Builder editing for the new syntax.** Expanding a Component into blocks
-   refuses `ttTemplates`/`ttUse`/`ttSlot`/`ttExpr`/`ttLet` and `tt-effect`
-   explicitly (no silent flattening). Add block types for a template
-   definition, a template use with slot children and an effect, so each part
-   is individually selectable and editable, and let element blocks carry
-   `tt-effect`.
-
 ### P2
 
-3. Optimistic `$ui` patch on an Action (`optimistic: { … }`) applied at once
+2. Optimistic `$ui` patch on an Action (`optimistic: { … }`) applied at once
    and reverted on failure.
-4. Focus, blur and scroll *triggers* for `tt-effect` (`on: "focus" | "blur" | "scroll"`
+3. Focus, blur and scroll *triggers* for `tt-effect` (`on: "focus" | "blur" | "scroll"`
    with thresholds), built on the same `$ui`-only, gesture-aware rules.
-5. Field rules: `tt-form` `rules: [{ name, op, value | valueArg, message }]`
+4. Field rules: `tt-form` `rules: [{ name, op, value | valueArg, message }]`
    with inline messages and `aria-invalid`.
-6. `$ui measure` into a local key, and `$ui download` of a same-origin
+5. `$ui measure` into a local key, and `$ui download` of a same-origin
    authorized attachment (the current `download` saves text only).
-7. Visitor-writable Things: an Action capability for anonymous or
+6. Visitor-writable Things: an Action capability for anonymous or
    any-signed-in writers into a dedicated schema, with rate limits, quota,
    moderation and owner review. Needs a security review before building.
 
 ### P3
 
-8. Nested layout routes for `/p/` suites (`layout` page with an outlet
+7. Nested layout routes for `/p/` suites (`layout` page with an outlet
    block) and typed dynamic segments.
-9. Drawer, tooltip and lightbox presets as saved Components (not native
+8. Drawer, tooltip and lightbox presets as saved Components (not native
    code) composed from `tt-dialog`, `tt-carousel`, `tt-style` and `ttTemplates`.
 
 Each item needs: the canonical contract and validator, capability version,

@@ -703,7 +703,13 @@ const BlockInspector = ({
    {['element', 'collection', 'condition'].includes(block.type) ? <>
     {block.type === 'element' ? <>
      <ElementTagPicker key={block.id} tag={block.tag || 'div'} onChange={tag => patch({ tag })} />
-     <FieldRow label="Text"><Textarea {...inputStyles} aria-label="Block text" value={block.text || ''} onChange={e => patch({ text: e.target.value })} /></FieldRow>
+     {block.value === undefined ? <FieldRow label="Text"><Textarea {...inputStyles} aria-label="Block text" value={block.text || ''} onChange={e => patch({ text: e.target.value })} /></FieldRow>
+      // A text run expanded from a Component: plain text, or one ttExpr / ttCount / ttArg.
+      : typeof block.value === 'string' ? <FieldRow label="Value"><Textarea {...inputStyles} aria-label="Block value" value={block.value} onChange={e => patch({ value: e.target.value })} /></FieldRow>
+      : <FieldRow label="Value"><StructuredValue key={`${block.id}-value`} label="Block value" value={block.value} onChange={value => value !== undefined && patch({ value })} /></FieldRow>}
+     {block.wrap ? <FieldRow label={'ttUse' in block.wrap ? 'Child template use' : 'ttSlot' in block.wrap ? 'Slot' : 'Named values'}>
+      <StructuredValue key={`${block.id}-wrap`} label="Block wrap" value={block.wrap} onChange={value => value && typeof value === 'object' && patch({ wrap: value as typeof block.wrap })} />
+     </FieldRow> : null}
      {block.tag?.startsWith('tt-') ? ['name', 'placeholder', 'defaultValue', 'href', 'src', 'alt', 'title', 'type', 'data-tt-action'].map(key => <FieldRow key={key} label={key}>
       <Input {...inputStyles} aria-label={`Element ${key}`} value={String(block.props?.[key] ?? '')} onChange={event => patch({ props: { ...block.props, [key]: event.target.value } })} />
      </FieldRow>) : <HtmlAttributeEditor

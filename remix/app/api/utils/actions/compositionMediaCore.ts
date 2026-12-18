@@ -191,6 +191,8 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
    if(block.type === 'element') {
     render({tag:block.tag,props:block.props});
     render({tag:block.tag,props:block.props},0,'stored',scope);
+    // An expanded ttUse passes its props like a template use does.
+    if (block.wrap?.ttUse !== undefined) { render({ttUse:block.wrap.ttUse,props:block.wrap.props}); render({ttUse:block.wrap.ttUse,props:block.wrap.props},0,'stored',scope); }
    }
  });
 	if (kinds.includes('webpage')) {
@@ -330,6 +332,7 @@ export function* iterateStoredCompositionMedia(kinds: string[], crystal: Record<
 				yield* ids;
 			}
 			if (block.type === 'element') yield* render({ tag: block.tag, props: block.props }, scope);
+			if (block.type === 'element' && block.wrap?.ttUse !== undefined) yield* render({ ttUse: block.wrap.ttUse, props: block.wrap.props }, scope);
 		}
 		yield* values(crystal.previewBg, 'style', {}, true);
 	}
