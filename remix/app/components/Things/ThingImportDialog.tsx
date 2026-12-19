@@ -14,13 +14,15 @@ import { isTransferEmoji, emojiTransferFile } from '~/utils/thingTransfer/emoji'
 type ImportDialogProps = {
   ownerId: string;
   initialBundle?: TransferBundle | null;
+  /** Several transfers already read from pasted or picked files. */
+  initialBundles?: TransferBundle[] | null;
   folderId: string | null;
   onClose: () => void;
   onImported: (destination: string | null) => void;
 };
 
 export const ThingImportDialog = (props: ImportDialogProps) => {
-  const [queue, setQueue] = useState<TransferBundle[]>(props.initialBundle ? [props.initialBundle] : []);
+  const [queue, setQueue] = useState<TransferBundle[]>(props.initialBundles?.length ? props.initialBundles : props.initialBundle ? [props.initialBundle] : []);
   const [generation, setGeneration] = useState(0);
   const [completed, setCompleted] = useState(0);
   const [running, setRunning] = useState(false);
