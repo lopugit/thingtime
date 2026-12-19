@@ -3965,9 +3965,15 @@ email whose link points at the attacker.
       version, method, expiry, signature, or missing/changed Range must fail.
       Range-only URLs must never serve a whole object or a clamped range.
 - [ ] Download all: at desktop and narrow mobile widths, posts and comments
-      with multiple stored attachments show no inline `Download all` pill or
-      bulk-download control in their media lightbox. Open the post/comment ⋯
-      context menu and choose **Files → Download all files (N files)**. This
+      with multiple stored attachments show no inline `Download all` pill under
+      their gallery. Their media popup shows a **Download all** button beside
+      the copy-link buttons (wrapping below them at 375px); it saves the same
+      ZIP as the menu. A message, Lopu chat or chat-archive gallery with two or
+      more stored files shows the same button, which saves each file in turn
+      (toast "Saving N files"; Chrome asks once to allow multiple downloads)
+      and every file arrives. One stored file shows no button. Open the
+      post/comment ⋯ context menu and choose
+      **Files → Download all files (N files)**. This
       fetches `GET /api/v1/attachments/archive?id=<post>&manifest=1` first,
       then saves `<post opener>.zip`; unzip it and confirm every stored
       file is present in gallery order with duplicate names suffixed ` (2)`,

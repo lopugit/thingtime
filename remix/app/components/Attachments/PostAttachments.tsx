@@ -25,7 +25,7 @@ import {
 } from './attachmentUiCore';
 import { useAttachmentArchive } from './useAttachmentArchive';
 import type { ArchiveNoun } from './attachmentArchiveActions';
-import { MediaLightbox } from './MediaLightbox';
+import { MediaLightbox, type GalleryDownloadAll } from './MediaLightbox';
 import { galleryDeeplinkPosition, gallerySharePath, withGalleryDeeplink } from './mediaGalleryCore';
 import { AudioAttachmentPlayer } from './AudioAttachmentPlayer';
 import type { PublicAttachment } from './attachmentTypes';
@@ -322,6 +322,9 @@ type PostAttachmentsProps = {
 	galleryId?: string;
 	// what the owning Thing is called in toasts and tooltips
 	archiveNoun?: Extract<ArchiveNoun, 'post' | 'comment'>;
+	// false keeps "Download all" in the media popup only, not as a row under
+	// the gallery (feed posts keep theirs in the ⋯ menu)
+	inlineDownloadAll?: boolean;
 };
 
 const PostAttachmentsGallery = ({
@@ -333,6 +336,7 @@ const PostAttachmentsGallery = ({
 	postId,
 	galleryId,
 	archiveNoun = 'post',
+	inlineDownloadAll = true,
 	onDownloadAll
 }: PostAttachmentsProps & {
 	// supplied only by galleries that can offer an archive (see PostAttachments)
@@ -363,7 +367,21 @@ const PostAttachmentsGallery = ({
 	// a lone file already has its own download control. Linked media has no bytes.
 	const stored = downloadableAttachments(normalized);
 	const storedBytes = stored.reduce((sum, attachment) => sum + (Number.isFinite(attachment.size) ? attachment.size : 0), 0);
-	const downloadAll = postId && stored.length > 1 && onDownloadAll ? () => onDownloadAll(archiveNoun) : undefined;
+	const downloadAll = inlineDownloadAll && postId && stored.length > 1 && onDownloadAll ? () => onDownloadAll(archiveNoun) : undefined;
+	// The server ZIP covers posts and comments only (it refuses messages), so
+	// other galleries save each stored file through the same content link the
+	// popup's own Download button uses, spaced so browsers keep every one.
+	const saveEachFile = () => stored.forEach((attachment, position) => window.setTimeout(() => {
+		const link = document.createElement('a');
+		link.href = mediaUrl(attachmentContentUrl(attachment.id, true));
+		link.download = attachment.name;
+		document.body.append(link);
+		link.click();
+		link.remove();
+	}, position * 400));
+	const lightboxDownloadAll: GalleryDownloadAll | undefined = stored.length < 2 ? undefined
+		: onDownloadAll ? { files: stored.length, zip: true, run: () => onDownloadAll('gallery') }
+		: { files: stored.length, zip: false, run: saveEachFile };
 
 	const layout: PostMediaLayout = mediaLayout && visualMedia.length > 1 ? mediaLayout : { ...mediaLayout, mode: 'masonry' };
 
@@ -602,7 +620,7 @@ const PostAttachmentsGallery = ({
 				index={lightbox.index}
 				isOpen={lightbox.open}
 				onClose={closeLightbox}
-				onDownloadAll={downloadAll && onDownloadAll ? () => onDownloadAll('gallery') : undefined}
+				downloadAll={lightboxDownloadAll}
 				onIndexChange={writeDeeplink}
 				shareLink={galleryId ? (index) => {
 					const position = positionOf(index);
