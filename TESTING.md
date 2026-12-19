@@ -9518,6 +9518,912 @@ resume unfinished Android gates only when requested.
   release acceptance. Retain Android's later-date status and original app data.
 
 
+- [ ] Admin provider checkboxes persist after reload; Allow all current models
+  updates every existing compatible row, while Auto-allow new models affects
+  future discoveries only. Individually disabled rows stay disabled after sync.
+- [ ] Desktop and 390px admin layouts: checkboxes are labeled, wrap inside the
+  provider card, and disable while a save/sync is pending. Failed saves roll back.
+- [ ] A complete paginated list adds compatible new versions and hides absent
+  models from public Lopu/shared waterfall selectors. Admin keeps retired rows.
+  An explicitly selected retired model fails without a substituted/replayed turn.
+- [ ] Empty/malformed/oversized lists, authentication failures, generic 404s,
+  quota failures and partial pagination do not erase prior availability. Cold
+  database failure does not re-enable all models. Test first-sync-before-seed.
+- [ ] Concurrent processes honor the Mongo lease and cooldown; publication is
+  atomic and an expired worker cannot overwrite a newer snapshot. A concurrent
+  admin policy edit is re-read on transaction retry. Run against a replica set.
+- [ ] Cron rejects missing/wrong credentials and HEAD/POST; response is no-store.
+  Admin manual sync rejects non-admins and is rate-limited. Daily production
+  execution requires CRON_SECRET and credential scopes (README setup).
+- [ ] Model-not-found in shared chat/musing/waterfall requests refreshes only
+  that provider; personal vault errors never mutate the shared catalogue.
+  Failed discovery is reported, with no raw credential/provider error leakage.
+
+Automated regressions: `modelSync.test.ts`, `models.test.ts`,
+`models.route.test.ts`, `vercel-config.test.mjs`; existing Lopu streaming and
+model-selection suites cover the consuming surfaces. Live provider calls remain
+separate from deterministic discovery/lease tests.
+
+- Anthropic catalogue discovery: a dedicated ANTHROPIC_MODELS_API_KEY takes precedence over the legacy API key; neither reaches inference. A 401/403 shows a redacted credential hint and preserves prior availability. Raw provider bodies and credentials never enter sync reports.
+
+## Incoming mail
+
+- [ ] Add more than one account in Settings → Email; configure IMAP, POP3 and both, TLS and required STARTTLS. Reload and edit without echoing saved passwords.
+- [ ] Toggle Cloud and Local independently, including both off. Cloud-off sync refuses on the server; local-only credentials never enter a Thingtime API request. Enabling cloud on a previously local account creates the remote revision correctly.
+- [ ] Connect the local connector with the exact origin/token. Refuse an unrelated origin, wrong token, private/reserved DNS answer, invalid certificate and plaintext downgrade. Test slow/disconnected providers without losing the cached inbox.
+- [ ] Discover folders, page older mail, and compare rendered sender, subject and body with the fixture/provider. Verify POP3 UIDL identity and dot unstuffing, IMAP UIDVALIDITY changes, and no DELE/STORE/MOVE/EXPUNGE commands.
+- [ ] `/mail` and `/email` show all accounts, All inboxes and individual folders. Create a proxy from at least two different accounts; editing/removing it leaves all source folders/messages unchanged.
+- [ ] Open Things → Mail on desktop and mobile. Confirm the same signed-in accounts, proxy inboxes and available messages as at `/mail`. Back returns to Things.
+- [ ] With cloud mail disabled, create a proxy using a device-cached folder. Open Mail in an independent browser profile signed into the same account. Verify the account settings, proxy and source folder appear without any message bodies or app passwords being copied. Verify legacy local setup is promoted once on the original device and a different account cannot read it.
+- [ ] On a cloud-enabled Gmail account, compose a draft without sending it. Check its fields on a second device through Thingtime Mail. Test a stale save, a pending send receipt, discard, and cloud-disabled behavior. Confirm scoped and foreign access and generic Things reads refuse drafts.
+- [ ] Read previously synced mail offline. Reload with the app shell already available, navigate to a message, search cached text and confirm the offline copy survives. Large messages are visibly partial; HTML/scripts/tracking pixels do not execute or load.
+- [ ] Switch/logout during load, save and sync. No previous user's mail flashes in the next account. A changed remote hostname/username never reuses an old local password. A stale browser tab cannot overwrite newer encrypted device records.
+- [ ] Retry an uncertain save with the same id/writeId and payload; changed payload and stale revision refuse. Remove the account during sync: old completion cannot recreate its children. Verify generic Thing search/read/share and foreign-folder references refuse private mail.
+- [ ] Inspect account form, checkbox groups, proxy selection, long subjects and open message on desktop and 375 px mobile; scroll to the bottom with no horizontal overflow, clipping or hidden controls.
+
+- [ ] Local mail sync passes the real browser CSP in both dev and production policy; only the fixed connector HTTP origin is allowed. Verify after a fresh document navigation, since a cached document can retain its previous CSP.
+
+## Collapsible settings cards (2026-10-17)
+
+- [ ] At desktop and 390px, visit every personal Settings category in both the
+      full page and popup. Sections start collapsed with a title, description,
+      and available status. Expand/collapse using pointer, Enter, and Space;
+      controls stay reachable and an unsaved field survives closing/reopening.
+- [ ] Admin AI Providers, Lopu, Platform, and Access & limits contain the former
+      System controls in the matching category. Verify reload, Back, and legacy
+      `/admin/system#secure-vault` and `/admin/system#lopu-accounts` links.
+      Anonymous and non-admin visitors still see the access gate.
+- [ ] Deep-linked sections (`#secure-vault`, `#lopu-instructions`,
+      `#lopu-credits`, `#gift-invites`) open their enclosing cards automatically.
+      Unrelated sections remain collapsed. A card can still be closed afterward.
+- [ ] Expand long labels, hints, endpoint names, model descriptions and wide
+      controls at 390px and in the settings popup. Text must retain readable
+      width, controls wrap below it, and there is no horizontal page overflow.
+- [ ] Run `/scripts/settings-sections.browser.html` on local Vite: the regression
+      uses real card/row components with synthetic fields to check initial state,
+      draft preservation, nested deep links and narrow layout. It performs no
+      API writes and does not prove authenticated server mutation behavior.
+
+## Automatic iOS TestFlight and vault delivery
+
+- [ ] Inspect an exact pending or failed TestFlight delivery with the `status`
+  operation. If Builds has no matching record, verify the iOS upload state and
+  diagnostic codes against Build Uploads. Ensure provider descriptions and
+  unrelated builds stay out of the result, and no archive or upload starts.
+- [ ] Before merging an iOS change, require the exact TestFlight Xcode
+  `native-pr-compile` job. It compiles the app and tests without signing;
+  passing a newer local Swift compiler does not cover this gate.
+- [ ] Run the shared FileSync package and native suite on the release runner.
+  The simulator uses its host kernel: exercise the unsupported rename-flag
+  fallback with `NativeFileDestinationTests`, retain no-follow/exclusive/swap
+  protections, and reject symlinks, occupied targets and intervening mutations.
+  Errors other than `EINVAL` must not trigger the compatibility retry.
+- [ ] Run `test:ios-release`, both capability suites and `server/utils/apiFallback.test.ts`.
+  Reject foreign repo/owner/workflow/source, PR/develop/tag events, stale/replayed
+  tokens, previews, disabled policy, oversized payloads and arbitrary environment
+  keys before disclosure; confirm all responses are private/no-store and audit
+  failures return no secrets. The release request must never follow API fallback.
+- [ ] Migrate a disposable bundle through the real admin/API flow; repeat with a
+  different bundle and verify the existing value is preserved. Ordinary admin
+  lists contain metadata only; revealing a selected item requires fresh verification.
+- [ ] Run the Python package and Ruby version-allocation regressions. A missing
+  widget executable, mismatched App Group or phone/Watch/widget build number must
+  stop publishing before upload. Inspect signed entitlements on both archive and IPA.
+- [ ] After approved rollout, verify a native main push triggers the workflow,
+  web-only pushes do not, and feature-branch manual dispatch cannot publish.
+  Include shared `apple/FileSync/**` changes in this trigger check; its source
+  and tests are part of the iOS build even when no `iOS/**` file changes.
+  Check exact App Store Connect build, internal tester availability and the real
+  iPhone Home/Lock Screen widget pickers before claiming device delivery.
+
+
+### Native mail and API relay
+
+- In Email settings, verify existing accounts retain connector mode; new desktop
+  accounts offer direct app sync and new browser/iOS accounts offer API relay.
+  Change modes and reopen the editor; cloud storage and device sync stay independent.
+- Relay without a connector: keep cloud storage off, select API relay, sync IMAP
+  and POP3, reload, read cached mail, and combine folders in a proxy inbox. Confirm
+  the API receives the password only on explicit sync, never settings storage.
+- Refuse cross-origin, wrong-owner, anonymous, scoped/service, oversized, disabled
+  or non-relay requests; rate-limit before dialing; revoked sessions suppress
+  the reply. No provider exception, password or message body appears in logs.
+- Direct desktop sync uses the bundled provider, without a localhost helper.
+  Verify top-level origin isolation, cancellation, navigation and two-request
+  concurrency; failures never fall back to the API or reveal provider errors.
+- Private desktop API proxy accepts only its pinned HTTPS endpoint and same-origin
+  loopback caller. Ordinary web deployments must refuse fallback without reading
+  or forwarding credentials. Exercise both `/mail` and `/mail/sync` boundaries.
+- Build/install the signed desktop app and iOS simulator. In the iOS drawer,
+  Mail opens the selected deployment; relay uses that session and saves the device
+  cache. Do not claim direct iOS sockets, background sync or Watch mail support.
+- Add/Edit account opens its form immediately, even though settings groups default
+  to collapsed; collapsing and reopening preserves unsaved edits.
+- Check the connection selector and explanatory text at desktop and narrow mobile
+  sizes; credentials are masked and the buttons remain reachable.
+
+
+## Gmail Google authorization
+
+- [ ] In Email settings, start Google consent without an app password. On web,
+  desktop and iOS, confirm Google opens outside embedded WebViews, then return
+  and confirm the exact selected Gmail address. The Thingtime account stays the
+  same; cancel/denial never adds an account.
+- [ ] Exercise duplicate callback/finish, wrong session/origin, account switch,
+  logout, expiry and cancellation during token exchange. Only the initiating
+  live full session can finish. An uncertain finish retry creates one account.
+- [ ] Confirm plaintext Google tokens never appear in account responses, device
+  storage, provider errors or callback HTML. Removing an account erases its saved
+  grant; disabling cloud message storage preserves authorization explicitly.
+- [ ] With device-only Gmail, sync folders/messages, reload and read offline,
+  then create a device proxy inbox. No cloud message/folder documents are written.
+  With cloud enabled, verify encrypted accounted persistence and sync/delete CAS.
+- [ ] Sync a real Google account, verify token refresh, revoked consent, denied
+  scope, labels, paging and large partial messages. Synthetic transport tests
+  alone do not establish consent-screen configuration or production verification.
+- [ ] At desktop and 390px, verify Google controls, confirmation address, errors,
+  storage disclosure and Gmail editor without password/server fields; no clipping
+  or horizontal overflow. Existing IMAP/POP3 forms and transports still work.
+- [ ] Configure separate exact development/production origins in the admin vault.
+  Missing/unlisted origin or rotated client ID fails closed without fallback.
+
+- [ ] Gmail read/unread, archive, label create/rename/apply/remove, Trash and restore
+  update both the provider and the correct cached folder copies. A concurrent
+  sync cannot restore stale state after a mutation; account removal cannot revive
+  cached rows. Unsupported permanent deletion and system-label edits refuse.
+- [ ] Compose To/Cc/Bcc, Unicode subject and text; reject header injection and
+  malformed recipients. Autosave survives reload encrypted and owner-scoped.
+  Save/reopen Google drafts and refuse stale Google draft IDs, unsupported rich
+  formatting/attachments and conflicting device edits without losing content.
+- [ ] Review sender and all recipients before explicit Send. Repeated writeIds
+  never resend; changed payloads with a reused key refuse. Simulate a lost response,
+  process interruption and provider failure after dispatch: show uncertainty and
+  require checking Gmail, without automatically creating/sending another copy.
+  Known failures before dispatch leave the composer editable. Use synthetic
+  transport for sending unless the user authorizes specific real recipients.
+
+
+### Claude public catalogue and workflow save regression — 2026-10-18
+
+- Open **Choose AI waterfall** from two sections with different current orders.
+  Each dialog must select the saved waterfall matching its own ordered endpoints,
+  models, effort and speed, including when the saved library arrives after open.
+  Preserve an explicit saved-template selection and edits made before refresh;
+  unmatched and inherited configurations must not select an unrelated template.
+  Cancel/reopen must use the latest section value. Saving a matched template
+  updates its existing ID and revision instead of creating a duplicate.
+- Claude Opus 5.5 must offer low, medium, high, xhigh and max effort; default
+  effort leaves Anthropic's medium default intact. Future unverified models
+  must remain default-only until their capabilities are verified.
+- With no Anthropic API key and no inference credentials, run admin sync or the
+  authenticated cron. Compare new Claude IDs and lifecycle states with Anthropic's
+  public model status table. Verify public provenance, unknown account access,
+  preserved admission toggles, and no retirement based only on an omitted ID.
+- Exercise denied API catalogue access, malformed/empty public docs, network
+  failure and explicit retired rows. Failures retain the last good catalogue.
+- Enable a newly discovered compatible model, open AI workflow model order, and
+  verify it appears without editing the compiled base list. Disabled models stay
+  absent; conservative unknown effort/speed/pricing remain unknown/default-only.
+- Save & apply a named order, reload, and independently GET the shared order.
+  Verify the same ordered IDs persist without pressing Save model order. Force
+  the shared-settings save to fail: dialog stays open, error is visible, retry
+  updates the saved template without duplication. Cancel and Save waterfall do
+  not apply shared settings; Apply waterfall stages edits as before.
+- On desktop and 390px mobile, scroll the admin page and expanded dialog fully;
+  inspect model menus, long source labels, errors, and all footer controls.
+
+- Before isolated compiled-server acceptance, supply a local JWT secret and Mongo replica set; assert responses have no `x-thingtime-api-fallback` header before creating fixtures or changing settings.
+
+## Local API fallback safety and incident cleanup (2026-10-18)
+
+- [ ] Run `test:root-data`, `test:migrations`, `test:api-capabilities`, and the seed-fixture script tests.
+- [ ] Build Nitro with `NITRO_PRESET=node-server npm --prefix remix run build:server`; run `node remix/scripts/local-api-isolation-smoke.mjs`. Require enforced OS denial for direct IP and redirected outbound traffic before launching either server. Verify both Nitro and Vite reject registration/write/root-data requests with 503, no cookies and no fallback headers. Do not use personal credentials or production Mongo configuration.
+- [ ] On the deployed admin UI, dry-run only `cleanup-accidental-catalog-account-2026-10-18`; verify exact incident identity and idle-account counts before confirming. Check the account is absent afterward, neighboring users remain, and a second dry-run reports zero. Retain delivery/audit records.
+- [ ] Missing/invalid fallback origins, normal web servers, and NODE_ENV=test must never proxy; explicit installed-desktop HTTPS bridges retain database preconditions.
+
+- OpenAI vault import: anonymous/non-admin and cross-origin requests must fail; missing server key must create nothing. Import from AI Providers, verify the redacted OpenAI entry named `OPENAI_THINGTIME_API_KEY`, reload, retry and confirm one unchanged entry. No secret may appear in browser responses. Existing chat and credential order must remain intact.
+
+## Mac menu bar and reusable device scripts
+
+- Editable-block regression: expand a saved HTML-template Component into blocks; select the title, input, button, image and a nested repeated-card field separately. Change text/style, duplicate/reorder/delete a child, save and reload. Verify Action references and source refresh still work. Exact boolean props must preserve false; details/dialog are open in edit mode and respect their binding in view mode. Restricted editor hosts must hide disallowed block types and data sources.
+- Menu list: Show all is the default, every snapshot row appears, changing to 5 and back works, search reaches the last item, and desktop/mobile full-page scrolling has no overflow. Compare a rendered icon with its actual menu-bar item; application fallback is explicitly labelled. Missing Screen Recording never prompts from telemetry; locked snapshots contain no icons/items.
+
+- Device and approval links must open `/things`, where paired devices live.
+- Installed browser Actions must reach the selected HTTPS account API with actor
+  and database preconditions intact; changed actors and cross-origin mutations
+  fail before execution. Unconfigured web servers and vault reveal still refuse.
+
+- Install both suites privately; edit the saved Component and Action source in
+  Builder, and verify page refresh retains last-known readings.
+- On the signed installed Mac app, compare inventory program/path/PID with
+  NSRunningApplication; distinguish missing readings from zero and false.
+- Compare cumulative CPU seconds with `ps -p <pid> -o time=` on Apple Silicon
+  and Intel. Mach absolute ticks must use the host timebase, not assume nanoseconds.
+- Check partial/collecting/locked/offline/no-node/empty states, select a Mac,
+  search and paginate every item; locked snapshots must contain no inventory.
+- At desktop and 390px widths expand details, long paths, output and earlier-run
+  controls, then scroll to the bottom with no clipping or horizontal overflow.
+- Render each installed suite without a fixture-supplied page container; verify
+  the suite itself centers its content and preserves mobile side padding.
+- Run harmless printf via a paired Mac. Inspect the complete source in approval;
+  deny one request, approve another, and verify exact stdout/exit status.
+- Script runs must require fresh approval regardless of always-allow policy;
+  unpaired, locked, incompatible or unapproved envelopes must fail closed.
+- Verify time/output limits, retry identity, expiry, owner isolation and no
+  result bytes in device event history. Save output only on explicit request.
+- Save a recipe before selecting a device or entering a Run ID; then run the
+  same form with both filled. Each Action must accept exactly its declared fields.
+- Save a full 16 KiB recipe beginning with literal `$input` text; execute the
+  saved Action and verify the exact source survives input defaults and validation.
+- Save full-sized output (including UTF-8 replacement characters) and verify
+  `extended.result` retains every character while searchable metadata validates.
+- Regression: inline collection pagination/search must retain items beyond
+  10,000 while rendering only the current page and including default styles.
+- Run the isolated browser fixture and focused native/backend/capability suites;
+  smoke the built manifest before deploying and repeat the real installed path.
+- Commander daemon trust-boundary integration: complete every HTTP/security assertion and cleanup within the 30-second suite allowance under concurrent native builds; do not treat the default five-second unit-test timeout as a server latency contract.
+- Commander Settings titlebar: repeat maximize/restore on the real screen, including native and web double-click deliveries; verify the previous frame is restored and process headers remain aligned with values after resizing.
+- Incident account cleanup: use real signup and logout notification constructors; accept only system history tied to the exact revoked fixture session. Reject unrelated content, actors and timestamps before writes.
+- Commander account restart recovery: retain all saved account metadata across rebuilds and restarts; restore the exact issuing origin/client (including legacy IDs), switch between environments and back, and retry a temporarily locked Keychain on focus without removing the account. Cloud sync must use the saved issuer and refuse redirects; a changed next-login profile must never receive another account's token. Confirm the production desktop callback registration separately before claiming live sign-in acceptance.
+
+
+## Editable private settings documents
+
+- [x] 2026-10-19: Offline desktop settings render without account/router providers. Synthetic adapter tests cover owner/origin/data-plane separation, revision conflicts, cross-window Web Lock saves, lost create responses, rejected external/native sources, and stale native-operation completion after authority changes.
+- [x] 2026-10-19: Task-owned OS-sandbox browser fixture at 1280px and 375px exercises real desktop settings/Builder with synthetic native IPC: nested legend edit/save/reload, checkbox/select/port changes, secret input clearing, authority busy reset, recovery disclosure and previous/newer workspace calls. Full scroll and screenshots show no overflow. Installed native confirmations and real account-page persistence remain separate acceptance checks. Fixture API19873/19874 only; installed API28631 and direct-IP1.1.1.1 denied.
+- [ ] Enter an isolated Mongo URI, save through the native adapter and confirm the input clears. Saved block documents, preview caches and Action history must contain no URI/token/file values. Switch account/API during an operation; stale results cannot change the new workspace or leave it busy.
+- [ ] Against the intended API, personalize a private settings page, reload it, create a competing edit in another window, and verify the conflict. Capability negotiation and expected-actor/data-plane guards must fail closed after account/backend changes. Offline recovery remains usable with the API unreachable.
+
+## Navigation logo and page menu (`remix/app/components/Nav/NavLogoMenu.tsx`, `navPageMenu.ts`)
+
+- [x] 2026-12-16: Local isolated stack, signed out and signed in, at 1024, 375
+      and 340 px. The four-square SVG logo is the last navbar control, follows
+      `--tt-accent` (Thingtime pink, Prism purple) and reads correctly on
+      Midnight. No horizontal page scroll at 340 px.
+- [ ] Click the logo: the menu opens under it, stays inside the viewport and
+      lists actions for the current page (Builder editor: Open live page; your
+      own `/p/<id>` page: Edit, to the Builder; signed out: Log in, no Settings).
+      ArrowDown opens it; Escape, an outside click and navigation close it and
+      Escape returns focus to the logo.
+- [ ] Copy link shows "Link copied" (and the URL in the toast when the browser
+      refuses clipboard access). "Edit this page's layout" toggles to "Stop
+      editing this page" and is absent on `/builder?page=` and `/p/` pages.
+- [ ] Settings → Appearance → Navigation logo: recolour a square, Save logo, and
+      confirm the navbar updates at once and after reload. Use theme colour
+      returns a square to the theme. Reset to default is disabled on an
+      untouched logo. Edit in the Builder → Edit logo blocks → select one square
+      and change its `fill`, Save layout, and confirm the navbar follows.
+- [x] 2026-12-16: An ordinary page load makes no `webpages/resolve` request
+      for the logo (`id=settings-nav-logo`); the first menu open does.
+- [x] 2026-12-17: Edit follows the Thing's own menu. Local isolated stack,
+      disposable accounts: as the owner, `/post/<id>` Edit opens the post
+      editor in place, and `/thing/<webpage id>` and `/p/<id>` offer Edit (to
+      the Builder). As another signed-in user the same `/post/<id>` offers no
+      Edit.
+- [ ] Edit, remaining cases: `/media/<id>` Edit opens the title and
+      description editor and `/actions/<id>` Edit opens the definition editor;
+      signed out none of these pages offers Edit; a feed or profile full of
+      posts offers none either. With the Thing already cached, Edit is there
+      on the first open, with no spinner.
+- [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
+      right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [x] 2026-12-17: Interface switch and navigation picker. Local isolated
+      stack, signed out and signed in, 1280 and 360 px. A first visit draws
+      Classic. The menu's Thingtime section ends with **Switch to Builder
+      Thingtime** (hint names the style it will draw) and a **Navigation**
+      section lists Classic, Halo, Command and Orbit with one tick. The switch
+      draws the Builder navbar, survives a reload, and its item becomes
+      **Switch to native Thingtime**; switching back draws Classic, survives a
+      reload, and the next switch restores the last Builder style. Each
+      Navigation item draws that style and moves the tick; Classic there equals
+      native. Settings → Appearance → Navigation style shows the same choice
+      after every change, and changing it there moves the tick. The menu stays
+      inside a 360 × 740 screen, scrolls, and no hint is cut off. With the
+      keyboard (Enter on the item) the menu closes and focus lands on the new
+      navbar's page-menu control.
+- [ ] Interface switch: a second tab follows the switch without a reload; the
+      desktop app shows neither the switch nor the Navigation section.
+
+## Thingtime Builder app, Builder navigation and element presets (`remix/app/components/Shell/`, `remix/app/schemas/thingtimeApp/`, `remix/app/components/Builder/elementPresets.ts`)
+
+- [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
+      the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
+      apps) holding five pages and four Components. `/p/thingtime` shows the
+      Settings Component and a live card per navigation style with no
+      horizontal scroll at 375 px.
+- [x] 2026-12-17: Settings → Appearance → Navigation style and the Settings
+      Component on `/p/thingtime` both switch Classic, Halo, Command and Orbit
+      at once and after reload; the pressed choice follows in both places.
+      Theme and drawer side change from the Settings Component too.
+- [x] 2026-12-17: Each Builder navigation at 375 and 1280 px: the top region
+      is 52 px, nothing overlaps or leaves the bar from 320 to 1280 px, and
+      Orbit's dock sits on the bottom edge on a phone (`--tt-shell-inset-bottom`
+      equals the dock height, 0 on desktop) and is hidden from 760 px. Clicks in
+      the empty middle of the screen reach the page.
+- [x] 2026-12-17: From a Builder navigation: drawer toggle opens and closes the
+      drawer and the bar moves with the desktop drawer; Page menu and
+      Notifications open next to the control that was pressed; Search opens
+      Commander; the tab or crumb names the current page.
+- [x] 2026-12-17: Signed out, Settings → Appearance still switches the style
+      (kept on this device); each style shows Login and no notifications bell,
+      draws the built-in bar rather than anyone's customised copy, and fits a
+      375 px screen with no overlap.
+- [x] 2026-12-17: Navigation logo in Builder navigation. Local isolated stack,
+      disposable account, 1280 and 375 px. Recolour two squares in Settings →
+      Appearance → Navigation logo and save: Halo, Command and Orbit each draw
+      the saved logo (20 px, inside the page-menu button, no overflow at
+      375 px), it survives a reload on another page, and clicking it still
+      opens the page menu. Signed out, the same bars draw the default logo in
+      the theme colour, never the last account's.
+- [x] 2026-12-17: The logo slot in the Builder. On a customised navigation
+      page, View shows the saved logo; Edit shows the authored four-square
+      fallback. After **Expand into editable blocks** the Blocks list holds
+      `span · ttn-logo-slot` with its `svg` and four `rect` children, the
+      inspector shows `data-user-shell-slot = logo` as an editable attribute,
+      and clicking the logo on the canvas selects the `svg` block.
+- [ ] Remove `data-user-shell-slot` from the slot block (or delete the block),
+      save, and confirm the live navigation shows the authored children (or no
+      logo) while Settings → Appearance → Navigation logo is unchanged.
+- [ ] Known, not from this change: selecting any block in Builder Edit logs
+      React's "two children with the same key" warning for that block id.
+- [ ] Back, Forward, Refresh, Home (seven clicks gallop), Lopu, and the 👀 / 🎨
+      page toggles (only on pages that offer them) behave as in Classic.
+- [x] 2026-12-17: Classic parity in Builder navigation. Local isolated stack,
+      disposable accounts. With two unread notifications the bell shows "2"
+      and is announced as "Notifications — 2 unread" (the classic bell's own
+      wording); the count is hidden from screen readers inside the button.
+      The page-menu control reports `aria-expanded`, ArrowDown opens the menu
+      with focus on its first item, and Escape returns focus to the control.
+      Hovering the drawer control on desktop shows the drawer preview under
+      the bar. At 360 px the drawer, Search, page menu (with Back, Forward and
+      Refresh inside), Notifications, Lopu and the account link all respond.
+- [x] 2026-12-17: Narrow widths, signed in with a long display name: Halo,
+      Command and Orbit at 1280, 800, 360 and 340 px have no control off the
+      bar, no overlap and no horizontal page scroll; the smallest target is
+      30 px (Halo at 340 px). Command on `/edit/<path>` with both page toggles
+      fits at 360 and 340 px (the crumb gives way at 340 px). The account name
+      shows from 760 px in Halo and Command and from 1040 px in Orbit.
+- [x] 2026-12-17: Cold load with a Builder navigation chosen (frame-by-frame
+      in a same-origin frame, with and without the `tt-shell-insets` cache):
+      the bar, `--tt-shell-inset-top: 52px` and the page content arrive in one
+      frame, the content does not move afterwards, and neither the classic bar
+      nor the floating drawer button appears. Orbit at 360 px also reserves
+      `--tt-shell-inset-bottom: 100px` in that frame. With Classic chosen, no
+      Builder bar appears at any point.
+- [ ] While Lopu is writing a reply, the Lopu orb in each Builder navigation
+      shows the pulsing busy mark and it goes when the reply ends (unit-tested
+      through `shell.lopu.busy`; not seen live because the local stack has no
+      model).
+- [x] 2026-12-17: Customise in Builder opens your own `thingtime-nav-<style>`
+      page without overwriting an edited copy. Expand into editable blocks,
+      change one label, Save: the live navigation shows the change at once and
+      after reload. A full reinstall from the Demo library replaces the copy.
+- [ ] A `preference.set` control on someone else's public page is refused with
+      one notice and changes nothing; the same control on your own page or a
+      Thingtime app page works.
+- [x] 2026-12-17: Midnight theme: Halo's rim, Command's bar and Orbit's tab
+      pill and dock stay visible against the dark page (the pill and dock carry
+      a 1 px edge), and Thingtime app pages take the theme's page background
+      instead of a fixed light one.
+- [ ] Focus rings are visible on every navigation control with the keyboard.
+- [x] 2026-12-17: Builder palette (Add a block): Layout offers Div, Column,
+      Row, Grid, Section, Header, Nav and Footer; Text offers Heading,
+      Paragraph, Span, Link and List; plus Image, Button, Input and Label.
+      A new Link shows Element tag, Text, and `title`, `href`, `target`, `rel`
+      and `aria-label` in the inspector.
+- [ ] Add Column, Row, Grid and Div, save and reload: each keeps its drop well
+      and accepts children. Wrap and side insertion create divs. A page saved
+      with older `container` blocks renders and saves unchanged. Check the
+      palette as a sheet at 390 px and in a host with restricted block types
+      (Settings layout).
+- [ ] Program editing appears only as Builder chrome: select a Component with a
+      `tt-web-platform` element and edit under Reusable program; the draft
+      survives Edit → View → Edit, Run uses it, and Save edited component
+      stores it. A live `/p/web-standards` page shows no editor.
+      `node remix/scripts/check-web-standards-browser.mjs` covers this path.
+- [ ] Install an app suite twice, rename its app, move one part to another
+      folder, delete the app, reinstall: one app, parts inside, the filed part
+      untouched, edits kept under `onlyMissing`
+      (`TT_FUNCTIONAL_TEST_URL=<local origin> node --import tsx --test app/api/utils/webpages/suites.integration.test.ts`).
+- [ ] Desktop app: the classic navigation stays whatever style is chosen.
+- [x] 2026-12-18: Builder drawer equals the native drawer. Local isolated
+      stack, signed in and signed out, 1280 and 360 px, light and Midnight,
+      drawer on the left and on the right. Open the drawer in native Thingtime,
+      then **Switch to Builder Thingtime** and open it again: the same rows in
+      the same places (top rows, More/Less, breadcrumb, groups, second-level
+      rows with their ›, **Add +**, account, page-layout toggle, settings), the
+      same selected row, and no horizontal scroll. Only the header differs
+      where the Builder navbar has its own drawer button (the brand starts at
+      the edge).
+- [x] 2026-12-18: Builder drawer controls. A top row opens its page and closes
+      or keeps the drawer by the close-after-click setting; › opens the
+      second level and **← Back** and the breadcrumb return; a group header
+      folds and unfolds; **More (n)** / **Less** follows Settings → Appearance
+      → Top-level items; search, the brand, the account row, settings and the
+      page-layout toggle do what the native ones do. Signed out the footer
+      reads **Log in**. Cmd/Ctrl-click and middle-click on a row keep the
+      link's own behaviour.
+- [x] 2026-12-18: Builder drawer reordering. Hold a top row, a second-level
+      row, or a group header, drag it past its neighbour and drop: the order
+      changes, the page does not navigate, the drawer stays open, and the new
+      order survives a reload and shows in the native drawer too. A plain
+      click on a group header still folds it. Repeat all three drags in native
+      Thingtime (they share one hook).
+- [x] 2026-12-18: Drawer hover preview in Builder Thingtime (desktop, drawer
+      closed, pointer over the navbar's drawer button): the preview is the
+      same size as the native one, its list scrolls, and the footer (account,
+      settings) is visible at the bottom. Clicking a row navigates and closes
+      the preview.
+- [x] 2026-12-18: Settings → Appearance → **Customise drawer in Builder** opens
+      a private page "Thingtime · Drawer". **Expand into editable blocks**
+      lists every element as its own block (brand text, row link, row icon,
+      row label inside its List template, ›, settings). Change the brand text,
+      Save, reload: the live drawer shows the change and every control and
+      drag still works. Delete the page: the built-in drawer returns (an
+      archived page stays in use).
+- [x] 2026-12-18: Builder drawer in production (thingtime.com, signed out,
+      1280 and 360 px, light and Midnight). Logo menu → **Switch to Builder
+      Thingtime**, open the drawer, compare with native: same controls in the
+      same boxes, same glyph positions, same text colours and backgrounds;
+      Escape closes it; **Switch to native Thingtime** brings the native drawer
+      back. Top-row labels start where the native ones do (the row icon box is
+      13 px wide in both). The logo menu's Back, Forward and Share show ←, →
+      and ↗, not 🤷‍♂️ (`navLogoMenu.test.ts` fails on any menu or drawer icon
+      that would draw the unknown-icon shrug).
+- [ ] Builder drawer, not yet checked: the Messages unread count and the Lopu
+      activity ring on their rows; the Lucide icon style; the desktop app
+      (keeps the native drawer); an admin's publication status and a Things
+      editor section inside the drawer; a second tab following a reorder.
+- [x] 2026-12-18: Builder Thing page equals the native Thing page. Local
+      isolated stack, owner, 1280 and 360 px, light and Midnight: a folder, a
+      Component, a webpage, a post and a Component whose preview holds a
+      control. Open each `/thing/<id>` in native Thingtime, then **Switch to
+      Builder Thingtime**: every text run at the same place, size, weight and
+      colour, the same page height and no horizontal scroll. Only the top
+      offset differs, by the Builder navbar's own height.
+- [x] 2026-12-18: Builder Thing page controls. **Copy Thing**, **Back to
+      feed**, **Open page**, **Open post page**, the ⋯ Thing actions menu and
+      both Views switches do what the native ones do; turning the preview off
+      gives the plain 920 px layout and turning Thing data on shows the data
+      card. A control inside a stranger's preview cannot change the viewer's
+      preferences (it shows **Preference not changed**).
+- [x] 2026-12-18: Settings → Appearance → **Customise Thing page in Builder**
+      opens a private page "Thingtime · Thing page" with an example Thing, so
+      every section shows; **Expand into editable blocks** lists each element
+      as its own block. A Thing page in Builder Thingtime then loads the
+      viewer's own copy.
+- [ ] Builder Thing page, not yet checked: a signed-out visitor and another
+      member (the fork and seeded badges), the loading spinner and the error
+      card with **Try again**, an attachment, a file and a scheduled Thing, the
+      comments of a long thread, and saving an edit to the page.
+- [x] 2026-12-18: Builder profile equals the native profile. Local isolated
+      stack, 1280 and 360 px: your own profile and another member's in
+      Midnight, another member's and a missing username (`/profile/<none>`)
+      signed out in the light theme, and the signed-out `/profile` hero. Open
+      each in native Thingtime, then **Switch to Builder Thingtime**: every
+      text run and every coloured box at the same place, size and colour, no
+      horizontal scroll. Only the page height differs, by the Builder
+      navbar's own height. The rainbow headings stay gradient text in both.
+- [x] 2026-12-18: Builder profile controls. **Advanced 🔬** opens and closes
+      the search filters (its pressed state follows), **Edit profile ✏️**
+      opens the edit dialog, **Share link & customise preview** opens the share
+      dialog, **All settings ⚙️** goes to Settings, **Resend verification
+      email 📬** shows the sent notice and **Log out 🗝️** signs out to the
+      login page, all through the native handlers.
+- [x] 2026-12-18: Settings → Appearance → **Customise profile page in
+      Builder** opens a private page "Thingtime · Profile page" with an example
+      profile (name, email, bio note, joined line, theme chip, actions and the
+      posts heading). A profile in Builder Thingtime then loads the viewer's
+      own copy.
+- [x] 2026-12-18: Builder profile, the remaining states. Local isolated stack,
+      a test identity registered through the API, native against Builder at
+      1280 and 360 px: your own profile with a banner, avatar, two-line bio
+      with an @mention and a worn public theme chip; that profile seen by
+      another member, where the chip reads **try it on**, applies the theme,
+      then reads **take it off** and restores the viewer's own theme; the
+      **Loading profile ⏳** placeholder while the profile request is held back
+      for 6 s; a temporary account, whose **Login to claim** and **Create
+      account** buttons go to `/login` and `/register`. Every text run, image
+      and coloured box matches. In the Builder, **Expand into editable
+      blocks**, select the posts heading, change its text, **Save**, then
+      reload `/profile`: the new heading shows, all eight native slots are
+      filled and **Advanced 🔬** still opens the filters.
+- [x] 2026-12-18: Builder profile on production (thingtime.com), signed out.
+      Logo menu → **🧱Command** shows the Builder profile hero, and a public
+      profile at 1280 and 360 px matches the native one once both have
+      loaded. Logo menu → **⚛️Classic** puts it back.
+- [ ] Builder profile, not yet checked: the desktop app (keeps the native
+      profile).
+- [x] 2026-12-18: Builder Things page (`/things`). Local isolated stack, a
+      test identity registered through the API with five Things, native
+      against Builder at 1024 and 360 px: every text run, button and pill
+      matches in position, size, colour and weight, with no sideways scroll.
+      In Builder mode **Grid**, **List**, **Columns**, **Names**,
+      **Previews** and the kind pills change the URL and their pressed state;
+      **📁 Folders** hides **Mail**. **Archived** shows "Archived Things" and
+      reads **Active Things** while pressed. A right-click on the empty area
+      opens the background menu, and on the folder tree it does not. **Select
+      all** shows "5 selected" with Move, Share, Copy, Cut, Delete and Clear;
+      **Clear** hides the bar. Settings → Appearance → **Customise Things page
+      in Builder** installs the new page into an existing app copy and opens
+      "Thingtime · Things page" with the example data (selection bar, search
+      status, loading, empty state, Load more); after **Expand into editable
+      blocks** the title row and the **Grid** label inside its pill select on
+      their own.
+- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
+      pill up (the hidden Browser pane cannot write the clipboard: "Document
+      is not focused", natively too), Load more with more than one page of
+      Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Interface style on all my devices, on by default (two
+      separate browser contexts as two devices, one test identity registered
+      through the API, local isolated stack). Device A's switch is on with no
+      action and its first load saves one account style (native). A picks
+      Orbit: the saved style becomes Orbit with a `chosenAt` stamp. A new
+      device B loads with its switch on and takes Orbit without overwriting
+      the stamp. B turns the switch off and picks Halo: the account keeps
+      Orbit, A still shows Orbit, B keeps Halo after a reload with its switch
+      off. A turns its switch off and keeps Orbit. B turns it on again: Halo
+      becomes the account's, newer stamp, and A (off) keeps Orbit. With the
+      account style deleted, device C (never picked a style) loads first and
+      saves the default; device D, holding an unstamped Halo, then loads and
+      its Halo wins, and C takes Halo on reload.
+- [x] 2026-12-18: Builder feed page (`/feed`). Local isolated stack, a test
+      identity registered through the API with 24 public posts. With the
+      Builder interface on, the native feed (main's `Feed.tsx`) against the
+      Builder feed, signed in and out, light and dark, at 1280 and 360 px,
+      same fixed clock: pages are the same height and differ in 0.001% of
+      pixels or less (one character of the eyebrow's font hinting). Both show
+      20 posts with no sideways scroll. In Builder mode: each post is the
+      native card in its own slot; **Load more** adds the next page and hides
+      when everything is loaded; scrolling to the bottom loads the next page;
+      **j** puts the focus ring on the first post; **🪐 My subspaces** toggles
+      its pressed state and refetches; `?tag=` shows the tag banner and
+      **Clear ✕** drops it; a new post appears at the top at once; view
+      reports send the same posts as native (automated browsers are skipped
+      by design, so the check overrides `navigator.webdriver` in the test
+      page). The algorithm menu and the Filters panel open at 360 px with no
+      sideways scroll. Settings → Appearance → (Appearance section) →
+      **Customise feed in Builder** opens "Thingtime · Feed page" with the
+      example data (shared-brain card, tag banner, labelled placeholders for
+      every native part, two example posts, empty state, Load more). After
+      **Expand into editable blocks**, moving the composer block above the
+      controls and **Save**, `/feed` shows the composer first with all 20
+      posts, also after a reload; **Reset to default** puts it back.
+- [x] 2026-12-18: Builder feed page, the remaining states. Same local stack.
+      The test identity made and shared an algorithm ("Parity brain"), and a
+      second test identity was registered through the API. Seven states were
+      captured on a fixed clock, each in Thingtime and Midnight at 1280 and
+      360 px (28 shots per run):
+      - the shared-feed-brain invitation (`/feed?algorithm=<id>`), signed in
+        as the second identity and signed out
+      - **Local** (`?sort=local`), before and after **Use my location**
+      - **Filters → Advanced** open, and after **Search ✨**
+      - **On this day** memories (browser clock one year after the posts)
+      Two comparisons:
+      - Builder interface, main's native feed against the Builder feed.
+      - Native interface, main's `Feed.tsx` against the refactor.
+      Both differ by 0.012% of pixels or less, in the eyebrow and the shared
+      line only. Those lines are now one text node each, as the Builder page
+      draws them, where main split them into several; the glyphs are the
+      same. Five shots first came out at 0.09–0.44%. The base run was the
+      unstable side (the branch matched itself at 0.000%), and a fresh base
+      capture of those shots came back at the same 0.012% or less. No
+      sideways scroll, no page errors.
+      Native and Builder behave the same:
+      - Signed out, the invitation shows the owner and name, and
+        **Branch a copy** asks to log in.
+      - As the second identity, **Dismiss** clears `?algorithm=`.
+        **Branch a copy** adds one algorithm, makes it active, shows the
+        toast and clears the invitation.
+      - Local shows its prompt. **Use my location** searches with the
+        position and shows the 50 km note, and the tag field is disabled
+        until **Use tag instead**. A tag then searches by tag.
+      - Advanced opens its panel. **Search ✨** switches the title to
+        "Advanced search · best match first" with 20 results, and **Clear**
+        returns to the feed.
+      - The memories card shows the posts from one year earlier.
+- [ ] Builder feed page, not yet checked: the desktop app (keeps the native
+      feed). The Filters panel ends 2 px past the right edge at 360 px in
+      both layouts (no sideways scroll; same on main).
+- [x] 2026-12-18: Builder settings pages (`/settings/<tab>` and the
+      `?settings=` popup). Local isolated stack, a test identity registered
+      through the API. Every category was captured signed in (13) and signed
+      out (account, profile, security, password manager, Lopu) at 1280 and
+      360 px, with Account, Profile, Appearance, Lopu and Security also fully
+      opened, and Appearance and Security in Midnight. That is 43 shots per
+      run on the same fixed clock. Two comparisons:
+      - Native interface, main's `SettingsContent.tsx` against the new
+        table-driven one: same DOM shape everywhere except the Drawer layouts
+        body (now a `span` that reads its section's open state), and 0.007%
+        of pixels or less.
+      - Builder interface, main's native settings against the Builder pages:
+        0.000% of pixels on all 43.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      - A tab click moves to `/settings/<tab>` (or `?settings=<tab>` in the
+        popup, which stays open), and `aria-current` moves with it.
+      - A Cmd-click opens the category in a new tab.
+      - `/settings#lopu-credits`, `#gift-invites`, `#password-manager`,
+        `#connector-confirmations`, `#secure-vault`, `#sign-in-aliases`,
+        `#account-passkeys`, `#lopu`, `#lopu-instructions` and
+        `#view-reporting` land on the right category, open their section and
+        scroll to it.
+      - Drawer layouts read the account's layouts only once their section
+        opens.
+      - Signed out, **Log in** goes to `/login`.
+      Settings → Appearance → (Appearance section) → **Customise settings in
+      Builder** opens the Appearance page with every item labelled. After
+      **Expand into editable blocks**, moving the Navigation logo block up and
+      **Save**, `/settings/appearance` shows it above Link previews, also after
+      a reload. **Reset to default** puts it back. The popup at 360 px shows
+      the Builder page with no sideways scroll.
+- [x] 2026-12-18: Builder Messages page (`/messages`). Local isolated stack,
+      a test identity registered through the API, and a Space with a
+      `#general` channel and one message made through the API. Chats empty,
+      Spaces empty, the open channel and Message requests were captured at
+      1280 and 360 px, with Chats and the channel also in Midnight: 10 shots
+      per run on the same fixed clock. Two comparisons:
+      - Native interface, main's `MessengerPage.tsx` against the refactor:
+        0.000% of pixels on all 10.
+      - Builder interface, main's native Messenger against the Builder page:
+        0.000% of pixels on all 10.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      - **Spaces** and **Chats** switch the list and are remembered per
+        account; the current one shows pressed.
+      - Opening `#general` sets `?chat=` and shows the message; switching
+        back to Chats keeps the open chat.
+      - **✦ AI** opens the AI apps dialog.
+      - **Show Lopu chats** ticks and lists the Lopu chats.
+      - At 360 px `/messages` shows only the list, and `?chat=` shows only
+        the conversation with its back button.
+      Typing a message in the Builder page and pressing Enter shows it at once
+      and saves it. Settings → Appearance → **Customise Messages in Builder**
+      opens the Messages page with every part labelled. After **Expand into
+      editable blocks**, moving the conversation column above the list and
+      **Save**, `/messages` draws the conversation first, also after a reload.
+      **Reset to default** puts it back.
+- [ ] Builder Messages page, not yet checked: the Lopu 1:1 chat (the test
+      identity cannot open one), a group chat, threads, a Space's overview
+      with several channels, invites, and the desktop app (keeps the native
+      Messenger).
+- [x] 2026-12-18: Builder notifications page (`/notifications`). Local
+      isolated stack. Through the API a second test identity followed the
+      owner, reacted to 24 of their posts and commented on 6, the owner sent
+      3 test notifications and marked 2 read: 63 notifications, 33 unread,
+      two pages. A fresh third identity gave the "All quiet" state. Captured
+      at 1280 and 360 px on a fixed clock: all, unread only, Social, System
+      (Midnight), all in Midnight, no matches, all quiet, signed out, and a
+      cold load that fails (18 shots per run). Three comparisons:
+      - Native interface, main's `NotificationsPage.tsx` against the
+        refactor: 0.000% of pixels on all 18.
+      - Builder interface, main's page against the Builder page: 0.001% to
+        0.207%, only anti-aliasing on emoji and the Lopu bubble.
+      - Native against Builder: only the nav differs (the Builder interface
+        draws the command nav).
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      a category chip and **All** filter and show pressed; **Unread only**,
+      the search box, the type menu and **From** write to the URL;
+      **Clear filters** and **Reset filters** clear it; **Load older**
+      appends 4 rows; **Retry** after a failed load sends one request and
+      clears the error; a row click marks it read; **Mark all read** takes
+      unread to 0 and turns itself off; **Settings** opens `/settings`;
+      signed out, **Log in** opens `/login`. Settings → Appearance →
+      **Customise notifications in Builder** opens the page with every part
+      labelled and every state shown. After **Expand into editable blocks**
+      (79 blocks), moving the type menu before the search box and **Save**,
+      `/notifications` draws the type menu first, also after a reload, and it
+      still filters. **Reset to default** puts it back.
+- [x] 2026-12-18: Builder notifications page, rows with media and the chips
+      on a phone. With the System filter, the illustrated test notification
+      draws its picture (300x100 at 1280, 254x85 at 360, 214x71 at 320) and
+      the rich-text one draws bold, a list and italics, with the same row size
+      in native and Builder. Clicking either marks it read and stays on
+      `/notifications` (test notifications have no link). The five category
+      chips sit on one line at 1280 and wrap onto two lines at 360 and 320,
+      at the same positions in both layouts, with no sideways scroll. Crops
+      differ by at most 85 pixels (emoji anti-aliasing).
+- [x] 2026-12-18: Builder notifications page, hover and press. Hover the
+      pressed **All** chip and the pressed **Unread only**: in native and
+      Builder each turns the theme's text colour at 85% (75% while pressed),
+      because Chakra merges its own solid hover with the theme's dimming.
+- [ ] Builder notifications page, not yet checked: the desktop app (keeps the
+      native page).
+- [x] 2026-12-18: Builder search page (`/search`). Local isolated stack; two
+      public subspaces made through the API so a text search shows the
+      Subspaces and People sections. Captured at 1280 and 360 px on a fixed
+      clock: first visit (empty card), `?q=parity` (31 results, subspaces,
+      people, Load more) in light, Midnight and Contrast, no matches, the
+      schema browser open, the Post schema picked and searched (Midnight
+      and Contrast), the Data view, and signed out (20 shots per run):
+      - Native interface, main's `SearchPage.tsx` against the refactor:
+        0.000% of pixels on all 20.
+      - Builder interface, main's page against the Builder page: 0.000% on
+        18; the two 360 px shots differ by at most 225 pixels per band (nav,
+        footer status and emoji anti-aliasing).
+      - Native against Builder: the nav differs, and the Builder interface's
+        nav clearance sits the page 2 px higher, as it does for main's page.
+      No sideways scroll, no page errors. Under Contrast both layouts keep
+      Chakra's fixed pink (`#D53F8C`) on Search and the picked schema,
+      because native Search uses `colorScheme="pink"`, not the theme accent.
+      Native and Builder behave the same: Enter in the query box and the
+      **Search** button search and write `?q=`; **Load more** adds 4;
+      **Data** and **Standard** switch the view; **Search by schema**,
+      **Popular** and **Recent** open and sort the browser; picking **Post**
+      prefills the filter rows and the refine header; the sort menu sorts
+      oldest first; **Clear filters** clears; **Add filter** twice adds two
+      rows; the `/schemas` link opens `/schemas`. Hovered and pressed, the
+      pressed pills turn the theme's text colour at 85% (75% pressed) in
+      both. Settings → Appearance → **Customise search in Builder** opens
+      the page with every part labelled and every state shown. After
+      **Expand into editable blocks** (128 blocks), moving the sort menu
+      before the kind menu and **Save**, `/search` draws sort first, also
+      after a reload, and it still sorts. **Reset to default** puts it back.
+- [ ] Builder search page, not yet checked: the desktop app (keeps the native
+      page), community schemas from another account (the local stack has
+      none, so the community chip and **more…** were only seen on the editor
+      canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
+      Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
+      the theme's text colour) with the theme's dimming, so a native dark
+      button turns `rgb(90, 90, 102)` at 85% while hovered and 75% while
+      pressed. Measured live at 1280 px, native and Builder each: the current
+      settings category tab and the Thing page's **Copy Thing** match after
+      the fix (the settings tab only dimmed the ink before).
+      `darkButtonHover.test.ts` checks every ink-filled block in every
+      Thingtime app Component and fails on the old feed rules.
+- [ ] Dark-button hover, not yet checked live: the feed's **Branch a copy**
+      (shows only on a shared feed) and signed-out Settings **Log in** (an
+      overlay covers it in both layouts, so the pointer never reaches it).
+- [x] 2026-12-18: Builder settings pages, the Admin category and editing other
+      categories. Sign in as a local test administrator (register a throwaway
+      user, restart the dev stack with `ADMIN_USERNAMES=<username>`):
+      `/settings/admin` and `?settings=admin` show the Admin tab, select it and
+      draw Global controls in native and Builder. A non-admin sees no Admin tab
+      on either route, in both layouts. Admin pixels match main at 1280 and
+      360 px, light and Midnight, closed and with every section open (the only
+      differences are live counts and refresh times in the admin panels). No
+      horizontal overflow, no page errors. In the Builder, edit Account (move
+      Plan above Lopu credits) and Security (move Tokens above Sign-in
+      aliases): each saves, stays after a reload, and Reset restores the
+      default order.
+- [ ] Builder settings pages, not yet checked: the desktop app (keeps the
+      native settings). The cold-load `/settings#lopu-credits` jump back to the
+      top is fixed separately in PR #1699 (scroll restoration keyed by URL).
+- [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
+      Navigation style → **Same on all my devices** is off for a new account.
+      Turn it on: one private `settings-config` Thing (`surface: interface`)
+      holds this device's mode and Builder style, and choosing Orbit updates
+      it. Change that Thing from another session (native / Halo) and reload:
+      this device follows. Turn it off, change the Thing again and reload:
+      this device keeps its own style. Turn it on again: still one Thing,
+      now holding this device's style. Fits at 360 px.
+- [x] 2026-12-18: Your copy of an app page, in the Builder page panel. Open
+      **Customise profile page in Builder** on a copy with an edited heading:
+      the panel says it is your copy, with **Reset to default** (no notice
+      when the copy's built-in version is unknown). **Reset to default** →
+      confirm → toast "Page reset ✨", the saved page is the built-in one and
+      the app folder's `metadata.builtinRevisions.profile` is set. Set that
+      value to an older one and reopen: **A newer built-in version of this
+      page is available.** with **Use the new version**, which confirms,
+      resets and clears the notice. Fits at 360 px.
+- [x] 2026-12-18: **Show my data on the canvas.** Open `/profile` in Builder
+      mode, then the profile page in the Builder: off, the canvas shows
+      "Example person / @you"; on, it shows your own name, handle, email and
+      join line; off again restores the example. The same for the Thing page
+      (the last Thing opened). An expanded profile page shows the example
+      data too, not raw `{shell.profile.name}` bindings.
+
+## ChatGPT plan connections (local/self-hosted)
+
+- [ ] In the installed desktop app, keep the selected production API and existing
+      personal account. Connect via Secure Vault → ChatGPT plan, complete OpenAI
+      consent and the exact localhost callback, select a discovered model, and
+      verify the connected account after reload and restart. Keep account access,
+      encrypted device storage, provider response, and saved chat evidence separate.
+- [ ] Start a Lopu text chat with the device connection, complete a real reply,
+      and reload the account conversation. Send a follow-up using the same pin.
+      From another installation, the chat must remain readable while its missing
+      device connection refuses inference without billing fallback. Switch owner
+      or origin during the callback, generation or save; refuse or suppress the
+      stale result. Verify text-only refusal for an attachment or Action, and that
+      the cloud transcript route cannot execute anything or grant inference.
+
+- [ ] In the editable ChatGPT settings layout, select and edit a nested button label,
+      repeated model option and transfer-dialog text through Builder; save and reload.
+      Verify the layout persists while private fields, OAuth URLs and transfer files
+      never enter the document, generic Action inputs or source caches. Surround the
+      host with an ordinary Action and attempt a forged nested action; both must
+      leave private fields unread. Change account/database during a pending operation:
+      fields clear, the operation signal aborts and late callbacks cannot update the
+      new scope. A rejected model change restores the saved selected option.
+      Check and uncheck a transient checkbox: each click must invoke exactly one
+      adapter callback; rejecting a controlled toggle restores its prior checked
+      state without dispatching an ordinary Action.
+
+
+- On a configured local account backend, connect a real ChatGPT account through the loopback callback, verify the account against ChatGPT, choose its discovered model, and complete a Lopu response plus one read-only tool call. Compare plan usage with ChatGPT Settings → Usage; do not infer a percentage from token counts.
+- Exercise cancellation, refusal, expired/replayed callback, account switching during exchange, same-email registrations, expired tokens, rotated refresh, missing plan consent, usage limit, unavailable model, signout and remote revocation failure. Confirm stale completions cannot save under a new owner; no tokens appear in browser storage, diagnostics, responses or normal Things exports.
+- Disconnect while a response is active; verify inference and subsequent tool calls stop. Remove or disable the selected runtime, including with a saved chat pin; verify no fallback spends API credits.
+- Inspect Settings and the Lopu provider picker at desktop and 375px, scroll to the bottom, open model selectors, test long labels and keyboard focus, and refresh/account-switch while a request is pending.
+- Verify both origin manifests advertise ai-chatgpt-plan 1.1.1, ai-models 1.8.0, lopu-chats 1.7.0, lopu-chats-update 1.6.0 and lopu-chats-reply 1.21.0 on built Nitro. On Vercel/unconfigured runtime, confirm no OAuth callback, token exchange or storage starts. An explicitly selected persistent remote API must negotiate its own manifest before proxying plan actions; changing the target during negotiation must refuse without forwarding credentials.
+
+- Enable Electron local API with its managed authenticated Mongo replica set; verify stable loopback ports, independent local account/session, persisted encrypted vault records, graceful process shutdown and restart. Missing executable, unavailable OS encryption, occupied port and invalid remote DB must not fall back to production.
+- Switch API endpoints and back; verify each endpoint retains only its own session, cached private state and credentials. Old endpoint requests must stop before restart; a delayed capability response must never authorize a different destination.
+- Generate a receiving code, move one connection, import and retry. Verify source inference is aborted before ciphertext is released, target host identity is retained, duplicate import is idempotent, wrong owner/origin/session and expired/tampered packages refuse, and a lost move response recovers the same encrypted package.
+- At desktop and 375px, expand transfer controls, inspect full receiving origin/account in confirmation, select a file and test errors. Long discovered model names must remain fully readable below the native select.
+- During a delayed manifest response, change the selected API and confirm no credentials reach the replacement. Cancel a proxied streaming reply and verify its upstream request stops.
+- Save a different desktop database without restarting, close and reopen the window, and verify the active API and browser session stay on the original database until restart. Stop the parallel development app with SIGINT/SIGTERM and verify Mongo exits before its temporary profile is removed.
+- Start reconnect, then move that account before consent completes; the late callback must not restore source credentials. Switch Thingtime accounts during receiving-code generation and verify stale transfer state and pending dialogs disappear.
+- Check long source account names, receiving origins, executable paths and all transfer/setup errors at desktop and 375px. The optional MongoDB download link must not install system packages or services automatically.
+- On a fresh Electron profile with the selected API unreachable, open the recovery screen’s desktop connection controls, enable managed local MongoDB, save and restart. Verify a real local homepage and compatible manifest without signing into the cloud; changing a broken remote endpoint must also be possible from recovery.
+- Refuse an encrypted connection move that exceeds the transfer transport envelope before cancelling reconnects, aborting inference or deleting source credentials; verify the original connection remains usable.
+
+
+### Bundled desktop MongoDB
+
+- [ ] On a fresh macOS 14+ profile without Homebrew MongoDB, enable the local API and start the included server. Verify authenticated loopback-only MongoDB and a successful API write/read, then restart and confirm the record persists.
+- [ ] Reinstall the signed app and verify local data, encrypted runtime settings and selected session survive; quit and confirm only this app-owned MongoDB child stops.
+- [ ] Existing executable selections remain selected. On macOS 13, the included server gives an actionable compatibility message while remote API mode works.
+- [ ] Corrupt cached download, missing bundled binary/source/license, wrong release and unsupported architecture fail packaging verification.
+
+- [ ] Desktop public data/federation identifiers use a per-profile keyed HMAC, never an unkeyed connection-string digest. Migrating pre-upgrade encrypted settings preserves the exact existing renderer partition, including after switching databases and returning; failure to persist the alias blocks startup.
+- Agent task pages: verify desktop centering and mobile gutters; mark a todo complete with a nonempty neighboring add-todo form, reload, and confirm only that todo changed.
+- Desktop agent task identity: switch API endpoints with matching owner/task IDs and default database identity; the second endpoint must not expose or reuse the first endpoint’s browser claim.
+- Agent general security link: open it from a task; the Things settings category and Agent browsers disclosure must open and scroll to the default policy controls. Save, reload and verify the policy; restore isolated testing after acceptance.
+
+- Desktop browser/local-runtime integration: quitting waits for browser cleanup and OAuth authority release before managed Mongo shutdown completes; repeated quits and late browser IPC cannot bypass the shared barrier. Pending saved API/database settings must not change the reported running account authority before restart.
+- Device capability growth: a fully equipped Mac (65 current capability identifiers) must publish fresh state, retain every identifier in the owner device response, and populate the menu bar Builder page. Pairing and heartbeat admission share the 128-entry bound; reject 129 entries and invalid identifiers.
+
+- ChatGPT credential management refuses `X-Thingtime-Character` overrides before storage or identity resolution; normal session-selected identities still revalidate after account changes, including OAuth callbacks and encrypted connection moves.
+
+### Owned-plan onboarding regression (2026-10-18)
+
+- With a fresh unverified local/self-hosted user, connect a plan, choose its model and select it in Lopu. Verify the picker stays usable while locked, then a new text chat and reply persist without an admin grant or Thingtime credits. Reload the chat and verify the same plan remains pinned.
+- Switch to a catalog/API-key provider and to voice: existing invitation policy still applies. Disconnect or revoke the plan and confirm no fallback billing or continuation; other-owner, scoped-token and Character-override requests must fail before writes/inference.
+- Change account while catalog or provider-save requests are pending. No eligibility hint may come from cache or the old response. A failed provider save must restore the last confirmed choice and show its error; a later successful choice must survive an older failure.
+- Run `test:chatgpt-plan`, `test:lopu-ui` and `test:api-capabilities`; the plan suite includes real create/update persistence-boundary checks with isolated storage adapters. Live installed inference and desktop/mobile picker checks remain separate acceptance evidence.
+
+## Character coordination discovery
+
+- Run `npm --prefix remix run test:characters-preflight`: real loopback HTTP must reject incompatible/missing capabilities, wrong origins, redirects, HTML/malformed manifests, application errors and timeouts; classify Cloudflare 403 separately and permit a fresh successful retry. Requests carry no credentials.
+- Run `npm --prefix remix run characters:preflight -- --origin https://thingtime.com` only on the separately authorized real-account coordination path. Confirm `CAPABILITY_READY`, selected origin, compatible version, and authentication/membership both `not_checked`. Then use the assigned Chrome session and task Character to verify private-subspace read/post/reload separately; do not treat public discovery as account acceptance.
+
+- Lopu page patches: insert, replace and setBlocks preserve a page beyond the former 120-block product cap; tests use a finite representative document rather than allocating from the unbounded compatibility constant. Existing operation validation and persistence guards remain separate.
+
+- ChatGPT plan acceptance regression (2026-10-19): keep the global Vercel-management preference enabled, select an owned plan, and send a fresh message plus a follow-up. Both must execute locally, preserve the plan pin, and never show “Nothing to update”. Repeat unchanged settings with a revoked proof and confirm refusal; ordinary providers must retain server management. The floating header must reflect the selected eligible plan while voice keeps its existing invitation gate.
+
+- Suite authority regression covers direct editable menu action/source references, not only component blocks.
+
+- Responses terminal-output regression: after response.output_item.done plus response.completed with empty output, execute the finalized read-only call once, replay encrypted reasoning and matching call_id, and show the final answer. Missing/incomplete terminal events, unfinished starts, duplicate done events and conflicting terminal arguments/namespaces must execute nothing. Synthetic real-SDK streaming suite and the installed saved-plan read-only round trip pass (installed source 1f073a3b8).
+- Editable app suites: page-level element controls and subtree source bindings reference only Actions declared by that suite; expanding a page into individual blocks must not require an opaque Component wrapper.
+
+- Mac menu inventory: run the saved read Action with icon-bearing snapshots above 64 KiB; every device and thumbnail must survive the negotiated browser result budget. Check this on the installed app and production page, not only with renderer fixtures.
+
+- Commander Thingtime login: follow `Commander/docs/TESTING.md` callback registration recovery checks for native and registered-loopback handoff, fail-closed registration/capability errors, environment binding, and persisted account identity.
+
+## MongoDB health-check connection pressure
+
+- [ ] Run repeated and concurrent health checks against the same selected
+      MongoDB target. Confirm they reuse the application client and
+      coalesce overlapping checks rather than creating a client per request.
+- [ ] Confirm health checks never close a client or pool shared by application
+      requests; application reads and writes still work after health checks.
+- [ ] With distinct home and custom database selections, verify each health
+      check uses only its selected database and never reads, writes, or reuses
+      the other database's client context. Repeat while checks overlap.
+- [ ] Verify idle application sockets retire after the configured idle timeout
+      and subsequent requests reconnect successfully. Record production recovery as
+      pending until the affected production path is independently verified.
+- [ ] Billing guard (2026-11-27): the home pool's `maxIdleTimeMS` stays at
+      `HOME_POOL_MAX_IDLE_MS` (5 s). `attachDatabasePool` keeps the Fluid
+      instance billed at full 2 GB for idle timeout + 100 ms after every
+      checkout, so a longer value turns sparse traffic into an always-on
+      instance. After a change, compare a day's Fluid Provisioned Memory
+      GB-hr in the FOCUS billing export, not only request latency.
+- [ ] Hot-path cost (2026-11-27): `GET /api/v1/health/nitro` answers a second
+      call within 15 minutes from cache when storage is `ready` (no second full
+      `things` scan); a `recovering` or `migration-required` result is re-read
+      after 30 s. A signed-in `GET /api/v1/auth/me` opens no MongoDB transaction
+      once the hidden Debug folder exists (`deviceDiagnosticsEnsure.test.ts`).
 ### Transfer speed windows (2026-10-19)
 
 - Check each decimal bit unit and logical file/folder/inode unit independently

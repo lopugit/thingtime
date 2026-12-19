@@ -1,0 +1,256 @@
+# Decisions
+
+A living log of engineering decisions and the thinking behind them. The point is
+not just *what* was decided but *how* — so anyone (human or Claude) picking up
+this codebase can predict the call that fits.
+
+---
+
+## Nikolaj Frey — Engineer Decisions
+
+### Recurring principles (the thinking method)
+
+These patterns show up again and again — default to them when unsure:
+
+1. **Single source of truth, no fallbacks.** One way to do a thing. Unified the
+   Mongo connection to exactly `MONGODB_CONNECTION_STRING` + `MONGO_PASS` and
+   removed the legacy fallback vars — "I don't want multiple var fallbacks."
+2. **Determinism over convenience.** Commit lockfiles; pin versions; no floating
+   drift between local / CI / prod. (Tracked down a global-gitignore that was
+   hiding `pnpm-lock.yaml` and fixed it.)
+3. **Functionality cohesion: test == live == direct API.** Seed and test data by
+   calling the *real* API (e.g. seed users via the register endpoint), never by
+   writing to the DB directly — so a seeded entity and a real one can never
+   drift. This is a top-level value (see `FUNDAMENTALS.md` §2).
+4. **Consistency across the codebase.** One `thingtime` db, consistent
+   collections; no `auth.users` here / `thingtime.things` there.
+5. **Security-conscious by reflex.** Caught a connection string with password
+   leaking out of the status endpoint; wants secrets stripped, tokens revocable.
+6. **Clean git history.** Dislikes squash merges — prefers **merge commits** that
+   preserve the individual commits. (We rewrote a squash into a merge commit.)
+7. **Wants to be consulted on real forks, with a recommendation.** Likes being
+   given clear options + a recommended default, then moves fast.
+8. **Verify before declaring done.** Values builds passing and behaviour checked
+   live (e.g. confirmed the Mongo status + `.data` endpoints on the real deploy).
+
+### Decision log
+
+**Git / process**
+- Merge strategy: **merge commits, not squash** (preserve individual commits).
+  A repo *ruleset* was silently blocking merge commits — found and disabled it.
+- Lockfiles: **committed** (`pnpm-lock.yaml` tracked), versions pinned to avoid
+  skew. Root cause of a `v3_singleFetch` type error was a stale local
+  `@remix-run/dev`; floor bumped to `^2.13.1` + lockfile tracked.
+
+**Data layer**
+- **One `thingtime` database**, collections `users` / `sessions` / `things`.
+- **One Mongo connection source:** `mongodb/config.ts` `getMongoUri()`
+  (`MONGODB_CONNECTION_STRING` + `MONGO_PASS`), no fallbacks.
+- **Seed via the real API**, not direct DB writes (cohesion, principle #3).
+- **Machine telemetry gets a satellite, not a seat in `things`** (2026-09-02).
+  The CI control plane (`ci-*` Things, incl. the append-only `ci-event`
+  history) had become 99.75% of `things_v2` — 1.82M rows since August, growing
+  ~270k/day — and every one paid an entry in each of the collection's 64
+  indexes (3.15 GB of index for ~4.5k real content docs, at the 64-index cap,
+  wildcard text index tokenizing CI payloads). Decision: keep
+  everything-is-a-thing at the DOCUMENT level (same envelope, same
+  deterministic shareIds), but give high-volume, short-lived, never-searched
+  control-plane rows their own home-pinned physical collection (`ciControl`)
+  with a purpose-sized index plan and TTL retention (`expiresAt`: events 14d,
+  job rows 30d, runs/deployments/previews 90d, entities never). Storage
+  history that is not a transition is not history: a delivery that changes
+  nothing on the repository row records no event (it was half of all events).
+  `things` keeps only what users read and search. Audit + measurements:
+  `docs/architecture/mongodb-index-storage-audit.md`.
+- **Indexes are a budget, and dead ones are retired by name.** Five indexes on
+  production served fields no code has ever written (a pre-Things data model);
+  they are pruned at boot via `RETIRED_THINGS_INDEXES`, v1-era `kind_*` indexes
+  are partial on `kind`'s existence, and index files are reclaimed after mass
+  deletes by an explicit rebuild migration (unique constraints held by a twin
+  throughout) — never by hoping WiredTiger shrinks a file.
+
+**Auth**
+- Model: **httpOnly cookie carrying a signed JWT** (`sub`/`jti`/`exp`) **+ a
+  Mongo `sessions` record for revocation**, with `Authorization: Bearer` also
+  supported for API clients. Wanted JWT *and* revocability — Mongo is the source
+  of truth for whether a token is still live.
+- **Email required from signup** (anti-spam + user validation), with an **email
+  verification flow**. Initially considered email-optional + a localStorage/JWT
+  password-reset; reversed it — emails matter from the get-go.
+- **Email delivery:** console/dev stub for now, pluggable to a real provider
+  later (flow built either way).
+- **Signup UI:** a dedicated `/register` form (username, password, then email),
+  separate from `/login`.
+- **Unverified login:** allowed — `emailVerified` is just flagged; gate
+  sensitive actions later. Prioritises smooth onboarding over hard gating.
+
+**Builder performance (2026-12-11)**
+- **Builder pages must be extremely snappy.** A saved-search page with 64
+  listings and ~1,300 photos took 2–2.5 s per typed letter on an iPhone,
+  because every page-state change redrew every component and every row, and
+  the text field waited for that redraw. Decision: follow the change-tracking
+  and derived-view practices of React and Vue everywhere. The runtime redraws
+  a component only for the `query` keys its template reads and keeps `$ui`
+  text fields urgent with the redraw in a transition; authors and agents keep
+  controls and lists in separate components, filter/sort in the template, and
+  keep view-only source inputs in `retainOnInputChange`. Documented as a
+  foundational rule (`FUNDAMENTALS.md` §8, `docs/builder-performance.md`,
+  `AI_ALL.md`, `/docs/builder/fast-pages`, the Builder endpoint docs).
+- **Lists behave like keyed React lists, and every doc is readable without
+  JavaScript (2026-12-12).** On the same 69-card page, filters, sorting and
+  pagination still blocked the main thread because every row re-rendered from
+  scratch, selects and buttons were not transitions, and paging needed the card
+  copied into one `ttMap` branch per page (a 93 KB template). Decision: key and
+  memoise `ttEach` rows (default `id`), add list windows (`maxArg`,
+  `offsetArg`, `pageArg`, `before`/`after` with derived `list` values) and
+  opt-in `virtualize`, run every page-state change in a transition, add
+  in-page `#id` links, `$ui scroll`/`focus`/`batch`/`toast`, `data-tt-reveal`
+  everywhere, per-item state and query `merge`. Agent docs are served as plain
+  text (`/llms.txt`, `/docs/builder/<section>.md`, `/docs/template-schema.json`)
+  and the HTML docs carry their text for non-JS clients. The wider React
+  parity audit and roadmap is `docs/builder-react-parity.md`.
+
+**Moderation and privacy (2026-12-13)**
+- **Moderators only see public and link-shared content.** Owner: "Private
+  content should stay private, only content which is accessible via a public
+  link (anyone with the link) or publically (public) should be accessible by
+  moderators." Admin evidence access follows the Thing's audience, never the
+  admin role: a flagged Thing's content is shown only when an anonymous
+  visitor holding its link could see it (`moderatorVisibility.ts`, the
+  canonical `canView`/`canViewInherited` check with the verdict under review
+  set aside). Private, friends, family, group, custom-without-link and
+  private-subspace content stays private. Queue rows and the review page keep
+  the kind, owner, audience and verdict so the flag can still be judged and
+  overridden; the excerpt, file name, label and text are withheld, and a
+  deleted Thing counts as hidden.
+
+**User preferences (2026-12-18)**
+- **Preferences sync across devices by default, with a per-device opt-out.**
+  Owner, in the project manager chat: "Let's make it on by default ❤️❤️❤️❤️❤️
+  I changed my thinking around device uniqueness recently with the drawer
+  ordering stuff". This follows the synced drawer layouts (PR #1583). The
+  interface style ("Same on all my devices", Settings → Appearance →
+  Navigation style) was the first preference to change: it shipped off by
+  default in PR #1676 and is on by default from PR #1679. Each device keeps the switch,
+  so turning it off on one device keeps that device's own style. When devices
+  disagree, the choice picked most recently wins; a choice from before the
+  stamps existed ranks above the built-in default and below any stamped
+  choice, and between two of those the first device to load wins. New
+  per-user preferences should follow the same rule: synced by default, with a
+  per-device opt-out.
+**Builder Thingtime pages (2026-12-18)**
+- **All of Thingtime becomes customisable as Builder pages, one surface at a
+  time, with choice over replacement.** Owner goal, run by the project
+  manager: rebuild each surface as a Builder page the viewer can edit, in this
+  order after the Things library: the home feed, then Settings (one page per
+  section), then Messages, one PR each. Native stays the default, Builder is
+  switchable (logo menu or Settings → Appearance), and there is always a way
+  back (Reset to default, or switch to native).
+- **Home feed: each post stays the native post card.** The feed page is
+  editable blocks around native parts; every post is the unchanged `PostCard`
+  portalled into its own keyed slot (`data-user-shell-key`), so the post card
+  keeps one owner and a post author's own components never run inside the
+  shell's trusted context. Pagination, refresh, optimistic posts, reactions,
+  engagement and view reporting are the same code in both layouts
+  (`PostRow`, `SkeletonCard` and `useLoadMoreSentinel` are shared from
+  `PostList.tsx`). In the editor every feed part shows a labelled placeholder
+  so the viewer can select and move it.
+- **Settings: one Builder page per category, drawn from one item table.**
+  Each settings category is its own page (`settings-<tab>`) in the Thingtime
+  app, used by both the settings page and the popup, so a change to a
+  category shows in both. The items of every category live in one table
+  (`Settings/settingsPageItems.ts`) that the native layout reads too, so the
+  two layouts cannot list different settings. Section cards, titles,
+  descriptions, summaries and tabs are editable blocks; each section's
+  controls stay native (they are forms with their own state, saving and
+  permission checks). **Customise settings in Builder** opens the Appearance
+  page; the other categories are pages of the same app. The earlier
+  appearance `settings` Component stays as it is for apps that already use it.
+
+- **Messages: the Messenger frame is a Builder page; lists, chats and
+  dialogs stay native.** In Builder Thingtime `/messages` draws one page
+  (`thingtime-messages`): the column card, the Spaces / Chats switch, the
+  ✦ AI button and the empty message are editable blocks. The chat list, the
+  open conversation and the Lopu-chats checkbox are native parts in slots,
+  because they hold live polling, drafts, read state and composer focus.
+  The dialogs stay outside the page so they open the same in both layouts.
+  Native stays the default; **Customise Messages in Builder** opens the page.
+- **Notifications: the history page's frame is a Builder page; the inputs and
+  rows stay native.** In Builder Thingtime `/notifications` draws one page
+  (`thingtime-notifications`): the header, category chips, Unread only, the
+  summary, Mark all read, the messages, Load older and the signed-out card are
+  editable blocks. The search box (debounced into the URL), the type menu, the
+  two day fields and each notification row are native parts in slots; the
+  rows repeat one keyed slot each, and a Builder row template is the next
+  step. The page reads `shell.notificationsPage`, because `shell.notifications`
+  already holds the bell's count. Native stays the default; **Customise
+  notifications in Builder** opens the page. Retry on a failed load now
+  reloads: it used to set the same filters again, which changed nothing and
+  so never refetched.
+- **Builder dark buttons hover with the theme's text colour, like native.**
+  Native dark buttons are Chakra's neutral solid Button. The theme's hover
+  only dims (`opacity: 0.85`), but Chakra merges its own solid hover
+  (`bg: ttInk.600`, which is `--tt-text`) under it, so hovered and pressed
+  they show the text colour. The Builder pages copy what native shows, not
+  what the theme file intends; one test checks every ink-filled block. If
+  the merged hover is ever judged a bug, fix the theme and the Builder rules
+  together.
+- **Search: the page's frame is a Builder page; the inputs and cards stay
+  native.** In Builder Thingtime `/search` draws one page
+  (`thingtime-search`): the query frame and Search button, Add filter, Search
+  by schema, Clear filters, the schema browser with its chips, sort pills and
+  `/schemas` link, the refine header, the result count, the Standard/Data
+  switch, the empty card and Load more are editable blocks. The query box, the
+  match/kind/sort menus, the schema finder, the condition rows and each
+  subspace, person and result card are native parts in slots. The query box
+  sits in its own form inside its slot, so Enter still searches. Schema chips
+  are buttons in a keyed `ttEach` and now say which one is picked with
+  `aria-pressed`. Native stays the default; **Customise search in Builder**
+  opens the page. The Search button and the picked schema keep Chakra's fixed
+  pink (`colorScheme="pink"`), because native Search does, so no theme
+  (Contrast included) changes them yet; moving both layouts to the theme
+  accent (`--tt-accent`) is one later change.
+
+**App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
+- **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
+  already hand-write `tt:app/<x>` acl entries through the site API
+  (`sanitizeAcl` accepts them), so an acl-derived namespace is spoofable INTO
+  an app's view — a confused deputy. Private app-data carries no app acl entry
+  anyway, so acl-contains was never the membership predicate. And `acl` is
+  multikey: a scalar `appId` can share a compound index with other fields
+  where two multikey paths can't. The acl keeps its PR #150 meaning untouched:
+  it is the AUDIENCE among the app's users; the namespace is `appId`.
+- **Byte allowances replace doc counts, at both scopes.** The 200-key / 50-key
+  caps bounded the wrong resource (an entry count says nothing about bytes).
+  Every registered app Thing owns a server-controlled aggregate allowance and
+  usage counter; each (user, app) also rides a service-quota-pattern counter
+  Thing. A write reserves aggregate then user with guarded conditional
+  `findOneAndUpdate` admission, race-safe and FAIL-CLOSED; user refusal
+  compensates aggregate. Updates charge deltas, deletes refund both, and crash
+  ambiguity can only over-count until the `$sum` reconcile pass. App developer
+  update routes never accept allowance fields.
+- **App plans and app-user sub-tiers have different homes.** The app's tier,
+  optional administrator override, aggregate allowance, and aggregate usage
+  live together on the app Thing, so a plan update and the hot admission
+  ledger are one atomic document. Owners and linked co-managers change the
+  tier/default through `/api/v1/apps/storage`; administrator-custom plans lock
+  self-service tier changes. The default user cap starts at 50 MiB. Individual
+  overrides live on protected relational `app-storage` Things rather than an
+  unbounded map on the app, can be assigned in bulk, and are effective only up
+  to the current whole-app ceiling. The normal `/apps/update` route still never
+  accepts quota fields.
+- **Consent surface deliberately unchanged.** `app-data` already covers
+  namespace CRUD — richer querying just moves filtering server-side over bytes
+  the app could already read, so no new scope is invented for the things
+  surface; `app-data.shared` stays the EXACT cross-user gate (never implied by
+  an ancestor). A future `app-data.public` would be its own consent line.
+- **App responses never use the PublicPost aggregation.** That projection
+  batch-embeds comments/reactions across ALL viewers (scope-blind children) —
+  fine first-party, a leak under an app lens. Apps get generic thing
+  projections and read children relationally inside the namespace; authors are
+  shaped by each author's own grant (the /oauth/userinfo model everywhere).
+- **Feed/social surfaces stay closed to apps** (`feed`, `things/user`, `save`,
+  `share`, `reactions-recent`, `quota`): they expose the user's social graph,
+  which no app-data grant covers. An app "feed" is a namespace search.
+
+_Add new entries as decisions are made. Keep the "why" — that's the valuable part._

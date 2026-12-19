@@ -5,7 +5,18 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { isElectronDesktop } from '~/utils/electronBridge';
 import { INTERFACE_MODE_SETTING_PATH, NAV_VARIANT_SETTING_PATH, resolveNavPreference, writeNavVariantCache } from './navVariant';
-import { INTERFACE_SYNC_SETTING_PATH, InterfaceConfigConflict, createInterfaceTransport, sameInterfaceStyle, type InterfaceConfig, type InterfaceStyle, type InterfaceTransport } from './interfaceSync';
+import {
+	INTERFACE_CHOSEN_AT_SETTING_PATH,
+	INTERFACE_SYNC_SETTING_PATH,
+	InterfaceConfigConflict,
+	createInterfaceTransport,
+	interfaceLoadStep,
+	readChosenAt,
+	sameInterfaceStyle,
+	type InterfaceChoice,
+	type InterfaceConfig,
+	type InterfaceTransport
+} from './interfaceSync';
 
 /** Interface style on all devices — see interfaceSync.ts for the model. */
 
@@ -29,25 +40,27 @@ const read = () => state;
 const SAVE = { ignoreUndoRedo: true, namespace: 'nav' } as const;
 type SetThingtime = ReturnType<typeof useThingtime>['setThingtime'];
 
-const localStyle = (thingtime: any): InterfaceStyle => {
+const localChoice = (thingtime: any): InterfaceChoice => {
 	const { mode, builderVariant } = resolveNavPreference(thingtime?.settings?.interface?.mode, thingtime?.settings?.nav?.variant);
-	return { mode, builderVariant };
+	return { mode, builderVariant, chosenAt: readChosenAt(thingtime?.settings?.interface?.chosenAt) };
 };
 
-const applyStyle = (style: InterfaceStyle, setThingtime: SetThingtime) => {
-	writeNavVariantCache(style.mode === 'builder' ? style.builderVariant : 'classic');
-	setThingtime?.(NAV_VARIANT_SETTING_PATH, style.builderVariant, SAVE);
-	setThingtime?.(INTERFACE_MODE_SETTING_PATH, style.mode, SAVE);
+const applyChoice = (choice: InterfaceChoice, setThingtime: SetThingtime) => {
+	writeNavVariantCache(choice.mode === 'builder' ? choice.builderVariant : 'classic');
+	setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
+	setThingtime?.(INTERFACE_MODE_SETTING_PATH, choice.mode, SAVE);
+	// This device now holds the account's choice, so it is no newer than it.
+	setThingtime?.(INTERFACE_CHOSEN_AT_SETTING_PATH, choice.chosenAt, SAVE);
 };
 
 // Write the style to the account's config: one write at a time, and after a
 // conflict (another device wrote first) once more over its newer revision.
 let writes: Promise<unknown> = Promise.resolve();
-const writeStyle = (style: InterfaceStyle): Promise<InterfaceConfig | null> => {
+const writeChoice = (choice: InterfaceChoice): Promise<InterfaceConfig | null> => {
 	const run = async () => {
 		const { transport, ownerId } = state;
 		if (!transport) return null;
-		const save = async (config: InterfaceConfig | null) => (config ? transport.update(config, style) : transport.create(style));
+		const save = async (config: InterfaceConfig | null) => (config ? transport.update(config, choice) : transport.create(choice));
 		let saved: InterfaceConfig;
 		try {
 			saved = await save(state.config);
@@ -63,10 +76,12 @@ const writeStyle = (style: InterfaceStyle): Promise<InterfaceConfig | null> => {
 	return next;
 };
 
-/** Called when this device changes its style: the account's config follows while this device does. */
-export const pushInterfaceStyle = (style: InterfaceStyle): void => {
-	if (!state.transport || !state.config || state.deviceOnly || sameInterfaceStyle(state.config, style)) return;
-	writeStyle(style).catch((error) => publish({ ...state, error: error instanceof Error ? error.message : 'The interface style could not be synced.' }));
+const reportError = (error: unknown) => publish({ ...state, error: error instanceof Error ? error.message : 'The interface style could not be synced.' });
+
+/** Called when this device's viewer picks a style: the account's follows while this device does. */
+export const pushInterfaceStyle = (choice: InterfaceChoice): void => {
+	if (!state.transport || state.deviceOnly || (state.config && sameInterfaceStyle(state.config, choice))) return;
+	writeChoice(choice).catch(reportError);
 };
 
 /** For Settings: whether this device follows the account's style, and the switch. */
@@ -85,13 +100,15 @@ export const useInterfaceSync = () => {
 			publish({ ...state, busy: true, error: null });
 			try {
 				// This device's style becomes the account's (its existing config, so
-				// there is only ever one), then this device follows it.
+				// there is only ever one), as a new choice, then this device follows it.
 				if (!state.config) {
 					const existing = await transport.find();
 					if (state.transport !== transport) return;
 					publish({ ...state, config: existing });
 				}
-				await writeStyle(localStyle(thingtime));
+				const chosenAt = new Date().toISOString();
+				setThingtime?.(INTERFACE_CHOSEN_AT_SETTING_PATH, chosenAt, SAVE);
+				await writeChoice({ ...localChoice(thingtime), chosenAt });
 				setThingtime?.(INTERFACE_SYNC_SETTING_PATH, 'account', SAVE);
 				publish({ ...state, deviceOnly: false, busy: false });
 			} catch (error) {
@@ -100,10 +117,11 @@ export const useInterfaceSync = () => {
 		},
 		[thingtime, setThingtime]
 	);
-	return { available: !!current.transport, following: !!current.config && !current.deviceOnly, busy: current.busy, error: current.error, setFollowing };
+	// On by default: a device follows the account unless it turned the switch off.
+	return { available: !!current.transport, following: !!current.transport && !current.deviceOnly, busy: current.busy, error: current.error, setFollowing };
 };
 
-/** Mounted once: on load, a device that follows the account takes its style. */
+/** Mounted once: on load, a device that follows the account saves or takes the newest choice. */
 export function InterfaceSyncHost() {
 	const user = useCurrentUser();
 	const ownerId = user && !user.temporary ? user.id : null;
@@ -126,10 +144,17 @@ export function InterfaceSyncHost() {
 		const controller = new AbortController();
 		transport
 			.find(controller.signal)
-			.then((config) => {
+			.then((found) => {
 				if (controller.signal.aborted || state.transport !== transport) return;
+				// A choice this device saved while the read was in flight is newer than the read.
+				const config = state.config || found;
 				publish({ ...state, config });
-				if (config && !sameInterfaceStyle(config, localStyle(latest.current.thingtime))) applyStyle(config, latest.current.setThingtime);
+				const local = localChoice(latest.current.thingtime);
+				const step = interfaceLoadStep(config, local);
+				// None saved yet (an account from before sync was on by default), or this
+				// device picked more recently: its choice becomes the account's.
+				if (step === 'save') writeChoice(local).catch(reportError);
+				else if (step === 'take' && config) applyChoice(config, latest.current.setThingtime);
 			})
 			.catch(() => {
 				// Offline or an older origin: this device keeps its own style.

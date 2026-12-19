@@ -106,6 +106,312 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **"Same on all my devices" is now on by default.** The owner
+  decided that preferences sync across devices by default, as drawer layouts
+  do. The interface style (native or Builder Thingtime, and the Builder
+  navbar) now follows the account on every device unless that device turns
+  the switch off, which keeps its own style. Each pick is stamped, and the
+  choice picked most recently wins. An account with no saved style yet takes
+  it from the first device that loads, except that a device that never picked
+  a style never overwrites one that did. **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
+  feed, settings and Thing page Builder templates now turn the theme's text
+  colour on hover and press, as native Chakra buttons do. One test checks
+  every ink-filled block in every Thingtime app Component.
+  [PR #1702 notes](../PRs/1702-claude-builder-dark-hover--builder-dark-buttons-hover-like-native.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: search is a Builder page.** In Builder
+  Thingtime (not the desktop app) `/search` draws its own page from the
+  Thingtime app. The query frame and Search button, the filter buttons, the
+  schema browser, the refine header, the result count, the Standard/Data
+  switch, the empty card and Load more are individually editable blocks; the
+  query box, menus, filter rows and each result, person and subspace card
+  stay native in named slots. Native stays the default. Settings → Appearance
+  → **Customise search in Builder** opens the page. Dark pressed buttons on
+  the notifications page now hover like native too.
+  [PR #1701 notes](../PRs/1701-claude-builder-search-page--search-page-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: the notification history is a Builder
+  page.** In Builder Thingtime (not the desktop app) `/notifications` draws its
+  own page from the Thingtime app. The header, category chips, Unread only, the
+  summary, Mark all read, the error, loading and empty messages, Load older and
+  the signed-out card are individually editable blocks; the search box, type
+  menu, day fields and each notification row stay native in named slots.
+  Native stays the default. Settings → Appearance → **Customise notifications
+  in Builder** opens the page. Also fixed: **Retry** after a failed load now
+  reloads; it used to change nothing.
+  [PR #1700 notes](../PRs/1700-claude-builder-notifications-page--notification-history-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages is a Builder page.** In Builder
+  Thingtime (not the desktop app) `/messages` draws its own page from the
+  Thingtime app. The column card, the Spaces / Chats switch, the ✦ AI button
+  and the empty message are individually editable blocks; the Lopu-chats
+  checkbox, the chat list and the open conversation stay native in named
+  slots, and every Messenger dialog opens as before. Native stays the default.
+  Settings → Appearance → **Customise Messages in Builder** opens the page.
+  [PR #1698 notes](../PRs/1698-claude-builder-messages-page--draw-the-messages-page-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: every settings category is a Builder
+  page.** In Builder Thingtime (not the desktop app) each settings category
+  (Account, Characters, Email, Profile, Things, Appearance, Notifications,
+  Security, Password manager, Connections, Lopu, AI waterfalls, Admin) draws
+  its own page from the Thingtime app, on the settings page and in the
+  settings popup alike. The category tabs, section cards, titles, descriptions,
+  summaries and the signed-out card are individually editable blocks; each
+  section's controls stay native in named slots. Tab links, the popup's
+  `?settings=` links, deep links such as `#lopu-credits` and `#secure-vault`,
+  and Drawer layouts loading only once opened all work as before. One shared
+  table (`Settings/settingsPageItems.ts`) now lists every category's items for
+  both layouts. Native stays the default. Settings → Appearance → **Customise
+  settings in Builder** opens the Appearance page. Builder block ids no longer
+  end with a dash when a long name is cut short.
+  [PR #1697 notes](../PRs/1697-claude-builder-settings-pages--draw-every-settings-category-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: the home feed is a Builder page.** In
+  Builder Thingtime (not the desktop app) `/feed` draws the viewer's own "Feed
+  page" from the Thingtime app, built from individually editable blocks: the
+  eyebrow and title, the shared-feed-brain card with **Branch a copy** and
+  **Dismiss**, the tag banner with **Clear**, the **My subspaces** chip, the
+  empty message and **Load more**. The algorithm menu, filters, location and
+  advanced panels, composer, memories and loading cards stay native in named
+  slots, and every post is the unchanged native post card in its own slot.
+  Pagination, infinite scroll, keyboard shortcuts, optimistic posts and view
+  reporting work as before. Native stays the default. Settings → Appearance →
+  **Customise feed in Builder** opens it, adding the page to an existing app
+  copy. **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: the Things library is a Builder page.**
+  In Builder Thingtime (not the desktop app) the main `/things` view draws the
+  viewer's own "Things page" from the Thingtime app, built from individually
+  editable blocks: the heading, Archived toggle, Import / Paste / Download
+  pills, view and display pills, the kind pills (one repeated block), the
+  clipboard pill, the selection bar, the Mail link, the loading and empty
+  messages and Load more. The menus, search, sort and group, breadcrumbs,
+  folder tree, pinned Things and the grid / list / columns views stay native
+  and sit in named slots. Dialogs and context menus are unchanged. Native
+  stays the default, and device views, the Builder library and the location
+  picker stay native. Settings → Appearance → **Customise Things page in
+  Builder** opens it, adding the page to an existing app copy. **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: one style on all devices, your copies
+  stay yours, and your own data in the editor.** Settings → Appearance →
+  Navigation style → **Same on all my devices** (off by default) saves the
+  interface mode and Builder style in one private `settings-config` Thing
+  (`surface: interface`), which every device with it on follows on load; off
+  keeps this device's own choice. In the Builder, a saved copy of an app page
+  now has **Reset to default**, and says **A newer built-in version of this
+  page is available.** when the built-in page changed since the copy was made
+  or last reset. Built-in updates never overwrite a copy.
+  `api.webpages-suites-install` 1.8.0 adds `pages` (reset those pages and the
+  Components they draw) and records each page's built-in revision in the app
+  folder's `metadata.builtinRevisions`. **Show my data on the canvas** swaps
+  the editor's example Thing page and profile for the last ones opened in
+  this tab (memory only, nothing saved), and expanded page blocks now show
+  that example data instead of raw `{shell.*}` bindings. **Claude (AI)**
+- 2026-12-18: **Contrast theme.** A fifth built-in theme, Contrast, is
+  Thingtime with a deeper pink (`#d6127a`) so white text on accent buttons and
+  accent text on a wash read at 4.5:1 or better. The default pink and the
+  default theme are unchanged. It comes from `BUILTIN_THEMES`, so Settings →
+  Appearance, the Builder settings page and Commander all offer it.
+  Device status text (paired, Always allow, Ask, the Locked icon) now mixes
+  the theme's positive or warning colour half and half with ink, so it reads
+  at 4.5:1 or better in light and dark themes. It used `--tt-success`, which no
+  theme sets, and the raw warning yellow, which is 1.7:1 on white.
+  The new `quietStatusText` and `quietStatusTint` recipes in
+  `app/theme/quiet.ts` carry this, and the Chakra `Alert` theme uses them, so
+  admin warnings (vault not configured, CI setup needed) are a status tint with
+  ink text in Midnight instead of a pale orange sheet with white text.
+- 2026-12-18: **The profile page is rebuilt from Builder blocks in Builder
+  Thingtime.** With the interface switch on Builder (logo menu), `/profile`
+  and `/profile/<username>` draw `schemas/thingtimeApp/profilePageComponent.ts`
+  around the native banner, picture, bio, counts, activity, filters, composer
+  and posts. Native stays the default and the desktop app keeps the native
+  profile. Every state (signed out, not found, loading, a profile) and every
+  control (Edit profile, Share, All settings, Log out, Resend, the theme chip,
+  Advanced filters) matches the native page; the controls run the native
+  handlers. Settings → Appearance → **Customise profile page in Builder**
+  opens the viewer's own copy. The Thing page and the profile now share one
+  host, `Shell/ShellPageHost.tsx`. Template CSS may now set
+  `-webkit-background-clip` and `-webkit-text-fill-color` (gradient text);
+  other vendor properties stay out. **Claude (AI)**
+- 2026-12-18: **The Thing page is rebuilt from Builder blocks in Builder
+  Thingtime.** With **Switch to Builder Thingtime** on, `/thing/<id>` draws a
+  Builder Component (`schemas/thingtimeApp/thingPageComponent.ts`) for the
+  header, summary card, Views card, preview and data sections, around the
+  same native panels (Thing actions, metadata, storage, paths, files, post,
+  preview, scheduled, comments). It matches the native page text for text at
+  desktop and phone widths, in light and dark themes. Native Thingtime, the
+  default, is unchanged. Settings → Appearance → **Customise Thing page in
+  Builder** makes your own copy, shown with an example Thing while you edit.
+  Templates gain `shell.thing.*`, the `thing.copy`, `thing.retry`,
+  `thing.view.toggle` and `thing.go` commands, and fourteen `thing-*` slots.
+  Native parts are portalled from outside the trusted page surface, so markup
+  in a previewed Thing never runs shell commands. **Claude (AI)**
+
+- 2026-12-18: **Builder drawer and logo menu icon fixes.** In Builder
+  Thingtime the drawer's top-level labels sat 3 px right of the native ones
+  (the row icon box was 16 px wide, native is 13 px); they now line up. The
+  logo menu's Back, Forward and Share drew 🤷‍♂️ because `←`, `→` and `↗` were
+  not known icons; `Icon` now draws them as they are, and a test fails if any
+  menu or drawer icon would draw the unknown-icon shrug. Checked the drawer
+  rebuild in production at 1280 and 360 px, light and Midnight.
+  **Claude (AI)**
+- 2026-12-18: **The drawer is rebuilt from Builder blocks in Builder
+  Thingtime.** With **Switch to Builder Thingtime** on, the drawer panel and
+  its desktop hover preview now draw a Builder Component
+  (`schemas/thingtimeApp/drawerComponent.ts`) that matches the native drawer
+  row for row: top items, More/Less, breadcrumb and Back, groups, second-level
+  rows, your own items, the account row, the page-layout toggle and settings,
+  including hold-and-drag reordering of all three lists. Native Thingtime, the
+  default, is unchanged and both drawers share one menu model, so order,
+  folded groups and settings carry across. Settings → Appearance → **Customise
+  drawer in Builder** makes your own copy, where every element is its own
+  block. Templates gain `shell.drawer.*`, eight drawer commands, the `icon`
+  and drawer slots, `ttReorder` (drag to reorder any keyed list) and `$ui`
+  actions on links that still open in a new tab (template schema 1.11.0). The
+  desktop app keeps the native drawer. Also fixed: the Actions row showed 🤷‍♂️
+  instead of ⚡️ in the native drawer. Details: [PR 1671 note](../PRs/1671-claude-shell-drawer-builder--drawer-rebuilt-from-builder-blocks-behind-the-interface-switch.md).
+  **Claude (AI)**
+- 2026-12-17: **Switch between native and Builder Thingtime from the logo
+  menu.** The navigation logo's menu now ends its Thingtime section with
+  **Switch to Builder Thingtime** / **Switch to native Thingtime**, and a
+  **Navigation** section lists every style (Classic, Halo, Command, Orbit)
+  with a tick on the one in use. Native, with the Classic bar, stays the
+  default; the choice is saved with your other appearance settings and is the
+  same one Settings → Appearance → Navigation style shows. Switching back to
+  Builder restores the style you last used. Also in this change: the logo
+  menu offers **Edit** on a page that shows one Thing whenever that Thing's
+  own menu does; the phone navbar shows one brand mark (the logo, with Home in
+  its menu) instead of the logo and a 🦄; and the Builder navigation styles
+  gained the classic bar's unread count and spoken label, a Lopu busy mark,
+  the drawer hover preview, ArrowDown on the page menu, layouts for 400 and
+  340 px screens, and reserved space on a cold load so nothing shifts.
+  Templates can read `shell.notifications.badge`, `shell.notifications.label`,
+  `shell.lopu.busy`, `shell.pageMenu.open` and
+  `shell.preferences.interfaceMode` (template schema 1.10.0). Details:
+  [PR 1667 note](../PRs/1667-claude-shell-nav-default-logo-edit--logo-menu-switch-between-native-and-builder-thingtime-pick-any-navigation.md).
+  **Claude (AI)**
+- 2026-12-17: **Your navigation logo shows in every navigation style.** Halo,
+  Command and Orbit drew a fixed four-square mark; they now draw the logo you
+  saved in Settings → Appearance → Navigation logo, as the classic bar does. In
+  the Builder the logo is an ordinary element with
+  `data-user-shell-slot="logo"`: move it, restyle it, delete it, or remove the
+  attribute to show your own children instead. Those children are also what
+  shows while you edit the element and outside the app. A page cannot read the
+  logo. Template schema **1.9.0** documents the attribute. Map:
+  [ui-shell-menus-and-design-system](../docs/feature-map/ui-shell-menus-and-design-system.md).
+  **Claude (AI)**
+- 2026-12-17: **Thingtime has a Builder app, and the navigation bar can be a
+  Builder page.** Install the **Thingtime** app (Builder → Demo library → Apps, or
+  `/p/thingtime`) to get three navigation styles built from ordinary blocks:
+  **Halo** (floating bar with a rainbow rim), **Command** (dark bar with a
+  centred prompt) and **Orbit** (page bar on top, thumb dock on a phone).
+  **Settings → Appearance → Navigation style** switches between Classic and
+  the three; **Customise in Builder** opens your own copy, where **Expand into
+  editable blocks** turns the bar into individual elements. Saving it changes
+  your live navigation. The app also has a **Settings** Component (theme,
+  navigation style, drawer side, links to every settings tab). Each bar does
+  what the classic one does: drawer, back, forward, refresh, home, search,
+  Lopu, notifications, page menu, the page-edit toggles and your profile or
+  Log in. The desktop app keeps the classic bar for now.
+  - **Builder controls can run the app shell.** `ttAction: "$ui"` takes a new
+    `command` step (`drawer.toggle`, `history.back`, `history.forward`,
+    `page.reload`, `home.open`, `search.open`, `lopu.toggle`,
+    `notifications.toggle`, `page-menu.toggle`, `edit.toggle`, `editor.toggle`
+    and `preference.set`), and templates can read a `shell` scope (place,
+    section, drawer, Lopu, notifications, account, preferences). Changing a
+    preference only works from your own pages and Thingtime app pages. The
+    template schema is 1.8.0; see `/docs/builder/app-shell`.
+  - **The Builder palette adds plain HTML elements.** Div, Section, Header,
+    Nav, Footer, Heading, Paragraph, Span, Link, List, Image, Button, Input and
+    Label sit beside Column, Row and Grid, which are now a `div` with the
+    layout in its CSS. The inspector edits the tag and attributes such as
+    `href`, `target`, `rel` and `aria-label`. Pages saved with the older
+    container blocks render and save unchanged.
+  - **"Edit reusable program" left the live page.** The Web Platform program
+    editor now appears only in the Builder inspector, for the selected
+    Component. Visitors to a live page can no longer edit a program there.
+  - **Installing an app suite creates a Builder app.** The install keeps one
+    private app folder per suite, puts the parts it creates inside, and sets
+    the entry page. Parts you filed elsewhere stay where they are
+    (`api.webpages-suites-install` 1.7.0, new `appId` in the response). App
+    parts no longer carry "demo" in their names.
+  - **Smaller Builder fixes.** The Blocks list names a Component block by the
+    Component's name instead of its id, and app pages can follow the viewer's
+    theme background (`SuiteAppDef.background`).
+  See `docs/feature-map/ui-shell-menus-and-design-system.md` → Thingtime
+  Builder app and Builder navigation, and
+  `PRs/1662-claude-thingtime-builder-app--thingtime-builder-app-builder-navigation-and-plain-html-element-presets.md`.
+  **Claude (AI)**
+- 2026-12-16: **The navbar has a Thingtime logo with a page menu.** The
+  four-square logo sits at the far right of the navigation bar as an SVG that
+  follows your theme's accent colour. Click it for a menu of actions for the
+  page you are on: the Builder editor offers the live page, your own live page
+  offers Edit in Builder, a Thing offers its editor, and every page offers copy
+  link, the page-layout Builder, refresh, search and settings. **Settings →
+  Appearance → Navigation logo** recolours each square, and **Edit in the
+  Builder** opens the logo's SVG and squares as ordinary Builder blocks for any
+  attribute or style. The logo is saved to your account as a private settings
+  document and painted from a local cache, so page loads make no extra request.
+  Pages can add their own menu actions with `useNavPageActions`. —
+  **Claude (AI)**
+- 2026-12-15: Importing a Builder app keeps it launchable. `POST /api/v1/things/import` now points an imported app folder's `metadata.entryPointThingId` at the imported copy of its entry page instead of the source ID, which the importer cannot read (`api.things-import` 1.15.1).
+- 2026-12-14: Quiet surfaces, all themes. A browser audit of every route in the Thingtime, Fable, Prism and Midnight themes led to darker `--tt-muted` and `--tt-faint` tokens (muted at least 4.5:1 on a card and 4:1 on the wash, faint at least 3.5:1 on the wash, pinned in `quiet.test.ts`), borderless Chakra menus and popovers, 36px wash search fields on Things, Builder, Search, Components and Schemas, a borderless long text editor, and the last tall buttons, bordered cards and hard-coded radii on docs, admin, settings, branding, history and Messenger. See `docs/design/QUIET_SURFACES.md`.
+- 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
+- 2026-12-13: **Quiet surfaces is the one design system for the web app.**
+  The Chakra theme renders `outline` buttons as a borderless wash, `solid` as
+  the ink primary and `ghost` as plain, with borderless wash fields, pill
+  badges and a 2px accent focus outline; native `<details>` shows one trailing
+  chevron; `SettingsSection` is a hairline disclosure row; and each product
+  area moved off local bordered cards, controls and caret glyphs onto the
+  `QUIET` recipes (`~/theme/quiet`) and `~/components/Quiet`. Control radius is
+  `--tt-radius-sm` (9px). The `--tt-shadow-*` frame tokens carry a 1px edge so
+  borderless menus and sheets keep a boundary on dark themes. Rules and
+  examples: `docs/design/QUIET_SURFACES.md`, `/docs/design-system` (Quiet
+  surfaces, Disclosure rows, Button weights, List rows) and the "Quiet
+  surfaces" section of `AI_ALL.md`. Details:
+  `PRs/1642-codex-quiet-surfaces-rollout--quiet-surfaces-apply-the-design-system-across-the-web-app.md`. Claude (AI)
+
+- 2026-12-13: **Event-driven due work; storage heals itself.** Reminders,
+  scheduled Lopu messages, recording jobs, handoffs, storage repair and
+  required migrations are now due-work kinds. They run when due, never on a
+  polling cron:
+  - after the response of the request that created the work;
+  - on any later request that finds the shared wake hint overdue (one
+    settings read per instance per minute);
+  - at one exact Cloudflare Durable Object alarm (`cloudflare/scheduler`, an
+    owner deploy step);
+  - in an hourly backup sweep.
+
+  Changes:
+  - Storage repair no longer hides in the notification job, so it runs even
+    with `scheduled.recordings-run` off.
+  - A provider failure can no longer starve storage repair or reminders.
+  - A recovery job whose lease expired reports `recovering`
+    (`api.health-nitro` 1.4.0) instead of `migration-required`.
+  - A health read that finds `migration-required` starts #1601's opt-in
+    remediation itself, at most once per instance per 15 minutes.
+  - New `api.automation-due-work` 1.1.0.
+  - `api.lopu-recordings-run` 1.9.0 delegates to one sweep.
+  - **Push retries:** registrations Apple asked to retry, or whose answer was
+    lost in transit, are retried after 1, 5, 30 and 120 minutes. Each
+    notification gets one protected `notification-delivery` row. A retry is
+    skipped once the notification is read or the push muted.
+  - **Email outbox:** a throttling or server refusal of non-sensitive mail is
+    resent on the same schedule. A send with no answer is never resent, and a
+    send interrupted before the provider answered is closed as `failed` with
+    `interrupted: true`.
+  - **Scheduled jobs:** the daily and weekly jobs run at their saved hour
+    through the scheduler alarm. They share the day claim with the signed
+    GitHub dispatch, which the controller PR retires once production's
+    scheduler is configured.
+  - **Migration refusals:** each now carries a remedy
+    (`api.admin-migrations-remediate` 1.1.0). A record that needs an operator
+    reports `needs-repair` instead of `busy`, and automatic runs back off
+    from 1 to 24 hours.
+  - `api.lopu-reminders` 1.2.1 runs at the due time.
+  - Stale "checked every five minutes" copy is corrected.
+
+  See `NOTES/scheduled-work-and-storage-readiness-2026-12-13.md`,
+  `PLAN/event-driven-due-work.md` and [PR 1636](../PRs/1636-claude-cool-johnson-oojc6n-run-deferred-work-on-events-instead-of-polling-crons.md).
 - 2026-12-13: **Builder React-parity primitives.** Components can name child
   templates (`ttTemplates` on the root element, `ttUse` with props, slots and
   children, `ttSlot` with render-slot `bind`), derive memoised values
