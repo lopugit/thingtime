@@ -1548,6 +1548,7 @@ export function useApi() {
             confirmStorageCloudWrite = async () => {
               const bridge = getElectronBridge();
               if (bridge) {
+                if (!bridge.getInfo) throw new Error('The selected API server is unavailable.');
                 const info = await bridge.getInfo();
                 guard();
                 storageApiOrigin = selectedDesktopApiOrigin(origin, info);
