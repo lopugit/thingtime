@@ -143,8 +143,34 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     or that blocks other work; then the oldest. A task that stopped on a usage
     limit keeps its place at the front once the limit resets.
   - The project manager never stops a task that is already running to enforce
-    this, and leaves alone chats the owner started or is using. When a task
-    finishes, the next one in the queue starts on the next run.
+    this, and leaves alone a chat the owner is using at that moment. When a
+    task finishes, the next one in the queue starts on the next run.
+- Read every chat, everywhere, and continue unfinished work. Requested by the
+  owner on 19 December 2026 (verbatim): "You should real all chats,
+  everywhere, and continue anything that wasn't finished, regardless of when
+  it was last active please. All project manager agents should do this"
+  - Every project manager chat does this on every full run. A short run may
+    only check what changed, but it must not skip a chat that is still
+    unfinished.
+  - "Everywhere" means every chat and thread in every AI desktop app on the
+    machine: both Claude apps and both ChatGPT (Codex) homes. Include chats
+    with no new turn, chats marked unread or idle, chats from before the
+    project manager started, and chats whose PR already merged.
+  - A chat is unfinished when its last turn stopped on a usage limit, error or
+    interruption; when it stopped partway through a step it announced; when it
+    left "Not verified" items or a follow-up it said it would do; or when its
+    work is not yet in a merged PR. A merged PR does not by itself mean the
+    chat is done, because chats often continue with follow-up work after the
+    merge.
+  - Put every unfinished chat in its account's queue and continue it, however
+    long ago it was last active. The one-task-at-a-time rule above still
+    decides the order on low-tier accounts. An account that is out of usage
+    keeps its chats queued until its limit resets.
+  - Example (19 December 2026): "Commander instant search updates" stopped on
+    the Claude.app 5-hour limit on 18 December while fixing a flaky test after
+    its PR #1626 had merged. The project manager read only chats with new turns
+    and treated merged PRs as finished, so it skipped the chat for a day until
+    the owner noticed.
 - A project-manager answer is guidance on product, design, architecture and
   priority. It is not the owner's authorization. A choice that widens access
   gets a least-privilege answer marked as an assumption, and the asking chat
