@@ -419,6 +419,38 @@ number, normalized branch, and full commit are also retained in the release
 notes. See [PRODUCTION_RELEASE.md](./PRODUCTION_RELEASE.md) for the required
 secrets and exact gate.
 
+### Automatic web updates
+
+`lib/web-bundle-update.cjs` keeps the web interface current between app
+releases, with no prompt and no restart. **Settings → Thingtime desktop → Load
+web updates automatically** turns it off (`autoUpdateWeb` in
+`desktop-settings.json`, on by default).
+
+1. The Vite build (`desktopWebBundleManifestPlugin` in `remix/vite.config.ts`)
+   writes `/desktop-web-bundle.json`: every emitted client file except source
+   maps, with its SHA-256 and size, plus `builtAt`, `gitCommit` and
+   `desktopContract`.
+2. At launch and every 15 minutes Desktop reads that file from the selected
+   https API origin. A build applies only when its `desktopContract` equals
+   `DESKTOP_CONTRACT`, its commit differs from the installed bundle's, and it
+   was built later than the installed bundle (and the active download).
+3. Each file is downloaded once into `userData/web-bundle/files/<sha256>` and
+   checked against its hash and size. Any mismatch activates nothing.
+   `active.json` then records the build; the previous build's files are kept
+   so open pages can still lazy-load their chunks.
+4. The local renderer server serves the active build's `index.html` for
+   document navigations and its hashed files under `/assets/`. Everything else
+   (the API, `/credentials/import`, public files, social cards) still goes to
+   the bundled Nitro server.
+5. A window that loaded an older build reloads once on its next in-app
+   navigation; a manual refresh picks the build up too.
+
+It is off in local-runtime mode, because the local API is the installed
+version, and in the development test app. Only the client bundle changes:
+Nitro, the preload bridge and native code update with the app itself. Bump
+`desktopContract` in both places when a newer client would break older
+installed apps.
+
 ### Automatic app updates
 
 `lib/app-auto-update.cjs` keeps an installed Mac current without prompting. It
