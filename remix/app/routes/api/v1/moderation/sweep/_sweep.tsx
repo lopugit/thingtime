@@ -1,5 +1,3 @@
-import { scheduledJobSecret } from '~/api/utils/automation/scheduledJobSecret';
-import { recordScheduledPassResult } from '~/api/utils/automation/scheduledRunContext';
 // GET /api/v1/moderation/sweep — scheduled moderation safety net (Vercel
 // Cron, CRON_SECRET bearer, same contract as /api/v1/attachments/cleanup).
 // One bounded pass per call:
@@ -14,25 +12,18 @@ import { timingSafeEqual } from 'node:crypto';
 
 import { json } from '~/api/http';
 import { withAdminPrivateResponse } from '~/api/utils/admin/adminResponse';
-import {
-	shouldContinueModerationSweep,
-	sweepUnanalyzedAttachments,
-	sweepUnmoderatedTextThings
-} from '~/api/utils/moderation/moderationAdmin';
-import { startModerationSweepDrain } from '../../../../../../workflows/moderationSweep';
+import { sweepUnanalyzedAttachments, sweepUnmoderatedTextThings } from '~/api/utils/moderation/moderationAdmin';
 
 type SweepDependencies = {
 	getSecret: () => string | undefined;
 	sweepText: typeof sweepUnmoderatedTextThings;
 	sweepAttachments: typeof sweepUnanalyzedAttachments;
-	startContinuation: () => Promise<string>;
 };
 
 const defaultDependencies: SweepDependencies = {
-	getSecret: () => scheduledJobSecret(),
+	getSecret: () => process.env.CRON_SECRET,
 	sweepText: sweepUnmoderatedTextThings,
-	sweepAttachments: sweepUnanalyzedAttachments,
-	startContinuation: startModerationSweepDrain
+	sweepAttachments: sweepUnanalyzedAttachments
 };
 
 const exactSecretHeader = (authorization: string | null, secret: string): boolean => {
@@ -55,12 +46,9 @@ export const createModerationSweepLoader = (overrides: Partial<SweepDependencies
 			if (!exactSecretHeader(request.headers.get('Authorization'), secret)) {
 				return json({ ok: false, error: 'Unauthorized' }, { status: 401 });
 			}
-			const [text, attachments] = await Promise.all([dependencies.sweepText(), dependencies.sweepAttachments()]);
-			const continuationRunId = shouldContinueModerationSweep(text, attachments)
-				? await dependencies.startContinuation()
-				: null;
-      recordScheduledPassResult('/api/v1/moderation/sweep',{text,attachments,continuationRunId});
-			return json({ ok: true, text, attachments, continuationRunId });
+			const text = await dependencies.sweepText();
+			const attachments = await dependencies.sweepAttachments();
+			return json({ ok: true, text, attachments });
 		});
 };
 
