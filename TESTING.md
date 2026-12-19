@@ -18777,13 +18777,12 @@ claim to protect irreversible work; inspect run logs before manual recovery.
   [the gateway runbook](docs/environment-api-gateway.md). Check a wrong project,
   disabled profile, custom database selection and cross-site write remain
   refused. Confirm zero user-configured Vercel env vars and zero pilot crons.
-- [ ] Verify the Hobby base alias responds and uses the preview API and
-  database. Check that the Hobby profile has no production lane and that
-  `thingtime.com` resolves to the Pro project. If explicit preview lanes are
-  enrolled, verify the `-dev` and `-pr-N` aliases report their exact origins
-  and use the preview data authority. Test production-lane rejection with an
-  isolated fixture. Verify the Admin profile editor loads behind same-origin
-  Vercel protection and never sends its cookie to another origin.
+- [ ] For the Hobby production mirror, verify its own gateway descriptor,
+  expected Vercel project and exact test alias. Compare its MongoDB host and
+  replica set with Pro. Confirm Pro still owns `thingtime.com` and that Hobby
+  has no Pro gateway enrollment, Pro alias or scheduled jobs. Verify the
+  separate Hobby workflow cannot block Pro publishing. Until the Hobby
+  gateway is ready, verify the existing test alias still uses preview data.
 
 ## Synced drawer layouts — 2 December 2026
 

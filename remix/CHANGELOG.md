@@ -327,8 +327,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-19: Clarify that the Hobby mirror tests free-plan deployment using
-  preview data and the preview Thingtime vault. **Codex (AI)**
+- 2026-12-19: Document the planned account-scoped Hobby production gateway
+  and its bootstrap and verification requirements. **Codex (AI)**
 
 - 2026-12-19: Fix Builder saves in the Mac app when it uses a separate API
   origin. Storage checks and the conditional Thing update use the same selected
