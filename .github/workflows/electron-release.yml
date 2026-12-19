@@ -8,6 +8,7 @@ name: Electron App Release
 # merges becomes one follow-up release instead of a macOS run per merge, and
 # a release that is already notarizing is never cancelled.
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:
