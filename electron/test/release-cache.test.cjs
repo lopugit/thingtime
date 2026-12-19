@@ -74,6 +74,13 @@ test('release catalog preserves PR SemVer provenance and only selects GitHub-hos
 	assert.equal(catalog[0].branch, 'codex-thingtime');
 	assert.equal(catalog[0].commit, 'abcdef123456');
 	assert.equal(catalog[0].isCurrent, true);
+	assert.equal(catalog[0].isMainRelease, false);
+
+	const main = releaseCatalog([
+		{ id: 128, tag_name: 'electron-v0.1.2+build.128.gf194e9bed46d', assets: [] },
+		{ id: 129, tag_name: 'electron-v0.1.2+build.129.gf194e9bed46d', prerelease: true, assets: [] }
+	]);
+	assert.deepEqual(Object.fromEntries(main.map((release) => [release.id, release.isMainRelease])), { 128: true, 129: false });
 });
 
 test('verified release and installed bundles are cached as recoverable regular app directories', async () => {

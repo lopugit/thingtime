@@ -64,6 +64,33 @@ test('detached cache verification always invokes the production verifier', async
 	assert.equal(invocation.options.env.ELECTRON_RUN_AS_NODE, '1');
 });
 
+test('a cached non-main release installs only into its own separate app slot', async () => {
+	const { executeCachedReleasePlan } = await helperPromise;
+	const events = [];
+	const sourceApp = '/private/tmp/Thingtime.app';
+	const targetApp = await executeCachedReleasePlan(
+		{ action: 'install-separate', separateSlug: 'pr-1639', sourceApp, targetDir: '/Users/test/Applications', waitForPid: 4321 },
+		{
+			waitForExit: async () => {},
+			verifyApp: () => {},
+			installApp: () => { throw new Error('the stable app must not be replaced'); },
+			installSeparate: (options) => {
+				events.push(options);
+				return { app: '/Users/test/Applications/Thingtime (pr-1639).app' };
+			},
+			openApp: (appPath) => {
+				events.push(['open', appPath]);
+				return { status: 0 };
+			}
+		}
+	);
+	assert.equal(targetApp, '/Users/test/Applications/Thingtime (pr-1639).app');
+	assert.deepEqual(events, [
+		{ sourceApp, slug: 'pr-1639', sourceLabel: 'release cache' },
+		['open', '/Users/test/Applications/Thingtime (pr-1639).app']
+	]);
+});
+
 test('an automatic update installs without reopening and refuses a bundle from another team', async () => {
 	const { executeCachedReleasePlan } = await helperPromise;
 	const plan = { action: 'install', expectedTeam: 'TEAM123456', relaunch: false, sourceApp: '/private/tmp/Thingtime.app', targetDir: '/Users/test/Applications', testTarget: false, waitForPid: 4321 };
