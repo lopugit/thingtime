@@ -136,6 +136,28 @@ export function DesktopSettings() {
 		[applyDesktopSettings, lopu]
 	);
 
+	const handleWebAutoUpdateChange = React.useCallback(
+		async (enabled: boolean) => {
+			const bridge = getElectronBridge();
+			if (!bridge?.setWebAutoUpdate) return;
+			setElectronSettingsLoading(true);
+			try {
+				applyDesktopSettings(await bridge.setWebAutoUpdate({ enabled }));
+				if (bridge.getInfo) setDesktopInfo(await bridge.getInfo());
+			} catch (error) {
+				lopu({
+					title: 'Could not change web updates',
+					description: error instanceof Error ? error.message : 'Thingtime desktop could not save that preference.',
+					status: 'error',
+					duration: 7000
+				});
+			} finally {
+				setElectronSettingsLoading(false);
+			}
+		},
+		[applyDesktopSettings, lopu]
+	);
+
 	const handleAppAutoUpdateChange = React.useCallback(
 		async (enabled: boolean) => {
 			const bridge = getElectronBridge();
@@ -256,6 +278,25 @@ export function DesktopSettings() {
 									isChecked={electronAutoUpdateEnabled}
 									onChange={(event) => handleElectronAutoUpdateChange(event.target.checked)}
 								></Switch>
+							</Flex>
+						)}
+						{typeof desktopSettings?.autoUpdateWeb === 'boolean' && getElectronBridge()?.setWebAutoUpdate && (
+							<Flex alignItems="center" columnGap={4}>
+								<Box minWidth={0} flex="1">
+									<Text fontSize="sm">Load web updates automatically</Text>
+									<Text fontSize="xs" opacity={0.55}>
+										{desktopInfo?.webBundle?.active
+											? `Using the web build from ${new Date(desktopInfo.webBundle.builtAt || '').toLocaleString()}. Newer builds load on your next refresh or page change.`
+											: 'Newer Thingtime web builds download in the background and load on your next refresh or page change.'}
+									</Text>
+								</Box>
+								<Switch
+									aria-label="Load web updates automatically"
+									marginLeft="auto"
+									isChecked={desktopSettings.autoUpdateWeb}
+									isDisabled={electronSettingsLoading}
+									onChange={(event) => void handleWebAutoUpdateChange(event.target.checked)}
+								/>
 							</Flex>
 						)}
 						<ElectronUpdateManager />

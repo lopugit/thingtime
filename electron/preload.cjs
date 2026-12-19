@@ -70,6 +70,7 @@ if (process.argv?.includes('--thingtime-native-password-approval')) {
 	uploadMenuBarIcon: () => ipcRenderer.invoke('thingtime-desktop:upload-menu-bar-icon'),
 	setNodeAutoStart: (request) => ipcRenderer.invoke('thingtime-desktop:set-node-auto-start', request),
 	setAppAutoUpdate: (request) => ipcRenderer.invoke('thingtime-desktop:set-app-auto-update', request),
+	setWebAutoUpdate: (request) => ipcRenderer.invoke('thingtime-desktop:set-web-auto-update', request),
 	restartToUpdate: () => ipcRenderer.invoke('thingtime-desktop:restart-to-update'),
 	loadUrl: (url) => ipcRenderer.invoke('thingtime-desktop:load-url', url),
 	openAppLocations: () => ipcRenderer.invoke('thingtime-desktop:open-app-locations'),

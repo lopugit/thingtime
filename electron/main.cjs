@@ -38,6 +38,7 @@ if (process.argv.includes('--password-agent-info')) {
 const { checkEndpointCompatibility, compatibilityError, probeEndpointCapabilities } = require('./lib/endpoint-compatibility.cjs');
 const { prepareAppLocations } = require('./lib/app-locations.cjs');
 const { startRendererServer } = require('./lib/renderer-server.cjs');
+const { createWebBundleUpdater } = require('./lib/web-bundle-update.cjs');
 const { DesktopSettingsStore } = require('./lib/desktop-settings.cjs');
 const { LocalRuntime, attachQuitSignals } = require('./lib/local-runtime.cjs');
 const { SessionAuthority, remoteOrigin, contentOrigin } = require('./lib/session-authority.cjs');
@@ -405,17 +406,20 @@ async function startNitroServer() {
         cookies.length === 1 && cookies[0].httpOnly && cookies[0].value === value;
     }
   };
+  await webBundleUpdater.load();
   const renderer = await startRendererServer({
     profilePath: app.getPath('userData'),
     selectedPort: port,
+    handleRequest: (request, response) => webBundleUpdater.handle(request, response),
     loadApplication: async ({ port }) => {
       process.env.HOST = process.env.NITRO_HOST = '127.0.0.1';
       process.env.PORT = process.env.NITRO_PORT = String(port);
       return import(pathToFileURL(serverEntry).href);
     }
   });
-  app.on('before-quit', () => { void renderer.close(); });
+  app.on('before-quit', () => { void renderer.close(); webBundleUpdater.stop(); });
   appOrigin = renderer.origin;
+  webBundleUpdater.start();
   return appOrigin;
 }
 
@@ -950,6 +954,47 @@ app.on('will-quit', () => {
 function restartToUpdate() {
 	relaunchAfterUpdate = true;
 	app.quit();
+}
+
+// Web-bundle hot updates: newer client builds from the selected https origin,
+// served by the local renderer server on the next reload or navigation.
+// Off in local-runtime mode (the local API is the installed version) and in the
+// development test app (its origin is an isolated loopback backend).
+const webBundleUpdater = createWebBundleUpdater({
+	storeDir: path.join(app.getPath('userData'), 'web-bundle'),
+	bundled: () => readWebBuildMetadata(),
+	enabled: () => !parallelDevMode && desktopSettings?.snapshot().autoUpdateWeb !== false,
+	origin: () => {
+		if (localRuntime?.runningEnabled) return null;
+		try {
+			const origin = new URL(process.env.THINGTIME_API_FALLBACK_ORIGIN || '');
+			return origin.protocol === 'https:' ? origin.origin : null;
+		} catch {
+			return null;
+		}
+	},
+	log: (message) => console.log(message)
+});
+// Build each window's document came from; a navigation after a newer build
+// activates reloads that window once so it picks the build up.
+const documentBuilds = new WeakMap();
+
+function watchWebBundleNavigation(contents) {
+	contents.on('did-finish-load', () => documentBuilds.set(contents, webBundleUpdater.buildId()));
+	contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+		if (!isMainFrame || !documentBuilds.has(contents)) return;
+		const latest = webBundleUpdater.buildId();
+		if (documentBuilds.get(contents) === latest) return;
+		documentBuilds.set(contents, latest);
+		if (appOrigin && new URL(url).origin === appOrigin) contents.reload();
+	});
+}
+
+async function desktopSetWebAutoUpdate(event, request) {
+	requireTrustedAiBridgeEvent(event);
+	const snapshot = await requireDesktopSettings().setAutoUpdateWeb(request?.enabled);
+	if (snapshot.autoUpdateWeb) void webBundleUpdater.check();
+	return snapshot;
 }
 
 async function desktopSetAppAutoUpdate(event, request) {
@@ -1953,6 +1998,7 @@ function getDesktopInfo() {
   const buildMetadata = readWebBuildMetadata();
   return {
     appAutoUpdate: appAutoUpdater.snapshot(),
+    webBundle: webBundleUpdater.status(),
     appVersion: getCurrentAppVersion(),
     buildIdentity: {
       gitBranch: typeof buildMetadata.gitBranch === 'string' ? buildMetadata.gitBranch : null,
@@ -2199,6 +2245,7 @@ function createWindow() {
   mainWindow.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
     if (isMainFrame && !isInPlace) { invalidateDesktopProviderAuthority(); syncWindowLease.invalidate(); desktopSpeech.stop(); desktopFolderSync.invalidate(); desktopFileExport.invalidate(); desktopAttachmentUpload.invalidate(); }
   });
+  watchWebBundleNavigation(mainWindow.webContents);
   mainWindow.webContents.on('render-process-gone', () => { invalidateDesktopProviderAuthority(); syncWindowLease.invalidate(); desktopSpeech.stop(); desktopFolderSync.invalidate(); desktopFileExport.invalidate(); desktopAttachmentUpload.invalidate(); });
   const folderCookies = mainWindow.webContents.session.cookies;
   const folderAccountChanged = (_event, cookie) => {
@@ -2321,6 +2368,7 @@ ipcMain.handle('thingtime-desktop:select-menu-bar-icon', (event, request) => des
 ipcMain.handle('thingtime-desktop:upload-menu-bar-icon', (event) => desktopUploadMenuBarIcon(event));
 ipcMain.handle('thingtime-desktop:set-node-auto-start', (event, request) => desktopSetNodeAutoStart(event, request));
 ipcMain.handle('thingtime-desktop:set-app-auto-update', (event, request) => desktopSetAppAutoUpdate(event, request));
+ipcMain.handle('thingtime-desktop:set-web-auto-update', (event, request) => desktopSetWebAutoUpdate(event, request));
 ipcMain.handle('thingtime-desktop:restart-to-update', (event) => {
 	requireTrustedAiBridgeEvent(event);
 	restartToUpdate();

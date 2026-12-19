@@ -15,6 +15,7 @@ export type ThingtimeDesktopSettings = {
 	autoStartNodeOnLaunch: boolean;
 	/** Missing on desktop builds that predate automatic app updates. */
 	autoUpdateApp?: boolean;
+	autoUpdateWeb?: boolean;
 	customMenuBarIconConfigured: boolean;
 	endpointProfiles: ThingtimeDesktopEndpointProfile[];
 	menuBarIcons: ThingtimeDesktopMenuBarIcon[];
@@ -58,6 +59,7 @@ export type ThingtimeDesktopAppAutoUpdate = {
 
 export type ThingtimeDesktopInfo = {
  appAutoUpdate?: ThingtimeDesktopAppAutoUpdate;
+ webBundle?: { active: boolean; builtAt?: string; gitCommit?: string | null };
  sessionStorage?: {
   mode: 'partitioned' | 'legacy';
   legacyApiOrigin: string | null;
@@ -397,6 +399,7 @@ export type ThingtimeDesktopBridge = {
 	uploadMenuBarIcon?: () => Promise<{ cancelled: true } | { cancelled: false; settings: ThingtimeDesktopSettings }>;
 	setNodeAutoStart?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
 	setAppAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	setWebAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
 	restartToUpdate?: () => Promise<void>;
 	loadUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	navigateToUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
