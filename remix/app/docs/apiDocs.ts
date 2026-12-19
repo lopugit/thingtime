@@ -6931,12 +6931,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 	}),
 	endpoint({
 		id: 'attachment-archive',
-		contractVersion: '1.0.1',
+		contractVersion: '1.1.0',
 		// 1.0.1: manifest/HEAD probes rate-limit separately and never presign; one
 		// wall clock covers planning and streaming (504 when planning overruns);
 		// `skipped` is reported only to the root's owner or an administrator and
 		// 404 carries one message for missing, unauthorized and empty roots.
-		featureVersion: '1.0.1',
+		// 1.1.0: exactly one stored file and no linked media downloads as that
+		// file (302 to its signed attachment URL, like the content endpoint);
+		// the manifest then reports direct: true and the file's own fileName.
+		featureVersion: '1.1.0',
 		group: 'attachments',
 		title: 'Download all files as a ZIP',
 		endpoint: '/api/v1/attachments/archive',
@@ -6944,7 +6947,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		detail:
 			'The root Thing resolves through the canonical Thing reader: public and unlisted (hidden) Things open by exact id, private and custom audiences need a current eligible session. Posts and comments archive their own bound gallery in stored order; pages archive their bound post-purpose media; a media Thing archives itself; folders are walked recursively (owner-scoped children, nested folders as sub-directories, each post gallery in its own sub-directory) with every child re-judged on its own inherited ACL — the folder audience never leaks into its contents. ' +
 			'Each file is then authorized and, for a real download, signed through the same gates as the content endpoint (purpose/target ACL, moderation, ready state, exact object version, home-storage guards). Files that fail a gate are skipped; the skipped count is reported only to the root’s owner or an administrator, because it would otherwise reveal moderation or audience state of files a stranger cannot see. Blocked media stays hidden for everyone but administrators reviewing evidence, linked media included. Linked (external URL) media has no stored bytes and is listed in a links.txt member instead. ' +
-			'Bounds: 500 files, 2 GiB, 1000 visible Things (private siblings never count toward it), 2000 bound attachment rows per folder level, 64 folder levels and one 280-second wall clock covering planning and streaming; larger sets return 413 so callers can archive sub-folders separately, and planning that overruns the clock returns 504. Signed object URLs are fetched server-side and piped into a stored (uncompressed) ZIP — no object key, version or signed URL is ever exposed. Responses are private and never cached. Missing, unauthorized and empty roots return 404 with one message.',
+			'Bounds: 500 files, 2 GiB, 1000 visible Things (private siblings never count toward it), 2000 bound attachment rows per folder level, 64 folder levels and one 280-second wall clock covering planning and streaming; larger sets return 413 so callers can archive sub-folders separately, and planning that overruns the clock returns 504. Signed object URLs are fetched server-side and piped into a stored (uncompressed) ZIP — no object key or version is exposed, and a signed URL leaves the server only as the single-file redirect, exactly as the content endpoint already issues it. Responses are private and never cached. Missing, unauthorized and empty roots return 404 with one message.',
 		auth: {
 			mode: 'optional',
 			description:
@@ -6954,8 +6957,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		steps: [
 			'GET with id (a post, comment, page, folder or media Thing id). Optional sharedRoot authorizes page-composition media exactly as the content endpoint does — including a media root that is only readable through that page; optional key accepts a legacy hidden-link secret.',
 			'Save the response body as a .zip; the Content-Disposition filename is derived from the folder name, media filename, page title or the post’s opening words. HEAD returns the headers without presigning or streaming anything.',
-			'Add manifest=1 to receive JSON instead: { ok, id, kind, name, fileName, fileCount, totalBytes, skipped, linkCount, files: [{ id, path, name, size }] }. Use it to label buttons and to detect folders without downloadable files before offering a download. Probes (manifest=1, HEAD) are limited at 120/min per identity, ZIP downloads at 30/min.',
-			'Share the plain URL (no key) as the “download link”: anyone who can view the Thing gets the ZIP, and access is revoked the moment the Thing’s audience changes.',
+			'One file is not wrapped: when exactly one stored file is readable and nothing is linked, GET answers 302 to that file’s short-lived signed download URL (the same redirect /api/v1/attachments/content?download=1 gives) and HEAD answers with that file’s Content-Type and Content-Disposition, so the shared link downloads the file itself. ' +
+			'Add manifest=1 to receive JSON instead: { ok, id, kind, name, fileName, fileCount, totalBytes, skipped, linkCount, files: [{ id, path, name, size }], direct? } — direct is true (and fileName is the file’s own name) when the download is that single file rather than a ZIP. Use it to label buttons and to detect folders without downloadable files before offering a download. Probes (manifest=1, HEAD) are limited at 120/min per identity, ZIP downloads at 30/min.',
+			'Share the plain URL (no key) as the “download link”: anyone who can view the Thing gets the ZIP (or the one file itself), and access is revoked the moment the Thing’s audience changes.',
 			'Treat 404 uniformly for missing, unauthorized and empty roots; 413 means the set exceeds one archive’s bounds; 504 means planning alone overran the wall clock.'
 		],
 		requestExamples: [

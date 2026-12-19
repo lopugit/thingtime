@@ -76,6 +76,11 @@ export type ArchivePlan = {
 	totalBytes: number;
 };
 
+// A ZIP around one file only makes the receiver unzip it: a plan with exactly
+// one stored file and no linked media downloads that file directly instead.
+export const archiveDirectEntry = (plan: Pick<ArchivePlan, 'entries' | 'links'>): ArchiveEntry | null =>
+	plan.entries.length === 1 && !plan.links.length ? plan.entries[0]! : null;
+
 export type ArchivePlanOptions = {
 	sharedRoot?: string | null;
 	isAdmin?: boolean;
@@ -386,7 +391,8 @@ export const createAttachmentArchiveService = (overrides: Partial<ArchiveDepende
 		id: value.id,
 		kind: value.kind,
 		name: value.name,
-		fileName: value.fileName,
+		fileName: archiveDirectEntry(value)?.name ?? value.fileName,
+		...(archiveDirectEntry(value) ? { direct: true } : {}),
 		fileCount: value.entries.length,
 		totalBytes: value.totalBytes,
 		skipped: options.revealSkipped ? value.skipped : 0,
