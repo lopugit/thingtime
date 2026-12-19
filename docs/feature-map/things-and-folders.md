@@ -272,7 +272,7 @@ ignore the marker when enforcing content-kind exclusivity. Coverage lives in
 | Export/import dialogs | `ThingExportDialog.tsx`, `ThingImportDialog.tsx` |
 | Universal Thing page `/thing/:id` | `app/routes/thing.tsx`; in Builder Thingtime `Shell/ShellPageHost.tsx` draws `schemas/thingtimeApp/thingPageComponent.ts` around the same native parts (see the UI shell map, **Builder Thing page**) |
 | Builder Things library | In Builder Thingtime the main `/things` library view draws `schemas/thingtimeApp/thingsPageComponent.ts` around the same native parts through `Shell/ShellPageHost.tsx` (`page="things"`); device views, the Builder library and the location picker stay native (see the UI shell map, **Builder Things page**) |
-| Device page `/things?device=<id>&deviceView=page` | Device cards and rows link to the dedicated page. `ThingsPage.tsx` shares `DeviceDetailsDrawer.tsx` and the top dashboard with the explicit Quick view (`deviceView=quick`); the device menu also links to sync and saved files. |
+| Device page `/things?device=<id>&deviceView=page` | Device cards and rows link to the dedicated page. `ThingsPage.tsx` shares `DeviceDetailsDrawer.tsx` and the top dashboard with the explicit Quick view (`deviceView=quick`); the device menu links to sync and saved files and offers confirmed Delete through `api.devices-disconnect` 1.1.0. The device list refreshes after the owner’s device record is deleted and its credentials revoked. |
 
 Shared item activation is defined in `browseInteraction.ts`: ordinary clicks
 open once; Cmd/Ctrl/Shift clicks select, and title links retain native

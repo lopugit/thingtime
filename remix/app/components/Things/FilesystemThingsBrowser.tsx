@@ -24,6 +24,7 @@ import { THING_ACTIONS } from '~/schemas/thingActions';
 import { useThingPathPins } from './useThingPathPins';
 import { movePin, orderPinned, pinPathKey, thingPinPath } from './thingPathPins';
 import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
+import { DeleteConfirmDialog } from './ThingsDialogs';
 import { TRANSFER_DIALOG_Z, TRANSFER_MENU_Z } from './transferLayers';
 
 const listings = new Map<string, ThingsThing[]>();
@@ -101,6 +102,7 @@ const FilesystemThingsContent = ({ deviceId, initialPath = '', initialFolderId =
   const [approval, setApproval] = useState<{ id: string; prompt: string; decide: (yes: boolean) => void } | null>(null);
   const [popup, setPopup] = useState(false);
   const contextMenu = useThingContextMenu();
+  const [deleteItems, setDeleteItems] = useState<ThingsThing[]>([]);
   const [contextItem, setContextItem] = useState<ThingsThing | null>(null);
   const active = useRef(false);
   const operation = useRef<AbortController | null>(null), picker = useRef<HTMLInputElement>(null), mounted = useRef(true);
@@ -254,6 +256,12 @@ const FilesystemThingsContent = ({ deviceId, initialPath = '', initialFolderId =
       catch (e) { throw new Error(`Saved ${file.name} in Thingtime root, but could not place it in this folder: ${failure(e)}`); }
     }
   };
+  const remove = async (item: ThingsThing, signal: AbortSignal) => {
+    if (item.inode) await remoteFileCommand(item.inode.deviceId, { op: 'trash', path: item.inode.path, version: item.inode.version }, signal, approve);
+    else if (isFolder(item)) await fileRequest('/api/v1/things', { id: item.id }, signal, 'DELETE');
+    else if (isCloudFilesystemFile(item)) await relocateCloudFilesystemFile(item, ownerId, item.folderId, true, signal);
+    else await fileRequest('/api/v1/attachments/delete', { id: item.id, targetId: item.targetId || undefined }, signal);
+  };
   const copy = (mode: 'copy' | 'cut', chosen = items.filter(item => selected.has(item.id))) => {
     if (!chosen.length || busy) return;
     filesystemClipboard.set({ ownerId, mode, location, items: chosen }); setStatus(`${chosen.length} selected for ${mode === 'copy' ? 'copy' : 'move'}. Choose a destination and paste.`);
@@ -266,12 +274,7 @@ const FilesystemThingsContent = ({ deviceId, initialPath = '', initialFolderId =
       await transferFilesystem(source, target, {
         list: where => list(where, signal, true), check: () => signal.throwIfAborted(),
         mkdir: (where, title) => mkdir(where, title, signal), read: item => read(item, signal), write: (where, file) => write(where, file, signal, isSyncDestination),
-        remove: async item => {
-          if (item.inode) await remoteFileCommand(item.inode.deviceId, { op: 'trash', path: item.inode.path, version: item.inode.version }, signal, approve);
-          else if (isFolder(item)) await fileRequest('/api/v1/things', { id: item.id }, signal, 'DELETE');
-          else if (isCloudFilesystemFile(item)) await relocateCloudFilesystemFile(item, ownerId, item.folderId, true, signal);
-          else await fileRequest('/api/v1/attachments/delete', { id: item.id }, signal);
-        },
+        remove: item => remove(item, signal),
         nativeMove: async (chosen, where) => {
           if (where.deviceId) for (const item of chosen) {
             if (!item.inode) throw new Error('Select files on the source device.');
@@ -315,6 +318,7 @@ const FilesystemThingsContent = ({ deviceId, initialPath = '', initialFolderId =
     if ((verb === 'pin' || verb === 'unpin') && pins.enabled && !item.inode) { for (const entry of chosen) if (!entry.inode) savePin({ operation: verb, thingId: entry.id }); }
     else if (verb === 'reorder-pins' && pins.enabled) setReorderingPath(pinKey);
     else if (verb === 'copy' || verb === 'cut') copy(verb, chosen);
+    else if (verb === 'delete' && !busy) setDeleteItems([item]);
     else if (verb === 'paste-into') paste(itemLocation(item));
     else if (verb === 'open' || verb === 'download') open(item);
     else if (verb === 'storage-placement' && canManageStorage(item)) navigate(thingStorageHref(item.id, { dataPlane: 'home', fromThings: true }));
@@ -348,10 +352,13 @@ const FilesystemThingsContent = ({ deviceId, initialPath = '', initialFolderId =
     onItemAction: action, onItemContextMenu: (item, event) => { setContextItem(item); contextMenu.openAtPointer(event); },
     onItemDragStart: (_item, event) => event.preventDefault(), onItemDragEnd: () => {}, dropTargetId: undefined,
     onFolderDragOver: () => {}, onFolderDragLeave: () => {}, onFolderDrop: () => {},
-    itemMenuFor: item => buildThingEntityMenu(pins.enabled && !item.inode ? {
-      [pinState.ids.includes(item.id) ? 'unpin' : 'pin']: true,
-      'reorder-pins': { disabled: !pinState.ids.length, selected: reordering }
-    } : {}, [{ id: 'files', actions: [
+    itemMenuFor: item => buildThingEntityMenu({
+      ...(pins.enabled && !item.inode ? {
+        [pinState.ids.includes(item.id) ? 'unpin' : 'pin']: true,
+        'reorder-pins': { disabled: !pinState.ids.length, selected: reordering }
+      } : {}),
+      delete: (Boolean(item.inode) || canManageStorage(item)) && { disabled: busy }
+    }, [{ id: 'files', actions: [
       { id: 'open', command: 'open', label: isFolder(item) ? 'Open folder' : 'Download', icon: isFolder(item) ? '📁' : '📥', disabled: busy || (!!item.inode && !['folder', 'file'].includes(item.inode.type)) },
       ...(canManageStorage(item) ? [{ ...THING_ACTIONS['storage-placement'],
         href: thingStorageHref(item.id, { dataPlane: 'home', fromThings: true }), disabled: busy }] : []),
@@ -417,6 +424,17 @@ const FilesystemThingsContent = ({ deviceId, initialPath = '', initialFolderId =
     <ThingContextMenu {...contextMenu.menuProps} zIndex={TRANSFER_MENU_Z + 2}
       model={contextItem ? handlers.itemMenuFor!(contextItem) : buildThingEntityMenu(pins.enabled ? { 'reorder-pins': { disabled: !pinState.ids.length, selected: reordering } } : {})}
       onAction={({ action: chosen }) => { if (contextItem) action(contextItem, chosen.command as ThingsItemAction); else if (chosen.command === 'reorder-pins') setReorderingPath(pinKey); }} />
+    <DeleteConfirmDialog things={deleteItems}
+      description={deleteItems.some(item => item.inode || isCloudFilesystemFile(item)) ? 'This item will move to Trash.' : undefined}
+      onClose={() => setDeleteItems([])}
+      onConfirm={async () => {
+        const [item] = deleteItems;
+        if (!item) return false;
+        setDeleteItems([]);
+        // A linked device may present its own approval after confirmation.
+        void run(signal => remove(item, signal), 'Deleted');
+        return true;
+      }} />
     {compact && <Modal isOpen={popup} onClose={() => setPopup(false)} size="3xl" scrollBehavior="inside"><ModalOverlay zIndex={TRANSFER_DIALOG_Z} /><ModalContent marginX={3} maxWidth="min(900px, calc(100vw - 24px))" containerProps={{ zIndex: TRANSFER_DIALOG_Z + 1 }}><ModalHeader>Browse files</ModalHeader><ModalCloseButton /><ModalBody paddingBottom={5}>{popup && <FilesystemThingsBrowser deviceId={location.deviceId} initialPath={location.deviceId ? location.path : ''} initialFolderId={location.folderId} />}</ModalBody></ModalContent></Modal>}
   </Box>;
 };

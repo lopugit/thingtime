@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { LUCIDE_ICONS, LUCIDE_FOR_EMOJI } from '~/theme/icons';
-import { buildThingsBackgroundMenu, buildThingsItemMenu } from './thingsMenuModel';
+import { buildThingsBackgroundMenu, buildThingsDeviceMenu, buildThingsItemMenu } from './thingsMenuModel';
 import type { ThingsThing } from './thingsCore';
 
 const component = {
@@ -91,4 +91,21 @@ test('New page is offered in writable browser menus and omitted in pickers and a
   assert.deepEqual(pageActions(true, true).map(action => action.label), ['New page']);
   assert.equal(pageActions(true, false).length, 0);
   assert.equal(pageActions(false, true).length, 0);
+});
+
+test('device menus put Delete after navigation and pin actions, independently of pin availability', () => {
+  for (const pinState of [undefined, { pinned: true }, { pinned: false }]) {
+    const menu = buildThingsDeviceMenu({ deviceId: 'device', canDelete: true, pinState });
+    assert.equal(menu.sections.at(-1)?.id, 'danger');
+    assert.equal(menu.sections.at(-1)?.actions[0]?.command, 'delete');
+  }
+  assert.ok(!buildThingsDeviceMenu({ deviceId: 'device', canDelete: false }).sections.some(section => section.id === 'danger'));
+});
+
+test('all ordinary Things browser kinds share the owned Delete action', () => {
+  for (const kind of ['folder', 'attachment', 'file', 'post', 'data', 'schema', 'component', 'webpage', 'action', 'comment', 'chat-archive', 'theme', 'feed-algorithm']) {
+    const thing = { id: 'owned', thingtime: [kind], author: { id: 'owner' }, crystal: {} } as any;
+    assert.ok(commands({ thing, actCount: 1, clipboardCount: 0, ownerId: 'owner' }).includes('delete'), kind);
+    assert.ok(!commands({ thing, actCount: 1, clipboardCount: 0, ownerId: 'other' }).includes('delete'), kind);
+  }
 });
