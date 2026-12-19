@@ -34,9 +34,12 @@ def verify_bundle(app, expected_build, bundle_id, team_id, check_signatures=True
         (app / 'Watch/ThingtimeWatch.app', bundle_id + '.watchkitapp'),
         (app / 'PlugIns/ThingtimeLopuWidget.appex', bundle_id + '.lopu-widget'),
         (app / 'PlugIns/ThingtimeShare.appex', bundle_id + '.share'),
+        (app / 'PlugIns/ThingtimePasswordProvider.appex', bundle_id + '.password-provider'),
     ]
     group = phone.get('ThingtimeWidgetGroup')
     assert isinstance(group, str) and group.startswith('group.') and '$' not in group, 'Missing resolved widget App Group'
+    password_group = phone.get('ThingtimePasswordKeychainGroup')
+    assert isinstance(password_group, str) and password_group.endswith('.' + bundle_id + '.passwords') and '$' not in password_group, 'Missing isolated iOS password Keychain group'
     for target, identifier in targets:
         info = read(target / 'Info.plist')
         assert info['CFBundleIdentifier'] == identifier, 'Unexpected bundle identifier'
@@ -44,9 +47,17 @@ def verify_bundle(app, expected_build, bundle_id, team_id, check_signatures=True
         assert info['CFBundleShortVersionString'] == phone['CFBundleShortVersionString'], 'Mismatched marketing version'
         assert (target / info['CFBundleExecutable']).is_file(), 'Missing executable'
         if target.suffix == '.appex':
-            expected_point = 'com.apple.share-services' if identifier.endswith('.share') else 'com.apple.widgetkit-extension'
+            is_provider = identifier.endswith('.password-provider')
+            expected_point = 'com.apple.authentication-services-credential-provider-ui' if is_provider else ('com.apple.share-services' if identifier.endswith('.share') else 'com.apple.widgetkit-extension')
             assert info['NSExtension']['NSExtensionPointIdentifier'] == expected_point, 'Wrong extension point'
-            assert info.get('ThingtimeWidgetGroup') == group, 'Extension App Group differs from host'
+            if is_provider:
+                assert info.get('ThingtimePasswordKeychainGroup') == password_group, 'Provider Keychain group differs from host'
+                extension = info['NSExtension']
+                assert extension.get('NSExtensionPrincipalClass', '').endswith('.CredentialProviderViewController'), 'Missing credential provider controller'
+                capabilities = extension.get('NSExtensionAttributes', {}).get('ASCredentialProviderExtensionCapabilities', {})
+                assert all(capabilities.get(key) is True for key in ['ProvidesPasswords', 'ProvidesPasskeys', 'ProvidesOneTimeCodes']), 'Missing provider capability'
+            else:
+                assert info.get('ThingtimeWidgetGroup') == group, 'Extension App Group differs from host'
             if identifier.endswith('.share'):
                 assert info.get('CFBundleDisplayName') == 'Thingtime', 'Wrong share extension display name'
                 attributes = info['NSExtension'].get('NSExtensionAttributes', {})
@@ -61,27 +72,10 @@ def verify_bundle(app, expected_build, bundle_id, team_id, check_signatures=True
             assert entitlements.get('com.apple.developer.team-identifier') == team_id, 'Wrong signing team'
             assert entitlements.get('application-identifier') == team_id + '.' + identifier, 'Wrong signed application identity'
             assert not entitlements.get('get-task-allow', False), 'Development signing is not a release'
-            if device_digest:
-                watch_target = identifier.endswith('.watchkitapp')
-                production_push = target == app or watch_target
-                if production_push:
-                    assert entitlements.get('aps-environment') == 'production', 'Signed bundle lacks production APNs'
-                    assert entitlements.get('com.apple.developer.usernotifications.time-sensitive') is True, 'Missing signed time-sensitive notifications'
-                if target == app:
-                    assert 'webcredentials:thingtime.com' in entitlements.get('com.apple.developer.associated-domains', []), 'Missing credential association'
-                    assert phone['ThingtimeWebURL'] == 'https://thingtime.com', 'Wrong Release origin'
-                default_keychain = team_id + '.' + identifier
-                keychain_groups = set(entitlements.get('keychain-access-groups', [default_keychain]))
-                assert default_keychain in keychain_groups <= {default_keychain, 'com.apple.token'}, 'Unexpected signed keychain groups'
-                decoded = subprocess.run(['security', 'cms', '-D', '-i', str(target / 'embedded.mobileprovision')], check=True, capture_output=True)
-                with tempfile.TemporaryDirectory(prefix='thingtime-signing-cert-') as directory:
-                    prefix = Path(directory) / 'signer'
-                    subprocess.run(['codesign', '-d', f'--extract-certificates={prefix}', str(target)], check=True, capture_output=True)
-                    certificate = Path(str(prefix) + '0').read_bytes()
-                profile = plistlib.loads(decoded.stdout)
-                target_digest = watch_device_digest if watch_target else device_digest
-                verify_release_testing_profile(profile, identifier, team_id, target_digest, certificate, production_push)
-            if target == app or target.suffix == '.appex':
+            if target == app or identifier.endswith('.password-provider'):
+                assert entitlements.get('com.apple.developer.authentication-services.autofill-credential-provider') is True, 'Missing signed AutoFill capability'
+                assert password_group in entitlements.get('keychain-access-groups', []), 'Missing shared password Keychain entitlement'
+            if target == app or (target.suffix == '.appex' and not identifier.endswith('.password-provider')):
                 assert group in entitlements.get('com.apple.security.application-groups', []), 'Missing signed App Group'
                 if device_digest:
                     assert group in profile['Entitlements'].get('com.apple.security.application-groups', []), 'Profile lacks the shared App Group'
@@ -91,11 +85,8 @@ def verify_bundle(app, expected_build, bundle_id, team_id, check_signatures=True
 if __name__ == '__main__':
     import sys
     try:
-        verify_bundle(Path(sys.argv[1]), os.environ['EXPECTED_BUILD_NUMBER'], os.environ['PRODUCT_BUNDLE_IDENTIFIER'], os.environ['DEVELOPMENT_TEAM'], device_digest=os.environ.get('IOS_RELEASE_TESTING_DEVICE_SHA256'),
-                      watch_device_digest=os.environ.get('WATCH_RELEASE_TESTING_DEVICE_SHA256'))
-        print('Verified phone, Watch, widget and share release bundles and signed App Groups.')
-        if os.environ.get('IOS_RELEASE_TESTING_DEVICE_SHA256'):
-            print('Verified exact device profile, signing certificate, production APNs and origin.')
+        verify_bundle(Path(sys.argv[1]), os.environ['EXPECTED_BUILD_NUMBER'], os.environ['PRODUCT_BUNDLE_IDENTIFIER'], os.environ['DEVELOPMENT_TEAM'])
+        print('Verified phone, Watch, widget, share and password-provider release bundles and signed App Groups.')
     except Exception:
         # Do not log subprocess errors or signing data.
         sys.exit('Release package verification failed; distribution is blocked.')

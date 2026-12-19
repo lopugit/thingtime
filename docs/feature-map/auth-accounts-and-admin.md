@@ -975,75 +975,12 @@ full request hashing retains AppID in the verification/session binding.
 and delegates unsupported AppIDs/extensions unchanged. Run browserPasskey,
 browserProviderAppId client, extension tests and `browser-extension/test/appid-browser.mjs`.
 
-## Native session persistence boundary
+### iOS credential-provider host
 
-`auth/sessions.ts` retains the canonical helpers and revocation exports while
-`auth/sessionRepository.ts` supplies default home-pinned Mongo persistence or an
-explicit internal home-scoped native adapter. `documentStore/nativeSessions.ts`
-uses actual collection transactions; it cannot select an API profile or create
-accounts. The normal Mongo HTTP fixture and real SQLite session module tests are
-separate acceptance layers. Native signup still requires identity/vault, tier,
-roster, notification, verification/outbox and readiness integration.
-
-Anonymous device password vaults do not have account-password approval settings:
-`PasswordManagerScope` omits both global and entry account controls for an
-anonymous vault while retaining its independent passphrase and lock lifecycle.
-The same controls remain active for account scopes. Run the actual-component
-`test-authenticator-setup-ui.mjs` account and anonymous variants.
-
-### Explicit native home identities
-
-`auth/userIdentityRepository.ts` binds canonical identity and session operations
-to one native home scope. `documentStore/nativeUserIdentities.ts` uses the shared
-`nativeThingsCollection.ts` protected uniqueness definition; `auth/users.ts` keeps
-canonical envelope construction/projection and the normal Mongo/legacy path.
-Unsupported native user mutations refuse. Batch reads use one scan/transaction.
-`nativeUserIdentities.test.ts` covers scope, persistence, uniqueness, Mongo
-compatibility and same-provider accounting. This does not activate SQLite signup;
-the wider registration/readiness chain remains required.
-
-### Native account creation transaction
-
-`auth/accountCreationRepository.ts` and
-`documentStore/nativeAccount{Creation,Transaction}.ts` connect existing
-`createUserAccount` to the native home provider. Identity and initial trusted
-zero ledger commit together; scopes, handles and failed admissions fence commit.
-Canonical tiers bootstrap per provider without overwriting valid published bodies.
-Run `test:document-store`, `test:subscriptions`, `test:storage`, and the fresh built
-Mongo HTTP fixture after changes. `registerUser` refuses native activation until
-vault, outbox, notification, roster, entitlement and readiness adapters exist.
-
-`auth/rosterRepository.ts` separates account-switcher persistence from the
-canonical cookie ownership and live-session checks in `auth/accounts.ts`.
-`documentStore/nativeRosters.ts` stores the same roster/session references in an
-explicit native home scope. Canonical persist/reopen/delete, concurrent version
-guards, expiry, planted cookie/Bearer refusal and expired/foreign scope tests are
-part of `test:document-store`; a controlled Mongo fixture preserves driver query
-shapes. This does not enable native HTTP registration or replace session/identity
-authorization. Native TTL cleanup and full authenticated switching acceptance
-remain required before profile activation.
-
-Canonical vault/password helpers now use `UserIdentityRepository` secure-blob
-snapshots and `SessionRepository.bindVaultEnvelope` for native persistence.
-`nativeVault.test.ts` runs actual cryptography/JWTs against temporary SQLite
-files in a credential-sanitized child process. It covers reset/reopen/revocation,
-concurrent email-flag CAS, typed legacy versions and private-preimage isolation.
-The existing hosted Mongo secure-CAS/session filters are preserved. Production
-native profile-key provisioning remains required; synthetic test keys do not
-establish protected profile key lifecycle or full HTTP signup.
-
-`auth/singleUseTokenRepository.ts` and `documentStore/nativeSingleUseTokens.ts`
-extend the canonical email-verification helpers with exact-provider native
-storage. SQLite stores SHA-256 token digests, claims once transactionally and
-rechecks expiry after queued admission. Hosted Mongo retains the deployed token
-format so older binaries can consume newly issued links after rollback.
-`nativeSingleUseTokens.test.ts` covers actual files, process/handle contention,
-reopen, replay, expired scopes, queued expiry and same-label foreign providers.
-Unsupported native password-reset persistence refuses Mongo fallback. Delivery,
-notifications, wider account verification transactions and runtime activation
-remain separate prerequisites.
-
-`auth/homeRepositoryScope.ts` binds native repositories to an opaque shared
-provider identity, not merely a matching home label. Identity/session, roster and
-verification composition must reject different SQLite providers bearing the same
-label. The registry contains no database paths, credentials or public selectors.
+`iOS/project.yml` embeds the shared `apple/PasswordProvider` controller in the
+main iOS app. `iOS/Thingtime/Web/PasswordProviderBridge.swift` handles canonical
+native password messages without exposing session cookies. The shared
+`PasswordHostRequestScope` and `PasswordHostCommitFence` gate exact origins,
+unique secure cookies and asynchronous document/account changes. Run the Swift
+core tests, iOS release/profile Python tests and `password_provider_signing_test.rb`;
+see the iOS README for simulator builds and separate physical acceptance.
