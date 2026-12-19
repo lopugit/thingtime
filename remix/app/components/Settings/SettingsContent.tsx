@@ -971,13 +971,406 @@ export const SettingsContent = ({
 			ref={contentRef}
 			sx={{ '&, & *': { boxSizing: 'border-box' } }}
 		>
-			{interfaceMode !== 'builder' || electron ? (
-				native
-			) : (
-				<React.Suspense fallback={native}>
-					<SettingsBuilderPage tab={tab} tabs={tabs} entries={entries} signIn={signIn} adminOnly={adminOnly} onTabChange={onTabChange} onLogin={() => navigate('/login')} />
-				</React.Suspense>
-			)}
+			<Flex as="nav" aria-label="Settings categories" gap={2} wrap="wrap">
+				{SETTINGS_TABS.filter((item) => item.id !== 'admin' || user?.isAdmin).map((item) => (
+					<Button
+						as="a"
+						href={settingsTabHref(item.id)}
+						key={item.id}
+						size="sm"
+						variant={tab === item.id ? 'solid' : 'outline'}
+						aria-current={tab === item.id ? 'page' : undefined}
+						onClick={(event) => {
+							if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+								event.preventDefault();
+								onTabChange(item.id);
+							}
+						}}
+					>
+						{item.label}
+					</Button>
+				))}
+			</Flex>
+			<Box as="section" aria-label={`${SETTINGS_TABS.find((item) => item.id === tab)?.label} settings`} minW={0}>
+				{tab === 'email' && <EmailSettings />}
+				{tab === 'account' && (
+					<Flex direction="column" gap={4} minW={0}>
+						{/* 1 · account — the switcher lists every signed-in account and hosts
+            the add / register-new inline forms */}
+						<SettingsSection
+							eyebrow="Account"
+							description="Your signed-in accounts, storage, and session."
+							summary={user?.displayName || user?.username || 'Not signed in'}
+						>
+							<AccountSwitcher onNavigate={onNavigate} />
+							{user && (
+								<Flex flexDirection="column" rowGap={3} width="100%">
+									<AccountStorageSummary user={user} />
+									<Flex columnGap={2} rowGap={2} flexWrap="wrap">
+										{user.temporary ? (
+											<Button size="xs" variant="outline" onClick={() => navigate('/login')}>
+												{LOGIN_TO_CLAIM_LABEL}
+											</Button>
+										) : (
+											<>
+												<Button size="xs" variant="outline" onClick={() => navigate('/profile')}>
+													Profile 👤
+												</Button>
+												<Button size="xs" variant="outline" isLoading={loggingOut} onClick={handleLogout}>
+													Log out 🗝️
+												</Button>
+												{user.email && !user.emailVerified && (
+													<Button size="xs" variant="outline" onClick={handleResendVerification}>
+														Resend verification 📬
+													</Button>
+												)}
+											</>
+										)}
+									</Flex>
+								</Flex>
+							)}
+						</SettingsSection>
+						{user && !user.temporary && (
+							<SettingsSection eyebrow="Invitations" description="Invite someone to Thingtime and manage your invitations.">
+								<InvitePanel key={`invites-${user.id}`} />
+							</SettingsSection>
+						)}
+						{/* 7 · Lopu credits & usage (auth only) — the verified status, the
+            balance, this month / lifetime, history and the request form.
+            Anchored: the balance chip and the locked state deep-link
+            #lopu-credits. */}
+						{user && !user.temporary && (
+							<Box id={LOPU_CREDITS_ANCHOR_ID} width="100%" scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
+								<SettingsSection
+									eyebrow="Lopu credits & usage 🦄"
+									description="What Lopu's turns on Thingtime's own models cost you, in credits (1 credit = 1 USD of list price). Turns on your own Secure Vault providers are free here."
+								>
+									<LopuCreditsPanel key={user.id} admin={user.isAdmin} />
+								</SettingsSection>
+							</Box>
+						)}
+						<SettingsSection eyebrow="Plan & features" description="Compare account plans, storage, and available features.">
+							<TierFeatureComparison />
+						</SettingsSection>
+					</Flex>
+				)}
+				{tab === 'profile' && (
+					<Flex direction="column" gap={4} minW={0}>
+						{user && !user.temporary && (
+							<SettingsSection
+								eyebrow="Privacy"
+								description="Choose what other people can see on your public profile."
+								summary={hideEmailOnProfile ? 'Email hidden' : 'Email visible to you'}
+							>
+								<Flex flexDirection="column">
+									<SettingRow
+										label="Hide email on profile"
+										hint="On by default. Your email always stays private from other people; this controls whether you see it on your own profile page."
+									>
+										<Switch
+											isChecked={hideEmailOnProfile}
+											isDisabled={emailVisibilitySaving}
+											onChange={(e) => handleHideEmailOnProfileToggle(e.target.checked)}
+										/>
+									</SettingRow>
+								</Flex>
+							</SettingsSection>
+						)}
+						{/* 2 · profile (auth only) */}
+						{user && (
+							<SettingsSection eyebrow="Profile" description="How you show up on your profile page and in the feed.">
+								<ProfileSettingsForm key={user.id} user={user} />
+							</SettingsSection>
+						)}
+					</Flex>
+				)}
+				{tab === 'things' && (
+					<Flex direction="column" gap={4} minW={0}>
+						<ThingsSettings />
+						{/* subspaces — vote pills + default sort (per-browser preferences) */}
+						<SubspacePreferencesSection />
+						{/* 3 · feed algorithms (auth only) */}
+						{user && (
+							<SettingsSection
+								eyebrow="Feed algorithms"
+								description="Algorithms learn from what you linger on in the feed — the active one trains as you scroll. Keep a few for different moods, branch the ones you like, and switch anytime."
+							>
+								<AlgorithmManager key={user.id} />
+							</SettingsSection>
+						)}
+						<DesktopSettings />
+					</Flex>
+				)}
+				{tab === 'appearance' && (
+					<Flex direction="column" gap={4} minW={0}>
+						<MediaCacheSettings />
+						{/* 4 · appearance — mirrors UserSettingsModal's theming section */}
+						<SettingsSection eyebrow="Appearance" description="Colours, type, shadows, and the look of Thingtime." summary={theme.name || preset}>
+							<Flex flexDirection="column">
+								<SettingRow label="Theme" hint={appliedThemeShareId ? `Custom theme applied: ${theme.name}` : 'Pick a base look'}>
+									<Flex columnGap={1} flexWrap="wrap" justifyContent="flex-end">
+										{builtinThemes.map((builtin) => {
+											const active = preset === builtin.name && !hasOverrides && !appliedThemeShareId;
+											return (
+												<Button key={builtin.name} size="xs" variant={active ? 'solid' : 'ghost'} onClick={() => handlePreset(builtin.name)}>
+													{builtin.name}
+												</Button>
+											);
+										})}
+									</Flex>
+								</SettingRow>
+
+								<SettingRow label="Accent colour" hint="CTAs and highlights">
+									<ColorControl value={theme.colors.accent} onChange={(v) => setColor('accent', v)} />
+								</SettingRow>
+
+								<SettingRow label="Shadows" hint="Soft blur or hard offset">
+									<Flex columnGap={1}>
+										<Button size="xs" variant={theme.general.shadow === 'soft' ? 'solid' : 'ghost'} onClick={() => setGeneral('shadow', 'soft')}>
+											Soft
+										</Button>
+										<Button size="xs" variant={theme.general.shadow === 'hard' ? 'solid' : 'ghost'} onClick={() => setGeneral('shadow', 'hard')}>
+											Hard 🧱
+										</Button>
+									</Flex>
+								</SettingRow>
+
+								<SettingRow label="Things badge padding" hint="View / Show / Arrange / Kind controls">
+									<ThingsBadgePaddingControl
+										value={theme.general.thingsBadgePadding}
+										customValue={thingsBadgeCustomPadding}
+										onValueChange={(value) => setGeneral('thingsBadgePadding', value)}
+										onCustomValueChange={(value) => setGeneral('thingsBadgeCustomPadding', value)}
+									/>
+								</SettingRow>
+
+								<SettingRow label="Motion" hint="Rainbow + decorative animation">
+									<Switch isChecked={theme.general.motion} onChange={(e) => setGeneral('motion', e.target.checked)}></Switch>
+								</SettingRow>
+
+								<SettingRow label="Lopu messages 🦄" hint="Where notifications pop up on screen">
+									<LopuPositionSelect />
+								</SettingRow>
+
+								<SettingRow label="Theme Studio" hint="Full editor: colours, fonts, save + share themes">
+									<Button size="xs" variant="outline" onClick={() => navigate('/themes')}>
+										Open 🎨
+									</Button>
+								</SettingRow>
+
+								{hasOverrides && (
+									<SettingRow label="Customisations" hint="Back to the selected preset">
+										<Button size="xs" variant="outline" onClick={() => resetOverrides()}>
+											Reset
+										</Button>
+									</SettingRow>
+								)}
+							</Flex>
+						</SettingsSection>
+						{/* 5 · drawer — mirrors UserSettingsModal's drawer section */}
+						<SettingsSection eyebrow="Drawer" description="Choose how the navigation menu looks and behaves.">
+							<Flex flexDirection="column">
+								<SettingRow label="Opens from" hint="Which edge the drawer slides out from">
+									<Flex columnGap={1}>
+										<Button size="xs" variant={direction === 'left' ? 'solid' : 'ghost'} onClick={() => setDirection('left')}>
+											Left
+										</Button>
+										<Button size="xs" variant={direction === 'right' ? 'solid' : 'ghost'} onClick={() => setDirection('right')}>
+											Right
+										</Button>
+									</Flex>
+								</SettingRow>
+
+								<SettingRow label="Search closes drawer" hint="Close the drawer when opening search">
+									<Switch isChecked={searchClosesDrawer} onChange={(e) => setSearchClosesDrawer(e.target.checked)}></Switch>
+								</SettingRow>
+
+								<SettingRow label="Top-level items" hint="How many items show before “More”">
+									<Flex alignItems="center" columnGap={2} rowGap={2} flexWrap="wrap" justifyContent="flex-end">
+										<Button
+											size="xs"
+											variant="outline"
+											onClick={lowerTopLevelLimit}
+											isDisabled={!topLevelLimitIsUnlimited && topLevelLimitValue <= 1}
+										>
+											−
+										</Button>
+										<Text minWidth="74px" textAlign="center" fontSize="sm">
+											{topLevelLimitIsUnlimited ? 'Unlimited' : topLevelLimit}
+										</Text>
+										<Button size="xs" variant="outline" onClick={raiseTopLevelLimit}>
+											+
+										</Button>
+										<Button size="xs" variant={topLevelLimitIsUnlimited ? 'solid' : 'outline'} onClick={setTopLevelLimitUnlimited}>
+											Unlimited
+										</Button>
+									</Flex>
+								</SettingRow>
+
+								<SettingRow label="Menu ordering" hint="Restore the default drag-reordered menu layout">
+									<Button size="xs" variant="outline" onClick={handleResetOrdering}>
+										Reset
+									</Button>
+								</SettingRow>
+							</Flex>
+						</SettingsSection>
+						<SettingsSection eyebrow="Close menu after click" description="Choose which navigation items close the drawer on desktop and mobile.">
+							<DrawerItemSettings />
+						</SettingsSection>
+					</Flex>
+				)}
+				{tab === 'notifications' && (
+					<Flex direction="column" gap={4} minW={0}>
+						{/* notifications (auth only) — per-type switches for the bell */}
+						{user && <NotificationSettingsSection user={user} />}
+						{user && (
+							<SettingsSection
+								eyebrow="Watch recordings 🦄"
+								description="Turn private Watch recordings into transcripts, notes and todos, with daily reminders you can pause or complete."
+							>
+								<Button onClick={() => navigate('/lopu/recordings')}>Manage recording automation</Button>
+							</SettingsSection>
+						)}
+					</Flex>
+				)}
+				{tab === 'security' && (
+					<Flex direction="column" gap={4} minW={0}>
+						{/* security (auth only) — email 2FA + the reset flow's home */}
+						{user && !user.temporary && (
+							<SettingsSection
+								eyebrow="Security"
+								description="Extra checks between a password and a session."
+								summary={twoFactorEnabled ? 'Email 2FA enabled' : 'Email 2FA off'}
+							>
+								<Flex flexDirection="column">
+									<SettingRow
+										label="Email 2FA 🔐"
+										hint={
+											user.emailVerified ? 'Logins also need a 6-digit code emailed to you' : 'Verify your email first — codes are delivered there'
+										}
+									>
+										<Switch
+											isChecked={twoFactorEnabled}
+											isDisabled={!user.emailVerified || twoFactorSaving}
+											onChange={(e) => handleTwoFactorToggle(e.target.checked)}
+										></Switch>
+									</SettingRow>
+									<SettingRow label="Password" hint="Rotate it via an emailed single-use link">
+										<Button size="xs" variant="outline" onClick={() => navigate('/reset-password')}>
+											Reset 🔑
+										</Button>
+									</SettingRow>
+									<Box paddingY={2}>
+										<PasskeysManager />
+									</Box>
+								</Flex>
+							</SettingsSection>
+						)}
+						{/* token minter (auth only) — scoped API tokens for AIs & scripts */}
+						{user && (
+							<SettingsSection
+								eyebrow="Token minter 🪙"
+								description="Mint scoped API tokens to hand to an AI, agent, or script — it can push new things, update things, and scan your things, without your password. Expire them by time (1ms to never) or by number of uses, optionally sandbox one to only the things it creates, and revoke anytime."
+							>
+								<TokenMinter key={user.id} userId={user.id} />
+							</SettingsSection>
+						)}
+						{/* Every account gets the same write-only encrypted key/value store as
+		    the admin integration console, scoped to that account's private Things.
+		    Anchored: the drawer's Lopu → Secure Vault row deep-links #secure-vault. */}
+						{user && !user.temporary && (
+							<Box id="secure-vault" width="100%" scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
+								<SettingsSection
+									eyebrow="Secure Vault 🔐"
+									description="Encrypted passwords, keys, environments, and the AI provider connections Lopu can use for this account."
+								>
+									<SecureVault key={user.id} />
+								</SettingsSection>
+							</Box>
+						)}
+					</Flex>
+				)}
+				{tab === 'connections' && (
+					<Flex direction="column" gap={4} minW={0}>
+                <SettingsSection eyebrow="Third-party services" description="Connect multiple accounts and reuse private authorizations across Thingtime.">
+                  <Button size="sm" variant="outline" onClick={() => navigate('/connections')}>Manage service accounts</Button>
+                </SettingsSection>
+						{/* connected apps — grants + everything each app stores */}
+						{user && <ConnectedAppsSection userId={user.id} />}
+						{/* 3b · linked deployments (auth only) */}
+						{user && (
+							<SettingsSection
+								eyebrow="Linked deployments"
+								description="Link your account on another Thingtime deployment (production, develop, a fork…) and keep your data in sync — push, pull, two-way, or per-path rules."
+							>
+								<LinkedDeployments key={user.id} userId={user.id} />
+							</SettingsSection>
+						)}
+					</Flex>
+				)}
+				{tab === 'characters' && user && <SettingsSection open eyebrow="Characters" description="Private identities for you and your agents."><CharactersSettings key={user.id} /></SettingsSection>}
+				{tab === 'lopu' && (
+					<Flex direction="column" gap={4} minW={0}>
+						{/* 6 · Lopu — local-first,
+            so it works logged out too. Anchored: the drawer's Lopu → Settings
+            row deep-links #lopu. */}
+						<Box id="lopu" width="100%" scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
+							<SettingsSection
+								eyebrow="Lopu 🦄"
+								description="Your Thingtime assistant: the floating bubble, how its chat window sits, whether its builder edits paint live, its voice, and the model it thinks with."
+							>
+								<Flex flexDirection="column">
+									<LopuSettingsRows
+										renderRow={(label, control, hint) => (
+											<SettingRow key={label} label={label} hint={hint}>
+												{control}
+											</SettingRow>
+										)}
+									/>
+									<SettingRow label="Talk to Lopu" hint="The full chat page with every conversation">
+										<Button size="xs" variant="outline" onClick={() => navigate('/lopu')}>
+											Open 🦄
+										</Button>
+									</SettingRow>
+									<SettingRow label="Voice mode" hint="Talk to Lopu hands-free — spoken replies and transcribe mode live here too">
+										<Button size="xs" variant="outline" onClick={() => navigate('/lopu/voice')}>
+											Open 🎙️
+										</Button>
+									</SettingRow>
+								</Flex>
+							</SettingsSection>
+						</Box>
+						<SettingsSection eyebrow="Lopu prompt" description="Shared guidance and your personal instructions.">
+							<LopuPromptSettings key={user?.id ?? 'anonymous'} userId={user?.accountKind !== 'service' ? user?.id : undefined} />
+						</SettingsSection>
+					</Flex>
+				)}
+				{tab === 'ai-waterfalls' && (
+					<SettingsSection eyebrow="Saved AI waterfalls" description="Private, reusable AI model and endpoint configurations.">
+						{user && !user.temporary ? (
+							<SavedAiWaterfallsSettings key={user.id} userId={user.id} />
+						) : (
+							<Text>Sign in to save and manage AI waterfalls.</Text>
+						)}
+					</SettingsSection>
+				)}
+				{tab === 'admin' && (
+					<Flex direction="column" gap={4} minW={0}>
+						{/* admin (admins only) */}
+						{user?.isAdmin && (
+							<SettingsSection eyebrow="Admin" description="Global controls — AI conflict resolution, rate limits, and admin access.">
+								<AdminPanel />
+							</SettingsSection>
+						)}
+					</Flex>
+				)}
+				{!user && ['profile', 'notifications', 'security', 'connections'].includes(tab) && (
+					<SettingsSection eyebrow={tab} description="Sign in to manage these account settings.">
+						<Button onClick={() => navigate('/login')}>Log in</Button>
+					</SettingsSection>
+				)}
+				{tab === 'admin' && !user?.isAdmin && <Text>Admin settings are available to administrators.</Text>}
+			</Box>
 		</Flex>
 	);
 };
