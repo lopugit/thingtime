@@ -327,6 +327,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: Document the Hobby production-source deploy check, dedicated
+  test alias, independent publishing and vault-backed configuration. **Codex (AI)**
+
+- 2026-11-25: Add explicit per-profile Hobby production, development and PR
+  pilot lanes with authority-local data enrollment, exact alias and Vercel
+  environment checks, and same-origin protected Admin manifest access. The
+  public domain remains on the existing publisher. See the
+  [gateway runbook](../docs/environment-api-gateway.md). **Codex (AI)**
 - 2026-12-19: **The Lopu page is a Builder page in Builder Thingtime.**
   `/lopu` draws the viewer's `thingtime-lopu` page around the native
   conversations list and chat; the header, avatar, Chat | Voice, the
