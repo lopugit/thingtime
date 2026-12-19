@@ -3,7 +3,6 @@ import { Box, Button, Center, Flex, Skeleton, SkeletonCircle, SkeletonText, Text
 
 import { PostCard } from './PostCard';
 import { useViewTracking } from './useViewTracking';
-import { useLoadMoreSentinel } from '~/hooks/useLoadMoreSentinel';
 import type { EngagementEvent, PostChange, PublicPost } from './feedTypes';
 
 // The feed column: PostCards + an IntersectionObserver sentinel for infinite
@@ -106,23 +105,47 @@ export { useLoadMoreSentinel };
 export const PostList = (props: PostListProps) => {
   const { posts, loading, hasMore, onLoadMore, onPostChanged, onEngagement, emptyLabel, focusedPostId, expandAllComments, active = true } = props;
 
-  const sentinelRef = useLoadMoreSentinel({ loading, hasMore, active, onLoadMore });
+  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
   // public view-count telemetry — wired here so every PostList surface (feed,
   // profile) reports views without per-page plumbing
   const { observeView } = useViewTracking();
 
+  // refs so the observer callback always sees fresh state without re-wiring
+  const loadMoreRef = React.useRef(onLoadMore);
+  loadMoreRef.current = onLoadMore;
+  const stateRef = React.useRef({ loading, hasMore });
+  stateRef.current = { loading, hasMore };
+
+  React.useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          if (stateRef.current.loading || !stateRef.current.hasMore) return;
+          loadMoreRef.current();
+        });
+      },
+      { rootMargin: '600px 0px' }
+    );
+
+    observer.observe(sentinel);
+
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <Flex flexDirection="column" rowGap={4} width="100%">
       {posts.map((post) => (
-        <PostRow
-          key={post.id}
-          post={post}
-          focused={post.id === focusedPostId}
-          expandAllComments={expandAllComments}
-          onPostChanged={onPostChanged}
-          onEngagement={onEngagement}
-          observeView={observeView}
-        />
+        <Box key={post.id} data-thing-id={post.id} ref={(element: HTMLDivElement | null) => observeView(element, post.id)}>
+          <PostCard
+            post={post}
+            onChanged={(next) => onPostChanged(post.id, next)}
+            onEngagement={onEngagement}
+          />
+        </Box>
       ))}
 
       {loading && (
