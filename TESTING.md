@@ -123,6 +123,18 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `ttUse` card inside a keyed `ttEach` draws each row, and changing a
       page-state key that only the template reads redraws those rows (never a
       stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] Regression class (2026-12): rows passed through `ttUse` props were
+      deep-copied on every draw, so every keyed row redrew when one row's
+      `$ui` state, a page-state key or one refetched row changed (500–600 ms
+      at 360 px, CPU 4×, 60 rows). Open one row's details and change one row's
+      select on a board that passes `result.rows` through props: only that
+      row redraws (React Profiler), for direct `ttEach`, `ttUse` props, slot
+      `bind` and `ttLet`. Covered by `childTemplates.test.ts` and
+      `benchmark:builder-lists --mode props`.
+- [ ] One Action result is announced once: the Lopu toast is the live region
+      (Chakra's wrapper); the inline Action result panel and the toast card
+      add no second `role="status"`/`aria-live`. Covered by
+      `ActionResult.test.ts`.
 - [ ] A template cannot read the caller's names (only `props` and page
       context); slot content uses the caller's `item`; a self-using template
       stops at 32 levels.
