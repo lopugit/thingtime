@@ -48,6 +48,7 @@ function installOptions(sourceApp, targetDir, overrides = {}) {
 		sourceApp,
 		targetDir,
 		verifyApp: () => {},
+		assertStableSource: () => {},
 		...overrides
 	};
 }
@@ -584,4 +585,41 @@ test('a failed companion rollback still restores the prior main app independentl
   {target:'/main',backup:'/main-backup',installedMoved:true,backupMoved:true}
  ],{remove:()=>{},rename:(backup,target)=>{if(target==='/companion') throw new Error('companion filesystem unavailable');restored.push([backup,target]);}});
  assert.equal(failures.length,1);assert.deepEqual(restored,[['/main-backup','/main']]);
+});
+
+test('the stable app is replaced only by a clean build of freshly fetched origin/main', async () => {
+	const { assertStableSource } = await installerPromise;
+	const main = 'f194e9bed46d0123456789abcdef0123456789ab';
+	const branch = '0a1b2c3d4e5f60718293a4b5c6d7e8f901234567';
+	const source = (overrides) => () => ({ branch: 'main', commit: main, dirty: false, releaseVersion: null, separateApps: 1, ...overrides });
+	assert.equal(assertStableSource('/fixture.app', { readSource: source({}), resolveOriginMain: () => main }).verdict.kind, 'main-build');
+	// The 13 December 2026 incident: a feature-branch build over the stable app.
+	assert.throws(
+		() => assertStableSource('/fixture.app', { readSource: source({ branch: 'codex/linked-mac-display-power', commit: branch }), resolveOriginMain: () => main }),
+		/Refusing to replace the stable Thingtime\.app: this build is from codex\/linked-mac-display-power at 0a1b2c3d4e5f.*install:local --separate/su
+	);
+	assert.throws(() => assertStableSource('/fixture.app', { readSource: source({ commit: null }), resolveOriginMain: () => main }), /records no source commit/u);
+	assert.throws(() => assertStableSource('/fixture.app', { readSource: source({ dirty: true }), resolveOriginMain: () => main }), /uncommitted/u);
+	assert.throws(() => assertStableSource('/fixture.app', { readSource: source({}), resolveOriginMain: () => null }), /could not be fetched/u);
+	// Releases never fetch git; only notarized (production-verified) main releases pass.
+	const release = source({ releaseVersion: '0.1.2+build.128.gf194e9bed46d' });
+	const noFetch = () => { throw new Error('releases must not fetch git'); };
+	assert.equal(assertStableSource('/fixture.app', { readSource: release, resolveOriginMain: noFetch, signatureMode: 'production' }).verdict.kind, 'main-release');
+	assert.throws(() => assertStableSource('/fixture.app', { readSource: release, resolveOriginMain: noFetch }), /notarization/u);
+});
+
+test('a refused stable source leaves the installed app untouched', async () => {
+	const { installLocalApp } = await installerPromise;
+	const value = fixture();
+	try {
+		makeApp(value.targetDir, 'com.thingtime.desktop', 'original');
+		assert.throws(
+			() => installLocalApp(installOptions(value.sourceApp, value.targetDir, { assertStableSource: () => { throw new Error('Refusing to replace the stable Thingtime.app'); } })),
+			/Refusing to replace/u
+		);
+		assert.equal(readFileSync(path.join(value.targetDir, 'Thingtime.app', 'marker.txt'), 'utf8'), 'original');
+		assert.deepEqual(readdirSync(value.targetDir), ['Thingtime.app']);
+	} finally {
+		rmSync(value.root, { force: true, recursive: true });
+	}
 });
