@@ -69,6 +69,9 @@ try {
   deny = true; await page.getByRole('button', { name: 'Retry PDF' }).click(); await page.getByRole('alert').filter({ hasText: 'This PDF could not be opened' }).waitFor();
   deny = true; await page.goto(`${origin}?size=${pdf.length}`); await page.getByRole('alert').filter({ hasText: 'This PDF could not be opened' }).waitFor();
   deny = false; await page.getByRole('button', { name: 'Retry PDF' }).click(); await page.waitForFunction(() => document.querySelector('[data-pdf-viewer]')?.getAttribute('aria-busy') === 'false').catch(async error => { console.error((await page.locator('body').innerText()).slice(0,2000), reads); throw error; });
+  // regression: a PDF whose metadata arrives after the first render still loads (was a blank 240px box)
+  await page.goto(`${origin}?mode=late&size=${pdf.length}`);
+  await page.waitForFunction(() => document.querySelector('[data-pdf-viewer]')?.getAttribute('aria-busy') === 'false').catch(async error => { console.error('late PDF never loaded', reads.length); throw error; });
   assert.deepEqual(errors, []); results.push({ name, passed: true, reads: reads.length }); await context.close();
  }
  await writeFile(join(evidence, 'results.json'), JSON.stringify({ source: 'synthetic API, actual PDF.js and React controls', results }, null, 2)); console.log(JSON.stringify({ evidence, results }));
