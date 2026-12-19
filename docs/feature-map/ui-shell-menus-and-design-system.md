@@ -1126,6 +1126,18 @@ Actual slot replacement, disable and unmount end the binding. `scripts/routes-ma
 keyboard focus and iframe ownership; the real API authored-control fixture
 retains ordinary/rich form submission coverage.
 
+## Shared pages whose sources need the owner's account
+
+On a `/p/` page the viewer does not own, a live Component whose source comes
+back `not-installed` (`Builder/sourceFailure.ts`: the server prepares browser
+Actions only for their owner) shows one quiet line and a **Copy to my Builder**
+button under that Component (`Builder/SharedSourceCopyPrompt.tsx`, wired in
+`ComponentBlockView` in `WebpageBlocksRenderer.tsx`). The button opens the
+page's own copy dialog (`useCopyPage` through `runtime.install`).
+`showsSharedCopyPrompt` decides when: not for owners, seeded suites (reserved `webpage-` ids; `runtime.source` is `system` for every unowned page), Builder
+editing, other states, or a template whose render mentions `not-installed`
+(it draws its own message). Unit test: `sourceFailure.test.ts`.
+
 ## Inert previews during reviewed creation
 
 `Builder/ContentExecutionHold.tsx` composes the server-derived `executionHeld`
