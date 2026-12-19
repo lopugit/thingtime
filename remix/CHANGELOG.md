@@ -327,6 +327,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: Fix Builder saves in the Mac app when it uses a separate API
+  origin. Storage checks and the conditional Thing update use the same selected
+  API, so Save and Visit can publish through the desktop gateway. **Codex (AI)**
+
 - 2026-12-18: Document the Hobby production-source deploy check, dedicated
   test alias, independent publishing and vault-backed configuration. **Codex (AI)**
 
