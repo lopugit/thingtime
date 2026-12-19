@@ -361,21 +361,35 @@ deployment alone cannot take ownership of production.
 
 ### Explicit parallel build lanes
 
-The protected controller may publish one enrolled parallel profile's source to
-three separate lanes. `production` serves the profile's base `.vercel.app`
-alias and relays documented API operations to `https://thingtime.com`.
-`development` serves the base tag plus `-dev.vercel.app`; `preview` serves
-`-pr-<number>.vercel.app`. Both nonproduction lanes relay to the existing
-`https://master.previews.thingtime.com` data authority. Long base tags are
-truncated with an eight-character SHA-256 tag digest before the suffix; the
-same canonical derivation is used by the build and ingress. The Hobby production-source build is a deploy-check mirror at the Hobby
-project’s own test alias. The Pro project retains `thingtime.com` and its
-production aliases. The parallel publisher runs in its own workflow after
-the source reaches `main`. Its failures do not gate the Pro release. The
-Hobby project stores no application environment variables. Application
-configuration and credentials resolve through the production authority’s
-Thingtime vault for the production-source mirror and through the preview
-authority for other lanes.
+Thingtime’s Hobby project is a free-plan deployment check built from `main`.
+The target design has one gateway per MongoDB environment **per Vercel
+account**. The Hobby production gateway owns only the Hobby test alias and
+connects directly to the production MongoDB environment. The Pro gateway
+owns `thingtime.com` and the Pro production aliases. Keep the gateways'
+origin, ownership checks and relay credentials scoped to their respective
+Vercel accounts, even when they use the same database.
+
+The live Hobby alias currently uses the preview authority. To switch it, first
+provision the Hobby project with an approved production MongoDB connection
+and vault-unlock bootstrap, a separate relay secret and its own canonical
+gateway origin. Keep provider credentials and application settings in the
+Thingtime vault. Only settings required to reach and unlock that vault and
+establish gateway identity belong in the deployment bootstrap. Keep
+scheduled jobs with Pro. Publish through an independent Hobby workflow that
+checks the expected account, project and alias before assigning it.
+
+The current production pilot lane relays to `thingtime.com` and requires
+enrollment on the Pro gateway. That path is for the existing relay model.
+Do not enroll Hobby there. The owner-mode Hobby publisher must verify its
+own gateway descriptor and compare MongoDB host and replica set with Pro
+before accepting the alias. Keep the working preview-data deployment until
+that publisher and its bootstrap are ready.
+
+The controller also supports explicit lanes for separately enrolled projects.
+`production` relays to the production API, while `development` and PR
+`preview` relay to the preview API. Development and PR aliases append
+`-dev` and `-pr-<number>` to the base tag. For long base tags, the build and
+ingress truncate the tag and include an eight-character SHA-256 digest.
 
 The nonsecret build inputs are `THINGTIME_PILOT_PROFILE_ID`,
 `THINGTIME_PILOT_ALIAS` (the base alias), `THINGTIME_PILOT_ORIGIN` (the selected
@@ -387,12 +401,10 @@ database credentials or direct MongoDB connection.
 
 Each data authority has its own administrator-saved deployment profile in its
 own settings collection. Its optional `pilotLanes` array is an explicit
-per-profile enrollment; an absent array grants no new lane. On the production
-authority, verify the immutable Vercel team/project IDs and base alias, then
-enable only `production` for the exact intended profile through Admin →
-Deployment profiles or the revision-checked admin API. On the preview
-authority, independently enroll `development` and `preview` for that same
-project and alias. The gateway verifies its own data environment, current
+per-profile enrollment. An absent array grants no new lane. The Hobby owner-mode rollout uses its own gateway rather than these relay
+enrollments. Existing preview-data deployments remain on their current
+authority until that rollout.
+The gateway verifies its own data environment, current
 gateway ownership, enrolled lane and source alias before restoring the
 original request; normal user authentication and cross-site write checks still
 apply. A profile record on one authority cannot enroll a lane on another.
@@ -410,6 +422,8 @@ identity. Never infer data access from an alias assignment alone.
 The lane changes which **frontend source** is published. The current pilot
 relays documented API requests to the selected shared authority: a PR or
 development lane executes that authority's API handlers, not the branch's
-server handlers, and shares its preview database. The production lane executes
-the current production authority's API handlers and uses production data.
+server handlers, and shares its preview database. The explicit production
+lane uses production API handlers and data only for projects separately
+enrolled on that authority. The existing Hobby deployment uses preview data pending the separate
+gateway rollout.
 This does not provide a per-PR database or branch-specific backend execution.
