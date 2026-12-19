@@ -2054,7 +2054,9 @@ persisted; every check is client-side.
 - [ ] On `/things` at desktop and 390px: the add card (four nav-logo squares
   in the theme accent) is the first item in every view: the first grid tile,
   the first list row, the top of the root column in Columns, the first result
-  in search (grid, list and columns) and the first item in Archived. It
+  in search (grid, list and columns) and the first item in Archived. With
+  pinned Things in the folder, the card is the first pinned item, above every
+  pin; unpin them all and it returns to the top of the list. It
   opens the New menu; the New menu has **Attachments, files and folders**,
   which opens the system picker (iOS: Photo Library / Take Photo / Choose
   Files). Uploads show progress, then save in the browsed folder; a picked
