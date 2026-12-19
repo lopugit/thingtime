@@ -148,4 +148,7 @@ export type ArchiveManifest = {
 	skipped: number;
 	linkCount: number;
 	files: ArchiveManifestFile[];
+	// true when the download is the one stored file itself, not a ZIP
+	// (exactly one file and no linked media); fileName is then that file's name.
+	direct?: boolean;
 };

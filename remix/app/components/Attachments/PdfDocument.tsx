@@ -22,18 +22,20 @@ export function PdfDocument({ attachment: input, src, version, children, rendere
   const mediaUrl = useSharedMediaUrl(), actor = useCurrentUser(), character = useCharacterScope(), plane = useDataPlane();
   const root = useRouteLoaderData('root') as { user?: { id?: string } } | undefined;
   const generation = React.useSyncExternalStore(rootIdentity.subscribe, () => rootIdentity.read().generation, () => 0);
-  const host = React.useRef<HTMLDivElement>(null);
+  // A state ref, not useRef: the box only mounts once the attachment resolves,
+  // and the observer must arm on that mount (a [visible]-only effect never re-ran).
+  const [host, setHost] = React.useState<HTMLDivElement | null>(null);
   const [visible, setVisible] = React.useState(false);
   React.useEffect(() => {
-    if (visible || !host.current) return;
+    if (visible || !host) return;
     if (!globalThis.IntersectionObserver) { setVisible(true); return; }
     const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); } }, { rootMargin: '400px' });
-    observer.observe(host.current); return () => observer.disconnect();
-  }, [visible]);
+    observer.observe(host); return () => observer.disconnect();
+  }, [visible, host]);
   const url = attachment ? mediaUrl(attachmentContentUrl(attachment.id)) : '';
   const identity = JSON.stringify([globalThis.location?.origin, root?.user?.id, actor?.id, character?.id, plane, generation, url, version]);
   if (!attachment || !isPdfAttachment(attachment) || !url) return null;
-  return <div ref={host} style={{ minWidth: 0, minHeight: 240 }}>{visible ? <PdfDocumentSession key={identity} attachment={attachment} url={url} actorId={actor?.id} characterId={character?.id} plane={plane} expectedVersion={typeof version === 'string' ? version : undefined} template={children} renderedChildren={renderedChildren} /> : null}</div>;
+  return <div ref={setHost} style={{ minWidth: 0, minHeight: 240 }}>{visible ? <PdfDocumentSession key={identity} attachment={attachment} url={url} actorId={actor?.id} characterId={character?.id} plane={plane} expectedVersion={typeof version === 'string' ? version : undefined} template={children} renderedChildren={renderedChildren} /> : null}</div>;
 }
 
 function PdfDocumentSession({ attachment, url, actorId, characterId, plane, expectedVersion, template, renderedChildren }: {
