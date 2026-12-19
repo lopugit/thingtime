@@ -179,6 +179,13 @@ Browser tests find Playwright in `MCP/node_modules` or at
 
 ## Fast Builder pages: typing, filters and lists (2026-12-11)
 
+- [ ] With the desktop renderer and its selected API on different origins, edit
+      a heading in a saved Builder page. Save, reload, and confirm the exact
+      Thing contains the edit. Restore through **Visit** and verify the original
+      heading after reload. The storage-policy read and the conditional Thing
+      write must use the selected API origin. A paused policy or a change of
+      endpoint must still prevent the cloud write.
+
 Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
 `node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
 from `remix/`. See [fast Builder pages](docs/builder-performance.md).
