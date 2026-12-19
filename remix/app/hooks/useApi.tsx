@@ -77,6 +77,7 @@ import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './a
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
 import { HOST_REQUEST_MS } from '~/utils/workGuard';
+import { getElectronBridge, selectedDesktopApiOrigin } from '~/utils/electronBridge';
 
 const refreshRootData = () => {
   window.dispatchEvent(new Event('thingtime:root-data-refresh'));
@@ -1530,6 +1531,7 @@ export function useApi() {
           if (hasPostMediaStyling(args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things-update', POST_MEDIA_STYLE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (args?.crystal?.width === 'full') await requireActiveThingtimeCapability('api.things-update', POST_FULL_WIDTH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           let confirmStorageCloudWrite: (() => Promise<string | null | undefined>) | undefined;
+          let storageApiOrigin = origin;
           if (origin && typeof args?.id === 'string' && !character && !options?.characterId && storageOwner &&
             expectedDataPlane === 'home' && options?.storageMode !== 'cloud' &&
             (!options?.expectedApiOrigin || options.expectedApiOrigin === origin)) {
@@ -1543,9 +1545,20 @@ export function useApi() {
                 if (!(error instanceof replicas.ReplicaLookupUnavailable)) throw error;
               }
             }
-            confirmStorageCloudWrite = () => replicas.checkGenericCloudThingUpdate(storageScope, args.id, guard, () => {
-              rootIdentity.changed(); refreshRootData();
-            }, options?.signal);
+            confirmStorageCloudWrite = async () => {
+              const bridge = getElectronBridge();
+              if (bridge) {
+                const info = await bridge.getInfo();
+                guard();
+                storageApiOrigin = selectedDesktopApiOrigin(origin, info);
+                if (!storageApiOrigin) throw new Error('The selected API server changed.');
+              }
+              return replicas.checkGenericCloudThingUpdate({
+                ...storageScope, apiOrigin: storageApiOrigin ?? origin, rendererOrigin: origin,
+              }, args.id, guard, () => {
+                rootIdentity.changed(); refreshRootData();
+              }, options?.signal);
+            };
           }
           if (sharedContentWrite(args)) await requireSharedContentCapability('api.things-update', options);
           if (usesSourceInputReferences(args?.crystal)) await requireThingtimeCapability('api.things-update', SOURCE_INPUT_REFERENCE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
@@ -1586,9 +1599,9 @@ export function useApi() {
                 (writeOrigin && writeOrigin !== origin))
               throw new DOMException('Storage scope changed', 'AbortError');
             for (const [feature, minimum] of Object.entries(THING_STORAGE_CLOUD_WRITE_REQUIREMENTS))
-              await requireThingtimeCapability(feature, minimum, origin);
+              await requireThingtimeCapability(feature, minimum, storageApiOrigin ?? origin);
             guard();
-            writeOrigin = origin;
+            writeOrigin = storageApiOrigin ?? origin;
             writeActor = storageOwner;
           }
           options?.signal?.throwIfAborted();
