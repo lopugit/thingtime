@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { unzipSync } from 'fflate';
 
-import { ARCHIVE_ATTACHMENT_PROJECTION, ARCHIVE_CHILD_PROJECTION, ARCHIVE_SHARED_ROOT_PROJECTION, createAttachmentArchiveService, type ArchiveAttachmentDoc } from './attachmentArchive';
+import { ARCHIVE_ATTACHMENT_PROJECTION, ARCHIVE_CHILD_PROJECTION, ARCHIVE_SHARED_ROOT_PROJECTION, archiveDirectEntry, createAttachmentArchiveService, type ArchiveAttachmentDoc } from './attachmentArchive';
 import { ARCHIVE_MAX_BOUND_ROWS, ARCHIVE_MAX_SCANNED_THINGS, ARCHIVE_MAX_THINGS } from './attachmentArchiveCore';
 import type { ThingDoc, Viewer } from '../things/things';
 
@@ -133,6 +133,7 @@ test('a post archives its stored gallery in stored order, lists linked media and
 	assert.equal(manifest(result).skipped, 0, 'withheld counts are owner/admin only');
 	assert.deepEqual(summary.files[0], { id: 'att-2', path: 'second.png', name: 'second.png', size: 3 });
 	assert.equal('url' in summary.files[0], false);
+	assert.equal(summary.direct, undefined, 'several files stay one ZIP');
 	const entries = await read(stream(result));
 	assert.deepEqual(Object.keys(entries).sort(), ['first (2).png', 'first.png', 'links.txt', 'second.png']);
 	assert.match(new TextDecoder().decode(entries['links.txt']), /cover\.png\thttps:\/\/cdn\.test\/cover\.png/);
@@ -191,6 +192,13 @@ test('a single media Thing archives itself and comment roots keep comment-purpos
 	if (media.ok !== true) return;
 	assert.deepEqual(media.entries.map((entry) => entry.path), ['clip.mov']);
 	assert.equal(media.fileName, 'clip.zip');
+	// one stored file and nothing linked downloads as that file, not a one-file ZIP
+	assert.equal(archiveDirectEntry(media)?.name, 'clip.mov');
+	const mediaSummary = service(fixture).manifest(media);
+	assert.equal(mediaSummary.fileName, 'clip.mov');
+	assert.equal(mediaSummary.direct, true);
+	assert.equal(archiveDirectEntry({ entries: media.entries, links: [{ name: 'x', url: 'https://cdn.test/x', from: '' }] }), null, 'linked media keeps the ZIP (links.txt)');
+	assert.equal(archiveDirectEntry({ entries: [...media.entries, ...media.entries], links: [] }), null);
 	const comment = await plan(viewer, 'comment-1');
 	assert.equal(comment.ok, true);
 	if (comment.ok !== true) return;

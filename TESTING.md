@@ -3992,6 +3992,19 @@ email whose link points at the attacker.
 
 ## Post and comment attachments (`remix/app/components/Attachments/`)
 
+- [ ] Post one PDF (including one uploaded as `application/octet-stream`
+      with a `.pdf` name) and open the post on iPhone and desktop. The PDF
+      shows its icon, filename and download row above the page viewer, the
+      viewer loads its first page (never a blank box), and tapping the row
+      downloads the PDF. Repeat with a cached post opened from the feed.
+      `node scripts/file-media.browser.mjs` covers the late-metadata case.
+
+- [ ] On a post with exactly one stored file, choose **Download file** and
+      **Share download link** from the post menu. Both download the file
+      itself under its own name (no ZIP), in a browser and with
+      `curl -L`. A post with two files, or one file plus linked media,
+      still downloads one ZIP.
+
 - [ ] On iPhone, open the attachment pencil, choose **Contain** from Fit,
       pause after the native picker closes, then change a second setting and
       press **Save details**. Verify both changes survive post save and reload.
