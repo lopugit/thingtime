@@ -1,17 +1,17 @@
 # Graph Report - source  (2026-12-19)
 
 ## Corpus Check
-- 6423 files · ~13,795,932 words
+- 6423 files · ~13,796,282 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 125 file(s) not represented in the graph (top: (none) 36, .css 18, .plist 11)
 
 ## Summary
-- 86716 nodes · 247617 edges · 2325 communities (1632 shown, 693 thin omitted)
+- 86716 nodes · 247622 edges · 2326 communities (1633 shown, 693 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 11177 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1556d409`
+- Built from commit: `43e18e03`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -2299,6 +2299,7 @@
 - Limitless MCP Lab
 - Money Invariants
 - Public Upload Approval
+- useSubspaceViewPrefs.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `json()` - 855 edges
@@ -2308,7 +2309,7 @@
 5. `rateLimitedResponseInit()` - 478 edges
 6. `getThingsCollection()` - 461 edges
 7. `enforceRateLimit()` - 443 edges
-8. `useApi()` - 436 edges
+8. `useApi()` - 438 edges
 9. `useCurrentUser()` - 435 edges
 10. `readJsonBody()` - 432 edges
 
@@ -2740,7 +2741,7 @@
 - **Account snapshot capture and recovery checks** — testing_saved_themes_in_independent_snapshots, testing_account_profile_and_preferences_in_independent_snapshots, testing_real_account_profile_snapshot_integration [INFERRED 0.96]
 - **Builder Canvas Editing and Rendering Behavior** — testing_canvas_interaction, testing_inline_block_insertion, testing_inspector_arguments, testing_block_drag_reorder, testing_page_save_publish, testing_site_edit_mode, testing_inline_wysiwyg, testing_nested_block_selection, testing_grid_insert_order, testing_row_flex_layout, testing_custom_content_security, testing_image_upload_drop_paste, testing_media_inspector_fields, testing_spacing_shape_composers, testing_block_alignment, testing_rich_editor_component_args, testing_drawer_resize, testing_wysiwyg_view_parity, testing_inline_editor_full_features, testing_block_wrap_duplicate, testing_numeric_inspector_typing, testing_upload_and_rich_editor_edges [INFERRED 0.96]
 
-## Communities (2325 total, 693 thin omitted)
+## Communities (2326 total, 693 thin omitted)
 
 ### Community 0 - "variable"
 Cohesion: 0.02
@@ -2956,7 +2957,7 @@ Nodes (286): Baselines, not estimates, Database — connection lifecycle and col
 
 ### Community 53 - "useApi"
 Cohesion: 0.01
-Nodes (639): File media presentation and PDF reading — 2026-11-13, Shared navigation and Builder controls, Audit of existing paths, Working design mapped to the existing core, Design, Deferred (with rationale), PR #387 — Action Thing v1: declarative capability-bounded programs, Round 3 — Lopu review round 2 rebuilt on-branch (2026-08-25, commit 7706c3eef) (+631 more)
+Nodes (631): File media presentation and PDF reading — 2026-11-13, Shared navigation and Builder controls, Audit of existing paths, Working design mapped to the existing core, Design, Deferred (with rationale), PR #387 — Action Thing v1: declarative capability-bounded programs, Round 3 — Lopu review round 2 rebuilt on-branch (2026-08-25, commit 7706c3eef) (+623 more)
 
 ### Community 54 - "ShellPageHost.tsx"
 Cohesion: 0.07
@@ -9270,6 +9271,10 @@ Nodes (4): PR #974 — Review and merge versions into named Timeline branches, R
 Cohesion: 0.50
 Nodes (3): Behavior, PR #987 — Record server Action outcomes in shared Timeline history, Validation
 
+### Community 2325 - "useSubspaceViewPrefs.ts"
+Cohesion: 0.40
+Nodes (8): DEFAULT_SUBSPACE_VIEW_PREFS, normalizeSubspaceViewPrefs(), readSubspaceViewPrefs(), SubspaceViewPrefs, subspaceViewPrefsKey(), SubspaceViewScope, storage(), useSubspaceViewPrefs()
+
 ## Ambiguous Edges - Review These
 - `Testing` → `Canonical AI Instruction Links`  [AMBIGUOUS]
   TESTING.md · relation: conceptually_related_to
@@ -9297,7 +9302,7 @@ Nodes (3): Behavior, PR #987 — Record server Action outcomes in shared Timelin
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
 - `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
   remix/CHANGELOG.md · relation: conceptually_related_to
-- `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
+- `Canonical Thingtime Timeline history` → `/api/v1/ai/connections endpoint`  [AMBIGUOUS]
   MCP/README.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
@@ -9315,7 +9320,7 @@ Nodes (3): Behavior, PR #987 — Record server Action outcomes in shared Timelin
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `capitalize()` connect `moderationSubject.ts` to `thingtime-app/ds/react.js`, `thingtime-directions/ds/react.js`, `thingtime-landing-1a-classic-centered/ds/react.js`, `thingtime-landing-1b-product-split/ds/react.js`, `thingtime-landing-1c-crowdfund-campaign/ds/react.js`, `thingtime-landing-1d-developer-first/ds/react.js`, `thingtime-landing-1e-typographic-story/ds/react.js`, `thingtime-landing-1f-ecosystem-map/ds/react.js`, `thingtime-landing-1g-magic-path-bar/ds/react.js`, `thingtime-landing-1h-ultra-minimal-voxel/ds/react.js`, `thingtime-launch-celebration/ds/react.js`, `claude-design-mockup-v2-fable/ds/react.js`?**
-  _High betweenness centrality (0.142) - this node is a cross-community bridge._
+  _High betweenness centrality (0.141) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Testing` (e.g. with `Opaque Runtime Security and Execution Limits` and `Suite, Build, and Bundled API Verification`) actually correct?**
   _`Testing` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
