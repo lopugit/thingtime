@@ -17,9 +17,6 @@ import { useDrawer, useIsMobileViewport } from './useDrawer';
 import { useDrawerMenu } from './useDrawerMenu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { MessengerUnreadBadge } from '../../Messenger/MessengerNotifications';
-import { CurrentPageBuilderToggle } from '../../Builder/CurrentPageBuilder';
-import { LopuActivityBadge } from '../../Lopu/LopuActivityBadge';
-import { getUserDisplayName } from '~/utils/userIdentity';
 
 // Shared drawer inner content, used by both the pinned NavDrawer panel and
 // the desktop hover popup. State and handlers live in useDrawerMenu, shared
@@ -232,7 +229,6 @@ export const DrawerContent = (props: DrawerContentProps) => {
 				<Text className="tt-drawer-row-label" fontSize="sm" fontWeight={selected ? 600 : 400}>
 					{item.label}
 					{item.id === 'messages' ? <MessengerUnreadBadge /> : null}
-					{item.id === 'lopu' ? <LopuActivityBadge /> : null}
 				</Text>
 			</Flex>
 		);

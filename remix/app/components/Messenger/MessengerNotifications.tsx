@@ -1,11 +1,10 @@
-import { subscribeBackgroundRefresh } from '~/hooks/backgroundRefresh';
 import React from 'react';
 import { useLocation } from 'react-router';
 
 import { useLopu } from '../Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { MESSENGER_REFRESH_EVENT, readUnread, writeUnread } from './messengerCache';
-import { chatDisplayName, isLopuAiSource, type ChatSummary } from './messengerTypes';
+import { chatDisplayName, type ChatSummary } from './messengerTypes';
 
 const IDLE_POLL_MS = 25_000;
 const TOAST_THROTTLE_MS = 30_000;
@@ -59,8 +58,6 @@ export const MessengerNotifications = () => {
         for (const chat of chats) {
           const last = chat.lastMessage;
           if (!last) continue;
-          // Lopu answers the user's own turns while they watch — never a toast
-          if (isLopuAiSource(chat.externalSource)) continue;
           const prev = lastSeenRef.current.get(chat.id);
           lastSeenRef.current.set(chat.id, last.id);
           if (!primedRef.current) continue; // first poll only primes the diff
@@ -76,7 +73,7 @@ export const MessengerNotifications = () => {
           const where = chatDisplayName(chat, user.id);
           lopu({
             title: `💬 ${from}${chat.chatType === 'dm' ? '' : ` in ${where}`}`,
-						description: last.systemType ? undefined : last.text.slice(0, 120) || (last.attachmentCount ? '📎 Attachment' : undefined),
+            description: last.systemType ? undefined : last.text.slice(0, 120) || undefined,
             status: 'info',
             duration: 8000,
             link: { label: 'Open chat', href: `/messages?chat=${chat.id}` }
@@ -88,12 +85,20 @@ export const MessengerNotifications = () => {
       }
     };
 
-    const unsubscribe = subscribeBackgroundRefresh(`messenger-unread:${user.id}`, poll, IDLE_POLL_MS);
+    void poll();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void poll();
+    }, IDLE_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void poll();
+    };
     const onRefresh = () => void poll();
+    document.addEventListener('visibilitychange', onVisible);
     window.addEventListener(MESSENGER_REFRESH_EVENT, onRefresh);
     return () => {
       cancelled = true;
-      unsubscribe();
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener(MESSENGER_REFRESH_EVENT, onRefresh);
     };
   }, [lopu, user?.id]);
@@ -101,10 +106,9 @@ export const MessengerNotifications = () => {
   return null;
 };
 
-// The unread text for nav/drawer rows ('' when there is nothing to show) —
-// subscribes to the watcher's broadcasts and seeds from the cached count so it
-// paints on first render. The Builder drawer (Shell/ShellDrawerHost) reads it too.
-export const useMessengerUnreadText = (): string => {
+// Tiny badge for nav/drawer rows — subscribes to the watcher's broadcasts and
+// seeds from the cached count so it paints on first render.
+export const MessengerUnreadBadge = () => {
   const user = useCurrentUser();
   const [count, setCount] = React.useState(() => readUnread(user?.id || null));
   React.useEffect(() => {
@@ -116,14 +120,7 @@ export const useMessengerUnreadText = (): string => {
     window.addEventListener(MESSENGER_UNREAD_EVENT, onUnread);
     return () => window.removeEventListener(MESSENGER_UNREAD_EVENT, onUnread);
   }, [user?.id]);
-  if (!user || count <= 0) return '';
-  return count > 99 ? '99+' : String(count);
-};
-
-// Tiny badge for nav/drawer rows.
-export const MessengerUnreadBadge = () => {
-  const text = useMessengerUnreadText();
-  if (!text) return null;
+  if (!user || count <= 0) return null;
   return (
     <span
       style={{
@@ -138,7 +135,7 @@ export const MessengerUnreadBadge = () => {
         lineHeight: '14px'
       }}
     >
-      {text}
+      {count > 99 ? '99+' : count}
     </span>
   );
 };
