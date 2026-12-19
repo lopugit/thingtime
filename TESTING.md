@@ -9662,6 +9662,11 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       reuse generated test sessions across runs instead of exhausting the
       signup budget; that file contains test credentials and must never be
       published. The fixture writes it with owner-only file permissions.
+- [ ] As a member, open a page shared with you whose Component reads a
+      browser-runtime Action source. That Component shows one line, "This part
+      loads with its owner's account…", and a Copy to my Builder button that
+      opens the copy dialog; the owner, Builder edit mode, a seeded suite and a
+      template that draws `state === 'not-installed'` itself show no line.
 - [ ] Hidden-link media: page/post-bound attachments accept the current root
       key and group audience; missing/wrong/revoked keys and removed group
       membership fail closed, including cache validation. Shared HTML, Chakra,
