@@ -315,10 +315,47 @@ export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
 }) as ShellFeedScope;
 
 // The Messenger (/messages; Messenger/MessengerPage.tsx). Only its page host
-// fills it. The Show Lopu chats switch, the Spaces or Chats list and the open
-// conversation (or message requests) are slots.
-export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'list', 'conversation'] as const;
+// fills it. The Show Lopu chats switch, the Spaces list, the people search box
+// and its results, and the open conversation (or message requests) are slots;
+// the Chats list draws each conversation as a row template. `list` is the
+// whole native list, still filled for pages saved before the Chats rows.
+export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'list', 'search', 'results', 'conversation'] as const;
 export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number];
+
+// One conversation in the Chats list (Messenger/chatRowFields.ts), drawn by the
+// page's row template one field per block.
+export type ShellChatRow = {
+	id: string;
+	// "👥 Ada, Bo" for an unnamed group, else the chat's name.
+	name: string;
+	// "5m" since the last message ('' with none).
+	time: string;
+	// "Ada: see you at 6", "Message deleted", "· activity ·" or "Say hi 👋".
+	preview: string;
+	muted: boolean;
+	unread: boolean;
+	// The open conversation.
+	active: boolean;
+	// The avatar: a ChatGPT, Claude or Lopu disc ('source'), one person, two
+	// people overlapping, or an empty disc showing `glyph` ('none').
+	avatar: 'source' | 'one' | 'two' | 'none';
+	source: '' | 'lopu' | 'chatgpt' | 'claude';
+	glyph: string;
+	sourceLabel: string;
+	// Each person shows their photo (a native slot keyed `<id>~1` or `<id>~2`,
+	// because a photo keeps its own crop) or their first letter.
+	firstPhoto: boolean;
+	firstLetter: string;
+	secondPhoto: boolean;
+	secondLetter: string;
+};
+
+export type ShellChatsScope = {
+	// Unread message requests ('' for none).
+	requests: string;
+	rows: ShellChatRow[];
+	empty: boolean;
+};
 
 export type ShellMessagesScope = {
 	// 'slack' (Spaces) or 'messenger' (Chats).
@@ -327,6 +364,7 @@ export type ShellMessagesScope = {
 	show: { list: boolean; conversation: boolean };
 	// Nothing open yet.
 	empty: { visible: boolean; icon: string; text: string };
+	chats: ShellChatsScope;
 	has: Record<MessagesPagePart, boolean>;
 };
 
@@ -334,8 +372,11 @@ export const DEFAULT_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	mode: 'messenger',
 	show: { list: false, conversation: false },
 	empty: { visible: false, icon: '', text: '' },
+	chats: { requests: '', rows: [], empty: false },
 	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, false])) as Record<MessagesPagePart, boolean>
 }) as ShellMessagesScope;
+
+const EXAMPLE_CHAT: ShellChatRow = { id: '', name: '', time: '', preview: '', muted: false, unread: false, active: false, avatar: 'one', source: '', glyph: '', sourceLabel: '', firstPhoto: false, firstLetter: '', secondPhoto: false, secondLetter: '' };
 
 // What the Builder canvas shows while Messages is being edited: both columns,
 // every native part's label and the empty message.
@@ -343,6 +384,18 @@ export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	mode: 'messenger',
 	show: { list: true, conversation: true },
 	empty: { visible: true, icon: '💬', text: 'Pick a conversation, or search for someone to message' },
+	// Every kind of row: unread, open, a two-person group, Lopu, a photo and muted.
+	chats: {
+		requests: '2',
+		rows: [
+			{ ...EXAMPLE_CHAT, id: 'example-chat-ada', name: 'Ada', time: '5m', preview: 'Ada: see you at 6 ✨', unread: true, firstLetter: 'A' },
+			{ ...EXAMPLE_CHAT, id: 'example-chat-group', name: '👥 Ada, Bo', time: '1h', preview: 'You: 🎉', active: true, avatar: 'two', firstLetter: 'A', secondLetter: 'B' },
+			{ ...EXAMPLE_CHAT, id: 'example-chat-lopu', name: 'Lopu', time: '2d', preview: 'Lopu: Done — your reminder is set.', avatar: 'source', source: 'lopu', glyph: '🦄', sourceLabel: 'Lopu' },
+			{ ...EXAMPLE_CHAT, id: 'example-chat-photo', name: 'Cy', time: '3w', preview: 'Say hi 👋', muted: true, firstPhoto: true }
+		],
+		// The empty message shows too, so it can be selected and restyled.
+		empty: true
+	},
 	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, true])) as Record<MessagesPagePart, boolean>
 }) as ShellMessagesScope;
 
@@ -352,6 +405,38 @@ export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 // slots; notifications repeat one keyed slot each.
 export const NOTIFICATIONS_PAGE_PARTS = ['search', 'type', 'since', 'until'] as const;
 export type NotificationsPagePart = (typeof NOTIFICATIONS_PAGE_PARTS)[number];
+
+// One notification row (Notifications/notificationRowFields.ts), drawn by the
+// page's row template one field per block.
+export type ShellNotificationRow = {
+	id: string;
+	// The row's spoken name: "Ada commented on your post (unread)".
+	label: string;
+	// unread (tinted), read (opens a link) or quiet (read, nothing to open).
+	state: 'unread' | 'read' | 'quiet';
+	unread: boolean;
+	// The avatar: Lopu's ring for system notes, else a photo, else a letter.
+	system: boolean;
+	photo: string;
+	initial: string;
+	// The type's emoji on the avatar's corner.
+	emoji: string;
+	// The headline: the actor in bold, then the text ('' actor: text alone).
+	actor: string;
+	text: string;
+	// A rich-text body draws natively in the `notifications-row-body` slot;
+	// otherwise `detail` is the plain line under the headline ('' for none).
+	rich: boolean;
+	detail: string;
+	error: boolean;
+	image: string;
+	// "5m", its full date and time, and the ISO time.
+	time: string;
+	timeTitle: string;
+	createdAt: string;
+	// "👥 Social".
+	category: string;
+};
 
 export type ShellNotificationsPageScope = {
 	signedIn: boolean;
@@ -372,7 +457,7 @@ export type ShellNotificationsPageScope = {
 	loading: boolean;
 	error: { visible: boolean; text: string };
 	empty: { visible: boolean; icon: string; title: string; text: string };
-	rows: { id: string }[];
+	rows: ShellNotificationRow[];
 	more: { visible: boolean; busy: boolean };
 	has: Record<NotificationsPagePart, boolean>;
 };
@@ -411,7 +496,48 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 	loading: true,
 	error: { visible: true, text: 'Could not load your notifications — try again in a moment.' },
 	empty: { visible: true, icon: '🔍', title: 'Nothing matches these filters', text: 'Loosen a filter or clear them all.' },
-	rows: [{ id: 'example-notification-1' }, { id: 'example-notification-2' }],
+	rows: [
+		{
+			id: 'example-notification-1',
+			label: 'Ada commented on your post (unread)',
+			state: 'unread',
+			unread: true,
+			system: false,
+			photo: '',
+			initial: 'A',
+			emoji: '💬',
+			actor: 'Ada',
+			text: 'commented on your post',
+			rich: false,
+			detail: 'Love this — the colours are perfect ✨',
+			error: false,
+			image: '',
+			time: '5m',
+			timeTitle: '',
+			createdAt: '',
+			category: '👥 Social'
+		},
+		{
+			id: 'example-notification-2',
+			label: 'Your test notification',
+			state: 'quiet',
+			unread: false,
+			system: true,
+			photo: '',
+			initial: '',
+			emoji: '🦄',
+			actor: '',
+			text: 'Your test notification',
+			rich: true,
+			detail: '',
+			error: false,
+			image: '/notification-test.svg',
+			time: '1h',
+			timeTitle: '',
+			createdAt: '',
+			category: '🦄 System'
+		}
+	],
 	more: { visible: true, busy: false },
 	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, true])) as Record<NotificationsPagePart, boolean>
 }) as ShellNotificationsPageScope;

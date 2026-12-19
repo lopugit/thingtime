@@ -1,13 +1,14 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { partClickControl } from './shellPartClicks';
 import { Box } from '@chakra-ui/react';
 
 import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
-import { FEED_PAGE_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
-import { FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
+import { FEED_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
+import { FEED_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -53,7 +54,7 @@ const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'noti
 	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES },
 	feed: { className: 'ttShellFeedPage', pageKey: FEED_PAGE_KEY, cacheKeyFor: feedPageDocumentCacheKey, fallback: defaultFeedPageDocument, slotNames: FEED_PAGE_SLOT_NAMES },
 	messages: { className: 'ttShellMessagesPage', pageKey: MESSAGES_PAGE_KEY, cacheKeyFor: messagesPageDocumentCacheKey, fallback: defaultMessagesPageDocument, slotNames: MESSAGES_PAGE_SLOT_NAMES },
-	notifications: { className: 'ttShellNotificationsPage', pageKey: NOTIFICATIONS_PAGE_KEY, cacheKeyFor: notificationsPageDocumentCacheKey, fallback: defaultNotificationsPageDocument, slotNames: NOTIFICATIONS_PAGE_SLOT_NAMES },
+	notifications: { className: 'ttShellNotificationsPage', pageKey: NOTIFICATIONS_PAGE_KEY, cacheKeyFor: notificationsPageDocumentCacheKey, fallback: defaultNotificationsPageDocument, slotNames: [...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	search: { className: 'ttShellSearchPage', pageKey: SEARCH_PAGE_KEY, cacheKeyFor: searchPageDocumentCacheKey, fallback: defaultSearchPageDocument, slotNames: SEARCH_PAGE_SLOT_NAMES },
 	lopu: { className: 'ttShellLopuPage', pageKey: LOPU_PAGE_KEY, cacheKeyFor: lopuPageDocumentCacheKey, fallback: defaultLopuPageDocument, slotNames: LOPU_PAGE_SLOT_NAMES },
 	...SETTINGS_PAGES
@@ -78,6 +79,13 @@ const HOST_SX = { '& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0
 // A keyed slot's anchor id: its name and key.
 const KEY_SEPARATOR = '\u0000';
 const SHELL_KEY_ATTRIBUTE = 'data-user-shell-key';
+
+// A plain click inside a native part reaches the Builder control its slot sits in.
+const forwardPartClick = (event: React.MouseEvent) => {
+	if (event.defaultPrevented) return;
+	const control = partClickControl(event.target instanceof Element ? event.target : null);
+	if (control instanceof HTMLElement) control.click();
+};
 
 export default function ShellPageHost({ page, scope, parts, keyedParts, handlers }: ShellPageHostProps) {
 	const { className, pageKey, cacheKeyFor, fallback, slotNames } = PAGES[page];
@@ -164,11 +172,14 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 					</ShellCommandContext.Provider>
 				</ShellTrustContext.Provider>
 			</Box>
-			{Object.entries(anchors).map(([id, anchor]) => {
-				const cut = id.indexOf(KEY_SEPARATOR);
-				const part = cut < 0 ? parts[id] : keyedParts?.[id.slice(0, cut)]?.(id.slice(cut + 1));
-				return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={id}>{createPortal(part, anchor)}</React.Fragment> : null;
-			})}
+			{/* React bubbles a part's clicks through here, not through its slot's blocks. */}
+			<span style={{ display: 'contents' }} onClick={forwardPartClick}>
+				{Object.entries(anchors).map(([id, anchor]) => {
+					const cut = id.indexOf(KEY_SEPARATOR);
+					const part = cut < 0 ? parts[id] : keyedParts?.[id.slice(0, cut)]?.(id.slice(cut + 1));
+					return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={id}>{createPortal(part, anchor)}</React.Fragment> : null;
+				})}
+			</span>
 		</>
 	);
 }

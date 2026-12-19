@@ -85,14 +85,15 @@ export const PROFILE_PAGE_SLOT_NAMES = ['profile-banner', 'profile-avatar', 'pro
 export const THINGS_PAGE_SLOT_NAMES = ['things-settings', 'things-create', 'things-search', 'things-sort', 'things-group', 'things-breadcrumbs', 'things-tree', 'things-pinned', 'things-content'] as const;
 // The feed's; `feed-post` repeats, one per post, keyed by data-user-shell-key.
 export const FEED_PAGE_SLOT_NAMES = ['feed-algorithm', 'feed-filters', 'feed-local', 'feed-advanced', 'feed-composer', 'feed-memories', 'feed-post', 'feed-loading', 'feed-sentinel'] as const;
-// Messages'.
-export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-list', 'messages-conversation'] as const;
+// Messages'; `messages-chat-photo` repeats inside Chats rows, keyed `<chat id>~1` or `~2`.
+export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-search', 'messages-search-results', 'messages-chat-photo', 'messages-list', 'messages-conversation'] as const;
 // The notification history's; `notifications-row` repeats, one per notification, keyed by data-user-shell-key.
-export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row'] as const;
+export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row-body'] as const;
+// Whole native rows, filled only for Builder pages saved before their row
+// templates; the default pages draw each row's fields as blocks instead.
+export const LEGACY_ROW_SLOT_NAMES = ['notifications-row'] as const;
 export const SEARCH_PAGE_SLOT_NAMES = ['search-query', 'search-mode', 'search-kind', 'search-sort', 'search-schema-find', 'search-filters', 'search-subspace', 'search-person', 'search-result'] as const;
-// The Lopu page's chat mode: its conversations list and the chat itself.
-export const LOPU_PAGE_SLOT_NAMES = ['lopu-conversations', 'lopu-chat'] as const;
-export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...SEARCH_PAGE_SLOT_NAMES, ...LOPU_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
+export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES, ...SEARCH_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
 export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
 /** A slot's content, or content drawn from the slot element's own rendered attributes. */
 export type ShellSlotContent = React.ReactNode | ((element: Readonly<Record<string, unknown>>) => React.ReactNode);
