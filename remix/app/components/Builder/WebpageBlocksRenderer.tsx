@@ -23,6 +23,7 @@ import { createPortal } from 'react-dom';
 import { BuilderOverlayHost } from './BuilderOverlayHost';
 import { blockChromePath, canAddBlockChildren, ownsBlockTarget, blockChromePosition, blockChromeBottomInset, shouldReleaseBlockChromePin, blockChromeSelectionState } from './blockChromePath';
 import { componentTextOverrides } from './componentTextOverrides';
+import { stampTemplateNodes } from './componentElements';
 import { builderPoint, builderRect } from './builderCoordinates';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { mapCssMediaUrls } from '../Sharing/renderMediaCore';
@@ -60,6 +61,8 @@ export type ComponentThingLike = {
 	executionHeld?: boolean;
 	id: string;
 	crystal: Record<string, any>;
+	author?: { id?: string; username?: string } | null;
+	updatedAt?: string;
 };
 
 export type ComponentsByRef = Record<string, ComponentThingLike | null>;
@@ -776,7 +779,10 @@ const ComponentBlockView = ({
 	});
 	const resolved = React.useMemo(() => {
 		if (!crystal?.render) return null;
-		const authored = componentTextOverrides(crystal.render, block.args, chrome?.seamlessMode === 'edit');
+		// Builder modes mark each template element with its path, so it can be
+		// selected and edited in place inside the Component.
+		const editing = !!chrome?.seamlessMode && chrome.seamlessMode !== 'view';
+		const authored = componentTextOverrides(editing ? stampTemplateNodes(crystal.render) : crystal.render, block.args, chrome?.seamlessMode === 'edit');
 		return authored.render;
 	}, [crystal?.render, block.args, chrome?.seamlessMode]);
 
@@ -936,8 +942,13 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
  const inheritedScope = React.useContext(ComponentDataScope);
  const args = resolveBlockArguments(props.block, inheritedScope);
  const source = useBlockSource(props.block, args, !!props.interactive);
- const block = { ...props.block, source: undefined, args: undefined, argBindings: undefined };
  const scope = { ...args, ...source.scope };
+ // A plain text block draws its {tokens} from its own arguments; while it is
+ // being typed in on the canvas it keeps the authored text.
+ const typing = !!props.chrome && !props.chrome.seamlessMode && props.chrome.selectedId === props.block.id;
+ const text = props.block.type === 'text' && !props.block.html && typeof props.block.text === 'string' && props.block.text.includes('{') && !typing
+  ? resolveTemplate(props.block.text, { ...inheritedScope, ...scope }) : props.block.text;
+ const block = { ...props.block, text: typeof text === 'string' ? text : props.block.text, source: undefined, args: undefined, argBindings: undefined };
  const binding = props.block.source?.collection;
  const data = React.useMemo(() => binding && Array.isArray(source.scope.result) ? indexCollectionRows(source.scope.result, binding.groupBy) : undefined, [binding, source.scope.result]);
  const parentPage = inheritedScope.page as { collections?: Record<string, unknown> } | undefined;

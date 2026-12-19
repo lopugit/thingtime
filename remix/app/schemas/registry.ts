@@ -971,6 +971,422 @@ const schemaThingSchema: ThingtimeSchema = {
   }
 };
 
+// UI components are things too (thingtime ["component"]). A component carries
+// a serialised render TEMPLATE (the element/chakra tree the sanitising
+// renderers draw) plus a bounded arg-descriptor list; the /components page
+// resolves template tokens ({label}, ttArg/ttMap/ttIf/ttMerge/ttRepeat
+// wrappers) against tester args before rendering. Saved versions snapshot the
+// chosen args in savedArgs. System-seeded library components (shareId
+// component-<slug>) mirror the components-db folder database.
+export const COMPONENT_LIBRARIES = [
+	'antd',
+	'bootstrap',
+	'mui',
+	'shadcn',
+	'untitled',
+	'daisyui',
+	'reactflow',
+	'thingtime',
+	'custom'
+] as const;
+/** Formats keep their character patterns; their length is not limited.
+ * Keys, references and routes that travel in a page address stay within the
+ * 14 KB the hosting CDN accepts for a whole URL (Vercel's URL_TOO_LONG), less
+ * 1 KB for the origin and query, so every saved one can still be opened. */
+export const PLATFORM_URL_MAX_CHARS = 14 * 1024;
+export const MAX_URL_PART_CHARS = PLATFORM_URL_MAX_CHARS - 1024;
+/** Why a key or route that passes its pattern was still refused. */
+export function urlPartTooLong(field: string): string {
+	return `${field} is longer than one link can carry (${MAX_URL_PART_CHARS.toLocaleString('en')} characters; the hosting CDN refuses URLs over 14 KB)`;
+}
+export const MAX_COMPONENT_ARG_NAME_CHARS = Number.POSITIVE_INFINITY;
+export const MAX_COMPONENT_KEY_CHARS = MAX_URL_PART_CHARS;
+export const COMPONENT_ARG_TYPES = ['string', 'text', 'number', 'boolean', 'enum', 'color'] as const;
+export const COMPONENT_ARG_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const COMPONENT_KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+// Webpage identifiers (grammar + sanitizer live beside the component sanitizer
+// further down; see the webpage block grammar section).
+export const MAX_WEBPAGE_BLOCK_ID_CHARS = Number.POSITIVE_INFINITY;
+/** A block names its component by id or key, so a ref is as long as a key. */
+export const MAX_WEBPAGE_BLOCK_REF_CHARS = MAX_URL_PART_CHARS;
+export const MAX_WEBPAGE_ROUTE_CHARS = MAX_URL_PART_CHARS;
+export const WEBPAGE_BLOCK_TYPES = ['component', 'container', 'text', 'native', 'media', 'html', 'element', 'collection', 'condition'] as const;
+export const WEBPAGE_CONTAINER_DIRECTIONS = ['column', 'row', 'grid'] as const;
+export const WEBPAGE_TEXT_STYLES = ['body', 'heading', 'eyebrow'] as const;
+export const WEBPAGE_BLOCK_ALIGNS = ['start', 'center', 'end', 'stretch'] as const;
+export const WEBPAGE_ROUTE_PATTERN = /^\/[a-z0-9\-/_]*$/;
+// HTML is stored as source and never trusted at render. The renderer applies
+// its sanitizing allowlist and execution budgets; document/transport storage
+// boundaries remain independent of the amount of authored CSS and HTML.
+// source-bound blocks may poll on an interval (a clock, a live tally). How
+// often is a tier setting (sourceRefreshesPerMinute), and a tick never overlaps
+// the read before it. 2^31-1 ms is the longest delay a browser timer can hold.
+export const LONGEST_TIMER_MS = 2_147_483_647;
+export const DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS = 15_000;
+export const WEBPAGE_TEXT_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'span', 'div', 'blockquote', 'pre', 'code'] as const;
+export const WEBPAGE_MEDIA_KINDS = ['image', 'video', 'audio'] as const;
+
+const componentSchema: ThingtimeSchema = {
+	id: 'component',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Component',
+	summary: 'A UI component — browse and tweak them live on /components, save versions to your Things.',
+	detail:
+		'A component thing is a renderable UI building block: a serialised element/chakra render ' +
+		'template (drawn only through the sanitising allowlist renderers) plus a bounded list of ' +
+		'arg descriptors the /components tester turns into live inputs. Template strings may ' +
+		'interpolate {argName} tokens, and ttArg/ttMap/ttIf/ttMerge/ttRepeat wrapper objects ' +
+		'resolve against the current args before rendering. The platform library (1000+ components ' +
+		'styled after Ant Design, Bootstrap, MUI, shadcn/ui, Untitled UI, daisyUI, React Flow, and ' +
+		'the Thingtime house style) is seeded system-owned with shareId component-<slug>; ' +
+		'"Save version" stores a user-owned component thing whose savedArgs snapshot the tester ' +
+		'state, linked back via componentKey/forkOf.',
+	fields: [
+		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "Solid Button".' },
+		{ name: 'description', type: 'string', required: false, description: 'What this component is and when to use it.' },
+		{
+			name: 'library',
+			type: 'enum',
+			required: false,
+			values: [...COMPONENT_LIBRARIES],
+			description: 'The design language this component follows; user-authored components default to custom.'
+		},
+		{ name: 'category', type: 'string', required: false, description: 'Catalog category, e.g. buttons, forms, feedback, navigation, flow.' },
+		{ name: 'source', type: 'record', required: false, description: 'Viewer-owned Action binding: { action, inputs?, refresh?: load/manual/interval/live, intervalMs? }. Source values resolve into result/state/error; the page can override this binding.' },
+		{ name: 'componentKey', type: 'string', required: false, max: MAX_COMPONENT_KEY_CHARS, description: 'Stable slug identity linking saved versions to their source component.' },
+		{ name: 'familyKey', type: 'string', required: false, max: MAX_COMPONENT_KEY_CHARS, description: 'Groups the library renditions (designs) of one functional component — /components shows one card per family.' },
+		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved instances of a componentKey.' },
+		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the component this one was saved/forked from (provenance only).' },
+		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the preview surface (e.g. a dotted canvas).' },
+		{
+			// recursive/open-but-bounded structures — same honest 'record'
+			// classification the schema thing uses for its field tree
+			name: 'args',
+			type: 'record',
+			required: false,
+			description:
+				'Ordered list of the arguments the Component takes: { name, label?, description?, default? }. ' +
+				'An argument value is any Thing value: text, a number, yes/no, a Thing of named values or a list; ' +
+				'templates read it as {name}, ttArg "name" or a path into it ({person.name}). ' +
+				`An optional type (${COMPONENT_ARG_TYPES.join('/')}) is an input hint with values? (enum), min?/max? (number) and maxLength? (string). ` +
+				'Builder and the /components tester show one editor per argument.'
+		},
+		{
+			name: 'savedArgs',
+			type: 'record',
+			required: false,
+			description: 'Argument values a saved version renders with (keys mirror arg names; any Thing value).'
+		},
+		{
+			name: 'render',
+			type: 'record',
+			required: true,
+			description:
+				`Serialised render template — element ({ tag: "div", props, children }) or chakra shaped, drawn only through the sanitising ` +
+				'allowlist renderers after arg-template resolution.'
+		}
+	],
+	example: {
+		name: 'Solid Button',
+		description: 'Filled primary action button in the Thingtime house style.',
+		library: 'thingtime',
+		category: 'buttons',
+		componentKey: 'thingtime-button-solid',
+		version: 1,
+		args: [
+			{ name: 'label', type: 'string', label: 'Label', default: 'Get started', maxLength: 40 },
+			{ name: 'tone', type: 'enum', label: 'Tone', values: ['primary', 'success', 'danger'], default: 'primary' },
+			{ name: 'disabled', type: 'boolean', label: 'Disabled', default: false }
+		],
+		render: {
+			tag: 'button',
+			props: { type: 'button', style: { padding: '0 16px', height: '36px', borderRadius: '9px', background: '#16161a', color: '#ffffff' } },
+			children: ['{label}']
+		}
+	}
+};
+
+// Webpages are things too (thingtime ["webpage"]). A webpage is a bounded
+// ordered block tree: component blocks reference component things by
+// componentKey/shareId (resolved + drawn client-side through the sanitising
+// allowlist renderers, one budget per block), container blocks lay children
+// out, text blocks carry short copy, and native blocks mark where a built-in
+// app screen sits on a site page. The whole site is block-based: system
+// webpage-route-<key> docs describe every built-in route, users personalise
+// them with their own pageKey twin (siteRoute match, viewer-owned wins), and
+// standalone pages publish at /p/<id>. Built and edited with the /builder.
+const webpageSchema: ThingtimeSchema = {
+	id: 'webpage',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Webpage',
+	summary: 'A block-based page built from component things — create and edit with the /builder.',
+	detail:
+		'A webpage thing is an ordered, bounded tree of blocks: component blocks reference ' +
+		'component things (by componentKey or shareId) with per-block arg overrides, container ' +
+		'blocks arrange children in columns/rows/grids, text blocks hold short copy, and native ' +
+		'blocks mark where a built-in Thingtime screen renders on a site page. Blocks never carry ' +
+		'raw markup — referenced components resolve through the existing arg-template DSL and are ' +
+		'drawn only through the sanitising allowlist renderers, each block with its own render ' +
+		'budget. System webpage-route-<key> docs make every built-in route a block site; a ' +
+		'viewer-owned webpage with the same siteRoute personalises it. Standalone pages serve at ' +
+		'/p/<shareId>.',
+	fields: [
+		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "My portfolio".' },
+		{ name: 'description', type: 'string', required: false, description: 'What this page is for.' },
+		{ name: 'pageKey', type: 'string', required: false, max: MAX_COMPONENT_KEY_CHARS, description: 'Stable slug identity linking saved versions of one page.' },
+		{ name: 'siteRoute', type: 'string', required: false, max: MAX_WEBPAGE_ROUTE_CHARS, description: 'App route this page describes (site pages only), e.g. /status.' },
+		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved instances of a pageKey.' },
+		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the webpage this one was forked from (provenance only).' },
+		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the page canvas.' },
+		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes.' },
+		{
+			name: 'blocks',
+			type: 'record',
+			required: true,
+			description:
+				'Ordered editable block tree: ' +
+				'{ id, type: component (component ref + args), container (direction/gap/columns + children), ' +
+				'text (text + style, optional href link), or native (built-in screen key) — plus align/maxWidth per block }.'
+		}
+	],
+	example: {
+		name: 'Launch page',
+		pageKey: 'launch-page',
+		blocks: [
+			{ id: 'hero-title', type: 'text', text: 'A GUI for the internet.', style: 'heading', align: 'center' },
+			{
+				id: 'cta-row',
+				type: 'container',
+				direction: 'row',
+				gap: 4,
+				align: 'center',
+				children: [
+					{ id: 'cta', type: 'component', component: 'thingtime-button-solid', args: { label: 'Join the waitlist 🚀' } }
+				]
+			}
+		]
+	}
+};
+
+// Actions are things too (thingtime ["action"]). An action is a small
+// DECLARATIVE program over a closed, registered operation vocabulary — there
+// is no persisted JavaScript and no `while` primitive because the vocabulary
+// deliberately does not define one. Every action declares typed inputs,
+// explicit capabilities (which the executor treats as a narrowing filter on
+// top of normal ACL — an action can never do something its invoker couldn't),
+// and a limits envelope. Executions share one budget across child
+// `actions.invoke` calls, and every run lands as a protected `action-run`
+// child thing (targetId = the action) so the program's behaviour stays
+// inspectable after the fact.
+// v2 vocabulary (apps-on-Thingtime): `compute` binds a pure value (any step
+// value, typically a `{ ttExpr: [...] }` expression — schemas/actionExpressions.ts)
+// to a step result; `things.delete` removes ONE of the invoker's own data
+// things; `each` invokes a child action once per element of a bounded list
+// with `$item`/`$index` bound; `fail` refuses the run with an authored
+// message. Any step may carry `when: <value>` — falsy skips it (result null),
+// which is the whole of branching: there is still no loop primitive other
+// than the budget-bounded `each`, and no persisted code.
+export const ACTION_STEP_OPS = [
+	'http.request',
+	'lookup',
+	'things.create',
+	'things.ensure',
+	'things.get',
+	'things.search',
+	'things.update',
+	'things.delete',
+	'actions.invoke',
+	'compute',
+	'each',
+	'fail',
+	'return'
+] as const;
+export const ACTION_CAPABILITIES = ['http.request', 'lookup', 'things.read', 'things.create', 'things.update', 'things.delete', 'actions.invoke'] as const;
+export const ACTION_INPUT_TYPES = ['string', 'text', 'number', 'boolean', 'enum', 'json'] as const;
+export const MAX_ACTION_KEY_CHARS = MAX_URL_PART_CHARS;
+export const MAX_ACTION_SCHEMA_REF_CHARS = MAX_URL_PART_CHARS;
+export const ACTION_SEARCH_SCOPES = ['own', 'public', 'system'] as const;
+export const ACTION_SEARCH_SORT_DIRECTIONS = ['asc', 'desc'] as const;
+export const ACTION_SEARCH_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+export const MAX_ACTION_TRACE_ENTRIES = 60;
+export const MAX_ACTION_RUN_ERROR_CHARS = 2000;
+// The most run records GET /api/v1/actions/runs will ever hand back in one
+// response — the ceiling the caller's `limit` is clamped to.
+export const MAX_ACTION_RUN_HISTORY = 50;
+// Retention for the run-record trail, per (owner, action). The records are
+// the ONE artifact of a run that is written outside createThing (protected
+// kind, direct insert) and stamped storageClass 'control', so they are
+// excluded from the storage ledger by isBillableStorageThing — neither
+// quota-admitted nor billed. Without a bound, `actions.run` (60/min) is a
+// standing 86k-records-per-day-per-account writer of unaccounted storage,
+// each record carrying up to maxInputBytes + maxResultBytes. The executor
+// therefore prunes to the newest N after each write. Keep this at or above
+// MAX_ACTION_RUN_HISTORY so retention can never drop a record the history
+// endpoint would still show.
+export const MAX_ACTION_RUNS_RETAINED = 50;
+export const ACTION_KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// The per-invocation envelope. An author may set any knob on their own Action;
+// the subscription tier supplies the other bound through this mapping. With
+// neither set a run is unlimited.
+export const ACTION_LIMIT_FEATURES = {
+	timeoutMs: 'actionTimeMs',
+	maxOperations: 'actionOperations',
+	maxDepth: 'actionCallDepth',
+	maxChildActions: 'actionChildRuns',
+	maxResultBytes: 'actionResultBytes',
+	maxInputBytes: 'actionInputBytes'
+} as const satisfies Record<string, FeatureLimitField>;
+export type ActionLimitKey = keyof typeof ACTION_LIMIT_FEATURES;
+export const ACTION_LIMIT_KEYS = Object.keys(ACTION_LIMIT_FEATURES) as ActionLimitKey[];
+
+/** What one run may use: the author's own setting or the tier's, whichever is tighter. */
+export const actionRunLimits = (program: { limits?: unknown } | null | undefined, tier: FeatureLimits): Record<ActionLimitKey, LimitValue> => {
+	const declared = (program?.limits && typeof program.limits === 'object' ? program.limits : {}) as Record<string, unknown>;
+	return Object.fromEntries(
+		ACTION_LIMIT_KEYS.map((key) => {
+			const own = declared[key];
+			return [key, tighterLimit(typeof own === 'number' && Number.isFinite(own) ? own : null, tier[ACTION_LIMIT_FEATURES[key]])];
+		})
+	) as Record<ActionLimitKey, LimitValue>;
+};
+
+const actionSchema: ThingtimeSchema = {
+	id: 'action',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Action',
+	summary: 'A declarative, capability-bounded program — inspect and run it on /actions.',
+	detail:
+		'An action thing is a small declarative program over a closed operation vocabulary ' +
+		`(${ACTION_STEP_OPS.join(', ')}) — no persisted code, no loops unless the vocabulary ` +
+		'ever defines one. It declares typed inputs, explicit capabilities (a NARROWING filter: ' +
+		'every operation still runs through the normal things API as the invoking user, so ACL, ' +
+		'quotas and schema validation always apply and an action can never do something its ' +
+		'invoker could not), and a limits envelope (timeout, operation budget, depth, result ' +
+		'bytes). Step values reference data with whole-value refs ("$input.name", "$step.1.id", ' +
+		'"$now") or { ttConcat: [...] } string composition — reference substitution, never ' +
+		'evaluation. Child actions started via actions.invoke consume the PARENT invocation\'s ' +
+		'budget, so recursive chains terminate by construction. Every run is recorded as a ' +
+		'protected action-run child thing for inspection. Lookup steps use a registered provider ' +
+		'and the action owner’s Vault credential; provider results are omitted from run history. ' +
+		'Authored actions cannot supply arbitrary network destinations or read raw secrets.',
+	fields: [
+		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "Create customer".' },
+		{ name: 'description', type: 'string', required: false, description: 'What this action does and when to run it.' },
+		{ name: 'runtime', type: 'string', required: false, description: 'server (default) or browser. Browser programs use request steps with the current session.' },
+		{ name: 'actionKey', type: 'string', required: false, max: MAX_ACTION_KEY_CHARS, description: 'Stable slug identity (lowercase-dashed) other actions can invoke by key.' },
+		{ name: 'category', type: 'string', required: false, description: 'Catalog category, e.g. customers, invoices, utilities.' },
+		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved revisions of an actionKey.' },
+		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the action this one was forked from (provenance only).' },
+		{
+			name: 'inputs',
+			type: 'record',
+			required: false,
+			description:
+				`Typed input descriptor list: { name, type (${ACTION_INPUT_TYPES.join('/')}), ` +
+				'label?, description?, required?, default?, values? (enum), min?/max? (number), maxLength? (string) }. ' +
+				'The /actions run panel renders one input per descriptor.'
+		},
+		{
+			name: 'steps',
+			type: 'record',
+			required: true,
+			description:
+				`Ordered step list, each { op: ${ACTION_STEP_OPS.join(' | ')}, … }. ` +
+				'things.create { schema, values }; things.ensure { schema, key, values, folderId?, each?, matchFields? }; things.get { id }; things.search { schema?, limit? }; ' +
+				'things.update { id, values }; actions.invoke { action, inputs? }; lookup { provider, credentialId, query }; return { value }. ' +
+				'Values are literal JSON, whole-value refs, or ttConcat compositions.'
+		},
+		{
+			name: 'capabilities',
+			type: 'record',
+			required: false,
+			description:
+				`Declared capability list: { capability (${ACTION_CAPABILITIES.join('/')}), ` +
+				'schemas? (scope list), actions? (invoke allowlist), providers? (lookup allowlist) }. Save-time validation requires every step ' +
+				'to be covered by a declared capability, so the declaration is always true.'
+		},
+		{
+			name: 'limits',
+			type: 'record',
+			required: false,
+			description:
+				'Per-invocation envelope overrides: { timeoutMs, maxOperations, maxDepth, maxChildActions, ' +
+				'maxResultBytes, maxInputBytes }. Omitted knobs use the account’s subscription tier.'
+		}
+	],
+	example: {
+		name: 'Create customer',
+		description: 'Creates a customer data thing from typed inputs.',
+		actionKey: 'create-customer',
+		category: 'customers',
+		version: 1,
+		inputs: [
+			{ name: 'name', type: 'string', label: 'Name', required: true, maxLength: 120 },
+			{ name: 'email', type: 'string', label: 'Email', required: true, maxLength: 200 }
+		],
+		steps: [
+			{ op: 'things.create', schema: 'customer', values: { name: '$input.name', email: '$input.email' } },
+			{ op: 'return', value: '$step.1' }
+		],
+		capabilities: [{ capability: 'things.create', schemas: ['customer'] }],
+		limits: { timeoutMs: 5000, maxOperations: 10 }
+	}
+};
+
+// Completed ordinary server invocations attempt one bounded debug record — server-minted by
+// the executor only (a forged run record would falsify the audit trail), so
+// the kind rides PROTECTED_THINGTIME and has no crystal sanitizer on the
+// generic write path.
+const actionRunSchema: ThingtimeSchema = {
+	id: 'action-run',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'Action run',
+	summary: 'One recorded execution of an action (targetId) — status, budget usage, per-step trace.',
+	requiresTarget: true,
+	createdVia: 'POST /api/v1/actions/run',
+	detail:
+		'Written only by the action executor: the invoker owns the record (acl ["tt:user"]), ' +
+		'targetId points at the action that ran. Captures status, timing, the budget actually ' +
+		'consumed (operations, depth, child actions), a size-capped echo of the inputs and ' +
+		'result, and a per-step trace — the inspectable "what actually happened" half of the ' +
+		'action contract. Direct create/update/delete through the generic things routes is ' +
+		'refused. Operational telemetry, so the trail is retained rather than kept forever: the ' +
+		`executor keeps the newest ${MAX_ACTION_RUNS_RETAINED} records per action per owner and ` +
+		'prunes older ones after each run, and deleting the action deletes its run records with it. ' +
+		'Canonical Timeline separately retains private admission and redacted outcome events; this bounded record is supplementary debugging data.',
+	fields: [
+		{ name: 'status', type: 'enum', required: true, values: ['ok', 'error'], description: 'Whether the run completed or failed.' },
+		{ name: 'startedAt', type: 'date', required: true, description: 'When the invocation began.' },
+		{ name: 'durationMs', type: 'number', required: true, min: 0, description: 'Wall-clock execution time.' },
+		{ name: 'opsUsed', type: 'number', required: true, min: 0, description: 'Operations consumed from the shared budget.' },
+		{ name: 'depthUsed', type: 'number', required: false, min: 0, description: 'Deepest actions.invoke nesting reached.' },
+		{ name: 'childActionsUsed', type: 'number', required: false, min: 0, description: 'Child actions invoked across the whole run.' },
+		{ name: 'error', type: 'string', required: false, max: MAX_ACTION_RUN_ERROR_CHARS, description: 'Failure message when status is error.' },
+		{ name: 'inputs', type: 'record', required: false, description: 'Size-capped echo of the invocation inputs.' },
+		{ name: 'result', type: 'record', required: false, description: 'Size-capped return value of the run.' },
+		{ name: 'trace', type: 'record', required: false, max: MAX_ACTION_TRACE_ENTRIES, description: 'Per-step trace: { step, op, ms, target?, note? }.' }
+	],
+	example: {
+		status: 'ok',
+		startedAt: '2026-08-24T10:00:00.000Z',
+		durationMs: 482,
+		opsUsed: 3,
+		depthUsed: 1,
+		childActionsUsed: 0,
+		result: { id: 'abc123' },
+		trace: [{ step: 1, op: 'things.create', ms: 41, target: 'abc123' }]
+	}
+};
+
 // Library saves: "add to my library" is a relational child thing (FUNDAMENTALS
 // §3) — one save doc per (user, target), private to the saver, toggled via
 // POST /api/v1/things/save. Zero crystal fields, like `share`.
@@ -3031,6 +3447,1426 @@ const sanitizeSchemaCrystal = (input: Record<string, unknown>): { ok: true; crys
   }
 
   return { ok: true, crystal };
+};
+
+// Component things: bounded arg descriptors + a required render template.
+// Template wrapper objects (ttArg/ttMap/ttIf/ttMerge/ttRepeat) are plain keys,
+// so the shared render tree check ($-key/proto guards, node/depth/byte caps)
+// applies unchanged; token resolution and draw-time safety live client-side.
+
+const sanitizeComponentArgScalar = (value: unknown): string | number | boolean | null => {
+	if (typeof value === 'boolean') return value;
+	if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+	if (typeof value === 'string') return value;
+	return null;
+};
+
+// An argument value is a general Thing value: text, a finite number, yes/no,
+// a Thing of named values, or a list of values. It is stored as data and the
+// renderer reads it as data, never as template code. No fixed list of types.
+const ARG_VALUE_RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const sanitizeComponentArgValue = (value: unknown): { ok: true; value: unknown; error?: undefined } | { ok: false; value?: undefined; error: string } => {
+	const visit = (current: unknown): unknown => {
+		if (current === null || typeof current === 'string' || typeof current === 'boolean') return current;
+		if (typeof current === 'number') {
+			if (!Number.isFinite(current)) throw new Error('numbers must be finite');
+			return current;
+		}
+		if (Array.isArray(current)) return current.map(visit);
+		if (typeof current === 'object' && Object.getPrototypeOf(current) === Object.prototype) {
+			const out: Record<string, unknown> = {};
+			for (const [key, entry] of Object.entries(current as Record<string, unknown>)) {
+				if (ARG_VALUE_RESERVED_KEYS.has(key)) throw new Error(`"${key}" is not a property name`);
+				if (entry !== undefined) out[key] = visit(entry);
+			}
+			return out;
+		}
+		throw new Error('values must be text, numbers, yes/no, Things or lists');
+	};
+	try {
+		return { ok: true, value: visit(value) };
+	} catch (error) {
+		// A JSON body this deep already parsed, so a RangeError is the
+		// runtime's own stack, not a Thingtime limit.
+		return { ok: false, error: error instanceof RangeError ? 'is nested deeper than this server can read' : error instanceof Error ? error.message : 'is not a value' };
+	}
+};
+
+const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string, unknown>[] } | Fail => {
+	if (!Array.isArray(input)) return fail(400, 'Component args must be a list of arg descriptors');
+	const args: Record<string, unknown>[] = [];
+	const seen = new Set<string>();
+	for (const entry of input) {
+		if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return fail(400, 'Each component arg must be an object');
+		const raw = entry as Record<string, unknown>;
+		const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+		if (!name || name.length > MAX_COMPONENT_ARG_NAME_CHARS || !COMPONENT_ARG_NAME_PATTERN.test(name)) {
+			return fail(400, `Component arg names must match ${COMPONENT_ARG_NAME_PATTERN} (got "${String(raw.name).slice(0, 40)}")`);
+		}
+		const lower = name.toLowerCase();
+		if (seen.has(lower)) return fail(400, `Duplicate component arg: ${name}`);
+		seen.add(lower);
+		// type is an optional input hint; an argument without one holds any value.
+		if (raw.type !== undefined && raw.type !== null && (typeof raw.type !== 'string' || !COMPONENT_ARG_NAME_PATTERN.test(raw.type))) {
+			return fail(400, `Component arg ${name} type must be a short word such as ${COMPONENT_ARG_TYPES.join('/')}, or left out`);
+		}
+		const type = typeof raw.type === 'string' ? raw.type : '';
+		const arg: Record<string, unknown> = type ? { name, type } : { name };
+		if (typeof raw.label === 'string' && raw.label.trim()) arg.label = raw.label.trim();
+		if (typeof raw.description === 'string' && raw.description.trim()) {
+			arg.description = raw.description.trim();
+		}
+		if (type === 'enum') {
+			if (!Array.isArray(raw.values) || !raw.values.length) {
+				return fail(400, `Enum arg ${name} needs a values list`);
+			}
+			const values: string[] = [];
+			for (const value of raw.values) {
+				if (typeof value !== 'string' || !value.trim()) {
+					return fail(400, `Enum arg ${name} has an invalid value`);
+				}
+				if (!values.includes(value)) values.push(value);
+			}
+			arg.values = values;
+		}
+		if (raw.default !== undefined && raw.default !== null) {
+			const fallback = sanitizeComponentArgValue(raw.default);
+			if (!fallback.ok) return fail(400, `Arg ${name} default ${fallback.error}`);
+			arg.default = fallback.value;
+		}
+		if (typeof raw.min === 'number' && Number.isFinite(raw.min)) arg.min = raw.min;
+		if (typeof raw.max === 'number' && Number.isFinite(raw.max)) arg.max = raw.max;
+		if (typeof raw.maxLength === 'number' && Number.isFinite(raw.maxLength)) {
+			arg.maxLength = Math.max(1, Math.round(raw.maxLength));
+		}
+		args.push(arg);
+	}
+	return { ok: true, args };
+};
+
+const sanitizeSourceBinding = (input: unknown, allowPassive = false): { ok: true; source: Record<string, unknown> } | Fail => {
+	if (typeof input !== 'object' || Array.isArray(input)) return fail(400, `Component/page source must be an object`);
+	const rawSource = input as Record<string, unknown>;
+	const action = typeof rawSource.action === 'string' ? rawSource.action.trim() : '';
+	if (!action || action.length > MAX_ACTION_KEY_CHARS || !ACTION_KEY_PATTERN.test(action)) {
+		return fail(400, `Component/page source.action must be an actionKey (lowercase-dashed slug)`);
+	}
+	const source: Record<string, unknown> = { action };
+	if (rawSource.passive !== undefined && (typeof rawSource.passive !== 'boolean' || (rawSource.passive && !allowPassive))) {
+		return fail(400, 'Passive sources belong on ordinary webpage blocks');
+	}
+	if (rawSource.passive) source.passive = true;
+	if (rawSource.collection !== undefined) {
+		const collection = pageCollectionBinding(rawSource.collection);
+		if (!collection || !source.passive || rawSource.refresh === 'live') {
+			return fail(400, 'A keyed collection requires a passive cursor-backed webpage source.');
+		}
+		source.collection = collection;
+	}
+	if (rawSource.inputs !== undefined && rawSource.inputs !== null) {
+		if (typeof rawSource.inputs !== 'object' || Array.isArray(rawSource.inputs)) {
+			return fail(400, `Component/page source.inputs must be an object of scalar values or ttArg bindings`);
+		}
+		const inputs: Record<string, unknown> = {};
+		const entries = Object.entries(rawSource.inputs as Record<string, unknown>);
+		for (const [key, value] of entries) {
+			if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS || PROTOTYPE_POLLUTION_KEYS.has(key)) {
+				return fail(400, `Component/page source input "${key.slice(0, 40)}" is not a valid input name`);
+			}
+			const binding = parseSourceInputArgument(value);
+			if (binding) {
+				inputs[key] = binding;
+				continue;
+			}
+			const scalar = sanitizeComponentArgScalar(value);
+			if (scalar === null && value !== null) return fail(400, `Component/page source input ${key} must be a scalar or a ttArg path binding`);
+			if (scalar !== null) inputs[key] = scalar;
+		}
+		if (Object.keys(inputs).length) source.inputs = inputs;
+	}
+	if (rawSource.retainOnInputChange !== undefined) {
+		const retained = rawSource.retainOnInputChange;
+		if (!Array.isArray(retained) || retained.some(name => typeof name !== 'string' || !COMPONENT_ARG_NAME_PATTERN.test(name) ||
+			name.length > MAX_COMPONENT_ARG_NAME_CHARS || PROTOTYPE_POLLUTION_KEYS.has(name) || /(?:^id$|id$)/i.test(name) ||
+			!Object.prototype.hasOwnProperty.call(source.inputs || {}, name)) || new Set(retained).size !== retained.length) {
+			return fail(400, 'Component/page source.retainOnInputChange must list unique, non-ID source input names');
+		}
+		if (retained.length) source.retainOnInputChange = [...retained];
+	}
+	// refresh: 'load' (default — again after every control run), 'manual'
+	// (once, on load), or 'interval' (also every intervalMs — a clock, a
+	// live tally; bounded so a page can never poll the executor hard)
+	if (rawSource.refresh !== undefined && rawSource.refresh !== null) {
+		if (rawSource.refresh !== 'load' && rawSource.refresh !== 'manual' && rawSource.refresh !== 'interval' && rawSource.refresh !== 'live') {
+			return fail(400, `Component/page source.refresh must be load, manual, interval, or live`);
+		}
+		if (rawSource.refresh !== 'load') source.refresh = rawSource.refresh;
+	}
+	if (rawSource.stream !== undefined || rawSource.refresh === 'live') {
+		const stream = validateLiveSource(rawSource.stream);
+		if (!stream) return fail(400, 'Component/page live source must use a registered read-only stream adapter');
+		source.stream = stream;
+	}
+	if (rawSource.intervalMs !== undefined && rawSource.intervalMs !== null) {
+		const intervalMs = Number(rawSource.intervalMs);
+		if (!Number.isInteger(intervalMs) || intervalMs < 1 || intervalMs > LONGEST_TIMER_MS) {
+			return fail(400, `Component/page source.intervalMs must be 1–${LONGEST_TIMER_MS}`);
+		}
+		if (source.refresh === 'interval') source.intervalMs = intervalMs;
+	}
+	return { ok: true as const, source };
+};
+
+const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; crystal: Record<string, unknown> } | Fail => {
+	const name = typeof input.name === 'string' ? input.name.trim() : '';
+	if (!name) return fail(400, 'Components need a name');
+
+	const crystal: Record<string, unknown> = { name };
+
+	const description = typeof input.description === 'string' ? input.description.trim() : '';
+	if (description) crystal.description = description;
+
+	const library = typeof input.library === 'string' ? input.library.trim() : '';
+	crystal.library = (COMPONENT_LIBRARIES as readonly string[]).includes(library) ? library : 'custom';
+
+	const category = typeof input.category === 'string' ? input.category.trim() : '';
+	crystal.category = category || 'general';
+
+	if (input.componentKey !== undefined && input.componentKey !== null && input.componentKey !== '') {
+		const componentKey = typeof input.componentKey === 'string' ? input.componentKey.trim() : '';
+		if (componentKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('componentKey'));
+		if (!componentKey || !COMPONENT_KEY_PATTERN.test(componentKey)) {
+			return fail(400, 'componentKey must be a lowercase-dashed slug');
+		}
+		crystal.componentKey = componentKey;
+	}
+
+	// familyKey groups the library renditions (designs) of one functional
+	// component — /components collapses a family into one card
+	if (input.familyKey !== undefined && input.familyKey !== null && input.familyKey !== '') {
+		const familyKey = typeof input.familyKey === 'string' ? input.familyKey.trim() : '';
+		if (familyKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('familyKey'));
+		if (!familyKey || !COMPONENT_KEY_PATTERN.test(familyKey)) {
+			return fail(400, 'familyKey must be a lowercase-dashed slug');
+		}
+		crystal.familyKey = familyKey;
+	}
+
+	if (input.version !== undefined && input.version !== null) {
+		const version = Number(input.version);
+		if (!Number.isInteger(version) || version < 1 || version > 999999) return fail(400, 'version must be a positive integer');
+		crystal.version = version;
+	}
+
+	if (input.forkOf !== undefined && input.forkOf !== null && input.forkOf !== '') {
+		const forkOf = typeof input.forkOf === 'string' ? input.forkOf.trim() : '';
+		if (!forkOf || forkOf.length > 128 || /[$\s]/.test(forkOf)) return fail(400, 'forkOf must be a thing id');
+		crystal.forkOf = forkOf;
+	}
+
+	if (input.previewBg !== undefined && input.previewBg !== null && input.previewBg !== '') {
+		const previewBg = typeof input.previewBg === 'string' ? input.previewBg.trim() : '';
+		if (!previewBg || /[<>]|javascript:/i.test(previewBg)) {
+			return fail(400, 'previewBg must be a short CSS background value');
+		}
+		crystal.previewBg = previewBg;
+	}
+
+	if (input.args !== undefined && input.args !== null) {
+		const args = sanitizeComponentArgs(input.args);
+		if (isFail(args)) return args;
+		if (args.args.length) crystal.args = args.args;
+	}
+
+	if (input.savedArgs !== undefined && input.savedArgs !== null) {
+		if (typeof input.savedArgs !== 'object' || Array.isArray(input.savedArgs)) {
+			return fail(400, 'savedArgs must be an object of arg values');
+		}
+		const savedArgs: Record<string, unknown> = {};
+		const entries = Object.entries(input.savedArgs as Record<string, unknown>);
+		for (const [key, value] of entries) {
+			if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
+				return fail(400, `savedArgs key "${key.slice(0, 40)}" is not a valid arg name`);
+			}
+			if (value === null || value === undefined) continue;
+			const checked = sanitizeComponentArgValue(value);
+			if (!checked.ok) return fail(400, `savedArgs.${key} ${checked.error}`);
+			savedArgs[key] = checked.value;
+		}
+		if (Object.keys(savedArgs).length) crystal.savedArgs = savedArgs;
+	}
+
+	if (input.render === undefined || input.render === null) {
+		return fail(400, 'Components need a render template ({ tag: "div", … })');
+	}
+	const render = sanitizeSchemaRender(input.render);
+	if (isFail(render)) return render;
+	crystal.render = render.render;
+
+	if (input.source !== undefined && input.source !== null) {
+		const checked = sanitizeSourceBinding(input.source);
+		if (isFail(checked)) return checked;
+		crystal.source = checked.source;
+	}
+
+	return { ok: true, crystal };
+};
+
+// ---------------------------------------------------------------------------
+// Webpage block grammar — the save-time half of the block-based site builder.
+// A webpage crystal embeds a BOUNDED ordered block tree (the component
+// precedent: bounded replace-on-write document, NOT an accumulating list, so
+// FUNDAMENTALS §3's relational rule doesn't apply). Blocks never carry render
+// markup themselves: a 'component' block references a component thing by
+// componentKey/shareId and the client resolves + draws it through the
+// existing sanitising allowlist renderers with a per-block budget —
+// composition happens at the block layer so the template DSL (and its
+// external components-db resolver twin) stays untouched. 'native' blocks mark
+// where a built-in app screen renders and only ever resolve on the matching
+// site route — /p/ pages ignore them.
+
+// Site-relative or explicit https. The second character matters: the WHATWG URL
+// parser folds `\` into `/` for special schemes, so `/\evil.example` resolves to
+// https://evil.example — a protocol-relative URL wearing a site-relative coat.
+// Both slash shapes are refused so "site-relative" really means same-origin.
+const isSafeWebpageMediaSrc = (value: string): boolean =>
+	/^(https:\/\/|\/(?![/\\]))/.test(value) && !/\s/.test(value);
+
+// A text block's link target: the media-src screen plus mailto:/tel: (a page
+// button or nav link), never javascript:/data:/protocol-relative.
+const isSafeWebpageHref = (value: string): boolean =>
+	isSafeWebpageMediaSrc(value) || /^(mailto:|tel:)[^\s/][^\s]*$/i.test(value);
+
+/** The props a component block keeps: an anchor id for #id links and the
+ * data-tt-reveal binding that scrolls the block into view. */
+export const COMPONENT_BLOCK_PROPS = ['id', 'data-tt-reveal', 'data-tt-reveal-block', 'data-tt-reveal-behavior'] as const;
+
+/** An expanded ttUse / ttSlot / ttLet: one operator, literal names, data-only
+ * props and bindings. It draws only its own children, so it grants nothing. */
+const sanitizeBlockWrap = (input: unknown, id: string): { ok: true; wrap: Record<string, unknown> } | Fail => {
+	const refuse = () => fail(400, `Block ${id} wrap must be { ttUse, props? }, { ttSlot, bind? } or { ttLet: { bind, onError? } }`);
+	if (!input || typeof input !== 'object' || Array.isArray(input)) return refuse();
+	const raw = input as Record<string, unknown>;
+	const object = (value: unknown) => value === undefined || (!!value && typeof value === 'object' && !Array.isArray(value));
+	const keys = Object.keys(raw);
+	let wrap: Record<string, unknown>;
+	if ('ttUse' in raw) {
+		if (typeof raw.ttUse !== 'string' || !TEMPLATE_NAME.test(raw.ttUse) || !object(raw.props) || keys.some((key) => !['ttUse', 'props'].includes(key))) return refuse();
+		wrap = { ttUse: raw.ttUse, ...(raw.props === undefined ? {} : { props: raw.props }) };
+	} else if ('ttSlot' in raw) {
+		if (typeof raw.ttSlot !== 'string' || !TEMPLATE_NAME.test(raw.ttSlot) || !object(raw.bind) || keys.some((key) => !['ttSlot', 'bind'].includes(key))) return refuse();
+		wrap = { ttSlot: raw.ttSlot, ...(raw.bind === undefined ? {} : { bind: raw.bind }) };
+	} else if ('ttLet' in raw) {
+		const spec = raw.ttLet as Record<string, unknown> | undefined;
+		if (keys.length !== 1 || !spec || typeof spec !== 'object' || Array.isArray(spec) || !object(spec.bind) || spec.bind === undefined ||
+			(spec.onError !== undefined && typeof spec.onError !== 'string' && typeof spec.onError !== 'number') ||
+			Object.keys(spec).some((key) => !['bind', 'onError'].includes(key))) return refuse();
+		wrap = { ttLet: spec };
+	} else return refuse();
+	const checked = checkSchemaRenderTree(wrap);
+	return checked === true ? { ok: true, wrap } : checked;
+};
+
+const sanitizeWebpageBlock = (
+	input: unknown,
+	depth: number,
+	state: { nodes: number; ids: Set<string> }
+): { ok: true; block: Record<string, unknown> } | Fail => {
+	if (!input || typeof input !== 'object' || Array.isArray(input)) {
+		return fail(400, 'Each webpage block must be an object');
+	}
+	state.nodes += 1;
+
+	const raw = input as Record<string, unknown>;
+	const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+	if (!id || id.length > MAX_WEBPAGE_BLOCK_ID_CHARS || !COMPONENT_KEY_PATTERN.test(id)) {
+		return fail(400, 'Every block needs a lowercase-dashed id');
+	}
+	if (state.ids.has(id)) return fail(400, `Duplicate block id: ${id}`);
+	state.ids.add(id);
+
+	const type = typeof raw.type === 'string' ? raw.type : '';
+	if (!(WEBPAGE_BLOCK_TYPES as readonly string[]).includes(type)) {
+		return fail(400, `Block ${id} has an unknown type (expected ${WEBPAGE_BLOCK_TYPES.join('/')})`);
+	}
+
+	const block: Record<string, unknown> = { id, type };
+
+	const align = typeof raw.align === 'string' ? raw.align : '';
+	if (align) {
+		if (!(WEBPAGE_BLOCK_ALIGNS as readonly string[]).includes(align)) {
+			return fail(400, `Block ${id} align must be ${WEBPAGE_BLOCK_ALIGNS.join('/')}`);
+		}
+		block.align = align;
+	}
+	if (raw.maxWidth !== undefined && raw.maxWidth !== null && raw.maxWidth !== '') {
+		const maxWidth = Number(raw.maxWidth);
+		if (!Number.isInteger(maxWidth) || maxWidth < 120 || maxWidth > 1680) {
+			return fail(400, `Block ${id} maxWidth must be 120–1680`);
+		}
+		block.maxWidth = maxWidth;
+	}
+	if (raw.css !== undefined && raw.css !== null && raw.css !== '') {
+		if (typeof raw.css !== 'object' || Array.isArray(raw.css)) {
+			return fail(400, `Block ${id} css must be an object of css property → value`);
+		}
+		const css: Record<string, string> = {};
+		for (const [name, value] of Object.entries(raw.css as Record<string, unknown>)) {
+			const key = normalizeCssPropertyName(name);
+			if (!isCssPropertyName(key) || name !== key) {
+				return fail(400, `Block ${id} css key "${name.slice(0, 40)}" must be a CSS property name`);
+			}
+			if (typeof value !== 'string' || !value.trim()) continue;
+			if (!isSafeWebpageCssValue(value)) {
+				return fail(400, `Block ${id} css value for ${key} contains a blocked construct`);
+			}
+			css[key] = value.trim();
+		}
+		if (Object.keys(css).length) block.css = css;
+	}
+
+		for (const field of ['args', 'argBindings'] as const) {
+			if (raw[field] === undefined || raw[field] === null) continue;
+			if (typeof raw[field] !== 'object' || Array.isArray(raw[field])) {
+				return fail(400, `Block ${id} ${field} must be an object of arg values`);
+			}
+			const args: Record<string, unknown> = {};
+			const entries = Object.entries(raw[field] as Record<string, unknown>);
+			for (const [key, value] of entries) {
+				if (field === 'argBindings' && ['__proto__', 'constructor', 'prototype'].includes(key)) {
+					return fail(400, `Block ${id} argument binding key is reserved`);
+				}
+				if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
+					return fail(400, `Block ${id} arg key "${key.slice(0, 40)}" is not a valid arg name`);
+				}
+				if (value === null || value === undefined) continue;
+				// Bindings are scope paths and literals; argument values are any Thing value.
+				if (field === 'argBindings') {
+					const scalar = sanitizeComponentArgScalar(value);
+					if (scalar === null) return fail(400, `Block ${id} arg binding ${key} must be a string, number, or boolean`);
+					args[key] = scalar;
+					continue;
+				}
+				const checked = sanitizeComponentArgValue(value);
+				if (!checked.ok) return fail(400, `Block ${id} arg ${key} ${checked.error}`);
+				args[key] = checked.value;
+			}
+			if (Object.keys(args).length) block[field] = args;
+		}
+	// Source bindings can scope any editable subtree. Execution retains the
+	// same viewer-owned Action authorization as a component source.
+	if (raw.source != null) {
+		const checked = sanitizeSourceBinding(raw.source, type !== 'component');
+		if (isFail(checked)) return checked;
+		block.source = checked.source;
+	}
+	if (type === 'element' || type === 'collection' || type === 'condition') {
+		if (type === 'element') {
+			const tag = typeof raw.tag === 'string' ? raw.tag.toLowerCase() : 'div';
+			if (!HTML_ALLOWED_TAGS.has(tag) || (tag.startsWith('tt-') && !['tt-pdf', 'tt-pdf-page', 'tt-media-pipeline', 'tt-mapbox', 'tt-form', 'tt-select', 'tt-style', 'tt-change', 'tt-upload', 'tt-menu', 'tt-rich-text', 'tt-effect', 'tt-dialog'].includes(tag))) return fail(400, 'Element blocks require a safe HTML tag');
+			if (tag === 'tt-media-pipeline') {
+				try { validateMediaPipeline((raw.props as any)?.pipeline); } catch (error) { return fail(400, error instanceof Error ? error.message : 'Invalid media pipeline'); }
+			}
+			block.tag = tag;
+			if (typeof raw.text === 'string') block.text = raw.text;
+			if (raw.value != null) {
+				// A text run: a string, or the ttExpr / ttCount / ttArg it draws.
+				const value = raw.value;
+				const operator = !!value && typeof value === 'object' && !Array.isArray(value) && ['ttExpr', 'ttCount', 'ttArg'].filter((key) => key in value).length === 1;
+				if (typeof value !== 'string' && typeof value !== 'number' && !operator) return fail(400, `Block ${id} value must be text or one ttExpr, ttCount or ttArg`);
+				const checked = checkSchemaRenderTree(value);
+				if (checked !== true) return checked;
+				block.value = value;
+			}
+			if (raw.wrap != null) {
+				const checked = sanitizeBlockWrap(raw.wrap, id);
+				if (isFail(checked)) return checked;
+				block.wrap = checked.wrap;
+			}
+		}
+		if (raw.part != null) {
+			if (!(WEBPAGE_BLOCK_PARTS as readonly unknown[]).includes(raw.part)) return fail(400, `Block ${id} part must be ${WEBPAGE_BLOCK_PARTS.join('/')}`);
+			block.part = raw.part;
+		}
+		for (const key of ['props', 'condition', 'format']) {
+			if (raw[key] == null) continue;
+			if (typeof raw[key] !== 'object' || Array.isArray(raw[key])) return fail(400, `Block ${key} must be an object`);
+			const checked = checkSchemaRenderTree(raw[key]);
+			if (checked !== true) return checked;
+			block[key] = raw[key];
+		}
+		if (raw.children != null && !Array.isArray(raw.children)) return fail(400, 'Block children must be a list');
+		const children: Record<string, unknown>[] = [];
+		for (const child of (raw.children || []) as unknown[]) {
+			const checked = sanitizeWebpageBlock(child, depth + 1, state);
+			if (isFail(checked)) return checked;
+			children.push(checked.block);
+		}
+		if (children.length || type !== 'element') block.children = children;
+		return { ok: true, block };
+	}
+
+	if (type === 'component') {
+		const component = typeof raw.component === 'string' ? raw.component.trim() : '';
+		if (!component || component.length > MAX_WEBPAGE_BLOCK_REF_CHARS || /[$\s]/.test(component)) {
+			return fail(400, `Block ${id} needs a component reference (componentKey or shareId)`);
+		}
+		block.component = component;
+
+		// props on a component block: only an anchor id and data-tt-reveal (with
+		// its scroll options). Other keys are ignored, as before; a value of the
+		// wrong type is refused with its exact field path.
+		if (raw.props !== undefined && raw.props !== null) {
+			if (typeof raw.props !== 'object' || Array.isArray(raw.props)) return fail(400, `Block ${id} props must be an object (allowed keys: ${COMPONENT_BLOCK_PROPS.join(', ')})`);
+			const props: Record<string, unknown> = {};
+			for (const name of COMPONENT_BLOCK_PROPS) {
+				const value = (raw.props as Record<string, unknown>)[name];
+				if (value === undefined || value === null) continue;
+				if (name === 'id' ? typeof value !== 'string' || !/^[A-Za-z][A-Za-z0-9_:.-]{0,127}$/.test(value)
+					: !(typeof value === 'string' && value.length <= 512) && typeof value !== 'boolean' && !(typeof value === 'number' && Number.isFinite(value)))
+					return fail(400, `Block ${id} props.${name} ${name === 'id' ? 'must be an HTML id: a letter, then letters, digits, _ : . or -, up to 128 characters' : 'must be a string (up to 512 characters), number or boolean'}`);
+				if ((name === 'data-tt-reveal-block' && !['start', 'center', 'end', 'nearest'].includes(String(value))) || (name === 'data-tt-reveal-behavior' && !['smooth', 'auto'].includes(String(value))))
+					return fail(400, `Block ${id} props.${name} must be ${name === 'data-tt-reveal-block' ? 'start, center, end or nearest' : 'smooth or auto'}`);
+				props[name] = value;
+			}
+			if (Object.keys(props).length) block.props = props;
+		}
+
+		// source: a DATA BINDING — the page runtime runs this action AS THE
+		// VIEWER (delegated, owner-only resolution like a ttAction click) when
+		// the page loads and again after any control on the page runs, and
+		// exposes the result to the component template as `result`. The action
+		// is named by actionKey (never a foreign id), inputs are bounded
+		// scalars whose strings may carry {arg} / {query.<name>} tokens, and
+		// nothing here widens what the viewer could run by hand.
+		if (raw.source !== undefined && raw.source !== null) {
+			const checked = sanitizeSourceBinding(raw.source);
+			if (isFail(checked)) return checked;
+			block.source = checked.source;
+		}
+		return { ok: true, block };
+	}
+
+	if (type === 'container') {
+		const direction = typeof raw.direction === 'string' ? raw.direction : 'column';
+		if (!(WEBPAGE_CONTAINER_DIRECTIONS as readonly string[]).includes(direction)) {
+			return fail(400, `Block ${id} direction must be ${WEBPAGE_CONTAINER_DIRECTIONS.join('/')}`);
+		}
+		block.direction = direction;
+		if (raw.gap !== undefined && raw.gap !== null) {
+			const gap = Number(raw.gap);
+			if (!Number.isInteger(gap) || gap < 0 || gap > 12) return fail(400, `Block ${id} gap must be 0–12`);
+			block.gap = gap;
+		}
+		if (raw.columns !== undefined && raw.columns !== null) {
+			const columns = Number(raw.columns);
+			if (!Number.isInteger(columns) || columns < 1 || columns > 6) return fail(400, `Block ${id} columns must be 1–6`);
+			block.columns = columns;
+		}
+		const children: Record<string, unknown>[] = [];
+		if (raw.children !== undefined && raw.children !== null) {
+			if (!Array.isArray(raw.children)) return fail(400, `Block ${id} children must be a list of blocks`);
+			for (const child of raw.children) {
+				const sanitized = sanitizeWebpageBlock(child, depth + 1, state);
+				if (isFail(sanitized)) return sanitized;
+				children.push(sanitized.block);
+			}
+		}
+		block.children = children;
+		return { ok: true, block };
+	}
+
+	if (type === 'text') {
+		const text = typeof raw.text === 'string' ? raw.text : '';
+		const html = typeof raw.html === 'string' ? raw.html : '';
+		block.text = text;
+		if (html.trim()) {
+			// Rich WYSIWYG HTML goes through the sanitizing renderer.
+			block.html = html;
+		}
+		const style = typeof raw.style === 'string' ? raw.style : '';
+		if (style) {
+			if (!(WEBPAGE_TEXT_STYLES as readonly string[]).includes(style)) {
+				return fail(400, `Block ${id} style must be ${WEBPAGE_TEXT_STYLES.join('/')}`);
+			}
+			block.style = style;
+		}
+		const tag = typeof raw.tag === 'string' ? raw.tag.toLowerCase() : '';
+		if (tag) {
+			if (!(WEBPAGE_TEXT_TAGS as readonly string[]).includes(tag)) {
+				return fail(400, `Block ${id} tag must be ${WEBPAGE_TEXT_TAGS.join('/')}`);
+			}
+			block.tag = tag;
+		}
+		// optional link target — the text renders as an anchor (buttons, nav
+		// links); screened like a media src, with mailto:/tel: allowed
+		const href = typeof raw.href === 'string' ? raw.href.trim() : '';
+		if (href) {
+			if (!isSafeWebpageHref(href)) {
+				return fail(400, `Block ${id} href must be an https, site-relative, mailto:, or tel: link`);
+			}
+			block.href = href;
+		}
+		return { ok: true, block };
+	}
+
+	if (type === 'media') {
+		const src = typeof raw.src === 'string' ? raw.src.trim() : '';
+		if (src && !isSafeWebpageMediaSrc(src)) {
+			return fail(400, `Block ${id} src must be an https or site-relative URL`);
+		}
+		block.src = src;
+		const media = typeof raw.media === 'string' ? raw.media : 'image';
+		if (!(WEBPAGE_MEDIA_KINDS as readonly string[]).includes(media)) {
+			return fail(400, `Block ${id} media must be ${WEBPAGE_MEDIA_KINDS.join('/')}`);
+		}
+		block.media = media;
+		const alt = typeof raw.alt === 'string' ? raw.alt.trim() : '';
+		if (alt) block.alt = alt;
+		return { ok: true, block };
+	}
+
+	if (type === 'html') {
+		const html = typeof raw.html === 'string' ? raw.html : '';
+		// stored verbatim, never rendered raw: the client parses it into the
+		// allowlist renderer's node tree (tags/props/styles/urls sanitised there)
+		block.html = html;
+		return { ok: true, block };
+	}
+
+	// native — a built-in app screen slot; only the matching site route renders
+	// it, everywhere else it is inert (never markup, never fetched). A frame
+	// native (the app layout's page frame) keeps its child blocks
+	// (sanitizeWebpageBlocks walks them).
+	const native = typeof raw.native === 'string' ? raw.native.trim() : '';
+	if (!native || native.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(native)) {
+		return fail(400, `Block ${id} needs a native screen key (lowercase-dashed slug)`);
+	}
+	block.native = native;
+	return { ok: true, block };
+};
+
+export const sanitizeWebpageBlocks = (input: unknown): { ok: true; blocks: Record<string, unknown>[] } | Fail => {
+	if (!Array.isArray(input)) return fail(400, 'Webpage blocks must be a list');
+	const state = { nodes: 0, ids: new Set<string>() };
+	const blocks: Record<string, unknown>[] = [];
+	const pending = input.map(entry => ({ entry, target: blocks }));
+ const seen = new Set<object>();
+ for (let cursor = 0; cursor < pending.length; cursor++) {
+  const { entry, target } = pending[cursor];
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return fail(400, 'Each webpage block must be an object');
+  if (seen.has(entry)) return fail(400, 'Webpage blocks must be an acyclic tree');
+  seen.add(entry);
+  const raw = entry as Record<string, unknown>;
+  if (raw.children != null && !Array.isArray(raw.children)) return fail(400, 'Block children must be a list');
+  const sanitized = sanitizeWebpageBlock({ ...raw, children: undefined }, 1, state);
+  if (isFail(sanitized)) return sanitized;
+  target.push(sanitized.block);
+  if (Array.isArray(raw.children)) {
+   if (!['container', 'element', 'collection', 'condition', 'native'].includes(String(raw.type))) return fail(400, 'This block type cannot contain children');
+   const children: Record<string, unknown>[] = [];
+   sanitized.block.children = children;
+   for (const child of raw.children) pending.push({ entry: child, target: children });
+  }
+ }
+
+	try {
+		JSON.stringify(blocks);
+	} catch {
+		return fail(400, 'Webpage blocks must be JSON-serialisable');
+	}
+	return { ok: true, blocks };
+};
+
+const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; crystal: Record<string, unknown> } | Fail => {
+	const name = typeof input.name === 'string' ? input.name.trim() : '';
+	if (!name) return fail(400, 'Webpages need a name');
+
+	const crystal: Record<string, unknown> = { name };
+
+	const description = typeof input.description === 'string' ? input.description.trim() : '';
+	if (description) crystal.description = description;
+
+	if (input.pageKey !== undefined && input.pageKey !== null && input.pageKey !== '') {
+		const pageKey = typeof input.pageKey === 'string' ? input.pageKey.trim() : '';
+		if (pageKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('pageKey'));
+		if (!pageKey || !COMPONENT_KEY_PATTERN.test(pageKey)) {
+			return fail(400, 'pageKey must be a lowercase-dashed slug');
+		}
+		crystal.pageKey = pageKey;
+	}
+
+	// suiteKey names the behaviour suite (an installable app bundle —
+	// schemas/behaviourSuites.ts) this page belongs to, so a viewer of the
+	// seeded copy can install the whole program from the page itself.
+	if (input.suiteKey !== undefined && input.suiteKey !== null && input.suiteKey !== '') {
+		const suiteKey = typeof input.suiteKey === 'string' ? input.suiteKey.trim() : '';
+		if (suiteKey.length > MAX_COMPONENT_KEY_CHARS) return fail(400, urlPartTooLong('suiteKey'));
+		if (!suiteKey || !COMPONENT_KEY_PATTERN.test(suiteKey)) {
+			return fail(400, 'suiteKey must be a lowercase-dashed slug');
+		}
+		crystal.suiteKey = suiteKey;
+	}
+
+	// siteRoute binds a site page (system default or a user's personal
+	// override) to an app route; /p/ pages leave it unset.
+	if (input.siteRoute !== undefined && input.siteRoute !== null && input.siteRoute !== '') {
+		const siteRoute = typeof input.siteRoute === 'string' ? input.siteRoute.trim() : '';
+		if (siteRoute.length > MAX_WEBPAGE_ROUTE_CHARS) return fail(400, urlPartTooLong('siteRoute'));
+		if (!siteRoute || !WEBPAGE_ROUTE_PATTERN.test(siteRoute)) {
+			return fail(400, 'siteRoute must be an app path like /status');
+		}
+		crystal.siteRoute = siteRoute;
+	}
+
+	if (input.version !== undefined && input.version !== null) {
+		const version = Number(input.version);
+		if (!Number.isInteger(version) || version < 1 || version > 999999) return fail(400, 'version must be a positive integer');
+		crystal.version = version;
+	}
+
+	if (input.forkOf !== undefined && input.forkOf !== null && input.forkOf !== '') {
+		const forkOf = typeof input.forkOf === 'string' ? input.forkOf.trim() : '';
+		if (!forkOf || forkOf.length > 128 || /[$\s]/.test(forkOf)) return fail(400, 'forkOf must be a thing id');
+		crystal.forkOf = forkOf;
+	}
+
+	if (input.previewBg !== undefined && input.previewBg !== null && input.previewBg !== '') {
+		const previewBg = typeof input.previewBg === 'string' ? input.previewBg.trim() : '';
+		// Same screen the per-block `css` values above get, not the looser
+		// component-era `[<>]|javascript:` check: a webpage's previewBg is drawn
+		// on /p/<id>, where the viewer is NOT the author, so it has to refuse
+		// nested-rule characters, expression()/@import, and off-site url()
+		// targets exactly like every other author-supplied css value on a page.
+		if (!previewBg || !isSafeWebpageCssValue(previewBg)) {
+			return fail(400, 'previewBg must be a short CSS background value');
+		}
+		crystal.previewBg = previewBg;
+	}
+
+	if (input.activationAction !== undefined && input.activationAction !== null) {
+		const activationAction = parseWebpageActivation(input.activationAction);
+		if (!activationAction) return fail(400, 'Invalid webpage activation Action');
+		crystal.activationAction = activationAction;
+	}
+
+	if (input.blocks === undefined || input.blocks === null) {
+		return fail(400, 'Webpages need a blocks list (may be empty)');
+	}
+	const blocks = sanitizeWebpageBlocks(input.blocks);
+	if (isFail(blocks)) return blocks;
+	crystal.blocks = blocks.blocks;
+
+	return { ok: true, crystal };
+};
+
+// ---------------------------------------------------------------------------
+// Action grammar — the save-time half of the bounded-execution contract.
+// Pure and shared: the executor (api/utils/actions/) re-uses the ref parser
+// and limit tables, the /actions inspector derives its effect summary from
+// the same steps the executor runs, and this sanitizer guarantees that any
+// action that SAVES also DECLARES (every step must be covered by a declared
+// capability). References are whole-value string substitutions, never
+// evaluation; "$$" escapes a literal leading dollar.
+
+const ACTION_REF_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
+const ACTION_BANNED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+const ACTION_STEP_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+
+export type ActionRef =
+	| { kind: 'input'; name: string }
+	| { kind: 'step'; step: number; path: string[] }
+	| { kind: 'now' }
+	// the invoking viewer — $viewer.id / $viewer.username
+	| { kind: 'viewer'; field: 'id' | 'username' }
+	// the current element inside an `each` step or a list lambda — $item, $item.path
+	| { kind: 'item'; path: string[] }
+	// its 0-based position — $index
+	| { kind: 'index' };
+
+const parseRefPath = (value: string, segments: string[]): string[] | Fail => {
+	for (const segment of segments) {
+		if (!ACTION_REF_SEGMENT_PATTERN.test(segment) || ACTION_BANNED_SEGMENTS.has(segment)) {
+			return fail(400, `Invalid reference segment in "${value.slice(0, 80)}"`);
+		}
+	}
+	return segments;
+};
+
+// Parse a whole-value reference string ("$input.name", "$step.1.id", "$now",
+// "$viewer.id", "$item.hp", "$index"). Returns null when the string is not a
+// reference (plain literal data) and Fail when it LOOKS like a reference but
+// is malformed — a typo'd ref that silently became a literal would be a
+// debugging trap.
+export const parseActionRef = (value: string): ActionRef | null | Fail => {
+	if (!value.startsWith('$') || value.startsWith('$$')) return null;
+	if (value === '$now') return { kind: 'now' };
+	if (value === '$index') return { kind: 'index' };
+	const parts = value.slice(1).split('.');
+	if (parts[0] === 'input') {
+		if (parts.length !== 2 || !COMPONENT_ARG_NAME_PATTERN.test(parts[1])) {
+			return fail(400, `Invalid input reference "${value.slice(0, 80)}" (expected $input.<name>)`);
+		}
+		return { kind: 'input', name: parts[1] };
+	}
+	if (parts[0] === 'step') {
+		const step = Number(parts[1]);
+		if (!Number.isInteger(step) || step < 1) {
+			return fail(400, `Invalid step reference "${value.slice(0, 80)}" (expected $step.<n>, counting from 1)`);
+		}
+		const path = parseRefPath(value, parts.slice(2));
+		if (!Array.isArray(path)) return path;
+		return { kind: 'step', step, path };
+	}
+	if (parts[0] === 'viewer') {
+		if (parts.length !== 2 || (parts[1] !== 'id' && parts[1] !== 'username')) {
+			return fail(400, `Invalid viewer reference "${value.slice(0, 80)}" (expected $viewer.id or $viewer.username)`);
+		}
+		return { kind: 'viewer', field: parts[1] };
+	}
+	if (parts[0] === 'item') {
+		const path = parseRefPath(value, parts.slice(1));
+		if (!Array.isArray(path)) return path;
+		return { kind: 'item', path };
+	}
+	return fail(400, `Unknown reference root "${value.slice(0, 80)}" (expected $input, $step, $now, $viewer, $item, or $index)`);
+};
+
+// Where a value sits when it is validated: `itemDepth` > 0 means $item /
+// $index are bound (inside an `each` step's inputs or a list lambda).
+type ActionValueScope = { itemDepth: number };
+const TOP_SCOPE: ActionValueScope = { itemDepth: 0 };
+
+// Validate one step-value tree: literal JSON, whole-value refs,
+// { ttConcat: [...] } string composition, or { ttExpr: [fn, ...args] }
+// expressions over the closed function catalogue. stepIndex is 1-based; refs
+// may only point at EARLIER steps so the program is executable top to bottom.
+const validateActionValue = (value: unknown, stepIndex: number, depth = 0, scope: ActionValueScope = TOP_SCOPE): Fail | { ok: true } => {
+	if (depth > MAX_STORABLE_NESTING) return fail(400, `Step ${stepIndex} values nest deeper than MongoDB can store (${MAX_STORABLE_NESTING} levels)`);
+	if (value === null || typeof value === 'boolean') return { ok: true };
+	if (typeof value === 'number') {
+		return Number.isFinite(value) ? { ok: true } : fail(400, `Step ${stepIndex} numbers must be finite`);
+	}
+	if (typeof value === 'string') {
+		const ref = parseActionRef(value);
+		// discriminate on 'kind': plain literals come back null (never a Fail)
+		if (ref && !('kind' in ref)) return ref;
+		if (ref && 'kind' in ref && ref.kind === 'step' && ref.step >= stepIndex) {
+			return fail(400, `Step ${stepIndex} references $step.${ref.step} before it has run`);
+		}
+		if (ref && 'kind' in ref && (ref.kind === 'item' || ref.kind === 'index') && scope.itemDepth <= 0) {
+			return fail(400, `Step ${stepIndex} uses ${value.slice(0, 40)} outside an each step or a list lambda`);
+		}
+		return { ok: true };
+	}
+	if (typeof value !== 'object') return fail(400, `Step ${stepIndex} values must be JSON data`);
+	if (Array.isArray(value)) {
+		for (const entry of value) {
+			const checked = validateActionValue(entry, stepIndex, depth + 1, scope);
+			if (isFail(checked)) return checked;
+		}
+		return { ok: true };
+	}
+	const record = value as Record<string, unknown>;
+	const keys = Object.keys(record);
+	if (keys.length === 1 && keys[0] === 'ttConcat') {
+		if (!Array.isArray(record.ttConcat) || !record.ttConcat.length) {
+			return fail(400, 'ttConcat needs at least one part');
+		}
+		for (const part of record.ttConcat) {
+			if (typeof part !== 'string' && typeof part !== 'number' && typeof part !== 'boolean' && !(part && typeof part === 'object' && !Array.isArray(part))) {
+				return fail(400, 'ttConcat parts must be strings, numbers, booleans, refs, or expressions');
+			}
+			const checked = validateActionValue(part, stepIndex, depth + 1, scope);
+			if (isFail(checked)) return checked;
+		}
+		return { ok: true };
+	}
+	if (keys.length === 1 && keys[0] === 'ttExpr') {
+		const expression = record.ttExpr;
+		if (!Array.isArray(expression) || !expression.length) {
+			return fail(400, `Step ${stepIndex} ttExpr needs [fn, ...args]`);
+		}
+		const fn = typeof expression[0] === 'string' ? expression[0] : '';
+		const signature = catalogueSignature(fn);
+		if (!signature) {
+			return fail(400, `Step ${stepIndex} ttExpr names an unknown function "${String(expression[0]).slice(0, 40)}" (the catalogue is closed)`);
+		}
+		const args = expression.slice(1);
+		if (args.length < signature.min || args.length > signature.max) {
+			return fail(400, `Step ${stepIndex} ${fn} takes ${signature.min === signature.max ? signature.min : `${signature.min}–${signature.max}`} args`);
+		}
+		for (let index = 0; index < args.length; index += 1) {
+			const lambda = isLambdaArg(fn, index);
+			const checked = validateActionValue(args[index], stepIndex, depth + 1, lambda ? { itemDepth: scope.itemDepth + 1 } : scope);
+			if (isFail(checked)) return checked;
+		}
+		return { ok: true };
+	}
+	for (const key of keys) {
+		if (!ACTION_STEP_KEY_PATTERN.test(key) || ACTION_BANNED_SEGMENTS.has(key)) {
+			return fail(400, `Step ${stepIndex} has an invalid key "${key.slice(0, 64)}"`);
+		}
+		const checked = validateActionValue(record[key], stepIndex, depth + 1, scope);
+		if (isFail(checked)) return checked;
+	}
+	return { ok: true };
+};
+
+const sanitizeActionSchemaRef = (value: unknown, label: string): Fail | { ok: true; ref: string } => {
+	const ref = typeof value === 'string' ? value.trim() : '';
+	if (!ref || ref.length > MAX_ACTION_SCHEMA_REF_CHARS || /[$\s]/.test(ref)) {
+		return fail(400, `${label} must be a schema id or name (no $ or spaces)`);
+	}
+	return { ok: true, ref };
+};
+
+const sanitizeActionInputs = (input: unknown): Fail | { ok: true; inputs: Record<string, unknown>[] } => {
+	if (!Array.isArray(input)) return fail(400, 'Action inputs must be a list of input descriptors');
+	const inputs: Record<string, unknown>[] = [];
+	const seen = new Set<string>();
+	for (const entry of input) {
+		if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return fail(400, 'Each action input must be an object');
+		const raw = entry as Record<string, unknown>;
+		const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+		if (!name || name.length > MAX_COMPONENT_ARG_NAME_CHARS || !COMPONENT_ARG_NAME_PATTERN.test(name)) {
+			return fail(400, `Action input names must match ${COMPONENT_ARG_NAME_PATTERN} (got "${String(raw.name).slice(0, 40)}")`);
+		}
+		const lower = name.toLowerCase();
+		if (seen.has(lower)) return fail(400, `Duplicate action input: ${name}`);
+		seen.add(lower);
+		const type = typeof raw.type === 'string' ? raw.type : '';
+		if (!(ACTION_INPUT_TYPES as readonly string[]).includes(type)) {
+			return fail(400, `Action input ${name} has an unknown type (expected ${ACTION_INPUT_TYPES.join('/')})`);
+		}
+		const descriptor: Record<string, unknown> = { name, type };
+		if (raw.required === true) descriptor.required = true;
+		if (typeof raw.label === 'string' && raw.label.trim()) descriptor.label = raw.label.trim();
+		if (typeof raw.description === 'string' && raw.description.trim()) {
+			descriptor.description = raw.description.trim();
+		}
+		if (type === 'enum') {
+			if (!Array.isArray(raw.values) || !raw.values.length) {
+				return fail(400, `Enum input ${name} needs a values list`);
+			}
+			const values: string[] = [];
+			for (const value of raw.values) {
+				if (typeof value !== 'string' || !value.trim()) {
+					return fail(400, `Enum input ${name} has an invalid value`);
+				}
+				if (!values.includes(value)) values.push(value);
+			}
+			descriptor.values = values;
+		}
+		if (raw.default !== undefined && type === 'json') {
+			try {
+				descriptor.default = copyActionJson(raw.default);
+			} catch (error) {
+				return fail(400, `Input ${name}: ${error instanceof Error ? error.message : 'Invalid JSON default'}`);
+			}
+		} else if (raw.default !== undefined) {
+			const fallback = sanitizeComponentArgScalar(raw.default);
+			if (fallback === null && raw.default !== null) return fail(400, `Input ${name} default must be a string, number, or boolean`);
+			if (fallback !== null) {
+				// Defaults must be congruent with the declared type: the executor
+				// substitutes them verbatim when the input is omitted, so an
+				// incongruent default would make every default-using run fail
+				// input validation instead of failing here, at save time.
+				if ((type === 'string' || type === 'text') && typeof fallback !== 'string') {
+					return fail(400, `Input ${name} default must be text to match its ${type} type`);
+				}
+				if (type === 'number' && typeof fallback !== 'number') {
+					return fail(400, `Input ${name} default must be a number to match its number type`);
+				}
+				if (type === 'boolean' && typeof fallback !== 'boolean') {
+					return fail(400, `Input ${name} default must be true or false to match its boolean type`);
+				}
+				if (type === 'enum' && (typeof fallback !== 'string' || !(descriptor.values as string[]).includes(fallback))) {
+					return fail(400, `Input ${name} default must be one of its enum values`);
+				}
+				descriptor.default = fallback;
+			}
+		}
+		if (typeof raw.min === 'number' && Number.isFinite(raw.min)) descriptor.min = raw.min;
+		if (typeof raw.max === 'number' && Number.isFinite(raw.max)) descriptor.max = raw.max;
+		if (typeof raw.maxLength === 'number' && Number.isFinite(raw.maxLength)) {
+			descriptor.maxLength = Math.max(1, Math.round(raw.maxLength));
+		}
+		inputs.push(descriptor);
+	}
+	return { ok: true, inputs };
+};
+
+export type ActionCapabilityEntry = { capability: string; schemas?: string[]; actions?: string[]; providers?: string[]; endpoints?: string[] };
+
+const sanitizeActionCapabilities = (input: unknown): Fail | { ok: true; capabilities: ActionCapabilityEntry[] } => {
+	if (!Array.isArray(input)) return fail(400, 'Action capabilities must be a list');
+	const capabilities: ActionCapabilityEntry[] = [];
+	const seen = new Set<string>();
+	for (const entry of input) {
+		if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return fail(400, 'Each capability must be an object');
+		const raw = entry as Record<string, unknown>;
+		const capability = typeof raw.capability === 'string' ? raw.capability.trim() : '';
+		if (!(ACTION_CAPABILITIES as readonly string[]).includes(capability)) {
+			return fail(400, `Unknown capability "${String(raw.capability).slice(0, 40)}" (expected ${ACTION_CAPABILITIES.join('/')})`);
+		}
+		if (seen.has(capability)) return fail(400, `Duplicate capability: ${capability}`);
+		seen.add(capability);
+		const sanitized: ActionCapabilityEntry = { capability };
+		if (capability === 'http.request') {
+			if (!Array.isArray(raw.endpoints) || !raw.endpoints.length || !raw.endpoints.every(isActionHttpEndpoint))
+				return fail(400, 'http.request needs a literal method and API path allowlist');
+			sanitized.endpoints = [...new Set(raw.endpoints)] as string[];
+		} else if (raw.endpoints !== undefined) return fail(400, 'Only http.request takes endpoints');
+		if (capability === 'lookup') {
+			if (!Array.isArray(raw.providers) || !raw.providers.length || raw.providers.some((provider) => !isActionLookupProvider(provider))) return fail(400, 'lookup needs a registered providers allowlist');
+			sanitized.providers = [...new Set(raw.providers)] as string[];
+		} else if (raw.providers !== undefined) return fail(400, 'Only lookup takes providers');
+		if (raw.schemas !== undefined && raw.schemas !== null) {
+			if (!Array.isArray(raw.schemas)) {
+				return fail(400, `Capability ${capability} schemas must be a list`);
+			}
+			const schemas: string[] = [];
+			for (const value of raw.schemas) {
+				const ref = sanitizeActionSchemaRef(value, `Capability ${capability} schema scope`);
+				if (isFail(ref)) return ref;
+				if (!schemas.includes(ref.ref)) schemas.push(ref.ref);
+			}
+			if (schemas.length) sanitized.schemas = schemas;
+		}
+		if (raw.actions !== undefined && raw.actions !== null) {
+			if (capability !== 'actions.invoke') return fail(400, `Only actions.invoke takes an actions allowlist`);
+			if (!Array.isArray(raw.actions)) {
+				return fail(400, 'actions.invoke allowlist must be a list');
+			}
+			const actions: string[] = [];
+			for (const value of raw.actions) {
+				const ref = sanitizeActionSchemaRef(value, 'actions.invoke allowlist entry');
+				if (isFail(ref)) return ref;
+				if (!actions.includes(ref.ref)) actions.push(ref.ref);
+			}
+			if (actions.length) sanitized.actions = actions;
+		}
+		capabilities.push(sanitized);
+	}
+	return { ok: true, capabilities };
+};
+
+const sanitizeActionLimits = (input: unknown): Fail | { ok: true; limits: Record<string, number> } => {
+	if (!input || typeof input !== 'object' || Array.isArray(input)) return fail(400, 'Action limits must be an object');
+	const raw = input as Record<string, unknown>;
+	const limits: Record<string, number> = {};
+	for (const key of ACTION_LIMIT_KEYS) {
+		if (raw[key] === undefined || raw[key] === null) continue;
+		const value = Number(raw[key]);
+		if (!Number.isSafeInteger(value) || value < 1) return fail(400, `Limit ${key} must be a positive integer`);
+		limits[key] = value;
+	}
+	const unknown = Object.keys(raw).find((key) => !(ACTION_LIMIT_KEYS as string[]).includes(key));
+	if (unknown) return fail(400, `Unknown limit "${unknown.slice(0, 40)}"`);
+	return { ok: true, limits };
+};
+
+export type ActionStep = Record<string, unknown> & { op: string };
+
+// Step sanitizer + the capability-coverage cross-check. Returns the sanitized
+// steps AND the capability each step needs, so sanitizeActionCrystal can
+// refuse any program whose declared capabilities don't cover its behaviour.
+const sanitizeActionSteps = (
+	input: unknown,
+	declared: ActionCapabilityEntry[]
+): Fail | { ok: true; steps: ActionStep[] } => {
+	if (!Array.isArray(input) || !input.length) return fail(400, 'Actions need a non-empty steps list');
+	const byCapability = new Map(declared.map((entry) => [entry.capability, entry]));
+	const requireCapability = (stepIndex: number, capability: string, schemaRef?: string): Fail | null => {
+		const entry = byCapability.get(capability);
+		if (!entry) return fail(400, `Step ${stepIndex} needs the ${capability} capability declared`);
+		if (schemaRef && entry.schemas && !entry.schemas.includes(schemaRef)) {
+			return fail(400, `Step ${stepIndex} touches schema "${schemaRef}" but the ${capability} capability is scoped to ${entry.schemas.join(', ')}`);
+		}
+		return null;
+	};
+	const steps: ActionStep[] = [];
+	for (let index = 0; index < input.length; index += 1) {
+		const stepIndex = index + 1;
+		const entry = input[index];
+		if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return fail(400, `Step ${stepIndex} must be an object`);
+		const raw = entry as Record<string, unknown>;
+		const op = typeof raw.op === 'string' ? raw.op : '';
+		if (!(ACTION_STEP_OPS as readonly string[]).includes(op)) {
+			return fail(400, `Step ${stepIndex} has an unknown op "${String(raw.op).slice(0, 40)}" (the vocabulary is closed: ${ACTION_STEP_OPS.join(', ')})`);
+		}
+		const step: ActionStep = { op };
+		// `when` — the one branching primitive: any step may be guarded by a
+		// value; falsy skips the step (its result reads null). An unguarded
+		// return still has to be the last step; a guarded one is an early exit.
+		if (raw.when !== undefined && raw.when !== null) {
+			const checked = validateActionValue(raw.when, stepIndex);
+			if (isFail(checked)) return checked;
+			step.when = raw.when;
+		}
+		if (op === 'return' && step.when === undefined && stepIndex !== input.length) return fail(400, 'return must be the last step (guard it with `when` for an early exit)');
+		const checkValues = (value: unknown, field: string, required: boolean, scope: ActionValueScope = TOP_SCOPE): Fail | null => {
+			if (value === undefined || value === null) {
+				return required ? fail(400, `Step ${stepIndex} (${op}) needs ${field}`) : null;
+			}
+			// a whole-value ref ("$step.3.player") or one expression may stand in
+			// for the object — the executor still refuses a non-object at run time
+			if (typeof value === 'string') {
+				const ref = value.trim().startsWith('$') ? parseActionRef(value.trim()) : null;
+				if (!ref || !('kind' in ref)) return fail(400, `Step ${stepIndex} ${field} must be an object or a $ref to one`);
+				const checked = validateActionValue(value.trim(), stepIndex, 0, scope);
+				if (isFail(checked)) return checked;
+				step[field] = value.trim();
+				return null;
+			}
+			if (typeof value !== 'object' || Array.isArray(value)) return fail(400, `Step ${stepIndex} ${field} must be an object`);
+			const checked = validateActionValue(value, stepIndex, 0, scope);
+			if (isFail(checked)) return checked;
+			step[field] = value;
+			return null;
+		};
+		// an id / list / message is a ref string, a literal, or ONE expression
+		// object ({ ttExpr } / { ttConcat }) that resolves at run time
+		const isExpressionObject = (value: unknown): boolean =>
+			!!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value as object).length === 1 && ('ttExpr' in (value as object) || 'ttConcat' in (value as object));
+		const checkRefString = (value: unknown, field: string, scope: ActionValueScope = TOP_SCOPE): Fail | null => {
+			if (isExpressionObject(value)) {
+				const checked = validateActionValue(value, stepIndex, 0, scope);
+				if (isFail(checked)) return checked;
+				step[field] = value;
+				return null;
+			}
+			if (typeof value !== 'string' || !value.trim()) return fail(400, `Step ${stepIndex} (${op}) needs ${field}`);
+			const checked = validateActionValue(value.trim(), stepIndex, 0, scope);
+			if (isFail(checked)) return checked;
+			step[field] = value.trim();
+			return null;
+		};
+		const checkAnyValue = (value: unknown, field: string, scope: ActionValueScope = TOP_SCOPE): Fail | null => {
+			if (value === undefined) return fail(400, `Step ${stepIndex} (${op}) needs ${field}`);
+			const checked = validateActionValue(value, stepIndex, 0, scope);
+			if (isFail(checked)) return checked;
+			step[field] = value;
+			return null;
+		};
+		let failure: Fail | null = null;
+		if (op === 'http.request') {
+			const endpoint = actionHttpEndpoint(raw.method, raw.path);
+			if (!endpoint) return fail(400, `Step ${stepIndex} needs a literal API path and HTTP method`);
+			if (!byCapability.get('http.request')?.endpoints?.includes(endpoint)) return fail(400, `Step ${stepIndex} endpoint is outside its http.request capability`);
+			if (typeof raw.feature !== 'string' || !/^api\.[a-z0-9-]+$/.test(raw.feature) || typeof raw.minimumVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(raw.minimumVersion))
+				return fail(400, `Step ${stepIndex} needs an API capability feature and minimumVersion`);
+			Object.assign(step, { method: raw.method, path: raw.path, feature: raw.feature, minimumVersion: raw.minimumVersion });
+			if (raw.method === 'GET' && raw.body !== undefined) return fail(400, 'GET request steps cannot carry a body');
+			failure = checkValues(raw.query ?? {}, 'query', true) || checkValues(raw.body, 'body', false);
+			if (raw.pagination !== undefined) {
+				const pagination = parseActionRequestPagination(raw.pagination);
+				if (raw.method !== 'GET' || !pagination) return fail(400, 'Pagination needs a GET request and valid cursor/items paths and budgets');
+				step.pagination = pagination;
+			}
+		} else if (op === 'lookup') {
+			if (!isActionLookupProvider(raw.provider)) return fail(400, `Step ${stepIndex} needs a registered lookup provider`);
+			if (!byCapability.get('lookup')?.providers?.includes(raw.provider)) return fail(400, `Step ${stepIndex} needs lookup capability for ${raw.provider}`);
+			if (typeof raw.credentialId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(raw.credentialId)) return fail(400, 'lookup credentialId must be a literal Vault entry id');
+			step.provider = raw.provider;
+			step.credentialId = raw.credentialId;
+			failure = checkRefString(raw.query, 'query');
+		} else if (op === 'things.create' || op === 'things.ensure') {
+			const schema = sanitizeActionSchemaRef(raw.schema, `Step ${stepIndex} schema`);
+			if (isFail(schema)) return schema;
+			step.schema = schema.ref;
+			const ensure = op === 'things.ensure';
+			const batch = ensure && raw.each !== undefined;
+			const itemScope = batch ? { itemDepth: 1 } : TOP_SCOPE;
+			failure = checkValues(raw.values, 'values', true, itemScope) || requireCapability(stepIndex, 'things.create', schema.ref);
+			if (!failure && ensure) {
+				failure = requireCapability(stepIndex, 'things.read', schema.ref) || checkRefString(raw.key, 'key', itemScope)
+					|| (raw.folderId !== undefined ? checkRefString(raw.folderId, 'folderId', itemScope) : null)
+					|| (batch ? checkAnyValue(raw.each, 'each') : null);
+				if (!failure && raw.matchFields !== undefined) {
+					if (!Array.isArray(raw.matchFields) || !raw.matchFields.length ||
+						raw.matchFields.some(field => typeof field !== 'string' || !ACTION_SEARCH_FIELD_PATTERN.test(field) ||
+							ACTION_BANNED_SEGMENTS.has(field) || field === 'schema' || field === 'schemaId')) {
+						return fail(400, `Step ${stepIndex} matchFields needs plain crystal field names`);
+					}
+					step.matchFields = [...new Set(raw.matchFields)];
+				}
+			}
+		} else if (op === 'things.get') {
+			failure = checkRefString(raw.id, 'id') || requireCapability(stepIndex, 'things.read') ||
+				(raw.ownedFolderId === undefined ? null : checkRefString(raw.ownedFolderId, 'ownedFolderId'));
+		} else if (op === 'things.search') {
+			if (raw.schema !== undefined && raw.schema !== null) {
+				const schema = sanitizeActionSchemaRef(raw.schema, `Step ${stepIndex} schema`);
+				if (isFail(schema)) return schema;
+				step.schema = schema.ref;
+			}
+			if (raw.limit !== undefined && raw.limit !== null) {
+				const limit = Number(raw.limit);
+				if (!Number.isSafeInteger(limit) || limit < 1) {
+					return fail(400, `Step ${stepIndex} limit must be a whole number from 1`);
+				}
+				step.limit = limit;
+			}
+			if (raw.offset !== undefined && raw.offset !== null) {
+				const offset = Number(raw.offset);
+				if (!Number.isSafeInteger(offset) || offset < 0) {
+					return fail(400, `Step ${stepIndex} offset must be a whole number from 0`);
+				}
+				step.offset = offset;
+			}
+			// scope: 'own' (default — the invoker's own data things), 'public'
+			// (tt:all data things from anyone) or 'system' (tt:all data things
+			// the SEED owns). The two non-own scopes REQUIRE a schema so a
+			// cross-owner search can never be the whole corpus.
+			if (raw.scope !== undefined && raw.scope !== null) {
+				const scope = typeof raw.scope === 'string' ? raw.scope : '';
+				if (!(ACTION_SEARCH_SCOPES as readonly string[]).includes(scope)) {
+					return fail(400, `Step ${stepIndex} scope must be ${ACTION_SEARCH_SCOPES.join(', ')}`);
+				}
+				if (scope !== 'own' && typeof step.schema !== 'string') return fail(400, `Step ${stepIndex} ${scope} searches must name a schema`);
+				step.scope = scope;
+			}
+			// where: equality on crystal fields; match: case-insensitive substring
+			// on crystal string fields. Values are ordinary step values.
+			const checkFieldMap = (value: unknown, field: string): Fail | null => {
+				if (value === undefined || value === null) return null;
+				if (typeof value !== 'object' || Array.isArray(value)) return fail(400, `Step ${stepIndex} ${field} must be an object of field → value`);
+				const entries = Object.entries(value as Record<string, unknown>);
+				if (!entries.length) return null;
+				for (const [key, entry] of entries) {
+					if (!ACTION_SEARCH_FIELD_PATTERN.test(key) || ACTION_BANNED_SEGMENTS.has(key) || key === 'schema' || key === 'schemaId') {
+						return fail(400, `Step ${stepIndex} ${field} field "${key.slice(0, 40)}" is not a plain crystal field name`);
+					}
+					if (entry !== null && typeof entry === 'object' && !Array.isArray(entry)) {
+						const keys = Object.keys(entry as Record<string, unknown>);
+						if (!(keys.length === 1 && (keys[0] === 'ttConcat' || keys[0] === 'ttExpr'))) {
+							return fail(400, `Step ${stepIndex} ${field}.${key} must be a scalar, a ref, or an expression`);
+						}
+					} else if (Array.isArray(entry)) {
+						return fail(400, `Step ${stepIndex} ${field}.${key} must be a scalar, a ref, or an expression`);
+					}
+					const checked = validateActionValue(entry, stepIndex);
+					if (isFail(checked)) return checked;
+				}
+				step[field] = value;
+				return null;
+			};
+			failure = checkFieldMap(raw.where, 'where') || checkFieldMap(raw.match, 'match');
+			if (!failure && raw.sort !== undefined && raw.sort !== null) {
+				const sort = raw.sort as Record<string, unknown>;
+				const field = typeof sort === 'object' && sort && typeof sort.field === 'string' ? sort.field.trim() : '';
+				const dir = typeof sort === 'object' && sort && typeof sort.dir === 'string' ? sort.dir : 'desc';
+				if (!field || (field !== 'createdAt' && field !== 'updatedAt' && !ACTION_SEARCH_FIELD_PATTERN.test(field)) || ACTION_BANNED_SEGMENTS.has(field)) {
+					return fail(400, `Step ${stepIndex} sort.field must be createdAt, updatedAt, or a crystal field name`);
+				}
+				if (!(ACTION_SEARCH_SORT_DIRECTIONS as readonly string[]).includes(dir)) return fail(400, `Step ${stepIndex} sort.dir must be asc or desc`);
+				step.sort = { field, dir };
+			}
+			if (!failure) failure = requireCapability(stepIndex, 'things.read', typeof step.schema === 'string' ? step.schema : undefined);
+		} else if (op === 'things.update') {
+			failure =
+				checkRefString(raw.id, 'id') ||
+				checkValues(raw.values, 'values', true) ||
+				requireCapability(stepIndex, 'things.update');
+		} else if (op === 'things.delete') {
+			failure = checkRefString(raw.id, 'id') || requireCapability(stepIndex, 'things.delete');
+		} else if (op === 'actions.invoke' || op === 'each') {
+			const actionRef = sanitizeActionSchemaRef(raw.action, `Step ${stepIndex} action`);
+			if (isFail(actionRef)) return actionRef;
+			step.action = actionRef.ref;
+			if (op === 'each') {
+				// the list is any earlier value; inputs may read $item / $index
+				failure = checkAnyValue(raw.list, 'list');
+				if (!failure && raw.max !== undefined && raw.max !== null) {
+					const max = Number(raw.max);
+					if (!Number.isSafeInteger(max) || max < 1) return fail(400, `Step ${stepIndex} max must be a whole number from 1`);
+					step.max = max;
+				}
+				if (!failure) failure = checkValues(raw.inputs, 'inputs', false, { itemDepth: 1 });
+			} else {
+				failure = checkValues(raw.inputs, 'inputs', false);
+			}
+			if (!failure) failure = requireCapability(stepIndex, 'actions.invoke');
+			if (!failure) {
+				const invoke = byCapability.get('actions.invoke');
+				if (invoke?.actions && !invoke.actions.includes(actionRef.ref)) {
+					failure = fail(400, `Step ${stepIndex} invokes "${actionRef.ref}" but the actions.invoke allowlist is ${invoke.actions.join(', ')}`);
+				}
+			}
+		} else if (op === 'compute') {
+			failure = checkAnyValue(raw.value, 'value');
+		} else if (op === 'fail') {
+			failure = checkAnyValue(raw.message, 'message');
+		} else if (op === 'return') {
+			failure = checkAnyValue(raw.value, 'value');
+		}
+		if (failure) return failure;
+		steps.push(step);
+	}
+	return { ok: true, steps };
+};
+
+// Derive the inspectable effect summary from the program itself — the UI
+// renders THIS, never an author-written claim, so the display can't drift
+// from the behaviour.
+export type ActionEffects = {
+	lookups: string[];
+	creates: string[];
+	reads: string[];
+	updates: boolean;
+	deletes: boolean;
+	invokes: string[];
+	returns: boolean;
+	// pure value computation (compute steps / expressions) — no data effect
+	computes: boolean;
+	// schemas searched across OTHER people's public data things
+	publicReads: string[];
+	// schemas searched across the SEED's own public data things — platform
+	// content, so a narrower claim than publicReads and worth its own chip
+	systemReads: string[];
+};
+
+export const deriveActionEffects = (steps: unknown): ActionEffects => {
+	const effects: ActionEffects = { lookups: [], creates: [], reads: [], updates: false, deletes: false, invokes: [], returns: false, computes: false, publicReads: [], systemReads: [] };
+	if (!Array.isArray(steps)) return effects;
+	for (const entry of steps) {
+		if (!entry || typeof entry !== 'object') continue;
+		const step = entry as Record<string, unknown>;
+		const schema = typeof step.schema === 'string' ? step.schema : null;
+		if ((step.op === 'things.create' || step.op === 'things.ensure') && schema && !effects.creates.includes(schema)) effects.creates.push(schema);
+		if ((step.op === 'things.get' || step.op === 'things.search' || step.op === 'things.ensure') && schema && !effects.reads.includes(schema)) effects.reads.push(schema);
+		// an UNSCOPED get or search is the broadest read in the vocabulary —
+		// it must surface as the '*' ("reads things") effect, never as nothing
+		if ((step.op === 'things.get' || step.op === 'things.search') && !schema && !effects.reads.includes('*')) effects.reads.push('*');
+		// a public-scope search reads OTHER people's public data things of that
+		// schema — a distinct disclosure from "reads your own"
+		if (step.op === 'things.search' && step.scope === 'public' && schema && !effects.publicReads.includes(schema)) effects.publicReads.push(schema);
+		// a system-scope search reads only what the SEED wrote — no stranger's
+		// row can enter that corpus, so it is not a public-corpus disclosure
+		if (step.op === 'things.search' && step.scope === 'system' && schema && !effects.systemReads.includes(schema)) effects.systemReads.push(schema);
+		if (step.op === 'http.request') {
+			const endpoint = actionHttpEndpoint(step.method, step.path);
+			if (endpoint && !effects.reads.includes(endpoint)) effects.reads.push(endpoint);
+			// A general API call can create, update, or delete according to its
+			// contract. Never claim a write request is a harmless read.
+			if (step.method !== 'GET') { effects.updates = true; effects.deletes = true; effects.creates.push(String(step.path)); }
+		}
+		if (step.op === 'things.update') effects.updates = true;
+		if (step.op === 'things.delete') effects.deletes = true;
+		if ((step.op === 'actions.invoke' || step.op === 'each') && typeof step.action === 'string' && !effects.invokes.includes(step.action)) {
+			effects.invokes.push(step.action);
+		}
+		if (step.op === 'lookup' && typeof step.provider === 'string' && !effects.lookups.includes(step.provider)) effects.lookups.push(step.provider);
+		if (step.op === 'compute') effects.computes = true;
+		if (step.op === 'return') effects.returns = true;
+	}
+	return effects;
+};
+
+// Exported: the executor re-runs this at invocation time so run-time and
+// save-time enforce the identical contract (legacy docs included).
+export const sanitizeActionCrystal = (input: Record<string, unknown>): { ok: true; crystal: Record<string, unknown> } | Fail => {
+	const name = typeof input.name === 'string' ? input.name.trim() : '';
+	if (!name) return fail(400, 'Actions need a name');
+
+	const crystal: Record<string, unknown> = { name };
+	if (input.runtime !== undefined && input.runtime !== 'server' && input.runtime !== 'browser') return fail(400, 'Action runtime must be server or browser');
+	if (input.runtime === 'browser') crystal.runtime = 'browser';
+	if (input.expressionLimits !== undefined) {
+		const parsed = parseBrowserExpressionLimits(input.expressionLimits);
+		if (input.runtime !== 'browser' || !parsed) return fail(400, 'Expression limits require browser execution and bounded nodes/listItems');
+		crystal.expressionLimits = parsed;
+	}
+
+
+	const description = typeof input.description === 'string' ? input.description.trim() : '';
+	if (description) crystal.description = description;
+
+	if (input.actionKey !== undefined && input.actionKey !== null && input.actionKey !== '') {
+		const actionKey = typeof input.actionKey === 'string' ? input.actionKey.trim() : '';
+		if (actionKey.length > MAX_ACTION_KEY_CHARS) return fail(400, urlPartTooLong('actionKey'));
+		if (!actionKey || !ACTION_KEY_PATTERN.test(actionKey)) {
+			return fail(400, 'actionKey must be a lowercase-dashed slug');
+		}
+		crystal.actionKey = actionKey;
+	}
+
+	const category = typeof input.category === 'string' ? input.category.trim() : '';
+	crystal.category = category || 'general';
+
+	if (input.version !== undefined && input.version !== null) {
+		const version = Number(input.version);
+		if (!Number.isInteger(version) || version < 1 || version > 999999) return fail(400, 'version must be a positive integer');
+		crystal.version = version;
+	}
+
+	if (input.forkOf !== undefined && input.forkOf !== null && input.forkOf !== '') {
+		const forkOf = typeof input.forkOf === 'string' ? input.forkOf.trim() : '';
+		if (!forkOf || forkOf.length > 128 || /[$\s]/.test(forkOf)) return fail(400, 'forkOf must be a thing id');
+		crystal.forkOf = forkOf;
+	}
+
+	let inputs: Record<string, unknown>[] = [];
+	if (input.inputs !== undefined && input.inputs !== null) {
+		const sanitized = sanitizeActionInputs(input.inputs);
+		if (isFail(sanitized)) return sanitized;
+		inputs = sanitized.inputs;
+		if (inputs.length) crystal.inputs = inputs;
+	}
+
+	let capabilities: ActionCapabilityEntry[] = [];
+	if (input.capabilities !== undefined && input.capabilities !== null) {
+		const sanitized = sanitizeActionCapabilities(input.capabilities);
+		if (isFail(sanitized)) return sanitized;
+		capabilities = sanitized.capabilities;
+		if (capabilities.length) crystal.capabilities = capabilities;
+	}
+
+	const steps = sanitizeActionSteps(input.steps, capabilities);
+	if (isFail(steps)) return steps;
+	crystal.steps = steps.steps;
+	if (input.runtime === 'browser') {
+		if (steps.steps.some((step) => !(BROWSER_ACTION_OPS as readonly string[]).includes(step.op))) return fail(400, 'Browser actions use HTTP requests, computations, child actions and returns');
+	} else if (steps.steps.some((step) => step.op === 'http.request')) return fail(400, 'HTTP request steps require the browser runtime');
+
+	// $input refs must point at declared inputs — a ref to an undeclared input
+	// would always resolve to undefined and is certainly an authoring mistake.
+	const declaredInputs = new Set(inputs.map((descriptor) => String(descriptor.name)));
+	const walkForInputRefs = (value: unknown): Fail | null => {
+		if (typeof value === 'string') {
+			const ref = parseActionRef(value);
+			if (ref && 'kind' in ref && ref.kind === 'input' && !declaredInputs.has(ref.name)) {
+				return fail(400, `Step references $input.${ref.name} but no such input is declared`);
+			}
+			return null;
+		}
+		if (Array.isArray(value)) {
+			for (const entry of value) {
+				const found = walkForInputRefs(entry);
+				if (found) return found;
+			}
+			return null;
+		}
+		if (value && typeof value === 'object') {
+			for (const entry of Object.values(value as Record<string, unknown>)) {
+				const found = walkForInputRefs(entry);
+				if (found) return found;
+			}
+		}
+		return null;
+	};
+	const inputRefIssue = walkForInputRefs(steps.steps);
+	if (inputRefIssue) return inputRefIssue;
+
+	if (input.limits !== undefined && input.limits !== null) {
+		const limits = sanitizeActionLimits(input.limits);
+		if (isFail(limits)) return limits;
+		if (Object.keys(limits.limits).length) crystal.limits = limits.limits;
+	}
+
+	return { ok: true, crystal };
 };
 
 // ---------------------------------------------------------------------------

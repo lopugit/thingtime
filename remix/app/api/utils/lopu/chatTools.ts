@@ -157,13 +157,13 @@ const pageOpSchema = {
 
 const componentArgSchema = {
   type: 'object',
-  required: ['name', 'type'],
+  required: ['name'],
   properties: {
-    name: { type: 'string', description: 'identifier, e.g. "title"' },
-    type: { type: 'string', enum: [...COMPONENT_ARG_TYPES] },
+    name: { type: 'string', description: 'identifier, e.g. "title"; templates read it as {title}' },
+    type: { type: 'string', description: `optional input hint (${COMPONENT_ARG_TYPES.join(', ')}); leave out for an argument that holds any value` },
     label: { type: 'string' },
     description: { type: 'string' },
-    default: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }] },
+    default: { description: 'any Thing value: text, number, yes/no, a Thing of named values or a list' },
     values: { type: 'array', items: { type: 'string' }, description: 'enum options' },
     min: { type: 'number' },
     max: { type: 'number' },

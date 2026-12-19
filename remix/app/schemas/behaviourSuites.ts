@@ -224,7 +224,7 @@ const suitePage = (
 	ctx: DemoBlockCtx,
 	refs: SuiteRefs,
 	suite: BehaviourSuite,
-	controls: Array<{ component: string; args?: Record<string, string | number | boolean> }>
+	controls: Array<{ component: string; args?: Record<string, unknown> }>
 ): DemoBlock[] => {
 	const kit = demoBlockKit;
 	const programIndex = suite.actions

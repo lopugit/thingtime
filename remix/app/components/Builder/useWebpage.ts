@@ -8,7 +8,7 @@ import { resolveLocalWebpage } from '../../local-workspace/api.client';
 import { isCivilTime } from '~/schemas/civilDates';
 import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { requiresCollectionPagingContract } from './savedCollectionContract';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, THING_ARGUMENT_REQUIREMENTS, usesThingArguments, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { hasLiveSourceBinding } from '~/schemas/liveSources';
 import { BUILDER_SAVE_REQUIREMENTS, requiresEditableBlockContract, requiresEditableIntrinsicContract } from './webpageBlocks';
 import { bindingsForBlocks } from '../../timeline/componentBindings';
@@ -197,6 +197,9 @@ export const mergeSavedWebpage = (prev: ResolvedWebpage | null, thing: LopuSaved
 	};
 };
 
+/** A pending change to a Component Thing's crystal from the page editor. */
+export type ComponentCrystalEdit = { render?: unknown; args?: unknown[] };
+
 export type UseWebpageDraft = {
 	editorScope?: string;
 	branch?: { id: string; name: string; locked: boolean; notice: string; canRefresh: () => boolean; componentNotice?: string; useCurrentComponents?: boolean; setUseCurrentComponents?: (value: boolean) => void; retryComponents?: () => void; updateMetadata: (patch: { name?: string; acl?: string[] }) => void };
@@ -210,6 +213,13 @@ export type UseWebpageDraft = {
 	setBlocks: (next: WebpageBlock[]) => void;
 	dirty: boolean;
 	componentsByRef: ComponentsByRef;
+	// Edits to Components on this page (their template and the arguments they
+	// take), keyed by Component Thing ID. Save writes each one to its
+	// Component Thing. Absent on drafts that cannot write Components, such as
+	// a branch.
+	componentEdits?: Record<string, ComponentCrystalEdit>;
+	editComponentRender?: (componentId: string, render: unknown) => void;
+	editComponentArgs?: (componentId: string, args: unknown[]) => void;
 	// make a just-inserted component renderable without a refetch
 	addComponent: (ref: string, component: ComponentThingLike | null) => void;
 	ensureComponent: (ref: string) => Promise<void>;
@@ -240,6 +250,8 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	const [blocks, setBlocksState] = React.useState<WebpageBlock[]>([]);
 	const [dirty, setDirty] = React.useState(false);
 	const [extraComponents, setExtraComponents] = React.useState<ComponentsByRef>({});
+	const [componentEdits, setComponentEdits] = React.useState<Record<string, ComponentCrystalEdit>>({});
+	const componentEditsRef = React.useRef(componentEdits); componentEditsRef.current = componentEdits;
 	const [refreshTick, setRefreshTick] = React.useState(0);
 	const history = useTimelineDraft(user?.id && historyEditable ? resolved?.page?.id ?? null : null, 'webpage-draft', resolved?.page?.timelineHeadId ?? null);
 	const historyRef = React.useRef(history); historyRef.current = history;
@@ -276,6 +288,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		setResolved(null);
 		setBlocksState([]);
 		setExtraComponents({});
+		setComponentEdits({});
 		setDirty(false);
 		setError(false);
 		setLoading(!!target);
@@ -347,10 +360,20 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	}, [scopeKey, historyEditable]);
 
 	const componentsRef = React.useRef<ComponentsByRef>({});
-	const componentsByRef = React.useMemo(
-		() => ({ ...(resolved?.componentsByRef || {}), ...extraComponents }),
-		[resolved?.componentsByRef, extraComponents]
-	);
+	const componentsByRef = React.useMemo(() => {
+		const all: ComponentsByRef = { ...(resolved?.componentsByRef || {}), ...extraComponents };
+		if (!Object.keys(componentEdits).length) return all;
+		return Object.fromEntries(Object.entries(all).map(([ref, component]) => [ref,
+			component && Object.prototype.hasOwnProperty.call(componentEdits, component.id)
+				? { ...component, crystal: { ...component.crystal, ...componentEdits[component.id] } }
+				: component]));
+	}, [resolved?.componentsByRef, extraComponents, componentEdits]);
+	const editComponent = React.useCallback((componentId: string, edit: ComponentCrystalEdit) => {
+		if (scopeRef.current !== scopeKey) return;
+		setComponentEdits((prev) => ({ ...prev, [componentId]: { ...prev[componentId], ...edit } }));
+	}, [scopeKey]);
+	const editComponentRender = React.useCallback((componentId: string, render: unknown) => editComponent(componentId, { render }), [editComponent]);
+	const editComponentArgs = React.useCallback((componentId: string, args: unknown[]) => editComponent(componentId, { args }), [editComponent]);
 
 	componentsRef.current = componentsByRef;
 	const addComponent = React.useCallback((ref: string, component: ComponentThingLike | null) => {
@@ -408,6 +431,29 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			if (!targetKey) return { ok: false, error: 'Nothing to save' };
 			const target = JSON.parse(targetKey) as WebpageTarget;
 			const page = resolved?.page || null;
+			// Component template edits save to their own Component Things first;
+			// a refused write leaves the page and the rest of the draft unsaved.
+			for (const [componentId, edit] of Object.entries(componentEditsRef.current)) {
+				const stored = Object.values(componentsRef.current).find((component) => component?.id === componentId);
+				if (usesThingArguments(edit)) await requireThingtimeCapability('api.things-update', THING_ARGUMENT_REQUIREMENTS['api.things-update']);
+				const resp: any = await apiRef.current.v1.things.update({
+					id: componentId,
+					crystal: edit,
+					...(typeof stored?.updatedAt === 'string' ? { expectedUpdatedAt: stored.updatedAt } : {})
+				});
+				if (!resp?.ok) return { ok: false, error: resp?.error ? `Component not saved: ${resp.error}` : 'Component not saved.' };
+				if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while saving.' };
+				const saved = { ...stored, id: componentId, crystal: { ...stored?.crystal, ...resp?.thing?.crystal, ...edit }, updatedAt: resp?.thing?.updatedAt ?? stored?.updatedAt };
+				const refs = Object.entries(componentsRef.current).filter(([, component]) => component?.id === componentId).map(([ref]) => ref);
+				setExtraComponents((prev) => ({ ...prev, ...Object.fromEntries(refs.map((ref) => [ref, saved])) }));
+				setComponentEdits((prev) => {
+					if (prev[componentId] !== edit) return prev;
+					const { [componentId]: _done, ...rest } = prev;
+					return rest;
+				});
+			}
+			// Only Components changed: the page itself needs no new version.
+			if (!dirtyRef.current && resolved?.source === 'user' && page) return { ok: true, id: page.id, thing: page };
 			const crystalBase: Partial<WebpageCrystal> = page?.crystal || {};
 			// site/global targets must stamp their binding even when no seed doc
 			// existed to inherit it from (fresh deployments before the admin seed)
@@ -453,6 +499,24 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 					} else if (hasLiveSourceBinding(blocks)) await requireThingtimeCapability('api.things', '1.37.0');
 					else if (requiresEditableBlockContract(blocks)) await requireThingtimeCapability('api.things', '1.36.0');
 				}
+				// Argument values that are Things or lists, and untyped arguments.
+				if (usesThingArguments(blocks)) await requireThingtimeCapability(writeFeature, THING_ARGUMENT_REQUIREMENTS[writeFeature]);
+				if (usesAuthoredControls(blocks)) {
+					await requireThingtimeCapability('api.things', AUTHORED_CONTROL_REQUIREMENTS['api.things']);
+					await requireThingtimeCapability('api.webpages-resolve', AUTHORED_CONTROL_REQUIREMENTS['api.webpages-resolve']);
+					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', AUTHORED_CONTROL_REQUIREMENTS['api.things-update']);
+				} else if (requiresCollectionPagingContract(blocks)) {
+					await requireThingtimeCapability('api.things', '1.49.0');
+					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.18.0');
+				} else if (requiresEditableIntrinsicContract(blocks, ['tt-upload'])) {
+					await requireThingtimeCapability('api.things', '1.47.0');
+					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.16.0');
+				} else if (requiresEditableIntrinsicContract(blocks)) {
+					await requireThingtimeCapability('api.things', '1.44.0');
+					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.14.0');
+				}
+				else if (hasLiveSourceBinding(blocks)) await requireThingtimeCapability('api.things', '1.37.0');
+				else if (requiresEditableBlockContract(blocks)) await requireThingtimeCapability('api.things', '1.36.0');
 				const draftEventId = page && user?.id && historyEditable ? await draftHistory.flush() : null;
 				if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while preparing the save.' };
 				if (resolved?.source === 'user' && page) {
@@ -543,6 +607,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		editRevisionRef.current++;
 		blocksRef.current = next;
 		setBlocksState(next);
+		setComponentEdits({});
 		setDirty(false);
 		dirtyRef.current = false;
 		setRefreshTick(tick => tick + 1);
@@ -665,8 +730,11 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		resolved,
 		blocks,
 		setBlocks,
-		dirty,
+		dirty: dirty || Object.keys(componentEdits).length > 0,
 		componentsByRef,
+		componentEdits,
+		editComponentRender,
+		editComponentArgs,
 		addComponent,
 		ensureComponent,
 		markSaved,

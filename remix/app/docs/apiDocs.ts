@@ -1,4 +1,56 @@
-export type ApiHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+import type { DeploymentDataEnvironment } from '~/api/utils/deployment/dataEnvironment';
+import { CHATGPT_AUTHORIZE_PATH, CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH, CHATGPT_MCP_PATH, CHATGPT_OAUTH_RELAY_PATH, CHATGPT_TOKEN_PATH } from '../api/utils/chatgpt/pluginCore';
+import { USER_STORAGE_ACCOUNTING_VERSION } from '../schemas/registry';
+import { GET_LAYER_FEATURE, GET_LAYER_SUFFIX, GET_LAYER_VERSION } from '../api/utils/http/getLayerContract';
+import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_FEATURE, CREDENTIAL_IMPORT_OPERATIONS, CREDENTIAL_IMPORT_VERSION } from '../credentials/importContract';
+
+/** Shared guidance on every endpoint that builds or runs Builder pages. */
+export const BUILDER_FAST_PAGES_NOTE =
+  'Fast Builder pages (docs/builder-performance.md, /docs/builder/fast-pages): Webpage and Component Things should keep typing, selects, filters and sorting instant on a phone. ' +
+  'Read exact page-state keys ({query.key}, valueArg "query.key"; never query whole), keep controls and each long list in separate Components, ' +
+  'filter, search, sort and count with where/search/sort on ttEach, tt-collection and ttCount over the loaded result, ' +
+  'bind a source input to page state only when the server must answer and list view-only inputs in retainOnInputChange, ' +
+  'debounce typed input that reaches a source, and keep list rows and source results light (one photo per card, lazy thumbnail-sized images, only the fields the page draws). ' +
+  'ttEach rows are keyed (keyField, default id) and memoised, so unchanged cards are not redrawn; page with maxArg + pageArg/offsetArg and a before/after pager instead of copying cards into ttMap branches, ' +
+  'and every page-state change (fields, selects, profile and pager buttons) runs as a React transition. Syntax: /docs/builder/fast-lists, /docs/builder/scrolling, /docs/template-schema.json; agent index /llms.txt.';
+
+/** Common Builder pitfalls for agents (/docs/builder/pitfalls; select and
+ * row-scope runtime fixes in webpages-resolve 1.25.0, defaultValue and
+ * Chakra-style row scope in 1.26.0, defaultChecked in 1.27.0, Builder edit
+ * mode in 1.28.0). */
+export const BUILDER_PITFALLS_NOTE =
+  'Common pitfalls & best practices for agents (/docs/builder/pitfalls; read before authoring): ' +
+  'make a filter select\'s All/Any option first with value "" (or add defaultValue: "best" beside value: "{query.sort}") so a missing key, "" and Reset show a readable default; ' +
+  'a ttAction button sends its ttActionInputs plus the named fields of its nearest fieldset (else the whole Component), and a same-named field wins, so give each form and each ttEach row its own fieldset and identify rows by {item.id}; ' +
+  'start destructive Actions with { op: "fail", when: { ttExpr: ["isEmpty", "$input.id"] }, message }; ' +
+  'every Action run refreshes every load/interval source on the page (manual and live need $refresh), so keep the controls and display of one Thing in one Component or one shared source; ' +
+  'put persist on filter steps only, never pg/lim, apply presets by patching every filter key and resetting pg, and show "Showing {list.from}–{list.to} of {list.total}" with a Reset; ' +
+  'page one keyed ttEach with maxArg/pageArg, a before pager using query merge and an after pager using a $ui batch of query merge and scroll to the list heading; ' +
+  'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
+
+/** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
+ * things 1.73.0, things-update 1.33.0). */
+export const BUILDER_LISTS_NOTE =
+  'Builder lists, scrolling and state (docs/builder-lists-and-scrolling.md, /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/state-and-transitions, JSON Schema /docs/template-schema.json): ' +
+  'ttEach keyField/key (default id; false disables) keys and memoises rows; max/maxArg with offset/offsetArg/pageArg draw one page and bind list { total, count, offset, pageSize, page, totalPages, startIndex, endIndex, from, to, hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage, showingAll } plus total, remaining and position; ' +
+  'before/after render once around the rows; virtualize: true | { estimate, overscan } mounts only rows near the screen; rows bind itemKey and itemState. ' +
+  '$ui adds scroll/scrollTo { target: id | "top" | "bottom", behavior, block, offset }, focus { target }, batch { steps } (up to 32), item: "{itemKey}" per-row state and query merge: true. ' +
+  '<a href="#id"> scrolls in-page without navigating; data-tt-reveal works on template nodes, element blocks and component blocks; component blocks keep props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior }. ' +
+  'Composition discovery, copying and media rewriting traverse before/after and every row a window can show.';
+
+/** Builder React-parity additions (webpages-resolve 1.23.0, things 1.74.0,
+ * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0). */
+export const BUILDER_PARITY_NOTE =
+  'Builder composition, effects and state (docs/builder-react-parity.md, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects, /docs/builder/element-controls, /docs/builder/persisted-state, /docs/builder/style-cascade, /docs/builder/react-equivalents, JSON Schema /docs/template-schema.json): ' +
+  'ttTemplates/ttUse/ttSlot are deprecated (do not author new ones; write parts as ordinary elements so each is editable in the Builder). ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
+  'ttExpr [fn, ...args] computes a value from the closed expression catalogue (math, text, dates, lists with $item lambdas, conditionals) with onError; ttLet { bind, node } names derived values; ttIf.expr tests one. Results are memoised on the values they read, except random, randomInt, chance and randomPick, which give a fresh value each time their node is drawn (every list row gets its own; a redraw rolls again); server-pack functions are refused. ' +
+  'tt-effect { on: mount | change | interval | visible | hidden | key, run: $ui step(s), deps, debounceMs, intervalMs, times, once, rootMargin, threshold, keys ["Escape","mod+k"], target: page | self, preventDefault, inFields } runs $ui steps only, never an Action; automatic triggers skip copy, download, toast and navigation; a change effect that loops stops after 50 runs a second. ' +
+  '$ui adds blur { target? }, media { target, action: play | pause | toggle | restart | seek | mute | unmute | toggleMute, time }, dialog { target, action: open | close | toggle } (tt-dialog takes id and trigger: false) and download { filename, text, type: text/plain | text/csv | text/tab-separated-values | text/markdown | text/calendar | application/json }. ' +
+  'Page-state changes take persist: "local" | "session" (persistScope: "suite" shares across an app suite; persist: false forgets) and survive reloads for signed-out visitors; the address always wins and sign-out clears signed-in copies. ' +
+  'tt-style rules take minWidth, containerMinWidth/containerMaxWidth (with container: true on the tt-style), colorScheme dark | light and reducedMotion; keyframes { name: { from|to|N%: declarations } } are scoped to the instance and animation names are rewritten. ' +
+  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot).';
+
+export type ApiHttpMethod = 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export type ApiAuthMode = 'none' | 'optional' | 'session' | 'bearer' | 'session-or-bearer';
 
@@ -5993,8 +6045,28 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // owner-library files. The combined 1.27.0 contract adds shared
     // Thing discussions, linked references, display-metadata renames and
     // optional cursor-backed rich comment projections.
-    featureVersion: '1.42.0',
-    contractVersion: '1.42.0',
+    // 1.52.1: private backup coordinator Things remain inaccessible through generic exact and inherited reads.
+    // 1.53.0: optional v4 Photos automation policy on private File Sync configurations.
+    // 1.54.0: protected derived metadata references reauthorize and measure their source on exact reads.
+    // 1.59.0: explicit owner-library archive filtering and owner-only placement projection.
+    // 1.70.0: private settings-config Things (named per-surface preferences, e.g. synced drawer layouts).
+    // 1.71.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    // 1.72.0: component, page, schema and Action sizes come from the owner's
+    // subscription tier, unlimited on every tier (docs/tier-feature-limits.md).
+    // 1.73.0: component blocks keep props { id, data-tt-reveal, data-tt-reveal-block,
+    // data-tt-reveal-behavior }; ttEach before/after are discovered and copied.
+    // 1.74.0: child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect
+    // and tt-style keyframes/conditions are discovered, copied and rewritten.
+    // 1.75.0: optional post crystal.width ('full') and the post projection's width.
+    // 1.76.0: Webpage element blocks keep value (text runs), part and wrap
+    // (expanded ttUse/ttSlot/ttLet) and the tt-effect / tt-dialog tags.
+    // 1.77.0: Webpage native blocks keep an optional children list of blocks (frames, as in the app layout).
+    // 1.78.0: Component arguments hold any Thing value: descriptors without a
+    // type, Thing/list defaults and savedArgs, and Thing/list block args.
+    featureVersion: '1.78.0',
+    contractVersion: '1.78.0',
+
+
     group: 'things',
     title: 'Things (full CRUD)',
     endpoint: '/api/v1/things',
@@ -6232,7 +6304,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         }
       }
     ],
-    notes: [
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.78.0 stores Component arguments that hold any Thing value. A Component\'s args list is { name, label?, description?, default? }; type is now an optional input hint (string, text, number, boolean, enum or color, a short word) rather than required. default, savedArgs and a page block\'s args may each hold text, a finite number, yes/no, null, a Thing of named values or a list, on component, element, text and container blocks; argBindings stay text, numbers or yes/no. Values are stored and drawn as data, never as template code; __proto__, constructor and prototype are refused as property names. Clients that save such values should require 1.77.0 (api.things-update 1.37.0).', 'Version 1.76.0 stores the blocks Builder makes when it expands a Component that uses the React-parity operators: element blocks may carry value (a text run: text, or one ttExpr, ttCount or ttArg), part (before, after or empty under an expanded ttEach; trigger or close under a tt-dialog) and wrap ({ ttUse, props }, { ttSlot, bind } or { ttLet: { bind, onError } }), and the tt-effect and tt-dialog tags. Discovery visits a ttUse wrap\'s children with its props unbound and its slot children in the caller\'s scope, as for the template; copies rewrite a tt-dialog block\'s closeOnAction.', 'Version 1.74.0 stores and discovers Builder child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet expressions, tt-effect and tt-style keyframes and conditions; composition copies rewrite Actions and media inside template definitions, slots and fallbacks, and media passed as child-template props is discovered.', BUILDER_PARITY_NOTE, 'Version 1.73.0 stores component-block props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior } (other keys are ignored as before; a wrong type is refused naming props.<key> and the allowed values) and discovers, copies and rewrites media in ttEach before/after nodes and every row a list window can show.', BUILDER_LISTS_NOTE, 'Version 1.69.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.51.0 removes the application JSON body-size ceiling for authenticated Post and Data writes after authorization and rate admission.', "Version1.50 stores reusable tt-rich-text fields/read views, context-enabled tt-menu editable target/content/trigger slots, generic map marker scale/zoom/grouping presentation, and typed Action descriptors without a fixed input-count ceiling. Schema/ACL/JSON/resource-budget validation is unchanged.",
+
+      'DELETE accepts private chat-archive roots only for a first-party user account on the same origin and the home data plane. Whole-archive attachment cleanup precedes accounted relational deletion. Individual historical rows remain protected. Optional expectedUpdatedAt is checked in the claiming transaction; a stale preview returns 409 before object cleanup. Incomplete cleanup returns a recoverable 503 without exposing storage details. PATs, app tokens and service accounts do not gain archive access.',
       'System kinds (user, theme, feed-algorithm, waitlist) are protected: this endpoint refuses to create, update, or delete them — they are managed exclusively by their dedicated endpoints (auth/register, users/profile, themes, algorithms, waitlist).',
       'acl entries: tt:all, tt:user (owner), tt:userFriends, tt:userFamily, tt:user/<username>, each optionally "-" prefixed; the most specific matching entry decides and owners always view. Circles resolve to the owner only until a relationship graph exists.',
       'Every doc stores the root schemaVersion it was written at; admins migrate older docs via /api/v1/admin/migrations.',
@@ -6891,12 +6965,22 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'things-update',
     // Builder SDK: action updates accept scoped lookup steps and literal Vault entry ids.
     // Stored component and page-block arguments use the same media-addition guard as render edits.
-    featureVersion: '1.13.0',
-    contractVersion: '1.13.0',
+    // 1.31.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
+    // 1.33.0: component block props and ttEach before/after, as api.things 1.73.0.
+    // 1.34.0: child templates, expressions, tt-effect and style additions, as api.things 1.74.0.
+    // 1.35.0: optional post crystal.width ('full' or null), as api.things 1.75.0.
+    // 1.36.0: expanded template blocks (value, part, wrap, tt-effect, tt-dialog), as api.things 1.76.0.
+    // 1.37.0: Webpage native blocks keep an optional children list, as api.things 1.77.0.
+    // 1.38.0: Component arguments holding any Thing value, as api.things 1.78.0.
+    featureVersion: '1.38.0',
+    contractVersion: '1.38.0',
+
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
-    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags.',
+    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.38.0 accepts the same Component arguments holding any Thing value (untyped descriptors, Thing/list defaults, savedArgs and block args) as api.things 1.77.0.', 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+
     detail:
       'Version 1.13 adds optional validated media maxOutputSize/maxOutputUnit settings; no local file bytes are saved. ' +
       'Version 1.12 accepts validated intrinsic media containers with individually editable child blocks; selected local bytes are never stored. ' +
