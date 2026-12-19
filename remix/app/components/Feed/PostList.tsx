@@ -3,6 +3,7 @@ import { Box, Button, Center, Flex, Skeleton, SkeletonCircle, SkeletonText, Text
 
 import { PostCard } from './PostCard';
 import { useViewTracking } from './useViewTracking';
+import { useLoadMoreSentinel } from '~/hooks/useLoadMoreSentinel';
 import type { EngagementEvent, PostChange, PublicPost } from './feedTypes';
 
 // The feed column: PostCards + an IntersectionObserver sentinel for infinite
@@ -26,7 +27,7 @@ export type PostListProps = {
   expandAllComments?: boolean;
 };
 
-const SkeletonCard = () => (
+export const SkeletonCard = () => (
   <Box
     background="var(--tt-card, #ffffff)"
     boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
@@ -63,7 +64,7 @@ const SkeletonCard = () => (
 // The j/k focus ring lives here too, as a plain boolean prop rather than the
 // focused id: only the row losing focus and the row gaining it change props,
 // so the memo still holds for every other mounted card.
-const PostRow = React.memo(function PostRow({
+export const PostRow = React.memo(function PostRow({
   post,
   focused,
   expandAllComments,
@@ -99,39 +100,16 @@ const PostRow = React.memo(function PostRow({
   );
 });
 
+// The shared infinite-scroll sentinel; Feed.tsx imports it from here.
+export { useLoadMoreSentinel };
+
 export const PostList = (props: PostListProps) => {
   const { posts, loading, hasMore, onLoadMore, onPostChanged, onEngagement, emptyLabel, focusedPostId, expandAllComments, active = true } = props;
 
-  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useLoadMoreSentinel({ loading, hasMore, active, onLoadMore });
   // public view-count telemetry — wired here so every PostList surface (feed,
   // profile) reports views without per-page plumbing
   const { observeView } = useViewTracking();
-
-  // refs so the observer callback always sees fresh state without re-wiring
-  const loadMoreRef = React.useRef(onLoadMore);
-  loadMoreRef.current = onLoadMore;
-  const stateRef = React.useRef({ loading, hasMore, active });
-  stateRef.current = { loading, hasMore, active };
-
-  React.useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          if (!stateRef.current.active || stateRef.current.loading || !stateRef.current.hasMore) return;
-          loadMoreRef.current();
-        });
-      },
-      { rootMargin: '600px 0px' }
-    );
-
-    observer.observe(sentinel);
-
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <Flex flexDirection="column" rowGap={4} width="100%">

@@ -592,7 +592,14 @@ const PostAttachmentsGallery = ({
 			{files.length > 0 && (
 				<Flex flexDirection="column" rowGap={1.5}>
 					{files.map((attachment) => (
-						isPdfAttachment(attachment) ? <PdfViewer key={attachment.id} attachment={attachment} version={contentVersion} /> : <AttachmentFileItem key={attachment.id} attachment={attachment} compact={compact} contentVersion={contentVersion} />
+						isPdfAttachment(attachment) ? (
+							// The name row keeps a PDF identifiable, tappable and its
+							// download link copyable even before the viewer loads.
+							<Flex key={attachment.id} direction="column" rowGap={1} minWidth={0}>
+								<AttachmentFileRow attachment={attachment} compact={compact} />
+								<PdfViewer attachment={attachment} version={contentVersion} />
+							</Flex>
+						) : <AttachmentFileItem key={attachment.id} attachment={attachment} compact={compact} contentVersion={contentVersion} />
 					))}
 				</Flex>
 			)}

@@ -65,7 +65,7 @@ async function closeServer(server) {
 }
 
 /** Own the listening socket throughout startup; never probe an unknown server. */
-async function startRendererServer({ profilePath, loadApplication, selectedPort }) {
+async function startRendererServer({ profilePath, loadApplication, selectedPort, handleRequest }) {
     if (selectedPort !== undefined && (!Number.isInteger(selectedPort) || selectedPort < 1024 || selectedPort > 65535)) {
         throw new Error('Invalid selected Desktop port');
     }
@@ -79,7 +79,9 @@ async function startRendererServer({ profilePath, loadApplication, selectedPort 
         if (!middleware) {
             response.writeHead(503, { 'Cache-Control': 'no-store' }); response.end(); return;
         }
-        Promise.resolve().then(() => middleware(request, response)).catch(() => {
+        // handleRequest (the web-bundle overlay) answers first; false falls through to Nitro.
+        Promise.resolve().then(() => handleRequest?.(request, response)).catch(() => false)
+            .then(handled => handled || middleware(request, response)).catch(() => {
             if (!response.headersSent) response.writeHead(500, { 'Cache-Control': 'no-store' });
             response.end();
         });

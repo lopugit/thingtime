@@ -110,6 +110,27 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
+**The app layout is a Builder page (2026-12-18)**
+- **The root draws one Builder page, the Thingtime app; native and Builder
+  parts are both blocks of it.** Owner: "Instead of having a layout file with
+  all the native React components, it just renders the builder component with
+  the ThingTime app. Everything renders the same, like with the native nav,
+  and it's switchable to the builder nav. All the components are now defined
+  in a builder app, with builder pages, layouts, and component ordering. The
+  components are either the existing native components just rendered through
+  builder, or they're builder components." `root.tsx` keeps only the
+  providers; the layout is `schemas/thingtimeApp/appLayout.ts`, one native
+  block per region (every global host, the navbar, the page, the footer and
+  the drawer), and frame regions (the shell, the page scroll, the page area)
+  wrap their child blocks so the DOM is exactly what the hand-written root
+  drew. One registry (`components/Shell/AppLayoutHost.tsx`) maps each region
+  key to its component and keeps its gate (popup, password screens, signed-in
+  owner) in code. Native Thingtime always draws the built-in layout; Builder
+  Thingtime draws the viewer's own copy (the Thingtime app's `app` page) when
+  it still has every region exactly once, and the built-in one otherwise, so
+  no edit can lose the page, the navigation or a host. Regions only draw in
+  the root, never inside a page.
+
 **Moderation and privacy (2026-12-13)**
 - **Moderators only see public and link-shared content.** Owner: "Private
   content should stay private, only content which is accessible via a public
@@ -123,6 +144,93 @@ These patterns show up again and again — default to them when unsure:
   the kind, owner, audience and verdict so the flag can still be judged and
   overridden; the excerpt, file name, label and text are withheld, and a
   deleted Thing counts as hidden.
+
+**Builder Thingtime pages (2026-12-18)**
+- **All of Thingtime becomes customisable as Builder pages, one surface at a
+  time, with choice over replacement.** Owner goal, run by the project
+  manager: rebuild each surface as a Builder page the viewer can edit, in this
+  order after the Things library: the home feed, then Settings (one page per
+  section), then Messages, one PR each. Native stays the default, Builder is
+  switchable (logo menu or Settings → Appearance), and there is always a way
+  back (Reset to default, or switch to native).
+- **Home feed: each post stays the native post card.** The feed page is
+  editable blocks around native parts; every post is the unchanged `PostCard`
+  portalled into its own keyed slot (`data-user-shell-key`), so the post card
+  keeps one owner and a post author's own components never run inside the
+  shell's trusted context. Pagination, refresh, optimistic posts, reactions,
+  engagement and view reporting are the same code in both layouts
+  (`PostRow`, `SkeletonCard` and `useLoadMoreSentinel` are shared from
+  `PostList.tsx`). In the editor every feed part shows a labelled placeholder
+  so the viewer can select and move it.
+- **Settings: one Builder page per category, drawn from one item table.**
+  Each settings category is its own page (`settings-<tab>`) in the Thingtime
+  app, used by both the settings page and the popup, so a change to a
+  category shows in both. The items of every category live in one table
+  (`Settings/settingsPageItems.ts`) that the native layout reads too, so the
+  two layouts cannot list different settings. Section cards, titles,
+  descriptions, summaries and tabs are editable blocks; each section's
+  controls stay native (they are forms with their own state, saving and
+  permission checks). **Customise settings in Builder** opens the Appearance
+  page; the other categories are pages of the same app. The earlier
+  appearance `settings` Component stays as it is for apps that already use it.
+
+- **Messages: the Messenger frame is a Builder page; lists, chats and
+  dialogs stay native.** In Builder Thingtime `/messages` draws one page
+  (`thingtime-messages`): the column card, the Spaces / Chats switch, the
+  ✦ AI button and the empty message are editable blocks. The chat list, the
+  open conversation and the Lopu-chats checkbox are native parts in slots,
+  because they hold live polling, drafts, read state and composer focus.
+  The dialogs stay outside the page so they open the same in both layouts.
+  Native stays the default; **Customise Messages in Builder** opens the page.
+- **Notifications: the history page's frame is a Builder page; the inputs and
+  rows stay native.** In Builder Thingtime `/notifications` draws one page
+  (`thingtime-notifications`): the header, category chips, Unread only, the
+  summary, Mark all read, the messages, Load older and the signed-out card are
+  editable blocks. The search box (debounced into the URL), the type menu, the
+  two day fields and each notification row are native parts in slots; the
+  rows repeat one keyed slot each, and a Builder row template is the next
+  step. The page reads `shell.notificationsPage`, because `shell.notifications`
+  already holds the bell's count. Native stays the default; **Customise
+  notifications in Builder** opens the page. Retry on a failed load now
+  reloads: it used to set the same filters again, which changed nothing and
+  so never refetched.
+- **Builder dark buttons hover with the theme's text colour, like native.**
+  Native dark buttons are Chakra's neutral solid Button. The theme's hover
+  only dims (`opacity: 0.85`), but Chakra merges its own solid hover
+  (`bg: ttInk.600`, which is `--tt-text`) under it, so hovered and pressed
+  they show the text colour. The Builder pages copy what native shows, not
+  what the theme file intends; one test checks every ink-filled block. If
+  the merged hover is ever judged a bug, fix the theme and the Builder rules
+  together.
+- **Search: the page's frame is a Builder page; the inputs and cards stay
+  native.** In Builder Thingtime `/search` draws one page
+  (`thingtime-search`): the query frame and Search button, Add filter, Search
+  by schema, Clear filters, the schema browser with its chips, sort pills and
+  `/schemas` link, the refine header, the result count, the Standard/Data
+  switch, the empty card and Load more are editable blocks. The query box, the
+  match/kind/sort menus, the schema finder, the condition rows and each
+  subspace, person and result card are native parts in slots. The query box
+  sits in its own form inside its slot, so Enter still searches. Schema chips
+  are buttons in a keyed `ttEach` and now say which one is picked with
+  `aria-pressed`. Native stays the default; **Customise search in Builder**
+  opens the page. The Search button and the picked schema keep Chakra's fixed
+  pink (`colorScheme="pink"`), because native Search does, so no theme
+  (Contrast included) changes them yet; moving both layouts to the theme
+  accent (`--tt-accent`) is one later change.
+- **Lopu: the chat page's frame is a Builder page; the conversations and the
+  chat stay native.** In Builder Thingtime `/lopu` draws one page
+  (`thingtime-lopu`): the header (eyebrow, 🦄 avatar, title, status), Chat |
+  Voice, the conversations toggle, the phone header row, the column frames
+  and the signed-out welcome are editable blocks. The conversations list and
+  the chat (thread, composer, model and attachment pickers, streaming) are
+  native parts in slots, and the phone's conversations sheet is a dialog
+  outside the page. Only chat mode is rebuilt: `/lopu/voice` keeps its native
+  page. The avatar is blocks, not a slot, so its ring and emoji can be
+  restyled. The phone layout follows the shell's own mobile flag (the native
+  breakpoint), so each width has one DOM, not two hidden by CSS. Native stays
+  the default; **Customise Lopu page in Builder** opens the page. Template CSS
+  may now set `-webkit-line-clamp`, `-webkit-box-orient` (a one-line clamp,
+  Chakra's `noOfLines`) and `-webkit-tap-highlight-color`.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

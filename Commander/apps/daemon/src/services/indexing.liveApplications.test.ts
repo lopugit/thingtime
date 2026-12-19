@@ -282,7 +282,10 @@ describe('index writer availability', () => {
         const reads = readStatus.mock.calls.length;
         const before = started.mock.calls.length;
         await vi.advanceTimersByTimeAsync(AUTOMATIC_RETRY_BASE_MS);
-        await vi.waitFor(() => expect(readStatus.mock.calls.length).toBeGreaterThan(reads));
+        // A busy test run can take longer than waitFor's default second.
+        await vi.waitFor(() => expect(readStatus.mock.calls.length).toBeGreaterThan(reads), {
+          timeout: 10_000,
+        });
         for (const scope of scopes().slice(before)) ticks[scope]?.push(minute);
       }
       // Without backoff every one-minute tick restarted it: 11 doomed scans.
@@ -299,7 +302,7 @@ describe('index writer availability', () => {
     } finally {
       await live.cleanup();
     }
-  });
+  }, 30_000);
 
   it('retries a failed path delta instead of dropping its changes', async () => {
     const live = await fixture('linux');

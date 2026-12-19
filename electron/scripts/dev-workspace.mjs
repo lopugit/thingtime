@@ -5,13 +5,15 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 const { stopOwnedProcessGroup } = createRequire(import.meta.url)('../lib/local-runtime.cjs');
+// Separate apps (install:local --separate) share this port scheme and skip triples a workspace owns.
+const { isolatedPortBase } = createRequire(import.meta.url)('../lib/separate-apps.cjs');
 export const developmentEnvironment = () => Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'USER', 'LANG', 'SHELL'].filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]));
 
 export function retainedWorkspace(name, home = homedir()) {
 	if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new Error('Use a lowercase development workspace name containing letters, numbers and hyphens.');
 	const root = path.join(home, 'Library/Application Support/Thingtime Dev', name);
 	const identity = `com.thingtime.desktop.dev.${createHash('sha256').update(name).digest('hex').slice(0, 12)}`;
-	const apiPort = 21000 + (parseInt(createHash('sha256').update(name).digest('hex').slice(0, 8), 16) % 11000) * 3;
+	const apiPort = isolatedPortBase(name);
 	return { root, identity, name, profile: path.join(root, 'profile'), source: path.join(root, 'source/electron'),
 		runtime: path.join(root, 'runtime/Electron.app'), app: path.join(home, 'Applications', `Thingtime Dev ${name}.app`),
 		settings: path.join(root, 'settings.json'), log: path.join(root, 'development.log'), apiPort, databasePort: apiPort + 1, inspectorPort: apiPort + 2 };

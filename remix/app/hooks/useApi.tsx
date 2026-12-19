@@ -16,7 +16,7 @@ import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorkspaceCatalog, type BackupWorkspaceEntry, type BackupWorkspacePage, type BackupWorkspaceReview, type BackupWorkspaceCommand } from '~/backups/workspace';
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
@@ -77,6 +77,7 @@ import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './a
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
 import { HOST_REQUEST_MS } from '~/utils/workGuard';
+import { getElectronBridge, selectedDesktopApiOrigin } from '~/utils/electronBridge';
 
 const refreshRootData = () => {
   window.dispatchEvent(new Event('thingtime:root-data-refresh'));
@@ -1130,10 +1131,10 @@ export function useApi() {
 				)
 			},
 			remove: useCallback(
-				async (args: { id: string; targetId?: string }) => {
+				async (args: { id: string; targetId?: string }, options?: ThingRequestOptions) => {
 					const ret = asyncFetcher.submit(
 						{ id: args?.id, ...(args.targetId ? { targetId: args.targetId } : {}) },
-						{ action: '/api/v1/attachments/delete', errorContext: args.targetId ? 'delete an attached file' : 'remove a draft file' }
+						{ action: '/api/v1/attachments/delete', ...options, errorContext: args.targetId ? 'delete an attached file' : 'remove a draft file' }
 					);
 					ret.then(refreshRootData).catch(() => {});
 					return ret;
@@ -1307,6 +1308,12 @@ export function useApi() {
         [asyncFetcher]
       )
     },
+    deleteDevice: useCallback(async (deviceId: string, options: ThingRequestOptions) => {
+      await requireThingtimeCapability('api.devices-disconnect', '1.1.0', options.expectedApiOrigin);
+      return asyncFetcher.submit({ deviceId, deleteDevice: true }, {
+        action: '/api/v1/devices/disconnect', ...options, errorContext: 'delete the device'
+      });
+    }, [asyncFetcher]),
     deviceFolders: {
       inspect: useCallback(async (deviceId?: string, options?: ThingRequestOptions, cursor?: string) => {
         await requireThingtimeCapability('api.devices-folders', '1.0.0', options?.expectedApiOrigin);
@@ -1524,6 +1531,7 @@ export function useApi() {
           if (hasPostMediaStyling(args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things-update', POST_MEDIA_STYLE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (args?.crystal?.width === 'full') await requireActiveThingtimeCapability('api.things-update', POST_FULL_WIDTH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           let confirmStorageCloudWrite: (() => Promise<string | null | undefined>) | undefined;
+          let storageApiOrigin = origin;
           if (origin && typeof args?.id === 'string' && !character && !options?.characterId && storageOwner &&
             expectedDataPlane === 'home' && options?.storageMode !== 'cloud' &&
             (!options?.expectedApiOrigin || options.expectedApiOrigin === origin)) {
@@ -1537,9 +1545,21 @@ export function useApi() {
                 if (!(error instanceof replicas.ReplicaLookupUnavailable)) throw error;
               }
             }
-            confirmStorageCloudWrite = () => replicas.checkGenericCloudThingUpdate(storageScope, args.id, guard, () => {
-              rootIdentity.changed(); refreshRootData();
-            }, options?.signal);
+            confirmStorageCloudWrite = async () => {
+              const bridge = getElectronBridge();
+              if (bridge) {
+                if (!bridge.getInfo) throw new Error('The selected API server is unavailable.');
+                const info = await bridge.getInfo();
+                guard();
+                storageApiOrigin = selectedDesktopApiOrigin(origin, info);
+                if (!storageApiOrigin) throw new Error('The selected API server changed.');
+              }
+              return replicas.checkGenericCloudThingUpdate({
+                ...storageScope, apiOrigin: storageApiOrigin ?? origin, rendererOrigin: origin,
+              }, args.id, guard, () => {
+                rootIdentity.changed(); refreshRootData();
+              }, options?.signal);
+            };
           }
           if (sharedContentWrite(args)) await requireSharedContentCapability('api.things-update', options);
           if (usesSourceInputReferences(args?.crystal)) await requireThingtimeCapability('api.things-update', SOURCE_INPUT_REFERENCE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
@@ -1552,6 +1572,7 @@ export function useApi() {
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things-update', PAGE_COLLECTION_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things-update', LIST_WINDOW_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things-update', BUILDER_PARITY_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things-update', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
 
           if (args?.expectedAclRevision !== undefined) await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
           if (args?.thingtime !== undefined) await requireThingtimeCapability('api.things-update', args?.thingtime?.includes('reaction') ? '1.15.1' : '1.15.0');
@@ -1579,9 +1600,9 @@ export function useApi() {
                 (writeOrigin && writeOrigin !== origin))
               throw new DOMException('Storage scope changed', 'AbortError');
             for (const [feature, minimum] of Object.entries(THING_STORAGE_CLOUD_WRITE_REQUIREMENTS))
-              await requireThingtimeCapability(feature, minimum, origin);
+              await requireThingtimeCapability(feature, minimum, storageApiOrigin ?? origin);
             guard();
-            writeOrigin = origin;
+            writeOrigin = storageApiOrigin ?? origin;
             writeActor = storageOwner;
           }
           options?.signal?.throwIfAborted();
@@ -1659,6 +1680,7 @@ export function useApi() {
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things']);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things']);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things']);
+          if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things']);
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
           if (usesPdfBlocks(args?.crystal)) { await requireThingtimeCapability('api.things', PDF_BUILDER_REQUIREMENTS['api.things']); await requireThingtimeCapability('api.things-update', PDF_BUILDER_REQUIREMENTS['api.things-update']); }
@@ -1700,6 +1722,7 @@ export function useApi() {
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
 
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
@@ -1794,9 +1817,9 @@ export function useApi() {
         [asyncFetcher]
       ),
 			remove: useCallback(
-				async (args) => {
-					await requireThingtimeCapability('api.things', '1.12.0');
-					const ret = asyncFetcher.submit({ id: args?.id, expectedUpdatedAt: args?.expectedUpdatedAt }, { action: '/api/v1/things', method: 'DELETE' });
+				async (args: { id?: string; expectedUpdatedAt?: string }, options?: ThingRequestOptions) => {
+					await requireThingtimeCapability('api.things', '1.12.0', options?.expectedApiOrigin);
+					const ret = asyncFetcher.submit({ id: args?.id, expectedUpdatedAt: args?.expectedUpdatedAt }, { action: '/api/v1/things', method: 'DELETE', ...options });
 					ret.then(refreshRootData).catch(() => {});
 					return ret;
 				},
@@ -2058,9 +2081,9 @@ export function useApi() {
         [asyncFetcher]
       ),
       remove: useCallback(
-        async (args) => {
+        async (args: { id: string }, options?: ThingRequestOptions) => {
           await requireAccountCollectionCapability('api.algorithms-delete');
-          const ret = asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/algorithms/delete' });
+          const ret = asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/algorithms/delete', ...options });
           // deleting the active algorithm clears the server-side pointer —
           // refresh so the feed doesn't keep requesting a dead algorithm
           ret.then(refreshRootData).catch(() => {});
@@ -2171,7 +2194,7 @@ export function useApi() {
         },
         [asyncFetcher]
       ),
-      remove: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/themes/delete' }), [asyncFetcher]),
+      remove: useCallback(async (args: { id: string }, options?: ThingRequestOptions) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/themes/delete', ...options }), [asyncFetcher]),
       setActive: useCallback(
         async (args) => {
           const ret = asyncFetcher.submit({ themeId: args?.themeId ?? null }, { action: '/api/v1/themes/active' });
