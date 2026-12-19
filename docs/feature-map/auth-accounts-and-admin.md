@@ -977,10 +977,104 @@ browserProviderAppId client, extension tests and `browser-extension/test/appid-b
 
 ### iOS credential-provider host
 
-`iOS/project.yml` embeds the shared `apple/PasswordProvider` controller in the
-main iOS app. `iOS/Thingtime/Web/PasswordProviderBridge.swift` handles canonical
-native password messages without exposing session cookies. The shared
-`PasswordHostRequestScope` and `PasswordHostCommitFence` gate exact origins,
-unique secure cookies and asynchronous document/account changes. Run the Swift
-core tests, iOS release/profile Python tests and `password_provider_signing_test.rb`;
-see the iOS README for simulator builds and separate physical acceptance.
+Character creation: `auth/characters.ts` and `accounts/accountLinks.ts` bind an
+optional normalized handle to the owner/request ID through a protected roster
+receipt in the canonical registration transaction. `api.auth-characters` 1.3.0
+adds chosen handles; `CharactersSettings.tsx` and `characterClient.ts` negotiate
+that version for this operation. Run `test:characters` and the creation/receipt
+regressions; see [Characters](../characters.md).
+
+Admin scheduled invocation reporting: `Admin/PlatformReportingSettings.tsx`
+composes `platformReportingSettingsBlocks.ts` through the normal editable
+settings document host, uses exact account/origin transport and negotiates
+`api.admin-platform-reporting` 1.0.0, groups 1.2.1 and users-profile 1.2.0.
+The UI resolves public handles, selects private audience groups, preserves
+same-account drafts and fences uncertain group creation. The synthetic browser
+regression is `scripts/test-platform-reporting-ui.mjs`; real-account readback and
+log delivery remain independent acceptance gates.
+
+## Session error recovery
+
+`components/Layout/RootRecovery.tsx` runs `utils/sessionRecovery.ts` while its
+error screen is mounted. It probes the existing `/api/root-data` session GET
+with the current query and validates its root contract before reloading the
+current full URL. `hooks/backgroundRefresh.ts` coalesces probes, slows failures
+and hidden-tab polling, and wakes on focus/online. A tab-local non-sensitive
+reload guard prevents rapid boot/reload loops; thirty seconds of stable
+successful `root.tsx` rendering clears it. Recovery never invokes the
+temporary-account POST or other actions.
+Run `test:root-data` and `test:hooks`; use TESTING.md's session read checklist.
+
+When the route error is a chunk-load failure (`isStaleChunkLoadError` in
+`utils/staleChunkRecovery.ts`: a deploy replaced the screen's code and the one
+guarded reload did not fix it), the same screen instead says "A newer version
+of Thingtime is available" with one Reload button, and hides the session and
+desktop-connection controls. The session probe and its back-off still run.
+`RootRecovery.test.tsx` (in `test:preview-build`) renders both cases.
+
+Scheduled jobs in Admin use the editable `JobScheduleSettings` document,
+`api.admin-job-schedules` and home database settings. The scheduler and signed
+GitHub dispatch use the same registered job paths and one atomic UTC-day claim.
+The default digest is weekly on Sunday. All other defaults run daily.
+
+The Admin deployment profile editor uses separate editable blocks in
+`Admin/deploymentProfileBlocks.ts`. The home-plane store in
+`ciControl/deploymentProfiles.ts` protects each destination and revision.
+`admin/ci/deployment-profiles` requires the active administrator, while
+`integrations/ci/deployment-profiles` is a purpose-bound, signed controller
+read. Register both through the API docs and Nitro catch-all.
+
+## Automation switches (Admin → Automation)
+
+One administrator on/off switch per automatic, repeating or scheduled feature;
+all are off unless turned on. See `TESTING.md` → "Automation switches".
+
+| Concern | Path |
+| --- | --- |
+| Switch catalogue, defaults, activity-id → switch mapping | `app/automation/automationSwitches.ts` |
+| Settings singleton store (`automation-switches`) | `app/api/utils/automation/automationSwitchesStore.ts` |
+| Public read (CDN-cached) | `app/routes/api/v1/automation/switches/_switches.tsx` (`api.automation-switches`) |
+| Admin read/save | `app/routes/api/v1/admin/automation-switches/_automation-switches.tsx` (`api.admin-automation-switches`) |
+| Browser enforcement | `app/automation/automationSwitchesClient.ts`, consumed by `app/activity/activityManager.ts` (`blocked`) and `app/hooks/backgroundRefresh.ts` (`blocked`) |
+| Scheduled jobs | `claimScheduledDay` in `app/api/utils/automation/jobSchedules.ts` checks `scheduled.<job id>` |
+| Admin UI (editable blocks) | `app/components/Admin/AutomationSwitchesSettings.tsx`, `automationSwitchBlocks.ts` |
+| Native readers | `iOS/Shared/ThingtimeAutomationSwitches.swift` (iPhone + Watch), `macos/ThingtimeNode/Sources/ThingtimeNodeCore/ThingtimeAutomationSwitches.swift` |
+
+When adding a new poller, register it through `activityInterval` or
+`subscribeBackgroundRefresh` (unlisted ids fall under `web.other`), or add a
+switch to the catalogue and check it before starting native or server loops.
+Tests: `npm --prefix remix run test:automation`.
+
+## Agent token requests
+
+An agent that can only open links asks a user for a personal access token at
+`GET /api/v1/user-request-token-get?payload={"user":"<username>"}`. Only
+ordinary accounts are targets (not temporary or Character accounts). The owner
+receives an `agent-request` notification on every device that opens
+`/agent-requests?request=<id>`. There they approve with any combination of
+the four rules plus individually ticked scopes from the shared catalog, or an
+existing token, or deny. Every option is a tick box. Deciding requires a full session (`getCurrentUser`);
+PATs, including through `-get`, get 401. Approval mints an allowGet PAT
+(`createdVia: 'agent-request'`) or turns GET links on for the chosen existing
+token. Selected things are granted through `grantThingAclEntries` with
+`tt:token/<jti>` rows. A failure after minting revokes the new token and
+releases the claim. Requests are `agent-request-v1` rows in the home `authOtps`
+satellite (FUNDAMENTALS §3). A password reset deletes them and revokes PATs.
+The agent's secret is the only way to collect the token, and the token string
+is never stored or returned to the owner. Run `test:agent-requests`,
+`test:notifications` and `test:pat-scopes`; see
+[agent GET requests](../agent-get-requests.md) and the TESTING.md "Agent token
+requests" checklist.
+
+## Local AI endpoints (macOS)
+
+**Secure Vault → Local AI endpoints** renders the account-editable
+`localAIProxyBlocks.ts`. The renderer negotiates `node.local-ai-proxy` 1.0.0
+through the Electron bridge. Electron verifies the active full account and
+selected API origin using the same authenticated desktop identity read as
+folder sync, then calls the signed Node's local XPC method
+`local-ai-proxy.manage`. The bundled `MCP/src/nodeRuntime.ts` dispatches to
+`localAIProxy/service.js`; no cloud route can forward commands or access host
+loopback addresses. The service publishes the routes and feature versions
+from its own listener, as described in the
+[Node runbook](../../macos/ThingtimeNode/README.md#local-ai-endpoints).

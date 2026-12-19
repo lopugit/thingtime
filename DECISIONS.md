@@ -110,16 +110,16 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
-**No Vercel Analytics in the desktop app (2026-12-19)**
-- **The desktop app skips the Vercel Analytics script instead of the local
-  server learning a fake `/_vercel/insights` route.** Vercel serves that
-  script and its beacon only to its own deployments. The desktop app serves
-  the same web build from a local server, which answered the script with the
-  HTML shell, so every full load threw "Unexpected token '<'" and no visit was
-  counted anyway. Gating the `analytics` region on the existing desktop flag
-  (`useElectronDesktop`) removes the error and sends nothing from the desktop
-  app; web analytics are unchanged. Desktop usage analytics, if wanted, would
-  be a separate choice.
+**A screen whose code a deploy replaced says so, not "couldn't load your session" (2026-12-19)**
+- **When the root error is a chunk-load failure, the error screen says "A
+  newer version of Thingtime is available" with one Reload button.** The
+  session is fine; the deploy moved on. Before, it showed the session error
+  copy, its Try again button (a revalidate, which cannot fetch the missing
+  code) and the desktop-connection help. Every other root failure keeps the
+  session page.
+- **The session probe and its back-off keep running on both screens.** A
+  healthy session still reloads the page on the same 30 s to 5 min schedule,
+  so a tab left open recovers on its own; Reload is the immediate way.
 
 **The app layout is a Builder page (2026-12-18)**
 - **The root draws one Builder page, the Thingtime app; native and Builder
