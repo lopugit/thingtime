@@ -3231,3 +3231,337 @@ with `TT_PLAYWRIGHT_MODULE` pointing to the installed Playwright module. On macO
 it applies a process-tree OS network boundary allowing only loopback port 13820,
 uses no real credentials/backend, and writes screenshots/traces to
 `remix/tmp/menu-bar-qa/`. It fails closed if the boundary cannot be established.
+
+### Characters and private agent coordination
+
+Run `npm --prefix remix run characters:preflight -- --origin https://thingtime.com`
+before coordination (substitute your selected origin). It validates public
+discovery without credentials; successful discovery still requires an authorized
+Character session and verified private membership. See the runbook for Cloudflare
+403 diagnostics and the separate sign-in/membership steps. No new server settings
+or secrets are required.
+
+[Characters](docs/characters.md) documents setup, password modes, API capability
+negotiation, owner privacy, independent subspace membership and isolated acceptance.
+No new deployment secret is required. Use the existing authenticated account to
+create a Character, save agent credentials in its password manager, and have a
+moderator add that Character to the intended private coordination subspace.
+Do not put account-specific IDs or credentials into fork setup files.
+
+### Personalizing sensitive settings layouts
+
+Desktop runtime, endpoint and previous-workspace recovery controls use ordinary
+Builder blocks. Choose **Edit layout** to adjust their text, order and presentation;
+live native actions pause while editing. Offline desktop layouts save on this
+device under their origin and runtime authority, so connection repair does not
+require a cloud account. Account settings layouts use private webpage Things and
+require `api.things` 1.35.0, `api.webpages-resolve` 1.6.0,
+`api.actions-run` 1.7.0 and `api.mongodb-endpoint` 1.1.0 on the selected API.
+Desktop requests use the existing same-origin API proxy; no cross-origin cookies
+or credential copying are introduced. Concurrent edits refuse stale saves.
+
+Saved documents contain authored blocks only. Password/file values, MongoDB
+credentials, OAuth tokens and transfer files remain in transient/native adapters;
+external component loaders and data Actions cannot be inserted into these
+sensitive layouts. Offline layout writes require browser Web Locks.
+
+### File-sync release and installed Password AutoFill
+
+The combined Mac app includes both approved folder-sync/export adapters and the
+standalone Password AutoFill host/extension. Build them through the canonical
+`npm run build-electron` path, then install only the verified app with
+`corepack pnpm@10.12.1 --dir electron install:local`. Do not replace the
+file-sync main/preload files wholesale with an older installed-app branch.
+
+For a fork, set `THINGTIME_PASSWORD_SIGNING_IDENTITY` to the intended Apple
+signing identity (it may fall back to `THINGTIME_NODE_SIGNING_IDENTITY`) and
+`APPLE_TEAM_ID` or `DEVELOPMENT_TEAM` to your team. When using manual provisioning,
+set both `THINGTIME_PASSWORD_HOST_PROFILE` and
+`THINGTIME_PASSWORD_PROVIDER_PROFILE`; use profile names, never credential
+contents. Optional `THINGTIME_PASSWORD_REGISTER_DEVICE=1` enables Xcode device
+registration. Keep signing assets in Keychain/Xcode's supported stores. The
+helper host and extension need their stable bundle identifiers, the shared
+Keychain group and AutoFill entitlements provisioned for the same team.
+
+`npm --prefix electron run build:passwords` builds the helper; the canonical
+`verify:signed` path also checks its nested signatures, identity/team, entitlement
+and provisioning contracts. `CODE_SIGNING_ALLOWED=NO` is for isolated compilation
+only and does not establish installed AutoFill or Keychain acceptance. Never
+install an unsigned helper over a working signed app.
+
+### Commander-backed Mac backup indexing
+
+The signed macOS node bundles the repository's `commander-indexer` Rust binary.
+Install the stable Rust toolchain (including Cargo) before building the desktop
+app; `macos/ThingtimeNode/scripts/build-bundle.sh` builds it with `--locked`,
+packages it beside `ThingtimeNode`, and signs nested code before the app. No
+Commander installation, search database, account credentials or extra service is
+required. Swift-only/iOS hosts keep the existing native scanner.
+
+Run `bash macos/ThingtimeNode/scripts/test-commander-backup.sh` for the Rust suite
+and real Rust-to-Swift capture tests. Backup mode uses the shared bounded parallel
+walker, no-follow descriptor-relative hashing, the existing multipart fingerprint
+format and the saved sync ignore list. It does not read repository `.gitignore`
+files. Private JSONL protocol version 1 travels over task-owned pipes, with a
+required hello/completion and successful exit before the host can seal a capture.
+The private SQLite inventory, account/grant checks and upload worker stay canonical.
+Symlinks and special files remain explicitly reported skips until supported.
+
+A temporary identity timeout, offline connection, HTTP408/429 or server5xx leaves
+the private capture intact. Status/effects still require fresh authorization;
+sealing waits with capped backoff. Revocation, changed grants and cancellation
+still stop the job. Automatic sync can retry the same capture after reconnecting.
+
+
+Mac file access 1.10.0 also negotiates `pageSize` for sealed inventory import.
+New clients request up to 4096 rows within the existing 512 KiB response bound;
+older hosts and omitted options retain 128-row responses. The client splits each
+batch into the existing 128-row journal format. Each request still checks the
+account, selected origin, device and grant before and after native IO. No new
+service, secret or database migration is required, and saved sealed captures
+remain compatible with the signed update.
+
+### Live cloud file changes (api.files 1.7)
+
+The existing home Mongo replica set must support read-only snapshot sessions
+and collection change streams for `/api/v1/files?rootId=...&changes=1`. Use the
+existing `things` index `{thingtime:1,ownerId:1,createdAt:-1,shareId:1}` and
+canonical Timeline history; no new collection, secret, public channel, or
+background process is required. Grant the application Mongo user its normal
+read/change-stream rights on the home Things collection. An unavailable native
+subscription returns 503 and preserves the client cursor. Never substitute a
+full-tree polling loop. Fork tests use private synthetic data; run
+`npm --prefix remix run test:files` and `test:api-capabilities`.
+
+Acquire the Timeline watermark before streaming the initial inventory, retain
+that watermark through restart, then consume bounded deltas with `after` and
+optional `wait=1`. Folder changes carry a subtree invalidation; expand only that
+subtree with the original root plus `pages=1&subtreeId=...`. Checkpoint the delta
+cursor only after its entries and descendant pages are durable. The source
+queue must drain independently of slow transfers; a tree snapshot is not a live
+subscription, and a missing/invalidated cursor is an explicit reconciliation
+failure rather than absence or permission to delete.
+
+### Empty stored files
+
+Zero-byte uploads are supported for `file` and `file-import` only. Clients
+negotiate `api.attachment-uploads` 1.6, `api.attachment-upload-complete` 1.5,
+`api.attachment-content` 1.16 and `api.files` 1.8 before using this path. Start
+returns a ready zero-part object; it never needs a native multipart loop. The
+private versioned bucket must permit the existing server PutObject operation
+with checksum and conditional-write headers. No new secret or public bucket
+access is required. Upload-start 1.6.2 and completion 1.5.1 conditionally PUT a
+new empty object before HEAD verification: S3 masks a missing key as 403 when
+the runtime role correctly lacks ListBucket. Do not add ListBucket or interpret
+403 as absence. Conditional conflicts and lost replies still require the exact
+attachment identity, immutable version, size and empty checksum before ready.
+The local object adapter stores an actual immutable empty
+object too. Run `node remix/scripts/test-cloud-inventory-pages.mjs --empty-files`
+for a disposable Mongo/store proof covering real authenticated upload, read,
+commit and restore handlers. It never reads the app environment or real data.
+
+
+### Mac folder-upload transport
+
+The host signing POST derives `Origin` from its pinned local window origin to
+pass the unchanged desktop expected-actor mutation fence. Signer diagnostics
+use only fixed categories/status codes in `~/Library/Logs/Thingtime/folder-sync.log`
+(128 KiB plus one rotated file); no credentials or signed destinations are logged.
+
+Part source revalidation uses a positive-length native read at EOF, preserving
+the size/version and physical-path fences without reading extra content. Run
+`npm --prefix electron run verify:folder-upload-native` for real Mac reader/stream
+and HTTP-byte regression coverage in a disposable, network-isolated fixture.
+
+The bundled Mac UI uses a dynamic loopback origin. With the desktop folder
+host's `fileUploadVersion` 1.1.0 capability, shared sync sends checksum-locked
+parts through the authenticated host adapter rather than cross-origin browser
+PUTs. Forks require the selected API's `api.attachment-upload-parts` >=1.1.0
+(with matching major 1), existing attachment storage/signing configuration and
+native range-read support. No bucket CORS exception, embedded credentials or
+browser security override is required. Parts are bounded to 32 MiB; empty files
+retain their zero-part API path. See [the contract](docs/mobile-file-sync.md#desktop-checksum-locked-part-uploads--2026-10-20).
+
+### Native upload speed measurement — 2026-10-21
+
+Mac folder upload 1.1.0 adds exact completed-PUT `payloadBytes` receipts. Transfer
+speed trackers show acknowledged payload samples and shorter per-direction
+measurement coverage, with native updates on completed-part acknowledgment.
+These are not continuous network/wire measurements. Old hosts stay unknown;
+ready uploads add zero, retained offsets and canonical receipt replays add no
+new payload. Unknown intervals can recover without resetting saved units/windows
+or logical entry counts. No additional private setup is required beyond the
+existing paired-device/native upload configuration. Signed installed acceptance
+must verify displayed values against accepted payload sizes before this feature
+is considered complete.
+
+Native identity checks used by indexing, transfers and monitoring share one
+FIFO/in-flight gate per origin/device credential. Its conservative budget allows
+an initial 12-attempt burst, refills three tokens per second and caps charged
+attempts at 180 in every rolling 60 seconds. This replaces the fixed 334 ms
+post-completion gap. Tokens and rolling timestamps are charged at completion
+after `willSend`, reserving one active permit so a delayed HTTP start cannot
+refill then exceed a later burst. Cancellation before `willSend` costs nothing;
+after that boundary it is conservatively charged even if no HTTP was sent.
+
+The documented server default is 240/minute; the live deployment's actual
+configured limit was not read. Shared valid Retry-After cooldowns still enforce
+custom lower limits. No response caching or authentication reduction: queued
+callers recheck cancellation and current credentials, with unchanged owner,
+origin, source and revocation fences. Scope eviction cannot forget live rolling
+history, token debt or cooldown. Installed throughput after this scheduling
+correction remains unverified.
+
+### Bounded small-file upload batches — 2026-10-21
+
+Trusted Mac upload/backup streams negotiate `fileAccessVersion` 1.13.0,
+`fileUploadBatchVersion` 1.0.0 and selected-origin `api.file-sync-batches` 1.0.0.
+Independent absent-target regular files of 1–256 KiB can share a batch of at
+most 256 files and 32 MiB. The first eligible file starts immediately; folders,
+existing targets/conflicts, empty/large files and older adapters retain the
+existing executor. Hardlink paths remain queued under their original IDs and
+are split across batches. No extra secrets or fork-specific setup are needed
+beyond existing private attachment storage, paired devices and folder grants.
+
+Preparation uses a bounded metadata observation and provisional durable index
+entries; those entries grant no source access. One explicit native operation
+checks current identity before/after the batch and validates each local grant,
+path, pinned descriptor and revision before disclosure/PUT, after PUT, and after
+stored fingerprint verification. Electron alone holds authenticated API access
+and signed URLs; no cookies, tokens or network destinations cross XPC. New
+payload dispatch expires after 30 seconds, total operation/callback lifetime is
+180 seconds, and payload workers are capped at 16. Already-issued storage grants
+can stage bytes until expiry after remote revocation; fresh final server and
+configuration checks still gate canonical visibility.
+
+The five bounded control phases are metadata observe, receipt-only prepare
+probe, checksum prepare, stored-content verify and canonical commit. Descriptors
+are capped at 320 KiB, control requests at 512 KiB, and host-only signed-URL
+responses at 2 MiB. Server work uses at most eight provider slots per owner per
+process and fresh authority/namespace checks in bounded waves. The separate
+bulk policy charges 65,536 weighted units/minute plus 512 MiB prepared payload
+bytes/minute; it does not raise existing identity/global limits. These limits
+are feasibility ceilings, not measured upload speed.
+
+Every member retains its original operation/upload identity, CAS, Timeline and
+receipt. A durable dispatch marker precedes canonical POST. Partial or unknown
+outcomes enter original-ID individual receipt-first recovery before regrouping;
+a missing receipt cannot retire a possibly in-flight canonical write. Active
+batch claims survive restart and capability fallback. Journal version 14 blocks
+older clients from silently ignoring these claims. Root serialization, priority
+ancestry and contiguous source/baseline proof remain unchanged; trusted bulk
+preparation is bounded to 512 operations (other modes retain 128).
+
+Controlled planner/journal/service tests and isolated real native/HTTP fixtures
+measure distinct portions of this path. Practical installed throughput and
+byte-identical same-job recovery remain acceptance requirements; neither test
+establishes 100 files/second. A transient native identity timeout on scan-changes
+alone resumes its original cursor with existing backoff, without cancelling an
+independent safe payload. Revocation, account changes and other actions remain
+terminal under their existing policy.
+
+### Upload priority readiness — 2026-10-21
+
+The existing file-sync progress view includes an individually editable priority
+readiness section. It shows whether the trusted native adapter supports
+preparing priorities, the saved preference count/revision, the legacy validation
+cursor and fixed cutoff, and the last checked candidate's saved-list position
+and input sequence. Closed explanations distinguish missing eligible input,
+validation still pending, prepared/in-flight work, ready candidates and an
+unmeasured scheduling check. These are observations, never uploaded-file counts
+or proof that a priority folder is fully backed up. Paused/reopened views label
+retained observations. No new setup or permission is required; scheduling,
+receipts, authorization and migration algorithms are unchanged.
+
+### File-sync phase timing — 2026-10-21
+
+Desktop file sync writes closed request timing rows to the existing application
+logs `folder-sync.log` (128 KiB plus one rotated previous file). No setup or
+credentials are required. Writes use a bounded asynchronous queue; rotation,
+queue overflow or abrupt shutdown can make a capture partial. These are host
+request observations, not a file-operation or HTTP request census. See
+[the timing field definitions](docs/mobile-file-sync.md#closed-host-phase-timing--2026-10-21)
+before interpreting a bounded installed capture. No authorization, source check,
+rate-limit, receipt or native request/response contract changes.
+
+### Bounded folder metadata batches — 2026-10-21
+
+Trusted Mac upload/backup streams additionally negotiate `fileAccessVersion`
+1.14.0, optional `fileFolderBatchVersion` 1.0.0 and selected-origin
+`api.file-sync-batches` 1.1.0. Existing file-batch 1.0 clients remain compatible.
+At most 256 absent-target folders share a 320 KiB descriptor; requests and
+folder results remain bounded to 512 KiB. No new credentials, storage provider,
+collection or setup is required. Existing grants, paired devices, private roots,
+exclusions and ignore rules still apply. Other hosts retain scalar execution.
+
+Receipt history is checked before local source IO. One bounded native operation
+validates every missing member's exact directory stamp under fresh pre/post
+identity, grant, account, configuration and conditions checks. It discloses no
+file bytes. A changed child entry publishes the already-indexed immediate
+parent's new full stamp, including when the child is excluded; it does not scan
+the excluded subtree. Stale folder observations remain provisional and cannot
+be silently refreshed under an old operation ID.
+
+The existing batch route adds `folder-probe` and `folder-commit` to its four
+file/metadata phases. Canonical folder writes use parent-first waves of at most
+eight in one Mongo transaction, retaining inner placement locks, individual
+Timeline receipts, quota and exact ownership/path checks. An after-write error
+rolls back that whole wave; earlier committed waves remain recoverable. A parent
+receipt must pin the original operation ID, and the parent must still occupy its
+current owned private path before children are dispatched. Historical receipts
+alone do not authorize a moved, deleted or replaced parent.
+
+Journal version 15 retains typed folder reservations and original uncertain
+IDs across restart or capability loss. A proven-unpublished parent supersession
+can create an explicit **new child target intent**, only after the old child's
+receipt is missing, its durable dispatch fence is false, its source is unchanged
+and the replacement parent is canonically confirmed at the reviewed path.
+Original operations and supersession evidence remain retained; retirement never
+counts as uploaded files or bytes. Unknown writes stay with their original IDs.
+No source watermark or baseline is advanced by this recovery decision.
+
+These changes target folder-constrained file frontiers. Controlled tests and
+isolated native/Mongo fixtures are distinct evidence; installed same-job
+throughput and byte-identical recovery remain release acceptance requirements.
+# GitHub-built Vercel deployments
+
+Thingtime builds production, custom environments and previews on standard
+GitHub-hosted Ubuntu runners. Vercel hosts the resulting Build Output API
+artifact; it does not compile application source. The protected implementation
+lives on `github-actions` in `.github/workflows/deploy-vercel-prebuilt.yml`.
+Product branches carry a thin listener only. Existing PR preview controllers
+already use the same separate build/publish pattern.
+
+`main` maps to production, branches matching Vercel's custom-environment
+matchers map to that environment (`develop` today), and other product branches
+map to Preview. The default-branch listener also observes requested push runs
+of Web CI and Lopu CodeQL so older branches need not contain the new listener.
+Duplicate READY SHAs reuse their artifacts and reconcile aliases/status without recompiling. Deleted, stale and fork PR events never
+authorize a deployment. Use **Actions → Vercel prebuilt deployments → Run
+workflow**, on `main`, to deploy a branch manually; `auto` selects its target.
+Production always requires the current `main` head. Use `preview` explicitly
+to test the production branch without moving production.
+
+Fork setup: create a GitHub environment named `vercel-prebuilt-control`, restrict
+it to the default branch, add `VERCEL_DEPLOY_TOKEN` as an environment secret,
+and set non-secret environment variables `VERCEL_PROJECT_ID`,
+`VERCEL_PROJECT_NAME`, `VERCEL_TEAM_ID` and `VERCEL_TEAM_SLUG` for your own project.
+Keep deployment credentials out of repository-level secrets and build jobs.
+Point reusable workflow references at your protected controller branch.
+Disconnect Vercel's native Git integration and remove its source deploy hooks
+after proving a GitHub-built deployment. Keep `git.deploymentEnabled: false`
+and the always-skip ignore command as repository safeguards. Existing runtime
+variables, vault selection, regions, domains and production cron definitions
+remain managed by their normal contracts. The publisher copies only regions,
+Fluid settings and production cron definitions from the immutable source
+configuration into the prebuilt output and explicitly pins the deployment region;
+it never executes source in its credential-bearing job. The publisher verifies
+the accepted cron list and region as well as the deployed app.
+
+`staging` now runs the current app at https://staging.thingtime.com using
+Preview runtime settings. Its history is preserved; the existing `develop`
+custom environment remains on https://dev.thingtime.com.
+
+See [Vercel deployment references](VERCEL_DEPLOYMENTS.md) for the project and
+verification receipts. Standard Actions usage for this public repository is
+subject to GitHub's current plan terms; Vercel hosting/runtime charges remain.
