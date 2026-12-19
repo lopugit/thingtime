@@ -623,6 +623,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   **Claude (AI)**
 - 2026-12-15: Importing a Builder app keeps it launchable. `POST /api/v1/things/import` now points an imported app folder's `metadata.entryPointThingId` at the imported copy of its entry page instead of the source ID, which the importer cannot read (`api.things-import` 1.15.1).
 - 2026-12-14: Quiet surfaces, all themes. A browser audit of every route in the Thingtime, Fable, Prism and Midnight themes led to darker `--tt-muted` and `--tt-faint` tokens (muted at least 4.5:1 on a card and 4:1 on the wash, faint at least 3.5:1 on the wash, pinned in `quiet.test.ts`), borderless Chakra menus and popovers, 36px wash search fields on Things, Builder, Search, Components and Schemas, a borderless long text editor, and the last tall buttons, bordered cards and hard-coded radii on docs, admin, settings, branding, history and Messenger. See `docs/design/QUIET_SURFACES.md`.
+- 2026-12-15: **Only `main` replaces the stable Mac app; everything else
+  installs as a separate app.** `install:local`, the in-app updater and
+  Thingtime Recovery now refuse any build that is not a clean build of freshly
+  fetched `origin/main` or a notarized main release. Each refusal names the
+  branch and commit. **Install as separate app** (`install:local --separate`,
+  Settings → Desktop, Recovery) installs branch, PR and local builds as
+  `Thingtime (<name>).app` with their own bundle identifier, data, ports and
+  no system-wide helpers. The desktop versions panel uses Quiet surfaces.
+  See `electron/README.md` (Stable app: main only; Separate apps). — Claude (AI)
 - 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
 - 2026-12-13: **Quiet surfaces is the one design system for the web app.**
   The Chakra theme renders `outline` buttons as a borderless wash, `solid` as
