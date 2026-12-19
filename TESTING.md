@@ -2042,6 +2042,21 @@ persisted; every check is client-side.
 - [ ] Check recovery at desktop and 390px, scroll top to bottom, and keyboard
   focus both buttons: no clipping, overlap or horizontal overflow.
 
+## Things paste, attachments and add card
+
+- [ ] On `/things` at desktop and 390px: the first grid tile and the first
+  list row are the add card (four nav-logo squares in the theme accent). It
+  opens the New menu; the New menu has **Attachments, files and folders**,
+  which opens the system picker (iOS: Photo Library / Take Photo / Choose
+  Files). Uploads show progress, then save in the browsed folder; a picked
+  folder's sub-folders appear as folders. Retry after a failed upload.
+- [ ] **Paste** opens the paste dialog. Paste copied Things (JSON) → import
+  dialog; a copied photo or file → upload; plain text → "Save pasted text".
+  Clipboard denial points to the tap-and-hold target instead of failing.
+- [ ] On a touch device, press and hold empty browse space: the background
+  menu opens with Paste first and no text-selection callout; holding a card
+  or button does not open it. Scrolling does not trigger it.
+
 ## Inherited Thing context menus
 
 - [ ] Type/paste a query, change kind/view/display/sort/group, open a Thing and

@@ -92,3 +92,12 @@ test('New page is offered in writable browser menus and omitted in pickers and a
   assert.equal(pageActions(true, false).length, 0);
   assert.equal(pageActions(false, true).length, 0);
 });
+
+test('the browse background menu leads with Paste and offers uploads wherever it can create', () => {
+  const options = { clipboardCount: 0, itemCount: 0, sort: 'newest', groupBy: 'none', view: 'grid', displayMode: 'name', allowNewPage: true } as const;
+  const create = buildThingsBackgroundMenu(options).sections[0].actions.map(action => action.command);
+  assert.equal(create[0], 'paste');
+  assert.ok(create.includes('upload'));
+  const readOnly = buildThingsBackgroundMenu({ ...options, allowCreation: false }).sections.flatMap(section => section.actions).map(action => action.command);
+  assert.ok(!readOnly.includes('upload') && !readOnly.includes('paste'));
+});

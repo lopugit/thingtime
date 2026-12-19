@@ -187,9 +187,7 @@ export const buildThingsBackgroundMenu = ({
     ...(allowCreation ? [{
       id: 'create',
       actions: [
-        ...(allowNewPage ? [{ id: 'new-page', command: 'new-page', label: 'New page', icon: '📄', lucide: 'file' }] : []),
-        { id: 'new-folder', command: 'new-folder', label: 'New folder…', icon: '📁', lucide: 'folder-plus' },
-        { id: 'import', command: 'import', label: 'Import…', icon: '📥', lucide: 'upload' },
+        // Paste leads: a long press on empty space opens this menu to paste.
         {
           id: 'paste',
           command: 'paste',
@@ -197,8 +195,12 @@ export const buildThingsBackgroundMenu = ({
           icon: '📥',
           lucide: 'clipboard-paste',
           kbd: '⌘V',
-          hint: 'Paste a Thingtime transfer from your clipboard'
-        }
+          hint: 'Paste Things, photos, files or text from your clipboard'
+        },
+        ...(allowNewPage ? [{ id: 'new-page', command: 'new-page', label: 'New page', icon: '📄', lucide: 'file' }] : []),
+        { id: 'new-folder', command: 'new-folder', label: 'New folder…', icon: '📁', lucide: 'folder-plus' },
+        { id: 'upload', command: 'upload', label: 'Attachments, files and folders…', icon: '📎', lucide: 'image', hint: 'Upload photos, media, files or a folder here' },
+        { id: 'import', command: 'import', label: 'Import…', icon: '📥', lucide: 'upload' }
       ]
     }] : []),
     ...(libraryNavigation ? [{ id: 'library', label: 'Library', actions: [
