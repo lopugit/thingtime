@@ -8,7 +8,11 @@ an owner-controlled private plan, not public repository history.
 
 - `/support` offers contributions through the existing
   [Thingtime campaign](https://www.gofundme.com/f/thingtime), paid setup/workflow
-  quote enquiries, and business/infrastructure sponsorship enquiries.
+  quote enquiries, business/infrastructure sponsorship enquiries, and a
+  partner/backer/investor introduction. `/pricing`, `/partners` and `/roadmap`
+  explain those paths. None of them states a price Thingtime charges, a
+  fundraising total, or a traction figure. `/start` is the no-account starter
+  and is not a funding surface.
 - GoFundMe's live checkout offered Give once and Monthly choices in the launch
   check. The provider owns checkout, recurring fees, cancellation and transfers.
   Donation availability does not establish payout readiness or a successful charge.
