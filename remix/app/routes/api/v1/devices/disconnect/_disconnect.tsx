@@ -9,6 +9,9 @@ export const action = async ({ request }: { request: Request }) => {
 	const user = await getCurrentUser(request);
 	if (!user) return json({ ok: false, error: 'Unauthorized' }, { status: 401, headers });
 	if (user.accountKind !== 'user') return json({ ok: false, error: 'Device connections require a full Thingtime account' }, { status: 403, headers });
+  const expectedActor = request.headers.get('X-Thingtime-Expected-Actor');
+  if (expectedActor !== null && expectedActor !== user.id)
+    return json({ ok: false, error: 'The selected Thingtime account changed' }, { status: 409, headers });
 	const limit = await enforceRateLimit(request, 'devices.permissions', `user:${user.id}`, { failClosed: true });
 	if (!limit.allowed) {
 		const init = rateLimitedResponseInit(limit),

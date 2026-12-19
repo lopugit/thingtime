@@ -381,10 +381,14 @@ export const ShareDialog = ({
 
 export const DeleteConfirmDialog = ({
   things,
+  deviceName,
+  description,
   onClose,
   onConfirm
 }: {
   things: ThingsThing[];
+  deviceName?: string;
+  description?: string;
   onClose: () => void;
   onConfirm: () => Promise<boolean>;
 }) => {
@@ -392,8 +396,8 @@ export const DeleteConfirmDialog = ({
   const folders = things.filter(isFolder).length;
 
   useEffect(() => {
-    if (things.length) setBusy(false);
-  }, [things.length]);
+    if (things.length || deviceName) setBusy(false);
+  }, [things.length, deviceName]);
 
   const submit = async () => {
     if (busy) return;
@@ -404,18 +408,18 @@ export const DeleteConfirmDialog = ({
   };
 
   return (
-    <Modal isOpen={!!things.length} onClose={onClose} size="sm">
+    <Modal isOpen={!!things.length || !!deviceName} onClose={onClose} size="sm" closeOnEsc={!busy} closeOnOverlayClick={!busy}>
       <ModalOverlay zIndex={TRANSFER_DIALOG_Z - 1} />
       <ModalContent {...modalCard}>
-        <ModalHeader fontSize="16px">Delete {things.length === 1 ? '1 thing' : `${things.length} things`}? 🗑️</ModalHeader>
-        <ModalCloseButton />
+        <ModalHeader fontSize="16px">{deviceName ? 'Delete device?' : `Delete ${things.length === 1 ? '1 thing' : `${things.length} things`}? 🗑️`}</ModalHeader>
+        <ModalCloseButton isDisabled={busy} />
         <ModalBody>
           <Flex direction="column" gap={2}>
             <Text fontSize="13px">
-              This can’t be undone. Comments, reactions, and saves attached to {things.length === 1 ? 'it' : 'them'} are
-              deleted too.
+              {deviceName ? <>Delete <strong>{deviceName}</strong> and revoke its Thingtime access? It must be paired again to reconnect. Local and cloud files are kept.</> :
+                description || `This can’t be undone. Comments, reactions, and saves attached to ${things.length === 1 ? 'it' : 'them'} are deleted too.`}
             </Text>
-            {folders > 0 && (
+            {folders > 0 && !description && (
               <Text color="var(--tt-muted, #9a9aa6)" fontSize="13px">
                 📁 {folders === 1 ? 'The folder’s contents are' : `The ${folders} folders’ contents are`} NOT deleted —
                 they move up into the parent folder.
@@ -424,7 +428,7 @@ export const DeleteConfirmDialog = ({
           </Flex>
         </ModalBody>
         <ModalFooter gap={2}>
-          <Button onClick={onClose} size="sm" variant="ghost">
+          <Button onClick={onClose} size="sm" variant="ghost" isDisabled={busy}>
             Cancel
           </Button>
           <Button colorScheme="red" isLoading={busy} onClick={submit} size="sm">
