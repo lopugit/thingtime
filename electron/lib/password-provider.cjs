@@ -29,7 +29,7 @@ function runHelper(executable, action, value) {
     child.stdin.on('error', () => {}); child.stdin.end(value ? JSON.stringify(value) : '');
   });
 }
-function createPasswordProvider({ app, root, origin, endpoint, helper = runHelper, safeStorage, context, dialog, window, BrowserWindow, ipcMain, platform = process.platform }) {
+function createPasswordProvider({ app, root, origin, endpoint, helper = runHelper, safeStorage, context, dialog, window, BrowserWindow, ipcMain, platform = process.platform, unavailable = null }) {
   // One serial queue keeps logout/account switches ordered after pending connects.
   let queue = Promise.resolve();
   let retiring = false;
@@ -41,6 +41,11 @@ function createPasswordProvider({ app, root, origin, endpoint, helper = runHelpe
     const activeOrigin = new URL(origin()).origin;
     requirePasswordSender(event, activeOrigin, app.isPackaged);
     if (!['darwin', 'linux', 'win32'].includes(platform) || !['connect', 'sync', 'disconnect', 'status'].includes(input?.action)) throw new Error('Unsupported Password AutoFill request.');
+    // Separate apps ship without the AutoFill helper so they never compete with the stable app's provider.
+    if (unavailable) {
+      if (input.action === 'status' || input.action === 'sync') return { ok: true, connection: 'unavailable' };
+      throw new Error(unavailable);
+    }
     if (desktop) {
       await desktop.start();
       const authority = new URL(endpoint()).origin;
@@ -84,6 +89,7 @@ function createPasswordProvider({ app, root, origin, endpoint, helper = runHelpe
   // Endpoint changes clear the OS vault before switching the app's authority.
   handle.disconnect = () => {
     retiring = true;
+    if (unavailable) return Promise.resolve();
     return desktop ? desktop.invalidate() : platform === 'darwin' ? enqueue(() => helper(executable, 'disconnect', { automatic: true, origin: new URL(endpoint()).origin })) : Promise.resolve();
   };
   handle.start = () => desktop?.start();

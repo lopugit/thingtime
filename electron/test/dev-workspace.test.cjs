@@ -37,10 +37,11 @@ test('a dead launcher cannot replace a snapshot while its detached child group i
 test('workspace-specific app names apply only to parallel development', async () => {
 	const source = await fs.readFile(path.join(__dirname, '../main.cjs'), 'utf8');
 	const setup = source.slice(0, source.indexOf("const { checkEndpointCompatibility"));
-	const run = (isPackaged, env) => {
+	const run = (isPackaged, env, resourcesPath = '/private/nonexistent-resources') => {
 		const calls = [];
-		const app = { isPackaged, setName: value => calls.push(['name', value]), setPath: (key, value) => calls.push([key, value]) };
-		require('node:vm').runInNewContext(setup, { process: { env, argv: [] }, require: name => name === 'electron' ? { app } : require(name) });
+		const app = { isPackaged, getPath: () => '/private/synthetic-home', setName: value => calls.push(['name', value]), setPath: (key, value) => calls.push([key, value]) };
+		const load = name => name === 'electron' ? { app } : require(name.startsWith('.') ? path.join(__dirname, '..', name) : name);
+		require('node:vm').runInNewContext(setup, { process: { env, argv: [], resourcesPath }, require: load });
 		return calls;
 	};
 	const env = { THINGTIME_DESKTOP_PARALLEL_DEV: '1', THINGTIME_DESKTOP_DEV_PROFILE: '/private/synthetic-profile', THINGTIME_DESKTOP_DEV_NAME: 'Thingtime Dev retention' };
@@ -48,6 +49,20 @@ test('workspace-specific app names apply only to parallel development', async ()
 	assert.deepEqual(run(false, {}), []);
 	assert.deepEqual(run(false, env), [['name', 'Thingtime Dev retention'], ['userData', '/private/synthetic-profile']]);
 	assert.throws(() => run(false, { ...env, THINGTIME_DESKTOP_DEV_NAME: 'Thingtime' }), /isolated development app name/);
+
+	// A packaged separate app takes its name and profile from its signed marker before anything opens profile files.
+	const { separateAppIdentity } = require('../lib/separate-apps.cjs');
+	const identity = separateAppIdentity('pr-1639', '/private/synthetic-home');
+	const resources = await fs.mkdtemp(path.join(os.tmpdir(), 'tt-separate-marker-'));
+	try {
+		const marker = { format: 1, slug: 'pr-1639', bundleIdentifier: identity.bundleIdentifier, rendererPort: 31000, apiPort: 31001, databasePort: 31002 };
+		await fs.writeFile(path.join(resources, 'separate-app.json'), JSON.stringify(marker));
+		assert.deepEqual(run(true, {}, resources), [['name', 'Thingtime (pr-1639)'], ['userData', identity.profile]]);
+		await fs.writeFile(path.join(resources, 'separate-app.json'), JSON.stringify({ ...marker, rendererPort: 28630 }));
+		assert.throws(() => run(true, {}, resources), /separate/i);
+	} finally {
+		await fs.rm(resources, { recursive: true, force: true });
+	}
 });
 
 test('parallel local-runtime initialization never invokes the OS password helper', async () => {
@@ -55,7 +70,7 @@ test('parallel local-runtime initialization never invokes the OS password helper
 	const setup = source.slice(source.indexOf('async function initializeDesktopSettings()'), source.indexOf('async function checkSelectedEndpointCompatibility'));
 	for (const parallelDevMode of [true, false]) {
 		let disconnects = 0;
-		const context = { parallelDevMode, process: { platform: 'darwin' }, path, __dirname,
+		const context = { parallelDevMode, isolatedMode: parallelDevMode, separateApp: null, process: { platform: 'darwin' }, path, __dirname,
 			app: { getPath: () => '/private/dev-profile', isPackaged: false }, safeStorage: {},
 			desktopActivities: { initialize: async () => {}, nodeEnabled: () => true },
 			LocalRuntime: class { async initialize() {} snapshot() { return { enabled: true }; } },
