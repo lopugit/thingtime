@@ -1,17 +1,17 @@
 import { defineMiddleware } from 'nitro/h3';
 
-import { pilotBuild } from '../../app/api/utils/deployment/pilotBuild';
-import { THINGTIME_CAPABILITY_MANIFEST_PATH } from '../../app/api/utils/capabilities/capabilityContract';
-import { admitGatewayWork, GatewayUnavailable } from '../../app/api/utils/deployment/environmentGateway';
+import { beginGatewayWork, GatewayWorkUnavailable, runAdmittedGatewayWork } from '../../app/api/utils/deployment/environmentGateway';
 import { withIndexReadinessRequest } from '../../app/api/utils/mongodb/collections';
 import { environmentGatewayIngress, gatewayFailure, isGatewayDataPath } from '../utils/environmentGateway';
 
 export default defineMiddleware(async (event, next) => {
-  const pathname = new URL(event.req.url).pathname;
-  const dataPath = isGatewayDataPath(pathname) || (!!pilotBuild() && pathname === THINGTIME_CAPABILITY_MANIFEST_PATH);
-  // Static and follower traffic must never keep a demoted owner's pools alive.
-  let lease: Awaited<ReturnType<typeof admitGatewayWork>> | undefined;
-  const end = () => lease?.end();
+  const dataPath = isGatewayDataPath(new URL(event.req.url).pathname);
+  let end: () => void;
+  try { end = beginGatewayWork(); }
+  catch (error) {
+    if (!(error instanceof GatewayWorkUnavailable)) throw error;
+    return Response.json({ ok: false, error: error.message }, { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '1' } });
+  }
   try {
     const result = dataPath ? await environmentGatewayIngress(event.req) : null;
     if (result instanceof Response) { end(); return result; }

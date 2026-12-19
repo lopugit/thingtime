@@ -1,237 +1,158 @@
-import { bindSuiteComponentRefs } from '~/schemas/suiteComponentBindings';
-import type { DemoBlock } from '~/schemas/webpageDemos';
-import { getThingsCollection } from '../mongodb/collections';
-import { createThing, fail, isFail, updateThing, type Fail, type Viewer } from '../things/things';
+import { installMaterializedSuite, suiteBundleVersion, type InstallSuiteResult } from '~/schemas/suiteInstallation';
+import { type BehaviourSuite } from '~/schemas/behaviourSuites';
+import { getThingsCollection, withMongoTransaction } from '../mongodb/collections';
+import { createThing, fail, isFail, toPublicThings, updateThing, type Fail, type Viewer, type ThingWriteTransaction } from '../things/things';
 import { ACL_OWNER } from '~/schemas/registry';
-import { materializeSuite, suiteEntryPageKey, suiteSlug, type BehaviourSuite } from '~/schemas/behaviourSuites';
-import { suitePageComponentKeys, suitePageRevision } from '~/schemas/suitePageRevision';
-// Import the app-suite REGISTRY, not just the lookup: registration is a
-// module side effect, and this route can be the first server module to run
-// after a dev rebuild — without this import `pokeworld` would 404 here until
-// some other module (seed, demos) happened to load the apps.
 import { ALL_SUITES } from '~/schemas/appSuites/index';
+import { appendTimelineEvent, lockTimelineOwner, readTimelineEntries } from '../timeline/repository';
+import { StorageMutationError } from '../storage/storageCore';
+import { suiteInstallIds, suiteInstallSnapshot, suiteSnapshotDigest, SUITE_SNAPSHOT_CHARS, suiteReceiptEvent, suiteReceiptEventId, suiteReceiptValue, validateSuiteReceiptSnapshots, type SuiteReceiptScope } from './suiteInstallReceipt';
+export type { InstallSuiteResult } from '~/schemas/suiteInstallation';
 
-// Server-side suite / app install: the suite's OWN-mode bundle written into
-// the viewer's things through the ordinary create/update utils — the same
-// path the gallery's part-by-part client install takes (FUNDAMENTALS §2), in
-// ONE request and IDEMPOTENTLY. Every part has a stable key inside the
-// viewer's things (schema by crystal.name, component by componentKey, action
-// by actionKey, page by pageKey, sample data by its suiteSample stamp), so a
-// second install UPDATES the existing thing in place instead of minting a
-// duplicate: re-installing after the catalog changed is how an installed app
-// picks up a new version, and the viewer keeps their data things.
-//
-// Reads here are the viewer's own docs by key (bounded, indexed on
-// ownerId + thingtime); every write goes through createThing / updateThing,
-// so ACL, quota, storage accounting and the kind gates all apply exactly as
-// they would by hand.
-
-export type InstallSuiteResult = {
-	ok: true;
-	suite: string;
-	title: string;
-	created: number;
-	updated: number;
-	// suite part key → the viewer's thing id
-	schemaIds: Record<string, string>;
-	componentIds: Record<string, string>;
-	actionIds: Record<string, string>;
-	pageIds: Record<string, string>;
-	dataIds: string[];
-	entryPageId: string;
-	// the URL every viewer's copy answers at (/p/<entryPageKey>)
-	entryPageKey: string;
-	// the viewer's Builder app folder holding an app suite's parts; null for
-	// suites without an app
-	appId: string | null;
+export class SuiteInstallAdmissionError extends Error {
+	readonly code = 'WORKSPACE_CHANGED';
+	constructor(readonly status: 401 | 409) { super('The account or database changed. Your device changes have been kept.'); }
+}
+export type SuiteInstallFailure = Fail & { code?: 'WORKSPACE_CHANGED' | 'SUITE_BUNDLE_CHANGED' };
+class InstallRefused extends Error {
+	constructor(readonly result: SuiteInstallFailure) { super(result.error); }
+}
+export type SuiteInstallOptions = {
+	onlyMissing?: boolean;
+	// Present only for the identity-pinned local install reconciliation protocol.
+	requestId?: string;
+	bundleVersion?: string;
+	origin?: string;
+	dataPlane?: string;
+	admit?: () => Promise<void>;
 };
+const defaults = { getThingsCollection, withMongoTransaction, createThing, updateThing, toPublicThings, appendTimelineEvent, readTimelineEntries, lockTimelineOwner, suites: ALL_SUITES };
 
-type OwnDoc = { shareId: string; folderId: string | null; crystal: Record<string, unknown> };
-
-const ownDoc = (doc: any): OwnDoc => ({ shareId: doc.shareId, folderId: doc.folderId ?? null, crystal: doc.crystal || {} });
-
-const ownDocsByKey = async (viewerId: string, kind: string, field: string, keys: string[]): Promise<Map<string, OwnDoc>> => {
-	const out = new Map<string, OwnDoc>();
-	if (!keys.length) return out;
-	const things = await getThingsCollection();
-	const docs = await things
-		.find({ ownerId: viewerId, thingtime: kind, [`crystal.${field}`]: { $in: keys } } as any, { projection: { shareId: 1, folderId: 1, crystal: 1, createdAt: 1 } })
-		.sort({ 'crystal.version': -1, createdAt: -1 })
-		.limit(keys.length * 8)
-		.toArray();
-	for (const doc of docs as any[]) {
-		const key = typeof doc.crystal?.[field] === 'string' ? doc.crystal[field] : null;
-		// newest revision wins, exactly like the executor's actionKey resolution
-		if (key && !out.has(key)) out.set(key, ownDoc(doc));
-	}
-	return out;
-};
-
-const SAMPLE_STAMP = 'suiteSample';
-// crystal.metadata[APP_MARKER] = suite key: finds the same Builder app folder
-// again on every install, whatever the viewer has renamed it to
-const APP_MARKER = 'suiteKey';
-// crystal.metadata[REVISIONS_MARKER][pageKey] = the built-in revision that page copy was made from
-export const REVISIONS_MARKER = 'builtinRevisions';
-
-const ownSuiteApp = async (viewerId: string, suiteKey: string): Promise<OwnDoc | null> => {
-	const things = await getThingsCollection();
-	const doc = await things.findOne(
-		{ ownerId: viewerId, thingtime: 'folder', 'crystal.builderApp': true, [`crystal.metadata.${APP_MARKER}`]: suiteKey } as any,
-		{ projection: { shareId: 1, folderId: 1, crystal: 1 }, sort: { createdAt: 1 } }
-	);
-	return doc ? ownDoc(doc) : null;
-};
-
-const thingExists = async (shareId: string): Promise<boolean> =>
-	!!(await (await getThingsCollection()).findOne({ shareId } as any, { projection: { _id: 1 } }));
-
-// options.pages resets those pages (suite page keys) and the Components their
-// built-in blocks reference to the built-in version; every other existing part
-// is kept, as with onlyMissing.
-export const installSuiteForViewer = async (viewer: Viewer, key: unknown, options: { onlyMissing?: boolean; pages?: string[] } = {}): Promise<Fail | InstallSuiteResult> => {
-	if (!viewer?.id) return fail(401, 'Sign in to install a suite');
-	const suiteKey = typeof key === 'string' ? key.trim() : '';
-	const suite: BehaviourSuite | null = suiteKey ? ALL_SUITES.find((entry) => entry.key === suiteKey) || null : null;
-	if (!suite) return fail(404, `No suite matches "${suiteKey.slice(0, 40)}"`);
-
-	const bundle = materializeSuite(suite, 'own');
-	const resetPages = new Set(options.pages || []);
-	const unknownPage = [...resetPages].find((page) => !bundle.pages.some((entry) => entry.key === page));
-	if (unknownPage !== undefined) return fail(400, `${suite.title} has no page "${unknownPage.slice(0, 40)}"`);
-	const resetComponents = new Set([...resetPages].flatMap((page) => suitePageComponentKeys(bundle, page)));
-	const preserve = !!options.onlyMissing || resetPages.size > 0;
-	let created = 0;
-	let updated = 0;
-	let appId: string | null = null;
-
-	// `current`: the stored crystal is now the one passed in (created, rewritten or already equal).
-	const upsert = async (kind: string, existing: OwnDoc | undefined, crystal: Record<string, unknown>, label: string, reset = false): Promise<{ id: string; current: boolean }> => {
-		if (existing) {
-			// same content → nothing to write; otherwise refresh in place
-			const same = JSON.stringify(existing.crystal) === JSON.stringify(crystal);
-			const keepCrystal = same || (preserve && !reset);
-			// a root-level part joins the app; one the viewer filed elsewhere stays put
-			const adopt = appId !== null && existing.folderId === null;
-			if (keepCrystal && !adopt) return { id: existing.shareId, current: same };
-			const result = await updateThing(viewer, existing.shareId, { ...(keepCrystal ? {} : { crystal }), ...(adopt ? { folderId: appId } : {}) });
-			if (isFail(result)) {
-				// A move alone never stops an install (an older crystal may no longer
-				// pass today's validator): the part stays where it was.
-				if (keepCrystal) return { id: existing.shareId, current: same };
-				throw new Error(`${label}: ${result.error}`);
-			}
-			updated += 1;
-			return { id: existing.shareId, current: true };
+/** One active-plane transaction owns definition lookup, canonical writes,
+ * accounting, History and the durable replay receipt. Timeline's existing owner
+ * lock serializes installers across processes without imposing a new unique
+ * constraint on users' pre-existing duplicated definition keys. */
+export function createSuiteInstaller(overrides: Partial<typeof defaults> = {}) {
+	const deps = { ...defaults, ...overrides };
+	return async (viewer: Viewer, key: unknown, options: SuiteInstallOptions = {}): Promise<SuiteInstallFailure | InstallSuiteResult> => {
+		if (!viewer?.id) return fail(401, 'Sign in to install a suite');
+		const suiteKey = typeof key === 'string' ? key.trim() : '';
+		const suite: BehaviourSuite | undefined = deps.suites.find(entry => entry.key === suiteKey);
+		if (!suite && options.requestId === undefined) return fail(404, `No suite matches "${suiteKey.slice(0, 40)}"`);
+		let scope: SuiteReceiptScope | null = null;
+		if (options.requestId !== undefined) {
+			if (viewer.pat || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(options.requestId) || options.onlyMissing !== true ||
+				!options.origin || !options.dataPlane || !options.admit || !/^suite-bundle-v1:[a-f0-9]{64}$/.test(options.bundleVersion ?? '')) return fail(400, 'Invalid suite installation operation');
+			scope = { ownerId: viewer.id, origin: options.origin, dataPlane: options.dataPlane, requestId: options.requestId, key: suiteKey, onlyMissing: true, bundleVersion: options.bundleVersion! };
 		}
-		const result = await createThing(viewer.id, { thingtime: [kind], crystal, acl: [ACL_OWNER], folderId: appId }, viewer);
-		if (isFail(result)) throw new Error(`${label}: ${result.error}`);
-		created += 1;
-		return { id: (result as { ok: true; doc: { shareId: string } }).doc.shareId, current: true };
+		const effects: (() => Promise<void>)[] = [];
+		try {
+			const things = await deps.getThingsCollection();
+			const replay = async (session: any): Promise<InstallSuiteResult | null> => {
+				if (!scope) return null;
+				const id = suiteReceiptEventId(scope.requestId), entries = await deps.readTimelineEntries(things, viewer.id, [id], session);
+				if (!entries.length) return null;
+				try {
+					if (entries.length !== 1) throw new Error();
+					const value = suiteReceiptValue(entries[0].event, scope, id, 'suite-install-receipt');
+					const result = value.result as InstallSuiteResult, ids = suiteInstallIds(result);
+					if (!Array.isArray(value.snapshotEvents) || value.snapshotEvents.length !== ids.length) throw new Error();
+					const snapshots: any[] = [];
+					for (let index = 0; index < value.snapshotEvents.length; index++) {
+						const reference = value.snapshotEvents[index], pieces: string[] = [];
+						if (!reference || !Array.isArray(reference.ids) || !reference.ids.length || typeof reference.sha256 !== 'string') throw new Error();
+						for (let offset = 0; offset < reference.ids.length; offset += 128) {
+							const eventIds = reference.ids.slice(offset, offset + 128);
+							const parts = await deps.readTimelineEntries(things, viewer.id, eventIds, session);
+							for (let j = 0; j < eventIds.length; j++) {
+								const eventId = eventIds[j], ordinal = offset + j;
+								if (eventId !== `${suiteReceiptEventId(scope.requestId)}-part-${index}-chunk-${ordinal}`) throw new Error();
+								const part = parts.find(part => part.event.id === eventId);
+								if (!part) throw new Error();
+								const chunk = suiteReceiptValue(part.event, scope, eventId, 'suite-install-part');
+								if (part.event.thingId !== reference.thingId || chunk.ordinal !== ordinal || typeof chunk.data !== 'string' || !chunk.data.length || chunk.data.length > SUITE_SNAPSHOT_CHARS) throw new Error();
+								pieces.push(chunk.data);
+							}
+						}
+						const text = pieces.join('');
+						if (suiteSnapshotDigest(text) !== reference.sha256) throw new Error();
+						const snapshot = JSON.parse(text);
+						if (snapshot.id !== reference.thingId) throw new Error();
+						snapshots.push(snapshot);
+					}
+					validateSuiteReceiptSnapshots(result, scope, snapshots);
+					return { ...result, receipt: { ...result.receipt!, snapshots } };
+				} catch { throw new InstallRefused(fail(409, 'Suite installation operation changed. Your device changes have been kept.')); }
+			};
+			const perform = async () => deps.withMongoTransaction(async session => {
+				effects.length = 0;
+				await options.admit?.();
+				await deps.lockTimelineOwner(things, viewer.id, session);
+				const prior = await replay(session);
+				if (prior) { await options.admit?.(); return prior; }
+				if (!suite) throw new InstallRefused(fail(404, 'The suite is no longer bundled. Your device changes have been kept.'));
+				const bundleVersion = await suiteBundleVersion(suite);
+				if (scope && scope.bundleVersion !== bundleVersion) throw new InstallRefused({ ...fail(409, 'The bundled suite changed. Your device changes have been kept.'), code: 'SUITE_BUNDLE_CHANGED' });
+				const transaction: ThingWriteTransaction = { session, afterCommit: effect => effects.push(effect) };
+				const result = await installMaterializedSuite(suite, {
+					find: async (kind, field, keys) => {
+						if (!keys.length) return new Map();
+						const docs = await things.find({ ownerId: viewer.id, thingtime: kind, appId: { $exists: false }, [`crystal.${field}`]: { $in: keys } } as any, { session })
+							.sort({ 'crystal.version': -1, createdAt: -1, shareId: 1 }).toArray();
+						const out = new Map();
+						for (const doc of docs) { const partKey = doc.crystal?.[field]; if (typeof partKey === 'string' && !out.has(partKey)) out.set(partKey, { shareId: doc.shareId, crystal: doc.crystal ?? {} }); }
+						return out;
+					},
+					create: async (kind, crystal) => {
+						const result = await deps.createThing(viewer.id, { thingtime: [kind], crystal, acl: [ACL_OWNER] }, viewer, null, { transaction });
+						if (isFail(result)) throw new InstallRefused(result);
+						return result.doc.shareId;
+					},
+					update: async (id, crystal) => {
+						const result = await deps.updateThing(viewer, id, { crystal }, { transaction });
+						if (isFail(result)) throw new InstallRefused(result);
+					}
+				}, options);
+				if (scope) {
+					const ids = suiteInstallIds(result), docs = await things.find({ ownerId: viewer.id, shareId: { $in: ids } } as any, { session }).toArray();
+					const snapshots = (await deps.toPublicThings(docs, viewer)).map(suiteInstallSnapshot);
+					result.receipt = { requestId: scope.requestId, ownerId: viewer.id, origin: scope.origin, dataPlane: scope.dataPlane,
+						bundleVersion, snapshots };
+					validateSuiteReceiptSnapshots(result, scope, snapshots);
+					const at = new Date().toISOString(), snapshotEvents: { thingId: string; ids: string[]; sha256: string }[] = [];
+					for (let index = 0; index < snapshots.length; index++) {
+						const text = JSON.stringify(snapshots[index]), ids: string[] = [];
+						for (let offset = 0, ordinal = 0; offset < text.length; offset += SUITE_SNAPSHOT_CHARS, ordinal++) {
+							const id = `${suiteReceiptEventId(scope.requestId)}-part-${index}-chunk-${ordinal}`; ids.push(id);
+							await deps.appendTimelineEvent(things, suiteReceiptEvent(scope, id, snapshots[index].id, 'suite-install-part', { ordinal, data: text.slice(offset, offset + SUITE_SNAPSHOT_CHARS) }, at), session);
+						}
+						snapshotEvents.push({ thingId: snapshots[index].id, ids, sha256: suiteSnapshotDigest(text) });
+					}
+					await deps.appendTimelineEvent(things, suiteReceiptEvent(scope, suiteReceiptEventId(scope.requestId), result.entryPageId, 'suite-install-receipt', {
+						result: { ...result, receipt: { ...result.receipt, snapshots: [] } }, snapshotEvents
+					}, at), session);
+				}
+				await options.admit?.();
+				return result;
+			});
+			// Simultaneous creation of the first protected Timeline folder can
+			// lose the existing shareId unique-index race before Mongo retries a
+			// write conflict. Retry that aborted transaction once, never individual
+			// parts or an uncertain write outside the durable operation.
+			let result;
+			try { result = await perform(); }
+			catch (error: any) { if (error?.code !== 11000) throw error; result = await perform(); }
+			for (const effect of effects) await effect();
+			return result;
+		} catch (error) {
+			if (error instanceof InstallRefused) return error.result;
+			if (error instanceof SuiteInstallAdmissionError) {
+				const refusal: SuiteInstallFailure = { ...fail(error.status, error.message), code: error.code };
+				return refusal;
+			}
+			if (error instanceof StorageMutationError) return fail(error.status, error.message);
+			return fail(503, 'Suite installation could not be confirmed. Retry the same operation; your device changes have been kept.');
+		}
 	};
-
-	try {
-		// pages keep their pageKey: that is what makes /p/<pageKey> resolve the
-		// viewer's copy ahead of the seeded one
-		const pageByKey = await ownDocsByKey(viewer.id, 'webpage', 'pageKey', bundle.pages.map((page) => page.pageKey));
-
-		// An app suite lives in one Builder app folder per viewer, made first so
-		// every part can be created inside it.
-		let app = bundle.app ? await ownSuiteApp(viewer.id, suite.key) : null;
-		let appCreated = false;
-		if (bundle.app && !app) {
-			const entryId = pageByKey.get(bundle.pages[0].pageKey)?.shareId;
-			const metadata = { [APP_MARKER]: suite.key, ...(entryId ? { entryPointThingId: entryId } : {}) };
-			const result = await createThing(viewer.id, { thingtime: ['folder'], crystal: { name: suite.title, builderApp: true, metadata }, folderId: null, acl: [ACL_OWNER] }, viewer);
-			if (isFail(result)) throw new Error(`app folder: ${result.error}`);
-			app = ownDoc((result as { ok: true; doc: unknown }).doc);
-			appCreated = true;
-			created += 1;
-		}
-		appId = app?.shareId ?? null;
-
-		// schemas first — their ids stamp the sample data exactly as the
-		// executor stamps things it creates
-		const schemaByName = await ownDocsByKey(viewer.id, 'schema', 'name', bundle.schemas.map((schema) => schema.crystal.name as string));
-		const schemaIds: Record<string, string> = {};
-		for (const schema of bundle.schemas) {
-			schemaIds[schema.key] = (await upsert('schema', schemaByName.get(schema.crystal.name as string), schema.crystal, `schema ${schema.slug}`)).id;
-		}
-
-		const componentByKey = await ownDocsByKey(viewer.id, 'component', 'componentKey', bundle.components.map((component) => component.crystal.componentKey as string));
-		const componentIds: Record<string, string> = {};
-		const currentComponents = new Set<string>();
-		for (const component of bundle.components) {
-			const written = await upsert('component', componentByKey.get(component.crystal.componentKey as string), component.crystal, `component ${component.slug}`, resetComponents.has(component.key));
-			componentIds[component.key] = written.id;
-			if (written.current) currentComponents.add(component.key);
-		}
-
-		const actionByKey = await ownDocsByKey(viewer.id, 'action', 'actionKey', bundle.actions.map((action) => action.crystal.actionKey as string));
-		const actionIds: Record<string, string> = {};
-		for (const action of bundle.actions) {
-			actionIds[action.key] = (await upsert('action', actionByKey.get(action.crystal.actionKey as string), action.crystal, `action ${action.slug}`)).id;
-		}
-
-		// sample data is seeded ONCE per suite — a viewer's edits to their
-		// samples are theirs, and a re-install must never clobber them
-		const sampleStamps = bundle.data.map((entry) => `${suite.key}:${entry.index + 1}`);
-		const sampleByStamp = await ownDocsByKey(viewer.id, 'data', SAMPLE_STAMP, sampleStamps);
-		const dataIds: string[] = [];
-		for (const entry of bundle.data) {
-			const stamp = `${suite.key}:${entry.index + 1}`;
-			const existing = sampleByStamp.get(stamp);
-			// passing the existing crystal back keeps the viewer's edits
-			const crystal = existing ? existing.crystal : { ...entry.crystal, schemaId: schemaIds[entry.schemaKey], [SAMPLE_STAMP]: stamp };
-			dataIds.push((await upsert('data', existing, crystal, `data ${entry.shareId}`)).id);
-		}
-
-		const pageIds: Record<string, string> = {};
-		// The built-in revision each page copy now holds (see suitePageRevision.ts).
-		const revisions: Record<string, string> = {};
-		for (const page of bundle.pages) {
-			const bindings = Object.fromEntries(Object.entries(componentIds).map(([key, id]) => [suiteSlug(suite.key, key), id]));
-			const crystal = { ...page.crystal, blocks: bindSuiteComponentRefs(page.crystal.blocks as DemoBlock[], bindings), forkOf: page.shareId };
-			const written = await upsert('webpage', pageByKey.get(page.pageKey), crystal, `page ${page.slug}`, resetPages.has(page.key));
-			pageIds[page.key] = written.id;
-			const revision = suitePageRevision(bundle, page.key);
-			if (written.current && revision && suitePageComponentKeys(bundle, page.key).every((part) => currentComponents.has(part))) revisions[page.key] = revision;
-		}
-		const entryPageId = pageIds[bundle.pages[0].key];
-
-		// Point the app at its entry page only when it has no entry point, or its
-		// entry point was deleted; a viewer's own choice of entry stays. Record
-		// the built-in revision of every page this install made current.
-		if (app) {
-			const metadata = (app.crystal.metadata as Record<string, unknown> | undefined) || {};
-			const current = metadata.entryPointThingId ?? metadata.entryPageId;
-			const valid = typeof current === 'string' && current !== '' && (current === entryPageId || (await thingExists(current)));
-			const known = metadata[REVISIONS_MARKER] && typeof metadata[REVISIONS_MARKER] === 'object' ? (metadata[REVISIONS_MARKER] as Record<string, unknown>) : {};
-			const freshRevisions = Object.entries(revisions).some(([page, revision]) => known[page] !== revision);
-			if (!valid || freshRevisions) {
-				const next = { ...metadata, ...(valid ? {} : { entryPointThingId: entryPageId }), ...(freshRevisions ? { [REVISIONS_MARKER]: { ...known, ...revisions } } : {}) };
-				const result = await updateThing(viewer, app.shareId, { crystal: { metadata: next } });
-				if (isFail(result)) throw new Error(`app folder: ${result.error}`);
-				if (!appCreated) updated += 1;
-			}
-		}
-
-		return {
-			ok: true,
-			suite: suite.key,
-			title: suite.title,
-			created,
-			updated,
-			schemaIds,
-			componentIds,
-			actionIds,
-			pageIds,
-			dataIds,
-			entryPageId,
-			entryPageKey: suiteEntryPageKey(suite),
-			appId
-		};
-	} catch (error) {
-		return fail(422, `Install stopped: ${(error instanceof Error ? error.message : String(error)).slice(0, 400)}`);
-	}
-};
+}
+export const installSuiteForViewer = createSuiteInstaller();

@@ -1,5 +1,6 @@
 import { openSharePreview } from '~/components/Sharing/sharePreviewLink';
 import { RenameDialog } from '~/components/Things/ThingsDialogs';
+import { ThingExportDialog } from '~/components/Things/ThingExportDialog';
 import { openThingHistory } from '~/components/Timeline/TimelineHost';
 import { thingRenameCrystal, isManagedLibraryThing, type ThingsThing } from '~/components/Things/thingsCore';
 import { useSharedAccess, useSharedThingPath } from '~/components/Sharing/SharedMedia';
@@ -8,7 +9,10 @@ import { useNavigate, useParams } from 'react-router';
 import { useNavThingEditAction } from '~/components/Nav/navPageActions';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { useWorkspaceUser } from '~/hooks/useWorkspaceUser';
+import { workspaceStorageIdentity, subscribeWorkspaceStorage } from '~/local-workspace/storageStatus.client';
 import { useDataPlane } from '~/hooks/useDataPlane';
+import { useLocalApiView } from '~/local-workspace/LocalApiView';
 import { thingStorageHref } from '../../Things/thingStorageNavigation';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { canOfferRecordingHandoff, sendRecordingThingToLopu, type RecordingThingIdentity } from '~/components/Lopu/recordingThingHandoff';
@@ -32,12 +36,18 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
   const api = useApi();
   const sharedAccess = useSharedAccess();
   const sharedPath = useSharedThingPath();
-  const user = useCurrentUser();
+  const accountUser = useCurrentUser(), workspace = useWorkspaceUser();
+  // Workspace identity chooses the local adapter; the resolved author below
+  // still determines whether this Thing offers owner actions.
+  const localIdentity = workspace?.localOnly || workspace?.offline;
+  const user = localIdentity ? workspace : accountUser;
+  const scope = React.useSyncExternalStore(subscribeWorkspaceStorage, workspaceStorageIdentity, () => '');
   const dataPlane = useDataPlane();
+  const localView = useLocalApiView();
   const navigate = useNavigate();
   const params = useParams();
   const lopu = useLopu();
-  const identity = `${user?.id || ''}:${id}`;
+  const identity = `${scope}:${user?.id || ''}:${id}`;
   const currentIdentity = React.useRef(identity);
   const owner = React.useRef(user?.id);
   currentIdentity.current = identity;
@@ -49,7 +59,9 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
   const [resolved, setResolved] = React.useState<{ identity: string; thing: MenuThing } | null>(null);
   const busy = React.useRef(false);
   const [renameOpen, setRenameOpen] = React.useState(false);
+  const [downloadContext, setDownloadContext] = React.useState<{ identity: string; linkKey?: string } | null>(null);
   const [sending, setSending] = React.useState(false);
+  React.useEffect(() => { setRenameOpen(false); setDownloadContext(null); }, [identity, sharedAccess.key]);
   const fetched = resolved?.identity === identity ? resolved.thing : undefined;
   // Live card projections win over an earlier menu read (e.g. privacy changed).
   const thing = initialThing ? { ...fetched, ...initialThing } : fetched;
@@ -67,11 +79,11 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
     } catch { /* Keep last-known presentation; all writes reauthorize server-side. */ }
   };
   const send = async () => {
-    if (!thing || !user?.id || busy.current || handoffDisabled) return;
+    if (!thing || !accountUser?.id || busy.current || handoffDisabled) return;
     busy.current = true;
     setSending(true);
     try {
-      const sent = await sendRecordingThingToLopu(thing, user.id, {
+      const sent = await sendRecordingThingToLopu(thing, accountUser.id, {
         origin: window.location.origin, activeOwner: () => currentIdentity.current === identity ? owner.current : undefined,
         confirm: message => window.confirm(message), fetch: window.fetch.bind(window)
       });
@@ -84,40 +96,39 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
   const builderNavigation = builderThingMenuSections(thing, user?.id).map(section => ({ ...section,
     actions: section.actions.map(action => action.command === 'open-live' && action.href ? { ...action, href: sharedPath(action.href) } : action)
   }));
-  const model = id.startsWith('timeline-folder-') ? buildThingEntityMenu({ open: { href }, 'copy-link': true }) : buildThingEntityMenu({ history: !!user?.id && thing?.author?.id === user.id, rename: !!thing && thing.author?.id === user?.id, open: { href }, inspect: { href: inspectHref }, 'copy-link': true, 'share-preview': true, ...capabilities,
-    'send-to-lopu': !!thing && canOfferRecordingHandoff(thing, user?.id) ? { disabled: sending || handoffDisabled } : false,
-    'storage-placement': !!user?.id && !user.temporary && thing?.author?.id === user.id && { href: storageHref }
-  }, [...builderNavigation, ...extensions], id);
-  const onMenuAction = (event: ThingContextMenuAction) => {
-    switch (event.action.command) {
-      case 'open': navigate(href); break;
-      case 'open-builder': { const target = thing && thingBuilderHref(thing, user?.id); if (target) navigate(target); break; }
-      case 'open-live': { const target = thing && thingLiveHref(thing); if (target) navigate(sharedPath(target)); break; }
-      case 'inspect': navigate(inspectHref); break;
-      case 'storage-placement': navigate(storageHref); break;
-      case 'history': openThingHistory(id, thing?.thingtime); break;
-      case 'share-preview': openSharePreview(thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key).href); break;
-      case 'copy-link': {
-        const url = thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key);
-        void navigator.clipboard.writeText(url.href).then(() => lopu({ title: 'Link copied',
-          description: url.searchParams.has('key') ? 'Anyone holding this exact hidden link can view the Thing. Share it deliberately.' : undefined, status: 'success' }))
-          .catch(() => lopu({ title: 'Could not copy link', status: 'error' }));
-        break;
-      }
-      case 'send-to-lopu': void send(); break;
-      case 'rename': setRenameOpen(true); break;
-      default: onAction?.(event);
-    }
-  };
-  // The Thing this page shows (a route param) offers this menu's edit in the
-  // navigation logo's page menu too; list rows and embeds never match.
-  useNavThingEditAction(Object.values(params).includes(id) ? model : null, onMenuAction);
+  const model = id.startsWith('timeline-folder-') ? buildThingEntityMenu({ open: { href }, 'copy-link': true }) : buildThingEntityMenu({ history: !!scope && !!user?.id && thing?.author?.id === user.id, rename: !!user?.id && !!thing && thing.author?.id === user.id, open: { href }, inspect: { href: inspectHref }, 'copy-link': true, download: true, 'share-preview': !localIdentity, ...capabilities,
+    'send-to-lopu': !!thing && canOfferRecordingHandoff(thing, accountUser?.id) ? { disabled: sending || handoffDisabled } : false,
+    'storage-placement': !!user?.id && !user.temporary && !workspace?.localOnly && !workspace?.offline && thing?.author?.id === user.id && { href: storageHref }
+  }, [...builderNavigation, ...extensions], !localIdentity && !localView.localPlane && scope ? id : undefined);
   return <><ThingActionMenuButton identity={identity} label={label} model={model} onOpen={() => void resolve()}
-    onAction={onMenuAction} />
+    onAction={event => {
+      if (currentIdentity.current !== identity) return;
+      switch (event.action.command) {
+        case 'open': navigate(href); break;
+        case 'open-builder': { const target = thing && thingBuilderHref(thing, user?.id); if (target) navigate(target); break; }
+        case 'open-live': { const target = thing && thingLiveHref(thing); if (target) navigate(sharedPath(target)); break; }
+        case 'inspect': navigate(inspectHref); break;
+        case 'storage-placement': navigate(storageHref); break;
+        case 'history': openThingHistory(id, thing?.thingtime); break;
+        case 'download': setDownloadContext({ identity, linkKey: sharedAccess.key }); break;
+        case 'share-preview': openSharePreview(thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key).href); break;
+        case 'copy-link': {
+          const url = thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key);
+          void navigator.clipboard.writeText(url.href).then(() => lopu({ title: 'Link copied',
+            description: url.searchParams.has('key') ? 'Anyone holding this exact hidden link can view the Thing. Share it deliberately.' : undefined, status: 'success' }))
+            .catch(() => lopu({ title: 'Could not copy link', status: 'error' }));
+          break;
+        }
+        case 'send-to-lopu': void send(); break;
+        case 'rename': setRenameOpen(true); break;
+        default: onAction?.(event);
+      }
+    }} />
+    {downloadContext?.identity === identity && downloadContext.linkKey === sharedAccess.key && <ThingExportDialog key={identity} ids={[id]} linkKey={downloadContext.linkKey} onClose={() => setDownloadContext(null)} />}
     <RenameDialog thing={renameOpen && thing ? thing as ThingsThing : null} onClose={() => setRenameOpen(false)} onRename={async (target, title) => {
       try {
-        const { requireThingtimeCapability } = await import('~/api/utils/capabilities/requireCapability.client');
-        await requireThingtimeCapability('api.things', '1.27.0');
+        // The selected adapter owns capability negotiation. Local writes must
+        // not wait on a remote manifest; remote methods still negotiate it.
         const response = isManagedLibraryThing(target)
           ? await api.v1.things.renameLibrary({ id, displayTitle: title, expectedUpdatedAt: target.updatedAt })
           : target.thingtime.includes('attachment')
@@ -127,7 +138,7 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
         if (currentIdentity.current !== identity) return false;
         setResolved({ identity, thing: { ...target, crystal: { ...target.crystal, ...thingRenameCrystal(target, title) } } });
         lopu({ title: 'Renamed', status: 'success' }); onRenamed?.(title); onChanged?.();
-        window.dispatchEvent(new Event('thingtime:root-data-refresh'));
+        if (!localIdentity) window.dispatchEvent(new Event('thingtime:root-data-refresh'));
         return true;
       } catch (error) {
         if (currentIdentity.current === identity) lopu({ title: 'Could not rename', description: error instanceof Error ? error.message : 'Please try again.', status: 'error' });

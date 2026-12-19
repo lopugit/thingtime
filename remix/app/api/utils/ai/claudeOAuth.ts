@@ -1,3 +1,4 @@
+import { withGatewayWork } from '../deployment/environmentGateway';
 import { isModelUnavailableError } from './modelDiscovery';
 import { claudeOAuthPrompt } from './claudeOAuthPrompt';
 import Anthropic from '@anthropic-ai/sdk';
@@ -217,7 +218,7 @@ export function createClaudeOAuthClient(options: { token?: string; env?: NodeJS.
 		let stopReason = 'end_turn';
 		const tools = new Map<string, { index: number; block: any; streamed: string; done: boolean }>();
 		const stream = new ReadableStream<Uint8Array>({
-			async start(controller) {
+			start: controller => withGatewayWork(async () => {
 				const send = (event: any) => controller.enqueue(encode.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
 				// SSE blocks open in arrival order, like the Messages API: reasoning
 				// as it streams, a tool as soon as its name is complete, its input as
@@ -330,7 +331,7 @@ export function createClaudeOAuthClient(options: { token?: string; env?: NodeJS.
 				} catch (error) {
 					controller.error(error);
 				}
-			},
+			}),
 			cancel() {
 				abort.abort();
 			}

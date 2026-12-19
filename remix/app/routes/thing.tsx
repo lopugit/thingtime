@@ -1,10 +1,10 @@
-import { ThingFilePreview } from '~/components/Things/ThingFilePreview';
-import { fileMediaReference, type MediaThing } from '~/components/Things/fileMediaPresentation';
-import { audienceDescription, audienceOfAcl, THING_AUDIENCE_META } from '~/components/Sharing/audienceCore';
+import { useWorkspaceRefresh } from '~/local-workspace/useWorkspaceRefresh';
+import { useCharacterContentPath } from '~/components/Characters/CharacterScope';
+import { useWorkspaceUser } from '~/hooks/useWorkspaceUser';
+import { thingAudienceDisplay } from '~/components/Sharing/audienceCore';
 import React from 'react';
 import { ContentExecutionBoundary, ContentExecutionScope, useContentExecutionHeld } from '~/components/Builder/ContentExecutionHold';
 import { ComponentDisplayOnly } from '~/components/Builder/NativeComponentControls';
-import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { ChatArchivePage } from '~/components/Things/ChatArchivePage';
 import { SharedMediaProvider } from '~/components/Sharing/SharedMedia';
 import { Badge, Box, Button, Center, Flex, Heading, Spinner, Stack, Switch, Text } from '@chakra-ui/react';
@@ -22,7 +22,9 @@ import { WebpageRuntimeProvider } from '~/components/Builder/webpageRuntime';
 import { ForkSharedThingButton } from '~/components/Sharing/ForkSharedThingButton';
 import { ThingTransferControls } from '~/components/Things/ThingTransferControls';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
-import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import { readThingSchema } from '~/components/Things/readThingSchema';
+import { useWorkspaceScope } from '~/hooks/useWorkspaceScope';
+import { useLocalApiView } from '~/local-workspace/LocalApiView';
 import { PostCard } from '~/components/Feed/PostCard';
 import { mergeReactionOverlay } from '~/components/Feed/reactionOverlay';
 import type { PostChange, PublicPost } from '~/components/Feed/feedTypes';
@@ -57,7 +59,7 @@ import { ThingAttachmentDetail } from '~/components/Things/ThingAttachmentDetail
 import { ThingComments } from '~/components/Things/ThingComments';
 import { PersistedThingMenu } from '~/components/Thingtime/ContextMenu/PersistedThingMenu';
 import { ScheduledTaskPanel } from '~/components/Lopu/ScheduledTaskPanel';
-import { attachmentFromThing, directAttachmentReferences } from '~/components/Things/thingAttachmentDetailCore';
+import { attachmentFromThing, canEditLocalFileDetails, directAttachmentReferences } from '~/components/Things/thingAttachmentDetailCore';
 import { canKeepThingAfterReadFailure, thingDetailSections } from '~/components/Things/thingDetailSectionsCore';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
 import { useNavVariant } from '~/components/Nav/useNavVariant';
@@ -287,7 +289,7 @@ const InertLabel = ({ kind, author, platform }: { kind: string; author: string |
 // ACL-aware Things API.
 export default function ThingPage() {
 	const [params] = useSearchParams();
-	const dataPlane = useDataPlane(); const user = useCurrentUser(); const api = useApi();
+	const dataPlane = useDataPlane(); const user = useWorkspaceUser(); const api = useApi();
 	const [busy, setBusy] = React.useState(false); const [error, setError] = React.useState('');
 	const expected = params.get('dataPlane'); const expectedOwner = params.get('historyOwner');
 	const invalid = params.getAll('dataPlane').length > 1 || params.getAll('historyOwner').length > 1 || (expected !== null && !isDataPlane(expected));
@@ -307,6 +309,7 @@ export default function ThingPage() {
 }
 
 function GenericThingPage() {
+	const contentPath = useCharacterContentPath();
 	const { id = '' } = useParams();
 	const [searchParams] = useSearchParams();
 	const linkKey = (searchParams.get('key') || '').trim();
@@ -315,7 +318,10 @@ function GenericThingPage() {
 	const apiRef = React.useRef(api);
 	apiRef.current = api;
 	const { v1 } = api;
-	const currentUser = useCurrentUser();
+	// Content ownership follows the active workspace, including restored IDs
+	// and offline account copies. The projection's author must still match;
+	// account/data-plane gates above continue to require real authentication.
+	const currentUser = useWorkspaceUser();
 	const dataPlane = useDataPlane();
 	const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);
 	const lopu = useLopu();
@@ -328,7 +334,8 @@ function GenericThingPage() {
 	const electron = useElectronDesktop();
 	const diagnosticRoute = DIAGNOSTIC_ID_PATTERN.test(id);
 	const requestKey = `${dataPlane ?? 'unknown'}\u0000${id}\u0000${currentUser?.id || 'anonymous'}\u0000${currentUser?.isAdmin ? 'admin' : 'user'}\u0000${linkKey}`;
-	const back = REFERRERS[parseThingsReferrer(searchParams.get('from'))];
+	const referrer = REFERRERS[parseThingsReferrer(searchParams.get('from'))];
+	const back = {...referrer,to:contentPath(referrer.to)};
 
 	// Optimistic-render house rule: the last-known projection of this thing
 	// paints on the very first render (per viewer, per id — never another
@@ -342,7 +349,7 @@ function GenericThingPage() {
 			if (diagnosticRoute) return { key, loading: true, data: null, error: null };
 			if (!cacheKey) return { key, loading: true, data: null, error: null };
 			const cached = readStampedCache<ThingViewData>(cacheKey);
-			const data = cached?.kind === 'thing' && cached.thing?.id === id ? cached : null;
+			const data = cached?.kind === 'thing' && (cached.thing?.id === id || ((cached.thing as any)?.localOnly === true && (cached.thing as any)?.accountFileId === id)) ? cached : null;
 			return { key, loading: true, data, error: null };
 		},
 		[cacheKey, diagnosticRoute, id]
@@ -350,6 +357,7 @@ function GenericThingPage() {
 	const [loadState, setLoadState] = React.useState<ThingLoadState>(() => seedState(requestKey));
 	const [historyRefresh, setHistoryRefresh] = React.useState(0);
 	const refreshThing = React.useCallback(() => setHistoryRefresh(value => value + 1), []);
+	useWorkspaceRefresh(refreshThing, !diagnosticRoute && !linkKey);
 	React.useEffect(() => {
 		const applied = (event: Event) => {
 			if ((event as CustomEvent).detail?.thingId === id) setHistoryRefresh(value => value + 1);
@@ -456,6 +464,16 @@ function GenericThingPage() {
 	// projection, not the attachment's parent post, so it must never become a
 	// blank "Post view" on this generic Thing permalink.
 	const post = visibleState.data?.kind === 'thing' && !attachment ? visibleState.data.post : null;
+	// Generic Things omit the post's display embed. Only use the companion
+	// projection when both the Thing and its subspace match; cached or missing
+	// context must never turn a resolved public ACL into a public-access claim.
+	const audienceDisplay = thing ? thingAudienceDisplay({
+		id: thing.id, acl: thing.acl, audience: thing.audience,
+		...(typeof thing.crystal?.subspaceId === 'string' && thing.crystal.subspaceId ?
+			post?.id === thing.id && post.subspace?.id === thing.crystal.subspaceId
+				? { subspace: post.subspace }
+				: { subspaceContextMissing: true as const } : {})
+	}, 'thing') : null;
 	const references = attachment && visibleState.data?.kind === 'thing' ? directAttachmentReferences(visibleState.data.parent) : [];
 	const { error, loading } = visibleState;
 	const isThingOwner = !!thing && !!currentUser?.id && thing.author?.id === currentUser.id;
@@ -574,9 +592,8 @@ function GenericThingPage() {
 		[]
 	);
 
-	// Install a suite for the viewer — app suites through the one-request
-	// idempotent server install, demo suites part by part on the client — the
-	// same two paths /p/ takes, so both surfaces create exactly the same things.
+	// App and demo suites share the same atomic local installation and
+	// receipt-dependent account reconciliation as the gallery and /p/.
 	const installForViewer = React.useCallback(
 		async (key: string): Promise<{ href: string | null } | null> => {
 			if (!kit) return null;
@@ -588,23 +605,11 @@ function GenericThingPage() {
 				return null;
 			}
 			lopuRef.current({ title: `Installing ${suite.emoji} ${suite.title}…`, description: 'Your own schemas, controls, actions, and pages.', status: 'info', duration: 4000 });
-			if (suite.app) {
-				const installed = await kit.install.installSuiteOnServer(suite.key);
-				const href = `/p/${encodeURIComponent(installed.entryPageKey)}`;
-				lopuRef.current({
-					title: `${suite.emoji} ${suite.title} installed ✨`,
-					description: `${installed.created} things created · ${installed.updated} refreshed — its controls run as you now.`,
-					status: 'success',
-					duration: 6000,
-					link: { label: 'Open my app', href }
-				});
-				return { href };
-			}
-			const installed = await kit.install.installSuite((payload) => apiRef.current.v1.things.create(payload), suite, { seeded: true });
-			const href = `/p/${encodeURIComponent(installed.pageId)}`;
+			const installed = await kit.install.installSuiteForWorkspace(suite.key);
+			const href = `/p/${encodeURIComponent(installed.entryPageKey)}`;
 			lopuRef.current({
 				title: `${suite.emoji} ${suite.title} installed ✨`,
-				description: 'Your own copy of its page, controls and programs.',
+				description: `${installed.created} things created · ${installed.updated} refreshed — its controls run as you now.`,
 				status: 'success',
 				duration: 6000,
 				link: { label: 'Open my page', href }
@@ -658,8 +663,10 @@ function GenericThingPage() {
 	// a data thing's schema render template: the /things Previews cache paints
 	// it instantly, the schema fetch reconciles (null = fetched, has none)
 	const schemaId = thing && isData ? schemaIdOf({ thingtime: kinds, crystal: thing.crystal || {} }) : null;
-	const schemaContext = schemaId && thing && !identity.pending ? JSON.stringify([window.location.origin, requestKey, schemaId, identity.generation]) : null;
-	const [schemaRender, setSchemaRender] = React.useState<{ context: string; generation: number; template: Record<string, unknown> | null; owned: boolean; verified: boolean; executionHeld: boolean } | null>(null);
+	const schemaWorkspace = useWorkspaceScope();
+	const schemaView = useLocalApiView();
+	const schemaContext = schemaId && thing && !identity.pending ? JSON.stringify([window.location.origin, requestKey, schemaId, identity.generation, schemaWorkspace, schemaView.localPlane]) : null;
+	const [schemaRender, setSchemaRender] = React.useState<{ context: string; generation: number; template: Record<string, unknown> | null; owned: boolean; verified: boolean; executionHeld: boolean; error?: string } | null>(null);
 	React.useEffect(() => {
 		if (!schemaId || !schemaContext || !thing?.id) return;
 		const controller = new AbortController();
@@ -671,13 +678,12 @@ function GenericThingPage() {
 			? { ...current, generation: historyRefresh, verified: false }
 			: { context: schemaContext, generation: historyRefresh, template: null, owned: false, verified: false, executionHeld: false });
 		let cancelled = false;
-		void requireThingtimeCapability('api.things', CONTENT_EXECUTION_READ_REQUIREMENTS['api.things'])
-			.then(() => cancelled ? null : apiRef.current.v1.things.get({ id: schemaId, sharedRoot: thing.id, ...(linkKey ? { key: linkKey } : {}) }, { signal: controller.signal }))
+		void readThingSchema(apiRef.current.v1.things.get, { schemaId, rootId: thing.id, owned: isThingOwner, linkKey }, controller.signal)
 			.then((response: any) => {
 				if (!cancelled) setSchemaRender({ context: schemaContext, generation: historyRefresh, template: schemaRenderOf(response?.thing), verified: true, executionHeld: response?.thing?.executionHeld === true, owned: !!currentUser?.id && response?.thing?.author?.id === currentUser.id });
 			})
 			.catch((failure) => {
-				if (!cancelled) setSchemaRender((current) => current?.context === schemaContext && canKeepThingAfterReadFailure(failure) ? { ...current, generation: historyRefresh, verified: false } : { context: schemaContext, generation: historyRefresh, template: null, owned: false, verified: false, executionHeld: false });
+				if (!cancelled) setSchemaRender((current) => current?.context === schemaContext && canKeepThingAfterReadFailure(failure) ? { ...current, generation: historyRefresh, verified: false, error: apiErrorMessage(failure, 'Could not load this schema preview.') } : { context: schemaContext, generation: historyRefresh, template: null, owned: false, verified: false, executionHeld: false, error: apiErrorMessage(failure, 'Could not load this schema preview.') });
 			});
 		return () => { cancelled = true; controller.abort(); };
 	}, [schemaId, schemaContext, thing?.id, currentUser?.id, linkKey, isThingOwner, historyRefresh]);
@@ -711,7 +717,7 @@ function GenericThingPage() {
 	const sections = thingDetailSections({ hasThing: !!thing, showPreview: showPreview && !isMetadataThing, showData });
 	const primaryKind = kinds[0] || 'thing';
 	const displayName = thing ? thingDisplayName({ thingtime: kinds, crystal: thing.crystal || {} }) : '';
-	const ownPage = thing ? thingLink({ id: thing.id, thingtime: kinds }) : null;
+	const ownPage = thing ? contentPath(thingLink({ id: thing.id, thingtime: kinds })) : null;
 	const actionCrystal = isAction ? ((thing?.crystal || {}) as ActionCrystal) : null;
 	const actionEffects = actionCrystal ? actionEffectsOf(actionCrystal) : null;
 	const actionLimits = actionCrystal ? actionLimitsOf(actionCrystal) : null;
@@ -762,7 +768,7 @@ function GenericThingPage() {
 						Open {ownPage}
 					</Button>
 					{isThingOwner ? (
-						<Button as={Link} to={`/builder?page=${encodeURIComponent(thing.id)}`} size="sm" variant="outline">
+						<Button as={Link} to={contentPath(`/builder?page=${encodeURIComponent(thing.id)}`)} size="sm" variant="outline">
 							✏️ Edit in builder
 						</Button>
 					) : null}
@@ -1254,7 +1260,261 @@ function GenericThingPage() {
 			paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))"
 			paddingBottom={16}
 		>
-			<SharedMediaProvider linkKey={thing?.audience?.linkKey || thing?.linkKey || linkKey} sharedRoot={thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? thing.id : undefined}>{pageLayout}
+			<SharedMediaProvider linkKey={thing?.audience?.linkKey || thing?.linkKey || linkKey} sharedRoot={thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? thing.id : undefined}><Stack spacing={5} width="100%" sx={sections.preview ? { '& > :not([data-preview-fullwidth="true"])': { width: 'calc(100% - 32px)', maxWidth: '920px', marginInline: 'auto' } } : undefined} maxW={sections.preview ? undefined : "920px"} px={sections.preview ? 0 : { base: 4, md: 6 }} pt={{ base: 4, md: 7 }} minW={0}>
+				<Flex align="center" justify="space-between" gap={3} wrap="wrap">
+					<Box minW={0}>
+						<Text color={MUTED} fontFamily="mono" fontSize="10px" fontWeight="700" letterSpacing="0.12em" textTransform="uppercase">
+							Thingtime · {diagnosticRoute ? 'Private admin diagnostic' : thing ? primaryKind : 'Thing'}
+						</Text>
+						<Heading as="h1" mt={1} fontSize={{ base: '2xl', md: '3xl' }} overflowWrap="anywhere">
+							{diagnostic ? `Migration error · ${diagnostic.migrationId}` : diagnosticRoute ? 'Migration error' : displayName || 'Thing'}
+						</Heading>
+						{thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? <ForkSharedThingButton id={thing.id} linkKey={linkKey} webpage={isWebpage} /> : null}
+						{thing && !isMetadataThing && <ThingTransferControls id={thing.id} linkKey={linkKey} />}
+					</Box>
+					{thing && !isMetadataThing && !diagnosticRoute ? <PersistedThingMenu id={thing.id} initialThing={{ id: thing.id, thingtime: kinds,
+						author: thing.author, acl: thing.acl, crystal: thing.crystal, tags: thing.tags, targetId: thing.targetId, linkKey: thing.linkKey }} openHref={ownPage || undefined} onChanged={refreshThing}
+						onRenamed={title => setLoadState(current => {
+							if (current.key !== requestKey || current.data?.kind !== 'thing' || current.data.thing.id !== id) return current;
+							const previous = current.data.thing;
+							return { ...current, data: { ...current.data, thing: { ...previous,
+								crystal: { ...previous.crystal, ...thingRenameCrystal({ thingtime: kindsOf(previous), crystal: previous.crystal || {} }, title) } } } };
+						})} /> : null}
+					<Button
+						as={Link}
+						to={diagnosticRoute ? '/migrations' : back.to}
+						size="sm"
+						variant="outline"
+						leftIcon={<ArrowLeft size={15} />}
+						borderRadius="999px"
+						data-testid="thing-back-link"
+					>
+						{diagnosticRoute ? 'Back to migrations' : back.label}
+					</Button>
+				</Flex>
+
+				{loading && !diagnostic && !thing ? (
+					<Center py={16}>
+						<Spinner color={MUTED} />
+					</Center>
+				) : null}
+
+				{!loading && error ? (
+					<Box {...CARD_STYLES} p={{ base: 5, md: 6 }}>
+						<Heading as="h2" fontSize="lg">
+							{thing ? 'Could not refresh this Thing' : 'This Thing cannot be opened'}
+						</Heading>
+						<Text mt={2} color={MUTED} fontSize="sm">
+							{error}
+						</Text>
+						<Button mt={3} size="sm" variant="outline" onClick={refreshThing}>Try again</Button>
+					</Box>
+				) : null}
+
+				{diagnostic || thing ? (
+					<>
+						<Box {...CARD_STYLES} p={{ base: 5, md: 6 }}>
+							<Flex align="flex-start" justify="space-between" gap={4} wrap="wrap">
+								<Box minW={0}>
+									<Flex gap={2} wrap="wrap" mb={3}>
+										{diagnostic ? <Badge colorScheme="purple">admin only</Badge> : null}
+										{diagnostic ? <Badge colorScheme="orange">HTTP {diagnostic.status}</Badge> : null}
+										{diagnostic ? <Badge>{diagnostic.outcome}</Badge> : null}
+										{kinds.map((kind) => (
+											<Badge key={kind} variant="subtle">
+												{kind}
+											</Badge>
+										))}
+										{thing?.visibility && audienceDisplay ? <Text data-testid="thing-audience" fontSize="xs" color={MUTED} maxW="100%" overflowWrap="anywhere">
+                      {audienceDisplay.emoji} {audienceDisplay.description}
+                    </Text> : null}
+										{isThingOwner ? <Badge colorScheme="green">yours</Badge> : seeded ? <Badge colorScheme="purple">seeded by Thingtime</Badge> : null}
+									</Flex>
+									<Text fontWeight="700" overflowWrap="anywhere">
+										{diagnostic?.summary || displayName || thing?.id}
+									</Text>
+									<Text mt={2} color={MUTED} fontFamily="mono" fontSize="xs" overflowWrap="anywhere">
+										{diagnostic?.id || thing?.id}
+										{authorName ? ` · by @${authorName}` : ''}
+									</Text>
+									{diagnostic ? (
+										<Stack spacing={1} mt={3} color={MUTED} fontSize="xs">
+											<Text>Captured {readableDate(diagnostic.capturedAt)}</Text>
+											<Text>Expires {readableDate(diagnostic.expiresAt)}</Text>
+											<Text>
+												{diagnostic.redactions} sensitive pattern{diagnostic.redactions === 1 ? '' : 's'} redacted
+												{diagnostic.truncated ? ' · output truncated to its safety limit' : ''}
+											</Text>
+										</Stack>
+									) : null}
+								</Box>
+								<Flex gap={2} wrap="wrap">
+									{ownPage && !ownPage.startsWith('/thing/') ? (
+										<Button as={Link} to={ownPage} size="sm" variant="outline" rightIcon={<ExternalLink size={13} />}>
+											{isAction ? 'Run on /actions' : 'Open page'}
+										</Button>
+									) : null}
+									<Button size="sm" leftIcon={<Copy size={15} />} onClick={copyDetail} isDisabled={!detail}>
+										Copy {diagnostic ? 'error' : 'Thing'}
+									</Button>
+								</Flex>
+							</Flex>
+						</Box>
+
+						{thing && isMetadataThing ? (
+							<ThingRenderComponent thing={{ ...thing.crystal, sourceHref: metadataSourceHref }} />
+						) : thing ? (
+							<ThingMetadataPanel id={thing.id} revision={String(thing.updatedAt || '')} sourceVerified={!loading && !error} sourceLoading={loading} linkKey={linkKey}
+								storageHref={thingStorageHref(thing.id, { dataPlane, key: linkKey, fromThings: searchParams.get('from') === 'things' })} />
+						) : diagnostic ? (
+							<ThingMetadataPanel id={diagnostic.id} sourceVerified={false} unavailable="This diagnostic is a protected report. Thing data and file data sizes are unavailable." />
+						) : null}
+
+						{thing && !isMetadataThing ? <ThingStoragePanel id={thing.id} ownerId={thing.author?.id}
+							kind={kinds.includes('file') ? 'file' : primaryKind} revision={String(thing.updatedAt || '')}
+							sourceVerified={!loading && !error} sourceLoading={loading} /> : null}
+
+						{sections.viewToggles ? (
+							<Flex
+								{...CARD_STYLES}
+								align={{ base: 'flex-start', sm: 'center' }}
+								gap={4}
+								justify="space-between"
+								p={{ base: 4, md: 5 }}
+								wrap="wrap"
+							>
+								<Box>
+									<Heading as="h2" fontSize="md">
+										Views
+									</Heading>
+									<Text color={MUTED} fontSize="sm" mt={1}>
+										{isMetadataThing ? 'Inspect the saved metadata fields.' : `Choose the ${interactive && (isComponent || isWebpage) ? 'live' : 'human-friendly'} preview, the raw Thing data, or both.`}
+									</Text>
+								</Box>
+								<Flex align="center" gap={4} role="group" aria-label="Thing page views" wrap="wrap">
+									{!isMetadataThing && <Flex align="center" gap={2}>
+										<Switch aria-label="Show rendered preview" isChecked={showPreview} onChange={(event) => setShowPreview(event.target.checked)} />
+										<Text fontSize="sm">{interactive && (isComponent || isWebpage) ? 'Live preview' : 'Rendered preview'}</Text>
+									</Flex>}
+									<Flex align="center" gap={2}>
+										<Switch aria-label="Show Thing data" isChecked={showData} onChange={(event) => setShowData(event.target.checked)} />
+										<Text fontSize="sm">Thing data</Text>
+									</Flex>
+								</Flex>
+							</Flex>
+						) : null}
+
+						{attachment && (thing as any)?.localRetentionError ? <Text role="status" color="orange.700" fontSize="sm">{(thing as any).localRetentionError}</Text> : null}
+						{thing && !isMetadataThing ? <ThingParentPaths thing={thing as any} /> : null}
+						{sections.preview && thing && (attachment || thing.thingtime?.includes('file')) ? <ThingFileLocation key={thing.id} thing={thing as any} /> : null}
+						{sections.preview && attachment ? <ThingAttachmentDetail key={requestKey} attachment={attachment} references={references} onSaveDetails={canEditLocalFileDetails(thing, currentUser?.id, linkKey) ? async details => { await api.v1.attachments.annotate({ id: attachment.id, ...details }); refreshThing(); } : undefined} /> : null}
+
+						{sections.preview && post ? (
+							<Stack spacing={3} minW={0}>
+								<Flex align="center" justify="space-between" gap={3} wrap="wrap" px={1}>
+									<Heading as="h2" fontSize="md">
+										Rendered preview
+									</Heading>
+									<Button
+										as={Link}
+										to={contentPath(`/post/${encodeURIComponent(post.id)}`)}
+										size="xs"
+										variant="ghost"
+										rightIcon={<ExternalLink size={13} />}
+									>
+										Open post page
+									</Button>
+								</Flex>
+								<Box ref={(element: HTMLDivElement | null) => observeView(element, post.id)}>
+									<PostCard post={post} onChanged={handlePostChanged} defaultCommentsOpen />
+								</Box>
+							</Stack>
+						) : null}
+
+						{sections.preview && thing && !post && !attachment ? (
+							// The page runtime is what makes a live surface live: sources
+							// load and refetch after every run, `$refresh`/`$install` work.
+							// Its source is the viewer's ownership; its installer exists only
+							// for a seeded suite thing.
+							<WebpageRuntimeProvider
+								enabled={!previewHeld}
+								key={`${thing.id}:${currentUser?.id || ''}:${linkKey}`}
+								pageId={thing.id}
+								shared={shared || (isData && (!isThingOwner || (!!dataTemplate && !(schemaRender?.context === schemaContext && schemaRender.owned))))}
+								linkKey={linkKey}
+								pageKey={isWebpage && typeof thing.crystal?.pageKey === 'string' ? thing.crystal.pageKey : null}
+								suiteKey={suiteKey ?? null}
+								source={isThingOwner ? 'user' : 'system'}
+								onInstall={!previewHeld && seeded && suiteKey ? onInstall : undefined}
+							>
+								<Box width="100%" minW={0} data-live={interactive ? 'true' : 'false'} data-preview-fullwidth={isWebpage ? 'true' : undefined}>
+									<Flex align="center" justify="space-between" gap={3} mb={3} wrap="wrap" width={isWebpage ? 'calc(100% - 32px)' : undefined} maxW={isWebpage ? '920px' : undefined} mx={isWebpage ? 'auto' : undefined}>
+										<Heading as="h2" fontSize="md">
+											{interactive && (isComponent || isWebpage) ? 'Live preview' : 'Rendered preview'}
+										</Heading>
+										{seeded && (isComponent || isWebpage) ? (
+											<Text color={MUTED} fontSize="xs">
+												Controls run as you — each one asks first{suiteKey ? ', and installs the suite if you don’t own its program yet' : ''}.
+											</Text>
+										) : null}
+									</Flex>
+									{isData && schemaContext && schemaRender?.context === schemaContext && schemaRender.error ? (
+										<Flex role="alert" align="center" gap={3} wrap="wrap" mb={3}>
+											<Text fontSize="sm">Schema preview unavailable: {schemaRender.error}</Text>
+											<Button size="xs" onClick={refreshThing}>Retry schema preview</Button>
+										</Flex>
+									) : null}
+									<ContentExecutionBoundary held={previewHeld}><Box minW={0} width="100%">{previewBody}</Box></ContentExecutionBoundary>
+								</Box>
+							</WebpageRuntimeProvider>
+						) : null}
+
+						{/* `thingDetailSectionsCore` owns why a diagnostic ignores the
+						    `Thing data` switch: it renders no Views card, so a remembered
+						    `false` would hide the redacted error with no control left to
+						    bring it back. */}
+						{sections.detail ? (
+							<Box {...CARD_STYLES} p={{ base: 4, md: 6 }} minW={0}>
+								<Flex align="center" justify="space-between" gap={3} mb={3}>
+									<Heading as="h2" fontSize="md">
+										{diagnostic ? 'Full redacted error' : 'Thing data'}
+									</Heading>
+								</Flex>
+								<Box
+									as="pre"
+									m={0}
+									p={{ base: 3, md: 4 }}
+									borderRadius="var(--tt-radius-lg, 14px)"
+									bg="var(--tt-surface-alt, #f5f5f7)"
+									color="var(--tt-ink, #16161a)"
+									fontFamily="mono"
+									fontSize={{ base: '11px', md: '12px' }}
+									lineHeight="1.65"
+									overflowX="auto"
+									overflowWrap="anywhere"
+									whiteSpace="pre-wrap"
+								>
+									{detail}
+								</Box>
+							</Box>
+						) : null}
+
+						{thing && isThingOwner && ['scheduled-task', 'reminder'].includes(thing.crystal?.type) ? <ScheduledTaskPanel key={`${currentUser?.id}:${thing.id}`} thingId={thing.id} /> : null}
+						{thing && !isMetadataThing && (!post || !sections.preview) ? dataPlane?.startsWith('custom-')
+							? <Text color={MUTED} fontSize="sm">Comments are available in your home database.</Text>
+							: <ThingComments collectionControls thingId={(thing as any).accountFileId || thing.id} linkKey={linkKey} initialPost={visibleState.data?.kind === 'thing' ? visibleState.data.discussion || visibleState.data.post : null} /> : null}
+
+						{diagnostic?.revealables.length ? (
+							<SensitiveThingReveal
+								key={requestKey}
+								thingId={diagnostic.id}
+								identityKey={currentUser?.id || 'anonymous'}
+								revealables={diagnostic.revealables}
+							/>
+						) : null}
+					</>
+				) : null}
+			</Stack>
 			{dialog}</SharedMediaProvider>
 		</Flex>
 	);

@@ -1,3 +1,8 @@
+import { LopuInstructionsSync } from './local-workspace/lopuInstructions.client';
+import { CharacterContentRoute } from './components/Characters/CharacterContentScope';
+import { LocalMediaDiagnostics } from './local-workspace/media.client';
+import { AccountSyncStatus } from './local-workspace/AccountSyncStatus';
+import { BrowserExtensionAccountBridge } from './components/Passwords/BrowserExtensionAccountBridge';
 import { ThingDraftsProvider } from './drafts/ThingDrafts';
 import { PAGE_VIEWPORT_CSS } from './components/Layout/pageViewport';
 import { LOPU_WINDOW_Z } from './components/Nav/Drawer/useDrawer';
@@ -6,11 +11,16 @@ import { useLoaderData, useLocation, useRevalidator } from 'react-router';
 import React from 'react';
 import { pageTitle } from './utils/pageTitle';
 
-import type { RootLoaderData } from './root-data.server';
+import type { ClientRootData } from './local-workspace/rootFallback';
+import { LOCAL_WORKSPACE_OWNER } from './local-workspace/runtime.client';
 import { GlobalStyles } from './globals/GlobalStyles';
 import { AppLayoutHost, type RootApp } from './components/Shell/AppLayoutHost';
 import { ChakraWrapper } from './Providers/Chakra/ChakraWrapper';
-import { ThingtimeProvider } from './Providers/ThingtimeProvider';
+import { LocalApiView } from './local-workspace/LocalApiView';
+import { WorkspaceThingtimeProvider } from './local-workspace/WorkspaceThingtimeProvider';
+import { SharePreviewHost } from './components/Sharing/SharePreviewHost';
+import { TimelineHost } from './components/Timeline/TimelineHost';
+import { ThingReplicaSyncHost } from './storage/ThingReplicaSyncHost';
 import { TimelineProvider } from './timeline/TimelineProvider';
 import { CurrentPageBuilderProvider } from './components/Builder/CurrentPageBuilder';
 import { BUILDER_OVERLAY_CHROME_CSS } from './components/Builder/BuilderOverlayHost';
@@ -47,8 +57,11 @@ try {
   setThingtime(globalThis);
 }
 
+const incomingShareApiView = { cloudOnly: true } as const;
+
 export default function App() {
-  const rootData = useLoaderData() as RootLoaderData & { clientIdentityGeneration: number };
+  const rootData = useLoaderData() as ClientRootData & { clientIdentityGeneration: number };
+  const contentOwnerId = rootData.offlineWorkspace?.ownerId || (rootData.user && !rootData.user.temporary ? rootData.user.id : undefined);
   const identity = React.useSyncExternalStore(rootIdentity.subscribe, rootIdentity.read, rootIdentity.read);
   React.useLayoutEffect(() => { rootIdentity.confirm(rootData.clientIdentityGeneration); }, [rootData.clientIdentityGeneration]);
   React.useEffect(() => {
@@ -61,8 +74,8 @@ export default function App() {
   const isAuthorizePopup = isStandalonePage || pathname === '/share' || pathname === '/invite' || pathname === '/authorize' || pathname === '/passwords/provider' || pathname === '/watch/pair' || pathname.startsWith('/pair/');
   const revalidator = useRevalidator();
   const [mounted, setMounted] = React.useState(false);
-  React.useLayoutEffect(() => bindTransferIdentity(rootIdentity, rootData.user?.id, rootData.clientIdentityGeneration),
-    [rootData.user?.id, rootData.clientIdentityGeneration]);
+  React.useLayoutEffect(() => bindTransferIdentity(rootIdentity, contentOwnerId || LOCAL_WORKSPACE_OWNER, rootData.clientIdentityGeneration),
+    [contentOwnerId, rootData.dataPlane, rootData.clientIdentityGeneration]);
 
   React.useEffect(() => {
     setMounted(true);
@@ -138,17 +151,75 @@ export default function App() {
         html[data-lopu-docked] #lopuPageViewport:not([data-lopu-split]) [class~="tt.devKit"],
         html[data-lopu-sheet="open"] [data-testid="site-edit-pill"] { z-index: ${LOPU_WINDOW_Z - 1} !important; }
       `}</style>
-      <ThingtimeProvider key={rootData.user?.id || 'guest'} accountId={rootData.user?.id} storageKey={rootData.user?.id ? `thingtime:account:${rootData.user.id}` : 'thingtime'}>
-        <CurrentPageBuilderProvider accountId={rootData.user?.id}>
-          <ThingDraftsProvider>
-            <TimelineProvider>
-              <LidarScanProvider ownerId={nativeOwnerId} generation={identity.generation}>
-                <AppLayoutHost app={app} />
-              </LidarScanProvider>
-            </TimelineProvider>
-          </ThingDraftsProvider>
+      <WorkspaceThingtimeProvider>
+        <CurrentPageBuilderProvider>
+        <ThingDraftsProvider>
+         <TimelineProvider>
+         <LidarScanProvider ownerId={nativeOwner} generation={identity.generation}>
+         {mounted && !isAuthorizePopup ? <><TimelineHost /><ThingReplicaSyncHost ownerId={nativeOwner} generation={identity.generation} dataPlane={rootData.dataPlane} /><SharePreviewHost /></> : null}
+        <VisualSettingsHost />
+        {mounted ? <BrowserExtensionAccountBridge /> : null}
+        <LopuPageTracker />
+        <ThemeHost />
+        {/* Mirrors settings.lopu.position into the cache useLopu reads at fire time. */}
+        <LopuPositionSync />
+        {mounted ? <ElectronBridgeHost /> : null}
+        {mounted && nativeOwner ?
+          <><MobileDevicePresenceBootstrap ownerId={nativeOwner} generation={identity.generation} />
+          <NativeSyncBootstrap ownerId={nativeOwner} generation={identity.generation} />
+          <RemoteSyncBootstrap ownerId={nativeOwner} generation={identity.generation} /></> : null}
+        {mounted ? <NativeBridgeHost /> : null}
+        {/* Invite signup and authorization/pairing use a focused auth
+            surface with their own chrome, so the app shell (nav, drawer trigger,
+            DevKit bubble, Main's footer + its 900px spacer) stays out of it. */}
+        <div id="lopuPageViewport">
+        {isAuthorizePopup || isPasswordSurface ? null : <DevKit />}
+        {isAuthorizePopup ? null : <Nav />}
+        <div id="lopuPageScroll">
+        {isAuthorizePopup ? (
+          <>
+            {pathname === '/passwords/provider' && nativeOwner ? (
+              <Box display="flex" justifyContent="flex-end" px={4} pt={2}>
+                <CurrentPageBuilderToggle />
+              </Box>
+            ) : null}
+            {pathname === '/share' ? <LocalApiView.Provider value={incomingShareApiView}><Outlet /></LocalApiView.Provider> : <Outlet />}
+          </>
+        ) : (
+          <Main>
+            <AccountSyncStatus />
+            <LopuInstructionsSync />
+            <LocalMediaDiagnostics />
+            {/* Per-route and global blocks render around the native screen. */}
+            <SiteBlocksHost>
+              <CharacterContentRoute><Outlet /></CharacterContentRoute>
+            </SiteBlocksHost>
+          </Main>
+        )}
+        </div>
+        {isAuthorizePopup ? null : <DrawerSystem />}
+        </div>
+        {/* 🦄 Lopu: global floating launcher + draggable chat window (hidden on /lopu). */}
+        {mounted && !isAuthorizePopup && !isPasswordSurface ? <LopuHost /> : null}
+        {/* ⌘K quick switcher — global palette; renders nothing until opened. */}
+        {/* Messenger: global new-message watcher (Lopu toasts + unread badge). */}
+        {mounted && !isAuthorizePopup ? <MessengerNotifications /> : null}
+        {mounted && !isAuthorizePopup ? <WatchPendingApprovals /> : null}
+        {/* Signed out here but signed in on another Thingtime deployment →
+            "continue as" suggestions (cross-deployment auto-login). */}
+        {mounted && !isAuthorizePopup ? <AutoLoginPopup /> : null}
+        {/* App-wide confetti canvas + easter eggs (🥚 party mode, window.tt). */}
+        {!isStandalonePage ? <ConfettiCanvas /> : null}
+        {mounted && !isStandalonePage ? <EasterEggs /> : null}
+         </LidarScanProvider>
+         </TimelineProvider>
+        </ThingDraftsProvider>
         </CurrentPageBuilderProvider>
-      </ThingtimeProvider>
+      </WorkspaceThingtimeProvider>
+      <ScrollRestoration />
+      {/* Only Vercel deployments serve the insights script. Local/fork and
+          offline shells must not parse their SPA fallback as JavaScript. */}
+      {mounted && envFromCookie.THINGTIME_VERCEL_URL && envFromCookie.THINGTIME_VERCEL_ENV !== 'development' ? <Analytics /> : null}
     </ChakraWrapper>
   );
 }

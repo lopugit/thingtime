@@ -1,4 +1,5 @@
 import React from 'react';
+import { WorkspaceStorageSettings } from './WorkspaceStorageSettings';
 import { Switch, Text } from '@chakra-ui/react';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { MobileDeviceSetupCard } from '~/components/Devices/MobileDeviceSetupCard';
@@ -23,14 +24,8 @@ export function ThingsSettings() {
 	const [dismissed, setDismissed] = useNodePanelPreference(user?.id);
 	return (
 		<>
-			{user && (
-				<SettingsSection eyebrow="Builder" summary={builderEnabled ? 'On' : 'Off'}>
-					<SettingRow label="Builder mode" hint="Show layout editing controls throughout Thingtime in this browser.">
-						<Switch aria-label="Builder mode" isChecked={builderEnabled} onChange={event => setBuilderEnabled(event.target.checked)} />
-					</SettingRow>
-				</SettingsSection>
-			)}
-			<SettingsSection eyebrow={mobile ? "This device" : "This Mac"} description="Local connection, folder access and privacy settings." open={localOpen} onToggle={setLocalOpen} summary={node.available ? node.pairedToCurrentAccount ? "Paired to this account" : "Connection settings available" : "Desktop connection unavailable"}>
+			<WorkspaceStorageSettings />
+			<SettingsSection eyebrow={mobile ? "This device" : "This Mac"} description="Your local connection and privacy access are always available here.">
                 {mobile && user?.id && !user.temporary && user.accountKind === 'user' ? <MobileDeviceSetupCard ownerId={user.id} onPaired={devices.refreshList} /> : null}
 				{node.available ? (
 					<>

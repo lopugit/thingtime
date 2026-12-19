@@ -42,12 +42,9 @@ export type MongoConnectionMode = 'proxy' | 'dedicated';
 /** Deployment configuration only; request headers cannot select database access. */
 export const getMongoConnectionMode = (env: Record<string, string | undefined> = process.env): MongoConnectionMode => {
   const mode = env.THINGTIME_MONGODB_CONNECTION_MODE;
-  if (mode === undefined) return mongoConnectionPolicy;
-  // Keep the positive comparison: TypeScript only narrows `string` to the
-  // literal union through `===`, so `mode !== 'proxy' && …` can leave the
-  // return type as plain `string`.
   if (mode === 'proxy' || mode === 'dedicated') return mode;
-  throw new GatewayUnavailable();
+  if (mode !== undefined) throw new GatewayUnavailable();
+  return mongoConnectionPolicy;
 };
 
 /** Vercel builds default to the gateway. Local/desktop standalone runtimes retain
@@ -156,62 +153,55 @@ export const createGatewayAuthority = (options: {
   return { current, requireDatabase: async () => { const authority = await current(); if (authority && !authority.owner && getMongoConnectionMode() !== 'dedicated') throw new GatewayUnavailable(); } };
 };
 
-/** Only admitted database work participates in pool draining. Each scope expires
- * with its lease; a detached job must acquire its own lease while its parent is
- * still active rather than retaining an expired AsyncLocalStorage boolean. */
-export const createGatewayWorkLifecycle = (requireDatabase: () => Promise<void>) => {
-  let activeWork = 0;
-  let generation = 0;
-  let drainBarrier: Promise<void> = Promise.resolve();
-  let pendingDrain: { started: boolean; previous: Promise<void>; finish: () => void } | null = null;
-  const drains = new Set<() => Promise<void>>();
-  const admittedWork = new AsyncLocalStorage<{ active: boolean }>();
-  const finishDrain = () => {
-    const pending = pendingDrain;
-    if (!pending || pending.started || activeWork !== 0) return;
-    pending.started = true;
-    void pending.previous.then(() => Promise.allSettled([...drains].map(drain => Promise.resolve().then(drain)))).then(() => {
-      if (pendingDrain === pending) pendingDrain = null;
-      pending.finish();
-    });
-  };
-  const demote = () => {
-    // Close admission synchronously, including callers awaiting authority.
-    generation++;
-    if (!pendingDrain) {
-      const previous = drainBarrier;
-      let finish!: () => void;
-      drainBarrier = new Promise<void>(resolve => { finish = resolve; });
-      pendingDrain = { started: false, previous, finish };
-    }
-    finishDrain();
-  };
-  const isAdmitted = () => admittedWork.getStore()?.active === true;
-  const admit = async () => {
-    if (!isAdmitted()) {
-      const observedGeneration = generation;
-      await drainBarrier;
-      await requireDatabase();
-      if (generation !== observedGeneration || pendingDrain) throw new GatewayUnavailable();
-    }
-    const scope = { active: true };
-    activeWork++;
-    return {
-      run: <T>(work: () => T): T => admittedWork.run(scope, work),
-      end: () => {
-        if (!scope.active) return;
-        scope.active = false;
-        activeWork--;
-        finishDrain();
-      }
-    };
-  };
-  const withWork = async <T>(work: () => Promise<T>): Promise<T> => {
-    const lease = await admit();
-    try { return await lease.run(work); } finally { lease.end(); }
-  };
-  return { demote, admit, withWork, isAdmitted,
-    registerDrain: (drain: () => Promise<void>) => { drains.add(drain); return () => drains.delete(drain); } };
+let activeWork = 0;
+let draining = false;
+let activeDrains = 0;
+let shutdownReservation: object | null = null;
+let drainBarrier: Promise<unknown> = Promise.resolve();
+const drains = new Set<() => Promise<void>>();
+const finishDrain = () => {
+  if (draining && activeWork === 0) {
+    draining = false;
+    // A rollback may re-admit this worker while close is still pending. All
+    // new work waits for close + cache eviction before opening a fresh pool.
+    activeDrains++;
+    drainBarrier = drainBarrier.then(() => Promise.allSettled([...drains].map(drain => Promise.resolve().then(drain))))
+      .finally(() => { activeDrains--; });
+  }
+};
+export const registerGatewayDrain = (drain: () => Promise<void>) => { drains.add(drain); return () => drains.delete(drain); };
+export class GatewayWorkUnavailable extends Error {
+  constructor() { super('The local API is finishing an update. Retry after it reopens.'); }
+}
+/** Includes detached jobs and pool drain completion, even without a gateway. */
+export const isGatewayWorkIdle = () => activeWork === 0 && activeDrains === 0 && !draining;
+/** The native host reserves admission synchronously with its HTTP/runtime gates.
+ * No caller input can acquire this in-process-only handle. */
+export const reserveGatewayWorkShutdown = () => {
+  if (shutdownReservation || !isGatewayWorkIdle()) return null;
+  const own = shutdownReservation = {};
+  return Object.freeze({
+    isCurrent: () => shutdownReservation === own && isGatewayWorkIdle(),
+    release: () => { if (shutdownReservation === own) shutdownReservation = null; }
+  });
+};
+export const GATEWAY_WORK_LIFECYCLE = Object.freeze({ version: '1.0.0', isIdle: isGatewayWorkIdle, reserveShutdown: reserveGatewayWorkShutdown });
+export const beginGatewayWork = () => {
+  if (shutdownReservation) throw new GatewayWorkUnavailable();
+  activeWork++;
+  let ended = false;
+  return () => { if (!ended) { ended = true; activeWork--; finishDrain(); } };
+};
+/** Detached waitUntil jobs must keep their lease through the final save. */
+export const withGatewayWork = async <T>(work: () => Promise<T>): Promise<T> => {
+  const end = beginGatewayWork();
+  try { return await work(); } finally { end(); }
+};
+export const gatewayAuthority = createGatewayAuthority({ demoted: () => { draining = true; finishDrain(); } });
+const admittedWork = new AsyncLocalStorage<boolean>();
+export const runAdmittedGatewayWork = async <T>(work: () => Promise<T>) => {
+  await drainBarrier;
+  return admittedWork.run(true, work);
 };
 
 const gatewayWork = createGatewayWorkLifecycle(() => gatewayAuthority.requireDatabase());

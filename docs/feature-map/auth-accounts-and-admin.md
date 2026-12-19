@@ -1,5 +1,25 @@
 # Auth, accounts and admin
 
+Native app-shell `/api/root-data` runs canonical `loadRootData` inside the same
+protected home composition as account APIs. `nativeHomeRuntime` supplies the
+public data-plane identity and shared request fences; hosted dataEnvironment is
+null and request Mongo selectors cannot redirect reads. Negotiate api.root-data
+1.2.0. Regressions: test:root-data, nativeHomeDispatch and the compiled SQLite
+account fixture, including fresh-process and logout projections.
+
+
+## Explicit native account home
+
+`documentStore/nativeAccountHttpHome.ts` composes the existing account routes
+with same-provider identity/session, roster, subscription, verification,
+notification, encrypted email-outbox and rate-limit repositories. The trusted
+host alone selects the protected profile; `server/utils/nativeHomeRuntime.ts`
+checks origin, actor/data-plane identity and the concrete operation allowlist.
+`nativeHomeSelection.ts` prevents both new and cached Mongo access while that
+profile is selected. Unsupported APIs remain unavailable. Run `test:document-store`
+plus the protected-profile/runtime and bundled SQLite HTTP acceptance checks in
+`docs/native-web-bundles.md`. Queueing email is not external delivery.
+
 ## Connector confirmation preferences
 
 `settings/connector-protections` exposes private current-account preferences.
@@ -203,81 +223,9 @@ private draft API, editor recovery, account isolation and independent media copi
 
 ## Lopu prompt settings
 
-`GET/POST /api/v1/settings/lopu-prompt` exposes the shared public base prompt, the authenticated account's private instruction checklist, and admin-only base edits. `settings/lopuPromptSettings.ts` stores the shared revision in home settings and personal revisions in protected account metadata through `users.ts`; public user projections omit that text. `promptSettingsCore.ts` bounds inputs and composes enabled preferences. Revision comparisons reject stale writes. `LopuPromptSettings.tsx` serves Settings → Lopu and Settings → Admin; account-keyed mounting and private in-memory caching prevent cross-account drafts. Prompt text never grants server tool authority. Routes, concurrent save conflicts, disabled entries and private response handling are covered by `test:lopu` and `test:settings`.
+`GET/POST /api/v1/settings/lopu-prompt` exposes the shared public base prompt, the authenticated account's private instruction checklist, and admin-only base edits. `settings/lopuPromptSettings.ts` stores the shared revision in home settings and personal revisions in protected account metadata through `users.ts`; public user projections omit that text. `promptSettingsCore.ts` validates canonical entries and composes enabled preferences. Revision comparisons reject stale writes. `api.settings-lopu-prompt` 2.0.0 adds owner-fenced, resumable instruction generations with a compact private account reference. Immutable parts preserve complete content beyond the unchanged 96 KiB per-request boundary; base-only reads avoid loading personal content. Committed generations are retained for backup/recovery, and abandoned staging is cleaned in accounted batches. Ordinary inference remains functional; large enabled inference requires verified provider capacity and currently fails explicitly without truncation.
 
-### Third-party account library
-
-`/connections` is the service/subservice catalog and account manager. The native
-provider boundary is `api/utils/connections/{providers,oauth,connections}.ts`;
-`tokenVault.ts` and `lopu/userVault.ts` use the shared account-key envelope. Public sources
-retain shared accounts; authenticated grants are separate Things per owner.
-OAuth resolves fixed per-provider-family encrypted admin-vault labels (for example
-`connections-google-oauth` and `connections-facebook-oauth`) using
-`environments[environmentId].origins[exactOrigin]` entries containing
-`clientId`, `clientSecret` and the exact `redirectUri`. `oauthConfig.ts` selects
-the explicit data environment, validates the origin and callback, and coalesces
-reads only for the current request. Missing, malformed, duplicate or mismatched
-configuration fails closed; provider-secret environment variables never supply
-a fallback. The optional legacy callback-base setting is a same-origin pin.
-Session-bound one-use state and encrypted grants bind client, origin, callback
-and environment. Older unbound flows/grants must restart/reconnect. Refresh is
-serialized with a home-database lease and revalidates concurrent reconnects on
-lease/write loss or failed refresh; partial replies preserve grant metadata. `connections/request` exposes only
-fixed, scope-checked operations and never returns credential material.
-Catalog, Connections, OAuth begin/callback, feed and saved-account request
-contracts deliberately require major `2.0.0`, including in the shared browser
-API helper: removing env-only setup and rejecting unbound legacy grants changes
-behavior. The request contract preserves complete API payloads and forwards opaque
-`pageToken`/`data.nextPageToken` cursors for Google lists. The bounded logging
-redactor is not an API serializer. Token redaction operates on string values
-and property names, preserves typed scalars and JSON syntax, and removes
-overlapping tokens in full without rewriting generated replacement markers. Fixed-target requests reject cross-origin
-redirects and propagate cancellation; ordinary key/value fields are data.
-OpenAI API/Claude Code OAuth cards reuse `lopu/vault`, keeping Lopu's selectable providers
-and Secure Vault as the same records. Run `test:connections`,
-`test:api-capabilities`, `test:admin-integrations` and `test:mail`; after the
-canonical Vercel build, `smoke:built-connections`
-(`scripts/smoke-built-connections.mjs`) checks both compiled manifests with
-synthetic bootstrap and all network access denied on macOS. The existing
-`TT_QA_SUITE=service-catalog node scripts/run-lopu-credentials-browser.mjs` harness
-(with its installed `TT_QA_IMAGE` and Chromium `TT_QA_SECCOMP` profile)
-exercises actual editable Connections components at desktop/mobile sizes using
-a task-owned network-none Chromium container and synthetic responses. It also
-checks all six shared Connections API operations against legacy/major-2
-manifests and scrolls desktop/mobile pages from top to bottom. See README's third-party setup section
-and TESTING's multi-account, callback, rotation and cache isolation checklist. The uncapped-data integration negotiates Things 1.42.0, Things update 1.13.0 and Actions run 1.39.0 to avoid collisions with independently shipped media/sync contracts; saved-service browser requests preserve opaque pagination tokens.
-Connections layouts are intrinsic editable documents (`serviceCatalogBlocks`,
-`aiServiceBlocks`, `connectionToolsBlocks`). `TransientBlockHost` exposes only
-validated action names and public display projections; credentials are read
-from the current fieldset during explicit submission. Enter/required-field
-handling stays scoped to that fieldset, and origin/account/edit transitions
-revoke pending adapter work. Credential submission bodies are omitted from
-the DevKit log even when provider field names do not identify them as secrets.
-
-ChatGPT hosted identity uses an approved client, verified OIDC ID tokens and
-no inference grant. Facebook identity and posts are separate grants. Account
-and link writes/disconnects commit in one home transaction; old source rows
-remain inert without a live link. Owner IDs accompany private reads; an
-optional `expectedOwnerId` rejects forms submitted after an account switch.
-
-### Server-assisted vault keys
-
-`auth/vaultEnvelope.ts` owns AES-GCM, scrypt password wrapping and HKDF session
-wrapping. `auth/vaultKeys.ts` owns the stable per-user key, approved background
-recovery, exact-password binding and live-session grants. The bounded registry
-stays in the home user secure blob through `users.ts` CAS; wrappers are excluded
-from public user projections. Session wrappers are binary on each session row,
-removed by the shared revocation pipeline. `vaultRequest.ts` gives the Nitro API
-dispatcher request-local token context without a global identity/key cache.
-Login/registration/verified reveal bind passwords; reset writes hash+wrapper in
-one CAS. Passkey/OTP/account-switch sessions obtain grants lazily after liveness
-checks. Server recovery is intentional, not zero-knowledge encryption.
-
-Run `test:connections` (envelopes, registry, concurrency, scope isolation),
-`test:sensitive-reveal`, `test:collections`, and the local-only
-`scripts/verify-vault-recovery.mjs` acceptance script. Existing legacy entries
-migrate only under canonical revision guards; corrupt key records fail closed.
-
+`LopuPromptSettings.tsx` uses `local-workspace/lopuInstructions.ts` for anonymous and offline device saves, with root-bound account/origin isolation and home-pinned account preferences. `lopuInstructions.client.tsx` runs an independent confirmed-account sync worker with immutable attempts, lost-reply reconciliation and explicit conflict review. Anonymous work never uses account transport or becomes an account queue. The existing workspace database and canonical instruction shape are reused. Admin base edits keep their authenticated API path. Prompt text never grants tool authority. See [local workspace coverage](../local-workspaces.md) for browser evidence and remaining account-UI acceptance. Regressions: `lopuInstructions*.test.ts`, `test:lopu`, `test:settings`, `test:api-capabilities`; the opt-in browser fixture requires a claimed isolated full-app runtime.
 
 ## Password manager
 
@@ -303,20 +251,12 @@ See `password-manager.md` for packaging, separate sign-in and acceptance, Swift
 `AuthenticatorSetupTests`, web `authenticatorSetup*.test.ts` and the isolated
 `test-authenticator-setup-ui.mjs` browser regression.
 
-`PasswordEntryEditor.tsx` is a thin adapter: it hands the entry and the
-`password-manager-entry` schema to `<Thingtime mods={{ layout: 'fields' }}>`, and
-`Thingtime/ThingFields.tsx` draws view mode (flush rows, press a row to copy) and
-edit mode (handle, label, value, remove, "add another field", sections).
-`Thingtime/thingMods.ts` derives the shape (title, field list, field types,
-scalars) from the schema; adding a field type or scalar is a schema change in
-`schemas/registry.ts`, not a renderer change. `PasswordManager.tsx` owns the
-view/edit/cancel state and folds the generator, confirmation, icon and
-authenticator tools into `QuietDisclosure` rows. Copy uses the already-authorized
-entry and the browser Clipboard API with secret-free inline status; it never
-reads clipboard contents or logs/notifies the value, and passkey entries pass
-`copyable={false}`. Tests: `thingMods.test.ts` (in `test:passwords`),
-`scripts/test-password-editor.mjs` (desktop and phone) and the manual
-`scripts/password-tools.browser.html` fixture.
+See [password-manager.md](../password-manager.md). `api.passwords` 1.2.0 is a
+The controlled `ThingFields.tsx` password rows opt into `CopyPasswordButton.tsx`
+only for non-passkey manager entries. Copy uses an already-authorized draft and
+browser Clipboard API with secret-free inline status; it never reads clipboard
+contents or logs/notifies the value. `scripts/password-copy.browser.html` checks
+exact synthetic writes, rejection/unavailability, masking and stale completions.
 
 `PasswordGenerator.tsx`, `PasswordIcon.tsx` and `PasswordPasskeySetup.tsx` compose
 editable settings blocks; secret output stays in the controlled entry draft.
@@ -438,6 +378,39 @@ concurrent edits, source-vault removal and revoked authentication. HTTP/browser,
 managed profile-media restore and product restore orchestration remain separate gates.
 See [portable backups](../portable-backups.md#account-profile-content-and-private-preferences).
 
+Local account workers are bound to the confirmed root identity generation,
+origin, owner ID and data plane (`app/local-workspace/runtime.client.ts`).
+Expected-actor mismatch now also returns `code: ACTOR_CHANGED`; the existing
+409 refusal remains. A mismatched queue stops before another request and root
+identity refreshes. Temporary/anonymous users do not start account workers, and
+logging in does not adopt anonymous content. See the incomplete
+[local workspace acceptance matrix](../local-workspaces.md).
+
+Offline account roots contain only a local workspace pointer and `user: null`
+(`local-workspace/rootFallback.ts`), never a cached authenticated profile. Local
+and remote leases are separate. `createRootDataLoader` installs workspace binding
+only after its latest-request fence; a stale success/failure cannot change a
+newer pointer. `useWorkspaceUser` is content identity only. Legacy anonymous tree
+hydration does not silently claim data for an account. Test `test:root-data`,
+`test:local-workspace` and `test:autosave` for these boundaries.
+
+Delegated composer APIs and explicit Character submissions capture their local
+workspace lease when the callback is created (`characterRequest.client.ts`,
+`useApi.tsx`, `useAsyncFetcher.tsx`). A retained callback cannot acquire a later
+root account or database; remote confirmation is checked again for each request.
+`characterCallbacks.test.ts` exercises the real submission hook, while
+`characterDelegation.test.ts` covers the API facade, confirmation loss and
+same-account/new-generation retirement. This does not grant delegated offline
+workspace access or queue Character writes as the owner.
+
+
+The opt-in `drafts/workspaceSwitch.browser.test.ts` uses the actual account switcher
+and identity BroadcastChannel across three clean browser tabs. Held device reads
+and a delayed successful private-comment response cannot enter the next account;
+the original account retains edits, recovery sources and exactly one acknowledged
+comment. This is local account-switch acceptance, not coverage of every origin,
+data-plane or editor transition. Setup: [local workspaces](../local-workspaces.md#native-cross-tab-draft-isolation--2026-10-17).
+
 ## AI provider model availability
 
 `api/utils/ai/modelDiscovery.ts` reads complete credential-scoped provider lists;
@@ -455,6 +428,83 @@ native Responses requirements (including GPT-6 Astra); `lopu/chat.ts` consumes
 that transport policy. `chat.streaming.test.mts` exercises Astra default/High/Max
 reasoning and tool-result replay through the real SDK against an HTTP fixture.
 
+### Anonymous device passwords
+
+`components/Passwords/DevicePasswordManager.tsx` gates the existing password UI
+with an independent local passphrase. `local-workspace/passwordVault.ts` owns
+scoped encrypted storage, transactional revisions, leases and idle locking;
+`passwords/vaultCrypto.ts` implements WebCrypto with the shared
+`passwords/vaultEnvelopeContract.ts` used by server `vaultEnvelope.ts`.
+No anonymous network/session adapter or native AutoFill grant is available.
+`local-workspace/deviceVaultSession.ts` owns shared key lifetime, independent
+password/provider key domains and legacy password-envelope compatibility.
+`deviceVaultSession.test.ts` uses the fixed synthetic legacy fixture and checks
+domain/scope separation, retirement and missing-key preservation.
+
+Account device UI/sync now uses `components/Passwords/AccountPasswordWorkspace.tsx`,
+`local-workspace/passwordVault.ts` and the direct fenced
+`local-workspace/passwordTransport.client.ts`. Local encrypted writes finish before
+network sync, and conflict choices preserve independent copies.
+`passwordSync.test.ts`, `passwordTransport.test.ts` and the opt-in
+`accountPasswords.browser.test.ts` cover the new boundary. Settings provider
+credentials and signed native offline integration are still outstanding.
+
+`passwordReconcile.test.ts` covers traversal past 200 pages, partial retry,
+cancel/lock/account retirement, malformed pages and cross-connection stale-pull
+fencing, including a newer pull that fails or races final cleanup. One scoped
+token in `password-vault-pulls` prevents stale retention/pruning; no secret data
+or remote authority is added. `storage.ts` discovers retained account partitions
+through an identity-checked key cursor; `accountHomeStorage.test.ts` verifies 257
+partitions, interruption, unchanged data and exact account/origin boundaries.
+
+File sync groundwork: `local-workspace/passwordFileSync.ts`,
+`passwordFileReconcile.ts` and `passwordFileTransport.client.ts` expose separate
+account queue/retention methods with whole-transfer authority fences. The normal account UI now uses the encrypted device backend and activates
+independent entry/file push/pull pumps. Encrypted remote-only metadata keeps failed
+downloads visible; complete file-list/byte availability gates 1PUX backup and
+conflict copies. Per-parent traversal tokens fence older-tab pruning. Explicit
+file retry preserves operation identity; availability 409s keep Export open.
+The opt-in `accountPasswordFiles.browser.test.ts` covers native offline save,
+transfer, reconnect and fresh-device retention through disposable normal APIs.
+See the [native file checkpoint](../local-workspaces.md#native-account-password-files--2026-10-18)
+for local evidence and remaining acceptance. `passwordFileSync.test.ts` and
+`passwordFileTransport.test.ts` are included in `test:local-workspace`.
+`passwords/vaultCrypto.test.ts` verifies server interoperability;
+`local-workspace/passwordVault.test.ts` and the opt-in browser fixture cover
+storage isolation, cancellation, conflicts and real offline editor/transfer use.
+
+
+### Local provider and environment vault
+
+Anonymous Settings → Security → Secure Vault reuses `SecureVault.tsx` through
+`DeviceProviderVault.tsx` and the shared `DeviceVaultGate`. `userVaultModel.ts`
+is the browser-safe canonical metadata/value validator; `userVaultCore.ts`
+retains server-only outbound-host restrictions. `local-workspace/providerVault.ts`
+encrypts metadata and values with the independent provider key domain and
+commits revisions/tombstones with quota and lease checks. Anonymous operations
+never create account commands. The account variant now uses the same encrypted device forms with independent
+sync and reviewed conflicts through `AccountProviderWorkspace.tsx`. Account
+values arrive only through explicit fresh selected-value retention.
+
+`providerVault.test.ts` covers atomic group membership, replay, quota, lock and
+corruption. `providerVault.browser.test.ts` is the opt-in actual offline Settings
+fixture. The opt-in `accountProviders.browser.test.ts` interrupts a page
+blocks refresh and verifies that the unlocked vault, focused field and draft
+survive. `userVaultModel.test.ts` and `userVaultEnvironment.test.ts` cover shared
+validation and rejection of malformed replacement tokens (`api.lopu-vault`
+1.2.1). See [local provider setup and verification](../local-workspaces.md#anonymous-provider-vault).
+
+Account provider groundwork adds `userVaultMetadata.ts` and `userVaultVersion.ts`
+for complete bounded, value-free snapshots of actual stored Things. The existing
+Vault POST delegates `sync-metadata` to `routes/api/v1/lopu/vault/metadata.ts`
+(`api.lopu-vault` 1.3.0); selected personal reveals optionally return the same
+record's version after fresh proof (`api.vault-reveal` 1.2.0). The device adapter
+retains explicit remote-only metadata and exact-version selected values through
+`providerTransport.client.ts`. `providerMetadata.api.test.ts` is an opt-in
+loopback API fixture; `test:lopu`, `test:sensitive-reveal`, `test:api-capabilities`
+and `test:local-workspace` include the corresponding unit contracts. Account Settings and conditional synchronization are described in the latest
+provider workspace checkpoint below.
+
 ## Incoming mail
 
 See [incoming-mail.md](incoming-mail.md) for Email settings, IMAP/POP3, private cloud storage, the paired local connector, offline reading and proxy inbox views.
@@ -467,11 +517,80 @@ Apple bundle. GitHub OIDC grants only `integrations/ios-release` access after
 immutable repository/owner, main workflow, event and source checks; it grants no
 admin session or general vault access. See [setup and acceptance](../ios-automatic-testflight.md).
 
+`userVaultIntegrity.ts` runs from the shared ordinary Thing mutation recorder,
+inside its content transaction, so generic and dedicated account Vault writes
+share environment validation and the owner Timeline-folder concurrency fence.
+`userVaultIntegrity.test.ts` covers the invariant; the opt-in
+`local-workspace/providerIntegrity.api.test.ts` reproduces the former generic
+delete bypass and verifies real API rollback and concurrent membership changes.
+Versions: `api.things` 1.34.1, `api.lopu-vault` 1.3.1. No account sync sender is
+enabled by this correction.
+
+
+`userVaultWrites.ts` now uses canonical create/update/delete utilities and protected
+Timeline effects for exact-write acknowledgments (`api.lopu-vault` 1.4.0).
+`routes/api/v1/lopu/vault/write.ts` admits only current full sessions with the
+expected owner, exact same origin and selected plane. `providerVault.ts` freezes
+an encrypted request before transmission; `providerTransport.client.ts` negotiates
+the write contract and independently fences each request. `providerSync.test.ts`,
+`userVaultWriteReceipt.test.ts`, the route tests and the opt-in
+`providerWrites.api.test.ts` cover these boundaries. Account Settings now binds the retained account scope even when offline root
+identity has `user:null`. `AccountProviderWorkspace.tsx` owns independent pull/
+push workers and exact-snapshot review; `VaultReveal.tsx` offers explicit retention
+after scoped fresh proof (`api.vault-reveal` 1.3.0).
+See [the write checkpoint](../local-workspaces.md#conditional-account-provider-writes--2026-10-17).
+
+Provider conflict review and account Settings acceptance: `providerReview.test.ts`
+checks atomic dependent copies/discards, quota, stale reviews, cross-tab winners
+and unknown outcomes. `providerReview.api.test.ts` and
+`accountProviders.browser.test.ts` are opt-in loopback fixtures with normal API
+registration and entry cleanup. They do not grant broader native, multi-account
+race, CI or deployed acceptance.
+
 Password migration coverage and encrypted file lifecycle: `passwords/onePassword.ts`,
 `transfer.ts`, `fileCrypto.ts`, `files.client.ts`, `backup.client.ts`, and
 `api/utils/passwords/files.ts`. Every original 1PUX member is retained as an
 encrypted attachment to a source archive entry; item editors preserve structured
 values, source context and password history. See [the password contract](../password-manager.md).
+
+### Anonymous password files and shared archive storage
+
+`passwords/storage.ts` is the explicit backend contract for the existing
+attachment UI and 1PUX writer. `local-workspace/passwordFiles.ts` supplies the
+anonymous device adapter, using canonical encrypted frames, encrypted metadata,
+scoped IDB chunks, atomic completion and parent-delete cleanup. Incomplete
+staging expires after 24 hours on a subsequent upload; completed files do not
+expire. The normal anonymous importer/exporter has no HTTP fallback. Test
+`passwordFiles.test.ts` and the opt-in `passwordVault.browser.test.ts` through
+`test:local-workspace`. Account file retention/synchronization and larger entry
+codec coverage remain outstanding; see the local workspace acceptance matrix.
+
+
+Account password file deletion replay/conflict preservation: `api.passwords`
+1.2.0 retains protected parent-bound cancellation receipts through canonical
+attachment cleanup. `passwords/fileLifecycle.test.ts`, attachment tests and
+opt-in `local-workspace/passwordFileLifecycle.api.test.ts` cover replay and owner
+isolation. `passwordSync.test.ts` verifies atomic file/source-archive copies and
+pending-file review after remote parent removal. Account UI activation and native
+file acceptance remain open; see the [checkpoint](../local-workspaces.md#password-file-deletion-replay-and-conflict-preservation--2026-10-18).
+
+
+Password entry/file-metadata device codecs use `passwords/passwordValueCrypto.ts`
+and the account writer's shared `passwords/capacity.ts` ceiling. Generic provider
+credential defaults remain separate. `vaultCrypto.test.ts`, `passwordVault.test.ts`,
+`passwordSync.test.ts` and `passwordFileSync.test.ts` cover large-value parity,
+exact export/replay and conflict copies. Aggregate workspace capacity policy and
+native large-value acceptance remain open; this is not an unlimited-storage claim.
+
+
+`local-workspace/storage.ts` uses browser storage capacity for IndexedDB
+admission while preserving scoped atomic accounting and identity leases.
+`storageTestFixture.ts` injects quota-class errors only in tests;
+`storageCapacity.test.ts` verifies data beyond the removed application budgets.
+`accountReadRevocation.ts` frees clean display snapshots before refusal markers
+without deleting authored work. Settings shows accounted usage, not a fixed
+quota. Remaining buffered adapters and native acceptance are tracked in
+[local workspaces](../local-workspaces.md).
 
 Claude keyless discovery reads the official public lifecycle table through
 `modelDiscovery.ts`. `modelSync.ts` stores public provenance separately from
@@ -579,12 +698,346 @@ admin lookup, session selection, agent coordination and acceptance runbook.
 credential callers; request authentication passes an explicit selection (or null
 for the session default). Never re-mint a principal session with an acting user ID.
 
-## Connections through an environment gateway
+### Delegated editor draft storage
 
-OAuth client selection remains exact to the restored frontend origin and
-`getDeploymentDataEnvironment().id`. Gateway relay metadata does not grant a
-session, change a callback or substitute its environment label. State is one-use
-and session-bound; refresh retains the saved origin/environment/client binding
-and independent account lease. Run `test:connections`, `test:environment-gateway`,
-`test:admin-integrations` and `test:api-capabilities`. Connections major2 rollout
-is backend-first; see [the runbook](../environment-api-gateway.md#connections-major2-rollout).
+`local-workspace/characterDrafts.client.ts` reuses the account draft/catalog/file
+services in a principal-and-actor partition. `drafts/draftClient.ts` routes a
+composer’s selected Character there without changing the root account binding.
+`characterRoster.client.ts` retains only selector labels; `useCharacters` keeps
+remote loading fenced and uses these labels offline. Neither retained labels nor
+local draft access grants remote Character authority. See `characterDrafts.test.ts`,
+`characterRoster.test.ts` and the opt-in `characterDrafts.browser.test.ts`.
+
+Character History cache separation uses optional device-only `TimelineScope.delegatedBy`
+and `accountTimelineScope`, with lease-checked assembly in `timeline/localBackend.client.ts`.
+`local-workspace/characterTimeline.test.ts` proves principal/actor isolation,
+legacy authored-version preservation and separate branch/note/name queues.
+The canonical Timeline event/receipt schema and server authority are unchanged.
+
+
+Delegated content now shares `accountWorkspaceWorker` through `useApi` and
+`characterDraftWorkspace`; `CharacterContentScope` owns reloadable post/History
+context. `characterWorkspace.test.ts` covers actual-hook offline files/posts,
+canonical History export and stale-principal refusal. The opt-in browser test
+uses disposable accounts and the normal upload approval API. Remote-operation
+connectivity is checked by `assertAccountSyncAllowed`; the profile transport
+regression covers a disconnect during capability discovery.
+
+### Character content navigation and selectors
+
+`CharacterContentRoute` gates content routes against the current principal's
+retained roster; `CharacterWorkspacePicker` exposes that selection in Things.
+`characterContentPath` retains it only on internal content navigation.
+`useApi` accepts an explicit editor actor for quick comments, preserving local
+completion and the existing remote delegation checks. Anonymous display users
+stay anonymous. Regressions: `characterWorkspace.test.ts`,
+`thingsLocation.test.ts` and opt-in `characterWorkspace.browser.test.ts`.
+## Account storage recovery
+
+`storage/userStorage.ts` owns transactional admission and exact recovery;
+`storagePending.ts` validates the requested 100 MiB gross positive queue budget.
+`userStorageRecovery.ts` owns protected durable jobs, leases and bounded retries.
+The dispatcher triggers recovery after mutations; the existing protected
+`lopu/recordings/run` scheduler resumes it independently of provider jobs.
+`userStorageReadiness.ts` verifies ledger and source readiness. Run `test:storage`,
+`test:storage-recovery`, `test:error-logs`, `test:api-capabilities` and the
+replica integration. See [storage recovery](../storage-recovery.md).
+
+## Preview retention and PR liveliness
+
+`Admin → Preview retention` (`/admin/preview-retention`) and Settings → Admin
+share `Admin/PreviewRetentionSettings.tsx` and `previewRetentionSettingsBlocks.ts`.
+`SettingsDocumentHost`/`accountSettingsDocumentAdapter` save the private block
+layout through the existing Things API; `WebpageBlocksRenderer` supplies nested
+Builder selection and `TransientBlockHost` binds ordinary controls to scoped
+policy handlers. No opaque form slot or saved credential is used. Layout edits
+pause live operations and use the existing revision fence.
+`GET/POST /api/v1/admin/ci/preview-retention` requires the current admin and
+negotiated `api.admin-ci-preview-retention` 1.0.0. `ciControl/previewRetention.ts`
+reads the home settings singleton afresh and saves with a revision comparison;
+concurrent edits return 409. The signed, read-only controller endpoint is
+`POST /api/v1/integrations/ci/preview-retention`, capability
+`api.integration-ci-preview-retention` 1.0.0. `previewRetentionCore.ts` owns
+validation and safe defaults. Both manifests derive these explicit versions
+from `apiDocs.ts`; Nitro imports register both executable routes.
+
+The protected `github-actions` controller consumes the saved policy. It preserves
+deployments if policy discovery, authentication, reads or validation fail.
+The product API must roll out to the selected gateway origin before enabling the
+new policy reader; a UI-only preview forwarding to the old gateway cannot prove
+the new backend. See README “Preview cleanup policy” for defaults and rollout.
+Run `test:ci-control` (including the retention block-tree regression), `test:api-capabilities`, and Admin route tests. Manual
+coverage: TESTING.md “Preview retention and PR liveliness”.
+
+## Gift invites
+
+`Invites/InvitePanel.tsx` uses the shared `InviteProfileFields` with optional
+creator suggestions. `inviteCore.ts::inviteProfile` validates supplied suggestions;
+`invites.ts::createInvite` accepts omitted or blank names/usernames. The recipient
+chooses their final profile in `InviteSignup.tsx`; `prepareInviteSignup` still
+requires a valid final name and username, supports legacy suggested defaults, and
+never lets suggestions override explicit recipient input. `api.auth-invites` 2.2.0
+advertises optional creator fields and the client negotiates that minimum.
+`test:invites` covers empty suggestions, recipient choice and escrow/replay safety.
+
+Browser workspace window ownership and captured website targeting live in
+`browser-extension/workspace.js`; `popup.html`/`popup.js`/`popup.css` provide the
+local extension capability UI. Toolbar clicks open/focus a single resizable
+window; Config persists appearance independently of credential routing. Diagnostics
+return an atomic origin/status pair, recheck the captured tuple and ignore older
+UI generations. `workspace.test.mjs` covers ownership/settings/races;
+`workspace-browser.mjs` exercises actual isolated Chrome windows and rendered tabs
+without real credentials. Package with `build:password-extension`.
+
+Registration policy and count-only diagnostics live in
+`PasskeyRegistrationPolicy.swift`; native excluded matches are terminal and
+return `matchedExcludedCredential` after explicit Return to website. Browser
+`BrowserPasskeyExcludedError` is the only terminal exclusion category;
+`browserProviderFailure` fences older operations while network errors retain
+retry. Cached registration attempts recheck exclusions before each write.
+`test:passwords:record-storage` reuses the disposable replica runner's
+`--password-records` mode and production API handlers to verify independent
+same-account vault records and owner/readback/retry boundaries; it makes no
+same-authenticator discoverable-credential claim.
+
+Password branding: `passwordBrandingBlocks.ts` supplies individually editable
+decorative tree blocks and heading-preserving migrations; `PasswordBrandMark.tsx`
+serves framework headers. Extension manifest/action icons and native host/appex
+ICNS/PNG resources derive from the canonical branding assets. Coverage:
+`passwordBranding.test.ts`, extension `branding.test.mjs`, native metadata tests,
+renderer gallery and optional actual-provider Chrome fixture in
+`workspace-browser.mjs` (synthetic API boundary, real component/action routing).
+
+Password confirmation preferences: `passwords/verificationPolicy.ts` owns the
+closed duration/context policy; `api/utils/passwords/verification.ts` owns
+protected device proof and request/session/entry fences. `api.passwords`1.5 and
+account-registration1.2 are negotiated by the new clients. Shared editable
+`PasswordVerificationSettings.tsx` appears in the manager, Password manager
+settings, Security, and explicit fill approval. `PasswordPreviewList.tsx` provides
+editable safe username cards. See [the contract](../password-verification-preferences.md),
+`test:passwords:verification`, `test:passwords:verification-ui` and TESTING.md.
+
+
+## Social OAuth connections
+
+Linux/Windows native password delivery: `electron/lib/native-passwords` owns
+OS-encrypted connection/retry state, task scope and private IPC; the shipped
+`password-agent.mjs` negotiates `native.passwords` 1.0.0. Browser delivery uses
+the shared isolated Chromium driver and exact-document checks. The existing
+editable fill approval returns only a per-request proof to a sender-bound native
+window; vault `fill` remains protected by the entry verification policy.
+`api.passwords` 1.7.0 adds exact catalog `origins` for metadata-only discovery.
+macOS Apple provider behavior remains separate. See
+[contract and runtime checks](../native-password-agent.md).
+
+`connections/oauthConfig.ts` resolves fixed encrypted platform-secret labels by
+exact origin and data environment. `oauth.ts` binds single-use state to the live
+session/client/callback; `connections.ts` transactionally stores owner-scoped
+accounts and `tokenVault.ts` encrypts their grants through the existing account
+vault. Shared legacy credentials require reconnect, preserving the caller's link
+ID. `namedConnections.ts` stores independent owner/link-bound envelopes in
+`external-auth-connection` rows beneath the canonical account identity. Named
+rows never confer legacy feed or cached source access. `oauth.ts` keeps the
+private label in the server-side intent and signs the request identity. The
+`connections/named` operation dispatcher gates the exact selected grant and
+returns allowlisted results. `NamedConnectionPanel.tsx` and
+`namedConnectionBlocks.ts` provide editable profile controls and selection.
+Public-source sharing remains intact. Google identity/service cards and
+Facebook identity/posts cards select separate grants. `ConnectionsPage.tsx` opens
+sign-in in a user-initiated tab and `oauthTab.client.ts` removes the opener
+before provider navigation. The existing callback route verifies the live
+session and saves the grant. A tab-local random channel sends a same-origin
+refresh hint, and the initiating page reloads its authorized list. Connections
+and filter caches are scoped to owner, API origin and data plane. An identity
+change retires in-flight reads and their visible state. `oauthPendingBlocks.ts`
+defines the independently editable status and Stop waiting control through the
+shared settings document host. Native hosts retain their original external
+navigation handoff. Run
+`test:connections`, `test:connections:oauth-tab`, and `test:api-capabilities`;
+see README social OAuth setup and TESTING acceptance.
+
+Browser extension accounts: `BrowserExtensionAccountBridge.tsx` projects the
+canonical `api.auth-accounts` roster into the selected first-party document;
+`BrowserExtensionAccounts.tsx` reuses Login and AccountSwitcher in an owned popup.
+`browser-extension/accounts.js` binds discovery to origin, document and identity
+generation, clears stale catalog/requests, and preserves explicit local Lock.
+No session cookie or token crosses the bridge. See
+[extension accounts](../browser-extension-accounts.md), extension account/content
+regressions and `password-extension-accounts.integration.ts` for real API and
+isolated browser acceptance.
+
+Password website icons: `api.passwords` 1.6 adds `website-icon` for an exact
+owner, entry and revision. `api/utils/passwords/websiteIcons.ts` discovers ordered
+public Website origins using anonymous, DNS-pinned fetches and PNG sanitization;
+`passwords/icons.client.ts` limits concurrent requests and scopes blob caches to
+origin/owner/revision. Explicit custom icons take precedence. The metadata list
+exposes an availability hint, not saved URLs. Cover route authorization, revoked
+sessions, redirects, malformed images, fallback order and editable-card rendering
+with the password icon tests and TESTING.md checklist.
+
+Connection provider marks: `connections/providerIcons.ts` maps built-in IDs to
+public provider sites; private account values and instance URLs never enter the
+lookup. The public `api.connections-provider-icon` route reuses the anonymous
+DNS-pinned website-icon resolver, serves sanitized PNGs, and coalesces and caches
+lookups by brand. Workspace products select their own official marks from page
+metadata. Connections renders a local link mark while pending or unavailable.
+The provider catalog uses a separate Settings Builder document with one editable
+repeated card template. Its logo has normal upload and optional URL controls;
+its Connect block calls the same scoped, synchronous OAuth gesture handler.
+
+## Agent provider credential import
+
+`api.credentials-import` 1.1.0 supplies a write-only admin-vault file import and
+account/origin/destination-bound CLI handoff. `credentials/importContract.ts` is
+the shared contract; `api/utils/credentials/{importCore,importService}.ts` own
+validation and transactional one-use approval/receipt state. Browser operations
+require a live root administrator cookie and exact expected actor; CLI operations
+use a short-lived S256 proof. `components/CredentialImport` composes editable
+settings blocks with a transient secret adapter. The existing admin integrations
+view embeds direct import; `/credentials/import` is the approval page.
+Version 1.1 adds a single-origin/environment OAuth client update for registered
+confidential Connections labels, including Facebook. The CLI preflight checks
+the selected format against the exact origin before acquiring the input file.
+
+Run `test:credentials-import`, `test:credentials-import:browser` and the built
+replica-set `test:credentials-import:acceptance`, plus capability/gateway tests.
+Read [the agent credential runbook](../agent-credential-workflows.md) and the
+provider-import checklist in `TESTING.md` for live account acceptance.
+
+## Transaction-bound full-account mutation fence
+
+`auth/fenceAccountSession.ts` is an internal home-plane composition helper. It
+reuses canonical JWT/current-user resolution, requires the actual principal's
+own supported full session and performs a fresh random session write inside
+the content transaction. Revocation or selection changes therefore conflict;
+no-op updates and caller-supplied actor IDs are not authority. The selected
+ordinary-restore primitive currently refuses Character delegation and scoped
+credentials; this is an explicit initial capability scope, not impersonation.
+The real replica check covers wrong-account and revoked accepted-receipt retries.
+
+## Anthropic Console connections
+
+Secure Vault exposes the explicit `anthropic-api-key` kind alongside unchanged
+`anthropic` Claude Code OAuth records. `ai/anthropicApiKey.ts` creates the native
+Messages SDK with only the selected owner credential; `lopu/vaultProviderClient.ts`
+applies the existing host/DNS/redirect fences and `lopu/chat.ts` reuses native tool
+streaming. Console keys use separate provider billing. Save rejects setup tokens
+and mode changes without a new key. No platform/admin credential is migrated.
+The portable `userVaultModel.ts` and local vault writer preserve these rules in
+encrypted offline workspaces. The combined `api.lopu-vault` contract is 1.5.0;
+Console saves negotiate that version before remote persistence.
+Run `anthropicApiKey.test.ts`, `userVaultCore.test.ts`, `vaultProviders.test.ts`,
+`voice.test.ts`, `chat.streaming.test.mts`, `completion.test.ts` and capability
+coverage. Live Console inference and installed-native acceptance remain separate.
+
+
+## Named Google service reads
+
+`connections/googleServiceActions.ts` extends the shared named-operation catalog;
+`api/utils/connections/googleServiceRequests.ts` validates fixed service/resource
+requests and redacts exact credentials from complete results. The existing
+`useNamedConnection` path retains owner/origin/environment, exact-grant refresh,
+scope and post-read revocation fences. `NamedConnectionPanel` and its editable
+block template expose resource IDs and opaque next-page actions. Existing grants
+do not acquire operations automatically. See [service actions](../google-service-actions.md),
+`namedServiceActions.test.mts`, `googleServiceRequests.test.ts`, and the existing
+isolated OAuth-tab UI fixture. Provider consent/data acceptance is separate.
+Connections access inspection: `GET /api/v1/connections/diagnostics` negotiates
+`api.connections-diagnostics` 1.0.0, requires an exact connection and expected
+owner, and uses registered provider `diagnose` adapters only. The service checks
+owner, saved OAuth binding, selected origin/environment and unchanged encrypted
+grant before and after probes. It never refreshes or persists. Facebook returns
+actual grant names or unknown and separates minimal posts from engagement fields.
+Connections 2.2 exposes requested/confirmed grant evidence; callbacks 2.1.1 verify
+both default and named Facebook grants. Run `test:connections`, capability tests
+and compiled Connections smoke; live provider acceptance is separate.
+Personal-provider Lopu chat normalizes effort against the resolved saved model's
+`providerModelFor` catalog in `userVaultCore.ts`, before metadata and SDK request
+construction in `chat.ts`. Reply contract 1.23.1 preserves the selected credential
+and BYO billing; Haiku 4.5's empty effort list omits `output_config.effort` rather
+than mapping it to an invented thinking mode. Console SDK streaming regression:
+`api/utils/lopu/chat.streaming.test.mts`; both manifest generators and personal
+provider client requirements advertise the compatible reply PATCH. Voice retains
+its existing strict tuning guard.
+
+Browser passkey AppID compatibility: `passwords/browserPasskey.ts` validates the
+empty/default or HTTPS same-site boundary documented by WebAuthn (PSL including private suffixes) and emits
+`appid:false` for ordinary RP-bound assertions. `browserProviderCeremony.ts`
+requires both frontend and active `api.passwords` 1.9.1 before AppID vault reads;
+full request hashing retains AppID in the verification/session binding.
+`browser-extension/page-hook.js` adapter 0.5.1 preserves input/output serialization
+and delegates unsupported AppIDs/extensions unchanged. Run browserPasskey,
+browserProviderAppId client, extension tests and `browser-extension/test/appid-browser.mjs`.
+
+## Native session persistence boundary
+
+`auth/sessions.ts` retains the canonical helpers and revocation exports while
+`auth/sessionRepository.ts` supplies default home-pinned Mongo persistence or an
+explicit internal home-scoped native adapter. `documentStore/nativeSessions.ts`
+uses actual collection transactions; it cannot select an API profile or create
+accounts. The normal Mongo HTTP fixture and real SQLite session module tests are
+separate acceptance layers. Native signup still requires identity/vault, tier,
+roster, notification, verification/outbox and readiness integration.
+
+Anonymous device password vaults do not have account-password approval settings:
+`PasswordManagerScope` omits both global and entry account controls for an
+anonymous vault while retaining its independent passphrase and lock lifecycle.
+The same controls remain active for account scopes. Run the actual-component
+`test-authenticator-setup-ui.mjs` account and anonymous variants.
+
+### Explicit native home identities
+
+`auth/userIdentityRepository.ts` binds canonical identity and session operations
+to one native home scope. `documentStore/nativeUserIdentities.ts` uses the shared
+`nativeThingsCollection.ts` protected uniqueness definition; `auth/users.ts` keeps
+canonical envelope construction/projection and the normal Mongo/legacy path.
+Unsupported native user mutations refuse. Batch reads use one scan/transaction.
+`nativeUserIdentities.test.ts` covers scope, persistence, uniqueness, Mongo
+compatibility and same-provider accounting. This does not activate SQLite signup;
+the wider registration/readiness chain remains required.
+
+### Native account creation transaction
+
+`auth/accountCreationRepository.ts` and
+`documentStore/nativeAccount{Creation,Transaction}.ts` connect existing
+`createUserAccount` to the native home provider. Identity and initial trusted
+zero ledger commit together; scopes, handles and failed admissions fence commit.
+Canonical tiers bootstrap per provider without overwriting valid published bodies.
+Run `test:document-store`, `test:subscriptions`, `test:storage`, and the fresh built
+Mongo HTTP fixture after changes. `registerUser` refuses native activation until
+vault, outbox, notification, roster, entitlement and readiness adapters exist.
+
+`auth/rosterRepository.ts` separates account-switcher persistence from the
+canonical cookie ownership and live-session checks in `auth/accounts.ts`.
+`documentStore/nativeRosters.ts` stores the same roster/session references in an
+explicit native home scope. Canonical persist/reopen/delete, concurrent version
+guards, expiry, planted cookie/Bearer refusal and expired/foreign scope tests are
+part of `test:document-store`; a controlled Mongo fixture preserves driver query
+shapes. This does not enable native HTTP registration or replace session/identity
+authorization. Native TTL cleanup and full authenticated switching acceptance
+remain required before profile activation.
+
+Canonical vault/password helpers now use `UserIdentityRepository` secure-blob
+snapshots and `SessionRepository.bindVaultEnvelope` for native persistence.
+`nativeVault.test.ts` runs actual cryptography/JWTs against temporary SQLite
+files in a credential-sanitized child process. It covers reset/reopen/revocation,
+concurrent email-flag CAS, typed legacy versions and private-preimage isolation.
+The existing hosted Mongo secure-CAS/session filters are preserved. Production
+native profile-key provisioning remains required; synthetic test keys do not
+establish protected profile key lifecycle or full HTTP signup.
+
+`auth/singleUseTokenRepository.ts` and `documentStore/nativeSingleUseTokens.ts`
+extend the canonical email-verification helpers with exact-provider native
+storage. SQLite stores SHA-256 token digests, claims once transactionally and
+rechecks expiry after queued admission. Hosted Mongo retains the deployed token
+format so older binaries can consume newly issued links after rollback.
+`nativeSingleUseTokens.test.ts` covers actual files, process/handle contention,
+reopen, replay, expired scopes, queued expiry and same-label foreign providers.
+Unsupported native password-reset persistence refuses Mongo fallback. Delivery,
+notifications, wider account verification transactions and runtime activation
+remain separate prerequisites.
+
+`auth/homeRepositoryScope.ts` binds native repositories to an opaque shared
+provider identity, not merely a matching home label. Identity/session, roster and
+verification composition must reject different SQLite providers bearing the same
+label. The registry contains no database paths, credentials or public selectors.

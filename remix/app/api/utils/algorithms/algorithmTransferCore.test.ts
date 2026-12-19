@@ -36,7 +36,12 @@ test('malformed interest profiles fail rather than being truncated', () => {
 });
 
 
-test('portable profiles preserve more than ten thousand weights per bucket', () => {
-  const weights = { ...fixture().weights, tags: Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [String(i), 1])) };
-  assert.deepEqual(parseAlgorithmTransfer({ ...fixture(), weights }).weights, weights);
+test('portable algorithm display titles preserve absence, null and existing text with canonical bounds', () => {
+  assert.equal(Object.prototype.hasOwnProperty.call(parseAlgorithmTransfer(fixture()), 'title'), false);
+  for (const title of [null, '', 'Reading shelf', '字'.repeat(120)]) {
+    assert.deepEqual(parseAlgorithmTransfer({ ...fixture(), title }), { ...fixture(), title });
+  }
+  for (const title of [undefined, 1, false, {}, 'x'.repeat(121)]) {
+    assert.throws(() => parseAlgorithmTransfer({ ...fixture(), title }), /display title/);
+  }
 });

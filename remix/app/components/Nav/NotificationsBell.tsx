@@ -57,7 +57,7 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
     cacheKey ? readLocalCache<number>(cacheKey) || 0 : 0
   );
   const [open, setOpen] = React.useState(false);
-  const [anchor, setAnchor] = React.useState<Element | null>(null);
+  const triggerRef = React.useRef<HTMLElement | null>(null);
   const badgeGeneration = React.useRef(0);
   const markingRead = React.useRef(false);
   const ownerRef = React.useRef(user?.id);
@@ -173,10 +173,7 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
     if (href) navigate(href);
   }, [close, navigate]);
 
-  const value = React.useMemo<NotificationsState>(
-    () => ({ unread: user ? unread : 0, items, open, anchor, openList, toggleList, close, select }),
-    [user, unread, items, open, anchor, openList, toggleList, close, select]
-  );
+  if (!user || user.temporary) return <Link to="/notifications" aria-label="Notification history"><Center padding={2}><Bell size={20} /></Center></Link>;
 
   return (
     <NotificationsContext.Provider value={value}>
@@ -299,6 +296,7 @@ export const NotificationsBell = () => {
     <Popover isOpen={open} onOpen={() => state.openList(null)} onClose={state.close} placement="bottom-end" isLazy>
       <PopoverTrigger>
         <Center
+          ref={element => { triggerRef.current = element; }}
           as="button"
           type="button"
           position="relative"
@@ -333,7 +331,14 @@ export const NotificationsBell = () => {
           )}
         </Center>
       </PopoverTrigger>
-      <PopoverContent
+      {/* Chakra's lazy mode removes children but retains a hidden dialog shell.
+          A closed notification panel must not remain an active dialog. */}
+      {open && <PopoverContent
+        onKeyDown={event => {
+          // Return Escape focus before unmount. Outside clicks retain their own
+          // target; an IME Escape remains available to the composing control.
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing && event.currentTarget.contains(document.activeElement)) triggerRef.current?.focus();
+        }}
         width={['calc(100vw - 24px)', '360px']}
         maxWidth="calc(100vw - 24px)"
         maxHeight="70vh"
@@ -341,8 +346,46 @@ export const NotificationsBell = () => {
         {...PANEL_SURFACE}
         _focusVisible={{ outline: 'none' }}
       >
-        <NotificationsList state={state} />
-      </PopoverContent>
+        <Flex flexDirection="column" padding={2}>
+          <Flex alignItems="center" paddingX={2} paddingY={1.5}>
+            <Text
+              fontFamily="mono"
+              fontSize="10px"
+              fontWeight={600}
+              letterSpacing="0.08em"
+              textTransform="uppercase"
+              color={MUTED}
+            >
+              Notifications 🔔
+            </Text>
+            <Box flex={1} />
+            <Link to="/notifications?source=account" onClick={() => setOpen(false)}>
+              <Text as="span" fontSize="xs" fontWeight={600} color="var(--tt-accent, #7c5cff)" _hover={{ textDecoration: 'underline' }}>
+                See all →
+              </Text>
+            </Link>
+          </Flex>
+
+          {items === null && (
+            <Center paddingY={8}>
+              <Spinner size="sm" color={MUTED} />
+            </Center>
+          )}
+
+          {items !== null && items.length === 0 && (
+            <Flex flexDirection="column" alignItems="center" rowGap={1} paddingY={8}>
+              <Text fontSize="2xl">🕊️</Text>
+              <Text fontSize="xs" color={MUTED}>
+                All quiet — nothing new yet
+              </Text>
+            </Flex>
+          )}
+
+          {items?.map((item) => (
+            <NotificationRow key={item.id} item={item} dense onClick={handleItemClick} />
+          ))}
+        </Flex>
+      </PopoverContent>}
     </Popover>
   );
 };
