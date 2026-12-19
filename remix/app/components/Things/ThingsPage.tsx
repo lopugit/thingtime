@@ -67,7 +67,7 @@ import { bundleFromPlan, readTransferClipboard, writeTransferClipboard, MAX_CLIP
 import { transferChecksum, type TransferBundle } from '~/utils/thingTransfer/archive';
 import { DeleteConfirmDialog, MoveDialog, NewFolderDialog, PreviewModal, RenameDialog, ShareDialog } from './ThingsDialogs';
 import { ThingsColumnsView, ThingsGridView, ThingsListView } from './ThingsViews';
-import { ThingsPinnedSection } from './ThingsPinnedSection';
+import { ThingsPinnedSection, visiblePinIds } from './ThingsPinnedSection';
 import { useThingPathPins } from './useThingPathPins';
 import { pinPathKey, thingPinPath, orderPinned, type ThingPinPath } from './thingPathPins';
 import type { ThingPinControl } from './ThingPinControls';
@@ -2112,7 +2112,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       targetError={hydrationStatus.identity === pinIdentity ? pins.state(path).ids.filter(id => !hydrated[id]).map(id => hydrationStatus.failures[id]).find(Boolean) : undefined}
       retryTargets={() => { failedHydration.current.ids.clear(); setHydrationStatus(previous => ({ ...previous, failures: {} })); setHydrationRetry(value => value + 1); void pins.reload(path).catch(() => {}); }} devices={target === null ? allVisibleDevices : []} handlers={handlersForFolder(target)}
       devicePresentation={devicePresentation} displayMode={displayMode} list={compact || view === 'list'} compact={compact} reordering={reorderingPinPath === pinPathKey(path)}
-      onReorderingChange={value => setReorderingPinPath(value ? pinPathKey(path) : null)} schemaRenderFor={schemaRenderFor} />;
+      onReorderingChange={value => setReorderingPinPath(value ? pinPathKey(path) : null)} schemaRenderFor={schemaRenderFor}
+      leading={target === folderId && !compact && addCardInPins ? addCard : null} />;
   };
 	const searchResultCount = (searchResults || []).length + allVisibleDevices.length;
   const deviceContextMenu = (
@@ -2241,6 +2242,12 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             <Portal>{createMenuItems}</Portal>
           </Menu>
   );
+  // Pinned Things render above the list, so the card moves into the pinned
+  // section whenever it shows anything; otherwise it leads the list itself.
+  const mainPinPath = pathForFolder(folderId);
+  const addCardInPins = (view !== 'columns' || searchMode) && !!mainPinPath
+    && visiblePinIds(pins, mainPinPath, pinnedCandidatesFor(folderId), folderId === null ? allVisibleDevices : []).length > 0;
+  const listAddCard = addCardInPins ? null : addCard;
   const searchBox = (
         <Box borderRadius="var(--tt-radius-sm, 8px)" height="40px" overflow="hidden" padding="2px" position="relative" width="100%">
           <Rainbow instant opacity={0.6} position="absolute" repeats={2} thickness={10} />
@@ -2366,7 +2373,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 											<Text {...monoLabel} marginBottom={2}>
 												{section.icon} {section.label} · {section.items.length}
 											</Text>
-											<ThingsGridView displayMode={displayMode} handlers={itemHandlers} items={section.items} schemaRenderFor={schemaRenderFor} leading={sectionIndex === 0 ? addCard : null} />
+											<ThingsGridView displayMode={displayMode} handlers={itemHandlers} items={section.items} schemaRenderFor={schemaRenderFor} leading={sectionIndex === 0 ? listAddCard : null} />
 										</Box>
 									))}
 								</>
@@ -2375,7 +2382,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 									{...devicePresentation}
                   displayMode={displayMode}
                   handlers={itemHandlers}
-                  leading={addCard}
+                  leading={listAddCard}
                   items={displayItems}
                   schemaRenderFor={schemaRenderFor}
                 />
@@ -2410,7 +2417,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                       displayMode={displayMode}
                       handlers={itemHandlers}
                       items={section.items}
-                      leading={sectionIndex === 0 ? addCard : null}
+                      leading={sectionIndex === 0 ? listAddCard : null}
                       onToggleAll={selectAll}
                       schemaRenderFor={schemaRenderFor}
                     />
@@ -2421,7 +2428,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 <ThingsListView
 									{...devicePresentation}
                   allSelected={allSelected}
-                  leading={addCard}
+                  leading={listAddCard}
                   displayMode={displayMode}
                   handlers={itemHandlers}
                   items={displayItems}
@@ -2451,7 +2458,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 								{...devicePresentation}
                 displayMode={displayMode}
                 handlers={itemHandlers}
-                leading={addCard}
+                leading={listAddCard}
                 items={displayItems}
                 schemaRenderFor={schemaRenderFor}
               />
