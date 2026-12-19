@@ -10,6 +10,7 @@ import { LopuPromptConflictError, validateLopuInstructions, type LopuInstruction
 import { createHash } from 'node:crypto';
 import { Binary, ObjectId, type Collection } from 'mongodb';
 
+import { getSecureFieldsConfig } from '../secureFields/config';
 import {
 	ADMIN_SNAPSHOT_LOOKAHEAD_LIMIT,
 	ADMIN_SNAPSHOT_MAX_LIMIT,
@@ -318,6 +319,17 @@ export const toPublicProfile = (user: any): PublicProfile => ({
 //                      emoji tokens — same guarantee `secure` relies on). A
 //                      plain string array here WOULD be enumerable via
 //                      q=<emoji>, which is exactly why it is not one.
+//
+// ADMIN EXCEPTION — the secure-fields toggle (api/utils/secureFields/config.ts):
+// an admin can flip an allowlisted blob field (currently only `email`) to
+// plaintext mode, which maintains a root plaintext MIRROR of the blob value
+// (root `email`) for direct-DB debugging. The blob stays the single source of
+// truth; the mirror is derived data written by insertUser, self-healed by every
+// mutateUserThingSecure write, and bulk-reconciled by the
+// users-email-mirror-sync migration when the toggle flips. In plaintext mode
+// the wildcard text index DOES tokenize the mirror — search results still
+// exclude user things via the PROTECTED_THINGTIME $nin, but the index entries
+// exist, which is why the default is secure and prod should stay secure.
 // Legacy-era user docs keep their plaintext subdocument shape (the `users`
 // collection has no text index, so nothing there is searchable).
 type SecurePayload = {
@@ -805,6 +817,7 @@ export const insertUser = async (
 	const shareId = new ObjectId().toHexString();
 	const now = doc.createdAt instanceof Date ? doc.createdAt : new Date();
 	const { secure, admin, recentReactions } = buildUserSecure(doc);
+	const secureFields = await getSecureFieldsConfig();
 
 	const thing = {
 		shareId,
@@ -836,6 +849,9 @@ export const insertUser = async (
 		// reaction MRU as a BinData array (text-index-invisible, atomically mutable);
 		// only present when a migrated account arrives with prior recents
 		...(recentReactions.length ? { secureRecentReactions: packRecentReactions(recentReactions) } : {}),
+		// plaintext debugging mirror of the blob email (admin secure-fields toggle,
+		// see the ADMIN EXCEPTION block above) — derived, only when toggled off
+		...(secureFields.email?.secure === false && doc.email ? { email: doc.email } : {}),
 		createdAt: now,
 		updatedAt: now
 	};
@@ -870,6 +886,10 @@ type SecureMutateResult = 'mutated' | 'missing' | 'contended';
 // existing caller on the module's home-pinned things alias.
 export const mutateUserThingSecureIn = async (things: Collection, userId: string, mutate: (secure: SecurePayload) => void): Promise<SecureMutateResult> => {
 	const base = { shareId: String(userId), thingtime: 'user' } as any;
+	// read the secure-fields toggle once per mutation (15s-cached) so every blob
+	// write also reconciles the plaintext email mirror — mirrors self-heal on the
+	// hot write paths instead of waiting for the next bulk sync migration
+	const secureFields = await getSecureFieldsConfig();
 	for (let attempt = 0; attempt < SECURE_CAS_ATTEMPTS; attempt++) {
 		const snapshot = native ? await native.readUserSecure(userId, session) : null;
 		const thing = native ? snapshot?.stored : await things!.findOne(base, { projection: { secure: 1, secureVersion: 1 }, ...(session ? { session } : {}) });
@@ -880,10 +900,20 @@ export const mutateUserThingSecureIn = async (things: Collection, userId: string
 		await mutate(secure, thing);
 		// guard on the exact version we read — a missing field guards on its absence
 		const guard = version === undefined ? { secureVersion: { $exists: false } } : { secureVersion: version };
-		const res = native ? { modifiedCount: await native.replaceUserSecure(snapshot!, packSecure(secure), new Date()) ? 1 : 0 } : await things!.updateOne(
+		const mirrorEmail = secureFields.email?.secure === false ? secure.email || '' : '';
+		const res = await things.updateOne(
 			{ ...base, ...guard },
-			{ $set: { secure: packSecure(secure), secureVersion: (version ?? 0) + 1, updatedAt: new Date() } },
-			{ ...(session ? { session } : {}) }
+			{
+				$set: {
+					secure: packSecure(secure),
+					secureVersion: (version ?? 0) + 1,
+					updatedAt: new Date(),
+					...(mirrorEmail ? { email: mirrorEmail } : {})
+				},
+				// secure mode (or blob email empty): remove any stale mirror in the same
+				// guarded write — a no-op when the field is already absent
+				...(mirrorEmail ? {} : { $unset: { email: '' } })
+			}
 		);
 		if (res.modifiedCount) return 'mutated';
 		// lost the CAS — another writer won; small jittered backoff so a burst of
