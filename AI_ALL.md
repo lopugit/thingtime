@@ -60,7 +60,10 @@ Requested by the owner on 16 December 2026. The verbatim request is in
 
 - One chat, "Thing Time project manager scheduler", acts as the Thingtime
   project manager. One scheduled task wakes that same chat every two hours.
-  It never starts a new chat for a run.
+  It never starts a new chat for a run. On 18 December 2026 the owner added
+  a second project manager chat that wakes itself every 30 minutes, and kept
+  the two-hourly one running. Both read and write one shared state file and
+  never answer a question the other has already answered.
 - On each run it checks the Thingtime chats and agent sessions, finds
   questions that are waiting for an answer, and answers them in the chat that
   asked. A run with nothing waiting ends without sending anything.
@@ -118,6 +121,30 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     blocked.
   - Each report gives the three usage figures, their reset times and the
     delegation guidance sent.
+- One task at a time on low-tier plans. Requested by the owner on
+  18 December 2026 (verbatim): "Can you please change the project manager
+  instructions so that, when managing low subscription tier apps (like the
+  Codex apps, which are only on $30 plans, and the other Claude app, which is
+  only on a $30 plan), it manages the tasks so that it only runs one at a
+  time? That way there aren't five tasks which basically instantly use the
+  usage and then nothing really gets done. They just automatically prioritise
+  tasks and do one thing at a time to maximise that a task gets done quicker
+  but in a sequential order."
+  - Low-tier accounts: the other Claude desktop app (`/Applications/Claude.app`)
+    and both ChatGPT desktop apps (Codex homes `~/.codex` and `~/.codex-2`).
+    Each is a separate account with its own usage, so each runs at most one
+    task at a time. The main Claude Max account is not limited by this rule.
+  - The project manager keeps one priority queue per low-tier account and
+    starts or continues the next task only when nothing in that account is
+    working. It sends "continue" to one chat or thread, never to several at
+    once.
+  - Priority order: first, work closest to a merged PR (unpushed commits, an
+    open PR with conflicts or failing checks); then work the owner asked for
+    or that blocks other work; then the oldest. A task that stopped on a usage
+    limit keeps its place at the front once the limit resets.
+  - The project manager never stops a task that is already running to enforce
+    this, and leaves alone chats the owner started or is using. When a task
+    finishes, the next one in the queue starts on the next run.
 - A project-manager answer is guidance on product, design, architecture and
   priority. It is not the owner's authorization. A choice that widens access
   gets a least-privilege answer marked as an assumption, and the asking chat
