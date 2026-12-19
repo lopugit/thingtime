@@ -642,7 +642,8 @@ export const ThingsColumnsView = ({
 	onDeviceContextMenu,
 	deviceFooter,
 	deviceSetup,
-  devicePinControlFor
+  devicePinControlFor,
+  leading
 }: {
   // folder ids by depth; index 0 is always null (the root)
   path: (string | null)[];
@@ -656,6 +657,8 @@ export const ThingsColumnsView = ({
   onNewFolder?: (parentId: string | null) => void;
   displayMode: ThingsDisplayMode;
   schemaRenderFor?: SchemaRenderLookup;
+  /** Rendered first in the root column, before devices and items (the add card). */
+  leading?: React.ReactNode;
 } & ThingsDevicePresentation) => (
 	<Flex {...CARD_STYLES} alignItems="stretch" minHeight="320px" overflowX="auto" padding={0} sx={{ WebkitOverflowScrolling: 'touch' }}>
     {path.map((folderId, depth) => {
@@ -675,6 +678,7 @@ export const ThingsColumnsView = ({
           sx={{ '&:last-of-type': { borderRight: 'none' } }}
           width={['85vw', '260px']}
         >
+					{depth === 0 && leading ? <Box paddingX={2} paddingY={1}>{leading}</Box> : null}
 					{depth === 0
 						? devices.map((state) =>
 								state.summary ? (

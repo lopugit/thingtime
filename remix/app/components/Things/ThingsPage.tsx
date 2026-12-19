@@ -2220,16 +2220,19 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             <Portal>{createMenuItems}</Portal>
           </Menu>
   );
-  // The first card in the browser: the Thingtime mark in the theme's primary
-  // colour, opening the same New menu without reaching for the header.
-  const addCard = archiveOnly || locationPicker || searchMode || !user?.id || user.temporary ? null : (
+  // The first card in every view (grid, list, columns, search results and
+  // Archived): the Thingtime mark in the theme's primary colour, opening the
+  // same New menu without reaching for the header. New Things land in the
+  // current folder (the library root in search and Archived).
+  const addCardRow = view === 'list' || (view === 'columns' && !searchMode);
+  const addCard = locationPicker || !user?.id || user.temporary ? null : (
           <Menu placement="bottom-start" isLazy>
             <MenuButton as={Box} role="button" tabIndex={0} aria-label="New: add a page, folder, attachment or other Thing" data-testid="things-add-card"
-              cursor="pointer" borderRadius="var(--tt-radius-sm, 8px)" background="var(--tt-surface-alt, rgba(0,0,0,0.03))" minHeight={view === 'list' ? '48px' : '150px'} width="100%"
+              cursor="pointer" borderRadius="var(--tt-radius-sm, 8px)" background="var(--tt-surface-alt, rgba(0,0,0,0.03))" minHeight={addCardRow ? '48px' : '150px'} width="100%"
               transition="background 120ms ease" _hover={{ background: 'var(--tt-surface-hover, rgba(0,0,0,0.06))' }}
               _focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}>
-              <Flex alignItems="center" justifyContent="center" direction={view === 'list' ? 'row' : 'column'} gap={view === 'list' ? 3 : 2} height="100%" minHeight="inherit" paddingX={3}>
-                <svg viewBox="0 0 3 3" width={view === 'list' ? 20 : 44} height={view === 'list' ? 20 : 44} aria-hidden="true" style={{ shapeRendering: 'crispEdges', flexShrink: 0 }}>
+              <Flex alignItems="center" justifyContent="center" direction={addCardRow ? 'row' : 'column'} gap={addCardRow ? 3 : 2} height="100%" minHeight="inherit" paddingX={3}>
+                <svg viewBox="0 0 3 3" width={addCardRow ? 20 : 44} height={addCardRow ? 20 : 44} aria-hidden="true" style={{ shapeRendering: 'crispEdges', flexShrink: 0 }}>
                   {NAV_LOGO_SQUARES.map(square => <rect key={square.id} x={square.x} y={square.y} width={1} height={1} fill={NAV_LOGO_THEME_FILL} />)}
                 </svg>
                 <Text fontSize="13px" fontWeight={600} color="var(--tt-text, inherit)">New</Text>
@@ -2438,6 +2441,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 pinnedForFolder={target => renderPinned(target, true)}
                 hasPinnedForFolder={target => pinnedCandidatesFor(target).length > 0}
                 onOpenFolderAt={(_depth, id) => navigateToFolder(id)}
+                leading={addCard}
                 path={columnsPath}
                 schemaRenderFor={schemaRenderFor}
               />
@@ -2447,6 +2451,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 								{...devicePresentation}
                 displayMode={displayMode}
                 handlers={itemHandlers}
+                leading={addCard}
                 items={displayItems}
                 schemaRenderFor={schemaRenderFor}
               />
