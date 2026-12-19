@@ -429,6 +429,18 @@ same previously failed reporting task identity after the compatible deployment.
 
 # TESTING.md — per-area manual test checklists
 
+## Downloads page (`/downloads`, `GET /api/v1/downloads`, 2026-12-18)
+
+- [ ] `curl -sI https://thingtime.com/api/v1/downloads` returns 200 with `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=86400`. The newest `electron-v*` release appears as Thingtime Desktop's `versions[0]` within about five minutes of publishing.
+- [ ] Open `/downloads` on a Mac: macOS is first and open. Thingtime Desktop's Download for Mac button downloads the newest `.dmg` from `github.com/lopugit/thingtime/releases/download/…`; no link points anywhere else.
+- [ ] Expand All versions for each Mac app. Every row shows version, date, size, Apple silicon and a 7-character commit linking to the GitHub commit. Pre-releases (`-pr.` tags) are absent.
+- [ ] Windows, Linux, iOS and iPadOS, Android, the browser extension and Raycast show "Not available yet" with a reason and no button. Re-check this list whenever a new app gets a public release, and add it to `DOWNLOAD_PRODUCTS` in `remix/app/api/utils/downloads/releases.ts`.
+- [ ] On a phone (or 360 px with a mobile user agent) the visitor's section opens first; when it has nothing to install, Browser and extensions also opens. No horizontal scroll at 360 px in light and dark; scroll to the bottom with every disclosure open.
+- [ ] Block `api.github.com` (or test before any fetch on a cold instance): the API answers 503 with `Retry-After`, and the page shows one inline error with Try again. With a catalog already cached on the device, the page keeps showing it with the error above.
+- [ ] View source of `/downloads`: the title is "Download Thingtime", robots is `index`, and the JSON-LD graph has one `SoftwareApplication` per Mac app. `/sitemap.xml?section=static` lists `/downloads`.
+- [ ] Landing page: the "Works everywhere" row has Mac (`/downloads#macos`) and Downloads chips; the footer has a Downloads link.
+- [ ] `npm --prefix remix run test:api-capabilities` (includes `app/api/utils/downloads/releases.test.ts`) and `npm --prefix remix run test:social-previews` pass.
+
 ## Connector confirmation and composed-map regressions
 
 Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
@@ -2390,6 +2402,21 @@ is fixed, and cite the checklist you ran in the PR description.
       stop subsequent alerts. Check a DST transition and the next local day.
 - [ ] Verify actual native push on a paired Watch separately from bell history;
       a provider-configured flag or HTTP 200 is not end-to-end proof.
+
+## Native Commander crash recovery
+
+- [ ] With the installed app running for over a minute, `kill -ABRT` its
+      `Contents/MacOS/Commander` process. Within a few seconds the app is back,
+      `http://127.0.0.1:47820/healthz` returns 200, the old service process has
+      exited, and `~/Library/Logs/Commander/Commander.log` shows the "exited
+      without stopping the service … reopening" line and a new "started" line.
+- [ ] Quit Commander from its menu: it stays closed and the log says "quit
+      normally". An app that dies within its first minute is not reopened.
+- [ ] Force Quit (Activity Monitor, Option-Command-Esc, or `kill -KILL`) after
+      a minute: Commander stays closed, its service exits, and the log says
+      "was force quit or killed; not reopening it".
+- [ ] No `commander-daemon.mjs` process outlives its app by more than ~12 s
+      (`ps -axo pid,ppid,command | grep commander-daemon`; ppid 1 means orphaned).
 
 ## Native Commander network speed test
 
@@ -8196,6 +8223,13 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       readable after reload. Credential-like text and link query keys are redacted.
 - [ ] Disable both delivery masters and action-run; generate a message and a
       component run. Both remain in history=1, while the muted bell stays empty.
+- [ ] Make a history load fail (offline, or a 503 from
+      `/api/v1/notifications`), then press **Retry** once the network is back:
+      exactly one new history request goes out, the rows come back and the
+      error clears. Check both the native and the Builder page. Before
+      18 December 2026 Retry set the same filters again, which changed nothing,
+      so nothing refetched and the error stayed
+      (`Notifications/notificationsRetry.test.ts`).
 - [ ] Retry the same eventId, mark it read, then retry again: exactly one row,
       with unchanged readAt. A new eventId with equal text is a separate row.
       Another account cannot submit or read the first account's messages;
@@ -15284,6 +15318,24 @@ separate from deterministic discovery/lease tests.
 
 ## Thingtime Builder app, Builder navigation and element presets (`remix/app/components/Shell/`, `remix/app/schemas/thingtimeApp/`, `remix/app/components/Builder/elementPresets.ts`)
 
+- [x] 2026-12-18: The root draws the app layout (`schemas/thingtimeApp/appLayout.ts`)
+      exactly as the hand-written root did. Local isolated stack; the old
+      `root.tsx` and `Layout/Main.tsx` swapped in for the baseline, then this
+      branch; 1280×800 and 360×740; signed out and in; light and Midnight;
+      `/`, `/things` and `/settings/appearance`; full-page screenshots and the
+      DOM tag/id/class tree to depth 9. Native and Builder interface: 48 of 48
+      pairs have the same DOM, and pixels match except a 0.01% band on signed-in
+      `/things` that also differs between two runs of the same code.
+- [x] 2026-12-18: Settings → Appearance → **Customise app layout in Builder**
+      installs the app (only missing pages) and opens `thingtime-app`. The
+      block picker lists every region, nested under its frame; each is a
+      locked native block. Move `nav` down, Save, open `/`: in Builder
+      Thingtime `#lopuPageViewport` children are devkit, page scroll, nav,
+      drawer, also after reload. Switch to native: the built-in order returns
+      and stays (no region remounts, so the interface switch is not undone);
+      back to Builder: the saved order. Save a copy without the `lopu` region
+      (request edited in flight): the app draws the built-in layout with the
+      Lopu launcher. **Reset to default** restores all 33 regions in order.
 - [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
       the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
       apps) holding five pages and four Components. `/p/thingtime` shows the
@@ -15508,10 +15560,266 @@ separate from deterministic discovery/lease tests.
       status, loading, empty state, Load more); after **Expand into editable
       blocks** the title row and the **Grid** label inside its pill select on
       their own.
-- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
-      pill up (the hidden Browser pane cannot write the clipboard: "Document
-      is not focused", natively too), Load more with more than one page of
-      Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Builder Things page with more than one page and the
+      clipboard. Local isolated stack, signed in, Builder Thingtime, headless
+      Chromium with clipboard permission (the hidden Browser pane cannot write
+      the clipboard). 55 folders created through the API: 50 show, **Load
+      more** shows the other 5 and then hides. Right-click a folder → **Copy**
+      writes the transfer text to the clipboard; the **Paste** pill opens
+      **Import Things** with it. Midnight at 1280 and 360 px: dark surfaces,
+      readable pills, no horizontal scroll. Test folders deleted afterwards.
+- [ ] Builder Things page, not yet checked: **Cut** and the "waiting to be
+      pasted" pill, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Builder feed page (`/feed`). Local isolated stack, a test
+      identity registered through the API with 24 public posts. With the
+      Builder interface on, the native feed (main's `Feed.tsx`) against the
+      Builder feed, signed in and out, light and dark, at 1280 and 360 px,
+      same fixed clock: pages are the same height and differ in 0.001% of
+      pixels or less (one character of the eyebrow's font hinting). Both show
+      20 posts with no sideways scroll. In Builder mode: each post is the
+      native card in its own slot; **Load more** adds the next page and hides
+      when everything is loaded; scrolling to the bottom loads the next page;
+      **j** puts the focus ring on the first post; **🪐 My subspaces** toggles
+      its pressed state and refetches; `?tag=` shows the tag banner and
+      **Clear ✕** drops it; a new post appears at the top at once; view
+      reports send the same posts as native (automated browsers are skipped
+      by design, so the check overrides `navigator.webdriver` in the test
+      page). The algorithm menu and the Filters panel open at 360 px with no
+      sideways scroll. Settings → Appearance → (Appearance section) →
+      **Customise feed in Builder** opens "Thingtime · Feed page" with the
+      example data (shared-brain card, tag banner, labelled placeholders for
+      every native part, two example posts, empty state, Load more). After
+      **Expand into editable blocks**, moving the composer block above the
+      controls and **Save**, `/feed` shows the composer first with all 20
+      posts, also after a reload; **Reset to default** puts it back.
+- [x] 2026-12-18: Builder feed page, the remaining states. Same local stack.
+      The test identity made and shared an algorithm ("Parity brain"), and a
+      second test identity was registered through the API. Seven states were
+      captured on a fixed clock, each in Thingtime and Midnight at 1280 and
+      360 px (28 shots per run):
+      - the shared-feed-brain invitation (`/feed?algorithm=<id>`), signed in
+        as the second identity and signed out
+      - **Local** (`?sort=local`), before and after **Use my location**
+      - **Filters → Advanced** open, and after **Search ✨**
+      - **On this day** memories (browser clock one year after the posts)
+      Two comparisons:
+      - Builder interface, main's native feed against the Builder feed.
+      - Native interface, main's `Feed.tsx` against the refactor.
+      Both differ by 0.012% of pixels or less, in the eyebrow and the shared
+      line only. Those lines are now one text node each, as the Builder page
+      draws them, where main split them into several; the glyphs are the
+      same. Five shots first came out at 0.09–0.44%. The base run was the
+      unstable side (the branch matched itself at 0.000%), and a fresh base
+      capture of those shots came back at the same 0.012% or less. No
+      sideways scroll, no page errors.
+      Native and Builder behave the same:
+      - Signed out, the invitation shows the owner and name, and
+        **Branch a copy** asks to log in.
+      - As the second identity, **Dismiss** clears `?algorithm=`.
+        **Branch a copy** adds one algorithm, makes it active, shows the
+        toast and clears the invitation.
+      - Local shows its prompt. **Use my location** searches with the
+        position and shows the 50 km note, and the tag field is disabled
+        until **Use tag instead**. A tag then searches by tag.
+      - Advanced opens its panel. **Search ✨** switches the title to
+        "Advanced search · best match first" with 20 results, and **Clear**
+        returns to the feed.
+      - The memories card shows the posts from one year earlier.
+- [ ] Builder feed page, not yet checked: the desktop app (keeps the native
+      feed). The Filters panel ends 2 px past the right edge at 360 px in
+      both layouts (no sideways scroll; same on main).
+- [x] 2026-12-18: Builder settings pages (`/settings/<tab>` and the
+      `?settings=` popup). Local isolated stack, a test identity registered
+      through the API. Every category was captured signed in (13) and signed
+      out (account, profile, security, password manager, Lopu) at 1280 and
+      360 px, with Account, Profile, Appearance, Lopu and Security also fully
+      opened, and Appearance and Security in Midnight. That is 43 shots per
+      run on the same fixed clock. Two comparisons:
+      - Native interface, main's `SettingsContent.tsx` against the new
+        table-driven one: same DOM shape everywhere except the Drawer layouts
+        body (now a `span` that reads its section's open state), and 0.007%
+        of pixels or less.
+      - Builder interface, main's native settings against the Builder pages:
+        0.000% of pixels on all 43.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      - A tab click moves to `/settings/<tab>` (or `?settings=<tab>` in the
+        popup, which stays open), and `aria-current` moves with it.
+      - A Cmd-click opens the category in a new tab.
+      - `/settings#lopu-credits`, `#gift-invites`, `#password-manager`,
+        `#connector-confirmations`, `#secure-vault`, `#sign-in-aliases`,
+        `#account-passkeys`, `#lopu`, `#lopu-instructions` and
+        `#view-reporting` land on the right category, open their section and
+        scroll to it.
+      - Drawer layouts read the account's layouts only once their section
+        opens.
+      - Signed out, **Log in** goes to `/login`.
+      Settings → Appearance → (Appearance section) → **Customise settings in
+      Builder** opens the Appearance page with every item labelled. After
+      **Expand into editable blocks**, moving the Navigation logo block up and
+      **Save**, `/settings/appearance` shows it above Link previews, also after
+      a reload. **Reset to default** puts it back. The popup at 360 px shows
+      the Builder page with no sideways scroll.
+- [x] 2026-12-18: Builder Messages page (`/messages`). Local isolated stack,
+      a test identity registered through the API, and a Space with a
+      `#general` channel and one message made through the API. Chats empty,
+      Spaces empty, the open channel and Message requests were captured at
+      1280 and 360 px, with Chats and the channel also in Midnight: 10 shots
+      per run on the same fixed clock. Two comparisons:
+      - Native interface, main's `MessengerPage.tsx` against the refactor:
+        0.000% of pixels on all 10.
+      - Builder interface, main's native Messenger against the Builder page:
+        0.000% of pixels on all 10.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      - **Spaces** and **Chats** switch the list and are remembered per
+        account; the current one shows pressed.
+      - Opening `#general` sets `?chat=` and shows the message; switching
+        back to Chats keeps the open chat.
+      - **✦ AI** opens the AI apps dialog.
+      - **Show Lopu chats** ticks and lists the Lopu chats.
+      - At 360 px `/messages` shows only the list, and `?chat=` shows only
+        the conversation with its back button.
+      Typing a message in the Builder page and pressing Enter shows it at once
+      and saves it. Settings → Appearance → **Customise Messages in Builder**
+      opens the Messages page with every part labelled. After **Expand into
+      editable blocks**, moving the conversation column above the list and
+      **Save**, `/messages` draws the conversation first, also after a reload.
+      **Reset to default** puts it back.
+- [ ] Builder Messages page, not yet checked: the Lopu 1:1 chat (the test
+      identity cannot open one), a group chat, threads, a Space's overview
+      with several channels, invites, and the desktop app (keeps the native
+      Messenger).
+- [x] 2026-12-18: Builder notifications page (`/notifications`). Local
+      isolated stack. Through the API a second test identity followed the
+      owner, reacted to 24 of their posts and commented on 6, the owner sent
+      3 test notifications and marked 2 read: 63 notifications, 33 unread,
+      two pages. A fresh third identity gave the "All quiet" state. Captured
+      at 1280 and 360 px on a fixed clock: all, unread only, Social, System
+      (Midnight), all in Midnight, no matches, all quiet, signed out, and a
+      cold load that fails (18 shots per run). Three comparisons:
+      - Native interface, main's `NotificationsPage.tsx` against the
+        refactor: 0.000% of pixels on all 18.
+      - Builder interface, main's page against the Builder page: 0.001% to
+        0.207%, only anti-aliasing on emoji and the Lopu bubble.
+      - Native against Builder: only the nav differs (the Builder interface
+        draws the command nav).
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      a category chip and **All** filter and show pressed; **Unread only**,
+      the search box, the type menu and **From** write to the URL;
+      **Clear filters** and **Reset filters** clear it; **Load older**
+      appends 4 rows; **Retry** after a failed load sends one request and
+      clears the error; a row click marks it read; **Mark all read** takes
+      unread to 0 and turns itself off; **Settings** opens `/settings`;
+      signed out, **Log in** opens `/login`. Settings → Appearance →
+      **Customise notifications in Builder** opens the page with every part
+      labelled and every state shown. After **Expand into editable blocks**
+      (79 blocks), moving the type menu before the search box and **Save**,
+      `/notifications` draws the type menu first, also after a reload, and it
+      still filters. **Reset to default** puts it back.
+- [x] 2026-12-18: Builder notifications page, rows with media and the chips
+      on a phone. With the System filter, the illustrated test notification
+      draws its picture (300x100 at 1280, 254x85 at 360, 214x71 at 320) and
+      the rich-text one draws bold, a list and italics, with the same row size
+      in native and Builder. Clicking either marks it read and stays on
+      `/notifications` (test notifications have no link). The five category
+      chips sit on one line at 1280 and wrap onto two lines at 360 and 320,
+      at the same positions in both layouts, with no sideways scroll. Crops
+      differ by at most 85 pixels (emoji anti-aliasing).
+- [x] 2026-12-18: Builder notifications page, hover and press. Hover the
+      pressed **All** chip and the pressed **Unread only**: in native and
+      Builder each turns the theme's text colour at 85% (75% while pressed),
+      because Chakra merges its own solid hover with the theme's dimming.
+- [ ] Builder notifications page, not yet checked: the desktop app (keeps the
+      native page).
+- [x] 2026-12-18: Builder search page (`/search`). Local isolated stack; two
+      public subspaces made through the API so a text search shows the
+      Subspaces and People sections. Captured at 1280 and 360 px on a fixed
+      clock: first visit (empty card), `?q=parity` (31 results, subspaces,
+      people, Load more) in light, Midnight and Contrast, no matches, the
+      schema browser open, the Post schema picked and searched (Midnight
+      and Contrast), the Data view, and signed out (20 shots per run):
+      - Native interface, main's `SearchPage.tsx` against the refactor:
+        0.000% of pixels on all 20.
+      - Builder interface, main's page against the Builder page: 0.000% on
+        18; the two 360 px shots differ by at most 225 pixels per band (nav,
+        footer status and emoji anti-aliasing).
+      - Native against Builder: the nav differs, and the Builder interface's
+        nav clearance sits the page 2 px higher, as it does for main's page.
+      No sideways scroll, no page errors. Under Contrast both layouts keep
+      Chakra's fixed pink (`#D53F8C`) on Search and the picked schema,
+      because native Search uses `colorScheme="pink"`, not the theme accent.
+      Native and Builder behave the same: Enter in the query box and the
+      **Search** button search and write `?q=`; **Load more** adds 4;
+      **Data** and **Standard** switch the view; **Search by schema**,
+      **Popular** and **Recent** open and sort the browser; picking **Post**
+      prefills the filter rows and the refine header; the sort menu sorts
+      oldest first; **Clear filters** clears; **Add filter** twice adds two
+      rows; the `/schemas` link opens `/schemas`. Hovered and pressed, the
+      pressed pills turn the theme's text colour at 85% (75% pressed) in
+      both. Settings → Appearance → **Customise search in Builder** opens
+      the page with every part labelled and every state shown. After
+      **Expand into editable blocks** (128 blocks), moving the sort menu
+      before the kind menu and **Save**, `/search` draws sort first, also
+      after a reload, and it still sorts. **Reset to default** puts it back.
+- [ ] Builder search page, not yet checked: the desktop app (keeps the native
+      page), community schemas from another account (the local stack has
+      none, so the community chip and **more…** were only seen on the editor
+      canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
+      signed-in test identity (not verified for Lopu, so the chat shows the
+      invite-only state; no prompt was sent) and signed out. Builder interface
+      on both sides, main's `LopuPage.tsx` against the Builder page, fixed
+      clock: 1280 and 360 px, signed out and signed in, Thingtime and Midnight
+      (8 states), plus the conversations column hidden at 1280 and the
+      conversations sheet open at 360. Box snapshots (text, colours, fonts,
+      radii, shadows, aria) and screenshots: 0 px differ on all 10. With the
+      sheet open the snapshot lists fewer items, because the sheet is now
+      outside the page root; the screenshot is identical. Native interface,
+      main's page against this branch's refactor: 0 px differ on the same 10
+      (one closed-sidebar capture first differed by 1,454 px mid-transition;
+      a recapture was identical). No sideways scroll, no page errors.
+      Behaviour on the Builder page: **Voice** opens `/lopu/voice` (native
+      voice page) without a reload and Back returns; **Chat** stays; the
+      conversations toggle hides and shows the column; at 360 px
+      **Conversations** opens the sheet and Escape closes it; signed out,
+      **Create an account** opens `/register` and **Sign in to chat with
+      Lopu** opens `/login`, both without a reload. Settings → Appearance →
+      **Customise Lopu page in Builder** opens the page with both slots
+      labelled. After **Expand into editable blocks** (100 blocks), editing
+      the desktop eyebrow's text and, separately, the conversations toggle's
+      CSS (pink, 4px corners), then **Save**: `/lopu` shows both, also after
+      a reload, and the edited toggle still hides and shows the column.
+      **Reset to default** puts both back.
+- [ ] Builder Lopu page, not yet checked: the desktop app (keeps the native
+      page), a verified account with a real thread (streaming, a long thread
+      scrolling, the model and attachment pickers open), the iOS keyboard
+      resizing the phone layout, and a theme that changes `LOPU_UI` colours.
+- [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
+      Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
+      the theme's text colour) with the theme's dimming, so a native dark
+      button turns `rgb(90, 90, 102)` at 85% while hovered and 75% while
+      pressed. Measured live at 1280 px, native and Builder each: the current
+      settings category tab and the Thing page's **Copy Thing** match after
+      the fix (the settings tab only dimmed the ink before).
+      `darkButtonHover.test.ts` checks every ink-filled block in every
+      Thingtime app Component and fails on the old feed rules.
+- [ ] Dark-button hover, not yet checked live: the feed's **Branch a copy**
+      (shows only on a shared feed) and signed-out Settings **Log in** (an
+      overlay covers it in both layouts, so the pointer never reaches it).
+- [x] 2026-12-18: Builder settings pages, the Admin category and editing other
+      categories. Sign in as a local test administrator (register a throwaway
+      user, restart the dev stack with `ADMIN_USERNAMES=<username>`):
+      `/settings/admin` and `?settings=admin` show the Admin tab, select it and
+      draw Global controls in native and Builder. A non-admin sees no Admin tab
+      on either route, in both layouts. Admin pixels match main at 1280 and
+      360 px, light and Midnight, closed and with every section open (the only
+      differences are live counts and refresh times in the admin panels). No
+      horizontal overflow, no page errors. In the Builder, edit Account (move
+      Plan above Lopu credits) and Security (move Tokens above Sign-in
+      aliases): each saves, stays after a reload, and Reset restores the
+      default order.
+- [ ] Builder settings pages, not yet checked: the desktop app (keeps the
+      native settings). The cold-load `/settings#lopu-credits` jump back to the
+      top is fixed separately in PR #1699 (scroll restoration keyed by URL).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
