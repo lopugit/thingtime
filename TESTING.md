@@ -1,59 +1,22 @@
-## Component arguments (2026-12-18)
+## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
 
-- [x] 2026-12-18: On a page with a Component block you own, select the block: the
-      **Arguments** section lists its arguments. Add an argument `person`,
-      switch its value to **Thing**, add properties `name` (text) and
-      `langs` (list of text). The Component reading `{person.name}` and
-      `ttEach arg: "person.langs"` draws them at once.
-- [x] 2026-12-18: A second block of the same Component sets a different `person`; each
-      block draws its own value. Save, reload, and view mode (`/p/<key>`)
-      show both values.
-- [ ] A text-hinted argument (`type: "string"`) still shows its plain input;
-      **Use parent data** binds it to a path; **Use component's value**
-      clears the block's own value.
-- [x] 2026-12-18: On an element block (a heading with "Hello {who}"), add argument
-      `who` with a text value: the heading draws it, also after reload.
-- [x] 2026-12-18: On a Component with a `ttTemplates` part used twice, select an
-      element inside the part and choose **Make its own Component**: a new
-      private Component appears with one argument per `props.x`, the parent
-      draws the same output, Save stores it without `ttTemplates`.
-- [ ] Someone else's Component: argument values can be set per block, but
-      Add argument / Remove argument are not offered.
-- [x] 2026-12-18: At 360 px the Arguments section and the Thing / List editors fit with
-      no horizontal scroll.
+Dev loads `remix/node_modules/.nitro/workflow/steps.mjs` with Node's native
+ESM loader, so every import left external there must be loadable by plain
+Node. `remix/patches/@workflow__builders@4.1.6.patch` makes the bundler inline
+JSON. Run `npm --prefix remix run test:dependencies`, which includes
+`scripts/workflow-step-bundle.test.mjs` and runs without tsx.
 
-## Editing Components in place (2026-12-18)
-
-- [x] 2026-12-18: In Edit with **Components** selected, the first click on a
-      post in the Post kit selects the whole Component; a second click on the
-      post text picks the `p.pk-text` element, outlines all three repeated
-      copies and shows the path Post · Quiet › section.pk › div.pk-list ›
-      article.pk-card › p.pk-text.
-- [x] 2026-12-18: Changing that element's text in the inspector updates all
-      three posts at once, not the other designs. **Save** writes the
-      Component Thing (no `data-tt-node` saved); `/p/post-kit` shows the change
-      after reload.
-- [x] 2026-12-18: With **Elements** selected the first click picks the `h1`;
-      a second click types over its literal text, Enter commits, Save stores
-      it in the Component, not as a page label override.
-- [x] 2026-12-18: Duplicate, Move down, Delete and Add inside → Text work on
-      the selected element; Esc steps element → parent → component.
-- [x] 2026-12-18: At 360 px the toolbar (with the Components | Elements
-      switch) fits with no horizontal scroll.
-- [x] 2026-12-18: Another user's public Component on your page: the inspector
-      says it belongs to them and its fields are disabled. Typing over its text
-      on the canvas saves a per-page label override (`ttLabel_*` on the page
-      block) and the Component is unchanged; a direct
-      `POST /api/v1/things/update` on it is refused (404).
-- [x] 2026-12-18: A branch draft (History → Try a variation → Open in
-      Builder): the inspector says Components cannot be edited from this draft
-      and its fields are disabled.
-- [x] 2026-12-18: Parts that draw no box of their own are reached in place: on
-      a Component with a `tt-style` root, a `ttTemplates` row part drawn by
-      `ttRepeat` + `ttUse` and a `tt-effect`, the path and the **Inside** list
-      select `tt-style`, the row part, `tt-effect` and **Repeat**; editing
-      their **Settings** (effect steps, repeat count) redraws at once and
-      saves to the Component with the template kept.
+- [x] 2026-12-19: the dev steps bundle has no external `.json` import and
+      loads natively with `runLopuPart` registered. The test fails on the
+      unpatched builder.
+- [x] 2026-12-19: on a local dev stack (`LOPU_CHAT_PROVIDER=test`, a
+      disposable local admin account with local test credits), `/lopu`
+      streams one complete reply at 1280 and 360 px in native mode and, with
+      PR #1714, in Builder mode. `runLopuPart` completes on its first
+      attempt, and there is no `ERR_IMPORT_ATTRIBUTE_MISSING` in the log.
+- [x] 2026-12-19: after `npm run build`, the production step function
+      (`.vercel/output/functions/.well-known/workflow/v1/step.func/index.js`)
+      still inlines `data-by-emoji.json` and has no external JSON import.
 
 ## Builder lists, scrolling and transitions (2026-12-12)
 
