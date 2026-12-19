@@ -1,4 +1,3 @@
-import { QUIET } from '~/theme/quiet';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { findBlock } from '../Builder/webpageBlocks';
 import { toWindowMs, type TransferUnit } from '~/fileSync/transferSpeed';
@@ -7,17 +6,17 @@ export const MAX_SPEED_TRACKERS = 16;
 export const TRANSFER_UNITS: TransferUnit[] = ['Kbps', 'Mbps', 'Gbps', 'Folders/ps', 'Files/ps', 'INodes/ps'];
 export const WINDOW_UNITS = ['seconds', 'minutes', 'hours'] as const;
 export type SpeedTracker = { id: string; windowValue: number; windowUnit: typeof WINDOW_UNITS[number]; unit: TransferUnit };
-const style: Record<string, string> = { ...QUIET.field, width: 'auto', 'max-width': '100%' };
+const style = { 'min-height': '40px', padding: '6px 10px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', 'max-width': '100%' };
 const element = (id: string, tag: string, text: string, props: Record<string, unknown> = {}, css: Record<string, string> = {}): WebpageBlock => ({ id, type: 'element', tag, text, props, css });
 const action = (operation: string, id?: string) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...(id ? { id } : {}) } });
-const button = (id: string, label: string, operation: string, tracker?: string, disabled = '{speed.controlsDisabled}') => element(id, 'button', label, { type: 'button', disabled, ...action(operation, tracker) }, QUIET.buttonQuiet);
+const button = (id: string, label: string, operation: string, tracker?: string, disabled = '{speed.controlsDisabled}') => element(id, 'button', label, { type: 'button', disabled, ...action(operation, tracker) }, style);
 
 /** A tracker is an ordinary block subtree, including each label, option and value.
  * Only preference literals are stored here; live counters never enter the document. */
 export function speedTrackerBlocks(tracker: SpeedTracker): WebpageBlock {
  const id = tracker.id;
  return { id: `${id}-tracker`, type: 'element', tag: 'fieldset', props: { 'aria-label': 'Transfer speed tracker', 'data-speed-tracker': id },
-  css: { 'min-width': '0', margin: '0', padding: '12px 0', border: '0', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' }, children: [
+  css: { 'min-width': '0', margin: '12px 0', padding: '12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '10px' }, children: [
    element(`${id}-title`, 'legend', 'Speed tracker', {}, { 'font-weight': '600' }),
    { id: `${id}-controls`, type: 'element', tag: 'div', css: { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'end', gap: '8px' }, children: [
     { id: `${id}-window-group`, type: 'element', tag: 'div', css: { display: 'flex', 'flex-direction': 'column', gap: '4px', 'min-width': '100px' }, children: [element(`${id}-window-label`, 'label', 'Average over', { htmlFor: `${id}-window` }),
@@ -71,21 +70,4 @@ export function updateSpeedTracker(blocks: WebpageBlock[], tracker: SpeedTracker
  const seconds = { seconds: 1, minutes: 60, hours: 3600 }[tracker.windowUnit];
  if (input) input.props = { ...input.props, min: 1 / seconds, max: 86400 / seconds };
  return copy;
-}
-
-export type TransferSpeedDraftState = {
- blocks?: WebpageBlock[];
- fields?: Record<string, Partial<Record<'window' | 'time' | 'unit', string>>>;
- error?: string;
-};
-/** Restore raw edits without treating an incomplete timeframe as valid prefs. */
-export function speedDraftBlocks(blocks: WebpageBlock[], fields: TransferSpeedDraftState['fields']): WebpageBlock[] {
- const result = structuredClone(blocks);
- for (const tracker of readSpeedTrackers(result)) for (const field of ['window', 'time', 'unit'] as const) {
-  const input = findBlock(result, `${tracker.id}-${field}`); if (!input) continue;
-  const value = fields?.[tracker.id]?.[field];
-  input.props = { ...input.props, ...(value !== undefined ? { value } : {}), 'data-tt-action': '$transient',
-   'data-tt-action-inputs': { operation: 'edit', id: tracker.id, field } };
- }
- return result;
 }
