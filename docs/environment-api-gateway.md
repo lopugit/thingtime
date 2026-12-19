@@ -321,11 +321,97 @@ reconcile server state before retrying.
 
 ## PR996 merge verification — 26 October 2026
 
-The local reconciliation with develop `cd6f8b8abc94270980bac216da2412ffef8578b1`
-keeps proxy mode as this branch default and preserves password contract 1.2.1.
-The test runner supports `THINGTIME_GATEWAY_ACCEPTANCE_PORT_BASE` as a bounded
-integer selecting ten fixed loopback ports (default 19771–19780). It checks all
-ports before spawning any test process, and its OS policy restricts every
-backend to those local ports. Dedicated acceptance uses a separate disposable
-replica rather than a deployed opt-out. This override belongs only to the test
-runner and does not change product routing or network policy.
+A protected GitHub build may set `THINGTIME_PILOT_PROFILE_ID` and
+`THINGTIME_PILOT_ORIGIN`. These two **nonsecret build inputs** compile the
+profile identifier and exact HTTPS `.vercel.app` test alias into the server.
+Keep both unset for ordinary builds. The pilot needs zero user-configured
+Vercel project or deployment environment variables. Its application handlers
+and configuration remain on the preview data authority. Its local server
+cannot open a MongoDB connection. It has no cron schedules.
+
+Use a dedicated Vercel project whose production deployments only the approved
+publisher can create. Disable Git source builds. Verify the project’s immutable
+team and project IDs, enrolled alias, OIDC team issuer, and deploy permissions
+before enabling its parallel profile. An OIDC identity authenticates a
+**project and environment**. It does not attest an individual Git commit or
+deployment ID. Restricted publisher access and the controller’s independent
+source/deployment verification remain necessary.
+
+On the preview gateway, enable the same profile in its own database. The
+gateway requires its fixed preview origin, current gateway ownership, a
+development data environment with the development authority and a
+nonproduction federation ID. Independently verify its actual database and
+credentials are distinct from production. A profile saved in a separate
+production database cannot grant access on this gateway.
+
+For Vercel-protected preview ingress, configure a Trusted Sources external
+service restricted to the exact Hobby team issuer, audience, project subject,
+immutable owner/project IDs and intended preview target. See
+[Vercel Trusted Sources](https://vercel.com/changelog/trusted-sources-for-deployment-protection)
+and [OIDC claims](https://vercel.com/docs/oidc/reference). The frontend sends
+the short-lived provider identity only to the fixed preview gateway over TLS.
+The server verifies the signature, claims and the enabled database record
+before normal user authorization. The pilot cannot select another MongoDB URL.
+
+Verify the exact public test alias manifest reports its own origin and a null
+gateway. An anonymous GET of `/api/v1/health/mongodb` must report a connected
+non-custom database whose identity matches the independently checked preview
+authority. Disable the profile and verify that same probe is refused. Compare
+only redacted outcomes. Platform SSO redirects on the preflight indicate the
+edge does not accept the configured caller.
+
+This setup depends on an independently running preview owner. Retiring the
+old project also requires an independently bootstrapped replacement for each
+data authority, including its database authentication and vault key. A pilot
+deployment alone cannot take ownership of production.
+
+### Explicit parallel build lanes
+
+Thingtime’s Hobby project is a free-plan deployment check. It builds from
+`main` and serves the dedicated test alias through the preview data authority
+and its Thingtime vault. Keep the Hobby profile off the production gateway
+and leave its `production` lane unset. The Pro project owns `thingtime.com`
+and all production aliases. The separate Hobby workflow cannot gate the Pro
+release. Hobby stores no application environment variables.
+
+The controller also supports explicit lanes for separately enrolled projects.
+`production` relays to the production API, while `development` and PR
+`preview` relay to the preview API. Development and PR aliases append
+`-dev` and `-pr-<number>` to the base tag. For long base tags, the build and
+ingress truncate the tag and include an eight-character SHA-256 digest.
+
+The nonsecret build inputs are `THINGTIME_PILOT_PROFILE_ID`,
+`THINGTIME_PILOT_ALIAS` (the base alias), `THINGTIME_PILOT_ORIGIN` (the selected
+lane alias), and `THINGTIME_PILOT_LANE`. PR builds also set
+`THINGTIME_PILOT_PR_NUMBER`. A mismatched alias, PR number, Vercel target
+environment or partial configuration fails the build. Omitting the lane and
+alias preserves the original preview-only pilot. The frontend still has no
+database credentials or direct MongoDB connection.
+
+Each data authority has its own administrator-saved deployment profile in its
+own settings collection. Its optional `pilotLanes` array is an explicit
+per-profile enrollment. An absent array grants no new lane. Keep the existing
+Hobby base alias on the preview-only configuration. If explicit development or
+PR aliases are needed, enroll those lanes on the preview authority.
+The gateway verifies its own data environment, current
+gateway ownership, enrolled lane and source alias before restoring the
+original request; normal user authentication and cross-site write checks still
+apply. A profile record on one authority cannot enroll a lane on another.
+
+Production deployments must carry the project's `environment:production`
+Vercel OIDC identity; development and PR deployments must carry
+`environment:preview`. The provider identity proves project and Vercel
+environment, not Git commit or deployment ID. The controller must verify
+immutable source and deployment metadata before aliasing, and only authorized
+publishers may create production deployments in this dedicated project.
+Trusted Sources on the protected preview gateway must permit the intended
+preview-environment project identity as well as any retained legacy pilot
+identity. Never infer data access from an alias assignment alone.
+
+The lane changes which **frontend source** is published. The current pilot
+relays documented API requests to the selected shared authority: a PR or
+development lane executes that authority's API handlers, not the branch's
+server handlers, and shares its preview database. The explicit production
+lane uses production API handlers and data only for projects separately
+enrolled on that authority. Thingtime’s Hobby mirror uses preview data.
+This does not provide a per-PR database or branch-specific backend execution.

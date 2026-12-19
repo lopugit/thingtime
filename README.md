@@ -3574,3 +3574,400 @@ custom environment remains on https://dev.thingtime.com.
 See [Vercel deployment references](VERCEL_DEPLOYMENTS.md) for the project and
 verification receipts. Standard Actions usage for this public repository is
 subject to GitHub's current plan terms; Vercel hosting/runtime charges remain.
+
+### Saved Mapbox map applications
+
+A saved Builder app can use the `tt-mapbox` viewport and the origin-scoped
+`api.maps` 1.2.0 operations (including batched complete-address lookups). Save your own Mapbox token in the private Thingtime
+Vault and configure its entry ID (`<owned-vault-entry-id>`) in the saved app.
+The browser map requires a public `pk` token; never put secret tokens in page
+definitions. The map SDK and CSS are staged from the pinned npm package as same-origin app assets; browser
+tile/style requests still go directly to Mapbox service origins. Configure a
+style URL from your own Mapbox Studio account.
+Autocomplete and live optimization require the corresponding provider access;
+saving selected geocodes additionally requires Mapbox Permanent Geocoding
+entitlement and its storage conditions. No new Vercel provider-key variable is
+needed. Standard Mapbox navigation output cannot be cached. See
+[editable maps and routing](docs/maps.md) for operation contracts and verification.
+
+Saved markers may use generic base/actual-zoom visual scaling and explicit
+association keys while retaining every original member/action and route geometry.
+Reusable `tt-rich-text` fields submit native Editor.js JSON plus optional paired
+plain text after an awaited latest save; `tt-menu` composes editable pointer,
+keyboard and touch menus. Keep these application definitions in private saved
+Things. See the [canonical Builder guide](/docs/builder) and
+[map contracts](docs/maps.md); no new provider credential or Vercel variable is
+needed. Client authoring requires Things1.50/update1.19/resolve1.12, and expanded
+Action input descriptors require actions-run1.41 on the selected origin.
+
+### Storage recovery and production checks
+
+See [account storage recovery](docs/storage-recovery.md) for the 100 MiB pending
+accounting budget, the existing cron/admin recovery entry point, private
+controller setup and pre-merge/deployment/runtime verification. It reuses the
+existing home MongoDB replica set, scheduler secret and protected Vercel
+controller environment; no additional application secret is required.
+
+### Preview cleanup policy
+
+Administrators use **Admin → Preview retention** (`/admin/preview-retention`) or
+Settings → Admin to save Vercel cleanup and PR liveliness rules. **Edit layout**
+opens the existing Builder: labels, controls, descriptions, buttons and containers
+are individual editable blocks. **Save layout** persists the intended account's
+private settings webpage through the Things API, independently of **Save retention
+rules**, which updates the admin policy. Both placements reuse that same saved
+layout; live operations pause while editing. The native bundled UI negotiates
+the selected API's public manifest through the existing scoped transport; private
+policy/layout operations retain the authenticated local proxy and actor, data-plane
+and selected-origin fences. Defaults enable
+cleanup for deployments with no open PR, with zero grace; superseded active-PR
+cleanup and inactivity expiry are off. Grace periods are whole hours. Tagged
+previews count closed-PR grace from the later of creation and PR closure;
+untagged branch snapshots use creation age because historical closure time may
+be unknown. Optional open-PR inactivity uses GitHub `updated_at`, expires that
+PR's previews and suspends publishing until activity resumes; it never closes
+or edits the PR. Active builds and the newest READY current-head preview of
+each active PR remain protected when pruning superseded snapshots.
+
+The policy is a revision-guarded home settings singleton
+`Thingtime.CiPreviewRetention`. It contains no provider credentials. The
+protected controller reads it through an origin-negotiated, signed
+`/api/v1/integrations/ci/preview-retention` request using the existing
+`THINGTIME_CI_ROUTER_SECRET` bootstrap secret. For a fork, configure the same
+secret securely in its server vault/bootstrap and protected GitHub workflow;
+set `THINGTIME_GITHUB_REPOSITORY=owner/repository` and the controller's selected
+Thingtime origin. Never copy production credentials into a preview or test.
+Production, stable/gateway deployments, protected aliases and unrelated project
+resources are protected independently of these settings. Invalid or unavailable
+policy preserves deployments instead of using a stale enabled value.
+
+Roll out the product API to the selected gateway first, verify admin capability
+1.0.1, controller capability 1.0.0 and admin save/readback
+there, then roll out the protected controller
+policy consumer. An ordinary gateway-backed UI preview does not contain a new
+API; leave cleanup fail-closed until its selected origin exposes the contract.
+This changes deployed policy only after that rollout.
+
+Local acceptance for this change used the task-owned dev stack at
+`http://127.0.0.1:18210` with a disposable replica at `127.0.0.1:17343`.
+A public Funnel was intentionally not provisioned for this disposable admin
+fixture; the isolated local acceptance environment is stopped after testing.
+
+### Password confirmation/device trust checks
+
+[Password confirmation preferences](docs/password-verification-preferences.md)
+use the existing account sessions, vault encryption and protected Things; no new
+secret/environment variable or database index is required. Run
+`pnpm --dir remix run test:passwords:verification` for its disposable API replica.
+The opt-in `test:passwords:verification-ui` also requires an installed Playwright
+module (`THINGTIME_TEST_PLAYWRIGHT_MODULE=<absolute-path>/index.mjs`) and a browser
+binary cache (`PLAYWRIGHT_BROWSERS_PATH=<absolute-cache-path>` when needed). It
+uses its own synthetic sign-in, browser process/profile and loopback18090/18091,
+then closes them; never point this fixture at a personal profile or database.
+
+
+### Named auth connections
+
+In **Connections → Named auth connections**, choose a provider, give the
+connection a name, and select its allowed operations. The same external
+account can appear more than once, even with the same access, and each named
+connection has its own encrypted credential. **Reconnect** uses the same
+named ID and requires the same external account. **Remove local connection**
+retires only that local credential. It does not call provider revocation.
+
+The card separates the scopes requested from the provider, scopes the provider
+explicitly reported, and operations Thingtime permits. Choose provider
+permissions separately from allowed operations. Google account offers verified
+profile and email reads. Google Workspace service cards additionally expose
+explicitly allowed Drive file lists, Gmail message-ID lists, calendar lists,
+Contacts lists, Docs reads and Sheets reads. YouTube account offers selectable
+YouTube scopes (view, manage, upload, force-SSL edit, Analytics) and allowed reads
+of your channel, subscriptions and playlists. Gemini API offers the Gemini API
+OAuth scopes `generative-language.retriever` and (opt-in, broad)
+`cloud-platform`, plus an allowed read-only Gemini model list; each grant on the
+same Google account can choose different scopes. ChatGPT account saves a verified
+Sign in with ChatGPT identity with selectable profile/email claims; it never
+grants API or plan usage. Facebook supports saved account
+identity here; feed permissions remain separate. Providers with no
+configurable permission catalog use their standard consent. See the official
+[Google scope catalog](https://developers.google.com/identity/protocols/oauth2/scopes),
+[Calendar permissions](https://developers.google.com/workspace/calendar/api/auth),
+[Drive permissions](https://developers.google.com/workspace/drive/api/guides/api-specific-auth),
+and [Meta permissions edge](https://github.com/facebook/facebook-nodejs-business-sdk/blob/main/src/objects/user.js).
+Bluesky exchanges the supplied app password for a separate session and stores
+only the session credential. Provider APIs may share grants or enforce their
+own limits. Google can invalidate older refresh tokens and its revoke endpoint
+can affect other grants in the same project. These are provider behaviors and
+do not limit how many named connections Thingtime saves.
+
+The **Use a saved connection** picker calls a fixed server operation using
+the selected ID. Current API clients negotiate `api.connections-named` 1.3 (1.2 for
+YouTube operations, 1.1 for the original Google operations),
+Connections management 2.3, and OAuth begin/callback 2.2 before using expanded
+Google actions. They explicitly request `includeServiceOperations=1` when
+listing named grants; older clients retain their original operation-ID projection. Credentials and
+arbitrary provider requests are never returned or accepted by that contract.
+Existing feed connections are separate and keep their existing behavior.
+
+For a fork, enable the **Drive API**, **Gmail API**, **Google Calendar API**,
+**Google Docs API**, **Google Sheets API**, **People API** and, for Gemini API
+grants, the **Generative Language API** in the Google Cloud project that owns the
+configured OAuth client. Gemini API calls made with a Connections grant run under
+that client's project (its quota and terms), not the user's own AI Studio
+project. Add the Gemini scopes to the OAuth consent screen; until Google verifies
+the app, consent shows Google's unverified-app warning and only test users can
+sign in. `cloud-platform` is a broad scope, so it is never requested by default. Configure the exact callback and
+consent/test-user access normally. API enablement does not create user grants:
+select each service operation and complete Google consent for its required scope.
+Use a document/spreadsheet ID for resource reads and the returned opaque token
+for subsequent list pages. See [Google service actions](docs/google-service-actions.md)
+for scopes, contracts, pagination, security and live-acceptance requirements.
+
+### Social OAuth platform vault setup
+
+Connections API 2.0 uses fixed encrypted admin-secret labels, including
+`connections-google-oauth` and `connections-facebook-oauth`. Provision or update
+the existing label through authorized platform-vault controls; do not create
+duplicate labels. Ambiguous labels fail closed. `google-mail-oauth` remains a
+separate mail integration and is not implicitly reused. Legacy provider client
+ID/secret environment variables are not a fallback.
+
+Each encrypted secret contains this JSON shape (placeholder values only):
+
+```json
+{"environments":{"production":{"origins":{"https://thingtime.com":{"clientId":"PROVIDER_CLIENT_ID","clientSecret":"PROVIDER_CLIENT_SECRET","redirectUri":"https://thingtime.com/api/v1/connections/oauth/callback"}}}}}
+```
+
+Use the deployment's explicit data-environment ID and exact selected origin.
+Register that exact callback in the provider console. Preview and local origins
+need their own entries and approved callback registrations; they cannot borrow
+production configuration. Keep the existing server vault bootstrap keys in their
+approved secret stores. Never put client secrets in client Things or source.
+
+The Google identity card requests openid/profile/email with account selection,
+offline access and PKCE. Google service cards request their own permissions.
+Facebook account linking requests public_profile only; the posts provider is a
+separate user_posts grant. Provider testing mode, eligible test accounts, app
+review and publication remain provider prerequisites. A configured card only
+proves valid vault configuration, not real provider consent or API permission.
+
+For saved Facebook grants, negotiate `api.connections-diagnostics` **1.0.0**
+on the selected origin, then open
+`/api/v1/connections/diagnostics?connectionId=<exact-id>&expectedOwnerId=<owner-id>`
+in that owner's authenticated browser. This read-only operation checks the exact
+saved grant and origin/environment binding without refreshing, rewriting or
+revoking it. It returns actual supported grant names (`null` means unknown or incomplete) and
+fixed statuses for minimal posts, shares, likes and comments. Named grants and
+account-only connections inspect permission metadata only; all content probes are
+skipped even if Meta granted broader access. Default Facebook posts connections
+can probe content; optional probes
+are skipped when minimal posts fail. No token, provider error body or post content
+is returned. Successful empty posts still establish endpoint access, not the
+presence of content. Expired grants require normal reconnect. Diagnostic results
+do not rewrite historical connection metadata. Connections **2.2.0** adds
+`authorization.requestedScopes` and `authorization.grantedScopes`; `null` means
+unverified/legacy. Facebook `scopes` now reflects confirmed evidence only. Both
+default and named Facebook callbacks read `/me/permissions`; requesting access
+alone is not proof that Meta granted it. No extra permissions are requested and
+the adapter remains on Graph v23.0. Confirm live posts before claiming acceptance.
+
+The ChatGPT account card uses the fixed `connections-chatgpt-oauth` label with
+the same JSON shape. Request an approved Sign in with ChatGPT client (an
+`oaiapp_` client ID) from OpenAI and register the exact Connections callback for
+each origin. A public client stores `"clientSecret": ""` with
+`"authMethod": "none"`; a confidential client stores its secret with
+`"authMethod": "client_secret_basic"`. Import it through **Import provider
+credentials** as JSON with that label. Until it is configured the card shows
+**Needs setup**. ChatGPT plan usage for Lopu is a separate loopback flow
+(`api.ai-chatgpt-plan`) that runs in the desktop app or a self-hosted runtime.
+
+### AI accounts in Connections
+
+**Connections → AI accounts · Claude, ChatGPT, Grok and Gemini** (collapsed by
+default, deep link `/connections#ai-accounts`) holds one collapsed group per
+provider (`#ai-accounts-claude`, `#ai-accounts-chatgpt`, `#ai-accounts-grok`,
+`#ai-accounts-gemini`). Each group's summary shows only how many accounts are
+saved. Claude, Grok and Gemini accounts are stored in the existing Secure Vault
+through one provider-configurable implementation
+(`remix/app/connections/aiVaultAccounts.ts`), so each one is immediately
+selectable in Lopu:
+
+- **Claude Code (Claude plan)** accounts use tokens from `claude setup-token`,
+  which run only in the official Claude Code runtime. **Claude API (Console key)**
+  accounts use Console API billing. Anthropic does not offer third-party OAuth
+  sign-in for Claude plans, so Thingtime never impersonates the Claude Code OAuth
+  client.
+- **Grok API (xAI key)** accounts use xAI API keys from the
+  [xAI Console](https://console.x.ai/) (`https://api.x.ai/v1`, billed to the key's
+  team, separately from SuperGrok/X Premium). xAI documents no public OAuth
+  client registration for third-party apps. Its Grok subscription sign-in serves
+  xAI's own clients and named partner integrations, and Thingtime never reuses
+  another product's client.
+- **Gemini API (AI Studio key)** accounts use keys from
+  [Google AI Studio](https://aistudio.google.com/apikey)
+  (`https://generativelanguage.googleapis.com/v1beta`). Google rejects
+  unrestricted standard keys, so restrict each key to the Gemini API. If you add
+  an IP restriction, it must allow the Thingtime server. A Google-account OAuth
+  grant for the Gemini API is a separate **Gemini API** named connection (above).
+
+The ChatGPT group reuses the ChatGPT plan component from Secure Vault settings.
+No deployment setup is needed beyond the Secure Vault key that Lopu provider
+connections already use. Run `pnpm --dir remix run test:connections:ai-accounts`
+for the rendered check.
+
+For YouTube subscriptions, select the Google Cloud project that owns the
+configured OAuth client, then open **APIs & Services → Library → YouTube Data
+API v3 → Enable**. Approving `youtube.readonly` does not enable the API.
+This OAuth feed does not require the optional `YOUTUBE_API_KEY` used for virtual
+channel search. After activation, retry the selected connection's feed once
+(`sync=force` bypasses its one-minute cooldown) and inspect `synced[].error`;
+a saved OAuth connection alone does not prove a successful provider fetch.
+
+
+Authenticated grants are encrypted per Thingtime owner/account and saved with
+origin/environment/client binding. Reconnect migrates only the caller's legacy
+link while preserving its ID; shared legacy tokens are refused until reconnect.
+Secret rotation keeps compatible grants; changing client, callback or environment
+requires a fresh connection. Disconnect and token refresh serialize through the
+home-plane transactional account path. No provider request API is added here.
+
+### Agent provider-credential import and authentication
+
+Admin → External integrations supports selected credential files and masked
+paste. `npm --prefix remix run credentials:import -- --help` documents the
+write-only Node handoff and its read-only preflight. The exact receiving origin
+must advertise compatible `api.credentials-import` 1.x. Google Web application
+JSON and literal text/JSON use 1.0.0. The scoped Connections OAuth client format
+for Meta and other registered confidential clients requires 1.1.0. See
+[the end-to-end agent runbook](docs/agent-credential-workflows.md) for the
+provider-specific steps, browser approval and separate OAuth acceptance.
+
+Fork setup uses the existing home Mongo replica set, administrator account,
+`THINGTIME_ADMIN_VAULT_KEY` bootstrap (32 random bytes encoded base64url), and
+explicit `THINGTIME_DATA_ENV`/data authority selection. Keep that irreducible
+vault-unlock key in the deployment's approved bootstrap store. Provider keys
+remain in the encrypted vault, not new Vercel environment variables. Register
+the fork's exact Connections callback with Google, download its web-client
+JSON through the provider, then import the selected file; never commit it.
+The importer does not infer arbitrary provider schemas, configure Google Mail's
+separate bundle, or bootstrap a signed-out native password bridge.
+
+### Account-file restore worker proof
+
+Independent portable backup destination registration, administrator-vault setup,
+read-only readiness discovery and remaining execution gates are documented in
+[backup destinations](docs/backup-destinations.md). A configured destination is
+not yet a working snapshot/restore workflow or provider durability proof.
+
+Run `corepack pnpm --dir remix run test:backups:file-restore` with local `mongod`
+and `mongosh` on macOS. It owns replica port **28167**, isolated synthetic
+accounts and private temporary vault/object directories. It uses canonical APIs,
+including the fixture-only documented administrator policy for upload approval
+and the existing legacy-index migration/cache drain; it never imports app env or
+personal credentials. The proof reads a copied sealed vault after source-object
+and first-vault loss, preserves nested folder metadata and file history, and
+checks current/historical bytes, interruption and authority races. This is an
+internal selected-file worker, not a new public restore UI or complete account
+restore. See [the contract](docs/portable-backups.md#reviewed-account-file-publication--6-november-2026).
+
+
+### Durable backup dispatch setup
+
+The supported Vercel scheduler calls `/api/v1/backups/run` every five minutes.
+It reuses the deployment's existing `CRON_SECRET` bootstrap credential; do not
+copy it into the application vault, a job Thing, command arguments or client.
+No new provider credential or permanently running supervisor is required.
+The route negotiates `api.backup-dispatch` 1.0.0 and accepts no selectors or user
+payload. An authenticated same-origin full administrator can invoke the same
+bounded maintenance pass with POST `{}`. The normal activity/error/request
+reporting covers the registered route; its response exposes aggregate counts.
+
+Protected admission is the durable outbox. Request-attached background dispatch
+reduces latency, while the scheduler recovers a request/process disappearing
+before startup. Reserved attempt IDs and original-session/generation checks fence
+late old initialization, pause/cancel and uncertain startup. SDK acceptance,
+Workflow execution, independent storage verification and selected restore
+completion are separate outcomes. A configured cron or declared capability does
+not prove the selected deployment actually ran it; verify real scheduling before
+claiming the complete workflow ready. Independent storage setup remains in
+[backup destinations](docs/backup-destinations.md).
+
+Browser passkey AppID compatibility requires the optional Chromium adapter 0.5.0
+and the selected Thingtime deployment's frontend and active `api.passwords` 1.9.0.
+Build the existing distributable with `npm --prefix remix run build:password-extension`,
+retain the installed adapter's origin/settings, and reload its task-owned relying-party
+tab after the normal extension update. Forks use their own trusted HTTPS origin;
+no extra environment variables, provider secrets or AppID fetch service is needed.
+Only empty/default and exact-origin HTTPS AppIDs are handled locally; other cases
+remain native. See [Password manager](docs/password-manager.md).
+
+### Relational access and saved configuration
+
+Growing ACLs, app selected-resource grants, subspace definitions and saved
+endpoint/deployment settings use separate protected Things. See
+[relational access](docs/relational-access.md) for compatibility and rollout.
+New forks use a replica set for transactional migration and configure the
+existing `THINGTIME_USER_VAULT_KEY=<base64url-encoded-32-byte-key>` in their
+runtime secret store (the existing admin vault key remains the documented
+fallback). Reuse that key across upgrades. Endpoint URLs, remote tokens and
+path rules are owner-bound encrypted records; no new provider key is needed.
+Without the vault key, existing unmigrated settings remain readable, but
+saving or deleting settings returns an unavailable error before external
+credential operations. No secret belongs in repository configuration.
+
+### Receive macOS system shares
+
+The signed Thingtime Mac app includes a Sharing extension for text, URLs, images
+and files. It opens the same New post / Message / Save to Things composer used
+on iOS with the current desktop session. Pending shares can be reopened from
+File → Resume shared content or Saved shares. See [macOS sharing](docs/macos-sharing.md)
+for activation, local retention, fork-safe signing setup and verification.
+
+For a second Vercel project with no configured environment variables, use the
+[parallel deployment setup](docs/environment-api-gateway.md#parallel-hobby-frontend-with-database-backed-enrollment).
+The protected GitHub publisher builds for an enrolled test alias. Its API calls
+use the project's Vercel workload identity and the existing preview authority.
+Thingtime uses Hobby to test whether the `main` build runs on the free plan.
+The Hobby test alias uses preview data and the preview Thingtime vault. Keep
+its production lane unset. The Pro project serves `thingtime.com` and all
+production aliases. Follow the linked runbook to set up a dedicated test
+project and preview authority on a fork.
+
+## Event-driven due work and the scheduler Worker
+
+Reminders, scheduled Lopu messages, recording jobs, handoffs, storage repair
+and required migrations run when they are due. They are not run by polling
+crons. See `PLAN/event-driven-due-work.md`. Due work is triggered in four ways:
+
+- the request that creates the work runs it after its response;
+- any later API request runs overdue work;
+- a Cloudflare Worker (`cloudflare/scheduler`) holds one exact wake-up;
+- an hourly backup sweep.
+
+No new Vercel environment variable is needed. The application reuses
+`THINGTIME_CI_ROUTER_SECRET`, and only the production data authority asks the
+scheduler for wake-ups.
+
+For a fork:
+
+1. Change `account_id`, the route's zone and `ORIGIN` in
+   `cloudflare/scheduler/wrangler.toml` to your own Cloudflare account, zone
+   and production origin. `ORIGIN` must equal the app's production authority
+   origin exactly.
+2. Set the Worker secret to the same value as the application's scheduled-job
+   secret. Paste it at the prompt; never pass it as an argument:
+
+   ```bash
+   cd cloudflare/scheduler
+   export CLOUDFLARE_API_TOKEN=<your-cloudflare-api-token>
+   npx wrangler@4.45.0 secret put THINGTIME_CI_ROUTER_SECRET
+   npx wrangler@4.45.0 deploy
+   curl -s https://<your-domain>/__scheduler/health   # "configured": true
+   ```
+
+3. Turn on the `scheduled.recordings-run` automation switch (the Admin
+   dashboard's automation switches) if reminders and recordings should run. Storage repair and
+   required migrations run regardless.
+
+Without the Worker, everything still runs on events and requests. Only work
+due later on an idle site waits for the next request.

@@ -106,16 +106,28 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-19: **Lopu replies stream on a local dev stack again.** In dev,
-  `workflow/nitro` loads the generated workflow steps bundle with Node's
-  native ESM loader. `@workflow/builders` left JSON imports external there
-  and dropped `with { type: 'json' }`, and Node also rejects named JSON
-  imports. So every local step, including Lopu's `runLopuPart`, failed with
-  `ERR_IMPORT_ATTRIBUTE_MISSING`. A pnpm patch (`remix/patches/`,
-  vercel/workflow#3157, #4442) makes the steps bundler inline JSON, as the
-  production build already does. `test:dependencies` now builds the bundle the
-  way dev does and loads it natively.
-  [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
+- 2026-12-19: Clarify that the Hobby mirror tests free-plan deployment using
+  preview data and the preview Thingtime vault. **Codex (AI)**
+
+- 2026-12-19: Fix Builder saves in the Mac app when it uses a separate API
+  origin. Storage checks and the conditional Thing update use the same selected
+  API, so Save and Visit can publish through the desktop gateway. **Codex (AI)**
+
+- 2026-12-18: Document the Hobby production-source deploy check, dedicated
+  test alias, independent publishing and vault-backed configuration. **Codex (AI)**
+
+- 2026-11-25: Add explicit per-profile Hobby production, development and PR
+  pilot lanes with authority-local data enrollment, exact alias and Vercel
+  environment checks, and same-origin protected Admin manifest access. The
+  public domain remains on the existing publisher. See the
+  [gateway runbook](../docs/environment-api-gateway.md). **Codex (AI)**
+- 2026-12-19: **The Lopu page is a Builder page in Builder Thingtime.**
+  `/lopu` draws the viewer's `thingtime-lopu` page around the native
+  conversations list and chat; the header, avatar, Chat | Voice, the
+  conversations toggle, the phone header and the signed-out welcome are
+  editable blocks. Voice mode, the desktop app and native mode keep the native
+  page. Template CSS may now set a one-line clamp and the tap highlight.
+  [PR #1714 notes](../PRs/1714-claude-builder-lopu-page--lopu-page-as-a-builder-page.md) **Claude (AI)**
 
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
