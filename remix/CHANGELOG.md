@@ -381,6 +381,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   the notifications page now hover like native too.
   [PR #1701 notes](../PRs/1701-claude-builder-search-page--search-page-as-a-builder-page.md).
   **Claude (AI)**
+- 2026-12-18: **Desktop loads newer web builds without a restart.** The Vite
+  build now writes `/desktop-web-bundle.json` (every client file with its
+  SHA-256). Desktop downloads newer builds from the selected https origin in
+  the background, verifies each file, and serves them on the next refresh or
+  navigation. Settings → Thingtime desktop → "Load web updates automatically"
+  turns it off. See `electron/README.md` "Automatic web updates". (Claude (AI))
 - 2026-12-18: **Builder Thingtime: the notification history is a Builder
   page.** In Builder Thingtime (not the desktop app) `/notifications` draws its
   own page from the Thingtime app. The header, category chips, Unread only, the
