@@ -30,7 +30,8 @@ import {
   type InputModalRequest
 } from './MessengerModals';
 import { RequestsView } from './RequestsView';
-import { SlackSidebar } from './SlackSidebar';
+import { SectionMenu, SlackSidebar, SpaceSettingsMenu, SpacesAddMenu, type SlackSidebarProps } from './SlackSidebar';
+import { channelMenu, spacesListFields } from './spaceRowFields';
 import { MESSENGER_REFRESH_EVENT, modeKey, readChatList, readCommunities, writeChatList, writeCommunities, writeUnread } from './messengerCache';
 import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community, type MessengerMode } from './messengerTypes';
 import { messengerVisibleChats, showLopuChatsKey } from './conversationVisibility';
@@ -214,26 +215,26 @@ export const MessengerPage = () => {
   // The Builder page's own people search (the native inbox keeps its own).
   const search = useInboxSearch(api, true);
 
-	const sidebar =
-		mode === 'slack' ? (
-    <SlackSidebar
-      communities={communities}
-      activeCommunityId={activeCommunity?.id || null}
-      onSelectCommunity={(id) => {
-        setActiveCommunityId(id);
-        if (selectedChat?.communityId !== id) selectChat(null);
-      }}
-      chats={visibleChats}
-      viewerId={userId}
-      selectedChatId={selectedChatId}
-      onSelectChat={selectChat}
-      onCreateCommunity={() => setModal({ kind: 'new-community' })}
-      onJoinCommunity={() => setModal({ kind: 'join-community' })}
-      onCreateChannel={(sectionId) => setModal({ kind: 'new-channel', sectionId: sectionId ?? null })}
-      onBrowseChannels={() => setModal({ kind: 'browse-channels' })}
-      onInvitePeople={() => setModal({ kind: 'invite' })}
-      onCommunitySettings={() => setModal({ kind: 'invite' })}
-      onRenameChat={(chat) =>
+  // Spaces: the native sidebar's props; the Builder page draws its menus too.
+  const [spacesCollapsed, setSpacesCollapsed] = React.useState<Record<string, boolean>>({});
+  const slackProps: SlackSidebarProps = {
+    communities,
+    activeCommunityId: activeCommunity?.id || null,
+    onSelectCommunity: (id) => {
+      setActiveCommunityId(id);
+      if (selectedChat?.communityId !== id) selectChat(null);
+    },
+    chats: visibleChats,
+    viewerId: userId,
+    selectedChatId,
+    onSelectChat: selectChat,
+    onCreateCommunity: () => setModal({ kind: 'new-community' }),
+    onJoinCommunity: () => setModal({ kind: 'join-community' }),
+    onCreateChannel: (sectionId) => setModal({ kind: 'new-channel', sectionId: sectionId ?? null }),
+    onBrowseChannels: () => setModal({ kind: 'browse-channels' }),
+    onInvitePeople: () => setModal({ kind: 'invite' }),
+    onCommunitySettings: () => setModal({ kind: 'invite' }),
+    onRenameChat: (chat) =>
         setInputRequest({
           title: 'Rename channel',
           placeholder: 'channel-name',
@@ -244,9 +245,8 @@ export const MessengerPage = () => {
               .updateChat({ id: chat.id, name })
               .then(() => refresh())
               .catch((err: any) => lopu({ title: err?.error || 'Rename failed 😞', status: 'error' }))
-        })
-      }
-      onCreateSection={() =>
+        }),
+    onCreateSection: () =>
         setInputRequest({
           title: 'New section',
           placeholder: 'Section name',
@@ -259,9 +259,8 @@ export const MessengerPage = () => {
               .then(() => refresh())
               .catch((err: any) => lopu({ title: err?.error || 'Section did not create 😞', status: 'error' }));
           }
-        })
-      }
-      onRenameSection={(sectionId, currentName) =>
+        }),
+    onRenameSection: (sectionId, currentName) =>
         setInputRequest({
           title: 'Rename section',
           placeholder: 'Section name',
@@ -275,10 +274,15 @@ export const MessengerPage = () => {
               .then(() => refresh())
               .catch((err: any) => lopu({ title: err?.error || 'Rename failed 😞', status: 'error' }));
           }
-        })
-      }
-      onNewDm={() => setModal({ kind: 'new-dm' })}
-    />
+        }),
+    onNewDm: () => setModal({ kind: 'new-dm' }),
+    collapsed: spacesCollapsed,
+    onToggleSection: (key) => setSpacesCollapsed((previous) => ({ ...previous, [key]: !previous[key] }))
+  };
+
+	const sidebar =
+		mode === 'slack' ? (
+    <SlackSidebar {...slackProps} />
   ) : (
     <InboxSidebar
       api={api}
@@ -501,14 +505,17 @@ export const MessengerPage = () => {
   const chatRows = inboxConversations(visibleChats).map((chat) => chatRowFields(chat, userId, selectedChatId));
   const messagesScope: ShellMessagesScope = {
     mode,
-    show: { list: !!showSidebar, conversation: !!showMain },
+    show: { list: !!showSidebar, conversation: !!showMain, chats: mode === 'messenger', spaces: mode === 'slack' },
     empty: { visible: !mainPane, icon: emptyIcon, text: emptyText },
     chats: { requests: requestsCount > 0 ? String(requestsCount) : '', rows: chatRows, empty: !chatRows.length },
+    spaces: spacesListFields({ communities, activeCommunityId: activeCommunity?.id || null, chats: visibleChats, viewerId: userId, selectedChatId, collapsed: spacesCollapsed }),
     has: {
       lopuToggle: true,
       list: true,
       search: mode === 'messenger',
       results: mode === 'messenger' && (search.results.length > 0 || search.offerLopu),
+      spacesAdd: mode === 'slack',
+      spaceSettings: mode === 'slack' && !!activeCommunity,
       conversation: !!mainPane
     }
   };
@@ -518,6 +525,11 @@ export const MessengerPage = () => {
     const chat = visibleChats.find((item) => item.id === key.slice(0, cut));
     const profile = chat ? chatAvatarMembers(chat, userId)[Number(key.slice(cut + 1)) - 1] : null;
     return profile?.avatarUrl ? <PresentedImage src={profile.avatarUrl} presentation={profile.avatarPresentation} alt={profile.displayName || profile.username} /> : null;
+  };
+  // An admin's section menu, keyed by the section's id.
+  const sectionMenu = (key: string) => {
+    const section = activeCommunity?.sections.find((entry) => entry.id === key);
+    return section ? <SectionMenu {...slackProps} section={section} /> : null;
   };
   return (
     <>
@@ -530,9 +542,17 @@ export const MessengerPage = () => {
             'messages-list': sidebar,
             'messages-search': <InboxSearchInput search={search} lopu />,
             'messages-search-results': <InboxSearchResults search={search} onStartDm={startDm} onStartLopu={startLopu} />,
+            'messages-spaces-add': <SpacesAddMenu {...slackProps} />,
+            'messages-space-settings': <SpaceSettingsMenu {...slackProps} />,
             'messages-conversation': mainPane
           }}
-          keyedParts={{ 'messages-chat-photo': chatPhoto }}
+          keyedParts={{ 'messages-chat-photo': chatPhoto, 'messages-section-menu': sectionMenu }}
+          menus={{
+            'messages-channel': (key) => {
+              const chat = visibleChats.find((item) => item.id === key);
+              return chat ? channelMenu(chat, slackProps.onRenameChat) : null;
+            }
+          }}
           handlers={{
             'messages.mode': ({ input }) => {
               if (input.mode === 'slack' || input.mode === 'messenger') switchMode(input.mode);
@@ -543,7 +563,17 @@ export const MessengerPage = () => {
               if (chat) selectChat(chat);
             },
             'messages.requests': openRequests,
-            'messages.new-group': () => setModal({ kind: 'new-group' })
+            'messages.new-group': () => setModal({ kind: 'new-group' }),
+            'messages.community': ({ input }) => {
+              if (typeof input.id === 'string' && communities.some((community) => community.id === input.id)) slackProps.onSelectCommunity(input.id);
+            },
+            'messages.section': ({ input }) => {
+              if (typeof input.id === 'string' && input.id) slackProps.onToggleSection(input.id);
+            },
+            'messages.add-channel': () => slackProps.onCreateChannel(null),
+            'messages.new-dm': slackProps.onNewDm,
+            'messages.create-community': slackProps.onCreateCommunity,
+            'messages.join-community': slackProps.onJoinCommunity
           }}
         />
       </React.Suspense>

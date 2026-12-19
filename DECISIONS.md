@@ -187,6 +187,29 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **Any block can open a menu by mouse, touch or keyboard.** A context menu
+  opens on right-click, on a 500 ms touch long-press and on the context-menu
+  key or Shift+F10. A press blocks a drag and drops the click it ends with,
+  and the keyboard puts focus in the menu and back. The menu is the shared
+  Thing context menu, or a native part where a page needs one. The Builder
+  pages and the native rows use the same hook, so both layouts behave the
+  same. This replaced the small right-click list added for channel Rename.
+- **Settings rows are data the section owns.** Each settings section with
+  simple rows now returns them from a hook in its own file: a label, a hint,
+  and a switch or a native control. The native list and the Builder page both
+  draw from that, so a row is written once. The Builder draws the label, hint
+  and switch as blocks; a select or a button stays native in a slot keyed by
+  section and row, in its place in the row. A page saved before still gets
+  the whole native section in its old slot. The first seven sections are the
+  ones whose bodies are only rows. Privacy, Appearance and Security mix rows
+  with other content and follow later.
+- **A block can open a native right-click menu by name.** Builder blocks
+  have no context menus of their own, and the Spaces channel rows need
+  Rename. Rather than keep each row native, a block marks itself with
+  `data-user-shell-menu="<name>"` and the page host opens that page's native
+  menu for the block's `data-user-shell-key`. Any page can use it, and the
+  menu itself stays native code. The Chakra menus that open from a button
+  (＋, ⚙️, ⋯) stay native slots, so their placement and styling match.
 - **In Builder Chats rows, photos and the people search stay native.** A
   person's photo can carry its own crop and zoom, which only the native
   image draws, so it is a keyed slot inside the row while letters and AI

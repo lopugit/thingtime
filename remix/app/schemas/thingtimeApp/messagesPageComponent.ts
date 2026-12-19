@@ -11,11 +11,17 @@
 //     empty message, and which parts have something to show);
 //   • each control sends a shell command (`$ui` op `command`);
 //   • the native parts are slots (`data-user-shell-slot`): the Show Lopu chats
-//     switch, the Spaces list, the people search box and its results, a
-//     person's photo, and the open conversation or message requests;
+//     switch, the people search box and its results, a person's photo, the
+//     Spaces menus (＋, ⚙️ and each section's ⋯), and the open conversation or
+//     message requests;
 //   • the Chats list is blocks: its title, New group, Message requests, and a
 //     row template (`ttEach` over `shell.messages.chats.rows`) drawing each
-//     conversation's avatar, name, time, preview and unread dot.
+//     conversation's avatar, name, time, preview and unread dot;
+//   • the Spaces list is blocks too: the community switcher, the community's
+//     name, each section (a row template whose channels are a row template
+//     inside it), Add channel, the no-communities message and the direct
+//     messages. A channel row opens its native Rename menu on right-click
+//     (`data-user-shell-menu`).
 //
 // The sizes and colours match the native page (Messenger/MessengerPage.tsx and
 // Chakra's Button) so switching the interface moves nothing.
@@ -66,7 +72,8 @@ const RULES: Rule[] = [
 	// The switch centred, ✦ AI at the right edge (authored CSS cannot use position: absolute).
 	{ selector: '.ttm-header', declarations: { display: 'grid', 'grid-template-columns': '1fr auto 1fr', 'align-items': 'center', padding: '8px', 'border-bottom': LINE } },
 	{ selector: '.ttm-lopu', declarations: { 'padding-inline': '12px', 'padding-block': '8px', 'border-bottom': LINE } },
-	{ selector: '.ttm-list-body', declarations: { flex: '1 1 0%', 'min-height': '0' } },
+	// Chats or Spaces fills it (the editor shows both, sharing the height).
+	{ selector: '.ttm-list-body', declarations: { flex: '1 1 0%', 'min-height': '0', display: 'flex', 'flex-direction': 'column' } },
 
 	// Chakra Button, size xs, ghost.
 	{ selector: '.ttm-button', declarations: { display: 'inline-flex', appearance: 'none', 'align-items': 'center', 'justify-content': 'center', 'user-select': 'none', position: 'relative', 'white-space': 'nowrap', 'vertical-align': 'middle', outline: '2px solid transparent', 'outline-offset': '2px', 'line-height': '1.2', 'border-radius': PILL, 'font-weight': '600', 'transition-property': 'background-color, border-color, color, fill, stroke, opacity, box-shadow, transform', 'transition-duration': '200ms', height: '24px', 'min-width': '24px', 'font-size': '12px', 'padding-inline': '8px', 'padding-block': '0', margin: '0', border: '0', 'font-family': 'inherit', background: 'transparent', color: TEXT, cursor: 'pointer' } },
@@ -82,7 +89,7 @@ const RULES: Rule[] = [
 	{ selector: '.ttm-ai', declarations: { 'grid-column': '3', 'justify-self': 'end' } },
 
 	// The Chats list (Messenger/InboxSidebar.tsx): the title and search, then the rows.
-	{ selector: '.ttm-chats', declarations: { display: 'flex', 'flex-direction': 'column', height: '100%', 'min-height': '0' } },
+	{ selector: '.ttm-chats', declarations: { display: 'flex', 'flex-direction': 'column', flex: '1 1 0%', 'min-height': '0' } },
 	{ selector: '.ttm-chats-head', declarations: { display: 'flex', 'flex-direction': 'column', gap: '8px', padding: '12px 12px 8px' } },
 	{ selector: '.ttm-chats-title-row', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'space-between' } },
 	{ selector: '.ttm-chats-title', declarations: { margin: '0', 'font-weight': '800', 'font-size': '16px' } },
@@ -117,6 +124,47 @@ const RULES: Rule[] = [
 	{ selector: '.ttm-chat-dot', declarations: { width: '8px', height: '8px', 'border-radius': '9999px', background: ACCENT, 'flex-shrink': '0' } },
 	{ selector: '.ttm-requests', declarations: { flex: '1 1 0%', margin: '0', 'font-size': '13.5px', 'font-weight': '600' } },
 	{ selector: '.ttm-count', declarations: { margin: '0', padding: '1px 6px', 'border-radius': PILL, background: ACCENT, color: 'white', 'font-size': '10px', 'font-weight': '700' } },
+
+	// The Spaces list (Messenger/SlackSidebar.tsx): the community switcher, then the community and its direct messages.
+	{ selector: '.ttm-spaces', declarations: { display: 'flex', 'flex-direction': 'column', flex: '1 1 0%', 'min-height': '0' } },
+	{ selector: '.ttm-rail', declarations: { display: 'flex', 'align-items': 'center', gap: '4px', padding: '8px', 'border-bottom': LINE, 'overflow-x': 'auto' } },
+	{ selector: '.ttm-community', declarations: { 'border-radius': 'var(--tt-radius-md, 10px)', 'font-weight': '700', 'font-size': '12px', 'flex-shrink': '0', background: SURFACE_ALT } },
+	{ selector: '.ttm-community[aria-pressed="true"]', declarations: { background: 'var(--tt-accent-tint, #f3e8ff)', 'box-shadow': 'inset 0 0 0 1.5px var(--tt-accent, #a855f7)' } },
+	{ selector: '.ttm-community:hover', declarations: { background: WASH } },
+	{ selector: '.ttm-community:active', declarations: { background: WASH_HOVER } },
+	{ selector: '.ttm-spaces-scroll', declarations: { flex: '1 1 0%', 'overflow-y': 'auto', padding: '8px' } },
+	{ selector: '.ttm-space-head', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', 'padding-inline': '4px', 'margin-bottom': '4px' } },
+	{ selector: '.ttm-space-title', declarations: { margin: '0', 'font-weight': '800', 'font-size': '14px', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
+	// A section: its folding title (with ⋯ for an admin), then its channels.
+	{ selector: '.ttm-section', declarations: { 'margin-bottom': '8px' } },
+	{ selector: '.ttm-section-head', declarations: { display: 'flex', 'align-items': 'center', 'padding-inline': '4px' } },
+	{ selector: '.ttm-section-toggle', declarations: { color: MUTED, 'font-size': '11px', 'font-weight': '700', 'text-transform': 'uppercase', 'letter-spacing': '0.04em', 'padding-inline': '4px' } },
+	{ selector: '.ttm-chevron-box', declarations: { display: 'inline-flex', 'align-self': 'center', 'flex-shrink': '0', 'margin-inline-start': '0.5rem' } },
+	{ selector: '.ttm-chevron-open', declarations: { transform: 'rotate(90deg)' } },
+	// One channel or direct message.
+	{ selector: '.ttm-space-row', declarations: { display: 'flex', 'align-items': 'center', gap: '8px', width: '100%', 'min-width': '0', margin: '0', padding: '5px 8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-md, 10px)', background: 'transparent', font: 'inherit', 'font-size': '13.5px', 'font-weight': '500', color: 'var(--tt-text, #3f3f46)', 'text-align': 'left', cursor: 'pointer' } },
+	{ selector: '.ttm-space-row[aria-current="true"]', declarations: { background: SURFACE_ALT } },
+	{ selector: '.ttm-space-row:hover', declarations: { background: SURFACE_HOVER } },
+	{ selector: '.ttm-space-row-unread', declarations: { 'font-weight': '700', color: 'var(--tt-ink, #17171c)' } },
+	{ selector: '.ttm-space-name', declarations: { flex: '1 1 0%', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
+	{ selector: '.ttm-space-hash', declarations: { color: MUTED, 'margin-right': '4px' } },
+	{ selector: '.ttm-space-badge', declarations: { background: ACCENT, color: 'white', 'font-size': '10px', 'font-weight': '700', 'border-radius': PILL, 'padding-inline': '6px', 'padding-block': '1px', 'flex-shrink': '0' } },
+	{ selector: '.ttm-quiet', declarations: { color: MUTED } },
+	// No communities yet.
+	{ selector: '.ttm-spaces-empty', declarations: { padding: '12px', 'font-size': '13px', color: MUTED, 'white-space': 'normal' } },
+	{ selector: '.ttm-spaces-empty-text', declarations: { margin: '0' } },
+	{ selector: '.ttm-spaces-empty-actions', declarations: { display: 'flex', 'flex-direction': 'column', gap: '8px', 'margin-top': '12px' } },
+	// Chakra Button, size sm: Create (accent, dimmed on hover and press) and Join (the theme's outline is a wash).
+	{ selector: '.ttm-button-solid', declarations: { background: ACCENT, color: 'white' } },
+	{ selector: '.ttm-button-solid:hover', declarations: { background: ACCENT, opacity: '0.9' } },
+	{ selector: '.ttm-button-solid:active', declarations: { background: ACCENT, opacity: '0.75' } },
+	{ selector: '.ttm-button-outline', declarations: { background: WASH, color: INK } },
+	{ selector: '.ttm-button-outline:hover', declarations: { background: WASH_HOVER } },
+	{ selector: '.ttm-button-outline:active', declarations: { background: WASH_HOVER } },
+	// Direct messages.
+	{ selector: '.ttm-dms', declarations: { 'margin-top': '12px' } },
+	{ selector: '.ttm-dms-head', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', 'padding-inline': '4px' } },
+	{ selector: '.ttm-dms-title', declarations: { margin: '0', 'font-size': '11px', 'font-weight': '700', 'text-transform': 'uppercase', 'letter-spacing': '0.04em', color: MUTED } },
 
 	// The conversation column, and its message when nothing is open.
 	{ selector: '.ttm-main', declarations: { flex: '1 1 0%', 'min-width': '0', position: 'relative' } },
@@ -197,6 +245,74 @@ const chatsList: Node = el('div', { className: 'ttm-chats' }, [
 	])
 ]);
 
+/** A channel or direct message; `menu` names its right-click menu. */
+const spaceRow = (menu?: string): Node =>
+	act(
+		el(
+			'button',
+			{
+				type: 'button',
+				className: { ttIf: { arg: 'item.unread', then: 'ttm-space-row ttm-space-row-unread', else: 'ttm-space-row' } },
+				'aria-current': pressed('item.active'),
+				...(menu ? { 'data-user-shell-menu': menu, 'data-user-shell-key': '{item.id}' } : {})
+			},
+			[
+				el('span', { className: 'ttm-space-name' }, [when('item.prefix', el('span', { className: 'ttm-space-hash' }, ['{item.prefix}'])), '{item.name}']),
+				when('item.unread', el('span', { className: 'ttm-space-badge' }, ['{item.unread}']))
+			]
+		),
+		'messages.open',
+		{ id: '{item.id}' }
+	);
+
+const chevron: Node = el(
+	'svg',
+	{ width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className: { ttIf: { arg: 'item.open', then: 'ttm-chevron ttm-chevron-open', else: 'ttm-chevron' } } },
+	[el('path', { d: 'm9 18 6-6-6-6' })]
+);
+
+const section: Node = el('div', { className: 'ttm-section' }, [
+	el('div', { className: 'ttm-section-head' }, [
+		act(el('button', { type: 'button', className: 'ttm-button ttm-section-toggle', 'aria-expanded': pressed('item.open') }, ['{item.name}', el('span', { className: 'ttm-chevron-box' }, [chevron])]), 'messages.section', { id: '{item.id}' }),
+		when('item.menu', rowSlot('messages-section-menu', '{item.id}', '⋯'))
+	]),
+	when('item.open', { ttEach: { arg: 'item.channels', keyField: 'id', node: spaceRow('messages-channel') } })
+]);
+
+const spacesList: Node = el('div', { className: 'ttm-spaces' }, [
+	el('div', { className: 'ttm-rail' }, [
+		{
+			ttEach: {
+				arg: 'shell.messages.spaces.communities',
+				keyField: 'id',
+				node: act(el('button', { type: 'button', className: 'ttm-button ttm-button-sm ttm-community', title: '{item.name}', 'aria-pressed': pressed('item.active') }, ['{item.initials}']), 'messages.community', { id: '{item.id}' })
+			}
+		},
+		slot('spacesAdd', 'messages-spaces-add', '＋')
+	]),
+	el('div', { className: 'ttm-spaces-scroll' }, [
+		when('shell.messages.spaces.community.visible', [
+			el('div', { className: 'ttm-space-head' }, [el('p', { className: 'ttm-space-title' }, ['{shell.messages.spaces.community.name}']), slot('spaceSettings', 'messages-space-settings', '⚙️')]),
+			{ ttEach: { arg: 'shell.messages.spaces.sections', keyField: 'id', node: section } },
+			when('shell.messages.spaces.community.addChannel', act(el('button', { type: 'button', className: 'ttm-button ttm-quiet' }, ['➕ Add channel']), 'messages.add-channel'))
+		]),
+		when(
+			'shell.messages.spaces.empty',
+			el('div', { className: 'ttm-spaces-empty' }, [
+				el('p', { className: 'ttm-spaces-empty-text' }, ['No communities yet. Create one to unlock channels, sections, invites and custom emojis ✨']),
+				el('div', { className: 'ttm-spaces-empty-actions' }, [
+					act(el('button', { type: 'button', className: 'ttm-button ttm-button-sm ttm-button-solid' }, ['Create a community']), 'messages.create-community'),
+					act(el('button', { type: 'button', className: 'ttm-button ttm-button-sm ttm-button-outline' }, ['Join with invite code']), 'messages.join-community')
+				])
+			])
+		),
+		el('div', { className: 'ttm-dms' }, [
+			el('div', { className: 'ttm-dms-head' }, [el('p', { className: 'ttm-dms-title' }, ['Direct messages']), act(el('button', { type: 'button', className: 'ttm-button ttm-quiet', title: 'New message' }, ['➕']), 'messages.new-dm')]),
+			{ ttEach: { arg: 'shell.messages.spaces.dms', keyField: 'id', node: spaceRow() } }
+		])
+	])
+]);
+
 const listColumn: Node = when(
 	'shell.messages.show.list',
 	el('div', { className: 'ttm-list', 'data-user-mode': '{shell.messages.mode}' }, [
@@ -206,7 +322,8 @@ const listColumn: Node = when(
 		]),
 		el('div', { className: 'ttm-lopu' }, [slot('lopuToggle', 'messages-lopu-toggle', 'Show Lopu chats')]),
 		el('div', { className: 'ttm-list-body' }, [
-			{ ttIf: { arg: 'shell.messages.mode', equals: 'messenger', then: chatsList, else: slot('list', 'messages-list', 'Spaces list') } }
+			when('shell.messages.show.chats', chatsList),
+			when('shell.messages.show.spaces', spacesList)
 		])
 	])
 );
@@ -225,7 +342,7 @@ const mainColumn: Node = when(
 export const thingtimeMessagesPageComponent: ShellComponentDef = {
 	key: THINGTIME_MESSAGES_PAGE_KEY,
 	name: 'Messages page',
-	description: 'Messages: Spaces and Chats, the list and the open conversation. Each column, the Spaces / Chats switch, the Chats list with each conversation row, and the empty message are editable blocks; the search box, the Spaces list and conversations stay native.',
+	description: 'Messages: Spaces and Chats, the list and the open conversation. Each column, the Spaces / Chats switch, the Chats list with each conversation row, the Spaces list with each community, section, channel and direct message, and the empty message are editable blocks; the search box, the Spaces menus and conversations stay native.',
 	args: [],
 	render: el('tt-style', { rules: RULES }, [el('div', { className: 'ttm-page' }, [el('div', { className: 'ttm-card' }, [listColumn, mainColumn])])])
 };

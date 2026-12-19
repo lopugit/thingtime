@@ -10775,6 +10775,61 @@ separate from deterministic discovery/lease tests.
 - [ ] Builder Chats rows, not yet checked: a photo avatar, AI chats (ChatGPT,
       Claude, Lopu discs; the test identity has none), a muted chat, and the
       desktop app.
+- [x] 2026-12-18: Builder Messages Spaces rows are row templates. Local
+      stack; through the API the owner added sections Projects and Archive,
+      channels #launch and #design in Projects and #old-notes in Archive, and
+      a second account joined by invite and posted in #launch (unread). Each
+      control (three communities, ＋, the community name, ⚙️, each section
+      title and ⋯, each channel, Add channel, the Direct messages title and
+      ➕) captured as an element at 1280 and 360 px, native against Builder,
+      in the default, Contrast and Midnight themes: all identical (0 levels).
+      The column differs only in the Builder nav's glow over its top 20 px and
+      its 2 px clearance. An account with no communities: the message, Create
+      (accent, hover 0.9) and Join (wash, hover `#ececee`) identical too.
+      Behaviour matches line for line: community hover, row hover `#ececee`,
+      unread weight 700 with its count, folding a section (channels hide,
+      chevron turns), opening a channel (composer shows), right-click on a
+      channel opens Rename channel with its name, the ⋯, ⚙️ and ＋ menus,
+      Add channel and New message dialogs, switching community, and phone
+      turn-taking. A page saved before (from the Chats rows PR) still draws
+      the whole native list in Spaces and works. In the editor the example
+      shows two communities, open, folded and admin sections, an unread and
+      an open channel, the no-communities message and direct messages;
+      moving a channel's unread count before its name and saving changes every
+      live channel row, also after a reload, rows still open and right-click
+      Rename still works.
+- [x] 2026-12-19: Block menus open from the mouse, a touch and the
+      keyboard. Local stack, Messages → Spaces, native and Builder layouts,
+      with identical results, and no page errors:
+      - Right-click `#design` shows the shared context menu (header
+        `#design`, **✏️ Rename channel**). The item opens the rename dialog
+        holding `design`.
+      - Focus `#launch` and press Shift+F10: the menu opens with focus on its
+        item. Escape closes it, focus returns to `#launch`, and the
+        conversation does not change. The context-menu key opens it too.
+      - Right-clicking a community button (no menu) opens no menu.
+      - Touch (CDP touch events): an 800 ms press opens one menu without
+        opening the channel. Tapping Rename opens the dialog. An 80 ms tap
+        opens the channel and no menu.
+      - A `dragstart` is cancelled while the press is held and once the menu
+        has opened, and allowed again after lifting.
+      - At 390 px the menu sits inside the screen (no horizontal scroll).
+- [ ] Block menus, not yet checked: a real phone (iOS has no contextmenu
+      event; Android fires its own, which the press claims), a menu drawn
+      from a native part (`node`, no user yet), and the desktop app.
+- [x] 2026-12-19: Builder Spaces rows at 360 px (touch, mobile), native and
+      Builder layouts, identical results, no page errors. A disposable local
+      account made both communities through the API:
+      - An 80-character community name (the server's limit) shows on one line
+        with an ellipsis (311 px of 533). The page stays 360 px wide.
+      - An AI app's community (`POST /api/v1/ai/connections`, one imported
+        project and conversation) has no Add channel. Its channel row has no
+        menu: Shift+F10 opens none, and a long-press opens the conversation
+        and its imported message.
+- [ ] Builder Spaces rows, not yet checked: direct messages inside a
+      community. None can exist yet: `createChat` sets `communityId` only on
+      channels, and New message sends none, so no API route or UI makes one.
+      Also the desktop app.
 - [x] 2026-12-18: Builder notifications page (`/notifications`). Local
       isolated stack. Through the API a second test identity followed the
       owner, reacted to 24 of their posts and commented on 6, the owner sent
@@ -10912,6 +10967,40 @@ separate from deterministic discovery/lease tests.
 - [ ] Builder settings pages, not yet checked: the desktop app (keeps the
       native settings). The cold-load `/settings#lopu-credits` jump back to the
       top is fixed separately in PR #1699 (scroll restoration keyed by URL).
+- [x] 2026-12-19: Builder settings rows. Local stack, an account with no
+      saved settings pages. Each row of Mentions, Comments, Post width and
+      Subspaces (Things) and Media & downloads, File previews and Link
+      previews (Appearance) was captured as an element at 1280 and 360 px,
+      native against Builder, in the default and Midnight themes: identical
+      (0 levels). Two exceptions at 360 px, the switch of one row in Mentions
+      and one in File previews, differ by anti-aliasing only (at most 37
+      levels on the thumb's edge); their geometry matches to 0.01 px.
+      Each opened section, compared 1 px down (the native hairline is the
+      section's top border; the Builder draws it as its own line), is
+      identical too. Two small differences remain: Comments and Post width
+      at 1280 px (at most 8 levels on the summary chevron). Behaviour matches
+      line by line in both layouts:
+      - a switch flips, its summary updates, and the setting is kept after a
+        reload
+      - turning off Play videos inline disables Show players (opacity 0.4,
+        not-allowed), and clicking it changes nothing
+      - click a label, Tab focuses that row's switch, Space flips it
+      - the Comments select changes the summary
+      - Clear media cache works
+      - colours are on `#58ca70`, off `#7e7e8a`
+      An account whose settings pages were saved before still draws each of
+      these sections whole and natively in its slot, identical to native. In
+      the editor (Appearance page) the example shows each kind of row. Moving
+      a Link previews row's hint above its label and saving changes every
+      Link previews row and no other section, also after a reload, and the
+      switches still work. Reset afterwards.
+      `scripts/encoded-file.browser.mjs` (renders `FilePreviewSettings`)
+      passes on desktop and mobile with `TT_PLAYWRIGHT_MODULE` and
+      `TT_CHROMIUM_EXECUTABLE` set.
+- [ ] Builder settings rows, not yet checked: the drawer's settings popup
+      (same `SettingsContent`), the desktop app, and the sections that still
+      keep their rows native (Privacy, Appearance, Close menu after click,
+      Security, Builder and this device).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)

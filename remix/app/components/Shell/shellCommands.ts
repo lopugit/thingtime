@@ -63,12 +63,21 @@ export const SHELL_COMMANDS = [
 	'feed.tag.clear',
 	'feed.scope.toggle',
 	'feed.more',
-	// Messages: Spaces or Chats ({mode}), and the AI apps dialog.
+	// Messages: Spaces or Chats ({mode}), the AI apps dialog, a conversation or
+	// channel ({id}), Message requests and New group; in Spaces a community
+	// ({id}), a section folding ({id}), Add channel, New message, and Create or
+	// Join a community.
 	'messages.mode',
 	'messages.ai',
 	'messages.open',
 	'messages.requests',
 	'messages.new-group',
+	'messages.community',
+	'messages.section',
+	'messages.add-channel',
+	'messages.new-dm',
+	'messages.create-community',
+	'messages.join-community',
 	// The notification history: a category chip ({category}), Unread only, Reset
 	// filters, Mark all read, Retry, Load older, Settings and Log in.
 	'notifications.category',
@@ -98,7 +107,8 @@ export const SHELL_COMMANDS = [
 	'lopu.login',
 	'lopu.register',
 	'settings.tab',
-	'settings.login'
+	'settings.login',
+	'settings.switch'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
