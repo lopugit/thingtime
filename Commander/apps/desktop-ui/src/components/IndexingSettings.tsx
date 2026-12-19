@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   CommanderSettings,
   IndexIgnoreRule,
@@ -7,10 +7,8 @@ import type {
   IndexingStatus,
 } from '@commander/protocol';
 import {
-  INDEXING_FULL_SCAN_WHEN_NEEDED,
   INDEXING_MAX_CPU_PERCENT,
   INDEXING_MAX_ENTRIES_LIMIT,
-  INDEXING_MAX_LIVE_DELAY_MS,
   INDEXING_MAX_MEMORY_MIB,
   INDEXING_MAX_OPEN_DIRECTORIES_LIMIT,
   INDEXING_MAX_PARALLELISM_LIMIT,
@@ -49,21 +47,19 @@ export function IndexingSettings({
 
   useEffect(() => {
     let cancelled = false;
-    let timer: number | undefined;
     const refresh = async () => {
       try {
         const next = await api.indexingStatus();
         if (!cancelled) setStatus(next);
       } catch (error) {
         if (!cancelled) onError(error instanceof Error ? error.message : 'Could not load index status');
-      } finally {
-        if (!cancelled) timer = window.setTimeout(() => void refresh(), 5_000);
       }
     };
     void refresh();
+    const timer = window.setInterval(() => void refresh(), 2_000);
     return () => {
       cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      window.clearInterval(timer);
     };
   }, [onError]);
 
@@ -159,25 +155,44 @@ export function IndexingSettings({
 
       <div className="index-refresh-copy">
         <span>
-          {liveUpdateSummary(draft, status)} Full scans run{' '}
-          {draft.refreshIntervalMinutes === INDEXING_FULL_SCAN_WHEN_NEEDED
-            ? 'only when needed'
-            : `every ${formatInterval(draft.refreshIntervalMinutes)}`}{' '}
-          and whenever the index rules change.
+          Applications refresh every {status?.automaticRefresh.applicationsMinutes ?? 5} minutes; files and
+          folders reconcile every {formatInterval(draft.refreshIntervalMinutes)} and whenever their settings
+          change.
         </span>
         <strong aria-label="Search index database size">
           Database {status ? formatBytes(status.databaseSizeBytes) : '—'}
         </strong>
       </div>
 
+      <div className="index-privacy-note">
+        <ShieldCheck />
+        <span>
+          <strong>macOS whole-home access</strong>
+          <small>
+            Grant Commander Full Disk Access for a complete ~ index. Without it, use explicitly allowed
+            folders as roots.
+          </small>
+        </span>
+        <button
+          type="button"
+          className="secondary-button compact"
+          onClick={() =>
+            void nativeRequest('application.open', {
+              path: 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles',
+            }).catch((error) =>
+              onError(error instanceof Error ? error.message : 'Could not open System Settings'),
+            )
+          }
+        >
+          Open Full Disk Access
+        </button>
+      </div>
+
       <div className="index-settings-section">
         <div className="index-section-heading">
           <div>
             <strong>Filesystem roots</strong>
-            <span>
-              / indexes this Mac and every currently mounted volume. Use ~ for only your home directory;
-              nested duplicate roots are de-duplicated by path.
-            </span>
+            <span>Use ~ for your home directory. Nested duplicate roots are de-duplicated by path.</span>
           </div>
           <button
             type="button"
@@ -241,100 +256,6 @@ export function IndexingSettings({
             <small>On by default so dotfiles and hidden folders remain searchable.</small>
           </span>
         </div>
-      </div>
-
-      <div className="index-settings-section" aria-labelledby="index-live-updates-title">
-        <div className="index-section-heading">
-          <div>
-            <strong id="index-live-updates-title">Live updates</strong>
-            <span>
-              Saves new, changed and removed files as the system reports them, without rescanning. Live saves
-              have their own timeout, separate from full scans.
-            </span>
-          </div>
-          <Toggle
-            checked={draft.liveUpdates.enabled}
-            onChange={(enabled) => commit({ ...draft, liveUpdates: { ...draft.liveUpdates, enabled } })}
-            label="Index changes as they happen"
-          />
-        </div>
-        <div className="index-live-status" role="status" aria-label="Live update status">
-          <span className={`index-live-dot is-${liveMode(draft, status)}`} aria-hidden="true" />
-          <span>{liveUpdateStatus(draft, status)}</span>
-        </div>
-        <div className="index-resource-grid pair">
-          <ResourceLimitInput
-            label="Settle delay"
-            description="Milliseconds to wait after the last change, so a burst is saved together."
-            value={draft.liveUpdates.delayMs}
-            minimum={0}
-            maximum={INDEXING_MAX_LIVE_DELAY_MS}
-            suffix="ms"
-            disabled={!draft.liveUpdates.enabled}
-            onCommit={(delayMs) => commit({ ...draft, liveUpdates: { ...draft.liveUpdates, delayMs } })}
-          />
-          <TimeoutInput
-            label="Live update timeout"
-            ariaLabel="Live update timeout in milliseconds"
-            description="Milliseconds. Blank sizes it to the number of changed items."
-            value={draft.liveUpdates.timeoutMs}
-            disabled={!draft.liveUpdates.enabled}
-            onCommit={(timeoutMs) => commit({ ...draft, liveUpdates: { ...draft.liveUpdates, timeoutMs } })}
-          />
-        </div>
-      </div>
-
-      <div className="index-settings-section" aria-labelledby="index-full-scans-title">
-        <div className="index-section-heading">
-          <div>
-            <strong id="index-full-scans-title">Full scans</strong>
-            <span>
-              A full scan walks every root. Commander runs one when the index rules change or the system
-              reports that changes were lost; a schedule is only a safety net.
-            </span>
-          </div>
-        </div>
-        {status?.fullScanReason ? (
-          <div className="index-resource-summary" aria-label="Full scan pending">
-            Full scan pending: {status.fullScanReason}.
-          </div>
-        ) : null}
-        <div className="index-resource-grid pair">
-          <RefreshIntervalSelect
-            value={draft.refreshIntervalMinutes}
-            onCommit={(refreshIntervalMinutes) => commit({ ...draft, refreshIntervalMinutes })}
-          />
-          <TimeoutInput
-            label="Full scan timeout"
-            ariaLabel="Full scan timeout in milliseconds"
-            description="Milliseconds. Blank uses Commander’s automatic timeout; there is no configured cap."
-            value={draft.customTimeoutMs}
-            onCommit={(customTimeoutMs) => commit({ ...draft, customTimeoutMs })}
-          />
-        </div>
-        {status?.timing.samples ? (
-          <div className="index-resource-summary" aria-label="Recent index timing">
-            This Commander session: {formatDuration(status.timing.averageDurationMs ?? 0)} average across{' '}
-            {status.timing.samples} successful {status.timing.samples === 1 ? 'run' : 'runs'}; last{' '}
-            {formatDuration(status.timing.lastDurationMs ?? 0)}, longest{' '}
-            {formatDuration(status.timing.longestDurationMs ?? 0)}.
-          </div>
-        ) : (
-          <div className="index-resource-summary">
-            Timing will appear after the next successful index run.
-          </div>
-        )}
-        {status?.timeoutAttempts.length ? (
-          <div className="index-timeout-history" aria-label="Timed out index attempts">
-            <strong>Timed out attempts this session</strong>
-            {status.timeoutAttempts.map((attempt) => (
-              <div key={attempt.id} className="index-status-message">
-                <span>{attempt.message}</span>
-                <time>{formatIndexedAt(attempt.occurredAtMs)}</time>
-              </div>
-            ))}
-          </div>
-        ) : null}
       </div>
 
       <div className="index-settings-section">
@@ -478,76 +399,6 @@ export function IndexingSettings({
   );
 }
 
-/**
- * Kept at the very top of Search settings instead of inside the lengthy index
- * configuration form. Permission state is important enough to be visible
- * without scrolling, even before the first index has completed.
- */
-export function FullDiskAccessCard({ onError }: { onError(value: string | null): void }) {
-  const [fullDiskAccess, setFullDiskAccess] = useState<
-    'checking' | 'granted' | 'not-granted' | 'unavailable'
-  >('checking');
-
-  const refreshFullDiskAccess = useCallback(async () => {
-    setFullDiskAccess('checking');
-    try {
-      const result = await nativeRequest<{ granted?: unknown }>('permission.fullDiskAccess');
-      setFullDiskAccess(
-        result === undefined ? 'unavailable' : result.granted === true ? 'granted' : 'not-granted',
-      );
-    } catch (error) {
-      setFullDiskAccess('unavailable');
-      onError(error instanceof Error ? error.message : 'Could not check Full Disk Access');
-    }
-  }, [onError]);
-
-  useEffect(() => {
-    void refreshFullDiskAccess();
-  }, [refreshFullDiskAccess]);
-
-  return (
-    <section className="full-disk-access-card" aria-labelledby="full-disk-access-title">
-      <ShieldCheck aria-hidden="true" />
-      <div>
-        <div className="full-disk-access-title-row">
-          <strong id="full-disk-access-title">macOS whole-volume access</strong>
-          <span className={`full-disk-access-status is-${fullDiskAccess}`} aria-live="polite">
-            {fullDiskAccessLabel(fullDiskAccess)}
-          </span>
-        </div>
-        <small>
-          {fullDiskAccess === 'granted'
-            ? 'Commander can scan protected locations. The check only opens macOS’s protected TCC database and never reads its contents.'
-            : 'Grant Commander Full Disk Access for a complete whole-volume index. Without it, use explicitly allowed folders as roots.'}
-        </small>
-      </div>
-      <div className="full-disk-access-actions">
-        <button
-          type="button"
-          className="secondary-button compact"
-          disabled={fullDiskAccess === 'checking'}
-          onClick={() => void refreshFullDiskAccess()}
-        >
-          {fullDiskAccess === 'checking' ? 'Checking…' : 'Recheck'}
-        </button>
-        <button
-          type="button"
-          className="secondary-button compact"
-          onClick={() =>
-            void nativeRequest('application.open', {
-              path: 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles',
-            }).catch((error) =>
-              onError(error instanceof Error ? error.message : 'Could not open System Settings'),
-            )
-          }
-        >
-          Open Full Disk Access
-        </button>
-      </div>
-    </section>
-  );
-}
-
 function ResourceLimitInput({
   label,
   description,
@@ -555,7 +406,6 @@ function ResourceLimitInput({
   minimum,
   maximum,
   suffix,
-  disabled = false,
   onCommit,
 }: {
   label: string;
@@ -564,7 +414,6 @@ function ResourceLimitInput({
   minimum: number;
   maximum: number;
   suffix?: string;
-  disabled?: boolean;
   onCommit(value: number): void;
 }) {
   const [draftValue, setDraftValue] = useState(String(value));
@@ -589,7 +438,6 @@ function ResourceLimitInput({
           max={maximum}
           step={1}
           value={draftValue}
-          disabled={disabled}
           spellCheck={false}
           onChange={(event) => setDraftValue(event.currentTarget.value)}
           onBlur={commitValue}
@@ -649,64 +497,6 @@ function OptionalEntryLimitInput({
   );
 }
 
-function TimeoutInput({
-  label,
-  ariaLabel,
-  description,
-  value,
-  disabled = false,
-  onCommit,
-}: {
-  label: string;
-  ariaLabel: string;
-  description: string;
-  value: number | null;
-  disabled?: boolean;
-  onCommit(value: number | null): void;
-}) {
-  const [draftValue, setDraftValue] = useState(value === null ? '' : String(value));
-  useEffect(() => setDraftValue(value === null ? '' : String(value)), [value]);
-  const commitValue = () => {
-    const normalized = draftValue.trim();
-    if (!normalized) {
-      setDraftValue('');
-      if (value !== null) onCommit(null);
-      return;
-    }
-    const parsed = Number(normalized);
-    const next = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : value;
-    setDraftValue(next === null ? '' : String(next));
-    if (next !== value) onCommit(next);
-  };
-  return (
-    <label className="index-resource-field">
-      <span>
-        <strong>{label}</strong>
-        <small>{description}</small>
-      </span>
-      <span className="index-resource-input wide">
-        <input
-          aria-label={ariaLabel}
-          disabled={disabled}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={draftValue}
-          placeholder="Automatic"
-          spellCheck={false}
-          onChange={(event) => {
-            const next = event.currentTarget.value;
-            if (/^\d*$/.test(next)) setDraftValue(next);
-          }}
-          onBlur={commitValue}
-          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        />
-        <small>ms</small>
-      </span>
-    </label>
-  );
-}
-
 function formatBytes(value: number): string {
   if (value < 1024) return `${Math.max(0, Math.round(value))} B`;
   if (value < 1024 * 1024) return `${Math.max(0, Math.round(value / 1024))} KB`;
@@ -724,82 +514,9 @@ function formatDuration(value: number): string {
 }
 
 function formatInterval(minutes: number): string {
-  if (minutes % (24 * 60) === 0) {
-    const days = minutes / (24 * 60);
-    return days === 7 ? 'week' : `${days} ${days === 1 ? 'day' : 'days'}`;
-  }
   if (minutes % 60 !== 0) return `${minutes} minutes`;
   const hours = minutes / 60;
   return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-}
-
-const REFRESH_INTERVAL_CHOICES = [INDEXING_FULL_SCAN_WHEN_NEEDED, 60, 180, 360, 720, 1440, 7 * 1440];
-
-function RefreshIntervalSelect({ value, onCommit }: { value: number; onCommit(value: number): void }) {
-  const choices = REFRESH_INTERVAL_CHOICES.includes(value)
-    ? REFRESH_INTERVAL_CHOICES
-    : [...REFRESH_INTERVAL_CHOICES, value].sort((left, right) => left - right);
-  return (
-    <label className="index-resource-field">
-      <span>
-        <strong>Scheduled full scan</strong>
-        <small>With live updates on, “Only when needed” is usually enough.</small>
-      </span>
-      <span className="index-resource-input">
-        <select
-          aria-label="Scheduled full scan"
-          value={value}
-          onChange={(event) => onCommit(Number(event.currentTarget.value))}
-        >
-          {choices.map((minutes) => (
-            <option key={minutes} value={minutes}>
-              {minutes === INDEXING_FULL_SCAN_WHEN_NEEDED
-                ? 'Only when needed'
-                : `Every ${formatInterval(minutes)}`}
-            </option>
-          ))}
-        </select>
-      </span>
-    </label>
-  );
-}
-
-type LiveMode = 'journal' | 'watching' | 'off' | 'unavailable' | 'starting';
-
-function liveMode(draft: IndexingPreferences, status: IndexingStatus | null): LiveMode {
-  if (!draft.enabled || !draft.liveUpdates.enabled) return 'off';
-  return status?.liveUpdates?.mode ?? 'starting';
-}
-
-function liveUpdateSummary(draft: IndexingPreferences, status: IndexingStatus | null): string {
-  const mode = liveMode(draft, status);
-  if (mode === 'off') return 'Live updates are off, so new files appear after the next full scan.';
-  if (mode === 'journal') {
-    return 'New, changed and removed files on every mounted drive are indexed as macOS reports them, including changes made while Commander was closed.';
-  }
-  if (mode === 'unavailable') return 'Live updates are unavailable right now, so a full scan will catch up.';
-  return 'New, changed and removed files are indexed as they happen.';
-}
-
-function liveUpdateStatus(draft: IndexingPreferences, status: IndexingStatus | null): string {
-  const live = status?.liveUpdates;
-  const mode = liveMode(draft, status);
-  if (mode === 'off') return draft.enabled ? 'Off' : 'Off while file indexing is off';
-  if (mode === 'starting') return 'Starting…';
-  if (mode === 'unavailable') return 'Unavailable: the system stopped reporting changes';
-  const source =
-    mode === 'journal'
-      ? 'Following the macOS change journal for every mounted drive'
-      : 'Watching for changes';
-  if (!live?.caughtUpAtMs) return mode === 'journal' ? `${source}; catching up on earlier changes…` : source;
-  return `${source}; caught up ${formatIndexedAt(live.caughtUpAtMs).toLowerCase()}`;
-}
-
-function fullDiskAccessLabel(status: 'checking' | 'granted' | 'not-granted' | 'unavailable'): string {
-  if (status === 'granted') return 'Full Disk Access granted';
-  if (status === 'not-granted') return 'Full Disk Access not granted';
-  if (status === 'unavailable') return 'Full Disk Access status unavailable';
-  return 'Checking Full Disk Access…';
 }
 
 function IgnoreRuleRow({
@@ -889,21 +606,20 @@ function statusCards(status: IndexingStatus | null) {
       id: 'files',
       title: 'Files',
       Icon: File,
-      count: status?.countsCurrent === false ? undefined : (byKind.get('file')?.count ?? 0),
+      count: byKind.get('file')?.count ?? 0,
       indexed: formatIndexedAt(byKind.get('file')?.lastIndexedAtMs),
     },
     {
       id: 'directories',
       title: 'Folders',
       Icon: Folder,
-      count: status?.countsCurrent === false ? undefined : (byKind.get('directory')?.count ?? 0),
+      count: byKind.get('directory')?.count ?? 0,
       indexed: formatIndexedAt(byKind.get('directory')?.lastIndexedAtMs),
     },
   ];
 }
 
-function formatCount(value: number | undefined): string {
-  if (value === undefined) return 'Not measured yet';
+function formatCount(value: number): string {
   return `${new Intl.NumberFormat().format(value)} indexed`;
 }
 
