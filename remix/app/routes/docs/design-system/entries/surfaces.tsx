@@ -261,7 +261,7 @@ export const surfacesEntries: DesignSystemEntry[] = [
 					{ name: 'status', type: "'success' | 'error' | 'info'", description: 'Sets the title’s emoji prefix (✨ / 🌧️ / none) and the empty-payload fallback copy — never the colours.' },
 					{ name: 'duration', type: 'number', defaultValue: '13000', description: 'Visible lifetime in ms; the countdown ring drains over exactly this window.' },
 					{ name: 'link', type: '{ label, href }', description: 'Optional underlined link under the description (share URLs, release pages).' },
-					{ name: 'announceDescription', type: 'boolean', defaultValue: 'true', description: 'The card is role="status" by default; false demotes it to a labelled, focusable region with aria-live off — for long payloads that shouldn’t be read out in full.' },
+					{ name: 'announceDescription', type: 'boolean', defaultValue: 'true', description: 'The toast is announced as one polite status (Chakra’s toast wrapper) by default; false demotes the description to a labelled, focusable region with aria-live off — for long payloads that shouldn’t be read out in full.' },
 					{ name: 'descriptionLabel', type: 'string', description: 'aria-label for the demoted description region (defaults to "Additional Thingtime message detail").' },
 					{ name: '(returns)', type: 'ToastId', description: 'Chakra’s toast id — usable with the underlying manager if a caller needs to update/close programmatically.' }
 				]
@@ -308,7 +308,7 @@ export const surfacesEntries: DesignSystemEntry[] = [
 			]
 		},
 		accessibility: [
-			'The card is role="status" (polite live region) — announced without stealing focus; with announceDescription: false the title alone carries role="status" and the description becomes a labelled, tabbable region with aria-live off.',
+			'The toast is one polite live region (Chakra’s role="status" wrapper; the card adds no second one) — announced once without stealing focus; with announceDescription: false the title alone carries role="status" and the description becomes a labelled, tabbable region with aria-live off.',
 			'The close control is a real button with aria-label "Close"; the countdown ring and status emoji are aria-hidden decoration — timing and tone are also in the words.',
 			'Dismissal is never required: toasts expire on their own, and everything a toast reports remains true on the page behind it.',
 			'The description scrolls (maxH min(55vh, 460px)) rather than truncating, so long diagnostics stay reachable; overflowWrap anywhere keeps paths and URLs from bursting the card.',
