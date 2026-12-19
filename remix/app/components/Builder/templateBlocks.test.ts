@@ -165,7 +165,10 @@ test('converted ttEach preserves primitive rows, object entries, aliases and emp
  const converted = templateToBlocks({ ttEach: { arg: 'result.items', empty: 'None for {query.name}', node: { tag: 'span', children: ['{n}/{count}: {item}'] } } }, id);
  assert.equal(converted[0].props?.templateEach, true);
  assert.equal(converted[0].props?.empty, 'None for {query.name}');
- assert.throws(() => templateToBlocks({ ttEach: { arg: 'result.items', empty: { tag: 'p', children: ['No rows'] }, node: { tag: 'span' } } }, id), /empty branch/);
+ // An element empty branch is its own editable block, drawn in the empty place.
+ const [list] = templateToBlocks({ ttEach: { arg: 'result.items', empty: { tag: 'p', children: ['No rows'] }, node: { tag: 'span' } } }, id);
+ assert.equal(list.props?.empty, undefined);
+ assert.deepEqual(list.children?.map(child => [child.tag, child.part, child.text]), [['span', undefined, ''], ['p', 'empty', 'No rows']]);
 });
 
 test('editable collection paging and map selection properties survive conversion and save', () => {

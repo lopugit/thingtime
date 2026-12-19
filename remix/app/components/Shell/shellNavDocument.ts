@@ -1,10 +1,17 @@
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
+import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
+import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
+import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
+import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
 import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
+import { thingtimeSearchPageComponent } from '~/schemas/thingtimeApp/searchPageComponent';
+import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
 import { thingtimeThingsPageComponent } from '~/schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '~/schemas/thingtimeApp/thingPageComponent';
 import { thingtimeComponentKey, thingtimeNavComponents, type ShellComponentDef } from '~/schemas/thingtimeApp/navComponents';
 import type { BuilderNavVariant } from '../Nav/navVariant';
+import type { SettingsTab } from '../Settings/settingsTabs';
 import type { ComponentThingLike, ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 
@@ -57,6 +64,36 @@ export const THINGS_PAGE_KEY = 'thingtime-things';
 
 export const defaultThingsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeThingsPageComponent, 'shell-things');
 
+// The home feed's: suiteAppPageKey('thingtime', 'feed').
+export const FEED_PAGE_KEY = 'thingtime-feed';
+
+export const defaultFeedPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeFeedPageComponent, 'shell-feed');
+
+// Messages': suiteAppPageKey('thingtime', 'messages').
+export const MESSAGES_PAGE_KEY = 'thingtime-messages';
+
+export const defaultMessagesPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeMessagesPageComponent, 'shell-messages');
+
+// The notification history's: suiteAppPageKey('thingtime', 'notifications').
+export const NOTIFICATIONS_PAGE_KEY = 'thingtime-notifications';
+
+export const defaultNotificationsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeNotificationsPageComponent, 'shell-notifications');
+
+// The search page's: suiteAppPageKey('thingtime', 'search').
+export const SEARCH_PAGE_KEY = 'thingtime-search';
+
+export const defaultSearchPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeSearchPageComponent, 'shell-search');
+
+// The Lopu page's: suiteAppPageKey('thingtime', 'lopu').
+export const LOPU_PAGE_KEY = 'thingtime-lopu';
+
+export const defaultLopuPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeLopuPageComponent, 'shell-lopu');
+
+// Each settings category's: suiteAppPageKey('thingtime', 'settings-<category>').
+export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-settings-${tab}`;
+
+export const defaultSettingsPageDocument = (tab: SettingsTab) => (): ShellNavDocument => shellComponentDocument(thingtimeSettingsPageComponents[tab], `shell-settings-${tab}`);
+
 type ResolvedNavPage = {
 	page: { id?: unknown; executionHeld?: boolean; crystal?: { pageKey?: unknown; blocks?: unknown } | null; author?: { id?: string } | null } | null;
 	source: 'user' | 'system' | null;
@@ -82,6 +119,15 @@ export const drawerDocumentCacheKey = (viewerId: string, dataPlane: string): str
 export const thingPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-thing:${dataPlane}:${viewerId}`;
 export const profilePageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-profile:${dataPlane}:${viewerId}`;
 export const thingsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-things:${dataPlane}:${viewerId}`;
+export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-feed:${dataPlane}:${viewerId}`;
+export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;
+export const notificationsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-notifications:${dataPlane}:${viewerId}`;
+export const searchPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-search:${dataPlane}:${viewerId}`;
+export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
+export const settingsPageDocumentCacheKey =
+	(tab: SettingsTab) =>
+	(viewerId: string, dataPlane: string): string =>
+		`tt-shell-settings-${tab}:${dataPlane}:${viewerId}`;
 
 const isDocument = (value: unknown): value is ShellNavDocument =>
 	!!value &&

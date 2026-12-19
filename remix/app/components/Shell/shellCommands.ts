@@ -56,7 +56,45 @@ export const SHELL_COMMANDS = [
 	'things.clipboard.clear',
 	'things.selection',
 	'things.more',
-	'things.go'
+	'things.go',
+	// The home feed. Each names one of the feed's own controls, never a URL.
+	'feed.shared.branch',
+	'feed.shared.dismiss',
+	'feed.tag.clear',
+	'feed.scope.toggle',
+	'feed.more',
+	// Messages: Spaces or Chats ({mode}), and the AI apps dialog.
+	'messages.mode',
+	'messages.ai',
+	// The notification history: a category chip ({category}), Unread only, Reset
+	// filters, Mark all read, Retry, Load older, Settings and Log in.
+	'notifications.category',
+	'notifications.unread',
+	'notifications.reset',
+	'notifications.read-all',
+	'notifications.retry',
+	'notifications.more',
+	'notifications.settings',
+	'notifications.login',
+	'search.submit',
+	'search.add-filter',
+	'search.schemas',
+	'search.clear',
+	'search.schema-sort',
+	'search.schema',
+	'search.schemas-more',
+	'search.open-schemas',
+	'search.view',
+	'search.more',
+	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
+	// column, open the conversations sheet (mobile), Sign in and Create an account.
+	'lopu.mode',
+	'lopu.sidebar',
+	'lopu.conversations',
+	'lopu.login',
+	'lopu.register',
+	'settings.tab',
+	'settings.login'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];

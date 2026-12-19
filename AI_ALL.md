@@ -60,7 +60,10 @@ Requested by the owner on 16 December 2026. The verbatim request is in
 
 - One chat, "Thing Time project manager scheduler", acts as the Thingtime
   project manager. One scheduled task wakes that same chat every two hours.
-  It never starts a new chat for a run.
+  It never starts a new chat for a run. On 18 December 2026 the owner added
+  a second project manager chat that wakes itself every 30 minutes, and kept
+  the two-hourly one running. Both read and write one shared state file and
+  never answer a question the other has already answered.
 - On each run it checks the Thingtime chats and agent sessions, finds
   questions that are waiting for an answer, and answers them in the chat that
   asked. A run with nothing waiting ends without sending anything.
@@ -118,6 +121,30 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     blocked.
   - Each report gives the three usage figures, their reset times and the
     delegation guidance sent.
+- One task at a time on low-tier plans. Requested by the owner on
+  18 December 2026 (verbatim): "Can you please change the project manager
+  instructions so that, when managing low subscription tier apps (like the
+  Codex apps, which are only on $30 plans, and the other Claude app, which is
+  only on a $30 plan), it manages the tasks so that it only runs one at a
+  time? That way there aren't five tasks which basically instantly use the
+  usage and then nothing really gets done. They just automatically prioritise
+  tasks and do one thing at a time to maximise that a task gets done quicker
+  but in a sequential order."
+  - Low-tier accounts: the other Claude desktop app (`/Applications/Claude.app`)
+    and both ChatGPT desktop apps (Codex homes `~/.codex` and `~/.codex-2`).
+    Each is a separate account with its own usage, so each runs at most one
+    task at a time. The main Claude Max account is not limited by this rule.
+  - The project manager keeps one priority queue per low-tier account and
+    starts or continues the next task only when nothing in that account is
+    working. It sends "continue" to one chat or thread, never to several at
+    once.
+  - Priority order: first, work closest to a merged PR (unpushed commits, an
+    open PR with conflicts or failing checks); then work the owner asked for
+    or that blocks other work; then the oldest. A task that stopped on a usage
+    limit keeps its place at the front once the limit resets.
+  - The project manager never stops a task that is already running to enforce
+    this, and leaves alone chats the owner started or is using. When a task
+    finishes, the next one in the queue starts on the next run.
 - A project-manager answer is guidance on product, design, architecture and
   priority. It is not the owner's authorization. A choice that widens access
   gets a least-privilege answer marked as an assumption, and the asking chat
@@ -322,7 +349,7 @@ Every Builder page must feel instant: typing, selects, filters, sorting and scro
 - In framework code, a shared-state change must not redraw components that do not read it, urgent input handlers stay tiny with expensive redraws in a transition, and memoized children receive stable callbacks. Re-measure with `npm --prefix remix run test:large-pages:browser` and a CPU-throttled run when changing `LiveTemplate`, `HtmlThingRenderer`, `ProgressiveRows`, the template resolver or source bindings.
 - Lists behave like keyed React lists (12 December 2026; [`docs/builder-lists-and-scrolling.md`](docs/builder-lists-and-scrolling.md)). `ttEach` rows are keyed (`keyField`, default `id`) and memoised; keep rows reading only what they show (`{index}`/`{n}` in a card ties it to its position). Page with `max`/`maxArg` + `pageArg`/`offsetArg` and a `before`/`after` pager reading `{list.*}`; never copy a card into one `ttMap` branch per page. Use `virtualize` only for one very long continuous list. Per-card state is `$ui` with `item: "{itemKey}"`, read as `{itemState.<key>}`. Scroll with `<a href="#id">`, `$ui` `scroll`/`focus`/`batch`, and `data-tt-reveal` on any node or block.
 - Every page-state change (fields, selects, checkboxes, profile/pager buttons, Clear, `tt-change queryKey`) already runs as a React transition; do not add controlled inputs or synchronous page-wide redraws around them. Benchmark list work with `npm --prefix remix run benchmark:builder-lists` (`--root <checkout of main>` for the before numbers) and `test:builder-lists:browser`.
-- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Expanding a Component into blocks refuses these operators explicitly; never flatten them by hand.
+- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Expanding a Component into blocks keeps these operators as fields on ordinary element blocks (`value` for a text run, `part` for `ttEach` before/after/empty and `tt-dialog` trigger/close, `wrap` for `ttUse`/`ttSlot`/`ttLet`), so each part stays individually editable and renders 1:1; it still refuses a self-using or unused template, an element `onError` and `ttMerge`. Never flatten them by hand.
 - Agents can read every Builder doc without JavaScript: `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`. When you add or change Builder syntax, update `app/docs/builderGuide.ts` (which feeds `/docs/builder`, docs search, Lopu and those endpoints), `app/docs/templateSchema.ts`, the API notes in `app/docs/apiDocs.ts`, the MCP and Lopu hints, and the parity roadmap [`docs/builder-react-parity.md`](docs/builder-react-parity.md).
 
 ## Agent credential and end-to-end authentication workflows
@@ -1122,6 +1149,28 @@ points, not the individual files.
   app. Build stable releases from verified `main` source; never use unmerged
   feature-branch/worktree changes or treat a newer timestamp alone as a release.
   This installation condition grants no permission to merge or push `main`.
+- Replace the stable app only through the guarded installers:
+  `corepack pnpm@10.12.1 --dir electron run install:local` for a clean build of
+  freshly fetched `origin/main`, or the in-app updater / Thingtime Recovery for
+  a notarized main release. They read the commit recorded in the signed bundle
+  and refuse anything else. Never copy a bundle over `Thingtime.app` with
+  `ditto`, `cp` or a hand-written script, and never bypass a refusal. Install
+  every other build (a branch, PR prerelease, unsigned release or worktree
+  build) as a separate app: `install:local --separate[=<name>]` or **Install as
+  separate app**. That gives it its own name, bundle identifier, profile,
+  ports and no system-wide helpers, beside the stable app. See
+  `electron/README.md` (Stable app: main only; Separate apps).
+- Incident (13 December 2026): the Codex chat "Add Mac display on/off controls"
+  ran a hand-written `/tmp/thingtime-display-install.sh` that copied its
+  `codex/linked-mac-display-power` build (PR #1639) over
+  `~/Applications/Thingtime.app` 18 minutes before that PR merged. The stable app
+  was then 98 commits behind `main`, without the Quiet surfaces redesign or
+  password vaults, until another session reinstalled it from `main` on
+  14 December. The branch commit became an ancestor of `main` after the merge,
+  so "is it in main?" is not the test; "is it exactly freshly fetched
+  `origin/main`, built clean?" is. The correct path was
+  `install:local --separate` for testing and the guarded stable install only
+  after the merge.
 - For an eligible stable update, run canonical verification, signing and
   installation checks before replacement; preserve the known-good app on
   failure. Use `ditto` or the canonical installer to preserve signatures and

@@ -95,6 +95,18 @@ function readGitValue(args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
+// Record the source before any build step can touch tracked files. The stable
+// app installer only accepts a clean tree at freshly fetched origin/main
+// (electron/lib/separate-apps.cjs). Untracked files are not counted.
+const sourceRecord = {
+  gitBranch: readGitValue(['rev-parse', '--abbrev-ref', 'HEAD']),
+  gitCommit: readGitValue(['rev-parse', 'HEAD']),
+  gitDirty: (() => {
+    const status = readGitValue(['status', '--porcelain', '--untracked-files=no']);
+    return status === null ? null : status.length > 0;
+  })()
+};
+
 function runRemixScript(script, options = {}) {
   run(pnpmRunner.command, [...pnpmRunner.args, '--dir', remixDir, 'run', script], options);
 }
@@ -168,9 +180,10 @@ await writeFile(
       builtAt: new Date().toISOString(),
 			desktopEndpoints: desktopEndpointMetadata(),
       desktopRelease: desktopReleaseMetadata.version ? desktopReleaseMetadata : null,
-      gitBranch: readGitValue(['rev-parse', '--abbrev-ref', 'HEAD']),
-      gitCommit: readGitValue(['rev-parse', 'HEAD']),
-      nitroPreset: 'node_middleware'
+      ...sourceRecord,
+      nitroPreset: 'node_middleware',
+      // main.cjs honours separate-app.json; install:local --separate refuses builds without this.
+      separateApps: 1
     },
     null,
     2
