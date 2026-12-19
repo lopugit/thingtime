@@ -361,21 +361,18 @@ deployment alone cannot take ownership of production.
 
 ### Explicit parallel build lanes
 
-The protected controller may publish one enrolled parallel profile's source to
-three separate lanes. `production` serves the profile's base `.vercel.app`
-alias and relays documented API operations to `https://thingtime.com`.
-`development` serves the base tag plus `-dev.vercel.app`; `preview` serves
-`-pr-<number>.vercel.app`. Both nonproduction lanes relay to the existing
-`https://master.previews.thingtime.com` data authority. Long base tags are
-truncated with an eight-character SHA-256 tag digest before the suffix; the
-same canonical derivation is used by the build and ingress. The Hobby production-source build is a deploy-check mirror at the Hobby
-project’s own test alias. The Pro project retains `thingtime.com` and its
-production aliases. The parallel publisher runs in its own workflow after
-the source reaches `main`. Its failures do not gate the Pro release. The
-Hobby project stores no application environment variables. Application
-configuration and credentials resolve through the production authority’s
-Thingtime vault for the production-source mirror and through the preview
-authority for other lanes.
+Thingtime’s Hobby project is a free-plan deployment check. It builds from
+`main` and serves the dedicated test alias through the preview data authority
+and its Thingtime vault. Keep the Hobby profile off the production gateway
+and leave its `production` lane unset. The Pro project owns `thingtime.com`
+and all production aliases. The separate Hobby workflow cannot gate the Pro
+release. Hobby stores no application environment variables.
+
+The controller also supports explicit lanes for separately enrolled projects.
+`production` relays to the production API, while `development` and PR
+`preview` relay to the preview API. Development and PR aliases append
+`-dev` and `-pr-<number>` to the base tag. For long base tags, the build and
+ingress truncate the tag and include an eight-character SHA-256 digest.
 
 The nonsecret build inputs are `THINGTIME_PILOT_PROFILE_ID`,
 `THINGTIME_PILOT_ALIAS` (the base alias), `THINGTIME_PILOT_ORIGIN` (the selected
@@ -387,12 +384,10 @@ database credentials or direct MongoDB connection.
 
 Each data authority has its own administrator-saved deployment profile in its
 own settings collection. Its optional `pilotLanes` array is an explicit
-per-profile enrollment; an absent array grants no new lane. On the production
-authority, verify the immutable Vercel team/project IDs and base alias, then
-enable only `production` for the exact intended profile through Admin →
-Deployment profiles or the revision-checked admin API. On the preview
-authority, independently enroll `development` and `preview` for that same
-project and alias. The gateway verifies its own data environment, current
+per-profile enrollment. An absent array grants no new lane. Keep the existing
+Hobby base alias on the preview-only configuration. If explicit development or
+PR aliases are needed, enroll those lanes on the preview authority.
+The gateway verifies its own data environment, current
 gateway ownership, enrolled lane and source alias before restoring the
 original request; normal user authentication and cross-site write checks still
 apply. A profile record on one authority cannot enroll a lane on another.
@@ -410,6 +405,7 @@ identity. Never infer data access from an alias assignment alone.
 The lane changes which **frontend source** is published. The current pilot
 relays documented API requests to the selected shared authority: a PR or
 development lane executes that authority's API handlers, not the branch's
-server handlers, and shares its preview database. The production lane executes
-the current production authority's API handlers and uses production data.
+server handlers, and shares its preview database. The explicit production
+lane uses production API handlers and data only for projects separately
+enrolled on that authority. Thingtime’s Hobby mirror uses preview data.
 This does not provide a per-PR database or branch-specific backend execution.
