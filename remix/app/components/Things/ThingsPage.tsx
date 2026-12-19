@@ -1,3 +1,4 @@
+import { relocateCloudFilesystemFile } from './filesystemCloudFile';
 import { requireLibraryArchiveRead, requireLibraryArchiveCapability } from '~/utils/libraryArchiveCapabilities.client';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { useMountedRef } from '~/hooks/useMountedRef';
@@ -11,7 +12,6 @@ import { BUILDER_THING_KIND } from '~/schemas/builderThing';
 import { UnfiledAttachmentsPage } from './UnfiledAttachmentsPage';
 import { ActivityManagerPage } from '~/components/Activity/ActivityManagerPage';
 import { DeviceSyncPanel, DeviceSyncedFilesPage } from '~/components/Devices/DeviceSyncBrowser';
-import { deviceSyncedFilesHref } from '~/components/Devices/deviceSyncNavigation';
 import { openThingHistory, TimelineLibrary } from '~/components/Timeline/TimelineHost';
 import { isManagedLibraryThing, isTopLevelLibraryThing } from './thingsCore';
 import { FilesystemThingsPage } from './FilesystemThingsBrowser';
@@ -34,7 +34,7 @@ import { BuilderAppDialog } from '~/components/Builder/BuilderAppDialog';
 import { ThingDefinitionEditor } from '~/components/Builder/DefinitionEditor/ThingDefinitionEditor';
 import { BuilderAssignDialog } from '~/components/Builder/BuilderAssignDialog';
 import { DeviceDetailsDrawer } from '~/components/Devices/DeviceDetailsDrawer';
-import { deviceSyncPageHref, deviceThingsPageHref, deviceViewMode } from '~/components/Devices/deviceNavigation';
+import { deviceViewMode } from '~/components/Devices/deviceNavigation';
 import { MobileDeviceSetupCard } from '~/components/Devices/MobileDeviceSetupCard';
 import { LocalNodeSetupCard } from '~/components/Devices/LocalNodeSetupCard';
 import type { DeviceActionIntent, DeviceControlResolver } from '~/components/Devices/DeviceStateGrid';
@@ -74,8 +74,7 @@ import type { ThingPinControl } from './ThingPinControls';
 import { browseMenuPosition } from './browseInteraction';
 import type { ThingsItemAction, ThingsItemHandlers } from './ThingsViews';
 import { thingStorageHref } from './thingStorageNavigation';
-import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
-import { buildThingsBackgroundMenu, buildThingsItemMenu } from './thingsMenuModel';
+import { buildThingsBackgroundMenu, buildThingsDeviceMenu, buildThingsItemMenu } from './thingsMenuModel';
 import {
   THINGS_GROUP_OPTIONS,
   THINGS_KIND_FILTERS,
@@ -438,11 +437,15 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   const [assignOpen, setAssignOpen] = useState(false);
   const [shareThings, setShareThings] = useState<ThingsThing[]>([]);
   const [deleteThings, setDeleteThings] = useState<ThingsThing[]>([]);
+  const { refreshList: refreshDevices } = deviceStore;
+  const [deviceToDelete, setDeviceToDelete] = useState<{ id: string; name: string; ownerId: string } | null>(null);
+  const pendingDeviceDelete = deviceToDelete && deviceToDelete.ownerId === user?.id ? deviceToDelete : null;
+  useEffect(() => setDeviceToDelete(null), [user?.id]);
   const [previewThing, setPreviewThing] = useState<ThingsThing | null>(null);
   const [builderAppDialog, setBuilderAppDialog] = useState<ThingsThing | 'new' | null>(null);
   const [definitionThingId, setDefinitionThingId] = useState<string | null>(null);
 
-	const dialogOpen = importOpen || pasteOpen || !!upload || !!pastedText || !!exportIds.length || newFolderOpen || !!renameThing || moveOpen || assignOpen || !!builderAppDialog || !!definitionThingId || !!shareThings.length || !!deleteThings.length || !!previewThing || !!deviceParam;
+	const dialogOpen = importOpen || pasteOpen || !!upload || !!pastedText || !!exportIds.length || newFolderOpen || !!renameThing || moveOpen || assignOpen || !!builderAppDialog || !!definitionThingId || !!shareThings.length || !!deleteThings.length || !!pendingDeviceDelete || !!previewThing || !!deviceParam;
 
   // ------------------------------------------------------------------ data
 
@@ -1281,11 +1284,65 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       return next;
     });
     setSelection(new Set());
-    const result = await runBulk('delete', ids);
-    if (result.ok) summarize('Deleted', result.succeeded, result.failures);
+    const managed = deleteThings.filter((thing) => ['chat-archive', 'attachment', 'theme', 'feed-algorithm', 'file'].includes(thing.thingtime[0]));
+    const managedIds = new Set(managed.map((thing) => thing.id));
+    const ordinaryIds = ids.filter((id) => !managedIds.has(id));
+    const result = ordinaryIds.length ? await runBulk('delete', ordinaryIds) : { ok: true, succeeded: 0, failures: [] };
+    const failures = [...result.failures];
+    let succeeded = result.succeeded;
+    for (const thing of managed) {
+      try {
+        if (!archiveScope || deviceFolderScope.current.ownerId !== archiveScope || deviceFolderScope.current.dataPlane !== 'home')
+          throw new Error('The selected account or library changed.');
+        const options = { expectedActor: archiveScope, expectedApiOrigin: window.location.origin, expectedDataPlane: 'home' };
+        const requests = apiRef.current.v1;
+        switch (thing.thingtime[0]) {
+          case 'file':
+            await relocateCloudFilesystemFile(thing, archiveScope, thing.folderId, true, AbortSignal.timeout(60_000));
+            break;
+          case 'attachment':
+            await requests.attachments.remove({ id: thing.id, targetId: thing.targetId || undefined }, options);
+            break;
+          case 'theme':
+            await requests.themes.remove({ id: thing.id }, options);
+            break;
+          case 'feed-algorithm':
+            await requests.algorithms.remove({ id: thing.id }, options);
+            break;
+          default:
+            await requests.things.remove({ id: thing.id }, options);
+        }
+        succeeded++;
+      } catch (cause) {
+        failures.push({ error: cause instanceof Error ? cause.message : 'Could not delete the Thing.' });
+      }
+    }
+    if (result.ok || managed.length) summarize('Deleted', succeeded, failures);
     refreshAfterMutation(sources);
     return result.ok;
-  }, [deleteThings, refreshAfterMutation, runBulk, sourceKeysOf, summarize]);
+  }, [archiveScope, deleteThings, refreshAfterMutation, runBulk, sourceKeysOf, summarize]);
+
+  const confirmDeviceDelete = useCallback(async () => {
+    if (!pendingDeviceDelete) return false;
+    const { id, ownerId } = pendingDeviceDelete;
+    try {
+      await apiRef.current.v1.deleteDevice(id, { expectedActor: ownerId, expectedApiOrigin: window.location.origin });
+      if (deviceFolderScope.current.ownerId === ownerId) {
+        // Drain a list request that may have started before the deletion.
+        await refreshDevices();
+        if (mounted.current && deviceFolderScope.current.ownerId === ownerId) {
+          void refreshDevices();
+          if (deviceParam === id) closeDevice();
+          lopuRef.current({ title: 'Device deleted', status: 'success' });
+        }
+      }
+      return true;
+    } catch (cause) {
+      if (mounted.current && deviceFolderScope.current.ownerId === ownerId)
+        lopuRef.current({ title: 'Could not delete the device', description: cause instanceof Error ? cause.message : 'Refresh the device list and retry.', status: 'error' });
+      return false;
+    }
+  }, [closeDevice, deviceParam, mounted, pendingDeviceDelete, refreshDevices]);
 
   const moveConfirmed = useCallback(
     async (destination: string | null) => {
@@ -1828,13 +1885,12 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         view,
         displayMode
       });
-	const deviceMenuModel = { sections: [...buildThingEntityMenu(pins.enabled && menuDeviceId ? { [currentPins.ids.includes(menuDeviceId) ? 'unpin' : 'pin']: true, 'reorder-pins': true } : {}).sections, { id: 'device-navigation', actions: [{
-		id: 'open-device-page', label: 'Open device page', icon: '⚙️', lucide: 'maximize', href: menuDeviceId ? deviceThingsPageHref(menuDeviceId) : '/things'
-	}, { id: 'open-device-settings', label: 'Quick view', icon: '⚙️', lucide: 'settings', command: 'inspect-device'
-	}, { id: 'open-device-sync', label: 'Folders & sync configs', icon: '🗂️', lucide: 'folder', href: menuDeviceId ? deviceSyncPageHref(menuDeviceId) : '/things'
-	}, { id: 'show-device-folder', label: 'Show Folder', icon: '🗂️', lucide: 'folder', command: 'show-device-folder'
-	}, { id: 'open-device-files', label: 'Open synced files', icon: '🗂️', lucide: 'folder', href: menuDeviceId ? deviceSyncedFilesHref(menuDeviceId) : '/things'
-	}] }] };
+  const menuDevice = deviceStore.devices.find((device) => device.deviceId === menuDeviceId)?.summary;
+  const deviceMenuModel = menuDevice ? buildThingsDeviceMenu({
+    deviceId: menuDevice.id,
+    pinState: pins.enabled ? { pinned: currentPins.ids.includes(menuDevice.id) } : undefined,
+    canDelete: devicesEnabled
+  }) : { sections: [] };
 
   const onBackgroundMenuAction = useCallback(
     ({ action }: ThingContextMenuAction) => {
@@ -2060,6 +2116,13 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   };
 	const searchResultCount = (searchResults || []).length + allVisibleDevices.length;
   const deviceContextMenu = (
+    <>
+      <DeleteConfirmDialog
+        onClose={() => setDeviceToDelete(null)}
+        onConfirm={confirmDeviceDelete}
+        deviceName={pendingDeviceDelete?.name}
+        things={[]}
+      />
 		<ThingContextMenu
 			{...deviceMenu.menuProps}
 			meta={menuDeviceId ? { path: deviceStore.devices.find((device) => device.deviceId === menuDeviceId)?.summary?.name || 'Device', type: 'Device' } : undefined}
@@ -2067,6 +2130,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 			onAction={({ action }) => {
         if (action.command === 'reorder-pins') setReorderingPinPath(currentPinKey);
         if ((action.command === 'pin' || action.command === 'unpin') && menuDeviceId) void pins.mutate(currentPinPath, { operation: action.command, thingId: menuDeviceId }).catch(() => {});
+        if (action.command === 'delete' && menuDevice && user?.id && devicesEnabled) {
+          setDeviceToDelete({ id: menuDevice.id, name: menuDevice.name || 'Device', ownerId: user.id });
+        }
         if (action.command === 'inspect-device' && menuDeviceId) openDeviceQuickView(menuDeviceId);
         if (action.command === 'show-device-folder' && menuDeviceId && user?.id && dataPlane) {
           void openDeviceCloudFolder({ deviceId: menuDeviceId, ownerId: user.id, dataPlane, requests: api.v1.deviceFolders,
@@ -2074,6 +2140,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         }
       }}
 		/>
+    </>
   );
 	if (deviceView === 'sync' && deviceParam) return (
     <Flex justify="center" background="var(--tt-surface, #fafafb)" minHeight="100vh" paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 24px)" paddingBottom={16} paddingX={{ base: 4, md: 6 }} width="100%">
@@ -2432,7 +2499,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         treeProps={{ itemsFor, ensureLoaded, disabledIds: moveDisabledIds }}
       />
       <ShareDialog onApply={shareApplied} onClose={() => setShareThings([])} things={shareThings} />
-      <DeleteConfirmDialog onClose={() => setDeleteThings([])} onConfirm={deleteConfirmed} things={deleteThings} />
+      <DeleteConfirmDialog onClose={() => setDeleteThings([])} onConfirm={deleteConfirmed} things={deleteThings}
+        description={deleteThings.some(thing => thing.thingtime[0] === 'file') ? 'Synced files move to Trash. Other selected Things are deleted.' : undefined}
+      />
       <PreviewModal
         onAction={(thing, action) => {
           closePreview();
