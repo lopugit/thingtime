@@ -6,12 +6,11 @@ import type { TransientBlockActions } from '../Builder/TransientBlockHost';
 import { PasswordPanelDocument } from './PasswordPanelDocument';
 import { passwordAttachmentBlocks, passwordAttachmentItems } from './passwordPanelBlocks';
 
-/** `locked` keeps the ordinary attachment list but withholds upload and remove (view-only access). */
-type Props = { ownerId: string; entryId: string; readOnly?: boolean; locked?: boolean; sourceItem?: string };
+type Props = { ownerId: string; entryId: string; readOnly?: boolean; sourceItem?: string };
 export function PasswordAttachments(props: Props) {
-  return <PasswordAttachmentsScope key={`${props.ownerId}:${props.entryId}:${!!props.readOnly}`} {...props} readOnly={props.readOnly || props.locked} sourceLayout={!!props.readOnly} />;
+  return <PasswordAttachmentsScope key={`${props.ownerId}:${props.entryId}:${!!props.readOnly}`} {...props} />;
 }
-function PasswordAttachmentsScope({ ownerId, entryId, readOnly = false, sourceLayout, sourceItem }: Props & { sourceLayout: boolean }) {
+function PasswordAttachmentsScope({ ownerId, entryId, readOnly = false, sourceItem }: Props) {
   const [showAll, setShowAll] = React.useState(false);
   const [files, setFiles] = React.useState<SavedPasswordFile[]>([]);
   const [error, setError] = React.useState(''), [busy, setBusy] = React.useState(false);
@@ -34,7 +33,7 @@ function PasswordAttachmentsScope({ ownerId, entryId, readOnly = false, sourceLa
     const active = AbortSignal.any([lifetime, signal]);
     running.current = true; setBusy(true); setError('');
     try { await work(active); }
-    catch (cause) { if (!active.aborted) setError('File unavailable. Please retry.'); }
+    catch (cause) { if (!active.aborted) setError(cause instanceof Error ? cause.message : 'File unavailable.'); }
     finally { running.current = false; if (!lifetime.aborted) setBusy(false); }
   };
   const upload = (signal: AbortSignal) => run(signal, async active => {
@@ -45,7 +44,7 @@ function PasswordAttachmentsScope({ ownerId, entryId, readOnly = false, sourceLa
     if (pending.current === current) pending.current = null;
     await refresh(active);
   });
-  const displayed = !sourceLayout || !sourceItem || showAll ? files : files.filter(file => {
+  const displayed = !readOnly || !sourceItem || showAll ? files : files.filter(file => {
     const id = file.metadata.archivePath?.split('/').at(-1)?.split('___')[0];
     return id && sourceItem.includes(id);
   });
@@ -76,10 +75,10 @@ function PasswordAttachmentsScope({ ownerId, entryId, readOnly = false, sourceLa
       return run(signal, async active => { await passwordRequest(ownerId, { operation: 'file-delete', entryId, fileId: file.id }, active); active.throwIfAborted(); await refresh(active); });
     }
   };
-  return <PasswordPanelDocument documentKey={sourceLayout ? 'password-source-files' : 'password-attachments'} title="Password attachment layout"
+  return <PasswordPanelDocument documentKey={readOnly ? 'password-source-files' : 'password-attachments'} title="Password attachment layout"
     scopeKey={scopeKey} blocks={passwordAttachmentBlocks} actions={actions} scope={{ files: {
-      heading: sourceLayout ? 'Related source documents and icons' : 'Attachments', writable: !readOnly,
-      busy, error, items: passwordAttachmentItems(displayed), canToggle: !!(sourceLayout && sourceItem),
+      heading: readOnly ? 'Related source documents and icons' : 'Attachments', writable: !readOnly,
+      busy, error, items: passwordAttachmentItems(displayed), canToggle: !!(readOnly && sourceItem),
       toggleLabel: showAll ? 'Show related files' : `Show all ${files.length} original archive files`, canRetry: !!pending.current && !!error
     } }} />;
 }
