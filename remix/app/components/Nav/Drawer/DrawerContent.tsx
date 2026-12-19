@@ -100,7 +100,97 @@ export const DrawerContent = (props: DrawerContentProps) => {
 			event.stopPropagation();
 			openSettingsModal();
 		},
-		[openSettingsModal]
+		[setSelectedItem, navigate]
+	);
+
+	const onSubItemClick = React.useCallback(
+		(item) => {
+			if (item.mode) {
+				// mode items switch the mode for the thing path currently on
+				// screen instead of opening the mode prefix as a thing path;
+				// clicking the active non-view mode toggles back to view
+				const currentMode = onThingRoute ? parseThingMode(pathname) : null;
+				const thingPath = onThingRoute ? parseThingPath(pathname) : ROOT_THING_PATH;
+				const nextMode = item.mode === currentMode && item.mode !== 'view' ? 'view' : item.mode;
+
+				navigate(buildThingModeUrl(nextMode, thingPath));
+			} else if (item.to) {
+				navigate(item.to);
+			}
+			onNavigate?.();
+		},
+		[navigate, onNavigate, onThingRoute, pathname]
+	);
+
+	const onTopReorder = React.useCallback(
+		(newVisibleIds: string[]) => {
+			const allIds = orderedTopItems.map((item) => item.id);
+			const hiddenIds = allIds.filter((id) => !newVisibleIds.includes(id));
+
+			setOrderingFor('toplevel', [...newVisibleIds, ...hiddenIds]);
+		},
+		[orderedTopItems, setOrderingFor]
+	);
+
+	const onSubSectionReorder = React.useCallback(
+		(sectionGroup: string | null, newSectionIds: string[]) => {
+			const flat = subSections.flatMap((section) => {
+				if (section.group === sectionGroup) {
+					return newSectionIds;
+				}
+				return section.items.map((item) => item.id);
+			});
+
+			setOrderingFor(selectedTopItem?.id, flat);
+		},
+		[subSections, selectedTopItem, setOrderingFor]
+	);
+
+	// whole-section reorder: section order IS the flat item order (sections are
+	// grouped by first appearance), so persisting the sections' items
+	// concatenated in the new order reuses the existing per-top-item ordering
+	const sectionKeyOf = (group: string | null) => group ?? '__ungrouped__';
+	const onGroupSectionReorder = React.useCallback(
+		(newSectionKeys: string[]) => {
+			const byKey = new Map(subSections.map((section) => [sectionKeyOf(section.group), section]));
+			const flat = newSectionKeys.flatMap((key) => byKey.get(key)?.items.map((item) => item.id) || []);
+
+			setOrderingFor(selectedTopItem?.id, flat);
+		},
+		[subSections, selectedTopItem, setOrderingFor]
+	);
+
+	const onSearchClick = React.useCallback(
+		(event?: React.MouseEvent) => {
+			// this same native click bubbles to document where the Commander's
+			// ClickAwayListener runs closeCommander, which skips defaultPrevented events
+			event?.preventDefault?.();
+			openSearch();
+			// panel: DrawerSystem closes only on mobile, where the scrim + page
+			// shift would bury the nav commander; searchClosesDrawer stays the
+			// desktop split-view preference. popup: dismisses the hover preview.
+			onNavigate?.();
+		},
+		[openSearch, onNavigate]
+	);
+
+	const onBrandClick = React.useCallback(() => {
+		navigate('/');
+		onNavigate?.();
+	}, [navigate, onNavigate]);
+
+	const onAvatarClick = React.useCallback(() => {
+		setAccountModalOpen(true);
+		if (variant === 'popup') {
+			onNavigate?.();
+		}
+	}, [setAccountModalOpen, variant, onNavigate]);
+
+	const isActivePath = React.useCallback(
+		(to?: string) => {
+			return !!to && to === pathname;
+		},
+		[pathname]
 	);
 
 	const topRow = (item) => {
@@ -303,7 +393,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 										};
 									}
 
-									const groupKey = drawerGroupKey(selectedTopItem?.id, section.group);
+									const groupKey = `${selectedTopItem?.id}:${section.group}`;
 									const collapsed = !!collapsedGroups?.[groupKey];
 
 									return {
@@ -318,13 +408,21 @@ export const DrawerContent = (props: DrawerContentProps) => {
 													marginX={2}
 													paddingX={3}
 													paddingY="5px"
-													borderRadius="var(--tt-radius-xs, 6px)"
+													borderRadius="var(--tt-radius-sm, 9px)"
 													opacity={0.7}
 													_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
 													transition="background 0.15s ease, opacity 0.15s ease"
 													cursor="pointer"
 													onClick={() => toggleGroupCollapsed(groupKey)}
 												>
+													<Box
+														as="span"
+														display="inline-flex"
+														transform={collapsed ? 'rotate(-90deg)' : 'none'}
+														transition="transform 0.2s ease-out"
+													>
+														<ChevronDown size={12} strokeWidth={2} />
+													</Box>
 													<Text
 														fontFamily="mono"
 														fontSize="10px"
@@ -335,9 +433,6 @@ export const DrawerContent = (props: DrawerContentProps) => {
 													>
 														{section.group}
 													</Text>
-													<Box as="span" marginLeft="auto" display="inline-flex">
-														<QuietChevron open={!collapsed} />
-													</Box>
 												</Flex>
 												{!collapsed && (
 													<ReorderableList

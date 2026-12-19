@@ -1542,11 +1542,11 @@ export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 										bottom="100%"
 										left={0}
 										zIndex={2}
-										color="var(--tt-text, #26262b)"
+										color="var(--tt-muted, #9a9aa6)"
 										fontFamily="mono"
 										fontSize="12px"
 										background="var(--tt-surface-alt, #f5f5f7)"
-										borderRadius="var(--tt-radius-xs, 6px)"
+										borderRadius="var(--tt-radius-xs, 7px)"
 										pointerEvents="none"
 										whiteSpace="nowrap"
 										maxWidth="min(80vw, 560px)"
