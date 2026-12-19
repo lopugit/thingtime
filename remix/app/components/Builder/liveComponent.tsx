@@ -31,7 +31,7 @@ import { DEFAULT_WEBPAGE_SOURCE_INTERVAL_MS, LONGEST_TIMER_MS } from '~/schemas/
 import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourceInputs';
 import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
 import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { TemplateRowCache, createTemplateResolver, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
+import { TemplateRowCache, createTemplateResolver, shareUnchanged, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { runPageUi } from './pageUi';
 import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
@@ -237,7 +237,7 @@ export const useThingSource = ({
 			const receiveSnapshot = (result: unknown) => {
 				if (stale()) return;
 				writeSourceCache(viewerId, pageId, cacheId, result, binding);
-				setState({ ...initial, status: 'ok', result, error: null, refreshing: false });
+				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, result), error: null, refreshing: false }));
 				backoff = 500;
 			};
 			const revoke = () => {
@@ -324,7 +324,7 @@ export const useThingSource = ({
 				const response: any = cursorPages ? await loadCollectionPages(cursorPages, run, stale, inputs[cursorPages.cursorInput]) : loadAllPages ? await loadMapboxSourcePages(run, stale, inputs.cursor, (page) => {
 					if (stale()) return;
 					if (page.cache === 'no-store') clearSourceCache(viewerId, pageId, cacheId);
-					setState({ ...initial, status: 'ok', result: page.result, error: null, refreshing: false });
+					setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, page.result), error: null, refreshing: false }));
 				}) : await run();
 				if (stale()) return;
 				if (response?.status === 'ok') {
@@ -332,7 +332,7 @@ export const useThingSource = ({
 						if (response.cache === 'no-store') clearSourceCache(viewerId, pageId, cacheId);
 						else writeSourceCache(viewerId, pageId, cacheId, response.result ?? null, binding);
 					}
-				setState({ ...initial, status: 'ok', result: response.result ?? null, error: null, refreshing: false });
+				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, response.result ?? null), error: null, refreshing: false }));
 				} else {
 					fail(response);
 				}
