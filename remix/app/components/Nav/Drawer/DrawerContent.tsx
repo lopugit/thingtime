@@ -179,12 +179,31 @@ export const DrawerContent = (props: DrawerContentProps) => {
 		onNavigate?.();
 	}, [navigate, onNavigate]);
 
-	const onAvatarClick = React.useCallback(() => {
+	const openSettingsModal = React.useCallback(() => {
 		setAccountModalOpen(true);
 		if (variant === 'popup') {
 			onNavigate?.();
 		}
 	}, [setAccountModalOpen, variant, onNavigate]);
+
+	// avatar + name go to the profile page; logged out there is no profile, so
+	// the row opens the settings modal (it hosts the account switcher / log in)
+	const onAccountRowClick = React.useCallback(() => {
+		if (user) {
+			navigate('/profile');
+			dismissAfterNavigate();
+			return;
+		}
+		openSettingsModal();
+	}, [user, navigate, dismissAfterNavigate, openSettingsModal]);
+
+	const onSettingsClick = React.useCallback(
+		(event: React.MouseEvent) => {
+			event.stopPropagation();
+			openSettingsModal();
+		},
+		[openSettingsModal]
+	);
 
 	const isActivePath = React.useCallback(
 		(to?: string) => {
@@ -472,6 +491,7 @@ export const DrawerContent = (props: DrawerContentProps) => {
 				transition="background 0.15s ease"
 				cursor="pointer"
 				title={user ? 'Your profile' : 'Log in'}
+				onClick={onAccountRowClick}
 			>
 				<Flex as="a" href={account.href} align="center" gap={2} flex={1} minWidth={0}
 					onClick={(event) => { if (isPlainLinkClick(event)) { event.preventDefault(); onAccountRowClick(); } }}>
@@ -481,22 +501,20 @@ export const DrawerContent = (props: DrawerContentProps) => {
 						{account.label}
 					</Text>
 				)}
-				</Flex>
-				{variant === 'panel' && <CurrentPageBuilderToggle onToggle={dismissAfterNavigate} />}
 				<Center
-					as="a"
-					href="/settings"
+					as="button"
+					type="button"
 					marginLeft="auto"
 					width="26px"
 					height="26px"
-					borderRadius="var(--tt-radius-sm, 8px)"
+					borderRadius="var(--tt-radius-sm, 9px)"
 					opacity={0.4}
 					_hover={{ opacity: 1, background: 'var(--tt-surface-alt, #f5f5f7)' }}
 					transition="background 0.15s ease, opacity 0.15s ease"
 					cursor="pointer"
 					aria-label="Settings"
 					title="Settings"
-					onClick={(event) => { if (isPlainLinkClick(event)) { event.preventDefault(); onSettingsClick(event); } }}
+					onClick={onSettingsClick}
 				>
 					<Icon name="gear" size="11px"></Icon>
 				</Center>
