@@ -1,56 +1,23 @@
 # TESTING.md — per-area manual test checklists
 
-## Builder Thing navigation (2026-10-29)
+## Offline native VM harness
 
-- [ ] Create a page, Component, Action, Schema, data Thing and app folder through Builder. Exact-ID API reads and reloads retain `builder-thing` in the existing `thingtime` array without replacing their other schemas. Ordinary data created outside Builder remains ordinary data.
-- [ ] On `/things`, activate an owned Builder Thing in grid, list and columns views; webpages open their page editor, other authored Things open their Builder definition editor and app folders open their Builder contents. Older canonical Builder kinds and app folders work before their next save.
-- [ ] Open the same Thing's right-click and overflow menus. **Open in Builder** targets the owner editor; **Open live page** appears only for supported live presentations. Copy link and Share retain the canonical view link. Inspect/data access remains available.
-- [ ] Verify another owner's Thing and a signed-out view never advertise owner editing; direct Builder editor links still enforce ownership. Ordinary Things, files and folders retain their existing navigation.
-- [ ] Exercise iconized Thing links and shared persisted-Thing menus outside the library. Confirm the authenticated viewer, rather than cached ownership or a Builder marker alone, determines the default editor link.
-- [ ] At desktop and narrow mobile widths, open menus near viewport edges, use keyboard focus/Enter/Escape and touch overflow controls, scroll top to bottom, and verify no clipping, horizontal overflow or obstructed menu actions. Edit, save and reload one representative Builder Thing through the opened editor.
+- [ ] After actual host-only `attach-media`, read back the one-shot binding and compare exact manifest/receipt hashes and original five-file identities before/after; require normal exit/reap and attachmentConfigured/guestStarted/readiness=false. Registration does not prove a fourth device or guest build. 2026-10-27: focused21/full68 mock/file tests and actual stopped-task registration passed; actual VZ attachment remains open.
+- [ ] Exercise feature `native.offline-vm` 1.1 read-only supplement registration while persistent format remains 1.0: latest normal stopped/reaped checkpoint and exclusive lease required; original five-file pair/manifest unchanged. Reject pending/quarantined attempts, foreign paths, aliases, unaligned media, mismatched source/header/hash and same-byte inode replacement. Freeze binding per viewer attempt, require exact fourth USB read-only URL and worker hash/count evidence, revalidate after stop; old three-device receipts remain compatible. No actual VZ launch or readiness is proved by mocks.
 
-## Builder app browser (2026-10-28)
+- [ ] Run `test_build_media.py` fixtures: exact-commit source export, no mutable checkout/credentials, vendor tar aliases/traversal/hardlinks/special files/private metadata refused, system-only xcodegen loads (including weak/re-export/upward), dormant runpaths preserved, bounded own-tool timeout/reap and hash-bound RAW staging without mount/start. Shell syntax alone is not guest execution. In the separately authorized guest verify signatures, exact toolchain/SDK and license/first-launch prerequisites; missing iOS test artifacts are an unavailable failing gate, not success. No guest credentials, ready receipt or host output acceptance is supplied by staging.
 
-- [ ] At `/builder`, verify All apps is the default and app folders can be created and edited with name, description, upload-first icon and structured metadata. Reload and compare with exact Thing reads.
-- [ ] Assign a saved Component, Webpage, Action, Schema and data Thing to an app. Confirm each remains independently accessible under its original ACL, and ungrouped items remain in their global type views.
-- [ ] Exercise app/type filters, cursor-backed Load more search results, folder navigation, single and bulk assignment, and page editing at desktop and narrow mobile widths, including opened menus and dialogs and full-page scroll.
-- [ ] Verify `GET /api/v1/things?folder=root&builderApp=true` paginates before ACL projection and rejects anonymous, other-owner and non-root use; protected OAuth `appId` is unchanged.
-- [ ] From a Component in each Builder type/app view, open its item menu and Edit definition. Edit and save a field, reload, and confirm exact Thing readback. Verify another owner's Component has no edit command. Open app metadata in two tabs; save in one, then confirm the stale tab is refused rather than overwriting it.
+- [ ] Run safe `test_package_viewer.py` fixtures: fixed APPL/plist/task identity, source digest/layout/alias/FIFO rejection, private cache stages, no environment/autostart and no execution. Separately verify signed existing bundle/CUA discovery without a duplicate VM start; packaging success alone is not a visible viewer.
 
-## iOS incoming share sheet
+- [ ] Mock viewer installed-final identity admission (including auxiliary growth), original inode/hash pairing, lease exclusion, pending/mismatched checkpoint refusal and resumable stopped/reaped checkpoints. Stale stopped receipts plus hardkill/nonzero/missing exit never permit reuse.
+- [ ] After separate authorization, verify signed task-labelled viewer focus/resize/input, system hotkeys remaining on host, visible host Stop, window close/Quit and bounded deadline/parent-loss stop. Worker stop budget15s, parent grace25s plus exact reap5s; no NIC/share/socket/clipboard, no candidate readiness or secret transport claim.
 
-- [ ] Build the complete XcodeGen `Thingtime` scheme. Verify that the installed
-      phone app embeds `ThingtimeShare.appex`, its principal class and production
-      activation predicate, and that app/extension share the intended App Group.
-- [ ] Run the native share importer/inbox regressions and
-      `THINGTIME_SIMULATOR_APP=<built-app> iOS/scripts/share-acceptance.sh`.
-      Verify actual system-sheet visibility, select Thingtime, save, open the
-      app and compare fixture bytes in Documents/Shared. Include text, URL,
-      image, audio, video, PDF, ZIP, custom UTI, folders and mixed/many-item shares.
-- [ ] On an installed physical iPhone/iPad, share from Photos (still, Live Photo,
-      multiple and mixed images/videos, cloud-only original), Safari, Files and
-      Voice Memos. Check **More** as well as favourites. Verify both paired Live
-      Photo resources when offered; distinguish the sender's still-only export
-      from a Live Photo. Compare saved bytes with the exported source.
-- [ ] Exercise a failed first provider representation with a successful fallback,
-      an unreadable item in a mixed batch, cancellation during import, retry,
-      duplicate filenames and interrupted app handoff. No incomplete batch may
-      be presented as saved; retries and app relaunch must not overwrite or
-      duplicate committed content. Verify saved files remain after relaunch.
-- [ ] Inspect the extension's progress, success and error states on phone and
-      iPad, including large text, rotation and long names. Cancel/Retry/Done stay
-      reachable; errors are announced. Verify shares remain local until explicit
-      normal upload, across account and selected-origin changes.
-- [ ] Before signed delivery, run release packaging tests and archive/IPA
-      validation with the new share App ID/profile. Confirm Apple processing and
-      the installed build separately; a main merge is not an iPhone installation.
-
-## Native desktop UI zoom — 2026-10-27
-
-- [ ] Run `node --test electron/test/window-zoom.test.cjs` and `corepack pnpm@10.12.1 --dir electron verify:window-zoom`. The latter requires a graphical macOS desktop and uses a separate task process, disposable local document/profile, real `sendInputEvent` and native menu dispatch. Normal networking and Chromium's standard sandbox remain enabled; the runner bounds execution and cleans its process group/profile. No sign-in or account writes occur.
-- [ ] In the separate Thingtime development app built from final source, test Command and Control `=` / shifted `+`, `-`, keypad plus/minus, and `0`. Each press applies once; Actual Size restores 100% from fractional zoom. Repeat with a focused text field and held keys; typing, copy/paste and undo remain functional. View menu commands match keyboard behavior; changing another app's focus does not zoom Thingtime.
-- [ ] At increased and decreased zoom, inspect top-to-bottom content, drawer, Settings and nested menus at the desktop and narrowest supported window sizes. Check content reflow, visible focused controls, traffic lights, alignment, clipping and overflow. Reload to check native origin zoom behavior; no cross-origin/app preference persistence is promised.
-- [ ] Stable installed acceptance is separate: after the authorized merge to `main` and eligible signed update, verify the installed copy's revision/signature/path and repeat the zoom smoke. Never overwrite the stable app with an unmerged branch build.
+- [ ] Run the isolated SwiftPM host tests in `apple/OfflineNativeVM`; verify symlink/hardlink/shared ownership rejection, source mutation detection, exact manifest keys, raw block alignment, one-shot fresh preparation and bounded mock cancellation/kill/reap. No VM boots in this suite.
+- [ ] Follow [offline-native-vm.md](docs/offline-native-vm.md): independently review local restore metadata, fresh task identity/auxiliary/disk provenance and actual no-NIC configuration readback before any installation preflight. Imported VMs and caller readiness assertions never admit a start.
+- [ ] Mock `inspect-restore`: refuse aliases, detect mutation, create no files/VM, and retain only bounded fixed-domain/numeric Apple error chains. Exercise actual entitled read-only metadata separately; cached-image ZIP metadata or an older support receipt is not current VZ acceptance.
+- [ ] Mock installer cancellation before/after begin, missing/late completion, post-callback stop failure, hard kill/reap, private preparation identity checks and permanent one-shot attempt markers. Never stop/pause during active installation or cancel progress before begin; timeout/unknown artifacts stay quarantined, never ready.
+- [ ] Keep real installation acceptance, Setup Assistant, guest toolchain and run admission closed until independently verified. Neither `prepared-empty` nor `installed-not-ready` establishes a usable guest. Preserve consumed/attempt markers and artifacts on failure.
+- [ ] Before native acceptance, prove real cancellation/deadline VZ stop plus exact worker reap. Missing stop evidence/hardkill means teardown unknown; never mount/execute guest output or invent a disposal receipt.
 
 ## Hosted native compilation boundary
 
