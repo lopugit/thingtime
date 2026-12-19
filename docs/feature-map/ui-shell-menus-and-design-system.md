@@ -1,6 +1,15 @@
 # UI shell, menus and design system
 
-## Plain-text input lifecycle
+## Shared top navigation
+
+`Nav/Nav.tsx` renders one toolbar for web and native installs. Back and Forward
+use router history, Refresh reloads the current document, and Search opens
+Commander. The account, notifications and editor controls follow the same
+signed-in and route rules on every platform. Compact widths adjust spacing and
+account text. Electron's `GlobalStyles.tsx` titlebar styles reserve space for the
+window controls and keep the shared toolbar clickable.
+
+## Contextual AI waterfall selection
 
 `components/MagicInput/MagicInput.tsx` derives escaped initial editable HTML and
 raw submitted value from its actual value prop. It must not overwrite input
