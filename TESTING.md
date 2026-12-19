@@ -2304,6 +2304,87 @@ is fixed, and cite the checklist you ran in the PR description.
 
 ## Drawer navigation & settings (`remix/app/components/Nav/Drawer/`)
 
+- [ ] The inline **➕ Add +** row appears at the end of both the top-level list
+      and the active submenu, with More expanded or collapsed and zero or many
+      custom links. Each Add saves into its own parent. Compare its computed
+      height, font, emoji size, padding and hover/focus treatment with an
+      ordinary row at that level on desktop and 390px.
+      Normal navigation must not show a layout-editing toolbar. In Settings →
+      Appearance, expand **Drawer menu template** and edit the actual menu's
+      separate icon, label and repeated-link fields; save, reload and compare
+      the private webpage Thing with the rendered drawer. An existing device
+      layout must survive migration; another account must not inherit it.
+- [ ] Create at least five nested custom levels, including a branch below a
+      built-in submenu item. Every level renders in the same section below the
+      top-level list. Check Back, ancestor breadcrumbs, sibling branches, route
+      navigation outside the built-in parent and immediate reload. Add at the
+      top still creates a root while a deep submenu is selected. Move an item
+      through Parent menu, reorder siblings and remove a parent; descendants
+      must remain reachable, and self/descendant parents must be unavailable.
+      Unauthorized built-in ancestors hide their custom descendants. Legacy
+      templates gain selectable, editable hierarchy controls; after an explicit
+      save, intentionally deleted template controls must not reappear.
+- [ ] Custom drawer submenu controls: a leaf has no Submenu button at root or
+      nested levels. Add its first child, remove or reparent its last child and
+      reload: controls appear only for actual parents. Repeat with an existing
+      customized menu template; preserve authored styles, links and Add +.
+- [ ] Custom drawer items: use **Add +** to save an emoji, title, hover tooltip
+      and relative or absolute HTTP(S) link. Check URL validation, cancel,
+      keyboard focus/Escape, navigation, edit/remove from Settings → Appearance →
+      Custom drawer items, immediate reload once Save closes, and account
+      separation. Use a long unbroken title at phone width and confirm it wraps
+      within the drawer on first paint. Editing must prefill every field. Locally bound rows must render
+      their template without database Collection controls. Failed writes must
+      retain the draft or restore the removed item; changing accounts or editing
+      layouts during a save must not leave stuck controls or write another
+      account’s preferences. Attach a real Thing through Commander search
+      without navigating away from the popup;
+      open the saved item and compare its destination with that Thing's ID.
+      Inspect the drawer, popup, search results and settings from top to bottom
+      at desktop and 390px, including long labels and empty/no-result states.
+      In Builder, separately edit nested text, inputs, buttons, icons and a
+      repeated item field; save/reload and verify the working interface.
+- [ ] With the desktop drawer collapsed, hover the trigger and move into the preview: it starts below the top bar, stays open, and scrolls from the first to last menu item while its brand and account footer stay visible. Recheck at a short desktop viewport and with a safe-area/titlebar inset; no clipping or page scroll chaining. Click to pin/unpin, then at 390px verify tap-to-open, menu scrolling, navigation dismissal, and no hover popup.
+- [ ] Hold a linked top-level row or submenu row for 280ms, then drag over
+      another row and release. The row moves without a native URL/image ghost,
+      navigation, or drawer dismissal; the order survives reload. Repeat upward
+      and downward at desktop and 390px, including touch hold/drag and quick
+      scrolling. Ordinary clicks, keyboard Enter, modified clicks, middle-click,
+      and the link context menu still work. A quick drag before the hold arms
+      must not reorder, and dragging from a nested list must not reorder its parent.
+- [ ] On an iPhone (Safari and the iOS app), hold a drawer row until it lifts,
+      then drag it up and down. The row follows the finger, the drawer does not
+      scroll, no floating link preview (URL bubble) or callout appears, and the
+      new order stays after release and reload. A quick swipe still scrolls the
+      drawer, and a tap still opens the row.
+
+- [ ] Settings popup and `/settings/:tab` show the same controls in every category; Profile is the default, Admin is restricted to admins, and direct links/reload/back preserve the selected tab. Check legacy `#secure-vault` and `#lopu-credits` links, modal close/Escape, and Open settings page at desktop and 390px. Scroll long categories to the bottom.
+- [x] 2026-12-18: A fresh load of a deep link stays on its section. In a new
+      tab, open `/`, then load `/settings#lopu-credits`: the page scrolls to
+      Lopu credits and stays there (before the fix it jumped back to the top
+      about a second later, when the router restored the previous page's
+      saved position). Checked in native and Builder settings for
+      `#lopu-credits`, `#gift-invites`, `#secure-vault` and `#lopu`. A reload
+      still returns to where the page was scrolled, a new page starts at the
+      top, and Back returns to the earlier position.
+- [x] 2026-12-19: The same deep-link check after the app layout became a
+      Builder page (scroll restoration is now the layout's
+      `scroll-restoration` region): native, Builder with the built-in layout,
+      and Builder with a saved app layout copy all land on
+      `#lopu-credits`, keep it on reload, start a new page at the top and
+      return on Back.
+- [x] 2026-12-19: A fresh load of `/schemas` stays where the person
+      scrolls. In a new tab, open `/`, then load `/schemas` and scroll down
+      at 1.5 s. On `main` the page jumped back to the top about 4 s after
+      load, in native and Builder at 1280 and 360 px: React Router restored
+      the previous page's saved position, and that update waited for the
+      page's slow first transition. With URL keys it stays put in all four.
+      `/notifications` and `/search?q=` stayed put on `main` too, because
+      their late restore lands before 1 s. `scrollRestorationKey.test.ts`
+      replays the restore through a memory router.
+- [ ] On a paired healthy Mac, dismiss the Things connection panel, reload, and confirm it stays hidden. Settings → Things must still show the panel and restore switch. Stop/disconnect the node or fail a permission check: the panel returns automatically. Switching accounts must not inherit another account’s dismissal. The real Desktop adapter’s unknown transport status must still allow dismissal of a healthy local node; an explicit offline result must reveal it.
+
+
 - [ ] Clicking a NAVIGATING drawer item (top-level or sub-item) closes the
       drawer after navigating on BOTH desktop and mobile; items without a
       destination only select their submenu and keep it open. Search keeps
