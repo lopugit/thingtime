@@ -95,8 +95,8 @@ test('archive menus offer portable copy/cut/download without live sharing or gen
   const menu = buildThingsItemMenu({ thing: { id: 'archive', thingtime: ['chat-archive'], author: { id: 'owner' } } as any, ownerId: 'owner', actCount: 1, clipboardCount: 0 });
   const actions = menu.sections.flatMap(section => section.actions);
   const commands = actions.map(action => action.command);
-  for (const command of ['copy', 'cut', 'download', 'move']) assert.ok(commands.includes(command));
-  for (const command of ['share', 'edit', 'duplicate', 'delete', 'preview', 'inspect']) assert.ok(!commands.includes(command));
+  for (const command of ['copy', 'cut', 'download', 'move', 'delete']) assert.ok(commands.includes(command));
+  for (const command of ['share', 'edit', 'duplicate', 'preview', 'inspect']) assert.ok(!commands.includes(command));
   assert.equal(actions.find(action => action.command === 'storage-placement')?.href,
     '/thing/archive?archive=true&from=things#thing-storage');
 });

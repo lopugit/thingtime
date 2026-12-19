@@ -8950,6 +8950,16 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       each run. Mobile (375px): rows wrap, no horizontal scroll.
 
 ## Things page (`/things`, `remix/app/components/Things/`, `/api/v1/things/bulk`)
+- [ ] Open a disposable device's menu in Grid and List, including search and
+  pinned results. Delete opens a confirmation. Cancel keeps the device. Confirm
+  removes the entry after refresh, revokes its credential, and keeps local and
+  cloud files. Check the confirmation at desktop and mobile widths.
+- [ ] Open Delete from ordinary owned Things and an imported chat archive.
+  Refuse deletion of another owner's Things and keep virtual History folders
+  and archive-only metadata under their own lifecycle controls.
+- [ ] In the Files browser, confirm that Delete moves synced files and linked
+      device entries to Trash and follows the device’s normal approval flow.
+
 
 - [ ] In grid, list and columns (names and previews), one ordinary click on a
       Thing, folder, file or device opens it. Clicking its title behaves the
