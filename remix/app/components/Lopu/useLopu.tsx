@@ -99,7 +99,9 @@ const LopuToast = ({
 }: LopuArgs & { loading?: boolean; countdown?: number | null; onClose: () => void }) => (
   <Box
 		className="lopuToast"
-		role={announceDescription ? 'status' : 'group'}
+		// Chakra's toast wrapper is already the polite live region (role="status",
+		// aria-atomic); a second status here would announce the toast twice.
+		role={announceDescription ? undefined : 'group'}
     pointerEvents="auto"
     userSelect="text"
     p="2px"

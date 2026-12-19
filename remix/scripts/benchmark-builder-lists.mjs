@@ -2,7 +2,7 @@
 // benchmark.browser.tsx) on a 360px phone with the CPU slowed down, measured
 // for the interactions that matter on data-heavy pages.
 //
-//   node scripts/benchmark-builder-lists.mjs [--mode legacy|window|virtual] [--runs 3] [--throttle 4] [--root <remix checkout>]
+//   node scripts/benchmark-builder-lists.mjs [--mode legacy|window|virtual|props] [--runs 3] [--throttle 4] [--root <remix checkout>]
 //
 // --root bundles the app code of another checkout (for example a worktree of
 // main) with this checkout's fixture and dependencies, so "before" and "after"
@@ -93,7 +93,9 @@ try {
 		'dropdown change': [`const select = document.querySelector('select[aria-label="Body"]'); select.value = 'van'; select.dispatchEvent(new Event('change', { bubbles: true }))`, `return document.querySelector('.count')?.textContent?.startsWith('18 ')`],
 		'sort change': [`const select = document.querySelector('select[aria-label="Sort"]'); select.value = 'cheap'; select.dispatchEvent(new Event('change', { bubbles: true }))`, `return [...document.querySelectorAll('.card h2')].map((title) => title.textContent).join() !== initial.order`],
 		pagination: [`document.querySelector('[data-user-pager="next"]').click()`, `return document.querySelector('.card h2')?.textContent === 'Listing 12'`],
-		'show all': [`document.querySelector('[data-user-pager="all"]').click()`, `return document.querySelectorAll('.card').length > 12 || (document.querySelector('nav.pager [role="status"]')?.textContent || '').includes('1–69')`]
+		'show all': [`document.querySelector('[data-user-pager="all"]').click()`, `return document.querySelectorAll('.card').length > 12 || (document.querySelector('nav.pager [role="status"]')?.textContent || '').includes('1–69')`],
+		// One row's per-item $ui state: only that card should draw again.
+		...(mode === 'props' ? { 'row details': [`document.querySelectorAll('.more-toggle')[2].click()`, `return document.querySelectorAll('.more').length === 1`] } : {})
 	};
 	const results = {};
 	const measure = async (name, run) => {
