@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { POST_MEDIA_STYLE_REQUIREMENTS } from '../schemas/attachmentPresentation';
 import { ACCOUNT_COLLECTION_REQUIREMENTS, SUBSPACE_COLLECTION_REQUIREMENTS } from '../utils/relationalCollectionsCapabilities';
 
@@ -1445,4 +1446,13 @@ test('event-driven due work publishes its run contract and the legacy run route 
   const operation = runtime.operations.find((row: { feature: string }) => row.feature === 'api.automation-due-work');
   assert.ok(operation, 'runtime operation');
   assert.deepEqual([...operation.methods].sort(), ['GET', 'POST']);
+});
+
+test('device deletion negotiates the additive disconnect contract on both manifests', () => {
+  const feature = 'api.devices-disconnect';
+  const minimum = '1.1.0';
+  assert.equal(createApiCapabilitiesManifest(Object.keys(routeModules)).features[feature], minimum);
+  assert.equal(thingtimeCapabilityManifest('https://device-delete.test').features[feature].version, minimum);
+  const client = readFileSync(new URL('../hooks/useApi.tsx', import.meta.url), 'utf8');
+  assert.match(client, /requireThingtimeCapability\('api\.devices-disconnect', '1\.1\.0'/);
 });
