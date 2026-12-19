@@ -50,14 +50,14 @@ const ZLadderStory = () => (
 				background={step.kind === 'band' ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-card, #ffffff)'}
 				border="1px solid"
 				borderColor={step.kind === 'band' ? 'var(--tt-border-light, #f0f0f2)' : 'var(--tt-border, #ececef)'}
-				borderRadius="var(--tt-radius-sm, 9px)"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				boxShadow={step.kind === 'band' ? 'none' : 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))'}
 			>
 				<Text
 					fontFamily={MONO}
 					fontSize="11px"
 					fontWeight={700}
-					color={step.kind === 'band' ? 'var(--tt-muted, #9a9aa6)' : 'var(--tt-ink, #16161a)'}
+					color={step.kind === 'band' ? 'var(--tt-text, #5a5a66)' : 'var(--tt-ink, #16161a)'}
 					minWidth="52px"
 				>
 					{step.z}
@@ -80,7 +80,7 @@ const PopoverRow = (props: { icon: string; label: string; hint?: string }) => (
 		textAlign="left"
 		paddingX={2}
 		paddingY="7px"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 		cursor="pointer"
 		_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
 	>
@@ -155,7 +155,7 @@ const MiniRow = (props: { label: string; hint: string; control: string }) => (
 			fontWeight={600}
 			paddingX={2}
 			paddingY="3px"
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 			borderRadius="var(--tt-radius-pill, 999px)"
 			color="var(--tt-muted, #9a9aa6)"
 		>
@@ -169,7 +169,7 @@ const ModalAnatomyStory = () => (
 		position="relative"
 		height="360px"
 		overflow="hidden"
-		border="1px solid var(--tt-border, #ececef)"
+		boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-surface, #fafafb)"
 	>
@@ -242,7 +242,7 @@ const BottomSheetStory = () => (
 		height="380px"
 		maxWidth="320px"
 		overflow="hidden"
-		border="1px solid var(--tt-border, #ececef)"
+		boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-surface, #fafafb)"
 	>
@@ -277,8 +277,7 @@ const BottomSheetStory = () => (
 						paddingX="13px"
 						paddingY="10px"
 						borderRadius="var(--tt-radius-pill, 999px)"
-						border="1px solid"
-						borderColor="var(--tt-border, #ececef)"
+						boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 						background="var(--tt-surface, #fafafb)"
 						color="var(--tt-ink, #16161a)"
 						cursor="pointer"
@@ -289,8 +288,8 @@ const BottomSheetStory = () => (
 				))}
 			</Flex>
 			<Box
-				border="1px solid var(--tt-border, #ececef)"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				paddingX={3}
 				paddingY={2}
 				fontSize="sm"

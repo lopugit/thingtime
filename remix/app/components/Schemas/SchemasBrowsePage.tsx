@@ -16,7 +16,6 @@ import {
 import { BookOpen, Columns3, GitFork, LayoutGrid, Library, Plus, Rows3, Search, Sparkles } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { RenderThing } from '~/components/Kinds';
 import { SchemaTemplateRender } from '~/components/Things/ThingsViews';
 import { EmojiPicker } from '~/components/Emoji/EmojiPicker';
@@ -32,6 +31,7 @@ import type { SchemaThingField } from '~/schemas/registry';
 import { describeSchemaField, flattenSchemaFieldsForDisplay, generateSampleFromFields } from '~/schemas/tools';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 
+import { LOAD_MORE_MARGIN_PX, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { SchemaBuilder, type BuilderPrefill } from './SchemaBuilder';
 import { SchemaThingForm } from './SchemaThingForm';
 import {
@@ -65,8 +65,7 @@ export const kindOf = (name: string) => name.toLowerCase().trim().replace(/\s+/g
 
 const pillProps = (active: boolean) =>
   ({
-    background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-card, #ffffff)',
-    border: '1px solid var(--tt-border, #ececef)',
+    background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)',
     borderRadius: 'full',
     color: active ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #33333c)',
     fontSize: '12px',
@@ -98,7 +97,7 @@ export const ShapeChip = ({ children, dim }: { children: React.ReactNode; dim?: 
   <Flex
     align="center"
     background="var(--tt-surface-alt, #f5f5f7)"
-    borderRadius="var(--tt-radius-xs, 7px)"
+    borderRadius="var(--tt-radius-xs, 6px)"
     gap={1.5}
     opacity={dim ? 0.66 : 1}
     paddingX={2}
@@ -151,9 +150,8 @@ export const SampleRender = ({ source }: { source: SchemaCardSource }) => {
   const thing = React.useMemo(() => ({ kind: kindOf(source.name), ...sample }), [source.name, sample]);
   return (
     <Box
-      background="var(--tt-surface, #fafafb)"
-      border="1px solid var(--tt-border, #ececef)"
-      borderRadius="var(--tt-radius-md, 12px)"
+      background="var(--tt-surface-alt, #f5f5f7)"
+      borderRadius="var(--tt-radius-sm, 8px)"
       overflow="hidden"
       padding={3}
     >
@@ -227,8 +225,8 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
   return (
     <Flex
       background="var(--tt-card, #ffffff)"
-      border="1px solid var(--tt-border, #ececef)"
       borderRadius="var(--tt-radius-lg, 16px)"
+      boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       direction="column"
       gap={3}
       padding={4}
@@ -256,9 +254,8 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
         </Text>
         <Badge
           background={source.origin === 'builtin' ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)'}
-          border="1px solid var(--tt-border, #ececef)"
           borderRadius="full"
-          color="var(--tt-muted, #9a9aa6)"
+          color="var(--tt-text, #5a5a66)"
           fontSize="10px"
           paddingX={2}
           textTransform="none"
@@ -296,7 +293,6 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
           {inherits.map((id) => (
             <Badge
               background="var(--tt-surface, #fafafb)"
-              border="1px solid var(--tt-border, #ececef)"
               borderRadius="full"
               color="var(--tt-text, #33333c)"
               fontSize="10px"
@@ -320,7 +316,7 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
               <Flex
                 align="center"
                 background="var(--tt-surface-alt, #f5f5f7)"
-                borderRadius="var(--tt-radius-xs, 7px)"
+                borderRadius="var(--tt-radius-xs, 6px)"
                 gap={1.5}
                 key={field.path}
                 opacity={system ? 0.7 : 1}
@@ -404,7 +400,6 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
             return (
               <Button
                 background={mine ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
-                border="1px solid var(--tt-border, #ececef)"
                 borderRadius="full"
                 height="26px"
                 key={token}
@@ -429,9 +424,9 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
           <Popover isLazy isOpen={pickerOpen} onClose={() => setPickerOpen(false)} placement="top-start" closeOnBlur={false}>
             <PopoverTrigger>
               <Button
-                border="1px dashed var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="full"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #5a5a66)"
                 height="26px"
                 onClick={(event) => {
                   stop(event);
@@ -446,7 +441,7 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
                 </Flex>
               </Button>
             </PopoverTrigger>
-            <PopoverContent ref={pickerContentRef as any} border="1px solid var(--tt-border, #ececef)" width="320px">
+            <PopoverContent ref={pickerContentRef as any} border="0" boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))" width="320px">
               <PopoverBody padding={2}>
                 <EmojiPicker
                   activeTokens={entry.viewerReactions}
@@ -805,9 +800,9 @@ export const SchemasBrowsePage = () => {
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (observed) => {
-        if (observed.some((observedEntry) => observedEntry.isIntersecting)) loadMoreRef.current();
+        if (sentinelShouldLoadMore(observed, sentinel)) loadMoreRef.current();
       },
-      { rootMargin: '600px 0px' }
+      { rootMargin: `${LOAD_MORE_MARGIN_PX}px 0px` }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
@@ -857,22 +852,21 @@ export const SchemasBrowsePage = () => {
           </Button>
         </Flex>
 
-        {/* same rainbow-ringed input as /search — 2px ring, clipped */}
+        {/* same wash field as /search */}
         <form onSubmit={submit}>
           <Center position="relative" width="100%">
             <Center
-              borderRadius="var(--tt-radius-sm, 9px)"
-              height="56px"
+              borderRadius="var(--tt-radius-sm, 8px)"
+              height="36px"
               overflow="hidden"
-              padding="2px"
               position="relative"
               width="100%"
             >
-              <Rainbow opacity={0.6} position="absolute" repeats={2} thickness={10} />
               <Flex
                 align="center"
-                background="var(--tt-card, #ffffff)"
-                borderRadius="var(--tt-radius-xs, 7px)"
+                _focusWithin={{ boxShadow: 'inset 0 0 0 2px var(--tt-accent, hotpink)' }}
+                background="var(--tt-surface-alt, #f5f5f7)"
+                borderRadius="var(--tt-radius-sm, 8px)"
                 gap={2}
                 height="100%"
                 position="relative"
@@ -882,7 +876,7 @@ export const SchemasBrowsePage = () => {
               >
                 <Search color="var(--tt-muted, #9a9aa6)" size={18} />
                 <Input
-                  _placeholder={{ color: 'var(--tt-muted, #9a9aa6)' }}
+                  _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                   border="none"
                   fontSize="md"
                   height="100%"

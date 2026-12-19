@@ -214,7 +214,7 @@ export default function MarketingIndex() {
 					</MkButton>
 				</Flex>
 				<Flex gap={2} marginTop={4} flexWrap="wrap">
-					{['🌐 Web', '📱 iOS', '⌨️ Raycast', '🔌 API', '🦄 No ads', '🐙 Open source'].map((badge) => (
+					{['🌐 Web', '💻 Mac', '📱 iOS', '⌨️ Raycast', '🔌 API', '🦄 No ads', '🐙 Open source'].map((badge) => (
 						<Box key={badge} as="span" fontSize="12px" fontWeight={700} px={2.5} py={1} border={MK.border} borderRadius={MK.radiusSm} background={MK.cardSolid} color={MK.ink}>
 							{badge}
 						</Box>

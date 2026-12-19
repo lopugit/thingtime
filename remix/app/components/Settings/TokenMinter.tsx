@@ -19,7 +19,17 @@ import { RainbowButton } from './SettingsSection';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
-import { PAT_SCOPE_CATALOG, PAT_VISIBILITY_CATALOG } from '~/api/utils/auth/patScopes';
+import {
+  ALL_PAT_SCOPES,
+  PAT_AUDIENCE_CATALOG,
+  PAT_SCOPE_CATALOG,
+  PAT_VISIBILITY_CATALOG,
+  patAudiencesOfVisibility,
+  patScopeSelected,
+  patScopesIncludeCapability,
+  togglePatAudience,
+  togglePatScope
+} from '~/api/utils/auth/patScopes';
 import type { PatVisibilityMode } from '~/api/utils/auth/patScopes';
 
 // Settings → Token minter: mint scoped, revocable API tokens to hand to an AI
@@ -32,8 +42,8 @@ const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  border: '1px solid var(--tt-border, #ececef)',
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  border: '0',
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const FieldLabel = (props: { children: React.ReactNode }) => (
@@ -123,7 +133,6 @@ const USES_PRESETS: Array<{ label: string; uses: number | null }> = [
 ];
 
 const SCOPES_BY_ID = new Map(PAT_SCOPE_CATALOG.map((scope) => [scope.id, scope]));
-const LEAF_SCOPES = PAT_SCOPE_CATALOG.filter((scope) => scope.id !== 'things');
 const VISIBILITY_BY_ID = new Map(PAT_VISIBILITY_CATALOG.map((mode) => [mode.id, mode]));
 
 // list-row badge for restricted tokens ('all' shows nothing — it's the default)
@@ -133,19 +142,17 @@ const summarizeVisibility = (visibility: PatVisibilityMode | undefined): string 
   return mode ? ` · ${mode.emoji} ${mode.title.toLowerCase()}` : '';
 };
 
-const summarizeScopes = (scopes: string[]): string => {
-  if (scopes.includes('things')) return '🗝️ full things access';
-  return scopes
+const summarizeScopes = (scopes: string[]): string =>
+  scopes
     .map((id) => {
       const scope = SCOPES_BY_ID.get(id);
       return scope ? `${scope.emoji} ${scope.title.toLowerCase()}` : id;
     })
     .join(' · ');
-};
 
 const STATUS_STYLES: Record<PatTokenRow['status'], { label: string; color: string; bg: string }> = {
   active: { label: 'Active', color: '#1a7f37', bg: 'rgba(26, 127, 55, 0.08)' },
-  expired: { label: 'Expired', color: 'var(--tt-muted, #9a9aa6)', bg: 'var(--tt-surface-alt, #f5f5f7)' },
+  expired: { label: 'Expired', color: 'var(--tt-text, #5a5a66)', bg: 'var(--tt-surface-alt, #f5f5f7)' },
   exhausted: { label: 'Out of uses', color: '#9a6700', bg: 'rgba(154, 103, 0, 0.08)' },
   revoked: { label: 'Revoked', color: '#cf222e', bg: 'rgba(207, 34, 46, 0.08)' }
 };
@@ -217,21 +224,20 @@ export const TokenMinter = (props: { userId: string }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.userId]);
 
-  // --- scope selection: the 'things' chip is the master switch; unticking a
-  // leaf while it's on converts to "every leaf except that one".
+  // --- scope selection: every catalog entry is an independent tick box
+  // (patScopes.ts togglePatScope, shared with the agent-request popup). The
+  // 'things' chip ticks its whole family; unticking one Things leaf while it is
+  // on converts to "every Things leaf except that one". Other families
+  // (agents.report, Lopu, Actions) are never touched by a Things toggle.
   const fullAccess = selectedScopes.includes('things');
-  const scopeActive = (id: string) => fullAccess || selectedScopes.includes(id);
-
-  const toggleScope = (id: string) => {
-    if (id === 'things') {
-      setSelectedScopes(fullAccess ? [] : ['things']);
-      return;
-    }
-    if (fullAccess) {
-      setSelectedScopes(LEAF_SCOPES.map((scope) => scope.id).filter((leaf) => leaf !== id));
-      return;
-    }
-    setSelectedScopes((prev) => (prev.includes(id) ? prev.filter((scope) => scope !== id) : [...prev, id]));
+  const scopeActive = (id: string) => patScopeSelected(selectedScopes, id);
+  const toggleScope = (id: string) => setSelectedScopes((prev) => togglePatScope(prev, id));
+  const hasCapability = patScopesIncludeCapability(selectedScopes);
+  const audiences = patAudiencesOfVisibility(visibility);
+  const toggleAudience = (audience: (typeof PAT_AUDIENCE_CATALOG)[number]['id']) => {
+    const next = togglePatAudience(visibility, audience);
+    if (next) setVisibility(next);
+    else lopu({ title: 'Keep at least one audience 🌗', description: 'Tick Public, Private, or Hidden link things only.', status: 'info', duration: 4000 });
   };
 
   // --- expiry: chips, log slider, and value+unit inputs all drive the same
@@ -270,7 +276,7 @@ export const TokenMinter = (props: { userId: string }) => {
     expiresInMs === null ? 'This token never expires ∞' : `Expires ${new Date(Date.now() + expiresInMs).toLocaleString()}`;
 
   const handleMint = async () => {
-    const scopes = fullAccess ? ['things'] : selectedScopes;
+    const scopes = selectedScopes;
     if (!scopes.length) {
       lopu({
         title: 'Pick at least one permission 🔐',
@@ -359,7 +365,7 @@ export const TokenMinter = (props: { userId: string }) => {
         <Flex alignItems="center">
           <FieldLabel>Permissions 🔐</FieldLabel>
           <Flex marginLeft="auto" columnGap={1}>
-            <Button size="xs" variant="ghost" onClick={() => setSelectedScopes(['things'])}>
+            <Button size="xs" variant="ghost" onClick={() => setSelectedScopes([...ALL_PAT_SCOPES])}>
               Select all ✅
             </Button>
             <Button size="xs" variant="ghost" onClick={() => setSelectedScopes([])}>
@@ -372,22 +378,28 @@ export const TokenMinter = (props: { userId: string }) => {
             <Button
               key={scope.id}
               size="xs"
+              role="checkbox"
+              aria-checked={scopeActive(scope.id)}
               variant={chipVariant(scopeActive(scope.id))}
-              opacity={scope.id !== 'things' && fullAccess ? 0.75 : 1}
+              opacity={scope.id.startsWith('things.') && fullAccess ? 0.75 : 1}
               title={scope.description}
               onClick={() => toggleScope(scope.id)}
             >
-              {scope.emoji} {scope.title}
+              {scopeActive(scope.id) ? '☑︎' : '☐'} {scope.emoji} {scope.title}
             </Button>
           ))}
         </Flex>
         <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" whiteSpace="normal">
-          {fullAccess
-            ? 'Full access — the token can do everything with your things. Untick a permission to narrow it.'
-            : selectedScopes.length
-              ? `This token can: ${summarizeScopes(selectedScopes)}`
-              : 'Pick at least one permission.'}
+          {selectedScopes.length
+            ? `This token can: ${summarizeScopes(selectedScopes)}${fullAccess ? ' (every Things permission — untick one to narrow it)' : ''}`
+            : 'Pick at least one permission.'}
         </Text>
+        {hasCapability && (
+          <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" whiteSpace="normal">
+            ⚠️ Lopu and Action permissions act as you through those features. The Things switches and audience below
+            do not narrow them.
+          </Text>
+        )}
 
         {/* sandbox: WHAT the token may do is the chips above; WHICH things it
             may do it to is this switch */}
@@ -450,15 +462,17 @@ export const TokenMinter = (props: { userId: string }) => {
         <Flex flexDirection="column" rowGap={1} paddingTop={1}>
           <FieldLabel>Visibility 🌗</FieldLabel>
           <Flex columnGap={1} rowGap={1} flexWrap="wrap">
-            {PAT_VISIBILITY_CATALOG.map((mode) => (
+            {PAT_AUDIENCE_CATALOG.map((audience) => (
               <Button
-                key={mode.id}
+                key={audience.id}
                 size="xs"
-                variant={chipVariant(visibility === mode.id)}
-                title={mode.description}
-                onClick={() => setVisibility(mode.id)}
+                role="checkbox"
+                aria-checked={audiences.includes(audience.id)}
+                variant={chipVariant(audiences.includes(audience.id))}
+                title={audience.description}
+                onClick={() => toggleAudience(audience.id)}
               >
-                {mode.emoji} {mode.title}
+                {audiences.includes(audience.id) ? '☑︎' : '☐'} {audience.emoji} {audience.title}
               </Button>
             ))}
           </Flex>
@@ -581,10 +595,7 @@ export const TokenMinter = (props: { userId: string }) => {
         <Flex
           flexDirection="column"
           rowGap={2}
-          padding={4}
-          borderRadius="var(--tt-radius-md, 12px)"
-          border="1px dashed var(--tt-accent, #16161a)"
-          background="var(--tt-surface-alt, #f5f5f7)"
+          paddingY={3}
         >
           <Text fontSize="sm" fontWeight={600}>
             Here’s your token — copy it now 🤫
@@ -614,9 +625,8 @@ export const TokenMinter = (props: { userId: string }) => {
             fontSize="11px"
             fontFamily={MONO}
             padding={2}
-            borderRadius="var(--tt-radius-sm, 9px)"
-            border="1px solid var(--tt-border, #ececef)"
-            background="var(--tt-card, #ffffff)"
+            borderRadius="var(--tt-radius-sm, 8px)"
+            background="var(--tt-surface-alt, #f5f5f7)"
             overflowX="auto"
             whiteSpace="pre"
           >
@@ -651,7 +661,7 @@ export const TokenMinter = (props: { userId: string }) => {
             }
             meta.push(lastUsed ? `last used ${lastUsed}` : 'never used');
             return (
-              <Flex key={token.id} alignItems="center" columnGap={3} paddingY={2} borderTop="1px solid var(--tt-border, #ececef)">
+              <Flex key={token.id} alignItems="center" columnGap={3} paddingY={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
                 <Box minWidth={0}>
                   <Flex alignItems="center" columnGap={2}>
                     <Text fontSize="sm" color="var(--tt-ink, #16161a)" noOfLines={1}>

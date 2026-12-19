@@ -194,12 +194,11 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 				paddingX={2}
 				height="24px"
 				borderRadius="999px"
-				border={LOPU_UI.border}
 				background={LOPU_UI.surfaceAlt}
-				color={LOPU_UI.muted}
+				color="var(--tt-text, #5a5a66)"
 				cursor="pointer"
-				transition={`color ${LOPU_UI.transitionFast}, border-color ${LOPU_UI.transitionFast}`}
-				_hover={{ color: LOPU_UI.ink, borderColor: LOPU_UI.faint }}
+				transition={`color ${LOPU_UI.transitionFast}, background ${LOPU_UI.transitionFast}`}
+				_hover={{ color: LOPU_UI.ink, background: LOPU_UI.surfaceHover }}
 				_focusVisible={{ outline: `2px solid ${LOPU_UI.ink}`, outlineOffset: '1px' }}
 				onClick={() => setMenuOpen((prev) => !prev)}
 			>
@@ -222,7 +221,6 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 					overflowY="auto"
 					padding={1}
 					background={LOPU_UI.card}
-					border={LOPU_UI.border}
 					borderRadius={LOPU_UI.radiusMd}
 					boxShadow={LOPU_UI.shadowFloating}
 				>
@@ -799,7 +797,7 @@ export const LopuHost = () => {
 			{chipVisible && <ModelChip catalog={catalog} hasCatalog={hasCatalog} providerId={chatProviderId} providerName={chatProviderName} vaultProviders={chatStore.vaultProviders} />}
 			{variant === 'frame' && <Box position="relative" ref={layoutRef} data-lopu-control>
 				<button type="button" aria-label="Window layout" aria-expanded={layoutOpen} onClick={() => setLayoutOpen(!layoutOpen)} style={{ padding: 6, display: 'flex' }}><PanelsTopLeft size={15} /></button>
-				{layoutOpen && <Flex position="absolute" right={0} top="34px" zIndex={3} width="220px" maxW="calc(100vw - 24px)" p={3} gap={2} direction="column" bg={LOPU_UI.card} border={LOPU_UI.border} borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setLayoutOpen(false); } }}>
+				{layoutOpen && <Flex position="absolute" right={0} top="34px" zIndex={3} width="220px" maxW="calc(100vw - 24px)" p={3} gap={2} direction="column" bg={LOPU_UI.card} borderRadius={LOPU_UI.radiusMd} boxShadow={LOPU_UI.shadowPopover} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setLayoutOpen(false); } }}>
 					<Text fontSize="xs" fontWeight={700}>Window position</Text>
 					<Select size="sm" aria-label="Dock Lopu" value={settings.dock} onChange={event => setDock(event.target.value as LopuDock)}>
 						<option value="free">Floating</option>{(['top', 'left', 'bottom', 'right'] as const).map(side => <option key={side} value={side}>{side[0].toUpperCase() + side.slice(1)}</option>)}
@@ -852,7 +850,6 @@ export const LopuHost = () => {
 					height={`${frameHeight}px`}
 					flexDirection="column"
 					background={LOPU_UI.card}
-					border={LOPU_UI.border}
 					borderRadius={docked ? 0 : LOPU_UI.radiusLg}
 					boxShadow={LOPU_UI.shadowFloating}
 					overflow="hidden"
@@ -918,7 +915,8 @@ export const LopuHost = () => {
 					left={launcherPos ? `${launcherPos.x}px` : undefined}
 					top={launcherPos ? `${launcherPos.y}px` : undefined}
 					right={launcherPos ? undefined : `calc(var(--thingtime-safe-area-right, env(safe-area-inset-right, 0px)) + ${LOPU_LAUNCHER_INSET}px)`}
-					bottom={launcherPos ? undefined : `calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + ${LOPU_LAUNCHER_BOTTOM_INSET}px)`}
+					// An app-shell navbar's bottom dock (--tt-shell-inset-bottom) already includes the safe area.
+					bottom={launcherPos ? undefined : `calc(max(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)), var(--tt-shell-inset-bottom, 0px)) + ${LOPU_LAUNCHER_BOTTOM_INSET}px)`}
 					width={`${LOPU_LAUNCHER_SIZE}px`}
 					height={`${LOPU_LAUNCHER_SIZE}px`}
 				>

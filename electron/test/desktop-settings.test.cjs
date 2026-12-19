@@ -176,6 +176,22 @@ test('menu icon choices persist without exposing the custom local file path', as
 	}
 });
 
+test('automatic app updates default on, persist off, and stay on for settings written before the option existed', async () => {
+	const root = await mkdtemp(path.join(tmpdir(), 'thingtime-desktop-settings-'));
+	const filePath = path.join(root, 'desktop-settings.json');
+	try {
+		const store = new DesktopSettingsStore({ filePath });
+		assert.equal((await store.initialize()).autoUpdateApp, true);
+		await assert.rejects(store.setAutoUpdateApp('no'), /Choose whether/u);
+		assert.equal((await store.setAutoUpdateApp(false)).autoUpdateApp, false);
+		assert.equal((await new DesktopSettingsStore({ filePath }).initialize()).autoUpdateApp, false);
+		await writeFile(filePath, JSON.stringify({ customEndpoints: [], schemaVersion: 3, selectedEndpointId: 'production' }), { mode: 0o600 });
+		assert.equal((await new DesktopSettingsStore({ filePath }).initialize()).autoUpdateApp, true);
+	} finally {
+		await rm(root, { force: true, recursive: true });
+	}
+});
+
 test('managed node launch preference defaults on, persists off, and migrates older settings safely', async () => {
 	const root = await mkdtemp(path.join(tmpdir(), 'thingtime-desktop-settings-'));
 	const filePath = path.join(root, 'desktop-settings.json');

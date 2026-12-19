@@ -6,6 +6,8 @@ import React from 'react';
 import { Box, Button, Checkbox, Flex, Input, Select, Switch, Text, Textarea } from '@chakra-ui/react';
 
 import { RichTextModal } from './RichTextModal';
+import { SuitePageControls } from './SuitePageControls';
+import { ReusableProgramEditors } from './ReusableProgramEditors';
 
 import { useLopu } from '~/components/Lopu/useLopu';
 import { ThingAudienceControl } from '~/components/Sharing/ThingAudienceControl';
@@ -15,11 +17,16 @@ import { DRAWER_Z } from '../Nav/Drawer/useDrawer';
 import { sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { BorderControl, CornersControl, SegmentedControl, ShadowControl, SidesControl } from './FigmaControls';
 import { CssPropertyEditor, HtmlAttributeEditor, HtmlSourceEditor } from '~/components/ElementInspector/ElementInspector';
-import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName } from '~/components/Kinds/htmlRenderPolicy';
+import { allowsAuthoredHtmlAttribute, authoredHtmlAttributeName, authoredHtmlPropName, BUILDER_EDIT_INERT_PROPS, HTML_ALLOWED_TAGS } from '~/components/Kinds/htmlRenderPolicy';
 import {
 	blockLabel,
+	blockLayout,
+	canAddBlockChildren,
 	findBlock,
+	gridColumnsCss,
+	gridColumnsOf,
 	moveBlockRelative,
+	withLayoutCss,
 	removeBlock,
 	updateBlock,
 	type WebpageBlock,
@@ -112,8 +119,6 @@ export const InspectorReopenPill = ({ onClick }: { onClick: () => void }) => (
 		paddingX="12px"
 		paddingY="9px"
 		borderRadius="var(--tt-radius-pill, 999px)"
-		border="1px solid"
-		borderColor="var(--tt-border, #ececef)"
 		background="var(--tt-card, #ffffff)"
 		color="var(--tt-ink, #16161a)"
 		boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
@@ -158,12 +163,11 @@ const FieldPair = ({ children }: { children: React.ReactNode }) => (
 
 const inputStyles = {
 	size: 'sm' as const,
-	border: '1px solid',
-	borderColor: 'var(--tt-border, #ececef)',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
-	background: 'var(--tt-card, #ffffff)',
+	border: 0,
+	borderRadius: 'var(--tt-radius-sm, 8px)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
 	// placeholders must read as hints, never as real values
-	_placeholder: { color: 'var(--tt-faint, #b6b6c0)' }
+	_placeholder: { color: 'var(--tt-text, #5a5a66)' }
 };
 
 const ALIGN_OPTIONS: Array<WebpageBlockAlign | ''> = ['', 'start', 'center', 'end', 'stretch'];
@@ -330,11 +334,98 @@ const RichTextEditorButton = ({
 	);
 };
 
-const StructuredValue = ({value,onChange}:{value:unknown;onChange:(value:unknown)=>void}) => {
+const StructuredValue = ({value,onChange,label='Action inputs'}:{value:unknown;onChange:(value:unknown)=>void;label?:string}) => {
  const encoded=value === undefined ? '' : JSON.stringify(value,null,2);
  const [draft,setDraft]=React.useState(encoded),[error,setError]=React.useState('');
  React.useEffect(()=>{setDraft(encoded);setError('');},[encoded]);
- return <><Textarea aria-label="Action inputs" value={draft} onChange={e=>{const text=e.target.value;setDraft(text);try { const parsed=text.trim() ? JSON.parse(text) : undefined;onChange(parsed);setError(''); } catch {setError('Enter valid JSON; the saved inputs stay unchanged until it is valid.');}}}/>{error && <Text role="alert" fontSize="xs">{error}</Text>}</>;
+ return <><Textarea aria-label={label} value={draft} onChange={e=>{const text=e.target.value;setDraft(text);try { const parsed=text.trim() ? JSON.parse(text) : undefined;onChange(parsed);setError(''); } catch {setError('Enter valid JSON; the saved inputs stay unchanged until it is valid.');}}}/>{error && <Text role="alert" fontSize="xs">{error}</Text>}</>;
+};
+
+// Suggested in the tag picker; any other allowed tag can still be typed.
+const COMMON_TAGS = ['div', 'section', 'article', 'aside', 'header', 'footer', 'main', 'nav', 'h1', 'h2', 'h3', 'h4', 'p', 'span', 'a',
+	'strong', 'em', 'small', 'blockquote', 'ul', 'ol', 'li', 'img', 'figure', 'figcaption', 'button', 'input', 'label', 'textarea',
+	'select', 'form', 'fieldset', 'details', 'summary', 'hr'].filter(tag => HTML_ALLOWED_TAGS.has(tag));
+
+// The tag commits only once it names an allowed element, so a half-typed
+// name never renders. The draft stays in the field while the user types.
+const ElementTagPicker = ({ tag, onChange }: { tag: string; onChange: (tag: string) => void }) => {
+	const listId = React.useId();
+	const [draft, setDraft] = React.useState<string | null>(null);
+	const typed = (draft ?? tag).trim().toLowerCase();
+	return (
+		<FieldRow label="Element">
+			<Input {...inputStyles} aria-label="Element tag" list={listId} value={draft ?? tag} placeholder="div"
+				onChange={event => {
+					setDraft(event.target.value);
+					const next = event.target.value.trim().toLowerCase();
+					if (next && next !== tag && HTML_ALLOWED_TAGS.has(next)) onChange(next);
+				}}
+				onBlur={() => setDraft(null)} />
+			<datalist id={listId}>{COMMON_TAGS.map(option => <option key={option} value={option} />)}</datalist>
+			{typed && !HTML_ALLOWED_TAGS.has(typed) ? (
+				<Text color="var(--tt-muted, #9a9aa6)" fontSize="xs">“{typed}” is not an allowed element. The block stays a {tag}.</Text>
+			) : null}
+		</FieldRow>
+	);
+};
+
+const FLEX_ALIGN = ['', 'flex-start', 'center', 'flex-end', 'stretch', 'baseline'];
+const FLEX_JUSTIFY = ['', 'flex-start', 'center', 'flex-end', 'space-between', 'space-around', 'space-evenly'];
+
+// Friendly controls for how an element lays out its children. They only write
+// block.css, so the same values stay editable in the CSS list below.
+const ElementLayoutControls = ({ block, onCss, onLayout }: {
+	block: WebpageBlock;
+	onCss: (key: string, value: string) => void;
+	onLayout: (kind: WebpageContainerDirection | null) => void;
+}) => {
+	const layout = blockLayout(block);
+	const cssSelect = (label: string, key: string, options: string[]) => {
+		const current = block.css?.[key] || '';
+		// a value typed in the CSS list stays visible and selected
+		const values = options.includes(current) ? options : [...options, current];
+		return (
+			<FieldRow label={label}>
+				<Select {...inputStyles} aria-label={label} value={current} onChange={event => onCss(key, event.target.value)}>
+					{values.map(option => <option key={option || 'default'} value={option}>{option || 'default'}</option>)}
+				</Select>
+			</FieldRow>
+		);
+	};
+	return (
+		<Flex flexDirection="column" rowGap={3}>
+			<SegmentedControl label="Children layout" testIdPrefix="element-layout" value={layout?.kind || ''} onChange={next => onLayout((next || null) as WebpageContainerDirection | null)}
+				options={[
+					{ value: '', label: 'none', title: 'No flex or grid layout' },
+					{ value: 'column', label: 'column', title: 'Stack children vertically' },
+					{ value: 'row', label: 'row', title: 'Place children side by side' },
+					{ value: 'grid', label: 'grid', title: 'Place children in grid cells' }
+				]} />
+			{layout ? <>
+				<Flex flexWrap="wrap" gap={2}>
+					<CssField label="Gap" cssKey="gap" block={block} onCss={onCss} placeholder="0" />
+					{layout.kind === 'grid' ? (
+						<Flex flexDirection="column" rowGap={1} flex="1 1 45%" minWidth="80px">
+							<Text color="var(--tt-muted, #9a9aa6)" fontSize="10px" fontWeight={600} textTransform="uppercase" letterSpacing="0.06em">Columns</Text>
+							<ClampedNumberInput value={gridColumnsOf(block) ?? undefined} min={1} max={Number.MAX_SAFE_INTEGER}
+								placeholder={block.css?.['grid-template-columns'] || 'auto'} testId="element-grid-columns"
+								onCommit={next => onCss('grid-template-columns', next ? gridColumnsCss(next) : '')} />
+						</Flex>
+					) : null}
+				</Flex>
+				{layout.kind !== 'grid' ? (
+					<Checkbox size="sm" isChecked={(block.css?.['flex-wrap'] || '').startsWith('wrap')} data-testid="element-layout-wrap"
+						onChange={event => onCss('flex-wrap', event.target.checked ? 'wrap' : '')}>
+						Wrap onto new lines
+					</Checkbox>
+				) : null}
+				<FieldPair>
+					{cssSelect('Align items', 'align-items', FLEX_ALIGN)}
+					{cssSelect('Justify content', 'justify-content', FLEX_JUSTIFY)}
+				</FieldPair>
+			</> : null}
+		</Flex>
+	);
 };
 
 const BlockInspector = ({
@@ -377,11 +468,12 @@ const BlockInspector = ({
 
 	const component = block.type === 'component' ? draft.componentsByRef[block.component || ''] : null;
 	const specs = React.useMemo(() => sanitizeArgSpecs(component?.crystal?.args), [component?.crystal?.args]);
+	const ownBlockIds = React.useMemo(() => collectBlockIds([block]), [block]);
 
 	return (
 		<Flex flexDirection="column" rowGap={3}>
 			<Flex alignItems="center" justifyContent="space-between" columnGap={2}>
-				<Eyebrow>Selected block · {blockLabel(block)}</Eyebrow>
+				<Eyebrow>Selected block · {blockLabel(block, component?.crystal?.name)}</Eyebrow>
 				<Flex columnGap={1} flexShrink={0}>
 					{([-1, 1] as const).map((delta) => (
 						<Box
@@ -394,11 +486,10 @@ const BlockInspector = ({
 							lineHeight="1"
 							paddingX="5px"
 							paddingY="3px"
-							borderRadius="var(--tt-radius-xs, 7px)"
-							border="1px solid"
-							borderColor="var(--tt-border, #ececef)"
+							borderRadius="var(--tt-radius-xs, 6px)"
+							background="var(--tt-surface-alt, #f5f5f7)"
 							cursor="pointer"
-							_hover={{ color: 'var(--tt-ink, #16161a)', borderColor: 'var(--tt-muted, #9a9aa6)' }}
+							_hover={{ color: 'var(--tt-ink, #16161a)', background: 'var(--tt-surface-hover, #ececee)' }}
 							onClick={() => draft.setBlocks(moveBlockRelative(draft.blocks, block.id, delta))}
 						>
 							{delta === -1 ? '↑' : '↓'}
@@ -436,8 +527,14 @@ const BlockInspector = ({
 
    {['element', 'collection', 'condition'].includes(block.type) ? <>
     {block.type === 'element' ? <>
-     <FieldRow label="Element"><Input {...inputStyles} aria-label="Element tag" value={block.tag || 'div'} onChange={e => patch({ tag: e.target.value })} /></FieldRow>
-     <FieldRow label="Text"><Textarea {...inputStyles} aria-label="Block text" value={block.text || ''} onChange={e => patch({ text: e.target.value })} /></FieldRow>
+     <ElementTagPicker key={block.id} tag={block.tag || 'div'} onChange={tag => patch({ tag })} />
+     {block.value === undefined ? <FieldRow label="Text"><Textarea {...inputStyles} aria-label="Block text" value={block.text || ''} onChange={e => patch({ text: e.target.value })} /></FieldRow>
+      // A text run expanded from a Component: plain text, or one ttExpr / ttCount / ttArg.
+      : typeof block.value === 'string' ? <FieldRow label="Value"><Textarea {...inputStyles} aria-label="Block value" value={block.value} onChange={e => patch({ value: e.target.value })} /></FieldRow>
+      : <FieldRow label="Value"><StructuredValue key={`${block.id}-value`} label="Block value" value={block.value} onChange={value => value !== undefined && patch({ value })} /></FieldRow>}
+     {block.wrap ? <FieldRow label={'ttUse' in block.wrap ? 'Child template use' : 'ttSlot' in block.wrap ? 'Slot' : 'Named values'}>
+      <StructuredValue key={`${block.id}-wrap`} label="Block wrap" value={block.wrap} onChange={value => value && typeof value === 'object' && patch({ wrap: value as typeof block.wrap })} />
+     </FieldRow> : null}
      {block.tag?.startsWith('tt-') ? ['name', 'placeholder', 'defaultValue', 'href', 'src', 'alt', 'title', 'type', 'data-tt-action'].map(key => <FieldRow key={key} label={key}>
       <Input {...inputStyles} aria-label={`Element ${key}`} value={String(block.props?.[key] ?? '')} onChange={event => patch({ props: { ...block.props, [key]: event.target.value } })} />
      </FieldRow>) : <HtmlAttributeEditor
@@ -451,13 +548,14 @@ const BlockInspector = ({
        ...(['input', 'textarea', 'select'].includes(block.tag || '') ? ['defaultvalue'] : []),
        ...(block.tag === 'input' && ['checkbox', 'radio'].includes(String(block.props?.type || '')) ? ['checked', 'defaultchecked'] : []),
        ...(['input', 'button'].includes(block.tag || '') ? ['type'] : []),
-       ...(block.tag === 'a' ? ['href'] : []),
+       ...(block.tag === 'a' ? ['href', 'target', 'rel', 'aria-label'] : []),
        ...(block.tag === 'img' ? ['alt'] : []),
        'data-tt-action'
       ]}
       inputLabelPrefix="Element"
       showRestricted
       isAllowed={canEditAttribute}
+      note={name => BUILDER_EDIT_INERT_PROPS.includes(authoredHtmlPropName(name)) ? 'Off while you edit here. It applies in View and on the live page.' : undefined}
       value={elementAttributeValues}
       onChange={next => {
        const props = { ...block.props };
@@ -635,6 +733,10 @@ const BlockInspector = ({
 					value={block.html || ''} onChange={html => patch({ html })} />
 			) : null}
 
+			{block.type === 'element' && canAddBlockChildren(block) ? (
+				<ElementLayoutControls block={block} onCss={setCss} onLayout={kind => patch({ css: withLayoutCss(block.css, kind) })} />
+			) : null}
+
 			{block.type === 'container' ? (
 				<>
 					<FieldRow label="Direction">
@@ -714,6 +816,8 @@ const BlockInspector = ({
 					)}
 				</>
 			) : null}
+
+			<ReusableProgramEditors blockIds={ownBlockIds} />
 
 			{block.type !== 'native' ? (
 				<>
@@ -903,8 +1007,6 @@ export const BuilderDrawer = (props: {
 			zIndex={DRAWER_Z}
 			flexDirection="column"
 			background="var(--tt-card, #ffffff)"
-			borderLeft="1px solid"
-			borderColor="var(--tt-border, #ececef)"
 			boxShadow="var(--tt-shadow-panel, -8px 0 24px rgba(0, 0, 0, 0.06))"
 			paddingTop="calc(var(--thingtime-safe-area-top, 0px) + 12px)"
 		>
@@ -955,7 +1057,7 @@ export const BuilderDrawer = (props: {
 			<Flex flexDirection="column" rowGap={4} padding={4} flex="1" minHeight={0} overflowY="auto" paddingBottom={props.footerSpace}>
 				{props.onSelectBlock ? <FieldRow label="Blocks"><Select aria-label="Select block" value={props.selectedId || ''} onChange={e=>props.onSelectBlock?.(e.target.value)}>
      <option value="">Select a block…</option>
-     {(() => { const rows:React.ReactNode[]=[]; const queue=draft.blocks.map(block=>({block,depth:0})).reverse(); while(queue.length) { const {block,depth}=queue.pop()!; rows.push(<option key={block.id} value={block.id}>{'· '.repeat(depth)}{blockLabel(block)}</option>); if(block.children) for(const child of [...block.children].reverse()) queue.push({block:child,depth:depth+1}); } return rows; })()}
+     {(() => { const rows:React.ReactNode[]=[]; const queue=draft.blocks.map(block=>({block,depth:0})).reverse(); while(queue.length) { const {block,depth}=queue.pop()!; rows.push(<option key={block.id} value={block.id}>{'· '.repeat(depth)}{blockLabel(block, block.type==='component' ? draft.componentsByRef[block.component || '']?.crystal?.name : undefined)}</option>); if(block.children) for(const child of [...block.children].reverse()) queue.push({block:child,depth:depth+1}); } return rows; })()}
     </Select></FieldRow> : null}
     {props.helpText ? <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">{props.helpText}</Text> : null}
 				{selected ? (
@@ -1048,6 +1150,7 @@ export const BuilderDrawer = (props: {
 					</Flex>
 				</Box>
 
+				{mode === 'page' && !draft.branch ? <SuitePageControls draft={draft} /> : null}
 				{!props.hideTransfer && !draft.branch && <ThingTransferControls id={pageId} linkKey={draft.resolved?.page?.linkKey}
 					disabledReason={!pageId || source !== 'user' || draft.dirty || metaDirty || anyDirty ? 'Save this page before copying or downloading its saved content.' : undefined} />}
 				<Flex columnGap={2}>

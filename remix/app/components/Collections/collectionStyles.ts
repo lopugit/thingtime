@@ -29,10 +29,10 @@ export const collectionStyles = `
 .tt-collection-controls select,
 .tt-collection-pagination select {
 	min-height: 36px;
-	border: 1px solid var(--sw-line, var(--tt-border));
-	border-radius: 8px;
+	border: 0;
+	border-radius: var(--tt-radius-sm, 8px);
 	padding: 7px 9px;
-	background: var(--sw-bg, var(--tt-bg));
+	background: var(--tt-surface-alt, #f5f5f7);
 	color: inherit;
 	min-width: 0;
 	max-width: 100%;
@@ -41,7 +41,6 @@ export const collectionStyles = `
 }
 .tt-collection-search input {
 	width: 100%;
-	background: transparent;
 }
 .tt-collection-count,
 .tt-collection-empty,
@@ -66,10 +65,17 @@ export const collectionStyles = `
 .tt-collection-pagination button,
 .tt-collection-more > button {
 	min-height: 36px;
-	border: 1px solid var(--sw-line, var(--tt-border));
-	border-radius: 8px;
+	border: 0;
+	border-radius: var(--tt-radius-sm, 8px);
 	padding: 7px 10px;
+	background: var(--tt-surface-alt, #f5f5f7);
+	color: inherit;
 	font-size: 12px;
+}
+.tt-collection-controls button:hover:not(:disabled),
+.tt-collection-pagination button:hover:not(:disabled),
+.tt-collection-more > button:hover:not(:disabled) {
+	background: var(--tt-surface-hover, #ececee);
 }
 .tt-collection-controls button:disabled,
 .tt-collection-pagination button:disabled,

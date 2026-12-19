@@ -495,7 +495,7 @@ export const ChatView = (props: ChatViewProps) => {
           fontSize="11px"
           textAlign="center"
           background="var(--tt-surface-alt, #f7f7f9)"
-          color="var(--tt-muted, #777782)"
+          color="var(--tt-text, #5a5a66)"
           borderBottom="1px solid var(--tt-border-light, #f3f3f5)"
           whiteSpace="normal"
         >

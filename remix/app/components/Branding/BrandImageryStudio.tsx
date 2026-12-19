@@ -50,9 +50,8 @@ const LOGO_GROUPS: Array<{ group: string; label: string }> = [
 
 const selectStyles = {
   size: 'sm' as const,
-  height: '38px',
-  borderRadius: '11px',
-  borderColor: 'var(--tt-border, #e6e6ea)',
+  height: '36px',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   bg: 'var(--tt-card, #fff)',
   color: 'var(--tt-ink, #16161a)',
   fontWeight: 600,
@@ -280,9 +279,8 @@ export const BrandImageryStudio = ({
                   <ChipLabel>{side === 'width' ? 'Width · px' : 'Height · px'}</ChipLabel>
                   <Input
                     size="sm"
-                    height="38px"
-                    borderRadius="11px"
-                    borderColor="var(--tt-border, #e6e6ea)"
+                    height="36px"
+                    borderRadius="var(--tt-radius-sm, 8px)"
                     fontFamily={MONO}
                     fontSize="13px"
                     inputMode="numeric"
@@ -306,9 +304,7 @@ export const BrandImageryStudio = ({
           <Flex gap="8px" flexWrap="wrap">
             <Button
               size="sm"
-              height="38px"
-              px={4}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 8px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-ink, #16161a)"
               fontWeight={600}
@@ -320,9 +316,7 @@ export const BrandImageryStudio = ({
             </Button>
             <Button
               size="sm"
-              height="38px"
-              px={4}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 8px)"
               bg="var(--tt-surface-alt, #f5f5f7)"
               color="var(--tt-ink, #16161a)"
               fontWeight={600}
@@ -396,8 +390,7 @@ export const BrandImageryStudio = ({
                     <Input
                       size="sm"
                       height="36px"
-                      borderRadius="11px"
-                      borderColor="var(--tt-border, #e6e6ea)"
+                      borderRadius="var(--tt-radius-sm, 8px)"
                       fontFamily={MONO}
                       fontSize="13px"
                       inputMode="numeric"
@@ -417,9 +410,7 @@ export const BrandImageryStudio = ({
           <Flex gap="8px" flexWrap="wrap" alignItems="center">
             <Button
               size="sm"
-              height="40px"
-              px={5}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 8px)"
               bg="var(--tt-ink, #16161a)"
               color="var(--tt-card, #fff)"
               fontWeight={600}
@@ -433,9 +424,7 @@ export const BrandImageryStudio = ({
             </Button>
             <Button
               size="sm"
-              height="40px"
-              px={4}
-              borderRadius="11px"
+              borderRadius="var(--tt-radius-sm, 8px)"
               bg="transparent"
               color="var(--tt-text, #5a5a66)"
               fontWeight={600}

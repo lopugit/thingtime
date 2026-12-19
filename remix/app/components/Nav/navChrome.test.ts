@@ -15,6 +15,16 @@ test('browser navigation shares the drawer trigger control grid and keeps Comman
 	assert.doesNotMatch(source, /thingtime-electron-desktop/u);
 });
 
+test('phones show one brand mark: the right section has no home link beside the navigation logo', async () => {
+	const source = await readFile(new URL('./Nav.tsx', import.meta.url), 'utf8');
+	const right = source.slice(source.indexOf('className="nav-right-section"'), source.indexOf('<NavLogoMenu />'));
+
+	assert.ok(right.length > 0);
+	assert.doesNotMatch(right, /name="🦄"|<Link to="\/">/u);
+	// the desktop home link and its gallop easter egg stay in the left section
+	assert.match(source, /className="nav-home-link"[\s\S]*?display=\{\{ base: 'none', md: 'flex' \}\}[\s\S]*?onClick=\{onLogoClick\}/u);
+});
+
 test('footer links the exact deployment branch and full commit SHA', async () => {
 	const source = await readFile(new URL('./Footer.tsx', import.meta.url), 'utf8');
 

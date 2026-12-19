@@ -237,7 +237,7 @@ export const SubscriptionEditorModal = ({
               <Spinner />
             </Flex>
           ) : loadError ? (
-            <Box borderWidth="1px" borderRadius="md" p={4} textAlign="center">
+            <Box py={4} textAlign="center">
               <Text fontSize="sm" mb={3}>
                 {loadError}
               </Text>

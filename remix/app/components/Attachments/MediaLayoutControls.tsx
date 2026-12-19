@@ -13,7 +13,7 @@ import type { PublicAttachment } from './attachmentTypes';
 const BORDER = '1px solid var(--tt-border, #ececef)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const INK = 'var(--tt-ink, #16161a)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 // Composer-side controls for the post-level crystal.mediaLayout. The composer
 // owns the state; these are dumb inputs. Auto = masonry default (stored null).
@@ -62,8 +62,7 @@ export const MediaLayoutPicker = ({
 		<Flex
 			flexDirection="column"
 			rowGap={2}
-			border={BORDER}
-			borderRadius="var(--tt-radius-md, 12px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			padding={2.5}
 			background="var(--tt-surface, #fafafb)"
 		>
@@ -102,10 +101,9 @@ export const MediaLayoutPicker = ({
 								key={index}
 								alignItems="center"
 								columnGap={1}
-								border={BORDER}
 								borderRadius={RADIUS_SM}
 								padding="5px 7px"
-								background="var(--tt-card, #fff)"
+								background="var(--tt-surface-alt, #f5f5f7)"
 							>
 								<Text fontSize="11px" fontWeight={700}>
 									Row {index + 1}
@@ -341,8 +339,7 @@ export const MediaLayoutCanvas = ({
 		<Flex
 			flexDirection="column"
 			rowGap={2}
-			border={BORDER}
-			borderRadius="var(--tt-radius-md, 12px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			padding={2.5}
 			background="var(--tt-surface, #fafafb)"
 		>
@@ -449,8 +446,7 @@ export const MediaLayoutFinalPreview = ({
 		<Flex
 			flexDirection="column"
 			rowGap={2}
-			border={BORDER}
-			borderRadius="var(--tt-radius-md, 12px)"
+			borderRadius="var(--tt-radius-sm, 8px)"
 			padding={2.5}
 			background="var(--tt-surface, #fafafb)"
 		>

@@ -75,8 +75,8 @@ type Preview = { kind: 'demo'; demo: WebpageDemo } | { kind: 'suite'; suite: Beh
 
 const chipSx = (active: boolean) => ({
 	borderRadius: '999px',
-	border: '1px solid var(--tt-border, #ececef)',
-	background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-raised, #ffffff)',
+	border: 0,
+	background: active ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)',
 	color: active ? 'var(--tt-surface, #fafafb)' : 'var(--tt-text, #5a5a66)',
 	fontSize: '13px',
 	fontWeight: 600,
@@ -157,7 +157,7 @@ export const DemoThumb = ({
 			overflow="hidden"
 			borderRadius="12px"
 			background={background}
-			border="1px solid var(--tt-border, #ececef)"
+			boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
 			pointerEvents="none"
 			userSelect="none"
 			data-testid="demo-thumb"

@@ -8,6 +8,7 @@ import type { FeedFilterMatch, PostChange, PublicPost } from '~/components/Feed/
 import { useLopu } from '~/components/Lopu/useLopu';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
+import { LOAD_MORE_MARGIN_PX, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { appendFeedPage, cardStyle, type Connection } from './shared';
 
 // /connections/feed — browse connected third-party feeds as native Thingtime
@@ -33,7 +34,7 @@ const VeiledPost = (props: { post: PublicPost; matches: FeedFilterMatch[]; onSho
       {props.matches[0]?.reason ? `${props.matches[0].reason} · ` : ''}
       via {props.matches[0]?.source === 'heuristic' ? 'keyword match' : props.matches[0]?.source === 'claude' ? 'Claude 🤖' : 'ChatGPT 🤖'}
     </Text>
-    <Button size="sm" marginTop={3} borderRadius="999px" variant="outline" onClick={props.onShow}>
+    <Button size="sm" marginTop={3} borderRadius="var(--tt-radius-sm, 8px)" variant="outline" onClick={props.onShow}>
       Show anyway
     </Button>
   </Box>
@@ -209,9 +210,9 @@ export const ConnectionsFeedPage = () => {
     if (!sentinel) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) loadMoreRef.current();
+        if (sentinelShouldLoadMore(entries, sentinel)) loadMoreRef.current();
       },
-      { rootMargin: '600px 0px' }
+      { rootMargin: `${LOAD_MORE_MARGIN_PX}px 0px` }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
@@ -232,7 +233,7 @@ export const ConnectionsFeedPage = () => {
         <Text as="h1" fontSize="xl" fontWeight="700">
           Connected feed 📡
         </Text>
-        <Button as={Link} to="/connections" size="sm" variant="outline" borderRadius="999px">
+        <Button as={Link} to="/connections" size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
           Manage connections
         </Button>
       </Flex>
@@ -268,7 +269,7 @@ export const ConnectionsFeedPage = () => {
         <Box {...cardStyle} padding={6} textAlign="center">
           <Text fontWeight="600">Sign in to browse your connected feeds</Text>
           <Flex justifyContent="center" columnGap={3} marginTop={4}>
-            <Button as={Link} to="/login" size="sm" borderRadius="999px">
+            <Button as={Link} to="/login" size="sm" borderRadius="var(--tt-radius-sm, 8px)">
               Log in 🗝️
             </Button>
           </Flex>
@@ -302,7 +303,7 @@ export const ConnectionsFeedPage = () => {
           <Text fontSize="sm" color="var(--tt-muted, #6b7280)" marginTop={1}>
             Link a third-party app and its feed will flow in here.
           </Text>
-          <Button as={Link} to="/connections" size="sm" marginTop={4} borderRadius="999px">
+          <Button as={Link} to="/connections" size="sm" marginTop={4} borderRadius="var(--tt-radius-sm, 8px)">
             Connect an app 🔗
           </Button>
         </Box>
@@ -318,7 +319,7 @@ export const ConnectionsFeedPage = () => {
 
       <div ref={sentinelRef} />
       {nextCursor ? (
-        <Button size="sm" variant="outline" borderRadius="999px" onClick={() => loadMoreRef.current()} isLoading={loading}>
+        <Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)" onClick={() => loadMoreRef.current()} isLoading={loading}>
           Load more
         </Button>
       ) : visible.length ? (

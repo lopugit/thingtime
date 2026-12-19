@@ -46,23 +46,23 @@ export const openStyleDialog = ({
 	dialog.className = 'tt-style-dialog';
 	dialog.setAttribute('aria-label', title);
 	dialog.style.cssText =
-		'padding:0;border:1px solid var(--tt-border,#ddd);border-radius:18px;background:var(--tt-card,#fff);color:var(--tt-ink,#16161a);width:min(680px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-shadow:0 18px 80px #0004;overflow:auto;resize:both;container-type:inline-size;';
+		'padding:0;border:0;border-radius:18px;background:var(--tt-card,#fff);color:var(--tt-ink,#16161a);width:min(680px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-shadow:0 18px 80px #0004;overflow:auto;resize:both;container-type:inline-size;';
 	// Static markup only. Stored values are assigned through DOM properties below.
 	dialog.innerHTML = `<style>
  .tt-style-dialog::backdrop{background:#0001}.tt-style-dialog *{box-sizing:border-box}
  .tt-style-dialog form{padding:18px;display:grid;gap:14px;font:14px system-ui}
  .tt-style-dialog section{display:grid;align-content:start;gap:14px;min-width:0}.tt-style-dialog form>header,.tt-style-dialog footer{grid-column:1/-1}
- @container (min-width:560px){.tt-style-dialog form{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.tt-style-dialog section+section{border-left:1px solid var(--tt-border,#ddd);padding-left:18px}}
+ @container (min-width:560px){.tt-style-dialog form{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.tt-style-dialog section+section{border-left:1px solid var(--tt-border-light,#f0f0f2);padding-left:18px}}
  .tt-style-dialog label{display:grid;gap:5px;min-width:0}.tt-style-dialog .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
- .tt-style-dialog input,.tt-style-dialog select,.tt-style-dialog button{font:inherit;color:inherit;min-width:0;min-height:36px;border:1px solid var(--tt-border,#ddd);border-radius:8px;background:var(--tt-card,#fff);padding:6px 8px}
+ .tt-style-dialog input,.tt-style-dialog select,.tt-style-dialog button{font:inherit;color:inherit;min-width:0;min-height:36px;border:0;border-radius:var(--tt-radius-sm,9px);background:var(--tt-surface-alt,#f5f5f7);padding:6px 8px}
  .tt-style-dialog input:not([type=range]),.tt-style-dialog select{width:100%}.tt-style-dialog input[type=range]{width:100%;padding:0;accent-color:var(--tt-accent,hotpink)}
- .tt-style-dialog button{cursor:pointer}.tt-style-dialog button[aria-pressed=true]{background:var(--tt-accent-tint,#fff0f8);border-color:var(--tt-accent,hotpink)}
+ .tt-style-dialog button{cursor:pointer}.tt-style-dialog button[aria-pressed=true]{background:var(--tt-accent-tint,#fff0f8);box-shadow:inset 0 0 0 2px var(--tt-accent,hotpink)}
  .tt-style-dialog :focus-visible{outline:2px solid var(--tt-accent,hotpink);outline-offset:2px}.tt-style-dialog .fill{flex:1}
  .tt-style-dialog .wheel{position:relative;width:180px;height:180px;margin:auto;border-radius:50%;touch-action:none;background:radial-gradient(circle,#fff,transparent),conic-gradient(from 90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
  .tt-style-dialog .wheel i{position:absolute;width:14px;height:14px;border:2px solid white;box-shadow:0 0 0 1px #222;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
- .tt-style-dialog .swatches{display:flex;flex-wrap:wrap;gap:6px}.tt-style-dialog .swatches button{width:27px;min-height:27px;border-radius:50%;padding:0}
+ .tt-style-dialog .swatches{display:flex;flex-wrap:wrap;gap:6px}.tt-style-dialog .swatches button{width:27px;min-height:27px;border-radius:50%;padding:0;border:1px solid var(--tt-border-light,#f0f0f2)}
  .tt-style-dialog footer{display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:-18px;background:var(--tt-card,#fff);padding:10px 0}
- .tt-style-dialog .preview{padding:12px;border:1px solid var(--tt-border,#ddd);border-radius:8px;overflow-wrap:anywhere;max-height:100px;overflow:auto}
+ .tt-style-dialog .preview{padding:12px;background:var(--tt-surface-alt,#f5f5f7);border-radius:8px;overflow-wrap:anywhere;max-height:100px;overflow:auto}
  </style><form>
  <header class="row"><strong class="fill" data-title></strong><button type="button" data-reset>Reset</button></header>
  <section>

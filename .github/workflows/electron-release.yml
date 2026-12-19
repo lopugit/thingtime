@@ -2,6 +2,11 @@ name: Electron App Release
 
 # GitHub requires trigger entrypoints on the branch that receives the event.
 # All executable release behavior lives on the protected github-actions ref.
+# The desktop app bundles the web UI (remix) and shared Apple sources, so
+# web-only merges must also ship a desktop release. The concurrency group
+# keeps one release running and only the newest merge queued: a burst of
+# merges becomes one follow-up release instead of a macOS run per merge, and
+# a release that is already notarizing is never cancelled.
 on:
   push:
     branches: [main]
@@ -10,6 +15,9 @@ on:
       - MCP/**
       - macos/**
       - filesystem-indexer/**
+      - remix/**
+      - apple/**
+      - iOS/ShareSupport/**
       - .github/workflows/electron-release.yml
   workflow_dispatch:
 
@@ -19,5 +27,8 @@ permissions:
 
 jobs:
   thingtime-github-actions:
+    concurrency:
+      group: electron-app-release-main
+      cancel-in-progress: false
     uses: lopugit/thingtime/.github/workflows/electron-release.yml@github-actions
     secrets: inherit

@@ -30,7 +30,7 @@ const GroupLabel = (props: { children: React.ReactNode }) => (
 // the default signal hex where no *-soft token exists yet), and the text is
 // the matching signal colour.
 const CHIP_TONES = {
-	neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-muted, #9a9aa6)' },
+	neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-text, #5a5a66)' },
 	positive: { bg: 'var(--tt-positive-soft, rgba(88, 202, 112, 0.14))', color: 'var(--tt-positive, #2f8f4f)' },
 	danger: { bg: 'rgba(214, 69, 90, 0.12)', color: 'var(--tt-danger, #d6455a)' },
 	accent: { bg: 'var(--tt-accent-tint, #fff5fa)', color: 'var(--tt-accent, hotpink)' },
@@ -87,7 +87,7 @@ const StatusDot = (props: { color: string; label: string }) => (
 );
 
 const TONE_ROWS: { tone: ChipTone; label: string; fill: string; text: string; usedFor: string }[] = [
-	{ tone: 'neutral', label: 'neutral', fill: '--tt-surface-alt', text: '--tt-muted', usedFor: 'counts, meta, default state' },
+	{ tone: 'neutral', label: 'neutral', fill: '--tt-surface-alt', text: '--tt-text', usedFor: 'counts, meta, default state' },
 	{ tone: 'positive', label: 'positive', fill: '--tt-positive-soft', text: '--tt-positive', usedFor: 'passed, ready, configured' },
 	{ tone: 'danger', label: 'danger', fill: 'rgba(--tt-danger · 0.12)', text: '--tt-danger', usedFor: 'failed, error, blocked' },
 	{ tone: 'accent', label: 'accent', fill: '--tt-accent-tint', text: '--tt-accent', usedFor: 'selection, ownership, featured' },
@@ -111,7 +111,7 @@ const ChipToneMatrixStory = () => (
 		</Box>
 		<Box>
 			<GroupLabel>Tone table</GroupLabel>
-			<Box border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" overflow="hidden">
+			<Box boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" borderRadius="var(--tt-radius-md, 12px)" overflow="hidden">
 				{TONE_ROWS.map((row, index) => (
 					<Grid
 						key={row.tone}
@@ -201,7 +201,7 @@ const StatusDotStory = () => (
 					>
 						<Box width="7px" height="7px" borderRadius="full" bg={deploy.color} flexShrink={0} />
 						<Text
-							color="var(--tt-muted, #9a9aa6)"
+							color="var(--tt-text, #5a5a66)"
 							fontFamily={MONO}
 							fontSize="10px"
 							fontWeight={600}

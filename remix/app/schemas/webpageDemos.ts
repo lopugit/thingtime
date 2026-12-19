@@ -494,7 +494,7 @@ type Ids = (name: string) => string;
 const makeIds = (prefix: string): Ids => {
 	const used = new Map<string, number>();
 	return (name: string) => {
-		const base = `${prefix}-${name}`.replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 34);
+		const base = `${prefix}-${name}`.replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 34).replace(/-$/, ''); // the cut can land on a dash
 		const seen = used.get(base) || 0;
 		used.set(base, seen + 1);
 		return seen ? `${base}-${seen + 1}` : base;

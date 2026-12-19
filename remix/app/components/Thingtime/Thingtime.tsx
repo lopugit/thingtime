@@ -10,6 +10,8 @@ import { CommanderV2 } from '../Commander/CommanderV2';
 import { blocksToText, getEditorJsDoc, LongTextEditor, textToBlocks } from '../Editor/LongTextEditor';
 import { isExplicitEditorJsDocSafeToEdit, parseExplicitEditorJsDocString } from '../Editor/editorJsValue';
 import { Icon } from '../Icon/Icon';
+import { Plus } from 'lucide-react';
+import { quietStyle } from '~/theme/quiet';
 import { RichTextBlocks } from '../Kinds/kindRenderersMedia';
 import { useLopu } from '../Lopu/useLopu';
 import { MagicInput } from '../MagicInput/MagicInput';
@@ -20,6 +22,7 @@ import { useThingtime } from './useThingtime';
 import { useThings } from '~/hooks/useThings';
 import { getThing } from '~/smarts';
 import { safeJoin, safeSplit } from '~/utils';
+import { QuietChevron } from '~/components/Quiet';
 
 type ThingtimeProps = {
 	debugId?: string;
@@ -43,10 +46,10 @@ const numberStepButtonStyles = {
 	justifyContent: 'center',
 	width: '30px',
 	height: '30px',
-	border: '1px solid var(--tt-border, #ececef)',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
-	background: 'var(--tt-card, #ffffff)',
-	color: 'var(--tt-muted, #9a9aa6)',
+	border: '0',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
+	background: 'var(--tt-surface-alt, #f5f5f7)',
+	color: 'var(--tt-text, #26262b)',
 	fontSize: '15px',
 	lineHeight: 1,
 	cursor: 'pointer',
@@ -108,15 +111,14 @@ export const NumberValueInput = (props: { value: number; onValueChange: (value: 
 				maxWidth="100%"
 				paddingX="12px"
 				paddingY="4px"
-				border="1px solid var(--tt-border, #ececef)"
-				borderRadius="var(--tt-radius-sm, 9px)"
-				background="var(--tt-card, #ffffff)"
+				border="0"
+				borderRadius="var(--tt-radius-sm, 8px)"
+				background="var(--tt-surface-alt, #f5f5f7)"
 				fontSize="inherit"
 				fontFamily="inherit"
 				outline="none"
-				transition="border-color 0.15s ease, box-shadow 0.15s ease"
+				transition="box-shadow 0.15s ease"
 				_focus={{
-					borderColor: 'var(--tt-faint, #b6b6c0)',
 					boxShadow: '0 0 0 3px var(--tt-accent-tint, #fff5fa)'
 				}}
 				onFocus={() => {
@@ -156,12 +158,17 @@ export const NumberValueInput = (props: { value: number; onValueChange: (value: 
 
 // join any with ThingtimeProps
 type ThingtimeComponentProps = ThingtimeProps & any;
-// Controlled fields mods keep sensitive editors out of the global Thing store,
-// context-menu exports, window.meta, undo history and persistent caches.
+// The fields mod draws a Thing through its schema as labelled rows (see
+// ThingFields). It is controlled, which keeps sensitive editors out of the
+// global Thing store, context-menu exports, window.meta, undo history and
+// persistent caches.
 export const Thingtime = (args: ThingtimeComponentProps = {}) => args.mods?.layout === 'fields'
-  ? <ThingFields thing={args.thing ?? args.value ?? {}} mods={args.mods} onChange={args.onChange} onModsChange={args.onModsChange} />
+  ? <ThingFields thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} copyable={args.copyable !== false}
+      locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} selectedId={args.selectedId} onChange={args.onChange} />
   : <ThingtimeTree {...args} />;
-const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
+// Exported so the embed bundle can draw the tree without carrying the fields
+// renderer: every third-party host page downloads that bundle.
+export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 	const props = {
 		...args
 	};
@@ -542,9 +549,9 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 						as="span"
 						paddingX="8px"
 						paddingY="2px"
-						borderRadius="var(--tt-radius-xs, 7px)"
+						borderRadius="var(--tt-radius-xs, 6px)"
 						background={thing ? 'var(--tt-positive-soft, rgba(88,202,112,0.14))' : 'var(--tt-surface-alt, #f5f5f7)'}
-						color={thing ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-muted, #9a9aa6)'}
+						color={thing ? 'var(--tt-positive, #2f8f4f)' : 'var(--tt-text, #26262b)'}
 						fontFamily="var(--tt-font-mono, monospace)"
 						fontSize="15px"
 					>
@@ -736,7 +743,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 						}
 
 						return (
-							<Thingtime
+							<ThingtimeTree
 								key={idx}
 								seen={nextSeen}
 								edit={editMode}
@@ -759,7 +766,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 								// gutter for the whole tree, not just the root
 								pathPl={props?.pathPl}
 								safeEmbed={safeEmbed}
-							></Thingtime>
+							></ThingtimeTree>
 						);
 					})}
 					{isLoading && (
@@ -767,10 +774,10 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 							<button
 								type="button"
 								style={{
-									background: 'var(--tt-card, #ffffff)',
-									border: '1px dashed var(--tt-faint, #b6b6c0)',
-									borderRadius: 'var(--tt-radius-sm, 9px)',
-									color: 'var(--tt-muted, #9a9aa6)',
+									background: 'var(--tt-surface-alt, #f5f5f7)',
+									border: '0',
+									borderRadius: 'var(--tt-radius-sm, 8px)',
+									color: 'var(--tt-text, #26262b)',
 									cursor: 'pointer',
 									fontFamily: 'var(--tt-font-body, inherit)',
 									fontSize: '12.5px',
@@ -1535,11 +1542,11 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 										bottom="100%"
 										left={0}
 										zIndex={2}
-										color="var(--tt-muted, #9a9aa6)"
+										color="var(--tt-text, #26262b)"
 										fontFamily="mono"
 										fontSize="12px"
 										background="var(--tt-surface-alt, #f5f5f7)"
-										borderRadius="var(--tt-radius-xs, 7px)"
+										borderRadius="var(--tt-radius-xs, 6px)"
 										pointerEvents="none"
 										whiteSpace="nowrap"
 										maxWidth="min(80vw, 560px)"
@@ -1576,7 +1583,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 									paddingY="1px"
 									background="var(--tt-surface-alt, #f5f5f7)"
 									borderRadius="999px"
-									color="var(--tt-muted, #9a9aa6)"
+									color="var(--tt-text, #26262b)"
 									fontFamily="var(--tt-font-mono, monospace)"
 									fontSize="11px"
 									whiteSpace="nowrap"
@@ -1600,7 +1607,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 									paddingY="1px"
 									background="var(--tt-surface-alt, #f5f5f7)"
 									borderRadius="999px"
-									color="var(--tt-muted, #9a9aa6)"
+									color="var(--tt-text, #26262b)"
 									fontFamily="var(--tt-font-mono, monospace)"
 									fontSize="11px"
 									whiteSpace="nowrap"
@@ -1635,7 +1642,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 											width="20px"
 											height="20px"
 											flexShrink={0}
-											borderRadius="var(--tt-radius-xs, 7px)"
+											borderRadius="var(--tt-radius-xs, 6px)"
 											color="var(--tt-muted, #9a9aa6)"
 											cursor="pointer"
 											opacity={showContextIcon ? 1 : 0}
@@ -1649,7 +1656,7 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 												setIsCollapsed((prev) => !prev);
 											}}
 										>
-											<Icon name={isContentCollapsed ? '▸' : '▾'} lucide={isContentCollapsed ? 'chevron-right' : 'chevron-down'} size="14px" />
+											<QuietChevron open={!isContentCollapsed} />
 										</Flex>
 									)}
 									<ThingContextMenuTrigger
@@ -1731,31 +1738,36 @@ const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {
 									bottom="100%"
 									left={0}
 									display={showFullPathContext ? 'flex' : 'none'}
-									color="var(--tt-muted, #9a9aa6)"
+									color="var(--tt-text, #26262b)"
 									fontFamily="mono"
 									fontSize="12px"
 									background="var(--tt-surface-alt, #f5f5f7)"
-									borderRadius="var(--tt-radius-xs, 7px)"
+									borderRadius="var(--tt-radius-xs, 6px)"
 									pointerEvents="none"
 									paddingX={3}
 									paddingY={1}
 								>
 									{safeJoin(fullPath)}
 								</Flex>
-								<Icon
-									_focus={{
-										outline: 'none !important',
-										textShadow: '0px 0px 10px var(--tt-positive, #2f8f4f)'
-									}}
-									onKeyDown={(e) => {
+								{/* The same "add another field" row the fields layout ends each group with. */}
+								<Flex
+									as="span"
+									role="button"
+									aria-label="Add another field"
+									alignItems="center"
+									gap="6px"
+									sx={quietStyle('fieldLabel', { 'font-size': '13px', 'line-height': '20px' })}
+									_focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}
+									onKeyDown={(e: React.KeyboardEvent) => {
 										if (e?.key === 'Enter') {
-											addNewChild();
+											addNewChild({});
 										}
 									}}
-									tabIndex={0}
-									size={10}
-									name="seedling"
-								></Icon>
+									tabIndex={editMode ? 0 : -1}
+								>
+									<Plus size={14} aria-hidden />
+									add another field
+								</Flex>
 								<Flex
 									marginLeft={2}
 									onClick={(e) => {

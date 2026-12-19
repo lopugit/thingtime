@@ -1,4 +1,5 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const element = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock =>
 	({ id, type: 'element', tag, text, props, children, css } as unknown as WebpageBlock);
@@ -12,14 +13,12 @@ const heading = (id: string, title: string) => element(id, 'h2', title, {}, unde
 const row = (id: string, children: WebpageBlock[]) =>
 	element(id, 'div', '', {}, children, { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center', margin: '8px 0 0' });
 const stack = (id: string, children: WebpageBlock[]) =>
-	element(id, 'fieldset', '', {}, children, { display: 'grid', gap: '8px', 'min-width': '0', padding: '14px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px' });
+	element(id, 'fieldset', '', {}, children, { display: 'grid', gap: '8px', 'min-width': '0', padding: '0', border: '0' });
 const button = (id: string, text: string, operation: string, primary = false, disabled = '{result.busy}') =>
 	element(id, 'button', text, { type: 'button', disabled, ...action(operation) }, undefined, {
-		'min-height': '44px', padding: '8px 13px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px',
-		background: primary ? 'var(--tt-ink, #16161a)' : 'var(--tt-card, white)',
-		color: primary ? 'var(--tt-card, white)' : 'inherit', cursor: 'pointer', 'font-size': '13px', 'font-weight': '600'
+		...(primary ? QUIET.buttonPrimary : QUIET.buttonQuiet), padding: '8px 13px', cursor: 'pointer', 'font-size': '13px', 'font-weight': '600'
 	});
-const inputCss = { width: '100%', 'min-width': '0', 'min-height': '44px', padding: '8px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px', color: 'inherit', background: 'var(--tt-card, white)' };
+const inputCss = { ...QUIET.field, padding: '8px' };
 const label = (id: string, caption: string, control: WebpageBlock) =>
 	element(`${id}-label`, 'label', '', {}, [line(`${id}-caption`, caption), control]);
 const input = (id: string, caption: string, props: Record<string, unknown>) =>

@@ -16,7 +16,7 @@ const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
 const Canvas = (props: { children: React.ReactNode }) => (
 	<Box
 		background="var(--tt-card, #ffffff)"
-		border="1px solid var(--tt-border, #ececef)"
+		boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
 		borderRadius="var(--tt-radius-md, 12px)"
 		padding={{ base: 4, md: 6 }}
 	>
@@ -86,7 +86,6 @@ const BADGE_CARD_COMPONENT: ComponentThingLike = {
 			props: {
 				padding: 5,
 				background: 'var(--tt-card, #ffffff)',
-				border: '1px solid var(--tt-border, #ececef)',
 				borderTop: '3px solid {tone}',
 				borderRadius: 'var(--tt-radius-lg, 16px)',
 				boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))'

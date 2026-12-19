@@ -12,8 +12,9 @@ normal account storage and are excluded from generic Thing CRUD, feed and search
   and durable media binding. File children stay in the attachment lifecycle.
 - `remix/app/routes/api/v1/drafts/_drafts.tsx`: full user sessions only, expected
   actor checks, fail-closed rate limits and private/no-store responses.
-- PostComposer loads drafts and templates; PostThingMenu saves visible posts as
-  templates. Plain comments use the same protocol. Definition, schema and Thing
+- PostComposer loads drafts and templates, and its trash button (beside Close,
+  with a confirm step) deletes the open draft and starts a blank post;
+  PostThingMenu saves visible posts as templates. Plain comments use the same protocol. Definition, schema and Thing
   editors preserve their editing state without publishing it.
 
 ## Contracts
@@ -64,5 +65,6 @@ back to the normal expiry/reaper lifecycle, preserving files already published.
 
 `test:drafts`, `test:autosave`, `test:feed`, `test:editorjs`, `test:schemas`,
 `test:attachments`, `test:api-capabilities`; real API
-`verify-account-drafts.mjs <ignored local fixture.json> --media` and the
+`verify-account-drafts.mjs <ignored local fixture.json> --media`,
+`post-composer-discard-draft-smoke.mjs` (local stack, WebKit + Chromium) and the
 [account draft checklist](../../TESTING.md#account-drafts-and-reusable-post-templates).

@@ -3,7 +3,8 @@ import { Box, Flex, Input, Spinner, Text, Modal, ModalOverlay, ModalContent, Mod
 import { useLocation, useNavigate } from 'react-router';
 import Fuse from 'fuse.js';
 
-import { Thingtime } from '../Thingtime/Thingtime';
+// The tree only: Commander ships in the embed bundle, which must not carry the fields renderer.
+import { ThingtimeTree as Thingtime } from '../Thingtime/Thingtime';
 import { useThingtime } from '../Thingtime/useThingtime';
 import { useLopu } from '../Lopu/useLopu';
 
@@ -713,7 +714,7 @@ export const CommanderV2 = (props) => {
 						aria-controls="commander-suggestions"
 						aria-autocomplete="list"
 						aria-activedescendant={hoveredSuggestion === null ? undefined : `commander-option-${hoveredSuggestion}`}
-						height="44px"
+						height="36px"
 						background="var(--tt-surface-alt, #f5f5f7)"
 					/>
 					<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" marginY={2}>

@@ -335,7 +335,7 @@ function MailScope({ ownerId }: { ownerId: string }) {
 										display="block"
 										textAlign="left"
 										whiteSpace="normal"
-										borderBottom="1px solid var(--tt-border, #ececef)"
+										borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
 										onClick={() => setMessageId(item.id)}
 									>
 										<Flex gap={3} justify="space-between" wrap="wrap">

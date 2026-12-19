@@ -31,22 +31,32 @@ export const itemStateOf = (scope: Record<string, unknown>, key: string): Readon
 
 export const rowKeyOf = (node: unknown): string | undefined => (node && typeof node === 'object' ? ROW_KEYS.get(node as object) : undefined);
 
+// The bare ttEach item key of a row that resolved to a single node, for
+// ttReorder (Kinds/TemplateReorder.tsx), which reports the new order by it.
+const ITEM_KEYS = new WeakMap<object, string>();
+export const rowItemKeyOf = (node: unknown): string | undefined => (node && typeof node === 'object' ? ITEM_KEYS.get(node as object) : undefined);
+
 /** Carry a row's key onto a copy of its node (copied-media remapping). */
 export const copyRowKey = <T>(from: unknown, to: T): T => {
 	const key = rowKeyOf(from);
 	if (key !== undefined && to && typeof to === 'object') ROW_KEYS.set(to as unknown as object, key);
+	const item = rowItemKeyOf(from);
+	if (item !== undefined && to && typeof to === 'object') ITEM_KEYS.set(to as unknown as object, item);
 	return to;
 };
 
 /** Tag a freshly resolved row. A row that resolves to several nodes tags each;
  * a nested keyed list keeps its own key under the outer one. */
-export const markRow = (resolved: unknown, key: string): void => {
+export const markRow = (resolved: unknown, key: string, itemKey?: string): void => {
 	const tag = (node: unknown, suffix: string) => {
 		if (!node || typeof node !== 'object' || Array.isArray(node)) return;
 		const inner = ROW_KEYS.get(node);
 		ROW_KEYS.set(node, `${key}${suffix}${inner === undefined ? '' : `/${inner}`}`);
 	};
-	if (!Array.isArray(resolved)) return tag(resolved, '');
+	if (!Array.isArray(resolved)) {
+		if (itemKey !== undefined && resolved && typeof resolved === 'object') ITEM_KEYS.set(resolved, itemKey);
+		return tag(resolved, '');
+	}
 	let position = 0;
 	for (const node of resolved) if (node && typeof node === 'object') tag(node, position++ ? `#${position - 1}` : '');
 };
@@ -186,6 +196,30 @@ export const rowDeps = (reads: readonly string[], read: (path: string) => unknow
 	const deps: unknown[] = [];
 	for (const path of reads) if (path !== 'item' && !path.startsWith('item.')) deps.push(read(path));
 	return deps;
+};
+
+/**
+ * `next` with every part that deep-equals `previous` replaced by the previous
+ * object (structural sharing, as React Query's replaceEqualDeep). A refetched
+ * source then keeps the identity of the rows it did not change, so the row memo
+ * redraws only the changed ones. Plain objects and arrays only.
+ */
+export const shareUnchanged = (previous: unknown, next: unknown, depth = 0): unknown => {
+	if (Object.is(previous, next)) return previous;
+	const plain = (value: unknown) => !!value && typeof value === 'object' && (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+	// Deeper than any real source result; past it the value is simply not shared.
+	if (depth > 64 || !plain(previous) || !plain(next) || Array.isArray(previous) !== Array.isArray(next)) return next;
+	const before = previous as Record<string, unknown>;
+	const after = next as Record<string, unknown>;
+	const keys = Object.keys(after);
+	let same = keys.length === Object.keys(before).length;
+	const out: Record<string, unknown> | unknown[] = Array.isArray(next) ? [] : {};
+	for (const key of keys) {
+		const value = Object.prototype.hasOwnProperty.call(before, key) ? shareUnchanged(before[key], after[key], depth + 1) : after[key];
+		if (!Object.is(value, before[key]) || !Object.prototype.hasOwnProperty.call(before, key)) same = false;
+		Object.defineProperty(out, key, { value, enumerable: true, configurable: true, writable: true });
+	}
+	return same ? previous : out;
 };
 
 export const sameDeps = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((value, index) => Object.is(value, b[index]));

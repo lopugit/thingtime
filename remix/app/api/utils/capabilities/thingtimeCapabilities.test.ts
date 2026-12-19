@@ -11,9 +11,16 @@ import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_
 import { THINGTIME_CAPABILITY_MANIFEST_PATH, thingtimeCapabilityManifest } from './thingtimeCapabilities';
 
 test('combined gateway budget and handover corrections retain the conditional manifest contract with per-deployment edge caching', () => {
-  assert.equal(createApiCapabilitiesManifest().features['api.environment-gateway'], '1.3.1');
-  const feature = thingtimeCapabilityManifest('https://gateway.example').features['api.environment-gateway'];
-  assert.equal(feature.version, '1.3.1');
+  const active = createApiCapabilitiesManifest().features;
+  const origin = thingtimeCapabilityManifest('https://gateway.example').features;
+  for (const [id, version] of Object.entries({
+    'api.environment-gateway': '1.4.0',
+    'api.admin-ci-deployment-profiles': '1.1.0',
+    'api.integration-ci-deployment-profiles': '1.1.0'
+  })) {
+    assert.equal(active[id], version);
+    assert.equal(origin[id].version, version);
+  }
   const endpoint = apiEndpointDocs.find(doc => doc.id === 'environment-gateway')!;
   assert.deepEqual(endpoint.methods, ['GET', 'HEAD', 'OPTIONS']);
 });
@@ -52,13 +59,13 @@ test('complete emoji combinations publish corrected contracts on both manifests'
   for (const [feature, minimum, previous] of [
     ['api.things-react', '1.3.0', '1.2.0'], ['api.chats-react', '1.0.3', '1.0.2'],
 
-    ['api.things', '1.46.2', '1.46.1'], ['api.things-update', '1.34.0', '1.15.0'],
+    ['api.things', '1.46.2', '1.46.1'], ['api.things-update', '1.37.0', '1.15.0'],
 
 
     ['api.schemas', '1.3.0', '1.1.0']
   ]) {
-    assert.equal(source.features[feature], feature === 'api.things' ? '1.74.0' : minimum);
-    assert.equal(runtime.features[feature]?.version, feature === 'api.things' ? '1.74.0' : minimum);
+    assert.equal(source.features[feature], feature === 'api.things' ? '1.77.0' : minimum);
+    assert.equal(runtime.features[feature]?.version, feature === 'api.things' ? '1.77.0' : minimum);
 
     assert.equal(capabilitySatisfies(minimum, minimum), true);
     for (const incompatible of [undefined, previous, '2.0.0']) assert.equal(capabilitySatisfies(incompatible, minimum), false);
@@ -77,8 +84,8 @@ test('shared deferred accounting contract is independently negotiated on both ma
 test('archive import clients reject missing, pre-archive and breaking contracts on both manifests', () => {
   for (const version of ['1.9.1', '1.9.2', '1.10.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), true);
   for (const version of ['', '1.8.0', '1.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), false);
-  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.15.0');
-  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.15.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.15.1');
+  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.15.1');
 });
 
 test('owner archive deletion requires the additive Things capability at the chosen origin', () => {
@@ -87,8 +94,8 @@ test('owner archive deletion requires the additive Things capability at the chos
   const origin = 'https://preview.example.test';
   const manifest = thingtimeCapabilityManifest(origin);
   assert.equal(manifest.origin, origin);
-  assert.equal(manifest.features['api.things'].version, '1.74.0');
-  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.74.0');
+  assert.equal(manifest.features['api.things'].version, '1.77.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.77.0');
 
 
 });
@@ -96,8 +103,8 @@ test('owner archive deletion requires the additive Things capability at the chos
 test('archive history readers require the selected origin to support the private snapshot contract', () => {
   for (const version of ['1.13.1', '1.13.2', '1.14.0']) assert.equal(capabilitySatisfies(version, '1.13.1'), true);
   for (const version of ['', '1.13.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.13.1'), false);
-  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.74.0');
-  assert.equal(thingtimeCapabilityManifest('https://archive.test').features['api.things'].version, '1.74.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.77.0');
+  assert.equal(thingtimeCapabilityManifest('https://archive.test').features['api.things'].version, '1.77.0');
 
 
 });
@@ -105,8 +112,8 @@ test('archive history readers require the selected origin to support the private
 test('archive emoji readers reject origins without private moderation-aware image projection', () => {
   for (const version of ['', '1.15.0', '1.15.9', '1.16.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.16.1'), false);
   for (const version of ['1.16.1', '1.16.2', '1.17.1']) assert.equal(capabilitySatisfies(version, '1.16.1'), true);
-  assert.equal(thingtimeCapabilityManifest('https://archive.test').features['api.things'].version, '1.74.0');
-  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.74.0');
+  assert.equal(thingtimeCapabilityManifest('https://archive.test').features['api.things'].version, '1.77.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.77.0');
 
 
 });
@@ -114,8 +121,8 @@ test('archive emoji readers reject origins without private moderation-aware imag
 test('archive gallery readers reject origins without moderation-aware media projection', () => {
   for (const version of ['', '1.13.1', '1.14.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.15.0'), false);
   for (const version of ['1.15.0', '1.16.0', '1.16.0']) assert.equal(capabilitySatisfies(version, '1.15.0'), true);
-  assert.equal(thingtimeCapabilityManifest('https://archive.test').features['api.things'].version, '1.74.0');
-  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.74.0');
+  assert.equal(thingtimeCapabilityManifest('https://archive.test').features['api.things'].version, '1.77.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.77.0');
 
 
 });
@@ -151,8 +158,8 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   const manifest = thingtimeCapabilityManifest('https://preview.example.test/path');
   assert.equal(manifest.origin, 'https://preview.example.test');
   assert.equal(manifest.schemaVersion, 1);
-  assert.equal(manifest.features['api.passwords']?.version, '1.10.0');
-  assert.equal(createApiCapabilitiesManifest().features['api.passwords'], '1.10.0');
+  assert.equal(manifest.features['api.passwords']?.version, '1.13.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.passwords'], '1.13.0');
   assert.equal(capabilitySatisfies('1.6.1', '1.6.1'), true);
   assert.equal(capabilitySatisfies('1.6.2', '1.6.1'), true);
   for (const version of [undefined, '1.6.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.6.1'), false);
@@ -162,11 +169,11 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   for (const feature of ['api.oauth-desktop-authorize', 'api.oauth-token']) {
     assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.3.0' : '1.2.0');
   }
-	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.27.0');
+	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.30.0');
 
-	assert.equal(manifest.features['api.actions-run']?.version, '1.47.0');
+	assert.equal(manifest.features['api.actions-run']?.version, '1.48.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.9.0');
-	assert.equal(manifest.features['api.things-import']?.version, '1.15.0');
+	assert.equal(manifest.features['api.things-import']?.version, '1.15.1');
 	assert.equal(manifest.features['api.things-export']?.version, '1.18.0');
 	assert.equal(manifest.features['api.devices-node-state']?.version, '1.15.2');
 
@@ -224,11 +231,11 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   // projection is untouched (1.5.0, additive)
   // Included dependency reads add sharedRoot without widening standalone ACLs.
   // Includes completed recording attachments and portable archive library reads.
-  assert.equal(manifest.features['api.things']?.version, '1.74.0');
+  assert.equal(manifest.features['api.things']?.version, '1.77.0');
 
 
   assert.equal(manifest.features['api.lopu-reminders']?.version, '1.2.1'); // 1.2.0: relatedThingIds follow the reminderRelatedThings tier allowance; 1.2.1: runs at the due time
-  assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.5.0');
+  assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.6.0');
   assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.9.0');
   assert.equal(manifest.features['api.lopu-recordings-personal']?.version, '1.1.0');
   assert.equal(manifest.features['api.notifications-test']?.version, '1.2.0');
@@ -311,7 +318,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.notifications-list']?.version, '1.10.0');
   assert.equal(manifest.features['api.notifications-settings']?.version, '1.10.0');
   assert.equal(manifest.features['api.notifications-record']?.version, '1.0.0');
-  assert.equal(manifest.features['api.things-update']?.version, '1.34.0');
+  assert.equal(manifest.features['api.things-update']?.version, '1.37.0');
 
   assert.equal(manifest.features['api.devices-pairing']?.version, '1.1.0');
   assert.ok(manifest.operations.some((operation) => operation.path === THINGTIME_CAPABILITY_MANIFEST_PATH));
@@ -338,7 +345,7 @@ test('capability negotiation accepts compatible updates and rejects missing or b
 test('AI archive clients require the presentation contract before import, export and history reads', () => {
   const manifest = thingtimeCapabilityManifest('https://archive.test');
   for (const [feature, required, previous] of [['api.things-export', '1.18.0', '1.12.0'],
-    ['api.things-import', '1.15.0', '1.9.1'], ['api.things', '1.74.0', '1.16.1']]) {
+    ['api.things-import', '1.15.1', '1.9.1'], ['api.things', '1.77.0', '1.16.1']]) {
 
 
 
@@ -359,9 +366,9 @@ test('the Lopu catalog family publishes its verified-provider-key minor updates'
   // then the verified-access gate + accounting fields (create 1.2.0, reply 1.3.0),
   // and reply 1.4.0 = the in-flight cap (429 LOPU_TURN_IN_FLIGHT past three billed turns at once)
   // 1.8.0: POST { direct: true } opens the fixed 1:1 Lopu chat
-  assert.equal(manifest.features['api.lopu-chats']?.version, '1.8.0');
-  assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.6.1');
-  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.27.0');
+  assert.equal(manifest.features['api.lopu-chats']?.version, '1.9.0');
+  assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.7.0');
+  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.28.0');
   // verified access + credits (design note "Lopu verified access, usage accounting and credits")
   for (const feature of ['api.admin-users-lopu-access', 'api.settings-lopu-access', 'api.lopu-account', 'api.lopu-account-history', 'api.lopu-account-topup-request', 'api.admin-lopu-accounts', 'api.admin-lopu-credits']) {
     // history 1.1.0: usage rows may carry surface model-check (additive)
@@ -374,7 +381,7 @@ test('historical Lopu receipts advertise a compatible reply patch on both manife
     thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version,
     createApiCapabilitiesManifest().features['api.lopu-chats-reply']
   ]) {
-    assert.equal(version, '1.27.0');
+    assert.equal(version, '1.28.0');
     assert.equal(capabilitySatisfies(version, '1.6.0'), true);
     assert.equal(capabilitySatisfies(version, '1.6.1'), true);
     assert.equal(capabilitySatisfies('1.6.0', '1.6.1'), false);
@@ -454,8 +461,8 @@ test('algorithm discovery and geographic clients negotiate additive features', (
 
 test('Lopu network SDK contract exists on both manifests and refuses missing/breaking origins', () => {
   const manifest = thingtimeCapabilityManifest('https://thingtime.test');
-  assert.equal(manifest.features['api.lopu-network'].version, '1.0.0');
-  assert.equal(createApiCapabilitiesManifest().features['api.lopu-network'], '1.0.0');
+  assert.equal(manifest.features['api.lopu-network'].version, '1.1.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.lopu-network'], '1.1.0');
   assert.ok(manifest.operations.some(operation => operation.path === '/api/v1/lopu/network' && operation.methods.includes('POST')));
   assert.equal(capabilitySatisfies('1.0.1', '1.0.0'), true);
   assert.equal(capabilitySatisfies('', '1.0.0'), false);
@@ -485,7 +492,7 @@ test('crawler discovery endpoints publish their root paths and -docs twins on th
 
 test('inherited audience clients negotiate the additive read and ancestor moderation contracts', () => {
   const manifest = thingtimeCapabilityManifest('https://thingtime.test');
-  for (const [id, minimum, previous] of [['api.things', '1.74.0', '1.20.0'], ['api.attachment-content', '1.14.0', '1.8.0']]) {
+  for (const [id, minimum, previous] of [['api.things', '1.77.0', '1.20.0'], ['api.attachment-content', '1.14.0', '1.8.0']]) {
 
 
     assert.equal(capabilitySatisfies(manifest.features[id].version, minimum), true);
@@ -496,7 +503,7 @@ test('inherited audience clients negotiate the additive read and ancestor modera
 test('Thing discussions and linked post references negotiate additive contracts on both manifests', () => {
   const source = createApiCapabilitiesManifest();
   const manifest = thingtimeCapabilityManifest('https://things.test');
-  for (const [feature, required, old] of [['api.things', '1.74.0', '1.27.0'], ['api.things-comment', '1.15.0', '1.7.0'], ['api.things-feed', '1.12.0', '1.7.0'], ['api.things-user', '1.10.0', '1.6.0']]) {
+  for (const [feature, required, old] of [['api.things', '1.77.0', '1.27.0'], ['api.things-comment', '1.15.0', '1.7.0'], ['api.things-feed', '1.12.0', '1.7.0'], ['api.things-user', '1.10.0', '1.6.0']]) {
 
 
 
@@ -510,7 +517,7 @@ test('Thing discussions and linked post references negotiate additive contracts 
 test('functional demo capabilities advertise compatible catalog and install contracts', () => {
   const manifest = thingtimeCapabilityManifest('https://thingtime.com');
   for (const feature of ['api.webpages-demos', 'api.webpages-suites-install', 'api.admin-webpages-seed-demos']) {
-    assert.equal(manifest.features[feature]?.version, feature === 'api.webpages-demos' ? '1.1.0' : feature === 'api.webpages-suites-install' ? '1.6.0' : '1.2.0');
+    assert.equal(manifest.features[feature]?.version, feature === 'api.webpages-demos' ? '1.1.0' : feature === 'api.webpages-suites-install' ? '1.8.0' : '1.2.0');
     assert.ok(capabilitySatisfies(manifest.features[feature].version, '1.1.0'));
   }
   assert.equal(capabilitySatisfies('1.0.0', '1.1.0'), false);
@@ -525,7 +532,7 @@ test('functional demo capabilities advertise compatible catalog and install cont
 
 test('native animation programs require compatible playback lifecycle support', () => {
   for (const manifest of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://animation.test').features).map(([key, value]) => [key, value.version]))]) {
-    assert.equal(manifest['api.actions-run'], '1.47.0');
+    assert.equal(manifest['api.actions-run'], '1.48.0');
 
   }
   for (const version of ['1.32.0', '1.32.1', '1.33.1']) assert.equal(capabilitySatisfies(version, '1.32.0'), true);
@@ -534,7 +541,7 @@ test('native animation programs require compatible playback lifecycle support', 
 
 test('XPath programs require owned synchronous query support', () => {
   const current = createApiCapabilitiesManifest().features['api.actions-run'];
-  assert.equal(current, '1.47.0');
+  assert.equal(current, '1.48.0');
 
   assert.equal(capabilitySatisfies(current, '1.34.0'), true);
   for (const version of ['', '1.33.1', '1.33.1', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.34.0'), false);
@@ -545,7 +552,7 @@ test('native traversal requires bounded synchronous callback support on both man
     createApiCapabilitiesManifest().features['api.actions-run'],
     thingtimeCapabilityManifest('https://traversal.test').features['api.actions-run'].version
   ]) {
-    assert.equal(current, '1.47.0');
+    assert.equal(current, '1.48.0');
 
     assert.equal(capabilitySatisfies(current, '1.35.1'), true);
     for (const old of ['', '1.34.0', '1.34.1', '2.0.0']) assert.equal(capabilitySatisfies(old, '1.35.1'), false);
@@ -555,7 +562,7 @@ test('native traversal requires bounded synchronous callback support on both man
 
 test('server Action outcomes are discoverable in both capability manifests', () => {
   for (const features of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://outcomes.test').features).map(([id, feature]) => [id, feature.version]))]) {
-    assert.equal(features['api.actions-run'], '1.47.0');
+    assert.equal(features['api.actions-run'], '1.48.0');
 
     assert.equal(features['api.timeline'], '1.20.0');
     assert.equal(capabilitySatisfies('1.36.0', '1.38.0'), false);
@@ -603,8 +610,8 @@ test('host resource telemetry negotiates both additive device contracts', () => 
 });
 
 test('sync ignore rules require the additive saved-policy contract on both manifests', () => {
-  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.74.0');
-  assert.equal(thingtimeCapabilityManifest('https://sync.test').features['api.things'].version, '1.74.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things'], '1.77.0');
+  assert.equal(thingtimeCapabilityManifest('https://sync.test').features['api.things'].version, '1.77.0');
 
 
   for (const version of [undefined, '1.37.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.38.0'), false);
@@ -627,7 +634,7 @@ test('object-only empty finalization corrections remain compatible with shipped 
 
 test('sync upload provenance clients require compatible contracts on the selected origin', () => {
  const manifest = thingtimeCapabilityManifest('https://provenance.test');
- for (const [feature, required, old] of [['api.attachment-uploads', '1.7.0', '1.6.2'], ['api.things', '1.74.0', '1.39.1'], ['api.files', '1.13.1', '1.9.0'], ['api.file-sync-batches', '1.4.0', '1.2.1']]) {
+ for (const [feature, required, old] of [['api.attachment-uploads', '1.7.0', '1.6.2'], ['api.things', '1.77.0', '1.39.1'], ['api.files', '1.13.1', '1.9.0'], ['api.file-sync-batches', '1.4.0', '1.2.1']]) {
 
 
   assert.equal(manifest.features[feature].version, feature === 'api.attachment-uploads' ? '1.12.0' : required);
@@ -640,7 +647,7 @@ test('sync upload provenance clients require compatible contracts on the selecte
 test('editable media containers require compatible element storage contracts on both manifests', () => {
  const generated=createApiCapabilitiesManifest();
  const runtime=thingtimeCapabilityManifest('https://media.test');
- for(const [feature,minimum] of [['api.things','1.74.0'],['api.things-update','1.34.0'],['api.webpages-resolve','1.27.0'],['api.webpages-suites-install','1.6.0']]) {
+ for(const [feature,minimum] of [['api.things','1.77.0'],['api.things-update','1.37.0'],['api.webpages-resolve','1.30.0'],['api.webpages-suites-install','1.8.0']]) {
 
 
 
@@ -676,7 +683,7 @@ test('Builder provenance is negotiated independently of rendering and preserves 
   const legacy = createApiCapabilitiesManifest();
   const manifest = thingtimeCapabilityManifest('https://builder.example.test');
   assert.equal(manifest.origin, 'https://builder.example.test');
-  for (const [feature, minimum, previous] of [['api.things', '1.74.0', '1.46.0'], ['api.things-update', '1.34.0', '1.14.0']]) {
+  for (const [feature, minimum, previous] of [['api.things', '1.77.0', '1.46.0'], ['api.things-update', '1.37.0', '1.14.0']]) {
 
 
     assert.equal(legacy.features[feature], minimum);
@@ -739,7 +746,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.74.0', '1.49.2'], ['api.things-update', '1.34.0', '1.18.1'], ['api.things-import', '1.15.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.47.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.1', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.77.0', '1.49.2'], ['api.things-update', '1.37.0', '1.18.1'], ['api.things-import', '1.15.1', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.11.0', '1.6.0'], ['api.actions-run', '1.48.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.2', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 
@@ -764,7 +771,7 @@ test('shared content input and projection contracts agree on both origin manifes
 
 
 test('authenticated shared-content body contracts publish deliberate minors in both manifests', () => {
- const expected = {'api.things':'1.74.0','api.things-update':'1.34.0','api.things-comment':'1.15.0','api.chats-messages':'1.9.0','api.chats-messages-edit':'1.4.0','api.attachment-uploads':'1.12.0','api.attachment-annotate':'1.4.0','api.attachment-link':'1.2.0','api.files':'1.13.1'};
+ const expected = {'api.things':'1.77.0','api.things-update':'1.37.0','api.things-comment':'1.15.0','api.chats-messages':'1.9.0','api.chats-messages-edit':'1.4.0','api.attachment-uploads':'1.12.0','api.attachment-annotate':'1.4.0','api.attachment-link':'1.2.0','api.files':'1.13.1'};
 
  const source=createApiCapabilitiesManifest(), runtime=thingtimeCapabilityManifest('https://shared-content.test');
  for (const [feature,version] of Object.entries(expected)) {
@@ -957,8 +964,8 @@ test('relational access management is origin-scoped, registered and explicitly n
 
 test('MCP Apps bridge repair publishes a compatible patch on both origin manifests', () => {
   const feature = 'api.chatgpt-mcp';
-  assert.equal(createApiCapabilitiesManifest().features[feature], '2.2.1');
-  assert.equal(thingtimeCapabilityManifest('https://mcp.example').features[feature].version, '2.2.1');
+  assert.equal(createApiCapabilitiesManifest().features[feature], '2.2.2');
+  assert.equal(thingtimeCapabilityManifest('https://mcp.example').features[feature].version, '2.2.2');
   assert.equal(capabilitySatisfies('2.2.1', '2.2.0'), true);
   assert.equal(capabilitySatisfies('2.2.0', '2.2.1'), false);
   assert.equal(capabilitySatisfies('3.0.0', '2.2.1'), false);
@@ -989,12 +996,12 @@ test('agent token request endpoints publish independent contracts', () => {
     ['api.user-request-token-status', '/api/v1/user-request-token-status', ['GET', 'POST']],
     ['api.tokens-requests', '/api/v1/tokens/requests', ['GET', 'POST']]
   ] as const) {
-    assert.equal(manifest.features[feature]?.version, '1.0.0', feature);
+    assert.equal(manifest.features[feature]?.version, feature === 'api.user-request-token-status' ? '1.0.0' : '1.1.0', feature);
     const operation = manifest.operations.find(entry => entry.feature === feature && entry.path === path);
     assert.ok(operation, feature);
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
   }
-  assert.equal(manifest.features['api.tokens']?.version, '1.2.0');
+  assert.equal(manifest.features['api.tokens']?.version, '1.3.0');
 });
 
 test('sign-in aliases publish one contract the Settings client requires', () => {

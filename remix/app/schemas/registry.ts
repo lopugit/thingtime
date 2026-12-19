@@ -12,6 +12,8 @@ import { parseSourceInputArgument } from './sourceInputs';
 import { parseWebpageActivation } from './webpageActivation.ts';
 import { fileSyncSchema, parseFileSyncConfiguration, FILE_SYNC_KIND } from '../fileSync/configuration';
 import { HTML_ALLOWED_TAGS } from '../components/Kinds/htmlRenderPolicy';
+import { TEMPLATE_NAME } from '../components/ComponentsLibrary/componentTemplate';
+import { WEBPAGE_BLOCK_PARTS } from '../components/Builder/webpageBlocks';
 import { PASSWORD_TYPES, FIELD_TYPES } from '../passwords/model';
 import { TIMELINE_SNAPSHOT_PART_KIND } from '../timeline/snapshotParts.ts';
 import { DEVICE_PLATFORMS } from '../devices/platform.ts';
@@ -2916,7 +2918,7 @@ const folderSchema: ThingtimeSchema = {
     { name: 'description', type: 'string', required: false, description: 'Optional note about what lives here.' },
     { name: 'builderApp', type: 'boolean', required: false, description: 'Marks an owner-owned top-level folder as a Builder app workspace. Folder membership never grants access to its contents.' },
     { name: 'iconUrl', type: 'string', required: false, description: 'Uploaded image URL or an explicit HTTPS fallback for the app icon.' },
-    { name: 'metadata', type: 'object', required: false, description: 'Owner-authored structured workspace metadata, validated with the ordinary data crystal codec.' }
+    { name: 'metadata', type: 'object', required: false, description: 'Owner-authored structured workspace metadata, validated with the ordinary data crystal codec. A Builder app reads entryPointThingId as its entry point; an app made by a suite install keeps suiteKey so a later install finds it again.' }
   ],
   example: { name: 'Recipes', icon: '🍜', description: 'Everything I want to cook someday.' }
 };
@@ -4314,7 +4316,7 @@ export const PROTECTED_THINGTIME = [
   'agent-reporting-binding', 'agent-reporting-operation',
   'file',
   'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft', 'mail-operation',
-  'password-manager-entry', 'password-verification-device',
+  'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device',
   'draft',
   // Moderator-managed references; only the subspace embeds endpoint writes them.
   'subspace-embed',
@@ -4538,10 +4540,28 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
     createdVia: '/api/v1/mail', fields: [], example: {}
   })),
 
+  { id: 'password-vault', version: 1, kind: 'crystal', collection: null, title: 'Password vault',
+    summary: 'A named, optionally shared container for password manager items.',
+    detail: 'Created only through the password manager API (api.passwords 1.11). The name, description, emoji icon and colour are private plaintext metadata like entry titles. Items in a vault are sealed with a random per-vault data key wrapped by the deployment recovery key (server-assisted encryption). The creator is the owner; people and audience groups gain manager, editor or viewer access through protected password-grant records. Deleting a vault discards its key, then removes its items, files and grants. Generic Thing reads, writes, search, sharing, history and Actions cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'name', type: 'string', required: true, description: 'Vault name.' },
+      { name: 'description', type: 'string', required: false, description: 'Optional description.' },
+      { name: 'icon', type: 'string', required: false, description: 'Emoji icon.' },
+      { name: 'color', type: 'enum', required: false, values: ['blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'purple', 'slate'], description: 'Accent colour.' }
+    ], example: { name: 'Family', description: 'Streaming, utilities and the Wi-Fi', icon: '🏡', color: 'green' } },
+  { id: 'password-grant', version: 1, kind: 'crystal', collection: null, title: 'Password access grant',
+    summary: 'Protected access for a person or audience group to a password vault or one item.',
+    detail: 'Created only through the password manager API. ownerId is the subject storage owner and targetId the principal (a user or an owned/joined audience group, resolved on the home data plane). Vault roles are manager, editor and viewer; item roles are editor and viewer. Each grant change also writes its subject so dependent writes serialize against revocation. Generic Thing reads, writes and sharing cannot access it.',
+    createdVia: '/api/v1/passwords', fields: [
+      { name: 'subjectType', type: 'enum', required: true, values: ['vault', 'entry'], description: 'What is shared.' },
+      { name: 'subjectId', type: 'string', required: true, description: 'Vault or entry id.' },
+      { name: 'principalType', type: 'enum', required: true, values: ['user', 'group'], description: 'Who receives access.' },
+      { name: 'role', type: 'enum', required: true, values: ['manager', 'editor', 'viewer'], description: 'Granted role.' }
+    ], example: { subjectType: 'vault', subjectId: '00000000-0000-4000-8000-000000000000', principalType: 'group', role: 'viewer' } },
   { id:'password-verification-device',version:1,kind:'crystal',collection:null,title:'Password verification device trust',summary:'Private server-owned device trust.',detail:'Opaque hashed device binding and scope live in protected Binary control-plane records. Only successful current-password confirmation enrolls trust. Generic reads, writes, sharing and Actions cannot access it.',createdVia:'/api/v1/passwords',fields:[],example:{} },
-  { id: 'password-manager-entry', version: 2, kind: 'crystal', collection: null, title: 'Password manager entry',
+  { id: 'password-manager-entry', version: 3, kind: 'crystal', collection: null, title: 'Password manager entry',
     summary: 'An encrypted, private credential with ordered custom fields.',
-    detail: 'Created only through the password manager API. The title, password type, ordered fields and field types form an extensible document; field values are encrypted together with the account vault key. Generic Thing CRUD, search, sharing and history cannot disclose the entry. The Thing fields mod supplies sectioned and typed field editors. Imported source JSON, account/vault attributes, flags, tags, and password history are encrypted alongside the fields; private encrypted files are relational attachment Things.',
+    detail: 'Created only through the password manager API. The title, password type, ordered fields and field types form an extensible document; field values are encrypted together with the account vault key. Generic Thing CRUD, search, sharing and history cannot disclose the entry. The password manager draws and edits an entry by passing it with this schema to the Thingtime fields layout: the title is the heading, the ordered fields are labelled rows whose type menu is the field type list below, and the remaining choices, switches and tags are detail rows. Imported source JSON, account/vault attributes, flags, tags, and password history are encrypted alongside the fields; private encrypted files are relational attachment Things.',
     createdVia: '/api/v1/passwords', fields: [
       { name: 'title', type: 'string', required: true, description: 'Entry title.' },
       { name: 'passwordType', type: 'enum', required: true, values: [...PASSWORD_TYPES], description: 'Credential category. Native passkeys hold encrypted signing material.' },
@@ -4557,8 +4577,12 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
         { name: 'value', type: 'string', required: false, description: 'Encrypted field value. The password manager has no character-count cap.' },
         { name: 'section', type: 'string', required: false, description: 'Section heading.' },
         { name: 'concealed', type: 'boolean', required: false, description: 'Hide the value until revealed.' },
+        { name: 'multiline', type: 'boolean', required: false, description: 'Edit the value across several lines.' },
         { name: 'structured', type: 'boolean', required: false, description: 'Preserve the original JSON type of structured values.' }
-      ], description: 'Ordered fields in the encrypted document: id, label, type and value. Defaults are username, password and website.' }
+      ], description: 'Ordered fields in the encrypted document: id, label, type and value. Defaults are username, password and website.' },
+      { name: 'tags', type: 'string[]', required: false, description: 'Owner-chosen tags, encrypted with the fields.' },
+      { name: 'favorite', type: 'boolean', required: false, description: 'Marked as a favourite.' },
+      { name: 'archived', type: 'boolean', required: false, description: 'Kept but set aside.' }
     ], example: { title: 'Example login', passwordType: 'login', fields: [{ id: 'username', label: 'Username', type: 'text', value: '' }, { id: 'password', label: 'Password', type: 'password', value: '' }] } },
   ...['sync-source-index', 'sync-source-observation'].map(id => ({ id, version: 1, kind: 'crystal' as const, collection: null,
     title: id === 'sync-source-index' ? 'Sync source index' : 'Sync source observation',
@@ -4989,6 +5013,14 @@ const sanitizePostCrystal = (
 	const layout = sanitizeMediaLayout(input.mediaLayout);
 	if (layout.ok === false) return layout;
 
+	// Feed width. 'full' lets the card span the whole content area (an
+	// interactive Thing or wide media at any resolution); 'column', null and ''
+	// all mean the reading column and drop the key.
+	if (input.width !== undefined && input.width !== null && input.width !== '' && input.width !== 'column' && input.width !== 'full') {
+		return fail(400, 'width must be full or column');
+	}
+	const width = input.width === 'full' ? 'full' : null;
+
 	// Subspace vocabulary (title / subspaceId / flairId). Shape-only here — the
 	// registry is pure; whether the author may post into that subspace with
 	// that flair is decided by api/utils/subspaces/gate.ts on every write.
@@ -5024,6 +5056,7 @@ const sanitizePostCrystal = (
 			listing,
 			thing,
 			...(layout.mediaLayout ? { mediaLayout: layout.mediaLayout } : {}),
+			...(width ? { width } : {}),
 			...(title ? { title } : {}),
 			...(subspaceId ? { subspaceId } : {}),
 			...(flairId ? { flairId } : {})
@@ -5820,6 +5853,32 @@ const isSafeWebpageHref = (value: string): boolean =>
  * data-tt-reveal binding that scrolls the block into view. */
 export const COMPONENT_BLOCK_PROPS = ['id', 'data-tt-reveal', 'data-tt-reveal-block', 'data-tt-reveal-behavior'] as const;
 
+/** An expanded ttUse / ttSlot / ttLet: one operator, literal names, data-only
+ * props and bindings. It draws only its own children, so it grants nothing. */
+const sanitizeBlockWrap = (input: unknown, id: string): { ok: true; wrap: Record<string, unknown> } | Fail => {
+	const refuse = () => fail(400, `Block ${id} wrap must be { ttUse, props? }, { ttSlot, bind? } or { ttLet: { bind, onError? } }`);
+	if (!input || typeof input !== 'object' || Array.isArray(input)) return refuse();
+	const raw = input as Record<string, unknown>;
+	const object = (value: unknown) => value === undefined || (!!value && typeof value === 'object' && !Array.isArray(value));
+	const keys = Object.keys(raw);
+	let wrap: Record<string, unknown>;
+	if ('ttUse' in raw) {
+		if (typeof raw.ttUse !== 'string' || !TEMPLATE_NAME.test(raw.ttUse) || !object(raw.props) || keys.some((key) => !['ttUse', 'props'].includes(key))) return refuse();
+		wrap = { ttUse: raw.ttUse, ...(raw.props === undefined ? {} : { props: raw.props }) };
+	} else if ('ttSlot' in raw) {
+		if (typeof raw.ttSlot !== 'string' || !TEMPLATE_NAME.test(raw.ttSlot) || !object(raw.bind) || keys.some((key) => !['ttSlot', 'bind'].includes(key))) return refuse();
+		wrap = { ttSlot: raw.ttSlot, ...(raw.bind === undefined ? {} : { bind: raw.bind }) };
+	} else if ('ttLet' in raw) {
+		const spec = raw.ttLet as Record<string, unknown> | undefined;
+		if (keys.length !== 1 || !spec || typeof spec !== 'object' || Array.isArray(spec) || !object(spec.bind) || spec.bind === undefined ||
+			(spec.onError !== undefined && typeof spec.onError !== 'string' && typeof spec.onError !== 'number') ||
+			Object.keys(spec).some((key) => !['bind', 'onError'].includes(key))) return refuse();
+		wrap = { ttLet: spec };
+	} else return refuse();
+	const checked = checkSchemaRenderTree(wrap);
+	return checked === true ? { ok: true, wrap } : checked;
+};
+
 const sanitizeWebpageBlock = (
 	input: unknown,
 	depth: number,
@@ -5908,12 +5967,30 @@ const sanitizeWebpageBlock = (
 	if (type === 'element' || type === 'collection' || type === 'condition') {
 		if (type === 'element') {
 			const tag = typeof raw.tag === 'string' ? raw.tag.toLowerCase() : 'div';
-			if (!HTML_ALLOWED_TAGS.has(tag) || (tag.startsWith('tt-') && !['tt-pdf', 'tt-pdf-page', 'tt-media-pipeline', 'tt-mapbox', 'tt-form', 'tt-select', 'tt-style', 'tt-change', 'tt-upload', 'tt-menu', 'tt-rich-text'].includes(tag))) return fail(400, 'Element blocks require a safe HTML tag');
+			if (!HTML_ALLOWED_TAGS.has(tag) || (tag.startsWith('tt-') && !['tt-pdf', 'tt-pdf-page', 'tt-media-pipeline', 'tt-mapbox', 'tt-form', 'tt-select', 'tt-style', 'tt-change', 'tt-upload', 'tt-menu', 'tt-rich-text', 'tt-effect', 'tt-dialog'].includes(tag))) return fail(400, 'Element blocks require a safe HTML tag');
 			if (tag === 'tt-media-pipeline') {
 				try { validateMediaPipeline((raw.props as any)?.pipeline); } catch (error) { return fail(400, error instanceof Error ? error.message : 'Invalid media pipeline'); }
 			}
 			block.tag = tag;
 			if (typeof raw.text === 'string') block.text = raw.text;
+			if (raw.value != null) {
+				// A text run: a string, or the ttExpr / ttCount / ttArg it draws.
+				const value = raw.value;
+				const operator = !!value && typeof value === 'object' && !Array.isArray(value) && ['ttExpr', 'ttCount', 'ttArg'].filter((key) => key in value).length === 1;
+				if (typeof value !== 'string' && typeof value !== 'number' && !operator) return fail(400, `Block ${id} value must be text or one ttExpr, ttCount or ttArg`);
+				const checked = checkSchemaRenderTree(value);
+				if (checked !== true) return checked;
+				block.value = value;
+			}
+			if (raw.wrap != null) {
+				const checked = sanitizeBlockWrap(raw.wrap, id);
+				if (isFail(checked)) return checked;
+				block.wrap = checked.wrap;
+			}
+		}
+		if (raw.part != null) {
+			if (!(WEBPAGE_BLOCK_PARTS as readonly unknown[]).includes(raw.part)) return fail(400, `Block ${id} part must be ${WEBPAGE_BLOCK_PARTS.join('/')}`);
+			block.part = raw.part;
 		}
 		for (const key of ['props', 'condition', 'format']) {
 			if (raw[key] == null) continue;
@@ -6062,7 +6139,9 @@ const sanitizeWebpageBlock = (
 	}
 
 	// native — a built-in app screen slot; only the matching site route renders
-	// it, everywhere else it is inert (never markup, never fetched).
+	// it, everywhere else it is inert (never markup, never fetched). A frame
+	// native (the app layout's page frame) keeps its child blocks
+	// (sanitizeWebpageBlocks walks them).
 	const native = typeof raw.native === 'string' ? raw.native.trim() : '';
 	if (!native || native.length > MAX_COMPONENT_KEY_CHARS || !COMPONENT_KEY_PATTERN.test(native)) {
 		return fail(400, `Block ${id} needs a native screen key (lowercase-dashed slug)`);
@@ -6088,7 +6167,7 @@ export const sanitizeWebpageBlocks = (input: unknown): { ok: true; blocks: Recor
   if (isFail(sanitized)) return sanitized;
   target.push(sanitized.block);
   if (Array.isArray(raw.children)) {
-   if (!['container', 'element', 'collection', 'condition'].includes(String(raw.type))) return fail(400, 'This block type cannot contain children');
+   if (!['container', 'element', 'collection', 'condition', 'native'].includes(String(raw.type))) return fail(400, 'This block type cannot contain children');
    const children: Record<string, unknown>[] = [];
    sanitized.block.children = children;
    for (const child of raw.children) pending.push({ entry: child, target: children });

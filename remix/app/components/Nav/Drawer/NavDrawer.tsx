@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box } from '@chakra-ui/react';
 
-import { DrawerContent } from './DrawerContent';
+import { DrawerBody } from './DrawerBody';
 import { noteDrawerInteraction } from './DrawerLayoutSyncHost';
 import { DRAWER_HOVER_Z, DRAWER_VIEWPORT_GUTTER, DRAWER_Z, clampDrawerWidth, dispatchDrawerLiveWidth, drawerWidthCss, useDrawer } from './useDrawer';
 
@@ -160,9 +160,6 @@ export const NavDrawer = (props: NavDrawerProps) => {
 			right={direction === 'right' ? 0 : undefined}
 			width={drawerWidthCss(shownWidth)}
 			background="var(--tt-card, #ffffff)"
-			borderRight={direction === 'left' ? '1px solid' : undefined}
-			borderLeft={direction === 'right' ? '1px solid' : undefined}
-			borderColor="var(--tt-border, #ececef)"
 			boxShadow={open ? 'var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))' : 'none'}
 			transform={open ? 'translateX(0)' : closedTransform}
 			// while closed the off-screen panel must not be focusable/tabbable;
@@ -179,7 +176,7 @@ export const NavDrawer = (props: NavDrawerProps) => {
 			flexDirection="column"
 			aria-hidden={!open}
 		>
-			<DrawerContent variant="panel" onNavigate={props?.onNavigate}></DrawerContent>
+			<DrawerBody variant="panel" onNavigate={props?.onNavigate} />
 
 			{/* invisible resize handle on the inner edge; the subtle bar only
 			    appears while hovering it */}

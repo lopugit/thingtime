@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import { X } from 'lucide-react';
 
-import { QUIET, quietStyle } from '~/theme/quiet';
+import { QUIET, quietStyle, quietSx } from '~/theme/quiet';
 import type { QuietRecipe } from '~/theme/quiet';
 import type { DesignSystemStory } from '../ThingContextMenuStories';
 import {
@@ -46,7 +46,7 @@ const VaultSettingsBefore = () => (
 			</div>
 			<span style={BEFORE.badge}>Can view</span>
 		</div>
-		<details style={BEFORE.surface}>
+		<details data-native-disclosure style={BEFORE.surface}>
 			<summary style={BEFORE.summary}>
 				<strong>Details</strong> <span style={{ fontSize: '13px' }}>Work tools</span>
 			</summary>
@@ -56,7 +56,7 @@ const VaultSettingsBefore = () => (
 				<p style={{ margin: 0, fontSize: '13px' }}>Only the owner and managers can change the name, icon and colour.</p>
 			</div>
 		</details>
-		<details style={BEFORE.surface}>
+		<details data-native-disclosure style={BEFORE.surface}>
 			<summary style={BEFORE.summary}>
 				<strong>People &amp; groups</strong> <span style={{ fontSize: '13px' }}>1 person or group</span>
 			</summary>
@@ -64,7 +64,7 @@ const VaultSettingsBefore = () => (
 				<p style={{ margin: 0 }}>Alice · Owner</p>
 			</div>
 		</details>
-		<details open style={BEFORE.surface}>
+		<details data-native-disclosure open style={BEFORE.surface}>
 			<summary style={BEFORE.summary}>
 				<strong>Leave vault</strong> <span style={{ fontSize: '13px' }}>Remove your own access</span>
 			</summary>
@@ -113,7 +113,7 @@ const VaultSettingsAfter = () => {
 						hint="3 items · Shared"
 					/>
 					<QChip>Can view</QChip>
-					<QButton weight="buttonPlain" aria-label="Close vault settings" css={{ width: '44px', padding: '0' }}>
+					<QButton weight="buttonPlain" aria-label="Close vault settings" css={{ width: '32px', padding: '0' }}>
 						<X aria-hidden="true" size={18} />
 					</QButton>
 				</div>
@@ -240,6 +240,26 @@ const RecipeSheetStory = () => (
 	</Box>
 );
 
+// Two verification code fields, the second just added from a scanned QR code.
+// Hover or tab into either one to see the hover and focus glow.
+const FieldGroupStory = () => (
+	<Box maxWidth="420px" color="var(--tt-ink, #16161a)" sx={{ '& [data-field-group]': quietSx('fieldGroup') }}>
+		<Box style={quietStyle('region')}>
+			{[
+				{ added: 'Added 2 Dec 2026, 9:10 am', code: '094 287', selected: false },
+				{ added: 'Added 14 Dec 2026, 3:16 pm', code: '709 864', selected: true }
+			].map((field) => (
+				<div key={field.added} data-field-group="" data-tt-selected={String(field.selected)} style={quietStyle('fieldGroup')}>
+					<span style={quietStyle('rowTitle')}>Verification code</span>
+					<strong style={{ fontSize: '13px' }}>{field.added}</strong>
+					<input readOnly aria-label={`Current verification code, ${field.added}`} value={field.code} style={quietStyle('field')} />
+					<button type="button" style={quietStyle('buttonQuiet')}>Copy verification code</button>
+				</div>
+			))}
+		</Box>
+	</Box>
+);
+
 export const quietSurfacesStories: DesignSystemStory[] = [
 	{
 		id: 'vault-settings',
@@ -263,5 +283,13 @@ export const quietSurfacesStories: DesignSystemStory[] = [
 			'Every recipe with a live specimen and its declarations. The list itself is built from QUIET.section, QUIET.disclosure and QUIET.chevron, so it is also the reference rendering of a disclosure list.',
 		render: RecipeSheetStory,
 		note: 'Builder block files spread these objects into a block’s css field unchanged. React callers use quietStyle() for a style object and quietSx() when hover and focus states are needed.'
+	},
+	{
+		id: 'field-groups',
+		title: 'Field groups: glow, not a box',
+		description:
+			'A field with its label, value and actions is a field group (QUIET.fieldGroup). At rest it has no boundary. Hovered it shows a thin accent glow, focused a stronger one, and the selected group (data-tt-selected="true", here the code just added from a QR code) keeps the full glow and a faint accent wash. The glow bleeds 8px past the text, so the text stays on the region edge.',
+		render: FieldGroupStory,
+		note: 'Use quietSx(\'fieldGroup\') in React or quietStateRules(\'fieldGroup\', selector) in a Builder Component. The password entry editor marks the field a scan just added as selected and scrolls it into view.'
 	}
 ];

@@ -15,8 +15,8 @@ type Props = {
 
 const inputStyles = {
   background: 'var(--tt-surface-alt, #f5f5f7)',
-  border: '1px solid var(--tt-border, #ececef)',
-  borderRadius: 'var(--tt-radius-sm, 9px)'
+  border: 0,
+  borderRadius: 'var(--tt-radius-sm, 8px)'
 } as const;
 
 const PipelineBuilderComponent = ({ value, onChange }: Props) => {
@@ -48,10 +48,8 @@ const PipelineBuilderComponent = ({ value, onChange }: Props) => {
           key={stage.id}
           flexDirection="column"
           rowGap={3}
-          padding={{ base: 3, md: 4 }}
-          border="1px solid var(--tt-border, #ececef)"
-          borderRadius="var(--tt-radius-md, 12px)"
-          background="var(--tt-card, #ffffff)"
+          paddingY={{ base: 3, md: 4 }}
+          _notFirst={{ borderTop: '1px solid var(--tt-border-light, #f0f0f2)' }}
           opacity={stage.enabled ? 1 : 0.58}
           minWidth={0}
         >

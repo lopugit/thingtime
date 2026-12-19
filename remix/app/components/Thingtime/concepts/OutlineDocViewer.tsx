@@ -13,6 +13,7 @@ import {
 	useThingMutations
 } from './conceptData';
 import type { ThingPath } from './conceptData';
+import { QuietChevron } from '~/components/Quiet';
 
 // Concept 03 — Document. The thing reads like a page: objects become
 // headed sections, leaves become labelled lines, lists of same-shaped objects
@@ -113,10 +114,8 @@ export const OutlineDocViewer = (props: ConceptViewerProps) => {
 					{items.map((item, idx) => (
 						<Box
 							key={idx}
-							background="var(--tt-surface, #fafafb)"
-							border="1px solid var(--tt-border-light, #f0f0f2)"
-							borderRadius="var(--tt-radius-md, 12px)"
-							padding={3}
+							borderTop={idx ? '1px solid var(--tt-border-light, #f0f0f2)' : undefined}
+							paddingY={3}
 						>
 							{keys.map((key) => (
 								<Flex key={key} columnGap={2} justifyContent="space-between" paddingY={0.5}>
@@ -199,10 +198,10 @@ export const OutlineDocViewer = (props: ConceptViewerProps) => {
 									aria-label={isCollapsed ? 'Expand section' : 'Collapse section'}
 									color="var(--tt-faint, #b6b6c0)"
 									cursor="pointer"
-									fontSize="11px"
+									display="inline-flex"
 									onClick={() => toggleCollapsed(id)}
 								>
-									{isCollapsed ? '▸' : '▾'}
+									<QuietChevron open={!isCollapsed} />
 								</Box>
 								<Text fontSize="16px" aria-hidden>
 									{keyEmoji(key, child)}
@@ -254,7 +253,6 @@ export const OutlineDocViewer = (props: ConceptViewerProps) => {
 		<Box
 			ref={containerRef}
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
 			borderRadius="var(--tt-radius-lg, 16px)"
 			boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0,0,0,0.05))"
 			padding={layout === 'mobile' ? 4 : 6}

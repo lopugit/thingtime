@@ -49,6 +49,10 @@ const exportDeveloperId = !unsigned && identity.startsWith('Developer ID Applica
 const settings = unsigned ? ['CODE_SIGNING_ALLOWED=NO', ...(!isolated ? ['THINGTIME_PASSWORD_KEYCHAIN_GROUP=unsigned.com.thingtime.passwords'] : [])] : [
   `DEVELOPMENT_TEAM=${team}`, `CODE_SIGN_IDENTITY=${exportDeveloperId || identity.startsWith('Apple Development:') && !providerProfile ? 'Apple Development' : identity}`,
   ...(hostProfile ? ['CODE_SIGN_STYLE=Manual'] : ['CODE_SIGN_STYLE=Automatic', '-allowProvisioningUpdates']),
+  // A plain build omits the secure timestamp and injects the debug-only
+  // get-task-allow entitlement; notarization rejects both. The archive/export
+  // path handles them itself.
+  ...(hostProfile && identity.startsWith('Developer ID Application:') ? ['OTHER_CODE_SIGN_FLAGS=--timestamp', 'CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO'] : []),
   ...(process.env.THINGTIME_PASSWORD_REGISTER_DEVICE === '1' ? ['-allowProvisioningDeviceRegistration'] : [])
 ];
 settings.push(...identitySettings);

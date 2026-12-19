@@ -26,8 +26,7 @@ const DISPLAY_NAME_MAX = 80;
 const RAINBOW_ANIM = 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)';
 
 const INPUT_STYLE = {
-  borderColor: 'var(--tt-border, #ececef)',
-  borderRadius: 'var(--tt-radius-md, 12px)',
+  borderRadius: 'var(--tt-radius-sm, 8px)',
   _focusVisible: { borderColor: 'var(--tt-rainbow-5, #a555e8)', boxShadow: 'none' }
 } as const;
 
@@ -269,19 +268,16 @@ export const EditProfileModal = (props: EditProfileModalProps) => {
 			<Flex columnGap={2} justifyContent="flex-end" paddingRight={isMobile ? '52px' : 0} pt={1}>
         <Button
           size="sm"
-					minHeight="44px"
           variant="outline"
           onClick={onClose}
 					isDisabled={saving}
-          borderColor="var(--tt-border, #ececef)"
           _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-          borderRadius="var(--tt-radius-md, 12px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
         >
           Cancel ✖️
         </Button>
         <Button
           size="sm"
-					minHeight="44px"
           onClick={handleSave}
           isLoading={saving}
 					isDisabled={avatarMedia.blocking || bannerMedia.blocking}
@@ -292,7 +288,7 @@ export const EditProfileModal = (props: EditProfileModalProps) => {
           backgroundSize="calc(100px + 200%)"
           sx={{ animation: RAINBOW_ANIM }}
           _hover={{ opacity: 0.9 }}
-          borderRadius="var(--tt-radius-md, 12px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
         >
           Save ✨
         </Button>

@@ -51,7 +51,7 @@ try {
       if (host === 'macOS') await page.locator('html.thingtime-electron-desktop').waitFor();
       if (ios) await page.locator('html.thingtime-native-webview').waitFor();
 
-      const boxes = await Promise.all([menu, back, forward, refresh, home, search, account, ...(signedIn ? [bell] : []), lopu].map(async control => {
+      const boxes = await Promise.all([menu, back, forward, refresh, ...(width >= 768 ? [home] : []), search, account, ...(signedIn ? [bell] : []), lopu].map(async control => {
         await control.waitFor();
         return control.boundingBox();
       }));
@@ -59,6 +59,8 @@ try {
       for (let i = 1; i < boxes.length; i++) {
         assert.ok(boxes[i - 1].x + boxes[i - 1].width <= boxes[i].x + 1, 'Navbar controls must not overlap');
       }
+
+      if (width < 768) assert.equal(await home.count(), 0, 'The page menu supplies Home at phone widths');
 
       const press = control => ios ? control.tap() : control.click();
       const path = signedIn ? '/profile' : '/login';

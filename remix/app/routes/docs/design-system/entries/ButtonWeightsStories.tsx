@@ -204,7 +204,7 @@ export const buttonWeightsStories: DesignSystemStory[] = [
 		id: 'weights',
 		title: 'Weights, not outlines',
 		description:
-			'A button says how much it matters by how much ink it carries: filled, washed, or text only. None of the weights has a border, and all of them keep a 44px target, so removing the outline costs nothing in reach.',
+			'A button says how much it matters by how much ink it carries: filled, washed, or text only. None of the weights has a border, and all of them are the same 32px tall with 12px horizontal padding, so removing the outline costs nothing in reach.',
 		render: WeightsStory
 	},
 	{

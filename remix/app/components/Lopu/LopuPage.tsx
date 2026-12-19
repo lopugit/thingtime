@@ -7,6 +7,11 @@ import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-r
 
 import { PAGE_TOP_CLEARANCE, PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { LOPU_WINDOW_Z, useIsMobileViewport } from '~/components/Nav/Drawer/useDrawer';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellLopuPageScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { LopuRingAvatar } from './LopuActivityBadge';
@@ -15,6 +20,14 @@ import { LopuVoiceSurface, lopuVoicePhaseLabel, type LopuVoicePhase } from './Lo
 import { LOPU_UI } from './lopuTheme';
 import { useLopuChat, type UseLopuChat } from './useLopuChat';
 import { LOPU_PAGE_PATH, LOPU_VOICE_PATH, isLopuVoicePath } from './useLopuSettings';
+
+// Builder Thingtime draws the viewer's Lopu page (Shell/ShellPageHost.tsx, page
+// `thingtime-lopu`) in chat mode with the same parts; voice mode and the
+// desktop app keep this native page. Load its module early when the cached
+// style is Builder.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
 
 // 🦄 The Lopu page — one calm surface with two modes:
 //   /lopu, /lopu/:chatId → chat (the shared LopuChatView in a centred
@@ -26,6 +39,8 @@ import { LOPU_PAGE_PATH, LOPU_VOICE_PATH, isLopuVoicePath } from './useLopuSetti
 // its own pane under the composer, never the page; the composer sits above
 // the safe area on mobile. Signed out (or a temporary visitor): a quiet state
 // that says what Lopu does, with a login CTA.
+// In Builder Thingtime chat mode draws the viewer's `thingtime-lopu` page
+// (schemas/thingtimeApp/lopuPageComponent.ts) around the same live parts.
 
 export type LopuPageMode = 'chat' | 'voice';
 
@@ -36,14 +51,18 @@ const readSidebarOpen = (): boolean => {
 	return cached && typeof cached === 'object' && typeof cached.open === 'boolean' ? cached.open : true;
 };
 
+// Voice keeps the open conversation.
+const voiceHrefFor = (chatHref: string): string =>
+	chatHref === LOPU_PAGE_PATH ? LOPU_VOICE_PATH : `${LOPU_VOICE_PATH}?chat=${encodeURIComponent(decodeURIComponent(chatHref.slice(LOPU_PAGE_PATH.length + 1)))}`;
+
 // Chat | Voice — route-driven, so each mode is a real, linkable page
 const ModeSwitch = ({ mode, chatHref, compact }: { mode: LopuPageMode; chatHref: string; compact?: boolean }) => {
 	const entries: { id: LopuPageMode; label: string; to: string }[] = [
 		{ id: 'chat', label: 'Chat', to: chatHref },
-		{ id: 'voice', label: 'Voice', to: chatHref === LOPU_PAGE_PATH ? LOPU_VOICE_PATH : `${LOPU_VOICE_PATH}?chat=${encodeURIComponent(decodeURIComponent(chatHref.slice(LOPU_PAGE_PATH.length + 1)))}` }
+		{ id: 'voice', label: 'Voice', to: voiceHrefFor(chatHref) }
 	];
 	return (
-		<Flex className="lopuModeSwitch" role="group" aria-label="Lopu mode" p="2px" border={LOPU_UI.border} borderRadius="999px" bg={LOPU_UI.surfaceAlt} flexShrink={0}>
+		<Flex className="lopuModeSwitch" role="group" aria-label="Lopu mode" p="2px" borderRadius="999px" bg={LOPU_UI.surfaceAlt} flexShrink={0}>
 			{entries.map((entry) => {
 				const selected = entry.id === mode;
 				return (
@@ -86,9 +105,8 @@ const HeaderIconButton = (props: { label: string; onClick: () => void; children:
 			height={`${size}px`}
 			flexShrink={0}
 			borderRadius="999px"
-			border={LOPU_UI.border}
-			bg={LOPU_UI.card}
-			color={LOPU_UI.muted}
+			bg={LOPU_UI.surfaceAlt}
+			color="var(--tt-text, #5a5a66)"
 			cursor="pointer"
 			transition={`background ${LOPU_UI.transitionFast}, color ${LOPU_UI.transitionFast}`}
 			_hover={{ bg: LOPU_UI.surfaceHover, color: LOPU_UI.ink }}
@@ -102,7 +120,7 @@ const HeaderIconButton = (props: { label: string; onClick: () => void; children:
 };
 
 const QuietState = () => (
-	<Box maxW="640px" bg={LOPU_UI.card} border={LOPU_UI.border} borderRadius={LOPU_UI.radiusXl} p={{ base: 5, md: 7 }}>
+	<Box maxW="640px" bg={LOPU_UI.card} boxShadow={LOPU_UI.shadowCard} borderRadius={LOPU_UI.radiusXl} p={{ base: 5, md: 7 }}>
 		<Flex align="center" gap={3} mb={4}>
 			<LopuRingAvatar size={44} />
 			<Box>
@@ -131,10 +149,10 @@ const QuietState = () => (
 			))}
 		</Flex>
 		<Flex gap={2} wrap="wrap" mt={5}>
-			<Button as={RouterLink} to="/login" size="sm" height="36px" px={4} bg={LOPU_UI.ink} color={LOPU_UI.card} borderRadius={LOPU_UI.radiusMd} _hover={{ opacity: 0.9 }}>
+			<Button as={RouterLink} to="/login" size="sm" height="36px" px={4} bg={LOPU_UI.ink} color={LOPU_UI.card} borderRadius={LOPU_UI.radiusSm} _hover={{ opacity: 0.9 }}>
 				Sign in to chat with Lopu
 			</Button>
-			<Button as={RouterLink} to="/register" size="sm" height="36px" px={4} variant="outline" borderColor={LOPU_UI.borderColor} borderRadius={LOPU_UI.radiusMd} color={LOPU_UI.ink} _hover={{ bg: LOPU_UI.surfaceAlt }}>
+			<Button as={RouterLink} to="/register" size="sm" height="36px" px={4} variant="outline" borderRadius={LOPU_UI.radiusSm} color={LOPU_UI.ink} _hover={{ bg: LOPU_UI.surfaceAlt }}>
 				Create an account
 			</Button>
 		</Flex>
@@ -201,6 +219,8 @@ export const LopuPage = (props: { mode?: LopuPageMode }) => {
 	const navigate = useNavigate();
 	const user = useCurrentUser();
 	const isMobile = useIsMobileViewport();
+	const { mode: interfaceMode } = useNavVariant();
+	const electron = useElectronDesktop();
 	const mode: LopuPageMode = props.mode ?? (isLopuVoicePath(pathname) ? 'voice' : 'chat');
 	const signedIn = !!user && !user.temporary;
 	// voice follows the store's current conversation (no chat id in its URL)
@@ -250,24 +270,30 @@ export const LopuPage = (props: { mode?: LopuPageMode }) => {
 				? `${modelLine} · voice`
 				: modelLine;
 
-	if (!signedIn) {
-		return (
-			<PageShell width={1100}>
-				<PageHeader
-					eyebrow="Thingtime · your AI"
-					variant="ink"
-					title={
-						<Flex as="span" align="center" gap={3}>
-							<LopuRingAvatar size={36} />
-							<Box as="span">Lopu</Box>
-						</Flex>
-					}
-					subtitle="Your assistant for building with Thingtime."
-				/>
-				<QuietState />
-			</PageShell>
-		);
-	}
+	// Builder Thingtime draws chat mode as the viewer's Lopu page (below).
+	const builder = interfaceMode === 'builder' && !electron && mode === 'chat';
+
+	// The live parts, shared by both layouts: the conversations list and the chat.
+	const conversationList = <LopuConversationList chat={chat} bottomInset="56px" />;
+	const chatSurface = <LopuVoiceSurface voiceMode={mode === 'voice'} chatId={chatId} onChatChange={onChatChange} onPhaseChange={setVoicePhase} />;
+	const sheet = isMobile ? <ConversationsSheet chat={chat} open={sheetOpen} onClose={closeSheet} /> : null;
+
+	const renderSignedOut = () => (
+		<PageShell width={1100}>
+			<PageHeader
+				eyebrow="Thingtime · your AI"
+				variant="ink"
+				title={
+					<Flex as="span" align="center" gap={3}>
+						<LopuRingAvatar size={36} />
+						<Box as="span">Lopu</Box>
+					</Flex>
+				}
+				subtitle="Your assistant for building with Thingtime."
+			/>
+			<QuietState />
+		</PageShell>
+	);
 
 	const column = (
 		<Box
@@ -282,49 +308,47 @@ export const LopuPage = (props: { mode?: LopuPageMode }) => {
 			display="flex"
 			flexDirection="column"
 			bg={isMobile ? 'transparent' : LOPU_UI.card}
-			border={isMobile ? 'none' : LOPU_UI.border}
+			boxShadow={isMobile ? 'none' : LOPU_UI.shadowCard}
 			borderRadius={isMobile ? 0 : LOPU_UI.radiusXl}
 			px={isMobile ? 0 : 4}
 			py={isMobile ? 0 : 3}
 		>
-			<LopuVoiceSurface voiceMode={mode === 'voice'} chatId={chatId} onChatChange={onChatChange} onPhaseChange={setVoicePhase} />
+			{chatSurface}
 		</Box>
 	);
 
-	if (isMobile) {
-		return (
-			<PageShell
-				width={1100}
-				columnProps={{
-					px: 3,
-					pb: visualViewport?.keyboardOpen ? '8px' : 'calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 8px)',
-					height: `calc(${visualViewport ? `${visualViewport.height}px` : '100dvh'} - ${PAGE_TOP_CLEARANCE})`,
-					minHeight: 0,
-					rowGap: 0
-				}}
-			>
-				<Flex align="center" gap={2.5} py={2} minH="52px" flexShrink={0}>
-					<LopuRingAvatar size={30} />
-					<Box minW={0} flex={1}>
-						<Text fontSize="15px" fontWeight={700} color={LOPU_UI.ink} lineHeight="1.2">
-							Lopu
-						</Text>
-						<Text fontSize="11px" color={LOPU_UI.muted} noOfLines={1} lineHeight="1.3">
-							{status}
-						</Text>
-					</Box>
-					<ModeSwitch mode={mode} chatHref={chatHref} compact />
-					<HeaderIconButton label="Conversations" onClick={() => setSheetOpen(true)} size={36}>
-						<MessagesSquare size={16} strokeWidth={2} />
-					</HeaderIconButton>
-				</Flex>
-				{column}
-				<ConversationsSheet chat={chat} open={sheetOpen} onClose={closeSheet} />
-			</PageShell>
-		);
-	}
+	const renderMobile = (withSheet: boolean) => (
+		<PageShell
+			width={1100}
+			columnProps={{
+				px: 3,
+				pb: visualViewport?.keyboardOpen ? '8px' : 'calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 8px)',
+				height: `calc(${visualViewport ? `${visualViewport.height}px` : '100dvh'} - ${PAGE_TOP_CLEARANCE})`,
+				minHeight: 0,
+				rowGap: 0
+			}}
+		>
+			<Flex align="center" gap={2.5} py={2} minH="52px" flexShrink={0}>
+				<LopuRingAvatar size={30} />
+				<Box minW={0} flex={1}>
+					<Text fontSize="15px" fontWeight={700} color={LOPU_UI.ink} lineHeight="1.2">
+						Lopu
+					</Text>
+					<Text fontSize="11px" color={LOPU_UI.muted} noOfLines={1} lineHeight="1.3">
+						{status}
+					</Text>
+				</Box>
+				<ModeSwitch mode={mode} chatHref={chatHref} compact />
+				<HeaderIconButton label="Conversations" onClick={() => setSheetOpen(true)} size={36}>
+					<MessagesSquare size={16} strokeWidth={2} />
+				</HeaderIconButton>
+			</Flex>
+			{column}
+			{withSheet ? sheet : null}
+		</PageShell>
+	);
 
-	return (
+	const renderDesktop = () => (
 		<PageShell
 			width={1100}
 			columnProps={{
@@ -361,7 +385,7 @@ export const LopuPage = (props: { mode?: LopuPageMode }) => {
 						<Text sx={LOPU_UI.eyebrow} px={3} mb={2}>
 							Conversations
 						</Text>
-						<LopuConversationList chat={chat} bottomInset="56px" />
+						{conversationList}
 					</Flex>
 				) : null}
 				<Flex flex={1} minW={0} minH={0} justify="center">
@@ -369,5 +393,52 @@ export const LopuPage = (props: { mode?: LopuPageMode }) => {
 				</Flex>
 			</Flex>
 		</PageShell>
+	);
+
+	// The native page; the mobile sheet sits inside it unless Builder draws the page.
+	const renderNative = (withSheet: boolean) => {
+		if (!signedIn) return renderSignedOut();
+		return isMobile ? renderMobile(withSheet) : renderDesktop();
+	};
+
+	if (!builder) return renderNative(true);
+
+	// Builder Thingtime: the same parts in the viewer's Lopu page. Until its
+	// module arrives the native layout shows, so the page is never empty. The
+	// mobile sheet is a dialog outside both layouts, so it mounts once.
+	const lopuPage: ShellLopuPageScope = {
+		signedIn,
+		status,
+		chatHref,
+		voiceHref: voiceHrefFor(chatHref),
+		sidebarOpen,
+		has: { conversations: signedIn && !isMobile && sidebarOpen, chat: signedIn }
+	};
+	// The phone layout fills the visual viewport, which shrinks under the keyboard.
+	const viewportVars = {
+		display: 'contents',
+		'--tt-lopu-page-height': visualViewport ? `${visualViewport.height}px` : '100dvh',
+		'--tt-lopu-page-bottom': visualViewport?.keyboardOpen ? '8px' : 'calc(var(--thingtime-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 8px)'
+	} as React.CSSProperties;
+	return (
+		<>
+			<div style={viewportVars}>
+				<React.Suspense fallback={renderNative(false)}>
+					<ShellPageHost
+						page="lopu"
+						scope={{ lopuPage }}
+						parts={{ 'lopu-conversations': conversationList, 'lopu-chat': chatSurface }}
+						handlers={{
+							'lopu.mode': ({ input }) => navigate(input.mode === 'voice' ? voiceHrefFor(chatHref) : chatHref),
+							'lopu.sidebar': toggleSidebar,
+							'lopu.conversations': () => setSheetOpen(true),
+							'lopu.login': () => navigate('/login'),
+							'lopu.register': () => navigate('/register')
+						}}
+					/>
+				</React.Suspense>
+			</div>
+			{sheet}
+		</>
 	);
 };

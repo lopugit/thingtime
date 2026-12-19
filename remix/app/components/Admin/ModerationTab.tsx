@@ -393,7 +393,6 @@ export const ModerationTab = () => {
 											size="xs"
 											variant="outline"
 											color="var(--tt-danger, #d6455a)"
-											borderColor="rgba(214, 69, 90, 0.4)"
 											_hover={{ background: 'rgba(214, 69, 90, 0.12)' }}
 											isLoading={busy === `${row.id}:block`}
 											onClick={() => review(row, 'block')}

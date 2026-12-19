@@ -2986,15 +2986,17 @@ export const apiTests: ApiTestDefinition[] = [
         // the demo suites seed at webpage-demo-suite-<key>; app suites
         // (Pokeworld, StarsAlign) keep their own keyed page ids under the
         // same reserved webpage- prefix
-        body.suites.filter((suite: any) => typeof suite?.pageId === 'string' && suite.pageId.startsWith('webpage-demo-suite-')).length >= 10 &&
+        body.suites.filter((suite: any) => typeof suite?.pageId === 'string' && suite.pageId.startsWith('webpage-demo-suite-') && suite.actionIds?.length > 0).length >= 10 &&
         body.suites.every(
           (suite: any) =>
             typeof suite?.key === 'string' &&
             typeof suite?.pageId === 'string' &&
             suite.pageId.startsWith('webpage-') &&
             Array.isArray(suite?.actionIds) &&
-            suite.actionIds.length > 0 &&
+            // an app suite may declare no Actions (Thingtime runs on shell
+            // commands alone); the ids must still match the count
             typeof suite?.counts?.actions === 'number' &&
+            suite.actionIds.length === suite.counts.actions &&
             typeof suite?.seeded === 'boolean'
         ),
       'Behaviour suites listed with counts, ids, and seeded flags.'

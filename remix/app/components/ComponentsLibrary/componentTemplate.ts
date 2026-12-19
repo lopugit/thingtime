@@ -9,7 +9,7 @@ import { itemStateOf, listIdOf, markRow, rowDeps, sameDeps, templateReads, type 
 import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions } from './templateExpressions';
 import { isBooleanHtmlProp } from '../Kinds/htmlRenderPolicy';
 
-export { TemplateRowCache, rowKeyOf } from './templateRows';
+export { TemplateRowCache, rowKeyOf, rowItemKeyOf, shareUnchanged } from './templateRows';
 
 // Arg-template resolver for component things. A component's crystal.render is
 // an HtmlThingNode/ChakraThingNode TEMPLATE: plain nodes plus tiny wrapper
@@ -378,7 +378,7 @@ const resolveKeyedRow = (node: unknown, index: number, scope: ComponentScope, bu
 	} finally {
 		budget.rowPath = path;
 	}
-	markRow(resolved, reactKey);
+	markRow(resolved, reactKey, String(key));
 	if (memo) memo.table.set(line, { item: plan.items[index], deps, output: resolved, cost: before === null || budget.slice === null ? 0 : before - budget.slice, used: memo.cache.current });
 	return resolved;
 };
@@ -465,6 +465,19 @@ export const listValues = (raw: unknown): unknown[] => (Array.isArray(raw) ? raw
 const selectionTools = { read: (root: any, path: string) => (root !== null && typeof root === 'object' ? argValue(root as ComponentScope, path) : undefined), holds: (spec: Record<string, unknown>, value: unknown, scope: ComponentScope) => conditionHolds(spec, value, scope), compare: (a: unknown, b: unknown) => compareValues(a, b) };
 export const selectTemplateItems = (list: unknown[], spec: Record<string, unknown>, scope: ComponentScope): unknown[] => selectListItems(list, spec, scope, selectionTools);
 
+/** A well-formed ttReorder: { action, inputs?, handle? } (plus the ttActionRefs a
+ * copy adds). Anything else draws the list without reordering, and cannot be
+ * expanded into Builder blocks. */
+const REORDER_KEYS = new Set(['action', 'inputs', 'handle', 'ttActionRefs']);
+export const isReorderSpec = (value: unknown): value is { action: string; inputs?: Record<string, unknown>; handle?: string; ttActionRefs?: unknown[] } =>
+	isPlainObject(value) &&
+	Object.keys(value).every((key) => REORDER_KEYS.has(key)) &&
+	typeof value.action === 'string' &&
+	!!value.action.trim() &&
+	(value.inputs === undefined || isPlainObject(value.inputs)) &&
+	(value.handle === undefined || typeof value.handle === 'string') &&
+	(value.ttActionRefs === undefined || Array.isArray(value.ttActionRefs));
+
 // Forks retain the original argument/template program. Only executable action
 // references are rebound, after interpolation; labels and input data are not.
 const actionReference = (node: Record<string, unknown>, raw: string): string => {
@@ -476,12 +489,35 @@ const actionReference = (node: Record<string, unknown>, raw: string): string => 
 	return typeof mapped === 'string' && mapped.length <= 128 && !/[{}$\s]/.test(mapped) && mapped ? mapped : raw;
 };
 
+// With unlimited tier budgets a copy depends only on its source object, so one
+// frozen copy per source is shared by every resolve. A list passed through
+// ttUse props or a slot bind then keeps its rows' identity while the source is
+// unchanged, and keyed rows (templateRows.ts) are reused instead of redrawn.
+// Sources are treated as immutable, as the row memo already treats ttEach items.
+const SCOPE_COPIES = new WeakMap<object, { out: unknown; cost: number }>();
+// Cycle cuts depend on the path walked, so a copy that made one is not shared.
+let cycleCuts = 0;
+// Values copied so far, shared copies included: what a copy costs to draw.
+let copiedValues = 0;
+const sharesCopies = (budget: ResolveBudget, opaque: boolean): boolean => !opaque && !budget.preserveUnboundTokens && isUnlimited(budget.left) && isUnlimited(budget.chars);
+
 // Bound nested action-result data without interpreting it as template syntax.
 // In particular, ttArg and ttFormat must not reopen the expansion bypass that
 // was fixed for scalar arguments in the component library.
 const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, ancestors = new Set<object>(), opaque = false): unknown => {
 	if (spent(budget)) { if (opaque) budget.left = 0; return undefined; }
+	const shared = value !== null && typeof value === 'object' && sharesCopies(budget, opaque) ? SCOPE_COPIES.get(value) : undefined;
+	if (shared) {
+		// Charge the drawing slice what the copy first cost, so progressive
+		// drawing splits the page where it did before.
+		if (budget.slice !== null) budget.slice -= shared.cost;
+		copiedValues += shared.cost;
+		return shared.out;
+	}
+	const before = copiedValues;
+	const cuts = cycleCuts;
 	spendValue(budget);
+	copiedValues += 1;
 	if (typeof value === 'string') {
 		if (isUnlimited(budget.chars)) return value;
 		if (budget.preserveUnboundTokens && value.length > budget.chars) {
@@ -493,7 +529,11 @@ const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, anc
 		return text;
 	}
 	if (value === null || typeof value === 'number' || typeof value === 'boolean' || value === undefined) return value;
-	if (typeof value !== 'object' || ancestors.has(value)) { if (opaque) budget.left = 0; return undefined; }
+	if (typeof value !== 'object' || ancestors.has(value)) {
+		if (opaque) budget.left = 0;
+		else if (typeof value === 'object') cycleCuts += 1;
+		return undefined;
+	}
 	ancestors.add(value);
 	const out: unknown[] | Record<string, unknown> = Array.isArray(value) ? [] : {};
 	for (const key of Object.keys(value)) {
@@ -510,6 +550,9 @@ const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, anc
 		}
 	}
 	ancestors.delete(value);
+	if (cuts === cycleCuts && sharesCopies(budget, opaque)) {
+		SCOPE_COPIES.set(value, { out: Object.freeze(out), cost: copiedValues - before });
+	}
 	return out;
 };
 
@@ -579,7 +622,7 @@ export const templatesBody = (node: Record<string, any>): unknown => {
 
 export const MAX_TEMPLATE_DEPTH = 32;
 export const TEMPLATE_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
-const TEMPLATE_CONTEXT = ['query', 'page', 'viewer', 'last', 'clock', 'itemStates'] as const;
+const TEMPLATE_CONTEXT = ['query', 'page', 'viewer', 'last', 'clock', 'itemStates', 'shell'] as const;
 type TemplateDefinition = { node: unknown; registry: TemplateRegistry };
 type TemplateRegistry = Map<string, TemplateDefinition>;
 type SlotClosure = { slots: Record<string, unknown>; scope: ComponentScope };
@@ -593,16 +636,16 @@ const withHidden = (scope: ComponentScope, entries: [symbol, unknown][]): Compon
 	for (const [key, value] of entries) Object.defineProperty(scope, key, { value, enumerable: true, configurable: true, writable: true });
 	return scope;
 };
-const templateDefinitions = (value: unknown): [string, unknown][] =>
+export const templateDefinitions = (value: unknown): [string, unknown][] =>
 	isPlainObject(value) ? Object.entries(value).filter(([name]) => TEMPLATE_NAME.test(name) && !BANNED_SEGMENTS.has(name)) : [];
 /** The scope a used template sees: its props and the page context only. */
-const templateScope = (caller: ComponentScope, props: unknown): ComponentScope => {
+export const templateScope = (caller: ComponentScope, props: unknown): ComponentScope => {
 	const inner: ComponentScope = {};
 	for (const key of TEMPLATE_CONTEXT) if (Object.prototype.hasOwnProperty.call(caller, key)) inner[key] = caller[key];
 	inner.props = isPlainObject(props) ? props : {};
 	return inner;
 };
-const slotsOf = (template: Record<string, unknown>): Record<string, unknown> => {
+export const slotsOf = (template: Record<string, unknown>): Record<string, unknown> => {
 	const slots: Record<string, unknown> = {};
 	for (const [name, content] of templateDefinitions(template.slots)) slots[name] = content;
 	if (template.children !== undefined && !Object.prototype.hasOwnProperty.call(slots, 'default')) slots.default = template.children;
@@ -629,10 +672,13 @@ const rowReads = (node: object, scope: ComponentScope): readonly string[] | null
 	const registry = hidden<TemplateRegistry>(scope, TEMPLATES);
 	if (!registry) return reads;
 	const all = new Set(reads);
+	// A drawn template sees only props, worked out from this row's own reads,
+	// and the page context; its other reads (the list a template walks, say)
+	// are not the row's.
 	for (const definition of registry.values()) {
 		const more = templateReads(definition.node);
 		if (!more) return null;
-		for (const path of more) all.add(path);
+		for (const path of more) if ((TEMPLATE_CONTEXT as readonly string[]).includes(path.split('.', 1)[0])) all.add(path);
 	}
 	return [...all];
 };
@@ -644,6 +690,29 @@ const quietly = (work: () => unknown): { value?: unknown; failed?: true } => {
 		if (error instanceof TemplateExpressionError) return { failed: true };
 		throw error;
 	}
+};
+
+/** The scope a ttLet gives its node, or undefined when a binding fails. */
+const letScope = (spec: Record<string, unknown>, scope: ComponentScope, budget: ResolveBudget): ComponentScope | undefined => {
+	const bind = isPlainObject(spec.bind) ? spec.bind : {};
+	const outcome = quietly(() =>
+		evaluateInScope(bind, bind, scope, budget, (make) => {
+			const bound: ComponentScope = { ...scope };
+			const values: [string, unknown][] = [];
+			const tools = make((path) => argValue(bound, path));
+			for (const [name, value] of Object.entries(bind)) {
+				if (!TTLET_NAME.test(name) || TTLET_RESERVED.has(name)) throw new TemplateExpressionError(`ttLet cannot bind "${name.slice(0, 40)}"`);
+				const result = tools.argument(value);
+				Object.defineProperty(bound, name, { value: result, enumerable: true, configurable: true, writable: true });
+				values.push([name, result]);
+			}
+			return values;
+		})
+	);
+	if (outcome.failed) return undefined;
+	const inner: ComponentScope = { ...scope };
+	for (const [name, value] of outcome.value as [string, unknown][]) Object.defineProperty(inner, name, { value, enumerable: true, configurable: true, writable: true });
+	return inner;
 };
 
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
@@ -709,24 +778,8 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		// Named derived values for `node`, worked out in order so a later name
 		// can read an earlier one: { ttLet: { bind: { name: value }, node } }.
 		const spec = isPlainObject(template.ttLet) ? template.ttLet : {};
-		const bind = isPlainObject(spec.bind) ? spec.bind : {};
-		const outcome = quietly(() =>
-			evaluateInScope(bind, bind, scope, budget, (make) => {
-				const bound: ComponentScope = { ...scope };
-				const values: [string, unknown][] = [];
-				const tools = make((path) => argValue(bound, path));
-				for (const [name, value] of Object.entries(bind)) {
-					if (!TTLET_NAME.test(name) || TTLET_RESERVED.has(name)) throw new TemplateExpressionError(`ttLet cannot bind "${name.slice(0, 40)}"`);
-					const result = tools.argument(value);
-					Object.defineProperty(bound, name, { value: result, enumerable: true, configurable: true, writable: true });
-					values.push([name, result]);
-				}
-				return values;
-			})
-		);
-		if (outcome.failed) return spec.onError === undefined ? undefined : resolveNode(spec.onError, scope, budget);
-		const inner: ComponentScope = { ...scope };
-		for (const [name, value] of outcome.value as [string, unknown][]) Object.defineProperty(inner, name, { value, enumerable: true, configurable: true, writable: true });
+		const inner = letScope(spec, scope, budget);
+		if (!inner) return spec.onError === undefined ? undefined : resolveNode(spec.onError, scope, budget);
 		return spec.node === undefined ? undefined : resolveNode(spec.node, inner, budget);
 	}
 	if ('ttTemplates' in template) {
@@ -845,7 +898,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		if (spent(budget)) break;
 		// ttAction/ttActionInputs are interactive-intent markers, folded into
 		// allowlisted data-* props below — never copied through as node keys
-		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs') continue;
+		if (key === 'ttAction' || key === 'ttActionInputs' || key === 'ttActionRefs' || key === 'ttMediaRefs' || key === 'ttReorder') continue;
 		// An exact binding to a missing value leaves a boolean attribute out, as
 		// Webpage blocks do: "" would read as present (checked, disabled, hidden).
 		if (typeof value === 'string' && !budget.preserveUnboundTokens && isBooleanHtmlProp(key) && unboundExactToken(value, scope)) continue;
@@ -899,6 +952,31 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 					} catch {}
 				}
 			}
+			out.props = props;
+		}
+	}
+	// ttReorder: { action, inputs?, handle? } on an element whose keyed ttEach
+	// rows a visitor may hold and drag. Like ttAction it resolves to inert data-*
+	// props; the live renderer (Kinds/TemplateReorder.tsx) runs the action through
+	// the ttAction click path with the new order. Copies rebind the action through
+	// the spec's own ttActionRefs (the shared walkers below visit the spec).
+	const reorder = template.ttReorder;
+	if (isReorderSpec(reorder)) {
+		const rawAction = substitute(reorder.action, scope, budget).trim();
+		const action = actionReference(reorder, rawAction);
+		if (action !== rawAction) spendChars(budget, action.length);
+		if (action) {
+			const props = isPlainObject(out.props) ? (out.props as Record<string, unknown>) : {};
+			props['data-tt-reorder'] = action;
+			if (reorder.inputs !== undefined) {
+				const inputs = asData(budget, () => resolveNode(reorder.inputs, scope, budget));
+				if (isPlainObject(inputs)) {
+					try {
+						props['data-tt-reorder-inputs'] = JSON.stringify(inputs);
+					} catch {}
+				}
+			}
+			if (typeof reorder.handle === 'string' && reorder.handle.trim()) props['data-tt-reorder-handle'] = substitute(reorder.handle, scope, budget).trim();
 			out.props = props;
 		}
 	}
@@ -958,6 +1036,10 @@ export const createTemplateResolver = (options: TemplateResolverOptions = {}) =>
 };
 
 export const resolveTemplate = (template: unknown, scope: ComponentScope = {}): unknown => createTemplateResolver()(template, scope);
+
+/** An expanded ttLet block's scope for its children (undefined: draw onError). */
+export const resolveLetScope = (spec: unknown, scope: ComponentScope = {}): ComponentScope | undefined =>
+	letScope(isPlainObject(spec) ? spec : {}, scope, startBudget({}));
 
 // `query` as a whole word, optionally followed by `.<key>`. A preceding `.`
 // means some other value's `query` member (`{item.query}`), not page state.
@@ -1158,6 +1240,13 @@ export const visitStoredTemplateActions = (
 			const raw = substitute(node.ttAction, current, budget).trim();
 			if (raw && raw.length <= 128 && !/[{}$\s]/.test(raw)) visit(actionReference(node, raw), node, raw);
 		}
+		// A ttReorder Action is visited with its spec as the node, so a copy's
+		// ttActionRefs land on the spec the renderer reads them from.
+		const reorder = node.ttReorder;
+		if (isPlainObject(reorder) && typeof reorder.action === 'string') {
+			const raw = substitute(reorder.action, current, budget).trim();
+			if (raw && raw.length <= 128 && !/[{}$\s]/.test(raw)) visit(actionReference(reorder, raw), reorder, raw);
+		}
 		child(node.children);
 		child(node.rawChildren);
 	};
@@ -1289,13 +1378,17 @@ export function* iterateStoredTemplateActions(template: unknown, scope: Componen
 			if (!/[{}$\s]/.test(action) && action.length <= 128) actions.push({ action, node: { ttAction: action }, raw: action });
 		}
 		for (const action of actions) yield action;
-		if (typeof node.ttAction !== 'string') continue;
-		const raw = storedReferenceText(node.ttAction, current).trim();
-		if (!raw || /[{}$\s]/.test(raw)) throw new StoredReferenceUnsupportedError('Runtime-dependent executable Action reference');
-		// Same first-match mapping semantics, without the renderer's 512-pair cap.
-		const mapped = Array.isArray(node.ttActionRefs) ? node.ttActionRefs.find((pair: any) => Array.isArray(pair) && pair[0] === raw)?.[1] : undefined;
-		const action = typeof mapped === 'string' && mapped && mapped.length <= 128 && !/[{}$\s]/.test(mapped) ? mapped : raw;
-		yield { action, node, raw };
+		// The node's ttAction, then its ttReorder Action (whose spec holds its refs).
+		const reorder = isPlainObject(node.ttReorder) ? (node.ttReorder as Record<string, any>) : null;
+		for (const [owner, text] of [[node, node.ttAction], [reorder, reorder?.action]] as const) {
+			if (!owner || typeof text !== 'string') continue;
+			const raw = storedReferenceText(text, current).trim();
+			if (!raw || /[{}$\s]/.test(raw)) throw new StoredReferenceUnsupportedError('Runtime-dependent executable Action reference');
+			// Same first-match mapping semantics, without the renderer's 512-pair cap.
+			const mapped = Array.isArray(owner.ttActionRefs) ? owner.ttActionRefs.find((pair: any) => Array.isArray(pair) && pair[0] === raw)?.[1] : undefined;
+			const action = typeof mapped === 'string' && mapped && mapped.length <= 128 && !/[{}$\s]/.test(mapped) ? mapped : raw;
+			yield { action, node: owner, raw };
+		}
 	}
 }
 

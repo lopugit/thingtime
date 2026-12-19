@@ -40,7 +40,7 @@ export default function DocsIndex() {
           <Flex align="center" gap={2} mb={4} wrap="wrap">
             <Badge
               bg="var(--tt-docs-accent-soft, #d7f5df)"
-              borderRadius="sm"
+              borderRadius="full"
               color="var(--tt-docs-accent-ink, #0f5132)"
               px={2}
             >
@@ -70,8 +70,6 @@ export default function DocsIndex() {
           <Box
             id="limitless-mcp-lab"
             bg="var(--tt-card, #ffffff)"
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-lg, 16px)"
             boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
             p={5}
@@ -91,7 +89,7 @@ export default function DocsIndex() {
               to="/docs/mcp"
               size="sm"
               bg="var(--tt-docs-accent, #008060)"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               color="white"
               _hover={{ bg: 'var(--tt-docs-accent-hover, #006e52)' }}
               rightIcon={<Icon as={ArrowRight} boxSize={4} />}
@@ -103,8 +101,6 @@ export default function DocsIndex() {
           <Box
             id="api-reference"
             bg="var(--tt-card, #ffffff)"
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-lg, 16px)"
             boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
             p={5}
@@ -124,7 +120,7 @@ export default function DocsIndex() {
               to="/docs/api"
               size="sm"
               bg="var(--tt-docs-accent, #008060)"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               color="white"
               _hover={{ bg: 'var(--tt-docs-accent-hover, #006e52)' }}
               rightIcon={<Icon as={ArrowRight} boxSize={4} />}
@@ -136,8 +132,6 @@ export default function DocsIndex() {
           <Box
             id="thingtime-schemas"
             bg="var(--tt-card, #ffffff)"
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-lg, 16px)"
             boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
             p={5}
@@ -157,7 +151,7 @@ export default function DocsIndex() {
               to="/docs/schemas"
               size="sm"
               bg="var(--tt-docs-accent, #008060)"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               color="white"
               _hover={{ bg: 'var(--tt-docs-accent-hover, #006e52)' }}
               rightIcon={<Icon as={ArrowRight} boxSize={4} />}
@@ -169,8 +163,6 @@ export default function DocsIndex() {
           <Box
             id="design-browser"
             bg="var(--tt-card, #ffffff)"
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-lg, 16px)"
             boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
             p={5}
@@ -189,7 +181,7 @@ export default function DocsIndex() {
               to="/docs/design"
               size="sm"
               bg="var(--tt-docs-accent, #008060)"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               color="white"
               _hover={{ bg: 'var(--tt-docs-accent-hover, #006e52)' }}
               rightIcon={<Icon as={ArrowRight} boxSize={4} />}
@@ -201,8 +193,6 @@ export default function DocsIndex() {
           <Box
             id="design-system"
             bg="var(--tt-card, #ffffff)"
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-lg, 16px)"
             boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
             p={5}
@@ -222,7 +212,7 @@ export default function DocsIndex() {
               to="/docs/design-system"
               size="sm"
               bg="var(--tt-docs-accent, #008060)"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               color="white"
               _hover={{ bg: 'var(--tt-docs-accent-hover, #006e52)' }}
               rightIcon={<Icon as={ArrowRight} boxSize={4} />}
@@ -234,8 +224,6 @@ export default function DocsIndex() {
           <Box
             id="data-viewer-concepts"
             bg="var(--tt-card, #ffffff)"
-            border="1px solid"
-            borderColor="var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-lg, 16px)"
             boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
             p={5}
@@ -256,7 +244,7 @@ export default function DocsIndex() {
               to="/docs/concepts"
               size="sm"
               bg="var(--tt-docs-accent, #008060)"
-              borderRadius="var(--tt-radius-sm, 9px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               color="white"
               _hover={{ bg: 'var(--tt-docs-accent-hover, #006e52)' }}
               rightIcon={<Icon as={ArrowRight} boxSize={4} />}
@@ -268,8 +256,6 @@ export default function DocsIndex() {
 
         <Box
           bg="var(--tt-card, #ffffff)"
-          border="1px solid"
-          borderColor="var(--tt-border, #ececef)"
           borderRadius="var(--tt-radius-lg, 16px)"
           boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
           overflow="hidden"

@@ -50,7 +50,7 @@ function AppList({ origin }: { origin: string }) {
 		<Flex gap={2} wrap="wrap">
 			{apps.map(app => {
 				const href = builderAppLaunchHref(app);
-				return href && <ChakraLink as={Link} key={app.id} to={href} borderWidth="1px" borderRadius="md" paddingX={3} paddingY={2}>
+				return href && <ChakraLink as={Link} key={app.id} to={href} background="var(--tt-surface-alt, #f5f5f7)" color="var(--tt-ink, #16161a)" borderRadius="var(--tt-radius-sm, 8px)" paddingX={3} paddingY={2}>
 					{app.crystal?.name}
 				</ChakraLink>;
 			})}

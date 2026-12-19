@@ -7,6 +7,12 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { FeedShortcutsContext, useFeedShortcuts } from '~/hooks/useFeedShortcuts';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellCommandHandlers } from '~/components/Shell/shellCommands';
+import type { ShellFeedScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { RAINBOW, RAINBOW_TEXT } from '~/theme/rainbow';
 import { AdvancedFilters, advancedSearchBody, searchResponsePosts, useAdvancedFilters } from './AdvancedFilters';
 import type { GeoLocation } from '~/schemas/geo';
@@ -16,11 +22,12 @@ import { FeedFilters } from './FeedFilters';
 import { FeedShortcutsHelp } from './FeedShortcutsHelp';
 import { MemoriesCard } from './MemoriesCard';
 import { PostComposer } from './PostComposer';
-import { PostList } from './PostList';
+import { PostList, PostRow, SkeletonCard, useLoadMoreSentinel } from './PostList';
 import { useFeedEngagement } from './useFeedEngagement';
+import { useViewTracking } from './useViewTracking';
 import { mergeReactionOverlays } from './reactionOverlay';
 import { appendPostsDeduped, FEED_SCOPE_CACHE_KEY, feedScopeOf } from './feedTypes';
-import type { FeedFiltersState, FeedScope, PostChange, PublicPost } from './feedTypes';
+import type { EngagementEvent, FeedFiltersState, FeedScope, PostChange, PublicPost } from './feedTypes';
 
 // The /feed page: composer + algorithm picker + the "🪐 My subspaces" scope
 // chip + filters over an infinite post column. Guest-visible (public posts
@@ -29,12 +36,20 @@ import type { FeedFiltersState, FeedScope, PostChange, PublicPost } from './feed
 // the structured search API while keeping the same PostList rendering and
 // simple-filter narrowing (the scope chip rests while it is applied — search
 // has no subspace scope).
+//
+// In Builder Thingtime the same parts draw in the viewer's feed page
+// (Shell/ShellPageHost.tsx, schemas/thingtimeApp/feedPageComponent.ts): the
+// paging, refresh and optimistic posts below stay here, and each post is the
+// native PostRow (PostCard) in its own slot.
+
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
 
 const EMPTY_FILTERS: FeedFiltersState = { types: [], circles: [], from: null, to: null };
 
 const INK = 'var(--tt-ink, #16161a)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 
 // the persisted scope choice (sync localCache tier — paints on first render)
 const readCachedScope = (loggedIn: boolean): FeedScope => feedScopeOf(readLocalCache<string>(FEED_SCOPE_CACHE_KEY), loggedIn);
@@ -45,6 +60,8 @@ export const FeedPage = () => {
   const api = useApi();
   const user = useCurrentUser();
   const lopu = useLopu();
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [near, setNear] = React.useState<GeoLocation | null>(null);
@@ -430,9 +447,88 @@ export const FeedPage = () => {
   }, []);
 
   const postIds = React.useMemo(() => posts.map((post) => post.id), [posts]);
+  const feedPosts = React.useMemo(() => postIds.map((id) => ({ id })), [postIds]);
   const shortcuts = useFeedShortcuts({ postIds, onFocusComposer: user ? focusComposer : undefined });
 
-  return (
+  // The pieces both layouts draw.
+  const eyebrow = `Thingtime · ${scopeOn ? 'Your subspaces 🪐 · ' : ''}${
+    appliedAdvanced
+      ? ranked
+        ? 'Advanced search · best match first 🔬'
+        : 'Advanced search 🔬'
+      : defaultAlgorithm(algorithmId)
+        ? defaultAlgorithm(algorithmId)!.description
+        : ranked
+          ? 'Ranked by your algorithm 🧠'
+          : 'Fresh things first ⏱️'
+  }`;
+  const sharedIntro = sharedPreview ? `${sharedPreview.ownerUsername ? `@${sharedPreview.ownerUsername} shared their` : 'Someone shared their'} feed brain` : '';
+  const sharedName = sharedPreview ? `\u201c${sharedPreview.name}\u201d ${sharedPreview.emoji}` : '';
+  const sharedTrained = sharedPreview ? (sharedPreview.eventCount > 0 ? ` — trained on ${sharedPreview.eventCount.toLocaleString()} scrolls` : ' — still an egg 🥚') : '';
+  const tagIntro = tagApplied ? 'Posts tagged' : 'Advanced search tags override';
+  const scopeTitle = appliedAdvanced ? 'Advanced search covers every post' : scopeOn ? 'Showing only your subspaces — tap for everything' : 'Only posts from the subspaces you belong to';
+  const emptyLabel =
+    algorithmId === 'local' && !appliedAdvanced && !near && !localTag.trim()
+      ? 'Choose a location tag or use your location to see nearby posts 📍'
+      : appliedAdvanced
+        ? 'Nothing matched — loosen a filter, or try plain words up top ✨'
+        : scopeOn
+          ? 'Nothing from your subspaces yet — join a few on /s, or post something there 🪐'
+          : ranked
+            ? 'Your algorithm has nothing to rank yet — try Latest ⏱️'
+            : 'Nothing here yet — be the first to post ✨';
+
+  const algorithmMenu = (
+    <AlgorithmMenu
+      value={algorithmId}
+      onChange={(id) => {
+        setAlgorithmId(id);
+        setSearchParams((prev) => { const next = new URLSearchParams(prev); if (isDefaultAlgorithm(id)) next.set('sort', id); else next.delete('sort'); return next; }, { replace: true });
+      }}
+      sessionEventCount={sessionEventCount}
+      getSessionEvents={getSessionEvents}
+    />
+  );
+  const filtersMenu = <FeedFilters value={filters} onChange={setFilters} advancedOpen={advancedFilters.open} onAdvancedToggle={advancedFilters.toggle} />;
+  const localPanel = algorithmId === 'local' && !appliedAdvanced && (
+    <Box py={2}>
+      <Flex gap={2} wrap="wrap" mb={3}>
+        <Button size="sm" isLoading={locating} onClick={() => {
+          if (!navigator.geolocation) { lopu({ title: 'Location is unavailable; choose a tag below', status: 'info' }); return; }
+          setLocating(true);
+          navigator.geolocation.getCurrentPosition((position) => {
+            setNear({ lat: position.coords.latitude, lng: position.coords.longitude }); setLocating(false);
+          }, () => { setLocating(false); lopu({ title: 'Could not access location; choose a tag below', status: 'info' }); }, { timeout: 10000, maximumAge: 300000 });
+        }}>Use my location</Button>
+        {near && <Button size="sm" variant="ghost" onClick={() => setNear(null)}>Use tag instead</Button>}
+      </Flex>
+      {near && <Text fontSize="sm" mb={2}>Posts within 50 km of your location. Your position is used only for this search.</Text>}
+      <Text as="label" htmlFor="feed-local-tag" fontSize="sm">Location tag</Text>
+      <Input id="feed-local-tag" isDisabled={!!near} placeholder="e.g. melbourne" maxLength={60} value={localTag}
+        onChange={(event) => { setLocalTag(event.target.value); writeLocalCache('tt-feed-local-tag', event.target.value); }} />
+      <Text fontSize="xs" mt={2}>Choose a tag, or use your location to find Things with geographic coordinates. Location is never added to your posts automatically.</Text>
+    </Box>
+  );
+  const advancedPanel = advancedFilters.open && (
+    <AdvancedFilters
+      value={advancedFilters.draft}
+      onChange={advancedFilters.setDraft}
+      onApply={advancedFilters.apply}
+      onClear={advancedFilters.clear}
+      loading={loading}
+    />
+  );
+  const composer = user && (
+    <Box ref={composerBoxRef}>
+      <PostComposer onPosted={handlePosted} />
+    </Box>
+  );
+  // "On this day" memories — own-post anniversaries; renders nothing when
+  // there are none, so the list below never shifts
+  const memories = user && <MemoriesCard />;
+  const help = <FeedShortcutsHelp isOpen={shortcuts.helpOpen} onClose={shortcuts.closeHelp} />;
+
+  const renderNative = (withHelp: boolean) => (
     <Flex
       justifyContent="center"
       width="100%"
@@ -459,17 +555,7 @@ export const FeedPage = () => {
             textTransform="uppercase"
             color="var(--tt-muted, #9a9aa6)"
           >
-            Thingtime ·{' '}
-            {scopeOn ? 'Your subspaces 🪐 · ' : ''}
-            {appliedAdvanced
-              ? ranked
-                ? 'Advanced search · best match first 🔬'
-                : 'Advanced search 🔬'
-              : defaultAlgorithm(algorithmId)
-                ? defaultAlgorithm(algorithmId)!.description
-                : ranked
-                ? 'Ranked by your algorithm 🧠'
-                : 'Fresh things first ⏱️'}
+            {eyebrow}
           </Box>
           <Box
             as="h1"
@@ -502,9 +588,8 @@ export const FeedPage = () => {
               background="var(--tt-card, #fff)"
             >
               <Text fontSize="sm" color="var(--tt-text, #5a5a66)">
-                {sharedPreview.ownerUsername ? `@${sharedPreview.ownerUsername} shared their` : 'Someone shared their'} feed
-                brain <strong>&ldquo;{sharedPreview.name}&rdquo; {sharedPreview.emoji}</strong>
-                {sharedPreview.eventCount > 0 ? ` — trained on ${sharedPreview.eventCount.toLocaleString()} scrolls` : ' — still an egg 🥚'}
+                {sharedIntro} <strong>{sharedName}</strong>
+                {sharedTrained}
               </Text>
               <Flex marginLeft="auto" columnGap={2}>
                 <Button size="sm" isLoading={branchingShared} onClick={handleBranchShared}>
@@ -523,12 +608,11 @@ export const FeedPage = () => {
             alignItems="center"
             columnGap={2}
             padding="8px 12px"
-            borderRadius="var(--tt-radius-md, 12px)"
-            border="1px solid var(--tt-border, #ececef)"
-            background="var(--tt-card, #fff)"
+            borderRadius="var(--tt-radius-pill, 999px)"
+            background="var(--tt-surface-alt, #f5f5f7)"
           >
             <Text fontSize="sm" color="var(--tt-text, #5a5a66)">
-              {tagApplied ? 'Posts tagged' : 'Advanced search tags override'}{' '}
+              {tagIntro}{' '}
               <Text as="span" fontFamily="mono" fontWeight={700} color="var(--tt-ink, #16161a)">
                 #{tagParam}
               </Text>
@@ -552,82 +636,32 @@ export const FeedPage = () => {
 
         {/* controls */}
         <Flex alignItems="center" columnGap={2} rowGap={2} flexWrap="wrap">
-          <AlgorithmMenu
-            value={algorithmId}
-            onChange={(id) => {
-              setAlgorithmId(id);
-              setSearchParams((prev) => { const next = new URLSearchParams(prev); if (isDefaultAlgorithm(id)) next.set('sort', id); else next.delete('sort'); return next; }, { replace: true });
-            }}
-            sessionEventCount={sessionEventCount}
-            getSessionEvents={getSessionEvents}
-          />
+          {algorithmMenu}
           <Button
             size="sm"
             variant="outline"
             fontWeight={600}
-            borderRadius={RADIUS_MD}
-            borderColor="var(--tt-border, #ececef)"
-            background={scopeOn ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-card, #ffffff)'}
+            borderRadius="var(--tt-radius-sm, 8px)"
+            background={scopeOn ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
             color={scopeOn ? INK : MUTED}
             _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', color: INK }}
             _active={{ background: 'var(--tt-surface-hover, #ececee)' }}
             isDisabled={!!appliedAdvanced}
             onClick={toggleScope}
             aria-pressed={scopeOn}
-            title={appliedAdvanced ? 'Advanced search covers every post' : scopeOn ? 'Showing only your subspaces — tap for everything' : 'Only posts from the subspaces you belong to'}
+            title={scopeTitle}
             data-testid="feed-scope-subspaces"
             data-scope={scopeOn ? 'subspaces' : 'all'}
           >
             🪐 My subspaces
           </Button>
-          <Box marginLeft="auto">
-            <FeedFilters
-              value={filters}
-              onChange={setFilters}
-              advancedOpen={advancedFilters.open}
-              onAdvancedToggle={advancedFilters.toggle}
-            />
-          </Box>
+          <Box marginLeft="auto">{filtersMenu}</Box>
         </Flex>
 
-        {algorithmId === 'local' && !appliedAdvanced && (
-          <Box border="1px solid var(--tt-border, #ececef)" borderRadius="12px" p={3}>
-            <Flex gap={2} wrap="wrap" mb={3}>
-              <Button size="sm" isLoading={locating} onClick={() => {
-                if (!navigator.geolocation) { lopu({ title: 'Location is unavailable; choose a tag below', status: 'info' }); return; }
-                setLocating(true);
-                navigator.geolocation.getCurrentPosition((position) => {
-                  setNear({ lat: position.coords.latitude, lng: position.coords.longitude }); setLocating(false);
-                }, () => { setLocating(false); lopu({ title: 'Could not access location; choose a tag below', status: 'info' }); }, { timeout: 10000, maximumAge: 300000 });
-              }}>Use my location</Button>
-              {near && <Button size="sm" variant="ghost" onClick={() => setNear(null)}>Use tag instead</Button>}
-            </Flex>
-            {near && <Text fontSize="sm" mb={2}>Posts within 50 km of your location. Your position is used only for this search.</Text>}
-            <Text as="label" htmlFor="feed-local-tag" fontSize="sm">Location tag</Text>
-            <Input id="feed-local-tag" isDisabled={!!near} placeholder="e.g. melbourne" maxLength={60} value={localTag}
-              onChange={(event) => { setLocalTag(event.target.value); writeLocalCache('tt-feed-local-tag', event.target.value); }} />
-            <Text fontSize="xs" mt={2}>Choose a tag, or use your location to find Things with geographic coordinates. Location is never added to your posts automatically.</Text>
-          </Box>
-        )}
-        {advancedFilters.open && (
-          <AdvancedFilters
-            value={advancedFilters.draft}
-            onChange={advancedFilters.setDraft}
-            onApply={advancedFilters.apply}
-            onClear={advancedFilters.clear}
-            loading={loading}
-          />
-        )}
-
-        {user && (
-          <Box ref={composerBoxRef}>
-            <PostComposer onPosted={handlePosted} />
-          </Box>
-        )}
-
-        {/* "On this day" memories — own-post anniversaries; renders nothing
-            when there are none, so the list below never shifts */}
-        {user && <MemoriesCard />}
+        {localPanel}
+        {advancedPanel}
+        {composer}
+        {memories}
 
         <Box ref={listRef}>
           <FeedShortcutsContext.Provider value={shortcuts.registry}>
@@ -639,23 +673,118 @@ export const FeedPage = () => {
               onPostChanged={handlePostChanged}
               onEngagement={recordEvent}
               focusedPostId={shortcuts.focusedPostId}
-              emptyLabel={
-                algorithmId === 'local' && !appliedAdvanced && !near && !localTag.trim()
-                  ? 'Choose a location tag or use your location to see nearby posts 📍'
-                  : appliedAdvanced
-                  ? 'Nothing matched — loosen a filter, or try plain words up top ✨'
-                  : scopeOn
-                    ? 'Nothing from your subspaces yet — join a few on /s, or post something there 🪐'
-                    : ranked
-                      ? 'Your algorithm has nothing to rank yet — try Latest ⏱️'
-                      : 'Nothing here yet — be the first to post ✨'
-              }
+              emptyLabel={emptyLabel}
             />
           </FeedShortcutsContext.Provider>
         </Box>
 
-        <FeedShortcutsHelp isOpen={shortcuts.helpOpen} onClose={shortcuts.closeHelp} />
+        {withHelp && help}
       </Flex>
     </Flex>
+  );
+
+  if (interfaceMode !== 'builder' || electron) return renderNative(true);
+
+  // Builder Thingtime: the same parts in the viewer's feed page. Until its
+  // module arrives the native layout shows, so the page is never empty.
+  const feedScope: ShellFeedScope = {
+    eyebrow,
+    shared: { visible: !!sharedPreview, intro: sharedIntro, name: sharedName, trained: sharedTrained, busy: branchingShared },
+    tag: { visible: !!tagParam, intro: tagIntro, tag: tagParam ? `#${tagParam}` : '' },
+    scope: { on: scopeOn, disabled: !!appliedAdvanced, title: scopeTitle },
+    posts: feedPosts,
+    empty: { visible: !loading && posts.length === 0, text: emptyLabel },
+    more: !!nextCursor && !loading && posts.length > 0,
+    has: { algorithm: true, filters: true, local: !!localPanel, advanced: !!advancedPanel, composer: !!composer, memories: !!memories, loading }
+  };
+  return (
+    <>
+      <React.Suspense fallback={renderNative(false)}>
+        <FeedBuilderLayout
+          scope={feedScope}
+          parts={{
+            'feed-algorithm': algorithmMenu,
+            'feed-filters': filtersMenu,
+            'feed-local': localPanel || null,
+            'feed-advanced': advancedPanel || null,
+            'feed-composer': composer || null,
+            'feed-memories': memories || null,
+            'feed-loading': loading ? (
+              <>
+                <SkeletonCard />
+                <SkeletonCard />
+                {posts.length === 0 && <SkeletonCard />}
+              </>
+            ) : null
+          }}
+          posts={posts}
+          focusedPostId={shortcuts.focusedPostId}
+          shortcutsRegistry={shortcuts.registry}
+          loading={loading}
+          hasMore={!!nextCursor}
+          onLoadMore={handleLoadMore}
+          onPostChanged={handlePostChanged}
+          onEngagement={recordEvent}
+          observeCard={observeCard}
+          handlers={{
+            'feed.shared.branch': () => { if (sharedPreview && !branchingShared) void handleBranchShared(); },
+            'feed.shared.dismiss': () => clearSharedParam(),
+            'feed.tag.clear': () => clearTagParam(),
+            'feed.scope.toggle': () => { if (!appliedAdvanced) toggleScope(); },
+            'feed.more': () => handleLoadMore()
+          }}
+        />
+      </React.Suspense>
+      {help}
+    </>
+  );
+};
+
+type FeedBuilderLayoutProps = {
+  scope: ShellFeedScope;
+  parts: Partial<Record<string, React.ReactNode>>;
+  posts: PublicPost[];
+  focusedPostId: string | null;
+  shortcutsRegistry: React.ContextType<typeof FeedShortcutsContext>;
+  loading: boolean;
+  hasMore: boolean;
+  onLoadMore: () => void;
+  onPostChanged: (id: string, next: PostChange) => void;
+  onEngagement: (event: EngagementEvent) => void;
+  observeCard: (element: Element | null, thingId: string) => void;
+  handlers: ShellCommandHandlers;
+};
+
+// The feed in Builder Thingtime. It owns what PostList owns in the native
+// layout, the view tracking and the infinite-scroll sentinel, so each post can
+// draw in its own slot; mounted only in Builder mode.
+const FeedBuilderLayout = ({ scope, parts, posts, focusedPostId, shortcutsRegistry, loading, hasMore, onLoadMore, onPostChanged, onEngagement, observeCard, handlers }: FeedBuilderLayoutProps) => {
+  const { observeView } = useViewTracking();
+  // Each row reports views and trains the algorithm, as the native list does.
+  const observe = React.useCallback(
+    (element: Element | null, thingId: string) => {
+      observeView(element, thingId);
+      observeCard(element, thingId);
+    },
+    [observeView, observeCard]
+  );
+  const sentinelRef = useLoadMoreSentinel({ loading, hasMore, onLoadMore });
+  const postsById = React.useMemo(() => new Map(posts.map((post) => [post.id, post])), [posts]);
+  const renderPost = (id: string) => {
+    const post = postsById.get(id);
+    return post ? (
+      <FeedShortcutsContext.Provider value={shortcutsRegistry}>
+        <PostRow post={post} focused={post.id === focusedPostId} onPostChanged={onPostChanged} onEngagement={onEngagement} observeView={observe} />
+      </FeedShortcutsContext.Provider>
+    ) : null;
+  };
+  return (
+    <ShellPageHost
+      page="feed"
+      scope={{ feed: scope }}
+      parts={{ ...parts, 'feed-sentinel': <Box ref={sentinelRef} height="1px" /> }}
+      keyedParts={{ 'feed-post': renderPost }}
+      handlers={handlers}
+    />
   );
 };

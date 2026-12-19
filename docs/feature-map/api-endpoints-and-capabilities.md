@@ -211,6 +211,16 @@ Archive remains saved task data updated through authorized saved Actions; this
 read adapter does not mutate it or use owner-home library Archive. The cursor
 includes archive selection. See [the overview adapter](../agent-overview.md).
 
+`api.agent-overview` 2.3.0 adds optional `pageSize` (1 to 500, default 50; a
+response batch that `nextCursor` continues, never a record limit) and
+allowlisted task-row `priority`, `priorityRank`, `dueAt` and `projectTitle`. Saved pages may
+name 2.3.0 in a live source (`remix/app/schemas/liveSources.ts`). 2.4.0 adds
+a `Server-Timing` header to the JSON read (durations and page/record counts
+per source, no record content). 2.5.0 adds optional `fields` (send only the
+named record lists; counts unchanged) and `query`/`project` durations per
+source in that header. Run
+`test:agent-overview` and `test:api-capabilities`.
+
 Saved source `retainOnInputChange` is an additive Builder composition contract:
 `api.things` 1.65.0, `api.things-update` 1.29.0 and
 `api.webpages-resolve` 1.20.0 validate and preserve unique non-ID source
@@ -259,6 +269,20 @@ signing and completing only the original reservation. Optional v4 Photos policy
 requires `api.things` 1.53.0 and `api.things-update` 1.21.0. The import map and registry describe the route;
 `test:api-capabilities` checks negotiation and `test:files:transfer-admissions`
 exercises the built API. See [transfer admissions](../file-sync-transfer-admissions.md).
+
+## Public downloads catalog
+
+`GET /api/v1/downloads` (`api.downloads` 1.0.0, route
+`app/routes/api/v1/downloads/_downloads.tsx`) is public and identical for every
+caller. `app/api/utils/downloads/releases.ts` holds the product list
+(`DOWNLOAD_PRODUCTS`: platform, copy, install steps, and either a GitHub tag
+prefix plus asset pattern, a real link, or an unavailable reason), pages through
+the GitHub releases API, drops drafts and pre-releases, and keeps a 5-minute
+in-instance cache that also serves stale data when GitHub fails. The route sets
+`s-maxage=300, stale-while-revalidate=86400`. Asset URLs must start with
+`https://github.com/`. To list a newly published app, add one product row; the
+page at `/downloads` (`app/routes/downloads.tsx`) needs no change. Tests:
+`app/api/utils/downloads/releases.test.ts` (in `test:api-capabilities`).
 
 ## Private device observations and locate actions
 
@@ -878,6 +902,22 @@ so decrypted fields never enter shared client history/cache. The reusable
 Native integrations live in `apple/Passwords`, `apple/PasswordProvider`,
 `iOS/Thingtime/Web/PasswordBridge.swift` and `electron/lib/password-provider.cjs`.
 
+Vaults and sharing (`api.passwords` 1.11.0): `passwords/vaults.ts` is the shared
+role/validation contract and `vaults.client.ts` its client.
+`api/utils/passwords/access.ts` resolves the caller (user plus home-plane audience
+groups), roles, per-vault and per-item key domains and the grant fence;
+`api/utils/passwords/vaults.ts` owns vault and grant lifecycle;
+`passwords.ts` scopes listing, access-checked read/save/delete and `move`
+re-encryption, and `files.ts` applies the same roles to attachments. Vault and
+grant records are protected `password-vault`/`password-grant` Things.
+`test:passwords:vaults` is the disposable-replica integration flow.
+Invites (1.12.0): a user grant starts with root `passwordGrantPending` and
+`access.ts` `grantRole` ignores it; `vaults.ts` lists invites in `vault-list`,
+accepts with `invite-accept` and notifies through `emitSystemNotification`.
+Field dates (1.13.0): `model.ts` `validatePasswordEntry` accepts an optional
+`fields[].addedAt` ISO 8601 UTC timestamp; `totp.ts` `totpField` sets it on every
+new verification code field.
+
 
 ## Incoming mail
 
@@ -1343,11 +1383,15 @@ documented; add its prefix to `GET_LAYER_REFUSED_PREFIXES` only when its
 request carries passwords, secrets or a sign-in ceremony.
 
 Agents ask a user for a token with the anonymous
-`user-request-token` (`api.user-request-token` 1.0.0), poll
-`user-request-token-status` (`api.user-request-token-status` 1.0.0), and the
-owner decides through `tokens/requests` (`api.tokens-requests` 1.0.0, full
-session only). `api.tokens` 1.2.0 adds `sandboxReads`; notifications 1.10.0 add
-the `agent-request` type. Logic is in `api/utils/agents/tokenRequestCore.ts`
+`user-request-token` (`api.user-request-token` 1.1.0: `presets` and `scopes`
+lists), poll `user-request-token-status` (`api.user-request-token-status`
+1.0.0), and the owner decides through `tokens/requests` (`api.tokens-requests`
+1.1.0: any combination of rules plus explicit scopes, full session only).
+`api.tokens` 1.2.0 adds `sandboxReads` and 1.3.0 the feature capability scopes
+(`actions.run`, `lopu.chat`, `lopu.voice`, `lopu.recordings`); notifications
+1.10.0 add the `agent-request` type. Routes gated by `getScopedActor` accept a
+PAT holding the literal capability, so the Lopu chat, voice and recordings
+features and `actions-run` took a minor bump. Logic is in `api/utils/agents/tokenRequestCore.ts`
 (pure) and `tokenRequests.ts`, with rate limits under `agent-requests.*`.
 Status and usage links use `resolvePublicOrigin(request)`, never the internal
 Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See

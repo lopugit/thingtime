@@ -6,12 +6,21 @@ export const OVERVIEW_ROLES = ['task', 'project', 'agent', 'question', 'progress
 export type OverviewRole = (typeof OVERVIEW_ROLES)[number];
 export type OverviewThing = { id: string; crystal: Record<string, unknown>; createdAt?: string; updatedAt?: string };
 const taskLevels = ['top-level', 'subtasks'] as const;
+/** One response page. A transport batch, never a cap on records: nextCursor continues. */
+export const OVERVIEW_DEFAULT_PAGE_SIZE = 50, OVERVIEW_MAX_PAGE_SIZE = 500;
+/** Record lists a caller may leave out with `fields`. Filters, stats, paging
+ * and coverage always travel: they are small and every page needs them. */
+export const OVERVIEW_SECTIONS = ['rows', 'projects', 'agents', 'selected', 'selectedChildren', 'todos', 'columns', 'reports', 'questions'] as const;
+export type OverviewSection = (typeof OVERVIEW_SECTIONS)[number];
 type TaskLevel = (typeof taskLevels)[number];
 type StatusGroup = 'complete' | 'blocked' | 'waiting' | 'todo' | 'active' | 'other';
 type InlineQuestion = { id: string; title: string; body: string; answer: string; status: string; answered: boolean; taskId: string; createdAt: string | null; updatedAt: string | null };
 export type OverviewInput = { view: string; q: string; status: string; projectId: string; taskId: string; cursor: string; schemas: Partial<Record<OverviewRole, string>>; scanStart?: Partial<Record<OverviewRole, string | null>>;
 	statuses?: string[]; projectIds?: string[]; taskLevels?: TaskLevel[];
 	archive?: 'active' | 'archived' | 'all';
+	pageSize?: number;
+	/** Sections to send. Omitted sends every section. Never changes counts or paging. */
+	fields?: OverviewSection[];
 	activeStatuses?: string[]; blockedStatuses?: string[]; completeStatuses?: string[] };
 export type OverviewRow = ReturnType<typeof overviewRow>;
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
@@ -104,7 +113,14 @@ export function parseOverviewInput(params: URLSearchParams): OverviewInput {
 	const levels = requestedLevels && taskLevels.filter(level => !requestedLevels.length || requestedLevels.includes('all') || requestedLevels.includes(level));
 	const archive = params.getAll('archive');
 	if (archive.length > 1 || (archive.length && !['active', 'archived', 'all'].includes(archive[0]))) throw new OverviewError(400, 'Invalid archive filter');
-	return { schemas, view: params.get('view') || 'hierarchy', q: params.get('q') || '', status: params.get('status') || '', projectId: params.get('projectId') || '', taskId: params.get('taskId') || '', cursor,
+	// A saved Action forwards an unset input as an empty value: that means the default.
+	const rawPageSize = params.getAll('pageSize').filter(Boolean);
+	const pageSize = rawPageSize.length ? Number(rawPageSize[0]) : OVERVIEW_DEFAULT_PAGE_SIZE;
+	if (rawPageSize.length > 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > OVERVIEW_MAX_PAGE_SIZE) throw new OverviewError(400, `pageSize must be a whole number from 1 to ${OVERVIEW_MAX_PAGE_SIZE}`);
+	// An unset saved-Action input arrives empty: that means every section.
+	const fields = filterValues('fields');
+	if (fields?.some(field => !OVERVIEW_SECTIONS.some(section => section === field))) throw new OverviewError(400, `fields accepts: ${OVERVIEW_SECTIONS.join(', ')}`);
+	return { schemas, pageSize, ...(fields?.length ? { fields: fields as OverviewSection[] } : {}), view: params.get('view') || 'hierarchy', q: params.get('q') || '', status: params.get('status') || '', projectId: params.get('projectId') || '', taskId: params.get('taskId') || '', cursor,
 		statuses: filterValues('statuses'), projectIds: filterValues('projectIds'), taskLevels: levels, archive: (archive[0] || 'active') as OverviewInput['archive'],
 		activeStatuses: statuses('activeStatuses', defaultStatuses.active), blockedStatuses: statuses('blockedStatuses', defaultStatuses.blocked), completeStatuses: statuses('completeStatuses', defaultStatuses.complete) };
 }
@@ -114,6 +130,7 @@ export function overviewRow(thing: OverviewThing, role: OverviewRole) {
 	const usage = measurement(c.tokenUsage ?? c.totalTokens);
 	const progress = measurement(c.progress);
 	const startedAt = date(c.startedAt), endedAt = date(c.endedAt ?? c.completedAt);
+	const priority = measurement(c.priority) || null;
 	return { id: thing.id, title: text(c.title) || text(c.name), description: text(c.description) || text(c.body), body: text(c.body), answer: text(c.answer),
 		chatUrl: chatHref(c.chatUrl), externalId: text(c.externalId), model: text(c.model), reasoningEffort: text(c.reasoningEffort),
 		recordType: text(c.recordType) || (role === 'agent' ? 'agent' : `agent-${role}`), status: text(c.status), statusGroup: 'other' as StatusGroup, done: typeof c.done === 'boolean' ? c.done : null,
@@ -121,9 +138,14 @@ export function overviewRow(thing: OverviewThing, role: OverviewRole) {
 		lastActivityAt: null as string | null, relatedRecordsComplete: false, questions: [] as InlineQuestion[], openQuestions: [] as InlineQuestion[], openQuestionCount: 0,
 		projectId: text(c.projectId), parentId: text(c.parentId), agentId: text(c.agentId), taskId: text(c.taskId) || text(c.parentId),
 		hierarchyParentId: text(c.parentId) || (role === 'agent' ? text(c.taskId) || text(c.projectId) : role === 'task' ? text(c.projectId) : ''),
+		// priorityRank sorts ascending with unprioritised rows last; templates cannot order nulls.
+		priority, priorityRank: priority ?? 9, dueAt: date(c.dueAt), projectTitle: '',
 		progress, tokenUsage: usage, startedAt, endedAt, createdAt: date(c.createdAt ?? thing.createdAt), updatedAt: date(thing.updatedAt),
 		hasTokenUsage: usage !== null, hasProgress: progress !== null, hasStartedAt: startedAt !== null, hasEndedAt: endedAt !== null,
-		depth: 0, orphan: false, unresolvedParent: false, cycle: false, questionCount: 0, reportCount: 0 };
+		depth: 0, orphan: false, unresolvedParent: false, cycle: false, questionCount: 0, reportCount: 0,
+		// Task rollups, filled in buildOverview: direct sub tasks and the assigned agent.
+		subtaskCount: 0, subtaskCompleteCount: 0, subtaskPercent: null as number | null, hasSubtasks: false,
+		assignee: '', assigneeId: '', assigneeModel: '', hasAssignee: false };
 }
 
 /** Iterative traversal preserves every row, including detached children and cycles. */
@@ -183,6 +205,8 @@ export function buildOverview(input: OverviewInput, records: Record<OverviewRole
 			relatedRecordsComplete: complete, reportCount: reportCounts.get(row.id) || 0,
 			lastActivityAt: activityAt([row, ...(reportsByTask.get(row.id) || []), ...(questionsByTask.get(row.id) || []), ...(todosByTask.get(row.id) || []), ...(agentsByTask.get(row.id) || [])]) };
 	}), ...normalized.agent.map(row => ({ ...row, statusGroup: statusGroup(row.status) }))]).map(row => !complete && row.orphan ? { ...row, orphan: false, unresolvedParent: true } : row);
+	const projectTitles = new Map(normalized.project.map(row => [row.id, row.title]));
+	for (const row of allRows) row.projectTitle = projectTitles.get(row.projectId) || '';
 	const taskIds = new Set(normalized.task.map(row => row.id));
 	const byId = new Map(allRows.map(row => [row.id, row]));
 	const ancestorCache = new Map<string, string | null>();
@@ -213,6 +237,29 @@ export function buildOverview(input: OverviewInput, records: Record<OverviewRole
 		return taskId ? matchesArchive(taskId) : archiveMode !== 'archived';
 	};
 	const taskById = new Map(taskRows.map(row => [row.id, row]));
+	// Rollups on each task row, from records the viewer is already authorized to
+	// read. Sub tasks are the direct child tasks in the current archive view, so
+	// a parent shown with sub tasks hidden (taskLevels=top-level) still says how
+	// far they are. The assignee is the agent named by the task's agentId, else
+	// the most recently updated agent whose parent (or task) is this task.
+	for (const row of taskRows) {
+		const parent = taskById.get(row.parentId);
+		if (!parent || parent === row || !matchesArchive(row.id)) continue;
+		parent.subtaskCount += 1;
+		if (row.statusGroup === 'complete') parent.subtaskCompleteCount += 1;
+	}
+	const agentById = new Map(agentRows.map(row => [row.id, row]));
+	const latestAgent = new Map<string, OverviewRow>();
+	for (const agent of agentRows) {
+		const taskId = taskIds.has(agent.parentId) ? agent.parentId : taskIds.has(agent.taskId) ? agent.taskId : '';
+		const current = taskId ? latestAgent.get(taskId) : undefined;
+		if (taskId && (!current || (agent.updatedAt || '') > (current.updatedAt || ''))) latestAgent.set(taskId, agent);
+	}
+	for (const row of taskRows) {
+		if (row.subtaskCount) { row.hasSubtasks = true; row.subtaskPercent = Math.round(100 * row.subtaskCompleteCount / row.subtaskCount); }
+		const agent = agentById.get(row.agentId) || latestAgent.get(row.id);
+		if (agent) { row.assignee = agent.title; row.assigneeId = agent.id; row.assigneeModel = agent.model; row.hasAssignee = true; }
+	}
 	const statuses = input.statuses ?? (input.status && input.status !== 'all' ? [input.status] : []);
 	const projectIds = input.projectIds ?? (input.projectId ? [input.projectId] : []);
 	const levels = input.taskLevels ?? [];
@@ -255,7 +302,8 @@ export function buildOverview(input: OverviewInput, records: Record<OverviewRole
 	}
 	// A processing page, never a maximum record count. Ancestors need not be on
 	// the same page; depth and parentId remain present and no child is dropped.
-	const rows = source.slice(start, start + 50);
+	const pageSize = input.pageSize ?? OVERVIEW_DEFAULT_PAGE_SIZE;
+	const rows = source.slice(start, start + pageSize);
 	const nextCursor = start + rows.length < source.length ? overviewCursor(input, rows[rows.length - 1].id) : null;
 	const values = tasks.flatMap(row => row.tokenUsage === null ? [] : [row.tokenUsage]);
 	const columnStatuses = [...new Set(tasks.map(row => row.status))];
@@ -270,5 +318,5 @@ export function buildOverview(input: OverviewInput, records: Record<OverviewRole
 		columns: columnStatuses.map(status => ({ status, statusGroup: statusGroup(status), count: tasks.filter(row => row.status === status).length, rows: rows.filter(row => taskIds.has(row.id) && row.status === status) })),
 		reports: selectedReports, questions: selectedQuestions, nextCursor, measuredAt,
 		coverage: { complete, relatedRecordsComplete: complete, archiveTreeComplete: complete,
-			countsScope: complete ? 'all-authorized-records' : 'scanned-authorized-records', countsLabel: complete ? 'Authorized records; task counts follow the current filters' : 'Partial scan; counts are lower bounds, not totals', matchedRows: source.length, pageSize: 50 } };
+			countsScope: complete ? 'all-authorized-records' : 'scanned-authorized-records', countsLabel: complete ? 'Authorized records; task counts follow the current filters' : 'Partial scan; counts are lower bounds, not totals', matchedRows: source.length, pageSize } };
 }

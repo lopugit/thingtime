@@ -28,16 +28,16 @@ const emphasis = { margin: '0', 'font-size': '14px', 'font-weight': '600', color
 const row = { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '8px', 'min-width': '0' };
 const stack = { display: 'flex', 'flex-direction': 'column', gap: '10px', 'min-width': '0' };
 const control = {
-	'min-height': '40px', padding: '8px 12px', border: '1px solid var(--tt-border, #ececef)',
-	'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-card, #fff)', color: 'var(--tt-ink, #16161a)', font: 'inherit'
+	'min-height': '36px', padding: '0 12px', border: '0',
+	'border-radius': 'var(--tt-radius-sm, 8px)', background: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-ink, #16161a)', font: 'inherit'
 };
 const button = (id: string, label: string, operation: string, disabled: string, inputs: Record<string, string> = {}, css: Record<string, string> = {}) =>
 	el(id, 'button', {
 		text: label,
 		props: { type: 'button', disabled, ...action(operation, inputs) },
-		css: { ...control, 'font-size': '13px', 'font-weight': '600', cursor: 'pointer', ...css }
+		css: { ...control, 'min-height': '32px', 'font-size': '14px', 'font-weight': '600', cursor: 'pointer', ...css }
 	});
-const card = { ...stack, gap: '6px', padding: '12px', border: '1px solid var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-md, 12px)' };
+const card = { ...stack, gap: '6px', padding: '12px 0', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' };
 
 /** Reusable platform defaults. Saved per-account layouts are private Things. */
 export const SIGN_IN_ALIAS_BLOCKS: WebpageBlock[] = [
@@ -192,7 +192,7 @@ export const SIGN_IN_ALIAS_BLOCKS: WebpageBlock[] = [
 					})
 				]),
 				el('passkeys', 'div', {
-					css: { ...stack, 'padding-top': '12px', 'border-top': '1px solid var(--tt-border, #ececef)' },
+					css: { ...stack, 'padding-top': '12px', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)' },
 					children: [
 						el('passkeys-heading', 'h4', { text: 'Passkey name', css: emphasis }),
 						el('passkeys-current', 'p', { text: 'New passkeys on {aliases.environment} are saved as {aliases.passkeyName}.', css: prose }),

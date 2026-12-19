@@ -1,6 +1,7 @@
 import type { DesignSystemEntry } from '../entries';
 import { buttonWeightsStories } from './ButtonWeightsStories';
 import { disclosureRowsStories } from './DisclosureRowsStories';
+import { fieldRowsStories } from './FieldRowsStories';
 import { listRowsStories } from './ListRowsStories';
 import { quietSurfacesStories } from './QuietSurfacesStories';
 
@@ -8,7 +9,8 @@ import { quietSurfacesStories } from './QuietSurfacesStories';
 // rule set (Quiet surfaces) and the three patterns that carry it: disclosure
 // rows instead of native carets, button weights instead of outlines, and list
 // rows instead of a card per item. All four read their styles from
-// ~/theme/quiet, and all are Proposed until the block files adopt the recipes.
+// ~/theme/quiet. The Chakra theme variants, ~/components/Quiet and the block
+// files all take their look from those recipes.
 
 const QUIET_SOURCE = 'remix/app/theme/quiet.ts';
 
@@ -16,18 +18,19 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'quiet-surfaces',
 		title: 'Quiet surfaces',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'The rule set for sheets, settings and lists: content sits on its region, not in a box inside it. One frame at most between the screen and any content, one 16px inset applied once, one hairline between rows, one chevron for disclosure, and no outlined controls. The recipes live in ~/theme/quiet as plain CSS declarations, so a Builder block file and a React component spread the same object.',
 		notes:
-			'Why this exists: each feature’s block file (components/Passwords/*Blocks.ts and its siblings) defines its own `surface` (a bordered card) and `control` (a bordered button or field) and folds sections in a native <details>. Composed, a sheet becomes a bordered card holding bordered cards holding bordered buttons, and every layer adds padding, so a section title on a 360px screen starts 58px in. The vault settings story measures exactly that: 7 bordered boxes, 2 frames deep, 3 native carets, against 0, 1 and 0 for the same content on the recipes. The recipes are the replacement for those locals. Nothing ships differently yet: this entry is the target, and the Adoption tab lists the files to move.',
+			'Why this exists: before 13 December 2026 each feature’s block file (components/Passwords/*Blocks.ts and its siblings) defined its own `surface` (a bordered card) and `control` (a bordered button or field) and folded sections in a native <details>. Composed, a sheet became a bordered card holding bordered cards holding bordered buttons, and every layer adds padding, so a section title on a 360px screen starts 58px in. The vault settings story measures exactly that: 7 bordered boxes, 2 frames deep, 3 native carets, against 0, 1 and 0 for the same content on the recipes. The recipes replaced those locals across the web app on 13 December 2026: the Chakra theme variants, ~/components/Quiet and the block files now read them. The Before stories keep the old look only as a comparison.',
 		anatomy: [
 			'Region (QUIET.region): the body of a screen, sheet or panel. It applies the 16px horizontal inset. Nothing inside a region adds horizontal padding of its own.',
 			'Section (QUIET.section + QUIET.sectionLabel): a labelled run of rows. No border, no fill, no padding. The label and the hairlines do the grouping.',
 			'Row (QUIET.row, QUIET.rowAction): 48px minimum, text on the region’s left edge. A pressable row bleeds its hover wash 8px past the text instead of pushing the text in.',
 			'Hairline (QUIET.rowDivider): 1px of --tt-border-light on every row but the first. It is the only line inside a region.',
 			'Frame: the single boundary a surface is allowed. A sheet, popover or modal is its own frame (fill plus shadow, no border) because it floats over something. A page has none, and there is deliberately no container recipe to add one.',
-			'Controls: QUIET.button* for the three weights, QUIET.field for inputs and selects, QUIET.chip for statuses. All borderless, all 44px or taller when pressable.'
+			'Controls: QUIET.button* for the three weights, QUIET.field for inputs and selects, QUIET.chip for statuses. All borderless. Buttons are 32px tall with 12px horizontal padding, fields are 36px, both on the 8px control radius (--tt-radius-sm); the row hover wash uses 6px (--tt-radius-xs).',
+			'Segmented switch (QUIET.segmented, QUIET.segment, QUIET.segmentOn): a wash track for a one-of-many choice such as sort or filter. The chosen option is a card-colour fill in ink; the others are text colour at weight 500.'
 		],
 		stories: quietSurfacesStories,
 		propTables: [
@@ -37,13 +40,15 @@ export const quietEntries: DesignSystemEntry[] = [
 				rows: [
 					{ name: 'region', type: 'QuietCss', description: 'Grid, 24px gap, padding-inline 16px. The only horizontal padding on a surface.' },
 					{ name: 'section · sectionLabel', type: 'QuietCss', description: 'A run of rows and its 13px/600 label in --tt-text. No box.' },
-					{ name: 'row · rowAction', type: 'QuietCss', description: 'Static row, and the whole-row button variant with the 8px hover bleed and --tt-radius-xs.' },
+					{ name: 'row · rowAction', type: 'QuietCss', description: 'Static row, and the whole-row button variant with the 8px hover bleed and the 6px wash radius (--tt-radius-xs).' },
 					{ name: 'rowDivider', type: 'QuietCss', description: 'border-top 1px --tt-border-light. On a static row directly; on the wrapper of a pressable row.' },
 					{ name: 'rowCopy · rowTitle · rowHint', type: 'QuietCss', description: 'Title over hint: 15px/500 --tt-ink over 13px --tt-text. The hint is --tt-text, not --tt-muted, so it passes AA on a card.' },
 					{ name: 'disclosure · chevron · chevronOpen · disclosureBody', type: 'QuietCss', description: 'See Disclosure rows.' },
 					{ name: 'buttonPrimary · buttonQuiet · buttonPlain · buttonPlainDanger · buttonDanger', type: 'QuietCss', description: 'See Button weights.' },
-					{ name: 'field', type: 'QuietCss', description: 'Input, search and select: --tt-surface-alt wash, no border, 44px, --tt-radius-sm.' },
-					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' }
+					{ name: 'field', type: 'QuietCss', description: 'Input, search and select: --tt-surface-alt wash, no border, 36px tall, 8px radius (--tt-radius-sm).' },
+					{ name: 'segmented · segment · segmentOn', type: 'QuietCss', description: 'One-of-many switch: wash track, text-colour options at weight 500, and the chosen option as a card-colour fill in ink at 600.' },
+					{ name: 'chip', type: 'QuietCss', description: 'Status label: wash, no border, 12px/600, pill radius. See List rows.' },
+					{ name: 'fieldGroup', type: 'QuietCss', description: 'A field with its label, value and actions. No boundary at rest; a thin accent glow when hovered, focused or selected (data-tt-selected="true"). Bleeds 8px like rowAction.' }
 				]
 			},
 			{
@@ -51,8 +56,10 @@ export const quietEntries: DesignSystemEntry[] = [
 				source: QUIET_SOURCE,
 				rows: [
 					{ name: 'quietStyle(...parts)', type: '(recipe name | QuietCss | falsy)[] → style object', description: 'Merges recipes and overrides into a camelCased React style object. Later arguments win.' },
-					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible and disabled states.' },
+					{ name: 'quietSx(recipe, ...overrides)', type: '→ Chakra sx object', description: 'A recipe plus its hover, focus-visible, focus-within, selected and disabled states.' },
 					{ name: 'quietStateRules(recipe, selector)', type: '→ { selector, declarations }[]', description: 'The same states as tt-style rules for a Builder Component, scoped to the selector you give the element.' },
+					{ name: "quietStatusText('--tt-warning')", type: '→ CSS colour', description: 'Status text or icon: half the status colour (--tt-positive, --tt-warning, --tt-danger, --tt-link), half ink. 4.5:1 or better on a card and on its tint in every built-in theme. Chakra Alert and the device status pills use it.' },
+					{ name: "quietStatusTint('--tt-warning')", type: '→ CSS colour', description: 'Callout fill: 14% of the status colour over the card, with ink text. The Chakra Alert subtle variant uses it, so a warning is not a pale sheet with light text in a dark theme.' },
 					{ name: 'QUIET_MARKER_RULE', type: '{ selector, declarations }', description: 'summary::-webkit-details-marker { display: none } for a native <details> that has to stay.' },
 					{ name: 'QUIET_BUDGET', type: 'const', description: 'framesPerRegion 1 · textInsetPx 16 · primaryButtonsPerRegion 1 · outlinedControls 0. The stories measure against it and quiet.test.ts asserts the recipes against it.' }
 				]
@@ -67,6 +74,8 @@ export const quietEntries: DesignSystemEntry[] = [
 				'Let a sheet be the frame: card fill, top radius, panel shadow, flush to the screen edges on mobile.',
 				'Write an empty state or a prompt as words and one button on the region.',
 				'Spread the recipes: `css: QUIET.rowAction` in a block file, `quietStyle(…)` or `quietSx(…)` in React.',
+				'Text on a wash is ink or text colour, never muted; a placeholder uses the text colour at regular weight; in a segmented switch the chosen option is a card-colour fill in ink, the others are text colour at weight 500.',
+				'Keep one control size: buttons 32px tall with 12px horizontal padding, fields 36px, both with the 8px control radius.',
 				'Check a new surface in a PhoneFrame story. If a number is over budget, remove the layer that caused it.'
 			],
 			donts: [
@@ -79,9 +88,10 @@ export const quietEntries: DesignSystemEntry[] = [
 			]
 		},
 		accessibility: [
-			'Removing borders does not remove targets: every pressable recipe keeps min-height 44px, and rowAction is 48px.',
+			'Removing borders does not remove targets: buttons are 32px tall and fields 36px, above the 24px WCAG 2.2 target size, and rowAction is 48px.',
 			'Focus is a 2px --tt-accent outline with a 2px offset on every recipe, so it stays visible where there is no border to thicken.',
-			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 2.8:1 and stays for decoration only.',
+			'Hints use --tt-text rather than --tt-muted. On the default card that is 6.8:1; --tt-muted is 4.9:1 and --tt-faint 4:1 there, for counts, timestamps and small section labels. Text and placeholders on a wash (--tt-surface-alt, --tt-surface-hover) are --tt-ink or --tt-text, never --tt-muted or --tt-faint.',
+			'Status colours are never text on their own: the raw warning yellow is 1.7:1 on white. Use quietStatusText for status text and icons and quietStatusTint behind a callout; quiet.test.ts checks both in every built-in theme.',
 			'A visible label that only repeats its control (“Search passwords” above a search field) becomes an aria-label. The accessible name does not change.',
 			'Hairlines and washes are decoration. Grouping is carried by real headings (QUIET.sectionLabel on an h3) and list semantics, so it survives high-contrast modes that drop backgrounds.'
 		],
@@ -98,17 +108,17 @@ export const quietEntries: DesignSystemEntry[] = [
 			{ token: '--tt-text', usedFor: 'Hints, section labels and the disclosure chevron', preview: 'color' },
 			{ token: '--tt-accent', usedFor: 'Focus outline', preview: 'color' },
 			{ token: '--tt-danger', usedFor: 'Destructive text and the confirming fill', preview: 'color' },
-			{ token: '--tt-radius-xs', usedFor: 'Row hover wash', preview: 'radius' },
-			{ token: '--tt-radius-sm', usedFor: 'Buttons and fields', preview: 'radius' },
+			{ token: '--tt-radius-xs', usedFor: 'Row hover wash (6px)', preview: 'radius' },
+			{ token: '--tt-radius-sm', usedFor: 'Buttons and fields (8px)', preview: 'radius' },
 			{ token: '--tt-radius-xl', usedFor: 'The sheet’s top corners', preview: 'radius' },
 			{ token: '--tt-shadow-panel', usedFor: 'The sheet’s own frame', preview: 'shadow' }
 		],
 		adoption: [
-			'Done: ~/theme/quiet.ts holds the recipes, state rules and budget; quiet.test.ts (in test:theme) fails if a recipe gains a border, drops below a 44px target or indents.',
+			'Done: ~/theme/quiet.ts holds the recipes, state rules and budget; quiet.test.ts (in test:theme) fails if a recipe gains a border, leaves the 32px control height (36px for fields) or indents.',
 			'Done: these stories measure real DOM, and test:quiet-surfaces:browser asserts every “after” screen is inside the budget at desktop, mobile and in the Midnight theme.',
 			'Reference: docs/design/QUIET_SURFACES.md is the same rule set as a page for authors, with the old-local to recipe map.',
 			'Next: components/Passwords/passwordVaultBlocks.ts (vault rail, vault settings, leave and share sections). Replace `surface`, `control`, `badge` and `section` with QUIET.region, row, disclosure, button* and chip.',
-			'Next: components/Passwords/passwordPanelBlocks.ts, passwordEntryBlocks.ts, passwordPasskeyBlocks.ts and the other *Blocks.ts files that carry a local `control`. Same swap; the list becomes rows.',
+			'Next: components/Passwords/passwordPanelBlocks.ts, passwordPasskeyBlocks.ts and the other *Blocks.ts files that carry a local `control`. Same swap; the list becomes rows.',
 			'Next: Settings/SettingsSection. It already has a chevron; drop the per-section border and stack sections as rows on one region.',
 			'Later: fold QUIET.button* into the Chakra Button theme as variants, so `<Button variant="quiet">` and a block’s css stay one definition.'
 		]
@@ -116,7 +126,7 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'disclosure-rows',
 		title: 'Disclosure rows',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'How a section opens and closes: a whole-row button with aria-expanded, title and hint on the left, and one 16px line chevron in the hint colour on the right that turns a quarter when open. It replaces the browser’s filled triangle and the bordered card around each section. The body starts on the title’s left edge, so opening a row never indents.',
 		notes:
@@ -188,13 +198,13 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'button-weights',
 		title: 'Button weights',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'Three weights and no outline tier. Primary is filled ink and appears once per region. Quiet is a wash for every other action that should look pressable. Plain is text only, for cancel, dismiss, navigation and a destructive action at rest. A destructive action becomes a filled danger button only on its confirming press.',
 		notes:
 			'The Buttons entry documents the themed Chakra Button and its outline and ghost tiers. Block-authored surfaces do not use it: they give every button the same bordered `control`, which is why “Leave vault”, “Keep my access”, “Set up passkeys” and “New vault” all look the same. This entry is the weight vocabulary for those surfaces, expressed as css recipes. Chakra’s solid ink default already matches Primary and ghost matches Plain; Quiet replaces outline.',
 		anatomy: [
-			'Shared chassis: inline-flex, 44px minimum height, 16px horizontal padding, --tt-radius-sm, 14px/600 label, no border.',
+			'Shared chassis: inline-flex, 32px minimum height, 12px horizontal padding, 8px radius (--tt-radius-sm), 14px/600 label, no border.',
 			'Primary (QUIET.buttonPrimary): --tt-ink fill with a --tt-card label, the same pairing as the Chakra default, so it re-themes in dark themes.',
 			'Quiet (QUIET.buttonQuiet): --tt-surface-alt fill with an --tt-ink label. Hover steps to --tt-surface-hover.',
 			'Plain (QUIET.buttonPlain): no fill, --tt-ink label, 8px horizontal padding so the label can align with text beside it. Hover shows the wash.',
@@ -212,7 +222,7 @@ export const quietEntries: DesignSystemEntry[] = [
 					{ name: 'buttonPlain', type: 'QuietCss', description: 'Text only. Cancel, dismiss, navigate.' },
 					{ name: 'buttonPlainDanger', type: 'QuietCss', description: 'Text only in the danger colour. Opens a confirmation, never acts on its own.' },
 					{ name: 'buttonDanger', type: 'QuietCss', description: 'Filled danger. The confirming press.' },
-					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
+					{ name: 'QUIET_STATES[recipe]', type: '{ hover, focus-visible, focus-within, selected, disabled }', description: 'State declarations. quietSx() applies them in React; quietStateRules() returns them as tt-style rules.' }
 				]
 			}
 		],
@@ -235,7 +245,7 @@ export const quietEntries: DesignSystemEntry[] = [
 			]
 		},
 		accessibility: [
-			'Every weight keeps a 44px minimum height. Plain keeps the same target with less padding.',
+			'Every weight is 32px tall, above the 24px WCAG 2.2 target size. Plain keeps the same height with 8px padding.',
 			'Primary is --tt-card on --tt-ink and Quiet is --tt-ink on --tt-surface-alt; both exceed 7:1 in the default theme.',
 			'Danger text on a card and white on the danger fill are 4.3:1 in the default theme. That clears the 3:1 bar for a control boundary but is under 4.5:1 for body text, so the label is always 14px/600 and never the only signal: the sentence above the button says what will happen.',
 			'Focus is the same 2px accent outline on every weight.',
@@ -265,7 +275,7 @@ export const quietEntries: DesignSystemEntry[] = [
 	{
 		slug: 'list-rows',
 		title: 'List rows',
-		status: 'Proposed',
+		status: 'Adopted',
 		summary:
 			'A list is rows on the region, not a card per item. Each row is a leading tile, a title over one hint line, and a single trailing slot that holds a chip, a chevron, a quiet button or a value. The controls above the list collapse to a heading that is also the switcher and one line of search and sort. Status chips are tints with no ring.',
 		notes:
@@ -338,6 +348,93 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Next: the passwords list (PasswordPreviewList and passwordPanelBlocks.ts). Item cards become rowAction rows; the passkeys card becomes the last row.',
 			'Next: the vault rail in passwordVaultBlocks.ts. “Vaults” heading, select and “New vault” become the heading switcher.',
 			'Next: other card-per-item lists, as they are touched.'
+		]
+	},
+	{
+		slug: 'field-rows',
+		title: 'Field rows',
+		status: 'Adopted',
+		summary:
+			'How a Thing’s fields are read and edited: one compact row per field, a small tinted label over the value. Reading rows copy on press and reveal secrets with an eye. Editing rows sit on one wash with a drag handle, plain inputs for label and value, a remove button, and an “add another field” row that offers the field types the schema allows. The Thingtime fields layout draws all of it from a Thing and its schema.',
+		notes:
+			'The password entry editor was a form: a bordered select and input per field, Up, Down and Remove buttons on every row, and a separate “Field type” select plus “Add field” button. One entry filled three phone screens. The fields layout (components/Thingtime/ThingFields.tsx, reached with <Thingtime mods={{ layout: "fields" }} schema thing />) replaces it and is not specific to passwords: any schema with an ordered list of { label, type, value } entries gets the same rows. Opened items start in reading mode; Edit switches the same rows to edit mode and Cancel restores the saved copy.',
+		anatomy: [
+			'Heading: the schema’s required title at 20px/700. Choices, switches and tags from the schema are chips under it while reading and one “details” group while editing.',
+			'Reading row (QUIET.rowAction): QUIET.fieldLabel over QUIET.fieldValue, 48px tall. Pressing it copies the value and shows a “Copied” chip.',
+			'Trailing controls: an eye for a secret, an open-link button for a web address. 32px wide, 44px tall, no fill.',
+			'Hairline (QUIET.rowDivider) between rows; a named section gets a small caps label above its rows.',
+			'Editing group (QUIET.fieldRows): one wash behind a run of rows. It marks what is editable, the way QUIET.field does for one input.',
+			'Editing row: handle, label input, value input, optional eye, remove. The handle drags to reorder and opens a menu with Move up, Move down and the field type.',
+			'Add row: “add another field” with a chevron, the last row of each group. It opens the type list; choosing one adds the row and focuses its label.'
+		],
+		stories: fieldRowsStories,
+		propTables: [
+			{
+				title: 'Field recipes',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'fieldLabel', type: 'QuietCss', defaultValue: '12px / 500', description: 'The name of a field. Link colour mixed towards the ink, so it keeps 4.5:1 on a card and on a wash.' },
+					{ name: 'fieldValue', type: 'QuietCss', defaultValue: '15px / 400', description: 'The value. Long values wrap (overflow-wrap: anywhere).' },
+					{ name: 'fieldRows', type: 'QuietCss', description: 'One wash behind a set of editable rows. Edit mode only; never around reading rows.' }
+				]
+			},
+			{
+				title: 'Thingtime fields layout',
+				source: 'remix/app/components/Thingtime/ThingFields.tsx',
+				rows: [
+					{ name: 'thing · schema', type: 'object · ThingtimeSchema', description: 'The data and the registered schema that describes it. The layout reads the heading, the field list and its allowed types, and the detail rows from the schema.' },
+					{ name: 'edit', type: 'boolean', defaultValue: 'false', description: 'Reading rows when false, editing rows when true. The host owns Save and Cancel.' },
+					{ name: 'copyable', type: 'boolean', defaultValue: 'true', description: 'False when values must not leave the page, for example passkey signing material.' },
+					{ name: 'locked · options · labels', type: 'records by field name', description: 'Per-field limits the schema cannot express: a control that is shown but fixed, a narrower list of choices, and display names.' },
+					{ name: 'onChange', type: '(thing) => void', description: 'The next whole Thing. Values stay in the host’s React state.' }
+				]
+			}
+		],
+		guidelines: {
+			intro:
+				'A field is a name and a value. Everything else on the row is there only while it is needed: the eye on a secret, the handle and the minus while editing.',
+			dos: [
+				'Feed the Thing and its schema to the Thingtime fields layout instead of writing a form by hand.',
+				'Open an item in reading mode and make editing a deliberate step.',
+				'Let the whole reading row copy its value.',
+				'Keep a secret out of the page until it is revealed, and mask it again when the window loses focus.',
+				'Offer new fields from one “add another field” row, with the type chosen first.'
+			],
+			donts: [
+				'Don’t put a border around each field or around the group.',
+				'Don’t give every row its own Up, Down and Remove buttons. The handle and the minus carry those.',
+				'Don’t show empty fields while reading.',
+				'Don’t put the wash group behind reading rows; it means “editable”.',
+				'Don’t add a second primary button inside the rows. Save belongs to the host region.'
+			]
+		},
+		accessibility: [
+			'A reading row is a button named “Copy <label>”; a polite status region announces “Copied” or “Could not copy”.',
+			'The eye is a toggle button with aria-pressed, named “Show <label>” or “Hide <label>”.',
+			'Each editing input has its own name: “Label for <label>” and the label itself for the value.',
+			'Reordering never needs a drag: the handle is a menu button with Move up and Move down.',
+			'The editing row shows a 2px focus outline whenever a control inside it has focus.',
+			'The label and value inputs share one 48px row; clicking anywhere on the row focuses the value. Buttons on the row are 44px tall.'
+		],
+		keyboard: [
+			{ keys: 'Tab', action: 'Reading: each row, then its eye or link. Editing: handle, label, value, eye, remove, row by row.' },
+			{ keys: 'Enter / Space', action: 'Copies a reading row, toggles the eye, opens the handle or “add another field” menu.' },
+			{ keys: 'Arrow keys', action: 'Move through an open menu; Escape closes it and returns focus to its button.' }
+		],
+		tokens: [
+			{ token: '--tt-link', usedFor: 'Field label tint and web address values', preview: 'color' },
+			{ token: '--tt-ink', usedFor: 'Field values and the heading', preview: 'color' },
+			{ token: '--tt-surface-alt', usedFor: 'Editing group wash and row hover', preview: 'color' },
+			{ token: '--tt-card', usedFor: 'The focused editing row', preview: 'color' },
+			{ token: '--tt-border-light', usedFor: 'Hairline between rows', preview: 'color' },
+			{ token: '--tt-danger', usedFor: 'The remove button', preview: 'color' },
+			{ token: '--tt-radius-sm', usedFor: 'Editing group and focused row', preview: 'radius' }
+		],
+		adoption: [
+			'Done: the password manager entry view and editor (components/Passwords/PasswordEntryEditor.tsx) feed the entry and the password-manager-entry schema to the fields layout.',
+			'Done: thingMods.test.ts (in test:passwords) reads the layout’s shape from the registered schema; test:passwords:editor-ui exercises view, edit, cancel, add field and reorder at desktop and phone widths.',
+			'Next: other Things whose schema has an ordered { label, type, value } list.',
+			'Later: nested objects and open records, which still use the JSON tree.'
 		]
 	}
 ];

@@ -1,10 +1,11 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const element = (id: string, tag: string, text = '', props: Record<string, unknown> = {}, css: Record<string, string> = {}): WebpageBlock =>
   ({ id, type: 'element', tag, text, props, css });
 const button = (id: string, text: string, operation: string, input: Record<string, unknown> = {}) =>
   element(id, 'button', text, { type: 'button', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...input } },
-    { 'min-height': '44px', 'max-width': '100%', 'white-space': 'normal', 'overflow-wrap': 'anywhere', padding: '6px 12px', 'border-radius': '8px', border: '1px solid var(--tt-border, #ddd)' });
+    { ...QUIET.buttonQuiet, 'max-width': '100%', 'white-space': 'normal', 'overflow-wrap': 'anywhere', padding: '6px 12px' });
 const collection = (id: string, itemsPath: string, children: WebpageBlock[], transparent = false): WebpageBlock =>
   ({ id, type: 'collection', props: { itemsPath, transparent, size: 'all', hideSearch: true, hideSize: true, hideCount: true }, children });
 const when = (id: string, arg: string, children: WebpageBlock[]): WebpageBlock =>
@@ -16,7 +17,7 @@ const serviceOperationBlocks = (): WebpageBlock[] => [
     element('named-resource-label', 'label', '{item.resourceLabel}', { htmlFor: 'service-resource-{item.id}' }),
     element('named-resource-input', 'input', '', { id: 'service-resource-{item.id}', name: 'service-resource-{item.id}',
       'aria-label': '{item.resourceLabel}', type: 'text', autoComplete: 'off', spellCheck: false, pattern: '[A-Za-z0-9_-]+', required: true },
-      { 'min-height': '44px', width: '100%', 'min-width': '0', 'box-sizing': 'border-box', padding: '6px 8px', border: '1px solid var(--tt-border, #ddd)' })
+      { ...QUIET.field, padding: '6px 8px' })
   ]),
   button('named-run-operation', '{item.label}', 'use', { id: '{item.id}' }),
   when('named-service-next', 'item.hasNext', [button('named-next-page', 'Read next page', 'use', { id: '{item.id}', next: true })])
@@ -30,7 +31,7 @@ export const namedConnectionBlocks: WebpageBlock[] = [
     { 'font-size': '14px', color: 'var(--tt-muted, #6b7280)' }),
   collection('named-list', 'named.rows', [{
     id: 'named-card', type: 'element', tag: 'article',
-    css: { padding: '12px', 'margin-bottom': '8px', display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', 'min-width': '0', 'max-width': '100%', 'box-sizing': 'border-box', gap: '5px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px', 'overflow-wrap': 'anywhere' },
+    css: { padding: '12px', 'margin-bottom': '8px', display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', 'min-width': '0', 'max-width': '100%', 'box-sizing': 'border-box', gap: '5px', 'border-top': '1px solid var(--tt-border-light, #f0f0f2)', 'overflow-wrap': 'anywhere' },
     children: [
       element('named-card-name', 'h3', '{item.name}', {}, { 'font-weight': '650' }),
       element('named-card-account', 'p', '{item.account}'),
@@ -48,19 +49,19 @@ export const namedConnectionBlocks: WebpageBlock[] = [
   ] },
   when('named-form', 'named.editing', [{
     id: 'named-form-group', type: 'element', tag: 'fieldset',
-    css: { display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', gap: '8px', padding: '12px', 'min-width': '0', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px' },
+    css: { display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', gap: '8px', padding: '0', 'min-width': '0', border: '0' },
     children: [
       element('named-form-title', 'legend', '{named.formTitle}'),
       element('named-provider-label', 'label', 'Provider', { htmlFor: 'named-provider-select' }),
       { id: 'named-provider-picker', type: 'element', tag: 'select',
         props: { id: 'named-provider-select', 'aria-label': 'Provider', value: '{named.provider}', disabled: '{named.reconnecting}',
           'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'provider' } },
-        css: { 'min-height': '44px', width: '100%', 'min-width': '0', 'max-width': '100%', border: '1px solid var(--tt-border, #ddd)' },
+        css: { ...QUIET.field, 'max-width': '100%' },
         children: [collection('named-provider-options', 'named.providers', [element('named-provider-option', 'option', '{item.label}', { value: '{item.id}' })], true)] },
       element('named-provider-selected', 'p', '{named.providerLabel}', {}, { 'overflow-wrap': 'anywhere', 'font-size': '14px' }),
       element('named-name-label', 'label', 'Connection name', { htmlFor: 'named-connection-name' }),
       element('named-name-field', 'input', '', { id: 'named-connection-name', name: 'connection-name', 'aria-label': 'Connection name', value: '{named.name}', 'aria-invalid': '{named.nameInvalid}', 'aria-describedby': 'named-form-error' },
-        { 'min-height': '44px', width: '100%', 'min-width': '0', padding: '6px 8px', border: '1px solid var(--tt-border, #ddd)' }),
+        { ...QUIET.field, padding: '6px 8px' }),
       element('named-provider-scope-label', 'p', 'Provider permissions to request', {}, { 'font-weight': '600' }),
       element('named-provider-scope-notice', 'p', '{named.permissionNotice}'),
       when('named-provider-scope-available', 'named.hasPermissions', [
@@ -93,7 +94,7 @@ export const namedConnectionBlocks: WebpageBlock[] = [
     element('named-consumer-label', 'label', 'Connection', { htmlFor: 'named-use-select' }),
     { id: 'named-consumer-select', type: 'element', tag: 'select', props: { id: 'named-use-select', 'aria-label': 'Connection', value: '{named.active}',
       'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'select' } },
-      css: { width: '100%', 'min-width': '0', 'max-width': '100%', 'min-height': '44px' },
+      css: { width: '100%', 'min-width': '0', 'max-width': '100%', 'min-height': '36px' },
       children: [collection('named-consumer-options', 'named.rows', [element('named-consumer-option', 'option', '{item.name}', { value: '{item.id}' })], true)] },
     element('named-consumer-selected-name', 'p', '{named.activeName}', {}, { 'overflow-wrap': 'anywhere', 'font-size': '14px' }),
     collection('named-consumer-operations', 'named.operations', serviceOperationBlocks(), true),

@@ -43,12 +43,10 @@ const monoLabelProps = {
 const SectionCard = (props: { children: React.ReactNode; id?: string }) => (
   <Box
     id={props.id}
-    bg="var(--tt-card, #ffffff)"
-    border="1px solid"
-    borderColor="var(--tt-border, #ececef)"
-    borderRadius="var(--tt-radius-lg, 16px)"
-    boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
-    p={5}
+    borderTop="1px solid"
+    borderColor="var(--tt-border-light, #f0f0f2)"
+    pt={6}
+    _first={{ borderTop: 'none', pt: 0 }}
   >
     {props.children}
   </Box>
@@ -73,9 +71,7 @@ function StoriesTab({ entry }: { entry: DesignSystemEntry }) {
             </Text>
             <Box
               bg="var(--tt-surface, #fafafb)"
-              border="1px solid"
-              borderColor="var(--tt-border-light, #f0f0f2)"
-              borderRadius="var(--tt-radius-md, 12px)"
+              borderRadius="var(--tt-radius-sm, 8px)"
               data-testid={`design-system-story-${story.id}`}
               p={{ base: 4, md: 6 }}
             >
@@ -256,8 +252,7 @@ function TokenPreview({ row }: { row: TokenRow }) {
     return (
       <Box
         bg={`var(${row.token})`}
-        border="1px solid"
-        borderColor="var(--tt-border, #ececef)"
+        boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
         borderRadius="6px"
         flexShrink={0}
         h="20px"
@@ -282,8 +277,6 @@ function TokenPreview({ row }: { row: TokenRow }) {
     return (
       <Box
         bg="var(--tt-card, #ffffff)"
-        border="1px solid"
-        borderColor="var(--tt-border, #ececef)"
         borderRadius="6px"
         boxShadow={`var(${row.token})`}
         flexShrink={0}
@@ -360,10 +353,10 @@ export default function DocsDesignSystem() {
       <Stack minW={0} spacing={6}>
         <Box borderBottom="1px solid" borderColor="var(--tt-border, #ececef)" pb={6}>
           <Flex align="center" gap={2} mb={4} wrap="wrap">
-            <Badge bg="#fde2f1" borderRadius="sm" color="#8a2f61" px={2}>
+            <Badge bg="#fde2f1" borderRadius="full" color="#8a2f61" px={2}>
               Component
             </Badge>
-            <Badge bg={statusColor.bg} borderRadius="sm" color={statusColor.color} px={2}>
+            <Badge bg={statusColor.bg} borderRadius="full" color={statusColor.color} px={2}>
               {selectedEntry.status}
             </Badge>
             <Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, monospace)" fontSize="sm">

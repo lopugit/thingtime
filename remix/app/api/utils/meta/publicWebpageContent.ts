@@ -166,7 +166,7 @@ export const inferPublicWebpageContent = (input: PublicWebpageContentInput): Pub
 				}
 			if ('ttMerge' in node)
 				return { ttMerge: Array.isArray(node.ttMerge) ? node.ttMerge.map((part: unknown) => template(part, scope, depth + 1)) : [] };
-			if (Object.keys(node).some((key) => key.startsWith('tt') && !['ttAction', 'ttActionInputs', 'ttActionRefs', 'ttMediaRefs'].includes(key)))
+			if (Object.keys(node).some((key) => key.startsWith('tt') && !['ttAction', 'ttActionInputs', 'ttActionRefs', 'ttMediaRefs', 'ttReorder'].includes(key)))
 				return null;
 			if (!node.tag && !node.chakra) return null;
 			const props = record(node.props);
@@ -280,7 +280,7 @@ export const inferPublicWebpageContent = (input: PublicWebpageContentInput): Pub
 				else if (['text', 'html', 'element'].includes(node.type)) {
 					if (node.type === 'element')
 						rendered(
-							resolve(template({ tag: node.tag, props: node.props, children: node.text || node.html }, local), local),
+							resolve(template({ tag: node.tag, props: node.props, children: node.text || (typeof node.value === 'string' ? node.value : '') || node.html }, local), local),
 							node.style === 'heading',
 							depth + 1
 						);

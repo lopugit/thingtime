@@ -19,6 +19,8 @@ import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity'
 // from your live grant). Everything an app stores is YOURS: per-entry delete
 // and namespace-wide delete-all live here.
 
+const ROW_HAIRLINE = '1px solid var(--tt-border-light, #f0f0f2)';
+
 // House chip: mono uppercase micro-label on a tokened tint.
 const CHIP_STYLES = {
   fontFamily: 'var(--tt-font-mono, ui-monospace, Menlo, monospace)',
@@ -26,7 +28,7 @@ const CHIP_STYLES = {
   fontWeight: 600,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
-  borderRadius: 'var(--tt-radius-xs, 7px)',
+  borderRadius: 'var(--tt-radius-pill, 999px)',
   paddingX: 2,
   paddingY: 0.5
 } as const;
@@ -70,14 +72,14 @@ const EntryCard = ({
       ? 'shared with app users'
       : thing.visibility;
   return (
-    <Box {...CARD_STYLES} p={3} mb={3}>
+    <Box py={3} _notFirst={{ borderTop: ROW_HAIRLINE }}>
       <Flex alignItems="center" gap={2} flexWrap="wrap" mb={2}>
         {thing.thingtime.map((id) => (
           <Box key={id} {...CHIP_STYLES} background="var(--tt-accent-tint, #fff5fa)" color="var(--tt-accent, hotpink)">
             {id}
           </Box>
         ))}
-        <Box {...CHIP_STYLES} background="var(--tt-surface-alt, #f5f5f7)" color="var(--tt-muted, #9a9aa6)">
+        <Box {...CHIP_STYLES} background="var(--tt-surface-alt, #f5f5f7)" color="var(--tt-text, #5a5a66)">
           {audience}
         </Box>
         {thing.author && !mine && (
@@ -95,7 +97,7 @@ const EntryCard = ({
       </Box>
       {mine && onDelete && (
         <Flex justifyContent="flex-end" mt={2}>
-          <Button size="xs" variant="outline" isDisabled={deleting} onClick={() => onDelete(thing.id)}>
+          <Button size="xs" variant="ghost" color="var(--tt-danger, #d6455a)" isDisabled={deleting} onClick={() => onDelete(thing.id)}>
             Delete 🗑️
           </Button>
         </Flex>
@@ -258,11 +260,14 @@ export const AppsDataPage = () => {
           {apps.map((app) => (
             <Box
               key={app.appId}
-              {...CARD_STYLES}
-              p={3}
-              mb={2}
+              px={2}
+              mx={-2}
+              py={3}
               cursor="pointer"
-              borderColor={selected === app.appId ? 'var(--tt-accent, hotpink)' : 'var(--tt-border, #ececef)'}
+              borderRadius="var(--tt-radius-xs, 6px)"
+              background={selected === app.appId ? 'var(--tt-surface-alt, #f5f5f7)' : undefined}
+              _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
+              _notFirst={{ borderTop: ROW_HAIRLINE }}
               onClick={() => setParams({ app: app.appId })}
             >
               <Flex alignItems="center" gap={2}>
@@ -316,6 +321,7 @@ export const AppsDataPage = () => {
                 </Box>
               )}
 
+              <Box>
               {entries.map((thing) => (
                 <EntryCard
                   key={thing.id}
@@ -325,6 +331,7 @@ export const AppsDataPage = () => {
                   deleting={deletingId === thing.id}
                 />
               ))}
+              </Box>
               {!entriesLoading && entries.length === 0 && !appViewError && (
                 <Text fontSize="sm" opacity={0.7} py={4}>
                   {tab === 'stored' ? 'Nothing stored here.' : 'Nothing visible in the app view right now.'}
@@ -340,10 +347,9 @@ export const AppsDataPage = () => {
                 <Flex mt={6} justifyContent="flex-end">
                   <Button
                     size="xs"
-                    variant="outline"
-                    color={confirmWipe ? 'var(--tt-danger, #d6455a)' : undefined}
-                    borderColor={confirmWipe ? 'var(--tt-danger, #d6455a)' : undefined}
-                    _hover={confirmWipe ? { background: 'rgba(214, 69, 90, 0.12)' } : undefined}
+                    variant={confirmWipe ? 'solid' : 'ghost'}
+                    colorScheme={confirmWipe ? 'red' : undefined}
+                    color={confirmWipe ? undefined : 'var(--tt-danger, #d6455a)'}
                     onClick={wipeApp}
                   >
                     {confirmWipe ? 'Really delete ALL of this app’s data? 🗑️' : 'Delete all data for this app'}

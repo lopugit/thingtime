@@ -61,9 +61,15 @@ export const rewriteComposition = (
 		if (block.type !== 'element') return;
 		const template = blockActionTemplate(block);
 		visitStoredTemplateActions(template, scope, (action, node, raw) => {
-			if (node !== template) return; // Literal map sources are rewritten in their own fields.
+			if (node !== template && node !== template.ttReorder) return; // Literal map sources are rewritten in their own fields.
 			const copied = map('action', action);
 			if (copied === action) return;
+			if (node === template.ttReorder) {
+				// The stored spec carries its own refs, as a template's ttReorder does.
+				const refs = Array.isArray(node.ttActionRefs) ? node.ttActionRefs : [];
+				node.ttActionRefs = [[raw, copied], ...refs.filter((entry: any) => Array.isArray(entry) && entry[0] !== raw)];
+				return;
+			}
 			if (typeof block.props['data-tt-action'] === 'string' && !/[{}$]/.test(block.props['data-tt-action'])) {
 				block.props['data-tt-action'] = copied;
 			} else {
@@ -72,6 +78,7 @@ export const rewriteComposition = (
 			}
 		});
 		if (block.tag === 'tt-mapbox') mapSources(block.props);
+		if (block.tag === 'tt-dialog') field(block.props, 'closeOnAction', 'action');
 	});
 	if (kinds.includes('component')) {
 		render(crystal.render);

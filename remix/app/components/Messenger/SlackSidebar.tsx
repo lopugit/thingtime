@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Button, Flex, Menu, MenuButton, MenuItem, MenuList, Portal } from '@chakra-ui/react';
+import { ChevronRight } from 'lucide-react';
 
 import { spaceDirectMessages } from './conversationVisibility';
 import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
@@ -78,7 +79,6 @@ const RowButton = ({
               top={`${menuPos.y}px`}
               zIndex={10260}
               background="var(--tt-card, #ffffff)"
-              border="1px solid var(--tt-border, #ececef)"
               borderRadius="var(--tt-radius-md, 10px)"
               boxShadow="var(--tt-shadow-popover, 0 8px 30px rgba(0,0,0,0.12))"
               paddingY={1}
@@ -186,8 +186,8 @@ export const SlackSidebar = (props: SlackSidebarProps) => {
             size="sm"
             variant="ghost"
             borderRadius="var(--tt-radius-md, 10px)"
-            border="1px dashed var(--tt-border, #ececef)"
-            color="var(--tt-muted, #9a9aa6)"
+            background="var(--tt-surface-alt, #f5f5f7)"
+            color="var(--tt-text, #5a5a66)"
             flexShrink={0}
           >
             +
@@ -242,8 +242,9 @@ export const SlackSidebar = (props: SlackSidebarProps) => {
                     textTransform="uppercase"
                     letterSpacing="0.04em"
                     paddingX={1}
+                    rightIcon={<ChevronRight size={16} aria-hidden style={{ transform: collapsed[section.id || 'root'] ? 'none' : 'rotate(90deg)' }} />}
                   >
-                    {collapsed[section.id || 'root'] ? '▸' : '▾'} {section.name}
+                    {section.name}
                   </Button>
                   {isAdmin && section.id ? (
                     <Menu isLazy placement="bottom-start">

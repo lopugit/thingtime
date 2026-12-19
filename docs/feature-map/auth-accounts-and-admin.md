@@ -38,6 +38,8 @@ subject to their own live browser, device and run checks and expiry.
 | Admin allowlist (`isAdminDoc`, `isEnvAdmin`, `ADMIN_USERNAMES`) | `app/api/utils/auth/admin.ts` |
 | Sessions, cookies, roster (account switcher) | `app/api/utils/auth/accounts.ts` (`mergeAccountSession`, `removeAccounts`), `sessions` helpers |
 | PAT scopes / actors for Things routes | `app/api/utils/auth/patScopes.ts`, `resolveThingsActor` |
+| Permissions table (token + app consent catalogs, typed guard ids) | `app/api/utils/auth/permissions.ts`, checked by `permissions.test.ts` (`test:pat-scopes`) |
+| PAT feature capabilities (`actions.run`, `lopu.*`) | `patScopes.ts` (exact ids), `auth/scopedUser.ts` `getScopedActor` → `patTokens.ts` `resolvePatCapabilityActor` |
 | Agent token requests (ask, approve, collect) | `app/api/utils/agents/tokenRequests.ts`, `tokenRequestCore.ts`; page `app/routes/agent-requests.tsx` + `app/components/AgentRequests/*` |
 | Routes | `app/routes/api/v1/auth/*` (`register`, `me`, `logout`, `accounts/{assume,owned,remove,switch}`, `passkeys`, `password-reset`, `two-factor`, `verify-email`, `invites`, `sso-*`, `service-account`, `introspect`, `jwks`, `account-hints`), `app/routes/api/v1/login/_login.tsx`, `app/routes/api/v1/oauth/*` |
 | Admin routes | `app/routes/api/v1/admin/*` (users/public-uploads, ci, integrations, error-logs, moderation, migrations) |
@@ -221,11 +223,20 @@ See `password-manager.md` for packaging, separate sign-in and acceptance, Swift
 `AuthenticatorSetupTests`, web `authenticatorSetup*.test.ts` and the isolated
 `test-authenticator-setup-ui.mjs` browser regression.
 
-The controlled `ThingFields.tsx` password rows opt into `CopyPasswordButton.tsx`
-only for non-passkey manager entries. Copy uses an already-authorized draft and
-browser Clipboard API with secret-free inline status; it never reads clipboard
-contents or logs/notifies the value. `scripts/password-copy.browser.html` checks
-exact synthetic writes, rejection/unavailability, masking and stale completions.
+`PasswordEntryEditor.tsx` is a thin adapter: it hands the entry and the
+`password-manager-entry` schema to `<Thingtime mods={{ layout: 'fields' }}>`, and
+`Thingtime/ThingFields.tsx` draws view mode (flush rows, press a row to copy) and
+edit mode (handle, label, value, remove, "add another field", sections).
+`Thingtime/thingMods.ts` derives the shape (title, field list, field types,
+scalars) from the schema; adding a field type or scalar is a schema change in
+`schemas/registry.ts`, not a renderer change. `PasswordManager.tsx` owns the
+view/edit/cancel state and folds the generator, confirmation, icon and
+authenticator tools into `QuietDisclosure` rows. Copy uses the already-authorized
+entry and the browser Clipboard API with secret-free inline status; it never
+reads clipboard contents or logs/notifies the value, and passkey entries pass
+`copyable={false}`. Tests: `thingMods.test.ts` (in `test:passwords`),
+`scripts/test-password-editor.mjs` (desktop and phone) and the manual
+`scripts/password-tools.browser.html` fixture.
 
 `PasswordGenerator.tsx`, `PasswordIcon.tsx` and `PasswordPasskeySetup.tsx` compose
 editable settings blocks; secret output stays in the controlled entry draft.
@@ -817,8 +828,9 @@ An agent that can only open links asks a user for a personal access token at
 `GET /api/v1/user-request-token-get?payload={"user":"<username>"}`. Only
 ordinary accounts are targets (not temporary or Character accounts). The owner
 receives an `agent-request` notification on every device that opens
-`/agent-requests?request=<id>`. There they approve with one of four rules or an
-existing token, or deny. Deciding requires a full session (`getCurrentUser`);
+`/agent-requests?request=<id>`. There they approve with any combination of
+the four rules plus individually ticked scopes from the shared catalog, or an
+existing token, or deny. Every option is a tick box. Deciding requires a full session (`getCurrentUser`);
 PATs, including through `-get`, get 401. Approval mints an allowGet PAT
 (`createdVia: 'agent-request'`) or turns GET links on for the chosen existing
 token. Selected things are granted through `grantThingAclEntries` with

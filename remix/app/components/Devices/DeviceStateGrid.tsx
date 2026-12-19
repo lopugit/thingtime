@@ -68,7 +68,6 @@ export const DevicePolicyButton = memo(
 		return (
 			<Button
 				aria-disabled={!actionable}
-				borderColor="var(--tt-border-strong, #d4d4d8)"
 				color={color || 'var(--tt-ink, #17171c)'}
 				isDisabled={!actionable}
 				onClick={() => {
@@ -137,12 +136,10 @@ const StateCell = ({
 	children?: React.ReactNode;
 }) => (
 	<Box
-		background="var(--tt-card, #ffffff)"
-		border="1px solid"
-		borderColor={pending ? 'var(--tt-accent, #f472b6)' : 'var(--tt-border, #ececef)'}
-		borderRadius="var(--tt-radius-md, 12px)"
+		borderTop="1px solid"
+		borderColor={pending ? 'var(--tt-accent, #f472b6)' : 'var(--tt-border-light, #f0f0f2)'}
 		minWidth={0}
-		padding={3}
+		paddingY={3}
 	>
 		<Flex alignItems="center" color="var(--tt-muted, #71717a)" gap={2}>
 			{icon}
@@ -256,8 +253,6 @@ export const DeviceStateGrid = memo(({ deviceId, snapshot, commands = [], now, c
 	if (!state) {
 		return (
 			<Box
-				border="1px dashed var(--tt-border-strong, #d4d4d8)"
-				borderRadius="var(--tt-radius-md, 12px)"
 				color="var(--tt-muted, #71717a)"
 				fontSize="12px"
 				padding={4}

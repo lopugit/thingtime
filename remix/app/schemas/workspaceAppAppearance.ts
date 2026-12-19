@@ -8,19 +8,19 @@ type Json = any;
 export const node = (tag: string, children: Json[] = [], props: Json = {}): Json => ({ tag, props, children });
 const extra = `
 .service-workspace {border:0;border-radius:0;margin:0;max-width:none;overflow:visible}
-.service-workspace .sw-nav a {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 10px;border:1px solid transparent;border-radius:9px;font-size:13px;font-weight:500;text-decoration:none;color:var(--sw-muted)}
+.service-workspace .sw-nav a {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 12px;border:0;border-radius:8px;font-size:13px;font-weight:500;text-decoration:none;color:var(--sw-muted)}
 .service-workspace .sw-nav a[aria-current="page"] {background:#eaf1e7;color:var(--sw-green);font-weight:650}
-.service-workspace .sw-link-button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid var(--sw-line);border-radius:9px;background:#fff;color:var(--sw-ink);font-size:13px;font-weight:600;text-decoration:none}
-.service-workspace a.sw-primary {background:var(--sw-green);color:#fff;border-color:var(--sw-green);padding:10px 16px}
+.service-workspace .sw-link-button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:var(--tt-surface-alt,#f5f5f7);color:var(--sw-ink);font-size:13px;font-weight:600;text-decoration:none}
+.service-workspace a.sw-primary {background:var(--sw-green);color:#fff}
 .service-workspace a.sw-record-main {display:flex;align-items:center;text-decoration:none;color:var(--sw-ink);font-weight:600}
 .service-workspace .sw-stats a {display:flex;flex-direction:column;align-items:flex-start;padding:18px;font-weight:500}
-.service-workspace .sw-record-menu summary {list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--sw-line);border-radius:9px}
+.service-workspace .sw-record-menu summary {list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:var(--tt-surface-alt,#f5f5f7)}
 .service-workspace .sw-record-menu {position:relative;flex-shrink:0}
 .service-workspace .sw-record-menu[open] {align-self:flex-start}
-.service-workspace .sw-record-menu nav {display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border:1px solid var(--sw-line);border-radius:9px;min-width:130px}
+.service-workspace .sw-record-menu nav {display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border:0;border-radius:8px;box-shadow:var(--tt-shadow-popover,0 0 0 1px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.12));min-width:130px}
 .service-workspace .sw-record-menu nav a {font-size:13px;text-decoration:none;padding:4px}
 .service-workspace .sw-form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.service-workspace.sw-modal {max-width:620px !important;width:calc(100% - 24px) !important;margin:24px auto;padding:20px 24px 24px;max-height:calc(100dvh - 48px) !important;overflow:auto !important;border:1px solid var(--sw-line);border-radius:12px}
+.service-workspace.sw-modal {max-width:620px !important;width:calc(100% - 24px) !important;margin:24px auto;padding:20px 24px 24px;max-height:calc(100dvh - 48px) !important;overflow:auto !important;border:0;border-radius:12px;box-shadow:var(--tt-shadow-panel,0 0 0 1px rgba(0,0,0,.06),0 24px 60px -28px rgba(20,20,40,.28))}
 .service-workspace.sw-modal::backdrop {background:rgba(0,0,0,.45)}
 .service-workspace .sw-form textarea {min-height:100px}
 .service-workspace .sw-detail-fields dt {display:block;font-size:11px;color:var(--sw-muted);margin-bottom:4px}

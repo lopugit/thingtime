@@ -10,6 +10,8 @@ import { ArrowLeft, Check, Download, FolderDown, Pencil, X } from 'lucide-react'
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { useNavThingEditAction } from '~/components/Nav/navPageActions';
+import { buildThingEntityMenu } from '~/components/Thingtime/ContextMenu/thingEntityMenu';
 import { PostCard } from '~/components/Feed/PostCard';
 import { useViewTracking } from '~/components/Feed/useViewTracking';
 import { mergeReactionOverlay } from '~/components/Feed/reactionOverlay';
@@ -33,7 +35,7 @@ import type { PostChange, PublicPost } from '~/components/Feed/feedTypes';
 // media is bound to. The lightbox and file rows deeplink here.
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 
 type MediaResponse = {
 	attachment: PublicAttachment;
@@ -141,6 +143,8 @@ export const MediaPage = () => {
 		setDescriptionDraft(attachment.description || '');
 		setEditing(true);
 	};
+	// The navigation logo's page menu offers the same owner edit as the pencil.
+	useNavThingEditAction(buildThingEntityMenu({ edit: isOwner && !editing && !loading && { hint: 'Display filename, title and description' } }), startEditing);
 
 	const saveAnnotation = async () => {
 		if (!attachment || saving) return;
@@ -235,7 +239,6 @@ export const MediaPage = () => {
 						flexDirection="column"
 						rowGap={2}
 						padding={3}
-						border="1px solid var(--tt-border, #ececef)"
 						borderRadius="var(--tt-radius-md, 12px)"
 						background="var(--tt-card, #ffffff)"
 					>
@@ -282,7 +285,7 @@ export const MediaPage = () => {
 					<Flex alignItems="center" columnGap={2} flexWrap="wrap">
 						{parentId && (
 							<Link to={sharedThingPath(sharePathForThing(data!.parent!), post?.audience?.linkKey || linkKey, sharedRoot)}>
-								<Button size="xs" variant="outline" borderRadius="999px" leftIcon={<ArrowLeft size={12} />}>
+								<Button size="xs" variant="outline" borderRadius="var(--tt-radius-sm, 8px)" leftIcon={<ArrowLeft size={12} />}>
 									View the post this media lives in 📌
 								</Button>
 							</Link>
@@ -296,7 +299,7 @@ export const MediaPage = () => {
 								{...(attachment.url ? { target: '_blank', rel: 'noopener noreferrer' } : { download: attachment.name })}
 								size="xs"
 								variant="ghost"
-								borderRadius="999px"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								leftIcon={<Download size={12} />}
 							>
 								Download
@@ -306,7 +309,7 @@ export const MediaPage = () => {
 							<Button
 								size="xs"
 								variant="ghost"
-								borderRadius="999px"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								leftIcon={<FolderDown size={12} />}
 								title="Every stored file of the post this media lives in, as one ZIP"
 								onClick={() => void archive.download(gallery.id, 'gallery')}
@@ -329,7 +332,7 @@ export const MediaPage = () => {
 							{error || 'This media is missing or private 🌫️'}
 						</Text>
 						<Link to="/feed">
-							<Button size="sm" variant="outline" borderRadius="999px">
+							<Button size="sm" variant="outline" borderRadius="var(--tt-radius-sm, 8px)">
 								Back to the feed 📰
 							</Button>
 						</Link>

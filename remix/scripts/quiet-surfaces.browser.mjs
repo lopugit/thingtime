@@ -74,7 +74,7 @@ try {
    await page.goto(origin + (theme ? `?theme=${theme}` : ''));
    await page.getByText('End of fixture', { exact: true }).waitFor();
    let audits = await readAudits(page);
-   assert.equal(audits.length, 11);
+   assert.equal(audits.length, 12);
    if (process.env.TT_QUIET_SURFACES_PRINT) console.log(name, JSON.stringify(audits));
 
    // every "after" screen is inside the budget; every "before" screen is over it somewhere
@@ -99,12 +99,12 @@ try {
    assert.equal(find(audits, 'fold-or-show', /^Before/).nativeMarkers, 3);
    assert.equal(find(audits, 'quiet-details', /^Before/).nativeMarkers, 1);
 
-   // every control on an "after" screen keeps a 44px target with no border to lean on
+   // every control on an "after" screen keeps at least the 28px segment height with no border to lean on
    const small = await page.evaluate(pattern => [...document.querySelectorAll('[data-quiet-screen]')]
     .filter(screen => new RegExp(pattern).test(screen.parentElement.firstElementChild.textContent))
     .flatMap(screen => [...screen.querySelectorAll('button, summary, input, select')])
     .map(control => ({ text: (control.textContent || control.getAttribute('aria-label') || control.tagName).trim().slice(0, 40), height: Math.round(control.getBoundingClientRect().height), border: getComputedStyle(control).borderTopWidth }))
-    .filter(control => control.height < 44 || control.border !== '0px'), QUIET_LABEL.source);
+    .filter(control => control.height < 28 || control.border !== '0px'), QUIET_LABEL.source);
    assert.deepEqual(small, []);
 
    // destructive action: plain row at rest, filled only on the confirming step, and still inside the budget
@@ -158,7 +158,57 @@ try {
     await page.mouse.move(0, 0);
    }
 
-   for (const id of ['vault-settings', 'empty-state', 'recipe-sheet', 'disclosure-row', 'fold-or-show', 'quiet-details', 'weights', 'moments', 'states', 'password-list', 'row-anatomy', 'chips']) {
+   // the shared Chakra theme: every plain control in the app follows the same rules
+   const sample = name => page.locator(`[data-testid="quiet-theme"] [data-sample="${name}"]`);
+   const css = (name, ...props) => sample(name).evaluate((node, keys) => { const style = getComputedStyle(node); return Object.fromEntries(keys.map(key => [key, style[key]])); }, props);
+   const wash = await sample('outline').evaluate(node => getComputedStyle(node).backgroundColor);
+   for (const control of ['solid', 'outline', 'ghost', 'ghost-red', 'solid-red', 'input', 'textarea', 'select']) {
+    const style = await css(control, 'borderTopWidth', 'borderTopLeftRadius', 'boxShadow');
+    assert.equal(style.borderTopWidth, '0px', `${control} has no border`);
+    assert.equal(style.boxShadow, 'none', `${control} has no ring`);
+    assert.ok(parseFloat(style.borderTopLeftRadius) <= 9, `${control} radius ${style.borderTopLeftRadius}`);
+   }
+   assert.notEqual(wash, 'rgba(0, 0, 0, 0)', 'the quiet button is a wash');
+   for (const field of ['input', 'textarea', 'select']) assert.equal((await css(field, 'backgroundColor')).backgroundColor, wash, `${field} is a wash`);
+   assert.equal((await css('ghost', 'backgroundColor')).backgroundColor, 'rgba(0, 0, 0, 0)');
+   assert.equal((await css('ghost-red', 'color')).color, (await css('solid-red', 'backgroundColor')).backgroundColor, 'plain danger and danger fill share the token');
+   assert.equal((await css('badge', 'boxShadow')).boxShadow, 'none', 'chips have no ring');
+   await sample('input').focus();
+   assert.deepEqual(await css('input', 'outlineStyle', 'outlineWidth'), { outlineStyle: 'solid', outlineWidth: '2px' });
+   await sample('outline').focus();
+   await page.keyboard.press('Tab');
+   assert.deepEqual(await css('ghost', 'outlineStyle', 'outlineWidth'), { outlineStyle: 'solid', outlineWidth: '2px' });
+   // a native <details> nobody styled: no triangle, one generated chevron that turns when open
+   const marker = () => sample('details').locator('summary').evaluate(node => { const self = getComputedStyle(node); const chevron = getComputedStyle(node, '::before'); return { list: self.listStyleType, width: chevron.width, transform: chevron.transform }; });
+   const closed = await marker();
+   assert.equal(closed.list, 'none');
+   assert.equal(closed.width, '16px');
+   await sample('details').locator('summary').click();
+   assert.notEqual((await marker()).transform, closed.transform, 'the chevron turns when open');
+   // SettingsSection: rows, not cards
+   const sections = sample('settings').locator('details');
+   assert.equal(await sections.count(), 2);
+   assert.equal(await sections.first().evaluate(node => getComputedStyle(node).borderTopWidth), '0px');
+   assert.equal(await sections.nth(1).evaluate(node => getComputedStyle(node).borderTopWidth), '1px', 'one hairline between sections');
+   assert.equal(await sections.first().evaluate(node => getComputedStyle(node).borderLeftWidth), '0px');
+   assert.equal(await sections.first().locator('summary svg').count(), 1, 'one chevron icon');
+   assert.equal(await sections.first().locator('summary').evaluate(node => getComputedStyle(node, '::before').content), 'none', 'no generated chevron beside the icon');
+   await sections.first().locator('summary').click();
+   assert.equal(await sections.first().evaluate(node => node.open), true);
+   await page.locator('[data-testid="quiet-theme"]').screenshot({ path: join(evidence, `${name}-shared-theme.png`) });
+
+   // field rows: a secret is not in the page until revealed; edit mode adds a typed field from one row
+   const reading = story(page, 'field-rows-reading'), editing = story(page, 'field-rows-editing');
+   assert.equal((await reading.innerText()).includes('synthetic-sample-only'), false);
+   await reading.getByRole('button', { name: 'Show password', exact: true }).click();
+   await reading.getByText('synthetic-sample-only', { exact: true }).waitFor();
+   await reading.getByRole('button', { name: 'Hide password', exact: true }).click();
+   await editing.getByRole('button', { name: /add another field/ }).first().click();
+   await page.getByRole('menuitem', { name: 'Email', exact: true }).click();
+   await editing.getByLabel('Field label', { exact: true }).fill('recovery email');
+   assert.equal(await editing.getByLabel('recovery email', { exact: true }).count(), 1);
+
+   for (const id of ['vault-settings', 'empty-state', 'recipe-sheet', 'disclosure-row', 'fold-or-show', 'quiet-details', 'weights', 'moments', 'states', 'password-list', 'row-anatomy', 'chips', 'field-rows-reading', 'field-rows-editing']) {
     await story(page, id).scrollIntoViewIfNeeded();
     await story(page, id).screenshot({ path: join(evidence, `${name}-${id}.png`) });
    }

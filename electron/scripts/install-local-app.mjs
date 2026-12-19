@@ -13,10 +13,13 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
+
+const separateApps = createRequire(import.meta.url)('../lib/separate-apps.cjs');
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const electronDir = resolve(scriptDir, '..');
@@ -27,6 +30,43 @@ const nodeLabel = 'com.thingtime.desktop.node';
 const verifyScript = join(scriptDir, 'verify-signed-app.mjs');
 const defaultTargetDir = join(homedir(), 'Applications');
 const lsregister = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+const repoRoot = resolve(electronDir, '..');
+const separateCommand = 'corepack pnpm@10.12.1 --dir electron run install:local --separate';
+
+/**
+ * Fetches main from origin and returns its commit, or null when the checkout,
+ * git or the network is unavailable. Inside a packaged app there is no
+ * checkout, so only signed main releases can replace the stable app there.
+ */
+export function fetchOriginMain(root = repoRoot) {
+	const fetched = spawnSync('git', ['-C', root, 'fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], {
+		stdio: ['ignore', 'ignore', 'pipe'], timeout: 120_000
+	});
+	if (fetched.error || fetched.status !== 0) return null;
+	const commit = spawnSync('git', ['-C', root, 'rev-parse', '--verify', 'refs/remotes/origin/main^{commit}'], {
+		encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']
+	});
+	const value = commit.status === 0 ? commit.stdout.trim() : '';
+	return /^[0-9a-f]{40}$/u.test(value) ? value : null;
+}
+
+/**
+ * The stable app is replaced only by a clean build of freshly fetched
+ * origin/main or by a notarized main release. Anything else is refused with
+ * its branch and commit, and pointed at the separate-app path.
+ */
+export function assertStableSource(appPath, {
+	signatureMode = 'local',
+	resolveOriginMain = fetchOriginMain,
+	readSource = separateApps.readBundleSource,
+	alternative = `Install it beside the stable app instead: ${separateCommand}`
+} = {}) {
+	const source = readSource(appPath);
+	const originMain = source.releaseVersion ? null : resolveOriginMain();
+	const verdict = separateApps.stableSourceVerdict(source, { originMain, notarized: signatureMode === 'production' });
+	if (!verdict.allowed) throw new Error(separateApps.stableRefusal(source, verdict, alternative));
+	return { source, verdict };
+}
 
 function commandFailure(result, label) {
   const detail = result.error ? result.error.message : (result.stderr || result.stdout || `exit ${result.status}`).toString().trim();
@@ -204,6 +244,8 @@ function exactRunningPids(executablePath, processName, label) {
     const detail = spawnSync('/bin/ps', ['-p', value, '-o', 'command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     if (detail.status !== 0) continue;
     const command = detail.stdout.trim();
+    // The detached update helper runs as this same executable in Node mode.
+    if (Number(value) === process.pid) continue;
     if (command === executablePath || command.startsWith(`${executablePath} `)) matches.push(Number(value));
   }
   return matches;
@@ -362,6 +404,7 @@ export function installLocalApp(options = {}) {
   const signatureMode = options.signatureMode || process.env.THINGTIME_ELECTRON_SIGNATURE_MODE || 'local';
   if (!['local', 'production'].includes(signatureMode)) throw new Error('Thingtime installation signature mode is invalid.');
   const verifyApp = options.verifyApp || ((appPath) => defaultVerifyApp(appPath, signatureMode));
+  const assertSource = options.assertStableSource || ((appPath) => assertStableSource(appPath, { signatureMode }));
   const copyApp = options.copyApp || defaultCopyApp;
   const companionName = 'Thingtime Passwords.app';
   const sourceCompanion = join(sourceApp, 'Contents', 'Helpers', companionName);
@@ -380,6 +423,9 @@ export function installLocalApp(options = {}) {
   const runningPids = options.runningPids || exactRunningInstalledPids;
   const nodeRunningPids = options.nodeRunningPids || exactRunningNodePids;
   const serviceLifecycle = options.serviceLifecycle || createNodeServiceLifecycle({ targetApp });
+  const registerCompanion = options.registerCompanion || ((appPath) => {
+    if (existsSync(lsregister)) runOptional(lsregister, ['-f', appPath]);
+  });
   const registerMetadata = options.registerMetadata || (() => {
     if (existsSync(lsregister)) runOptional(lsregister, ['-f', targetApp]);
     runOptional('/usr/bin/mdimport', [targetApp]);
@@ -392,6 +438,7 @@ export function installLocalApp(options = {}) {
   try {
     assertExpectedBundle(sourceApp, 'Source Thingtime app', identifierReader);
     verifyApp(sourceApp);
+    assertSource(sourceApp);
     const companionStat = lstatSync(targetCompanion, { throwIfNoEntry: false });
     const companionExists = companionStat !== undefined;
     let preserveCompanion = false;
@@ -527,7 +574,7 @@ export function installLocalApp(options = {}) {
     }
 
     registerMetadata(targetApp);
-    if (hasCompanion && !preserveCompanion && existsSync(lsregister)) runOptional(lsregister, ['-f', targetCompanion]);
+    if (hasCompanion && !preserveCompanion) registerCompanion(targetCompanion);
     return { sourceApp, targetApp, ...(hasCompanion ? { targetCompanion, companionPreserved: preserveCompanion } : {}) };
   } finally {
     if (stageRoot && !preserveStage) rmSync(stageRoot, { force: true, recursive: true });
@@ -538,8 +585,17 @@ export function installLocalApp(options = {}) {
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : null;
 if (invokedPath === import.meta.url) {
   try {
-    const result = installLocalApp();
-    console.log(`Installed ${result.targetApp}`);
+    const separate = process.argv.slice(2).find((value) => value === '--separate' || value.startsWith('--separate='));
+    if (separate) {
+      // A child process, not an import: separate-app.mjs imports this module,
+      // and importing it back from this entry point deadlocks the module graph.
+      const name = separate.includes('=') ? separate.slice('--separate='.length) : '';
+      const child = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'separate-app.mjs'), 'install', ...(name ? ['--name', name] : [])], { stdio: 'inherit' });
+      process.exitCode = child.status ?? 1;
+    } else {
+      const result = installLocalApp();
+      console.log(`Installed ${result.targetApp}`);
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

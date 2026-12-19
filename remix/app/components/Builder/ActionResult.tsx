@@ -39,6 +39,8 @@ const ResultRecord = ({ value, showLink = true }: { value: unknown; showLink?: b
 
 // Results belong to the control that ran, including outside a page provider.
 // Ordinary React text escaping applies; results never become executable markup.
+// Not a live region: the Lopu toast (useTtActionClicks) announces every result
+// this panel shows, and one result is announced once.
 export const ActionResult = ({ outcome }: { outcome: ControlResult }) => {
 	const result = outcome.result;
 	const record = result && typeof result === 'object' && !Array.isArray(result) ? (result as Record<string, unknown>) : null;
@@ -46,11 +48,9 @@ export const ActionResult = ({ outcome }: { outcome: ControlResult }) => {
 	const id = typeof record?.id === 'string' ? record.id : null;
 	return (
 		<Box
-			role="status"
-			aria-live="polite"
 			marginTop="12px"
 			padding="12px"
-			border="1px solid var(--tt-border, #ddd)"
+			background="var(--tt-surface-alt, #f5f5f7)"
 			borderRadius="10px"
 			maxWidth="100%"
 			overflowWrap="anywhere"

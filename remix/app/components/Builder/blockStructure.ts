@@ -1,3 +1,4 @@
+import { QUIET } from '~/theme/quiet';
 import { blockLabel, findBlock, findParentId, type WebpageBlock } from './webpageBlocks';
 
 export type BlockStructureScope = 'page' | 'parent' | 'block';
@@ -40,8 +41,7 @@ const action = (operation: string, inputs: Record<string, unknown> = {}) => ({
 const scopeButton = (scope: BlockStructureScope, text: string): WebpageBlock => ({
  id: `structure-scope-${scope}`, type: 'element', tag: 'button', text,
  props: { type: 'button', 'aria-pressed': `{structure.${scope}Selected}`, ...action('scope', { scope }) },
- css: { padding: '10px 14px', 'min-height': '44px', border: '1px solid var(--tt-border, #ececef)',
-  'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-card, #fff)', cursor: 'pointer' }
+ css: { ...QUIET.buttonQuiet }
 });
 
 /** The dialog content and repeated row template are ordinary editable Builder
@@ -61,13 +61,13 @@ export const blockStructureBlocks: WebpageBlock[] = [{
     props: { id: 'structure-node-{item.id}', type: 'button', 'aria-label': 'Inspect {item.label} {item.id}', 'aria-pressed': '{item.selected}',
      style: { marginLeft: '{item.indent}', background: '{item.background}', borderColor: '{item.border}' }, ...action('select', { blockId: '{item.id}' }) },
     css: { display: 'grid', 'grid-template-columns': 'minmax(0, 1fr) auto', gap: '4px 12px', 'text-align': 'left', 'min-height': '52px', padding: '10px 12px',
-     'margin-bottom': '6px', 'max-width': '100%', 'min-width': '0', border: '1px solid', 'border-radius': 'var(--tt-radius-sm, 9px)', cursor: 'pointer', color: 'inherit' },
+     'margin-bottom': '6px', 'max-width': '100%', 'min-width': '0', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', cursor: 'pointer', color: 'inherit' },
     children: [
      { id: 'structure-node-label', type: 'element', tag: 'strong', text: '{item.label}', css: { 'overflow-wrap': 'anywhere', 'min-width': '0', 'font-size': '14px' } },
      { id: 'structure-node-selection', type: 'element', tag: 'span', text: '{item.selection}', css: { 'font-size': '12px', color: 'var(--tt-accent, #b5216e)' } },
      { id: 'structure-node-detail', type: 'element', tag: 'span', text: '{item.detail}', css: { 'grid-column': '1 / -1', 'font-size': '12px', color: 'var(--tt-muted, #656574)', 'overflow-wrap': 'anywhere', 'min-width': '0' } }
     ] }
   ] },
-  { id: 'structure-close', type: 'element', tag: 'button', text: 'Close structure', props: { type: 'button', ...action('close') }, css: { 'justify-self': 'end', padding: '10px 14px', 'min-height': '44px', 'border-radius': 'var(--tt-radius-sm, 9px)', background: 'var(--tt-surface-alt, #f5f5f7)', cursor: 'pointer' } }
+  { id: 'structure-close', type: 'element', tag: 'button', text: 'Close structure', props: { type: 'button', ...action('close') }, css: { ...QUIET.buttonQuiet, 'justify-self': 'end' } }
  ]
 }];

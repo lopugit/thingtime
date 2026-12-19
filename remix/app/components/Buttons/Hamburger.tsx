@@ -29,7 +29,7 @@ export const Hamburger = (props) => {
             marginBottom="10px"
             background={RAINBOW_TEXT}
             backgroundSize="calc(100px + 200%)"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
           ></Flex>
         )
       })}

@@ -30,6 +30,7 @@ import { fetchRootData } from './utils/rootDataRecovery';
 import { createRootDataLoader } from './utils/rootDataLoader';
 import { rootIdentity } from './utils/rootIdentity';
 import { RootRecovery } from './components/Layout/RootRecovery';
+import { galleryRedirectPath } from './components/Attachments/mediaGalleryCore';
 
 // Everything else is code-split. Statically importing every route put the
 // admin dashboard, the migrations console and the whole API-docs registry into
@@ -135,6 +136,12 @@ const vercelDeploymentsLoader = async ({ request }: LoaderFunctionArgs) => {
   return fetchJson(`/api/v1/vercel/deployments${url.search}`);
 };
 
+// A gallery deeplink opened in a new page load (shared, pasted or reloaded)
+// moves to the Thing's own post page before the router reads the address, so
+// nothing else paints first. In-app Back/Forward keep the feed's own popup.
+const galleryRedirect = typeof window === 'undefined' ? null : galleryRedirectPath(window.location.href);
+if (galleryRedirect) window.history.replaceState(window.history.state, '', galleryRedirect);
+
 export const router = createBrowserRouter([
   {
     id: 'root',
@@ -152,6 +159,7 @@ export const router = createBrowserRouter([
       { path: 'terms', loader: () => redirect('/pages/terms-of-service') },
       { path: 'share', lazy: lazyRoute(() => import('./routes/share')) },
       { path: 'support', lazy: lazyRoute(() => import('./routes/support')) },
+      { path: 'downloads', lazy: lazyRoute(() => import('./routes/downloads')) },
 
       // "Login with Thingtime" popup (embed SDK) — no guest/user guard: it
       // handles both states itself (login form → consent screen).

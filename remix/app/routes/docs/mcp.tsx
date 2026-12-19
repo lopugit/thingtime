@@ -26,7 +26,7 @@ import {
 
 const MCP_PATH = '/api/v1/integrations/chatgpt/mcp';
 const MANIFEST_PATH = '/.well-known/thingtime-chatgpt-capabilities.json';
-const REVIEW_RESOURCE_URI = 'ui://thingtime/review-v1.1.1.html';
+const REVIEW_RESOURCE_URI = 'ui://thingtime/review-v1.1.2.html';
 
 type RpcResult = Record<string, unknown>;
 
@@ -65,20 +65,18 @@ const statItems = (snapshot: McpDemoSnapshot) => [
 
 const ScenarioButton = ({ scenario, selected, onSelect }: { scenario: McpDemoScenario; selected: boolean; onSelect: () => void }) => (
   <Box
-    _hover={{ borderColor: selected ? 'var(--tt-docs-accent, #008060)' : 'var(--tt-faint, #b6b6c0)' }}
+    _hover={{ bg: selected ? 'var(--tt-card, #ffffff)' : 'var(--tt-surface-hover, #ececee)' }}
     aria-pressed={selected}
     as="button"
-    bg={selected ? 'var(--tt-card, #ffffff)' : 'transparent'}
-    border="1px solid"
-    borderColor={selected ? 'var(--tt-docs-accent, #008060)' : 'var(--tt-border, #ececef)'}
-    borderRadius="var(--tt-radius-lg, 16px)"
-    boxShadow={selected ? '0 0 0 3px color-mix(in srgb, var(--tt-docs-accent, #008060) 10%, transparent)' : 'none'}
+    bg={selected ? 'var(--tt-card, #ffffff)' : 'var(--tt-surface-alt, #f5f5f7)'}
+    borderRadius="var(--tt-radius-sm, 8px)"
+    boxShadow={selected ? 'var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))' : 'none'}
     cursor="pointer"
     data-testid={`mcp-scenario-${scenario.id}`}
     onClick={onSelect}
     p={4}
     textAlign="left"
-    transition="border-color 140ms ease, box-shadow 140ms ease, background 140ms ease"
+    transition="box-shadow 140ms ease, background 140ms ease"
     type="button"
     w="100%"
   >
@@ -201,7 +199,7 @@ export default function McpDemoPage() {
     <Stack spacing={{ base: 8, md: 10 }} minW={0}>
       <Box borderBottom="1px solid" borderColor="var(--tt-border, #ececef)" pb={{ base: 7, md: 9 }}>
         <Flex align="center" gap={2} mb={4} wrap="wrap">
-          <Badge bg="#f0eaff" borderRadius="sm" color="#5a3d8d" px={2}>
+          <Badge bg="#f0eaff" borderRadius="full" color="#5a3d8d" px={2}>
             Limitless Lab
           </Badge>
           <Text color="var(--tt-muted, #9a9aa6)" fontFamily="mono" fontSize="sm">
@@ -226,7 +224,7 @@ export default function McpDemoPage() {
           <Button
             as={ChakraLink}
             bg="var(--tt-docs-accent, #008060)"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             color="white"
             href={MANIFEST_PATH}
             isExternal
@@ -238,8 +236,7 @@ export default function McpDemoPage() {
           </Button>
           <Button
             as={ChakraLink}
-            borderColor="var(--tt-border, #ececef)"
-            borderRadius="var(--tt-radius-sm, 9px)"
+            borderRadius="var(--tt-radius-sm, 8px)"
             href="/docs/api/integrations/chatgpt-mcp"
             size="sm"
             variant="outline"
@@ -252,8 +249,8 @@ export default function McpDemoPage() {
 
       <SimpleGrid columns={{ base: 2, md: 3, xl: 6 }} spacing={3}>
         {statItems(snapshot).map((item) => (
-          <Box key={item.label} bg="var(--tt-card, #ffffff)" border="1px solid" borderColor="var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" p={4}>
-            <Text color="var(--tt-muted, #9a9aa6)" fontFamily="mono" fontSize="10px" letterSpacing="0.08em" textTransform="uppercase">
+          <Box key={item.label} bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" p={4}>
+            <Text color="var(--tt-text, #5a5a66)" fontFamily="mono" fontSize="10px" letterSpacing="0.08em" textTransform="uppercase">
               {item.label}
             </Text>
             <Text color="var(--tt-ink, #16161a)" fontSize={{ base: 'md', md: 'lg' }} fontWeight="750" mt={1}>
@@ -288,7 +285,7 @@ export default function McpDemoPage() {
 
       <Grid templateColumns={{ base: 'minmax(0, 1fr)', xl: 'minmax(0, 0.92fr) minmax(420px, 1.08fr)' }} gap={6} alignItems="start">
         <Stack spacing={5} minW={0}>
-          <Box bg="var(--tt-card, #ffffff)" border="1px solid" borderColor="var(--tt-border, #ececef)" borderRadius="var(--tt-radius-lg, 16px)" p={{ base: 5, md: 6 }}>
+          <Box>
             <Flex align="flex-start" gap={3} justify="space-between">
               <Box minW={0}>
                 <Text color="var(--tt-muted, #9a9aa6)" fontFamily="mono" fontSize="10px" letterSpacing="0.1em" textTransform="uppercase">
@@ -302,7 +299,7 @@ export default function McpDemoPage() {
                 {copied ? 'Copied' : 'Copy'}
               </Button>
             </Flex>
-            <Text bg="var(--tt-surface, #f7f7f8)" borderRadius="var(--tt-radius-md, 12px)" color="var(--tt-text, #5a5a66)" fontFamily="mono" fontSize="sm" lineHeight="1.65" mt={5} p={4} whiteSpace="pre-wrap">
+            <Text bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" color="var(--tt-text, #5a5a66)" fontFamily="mono" fontSize="sm" lineHeight="1.65" mt={5} p={4} whiteSpace="pre-wrap">
               {selected.prompt}
             </Text>
             <Flex align="flex-start" gap={2.5} mt={4}>
@@ -314,11 +311,11 @@ export default function McpDemoPage() {
             </Flex>
           </Box>
 
-          <Stack spacing={2.5}>
+          <Stack spacing={0}>
             {selected.steps.map((step, index) => {
               const style = boundaryStyle[step.boundary];
               return (
-                <Flex key={`${selected.id}:${step.tool}`} align="flex-start" bg="var(--tt-card, #ffffff)" border="1px solid" borderColor="var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" gap={3} p={4}>
+                <Flex key={`${selected.id}:${step.tool}`} align="flex-start" borderTop={index === 0 ? 'none' : '1px solid'} borderColor="var(--tt-border-light, #f0f0f2)" gap={3} py={4}>
                   <Flex align="center" bg="var(--tt-ink, #16161a)" borderRadius="full" color="white" flexShrink={0} fontFamily="mono" fontSize="11px" h={7} justify="center" w={7}>
                     {index + 1}
                   </Flex>
@@ -337,7 +334,7 @@ export default function McpDemoPage() {
         </Stack>
 
         <Box minW={0} position={{ xl: 'sticky' }} top={{ xl: 5 }}>
-          <Flex align="flex-start" bg="#f4fbf6" border="1px solid #cfe8d6" borderRadius="var(--tt-radius-md, 12px)" gap={3} mb={3} p={4}>
+          <Flex align="flex-start" bg="#f4fbf6" borderRadius="var(--tt-radius-sm, 8px)" gap={3} mb={3} p={4}>
             <Icon as={ShieldCheck} boxSize={5} color="#17633a" flexShrink={0} />
             <Box>
               <Text color="#174d2f" fontSize="sm" fontWeight="700">The real shipped MCP App, in demo mode</Text>
@@ -348,7 +345,7 @@ export default function McpDemoPage() {
           </Flex>
 
           {reviewHtml ? (
-            <Box bg="var(--tt-card, #ffffff)" border="1px solid" borderColor="var(--tt-border, #ececef)" borderRadius="20px" overflow="hidden">
+            <Box bg="var(--tt-card, #ffffff)" borderRadius="20px" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" overflow="hidden">
               <Box borderBottom="1px solid" borderColor="var(--tt-border, #ececef)" px={4} py={3}>
                 <Flex align="center" justify="space-between" gap={3}>
                   <Flex align="center" gap={2}>
@@ -372,7 +369,7 @@ export default function McpDemoPage() {
               />
             </Box>
           ) : (
-            <Flex align="center" bg="var(--tt-card, #ffffff)" border="1px solid" borderColor="var(--tt-border, #ececef)" borderRadius="20px" color="var(--tt-muted, #9a9aa6)" direction="column" h="360px" justify="center" px={6} textAlign="center">
+            <Flex align="center" bg="var(--tt-card, #ffffff)" borderRadius="20px" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" color="var(--tt-text, #5a5a66)" direction="column" h="360px" justify="center" px={6} textAlign="center">
               <Icon as={ShieldCheck} boxSize={7} mb={3} />
               <Text fontSize="sm">The release contract is available above. The live embedded resource could not be loaded in this browser session.</Text>
             </Flex>

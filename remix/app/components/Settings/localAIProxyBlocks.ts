@@ -2,7 +2,7 @@ import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
 
 const stack = { display: 'grid', gap: '12px', 'min-width': '0' };
 const row = { display: 'flex', gap: '8px', 'align-items': 'center', 'flex-wrap': 'wrap', 'min-width': '0' };
-const control = { padding: '7px 10px', border: '1px solid var(--tt-border, #ccc)', 'border-radius': '8px', color: 'inherit', 'background-color': 'var(--tt-surface, transparent)', 'max-width': '100%', font: 'inherit' };
+const control = { padding: '7px 10px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', color: 'inherit', 'background-color': 'var(--tt-surface-alt, #f5f5f7)', 'max-width': '100%', font: 'inherit' };
 const card = { ...stack, padding: '12px', border: control.border, 'border-radius': '10px' };
 
 const element = (id: string, tag: string, text?: string, props?: Record<string, unknown>, children?: WebpageBlock[], css?: Record<string, string>): WebpageBlock =>

@@ -291,7 +291,7 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 			</Flex>
 
 			{uploadsNotGranted ? (
-				<Box border="1px solid var(--tt-border, #ececef)" borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={3}>
+				<Box paddingY={3}>
 					<Text fontSize="12px" color={MUTED} whiteSpace="normal">
 						🔐 {props.purpose ? 'Public branding uploads' : 'Private media uploads'} need admin approval during the beta. You can still use a public image URL, remove saved media, and clean up an existing draft.
 					</Text>
@@ -367,7 +367,6 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 									type="button"
 									size="sm"
 									width="100%"
-									minHeight="44px"
 									marginTop={1.5}
 									variant="ghost"
 									leftIcon={<RotateCcw size={14} />}
@@ -381,7 +380,6 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 								type="button"
 								size="sm"
 								width="100%"
-								minHeight="44px"
 								marginTop={1.5}
 								variant="outline"
 								leftIcon={<ImagePlus size={14} />}
@@ -411,7 +409,6 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 				{!inlineThumbnail && <Button
 					type="button"
 					size="sm"
-					minHeight="44px"
 					variant="outline"
 					leftIcon={<Link2 size={14} />}
 					isDisabled={disabled}
@@ -422,13 +419,13 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 					{showExternal ? 'Cancel URL' : 'Use URL instead'}
 				</Button>}
 				{!inlineThumbnail && previewUrl && (
-					<Button ref={editTriggerRef} type="button" size="sm" minHeight="44px" variant="outline" leftIcon={<Pencil size={14} />} isDisabled={disabled || !source}
+					<Button ref={editTriggerRef} type="button" size="sm" variant="outline" leftIcon={<Pencil size={14} />} isDisabled={disabled || !source}
 						aria-label={'Edit ' + label.toLowerCase() + ' image'} aria-haspopup="dialog" onClick={() => setEditingSource(source)}>
 						Edit image
 					</Button>
 				)}
 				{(baselineUrl || upload || intent === 'external') && intent !== 'clear' ? (
-					<Button type="button" size="sm" minHeight="44px" variant="ghost" leftIcon={<Trash2 size={14} />} isDisabled={disabled} onClick={clearMedia}>
+					<Button type="button" size="sm" variant="ghost" leftIcon={<Trash2 size={14} />} isDisabled={disabled} onClick={clearMedia}>
 						Remove {label.toLowerCase()}
 					</Button>
 				) : null}
@@ -439,9 +436,7 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 					id={`${slot}-external-image-panel`}
 					flexDirection="column"
 					rowGap={1.5}
-					padding={3}
-					border="1px solid var(--tt-border, #ececef)"
-					borderRadius="12px"
+					paddingY={3}
 				>
 					<Text as="label" htmlFor={`${slot}-external-image-url`} fontSize="xs" fontWeight={650}>
 						Public http(s) image URL
@@ -450,7 +445,6 @@ const ProfileMediaFieldInner = React.forwardRef<ProfileMediaFieldHandle, Profile
 						id={`${slot}-external-image-url`}
 						value={externalInput}
 						placeholder="https://…"
-						minHeight="44px"
 						isDisabled={disabled}
 						isInvalid={intent === 'external' && !externalValid}
 						aria-describedby={`${slot}-external-image-help`}

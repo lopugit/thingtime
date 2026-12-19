@@ -7,6 +7,7 @@ import { ChevronRight, Laptop, Lock, Watch as WatchIcon } from 'lucide-react';
 
 import type { DeviceSnapshot, DeviceSummary } from './deviceTypes';
 import { DeviceHealthBadges, DeviceStatusPill, formatDeviceLastSeen, resolvedDevicePresence } from './DeviceCard';
+import { DEVICE_STATUS_TEXT } from './deviceStatusPresentation';
 import { deviceThingsPageHref } from './deviceNavigation';
 
 export type DeviceListRowProps = {
@@ -32,7 +33,7 @@ export const DeviceListRow = memo(
 			title="Open device page"
 			as={Link}
 			background={selected ? 'var(--tt-accent-soft, rgba(244, 114, 182, 0.08))' : 'transparent'}
-			borderBottom="1px solid var(--tt-border, #ececef)"
+			borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
 			color="var(--tt-ink, #17171c)"
 			gap={3}
 			minHeight="66px"
@@ -56,7 +57,7 @@ export const DeviceListRow = memo(
 				alignItems="center"
 				background="var(--tt-surface-alt, #f2f2f5)"
 				borderRadius="10px"
-				color="var(--tt-muted, #71717a)"
+				color="var(--tt-text, #26262b)"
 				flexShrink={0}
 				height="36px"
 				justifyContent="center"
@@ -70,7 +71,7 @@ export const DeviceListRow = memo(
 					<Text flex="0 1 auto" fontSize="13px" fontWeight={700} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
 						{device.name}
 					</Text>
-					{snapshot?.observed.locked ? <Lock aria-label="Locked" color="var(--tt-warning, #b45309)" size={12} /> : null}
+					{snapshot?.observed.locked ? <Lock aria-label="Locked" color={DEVICE_STATUS_TEXT.warning} size={12} /> : null}
 					{pendingApprovalCount > 0 ? <DeviceStatusPill label={`${pendingApprovalCount} approval`} tone="warning" /> : null}
 				</Flex>
 				<Flex alignItems="center" gap={2} marginTop={1} minWidth={0} wrap="wrap">

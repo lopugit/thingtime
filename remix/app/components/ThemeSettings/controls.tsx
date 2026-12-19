@@ -27,7 +27,7 @@ export const ColorControl = ({ value, onChange, label = 'Theme colour' }: { valu
 				position="relative"
 				width="28px"
 				height="28px"
-				borderRadius="var(--tt-radius-xs, 7px)"
+				borderRadius="var(--tt-radius-xs, 6px)"
 				overflow="hidden"
 				border="1px solid var(--tt-border, #ececef)"
 			>
@@ -61,8 +61,8 @@ export const ColorControl = ({ value, onChange, label = 'Theme colour' }: { valu
 				fontFamily={MONO}
 				fontSize="12px"
 				background="var(--tt-surface-alt, #f5f5f7)"
-				border="1px solid var(--tt-border, #ececef)"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				border="none"
+				borderRadius="var(--tt-radius-sm, 8px)"
 			/>
 		</Flex>
 	);
@@ -120,9 +120,9 @@ export const ThingsBadgePaddingControl = ({
 						size="sm"
 						fontFamily={MONO}
 						fontSize="12px"
-						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						background="var(--tt-surface-alt, #f5f5f7)"
+						border="none"
+						borderRadius="var(--tt-radius-sm, 8px)"
 					/>
 					<Text
 						aria-live="polite"
@@ -154,7 +154,7 @@ export const CustomiseToggle = ({ open, onToggle }: { open: boolean; onToggle: (
 		width="20px"
 		height="20px"
 		flexShrink={0}
-		borderRadius="var(--tt-radius-xs, 7px)"
+		borderRadius="var(--tt-radius-xs, 6px)"
 		color={open ? 'var(--tt-accent, hotpink)' : 'var(--tt-faint, #b6b6c0)'}
 		background={open ? 'var(--tt-accent-tint, #fff5fa)' : 'transparent'}
 		cursor="pointer"
@@ -186,10 +186,6 @@ export const CustomisePanel = ({ targetKey }: { targetKey: string }) => {
 
 	return (
 		<Box
-			border="1px solid var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-md, 12px)"
-			background="var(--tt-surface, #fafafb)"
-			padding="12px"
 			marginBottom="10px"
 		>
 			<Flex alignItems="center" justifyContent="space-between" gap="8px" marginBottom="8px">
@@ -222,9 +218,9 @@ export const CustomisePanel = ({ targetKey }: { targetKey: string }) => {
 						size="sm"
 						fontFamily={MONO}
 						fontSize="12px"
-						background="var(--tt-card, #ffffff)"
-						border="1px solid var(--tt-border, #ececef)"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						background="var(--tt-surface-alt, #f5f5f7)"
+						border="none"
+						borderRadius="var(--tt-radius-sm, 8px)"
 					/>
 				</Box>
 			) : null}
@@ -246,9 +242,9 @@ export const CustomisePanel = ({ targetKey }: { targetKey: string }) => {
 				size="sm"
 				fontFamily={MONO}
 				fontSize="12px"
-				background="var(--tt-card, #ffffff)"
-				border="1px solid var(--tt-border, #ececef)"
-				borderRadius="var(--tt-radius-sm, 9px)"
+				background="var(--tt-surface-alt, #f5f5f7)"
+				border="none"
+				borderRadius="var(--tt-radius-sm, 8px)"
 				resize="vertical"
 			/>
 			<Text fontSize="10.5px" color="var(--tt-faint, #b6b6c0)" marginTop="6px">

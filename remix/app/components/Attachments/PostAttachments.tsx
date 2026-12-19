@@ -8,7 +8,8 @@ import { presentVisualMedia, type PresentedMedia } from './livePhotoPresentation
 import React from 'react';
 import { SharedMediaProvider, useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
-import { ChevronDown, ChevronRight, Download, File as FileIcon, FolderDown, Play } from 'lucide-react';
+import { Download, File as FileIcon, FolderDown, Play } from 'lucide-react';
+import { QuietChevron } from '~/components/Quiet';
 import { EncodedFilePreview, FilePreviewModeContext } from './EncodedFilePreview';
 import { useFilePreviewPreferences } from './filePreviewPreferences';
 
@@ -24,12 +25,12 @@ import {
 } from './attachmentUiCore';
 import { useAttachmentArchive } from './useAttachmentArchive';
 import type { ArchiveNoun } from './attachmentArchiveActions';
-import { MediaLightbox } from './MediaLightbox';
+import { MediaLightbox, type GalleryDownloadAll } from './MediaLightbox';
+import { galleryDeeplinkPosition, gallerySharePath, withGalleryDeeplink } from './mediaGalleryCore';
 import { AudioAttachmentPlayer } from './AudioAttachmentPlayer';
 import type { PublicAttachment } from './attachmentTypes';
 import type { MediaLayoutSpan, PostMediaLayout } from '~/schemas/registry';
 
-const BORDER = '1px solid var(--tt-border, #ececef)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const DANGER = 'var(--tt-danger, #e5484d)';
 
@@ -120,6 +121,19 @@ const NsfwShield = ({
 // Images and videos share one ordered gallery and lightbox. Audio and files
 // retain their dedicated players/download rows. Layout never changes gallery order.
 
+// One media popup at a time. The same Thing can render twice on a page (its own
+// card and inside a share), and both copies would otherwise answer one deeplink.
+let openGalleryOwner: object | null = null;
+
+// The address bar mirrors the open popup so a reload or a copied address
+// reopens it. replaceState keeps this off React Router: a router navigation
+// would rerun the root loader on every image step.
+const replaceAddress = (next: string) => {
+	if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+	// Safari throws past ~100 history writes in 30 seconds; the address is a convenience
+	try { window.history.replaceState(window.history.state, '', next); } catch { /* keep the old address */ }
+};
+
 // Chunk visual media into row sizes per the pattern, repeating the last row size
 export const mediaLayoutRows = (count: number, pattern: number[]): number[] => {
 	const rows: number[] = [];
@@ -180,7 +194,6 @@ const AttachmentFileRow = ({ attachment, compact }: { attachment: PublicAttachme
 		minHeight="48px"
 		paddingX={3}
 		paddingY={2}
-		border={BORDER}
 		borderRadius="var(--tt-radius-md, 12px)"
 		background="var(--tt-surface, #fafafb)"
 		_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)', textDecoration: 'none' }}
@@ -233,7 +246,7 @@ const AttachmentFileItem = ({ attachment, compact, contentVersion }: { attachmen
 	const open = choice ?? (!attachment.nsfw && (mode === 'open' || preferences.expandInPosts));
 	const name = attachment.title || attachmentDisplayName(attachment);
 	return (
-		<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" minWidth={0} overflow="hidden">
+		<Box borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" minWidth={0} overflow="hidden">
 			<Flex alignItems="center" minHeight="48px" minWidth={0}>
 				<Flex
 					as="button"
@@ -268,9 +281,7 @@ const AttachmentFileItem = ({ attachment, compact, contentVersion }: { attachmen
 						</Text>
 					</Box>
 					{attachment.pending ? <PendingBadge /> : null}
-					<Box color={MUTED} flexShrink={0} aria-hidden>
-						{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-					</Box>
+					<QuietChevron open={open} />
 				</Flex>
 				<Flex
 					as="a"
@@ -306,8 +317,14 @@ type PostAttachmentsProps = {
 	ariaLabel?: string;
 	// the owning post/comment: enables "Download all" (one ZIP of every stored file)
 	postId?: string;
+	// the post/comment whose gallery this is: enables ?gallery=<id>&image=<n>
+	// deeplinks that open the popup at an image (see mediaGalleryCore)
+	galleryId?: string;
 	// what the owning Thing is called in toasts and tooltips
 	archiveNoun?: Extract<ArchiveNoun, 'post' | 'comment'>;
+	// false keeps "Download all" in the media popup only, not as a row under
+	// the gallery (feed posts keep theirs in the ⋯ menu)
+	inlineDownloadAll?: boolean;
 };
 
 const PostAttachmentsGallery = ({
@@ -317,7 +334,9 @@ const PostAttachmentsGallery = ({
 	compact,
 	ariaLabel = 'Attachments',
 	postId,
+	galleryId,
 	archiveNoun = 'post',
+	inlineDownloadAll = true,
 	onDownloadAll
 }: PostAttachmentsProps & {
 	// supplied only by galleries that can offer an archive (see PostAttachments)
@@ -338,7 +357,8 @@ const PostAttachmentsGallery = ({
 		return value ? [value] : [];
 	});
 	const [lightbox, setLightbox] = React.useState<{ open: boolean; index: number }>({ open: false, index: 0 });
-	if (!normalized.length) return null;
+	const owner = React.useRef({}).current;
+	const deeplinkChecked = React.useRef(false);
 
 	const visualMedia = presentVisualMedia(normalized);
 	const audio = normalized.filter((attachment) => attachment.mediaKind === 'audio');
@@ -347,7 +367,21 @@ const PostAttachmentsGallery = ({
 	// a lone file already has its own download control. Linked media has no bytes.
 	const stored = downloadableAttachments(normalized);
 	const storedBytes = stored.reduce((sum, attachment) => sum + (Number.isFinite(attachment.size) ? attachment.size : 0), 0);
-	const downloadAll = postId && stored.length > 1 && onDownloadAll ? () => onDownloadAll(archiveNoun) : undefined;
+	const downloadAll = inlineDownloadAll && postId && stored.length > 1 && onDownloadAll ? () => onDownloadAll(archiveNoun) : undefined;
+	// The server ZIP covers posts and comments only (it refuses messages), so
+	// other galleries save each stored file through the same content link the
+	// popup's own Download button uses, spaced so browsers keep every one.
+	const saveEachFile = () => stored.forEach((attachment, position) => window.setTimeout(() => {
+		const link = document.createElement('a');
+		link.href = mediaUrl(attachmentContentUrl(attachment.id, true));
+		link.download = attachment.name;
+		document.body.append(link);
+		link.click();
+		link.remove();
+	}, position * 400));
+	const lightboxDownloadAll: GalleryDownloadAll | undefined = stored.length < 2 ? undefined
+		: onDownloadAll ? { files: stored.length, zip: true, run: () => onDownloadAll('gallery') }
+		: { files: stored.length, zip: false, run: saveEachFile };
 
 	const layout: PostMediaLayout = mediaLayout && visualMedia.length > 1 ? mediaLayout : { ...mediaLayout, mode: 'masonry' };
 
@@ -356,6 +390,41 @@ const PostAttachmentsGallery = ({
 	// would walk a viewer onto media they never consented to see. Attachment
 	// order is otherwise untouched; revealing restores its original position.
 	const lightboxMedia = visualMedia.filter(({ attachment, motion }) => !([attachment, motion].some((item) => item?.nsfw === true && !revealedIds.has(item.id))));
+
+	// Deeplinks count positions over every image and video in attachment order,
+	// so a link names the same item whichever media the viewer has revealed.
+	const positionOf = (index: number) => visualMedia.findIndex((entry) => entry.attachment.id === lightboxMedia[index]?.attachment.id);
+	const writeDeeplink = (index: number | null) => {
+		const position = index === null ? null : positionOf(index);
+		if (galleryId && position !== -1) replaceAddress(withGalleryDeeplink(window.location.href, galleryId, position));
+	};
+	const openLightbox = (index: number) => {
+		openGalleryOwner = owner;
+		setLightbox({ open: true, index });
+		writeDeeplink(index);
+	};
+	const closeLightbox = () => {
+		if (openGalleryOwner === owner) openGalleryOwner = null;
+		setLightbox((state) => ({ ...state, open: false }));
+		writeDeeplink(null);
+	};
+	React.useEffect(() => () => { if (openGalleryOwner === owner) openGalleryOwner = null; }, [owner]);
+
+	// Open once from a deeplink when this gallery mounts (or its media first
+	// arrives). Media the viewer has not revealed stays shielded: a link never
+	// opens NSFW media unblurred.
+	const visualKey = visualMedia.map((entry) => entry.attachment.id).join(' ');
+	React.useEffect(() => {
+		if (!galleryId || !visualKey || deeplinkChecked.current) return;
+		deeplinkChecked.current = true;
+		const position = galleryDeeplinkPosition(window.location.href, galleryId);
+		const id = position === null ? undefined : visualMedia[position]?.attachment.id;
+		const index = id ? lightboxMedia.findIndex((entry) => entry.attachment.id === id) : -1;
+		if (index >= 0 && !openGalleryOwner) openLightbox(index);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- runs once; visualKey stands in for the media lists
+	}, [galleryId, visualKey]);
+
+	if (!normalized.length) return null;
 
 	const tile = ({ attachment, motion }: PresentedMedia, index: number, tileSx: Record<string, unknown>, layoutRatio?: string) => {
 		const override = layout.mediaStyles?.[attachment.id];
@@ -396,7 +465,7 @@ const PostAttachmentsGallery = ({
 				as: 'button' as const,
 				type: 'button' as const,
 				'aria-label': `View ${attachment.title || attachmentDisplayName(attachment)}`,
-				onClick: () => setLightbox({ open: true, index: Math.max(0, lightboxMedia.findIndex((item) => item.attachment.id === attachment.id)) })
+				onClick: () => openLightbox(Math.max(0, lightboxMedia.findIndex((item) => item.attachment.id === attachment.id)))
 			};
 		return (
 			<Box
@@ -424,7 +493,7 @@ const PostAttachmentsGallery = ({
 				) : motion ? (
 					<LivePhoto stillSrc={mediaUrl(attachmentMediaSrc(attachment))} motionSrc={mediaUrl(attachmentMediaSrc(motion))}
 						label={attachment.title || attachmentDisplayName(attachment)} compact={compact} fill={fill} presentation={style}
-						onOpen={() => setLightbox({ open: true, index: Math.max(0, lightboxMedia.findIndex((item) => item.attachment.id === attachment.id)) })} />
+						onOpen={() => openLightbox(Math.max(0, lightboxMedia.findIndex((item) => item.attachment.id === attachment.id)))} />
 				) : (
 					image
 				)}
@@ -523,7 +592,14 @@ const PostAttachmentsGallery = ({
 			{files.length > 0 && (
 				<Flex flexDirection="column" rowGap={1.5}>
 					{files.map((attachment) => (
-						isPdfAttachment(attachment) ? <PdfViewer key={attachment.id} attachment={attachment} version={contentVersion} /> : <AttachmentFileItem key={attachment.id} attachment={attachment} compact={compact} contentVersion={contentVersion} />
+						isPdfAttachment(attachment) ? (
+							// The name row keeps a PDF identifiable, tappable and its
+							// download link copyable even before the viewer loads.
+							<Flex key={attachment.id} direction="column" rowGap={1} minWidth={0}>
+								<AttachmentFileRow attachment={attachment} compact={compact} />
+								<PdfViewer attachment={attachment} version={contentVersion} />
+							</Flex>
+						) : <AttachmentFileItem key={attachment.id} attachment={attachment} compact={compact} contentVersion={contentVersion} />
 					))}
 				</Flex>
 			)}
@@ -533,12 +609,7 @@ const PostAttachmentsGallery = ({
 					<Button
 						size="xs"
 						variant="outline"
-						borderRadius="999px"
 						leftIcon={<FolderDown size={13} aria-hidden />}
-						color="var(--tt-ink, #16161a)"
-						borderColor="var(--tt-border, #ececef)"
-						background="var(--tt-surface, #fafafb)"
-						_hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
 						title={`Every stored file in this ${archiveNoun} as one ZIP`}
 						onClick={(event) => {
 							event.preventDefault();
@@ -555,8 +626,13 @@ const PostAttachmentsGallery = ({
 				attachments={lightboxMedia}
 				index={lightbox.index}
 				isOpen={lightbox.open}
-				onClose={() => setLightbox((state) => ({ ...state, open: false }))}
-				onDownloadAll={downloadAll && onDownloadAll ? () => onDownloadAll('gallery') : undefined}
+				onClose={closeLightbox}
+				downloadAll={lightboxDownloadAll}
+				onIndexChange={writeDeeplink}
+				shareLink={galleryId ? (index) => {
+					const position = positionOf(index);
+					return position < 0 ? null : gallerySharePath(window.location.href, galleryId, position);
+				} : undefined}
 			/>
 		</Flex>
 	);

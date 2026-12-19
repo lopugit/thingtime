@@ -76,7 +76,7 @@ export function MailAccountEditor({
 					(['imap', 'pop3'] as const).map((protocol) => {
 						const server = draft.servers[protocol];
 						return (
-							<Flex key={protocol} direction="column" gap={3} border="1px solid var(--tt-border, #ececef)" borderRadius="12px" p={4}>
+							<Flex key={protocol} direction="column" gap={3} py={4} sx={{ '& + &': { borderTop: '1px solid var(--tt-border-light, #f0f0f2)' } }}>
 								<Checkbox
 									isChecked={!!server}
 									onChange={(event) =>

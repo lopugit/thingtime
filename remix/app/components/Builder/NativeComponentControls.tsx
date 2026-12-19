@@ -11,6 +11,9 @@ export const NativeControlsEnabled = React.createContext(false);
 // Static Thing render Components may display sanitized markup but never mount
 // programs or inherit a surrounding page's delegated Action controls.
 export const ComponentDisplayOnly = React.createContext(false);
+// True inside the Builder canvas while editing (not View). Renderers then keep
+// BUILDER_EDIT_INERT_PROPS (htmlRenderPolicy) saved but do not apply them.
+export const BuilderEditing = React.createContext(false);
 export const ComponentLocalControl = React.createContext<((input: Record<string, unknown>, origin?: Element | null) => void) | null>(null);
 // Menu dialogs live beside the hidden popover, within the same authored scope.
 export const ComponentDialogHost = React.createContext<{ element: HTMLElement; restoreFocus: () => void } | null>(null);
@@ -25,7 +28,8 @@ const dialogStyles: ComponentStyleRule[] = [
 			'max-width': '100vw',
 			'max-height': '90dvh',
 			padding: '20px',
-			border: '1px solid var(--tt-border, #ddd)',
+			border: '0',
+			'box-shadow': 'var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))',
 			'border-radius': '12px',
 			background: 'var(--tt-card, white)',
 			color: 'inherit'

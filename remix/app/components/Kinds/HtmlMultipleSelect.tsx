@@ -25,7 +25,7 @@ type Option = { value: string; label: string; disabled: boolean; selected: boole
 
 const fieldStyle: React.CSSProperties = {
 	border: '1px solid var(--tt-border, #d4d4d8)',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
 	background: 'var(--tt-card, white)',
 	color: 'inherit'
 };

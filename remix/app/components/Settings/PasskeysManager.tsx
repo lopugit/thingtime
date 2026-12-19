@@ -21,9 +21,9 @@ const cacheKeyForUser = (userId: string) => `tt-passkeys:${userId}`;
 
 const inputSx = {
 	background: 'var(--tt-surface-alt, #f5f5f7)',
-	border: '1px solid transparent',
-	borderRadius: 'var(--tt-radius-sm, 9px)',
-	'&:focus': { background: 'var(--tt-card, #ffffff)', borderColor: 'var(--tt-border, #ececef)' }
+	border: '0',
+	borderRadius: 'var(--tt-radius-sm, 8px)',
+	'&:focus': { background: 'var(--tt-surface-hover, #ececee)' }
 };
 
 const compactDate = (iso: string | null) => {
@@ -125,9 +125,7 @@ const PasskeyRow = (props: {
 		<Flex
 			flexDirection="column"
 			rowGap={2}
-			padding={3}
-			border="1px solid var(--tt-border, #ececef)"
-			borderRadius="var(--tt-radius-md, 12px)"
+			py={3}
 			opacity={revoked ? 0.66 : 1}
 		>
 			<Flex alignItems="center" columnGap={3} flexWrap="wrap" rowGap={2}>
@@ -357,14 +355,12 @@ const AccountPasskeysManager = ({ userId }: { userId: string }) => {
 					rowGap={2}
 					alignItems="center"
 					flexWrap="wrap"
-					padding={3}
-					background="var(--tt-surface-alt, #f5f5f7)"
-					borderRadius="var(--tt-radius-md, 12px)"
+					paddingY={2}
 				>
           <Box width="100%"><PasswordVerificationSettings ownerId={userId} /></Box>
 					{passwordRequired && <Input
 						size="sm"
-						sx={{ ...inputSx, background: 'var(--tt-card, #ffffff)' }}
+						sx={inputSx}
 						type="password"
 						autoComplete="current-password"
 						width={['100%', '200px']}
@@ -395,7 +391,7 @@ const AccountPasskeysManager = ({ userId }: { userId: string }) => {
 
 			{listError ? <Text fontSize="xs" role="alert">Could not load passkeys. <Button size="xs" variant="link" onClick={refresh}>Try again</Button></Text> : null}
 			{passkeys.length ? (
-				<Flex flexDirection="column" rowGap={2}>
+				<Flex flexDirection="column" sx={{ "& > * + *": { borderTop: "1px solid var(--tt-border-light, #f0f0f2)" } }}>
 					{passkeys.map((passkey) => (
 						<PasskeyRow key={passkey.id} passkey={passkey} onChanged={refresh} />
 					))}

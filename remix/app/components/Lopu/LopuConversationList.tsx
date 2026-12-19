@@ -107,7 +107,6 @@ const ConversationRow = ({
 					size="xs"
 					value={title}
 					autoFocus
-					borderColor={LOPU_UI.borderColor}
 					borderRadius={LOPU_UI.radiusSm}
 					fontSize="13px"
 					onChange={(event) => setTitle(event.target.value)}
@@ -186,9 +185,7 @@ export const LopuConversationList = ({ chat, onPicked, bottomInset }: { chat: Us
 				height="36px"
 				variant="outline"
 				leftIcon={<Plus size={14} strokeWidth={2.2} />}
-				borderColor={LOPU_UI.borderColor}
-				borderRadius={LOPU_UI.radiusMd}
-				bg={LOPU_UI.card}
+				borderRadius={LOPU_UI.radiusSm}
 				color={LOPU_UI.ink}
 				justifyContent="flex-start"
 				fontWeight={600}

@@ -418,3 +418,16 @@ test('authority transition clears native credentials before durable settings and
   await assert.rejects(runtime.configure({...request,mongoUri:'https://invalid.test'},async()=>{invalidCallback=true;}));
   assert.equal(invalidCallback,false);
  }));
+
+test('separate apps start their local runtime on their own ports, never the stable app ports', async () => {
+	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'thingtime-local-runtime-separate-'));
+	try {
+		const runtime = new LocalRuntime({ userData: root, safeStorage: storage, parallelDev: true, defaultPorts: { apiPort: 31001, databasePort: 31002 } });
+		assert.equal(runtime.state.apiPort, 31001);
+		assert.equal(runtime.state.databasePort, 31002);
+		assert.equal(new LocalRuntime({ userData: root, safeStorage: storage, parallelDev: true }).state.apiPort, 28641);
+		assert.equal(new LocalRuntime({ userData: root, safeStorage: storage }).state.apiPort, 28631);
+	} finally {
+		await fs.rm(root, { recursive: true, force: true });
+	}
+});

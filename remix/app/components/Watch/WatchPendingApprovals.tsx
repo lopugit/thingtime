@@ -113,7 +113,6 @@ export const WatchPendingApprovals = ({ user: explicitUser, embedded = false }: 
 					p={5}
 					mb={2}
 					background="var(--tt-card, white)"
-					border="1px solid var(--tt-border, #ececef)"
 					borderRadius="16px"
 					boxShadow="lg"
 					minWidth={0}
@@ -133,7 +132,6 @@ export const WatchPendingApprovals = ({ user: explicitUser, embedded = false }: 
 					</Text>
 					<Button
 						colorScheme="purple"
-						minHeight="44px"
 						aria-label={`Approve Watch ${request.userCode}`}
 						isLoading={busy === request.pairingId}
 						isDisabled={!!busy}
@@ -143,7 +141,6 @@ export const WatchPendingApprovals = ({ user: explicitUser, embedded = false }: 
 					</Button>
 					<Button
 						variant="ghost"
-						minHeight="44px"
 						isDisabled={!!busy}
 						onClick={() => setDismissed((values) => new Set([...values, request.pairingId]))}
 					>

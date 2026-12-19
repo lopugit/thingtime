@@ -414,7 +414,7 @@ const toolbarButtonStyles = {
 	justifyContent: 'center',
 	width: '24px',
 	height: '24px',
-	borderRadius: 'var(--tt-radius-xs, 7px)',
+	borderRadius: 'var(--tt-radius-xs, 6px)',
 	color: 'var(--tt-muted, #9a9aa6)',
 	cursor: 'pointer',
 	flexShrink: 0,
@@ -522,7 +522,7 @@ const ContentModeToggle = (props: { mode: EditorContentMode; onChange: (mode: Ed
 		columnGap="2px"
 		padding="2px"
 		background="var(--tt-surface-alt, #f5f5f7)"
-		borderRadius="var(--tt-radius-sm, 9px)"
+		borderRadius="var(--tt-radius-sm, 8px)"
 	>
 		{(['reader', 'code'] as EditorContentMode[]).map((mode) => {
 			const active = props.mode === mode;
@@ -732,7 +732,7 @@ const EditorWindow = (props: {
 					maxWidth="55%"
 					flexShrink={1}
 					background="transparent"
-					borderRadius="var(--tt-radius-xs, 7px)"
+					borderRadius="var(--tt-radius-xs, 6px)"
 					_hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
 				/>
 				{/* free drag area; pushes the controls to the right edge */}
@@ -1021,7 +1021,6 @@ const FloatingWindowView = (props: {
 			zIndex={zIndex}
 			flexDirection="column"
 			background="var(--tt-card, #ffffff)"
-			border="1px solid var(--tt-border, #ececef)"
 			borderRadius="var(--tt-radius-md, 12px)"
 			boxShadow="var(--tt-shadow-panel, 0 24px 60px -28px rgba(20, 20, 40, 0.28))"
 			overflow="hidden"
@@ -1963,9 +1962,10 @@ export const EditorSplit = (props: EditorSplitProps) => {
 							alignItems="center"
 							paddingX="14px"
 							height="30px"
-							border="1px dashed var(--tt-faint, #b6b6c0)"
-							borderRadius="var(--tt-radius-sm, 9px)"
-							color="var(--tt-muted, #9a9aa6)"
+							background="var(--tt-surface-alt, #f5f5f7)"
+							border="0"
+							borderRadius="var(--tt-radius-sm, 8px)"
+							color="var(--tt-text, #26262b)"
 							fontSize="12.5px"
 							fontWeight={600}
 							cursor="pointer"

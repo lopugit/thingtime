@@ -680,6 +680,19 @@ export const useAttachmentUploads = (
 		setUploads(next);
 	}, []);
 
+	// Apply a whole new order (Reverse order, group moves). Only an exact
+	// permutation of the current uploads lands, so an upload added or removed
+	// since the caller read the list can never be dropped or duplicated.
+	const applyOrder = React.useCallback((localIds: readonly string[]) => {
+		const current = uploadsRef.current;
+		const byId = new Map(current.map((upload) => [upload.localId, upload]));
+		if (localIds.length !== current.length || new Set(localIds).size !== current.length) return;
+		const next = localIds.map((localId) => byId.get(localId));
+		if (next.some((upload) => !upload) || next.every((upload, index) => upload === current[index])) return;
+		uploadsRef.current = next as ComposerAttachmentUpload[];
+		setUploads(next as ComposerAttachmentUpload[]);
+	}, []);
+
 	const markCommitted = React.useCallback((attachmentIds: string[]) => {
 		for (const id of attachmentIds) committedAttachmentIdsRef.current.add(id);
 	}, []);
@@ -788,6 +801,7 @@ export const useAttachmentUploads = (
 		retryAll,
 		remove,
 		reorder,
+		applyOrder,
 		markCommitted,
 		updateAttachment,
 		snapshot

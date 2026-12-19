@@ -15,6 +15,12 @@ export type WebpageContainerDirection = 'column' | 'row' | 'grid';
 export type WebpageTextStyle = 'body' | 'heading' | 'eyebrow';
 export type WebpageBlockAlign = 'start' | 'center' | 'end' | 'stretch';
 export type WebpageMediaKind = 'image' | 'video' | 'audio';
+export const WEBPAGE_BLOCK_PARTS = ['before', 'after', 'empty', 'trigger', 'close'] as const;
+export type WebpageBlockPart = (typeof WEBPAGE_BLOCK_PARTS)[number];
+export type WebpageBlockWrap =
+	| { ttUse: string; props?: Record<string, unknown> }
+	| { ttSlot: string; bind?: Record<string, unknown> }
+	| { ttLet: { bind: Record<string, unknown>; onError?: string | number } };
 
 export interface WebpageBlockSource {
 	action: string;
@@ -56,6 +62,15 @@ export interface WebpageBlock {
 	props?: Record<string, unknown>;
 	condition?: Record<string, unknown>;
 	format?: Record<string, unknown>;
+	// element: a text run drawn bare like a template child — a string, or a
+	// ttExpr / ttCount / ttArg value (a span only while editing)
+	value?: unknown;
+	// a child drawn in its parent's named place: a ttEach's before/after/empty
+	// nodes, or a tt-dialog's trigger/close content
+	part?: WebpageBlockPart;
+	// element: an expanded ttUse / ttSlot / ttLet. Its children draw in that
+	// operator's scope and nothing of its own is drawn outside the Builder.
+	wrap?: WebpageBlockWrap;
 	html?: string;
 	// text: optional link target (https / site-relative / mailto: / tel:) —
 	// the text renders as an anchor, so a styled text block IS a button
@@ -137,10 +152,59 @@ export const findParentId = (blocks: WebpageBlock[], id: string, parentId: strin
 	return undefined;
 };
 
+export type BlockLayoutKind = WebpageContainerDirection;
+export interface BlockLayout {
+	kind: BlockLayoutKind;
+	// a `*-reverse` flex direction: visual order runs against list order
+	reverse: boolean;
+}
+
+/** How a block lays out its children: a legacy container's direction, or a
+ * flex/grid element read from its css (CSS flex defaults to a row). Every
+ * caller that picks drop sides, child placement or relative insertion asks
+ * this one helper, so saved containers and layout divs behave the same. */
+export const blockLayout = (block: WebpageBlock | null | undefined): BlockLayout | null => {
+	if (!block) return null;
+	if (block.type === 'container') return { kind: block.direction || 'column', reverse: false };
+	if (block.type !== 'element') return null;
+	const display = block.css?.display?.trim().toLowerCase();
+	if (display === 'grid' || display === 'inline-grid') return { kind: 'grid', reverse: false };
+	if (display !== 'flex' && display !== 'inline-flex') return null;
+	const direction = (block.css?.['flex-direction'] || 'row').trim().toLowerCase();
+	return { kind: direction.startsWith('column') ? 'column' : 'row', reverse: direction.endsWith('-reverse') };
+};
+
+const LAYOUT_CSS_KEYS = ['display', 'flex-direction', 'flex-wrap', 'grid-template-columns'];
+
+/** The css a Column, Row or Grid preset gives a plain div. */
+export const layoutCss = (kind: BlockLayoutKind): Record<string, string> =>
+	kind === 'grid'
+		? { display: 'grid', 'grid-template-columns': gridColumnsCss(2), gap: '16px', 'min-width': '0' }
+		: { display: 'flex', 'flex-direction': kind, ...(kind === 'row' ? { 'flex-wrap': 'wrap' } : {}), gap: '16px', 'min-width': '0' };
+
+export const gridColumnsCss = (columns: number): string => `repeat(${Math.max(1, Math.round(columns))}, minmax(0, 1fr))`;
+
+/** The column count of a `repeat(N, …)` grid template, or null for any other value. */
+export const gridColumnsOf = (block: WebpageBlock): number | null => {
+	const match = /^\s*repeat\(\s*(\d+)\s*,/.exec(block.css?.['grid-template-columns'] || '');
+	return match ? Number(match[1]) : null;
+};
+
+/** Switch an element's layout (or clear it with null) without touching
+ * unrelated declarations; an existing gap or min-width is kept. */
+export const withLayoutCss = (css: Record<string, string> | undefined, kind: BlockLayoutKind | null): Record<string, string> | undefined => {
+	const next = { ...(css || {}) };
+	for (const key of LAYOUT_CSS_KEYS) delete next[key];
+	if (kind) for (const [key, value] of Object.entries(layoutCss(kind))) if (!(key in next)) next[key] = value;
+	return Object.keys(next).length ? next : undefined;
+};
+
 /** Ordinary child insertion must not create invisible content inside DOM
  * leaves or controls with a specialised option/value grammar. */
 export const canAddBlockChildren = (block: WebpageBlock): boolean =>
 	['container', 'collection', 'condition'].includes(block.type) ||
+	// a frame native (it holds child blocks, as the app layout's page frame does)
+	(block.type === 'native' && Array.isArray(block.children)) ||
 	(block.type === 'element' && !['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr', 'select', 'option', 'textarea'].includes((block.tag || 'div').toLowerCase()) && block.props?.transparent !== true);
 
 const mapTree = (blocks: WebpageBlock[], fn: (list: WebpageBlock[], parentId: string | null) => WebpageBlock[]): WebpageBlock[] => {
@@ -177,7 +241,7 @@ export type BlockInsertDirection = 'above' | 'below' | 'left' | 'right';
 
 /** Insert on a visual axis without changing the layout of unrelated siblings.
  * A matching flex parent already supplies that axis. Otherwise a small local
- * wrapper gives the selected block and its new neighbour the requested relation.
+ * layout div gives the selected block and its new neighbour the requested relation.
  * Resolve the target at commit time so an open picker never uses stale indices. */
 export const insertBlockRelative = (
 	blocks: WebpageBlock[],
@@ -197,24 +261,23 @@ export const insertBlockRelative = (
 	// Both direct siblings and local wrappers change this parent's children.
 	// Preserve specialised DOM grammars instead of bypassing insertBlock's guard.
 	if (parentId !== null && (!parent || !canAddBlockChildren(parent))) return blocks;
-	const display = parent?.css?.display;
-	const flexDirection = parent?.css?.['flex-direction'] || (parent?.type === 'container' ? parent.direction || 'column' : undefined);
-	const compatible = parentId === null ? !horizontal :
-		(!display || display === 'flex' || display === 'inline-flex') &&
-		(parent?.type === 'container' || display === 'flex' || display === 'inline-flex') &&
-		(flexDirection === desired || flexDirection === `${desired}-reverse`);
+	const layout = blockLayout(parent);
+	const compatible = parentId === null ? !horizontal : layout?.kind === desired;
 	if (compatible) {
 		const siblings = parent ? parent.children || [] : blocks;
 		const index = siblings.findIndex((sibling) => sibling.id === targetId);
-		const reverse = flexDirection === `${desired}-reverse`;
-		return insertBlock(blocks, parentId, index + (before !== reverse ? 0 : 1), block);
+		return insertBlock(blocks, parentId, index + (before !== !!layout?.reverse ? 0 : 1), block);
 	}
 	collectBlockIds([block], existing);
+	// The wrapper takes the target's slot, so it also takes its width cap and alignment.
 	const wrapper: WebpageBlock = {
-		id: newBlockId('box', existing), type: 'container', direction: desired, gap: 4,
-		...(target.align ? { align: target.align } : {}),
-		...(target.maxWidth !== undefined ? { maxWidth: target.maxWidth } : {}),
-		css: { 'min-width': '0', ...(horizontal ? { width: '100%' } : {}) },
+		...defaultContainerBlock(existing, desired),
+		css: {
+			...layoutCss(desired),
+			...(horizontal ? { width: '100%' } : {}),
+			...(target.maxWidth !== undefined ? { 'max-width': `${target.maxWidth}px` } : {}),
+			...(target.align ? { 'align-self': target.align === 'start' ? 'flex-start' : target.align === 'end' ? 'flex-end' : target.align } : {})
+		},
 		children: before ? [block, target] : [target, block]
 	};
 	const replace = (list: WebpageBlock[]): WebpageBlock[] => list.map((entry) => entry.id === targetId ? wrapper :
@@ -258,9 +321,9 @@ export const moveBlock = (
 	return insertBlock(without, containerId, insertIndex, moving);
 };
 
-// Wrap a block IN PLACE inside a new container (Figma's "wrap in frame"):
+// Wrap a block IN PLACE inside a new layout div (Figma's "wrap in frame"):
 // the wrapper takes the block's slot, the block becomes its only child.
-// A container supplies the requested layout axis without changing the target.
+// The div's css supplies the requested layout axis without changing the target.
 
 export const wrapBlock = (
 	blocks: WebpageBlock[],
@@ -269,14 +332,7 @@ export const wrapBlock = (
 ): WebpageBlock[] => {
 	const target = findBlock(blocks, id);
 	if (!target) return blocks;
-	const wrapper: WebpageBlock = {
-		id: newBlockId('box', collectBlockIds(blocks)),
-		type: 'container',
-		direction,
-		gap: 4,
-		...(direction === 'grid' ? { columns: 2 } : {}),
-		children: [target]
-	};
+	const wrapper: WebpageBlock = { ...defaultContainerBlock(collectBlockIds(blocks), direction), children: [target] };
 	const walk = (list: WebpageBlock[]): WebpageBlock[] =>
 		list.map((block) => {
 			if (block.id === id) return wrapper;
@@ -331,12 +387,13 @@ export const defaultTextBlock = (existing: Set<string>): WebpageBlock => ({
 	style: 'body'
 });
 
+/** New structure is a plain div: Column, Row and Grid are css presets on it.
+ * Saved `container` blocks still render, edit and save unchanged. */
 export const defaultContainerBlock = (existing: Set<string>, direction: WebpageContainerDirection = 'column'): WebpageBlock => ({
-	id: newBlockId('box', existing),
-	type: 'container',
-	direction,
-	gap: 4,
-	...(direction === 'grid' ? { columns: 2 } : {}),
+	id: newBlockId(direction, existing),
+	type: 'element',
+	tag: 'div',
+	css: layoutCss(direction),
 	children: []
 });
 
@@ -359,12 +416,17 @@ export const defaultHtmlBlock = (existing: Set<string>): WebpageBlock => ({
 	html: '<div style="padding: 16px; border: 1px dashed #ececef; border-radius: 12px;">\n  <strong>Custom HTML</strong> — edit me in the inspector 🛠️\n</div>'
 });
 
-// Human label for the boundary chip / tree rows.
-export const blockLabel = (block: WebpageBlock): string => {
-	if (block.type === 'element') return `${block.tag || 'element'} · ${block.text || block.props?.alt || block.props?.name || ''}`.slice(0, 70);
+// Human label for the boundary chip / tree rows. Pass the saved Component's
+// name when the caller has it: the reference alone can be a bare id.
+export const blockLabel = (block: WebpageBlock, componentName?: string): string => {
+	if (block.type === 'element') {
+		const prop = (name: string): string => (typeof block.props?.[name] === 'string' ? (block.props[name] as string) : '');
+		const firstClass = (prop('className') || prop('class')).split(/\s+/)[0];
+		return `${block.tag || 'element'} · ${block.text || prop('aria-label') || prop('alt') || prop('name') || firstClass || blockLayout(block)?.kind || ''}`.slice(0, 70);
+	}
 	if (block.type === 'collection') return `List · ${block.props?.label || 'Records'}`;
 	if (block.type === 'condition') return `${block.condition?.negate ? 'Otherwise' : 'When'} ${block.condition?.arg || ''}`;
-	if (block.type === 'component') return block.component || 'component';
+	if (block.type === 'component') return componentName || block.component || 'component';
 	if (block.type === 'container') return `${block.direction || 'column'}${block.type === 'container' && block.direction === 'grid' && block.columns ? ` ×${block.columns}` : ''}`;
 	if (block.type === 'text') return block.style === 'heading' ? 'heading' : block.style === 'eyebrow' ? 'eyebrow' : 'text';
 	if (block.type === 'media') return block.media || 'media';

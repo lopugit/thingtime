@@ -1,0 +1,174 @@
+import { BUILTIN_THEMES } from '~/theme/tokens';
+import { INTERFACE_MODES, NAV_VARIANTS } from '../Nav/navVariant';
+
+// The closed registry behind the `$ui` op `command`. A template names one of
+// these; the app shell supplies the handler. There is no way to name a route,
+// a function or a URL: an unknown name only shows a notice.
+export const SHELL_COMMANDS = [
+	'drawer.toggle',
+	'history.back',
+	'history.forward',
+	'page.reload',
+	'search.open',
+	'lopu.toggle',
+	'home.open',
+	'edit.toggle',
+	'editor.toggle',
+	'notifications.toggle',
+	'page-menu.toggle',
+	'preference.set',
+	// The drawer body (Shell/ShellDrawerHost.tsx). They run only inside the
+	// drawer, which knows its surface (panel or hover popup); elsewhere they
+	// show the "not available here" notice.
+	'drawer.open-item',
+	'drawer.select',
+	'drawer.group.toggle',
+	'drawer.more.toggle',
+	'drawer.reorder',
+	'settings.open',
+	'account.open',
+	'page-builder.toggle',
+	// The Thing page (Shell/ShellPageHost.tsx). `thing.go` names a place
+	// the page already links to (back, page, post), never a URL.
+	'thing.copy',
+	'thing.retry',
+	'thing.view.toggle',
+	'thing.go',
+	// The profile page: edit, log out, resend the verification email, share,
+	// wear or open the owner's theme, the search filters, and its links.
+	'profile.edit',
+	'profile.logout',
+	'profile.resend',
+	'profile.share',
+	'profile.theme',
+	'profile.filters.toggle',
+	'profile.go',
+	// The Things library. Each names one of the page's own choices (a view, a
+	// kind, a selection action, a place it already links to), never a URL.
+	'things.archive.toggle',
+	'things.import',
+	'things.paste',
+	'things.download',
+	'things.download.folder',
+	'things.view',
+	'things.display',
+	'things.kind',
+	'things.clipboard.clear',
+	'things.selection',
+	'things.more',
+	'things.go',
+	// The home feed. Each names one of the feed's own controls, never a URL.
+	'feed.shared.branch',
+	'feed.shared.dismiss',
+	'feed.tag.clear',
+	'feed.scope.toggle',
+	'feed.more',
+	// Messages: Spaces or Chats ({mode}), and the AI apps dialog.
+	'messages.mode',
+	'messages.ai',
+	// The notification history: a category chip ({category}), Unread only, Reset
+	// filters, Mark all read, Retry, Load older, Settings and Log in.
+	'notifications.category',
+	'notifications.unread',
+	'notifications.reset',
+	'notifications.read-all',
+	'notifications.retry',
+	'notifications.more',
+	'notifications.settings',
+	'notifications.login',
+	'search.submit',
+	'search.add-filter',
+	'search.schemas',
+	'search.clear',
+	'search.schema-sort',
+	'search.schema',
+	'search.schemas-more',
+	'search.open-schemas',
+	'search.view',
+	'search.more',
+	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
+	// column, open the conversations sheet (mobile), Sign in and Create an account.
+	'lopu.mode',
+	'lopu.sidebar',
+	'lopu.conversations',
+	'lopu.login',
+	'lopu.register',
+	'settings.tab',
+	'settings.login'
+] as const;
+
+export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
+
+export type ShellHandledCommand = Exclude<ShellCommandName, 'preference.set'>;
+
+export type ShellCommandContext = { input: Record<string, unknown>; origin: Element | null };
+
+export type ShellCommandHandler = (context: ShellCommandContext) => void;
+
+export type ShellCommandHandlers = Partial<Record<ShellHandledCommand, ShellCommandHandler>>;
+
+export const isShellCommandName = (value: unknown): value is ShellCommandName => typeof value === 'string' && (SHELL_COMMANDS as readonly string[]).includes(value);
+
+// Preferences a navbar may change, each with the only values it accepts. They
+// are the viewer's own display choices; nothing here reaches account data.
+export const SHELL_PREFERENCES = {
+	'nav.variant': NAV_VARIANTS as readonly string[],
+	'interface.mode': INTERFACE_MODES as readonly string[],
+	'theme.preset': BUILTIN_THEMES.map((theme) => theme.name),
+	'drawer.direction': ['left', 'right']
+} as const satisfies Record<string, readonly string[]>;
+
+export type ShellPreferenceKey = keyof typeof SHELL_PREFERENCES;
+
+export const isShellPreferenceKey = (value: unknown): value is ShellPreferenceKey => typeof value === 'string' && Object.prototype.hasOwnProperty.call(SHELL_PREFERENCES, value);
+
+export type ShellPreferenceCheck = { ok: true; key: ShellPreferenceKey; value: string } | { ok: false; reason: 'key' | 'value' };
+
+export const checkShellPreference = (key: unknown, value: unknown): ShellPreferenceCheck => {
+	if (!isShellPreferenceKey(key)) return { ok: false, reason: 'key' };
+	if (typeof value !== 'string' || !(SHELL_PREFERENCES[key] as readonly string[]).includes(value)) return { ok: false, reason: 'value' };
+	return { ok: true, key, value };
+};
+
+export type ShellNotice = { title: string; description?: string; status: 'info' | 'error' };
+
+export type ShellCommandTools = {
+	handlers: ShellCommandHandlers;
+	setPreference: (key: ShellPreferenceKey, value: string) => void;
+	// True only on a surface whose definition the viewer can rely on: the
+	// code-defined navbar, a system-seeded copy or the viewer's own saved page.
+	trusted: boolean;
+	notify: (notice: ShellNotice) => void;
+};
+
+export type ShellCommandOutcome = 'ran' | 'unknown' | 'unavailable' | 'refused' | 'invalid';
+
+/** Run one `{op:'command', name, ...}` input. Every outcome other than `ran`
+ * shows exactly one notice and changes nothing. */
+export const runShellCommand = (input: Record<string, unknown>, origin: Element | null, tools: ShellCommandTools): ShellCommandOutcome => {
+	const name = input.name;
+	if (!isShellCommandName(name)) {
+		tools.notify({ title: 'Unknown command', description: typeof name === 'string' && name ? `“${name.slice(0, 60)}” is not an app command.` : 'This control names no app command.', status: 'info' });
+		return 'unknown';
+	}
+	if (name === 'preference.set') {
+		if (!tools.trusted) {
+			tools.notify({ title: 'Preference not changed', description: 'Only your own navbar or the built-in one can change your preferences.', status: 'info' });
+			return 'refused';
+		}
+		const check = checkShellPreference(input.key, input.value);
+		if (check.ok === false) {
+			tools.notify({ title: 'Preference not changed', description: check.reason === 'key' ? 'That preference cannot be set from a page.' : 'That value is not one of the allowed choices.', status: 'info' });
+			return 'invalid';
+		}
+		tools.setPreference(check.key, check.value);
+		return 'ran';
+	}
+	const handler = tools.handlers[name];
+	if (!handler) {
+		tools.notify({ title: 'Command unavailable', description: 'This command is not available here.', status: 'info' });
+		return 'unavailable';
+	}
+	handler({ input, origin });
+	return 'ran';
+};

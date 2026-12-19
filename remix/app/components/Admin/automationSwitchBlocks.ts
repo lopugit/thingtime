@@ -1,5 +1,6 @@
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 import { AUTOMATION_SURFACES, AUTOMATION_SWITCHES } from '~/automation/automationSwitches';
+import { QUIET } from '~/theme/quiet';
 
 // Editable Builder blocks for Admin → Automation. Every heading, summary,
 // checkbox and list item is its own block, so administrators can restyle or
@@ -17,8 +18,7 @@ const blockKey = (id: string) => id.replace(/^scheduled\./, 'job.').toLowerCase(
 function element(id: string, tag: string, text?: string, props: Props = {}, children?: WebpageBlock[], css: Record<string, string> = {}): WebpageBlock {
 	const base: Record<string, string> = {};
 	if (tag === 'button')
-		Object.assign(base, { 'min-height': '44px', 'max-width': '100%', 'min-width': '0', padding: '7px 12px', 'border-radius': '8px',
-			border: '1px solid var(--tt-border, #ddd)', background: 'var(--tt-card, #fff)', color: 'inherit', cursor: 'pointer' });
+		Object.assign(base, QUIET.buttonQuiet);
 	if (tag === 'input' && props.type === 'checkbox') Object.assign(base, { width: '22px', height: '22px', 'flex-shrink': '0', 'accent-color': 'var(--tt-accent, #805ad5)' });
 	if (tag === 'h2') Object.assign(base, { 'font-size': '18px', 'font-weight': '600' });
 	if (tag === 'h3') Object.assign(base, { 'font-size': '15px', 'font-weight': '600', 'margin-top': '8px' });
@@ -27,7 +27,7 @@ function element(id: string, tag: string, text?: string, props: Props = {}, chil
 }
 const action = (operation: string, inputs: Record<string, unknown> = {}) => ({ 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation, ...inputs } });
 
-function switchSection(entry: (typeof AUTOMATION_SWITCHES)[number]): WebpageBlock {
+function switchSection(entry: (typeof AUTOMATION_SWITCHES)[number], index: number): WebpageBlock {
 	const key = automationSwitchScopeKey(entry.id);
 	const id = blockKey(entry.id);
 	const label = `${entry.title} — ${entry.id}`;
@@ -38,12 +38,12 @@ function switchSection(entry: (typeof AUTOMATION_SWITCHES)[number]): WebpageBloc
 			}),
 			element(id + '-title', 'span', entry.title, {}, undefined, { 'font-weight': '600', 'min-width': '0', 'overflow-wrap': 'anywhere' }),
 			element(id + '-state', 'span', `{auto.${key}_label}`, { 'aria-hidden': 'true' }, undefined, { 'margin-left': 'auto', 'font-size': '13px', opacity: '0.75', 'flex-shrink': '0' })
-		], { display: 'flex', 'align-items': 'center', gap: '10px', 'min-height': '44px', cursor: 'pointer', 'list-style-position': 'outside' }),
+		], { ...QUIET.disclosure, gap: '10px' }),
 		element(id + '-about', 'p', entry.summary, {}, undefined, { 'margin-top': '6px' }),
 		element(id + '-covers', 'ul', undefined, { 'aria-label': `${label}: what stops when off` },
 			entry.covers.map((item, index) => element(`${id}-covers-${index}`, 'li', item)), { 'padding-left': '20px', 'margin-top': '6px' }),
 		element(id + '-id', 'p', `Switch id: ${entry.id}`, {}, undefined, { 'font-size': '12px', opacity: '0.7', 'margin-top': '6px' })
-	], { padding: '6px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '10px', 'min-width': '0' });
+	], { 'min-width': '0', ...(index > 0 ? QUIET.rowDivider : {}) });
 }
 
 export const AUTOMATION_SWITCH_BLOCKS: WebpageBlock[] = [
@@ -64,7 +64,7 @@ export const AUTOMATION_SWITCH_BLOCKS: WebpageBlock[] = [
 			return [element(`group-${surface.id}`, 'div', undefined, { role: 'group', 'aria-label': surface.title }, [
 				element(`group-${surface.id}-heading`, 'h3', surface.title),
 				...entries.map(switchSection)
-			], { display: 'grid', gap: '8px', 'min-width': '0' })];
+			], { ...QUIET.section })];
 		})
-	], { display: 'grid', gap: '12px', padding: '18px', 'min-width': '0', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '12px' })
+	], { display: 'grid', gap: '12px', 'min-width': '0' })
 ];

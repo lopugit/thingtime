@@ -101,9 +101,10 @@ export const MessengerNotifications = () => {
   return null;
 };
 
-// Tiny badge for nav/drawer rows — subscribes to the watcher's broadcasts and
-// seeds from the cached count so it paints on first render.
-export const MessengerUnreadBadge = () => {
+// The unread text for nav/drawer rows ('' when there is nothing to show) —
+// subscribes to the watcher's broadcasts and seeds from the cached count so it
+// paints on first render. The Builder drawer (Shell/ShellDrawerHost) reads it too.
+export const useMessengerUnreadText = (): string => {
   const user = useCurrentUser();
   const [count, setCount] = React.useState(() => readUnread(user?.id || null));
   React.useEffect(() => {
@@ -115,7 +116,14 @@ export const MessengerUnreadBadge = () => {
     window.addEventListener(MESSENGER_UNREAD_EVENT, onUnread);
     return () => window.removeEventListener(MESSENGER_UNREAD_EVENT, onUnread);
   }, [user?.id]);
-  if (!user || count <= 0) return null;
+  if (!user || count <= 0) return '';
+  return count > 99 ? '99+' : String(count);
+};
+
+// Tiny badge for nav/drawer rows.
+export const MessengerUnreadBadge = () => {
+  const text = useMessengerUnreadText();
+  if (!text) return null;
   return (
     <span
       style={{
@@ -130,7 +138,7 @@ export const MessengerUnreadBadge = () => {
         lineHeight: '14px'
       }}
     >
-      {count > 99 ? '99+' : count}
+      {text}
     </span>
   );
 };

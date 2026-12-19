@@ -11,11 +11,29 @@ import {
 import { colors } from './colors';
 import { space } from './space';
 import { ChakraButton } from './Components/Button';
+import { ChakraAlert, ChakraBadge, ChakraCheckbox, ChakraInput, ChakraMenu, ChakraPopover, ChakraRadio, ChakraTextarea } from './Components/quiet';
 import { ChakraSelect } from './Components/Select';
+import { QUIET_DETAILS_RULES } from '~/theme/quiet';
 import { TRANSFER_MENU_Z } from '~/components/Things/transferLayers';
+
+// Quiet surfaces, rule 4: no native disclosure triangle anywhere in the app.
+const quietDetailsGlobal = Object.fromEntries(
+  QUIET_DETAILS_RULES.map((rule) => [
+    rule.selector,
+    Object.fromEntries(
+      Object.entries(rule.declarations).map(([key, value]) => [key.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase()), value])
+    )
+  ])
+);
 
 export const theme = extendTheme({
   colors,
+  semanticTokens: {
+    colors: {
+      // A border nobody coloured is a hairline in the runtime theme, not Chakra's fixed grey.
+      'chakra-border-color': { _light: 'var(--tt-border-light, #f0f0f2)', _dark: 'var(--tt-border-light, #f0f0f2)' }
+    }
+  },
   // Design-language fonts resolve through the runtime theme CSS variables
   // (Space Grotesk / Hanken Grotesk / JetBrains Mono by default).
   fonts: {
@@ -28,6 +46,7 @@ export const theme = extendTheme({
   sizes: space,
   styles: {
     global: {
+      ...quietDetailsGlobal,
       // make all elements padding and margin animate
       '*': {
         transition: 'padding 0.2s ease, margin 0.2s ease-out'
@@ -71,19 +90,14 @@ export const theme = extendTheme({
       }
     },
     Button: ChakraButton,
-    Input: {
-      defaultProps: {
-        // focusBorderColor: "transparent",
-        // outline: "0px solid",
-        // border: "0px solid",
-      },
-      baseStyle: {
-        // "padding-inline-start": "0px",
-        field: {
-          // "padding-inline-start": "0px",
-        }
-      }
-    },
+    Input: ChakraInput,
+    Textarea: ChakraTextarea,
+    Badge: ChakraBadge,
+    Checkbox: ChakraCheckbox,
+    Radio: ChakraRadio,
+    Alert: ChakraAlert,
+    Menu: ChakraMenu,
+    Popover: ChakraPopover,
     Select: ChakraSelect,
     Switch: {
       baseStyle: {

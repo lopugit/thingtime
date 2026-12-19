@@ -1,0 +1,148 @@
+import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
+import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
+import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
+import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
+import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
+import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
+import { thingtimeSearchPageComponent } from '~/schemas/thingtimeApp/searchPageComponent';
+import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
+import { thingtimeThingsPageComponent } from '~/schemas/thingtimeApp/thingsPageComponent';
+import { thingtimeThingPageComponent } from '~/schemas/thingtimeApp/thingPageComponent';
+import { thingtimeComponentKey, thingtimeNavComponents, type ShellComponentDef } from '~/schemas/thingtimeApp/navComponents';
+import type { BuilderNavVariant } from '../Nav/navVariant';
+import type { SettingsTab } from '../Settings/settingsTabs';
+import type { ComponentThingLike, ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
+import type { WebpageBlock } from '../Builder/webpageBlocks';
+
+// What an app-shell surface (the navbar, the drawer body) draws: a Builder
+// page document (blocks plus the Components they reference). With no saved
+// copy it is one Component block over the code-defined Component, so the
+// first frame needs no request. The viewer's own saved page (pageKey
+// thingtime-nav-<variant> or thingtime-drawer, created by installing the
+// thingtime app) replaces it once resolved, and is cached per viewer and data
+// plane so the next load paints it straight away.
+
+export type ShellNavDocument = {
+	// The saved page's id; null for the code-defined default.
+	pageId: string | null;
+	blocks: WebpageBlock[];
+	componentsByRef: ComponentsByRef;
+};
+
+/** One Component block over a code-defined Thingtime app Component. */
+export const shellComponentDocument = (definition: ShellComponentDef, blockId: string): ShellNavDocument => {
+	const ref = thingtimeComponentKey(definition.key);
+	const component: ComponentThingLike = {
+		id: ref,
+		crystal: { name: definition.name, description: definition.description, componentKey: ref, args: definition.args, render: definition.render }
+	};
+	return { pageId: null, blocks: [{ id: blockId, type: 'component', component: ref } as WebpageBlock], componentsByRef: { [ref]: component } };
+};
+
+export const navComponentRef = (variant: BuilderNavVariant): string => thingtimeComponentKey(`nav-${variant}`);
+
+export const defaultNavDocument = (variant: BuilderNavVariant): ShellNavDocument => shellComponentDocument(thingtimeNavComponents[variant], `shell-nav-${variant}`);
+
+// The drawer body's page: suiteAppPageKey('thingtime', 'drawer').
+export const DRAWER_PAGE_KEY = 'thingtime-drawer';
+
+export const defaultDrawerDocument = (): ShellNavDocument => shellComponentDocument(thingtimeDrawerComponent, 'shell-drawer');
+
+// The Thing page's: suiteAppPageKey('thingtime', 'thing').
+export const THING_PAGE_KEY = 'thingtime-thing';
+
+export const defaultThingPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeThingPageComponent, 'shell-thing');
+
+// The profile page's: suiteAppPageKey('thingtime', 'profile').
+export const PROFILE_PAGE_KEY = 'thingtime-profile';
+
+export const defaultProfilePageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeProfilePageComponent, 'shell-profile');
+
+// The Things library's: suiteAppPageKey('thingtime', 'things').
+export const THINGS_PAGE_KEY = 'thingtime-things';
+
+export const defaultThingsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeThingsPageComponent, 'shell-things');
+
+// The home feed's: suiteAppPageKey('thingtime', 'feed').
+export const FEED_PAGE_KEY = 'thingtime-feed';
+
+export const defaultFeedPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeFeedPageComponent, 'shell-feed');
+
+// Messages': suiteAppPageKey('thingtime', 'messages').
+export const MESSAGES_PAGE_KEY = 'thingtime-messages';
+
+export const defaultMessagesPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeMessagesPageComponent, 'shell-messages');
+
+// The notification history's: suiteAppPageKey('thingtime', 'notifications').
+export const NOTIFICATIONS_PAGE_KEY = 'thingtime-notifications';
+
+export const defaultNotificationsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeNotificationsPageComponent, 'shell-notifications');
+
+// The search page's: suiteAppPageKey('thingtime', 'search').
+export const SEARCH_PAGE_KEY = 'thingtime-search';
+
+export const defaultSearchPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeSearchPageComponent, 'shell-search');
+
+// The Lopu page's: suiteAppPageKey('thingtime', 'lopu').
+export const LOPU_PAGE_KEY = 'thingtime-lopu';
+
+export const defaultLopuPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeLopuPageComponent, 'shell-lopu');
+
+// Each settings category's: suiteAppPageKey('thingtime', 'settings-<category>').
+export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-settings-${tab}`;
+
+export const defaultSettingsPageDocument = (tab: SettingsTab) => (): ShellNavDocument => shellComponentDocument(thingtimeSettingsPageComponents[tab], `shell-settings-${tab}`);
+
+type ResolvedNavPage = {
+	page: { id?: unknown; executionHeld?: boolean; crystal?: { pageKey?: unknown; blocks?: unknown } | null; author?: { id?: string } | null } | null;
+	source: 'user' | 'system' | null;
+	componentsByRef: ComponentsByRef;
+};
+
+/** The resolved page, only when it is the viewer's own copy of this surface.
+ * A system-seeded copy, someone else's page or a held page returns null and
+ * the code-defined Component stays. */
+export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: string, pageKey: string): ShellNavDocument | null => {
+	const page = resolved?.page;
+	if (!page || resolved.source !== 'user' || page.executionHeld) return null;
+	if (page.author?.id !== viewerId || typeof page.id !== 'string' || page.crystal?.pageKey !== pageKey) return null;
+	const blocks = page.crystal.blocks;
+	if (!Array.isArray(blocks)) return null;
+	return { pageId: page.id, blocks: blocks as WebpageBlock[], componentsByRef: resolved.componentsByRef || {} };
+};
+
+export const navDocumentCacheKey = (viewerId: string, dataPlane: string, variant: BuilderNavVariant): string => `tt-shell-nav:${dataPlane}:${viewerId}:${variant}`;
+
+export const drawerDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-drawer:${dataPlane}:${viewerId}`;
+
+export const thingPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-thing:${dataPlane}:${viewerId}`;
+export const profilePageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-profile:${dataPlane}:${viewerId}`;
+export const thingsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-things:${dataPlane}:${viewerId}`;
+export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-feed:${dataPlane}:${viewerId}`;
+export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;
+export const notificationsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-notifications:${dataPlane}:${viewerId}`;
+export const searchPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-search:${dataPlane}:${viewerId}`;
+export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
+export const settingsPageDocumentCacheKey =
+	(tab: SettingsTab) =>
+	(viewerId: string, dataPlane: string): string =>
+		`tt-shell-settings-${tab}:${dataPlane}:${viewerId}`;
+
+const isDocument = (value: unknown): value is ShellNavDocument =>
+	!!value &&
+	typeof value === 'object' &&
+	typeof (value as ShellNavDocument).pageId === 'string' &&
+	Array.isArray((value as ShellNavDocument).blocks) &&
+	!!(value as ShellNavDocument).componentsByRef &&
+	typeof (value as ShellNavDocument).componentsByRef === 'object';
+
+export const readNavDocumentCache = (key: string): ShellNavDocument | null => {
+	const cached = readLocalCache<unknown>(key);
+	return isDocument(cached) ? cached : null;
+};
+
+export const writeNavDocumentCache = (key: string, document: ShellNavDocument | null): void => {
+	if (document) writeLocalCache(key, document);
+	else clearLocalCache(key);
+};

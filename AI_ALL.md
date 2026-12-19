@@ -53,6 +53,138 @@ Original request (verbatim):
 - When the work is complete, send a report covering the delivered result, verification, material decisions and assumptions, tradeoffs, and any deferred questions. Then invite the user to change or correct those choices. Make corrections when requested without requiring a response to consider the completed work delivered.
 - This preference does not supply missing authorization or override explicit constraints, required confirmations, security or credential boundaries, or genuinely required human presence. If one of those prevents a dependent action, complete all independent authorized work, explain the exact remaining blocker and the smallest necessary intervention, and never claim the blocked action or overall task is complete. Do not invent an approval requirement for ordinary agent decisions.
 
+## Thingtime project manager chat
+
+Requested by the owner on 16 December 2026. The verbatim request is in
+`FUNDAMENTALS.md` §0.
+
+- One chat, "Thing Time project manager scheduler", acts as the Thingtime
+  project manager. One scheduled task wakes that same chat every two hours.
+  It never starts a new chat for a run. On 18 December 2026 the owner added
+  a second project manager chat that wakes itself every 30 minutes, and kept
+  the two-hourly one running. Both read and write one shared state file and
+  never answer a question the other has already answered.
+- On each run it checks the Thingtime chats and agent sessions, finds
+  questions that are waiting for an answer, and answers them in the chat that
+  asked. A run with nothing waiting ends without sending anything.
+- Its answers follow `FUNDAMENTALS.md`, starting with §0, then `DECISIONS.md`
+  and this file. Where those do not settle a question it chooses the option
+  that keeps Thingtime general and unbounded for users, says that the choice
+  is an assumption, and records it for the owner.
+- Widened by the owner on 17 December 2026 (verbatim): "Can you please
+  automatically answer all questions and guide development on all agents
+  please?" The project manager therefore also reads each agent's latest
+  report, not only chats that are blocked. It answers every question left for
+  the owner (deferred questions, decisions to review, "which option" choices)
+  instead of parking it. It tells the agent to finish any "Not verified"
+  items and to continue to a merged PR. Where a report lists a limit that
+  conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
+  primitive, it directs the agent to build the general capability. It keeps
+  the work of different chats from overlapping.
+- Every answer follows "Choice over replacement" in `FUNDAMENTALS.md` §0.
+  When an agent asks "which one?", "which default?" or "should X replace Y?",
+  the answer is to ship every option with a switch for the user and to keep
+  the current default. The project manager does not pick a winner for all
+  users. This applies to every agent making its own product decisions too.
+- Claude Max usage balance. Requested by the owner on 17 December 2026
+  (verbatim): "Can we also please add a specific rule for Claude max plans
+  that you should guide agents so and take current usage into account so that
+  usage is already over 5.5 Opus and Fable 5 evenly so they run out together
+  and/or progress together please?" The owner then set how (verbatim): "The
+  main chats should be Fable 5.2 High as it's best with large creative scope
+  but hard pure coding work like efficiency and performance stuff can be done
+  by Opus, like Fable 5.2 is the vision and Opus 5.5 is the genius coding
+  grunt which does what Fable 5.2 says via subagents etc.. You can use the
+  task board with sub tasks assigned to sub agents to orchestrate this"
+  - Main chats stay on Fable 5.2 at high effort. Fable holds the vision: the
+    product and design scope, the architecture, the plan, the review and the
+    final report. Nobody balances usage by switching a main chat's model.
+  - Opus 5.5 does the hard, well-specified coding as subagents of that chat:
+    efficiency and performance work, mechanical refactors, test writing,
+    bulk verification and similar. The Fable chat writes the brief, names the
+    files and the stopping condition, and reviews what comes back.
+  - Orchestrate on the task board. Each delegated piece is a sub task under
+    the chat's own task on the Agent overview board, assigned to the subagent
+    that does it, with its model and status kept current. Sub tasks are
+    ordinary Things linked by `parentId`.
+  - The project manager reads the plan usage at the start of every run: the
+    5-hour window, "Weekly · all models" and "Weekly · Fable". The app shows
+    no separate Opus figure; Opus 5.5 work counts only towards
+    "Weekly · all models".
+  - The goal is that the Fable allowance and the all-models allowance are
+    used up together. When "Weekly · Fable" is more than 5 points ahead, the
+    project manager tells the main chats to hand more of their coding to
+    Opus 5.5 subagents. When all-models is ahead, they keep more in the main
+    Fable chat. Within 5 points nothing changes.
+  - Never pause or drop work only to balance usage. When the 5-hour window is
+    nearly spent, do not wake further chats until it resets unless one is
+    blocked.
+  - Each report gives the three usage figures, their reset times and the
+    delegation guidance sent.
+- One task at a time on low-tier plans. Requested by the owner on
+  18 December 2026 (verbatim): "Can you please change the project manager
+  instructions so that, when managing low subscription tier apps (like the
+  Codex apps, which are only on $30 plans, and the other Claude app, which is
+  only on a $30 plan), it manages the tasks so that it only runs one at a
+  time? That way there aren't five tasks which basically instantly use the
+  usage and then nothing really gets done. They just automatically prioritise
+  tasks and do one thing at a time to maximise that a task gets done quicker
+  but in a sequential order."
+  - Low-tier accounts: the other Claude desktop app (`/Applications/Claude.app`)
+    and both ChatGPT desktop apps (Codex homes `~/.codex` and `~/.codex-2`).
+    Each is a separate account with its own usage, so each runs at most one
+    task at a time. The main Claude Max account is not limited by this rule.
+  - The project manager keeps one priority queue per low-tier account and
+    starts or continues the next task only when nothing in that account is
+    working. It sends "continue" to one chat or thread, never to several at
+    once.
+  - Priority order: first, work closest to a merged PR (unpushed commits, an
+    open PR with conflicts or failing checks); then work the owner asked for
+    or that blocks other work; then the oldest. A task that stopped on a usage
+    limit keeps its place at the front once the limit resets.
+  - The project manager never stops a task that is already running to enforce
+    this, and leaves alone a chat the owner is using at that moment. When a
+    task finishes, the next one in the queue starts on the next run.
+- Read every chat, everywhere, and continue unfinished work. Requested by the
+  owner on 19 December 2026 (verbatim): "You should real all chats,
+  everywhere, and continue anything that wasn't finished, regardless of when
+  it was last active please. All project manager agents should do this"
+  - Every project manager chat does this on every full run. A short run may
+    only check what changed, but it must not skip a chat that is still
+    unfinished.
+  - "Everywhere" means every chat and thread in every AI desktop app on the
+    machine: both Claude apps and both ChatGPT (Codex) homes. Include chats
+    with no new turn, chats marked unread or idle, chats from before the
+    project manager started, and chats whose PR already merged.
+  - A chat is unfinished when its last turn stopped on a usage limit, error or
+    interruption; when it stopped partway through a step it announced; when it
+    left "Not verified" items or a follow-up it said it would do; or when its
+    work is not yet in a merged PR. A merged PR does not by itself mean the
+    chat is done, because chats often continue with follow-up work after the
+    merge.
+  - Put every unfinished chat in its account's queue and continue it, however
+    long ago it was last active. The one-task-at-a-time rule above still
+    decides the order on low-tier accounts. An account that is out of usage
+    keeps its chats queued until its limit resets.
+  - Example (19 December 2026): "Commander instant search updates" stopped on
+    the Claude.app 5-hour limit on 18 December while fixing a flaky test after
+    its PR #1626 had merged. The project manager read only chats with new turns
+    and treated merged PRs as finished, so it skipped the chat for a day until
+    the owner noticed.
+- A project-manager answer is guidance on product, design, architecture and
+  priority. It is not the owner's authorization. A choice that widens access
+  gets a least-privilege answer marked as an assumption, and the asking chat
+  keeps the account's normal confirmation steps. It cannot approve a
+  permission prompt, a destructive action, a credential use, a purchase, a
+  message sent to another person, or anything else that needs the owner's own
+  confirmation. Those stay waiting for the owner, and the project manager
+  lists them in its report.
+- If you receive an answer from the project manager chat, treat it as
+  direction from a peer that has read the fundamentals. Check it against
+  `FUNDAMENTALS.md` yourself, continue the work, and list the answer among
+  your decisions in your completion report.
+- The owner stops the schedule by telling the project manager chat to stop.
+
 ## Private user applications stay in saved Things
 
 User guidance (verbatim):
@@ -243,7 +375,7 @@ Every Builder page must feel instant: typing, selects, filters, sorting and scro
 - In framework code, a shared-state change must not redraw components that do not read it, urgent input handlers stay tiny with expensive redraws in a transition, and memoized children receive stable callbacks. Re-measure with `npm --prefix remix run test:large-pages:browser` and a CPU-throttled run when changing `LiveTemplate`, `HtmlThingRenderer`, `ProgressiveRows`, the template resolver or source bindings.
 - Lists behave like keyed React lists (12 December 2026; [`docs/builder-lists-and-scrolling.md`](docs/builder-lists-and-scrolling.md)). `ttEach` rows are keyed (`keyField`, default `id`) and memoised; keep rows reading only what they show (`{index}`/`{n}` in a card ties it to its position). Page with `max`/`maxArg` + `pageArg`/`offsetArg` and a `before`/`after` pager reading `{list.*}`; never copy a card into one `ttMap` branch per page. Use `virtualize` only for one very long continuous list. Per-card state is `$ui` with `item: "{itemKey}"`, read as `{itemState.<key>}`. Scroll with `<a href="#id">`, `$ui` `scroll`/`focus`/`batch`, and `data-tt-reveal` on any node or block.
 - Every page-state change (fields, selects, checkboxes, profile/pager buttons, Clear, `tt-change queryKey`) already runs as a React transition; do not add controlled inputs or synchronous page-wide redraws around them. Benchmark list work with `npm --prefix remix run benchmark:builder-lists` (`--root <checkout of main>` for the before numbers) and `test:builder-lists:browser`.
-- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Expanding a Component into blocks refuses these operators explicitly; never flatten them by hand.
+- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Expanding a Component into blocks keeps these operators as fields on ordinary element blocks (`value` for a text run, `part` for `ttEach` before/after/empty and `tt-dialog` trigger/close, `wrap` for `ttUse`/`ttSlot`/`ttLet`), so each part stays individually editable and renders 1:1; it still refuses a self-using or unused template, an element `onError` and `ttMerge`. Never flatten them by hand.
 - Agents can read every Builder doc without JavaScript: `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`. When you add or change Builder syntax, update `app/docs/builderGuide.ts` (which feeds `/docs/builder`, docs search, Lopu and those endpoints), `app/docs/templateSchema.ts`, the API notes in `app/docs/apiDocs.ts`, the MCP and Lopu hints, and the parity roadmap [`docs/builder-react-parity.md`](docs/builder-react-parity.md).
 
 ## Agent credential and end-to-end authentication workflows
@@ -355,13 +487,21 @@ Original requests (verbatim, 13 December 2026):
      chips are a wash or tint.
 - Keep the budget in `QUIET_BUDGET`: at most one frame per region, a 16px
   text inset, one primary button per region and no outlined controls. Every
-  pressable target stays at least 44px tall and keeps the visible
+  button and page control is one size: 32px tall with 12px horizontal padding
+  (`QUIET_CONTROL_HEIGHT`, Chakra `size="sm"`, the theme default); fields are
+  36px and rows 48px. Do not pass `size="md"`/`size="lg"` or set a height or
+  padding on a button outside a landing-page hero. Every pressable target keeps the visible
   `:focus-visible` outline from `QUIET_STATES`; removing a border must never
   remove the focus indicator or drop non-text contrast below 3:1 for a
   control whose boundary carries meaning (checkbox, radio, switch track).
 - Radii come from the tokens: `--tt-radius-sm` for buttons and fields,
   `--tt-radius-xs` for the row hover wash, `--tt-radius-pill` for chips. Do
-  not use a larger radius for a control.
+  not use a larger radius for a control. `--tt-radius-sm` is 8px at the
+  default radius scale.
+- Text on a wash (`--tt-surface-alt`, `--tt-surface-hover`) is `--tt-ink` or
+  `--tt-text`, never `--tt-muted` or `--tt-faint`; a placeholder is `--tt-text`
+  at regular weight. A one-of-many switch uses `QUIET.segmented` with
+  `segment`/`segmentOn`: the chosen option is a card-colour fill in ink.
 - These rules work with
   [Compact, collapsible multi-section interfaces](#compact-collapsible-multi-section-interfaces):
   sections still fold, using the disclosure row instead of a bordered
@@ -387,6 +527,54 @@ Where a protocol or external platform has an unavoidable constraint, identify it
 accurately, handle it transparently where possible, and explain the concrete
 constraint rather than presenting an invented Thingtime limit. Remove existing
 arbitrary caps in the flow being changed, including hidden UI/server mismatches.
+
+## One permissions table for every token-creation screen
+
+Original request (verbatim, 13 December 2026):
+
+> Can you please update Thingtime so access tokens include all possible feature scopes and all options are multi select tickable / includable please. And add a rule that all permissions based work should have mirrored updates to any sharing token creation config screens please ❤️❤️❤️❤️
+
+Follow-up request (verbatim, 13 December 2026):
+
+> Can we make it a system where permissions uses a database style config and then token generation just pulls from there so that 2 lists don't need to be kept in sync somehow? :O ❤️❤️❤️❤️❤️
+
+- The permissions table, `remix/app/api/utils/auth/permissions.ts`, is the
+  only list of grantable permissions. Each row is one permission with a column
+  per screen: `token` (Settings → Token minter, the agent-request popup
+  `/agent-requests`, the MCP connection page, token request validation) and
+  `app` ("Login with Thingtime" consent and `/api/v1/oauth/scopes`).
+  `PAT_SCOPE_CATALOG` and `APP_SCOPE_CATALOG` are derived from it. Never add a
+  scope list, scope id array or per-screen catalog anywhere else.
+- To add or change a permission: edit its row, then add or change the guard in
+  the route that serves it. Guards (`getScopedActor`, `getScopedUser`,
+  `resolveThingsActor`, `resolveActor({ thingsScope })`) only accept ids from
+  the table (`TokenPermissionId`, `CapabilityPermissionId`), so a route cannot
+  check a permission nobody can grant. `npm --prefix remix run test:pat-scopes`
+  (`permissions.test.ts`) fails when a screen does not offer exactly the
+  table's rows, when a guard checks an id outside the table, or when a
+  capability row gates no route.
+- A new screen that creates or configures a token or share must read the table
+  too, and be added to the screen checks in `permissions.test.ts`. Audience
+  changes also cover the share and audience pickers.
+- Offer every option as a tick box (multi-select). When two options cannot
+  coexist, explain it inline (ticking one unticks the other) instead of
+  switching to radio buttons. Presets are shortcuts that tick scopes; the owner
+  can still tick or untick each scope.
+- Least privilege still applies: new scopes start unticked, capability scopes
+  are exact (no parent or broad grant implies them), and each screen says when
+  a scope reaches past the Things fences or audience.
+- Bump the API capability features whose permissions changed, update
+  `docs/agent-get-requests.md`, the feature maps and TESTING.md, and add a test
+  that grants the new permission and calls the gated route.
+- Example (13 December 2026): Van Hunter, a Grok bot using the Lopu HTTP
+  client, asked for a token to call `POST /api/v1/lopu/network`, which needs
+  `lopu.chat`. The approval popup offered only Things presets as radio
+  buttons and tokens could not hold `lopu.chat`, so the approved token got
+  401 "Sign in with a full account.". The fix put the Lopu and Actions
+  capabilities in the shared catalog, let `getScopedActor` accept a token
+  holding the literal scope, and made every option in the minter and popup a
+  tick box. The follow-up moved both catalogs into the permissions table and
+  typed the guards against it, so this cannot recur by forgetting a screen.
 
 ## Feature maps — read the map for the domain you touch
 
@@ -789,6 +977,16 @@ or authorization for new work.
 
 Read `FUNDAMENTALS.md` before adding features. Non-negotiables:
 
+- Everything is a Thing, and Thingtime is infinite and fully flexible for its
+  users (`FUNDAMENTALS.md` §0, the main principle). A Thing is properties, a
+  property is a name and a value, and a value is another Thing or an atomic
+  primitive. The base item a user can create on any surface is the general
+  node or Thing. Type is a choice made on top of it, each type may open
+  narrower types, and a specialised thing can always be taken back up to a
+  plain Thing. Never offer only fixed kinds such as "Add column" or "Add row";
+  presets are shortcuts to a general Thing with properties set. Do not add
+  limits or predefined boundaries to what users can do. Security boundaries
+  stay. Run the five checks in §0 on every feature, review and answer.
 - All data access goes through the Thingtime API
   (`remix/app/routes/api/v1/...`) and the API utils layer. UI, scripts, and
   tests never touch MongoDB directly.
@@ -977,6 +1175,28 @@ points, not the individual files.
   app. Build stable releases from verified `main` source; never use unmerged
   feature-branch/worktree changes or treat a newer timestamp alone as a release.
   This installation condition grants no permission to merge or push `main`.
+- Replace the stable app only through the guarded installers:
+  `corepack pnpm@10.12.1 --dir electron run install:local` for a clean build of
+  freshly fetched `origin/main`, or the in-app updater / Thingtime Recovery for
+  a notarized main release. They read the commit recorded in the signed bundle
+  and refuse anything else. Never copy a bundle over `Thingtime.app` with
+  `ditto`, `cp` or a hand-written script, and never bypass a refusal. Install
+  every other build (a branch, PR prerelease, unsigned release or worktree
+  build) as a separate app: `install:local --separate[=<name>]` or **Install as
+  separate app**. That gives it its own name, bundle identifier, profile,
+  ports and no system-wide helpers, beside the stable app. See
+  `electron/README.md` (Stable app: main only; Separate apps).
+- Incident (13 December 2026): the Codex chat "Add Mac display on/off controls"
+  ran a hand-written `/tmp/thingtime-display-install.sh` that copied its
+  `codex/linked-mac-display-power` build (PR #1639) over
+  `~/Applications/Thingtime.app` 18 minutes before that PR merged. The stable app
+  was then 98 commits behind `main`, without the Quiet surfaces redesign or
+  password vaults, until another session reinstalled it from `main` on
+  14 December. The branch commit became an ancestor of `main` after the merge,
+  so "is it in main?" is not the test; "is it exactly freshly fetched
+  `origin/main`, built clean?" is. The correct path was
+  `install:local --separate` for testing and the guarded stable install only
+  after the merge.
 - For an eligible stable update, run canonical verification, signing and
   installation checks before replacement; preserve the known-good app on
   failure. Use `ditto` or the canonical installer to preserve signatures and

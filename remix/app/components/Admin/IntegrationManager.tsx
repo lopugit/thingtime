@@ -209,10 +209,8 @@ const IntegrationManagerScope = ({ secretsOnly = false }: { secretsOnly?: boolea
 				{vaultConfigured === false ? (
 					<Box
 						padding={3}
-						borderRadius="var(--tt-radius-sm, 9px)"
+						borderRadius="var(--tt-radius-sm, 8px)"
 						background="rgba(255, 188, 72, 0.14)"
-						border="1px solid"
-						borderColor="rgba(255, 188, 72, 0.45)"
 					>
 						<Text fontSize="sm" fontWeight={600} color="var(--tt-ink, #16161a)">
 							Vault is not configured
@@ -244,7 +242,7 @@ const IntegrationManagerScope = ({ secretsOnly = false }: { secretsOnly?: boolea
 								alignItems="center"
 								padding={2}
 								columnGap={2}
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								background="var(--tt-surface-alt, #f5f5f7)"
 							>
 								<Box minWidth={0} flex="1">
@@ -281,7 +279,7 @@ const IntegrationManagerScope = ({ secretsOnly = false }: { secretsOnly?: boolea
 						description="Control which origins, paths, and methods integrations may call."
 						summary={vaultConfigured !== null ? `${endpoints.length} endpoints` : 'Metadata not yet loaded'}
 					>
-						<Flex flexDirection="column" rowGap={2} padding={3} borderRadius="var(--tt-radius-sm, 9px)" background="var(--tt-surface-alt, #f5f5f7)">
+						<Flex flexDirection="column" rowGap={2} padding={3} borderRadius="var(--tt-radius-sm, 8px)" background="var(--tt-surface-alt, #f5f5f7)">
 							<Flex columnGap={2} rowGap={2} flexWrap="wrap">
 								<Input
 									size="sm"
@@ -402,7 +400,7 @@ const IntegrationManagerScope = ({ secretsOnly = false }: { secretsOnly?: boolea
 										alignItems="center"
 										padding={2}
 										columnGap={2}
-										borderRadius="var(--tt-radius-sm, 9px)"
+										borderRadius="var(--tt-radius-sm, 8px)"
 										background="var(--tt-surface-alt, #f5f5f7)"
 									>
 										<Box minWidth={0} flex="1">
@@ -453,7 +451,7 @@ const IntegrationManagerScope = ({ secretsOnly = false }: { secretsOnly?: boolea
 								flexDirection="column"
 								rowGap={2}
 								padding={3}
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								background="var(--tt-positive-soft, rgba(88, 202, 112, 0.14))"
 							>
 								<Text fontSize="xs" color="var(--tt-text, #5a5a66)">

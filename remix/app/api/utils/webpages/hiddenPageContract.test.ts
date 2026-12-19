@@ -62,3 +62,22 @@ test('the route still hands resolveWebpage the presented key', () => {
 	assert.match(route, /withLinkKeys\(/, 'the resolve route must keep wrapping the viewer with the presented ?key=');
 	assert.match(route, /params\.get\('key'\)/, 'the key comes off the query string');
 });
+
+test('a page shared with the viewer answers its key with the same audience check as its id', async () => {
+	const webpages = read('webpages', 'webpages.ts');
+	const finder = webpages.slice(webpages.indexOf('const findSharedPageByKey'), webpages.indexOf('export const resolveWebpage'));
+	assert.match(finder, /visibilityQueryFor\(viewer, \[\]\)/, 'the key lookup must apply the same visibility superset as the id lookup');
+	assert.match(finder, /relationalAclCandidateStages\(/, 'custom audiences must be joined the same way as the id lookup');
+	assert.match(finder, /canViewInherited\(doc, viewer\)/, 'every candidate must pass the canonical inherited check');
+	assert.doesNotMatch(finder, /withThingLink/, 'knowing a key must never grant a hidden page\'s exact-link access');
+	const resolve = webpages.slice(webpages.indexOf('export const resolveWebpage'));
+	assert.match(resolve, /resultFor\(sharedByKey \? viewer : withThingLink/, 'a page found by key renders without link grants');
+
+	const { sharedPageForKey } = await import('./webpages');
+	const page = (shareId: string, ownerId: string) => ({ shareId, ownerId });
+	assert.equal(sharedPageForKey([]), null);
+	assert.deepEqual(sharedPageForKey([page('new', 'alice'), page('old', 'alice')]), page('new', 'alice'));
+	// two owners' visible pages with one key: neither resolves, so a same-key
+	// page shared by a stranger cannot take over another owner's link
+	assert.equal(sharedPageForKey([page('mine', 'alice'), page('theirs', 'mallory')]), null);
+});

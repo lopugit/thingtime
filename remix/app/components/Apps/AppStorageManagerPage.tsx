@@ -508,7 +508,7 @@ export const AppStorageManagerPage = () => {
                   </Flex>
 
                   {selectedUsers.size > 0 && (
-                    <Flex bg="purple.50" _dark={{ bg: 'whiteAlpha.100' }} borderRadius="md" p={3} mb={3} gap={2} align="center" wrap="wrap">
+                    <Flex py={2} mb={3} gap={2} align="center" wrap="wrap">
                       <Text fontSize="sm" fontWeight={700}>
                         {selectedUsers.size} selected
                       </Text>

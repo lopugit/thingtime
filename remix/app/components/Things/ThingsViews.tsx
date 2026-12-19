@@ -317,8 +317,6 @@ const DeviceControls = ({ state, selected, menuOpen, onSelect, onContextMenu, pi
 const selectionStyles = (selected: boolean) =>
   selected
     ? {
-        borderColor: 'var(--tt-accent, #f472b6)',
-        boxShadow: '0 0 0 1px var(--tt-accent, #f472b6)',
         background: 'var(--tt-accent-soft, rgba(244, 114, 182, 0.08))'
       }
     : {};
@@ -347,6 +345,7 @@ const VisibilityChip = ({ thing }: { thing: ThingsThing }) => {
 // Grid view — Drive-style tiles ('name') that become a gallery in 'preview'.
 
 export const ThingsGridView = ({
+  leading,
   singleColumn = false,
   items,
   handlers,
@@ -367,8 +366,11 @@ export const ThingsGridView = ({
   handlers: ThingsItemHandlers;
   displayMode: ThingsDisplayMode;
   schemaRenderFor?: SchemaRenderLookup;
+  /** Rendered as the first tile, before devices and items (the add card). */
+  leading?: React.ReactNode;
 } & ThingsDevicePresentation) => (
 	<Grid gap={3} templateColumns={singleColumn ? 'minmax(0, 1fr)' : `repeat(auto-fill, minmax(min(100%, ${displayMode === 'preview' ? '230px' : handlers.compact ? '110px' : '150px'}), 1fr))`}>
+		{leading}
 		{devices.map((state) =>
 			state.summary ? (
 				<Box key={`device:${state.deviceId}`} minWidth={0} data-pin-id={devicePinControlFor?.(state)?.pinned ? state.deviceId : undefined} sx={PIN_DROP_SX}>
@@ -457,6 +459,7 @@ export const ThingsGridView = ({
 // List view — the columns layout (name, kind, audience, tags, updated).
 
 export const ThingsListView = ({
+  leading,
   items,
   handlers,
   onToggleAll,
@@ -481,8 +484,11 @@ export const ThingsListView = ({
   hideHeader?: boolean;
   displayMode: ThingsDisplayMode;
   schemaRenderFor?: SchemaRenderLookup;
+  /** Rendered above the list (the add card). */
+  leading?: React.ReactNode;
 } & ThingsDevicePresentation) => (
-	<Flex direction="column" gap={devices.length && items.length ? 3 : 0}>
+	<Flex direction="column" gap={(devices.length && items.length) || leading ? 3 : 0}>
+		{leading}
 		{devices.length ? (
 			<Box {...CARD_STYLES} overflow="hidden" padding={0}>
 				{devices.map((state) =>
@@ -510,7 +516,7 @@ export const ThingsListView = ({
   <Box {...CARD_STYLES} overflow="hidden">
     {!hideHeader && <Flex
       alignItems="center"
-      borderBottom="1px solid var(--tt-border, #ececef)"
+      borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
       color="var(--tt-muted, #9a9aa6)"
       fontFamily="var(--tt-font-mono, monospace)"
       fontSize="10px"
@@ -550,7 +556,7 @@ export const ThingsListView = ({
           {...dragSourceProps(thing, handlers)}
           {...dropTargetProps(thing, handlers)}
           {...dropHighlight(thing, handlers)}
-          borderBottom="1px solid var(--tt-border, #ececef)"
+          borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
           cursor="pointer"
           data-thing-id={thing.id}
           data-pin-id={handlers.pinControlFor?.(thing)?.pinned ? thing.id : undefined}
@@ -580,10 +586,9 @@ export const ThingsListView = ({
             {thing.tags.slice(0, 3).map((tag) => (
               <Text
                 key={tag}
-                background="var(--tt-surface, #fafafb)"
-                border="1px solid var(--tt-border, #ececef)"
+                background="var(--tt-surface-alt, #f5f5f7)"
                 borderRadius="999px"
-                color="var(--tt-muted, #9a9aa6)"
+                color="var(--tt-text, #26262b)"
                 fontSize="10px"
                 paddingX={2}
                 whiteSpace="nowrap"
@@ -637,7 +642,8 @@ export const ThingsColumnsView = ({
 	onDeviceContextMenu,
 	deviceFooter,
 	deviceSetup,
-  devicePinControlFor
+  devicePinControlFor,
+  leading
 }: {
   // folder ids by depth; index 0 is always null (the root)
   path: (string | null)[];
@@ -651,6 +657,8 @@ export const ThingsColumnsView = ({
   onNewFolder?: (parentId: string | null) => void;
   displayMode: ThingsDisplayMode;
   schemaRenderFor?: SchemaRenderLookup;
+  /** Rendered first in the root column, before devices and items (the add card). */
+  leading?: React.ReactNode;
 } & ThingsDevicePresentation) => (
 	<Flex {...CARD_STYLES} alignItems="stretch" minHeight="320px" overflowX="auto" padding={0} sx={{ WebkitOverflowScrolling: 'touch' }}>
     {path.map((folderId, depth) => {
@@ -661,7 +669,7 @@ export const ThingsColumnsView = ({
         <Flex
           key={`${depth}-${folderId || 'root'}`}
           data-pin-parent={folderId || ''}
-          borderRight="1px solid var(--tt-border, #ececef)"
+          borderRight="1px solid var(--tt-border-light, #f0f0f2)"
           direction="column"
           flexShrink={0}
           maxHeight="60vh"
@@ -670,6 +678,7 @@ export const ThingsColumnsView = ({
           sx={{ '&:last-of-type': { borderRight: 'none' } }}
           width={['85vw', '260px']}
         >
+					{depth === 0 && leading ? <Box paddingX={2} paddingY={1}>{leading}</Box> : null}
 					{depth === 0
 						? devices.map((state) =>
 								state.summary ? (

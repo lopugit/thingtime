@@ -112,12 +112,15 @@ export async function runPasswordVerificationUI({vite,load,ownerId,username,pass
   await page.reload();await page.getByText('Isolated login',{exact:true}).waitFor();assert.equal(await page.getByRole('combobox',{name:'Password confirmation interval',exact:true}).inputValue(),'never');
   // Exercise the actual entry draft and durable save path, not a block gallery.
   const loginCard=page.getByRole('button',{name:/^Isolated login /});
-  const editorHeading=page.getByRole('heading',{name:'Edit entry',exact:true});
+  const editorHeading=page.getByRole('heading',{name:'View entry',exact:true});
   await loginCard.getByText('Isolated login',{exact:true}).click();
   await editorHeading.waitFor();
-  await page.waitForFunction(()=>document.activeElement?.textContent==='Edit entry');
-  assert.equal(await page.locator('#password-title').inputValue(),'Isolated login');
-  assert.equal(await page.locator('#password-title').evaluate((field:HTMLElement)=>{const rect=field.getBoundingClientRect();return rect.top>=0&&rect.bottom<=innerHeight;}),true,'Clicking a card at 375px reveals the editor below the list');
+  await page.waitForFunction(()=>document.activeElement?.textContent==='View entry');
+  const entryTitle=page.locator('[data-password-entry]').getByRole('heading',{name:'Isolated login',exact:true});
+  assert.equal(await entryTitle.evaluate((field:HTMLElement)=>{const rect=field.getBoundingClientRect();return rect.top>=0&&rect.bottom<=innerHeight;}),true,'Clicking a card at 375px reveals the editor below the list');
+  // Entry tools are folded rows in edit mode.
+  await page.getByRole('button',{name:'Edit',exact:true}).click();
+  await page.getByRole('button',{name:'Confirmation for this entry',exact:true}).click();
   const entryControl=page.locator('[data-settings-document="password-entry-verification"]');
   await entryControl.getByRole('combobox',{name:'Password confirmation interval',exact:true}).selectOption('always');
   await entryControl.getByRole('button',{name:'Apply to entry',exact:true}).click();
@@ -129,7 +132,8 @@ export async function runPasswordVerificationUI({vite,load,ownerId,username,pass
   await page.reload();await page.getByRole('button',{name:/^Isolated login /}).waitFor();
   await page.setViewportSize({width:1280,height:900});
   await loginCard.focus();await loginCard.press('Enter');await editorHeading.waitFor();
-  await page.waitForFunction(()=>document.activeElement?.textContent==='Edit entry');
+  await page.waitForFunction(()=>document.activeElement?.textContent==='View entry');
+  await page.getByRole('button',{name:'Edit',exact:true}).click();
   assert.equal(await page.locator('[data-settings-document="password-entry-verification"]').getByRole('combobox').inputValue(),'always');
   await page.getByRole('button',{name:'Close',exact:true}).click();
   assert.equal(await loginCard.evaluate((card:HTMLElement)=>document.activeElement===card),true,'Closing returns focus to the selected card');
@@ -221,5 +225,5 @@ export async function runPasswordVerificationUI({vite,load,ownerId,username,pass
    await page.waitForFunction(id=>(window as any).vaultResponses.some((item:any)=>item.id===id&&item.error?.name==='AbortError'),fillId);
   }finally{stalled.release();}
   assert.deepEqual(issues,[]);console.log('PASS: isolated Chrome actual manager/provider + disposable real API; desktop/narrow scrolling and focus; durable preference and per-entry override; saved Builder edits; cancelled catalog cannot end a selected fill; synthetic credentials only.');
- }catch(error){if(!await page?.getByRole('heading',{name:'Edit entry',exact:true}).count())await page?.screenshot({path:`${output}/failure.png`,fullPage:true}).catch(()=>{});console.log('UI diagnostic:',JSON.stringify({issues,headings:await page?.locator('h1,h2,[role=alert]').allTextContents().catch(()=>[])}));throw error;}finally{releaseHeld();await browser?.close();await new Promise<void>(resolve=>server.close(()=>resolve()));}
+ }catch(error){if(!await page?.getByRole('heading',{name:/^(View|Edit) entry$/}).count())await page?.screenshot({path:`${output}/failure.png`,fullPage:true}).catch(()=>{});console.log('UI diagnostic:',JSON.stringify({issues,headings:await page?.locator('h1,h2,[role=alert]').allTextContents().catch(()=>[])}));throw error;}finally{releaseHeld();await browser?.close();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 }

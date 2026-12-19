@@ -24,7 +24,7 @@ export function SyncConflictReview({
 		pages = Math.ceil(conflicts.length / pageSize);
 	const blocked = conflicts.some((conflict) => !conflictCopySides(conflict, mode).length);
 	return (
-		<Box role="region" aria-label="Review sync conflicts" width="100%" border="1px solid var(--tt-border, #ececef)" borderRadius="12px" padding={3}>
+		<Box role="region" aria-label="Review sync conflicts" width="100%">
 			<Stack spacing={3}>
 				<Text fontWeight={600}>
 					Review {conflicts.length} sync conflict{conflicts.length === 1 ? '' : 's'}
@@ -109,18 +109,17 @@ export function SyncConflictReview({
 				</Text>
 				<Flex gap={2} wrap="wrap">
 					<Button
-						minHeight="40px"
 						isDisabled={blocked || choices.size !== conflicts.length}
 						onClick={() => onApply([...choices].map(([path, from]) => ({ path, from })))}
 					>
 						Apply choices and sync
 					</Button>
 					{onRetain && (
-						<Button minHeight="40px" variant="outline" isDisabled={!canRetainFileConflicts(conflicts)} onClick={onRetain}>
+						<Button variant="outline" isDisabled={!canRetainFileConflicts(conflicts)} onClick={onRetain}>
 							Save versions and ignore
 						</Button>
 					)}
-					<Button minHeight="40px" variant="outline" onClick={onCancel}>
+					<Button variant="outline" onClick={onCancel}>
 						Cancel review
 					</Button>
 				</Flex>

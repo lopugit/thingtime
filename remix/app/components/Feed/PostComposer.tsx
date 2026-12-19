@@ -7,7 +7,7 @@ import { PostThingPicker } from './PostThingPicker';
 import { composePostThing, postThingDraft, postThingReferences, type PostThingReference } from './postThingReferences';
 import React from 'react';
 import { Box, Button, Flex, IconButton, Input, Modal, ModalContent, ModalOverlay, Select, Text } from '@chakra-ui/react';
-import { PictureInPicture2, Plus, X } from 'lucide-react';
+import { PictureInPicture2, Plus, Trash2, X } from 'lucide-react';
 
 import { useApi } from '~/hooks/useApi';
 import { withPostRequestDeadline } from '~/hooks/postRequest';
@@ -71,8 +71,9 @@ import { composerContextOf, type PublicSubspace, type SubspaceComposerContext } 
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
-const RADIUS_SM = 'var(--tt-radius-sm, 9px)';
+const DANGER = 'var(--tt-danger, #d6455a)';
+const BORDER = '1px solid var(--tt-border-light, #f0f0f2)';
+const RADIUS_SM = 'var(--tt-radius-sm, 8px)';
 const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 
 const CURRENCIES = ['AUD', 'USD', 'EUR'];
@@ -623,6 +624,37 @@ const AccountPostComposer = (props: PostComposerProps) => {
 		setAttachmentSnapshot(EMPTY_ATTACHMENT_SNAPSHOT);
   };
 
+  // Trash beside Close: first press arms a danger confirm, the second deletes
+  // the account draft and leaves a blank composer open for a new post.
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  const discardConfirmRef = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!confirmDiscard) return;
+    // Cancel on a press anywhere else, not on blur: WebKit (iOS, Safari) does
+    // not focus a tapped button, so it blurs the confirm before its click lands.
+    const cancel = (event: PointerEvent) => {
+      if (!discardConfirmRef.current?.contains(event.target as Node)) setConfirmDiscard(false);
+    };
+    document.addEventListener('pointerdown', cancel, true);
+    return () => document.removeEventListener('pointerdown', cancel, true);
+  }, [confirmDiscard]);
+  const discardDraft = async () => {
+    setConfirmDiscard(false);
+    try {
+      // Clear before reset: a reset first would autosave the blank composer
+      // into the draft that is being discarded.
+      await accountDraft.clear();
+    } catch (failure) {
+      lopu({ title: 'Could not discard this draft', description: apiErrorMessage(failure, 'Please try again.'), status: 'error' });
+      return;
+    }
+    pendingMediaFilesRef.current = [];
+    setThingtime(`${DRAFT_TMP_KEY}.${draftSessionId}`, {}, { namespace: 'default', tabLocal: true });
+    reset();
+    setExpanded(true);
+    lopu({ title: 'Draft discarded 🗑️', status: 'success' });
+  };
+
   const handlePost = async () => {
 		if ((!valid && !pendingPostSubmissionRef.current) || posting || attachmentSnapshot.blocking) return;
 		setPosting(true);
@@ -926,7 +958,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
         onDragOverCapture={handleComposerDragOver}
         onDropCapture={handleComposerDrop}
         background="var(--tt-card, #ffffff)"
-        border={BORDER}
         borderRadius="var(--tt-radius-lg, 16px)"
         boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
         padding={3}
@@ -944,7 +975,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
           paddingX={4}
           paddingY={2}
           fontSize="sm"
-          color={MUTED}
+          color="var(--tt-text, #5a5a66)"
           _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
           onClick={() => setExpanded(true)}
         >
@@ -961,7 +992,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
       flexDirection="column"
       rowGap={3}
       background="var(--tt-card, #ffffff)"
-      border={BORDER}
       borderRadius="var(--tt-radius-lg, 16px)"
       boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       padding={4}
@@ -1077,13 +1107,44 @@ const AccountPostComposer = (props: PostComposerProps) => {
 							{COMPOSE_MODE_META.poll.emoji} {COMPOSE_MODE_META.poll.label}
 						</Button>
 					)}
+        <Flex marginLeft="auto" gap={1} alignItems="center">
+        {!isEdit && accountDraft.status !== 'idle' && (confirmDiscard ? (
+          <Button
+            size="xs"
+            autoFocus
+            borderRadius="8px"
+            bg={DANGER}
+            color="#ffffff"
+            _hover={{ bg: DANGER, opacity: 0.9 }}
+            _active={{ bg: DANGER }}
+            isDisabled={posting}
+            ref={discardConfirmRef}
+            onBlur={(event) => { if (event.relatedTarget) setConfirmDiscard(false); }}
+            onKeyDown={(event) => { if (event.key === 'Escape') setConfirmDiscard(false); }}
+            onClick={() => { void discardDraft(); }}
+          >
+            Discard draft
+          </Button>
+        ) : (
+          <IconButton
+            aria-label="Discard draft"
+            title="Discard this draft and start a new post"
+            icon={<Trash2 size={14} />}
+            size="xs"
+            variant="ghost"
+            color={MUTED}
+            _hover={{ color: DANGER }}
+            borderRadius="8px"
+            isDisabled={posting}
+            onClick={() => setConfirmDiscard(true)}
+          />
+        ))}
         <IconButton
           aria-label="Close composer"
           icon={<X size={14} />}
           size="xs"
           variant="ghost"
           color={MUTED}
-          marginLeft="auto"
           borderRadius="8px"
 						isDisabled={posting}
 						onClick={() => {
@@ -1096,6 +1157,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 							}
 						}}
         />
+        </Flex>
       </Flex>
 
       {!isComment && (subspaceId || subspace || postTitle) && (
@@ -1150,7 +1212,6 @@ const AccountPostComposer = (props: PostComposerProps) => {
             textAlign="left"
             width="100%"
             minHeight="88px"
-            border={BORDER}
             borderRadius={RADIUS_MD}
             background="var(--tt-surface, #fafafb)"
             padding={3}
@@ -1469,7 +1530,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
             fontSize="xs"
             fontWeight={700}
             color={INK}
-            border={BORDER}
+            background="var(--tt-surface-alt, #f5f5f7)"
             borderRadius="999px"
             paddingX={2}
             height="32px"

@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { componentStyleRules } from '../components/Builder/componentStyleRules';
+import { BUILTIN_THEMES, themeToCssVars } from './tokens';
 import {
 	QUIET,
 	QUIET_BUDGET,
 	QUIET_MARKER_RULE,
 	QUIET_REGION_INSET,
 	QUIET_STATES,
-	QUIET_TOUCH_TARGET,
+	QUIET_CONTROL_HEIGHT,
 	quietStateRules,
+	quietStatusText,
+	quietStatusTint,
 	quietStyle,
 	quietSx
 } from './quiet';
@@ -55,9 +58,9 @@ test('no recipe draws an outline: the only line is the row hairline', () => {
 });
 
 test('every pressable recipe keeps a touch target without relying on a border', () => {
-	assert.equal(QUIET_TOUCH_TARGET, '44px');
+	assert.equal(QUIET_CONTROL_HEIGHT, '32px');
 	for (const name of PRESSABLE) {
-		assert.ok(px(css(name)['min-height']) >= 44, `${name} min-height`);
+		assert.ok(px(css(name)['min-height']) >= 24, `${name} min-height (WCAG 2.2 target size)`);
 		assert.equal(css(name).border, '0', `${name} border`);
 		assert.ok(QUIET_STATES[name]?.['focus-visible']?.outline, `${name} needs a focus-visible outline`);
 	}
@@ -137,4 +140,65 @@ test('state and marker rules survive the Builder tt-style sanitizer', () => {
 		assert.ok(sheet.includes(`:where([data-tt-style="quiet"]) ${selector}{`), selector);
 	assert.ok(sheet.includes('display:none'));
 	assert.ok(sheet.includes('outline:2px solid var(--tt-accent, hotpink)'));
+});
+
+test('every frame shadow carries a 1px edge, so shadow-only frames keep a boundary on dark themes', () => {
+	for (const theme of BUILTIN_THEMES) {
+		const vars = themeToCssVars(theme);
+		const edge = theme.general.shadow === 'hard' ? theme.colors.border : theme.colors.borderLight;
+		for (const token of ['--tt-shadow-card', '--tt-shadow-panel', '--tt-shadow-popover', '--tt-shadow-toast'])
+			assert.ok(vars[token].startsWith(`0 0 0 1px ${edge}, `), `${theme.name} ${token}`);
+	}
+});
+
+test('a field group glows only in its states, and the selected state wins', () => {
+	assert.equal(css('fieldGroup')['box-shadow'], undefined, 'no boundary at rest');
+	assert.equal(px(css('fieldGroup')['margin-inline']) + px(css('fieldGroup')['padding-inline']), 0, 'the glow bleeds; the text stays on the region edge');
+	const rules = quietStateRules('fieldGroup', '.field');
+	assert.deepEqual(rules.map((rule) => rule.selector), ['.field:hover:not(:disabled)', '.field:focus-within', '.field[data-tt-selected="true"]']);
+	for (const rule of rules) assert.match(rule.declarations['box-shadow'], /^0 0 0 1px color-mix\(in srgb, var\(--tt-accent, hotpink\) \d+%, transparent\), 0 0 \d+px /);
+	assert.equal(rules[2].declarations.outline, '1px solid transparent', 'forced-colours mode still shows the selection');
+	const sx = quietSx('fieldGroup');
+	assert.deepEqual(Object.keys(sx).filter((key) => key.startsWith('&')), ['&:hover:not(:disabled)', '&:focus-within', '&[data-tt-selected="true"]']);
+	const sheet = componentStyleRules(rules, 'quiet');
+	assert.ok(sheet.includes(':where([data-tt-style="quiet"]) .field[data-tt-selected="true"]{'), sheet);
+});
+
+const luminance = (hex: string) => {
+	const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+
+test('muted and faint text stay readable on a card and on the wash in every built-in theme', () => {
+	for (const theme of BUILTIN_THEMES) {
+		const { muted, faint, card, surfaceAlt } = theme.colors;
+		assert.ok(contrast(muted, card) >= 4.5, `${theme.name} muted on card`);
+		assert.ok(contrast(muted, surfaceAlt) >= 4, `${theme.name} muted on wash`);
+		assert.ok(contrast(faint, surfaceAlt) >= 3.5, `${theme.name} faint on wash`);
+	}
+});
+
+test('the Contrast theme keeps white on its accent and its accent on a wash at 4.5:1', () => {
+	const theme = BUILTIN_THEMES.find((t) => t.name === 'Contrast');
+	assert.ok(theme);
+	const { accent, accentContrast, accentTint, surfaceAlt } = theme.colors;
+	assert.ok(contrast(accent, accentContrast) >= 4.5, 'white on accent');
+	assert.ok(contrast(accent, accentTint) >= 4.5, 'accent on tint');
+	assert.ok(contrast(accent, surfaceAlt) >= 4.5, 'accent on wash');
+});
+
+test('status text (half status colour, half ink) reads at 4.5:1 on a card and on its status tint in every built-in theme', () => {
+	assert.equal(quietStatusText('--tt-warning'), 'color-mix(in srgb, var(--tt-warning) 50%, var(--tt-ink, #16161a))');
+	assert.equal(quietStatusTint('--tt-warning'), 'color-mix(in srgb, var(--tt-warning) 14%, var(--tt-card, #ffffff))');
+	const mix = (a: string, b: string, p: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
+	for (const theme of BUILTIN_THEMES) {
+		const { positive, warning, danger, link, ink, card } = theme.colors;
+		for (const [name, colour] of [['positive', positive], ['warning', warning], ['danger', danger], ['info', link]]) {
+			const tint = mix(colour, card, 0.14);
+			assert.ok(contrast(mix(colour, ink, 0.5), card) >= 4.5, `${theme.name} ${name} on card`);
+			assert.ok(contrast(mix(colour, ink, 0.5), tint) >= 4.5, `${theme.name} ${name} on its tint`);
+			assert.ok(contrast(ink, tint) >= 4.5, `${theme.name} ink on ${name} tint`);
+		}
+	}
 });

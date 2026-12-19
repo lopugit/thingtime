@@ -279,10 +279,9 @@ function LoginButtonPreview() {
         <WindowTrafficLights />
         <Box
           bg="var(--tt-surface, #ffffff)"
-          border="1px solid"
-          borderColor="var(--tt-border, #ececef)"
+          boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))"
           borderRadius="full"
-          color="var(--tt-muted, #9a9aa6)"
+          color="var(--tt-text, #5a5a66)"
           flex="1"
           fontFamily="var(--tt-font-mono, ui-monospace, Menlo, monospace)"
           fontSize="12px"
@@ -295,7 +294,7 @@ function LoginButtonPreview() {
         </Box>
         <Badge
           bg="var(--tt-docs-accent-soft, #d7f5df)"
-          borderRadius="sm"
+          borderRadius="full"
           color="var(--tt-docs-accent-ink, #0f5132)"
           flexShrink={0}
           px={2}
@@ -374,7 +373,7 @@ export default function DocsEmbed() {
         <Flex align="center" gap={2} mb={4} wrap="wrap">
           <Badge
             bg="var(--tt-docs-accent-soft, #d7f5df)"
-            borderRadius="sm"
+            borderRadius="full"
             color="var(--tt-docs-accent-ink, #0f5132)"
             px={2}
           >

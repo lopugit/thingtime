@@ -130,7 +130,7 @@ const CHIP_TONE_STYLES: Record<ChipTone, { bg: string; color: string }> = {
   danger: { bg: 'rgba(214, 69, 90, 0.12)', color: 'var(--tt-danger, #d6455a)' },
   warning: { bg: 'rgba(255, 188, 72, 0.2)', color: 'var(--tt-ink, #16161a)' },
   info: { bg: 'rgba(47, 143, 214, 0.12)', color: 'var(--tt-link, #2f8fd6)' },
-  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-muted, #9a9aa6)' }
+  neutral: { bg: 'var(--tt-surface-alt, #f5f5f7)', color: 'var(--tt-text, #5a5a66)' }
 };
 
 const Chip = ({
@@ -194,10 +194,10 @@ const STORAGE_CHIP_TONES: Record<string, ChipTone> = {
 // lifted onto the card surface. Behavior stays Chakra Tabs (unstyled).
 const ADMIN_TAB_STYLES = {
   borderRadius: 'var(--tt-radius-pill, 999px)',
-  color: 'var(--tt-muted, #9a9aa6)',
+  color: 'var(--tt-text, #5a5a66)',
   fontFamily: 'var(--tt-font-mono, ui-monospace, Menlo, monospace)',
   fontSize: '12px',
-  fontWeight: 600,
+  fontWeight: 500,
   px: 3,
   py: 1.5,
   whiteSpace: 'nowrap',
@@ -205,7 +205,8 @@ const ADMIN_TAB_STYLES = {
   _selected: {
     bg: 'var(--tt-card, #ffffff)',
     boxShadow: 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))',
-    color: 'var(--tt-ink, #16161a)'
+    color: 'var(--tt-ink, #16161a)',
+    fontWeight: 600
   }
 } as const;
 
@@ -460,7 +461,7 @@ const SnapshotErrorNotice = ({ hasPreviousRows, onRetry }: { hasPreviousRows: bo
     align="center"
     bg="rgba(214, 69, 90, 0.08)"
     borderLeft="3px solid var(--tt-danger, #d6455a)"
-    borderRadius="var(--tt-radius-sm, 9px)"
+    borderRadius="var(--tt-radius-sm, 8px)"
     color="var(--tt-danger, #d6455a)"
     fontSize="xs"
     mb={3}
@@ -542,7 +543,7 @@ const UploadApprovalsControl = ({ row, onChanged }: { row: UserRow; onChanged: (
       ) : (
         <Menu isLazy>
           <MenuButton as={Button} size="xs" variant="outline" isLoading={saving}>
-            Approve ▾
+            Approve
           </MenuButton>
           <MenuList fontSize="sm" minW="220px">
             <MenuItem onClick={() => save('public', !pub)}>{pub ? 'Withhold public uploads' : 'Enable public uploads'}</MenuItem>
@@ -606,7 +607,7 @@ const UsersTab = () => {
           align="center"
           bg="rgba(255, 188, 72, 0.14)"
           borderLeft="3px solid var(--tt-warning, #ffbc48)"
-          borderRadius="var(--tt-radius-sm, 9px)"
+          borderRadius="var(--tt-radius-sm, 8px)"
           color="var(--tt-text, #5a5a66)"
           fontSize="sm"
           mb={3}

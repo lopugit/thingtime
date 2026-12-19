@@ -7,7 +7,6 @@ import React from 'react';
 import { Box, Button, Flex, IconButton, Image, Input, Progress, Text } from '@chakra-ui/react';
 import {
 	CheckCircle2,
-	File as FileIcon,
 	GripVertical,
 	Image as ImageIcon,
 	Link2,
@@ -20,6 +19,7 @@ import {
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { MediaAddTile, MediaGalleryGrid, MediaGalleryTile } from '~/components/Media/MediaGallery';
+import { MediaArrangeBar, MediaSelectFileIcon, MediaSelectToggle, mediaSelectedRing, useMediaArrange } from '~/components/Media/MediaArrange';
 import { AttachmentAnnotatePopover } from './AttachmentAnnotatePopover';
 import { AttachmentReorderGallery } from './AttachmentReorderGallery';
 import { nudgeTargetId, useMediaReorder, type MediaReorderNudge, type MediaReorderTileProps } from '~/components/Media/useMediaReorder';
@@ -35,7 +35,6 @@ import type { AttachmentComposerSnapshot, AttachmentUploadPurpose, ComposerAttac
 import { useAttachmentUploads } from './useAttachmentUploads';
 
 const MUTED = 'var(--tt-muted, #9a9aa6)';
-const BORDER = '1px solid var(--tt-border, #ececef)';
 
 export type AttachmentComposerProps = {
 	ownerId: string;
@@ -91,6 +90,12 @@ const statusLabel = (upload: ComposerAttachmentUpload) => {
 const uploadMediaKind = (upload: ComposerAttachmentUpload) =>
 	upload.linked ? upload.attachment?.mediaKind ?? (upload.previewUrl ? 'image' : 'file') : localFileMediaKind(upload.file);
 
+const uploadLocalId = (upload: ComposerAttachmentUpload) => upload.localId;
+const uploadSection = (upload: ComposerAttachmentUpload) => {
+	const kind = uploadMediaKind(upload);
+	return kind === 'image' || kind === 'video' ? 'visual' : 'file';
+};
+
 const uploadSizeLabel = (upload: ComposerAttachmentUpload) => (upload.linked ? 'Linked' : formatAttachmentBytes(upload.file.size));
 const uploadDisplayName = (upload: ComposerAttachmentUpload) => (upload.attachment ? attachmentDisplayName(upload.attachment) : upload.file.name);
 
@@ -144,6 +149,11 @@ type UploadReorderProps = {
 	dropTarget?: boolean;
 	gripProps?: (id: string, group: string) => Record<string, unknown>;
 	tileProps?: (id: string, group: string) => MediaReorderTileProps;
+	// multi-select (Reverse order / group moves / Delete selected); the
+	// callbacks are passed only while the gallery can be arranged
+	selected?: boolean;
+	onToggleSelect?: (localId: string) => void;
+	onTileMenu?: (localId: string, event: React.MouseEvent<HTMLElement>) => void;
 };
 
 const uploadGripLabel = (name: string, position?: number, count?: number) =>
@@ -173,7 +183,10 @@ const UploadVisualTile = React.memo(
 			dragging,
 			dropTarget,
 			gripProps,
-			tileProps
+			tileProps,
+			selected,
+			onToggleSelect,
+			onTileMenu
 		} = props;
 		const busy = upload.status !== 'ready' && upload.status !== 'error';
 		const showGrip = !disabled && !!gripProps && !!reorderGroup && (reorderCount ?? 0) > 1;
@@ -183,10 +196,25 @@ const UploadVisualTile = React.memo(
 				invalid={upload.status === 'error'}
 				dragging={dragging}
 				dropTarget={dropTarget}
-				containerProps={reorderGroup && tileProps ? tileProps(upload.localId, reorderGroup) : undefined}
+				selected={selected}
+				containerProps={{
+					...(reorderGroup && tileProps ? tileProps(upload.localId, reorderGroup) : {}),
+					...(onTileMenu ? { onContextMenu: (event: React.MouseEvent<HTMLElement>) => onTileMenu(upload.localId, event) } : {})
+				}}
 				preview={<UploadVisualPreview upload={upload} />}
 				action={
 					<>
+						{onToggleSelect ? (
+							<MediaSelectToggle
+								label={uploadDisplayName(upload)}
+								selected={!!selected}
+								disabled={disabled}
+								onToggle={() => onToggleSelect(upload.localId)}
+								position="absolute"
+								top={1}
+								left={1}
+							/>
+						) : null}
 						{showGrip ? (
 							<IconButton
 								aria-label={uploadGripLabel(upload.file.name, reorderPosition, reorderCount)}
@@ -196,7 +224,7 @@ const UploadVisualTile = React.memo(
 								minWidth="44px"
 								height="44px"
 								position="absolute"
-								top={1}
+								top={onToggleSelect ? '52px' : 1}
 								left={1}
 								variant="solid"
 								background="rgba(255, 255, 255, 0.9)"
@@ -275,7 +303,6 @@ const UploadVisualTile = React.memo(
 						type="button"
 						size="xs"
 						width="100%"
-						minHeight="44px"
 						marginTop={1.5}
 						variant="ghost"
 						leftIcon={<RotateCcw size={13} />}
@@ -314,21 +341,26 @@ const UploadFileRow = React.memo(
 			dragging,
 			dropTarget,
 			gripProps,
-			tileProps
+			tileProps,
+			selected,
+			onToggleSelect,
+			onTileMenu
 		} = props;
 		const busy = upload.status !== 'ready' && upload.status !== 'error';
 		const showGrip = !disabled && !!gripProps && !!reorderGroup && (reorderCount ?? 0) > 1;
 		return (
 			<Box
 				padding={2}
-				border={upload.status === 'error' ? '1px solid var(--tt-danger, #e5484d)' : BORDER}
+				border={upload.status === 'error' ? '1px solid var(--tt-danger, #e5484d)' : undefined}
 				borderRadius="var(--tt-radius-md, 12px)"
 				background="var(--tt-card, #ffffff)"
 				minWidth={0}
 				opacity={dragging ? 0.55 : undefined}
 				outline={dropTarget ? '2px solid var(--tt-accent, #7c5cff)' : undefined}
 				outlineOffset={dropTarget ? '1px' : undefined}
+				boxShadow={mediaSelectedRing(!!selected)}
 				{...(reorderGroup && tileProps ? tileProps(upload.localId, reorderGroup) : {})}
+				onContextMenu={onTileMenu ? (event: React.MouseEvent<HTMLElement>) => onTileMenu(upload.localId, event) : undefined}
 			>
 				<Flex alignItems="center" columnGap={3} minWidth={0}>
 					{showGrip ? (
@@ -347,18 +379,12 @@ const UploadFileRow = React.memo(
 							{...gripProps(upload.localId, reorderGroup)}
 						/>
 					) : null}
-					<Flex
-						alignItems="center"
-						justifyContent="center"
-						boxSize="48px"
-						border={BORDER}
-						borderRadius="var(--tt-radius-sm, 9px)"
-						background="var(--tt-surface-alt, #f5f5f7)"
-						color={MUTED}
-						flexShrink={0}
-					>
-						<FileIcon size={20} aria-hidden />
-					</Flex>
+					<MediaSelectFileIcon
+						label={uploadDisplayName(upload)}
+						selected={selected}
+						disabled={disabled}
+						onToggle={onToggleSelect ? () => onToggleSelect(upload.localId) : undefined}
+					/>
 					<Box flex="1" minWidth={0}>
 						<Text fontSize="sm" fontWeight={650} color="var(--tt-ink, #16161a)" noOfLines={1} title={uploadDisplayName(upload)}>
 							{uploadDisplayName(upload)}
@@ -471,7 +497,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 			}),
 		[lopu]
 	);
-	const { uploads, addFiles: enqueueFiles, addLinkedUrl, retry, retryAll, remove, reorder, markCommitted, updateAttachment, snapshot } = useAttachmentUploads(
+	const { uploads, addFiles: enqueueFiles, addLinkedUrl, retry, retryAll, remove, reorder, applyOrder, markCommitted, updateAttachment, snapshot } = useAttachmentUploads(
 		ownerId,
 		onCleanupError,
 		onSelectionError,
@@ -534,6 +560,16 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 		onMove: reorder,
 		onNudge: handleReorderNudge
 	});
+	const arrange = useMediaArrange({
+		items: uploads,
+		idOf: uploadLocalId,
+		sectionOf: uploadSection,
+		onOrder: (next) => applyOrder(next.map(uploadLocalId)),
+		onRemove: (localIds) => localIds.forEach(remove),
+		disabled,
+		noun: 'uploads'
+	});
+	const selectable = !disabled && uploads.length > 1;
 
 	React.useEffect(() => {
 		const previous = emittedSnapshotRef.current;
@@ -571,7 +607,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 				<Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color={MUTED}>
 					Media & files 📎
 				</Text>
-				<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={3}>
+				<Box>
 					<Text fontSize="12px" color={MUTED} whiteSpace="normal">
 						🔐 {uploadScope === 'private' ? 'Private' : 'Public'} media uploads need admin approval during the beta. After email verification, an
 						admin is notified; uploads unlock as soon as this scope is approved.
@@ -593,7 +629,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 	return (
 		<Flex flexDirection="column" rowGap={2} role="group" aria-label={ariaLabel}>
 			{uploadsNotGranted ? (
-				<Box border={BORDER} borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-surface, #fafafb)" padding={3}>
+				<Box>
 					<Text fontSize="12px" color={MUTED} whiteSpace="normal">
 						{uploads.some((upload) => !upload.linked)
 							? '🔐 This upload scope was withheld. New files are disabled; you can still finish, retry, or remove the current draft safely.'
@@ -682,6 +718,8 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 					</Box>
 				) : null}
 
+				<MediaArrangeBar arrange={arrange} />
+
 				{visualUploads.length > 0 || totalCount < boundedMaxFiles ? (
 					<MediaGalleryGrid ariaLabel="Selected media uploads">
 						{visualUploads.map((upload, index) => (
@@ -700,6 +738,9 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 								dropTarget={dropTargetId === upload.localId}
 								gripProps={gripProps}
 								tileProps={tileProps}
+								selected={arrange.selected.has(upload.localId)}
+								onToggleSelect={selectable ? arrange.toggle : undefined}
+								onTileMenu={selectable ? arrange.openTileMenu : undefined}
 							/>
 						))}
 						{totalCount < boundedMaxFiles ? (
@@ -730,6 +771,9 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 								dropTarget={dropTargetId === upload.localId}
 								gripProps={gripProps}
 								tileProps={tileProps}
+								selected={arrange.selected.has(upload.localId)}
+								onToggleSelect={selectable ? arrange.toggle : undefined}
+								onTileMenu={selectable ? arrange.openTileMenu : undefined}
 							/>
 						))}
 					</Flex>
@@ -743,8 +787,7 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 								value={linkUrl}
 								placeholder="https://example.com/photo.jpg"
 								aria-label="Add media by URL"
-								borderRadius="var(--tt-radius-sm, 9px)"
-								background="var(--tt-card, #ffffff)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								isDisabled={linkAddDisabled}
 								onChange={(event) => setLinkUrl(event.target.value)}
 								onKeyDown={(event) => {
@@ -756,9 +799,8 @@ const AttachmentComposerInner = React.forwardRef<AttachmentComposerHandle, Attac
 							<Button
 								type="button"
 								size="sm"
-								minHeight="44px"
 								flexShrink={0}
-								borderRadius="var(--tt-radius-md, 12px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								leftIcon={<Link2 size={14} />}
 								isDisabled={linkAddDisabled || !linkUrl.trim()}
 								onClick={submitLinkedUrl}

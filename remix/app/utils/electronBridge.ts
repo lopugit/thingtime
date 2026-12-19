@@ -13,6 +13,9 @@ export type ThingtimeDesktopMenuBarIcon = {
 
 export type ThingtimeDesktopSettings = {
 	autoStartNodeOnLaunch: boolean;
+	/** Missing on desktop builds that predate automatic app updates. */
+	autoUpdateApp?: boolean;
+	autoUpdateWeb?: boolean;
 	customMenuBarIconConfigured: boolean;
 	endpointProfiles: ThingtimeDesktopEndpointProfile[];
 	menuBarIcons: ThingtimeDesktopMenuBarIcon[];
@@ -44,7 +47,19 @@ export type ThingtimeLocalRuntime = {
 	downloadUrl: string;
 };
 
+export type ThingtimeDesktopAppAutoUpdate = {
+	enabled: boolean;
+	lastCheckedAt: string | null;
+	lastError: string | null;
+	latest: { tag: string; version: string } | null;
+	staged: { tag: string; version: string } | null;
+	state: 'idle' | 'unsupported' | 'disabled' | 'checking' | 'downloading' | 'verifying' | 'current' | 'staged' | 'failed' | 'error';
+	supported: boolean;
+};
+
 export type ThingtimeDesktopInfo = {
+ appAutoUpdate?: ThingtimeDesktopAppAutoUpdate;
+ webBundle?: { active: boolean; builtAt?: string; gitCommit?: string | null };
  sessionStorage?: {
   mode: 'partitioned' | 'legacy';
   legacyApiOrigin: string | null;
@@ -64,6 +79,8 @@ export type ThingtimeDesktopInfo = {
 	isPackaged?: boolean;
 	origin?: string | null;
 	platform?: string;
+	/** Set when this app is a separate install beside the stable Thingtime app. */
+	separateApp?: { name: string; slug: string } | null;
 	sessionHash?: string;
 	titlebar?: {
 		enabled?: boolean;
@@ -107,6 +124,8 @@ export type ThingtimeDesktopRelease = {
 	id: string;
 	isCurrent?: boolean;
 	isPrerelease?: boolean;
+	/** Only main releases may replace the stable app. */
+	isMainRelease?: boolean;
 	name?: string | null;
 	publishedAt?: string | null;
 	pullRequestNumber?: number | null;
@@ -121,12 +140,29 @@ export type ThingtimeDesktopCachedBundle = {
 	cachedAt?: string | null;
 	cacheState?: 'ready';
 	commit?: string | null;
+	/** Install over the stable app is allowed only for notarized main releases. */
+	isMainRelease?: boolean;
 	key: string;
 	name?: string | null;
 	pullRequestNumber?: number | null;
 	releaseUrl?: string | null;
+	/** The build's main process honours separate-app isolation. */
+	separateAppSupported?: boolean;
 	tag?: string | null;
 	version?: string | null;
+};
+
+export type ThingtimeDesktopSeparateApp = {
+	app: string;
+	appExists: boolean;
+	bundleIdentifier: string;
+	installedAt?: string | null;
+	name: string;
+	ports: { rendererPort: number; apiPort: number; databasePort: number };
+	running: boolean;
+	signing: string;
+	slug: string;
+	source?: { branch?: string | null; commit?: string | null; releaseVersion?: string | null } | null;
 };
 
 export type ThingtimeDesktopReleaseCatalog = {
@@ -335,6 +371,11 @@ export type ThingtimeDesktopBridge = {
 	launchCachedRelease?: (request: { key: string }) => Promise<{ cachedBundle: ThingtimeDesktopCachedBundle; message: string; status: 'relaunching' }>;
 	removeCachedRelease?: (request: { key: string }) => Promise<ThingtimeDesktopReleaseCatalog>;
 	revealUpdateCache?: () => Promise<{ cachePath: string }>;
+	separateAppsVersion?: string;
+	listSeparateApps?: () => Promise<ThingtimeDesktopSeparateApp[]>;
+	installSeparateApp?: (request: { key: string; name?: string }) => Promise<{ message: string; separateApp: ThingtimeDesktopSeparateApp; separateApps: ThingtimeDesktopSeparateApp[] }>;
+	launchSeparateApp?: (request: { slug: string }) => Promise<ThingtimeDesktopSeparateApp[]>;
+	removeSeparateApp?: (request: { slug: string }) => Promise<{ cancelled: boolean; separateApps: ThingtimeDesktopSeparateApp[] }>;
 	getInfo?: () => Promise<ThingtimeDesktopInfo>;
 	getNodePanelPreference?: (request: { accountId: string }) => Promise<{ scope: string; dismissed: boolean }>;
 	setNodePanelPreference?: (request: { accountId: string; scope: string; dismissed: boolean }) => Promise<{ scope: string; dismissed: boolean }>;
@@ -357,6 +398,9 @@ export type ThingtimeDesktopBridge = {
 	selectMenuBarIcon?: (request: { iconId: string }) => Promise<ThingtimeDesktopSettings>;
 	uploadMenuBarIcon?: () => Promise<{ cancelled: true } | { cancelled: false; settings: ThingtimeDesktopSettings }>;
 	setNodeAutoStart?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	setAppAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	setWebAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	restartToUpdate?: () => Promise<void>;
 	loadUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	navigateToUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	// Narrow local-node setup and macOS privacy surface. Ordinary device
@@ -408,6 +452,10 @@ export const getElectronBridge = () => {
 
 	return window.thingtimeDesktop;
 };
+
+/** True in the Thingtime desktop app, which keeps the classic navbar. */
+export const isElectronDesktop = (): boolean =>
+	typeof window !== 'undefined' && (!!getElectronBridge() || document.documentElement.classList.contains('thingtime-electron-desktop'));
 
 /** Bind a selected account endpoint to the renderer that asked for it. */
 export function selectedDesktopApiOrigin(rendererOrigin: string, info: Pick<ThingtimeDesktopInfo, 'contentOrigin' | 'apiOrigin'>): string | null {

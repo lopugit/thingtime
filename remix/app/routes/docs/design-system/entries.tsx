@@ -104,7 +104,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 					{ name: 'windows', type: 'TtThemeWindows', description: 'Editor-window traffic lights: per-button colour ("" = follow rainbow stop 1/2/3) and radius.' },
 					{ name: 'resolveTheme(base, patch)', type: 'helper', description: 'Merges a user/API patch over a builtin, sanitising every value (colours through sanitizeCssValue, fonts against the curated list, numbers clamped). Shared themes are untrusted input.' },
 					{ name: 'themeToCssVars(theme)', type: 'helper', description: 'The single mapping from document → --tt-* vars. New tokens are added HERE, nowhere else.' },
-					{ name: 'BUILTIN_THEMES', type: 'TtTheme[]', description: 'Thingtime (default), Fable, Prism, Midnight — the presets the stories re-skin under.' }
+					{ name: 'BUILTIN_THEMES', type: 'TtTheme[]', description: 'Thingtime (default), Fable, Prism, Midnight, Contrast — the presets the stories re-skin under.' }
 				]
 			},
 			{
@@ -229,7 +229,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 			'Header — mono uppercase eyebrow (10px, 0.08em) naming the place, then the h1: rainbow variant clips the animated --tt-gradient-rainbow-x into the text, ink variant is solid --tt-ink.',
 			'After slot — optional right-aligned node on the title baseline (badges, counts, actions); wraps under the title on narrow screens.',
 			'Subtitle — optional --tt-text sm/1.6 paragraph capped at 720px for measure.',
-			'Cards — content sections are CARD_STYLES boxes (card bg, 1px --tt-border, radius-lg, shadow-card) with hairline (--tt-border-light) label/value rows inside.'
+			'Cards — a content frame is a CARD_STYLES box (card bg, 1px --tt-border, radius-lg, shadow-card) with hairline (--tt-border-light) label/value rows inside and no bordered box inside it (Quiet surfaces).'
 		],
 		stories: pageScaffoldStories,
 		propTables: [
@@ -527,7 +527,7 @@ export const designSystemEntries: DesignSystemEntry[] = [
 			{ token: '--tt-surface-alt', usedFor: 'Hover / focused row background', preview: 'color' },
 			{ token: '--tt-ink', usedFor: 'Action labels', preview: 'color' },
 			{ token: '--tt-muted', usedFor: 'Path, hints, section headers', preview: 'color' },
-			{ token: '--tt-faint', usedFor: 'Shortcut labels, disclosure carets', preview: 'color' },
+			{ token: '--tt-faint', usedFor: 'Shortcut labels, disclosure chevrons', preview: 'color' },
 			{ token: '--tt-danger', usedFor: 'Danger actions (Recycle)', preview: 'color' },
 			{ token: '--tt-radius-md', usedFor: 'Surface corner radius', preview: 'radius' },
 			{ token: '--tt-radius-sm', usedFor: 'Row + submenu radius', preview: 'radius' },

@@ -1,0 +1,698 @@
+import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav/navVariant';
+import { SETTINGS_PAGE_ITEMS, settingsHairlines } from '../Settings/settingsPageItems';
+import { SETTINGS_TABS, settingsTabHref } from '../Settings/settingsTabs';
+
+// The `shell` template scope: what an app-shell navbar needs to draw itself.
+// Every field is plain data. Outside the app shell (a test, an embed, a
+// server render) templates read DEFAULT_SHELL_SCOPE, so `{shell.*}` never
+// resolves to undefined.
+
+export type DrawerDirection = 'left' | 'right';
+
+export type ShellDrawerItem = { id: string; label: string; icon: string; href: string; selected: boolean; hasBadge: boolean; badge: string; busy: boolean };
+export type ShellDrawerSubItem = { id: string; label: string; icon: string; href: string; active: boolean };
+
+// The drawer body (Shell/shellDrawerScope.ts). Only the drawer host fills the
+// menu fields; everywhere else they keep the empty defaults below.
+export type ShellDrawerScope = {
+	open: boolean;
+	direction: DrawerDirection;
+	variant: 'panel' | 'popup';
+	// The top-level sections, filtered, ordered and limited by the viewer's settings.
+	top: ShellDrawerItem[];
+	// label: "More (3)" or "Less".
+	more: { available: boolean; expanded: boolean; label: string };
+	// The second level: where you are (separator '' for the first crumb, ' / ' after) and Back's target.
+	level: { visible: boolean; id: string; nested: boolean; backId: string; crumbs: { id: string; label: string; current: boolean; separator: string }[] };
+	sections: { key: string; label: string; grouped: boolean; expanded: boolean; items: ShellDrawerSubItem[] }[];
+	// The page-layout Builder toggle (the panel only).
+	builder: { available: boolean; active: boolean };
+	// The footer account link, worded and linked as the native footer's.
+	account: { label: string; href: string };
+};
+
+export const DEFAULT_SHELL_DRAWER: ShellDrawerScope = Object.freeze({
+	open: false,
+	direction: 'left',
+	variant: 'panel',
+	top: [],
+	more: { available: false, expanded: false, label: '' },
+	level: { visible: false, id: '', nested: false, backId: '', crumbs: [] },
+	sections: [],
+	builder: { available: false, active: false },
+	account: { label: 'Log in', href: '/login' }
+}) as ShellDrawerScope;
+
+// The Thing page (/thing/:id, Shell/ShellPageHost.tsx). Only its page host
+// fills it, from what the native page shows. The Thing's own data, its link
+// key and the native panels never enter it: they are slots.
+export const THING_PAGE_PARTS = ['fork', 'transfer', 'menu', 'metadata', 'storage', 'paths', 'fileLocation', 'attachment', 'filePreview', 'post', 'preview', 'data', 'scheduled', 'comments'] as const;
+export type ThingPagePart = (typeof THING_PAGE_PARTS)[number];
+
+export type ShellThingScope = {
+	// The eyebrow's kind ('Thing' until one loads) and the page heading.
+	kind: string;
+	title: string;
+	back: { href: string; label: string };
+	// Nothing to show yet: the first load is still running.
+	loading: boolean;
+	error: { visible: boolean; heading: string; message: string };
+	// A Thing is loaded: the summary card shows.
+	ready: boolean;
+	name: string;
+	id: string;
+	author: string;
+	hasAuthor: boolean;
+	kinds: { id: string; label: string }[];
+	audience: { visible: boolean; text: string };
+	owner: boolean;
+	seeded: boolean;
+	open: { visible: boolean; href: string; label: string };
+	views: { visible: boolean; description: string; preview: { available: boolean; on: boolean; label: string }; data: { on: boolean } };
+	// The preview is on: sections take the page width (up to 920px each) and a
+	// Webpage's own preview takes the full width.
+	wide: boolean;
+	preview: { heading: string; note: string; hasNote: boolean; fullWidth: boolean };
+	post: { href: string };
+	// Which native parts have something to show.
+	has: Record<ThingPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_THING: ShellThingScope = Object.freeze({
+	kind: 'Thing',
+	title: 'Thing',
+	back: { href: '/', label: 'Back' },
+	loading: false,
+	error: { visible: false, heading: '', message: '' },
+	ready: false,
+	name: '',
+	id: '',
+	author: '',
+	hasAuthor: false,
+	kinds: [],
+	audience: { visible: false, text: '' },
+	owner: false,
+	seeded: false,
+	open: { visible: false, href: '', label: '' },
+	views: { visible: false, description: '', preview: { available: false, on: false, label: 'Rendered preview' }, data: { on: false } },
+	wide: false,
+	preview: { heading: 'Rendered preview', note: '', hasNote: false, fullWidth: false },
+	post: { href: '' },
+	has: Object.fromEntries(THING_PAGE_PARTS.map((part) => [part, false])) as Record<ThingPagePart, boolean>
+}) as ShellThingScope;
+
+// What the Builder canvas shows while the Thing page is being edited, so every
+// section the page can show is there to select. Never used on a real page.
+export const EXAMPLE_SHELL_THING: ShellThingScope = Object.freeze({
+	...DEFAULT_SHELL_THING,
+	kind: 'folder',
+	title: 'Example Thing',
+	back: { href: '/', label: 'Back to feed' },
+	ready: true,
+	name: 'Example Thing',
+	id: '00000000-0000-4000-8000-000000000000',
+	author: 'you',
+	hasAuthor: true,
+	kinds: [{ id: 'folder', label: 'folder' }],
+	audience: { visible: true, text: '🔒 only the author can see this thing' },
+	owner: true,
+	open: { visible: true, href: '/', label: 'Open page' },
+	views: { visible: true, description: 'Choose the human-friendly preview, the raw Thing data, or both.', preview: { available: true, on: true, label: 'Rendered preview' }, data: { on: true } },
+	wide: true,
+	preview: { heading: 'Rendered preview', note: 'How this Thing looks on its own.', hasNote: true, fullWidth: false },
+	has: { ...DEFAULT_SHELL_THING.has, preview: true, data: true }
+}) as ShellThingScope;
+
+// The profile page (/profile, /profile/:username; Shell/ShellPageHost.tsx).
+// Only its page host fills it. The banner, picture, bio, relationship counts,
+// activity, search filters, composer and posts are slots.
+export const PROFILE_PAGE_PARTS = ['banner', 'avatar', 'bio', 'relationships', 'heatmap', 'filters', 'composer', 'posts'] as const;
+export type ProfilePagePart = (typeof PROFILE_PAGE_PARTS)[number];
+
+export type ShellProfileScope = {
+	// Exactly one is true: signed out with no username, no such profile, still
+	// loading someone else's profile, or a profile to show.
+	anonymous: boolean;
+	missing: boolean;
+	loading: boolean;
+	ready: boolean;
+	// The username asked for (the not-found text).
+	username: string;
+	name: string;
+	identity: string;
+	// The owner's email line, when they show it.
+	email: { visible: boolean; text: string };
+	// Your own profile with no bio yet.
+	bioPlaceholder: boolean;
+	meta: { visible: boolean; text: string };
+	share: boolean;
+	// The owner's public theme chip.
+	worn: { visible: boolean; label: string; title: string };
+	// Your own temporary profile (log in or create an account) or your own profile.
+	claim: { visible: boolean; label: string };
+	self: boolean;
+	resend: boolean;
+	filters: { visible: boolean; open: boolean; active: boolean; label: string };
+	has: Record<ProfilePagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_PROFILE: ShellProfileScope = Object.freeze({
+	anonymous: false,
+	missing: false,
+	loading: false,
+	ready: false,
+	username: '',
+	name: '',
+	identity: '',
+	email: { visible: false, text: '' },
+	bioPlaceholder: false,
+	meta: { visible: false, text: '' },
+	share: false,
+	worn: { visible: false, label: '', title: '' },
+	claim: { visible: false, label: '' },
+	self: false,
+	resend: false,
+	filters: { visible: false, open: false, active: false, label: 'Advanced 🔬' },
+	has: Object.fromEntries(PROFILE_PAGE_PARTS.map((part) => [part, false])) as Record<ProfilePagePart, boolean>
+}) as ShellProfileScope;
+
+// What the Builder canvas shows while the profile page is being edited.
+export const EXAMPLE_SHELL_PROFILE: ShellProfileScope = Object.freeze({
+	...DEFAULT_SHELL_PROFILE,
+	ready: true,
+	username: 'you',
+	name: 'Example person',
+	identity: '@you',
+	email: { visible: true, text: 'you@example.com ✅' },
+	bioPlaceholder: true,
+	meta: { visible: true, text: 'Joined December 2026 · 3 posts' },
+	share: true,
+	worn: { visible: true, label: 'Wearing "Midnight" 🌈', title: 'Your active theme — open the Theme Studio' },
+	self: true,
+	resend: true,
+	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' }
+}) as ShellProfileScope;
+
+// The Things library (/things; Shell/ShellPageHost.tsx). Only its page host
+// fills it. The menus, the search box, the breadcrumbs, the folder tree, the
+// pinned Things and the Things themselves are slots.
+export const THINGS_PAGE_PARTS = ['settings', 'create', 'search', 'sort', 'group', 'breadcrumbs', 'tree', 'pinned', 'content'] as const;
+export type ThingsPagePart = (typeof THINGS_PAGE_PARTS)[number];
+
+export type ShellThingsScope = {
+	title: string;
+	// The Archived ⇄ Active Things toggle; busy while the archive loads or changes.
+	archive: { visible: boolean; on: boolean; label: string };
+	busy: { visible: boolean; label: string };
+	// Signed in: Import and Paste (not in the archive), Download (a selection).
+	transfer: { import: boolean; paste: boolean; download: boolean };
+	// Every stored file in the open folder as one ZIP.
+	folderArchive: { visible: boolean; label: string };
+	view: { grid: boolean; list: boolean; columns: boolean; columnsAvailable: boolean };
+	display: { names: boolean; previews: boolean };
+	kinds: { id: string; label: string; active: boolean }[];
+	// Cut or copied Things waiting to be pasted here.
+	clipboard: { visible: boolean; label: string };
+	selection: { visible: boolean; label: string };
+	mail: boolean;
+	search: { active: boolean; status: string };
+	loading: { visible: boolean; text: string };
+	empty: { visible: boolean; icon: string; text: string };
+	more: { visible: boolean; label: string };
+	has: Record<ThingsPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_THINGS: ShellThingsScope = Object.freeze({
+	title: '',
+	archive: { visible: false, on: false, label: '' },
+	busy: { visible: false, label: '' },
+	transfer: { import: false, paste: false, download: false },
+	folderArchive: { visible: false, label: '' },
+	view: { grid: false, list: false, columns: false, columnsAvailable: false },
+	display: { names: false, previews: false },
+	kinds: [],
+	clipboard: { visible: false, label: '' },
+	selection: { visible: false, label: '' },
+	mail: false,
+	search: { active: false, status: '' },
+	loading: { visible: false, text: '' },
+	empty: { visible: false, icon: '', text: '' },
+	more: { visible: false, label: '' },
+	has: Object.fromEntries(THINGS_PAGE_PARTS.map((part) => [part, false])) as Record<ThingsPagePart, boolean>
+}) as ShellThingsScope;
+
+// What the Builder canvas shows while the Things page is being edited: every
+// control and message the page can show, so each one is there to select.
+export const EXAMPLE_SHELL_THINGS: ShellThingsScope = Object.freeze({
+	...DEFAULT_SHELL_THINGS,
+	title: 'Things',
+	archive: { visible: true, on: false, label: 'Archived' },
+	busy: { visible: true, label: 'Loading Things' },
+	transfer: { import: true, paste: true, download: true },
+	folderArchive: { visible: true, label: 'Download all (3 files · 2 MB)' },
+	view: { grid: true, list: false, columns: false, columnsAvailable: true },
+	display: { names: true, previews: false },
+	kinds: [
+		{ id: 'all', label: '🌀 All', active: true },
+		{ id: 'folder', label: '📁 Folders', active: false },
+		{ id: 'attachment', label: '💾 Files', active: false }
+	],
+	clipboard: { visible: true, label: '📥 Paste 2 here' },
+	selection: { visible: true, label: '2 selected' },
+	mail: true,
+	search: { active: true, status: '3 results across your things and computers' },
+	loading: { visible: true, text: 'Loading your things… 🌀' },
+	empty: { visible: true, icon: '🪺', text: 'Nothing here yet — create something with New ✨' },
+	more: { visible: true, label: 'Load more' }
+}) as ShellThingsScope;
+
+// The home feed (/feed; Shell/ShellPageHost.tsx). Only its page host fills it.
+// The algorithm and filter menus, the location and advanced panels, the
+// composer, memories, loading cards, the scroll sentinel and each post are slots.
+export const FEED_PAGE_PARTS = ['algorithm', 'filters', 'local', 'advanced', 'composer', 'memories', 'loading'] as const;
+export type FeedPagePart = (typeof FEED_PAGE_PARTS)[number];
+
+export type ShellFeedScope = {
+	// Which feed this is, e.g. "Thingtime · Fresh things first ⏱️".
+	eyebrow: string;
+	// A shared feed brain (?algorithm=) the viewer can branch.
+	shared: { visible: boolean; intro: string; name: string; trained: string; busy: boolean };
+	// A tag feed (?tag=).
+	tag: { visible: boolean; intro: string; tag: string };
+	// The 🪐 My subspaces chip.
+	scope: { on: boolean; disabled: boolean; title: string };
+	// The posts in order; each one draws in its own `feed-post` slot.
+	posts: { id: string }[];
+	empty: { visible: boolean; text: string };
+	more: boolean;
+	has: Record<FeedPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_FEED: ShellFeedScope = Object.freeze({
+	eyebrow: '',
+	shared: { visible: false, intro: '', name: '', trained: '', busy: false },
+	tag: { visible: false, intro: '', tag: '' },
+	scope: { on: false, disabled: false, title: '' },
+	posts: [],
+	empty: { visible: false, text: '' },
+	more: false,
+	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, false])) as Record<FeedPagePart, boolean>
+}) as ShellFeedScope;
+
+// What the Builder canvas shows while the feed is being edited: every banner,
+// control and message the page can show, so each one is there to select.
+export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
+	...DEFAULT_SHELL_FEED,
+	eyebrow: 'Thingtime · Fresh things first ⏱️',
+	shared: { visible: true, intro: '@someone shared their feed brain', name: '“Cosy” 🧠', trained: ' — trained on 1,234 scrolls', busy: false },
+	tag: { visible: true, intro: 'Posts tagged', tag: '#gardening' },
+	scope: { on: false, disabled: false, title: 'Only posts from the subspaces you belong to' },
+	posts: [{ id: 'example-post-1' }, { id: 'example-post-2' }],
+	empty: { visible: true, text: 'Nothing here yet — be the first to post ✨' },
+	more: true,
+	// Each native part shows its label in the canvas, so it can be selected and moved.
+	has: Object.fromEntries(FEED_PAGE_PARTS.map((part) => [part, true])) as Record<FeedPagePart, boolean>
+}) as ShellFeedScope;
+
+// The Messenger (/messages; Messenger/MessengerPage.tsx). Only its page host
+// fills it. The Show Lopu chats switch, the Spaces or Chats list and the open
+// conversation (or message requests) are slots.
+export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'list', 'conversation'] as const;
+export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number];
+
+export type ShellMessagesScope = {
+	// 'slack' (Spaces) or 'messenger' (Chats).
+	mode: 'slack' | 'messenger';
+	// Which columns show: on a phone the list and the conversation take turns.
+	show: { list: boolean; conversation: boolean };
+	// Nothing open yet.
+	empty: { visible: boolean; icon: string; text: string };
+	has: Record<MessagesPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
+	mode: 'messenger',
+	show: { list: false, conversation: false },
+	empty: { visible: false, icon: '', text: '' },
+	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, false])) as Record<MessagesPagePart, boolean>
+}) as ShellMessagesScope;
+
+// What the Builder canvas shows while Messages is being edited: both columns,
+// every native part's label and the empty message.
+export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
+	mode: 'messenger',
+	show: { list: true, conversation: true },
+	empty: { visible: true, icon: '💬', text: 'Pick a conversation, or search for someone to message' },
+	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, true])) as Record<MessagesPagePart, boolean>
+}) as ShellMessagesScope;
+
+// The notification history (/notifications; Notifications/NotificationsPage.tsx).
+// Only its page host fills it. `shell.notifications` is the bell's own state.
+// The search box, the type menu, the two day fields and each notification are
+// slots; notifications repeat one keyed slot each.
+export const NOTIFICATIONS_PAGE_PARTS = ['search', 'type', 'since', 'until'] as const;
+export type NotificationsPagePart = (typeof NOTIFICATIONS_PAGE_PARTS)[number];
+
+export type ShellNotificationsPageScope = {
+	signedIn: boolean;
+	// The category chips after All; `title` is the chip's spoken name.
+	categories: { id: string; label: string; title: string; active: boolean }[];
+	allCategories: boolean;
+	unreadOnly: boolean;
+	// Any filter is set (shows Reset filters and Clear filters).
+	filtered: boolean;
+	// "12 notifications · 3 unread".
+	summary: string;
+	marking: boolean;
+	// Nothing is unread, so Mark all read is off.
+	allRead: boolean;
+	// busy: loading or refreshing; dimmed: refreshing over rows already shown.
+	busy: boolean;
+	dimmed: boolean;
+	loading: boolean;
+	error: { visible: boolean; text: string };
+	empty: { visible: boolean; icon: string; title: string; text: string };
+	rows: { id: string }[];
+	more: { visible: boolean; busy: boolean };
+	has: Record<NotificationsPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Object.freeze({
+	signedIn: false,
+	categories: [],
+	allCategories: true,
+	unreadOnly: false,
+	filtered: false,
+	summary: '',
+	marking: false,
+	allRead: true,
+	busy: false,
+	dimmed: false,
+	loading: false,
+	error: { visible: false, text: '' },
+	empty: { visible: false, icon: '', title: '', text: '' },
+	rows: [],
+	more: { visible: false, busy: false },
+	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, false])) as Record<NotificationsPagePart, boolean>
+}) as ShellNotificationsPageScope;
+
+// What the Builder canvas shows while the page is being edited: the signed-in
+// page with every control, message and native part's label.
+export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Object.freeze({
+	...DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+	signedIn: true,
+	categories: [
+		{ id: 'social', label: '👥 Social', title: 'Social — follows, comments and mentions', active: false },
+		{ id: 'system', label: '🦄 System', title: 'System — notes from Lopu', active: false }
+	],
+	filtered: true,
+	summary: '12 notifications · 3 unread',
+	allRead: false,
+	loading: true,
+	error: { visible: true, text: 'Could not load your notifications — try again in a moment.' },
+	empty: { visible: true, icon: '🔍', title: 'Nothing matches these filters', text: 'Loosen a filter or clear them all.' },
+	rows: [{ id: 'example-notification-1' }, { id: 'example-notification-2' }],
+	more: { visible: true, busy: false },
+	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, true])) as Record<NotificationsPagePart, boolean>
+}) as ShellNotificationsPageScope;
+
+// The search page (/search; Search/SearchPage.tsx). Only its page host fills
+// it. The query box, the three menus, the schema finder and the filter rows are
+// slots; subspaces, people and results repeat one keyed slot each.
+export const SEARCH_PAGE_PARTS = ['query', 'mode', 'kind', 'sort', 'find', 'filters'] as const;
+export type SearchPagePart = (typeof SEARCH_PAGE_PARTS)[number];
+
+export type ShellSearchPageScope = {
+	// A search is running (Search and Load more show their spinner).
+	busy: boolean;
+	// There are filter rows, so Clear filters shows.
+	filtersOn: boolean;
+	schemasOpen: boolean;
+	schemaSort: { recent: boolean; popular: boolean };
+	// The schemas to search by. `title` is the hover text; `meta` the community line.
+	schemas: { key: string; name: string; title: string; active: boolean; community: boolean; meta: string }[];
+	schemasEmpty: boolean;
+	schemasMore: { visible: boolean; busy: boolean };
+	refine: { visible: boolean; name: string; author: string };
+	// "~42 things · newest first".
+	total: { visible: boolean; text: string };
+	view: { standard: boolean; data: boolean };
+	subspaces: { visible: boolean; rows: { id: string }[] };
+	people: { visible: boolean; rows: { id: string }[] };
+	results: { id: string }[];
+	empty: { visible: boolean; text: string };
+	more: { visible: boolean };
+	has: Record<SearchPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
+	busy: false,
+	filtersOn: false,
+	schemasOpen: false,
+	schemaSort: { recent: true, popular: false },
+	schemas: [],
+	schemasEmpty: false,
+	schemasMore: { visible: false, busy: false },
+	refine: { visible: false, name: '', author: '' },
+	total: { visible: false, text: '' },
+	view: { standard: true, data: false },
+	subspaces: { visible: false, rows: [] },
+	people: { visible: false, rows: [] },
+	results: [],
+	empty: { visible: false, text: '' },
+	more: { visible: false },
+	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, false])) as Record<SearchPagePart, boolean>
+}) as ShellSearchPageScope;
+
+// What the Builder canvas shows while the page is being edited: every control,
+// the open schema browser, every section and each native part's label.
+export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
+	...DEFAULT_SHELL_SEARCH_PAGE,
+	filtersOn: true,
+	schemasOpen: true,
+	schemas: [
+		{ key: 'post', name: 'Post', title: 'A post', active: true, community: false, meta: '' },
+		{ key: 'example-recipe', name: 'Recipe', title: 'A community recipe · 12 things use this', active: false, community: true, meta: '@lopu · 12 · 3❤' }
+	],
+	schemasEmpty: true,
+	schemasMore: { visible: true, busy: false },
+	refine: { visible: true, name: 'Post', author: 'lopu' },
+	total: { visible: true, text: '~42 things · newest first' },
+	subspaces: { visible: true, rows: [{ id: 'example-subspace-1' }] },
+	people: { visible: true, rows: [{ id: 'example-person-1' }] },
+	results: [{ id: 'example-result-1' }, { id: 'example-result-2' }],
+	empty: { visible: true, text: 'Type a few words, add a filter, or pick a schema — then hit Search ✨' },
+	more: { visible: true },
+	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, true])) as Record<SearchPagePart, boolean>
+}) as ShellSearchPageScope;
+
+// The Lopu page's chat mode (/lopu, /lopu/:chatId; Lopu/LopuPage.tsx). Only its
+// page host fills it; voice mode stays native. The conversations list and the
+// chat (thread, composer, pickers) are slots. `shell.lopu` is the navbar's button.
+export const LOPU_PAGE_PARTS = ['conversations', 'chat'] as const;
+export type LopuPagePart = (typeof LOPU_PAGE_PARTS)[number];
+
+export type ShellLopuPageScope = {
+	signedIn: boolean;
+	// The line under the title: the chosen model, or why a locked account cannot chat.
+	status: string;
+	// Chat and Voice; both keep the open conversation.
+	chatHref: string;
+	voiceHref: string;
+	// The desktop conversations column is showing.
+	sidebarOpen: boolean;
+	has: Record<LopuPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_LOPU_PAGE: ShellLopuPageScope = Object.freeze({
+	signedIn: false,
+	status: '',
+	chatHref: '/lopu',
+	voiceHref: '/lopu/voice',
+	sidebarOpen: false,
+	has: Object.fromEntries(LOPU_PAGE_PARTS.map((part) => [part, false])) as Record<LopuPagePart, boolean>
+}) as ShellLopuPageScope;
+
+// What the Builder canvas shows while the page is being edited: the signed-in
+// page with its conversations column and each native part's label.
+export const EXAMPLE_SHELL_LOPU_PAGE: ShellLopuPageScope = Object.freeze({
+	...DEFAULT_SHELL_LOPU_PAGE,
+	signedIn: true,
+	status: 'Auto · picks the best model for each message',
+	sidebarOpen: true,
+	has: Object.fromEntries(LOPU_PAGE_PARTS.map((part) => [part, true])) as Record<LopuPagePart, boolean>
+}) as ShellLopuPageScope;
+
+// The settings (the /settings page and the drawer's settings popup;
+// Settings/SettingsContent.tsx). Only its page host fills it. Section and part
+// ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
+export type ShellSettingsScope = {
+	// The categories the viewer can open (Admin only for administrators).
+	tabs: { id: string; label: string; href: string }[];
+	// Which sections and parts show, plus `signIn` (the signed-out prompt) and `adminOnly`.
+	has: Record<string, boolean>;
+	// Where a hairline separates a section from the one before it.
+	line: Record<string, boolean>;
+	// The short line under a section's description (the account's name, "Email 2FA off"…).
+	summary: Record<string, string>;
+};
+
+const SETTINGS_ITEMS = Object.values(SETTINGS_PAGE_ITEMS).flat();
+const settingsFlags = (value: boolean): Record<string, boolean> => Object.fromEntries(SETTINGS_ITEMS.map((item) => [item.id, value]));
+const settingsSummaries = Object.fromEntries(SETTINGS_ITEMS.flatMap((item) => ('summary' in item && item.summary ? [[item.id, '']] : [])));
+
+export const DEFAULT_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
+	tabs: [],
+	has: { ...settingsFlags(false), signIn: false, adminOnly: false },
+	line: settingsFlags(false),
+	summary: settingsSummaries
+}) as ShellSettingsScope;
+
+const allSettingsShown = settingsFlags(true);
+
+// What the Builder canvas shows while a settings page is being edited: every
+// category, section and message, so each one is there to select.
+export const EXAMPLE_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
+	tabs: SETTINGS_TABS.map(({ id, label }) => ({ id, label, href: settingsTabHref(id) })),
+	has: { ...allSettingsShown, signIn: true, adminOnly: true },
+	line: Object.assign({}, ...SETTINGS_TABS.map(({ id }) => settingsHairlines(id, allSettingsShown))),
+	summary: { ...settingsSummaries, account: 'Ada Lovelace', privacy: 'Email hidden · Your name shows on your views', appearance: 'Thingtime', security: 'Email 2FA off' }
+}) as ShellSettingsScope;
+
+export type ShellScope = {
+	path: string;
+	// First path segment; '' at /.
+	section: string;
+	// Short name of the place (the page menu's subtitle), e.g. 'Builder'.
+	place: string;
+	title: string;
+	mobile: boolean;
+	electron: boolean;
+	drawer: ShellDrawerScope;
+	thing: ShellThingScope;
+	profile: ShellProfileScope;
+	things: ShellThingsScope;
+	feed: ShellFeedScope;
+	messages: ShellMessagesScope;
+	notificationsPage: ShellNotificationsPageScope;
+	searchPage: ShellSearchPageScope;
+	lopuPage: ShellLopuPageScope;
+	settings: ShellSettingsScope;
+	// busy: one of Lopu's turns is still running (the classic button's activity badge).
+	lopu: { open: boolean; available: boolean; busy: boolean };
+	// badge: the classic bell's badge text; label: its spoken name.
+	notifications: { unread: number; hasUnread: boolean; badge: string; label: string };
+	// open: the page menu opened through `page-menu.toggle` is showing.
+	pageMenu: { open: boolean };
+	account: { signedIn: boolean; name: string; initial: string; href: string };
+	edit: { toggleable: boolean; active: boolean; editorAvailable: boolean; editorActive: boolean };
+	preferences: { navVariant: NavVariant; interfaceMode: InterfaceMode; themePreset: string; drawerDirection: DrawerDirection };
+};
+
+export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
+	path: '/',
+	section: '',
+	place: 'Thingtime',
+	title: '',
+	mobile: false,
+	electron: false,
+	drawer: DEFAULT_SHELL_DRAWER,
+	thing: DEFAULT_SHELL_THING,
+	profile: DEFAULT_SHELL_PROFILE,
+	things: DEFAULT_SHELL_THINGS,
+	feed: DEFAULT_SHELL_FEED,
+	messages: DEFAULT_SHELL_MESSAGES,
+	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+	searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
+	settings: DEFAULT_SHELL_SETTINGS,
+	lopu: { open: false, available: false, busy: false },
+	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
+	pageMenu: { open: false },
+	account: { signedIn: false, name: 'Login', initial: 'L', href: '/login' },
+	edit: { toggleable: false, active: false, editorAvailable: false, editorActive: false },
+	preferences: { navVariant: DEFAULT_NAV_VARIANT, interfaceMode: 'native', themePreset: 'Thingtime', drawerDirection: 'left' }
+}) as ShellScope;
+
+/** The classic bell's badge text: '' at 0, the count, "9+" past nine. */
+export const notificationsBadge = (unread: number): string => (unread > 9 ? '9+' : unread > 0 ? String(unread) : '');
+
+/** The classic bell's spoken label, with the count when there is one. */
+export const notificationsLabel = (unread: number): string => (unread > 0 ? `Notifications — ${unread} unread` : 'Notifications');
+
+export const shellSection = (path: string): string => path.split('/').filter(Boolean)[0] || '';
+
+// The classic navbar's 🎨 / 👀 rules (Nav.tsx), as data.
+export const shellEditState = (path: string): ShellScope['edit'] => {
+	const active = path.startsWith('/edit');
+	return { toggleable: /^\/(things|edit|editor)\/.+/.test(path), active, editorAvailable: active, editorActive: path.startsWith('/editor') };
+};
+
+/** Where 🎨 goes: /things ⇄ /edit, /editor → /things, and a Thing URL page into
+ * /edit when one is showing. Null when it does nothing here. */
+export const shellEditTarget = (path: string, thingUrlPageVisible: boolean): string | null => {
+	if (path.startsWith('/things')) return path.replace('/things', '/edit');
+	if (path.startsWith('/editor')) return path.replace('/editor', '/things');
+	if (path.startsWith('/edit')) return path.replace('/edit', '/things');
+	return thingUrlPageVisible ? path.replace('/', '/edit/') : null;
+};
+
+/** Where 👀 goes: /edit ⇄ /editor. */
+export const shellEditorTarget = (path: string): string | null => {
+	if (path.startsWith('/editor')) return path.replace('/editor', '/edit');
+	if (path.startsWith('/edit')) return path.replace('/edit', '/editor');
+	return null;
+};
+
+export type ShellScopeInputs = {
+	path: string;
+	place: string;
+	title: string;
+	mobile: boolean;
+	electron: boolean;
+	drawerOpen: boolean;
+	drawerDirection: DrawerDirection;
+	lopuOpen: boolean;
+	lopuAvailable: boolean;
+	// One of Lopu's turns is still streaming or running in the background.
+	lopuBusy: boolean;
+	unread: number;
+	pageMenuOpen: boolean;
+	// The signed-in (claimed) viewer's display name, or null when signed out.
+	accountName: string | null;
+	navVariant: NavVariant;
+	interfaceMode: InterfaceMode;
+	themePreset: string;
+};
+
+export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
+	const unread = Number.isFinite(inputs.unread) && inputs.unread > 0 ? Math.floor(inputs.unread) : 0;
+	const name = inputs.accountName?.trim() || '';
+	const signedIn = inputs.accountName !== null;
+	const label = signedIn ? name || 'Account' : 'Login';
+	return {
+		path: inputs.path,
+		section: shellSection(inputs.path),
+		place: inputs.place,
+		title: inputs.title,
+		mobile: inputs.mobile,
+		electron: inputs.electron,
+		drawer: { ...DEFAULT_SHELL_DRAWER, open: inputs.drawerOpen, direction: inputs.drawerDirection },
+		thing: DEFAULT_SHELL_THING,
+		profile: DEFAULT_SHELL_PROFILE,
+		things: DEFAULT_SHELL_THINGS,
+		feed: DEFAULT_SHELL_FEED,
+		messages: DEFAULT_SHELL_MESSAGES,
+		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
+		searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
+		settings: DEFAULT_SHELL_SETTINGS,
+		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
+		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
+		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },
+		pageMenu: { open: inputs.pageMenuOpen },
+		account: { signedIn, name: label, initial: Array.from(label)[0]?.toUpperCase() || '', href: signedIn ? '/profile' : '/login' },
+		edit: shellEditState(inputs.path),
+		preferences: { navVariant: inputs.navVariant, interfaceMode: inputs.interfaceMode, themePreset: inputs.themePreset, drawerDirection: inputs.drawerDirection }
+	};
+};

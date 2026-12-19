@@ -15,12 +15,13 @@ import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost } from '../Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { QUIET } from '~/theme/quiet';
 
 const metadataBlocks: WebpageBlock[] = [{ id: 'remote-details-metadata', type: 'element', tag: 'section', children: [
 	{ id: 'remote-details-error', type: 'element', tag: 'p', text: '{details.error}', props: { role: 'status' } },
 	{ id: 'remote-details-refresh', type: 'element', tag: 'button', text: 'Refresh saved progress',
 		props: { type: 'button', disabled: '{details.busy}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation: 'refresh' } },
-		css: { 'min-height': '44px', padding: '8px 12px', border: '1px solid var(--tt-border, #ddd)', 'border-radius': '8px' } }
+		css: QUIET.buttonQuiet }
 ] }];
 
 /** Shared viewers, with their journal operations executed by the paired app. */

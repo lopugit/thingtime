@@ -68,14 +68,17 @@ export const drawerWidthCss = (width: number): string => {
 // viewport as mobile for drawer behaviour branching.
 const MOBILE_MEDIA_QUERY = '(max-width: 47.99em)';
 
+/** Whether the viewport is mobile-width right now (false without a window). */
+export const isMobileViewportNow = (): boolean => {
+	try {
+		return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+	} catch {
+		return false;
+	}
+};
+
 export const useIsMobileViewport = (): boolean => {
-	const [isMobile, setIsMobile] = React.useState(() => {
-		try {
-			return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
-		} catch {
-			return false;
-		}
-	});
+	const [isMobile, setIsMobile] = React.useState(isMobileViewportNow);
 
 	React.useEffect(() => {
 		const media = window.matchMedia(MOBILE_MEDIA_QUERY);

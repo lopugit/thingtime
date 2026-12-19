@@ -5,7 +5,8 @@ import Fuse from "fuse.js"
 
 import { MagicInput } from "../MagicInput/MagicInput"
 import { Rainbow } from "../Rainbow/Rainbow"
-import { Thingtime } from "../Thingtime/Thingtime"
+// The tree only: Commander ships in the embed bundle, which must not carry the fields renderer.
+import { ThingtimeTree as Thingtime } from "../Thingtime/Thingtime"
 import { useThingtime } from "../Thingtime/useThingtime"
 
 import { sanitise } from "~/functions/sanitise"
@@ -381,7 +382,7 @@ export const CommanderV1 = (props: commanderArgs) => {
 					height="100%"
 					background="var(--tt-surface-alt, #f5f5f7)"
 					border="none"
-					borderRadius="var(--tt-radius-xs, 7px)"
+					borderRadius="var(--tt-radius-xs, 6px)"
 					outline="none"
 					onChange={onInputChange}
 					onFocus={openCommander}
@@ -439,7 +440,7 @@ export const CommanderV1 = (props: commanderArgs) => {
 								maxWidth={[mobileVW, '100%']}
 								height="100%"
 								padding="1px"
-								borderRadius="var(--tt-radius-sm, 9px)"
+								borderRadius="var(--tt-radius-sm, 8px)"
 								pointerEvents="all"
 								outline="none"
 							>

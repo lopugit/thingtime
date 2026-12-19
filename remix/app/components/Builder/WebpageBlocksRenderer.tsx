@@ -9,11 +9,15 @@ import { resolveBlockArguments, resolveBlockProps } from './templateBlocks';
 import { scrollBehavior, scrollBlock, useReveal } from '../Kinds/reveal';
 import { BlockErrorBoundary } from './BlockErrorBoundary';
 import { contentSlot } from './contentSlots';
-import { ComponentCollection } from './ComponentCollection';
+import { ComponentCollection, RowItemKey } from './ComponentCollection';
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { useWebpageRuntime } from './webpageRuntime';
 import React from 'react';
+import { templateUsesShell, useShellScope } from '../Shell/shellContext';
+import { useCanvasShellScope } from '../Shell/shellPageMemory';
+import type { ShellScope } from '../Shell/shellScope';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useContentExecutionHeld } from './ContentExecutionHold';
 import { createPortal } from 'react-dom';
 import { BuilderOverlayHost } from './BuilderOverlayHost';
@@ -25,16 +29,20 @@ import { mapCssMediaUrls } from '../Sharing/renderMediaCore';
 import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 
 import { isExternalHref, isSafeUrl } from '../Kinds/safeUrl';
-import { HtmlThingRenderer, HtmlBlockElement } from '../Kinds/HtmlThingRenderer';
+import { HtmlThingRenderer, HtmlBlockElement, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
+import { ReorderSlot } from '../Kinds/TemplateReorder';
+import { TEMPLATE_ROW_ATTRIBUTE } from './componentFormFields';
 import { ComponentUploadEnabled } from './ComponentUpload';
-import { NativeControlsEnabled } from './NativeComponentControls';
-import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate } from '../ComponentsLibrary/componentTemplate';
+import { BuilderEditing, ComponentDialog, NativeControlsEnabled } from './NativeComponentControls';
+import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { LiveTemplate, useThingSource } from './liveComponent';
+import { showsSharedCopyPrompt } from './sourceFailure';
+import { SharedSourceCopyPrompt } from './SharedSourceCopyPrompt';
 import { htmlToNode } from './htmlToNode';
 import { EditorHistory } from '../Editor/editorHistory';
 import { RICH_HTML_SX } from './richHtmlStyles';
-import { blockLabel, type WebpageBlock } from './webpageBlocks';
+import { blockLabel, blockLayout, type WebpageBlock } from './webpageBlocks';
 
 const InlineRichTextEditor = React.lazy(() => import('./InlineRichTextEditor').then((module) => ({ default: module.InlineRichTextEditor })));
 
@@ -530,7 +538,7 @@ const BlockFrame = ({
 				content: '""',
 				position: 'absolute',
 				inset: chrome.seamlessMode ? '0px' : '-4px',
-				borderRadius: 'var(--tt-radius-xs, 7px)',
+				borderRadius: 'var(--tt-radius-xs, 6px)',
 				border: dropTarget ? `2px dashed ${tone}` : selected ? `2px solid ${tone}` : hovered ? `1px dashed ${tone}` : '1px dashed transparent',
 				pointerEvents: 'none',
 				zIndex: 5
@@ -755,6 +763,17 @@ const ComponentBlockView = ({
 		[specs, valuesKey]
 	);
 	const source = useBlockSource({ ...block, source: block.source ?? crystal?.source }, argValues, interactive, held);
+	const runtime = useWebpageRuntime();
+	// A template that mentions the state draws its own message for it.
+	const templateHandlesState = React.useMemo(() => JSON.stringify(crystal?.render ?? null).includes('not-installed'), [crystal?.render]);
+	const copyPrompt = showsSharedCopyPrompt({
+		state: source.scope.state,
+		sharedPage: !!runtime.sharedRun,
+		canCopy: !!runtime.install,
+		pageId: runtime.pageId,
+		editing: !!chrome,
+		templateHandlesState
+	});
 	const resolved = React.useMemo(() => {
 		if (!crystal?.render) return null;
 		const authored = componentTextOverrides(crystal.render, block.args, chrome?.seamlessMode === 'edit');
@@ -830,6 +849,7 @@ const ComponentBlockView = ({
 			confirm={confirm}
 			onDoubleClickCapture={handleDoubleClick}
 		>
+			{copyPrompt ? <SharedSourceCopyPrompt /> : null}
 			{argEdit ? (
 				<Box
 					className="ttArgEditPopover"
@@ -840,8 +860,6 @@ const ComponentBlockView = ({
 					zIndex={10200}
 					padding="6px"
 					borderRadius="var(--tt-radius-md, 12px)"
-					border="1px solid"
-					borderColor="var(--tt-border, #ececef)"
 					background="var(--tt-card, #ffffff)"
 					boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))"
 				>
@@ -852,8 +870,10 @@ const ComponentBlockView = ({
 						width="100%"
 						fontSize="13px"
 						padding="6px 8px"
-						border="1px solid var(--tt-border, #ececef)"
-						borderRadius="var(--tt-radius-sm, 9px)"
+						border="0"
+						borderRadius="var(--tt-radius-sm, 8px)"
+						background="var(--tt-surface-alt, #f5f5f7)"
+						_focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}
 						data-testid="component-arg-inline-input"
 						value={argEdit.value}
 						onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
@@ -895,9 +915,11 @@ export type WebpageBlocksRendererProps = {
 	// own (demo surfaces install the suite, then re-run); see useTtActionClicks
 	onTtActionUnowned?: TtActionUnownedHandler;
 	confirm?: TtActionConfirmHandler;
-	// how native blocks render (site pages pass the app screen; builders pass
-	// a placeholder; /p/ pages omit → native blocks render nothing)
-	renderNative?: (key: string, block: WebpageBlock) => React.ReactNode;
+	// how native blocks render (site pages pass the app screen; the app layout
+	// passes its regions; builders pass a placeholder; /p/ pages omit → native
+	// blocks render nothing). `children` is the native block's own child blocks,
+	// drawn: a frame native (the app layout's page frame) wraps them.
+	renderNative?: (key: string, block: WebpageBlock, children?: React.ReactNode) => React.ReactNode;
 	chrome?: BuilderChrome | null;
 	// full-bleed surfaces (the in-place site editor): root-level non-native
 	// blocks center at this readable width while native screens span full
@@ -935,6 +957,23 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
 
 /** Authored DOM elements are the selection boundary themselves. No wrapper div
  * breaks a summary, a grid, or a row. Repeated rows share one editable template. */
+// Elements that read as boxes: while editing, an empty one keeps its drop well
+// even after a save drops its empty children list.
+const EMPTY_BOX_TAGS = new Set(['div', 'section', 'article', 'aside', 'header', 'footer', 'main', 'nav', 'ul', 'ol', 'figure', 'fieldset']);
+// The scope an expanded ttUse was drawn from, for its ttSlot content, and the
+// caller frame around it (slot content that forwards an outer slot).
+type TemplateCaller = { scope: Record<string, unknown>; outer: TemplateCaller | null };
+const TemplateCallerScope = React.createContext<TemplateCaller | null>(null);
+// A text run draws its value the way a template child draws: text bare, a
+// node through the template renderer, a list as its entries.
+const drawValue = (value: unknown): React.ReactNode => {
+ if (typeof value === 'string' || typeof value === 'number') return value;
+ if (Array.isArray(value)) return value.map((entry, index) => <React.Fragment key={index}>{drawValue(entry)}</React.Fragment>);
+ return value && typeof value === 'object' ? <HtmlThingRenderer node={value as HtmlThingNode} /> : null;
+};
+const valueLabel = (value: unknown): string => typeof value === 'string' || typeof value === 'number' ? String(value)
+ : value && typeof value === 'object' ? Object.keys(value).find(key => key.startsWith('tt')) || '' : '';
+const wrapLabel = (wrap: NonNullable<WebpageBlock['wrap']>): string => 'ttUse' in wrap ? `Template ${wrap.ttUse}` : 'ttSlot' in wrap ? `Slot ${wrap.ttSlot}` : `Let ${Object.keys(wrap.ttLet.bind || {}).join(', ')}`;
 const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }) => {
  const held = useContentExecutionHeld();
  const { block, chrome } = props;
@@ -943,11 +982,18 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const mediaUrl = useSharedMediaUrl();
  React.useLayoutEffect(() => register?.(block.id, authoredRef.current), [register, block.id, block.tag, block.type, chrome?.seamlessMode]);
  const scope = React.useContext(ComponentDataScope);
+ const caller = React.useContext(TemplateCallerScope);
+ const rowItemKey = React.useContext(RowItemKey);
  const runtime = useWebpageRuntime();
  const formatNow = useFormatClock(block.format, scope);
  const editing = !!chrome && chrome.seamlessMode !== 'view';
+ // Parts (ttEach before/after/empty, tt-dialog trigger/close) draw in their
+ // own place on the page; while editing they show inline with the rest.
+ const placed = !editing && (block.type === 'collection' || block.tag === 'tt-dialog') && !!block.children?.some(child => child.part);
+ const listed = React.useMemo(() => placed ? block.children!.filter(child => !child.part) : block.children, [placed, block.children]);
  const attributes = resolveBlockProps(block.props || {}, scope) as Record<string, any>;
  if (block.tag === 'tt-mapbox') attributes.pointsSource = block.props?.pointsSource;
+ const reorderSlot = React.useContext(ReorderSlot);
  const reveal = attributes['data-tt-reveal'];
  React.useLayoutEffect(() => {
   // An authored target can reveal itself when its bound selection changes.
@@ -969,15 +1015,30 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
 
  // Identity of what an expanded row draws: its blocks and the renderer options
  // they are drawn with. Unchanged, a row whose scope is unchanged is skipped.
- const rowBlocks = React.useMemo(() => ({ blocks: block.children }),
+ const rowBlocks = React.useMemo(() => ({ blocks: listed }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- any renderer option change redraws the rows
-  [block.children, props.interactive, props.confirm, props.onTtActionUnowned, props.contentSlots, props.renderNative, props.componentsByRef, chrome]);
- const children = attributes.transparent === true || block.tag === 'select'
-  ? (block.children || []).map(child => <BlockView {...props} key={child.id} block={child} />)
-  : <BlockList {...props} blocks={block.children || []} containerId={block.id} />;
+  [listed, props.interactive, props.confirm, props.onTtActionUnowned, props.contentSlots, props.renderNative, props.componentsByRef, chrome]);
+ const blockChildren = attributes.transparent === true || block.tag === 'select'
+  ? (listed || []).map(child => <BlockView {...props} key={child.id} block={child} />)
+  : <BlockList {...props} blocks={listed || []} containerId={block.id} parentDirection={blockLayout(block)?.kind ?? 'column'} />;
+ const drawPart = (part: string, partScope?: Record<string, unknown>): React.ReactNode => {
+  const blocks = placed ? block.children!.filter(child => child.part === part) : [];
+  if (!blocks.length) return null;
+  const drawn = blocks.map(child => <BlockView {...props} key={child.id} block={child} />);
+  return partScope ? <ComponentDataScope.Provider value={partScope}>{drawn}</ComponentDataScope.Provider> : drawn;
+ };
+ // A live ttReorder list's keyed rows say which item they draw (TemplateReorder):
+ // the list's collection hands "row" to each row's root element block.
+ const reorderable = !editing && !!props.interactive && !held && block.type === 'element' && !!attributes['data-tt-reorder'];
+ const childSlot = reorderable ? 'list' : block.type === 'collection' ? (reorderSlot === 'list' ? 'row' : attributes.templateEach === true ? 'keyed' : null)
+  : block.type === 'condition' || block.wrap ? reorderSlot : null;
+ const children = childSlot === reorderSlot ? blockChildren : <ReorderSlot.Provider value={childSlot}>{blockChildren}</ReorderSlot.Provider>;
+ const rowKey = (reorderSlot === 'row' || reorderSlot === 'keyed') && block.type === 'element' && !block.wrap && block.value === undefined && rowItemKey !== undefined ? (reorderSlot === 'row' ? rowItemKey : '') : undefined;
+ const emptyBox = editing && !block.children && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
  const editorProps: Record<string, any> = {
   ref: authoredRef,
   'data-block-id': block.id,
+  ...(rowKey === undefined ? {} : { [TEMPLATE_ROW_ATTRIBUTE]: rowKey }),
   style: { ...style, ...(editing && (selected || hovered) ? { outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' } : {}) },
   ...(editing ? {
    ...(hidden ? { hidden:false, style:{ ...style, display:'block', minHeight:44, ...(selected || hovered ? { outline:'2px solid var(--tt-accent, hotpink)', outlineOffset:'2px' } : {}) } } : {}),
@@ -996,6 +1057,27 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
    }
   } : {})
  };
+ if (block.wrap) {
+  // An expanded ttUse sees its props and page context only; its slot content
+  // draws in the caller's scope again; a ttLet adds its derived names.
+  const wrap = block.wrap;
+  let inner: Record<string, unknown> | undefined = scope;
+  let frame = caller;
+  if ('ttUse' in wrap) {
+   inner = templateScope(runtime.pageId ? { ...scope, query: runtime.query } : scope, wrap.props === undefined ? {} : resolveTemplate(wrap.props, scope));
+   frame = { scope, outer: caller };
+  } else if ('ttSlot' in wrap) {
+   inner = caller ? (wrap.bind === undefined ? caller.scope : { ...caller.scope, slot: resolveTemplate(wrap.bind, scope) }) : undefined;
+   frame = caller?.outer ?? null;
+  } else inner = resolveLetScope(wrap.ttLet, scope);
+  const drawn = inner ? <TemplateCallerScope.Provider value={frame}><ComponentDataScope.Provider value={inner}>{children}</ComponentDataScope.Provider></TemplateCallerScope.Provider>
+   : 'ttLet' in wrap && wrap.ttLet.onError !== undefined ? wrap.ttLet.onError : null;
+  if (!editing) return <>{drawn}</>;
+  return <div {...editorProps} style={{ ...editorProps.style, padding: '4px', border: '1px dashed var(--tt-border, #ddd)' }}>
+   <small style={{ color: 'var(--tt-muted)' }}>{wrapLabel(wrap)}</small>{drawn}
+  </div>;
+ }
+ if (block.value !== undefined && !editing) return <>{drawValue(resolveTemplate(block.value, scope))}</>;
  if (block.type === 'condition') {
   // Page conditions see the selected page runtime's bounded URL query. Keep
   // inherited Component data intact; an inert Builder/preview runtime must not
@@ -1011,22 +1093,29 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  // collection loader requires this same live-control context as a Component;
  // without it the live page silently renders an empty catalogue.
  const collection = block.type === 'collection' && !editing
-  ? <NativeControlsEnabled.Provider value={!!props.interactive}><ComponentCollection {...attributes} rowBlocks={rowBlocks} renderItem={() => children} /></NativeControlsEnabled.Provider>
+  ? <NativeControlsEnabled.Provider value={!!props.interactive}><ComponentCollection {...attributes} rowBlocks={rowBlocks} renderItem={() => children} {...(placed ? { renderPart: drawPart } : {})} /></NativeControlsEnabled.Provider>
   : null;
  if (block.type === 'collection' && attributes.transparent === true && !editing) return collection;
  if (block.type === 'collection') return <div {...editorProps}>
   {editing ? <><small>List template · {String(attributes.label || 'Records')}</small>{children}</> :
    collection}
  </div>;
+ if (block.tag === 'tt-dialog' && !editing) {
+  const content = (part: string, prop: string) => drawPart(part) ?? (typeof attributes[prop] === 'string' || typeof attributes[prop] === 'number' ? attributes[prop] : undefined);
+  return <NativeControlsEnabled.Provider value={!held && !!props.interactive}>
+   <ComponentDialog {...attributes} triggerContent={content('trigger', 'triggerContent')} closeContent={content('close', 'closeContent')}>{children}</ComponentDialog>
+  </NativeControlsEnabled.Provider>;
+ }
  const slot = contentSlot(props.contentSlots, attributes['data-tt-content-slot']);
- const text = block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
+ const text = block.value !== undefined ? (valueLabel(resolveTemplate(block.value, scope)) || valueLabel(block.value)) : block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
+  mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
   markerContent={block.tag === 'tt-mapbox' && block.children?.length ? children : undefined}>
-  {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children ? children : null}{slot ? slot({ scope, editing }) : null}
+  {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
  if (block.tag === 'tt-upload') return <ComponentUploadEnabled.Provider value={!!props.interactive && !editing && runtime.source === 'user' && !runtime.sharedRun}>{element}</ComponentUploadEnabled.Provider>;
- return block.tag === 'tt-media-pipeline' || block.tag === 'tt-mapbox' || block.tag === 'tt-form' || block.tag === 'tt-change' || block.tag === 'tt-select' || block.tag === 'tt-menu' || block.tag === 'tt-rich-text'
-  ? <NativeControlsEnabled.Provider value={!held && (block.tag === 'tt-form' ? editing || props.interactive !== false : ['tt-mapbox', 'tt-change', 'tt-select'].includes(block.tag || '') ? !!props.interactive && !editing : props.interactive !== false && !editing)}>{element}</NativeControlsEnabled.Provider>
+ return block.tag === 'tt-media-pipeline' || block.tag === 'tt-mapbox' || block.tag === 'tt-form' || block.tag === 'tt-change' || block.tag === 'tt-select' || block.tag === 'tt-menu' || block.tag === 'tt-rich-text' || block.tag === 'tt-effect'
+  ? <NativeControlsEnabled.Provider value={!held && (block.tag === 'tt-form' ? editing || props.interactive !== false : ['tt-mapbox', 'tt-change', 'tt-select', 'tt-effect'].includes(block.tag || '') ? !!props.interactive && !editing : props.interactive !== false && !editing)}>{element}</NativeControlsEnabled.Provider>
   : element;
 };
 
@@ -1218,9 +1307,11 @@ const BlockView = (
 			/>
 		);
 	} else if (block.type === 'native') {
-		body = renderNative ? renderNative(block.native || '', block) : null;
+		const nativeChildren = block.children?.length ? <BlockList {...props} blocks={block.children} containerId={block.id} parentDirection="column" /> : undefined;
+		body = renderNative ? renderNative(block.native || '', block, nativeChildren) : null;
 		if (!body && chrome) {
 			body = (
+				<>
 				<Flex
 					alignItems="center"
 					columnGap={2}
@@ -1232,8 +1323,10 @@ const BlockView = (
 					fontFamily="var(--tt-font-mono, ui-monospace, monospace)"
 					fontSize="12px"
 				>
-					🖥 native screen · {block.native} (renders on its site page)
+					🖥 native screen · {block.native} (Thingtime draws it here)
 				</Flex>
+				{nativeChildren ? <Flex flexDirection="column" rowGap={2} paddingLeft={4} marginTop={2}>{nativeChildren}</Flex> : null}
+				</>
 			);
 		}
 	} else if (block.type === 'container') {
@@ -1449,16 +1542,32 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
  </Flex>, overlayHost?.current || element.ownerDocument.body);
 };
 
+// While editing, page blocks that read `shell` see the same example (or, with
+// "Show my data" on, remembered) Thing page, profile and Things page as a Component's
+// template does, in place of the empty defaults outside those pages.
+const CanvasShellScope = ({ blocks, children }: { blocks: unknown; children: React.ReactNode }) => {
+ const inherited = React.useContext(ComponentDataScope);
+ const outer = inherited.shell as ShellScope | undefined;
+ const uses = React.useMemo(() => templateUsesShell(blocks), [blocks]);
+ const live = useShellScope(uses && !outer);
+ const shell = useCanvasShellScope(outer || live, uses, useCurrentUser()?.id);
+ return uses && shell !== outer ? <ComponentDataScope.Provider value={{ ...inherited, shell }}>{children}</ComponentDataScope.Provider> : <>{children}</>;
+};
+
 export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  const held = useContentExecutionHeld();
+ const outerEditing = React.useContext(BuilderEditing);
  const elements = React.useMemo(() => new Map<string, HTMLElement>(), []);
  const register = React.useCallback((id: string, element: HTMLElement | null) => {
   if (element) elements.set(id, element);
   return () => { if (elements.get(id) === element) elements.delete(id); };
  }, [elements]);
  const content = <BlockList {...props} interactive={!!props.interactive && !held} renderNative={held ? undefined : props.renderNative} containerId={null} />;
+ const drawn = props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>;
+ const editing = outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view');
  return <BlockChromeElements.Provider value={register}>
-  {props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>}
+  {/* Always mounted, so switching Edit and View does not remount the page. */}
+  <BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider>
   {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} />}
  </BlockChromeElements.Provider>;
 };
