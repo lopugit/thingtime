@@ -1111,3 +1111,9 @@ uploading every path on the Mac is not a default this page should make. The
 section is absent in a browser, and says so when Commander is missing, has not
 indexed yet, or is too old to page newest first. A later opt-in could sync
 chosen roots to the account as their own relational Things.
+
+The section follows Commander's ignore rules (Commander → Search → Custom
+ignore list, with multi-select macOS, Windows and Linux system-file presets).
+Commander records the rules each root is indexed with, and history reads skip
+paths those rules ignore. **Include files Commander's ignore rules skip**
+shows them again; no history row is deleted when a rule is added.

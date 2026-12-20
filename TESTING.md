@@ -6771,6 +6771,13 @@ halves.
 - [x] Commander record history (20 December 2026): deleting or changing an indexed file must never discard its
       record. `cargo test -p commander-indexer --lib history_keeps_every_record` covers added, changed and removed
       events, unchanged rescans and overlapping sources adding nothing, and paging through the `history` operation.
+- [ ] Commander ignore presets and history (20 December 2026): in Commander → Search → Custom ignore list, tick and
+      untick macOS, Windows and Linux system files; each adds or removes only its own rules and other rules stay. After
+      upgrading, an untouched default list must show macOS system files ticked once; unticking it must survive a restart.
+      In Thingtime History → Files on this Mac, `/private/var` and cache paths must be gone, and "Include files
+      Commander's ignore rules skip" must bring them back. Automated: `cargo test -p commander-indexer --lib
+      history_follows_the_current_ignore_rules os_ignore_presets`, `npx vitest run` in `Commander/packages/protocol`
+      and `Commander/apps/desktop-ui`.
 - [ ] Files on this Mac in History (20 December 2026): in the Thingtime Mac app, open History and expand "Files on
       this Mac". Create, edit and delete a disposable file under a Commander root: after reopening the section it must
       list Removed, Changed and Added for that file, newest first, with the time Commander saw each, and Show more must

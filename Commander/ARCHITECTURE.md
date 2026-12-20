@@ -214,7 +214,16 @@ full scan's publication leaves those paths as the live saves wrote them: it skip
 overwrites a row newer than the round, and deletes only rows older than it. The daemon saves live changes on a second
 writer process with its own timeout, so new files are indexed in seconds while a full scan runs. A full scan that times
 out after saving progress is retried after the base one-minute delay instead of the doubling backoff, so any timeout
-eventually completes the scan. Pre-fingerprint caches
+eventually completes the scan. Schema 7 adds `ignore_policy`: every index request records, per source root, the custom
+ignore rules it ran with (written only when they change). `history` reads skip rows whose path those rules now ignore,
+unless `includeIgnored` is set, so adding a rule hides its paths from Timeline without deleting any history; removing the
+rule shows them again. A read stops after 100,000 rows and returns `next`, so a long ignored run cannot stall a page.
+
+The custom ignore list offers multi-select presets for macOS, Windows and Linux system files (logs, caches, temporary
+files; `INDEXING_IGNORE_PRESETS` in `packages/protocol`). Ticking adds the preset's missing rules, unticking removes
+exactly its rules, and every rule stays editable. Settings version 6 adds the host platform's preset once to a list that
+still holds the built-in defaults; a list the user changed, emptied or later unticked is left alone. No preset rule
+matches an application directory, because application sources use the same list. Pre-fingerprint caches
 use a bounded-result eligibility policy in `read_policy.rs`: exact active source membership, current custom/hidden/Git
 rules and filesystem existence. A known content-fingerprint mismatch is served through the same policy while its
 rebuild runs; legacy totals are unmeasured until full reconciliation. This policy does not install a SQL view or replace the normal indexed query plan. Per-source counters make

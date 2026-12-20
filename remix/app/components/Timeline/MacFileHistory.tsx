@@ -1,5 +1,5 @@
 import React from 'react';
-import { Spinner } from '@chakra-ui/react';
+import { Checkbox, Spinner } from '@chakra-ui/react';
 import { QuietButton, QuietCopy, QuietDisclosure, QuietRow } from '../Quiet';
 import { quietStyle } from '~/theme/quiet';
 import { getElectronBridge, type DesktopFileHistoryEntry } from '~/utils/electronBridge';
@@ -7,6 +7,8 @@ import { macFileHistoryRow, macFileHistoryUnavailable } from './macFileHistoryTe
 
 // Processing page size only: Show more reads the rest of the history.
 const PAGE = 50;
+// A long run of ignored rows can leave a page short; read on this many times.
+const FILL_CALLS = 20;
 
 /**
  * Commander's record of every file it saw added, changed or removed on this
@@ -20,28 +22,46 @@ export function MacFileHistory() {
 	const [next, setNext] = React.useState<number | null>(null);
 	const [loading, setLoading] = React.useState(false);
 	const [notice, setNotice] = React.useState<{ text: string; retry: boolean } | null>(null);
+	const [includeIgnored, setIncludeIgnored] = React.useState(false);
 	const started = React.useRef(false);
 	const alive = React.useRef(true);
+	const generation = React.useRef(0);
 	React.useEffect(() => () => void (alive.current = false), []);
 
 	const read = React.useCallback(
-		async (before?: number) => {
+		async (before: number | undefined, include: boolean) => {
 			if (!request) return;
+			const run = ++generation.current;
+			const current = () => alive.current && run === generation.current;
 			setLoading(true);
 			try {
-				const page = await request({ version: '1.0.0', limit: PAGE, ...(before ? { before } : {}) });
-				if (!alive.current) return;
-				if ('reason' in page) {
-					setNotice({ text: macFileHistoryUnavailable(page.reason), retry: false });
-					return;
+				const found: DesktopFileHistoryEntry[] = [];
+				let cursor = before;
+				let more: number | null = null;
+				for (let call = 0; call < FILL_CALLS; call++) {
+					const page = await request({
+						version: '1.0.0',
+						limit: PAGE - found.length,
+						includeIgnored: include,
+						...(cursor ? { before: cursor } : {})
+					});
+					if (!current()) return;
+					if ('reason' in page) {
+						setNotice({ text: macFileHistoryUnavailable(page.reason), retry: false });
+						return;
+					}
+					found.push(...page.entries);
+					more = page.next;
+					if (more === null || found.length >= PAGE) break;
+					cursor = more;
 				}
-				setEntries((current) => (before ? [...current, ...page.entries] : page.entries));
-				setNext(page.next);
+				setEntries((shown) => (before ? [...shown, ...found] : found));
+				setNext(more);
 				setNotice(null);
 			} catch {
-				if (alive.current) setNotice({ text: 'Could not read file history from Commander.', retry: true });
+				if (current()) setNotice({ text: 'Could not read file history from Commander.', retry: true });
 			} finally {
-				if (alive.current) setLoading(false);
+				if (current()) setLoading(false);
 			}
 		},
 		[request]
@@ -52,14 +72,27 @@ export function MacFileHistory() {
 		<QuietDisclosure
 			first
 			title="Files on this Mac"
-			hint="When Commander saw each file added, changed or removed. Read on this Mac and never uploaded."
+			hint="When Commander saw each file added, changed or removed, following Commander's ignore rules. Read on this Mac and never uploaded."
 			onToggle={(open) => {
 				if (open && !started.current) {
 					started.current = true;
-					void read();
+					void read(undefined, includeIgnored);
 				}
 			}}
 		>
+			<Checkbox
+				size="sm"
+				isChecked={includeIgnored}
+				onChange={(event) => {
+					const include = event.target.checked;
+					setIncludeIgnored(include);
+					setEntries([]);
+					setNext(null);
+					void read(undefined, include);
+				}}
+			>
+				Include files Commander's ignore rules skip
+			</Checkbox>
 			<div aria-busy={loading}>
 				{entries.map((entry, index) => {
 					const row = macFileHistoryRow(entry);
@@ -79,7 +112,7 @@ export function MacFileHistory() {
 						{notice.text}
 					</p>
 					{notice.retry ? (
-						<QuietButton weight="buttonQuiet" disabled={loading} onClick={() => void read(entries.length ? (next ?? undefined) : undefined)}>
+						<QuietButton weight="buttonQuiet" disabled={loading} onClick={() => void read(entries.length ? (next ?? undefined) : undefined, includeIgnored)}>
 							Try again
 						</QuietButton>
 					) : null}
@@ -87,7 +120,7 @@ export function MacFileHistory() {
 			) : null}
 			<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
 				{next !== null && !notice ? (
-					<QuietButton weight="buttonQuiet" disabled={loading} onClick={() => void read(next)}>
+					<QuietButton weight="buttonQuiet" disabled={loading} onClick={() => void read(next, includeIgnored)}>
 						Show more
 					</QuietButton>
 				) : null}
