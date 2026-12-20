@@ -26,7 +26,7 @@ const accountRow = (id: string, occurredAt: string, position: number | null): Lo
 		operation: 'update',
 		label: `Edited ${id}`,
 		before: null,
-		after: { adapter: 'thing-content', value: { crystal: { title: id } } },
+		after: { adapter: 'thing-content', version: 1, value: { crystal: { title: id } } },
 		dependencies: []
 	}
 });
