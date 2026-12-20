@@ -10,6 +10,9 @@ import * as things from '../app/routes/api/v1/things/_things';
 import * as timeline from '../app/routes/api/v1/timeline/_timeline';
 import { action as storagePolicy, loader as storagePolicyRead } from '../app/routes/api/v1/things/storage-policy/_storage-policy';
 import { THING_STORAGE_POLICY_PATH } from '../app/utils/thingStoragePolicy';
+import { mintPatToken, PAT_SCOPE_IDS } from '../app/api/utils/auth/patTokens';
+import { issueAppToken } from '../app/api/utils/apps/appTokens';
+import { APP_SCOPE_IDS } from '../app/api/utils/apps/scopes';
 
 type Handler = (input: { request: Request }) => Response | Promise<Response>;
 
@@ -67,6 +70,15 @@ export async function runDeviceThingsProof(input: { base: string; cookie: string
 	// No credential, or one that was never paired, is refused before anything is read.
 	assert.equal((await save('')).response.status, 401);
 	assert.equal((await save(generateDeviceCredential())).response.status, 401);
+	// Only a paired device's own credential works, so no token screen can grant this:
+	// a personal access token or an OAuth app token holding every scope, and the
+	// owner's own session cookie, are all refused.
+	const pat = await mintPatToken(ownerId, { name: 'Every scope', scopes: [...PAT_SCOPE_IDS] });
+	assert.ok(pat.ok, pat.ok ? '' : pat.error);
+	assert.equal((await save(pat.token)).response.status, 401);
+	const app = await issueAppToken(ownerId, 'device-things-proof', base, [...APP_SCOPE_IDS]);
+	assert.equal((await save(app.token)).response.status, 401);
+	assert.equal((await call(deviceThings.action, '/api/v1/devices/node/things', { body })).response.status, 401);
 	// The generic Things API cannot create device ids.
 	assert.ok((await call(things.action, '/api/v1/things', { body: { thingtime: ['data'], crystal: { name: 'squat' }, shareId: fileId } })).response.status >= 400);
 
@@ -147,5 +159,5 @@ export async function runDeviceThingsProof(input: { base: string; cookie: string
 	await ok(disconnect.action, '/api/v1/devices/disconnect', { body: { deviceId: mac.id } });
 	const handedOver = await save(second.credential, { ...body, things: [], events: [], notes: {}, names: {} });
 	assert.equal(handedOver.response.status, 200, handedOver.data.error);
-	console.log('Thing storage policy real handlers also saved device-stored Things with pairing, history, notes, names, retries, pausing and refusals.');
+	console.log('Thing storage policy real handlers also saved device-stored Things with pairing, history, notes, names, retries, pausing and refusals, and refused tokens and sessions.');
 }
