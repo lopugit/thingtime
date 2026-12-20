@@ -17,6 +17,7 @@ import {
 	type HistoryCard,
 	type HistoryFilters
 } from '../../timeline/browserModel';
+import { isTimelineSourceEvent, mergeHistoryCards } from '../../timeline/sources';
 
 const time = (event: TimelineEvent) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(historyDate(event));
 const icons: Record<string, string> = {
@@ -32,6 +33,13 @@ const icons: Record<string, string> = {
 };
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 function SyncPill({ card }: { card: HistoryCard }) {
+	if (card.external)
+		return (
+			<span className="history-sync">
+				<i aria-hidden="true" />
+				Read on this device · not synced
+			</span>
+		);
 	return (
 		<span className={`history-sync ${card.row.status}`}>
 			<i aria-hidden="true" />
@@ -103,6 +111,8 @@ function ChangeChips({ card }: { card: HistoryCard }) {
  * No per-look data store, requests, fictional actors or invented version counts. */
 export function TimelineEventBrowser({
 	rows,
+	external = [],
+	sourceCount = 0,
 	notes,
 	names,
 	filters,
@@ -115,6 +125,10 @@ export function TimelineEventBrowser({
 	ready
 }: {
 	rows: LocalTimelineRow[];
+	/** Read-only source cards, newest first; they cannot be selected. */
+	external?: HistoryCard[];
+	/** How many read-only sources this page offers (shows the device toggle). */
+	sourceCount?: number;
 	notes: Map<string, HistoryNoteView[]>;
 	names: Map<string, TimelineVersionName>;
 	filters: HistoryFilters;
@@ -126,7 +140,14 @@ export function TimelineEventBrowser({
 	hasOlder: boolean;
 	ready: boolean;
 }) {
-	const cards = React.useMemo(() => rows.map((row) => historyCard(row, notes.get(row.event.id), names.get(row.event.id))), [rows, notes, names]);
+	const cards = React.useMemo(
+		() => mergeHistoryCards(rows.map((row) => historyCard(row, notes.get(row.event.id), names.get(row.event.id))), external),
+		[rows, notes, names, external]
+	);
+	// Source entries are not versions: selection and stepping skip them.
+	const select = (event: TimelineEvent) => {
+		if (!isTimelineSourceEvent(event)) onSelect(event);
+	};
 	const [visibleCount, setVisibleCount] = React.useState(80);
 	const matches = React.useMemo(() => filterHistoryCards(cards, filters), [cards, filters]);
 	const filtered = React.useMemo(() => matches.slice(0, visibleCount), [matches, visibleCount]);
@@ -138,8 +159,8 @@ export function TimelineEventBrowser({
 	const width = filters.look === 'line' ? 180 : filters.compact ? 220 : 272;
 	const positions = React.useMemo(() => historyPositions(filtered, width, filters.realTime), [filtered, width, filters.realTime]);
 	const current = positions.findIndex((item) => item.card.row.event.id === selected?.id);
-	const selectRef = React.useRef(onSelect);
-	selectRef.current = onSelect;
+	const selectRef = React.useRef(select);
+	selectRef.current = select;
 	const currentRef = React.useRef(current);
 	currentRef.current = current;
 	const positionsRef = React.useRef(positions);
@@ -155,8 +176,8 @@ export function TimelineEventBrowser({
 	React.useEffect(() => {
 		if (!playing) return;
 		const timer = activityInterval('timer:components/Timeline/TimelineEventBrowser:1', 'Timeline Event Browser', () => {
-			const next = currentRef.current + 1;
-			if (next >= positionsRef.current.length || document.visibilityState === 'hidden') {
+			const next = positionsRef.current.findIndex((item, index) => index > currentRef.current && !item.card.external);
+			if (next < 0 || document.visibilityState === 'hidden') {
 				setPlaying(false);
 				return;
 			}
@@ -190,9 +211,16 @@ export function TimelineEventBrowser({
 			element.scrollTo({ left: element.scrollLeft + bounds.left - viewport.left - (element.clientWidth - bounds.width) / 2, behavior: 'instant' });
 	}, [selected, filters.look]);
 	const chooseIndex = (index: number, focus = false) => {
-		const event = positions[Math.min(Math.max(index, 0), positions.length - 1)]?.card.row.event;
+		const step = index < current ? -1 : 1;
+		const from = Math.min(Math.max(index, 0), positions.length - 1);
+		const stop = (direction: number) => {
+			for (let at = from; at >= 0 && at < positions.length; at += direction) if (!positions[at].card.external) return at;
+			return -1;
+		};
+		const found = stop(step);
+		const event = positions[found >= 0 ? found : stop(-step)]?.card.row.event;
 		if (event) {
-			onSelect(event);
+			select(event);
 			if (focus) buttons.current.get(event.id)?.focus({ preventScroll: true });
 		}
 	};
@@ -215,7 +243,10 @@ export function TimelineEventBrowser({
 			chooseIndex(index, true);
 		}
 	};
-	const targets = React.useMemo(() => [...new Map(cards.map((card) => [card.row.event.thingId, card.title])).entries()], [cards]);
+	const targets = React.useMemo(
+		() => [...new Map(cards.filter((card) => !card.external).map((card) => [card.row.event.thingId, card.title])).entries()],
+		[cards]
+	);
 	const target = filters.thingId || selected?.thingId || initialThingId || targets[0]?.[0] || '';
 	const pageTarget = filters.related ? filters.thingId :
 		cards.find(card => card.row.event.thingId === target && card.kinds.includes('webpage'))?.row.event.thingId ||
@@ -306,6 +337,18 @@ export function TimelineEventBrowser({
 				>
 					Messages
 				</Button>
+				{sourceCount > 0 && !filters.thingId ? (
+					<Button
+						size="xs"
+						variant="ghost"
+						aria-pressed={filters.device}
+						title={filters.device ? 'Hide histories read from this device' : 'Show histories read from this device, such as files on this Mac'}
+						sx={{ '&[aria-pressed="true"]': { bg: 'var(--tt-surface)', boxShadow: 'inset 0 0 0 1px var(--tt-border)' } }}
+						onClick={() => update({ device: !filters.device })}
+					>
+						This device
+					</Button>
+				) : null}
 				{filters.look !== 'list' ? (
 					<>
 						<Button size="xs" variant="ghost" aria-pressed={filters.compact} onClick={() => update({ compact: !filters.compact })}>
@@ -343,7 +386,8 @@ export function TimelineEventBrowser({
 								['api', 'API'],
 								['ai', 'Lopu'],
 								['action', 'Action'],
-								['system', 'Thingtime']
+								['system', 'Thingtime'],
+								['device', 'This device']
 							]
 						],
 						[
@@ -416,7 +460,7 @@ export function TimelineEventBrowser({
 				</div>
 			</div>
 			<Text fontSize="xs" color="var(--tt-muted)" px={3} py={2}>
-				{filtered.length} of {matches.length} matching changes · {rows.length} loaded{filters.day ? ` · ${historyDayLabel(filters.day)}` : ''}. Search
+				{filtered.length} of {matches.length} matching changes · {cards.length} loaded{filters.day ? ` · ${historyDayLabel(filters.day)}` : ''}. Search
 				and filters apply to this loaded window.{hasOlder ? ' Load older changes to explore further.' : ''}
 			</Text>
 			{ready && !filtered.length ? (
@@ -439,8 +483,9 @@ export function TimelineEventBrowser({
 								className="history-event"
 								data-operation={card.row.event.operation}
 								data-variation={card.row.event.branchId !== 'main'}
-								aria-pressed={selected?.id === card.row.event.id}
-								onClick={() => onSelect(card.row.event)}
+								aria-pressed={card.external ? undefined : selected?.id === card.row.event.id}
+								aria-disabled={card.external ? true : undefined}
+								onClick={() => select(card.row.event)}
 							>
 								<span className="history-rail" aria-hidden="true">
 									<i />
@@ -531,10 +576,11 @@ export function TimelineEventBrowser({
 												else buttons.current.delete(card.row.event.id);
 											}}
 											aria-label={`${card.row.event.label} · ${card.title}${card.name ? ` · Version name: ${card.name}` : ''} · ${historyDayLabel(card.day)} ${time(card.row.event)}`}
-											aria-pressed={selected?.id === card.row.event.id}
+											aria-pressed={card.external ? undefined : selected?.id === card.row.event.id}
+											aria-disabled={card.external ? true : undefined}
 											onClick={() => {
 												setPlaying(false);
-												onSelect(card.row.event);
+												select(card.row.event);
 											}}
 										>
 											<span className="history-node" aria-hidden="true" />
