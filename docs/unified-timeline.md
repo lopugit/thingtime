@@ -1118,22 +1118,44 @@ Commander records the rules each root is indexed with, and history reads skip
 paths those rules ignore. **Include files Commander's ignore rules skip**
 shows them again; no history row is deleted when a rule is added.
 
-### Timeline sources
+### Timeline sources and device-stored Things
 
-History can show read-only histories that live outside the account Timeline
-beside its own changes. A source (`remix/app/timeline/sources.ts`) has an id, a
-label and a `read(before, limit)` function that returns entries newest first
-with a time, an operation (create, update or delete), a label, a title, a kind
-and display fields. `useTimelineSources` reads every source and merges its
-entries into the List, Cards, Line and Frames looks by time; **Load older
-changes** reads older pages from the sources as well. Commander's file history
-is the first source (`macFileTimelineSource` in `MacFileHistory.tsx`).
+Decided by the Thingtime project manager on 20 December 2026 under
+`FUNDAMENTALS.md` §0: a history from outside the account is about Things, not a
+second kind of subject. Where a Thing is stored is a property, `store`.
 
-Source entries are cards only. They are never written to the Timeline, synced,
-counted as pending, or opened as versions: clicking one does nothing, and the
-arrow, Home and End keys step over them. They appear only in the **Everything**
-scope, because they are not Things. **This device** in the toolbar hides or
-shows them (`device=off` in the URL), and **Source → This device** shows only
-them. Other filters (kind, change, day, search) apply to them as to account
-changes; **Saved** filters only account changes. To add a source, return a
-`TimelineSource` and pass it to `TimelinePanel` from the History page.
+- **Device-stored Things.** A Timeline event may carry `store: "device:<deviceId>"`
+  (`TimelineEvent.store` in `remix/app/timeline/contract.ts`). Absent means the
+  account. `parseTimelineEvent` refuses any event with a `store`, so device
+  events are never written to the account Timeline, synced, or visible to the
+  web, the API or share reads. A file Commander indexed is a device Thing of
+  type `file`, `folder` or `app`. Its id is `device:<deviceId>:<sha256(path)>`,
+  stable for the path, and `parentId` is its folder's Thing. The device id is a
+  hash of the Mac's hardware UUID, the same in every Thingtime app on that Mac.
+- **Real events.** Each Commander history row becomes a `revision` event
+  (`create`, `update` or `delete`) whose `before` and `after` snapshots
+  (`device-file` adapter) hold the path, kind, size and times. The indexer
+  returns each row's previous state, so a change shows size and modified time
+  before and after; `parentIds` link it to the previous event for that path.
+- **Source registry.** The Mac app publishes its sources
+  (`electron/lib/timeline-sources.cjs`, bridge `timelineSourcesRequest`
+  1.0.0): each has an id, label, the Thing types it produces, a version and
+  its store. History discovers them with `useDesktopTimelineSources`, so the
+  History page has no code per source. A future source (mail, browser history,
+  a web or Action source) implements the same contract.
+- **In History.** Device events join List, Cards, Line and Frames by time and
+  are selectable like any version. Their detail shows the path, type, size and
+  modified time (before → after for a change), **This Thing's history**,
+  **Reveal in Finder** and **Open in Commander** (which opens Commander's
+  launcher searching for that path through `com.thingtime.commander://search?q=`).
+  Notes and names are the device Thing's own properties: they are saved in
+  `device-things.json` in the Mac app's profile and never leave the Mac.
+  **This Thing's history** reads only that Thing's source by path.
+- **Switches.** Each source has its own toolbar switch, on by default
+  (`hide=<source id>,…` in the URL). **Source → This device** shows only
+  device events. Actions take a Thing id the source returned, never a path, so
+  a page can only act on files History showed it.
+- **Not yet.** Saving a device Thing to the account (changing its `store` to
+  `account`, per folder, off by default) is the next step. Comparing two
+  different device versions side by side is not built; each change shows its
+  own before and after.

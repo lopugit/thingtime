@@ -1,73 +1,83 @@
 import { historyDay, type HistoryCard } from './browserModel.ts';
 import type { TimelineEvent } from './contract.ts';
 import type { LocalTimelineRow } from './localStore.ts';
+import type { HistoryNoteView } from './notes.ts';
 
 /**
- * A read-only history kept outside the account Timeline, such as an app on this
- * computer. Its entries join the History looks (List, Cards, Line, Frames) and
- * filters, but are never written to the Timeline, synced, or opened as a
- * version of a Thing.
+ * A Timeline source is a read-only history that History discovers instead of
+ * hard-coding, such as Commander's file history on this Mac. Its manifest says
+ * what it is; each entry is a real Timeline event about a Thing kept in the
+ * source's `store`. A device store (`device:<deviceId>`) never leaves that
+ * device: the Timeline server refuses events that carry one.
  */
-export type TimelineSourceEntry = {
-	/** Unique within the source. */
-	id: string;
-	occurredAt: string;
-	operation: 'create' | 'update' | 'delete';
-	label: string;
-	title: string;
-	kind: string;
-	fields: { name: string; value: string }[];
-};
-/** `next` is the cursor for older entries; `unavailable` explains an empty source. */
-export type TimelineSourcePage = { entries: TimelineSourceEntry[]; next: number | null } | { unavailable: string };
-export type TimelineSource = {
+export type TimelineSourceManifest = {
 	id: string;
 	label: string;
-	/** Newest first, entries older than `before` (null for the newest page). */
-	read: (before: number | null, limit: number) => Promise<TimelineSourcePage>;
+	/** Thing types its events are about, such as `file` and `folder`. */
+	types: string[];
+	version: string;
+	store: `device:${string}`;
+};
+/** A device-stored Thing. Its type narrows a plain Thing; the source owns
+ * `path`, and notes and names are its properties, kept where it is stored. */
+export type DeviceThing = { id: string; type: string; parentId: string | null; store: `device:${string}`; name: string; path: string };
+export type DeviceNote = { id: string; text: string; createdAt: string };
+export type TimelineSourcePage =
+	| { events: TimelineEvent[]; things: DeviceThing[]; notes: Record<string, DeviceNote[]>; names: Record<string, string>; next: number | null }
+	| { unavailable: string };
+export type TimelineSource = TimelineSourceManifest & {
+	/** Newest first, older than `before` (null for the newest page); `thingId`
+	 * narrows to one Thing's history. */
+	read: (before: number | null, limit: number, thingId?: string | null) => Promise<TimelineSourcePage>;
+	reveal: (thingId: string) => Promise<void>;
+	openInApp: (thingId: string) => Promise<void>;
+	note: (thingId: string, eventId: string, text: string) => Promise<void>;
+	removeNote: (thingId: string, eventId: string, noteId: string) => Promise<void>;
+	name: (thingId: string, eventId: string, name: string | null) => Promise<void>;
 };
 
-const PREFIX = 'source:';
-export const isTimelineSourceEvent = (event: Pick<TimelineEvent, 'id'>) => event.id.startsWith(PREFIX);
+export const isDeviceEvent = (event: Pick<TimelineEvent, 'store'>) => !!event.store?.startsWith('device:');
+export const isDeviceThingId = (thingId: string) => thingId.startsWith('device:');
 
-/** A History card for a source entry. Its event exists only in memory. */
-export function timelineSourceCard(source: Pick<TimelineSource, 'id' | 'label'>, entry: TimelineSourceEntry): HistoryCard {
-	const event: TimelineEvent = {
-		formatVersion: 1,
-		id: `${PREFIX}${source.id}:${entry.id}`,
-		ownerId: '',
-		thingId: '',
-		branchId: 'main',
-		parentIds: [],
-		operationId: '',
-		actorId: '',
-		source: 'system',
-		clientId: null,
-		occurredAt: entry.occurredAt,
-		mode: 'effect',
-		operation: entry.operation,
-		label: entry.label,
-		before: null,
-		after: null,
-		dependencies: []
-	};
-	const row: LocalTimelineRow = { scope: source.id, event, receipt: null, status: 'pending', accessedAt: 0, bytes: 0 };
+export const sizeLabel = (bytes: number) => {
+	const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+	let value = bytes;
+	let unit = 0;
+	while (value >= 1000 && unit < units.length - 1) {
+		value /= 1000;
+		unit += 1;
+	}
+	return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
+};
+
+/** A History card for a device event. The event is real; it is only never synced. */
+export function deviceEventCard(source: Pick<TimelineSourceManifest, 'label'>, event: TimelineEvent, thing: DeviceThing | undefined, notes: DeviceNote[] = [], name?: string): HistoryCard {
+	const state = (event.after ?? event.before)?.value as { path?: string; kind?: string; size?: number } | undefined;
+	const path = thing?.path || state?.path || '';
+	const folder = path.slice(0, path.lastIndexOf('/')) || '/';
+	const row: LocalTimelineRow = { scope: event.store ?? '', event, receipt: null, status: 'accepted', accessedAt: 0, bytes: 0 };
+	const kind = thing?.type ?? state?.kind ?? 'file';
+	const views: HistoryNoteView[] = notes.map((note) => ({
+		note: { formatVersion: 1, id: note.id, ownerId: event.ownerId, eventId: event.id, thingId: event.thingId, author: 'owner', text: note.text, createdAt: note.createdAt },
+		status: 'accepted',
+		failure: null
+	}));
 	return {
 		row,
-		title: entry.title,
-		kind: entry.kind,
-		kinds: [entry.kind],
+		title: thing?.name ?? (path.slice(path.lastIndexOf('/') + 1) || path),
+		kind,
+		kinds: [kind],
 		chips: [],
-		fields: entry.fields,
+		fields: [{ name: 'Folder', value: folder }, ...(kind === 'file' && typeof state?.size === 'number' ? [{ name: 'Size', value: sizeLabel(state.size) }] : [])],
 		changeCount: 0,
 		large: false,
-		day: historyDay(new Date(entry.occurredAt)),
+		day: historyDay(new Date(event.occurredAt)),
 		source: source.label,
-		removed: entry.operation === 'delete',
+		removed: event.operation === 'delete',
 		excerpt: '',
 		blockCount: null,
-		notes: [],
-		name: undefined,
+		notes: views,
+		name,
 		system: null,
 		external: source.label
 	};
