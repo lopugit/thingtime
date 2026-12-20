@@ -86,9 +86,10 @@ export async function runDeviceThingsProof(input: { base: string; cookie: string
 
 	const { dataPlane } = (await ok(timeline.loader, `/api/v1/timeline?ownerId=${ownerId}`)).data;
 	const history = (await ok(timeline.loader, `/api/v1/timeline?ownerId=${ownerId}&dataPlane=${encodeURIComponent(dataPlane)}&thingId=${encodeURIComponent(fileId)}`)).data;
-	// The account also records its own revision for the save, and naming a version records an effect event.
+	// The Mac's events are the Thing's history: the save adds no revision of its own
+	// (naming a version still records its effect event).
 	const revisions = (page: any) => page.entries.filter((entry: any) => entry.event.id.startsWith(`${store}:history:`));
-	assert.ok(history.entries.some((entry: any) => entry.event.mode === 'revision' && entry.event.operation === 'create' && !entry.event.id.startsWith(store)));
+	assert.deepEqual(history.entries.filter((entry: any) => entry.event.mode === 'revision').length, 2, 'each change is recorded once');
 	const ids = revisions(history).map((entry: any) => entry.event.id);
 	assert.deepEqual([...ids].sort(), [`${store}:history:1`, `${store}:history:2`]);
 	assert.ok(history.entries.every((entry: any) => entry.event.store === undefined));
@@ -102,6 +103,23 @@ export async function runDeviceThingsProof(input: { base: string; cookie: string
 	assert.equal(revisions(retried).length, 2);
 	assert.equal(retried.entries.length, history.entries.length);
 	assert.equal(retried.notes.length, 1);
+
+	// A later change updates the details only, still recorded once, and keeps a name set in the account.
+	await ok(things.action, '/api/v1/things', { method: 'PATCH', body: { id: fileId, crystal: { name: 'Renamed in the account' } } });
+	const changed = await save(mac.credential, {
+		...body,
+		things: [{ ...body.things[1], size: 16 }],
+		events: [{ ...event(3, 2), before: value(8), after: value(16) }],
+		notes: {},
+		names: {}
+	});
+	assert.equal(changed.response.status, 200, changed.data.error);
+	const later = (await ok(things.loader, `/api/v1/things?id=${encodeURIComponent(fileId)}`)).data.thing;
+	assert.equal(later.crystal.metadata.size, 16);
+	assert.equal(later.crystal.name, 'Renamed in the account');
+	const after = (await ok(timeline.loader, `/api/v1/timeline?ownerId=${ownerId}&dataPlane=${encodeURIComponent(dataPlane)}&thingId=${encodeURIComponent(fileId)}`)).data;
+	assert.deepEqual(after.entries.filter((entry: any) => entry.event.mode === 'revision' && !entry.event.id.startsWith(store)).map((entry: any) => entry.event.label), ['Edited Thing'], 'only the account rename adds a revision');
+	assert.equal(revisions(after).length, 3);
 
 	// Another live paired Mac cannot save into this Mac's store.
 	const second = await pair(cookie, 'Second disposable Mac');
@@ -123,7 +141,7 @@ export async function runDeviceThingsProof(input: { base: string; cookie: string
 	assert.deepEqual([...paused.data.paused].sort(), [fileId, folderId].sort());
 	assert.equal(paused.data.events, 0);
 	const kept = (await ok(timeline.loader, `/api/v1/timeline?ownerId=${ownerId}&dataPlane=${encodeURIComponent(dataPlane)}&thingId=${encodeURIComponent(fileId)}`)).data;
-	assert.equal(revisions(kept).length, 2, 'the account copy and its history stay');
+	assert.equal(revisions(kept).length, 3, 'the account copy and its history stay');
 
 	// A disconnected Mac hands the store to the next pairing.
 	await ok(disconnect.action, '/api/v1/devices/disconnect', { body: { deviceId: mac.id } });

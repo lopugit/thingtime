@@ -197,16 +197,19 @@ export function createDeviceThingsService(overrides: Partial<typeof dependencies
 			const crystal = crystalOf(thing, request.store);
 			// Nest under the parent folder only once that folder is in the account.
 			const parent: any = thing.parentId ? saved.includes(thing.parentId) || (await things.findOne({ shareId: thing.parentId, ownerId: actor.userId, thingtime: 'folder' }, { projection: { _id: 1 } })) : null;
+			// The uploaded Mac events are this Thing's history, so these writes add no
+			// revision of their own. A Thing id is its path, so only its details change;
+			// a name or other property set in the account stays.
 			const result = existing
-				? JSON.stringify(existing.crystal?.metadata) === JSON.stringify(crystal.metadata) && existing.crystal?.name === crystal.name
+				? JSON.stringify(existing.crystal?.metadata) === JSON.stringify(crystal.metadata)
 					? null
-					: await deps.update(actor.userId, thing.id, { crystal })
+					: await deps.update(actor.userId, thing.id, { crystal: { metadata: crystal.metadata } }, { recordsOwnHistory: true })
 				: await deps.create(
 						actor.userId,
 						{ shareId: thing.id, thingtime: [thing.type === 'folder' ? 'folder' : 'data'], crystal, folderId: parent ? thing.parentId : null, acl: ['tt:user'] },
 						null,
 						null,
-						{ sourceDeviceId: actor.deviceId, deviceStore: request.store }
+						{ sourceDeviceId: actor.deviceId, deviceStore: request.store, recordsOwnHistory: true }
 				  );
 			if (result && isFail(result)) return result.status === 409 ? fail(409, 'A device Thing changed while saving. Try again.') : fail(result.status, 'This device Thing could not be saved');
 			saved.push(thing.id);

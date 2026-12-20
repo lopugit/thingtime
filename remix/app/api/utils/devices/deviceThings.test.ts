@@ -53,12 +53,16 @@ function account(seed: any[] = [], options: { paused?: string[]; live?: string[]
 		transaction: (async (work: any) => work({})) as any,
 		create: (async (ownerId: string, input: any, _viewer: any, _app: any, hooks: any) => {
 			calls.create += 1;
+			assert.equal(hooks.recordsOwnHistory, true, 'a device save adds no automatic revision');
 			docs.push({ shareId: input.shareId, ownerId, thingtime: input.thingtime, crystal: input.crystal, folderId: input.folderId, sourceDeviceId: hooks.sourceDeviceId });
 			return { ok: true };
 		}) as any,
-		update: (async (ownerId: string, id: string, input: any) => {
+		update: (async (ownerId: string, id: string, input: any, options: any) => {
 			calls.update += 1;
-			Object.assign(docs.find((doc) => doc.shareId === id)!, { crystal: input.crystal });
+			assert.equal(options?.recordsOwnHistory, true, 'a device save adds no automatic revision');
+			assert.deepEqual(Object.keys(input.crystal), ['metadata'], 'only the details change; names set in the account stay');
+			const doc = docs.find((found) => found.shareId === id)!;
+			doc.crystal = { ...doc.crystal, ...input.crystal };
 			return { ok: true };
 		}) as any,
 		append: (async (_things: any, input: TimelineEvent) => {
