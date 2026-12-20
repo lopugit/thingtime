@@ -119,8 +119,29 @@ export function deviceEventCard(source: Pick<TimelineSourceManifest, 'label'>, e
 		notes: views,
 		name,
 		system: null,
-		external: source.label
+		external: source.label,
+		synced: false
 	};
+}
+
+/**
+ * One card per change. A device change that was also uploaded to the account
+ * keeps this device's card, which has the device controls, and takes the
+ * account copy's sync state. Where no device source is present (another
+ * device, the web) the account copy shows on its own.
+ */
+export function mergeDeviceCopies(account: HistoryCard[], device: HistoryCard[]) {
+	if (!device.length) return account;
+	const uploaded = new Map(account.map((card) => [card.row.event.id, card]));
+	const shown = device.map((card) => {
+		const copy = uploaded.get(card.row.event.id);
+		return copy ? { ...card, synced: true, row: { ...card.row, status: copy.row.status } } : card;
+	});
+	const onDevice = new Set(device.map((card) => card.row.event.id));
+	return mergeHistoryCards(
+		account.filter((card) => !onDevice.has(card.row.event.id)),
+		shown
+	);
 }
 
 /** Interleaves two lists by time without reordering either one. `newest` picks

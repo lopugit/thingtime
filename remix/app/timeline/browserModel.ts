@@ -133,12 +133,22 @@ const versionNameRecord = (event: TimelineEvent): Record<string, any> | null =>
 	event.mode === 'effect' && (event.after ?? event.before)?.adapter === TIMELINE_VERSION_NAME_KIND ? object((event.after ?? event.before)!.value) : null;
 /** `name` is the 📌 version name of this row (from the connection's name cache);
  * a name-change effect event is titled by the name it recorded. */
+/** A change a device recorded (such as Commander's file history), uploaded to the account. */
+const deviceFileValue = (snapshot: TimelineEvent['before']) =>
+	snapshot?.adapter === 'device-file' && snapshot.value && typeof snapshot.value === 'object' ? (snapshot.value as { path?: unknown; kind?: unknown }) : null;
 export function historyCard(row: LocalTimelineRow, notes: HistoryNoteView[] = [], name?: TimelineVersionName) {
 	const { event } = row;
 	const outcome = readActionOutcome(event);
 	const file = timelineFileVersion(event, event.after ? 'after' : 'before');
+	const device = deviceFileValue(event.after) ?? deviceFileValue(event.before);
+	const devicePath = typeof device?.path === 'string' ? device.path : '';
 	const content = file
 		? { crystal: { name: file.name, size: file.content.size, trashed: file.trashed }, kinds: ['file'] }
+		: device
+		? {
+				crystal: { name: devicePath.slice(devicePath.lastIndexOf('/') + 1) || devicePath },
+				kinds: [device.kind === 'directory' ? 'folder' : typeof device.kind === 'string' ? device.kind : 'file']
+		  }
 		: historyContent(event.after ?? event.before);
 	const crystal = content?.crystal;
 	const title =
@@ -161,6 +171,8 @@ export function historyCard(row: LocalTimelineRow, notes: HistoryNoteView[] = []
 							{ name: 'Operations', value: String(outcome.opsUsed) }
 					  ])
 		  ]
+		: device
+		? [{ name: 'Folder', value: devicePath.slice(0, devicePath.lastIndexOf('/')) || '/' }]
 		: crystal
 		? Object.entries(crystal)
 				.filter(([key, value]) => !['title', 'name'].includes(key) && ['string', 'number', 'boolean'].includes(typeof value))
@@ -177,7 +189,7 @@ export function historyCard(row: LocalTimelineRow, notes: HistoryNoteView[] = []
 		changeCount: changes.length,
 		large,
 		day: historyDay(historyDate(event)),
-		source: historySource(event),
+		source: device ? 'From a device' : historySource(event),
 		removed: event.operation === 'delete',
 		excerpt: text(crystal?.description || crystal?.text || crystal?.body),
 		blockCount: kind === 'webpage' && Array.isArray(crystal?.blocks) ? crystal.blocks.length : null,
@@ -185,7 +197,9 @@ export function historyCard(row: LocalTimelineRow, notes: HistoryNoteView[] = []
 		name: name?.name,
 		system: historySystemLine(event),
 		/** The label of the read-only source this card came from (see `sources.ts`). */
-		external: undefined as string | undefined
+		external: undefined as string | undefined,
+		/** A device card whose change is also in the account (see `mergeDeviceCopies`). */
+		synced: false
 	};
 }
 export type HistoryCard = ReturnType<typeof historyCard>;
@@ -196,7 +210,7 @@ export function filterHistoryCards(cards: HistoryCard[], filters: HistoryFilters
 			(!filters.kind || card.kinds.includes(filters.kind)) &&
 			(!filters.source || (filters.source === 'device' ? !!card.external : !card.external && card.row.event.source === filters.source)) &&
 			(!filters.operation || card.row.event.operation === filters.operation) &&
-			(!filters.sync || (!card.external && card.row.status === filters.sync)) &&
+			(!filters.sync || ((!card.external || card.synced) && card.row.status === filters.sync)) &&
 			(!filters.day || card.day === filters.day) &&
 			(!query ||
 				[
