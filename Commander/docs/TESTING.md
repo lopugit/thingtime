@@ -75,6 +75,9 @@
       indexed root. `sqlite3 -readonly <index> "select event, size, indexed_at_ms from record_history where path = '<file>'"`
       must list `added`, `changed` and `removed` in order while the file has left search. A rescan with nothing changed
       adds no rows.
+- [ ] File history in Thingtime (20 December 2026): with this Commander installed, the Thingtime Mac app's History page
+      must list the disposable file's Removed, Changed and Added rows newest first under "Files on this Mac". An older
+      Commander that cannot page newest first must be reported as needing an update, not as an empty history.
 - [ ] Resumable full scans (20 December 2026): with the installed app and its normal full-scan timeout, start Index
       Everything and watch `~/Library/Application Support/Commander/filesystem-index.sqlite3.scan/`: after a timeout its
       `stage` row count must keep growing across attempts (`sqlite3 -readonly <scan db> "select count(*) from stage"`)
