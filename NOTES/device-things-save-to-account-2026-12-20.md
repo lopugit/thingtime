@@ -87,6 +87,26 @@ time: create the account copy.
 - **Undo keeps the account copy** and its history.
 - **Moved notes on the Mac** stay in `device-things.json`, marked moved.
 
+## Findings after review (20 December 2026)
+
+- **`file` needs contents.** `parseCloudFile` (`remix/app/fileSync/cloudFile.ts`)
+  requires `content.attachmentId`, `content.version` and `content.fingerprint`,
+  and file sync entries, receipts and the storage policy all rely on them.
+  Making contents optional would change every File consumer. Files and apps
+  therefore use the general Thing (`thingtime: ['data']`, as /things creates)
+  with `crystal.type` set to `file` or `app` and `crystal.contents` set to
+  `on-device`. Folders use `['folder']`. Nesting uses `folderId`, as for
+  every other Thing.
+- **Client ids already work.** `POST /api/v1/things` accepts a client
+  `shareId` (Share save and Add content use it), so the account Thing keeps the
+  device Thing's id.
+- **Two device ids.** A device Thing's store is
+  `device:<sha256(hardware id)[:24]>`, made on the Mac without pairing. Account
+  uploads come from the Mac app's paired device, whose id the server issues.
+  The paired device therefore registers its store id once, over its own live
+  device session. The server then accepts a `device:<store>:` id only from the
+  paired device that registered that store, for the same owner.
+
 ## Requirements for the build
 
 1. Uploaded records and events go through the canonical storage accounting and
