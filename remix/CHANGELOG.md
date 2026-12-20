@@ -327,6 +327,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-20: Add a manual, independently gated publisher for the Hobby
+  production gateway, with Hobby-only alias assignment and rollback.
+  **Codex (AI)**
+
 - 2026-12-19: Document the planned account-scoped Hobby production gateway
   and its bootstrap and verification requirements. **Codex (AI)**
 
