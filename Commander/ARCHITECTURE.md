@@ -202,7 +202,17 @@ modified time or size changes (`changed`), or no source holds it any more (`remo
 Overlapping sources share one history per path and kind. Search rows are still replaced and deleted as files change, but
 the indexer never prunes this history; it is kept for Thingtime's Timeline and read in pages through the `history`
 operation (`after`, `limit`, optional `path`). History starts at the migration, so files indexed before it have no
-`added` row. Pre-fingerprint caches
+`added` row. Schema 6 makes full scans resumable. A full scan (no changed paths, no entry cap) stages its rows in
+`<index>.scan/<family>.sqlite3` and its directory queue in `<index>.scan/<family>.frontier`, committed every 250 ms and
+at every progress report, and records each directory it has finished. A scan stopped by its timeout, a crash or a
+quit continues from there on the next run with the same settings; changed settings start a new round. Publication is
+also resumable: rows go into `records` in committed chunks of 5,000 with a cursor, and the last chunk commits with
+the deletions and counts. While a round is open, live saves write their changed paths to `record_touched`, and the
+full scan's publication leaves those paths as the live saves wrote them: it skips staged rows under them, never
+overwrites a row newer than the round, and deletes only rows older than it. The daemon saves live changes on a second
+writer process with its own timeout, so new files are indexed in seconds while a full scan runs. A full scan that times
+out after saving progress is retried after the base one-minute delay instead of the doubling backoff, so any timeout
+eventually completes the scan. Pre-fingerprint caches
 use a bounded-result eligibility policy in `read_policy.rs`: exact active source membership, current custom/hidden/Git
 rules and filesystem existence. A known content-fingerprint mismatch is served through the same policy while its
 rebuild runs; legacy totals are unmeasured until full reconciliation. This policy does not install a SQL view or replace the normal indexed query plan. Per-source counters make
