@@ -3,7 +3,7 @@ import test from 'node:test';
 import { filterHistoryCards, historyCard, historyPositions, readHistoryFilters, writeHistoryFilters } from './browserModel.ts';
 import type { LocalTimelineRow } from './localStore.ts';
 import { parseTimelineEvent, type TimelineEvent } from './contract.ts';
-import { deviceEventCard, isDeviceEvent, isDeviceThingId, mergeHistoryCards, type DeviceThing } from './sources.ts';
+import { deviceComparison, deviceEventCard, isDeviceEvent, isDeviceThingId, mergeHistoryCards, type DeviceThing } from './sources.ts';
 
 const accountRow = (id: string, occurredAt: string, position: number | null): LocalTimelineRow => ({
 	scope: 'owner',
@@ -114,4 +114,23 @@ test('the This device filter and each source switch', () => {
 	assert.deepEqual(readHistoryFilters(new URLSearchParams('hide=ok,Bad%20Id,../x')).hidden, ['ok']);
 	assert.equal(writeHistoryFilters(new URLSearchParams('hide=a'), filters).has('hide'), false);
 	assert.equal(readHistoryFilters(new URLSearchParams('source=device')).source, 'device');
+});
+
+test('two versions of one device Thing compare read-only, with sizes and times people can read', () => {
+	const created = deviceEvent('z', '2026-12-20T10:00:00.000Z');
+	const grown = { ...deviceEvent('z', '2026-12-20T10:05:00.000Z'), id: `${STORE}:history:z2`, operation: 'update' as const };
+	grown.after = { adapter: 'device-file', version: 1, value: { path: '/Users/me/z.txt', kind: 'file', size: 3_500_000, modifiedAt: '2026-12-20T10:04:00.000Z', indexedAt: '2026-12-20T10:05:00.000Z' } };
+	const { error, changes } = deviceComparison(created, grown);
+	assert.equal(error, '');
+	assert.deepEqual(
+		changes.map((change) => change.path[0]),
+		['Size', 'Modified', 'Indexed']
+	);
+	assert.deepEqual(changes[0].before, { exists: true, value: '2.0 KB' });
+	assert.deepEqual(changes[0].after, { exists: true, value: '3.5 MB' });
+	assert.deepEqual(changes[1].before, { exists: true, value: null });
+	const removed = { ...deviceEvent('z', '2026-12-20T10:09:00.000Z', 'delete'), id: `${STORE}:history:z3` };
+	assert.deepEqual(deviceComparison(grown, removed).changes, [{ path: ['State'], before: { exists: true, value: 'On this device' }, after: { exists: true, value: 'Removed' } }]);
+	assert.equal(deviceComparison(created, deviceEvent('other', '2026-12-20T10:06:00.000Z')).error, 'Choose two versions of the same Thing.');
+	assert.equal(deviceComparison(created, account[1].row.event).error, 'Choose two versions of the same Thing.');
 });

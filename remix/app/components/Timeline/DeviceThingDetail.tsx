@@ -3,7 +3,8 @@ import { Box, Flex, Input, Text, Textarea } from '@chakra-ui/react';
 import { QuietButton, QuietCopy, QuietRow } from '../Quiet';
 import type { HistoryCard } from '../../timeline/browserModel';
 import type { TimelineEvent } from '../../timeline/contract';
-import { sizeLabel, type DeviceThing, type TimelineSource } from '../../timeline/sources';
+import { deviceComparison, sizeLabel, type DeviceThing, type TimelineSource } from '../../timeline/sources';
+import { HistoryChangeBox } from './TimelineCompareNow';
 import { HistoryMessages } from './TimelineMessages';
 import { VersionNameBadge } from './TimelineEventBrowser';
 
@@ -23,7 +24,9 @@ export function DeviceThingDetail({
 	source,
 	thing,
 	onThisThing,
-	onChanged
+	onChanged,
+	compareFrom,
+	onCompare
 }: {
 	event: TimelineEvent;
 	card: HistoryCard | null;
@@ -31,6 +34,9 @@ export function DeviceThingDetail({
 	thing: DeviceThing | undefined;
 	onThisThing: (thingId: string) => void;
 	onChanged: () => Promise<void>;
+	/** The version chosen with "Compare from this version", shared with account versions. */
+	compareFrom: TimelineEvent | null;
+	onCompare: (event: TimelineEvent | null) => void;
 }) {
 	const before = stateOf(event.before);
 	const after = stateOf(event.after);
@@ -53,6 +59,7 @@ export function DeviceThingDetail({
 			setBusy(false);
 		}
 	};
+	const comparison = React.useMemo(() => (compareFrom && compareFrom.id !== event.id ? deviceComparison(compareFrom, event) : null), [compareFrom, event]);
 	const changed = (key: 'size' | 'modifiedAt') => event.operation === 'update' && before && after && key in before && before[key] !== after[key];
 
 	return (
@@ -86,6 +93,14 @@ export function DeviceThingDetail({
 				<QuietButton weight="buttonQuiet" onClick={() => onThisThing(event.thingId)}>
 					This Thing's history
 				</QuietButton>
+				<QuietButton weight="buttonQuiet" onClick={() => onCompare(event)}>
+					Compare from this version
+				</QuietButton>
+				{compareFrom ? (
+					<QuietButton weight="buttonPlain" onClick={() => onCompare(null)}>
+						Clear comparison
+					</QuietButton>
+				) : null}
 				{source ? (
 					<>
 						<QuietButton weight="buttonQuiet" disabled={busy || event.operation === 'delete'} onClick={() => void run(() => source.reveal(event.thingId), false)}>
@@ -97,6 +112,27 @@ export function DeviceThingDetail({
 					</>
 				) : null}
 			</Flex>
+			{compareFrom ? (
+				<Box mt={4}>
+					<Text fontWeight="600" fontSize="sm">
+						Read-only comparison
+					</Text>
+					<Text fontSize="xs" color="var(--tt-muted)" mb={2}>
+						From {compareFrom.label} · {when(compareFrom.occurredAt)}. Select another version of this Thing.
+					</Text>
+					{!comparison ? (
+						<Text fontSize="sm">Choose the second version in History.</Text>
+					) : comparison.error ? (
+						<Text role="status" fontSize="sm">
+							{comparison.error}
+						</Text>
+					) : comparison.changes.length ? (
+						comparison.changes.map((change) => <HistoryChangeBox key={change.path[0]} change={change} labels={['Then', 'Selected']} />)
+					) : (
+						<Text fontSize="sm">These versions are the same.</Text>
+					)}
+				</Box>
+			) : null}
 			{source ? (
 				<Box mt={4}>
 					<Text fontSize="sm" fontWeight="600" mb={1}>
