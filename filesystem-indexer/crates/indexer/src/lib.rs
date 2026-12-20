@@ -40,7 +40,11 @@ use scan_round::{ScanRound, SourceScan};
 use resources::{validate_resource_limits, ResourceGovernor};
 pub use resources::{EffectiveResourceLimits, IndexResourceLimits, IndexResourceUsage};
 
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
+/// History rows read per query while skipping ignored paths.
+const HISTORY_SCAN_BATCH: usize = 1_000;
+/// Most rows one history request reads; a page cut short still returns `next`.
+const HISTORY_SCAN_BUDGET: usize = 100_000;
 const MAX_SOURCES: usize = 128;
 const MAX_IGNORE_RULES: usize = 512;
 const MAX_COARSE_QUERY_CHARACTERS: usize = 16;
@@ -372,6 +376,9 @@ pub enum IndexerOperation {
         #[serde(default)]
         before: Option<i64>,
         limit: usize,
+        /// Also return paths the current ignore rules exclude.
+        #[serde(default, rename = "includeIgnored")]
+        include_ignored: bool,
         #[serde(default)]
         path: Option<String>,
     },
@@ -483,6 +490,7 @@ impl IndexDatabase {
             ));
         }
         validate_configuration(configuration)?;
+        record_ignore_policy(&self.connection, configuration)?;
         let governor = Arc::new(ResourceGovernor::new(&configuration.resource_limits)?);
         configure_database_resources(&self.connection, governor.effective())?;
         let matcher = Arc::new(CustomIgnoreMatcher::compile(&configuration.custom_ignores)?);
@@ -808,35 +816,22 @@ impl IndexDatabase {
         Ok(record)
     }
 
+    /// Oldest first: entries after `after`, skipping paths the current
+    /// ignore rules exclude.
     pub fn history(
         &self,
         after: Option<i64>,
         limit: usize,
         path: Option<&str>,
     ) -> Result<HistoryPage, IndexerError> {
-        let mut statement = self.connection.prepare(
-            "SELECT id, path, kind, event, modified_at_ms, size, indexed_at_ms
-             FROM record_history WHERE id > ?1 AND (?2 IS NULL OR path = ?2)
-             ORDER BY id LIMIT ?3",
-        )?;
-        let entries = statement
-            .query_map(
-                params![
-                    after.unwrap_or(0),
-                    path,
-                    i64::try_from(limit).unwrap_or(i64::MAX)
-                ],
-                history_entry,
-            )?
-            .collect::<Result<Vec<_>, _>>()?;
-        let next = (entries.len() == limit && limit > 0)
-            .then(|| entries.last().map(|entry| entry.id))
-            .flatten();
-        Ok(HistoryPage {
-            entries,
-            next,
-            order: "oldest".into(),
-        })
+        self.read_history(
+            false,
+            after.unwrap_or(0),
+            limit,
+            path,
+            false,
+            HISTORY_SCAN_BUDGET,
+        )
     }
 
     /// Newest first, for a timeline: entries with ids below `before`. Pass
@@ -847,25 +842,110 @@ impl IndexDatabase {
         limit: usize,
         path: Option<&str>,
     ) -> Result<HistoryPage, IndexerError> {
-        let mut statement = self.connection.prepare(
+        self.read_history(true, before, limit, path, false, HISTORY_SCAN_BUDGET)
+    }
+
+    /// History is never pruned. Paths the current ignore rules exclude are
+    /// skipped on read unless `include_ignored`; after `budget` rows the page
+    /// stops early and `next` continues from there.
+    fn read_history(
+        &self,
+        newest_first: bool,
+        mut cursor: i64,
+        limit: usize,
+        path: Option<&str>,
+        include_ignored: bool,
+        budget: usize,
+    ) -> Result<HistoryPage, IndexerError> {
+        let mut page = HistoryPage {
+            entries: Vec::new(),
+            next: None,
+            order: if newest_first { "newest" } else { "oldest" }.into(),
+        };
+        if limit == 0 {
+            return Ok(page);
+        }
+        let policies = if include_ignored {
+            Vec::new()
+        } else {
+            self.ignore_policies()?
+        };
+        let mut statement = self.connection.prepare(if newest_first {
             "SELECT id, path, kind, event, modified_at_ms, size, indexed_at_ms
              FROM record_history WHERE id < ?1 AND (?2 IS NULL OR path = ?2)
-             ORDER BY id DESC LIMIT ?3",
+             ORDER BY id DESC LIMIT ?3"
+        } else {
+            "SELECT id, path, kind, event, modified_at_ms, size, indexed_at_ms
+             FROM record_history WHERE id > ?1 AND (?2 IS NULL OR path = ?2)
+             ORDER BY id LIMIT ?3"
+        })?;
+        let mut scanned = 0;
+        loop {
+            let batch = if policies.is_empty() {
+                limit - page.entries.len()
+            } else {
+                HISTORY_SCAN_BATCH.min(budget - scanned).max(1)
+            };
+            let rows = statement
+                .query_map(
+                    params![cursor, path, i64::try_from(batch).unwrap_or(i64::MAX)],
+                    history_entry,
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+            let exhausted = rows.len() < batch;
+            for entry in rows {
+                cursor = entry.id;
+                scanned += 1;
+                if policies.iter().any(|policy| policy.ignores(&entry.path)) {
+                    continue;
+                }
+                page.entries.push(entry);
+                if page.entries.len() == limit {
+                    page.next = Some(cursor);
+                    return Ok(page);
+                }
+            }
+            if exhausted {
+                return Ok(page);
+            }
+            if !policies.is_empty() && scanned >= budget {
+                page.next = Some(cursor);
+                return Ok(page);
+            }
+        }
+    }
+
+    /// The custom ignore rules each source root was last indexed with.
+    fn ignore_policies(&self) -> Result<Vec<IgnorePolicy>, IndexerError> {
+        // A reader may open an index an older writer has not migrated yet.
+        let exists: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ignore_policy')",
+            [],
+            |row| row.get(0),
         )?;
-        let entries = statement
-            .query_map(
-                params![before, path, i64::try_from(limit).unwrap_or(i64::MAX)],
-                history_entry,
-            )?
+        if !exists {
+            return Ok(Vec::new());
+        }
+        let mut statement = self
+            .connection
+            .prepare("SELECT root, rules FROM ignore_policy")?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
             .collect::<Result<Vec<_>, _>>()?;
-        let next = (entries.len() == limit && limit > 0)
-            .then(|| entries.last().map(|entry| entry.id))
-            .flatten();
-        Ok(HistoryPage {
-            entries,
-            next,
-            order: "newest".into(),
-        })
+        let mut policies = Vec::new();
+        for (root, rules) in rows {
+            let rules: Vec<IgnoreRule> = serde_json::from_str(&rules)
+                .map_err(|error| IndexerError::new("invalid_ignore_rule", error.to_string()))?;
+            if !rules.is_empty() {
+                policies.push(IgnorePolicy {
+                    root: PathBuf::from(root),
+                    matcher: CustomIgnoreMatcher::compile(&rules)?,
+                });
+            }
+        }
+        Ok(policies)
     }
 
     pub fn status(&self) -> Result<IndexStatus, IndexerError> {
@@ -980,6 +1060,7 @@ impl IndexDatabase {
                 before,
                 limit,
                 path,
+                include_ignored,
             } => {
                 if after.is_some() && before.is_some() {
                     return Err(IndexerError::new(
@@ -987,12 +1068,18 @@ impl IndexDatabase {
                         "pass either after or before, not both",
                     ));
                 }
-                match before {
-                    Some(before) => {
-                        serde_json::to_value(self.history_before(before, limit, path.as_deref())?)
-                    }
-                    None => serde_json::to_value(self.history(after, limit, path.as_deref())?),
-                }
+                let (newest_first, cursor) = match before {
+                    Some(before) => (true, before),
+                    None => (false, after.unwrap_or(0)),
+                };
+                serde_json::to_value(self.read_history(
+                    newest_first,
+                    cursor,
+                    limit,
+                    path.as_deref(),
+                    include_ignored,
+                    HISTORY_SCAN_BUDGET,
+                )?)
             }
         }
         .map_err(|error| IndexerError::new("serialization_error", error.to_string()))?;
@@ -1741,6 +1828,10 @@ fn initialize_schema(connection: &Connection) -> Result<(), IndexerError> {
         migrate_record_touched(connection)?;
         schema_version = 6;
     }
+    if schema_version == 6 {
+        migrate_ignore_policy(connection)?;
+        schema_version = 7;
+    }
     if schema_version != SCHEMA_VERSION {
         return Err(IndexerError::new(
             "unsupported_schema",
@@ -1889,6 +1980,32 @@ fn migrate_record_touched(connection: &Connection) -> Result<(), IndexerError> {
            generation INTEGER NOT NULL
          );
          UPDATE metadata SET value = 6 WHERE key = 'schema_version';
+         COMMIT;",
+    );
+    if let Err(error) = result {
+        let _ = connection.execute_batch("ROLLBACK;");
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+fn migrate_ignore_policy(connection: &Connection) -> Result<(), IndexerError> {
+    retry_database_busy(|| connection.execute_batch("BEGIN IMMEDIATE;"))?;
+    let version: i64 = connection.query_row(
+        "SELECT value FROM metadata WHERE key = 'schema_version'",
+        [],
+        |row| row.get(0),
+    )?;
+    if version >= 7 {
+        connection.execute_batch("COMMIT;")?;
+        return Ok(());
+    }
+    let result = connection.execute_batch(
+        "CREATE TABLE IF NOT EXISTS ignore_policy (
+           root TEXT PRIMARY KEY,
+           rules TEXT NOT NULL
+         );
+         UPDATE metadata SET value = 7 WHERE key = 'schema_version';
          COMMIT;",
     );
     if let Err(error) = result {
@@ -2667,6 +2784,38 @@ fn validate_configuration(configuration: &IndexConfiguration) -> Result<(), Inde
     Ok(())
 }
 
+struct IgnorePolicy {
+    root: PathBuf,
+    matcher: CustomIgnoreMatcher,
+}
+
+impl IgnorePolicy {
+    fn ignores(&self, path: &str) -> bool {
+        let path = Path::new(path);
+        path.strip_prefix(&self.root)
+            .is_ok_and(|relative| self.matcher.is_match(path, relative))
+    }
+}
+
+/// Remembers the rules each root is indexed with, so history reads can follow
+/// them. Writes only when the rules for a root change.
+fn record_ignore_policy(
+    connection: &Connection,
+    configuration: &IndexConfiguration,
+) -> Result<(), IndexerError> {
+    let rules = serde_json::to_string(&configuration.custom_ignores)
+        .map_err(|error| IndexerError::new("invalid_ignore_rule", error.to_string()))?;
+    let mut statement = connection.prepare_cached(
+        "INSERT INTO ignore_policy(root, rules) VALUES (?1, ?2)
+         ON CONFLICT(root) DO UPDATE SET rules = excluded.rules WHERE rules <> excluded.rules",
+    )?;
+    for source in &configuration.sources {
+        let root = source.root.to_string_lossy();
+        retry_database_busy(|| statement.execute(params![root, rules]))?;
+    }
+    Ok(())
+}
+
 fn history_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryEntry> {
     Ok(HistoryEntry {
         id: row.get(0)?,
@@ -3210,6 +3359,7 @@ mod tests {
                     before: None,
                     limit: 10,
                     path: None,
+                    include_ignored: false,
                 },
             })
             .unwrap();
@@ -3246,6 +3396,7 @@ mod tests {
                     before: newest.next,
                     limit: 100,
                     path: None,
+                    include_ignored: false,
                 },
             })
             .unwrap();
@@ -3282,9 +3433,199 @@ mod tests {
                 before: Some(2),
                 limit: 1,
                 path: None,
+                include_ignored: false,
             },
         });
         assert_eq!(both.unwrap_err().code, "invalid_request");
+    }
+
+    #[test]
+    fn history_follows_the_current_ignore_rules_without_discarding_rows() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("root");
+        create_dir_all(root.join("cache")).unwrap();
+        let root = root.canonicalize().unwrap();
+        let kept = root.join("kept.txt");
+        let cached = root.join("cache").join("blob.bin");
+        write(&kept, "one").unwrap();
+        write(&cached, "two").unwrap();
+        let mut db = database(&temp);
+        let mut config = configuration(&root, vec![IndexKind::File]);
+        db.index(&config).unwrap();
+        let paths = |page: HistoryPage| {
+            page.entries
+                .into_iter()
+                .map(|entry| {
+                    (
+                        path_text(Path::new(&entry.path)).unwrap().to_owned(),
+                        entry.event,
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let text = |path: &Path| path_text(path).unwrap().to_owned();
+        assert_eq!(db.history(None, 100, None).unwrap().entries.len(), 2);
+
+        // A new rule prunes the cache file. Its rows stay, hidden from history.
+        config.custom_ignores = vec![IgnoreRule {
+            kind: IgnoreRuleKind::Glob,
+            pattern: "cache/**".into(),
+        }];
+        db.index(&config).unwrap();
+        assert!(db
+            .lookup(&text(&cached), IndexKind::File)
+            .unwrap()
+            .is_none());
+        assert_eq!(
+            paths(db.history_before(i64::MAX, 100, None).unwrap()),
+            [(text(&kept), "added".to_owned())]
+        );
+        let everything = |db: &IndexDatabase| {
+            db.read_history(true, i64::MAX, 100, None, true, HISTORY_SCAN_BUDGET)
+                .unwrap()
+        };
+        assert_eq!(
+            paths(everything(&db)),
+            [
+                (text(&cached), "removed".to_owned()),
+                (text(&kept), "added".to_owned()),
+                (text(&cached), "added".to_owned()),
+            ]
+        );
+
+        // A scan budget smaller than the ignored run returns an empty page
+        // that still continues to the next visible row.
+        let cut = db.read_history(true, i64::MAX, 1, None, false, 1).unwrap();
+        assert!(cut.entries.is_empty());
+        let rest = db
+            .read_history(true, cut.next.unwrap(), 1, None, false, 10)
+            .unwrap();
+        assert_eq!(paths(rest), [(text(&kept), "added".to_owned())]);
+
+        // Removing the rule shows the rows again: nothing was thrown away.
+        config.custom_ignores.clear();
+        db.index(&config).unwrap();
+        assert_eq!(
+            db.history_before(i64::MAX, 100, Some(&text(&cached)))
+                .unwrap()
+                .entries
+                .iter()
+                .map(|entry| entry.event.as_str())
+                .collect::<Vec<_>>(),
+            ["added", "removed", "added"]
+        );
+    }
+
+    #[test]
+    fn os_ignore_presets_skip_system_churn_but_never_apps_or_user_files() {
+        // Mirrors INDEXING_IGNORE_PRESETS in Commander/packages/protocol/src/index.ts.
+        // (root, rules, paths ignored, paths kept)
+        type Preset<'a> = (&'a str, &'a [&'a str], &'a [&'a str], &'a [&'a str]);
+        let presets: [Preset; 3] = [
+            (
+                "/",
+                &[
+                    "/private/var/**",
+                    "/private/tmp/**",
+                    "**/Library/Caches/**",
+                    "**/Library/Logs/**",
+                    "**/.Spotlight-V100/**",
+                    "**/.fseventsd/**",
+                    "**/.DocumentRevisions-V100/**",
+                    "**/.TemporaryItems/**",
+                    ".DS_Store",
+                ],
+                &[
+                    "/private/var/log/system.log",
+                    "/private/var/folders/3m/T/x.tmp",
+                    "/private/tmp/claude/x",
+                    "/Users/me/Library/Caches/com.app/data",
+                    "/Library/Logs/DiagnosticReports/x.ips",
+                    "/Volumes/Backup/.Spotlight-V100/store",
+                    "/Users/me/Documents/.DS_Store",
+                ],
+                &[
+                    "/Applications/Safari.app",
+                    "/System/Applications/Mail.app",
+                    "/Users/me/Applications/Tool.app",
+                    "/Users/me/Documents/report.pdf",
+                    "/Users/me/Library/Mobile Documents/notes.txt",
+                    "/Volumes/Backup/photos/a.jpg",
+                ],
+            ),
+            (
+                "C:/",
+                &[
+                    "?:/Windows/**",
+                    "?:/$Recycle.Bin/**",
+                    "?:/System Volume Information/**",
+                    "?:/pagefile.sys",
+                    "?:/hiberfil.sys",
+                    "?:/swapfile.sys",
+                    "**/AppData/Local/Temp/**",
+                    "**/AppData/Local/Microsoft/Windows/INetCache/**",
+                    "Thumbs.db",
+                    "desktop.ini",
+                ],
+                &[
+                    "C:/Windows/System32/drivers/x.sys",
+                    "C:/$Recycle.Bin/S-1-5/x",
+                    "C:/pagefile.sys",
+                    "C:/Users/me/AppData/Local/Temp/x.tmp",
+                    "C:/Users/me/Pictures/Thumbs.db",
+                ],
+                &[
+                    "C:/Program Files/App/app.exe",
+                    "C:/Users/me/AppData/Local/Programs/App/app.exe",
+                    "C:/Users/me/Documents/Windows/notes.txt",
+                ],
+            ),
+            (
+                "/",
+                &[
+                    "/proc/**",
+                    "/sys/**",
+                    "/dev/**",
+                    "/run/**",
+                    "/tmp/**",
+                    "/var/tmp/**",
+                    "/var/log/**",
+                    "/var/cache/**",
+                    "/lost+found/**",
+                ],
+                &[
+                    "/proc/1/status",
+                    "/var/log/syslog",
+                    "/tmp/x",
+                    "/var/cache/apt/x.deb",
+                ],
+                &[
+                    "/usr/share/applications/firefox.desktop",
+                    "/home/me/.local/share/applications/tool.desktop",
+                    "/home/me/tmp/notes.txt",
+                    "/var/lib/postgresql/data",
+                ],
+            ),
+        ];
+        for (root, patterns, ignored, kept) in presets {
+            let rules = patterns
+                .iter()
+                .map(|pattern| IgnoreRule {
+                    kind: IgnoreRuleKind::Glob,
+                    pattern: (*pattern).into(),
+                })
+                .collect::<Vec<_>>();
+            let policy = IgnorePolicy {
+                root: PathBuf::from(root),
+                matcher: CustomIgnoreMatcher::compile(&rules).unwrap(),
+            };
+            for path in ignored {
+                assert!(policy.ignores(path), "{path} should be ignored");
+            }
+            for path in kept {
+                assert!(!policy.ignores(path), "{path} should be kept");
+            }
+        }
     }
 
     #[test]

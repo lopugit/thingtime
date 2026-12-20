@@ -75,6 +75,11 @@
       indexed root. `sqlite3 -readonly <index> "select event, size, indexed_at_ms from record_history where path = '<file>'"`
       must list `added`, `changed` and `removed` in order while the file has left search. A rescan with nothing changed
       adds no rows.
+- [ ] Ignore presets (20 December 2026): tick Linux system files in Settings → Search → Custom ignore list; its rules
+      appear below and save, and unticking removes only them. After upgrading an install with the default list, macOS
+      system files is ticked; untick it, restart Commander and confirm it stays unticked. Search for a file under
+      `/private/var` before and after the next full scan: it must leave search, and
+      `sqlite3 -readonly <index> "select count(*) from ignore_policy"` must list each root.
 - [ ] File history in Thingtime (20 December 2026): with this Commander installed, the Thingtime Mac app's History page
       must list the disposable file's Removed, Changed and Added rows newest first under "Files on this Mac". An older
       Commander that cannot page newest first must be reported as needing an update, not as an empty history.

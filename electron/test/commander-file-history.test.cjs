@@ -19,13 +19,14 @@ async function home(t, binary) {
 	return { temp, history };
 }
 
-function index(database, root, changedPaths) {
-	const request = { id: 'index', operation: 'index', configuration: { sources: [{ id: 'filesystem:/', root, kinds: ['file'] }], ...(changedPaths ? { changedPaths } : {}) } };
+function index(database, root, changedPaths, customIgnores = []) {
+	const request = { id: 'index', operation: 'index', configuration: { sources: [{ id: 'filesystem:/', root, kinds: ['file'] }], customIgnores, ...(changedPaths ? { changedPaths } : {}) } };
 	execFileSync(INDEXER, ['serve', '--database', database], { input: JSON.stringify(request) + '\n' });
 }
 
 test('validates requests at the bridge', () => {
-	assert.deepEqual(parseFileHistoryRequest({ version: '1.0.0' }), { before: Number.MAX_SAFE_INTEGER, limit: 100, path: null });
+	assert.deepEqual(parseFileHistoryRequest({ version: '1.0.0' }), { before: Number.MAX_SAFE_INTEGER, limit: 100, path: null, includeIgnored: false });
+	assert.throws(() => parseFileHistoryRequest({ version: '1.0.0', includeIgnored: 'yes' }));
 	assert.throws(() => parseFileHistoryRequest({ version: '2.0.0' }));
 	assert.throws(() => parseFileHistoryRequest({ version: '1.0.0', before: -1 }));
 	assert.throws(() => parseFileHistoryRequest({ version: '1.0.0', limit: 0 }));
@@ -82,4 +83,11 @@ test('reads added, changed and removed files newest first, in pages and per file
 	assert.equal(rest.next, null);
 	const file = await history.request({ version: '1.0.0', path: report });
 	assert.deepEqual(file.entries.map((entry) => entry.event), ['removed', 'changed', 'added']);
+
+	// History follows the ignore rules the files were last indexed with, and keeps every row.
+	index(history.database, root, null, [{ kind: 'glob', pattern: 'notes.txt' }]);
+	const visible = await history.request({ version: '1.0.0' });
+	assert.ok(visible.entries.every((entry) => !entry.path.endsWith('notes.txt')));
+	const all = await history.request({ version: '1.0.0', includeIgnored: true });
+	assert.deepEqual(all.entries.filter((entry) => entry.path.endsWith('notes.txt')).map((entry) => entry.event), ['removed', 'added']);
 });

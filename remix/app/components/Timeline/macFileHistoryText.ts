@@ -1,4 +1,5 @@
 import type { DesktopFileHistoryEntry, DesktopFileHistoryPage } from '~/utils/electronBridge';
+import type { TimelineSourceEntry } from '../../timeline/sources';
 
 const EVENT_LABELS: Record<DesktopFileHistoryEntry['event'], string> = { added: 'Added', changed: 'Changed', removed: 'Removed' };
 
@@ -21,11 +22,33 @@ const sizeLabel = (bytes: number) => {
 	return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
 };
 
+const OPERATIONS = { added: 'create', changed: 'update', removed: 'delete' } as const;
+
+const placeOf = (path: string) => {
+	const slash = path.lastIndexOf('/');
+	return { name: path.slice(slash + 1) || path, folder: slash > 0 ? path.slice(0, slash) : '/' };
+};
+
+/** One Commander history row as a read-only Timeline source entry. */
+export function macFileSourceEntry(entry: DesktopFileHistoryEntry): TimelineSourceEntry {
+	const { name, folder } = placeOf(entry.path);
+	const kind = entry.kind === 'directory' ? 'folder' : 'file';
+	const fields = [{ name: 'Folder', value: folder }];
+	if (entry.kind === 'file' && entry.size !== null && entry.event !== 'removed') fields.push({ name: 'Size', value: sizeLabel(entry.size) });
+	return {
+		id: String(entry.id),
+		occurredAt: new Date(entry.indexedAtMs).toISOString(),
+		operation: OPERATIONS[entry.event],
+		label: `${EVENT_LABELS[entry.event]} on this Mac`,
+		title: name,
+		kind,
+		fields
+	};
+}
+
 /** Display text for one history row: what happened to which file, where it lives and when Commander saw it. */
 export function macFileHistoryRow(entry: DesktopFileHistoryEntry, locale?: string) {
-	const slash = entry.path.lastIndexOf('/');
-	const name = entry.path.slice(slash + 1) || entry.path;
-	const folder = slash > 0 ? entry.path.slice(0, slash) : '/';
+	const { name, folder } = placeOf(entry.path);
 	const details = [folder];
 	if (entry.kind === 'file' && entry.size !== null && entry.event !== 'removed') details.push(sizeLabel(entry.size));
 	details.push(new Date(entry.indexedAtMs).toLocaleString(locale));

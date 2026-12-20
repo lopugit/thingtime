@@ -347,7 +347,7 @@ export type DesktopFileHistoryEntry = {
 	indexedAtMs: number;
 };
 
-export type DesktopFileHistoryRequest = { version: '1.0.0'; before?: number; limit?: number; path?: string };
+export type DesktopFileHistoryRequest = { version: '1.0.0'; before?: number; limit?: number; path?: string; includeIgnored?: boolean };
 
 export type DesktopFileHistoryPage =
 	| { version: '1.0.0'; available: true; entries: DesktopFileHistoryEntry[]; next: number | null }
