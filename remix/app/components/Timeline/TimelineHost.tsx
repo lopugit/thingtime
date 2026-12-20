@@ -1,4 +1,5 @@
 import { readActionOutcome, actionOutcomeDescription } from '../../timeline/actionOutcome';
+import { MacFileHistory } from './MacFileHistory';
 import { TimelineEventBrowser, VersionNameBadge } from './TimelineEventBrowser';
 import { TimelineVersionNameEditor } from './TimelineVersionNameEditor';
 import { HistoryChangeBox, TimelineCompareNow, useTimelineCompareNow } from './TimelineCompareNow';
@@ -543,6 +544,7 @@ export function HistoryPage() {
 			<TimelineStorageProvider storage={storage}>
 				<TimelinePanel key={`${user?.id}:${storage}`} thingId={null} urlState />
 			</TimelineStorageProvider>
+			<MacFileHistory />
 		</PageShell>
 	);
 }
