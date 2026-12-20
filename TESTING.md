@@ -6771,6 +6771,13 @@ halves.
 - [x] Commander record history (20 December 2026): deleting or changing an indexed file must never discard its
       record. `cargo test -p commander-indexer --lib history_keeps_every_record` covers added, changed and removed
       events, unchanged rescans and overlapping sources adding nothing, and paging through the `history` operation.
+- [ ] Files on this Mac in History (20 December 2026): in the Thingtime Mac app, open History and expand "Files on
+      this Mac". Create, edit and delete a disposable file under a Commander root: after reopening the section it must
+      list Removed, Changed and Added for that file, newest first, with the time Commander saw each, and Show more must
+      continue the list. With Commander missing, not yet indexed or too old to page newest first, the section must say
+      so instead of showing an empty list. The section must not appear in a browser. Automated:
+      `node --test electron/test/commander-file-history.test.cjs` (real indexer), `cargo test -p commander-indexer
+      --lib history_keeps_every_record` and `node --import tsx --test remix/app/components/Timeline/macFileHistoryText.test.ts`.
 - [x] Commander live-save cost (20 December 2026): a live save must not scan every record. Pruning an ejected drive
       during a live save reads `source_status` and deletes by `source_id`; only a full scan sweeps the table.
       `cargo test -p commander-indexer --lib a_live_save_prunes_a_disconnected_source` covers the eject case. On a

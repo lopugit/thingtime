@@ -318,8 +318,11 @@ pub struct HistoryEntry {
 #[serde(rename_all = "camelCase")]
 pub struct HistoryPage {
     pub entries: Vec<HistoryEntry>,
-    /// Pass as `after` for the next page; absent on the last page.
+    /// Pass as `after` (or `before`, newest first) for the next page;
+    /// absent on the last page.
     pub next: Option<i64>,
+    /// `oldest` or `newest` first. Older indexers omit it and ignore `before`.
+    pub order: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -365,6 +368,9 @@ pub enum IndexerOperation {
     History {
         #[serde(default)]
         after: Option<i64>,
+        /// Newest first: entries older than this id.
+        #[serde(default)]
+        before: Option<i64>,
         limit: usize,
         #[serde(default)]
         path: Option<String>,
@@ -820,23 +826,46 @@ impl IndexDatabase {
                     path,
                     i64::try_from(limit).unwrap_or(i64::MAX)
                 ],
-                |row| {
-                    Ok(HistoryEntry {
-                        id: row.get(0)?,
-                        path: row.get(1)?,
-                        kind: row.get(2)?,
-                        event: row.get(3)?,
-                        modified_at_ms: row.get(4)?,
-                        size: row.get(5)?,
-                        indexed_at_ms: row.get(6)?,
-                    })
-                },
+                history_entry,
             )?
             .collect::<Result<Vec<_>, _>>()?;
         let next = (entries.len() == limit && limit > 0)
             .then(|| entries.last().map(|entry| entry.id))
             .flatten();
-        Ok(HistoryPage { entries, next })
+        Ok(HistoryPage {
+            entries,
+            next,
+            order: "oldest".into(),
+        })
+    }
+
+    /// Newest first, for a timeline: entries with ids below `before`. Pass
+    /// `i64::MAX` for the newest page.
+    pub fn history_before(
+        &self,
+        before: i64,
+        limit: usize,
+        path: Option<&str>,
+    ) -> Result<HistoryPage, IndexerError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, path, kind, event, modified_at_ms, size, indexed_at_ms
+             FROM record_history WHERE id < ?1 AND (?2 IS NULL OR path = ?2)
+             ORDER BY id DESC LIMIT ?3",
+        )?;
+        let entries = statement
+            .query_map(
+                params![before, path, i64::try_from(limit).unwrap_or(i64::MAX)],
+                history_entry,
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+        let next = (entries.len() == limit && limit > 0)
+            .then(|| entries.last().map(|entry| entry.id))
+            .flatten();
+        Ok(HistoryPage {
+            entries,
+            next,
+            order: "newest".into(),
+        })
     }
 
     pub fn status(&self) -> Result<IndexStatus, IndexerError> {
@@ -946,8 +975,24 @@ impl IndexDatabase {
             IndexerOperation::Lookup { path, kind } => {
                 serde_json::to_value(self.lookup(&path, kind)?)
             }
-            IndexerOperation::History { after, limit, path } => {
-                serde_json::to_value(self.history(after, limit, path.as_deref())?)
+            IndexerOperation::History {
+                after,
+                before,
+                limit,
+                path,
+            } => {
+                if after.is_some() && before.is_some() {
+                    return Err(IndexerError::new(
+                        "invalid_request",
+                        "pass either after or before, not both",
+                    ));
+                }
+                match before {
+                    Some(before) => {
+                        serde_json::to_value(self.history_before(before, limit, path.as_deref())?)
+                    }
+                    None => serde_json::to_value(self.history(after, limit, path.as_deref())?),
+                }
             }
         }
         .map_err(|error| IndexerError::new("serialization_error", error.to_string()))?;
@@ -2622,6 +2667,18 @@ fn validate_configuration(configuration: &IndexConfiguration) -> Result<(), Inde
     Ok(())
 }
 
+fn history_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryEntry> {
+    Ok(HistoryEntry {
+        id: row.get(0)?,
+        path: row.get(1)?,
+        kind: row.get(2)?,
+        event: row.get(3)?,
+        modified_at_ms: row.get(4)?,
+        size: row.get(5)?,
+        indexed_at_ms: row.get(6)?,
+    })
+}
+
 fn next_generation(connection: &Connection) -> Result<i64, IndexerError> {
     connection.execute(
         "UPDATE metadata SET value = value + 1 WHERE key = 'generation'",
@@ -3150,6 +3207,7 @@ mod tests {
                 id: "history".into(),
                 operation: IndexerOperation::History {
                     after: first.next,
+                    before: None,
                     limit: 10,
                     path: None,
                 },
@@ -3164,6 +3222,69 @@ mod tests {
                 > 0
         );
         assert!(response.result["next"].is_null());
+
+        // Newest first, as a timeline reads it, in pages that meet exactly.
+        let all = db.history(None, 100, None).unwrap().entries;
+        let newest = db.history_before(i64::MAX, 2, None).unwrap();
+        assert_eq!(
+            newest
+                .entries
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>(),
+            all.iter()
+                .rev()
+                .take(2)
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>()
+        );
+        let older = db
+            .handle_request(IndexerRequest {
+                id: "older".into(),
+                operation: IndexerOperation::History {
+                    after: None,
+                    before: newest.next,
+                    limit: 100,
+                    path: None,
+                },
+            })
+            .unwrap();
+        let older_ids = older.result["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["id"].as_i64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            older_ids,
+            all.iter()
+                .rev()
+                .skip(2)
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>()
+        );
+        assert!(older.result["next"].is_null());
+        assert_eq!(older.result["order"], "newest");
+        assert_eq!(response.result["order"], "oldest");
+        assert_eq!(
+            db.history_before(i64::MAX, 100, Some(&text(&gone)))
+                .unwrap()
+                .entries
+                .iter()
+                .map(|entry| entry.event.as_str())
+                .collect::<Vec<_>>(),
+            ["removed", "added"]
+        );
+        let both = db.handle_request(IndexerRequest {
+            id: "both".into(),
+            operation: IndexerOperation::History {
+                after: Some(1),
+                before: Some(2),
+                limit: 1,
+                path: None,
+            },
+        });
+        assert_eq!(both.unwrap_err().code, "invalid_request");
     }
 
     #[test]
