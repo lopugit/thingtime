@@ -2449,14 +2449,33 @@ ipcMain.handle('thingtime-desktop:file-history', (event, request) => {
 ipcMain.handle('thingtime-desktop:timeline-sources', (event, request) => {
  requireSpeechSender(event, mainWindow, appOrigin);
  requireRendererMatchesConfiguredNode(event);
+ return getTimelineSources().request(request);
+});
+
+function getTimelineSources() {
  timelineSources ??= new TimelineSources({
   files: commanderFileHistory,
   userData: app.getPath('userData'),
   reveal: (filePath) => shell.showItemInFolder(filePath),
-  openExternal: (url) => shell.openExternal(url)
+  openExternal: (url) => shell.openExternal(url),
+  // Saving to the account goes through Thingtime Node, which holds this Mac's
+  // device credential. Development apps have no Node, so they stay read-only.
+  node: isolatedMode || process.platform !== 'darwin' ? null : {
+   save: (parameters) => thingtimeNode.request('device-things.save', parameters),
+   pairedDeviceIds: async () => (await thingtimeNode.status()).deviceIds ?? []
+  }
  });
- return timelineSources.request(request);
-});
+ return timelineSources;
+}
+
+// New changes to saved device Things upload in the background. A run with
+// nothing saved reads one small local file and stops.
+const DEVICE_THINGS_SYNC_MS = 5 * 60_000;
+if (!isolatedMode && process.platform === 'darwin') {
+ const syncDeviceThings = () => void getTimelineSources().sync().catch(() => {});
+ setTimeout(syncDeviceThings, 60_000).unref?.();
+ setInterval(syncDeviceThings, DEVICE_THINGS_SYNC_MS).unref?.();
+}
 ipcMain.handle('thingtime-desktop:node-control', (event, request) => nodeControlService(event, request));
 ipcMain.handle('thingtime-desktop:node-location', (event, request) => nodeLocationRequest(event, request));
 ipcMain.handle('thingtime-desktop:node-status', (event) => nodeGetStatus(event));

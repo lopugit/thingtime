@@ -123,7 +123,17 @@ time: create the account copy.
    - un-sync stopping uploads.
 4. Paths are private: never in logs or error messages.
 
-## Next
+## Built (21 December 2026)
+
+Built in [#1737](https://github.com/lopugit/thingtime/pull/1737) as designed,
+with one addition found in live testing: the account used to add its own
+"Created Thing"/"Edited Thing" revision next to each uploaded Mac event, so
+History showed each change twice or three times. Device saves now write with
+`recordsOwnHistory`, and History shows one card per change. What is left is
+acceptance on the installed apps after merge (the development Mac app has no
+Thingtime Node) and the notarised Commander build with folder history.
+
+## Next (as planned on 20 December)
 
 - A `PLAN/` entry with milestones:
   1. Server: accept device Things and their events, version bumps, manifest.

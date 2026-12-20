@@ -30,12 +30,13 @@ async function bundleIdentifier(bundle) {
 
 function parseFileHistoryRequest(request) {
 	if (!request || typeof request !== 'object' || request.version !== FILE_HISTORY_VERSION) throw new Error('Unsupported file history request.');
-	const { before = null, limit = DEFAULT_LIMIT, path: filePath = null, includeIgnored = false } = request;
+	const { before = null, limit = DEFAULT_LIMIT, path: filePath = null, under = null, includeIgnored = false } = request;
 	if (before !== null && !(Number.isSafeInteger(before) && before > 0)) throw new Error('Invalid file history cursor.');
 	if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) throw new Error('Invalid file history page size.');
 	if (filePath !== null && (typeof filePath !== 'string' || !filePath.startsWith('/') || filePath.includes('\0'))) throw new Error('Invalid file history path.');
+	if (under !== null && (typeof under !== 'string' || !under.startsWith('/') || under.includes('\0') || filePath !== null)) throw new Error('Invalid file history folder.');
 	if (typeof includeIgnored !== 'boolean') throw new Error('Invalid file history option.');
-	return { before: before ?? NEWEST, limit, path: filePath, includeIgnored };
+	return { before: before ?? NEWEST, limit, path: filePath, under, includeIgnored };
 }
 
 class CommanderFileHistory {
@@ -74,10 +75,12 @@ class CommanderFileHistory {
 		const result = await this.#read(binary, request);
 		// Commander builds before newest-first paging ignore `before`.
 		if (result.order !== 'newest') return { version: FILE_HISTORY_VERSION, available: false, reason: 'commander-outdated' };
+		// `under` is echoed only by indexers that apply it; older ones return every path.
+		if (request.under !== null && result.under !== request.under) return { version: FILE_HISTORY_VERSION, available: false, reason: 'commander-outdated' };
 		return { version: FILE_HISTORY_VERSION, available: true, entries: result.entries, next: result.next ?? null };
 	}
 
-	#read(binary, { before, limit, path: filePath, includeIgnored }) {
+	#read(binary, { before, limit, path: filePath, under, includeIgnored }) {
 		return new Promise((resolve, reject) => {
 			const child = this.spawnProcess(binary, ['serve', '--reader', '--database', this.database], { stdio: ['pipe', 'pipe', 'ignore'] });
 			let buffered = '';
@@ -112,7 +115,7 @@ class CommanderFileHistory {
 					return finish(null, message.result);
 				}
 			});
-			child.stdin.write(JSON.stringify({ id: 'file-history', operation: 'history', before, limit, path: filePath, includeIgnored }) + '\n');
+			child.stdin.write(JSON.stringify({ id: 'file-history', operation: 'history', before, limit, path: filePath, ...(under ? { under } : {}), includeIgnored }) + '\n');
 		});
 	}
 }

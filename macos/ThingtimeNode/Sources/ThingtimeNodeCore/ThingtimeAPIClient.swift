@@ -50,6 +50,7 @@ private actor DeviceCapabilityCache {
     private var resources = false
     private var scripts = false
     private var displayPower = false
+    private var deviceThings = false
     func isFresh() -> Bool { checkedAt.map { Date().timeIntervalSince($0) < 300 } ?? false }
     func supportsBatteryDetails() -> Bool { batteryDetails }
     func supportsFileSyncIdentity() -> Bool { fileSyncIdentity }
@@ -57,9 +58,10 @@ private actor DeviceCapabilityCache {
     func supportsResources() -> Bool { resources }
     func supportsScripts() -> Bool { scripts }
     func supportsDisplayPower() -> Bool { displayPower }
+    func supportsDeviceThings() -> Bool { deviceThings }
     func accept(
         supportsBatteryDetails: Bool, supportsFileSyncIdentity: Bool, supportsMenuBar: Bool,
-        supportsResources: Bool, supportsScripts: Bool, supportsDisplayPower: Bool
+        supportsResources: Bool, supportsScripts: Bool, supportsDisplayPower: Bool, supportsDeviceThings: Bool = false
     ) {
         batteryDetails = supportsBatteryDetails
         fileSyncIdentity = supportsFileSyncIdentity
@@ -67,6 +69,7 @@ private actor DeviceCapabilityCache {
         resources = supportsResources
         scripts = supportsScripts
         displayPower = supportsDisplayPower
+        deviceThings = supportsDeviceThings
         checkedAt = Date()
     }
 }
@@ -249,7 +252,8 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             supportsMenuBar: Self.supportsMenuBar(data, origin: baseURL),
             supportsResources: Self.supportsResources(data, origin: baseURL),
             supportsScripts: Self.supportsScripts(data, origin: baseURL),
-            supportsDisplayPower: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.devices-node-commands": "1.12.0"])
+            supportsDisplayPower: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.devices-node-commands": "1.12.0"]),
+            supportsDeviceThings: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.devices-node-things": "1.0.0"])
         )
     }
 
@@ -790,6 +794,14 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             throw ThingtimeAPIClientError.rejected(status: response.statusCode)
         }
         return try decoder.decode(Response.self, from: data)
+    }
+
+    /// Saves device-stored Things (records only, never file contents) with this device's own credential.
+    public func saveDeviceThings(_ body: JSONValue, deviceID: String) async throws -> JSONValue {
+        try await requireCapabilities(force: !(await capabilityCache.supportsDeviceThings()))
+        guard await capabilityCache.supportsDeviceThings() else { throw ThingtimeAPIClientError.incompatibleCapabilities }
+        let credential = try await requireCredential(deviceID: deviceID)
+        return try await send(path: "api/v1/devices/node/things", body: body, credential: credential.refreshToken)
     }
 
     public func verifyAlertLease(_ command: LeasedCommand) async throws {

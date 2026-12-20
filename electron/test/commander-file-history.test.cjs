@@ -25,7 +25,7 @@ function index(database, root, changedPaths, customIgnores = []) {
 }
 
 test('validates requests at the bridge', () => {
-	assert.deepEqual(parseFileHistoryRequest({ version: '1.0.0' }), { before: Number.MAX_SAFE_INTEGER, limit: 100, path: null, includeIgnored: false });
+	assert.deepEqual(parseFileHistoryRequest({ version: '1.0.0' }), { before: Number.MAX_SAFE_INTEGER, limit: 100, path: null, under: null, includeIgnored: false });
 	assert.throws(() => parseFileHistoryRequest({ version: '1.0.0', includeIgnored: 'yes' }));
 	assert.throws(() => parseFileHistoryRequest({ version: '2.0.0' }));
 	assert.throws(() => parseFileHistoryRequest({ version: '1.0.0', before: -1 }));

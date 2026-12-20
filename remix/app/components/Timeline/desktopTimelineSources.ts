@@ -1,7 +1,7 @@
 import React from 'react';
 import { getElectronBridge } from '~/utils/electronBridge';
 import type { TimelineEvent } from '../../timeline/contract';
-import type { DeviceThing, TimelineSource, TimelineSourceManifest, TimelineSourcePage } from '../../timeline/sources';
+import type { DeviceThing, DeviceThingStorage, TimelineSource, TimelineSourceManifest, TimelineSourcePage } from '../../timeline/sources';
 import { macFileHistoryUnavailable } from './macFileHistoryText';
 
 const VERSION = '1.0.0' as const;
@@ -51,6 +51,7 @@ function desktopSource(found: TimelineSourceManifest, request: NonNullable<Retur
 				things: Array.isArray(reply.things) ? (reply.things as DeviceThing[]) : [],
 				notes: object(reply.notes) ? (reply.notes as never) : {},
 				names: object(reply.names) ? (reply.names as never) : {},
+				saved: object(reply.saved) ? (reply.saved as Record<string, DeviceThingStorage>) : {},
 				next: typeof reply.next === 'number' ? reply.next : null
 			};
 		},
@@ -58,6 +59,17 @@ function desktopSource(found: TimelineSourceManifest, request: NonNullable<Retur
 		openInApp: async (thingId) => void (await send('open-commander', { thingId })),
 		note: async (thingId, eventId, text) => void (await send('note', { thingId, eventId, text })),
 		removeNote: async (thingId, eventId, noteId) => void (await send('remove-note', { thingId, eventId, noteId })),
-		name: async (thingId, eventId, name) => void (await send('name', { thingId, eventId, name }))
+		name: async (thingId, eventId, name) => void (await send('name', { thingId, eventId, name })),
+		...(found.saves === true
+			? {
+					save: async (thingId: string, ownerId: string) => {
+						const reply = await send('save', { thingId, ownerId });
+						const saved = object(reply.saved) ? (reply.saved as DeviceThingStorage) : null;
+						if (reply.ok !== true) throw new Error(saved?.error || 'Could not save to your account. Try again.');
+						return saved;
+					},
+					keep: async (thingId: string) => void (await send('keep', { thingId }))
+				}
+			: {})
 	};
 }
