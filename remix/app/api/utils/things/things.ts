@@ -1313,6 +1313,7 @@ export const SEEDED_DATA_APP_RESERVED_ID_PREFIX = 'data-app-';
 // round-tripping), so client-supplied ids are allowed — but they must be sane
 // strings, not arbitrary JSON values (the v1 route stored anything truthy),
 // and must not squat the migration's reserved id namespace.
+export const isDeviceThingShareId = (id: string, store: string) => /^device:[a-f0-9]{24}$/.test(store) && id.startsWith(`${store}:`) && /^[a-f0-9]{32}$/.test(id.slice(store.length + 1));
 export const sanitizeShareId = (value: unknown): string | null | Fail => {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string') return fail(400, 'shareId must be a string');
@@ -1323,6 +1324,8 @@ export const sanitizeShareId = (value: unknown): string | null | Fail => {
   }
   if (
     trimmed.startsWith('device-debug-') || trimmed.startsWith('device-diagnostic-') ||
+    // Device-stored Things keep their ids in the account; only their paired device's route creates them.
+    trimmed.startsWith('device:') ||
     trimmed.startsWith('account-link-') ||
     trimmed.startsWith('app-allowlist:') ||
     trimmed.startsWith('feed-algorithm-weight-') ||
@@ -1473,6 +1476,8 @@ export type CreateThingHooks = {
 	postAttachments?: { hasAny: boolean; hasVisual: boolean };
 	afterInsert?: (doc: ThingDoc, session: any) => Promise<void>;
 	sourceDeviceId?: string;
+	/** Trusted device route only: allows ids `<deviceStore>:<32 hex>` for that store. */
+	deviceStore?: string;
 };
 
 // audience for a new thing: explicit acl > legacy visibility name > default
@@ -1593,7 +1598,9 @@ export const createThing = async (
   const tags = sanitizeTags(input.tags);
   if (isFail(tags)) return tags;
 
-  const shareId = sanitizeShareId(input.shareId);
+  const shareId = hooks.deviceStore && typeof input.shareId === 'string' && isDeviceThingShareId(input.shareId, hooks.deviceStore)
+    ? input.shareId
+    : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
 
   // App writes ride the ONE app-acl clamp (namespace.resolveAppScopedAcl):
