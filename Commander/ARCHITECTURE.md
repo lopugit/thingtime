@@ -202,8 +202,11 @@ modified time or size changes (`changed`), or no source holds it any more (`remo
 Overlapping sources share one history per path and kind. Search rows are still replaced and deleted as files change, but
 the indexer never prunes this history; it is kept for Thingtime's Timeline and read in pages through the `history`
 operation (`after` for oldest first or `before` for newest first, `limit`, optional `path`; each page reports its
-`order`). The Thingtime Mac app reads it newest first through `serve --reader` for the "Files on this Mac" section of
-its History page; nothing is uploaded. History starts at the migration, so files indexed before it have no
+`order`). Each entry also carries `previous`, the record's state at its previous entry for that path and kind, so a
+change can show what it changed. The Thingtime Mac app reads it newest first through `serve --reader` for its History
+page, where each entry is a Timeline event about a device-stored Thing; nothing is uploaded. Other apps can open the
+launcher with a search through `com.thingtime.commander://search?q=<text>` (`CommanderSearchLink.swift`), which
+History's **Open in Commander** uses. History starts at the migration, so files indexed before it have no
 `added` row. Schema 6 makes full scans resumable. A full scan (no changed paths, no entry cap) stages its rows in
 `<index>.scan/<family>.sqlite3` and its directory queue in `<index>.scan/<family>.frontier`, committed every 250 ms and
 at every progress report, and records each directory it has finished. A scan stopped by its timeout, a crash or a

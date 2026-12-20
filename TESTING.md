@@ -6771,12 +6771,16 @@ halves.
 - [x] Commander record history (20 December 2026): deleting or changing an indexed file must never discard its
       record. `cargo test -p commander-indexer --lib history_keeps_every_record` covers added, changed and removed
       events, unchanged rescans and overlapping sources adding nothing, and paging through the `history` operation.
-- [ ] Timeline sources (20 December 2026): in the Thingtime Mac app with Commander installed, open History →
-      Everything. Recent Mac file changes appear among account changes in List, Cards, Line and Frames, labelled
-      "Files on this Mac · Read on this device · not synced". Clicking one opens nothing; arrow, Home and End keys
-      skip them; Load older changes reads older file changes; This device hides them (`device=off`); Source →
-      This device shows only them; This Thing and Page + related never show them. No horizontal scroll at 375 px.
-      Automated: `node --import tsx --test app/timeline/sources.test.ts` in `remix`.
+- [ ] Device Things in History (20 December 2026): in the Thingtime Mac app with Commander installed, open History →
+      Everything. Mac file changes appear among account changes in List, Cards, Line and Frames as "Added/Changed/
+      Removed on this Mac · Kept on this device · not synced", and the toolbar has a "Files on this Mac" switch
+      (`hide=commander-files`). Click a file change: the detail shows path, type, size and modified time (before → after
+      for a change). This Thing's history lists only that file; Reveal in Finder selects it in Finder; Open in Commander
+      opens Commander searching for its path. Add a note and a version name, reload: both remain, and
+      `device-things.json` in the app profile holds them; nothing reaches the account. No horizontal scroll at 375 px.
+      Automated: `node --import tsx --test app/timeline/sources.test.ts` in `remix`, `node --test
+      test/timeline-sources.test.cjs` in `electron`, `swift test --filter CommanderSearchLinkTests` in
+      `Commander/hosts/macos`.
 - [ ] Commander ignore presets and history (20 December 2026): in Commander → Search → Custom ignore list, tick and
       untick macOS, Windows and Linux system files; each adds or removes only its own rules and other rules stay. After
       upgrading, an untouched default list must show macOS system files ticked once; unticking it must survive a restart.

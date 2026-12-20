@@ -3,8 +3,7 @@ import { Checkbox, Spinner } from '@chakra-ui/react';
 import { QuietButton, QuietCopy, QuietDisclosure, QuietRow } from '../Quiet';
 import { quietStyle } from '~/theme/quiet';
 import { getElectronBridge, type DesktopFileHistoryEntry } from '~/utils/electronBridge';
-import { macFileHistoryRow, macFileHistoryUnavailable, macFileSourceEntry } from './macFileHistoryText';
-import type { TimelineSource } from '../../timeline/sources';
+import { macFileHistoryRow, macFileHistoryUnavailable } from './macFileHistoryText';
 
 // Processing page size only: Show more reads the rest of the history.
 const PAGE = 50;
@@ -16,22 +15,6 @@ const FILL_CALLS = 20;
  * Mac, newest first. Read locally through the desktop bridge and never
  * uploaded. Hidden outside the Mac app.
  */
-/** Commander's file history as a read-only Timeline source, in the Mac app only. */
-export function macFileTimelineSource(): TimelineSource | null {
-	const bridge = getElectronBridge();
-	const request = bridge?.fileHistoryVersion === '1.0.0' ? bridge.fileHistoryRequest : undefined;
-	if (!request) return null;
-	return {
-		id: 'mac-files',
-		label: 'Files on this Mac',
-		read: async (before, limit) => {
-			const page = await request({ version: '1.0.0', limit, ...(before ? { before } : {}) });
-			if ('reason' in page) return { unavailable: macFileHistoryUnavailable(page.reason) };
-			return { entries: page.entries.map(macFileSourceEntry), next: page.next };
-		}
-	};
-}
-
 export function MacFileHistory() {
 	const bridge = getElectronBridge();
 	const request = bridge?.fileHistoryVersion === '1.0.0' ? bridge.fileHistoryRequest : undefined;
