@@ -1243,10 +1243,28 @@ impl IndexDatabase {
                     .join(", ");
                 format!("source_id LIKE ?1 AND source_id NOT IN ({placeholders})")
             };
-            transaction.execute(
-                &format!("DELETE FROM records WHERE {selection}"),
-                params_from_iter(values.iter()),
-            )?;
+            if configuration.changed_paths.is_empty() {
+                // A full scan sweeps every record, including any without status.
+                transaction.execute(
+                    &format!("DELETE FROM records WHERE {selection}"),
+                    params_from_iter(values.iter()),
+                )?;
+            } else {
+                // A live save runs every few seconds: find absent sources in the
+                // small status table and delete them through the source index,
+                // instead of scanning millions of records each time.
+                let absent = transaction
+                    .prepare(&format!(
+                        "SELECT DISTINCT source_id FROM source_status WHERE {selection}"
+                    ))?
+                    .query_map(params_from_iter(values.iter()), |row| {
+                        row.get::<_, String>(0)
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?;
+                for source_id in absent {
+                    transaction.execute("DELETE FROM records WHERE source_id = ?1", [source_id])?;
+                }
+            }
             transaction.execute(
                 &format!("DELETE FROM source_status WHERE {selection}"),
                 params_from_iter(values.iter()),
@@ -3625,6 +3643,66 @@ mod tests {
             .expect("query");
         assert_eq!(records.records.len(), 1);
         assert_eq!(records.records[0].name, "boot.txt");
+    }
+
+    #[test]
+    fn a_live_save_prunes_a_disconnected_source_without_a_full_scan() {
+        let temp = TempDir::new().expect("tempdir");
+        let boot = temp.path().join("boot");
+        let volume = temp.path().join("volume");
+        create_dir_all(&boot).expect("boot directory");
+        create_dir_all(&volume).expect("volume directory");
+        write(boot.join("boot.txt"), "boot").expect("boot file");
+        write(volume.join("volume.txt"), "volume").expect("volume file");
+        let source = |id: &str, root: &Path| IndexSource {
+            id: id.to_owned(),
+            root: root.to_path_buf(),
+            kinds: vec![IndexKind::File],
+            respect_git_ignore: true,
+            include_hidden: false,
+            follow_symlinks: false,
+            max_depth: None,
+        };
+        let mut first = configuration(&boot, vec![IndexKind::File]);
+        first.sources = vec![
+            source("filesystem:/", &boot),
+            source("filesystem:/Volumes/Work", &volume),
+        ];
+        first.prune_source_prefixes = vec!["filesystem:".to_owned()];
+        let mut database = database(&temp);
+        database.index(&first).expect("initial index");
+
+        // The drive is ejected; the next live save names only the boot disk.
+        let mut live = first.clone();
+        live.sources.truncate(1);
+        live.changed_paths = vec![boot.join("new.txt")];
+        write(boot.join("new.txt"), "new").expect("new file");
+        database.index(&live).expect("live save");
+
+        let names = database
+            .query(&QueryRequest {
+                query: String::new(),
+                kinds: vec![IndexKind::File],
+                limit: Some(20),
+            })
+            .expect("query")
+            .records
+            .into_iter()
+            .map(|record| record.name)
+            .collect::<HashSet<_>>();
+        assert_eq!(
+            names,
+            HashSet::from(["boot.txt".to_owned(), "new.txt".to_owned()])
+        );
+        let statuses: i64 = database
+            .connection
+            .query_row(
+                "SELECT count(*) FROM source_status WHERE source_id = 'filesystem:/Volumes/Work'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("status");
+        assert_eq!(statuses, 0);
     }
 
     #[test]

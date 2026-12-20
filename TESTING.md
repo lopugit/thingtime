@@ -6771,6 +6771,11 @@ halves.
 - [x] Commander record history (20 December 2026): deleting or changing an indexed file must never discard its
       record. `cargo test -p commander-indexer --lib history_keeps_every_record` covers added, changed and removed
       events, unchanged rescans and overlapping sources adding nothing, and paging through the `history` operation.
+- [x] Commander live-save cost (20 December 2026): a live save must not scan every record. Pruning an ejected drive
+      during a live save reads `source_status` and deletes by `source_id`; only a full scan sweeps the table.
+      `cargo test -p commander-indexer --lib a_live_save_prunes_a_disconnected_source` covers the eject case. On a
+      1M-record index a live save took 0.14 s before and 0.006 s after; on the 16.6 GB installed index the live writer
+      had run at about 90% CPU from this scan alone.
 - [x] Commander resumable full scans (20 December 2026): a full scan that reaches its timeout must keep its progress
       and finish over later runs, and live saves must not wait for it or be undone by it.
       `cargo test -p commander-indexer --lib stopped_full_scan full_scan_never` and `--test resume` cover resume within
