@@ -1151,6 +1151,11 @@ second kind of subject. Where a Thing is stored is a property, `store`.
   Notes and names are the device Thing's own properties: they are saved in
   `device-things.json` in the Mac app's profile and never leave the Mac.
   **This Thing's history** reads only that Thing's source by path.
+  **Compare from this version** works as it does for account versions: pick
+  a second version of the same Thing and the panel lists what differs (size,
+  modified and indexed times, or Removed). It is read-only, and `deviceComparison`
+  in `remix/app/timeline/sources.ts` uses the same same-Thing checks as
+  `historyComparison`.
 - **Switches.** Each source has its own toolbar switch, on by default
   (`hide=<source id>,…` in the URL). **Source → This device** shows only
   device events. Actions take a Thing id the source returned, never a path, so

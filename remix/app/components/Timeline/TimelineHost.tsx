@@ -147,6 +147,8 @@ function TimelinePanel({
 				const source = external.sourceOf(selected);
 				if (source) await external.reloadThing(source, selected.thingId);
 			}}
+			compareFrom={compareFrom}
+			onCompare={(event) => setComparison(event ? { identity: timeline.identity, event } : null)}
 		/>
 	) : selected ? (
 		<Box flex="1" minW={0} borderRadius="xl" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" p={4}>

@@ -1,4 +1,5 @@
-import { historyDay, type HistoryCard } from './browserModel.ts';
+import { historyComparison, historyDay, type HistoryCard } from './browserModel.ts';
+import type { TimelineChange, TimelineValue } from './changes.ts';
 import type { TimelineEvent } from './contract.ts';
 import type { LocalTimelineRow } from './localStore.ts';
 import type { HistoryNoteView } from './notes.ts';
@@ -59,6 +60,35 @@ export const sizeLabel = (bytes: number) => {
 	}
 	return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
 };
+
+const DEVICE_FIELDS: Record<string, string> = { path: 'Path', kind: 'Type', size: 'Size', modifiedAt: 'Modified', indexedAt: 'Indexed' };
+
+/**
+ * Compares two versions of one device Thing, read-only, with the same checks as
+ * account versions (same Thing, same adapter). Sizes and times read as people
+ * write them; a version where the Thing was removed reads as Removed.
+ */
+export function deviceComparison(first: TimelineEvent, second: TimelineEvent): { error: string; changes: TimelineChange[] } {
+	const result = historyComparison(first, second);
+	if (result.error) return { error: result.error, changes: [] };
+	const show = (key: string, slot: TimelineValue): TimelineValue => {
+		if (!slot.exists || slot.value === null) return slot;
+		if (key === 'size' && typeof slot.value === 'number') return { exists: true, value: sizeLabel(slot.value) };
+		if ((key === 'modifiedAt' || key === 'indexedAt') && typeof slot.value === 'string') return { exists: true, value: new Date(slot.value).toLocaleString() };
+		return slot;
+	};
+	const state = (slot: TimelineValue): TimelineValue => ({ exists: true, value: slot.exists ? 'On this device' : 'Removed' });
+	return {
+		error: '',
+		changes: result.changes.flatMap((change) =>
+			!change.path.length
+				? [{ path: ['State'], before: state(change.before), after: state(change.after) }]
+				: change.path.length === 1 && DEVICE_FIELDS[change.path[0]]
+				? [{ path: [DEVICE_FIELDS[change.path[0]]], before: show(change.path[0], change.before), after: show(change.path[0], change.after) }]
+				: []
+		)
+	};
+}
 
 /** A History card for a device event. The event is real; it is only never synced. */
 export function deviceEventCard(source: Pick<TimelineSourceManifest, 'label'>, event: TimelineEvent, thing: DeviceThing | undefined, notes: DeviceNote[] = [], name?: string): HistoryCard {
