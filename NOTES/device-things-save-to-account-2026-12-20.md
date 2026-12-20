@@ -1,0 +1,93 @@
+# Saving device Things to the account (20 December 2026)
+
+Status: design note. Nothing here is built yet.
+
+## Where this comes from
+
+- #1735 made Commander's file history real Timeline events about
+  device-stored Things (`store: "device:<deviceId>"`). They never leave the Mac:
+  the Timeline server refuses any event that carries `store`.
+- #1736 added compare for two versions of one device Thing.
+- The project manager chat set the next step (20 December 2026): "Save to
+  account" for each file and "sync this folder" for each folder. Both are off
+  by default and both can be undone; un-sync goes back to device-only and stops
+  uploads. The same Thing id moves from `device:<id>` to the account. Its notes
+  and names go with it, and `api.timeline` is bumped because the server now
+  accepts those Things.
+- The owner's rules: nothing uploads by default, history is never deleted, and
+  every option is a user switch.
+
+## What already exists
+
+Thingtime already has per-Thing storage choices
+([`docs/thing-storage.md`](../docs/thing-storage.md),
+`api.things-storage-policy` 1.0.0, `remix/app/components/Things/thingStorageClient.ts`):
+
+| Choice | Meaning today (account Things) |
+| --- | --- |
+| Sync with cloud | Automatic cloud sync and the normal local copy. |
+| Keep on this device | Keep a copy here and pause cloud sync. An existing cloud copy stays. |
+| Cloud only | Verify the cloud copy, then release this device's copy. |
+| Cloud and this device | Keep both. |
+
+It also has automatic rules per device (`AutomaticThingStorageRule`,
+`remix/app/fileSync/automaticStoragePlacement.ts`).
+
+A device Thing is the **Keep on this device** state for a Thing that has never
+had a cloud copy. So "Save to account" should not become a second switch. It
+is the same choice list, shown on device Things, with one new step the first
+time: create the account copy.
+
+## Proposed design
+
+1. **Same choices, same words.** The device Thing detail panel shows the
+   storage choices from `storagePlacements`. The default for a device Thing is
+   Keep on this device. Picking Sync with cloud (or Cloud and this device) is
+   "Save to account".
+2. **First save creates the account Thing with the same id.** The Mac app
+   sends the Thing (`id`, `type`, `parentId`, `path`, `size`, `modifiedAt`,
+   `indexedAt`; no file contents) through the Things API with its existing
+   `shareId` field set to the device Thing id. The server accepts a
+   `device:<deviceId>:…` id only from a verified paired device of that owner,
+   which is the same check `thingStoragePolicy.authorizedDevice` makes. The
+   path, size and times stay read-only in the account: only the device that
+   owns the Thing can change them.
+3. **History goes with it.** The Mac app uploads that Thing's recorded events
+   without `store`. A new validated class in `validateClientTimelineEvent`
+   accepts `revision` events about a device Thing, from its own paired device.
+   `api.timeline` gets a minor bump. Event ids stay the same, so a retry is
+   idempotent and nothing is duplicated.
+4. **Notes and names go with it.** They are uploaded through the existing note
+   and version-name commands, then marked as moved in `device-things.json`.
+   They are not deleted there until the account readback matches.
+5. **Folders.** Sync this folder is the same choice on a folder device Thing.
+   The Mac app stores it as an automatic rule for that folder, so new and
+   changed records under it upload as Commander sees them. Ignore rules still
+   apply.
+6. **Undo.** Keep on this device pauses uploads for that Thing or folder. The
+   account copy and its history stay, as with every other Thing ("history is
+   never deleted"). Removing the account copy is a separate, explicit delete.
+7. **Visibility.** Until a Thing is saved, it stays device-only, as in #1735.
+   After saving, it follows normal account ACLs (private to the owner by
+   default).
+
+## Open questions
+
+These are assumptions until the owner says otherwise.
+
+- **Kind name.** Use `thingtime: ['device-thing']` with `crystal.type` set to
+  `file`, `folder` or `app`, rather than the existing `file` kind, which means
+  a managed File with content and commits.
+- **Moved notes on the Mac.** Keep them in `device-things.json` and mark them
+  moved, instead of deleting them.
+- **Removing account copies.** Un-sync keeps the account copy. Deleting it is a
+  separate action.
+
+## Next
+
+- A `PLAN/` entry with milestones:
+  1. Server: accept device Things and their events, version bumps, manifest.
+  2. Mac app: save, upload queue, folder rule, undo.
+  3. History: storage choices on device Things.
+  4. Acceptance: on the installed apps.
+- Then the matching `TODO/claude-todo/` item.
