@@ -17,7 +17,7 @@ import {
 	type HistoryCard,
 	type HistoryFilters
 } from '../../timeline/browserModel';
-import { mergeHistoryCards } from '../../timeline/sources';
+import { mergeDeviceCopies } from '../../timeline/sources';
 
 const time = (event: TimelineEvent) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(historyDate(event));
 const icons: Record<string, string> = {
@@ -33,7 +33,7 @@ const icons: Record<string, string> = {
 };
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 function SyncPill({ card }: { card: HistoryCard }) {
-	if (card.external)
+	if (card.external && !card.synced)
 		return (
 			<span className="history-sync">
 				<i aria-hidden="true" />
@@ -141,7 +141,7 @@ export function TimelineEventBrowser({
 	ready: boolean;
 }) {
 	const cards = React.useMemo(
-		() => mergeHistoryCards(rows.map((row) => historyCard(row, notes.get(row.event.id), names.get(row.event.id))), external),
+		() => mergeDeviceCopies(rows.map((row) => historyCard(row, notes.get(row.event.id), names.get(row.event.id))), external),
 		[rows, notes, names, external]
 	);
 	const select = onSelect;

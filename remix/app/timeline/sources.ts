@@ -18,13 +18,19 @@ export type TimelineSourceManifest = {
 	types: string[];
 	version: string;
 	store: `device:${string}`;
+	/** The source can save its Things to the account (Save to account, Sync this folder). */
+	saves?: boolean;
 };
 /** A device-stored Thing. Its type narrows a plain Thing; the source owns
  * `path`, and notes and names are its properties, kept where it is stored. */
 export type DeviceThing = { id: string; type: string; parentId: string | null; store: `device:${string}`; name: string; path: string };
 export type DeviceNote = { id: string; text: string; createdAt: string };
+/** Where a device Thing is kept: `syncing` uploads new changes to the account,
+ * `kept` stays on this device and keeps the account copy. `via` names the saved
+ * folder it syncs with; `inside` is false when the device could only save the folder itself. */
+export type DeviceThingStorage = { status: 'syncing' | 'kept'; via?: string; inside?: boolean; error: string | null; savedAt: string | null; syncedAt: string | null };
 export type TimelineSourcePage =
-	| { events: TimelineEvent[]; things: DeviceThing[]; notes: Record<string, DeviceNote[]>; names: Record<string, string>; next: number | null }
+	| { events: TimelineEvent[]; things: DeviceThing[]; notes: Record<string, DeviceNote[]>; names: Record<string, string>; saved: Record<string, DeviceThingStorage>; next: number | null }
 	| { unavailable: string };
 export type TimelineSource = TimelineSourceManifest & {
 	/** Newest first, older than `before` (null for the newest page); `thingId`
@@ -35,6 +41,10 @@ export type TimelineSource = TimelineSourceManifest & {
 	note: (thingId: string, eventId: string, text: string) => Promise<void>;
 	removeNote: (thingId: string, eventId: string, noteId: string) => Promise<void>;
 	name: (thingId: string, eventId: string, name: string | null) => Promise<void>;
+	/** Save to account (files, apps) or Sync this folder; present when `saves`. */
+	save?: (thingId: string, ownerId: string) => Promise<DeviceThingStorage | null>;
+	/** Keep on this device: stop uploading; the account copy stays. */
+	keep?: (thingId: string) => Promise<void>;
 };
 
 export const isDeviceEvent = (event: Pick<TimelineEvent, 'store'>) => !!event.store?.startsWith('device:');
@@ -109,8 +119,29 @@ export function deviceEventCard(source: Pick<TimelineSourceManifest, 'label'>, e
 		notes: views,
 		name,
 		system: null,
-		external: source.label
+		external: source.label,
+		synced: false
 	};
+}
+
+/**
+ * One card per change. A device change that was also uploaded to the account
+ * keeps this device's card, which has the device controls, and takes the
+ * account copy's sync state. Where no device source is present (another
+ * device, the web) the account copy shows on its own.
+ */
+export function mergeDeviceCopies(account: HistoryCard[], device: HistoryCard[]) {
+	if (!device.length) return account;
+	const uploaded = new Map(account.map((card) => [card.row.event.id, card]));
+	const shown = device.map((card) => {
+		const copy = uploaded.get(card.row.event.id);
+		return copy ? { ...card, synced: true, row: { ...card.row, status: copy.row.status } } : card;
+	});
+	const onDevice = new Set(device.map((card) => card.row.event.id));
+	return mergeHistoryCards(
+		account.filter((card) => !onDevice.has(card.row.event.id)),
+		shown
+	);
 }
 
 /** Interleaves two lists by time without reordering either one. `newest` picks
