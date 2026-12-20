@@ -71,17 +71,37 @@ time: create the account copy.
    After saving, it follows normal account ACLs (private to the owner by
    default).
 
-## Open questions
+## Decisions (project manager, 20 December 2026)
 
-These are assumptions until the owner says otherwise.
+- **No new kind.** Where a Thing is stored is a property, not its type
+  (FUNDAMENTALS §0).
+  - Folders use the existing `folder` kind, so a saved Commander folder appears
+    in /things like any folder, nested by `parentId`.
+  - Files use the existing `file` kind if it can hold a record without contents,
+    clearly marked "contents on <device>". Uploading contents can later be one
+    more choice on the same Thing. If `file` truly needs contents, use the
+    general Thing with `crystal.type` set to `file` or `app`, and record here
+    why `file` did not fit.
+  - Either way, the Thing can be taken back up to a plain Thing without losing
+    data.
+- **Undo keeps the account copy** and its history.
+- **Moved notes on the Mac** stay in `device-things.json`, marked moved.
 
-- **Kind name.** Use `thingtime: ['device-thing']` with `crystal.type` set to
-  `file`, `folder` or `app`, rather than the existing `file` kind, which means
-  a managed File with content and commits.
-- **Moved notes on the Mac.** Keep them in `device-things.json` and mark them
-  moved, instead of deleting them.
-- **Removing account copies.** Un-sync keeps the account copy. Deleting it is a
-  separate action.
+## Requirements for the build
+
+1. Uploaded records and events go through the canonical storage accounting and
+   quota.
+2. If device uploads need a new token scope or capability, add a row in
+   `remix/app/api/utils/auth/permissions.ts` and a guarded route. No ad-hoc
+   check.
+3. Bump `api.timeline` (minor), and `api.things-storage-policy` if its
+   contract changes. Tests cover:
+   - a wrong device;
+   - an unpaired device;
+   - another owner;
+   - an idempotent retry;
+   - un-sync stopping uploads.
+4. Paths are private: never in logs or error messages.
 
 ## Next
 
