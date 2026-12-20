@@ -1160,7 +1160,31 @@ second kind of subject. Where a Thing is stored is a property, `store`.
   (`hide=<source id>,…` in the URL). **Source → This device** shows only
   device events. Actions take a Thing id the source returned, never a path, so
   a page can only act on files History showed it.
-- **Not yet.** Saving a device Thing to the account (changing its `store` to
-  `account`, per folder, off by default) is the next step. Comparing two
-  different device versions side by side is not built; each change shows its
-  own before and after.
+- **Save to account (21 December 2026).** A device Thing's panel has a
+  Storage row and a switch, both off by default:
+  - **Save to account** (file or app) and **Sync this folder** (folder,
+    everything inside it, nested). The Mac app uploads the Thing's record and
+    its whole history, notes and names through Thingtime Node, which posts to
+    `POST /api/v1/devices/node/things` with this Mac's device credential. New
+    changes follow every five minutes.
+  - **Keep on this device** stops uploads and pauses cloud sync on the account
+    copy through the storage policy. The account copy and its history stay.
+    **Sync with cloud** turns it back on.
+  - The account Thing keeps the device Thing's id. Folders are `folder`
+    Things; files and apps are plain `data` Things with `crystal.type` `file`
+    or `app` and `metadata.contents: 'on-device'` (the `file` kind requires
+    uploaded contents, so it doesn't fit).
+  - **One record per change.** The uploaded Mac events are the Thing's
+    history: device saves write with `recordsOwnHistory`, so the account adds
+    no "Created Thing" or "Edited Thing" revision of its own. Later saves
+    change only the Thing's details, so a name set in the account stays.
+  - **One card per change.** On the Mac that made a change, History shows the
+    Mac's card (with Reveal, Open in Commander and the switch) and gives it the
+    account copy's sync state (`mergeDeviceCopies` in `sources.ts`). Elsewhere
+    the account copy shows on its own, named like the file.
+  - A device store belongs to one live paired device; another live Mac is
+    refused until the first is disconnected. Paths never appear in errors or
+    logs.
+  - Not yet: a note or name added on the Mac after its change was uploaded
+    stays on the Mac, and one added in the account does not show on the Mac's
+    card.

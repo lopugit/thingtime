@@ -64,3 +64,14 @@ bytes, unavailable cloud proof or a changed account/policy keep the local copy.
 See the [manual acceptance checklist](../TESTING.md#thing-storage-and-device-copies).
 The implementation's automated tests and generic simulator builds are separate
 from a physical iPhone upload, local opening and storage-release acceptance.
+
+## Device Things from a Mac
+
+A file, folder or app that Commander indexed on a Mac starts as a device Thing,
+kept on that Mac only. In History, **Save to account** (file or app) or **Sync
+this folder** copies its record and history to the account under the same id;
+contents never upload. **Keep on this device** uses this same storage switch:
+it pauses cloud sync on the account copy, the Mac stops uploading, and the
+account copy and its history stay. See
+[unified Timeline](unified-timeline.md#files-on-this-mac--2026-12-20).
+

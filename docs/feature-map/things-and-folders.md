@@ -52,6 +52,13 @@ uses the shared AppleFileSync managed-copy adapter. Preferences never authorize
 cloud deletion or imply a completed transfer. See [Thing storage](../thing-storage.md)
 and the Thing storage and device copies checklist in `TESTING.md`.
 
+Device Things saved from a Mac (`device:<store>:<hash>` ids) are ordinary
+`folder` and `data` Things. Only `api/utils/devices/deviceThings.ts` may create
+them (`CreateThingHooks.deviceStore`); `sanitizeShareId` reserves `device:` for
+everyone else. Their writes pass `recordsOwnHistory`, because the uploaded
+device events are their history. Keep on this device is the same storage policy
+switch as on any Thing.
+
 ## Idempotent Action creation
 
 A server Action can require an exact invoker-owned folder on a `things.get`
