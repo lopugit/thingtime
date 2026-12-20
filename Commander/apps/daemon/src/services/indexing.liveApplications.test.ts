@@ -304,6 +304,37 @@ describe('index writer availability', () => {
     }
   }, 30_000);
 
+  it('retries a full scan that timed out after saving progress after the base delay', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'setTimeout', 'Date'] });
+    const live = await fixture('linux', 7 * 60 * 60_000);
+    // Each attempt saves progress, which the next one continues from.
+    writeIndex.mockImplementation(async (configuration: IndexConfiguration, _timeout, onProgress) => {
+      const sourceId = configuration.sources[0]?.id ?? 'source';
+      onProgress?.({ sourceId, root: '/', processed: 500, indexed: 500, skipped: 0, errors: 0 });
+      throw new Error('Filesystem indexer request timed out after 60000ms');
+    });
+    try {
+      const started = vi.spyOn(live.service, 'start');
+      const scopes = () => started.mock.calls.map(([scope]) => scope);
+      await live.service.initialize();
+      await vi.waitFor(() => expect(scopes()).toEqual(['all']));
+      const ticks: number[] = [];
+      for (let minute = 1; minute <= 6; minute++) {
+        const reads = readStatus.mock.calls.length;
+        const before = started.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(AUTOMATIC_RETRY_BASE_MS);
+        await vi.waitFor(() => expect(readStatus.mock.calls.length).toBeGreaterThan(reads), {
+          timeout: 10_000,
+        });
+        if (scopes().slice(before).includes('all')) ticks.push(minute);
+      }
+      // No doubling: a timeout that kept progress is not a failure to repeat.
+      expect(ticks).toEqual([1, 2, 3, 4, 5, 6]);
+    } finally {
+      await live.cleanup();
+    }
+  }, 30_000);
+
   it('retries a failed path delta instead of dropping its changes', async () => {
     const live = await fixture('linux');
     vi.useFakeTimers({ toFake: ['setInterval', 'setTimeout', 'Date'] });

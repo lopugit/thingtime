@@ -6771,6 +6771,12 @@ halves.
 - [x] Commander record history (20 December 2026): deleting or changing an indexed file must never discard its
       record. `cargo test -p commander-indexer --lib history_keeps_every_record` covers added, changed and removed
       events, unchanged rescans and overlapping sources adding nothing, and paging through the `history` operation.
+- [x] Commander resumable full scans (20 December 2026): a full scan that reaches its timeout must keep its progress
+      and finish over later runs, and live saves must not wait for it or be undone by it.
+      `cargo test -p commander-indexer --lib stopped_full_scan full_scan_never` and `--test resume` cover resume within
+      and across processes and the publication guards; the daemon's `finishes a full scan over later runs` and
+      `saves live file, child directory and app events while the full writer is stopped` integration tests cover a
+      250 ms timeout finishing 20,000 files and a new file saved during a held scan.
 - [ ] Commander live updates (12 December 2026 regressions): a file created while Commander was closed must be indexed
       from the macOS change journal on relaunch without a full scan; mounting a drive must index only that drive; and
       changing a timeout or schedule must never hide saved results; a full scan that times out must not drop the
