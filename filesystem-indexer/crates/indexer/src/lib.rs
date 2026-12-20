@@ -340,6 +340,9 @@ pub struct HistoryPage {
     pub next: Option<i64>,
     /// `oldest` or `newest` first. Older indexers omit it and ignore `before`.
     pub order: String,
+    /// The folder the page was limited to. Older indexers omit it and ignore `under`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -394,6 +397,9 @@ pub enum IndexerOperation {
         include_ignored: bool,
         #[serde(default)]
         path: Option<String>,
+        /// Only this folder and everything inside it.
+        #[serde(default)]
+        under: Option<String>,
     },
 }
 
@@ -842,6 +848,7 @@ impl IndexDatabase {
             after.unwrap_or(0),
             limit,
             path,
+            None,
             false,
             HISTORY_SCAN_BUDGET,
         )
@@ -855,18 +862,20 @@ impl IndexDatabase {
         limit: usize,
         path: Option<&str>,
     ) -> Result<HistoryPage, IndexerError> {
-        self.read_history(true, before, limit, path, false, HISTORY_SCAN_BUDGET)
+        self.read_history(true, before, limit, path, None, false, HISTORY_SCAN_BUDGET)
     }
 
     /// History is never pruned. Paths the current ignore rules exclude are
     /// skipped on read unless `include_ignored`; after `budget` rows the page
     /// stops early and `next` continues from there.
+    #[allow(clippy::too_many_arguments)]
     fn read_history(
         &self,
         newest_first: bool,
         mut cursor: i64,
         limit: usize,
         path: Option<&str>,
+        under: Option<&str>,
         include_ignored: bool,
         budget: usize,
     ) -> Result<HistoryPage, IndexerError> {
@@ -874,7 +883,15 @@ impl IndexDatabase {
             entries: Vec::new(),
             next: None,
             order: if newest_first { "newest" } else { "oldest" }.into(),
+            under: under.map(str::to_owned),
         };
+        // `/` sorts just before `0`, so this range is everything inside the folder.
+        let inside = under.map(|folder| {
+            (
+                format!("{}/", folder.trim_end_matches('/')),
+                format!("{}0", folder.trim_end_matches('/')),
+            )
+        });
         if limit == 0 {
             return Ok(page);
         }
@@ -890,6 +907,7 @@ impl IndexDatabase {
                SELECT id FROM record_history
                WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
              WHERE h.id < ?1 AND (?2 IS NULL OR h.path = ?2)
+               AND (?4 IS NULL OR h.path = ?4 OR (h.path >= ?5 AND h.path < ?6))
              ORDER BY h.id DESC LIMIT ?3"
         } else {
             "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
@@ -898,6 +916,7 @@ impl IndexDatabase {
                SELECT id FROM record_history
                WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
              WHERE h.id > ?1 AND (?2 IS NULL OR h.path = ?2)
+               AND (?4 IS NULL OR h.path = ?4 OR (h.path >= ?5 AND h.path < ?6))
              ORDER BY h.id LIMIT ?3"
         })?;
         let mut scanned = 0;
@@ -909,7 +928,14 @@ impl IndexDatabase {
             };
             let rows = statement
                 .query_map(
-                    params![cursor, path, i64::try_from(batch).unwrap_or(i64::MAX)],
+                    params![
+                        cursor,
+                        path,
+                        i64::try_from(batch).unwrap_or(i64::MAX),
+                        under,
+                        inside.as_ref().map(|range| range.0.as_str()),
+                        inside.as_ref().map(|range| range.1.as_str())
+                    ],
                     history_entry,
                 )?
                 .collect::<Result<Vec<_>, _>>()?;
@@ -1081,6 +1107,7 @@ impl IndexDatabase {
                 before,
                 limit,
                 path,
+                under,
                 include_ignored,
             } => {
                 if after.is_some() && before.is_some() {
@@ -1098,6 +1125,7 @@ impl IndexDatabase {
                     cursor,
                     limit,
                     path.as_deref(),
+                    under.as_deref(),
                     include_ignored,
                     HISTORY_SCAN_BUDGET,
                 )?)
@@ -3398,6 +3426,7 @@ mod tests {
                     before: None,
                     limit: 10,
                     path: None,
+                    under: None,
                     include_ignored: false,
                 },
             })
@@ -3435,6 +3464,7 @@ mod tests {
                     before: newest.next,
                     limit: 100,
                     path: None,
+                    under: None,
                     include_ignored: false,
                 },
             })
@@ -3472,10 +3502,67 @@ mod tests {
                 before: Some(2),
                 limit: 1,
                 path: None,
+                under: None,
                 include_ignored: false,
             },
         });
         assert_eq!(both.unwrap_err().code, "invalid_request");
+    }
+
+    #[test]
+    fn history_under_a_folder_returns_only_that_folder_and_what_is_inside_it() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("root");
+        create_dir_all(root.join("docs").join("deep")).unwrap();
+        create_dir_all(root.join("docs0")).unwrap();
+        let root = root.canonicalize().unwrap();
+        write(root.join("docs").join("a.txt"), "a").unwrap();
+        write(root.join("docs").join("deep").join("b.txt"), "b").unwrap();
+        write(root.join("docs0").join("sibling.txt"), "c").unwrap();
+        write(root.join("docs.txt"), "d").unwrap();
+        let mut db = database(&temp);
+        db.index(&configuration(
+            &root,
+            vec![IndexKind::File, IndexKind::Directory],
+        ))
+        .unwrap();
+        let folder = path_text(&root.join("docs")).unwrap().to_owned();
+        let response = db
+            .handle_request(IndexerRequest {
+                id: "under".into(),
+                operation: IndexerOperation::History {
+                    after: None,
+                    before: Some(i64::MAX),
+                    limit: 100,
+                    path: None,
+                    under: Some(folder.clone()),
+                    include_ignored: true,
+                },
+            })
+            .unwrap();
+        assert_eq!(response.result["under"], folder.as_str());
+        let mut paths = response.result["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| {
+                entry["path"]
+                    .as_str()
+                    .unwrap()
+                    .strip_prefix(&folder)
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect::<Vec<_>>();
+        paths.sort();
+        assert_eq!(paths, ["", "/a.txt", "/deep", "/deep/b.txt"]);
+        // A page without `under` leaves the field out, so callers can tell old indexers apart.
+        assert!(db
+            .history_before(i64::MAX, 1, None)
+            .map(|page| serde_json::to_value(page).unwrap())
+            .unwrap()
+            .get("under")
+            .is_none());
     }
 
     #[test]
@@ -3520,7 +3607,7 @@ mod tests {
             [(text(&kept), "added".to_owned())]
         );
         let everything = |db: &IndexDatabase| {
-            db.read_history(true, i64::MAX, 100, None, true, HISTORY_SCAN_BUDGET)
+            db.read_history(true, i64::MAX, 100, None, None, true, HISTORY_SCAN_BUDGET)
                 .unwrap()
         };
         assert_eq!(
@@ -3534,10 +3621,12 @@ mod tests {
 
         // A scan budget smaller than the ignored run returns an empty page
         // that still continues to the next visible row.
-        let cut = db.read_history(true, i64::MAX, 1, None, false, 1).unwrap();
+        let cut = db
+            .read_history(true, i64::MAX, 1, None, None, false, 1)
+            .unwrap();
         assert!(cut.entries.is_empty());
         let rest = db
-            .read_history(true, cut.next.unwrap(), 1, None, false, 10)
+            .read_history(true, cut.next.unwrap(), 1, None, None, false, 10)
             .unwrap();
         assert_eq!(paths(rest), [(text(&kept), "added".to_owned())]);
 
