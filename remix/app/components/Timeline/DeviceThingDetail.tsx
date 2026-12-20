@@ -3,7 +3,9 @@ import { Box, Flex, Input, Text, Textarea } from '@chakra-ui/react';
 import { QuietButton, QuietCopy, QuietRow } from '../Quiet';
 import type { HistoryCard } from '../../timeline/browserModel';
 import type { TimelineEvent } from '../../timeline/contract';
-import { sizeLabel, type DeviceThing, type TimelineSource } from '../../timeline/sources';
+import { sizeLabel, type DeviceThing, type DeviceThingStorage, type TimelineSource } from '../../timeline/sources';
+import { createThingStorageClient } from '../Things/thingStorageClient';
+import { ThingtimeApiError } from '../../hooks/apiFailure';
 import { HistoryMessages } from './TimelineMessages';
 import { VersionNameBadge } from './TimelineEventBrowser';
 
@@ -11,6 +13,32 @@ type State = { path?: string; kind?: string; size?: number | null; modifiedAt?: 
 const stateOf = (snapshot: TimelineEvent['before']) => (snapshot?.value ?? null) as State | null;
 const when = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : '—');
 const bytes = (value: number | null | undefined) => (typeof value === 'number' ? sizeLabel(value) : '—');
+
+/** Sets cloud sync on the account copy, if there is one: the same switch as
+ * Sync with cloud / Keep on this device on any other Thing. */
+async function setAccountCloudSync(ownerId: string, thingId: string, cloudSync: boolean) {
+	const client = createThingStorageClient(
+		{ origin: window.location.origin, ownerId, dataPlane: 'home' },
+		{ signal: AbortSignal.timeout(30_000), assertCurrent: () => {}, onIdentityChange: () => {} }
+	);
+	let current;
+	try {
+		current = await client.read(thingId);
+	} catch (error) {
+		if (error instanceof ThingtimeApiError && error.status === 404) return;
+		throw error;
+	}
+	if (current.policy.cloudSync === cloudSync) return;
+	await client.save({ id: thingId, expectedSourceRevision: current.source.revision, expectedPolicyRevision: current.policy.revision, policy: { cloudSync } });
+}
+
+function storageText(storage: DeviceThingStorage | undefined, folder: boolean) {
+	if (!storage) return 'On this device only. Saving to your account copies its record and history, never its contents.';
+	if (storage.via) return 'Saved to your account with its folder. New changes sync from this device.';
+	if (storage.status === 'kept') return 'Kept on this device. The account copy and its history stay; new changes are not uploaded.';
+	if (folder && storage.inside === false) return 'Saved to your account. Update Commander to include what is inside this folder.';
+	return `Saved to your account${folder ? ' with everything inside it' : ''}. New changes sync from this device${storage.syncedAt ? ` (last ${when(storage.syncedAt)})` : ''}.`;
+}
 
 /**
  * One event about a device-stored Thing, such as a file Commander saw on this
@@ -22,6 +50,8 @@ export function DeviceThingDetail({
 	card,
 	source,
 	thing,
+	storage,
+	ownerId,
 	onThisThing,
 	onChanged
 }: {
@@ -29,6 +59,8 @@ export function DeviceThingDetail({
 	card: HistoryCard | null;
 	source: TimelineSource | undefined;
 	thing: DeviceThing | undefined;
+	storage: DeviceThingStorage | undefined;
+	ownerId: string | null;
 	onThisThing: (thingId: string) => void;
 	onChanged: () => Promise<void>;
 }) {
@@ -53,6 +85,10 @@ export function DeviceThingDetail({
 			setBusy(false);
 		}
 	};
+	const folder = (thing?.type ?? now?.kind) === 'folder' || now?.kind === 'directory';
+	// Saving needs the signed-in account and a source that can save; a Thing inside a saved folder follows the folder.
+	const canSave = !!source?.save && !!ownerId && !storage?.via && storage?.status !== 'syncing';
+	const canKeep = !!source?.keep && !!ownerId && !storage?.via && storage?.status === 'syncing';
 	const changed = (key: 'size' | 'modifiedAt') => event.operation === 'update' && before && after && key in before && before[key] !== after[key];
 
 	return (
@@ -64,7 +100,7 @@ export function DeviceThingDetail({
 				{card?.name ? <VersionNameBadge name={card.name} /> : null}
 			</Flex>
 			<Text fontSize="sm" color="var(--tt-muted)" mt={1}>
-				{source?.label ?? 'This device'} · kept on this device, not synced · {when(event.occurredAt)}
+				{source?.label ?? 'This device'} · {storage?.status === 'syncing' ? 'saved to your account' : 'kept on this device'} · {when(event.occurredAt)}
 			</Text>
 			<Box mt={3}>
 				<QuietRow first>
@@ -81,6 +117,14 @@ export function DeviceThingDetail({
 				<QuietRow>
 					<QuietCopy title="Modified" hint={changed('modifiedAt') ? `${when(before?.modifiedAt)} → ${when(after?.modifiedAt)}` : when(now?.modifiedAt)} />
 				</QuietRow>
+				<QuietRow>
+					<QuietCopy title="Storage" hint={storageText(storage, folder)} />
+				</QuietRow>
+				{storage?.error ? (
+					<Text fontSize="sm" color="var(--tt-danger, #c53030)" mt={1}>
+						{storage.error}
+					</Text>
+				) : null}
 			</Box>
 			<Flex gap={2} wrap="wrap" mt={3}>
 				<QuietButton weight="buttonQuiet" onClick={() => onThisThing(event.thingId)}>
@@ -94,6 +138,35 @@ export function DeviceThingDetail({
 						<QuietButton weight="buttonQuiet" disabled={busy} onClick={() => void run(() => source.openInApp(event.thingId), false)}>
 							Open in Commander
 						</QuietButton>
+						{canSave ? (
+							<QuietButton
+								weight="buttonQuiet"
+								disabled={busy}
+								onClick={() =>
+									void run(async () => {
+										// Sync again after Keep on this device: the account copy accepts uploads first.
+										if (storage?.status === 'kept') await setAccountCloudSync(ownerId!, event.thingId, true);
+										await source.save!(event.thingId, ownerId!);
+									})
+								}
+							>
+								{storage?.status === 'kept' ? 'Sync with cloud' : folder ? 'Sync this folder' : 'Save to account'}
+							</QuietButton>
+						) : null}
+						{canKeep ? (
+							<QuietButton
+								weight="buttonPlain"
+								disabled={busy}
+								onClick={() =>
+									void run(async () => {
+										await source.keep!(event.thingId);
+										await setAccountCloudSync(ownerId!, event.thingId, false);
+									})
+								}
+							>
+								Keep on this device
+							</QuietButton>
+						) : null}
 					</>
 				) : null}
 			</Flex>
