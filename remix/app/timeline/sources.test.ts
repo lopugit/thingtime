@@ -3,7 +3,7 @@ import test from 'node:test';
 import { filterHistoryCards, historyCard, historyPositions, readHistoryFilters, writeHistoryFilters } from './browserModel.ts';
 import type { LocalTimelineRow } from './localStore.ts';
 import { parseTimelineEvent, type TimelineEvent } from './contract.ts';
-import { deviceComparison, deviceEventCard, isDeviceEvent, isDeviceThingId, mergeHistoryCards, type DeviceThing } from './sources.ts';
+import { deviceComparison, deviceEventCard, isDeviceEvent, isDeviceThingId, mergeDeviceCopies, mergeHistoryCards, type DeviceThing } from './sources.ts';
 
 const accountRow = (id: string, occurredAt: string, position: number | null): LocalTimelineRow => ({
 	scope: 'owner',
@@ -133,4 +133,26 @@ test('two versions of one device Thing compare read-only, with sizes and times p
 	assert.deepEqual(deviceComparison(grown, removed).changes, [{ path: ['State'], before: { exists: true, value: 'On this device' }, after: { exists: true, value: 'Removed' } }]);
 	assert.equal(deviceComparison(created, deviceEvent('other', '2026-12-20T10:06:00.000Z')).error, 'Choose two versions of the same Thing.');
 	assert.equal(deviceComparison(created, account[1].row.event).error, 'Choose two versions of the same Thing.');
+});
+
+test('a device change uploaded to the account shows once, with the account sync state', () => {
+	const local = deviceEvent('x', '2026-12-20T10:00:00.000Z');
+	// The uploaded copy keeps the id and loses the device store, as the Mac app sends it.
+	const { store: _store, ...uploaded } = { ...local, ownerId: 'owner', actorId: 'owner', source: 'client' as const };
+	const copy = historyCard({ scope: 'owner', status: 'accepted', accessedAt: 0, bytes: 1, receipt: { formatVersion: 1, eventId: local.id, ownerId: 'owner', position: 2, acceptedAt: local.occurredAt }, event: uploaded });
+	// Without this device's source (another device, the web), the account copy reads like the file it is.
+	assert.equal(copy.title, 'x.txt');
+	assert.deepEqual(copy.kinds, ['file']);
+	assert.deepEqual(copy.fields, [{ name: 'Folder', value: '/Users/me' }]);
+	assert.equal(copy.source, 'From a device');
+
+	const merged = mergeDeviceCopies([...account, copy], [deviceEventCard(source, local, thing(local))]);
+	assert.deepEqual(merged.map((card) => card.row.event.id), ['c', 'a', local.id]);
+	const shown = merged[2];
+	assert.equal(shown.external, 'Files on this Mac', 'this device keeps its own card with the device controls');
+	assert.equal(shown.synced, true);
+	assert.equal(shown.row.status, 'accepted');
+	const filters = readHistoryFilters(new URLSearchParams('sync=accepted'), '');
+	assert.ok(filterHistoryCards(merged, filters).includes(shown), 'Synced to account includes it');
+	assert.deepEqual(mergeDeviceCopies(account, []), account);
 });

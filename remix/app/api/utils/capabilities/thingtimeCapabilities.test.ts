@@ -564,7 +564,7 @@ test('server Action outcomes are discoverable in both capability manifests', () 
   for (const features of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://outcomes.test').features).map(([id, feature]) => [id, feature.version]))]) {
     assert.equal(features['api.actions-run'], '1.48.0');
 
-    assert.equal(features['api.timeline'], '1.20.0');
+    assert.equal(features['api.timeline'], '1.21.0');
     assert.equal(capabilitySatisfies('1.36.0', '1.38.0'), false);
     assert.equal(capabilitySatisfies('1.15.0', '1.16.0'), false);
     assert.equal(capabilitySatisfies('1.16.0', '1.17.0'), false);
@@ -664,7 +664,7 @@ test('editable media containers require compatible element storage contracts on 
 
 test('theme focus settings are additive and consistent across both manifests', async () => {
   const { THEME_CAPABILITY_REQUIREMENTS } = await import('../../../theme/capabilities');
-  const requirements = { ...THEME_CAPABILITY_REQUIREMENTS, 'api.themes-shared': '1.1.0', 'api.timeline': '1.20.0' };
+  const requirements = { ...THEME_CAPABILITY_REQUIREMENTS, 'api.themes-shared': '1.1.0', 'api.timeline': '1.21.0' };
   const docs = createApiCapabilitiesManifest().features;
   const discovery = thingtimeCapabilityManifest('https://themes.test');
   assert.equal(discovery.origin, 'https://themes.test');
@@ -672,7 +672,7 @@ test('theme focus settings are additive and consistent across both manifests', a
     assert.equal(docs[feature], minimum);
     assert.equal(discovery.features[feature].version, minimum);
     assert.equal(capabilitySatisfies(minimum, minimum), true);
-    assert.equal(capabilitySatisfies('1.20.0', minimum), true);
+    assert.equal(capabilitySatisfies('1.21.0', minimum), true);
     for (const incompatible of ['', '1.0.0', '2.0.0']) assert.equal(capabilitySatisfies(incompatible, minimum), false);
   }
   assert.equal(capabilitySatisfies('1.1.9', THEME_CAPABILITY_REQUIREMENTS['api.themes']), false);
@@ -810,8 +810,8 @@ test('combined shared Action values reject authored-control-only origins', () =>
 test('full content Timeline clients require the corrected broad snapshot reader', () => {
  const required=SHARED_CONTENT_REQUIREMENTS['api.timeline'];
  assert.equal(required,'1.19.2');
- assert.equal(createApiCapabilitiesManifest().features['api.timeline'],'1.20.0');
- assert.equal(thingtimeCapabilityManifest('https://broad-snapshot.test').features['api.timeline'].version,'1.20.0');
+ assert.equal(createApiCapabilitiesManifest().features['api.timeline'],'1.21.0');
+ assert.equal(thingtimeCapabilityManifest('https://broad-snapshot.test').features['api.timeline'].version,'1.21.0');
  for(const version of [undefined,'1.19.1','2.0.0']) assert.equal(capabilitySatisfies(version,required),false);
  for(const version of ['1.19.2','1.19.3','1.20.0']) assert.equal(capabilitySatisfies(version,required),true);
 });
