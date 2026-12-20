@@ -189,6 +189,11 @@ export function createDeviceThingsService(overrides: Partial<typeof dependencies
 				skipped.add(thing.id);
 				continue;
 			}
+			// A folder the device has no record of yet only needs to exist; never replace known details with unknown ones.
+			if (existing && thing.indexedAt === null) {
+				saved.push(thing.id);
+				continue;
+			}
 			const crystal = crystalOf(thing, request.store);
 			// Nest under the parent folder only once that folder is in the account.
 			const parent: any = thing.parentId ? saved.includes(thing.parentId) || (await things.findOne({ shareId: thing.parentId, ownerId: actor.userId, thingtime: 'folder' }, { projection: { _id: 1 } })) : null;

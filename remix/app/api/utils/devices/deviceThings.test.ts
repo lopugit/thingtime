@@ -113,6 +113,14 @@ test('a file saved without its folder sits at the root until the folder is saved
 	assert.equal(docs.find((doc) => doc.shareId === FILE).folderId, null);
 });
 
+test('a placeholder folder never replaces the details already saved', async () => {
+	const { docs, calls, service } = account();
+	await service(actor, request({ events: [], notes: {}, names: {} }));
+	await service(actor, request({ things: [{ ...folder, modifiedAt: null, indexedAt: null }], events: [], notes: {}, names: {} }));
+	assert.equal(calls.update, 0);
+	assert.equal(docs.find((doc) => doc.shareId === FOLDER).crystal.metadata.indexedAt, folder.indexedAt);
+});
+
 test('Keep on this device stops uploads for that Thing and everything under a paused folder', async () => {
 	const { calls, service } = account([], { paused: [FOLDER] });
 	await service(actor, request({ events: [], notes: {}, names: {} }));
