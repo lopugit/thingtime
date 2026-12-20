@@ -7492,11 +7492,10 @@ For a second Vercel project with no configured environment variables, use the
 The protected GitHub publisher builds for an enrolled test alias. Its API calls
 use the project's Vercel workload identity and the existing preview authority.
 Thingtime uses Hobby to test whether the `main` build runs on the free plan.
-The planned Hobby production mirror routes through its own account-scoped
-gateway to production MongoDB. The Pro project retains `thingtime.com`
-and its production aliases. The current Hobby test alias uses preview data
-until its own gateway is ready. See the runbook for bootstrap and rollout
-requirements.
+The independent publisher uses a Hobby-owned production gateway and its
+dedicated test alias. The Pro project serves `thingtime.com` and its
+production aliases. See the linked runbook for owner bootstrap, enablement
+and rollback. Forks must use their own project, account and alias bindings.
 
 ## Event-driven due work and the scheduler Worker
 
