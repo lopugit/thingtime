@@ -196,7 +196,13 @@ state: exact-query frequency, global frequency, and recency add a capped boost a
 filesystem results without uploading search history. Coarse typo/path candidate scans are time-bounded, status uses
 cached unique path/kind counters maintained transactionally on insert/delete, and the daemon retains the last good
 status across a transient failure. Schema 4 materializes overlapping-source reference counts once in the background
-writer, while `serve --reader` can query the preceding committed schema during migration. Pre-fingerprint caches
+writer, while `serve --reader` can query the preceding committed schema during migration. Schema 5 adds `record_history`:
+SQLite triggers on `records` append one row whenever a path and kind first enters the index (`added`), its
+modified time or size changes (`changed`), or no source holds it any more (`removed`), with the time it was indexed.
+Overlapping sources share one history per path and kind. Search rows are still replaced and deleted as files change, but
+the indexer never prunes this history; it is kept for Thingtime's Timeline and read in pages through the `history`
+operation (`after`, `limit`, optional `path`). History starts at the migration, so files indexed before it have no
+`added` row. Pre-fingerprint caches
 use a bounded-result eligibility policy in `read_policy.rs`: exact active source membership, current custom/hidden/Git
 rules and filesystem existence. A known content-fingerprint mismatch is served through the same policy while its
 rebuild runs; legacy totals are unmeasured until full reconciliation. This policy does not install a SQL view or replace the normal indexed query plan. Per-source counters make

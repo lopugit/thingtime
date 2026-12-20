@@ -71,6 +71,10 @@
       within about a second, before and without any full reconciliation finishing, and disappear within about a second
       of moving it to the Trash. Also create a bundle where no native event can be relied on (for example with the
       daemon just restarted) and confirm the next one-minute sweep adds it.
+- [ ] Record history (20 December 2026): with the installed app, create, edit and delete a disposable file under an
+      indexed root. `sqlite3 -readonly <index> "select event, size, indexed_at_ms from record_history where path = '<file>'"`
+      must list `added`, `changed` and `removed` in order while the file has left search. A rescan with nothing changed
+      adds no rows.
 - [ ] Live updates without polling (regression, 12 December 2026): with the installed app, confirm Search Settings →
       Live updates reads "Following the macOS change journal". Quit Commander, create a disposable file under an
       indexed root, relaunch, and confirm it is searchable within seconds with no full scan pending and no full-scan
