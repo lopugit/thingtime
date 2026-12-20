@@ -6768,6 +6768,9 @@ halves.
 - [ ] Commander instant new apps (12 December 2026 regression): an app dragged out of a still-mounted disk image must
       reach root search within about a second even though the mount requested a full rescan, and scheduled full scans
       that keep failing must back off instead of restarting each minute (see `Commander/docs/TESTING.md`).
+- [x] Commander record history (20 December 2026): deleting or changing an indexed file must never discard its
+      record. `cargo test -p commander-indexer --lib history_keeps_every_record` covers added, changed and removed
+      events, unchanged rescans and overlapping sources adding nothing, and paging through the `history` operation.
 - [ ] Commander live updates (12 December 2026 regressions): a file created while Commander was closed must be indexed
       from the macOS change journal on relaunch without a full scan; mounting a drive must index only that drive; and
       changing a timeout or schedule must never hide saved results; a full scan that times out must not drop the

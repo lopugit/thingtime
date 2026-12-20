@@ -38,7 +38,7 @@ use read_policy::ReadPolicy;
 use resources::{validate_resource_limits, ResourceGovernor};
 pub use resources::{EffectiveResourceLimits, IndexResourceLimits, IndexResourceUsage};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 const MAX_SOURCES: usize = 128;
 const MAX_IGNORE_RULES: usize = 512;
 const MAX_COARSE_QUERY_CHARACTERS: usize = 16;
@@ -298,6 +298,28 @@ pub struct IndexReport {
     pub resources: IndexResourceUsage,
 }
 
+/// One record entering, changing in or leaving the index.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryEntry {
+    pub id: i64,
+    pub path: String,
+    pub kind: String,
+    /// `added`, `changed` or `removed`.
+    pub event: String,
+    pub modified_at_ms: Option<i64>,
+    pub size: Option<i64>,
+    pub indexed_at_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPage {
+    pub entries: Vec<HistoryEntry>,
+    /// Pass as `after` for the next page; absent on the last page.
+    pub next: Option<i64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "camelCase")]
 pub enum IndexerOperation {
@@ -336,6 +358,14 @@ pub enum IndexerOperation {
     Lookup {
         path: String,
         kind: IndexKind,
+    },
+    /// Pages through `record_history`, oldest first, optionally for one path.
+    History {
+        #[serde(default)]
+        after: Option<i64>,
+        limit: usize,
+        #[serde(default)]
+        path: Option<String>,
     },
 }
 
@@ -738,6 +768,43 @@ impl IndexDatabase {
         Ok(record)
     }
 
+    pub fn history(
+        &self,
+        after: Option<i64>,
+        limit: usize,
+        path: Option<&str>,
+    ) -> Result<HistoryPage, IndexerError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, path, kind, event, modified_at_ms, size, indexed_at_ms
+             FROM record_history WHERE id > ?1 AND (?2 IS NULL OR path = ?2)
+             ORDER BY id LIMIT ?3",
+        )?;
+        let entries = statement
+            .query_map(
+                params![
+                    after.unwrap_or(0),
+                    path,
+                    i64::try_from(limit).unwrap_or(i64::MAX)
+                ],
+                |row| {
+                    Ok(HistoryEntry {
+                        id: row.get(0)?,
+                        path: row.get(1)?,
+                        kind: row.get(2)?,
+                        event: row.get(3)?,
+                        modified_at_ms: row.get(4)?,
+                        size: row.get(5)?,
+                        indexed_at_ms: row.get(6)?,
+                    })
+                },
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+        let next = (entries.len() == limit && limit > 0)
+            .then(|| entries.last().map(|entry| entry.id))
+            .flatten();
+        Ok(HistoryPage { entries, next })
+    }
+
     pub fn status(&self) -> Result<IndexStatus, IndexerError> {
         let total_records: i64 = self.connection.query_row(
             "SELECT COALESCE(SUM(value), 0) FROM metadata WHERE key LIKE 'unique_count:%'",
@@ -844,6 +911,9 @@ impl IndexDatabase {
             IndexerOperation::Query { request } => serde_json::to_value(self.query(&request)?),
             IndexerOperation::Lookup { path, kind } => {
                 serde_json::to_value(self.lookup(&path, kind)?)
+            }
+            IndexerOperation::History { after, limit, path } => {
+                serde_json::to_value(self.history(after, limit, path.as_deref())?)
             }
         }
         .map_err(|error| IndexerError::new("serialization_error", error.to_string()))?;
@@ -1462,6 +1532,10 @@ fn initialize_schema(connection: &Connection) -> Result<(), IndexerError> {
         migrate_unique_counts(connection)?;
         schema_version = 4;
     }
+    if schema_version == 4 {
+        migrate_record_history(connection)?;
+        schema_version = 5;
+    }
     if schema_version != SCHEMA_VERSION {
         return Err(IndexerError::new(
             "unsupported_schema",
@@ -1523,6 +1597,68 @@ fn migrate_unique_counts(connection: &Connection) -> Result<(), IndexerError> {
          UPDATE metadata SET value = 4 WHERE key = 'schema_version';
          COMMIT;"
     );
+    if let Err(error) = result {
+        let _ = connection.execute_batch("ROLLBACK;");
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+// Keep a record of every path entering, changing in or leaving the index, for
+// Thingtime's Timeline. Search rows are replaced and deleted as files change;
+// this history is never pruned by the indexer. Triggers cover every writer.
+// History starts at this migration: rows already indexed have no `added` entry.
+fn migrate_record_history(connection: &Connection) -> Result<(), IndexerError> {
+    retry_database_busy(|| connection.execute_batch("BEGIN IMMEDIATE;"))?;
+    let version: i64 = connection.query_row(
+        "SELECT value FROM metadata WHERE key = 'schema_version'",
+        [],
+        |row| row.get(0),
+    )?;
+    if version >= 5 {
+        connection.execute_batch("COMMIT;")?;
+        return Ok(());
+    }
+    let now = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
+    let result = connection.execute_batch(&format!(
+        "CREATE TABLE IF NOT EXISTS record_history (
+           id INTEGER PRIMARY KEY,
+           path TEXT NOT NULL,
+           kind TEXT NOT NULL,
+           event TEXT NOT NULL CHECK(event IN ('added', 'changed', 'removed')),
+           modified_at_ms INTEGER,
+           size INTEGER,
+           indexed_at_ms INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS record_history_path ON record_history(path, kind, id);
+         -- Overlapping sources share one history per path and kind.
+         CREATE TRIGGER IF NOT EXISTS record_history_insert AFTER INSERT ON records
+         WHEN NOT EXISTS (
+           SELECT 1 FROM records WHERE path = new.path AND kind = new.kind AND rowid <> new.rowid
+         ) BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (new.path, new.kind, 'added', new.modified_at_ms, new.size, {now});
+         END;
+         CREATE TRIGGER IF NOT EXISTS record_history_update AFTER UPDATE ON records
+         WHEN (old.modified_at_ms IS NOT new.modified_at_ms OR old.size IS NOT new.size)
+           AND NOT EXISTS (
+             SELECT 1 FROM record_history
+             WHERE id = (SELECT max(id) FROM record_history WHERE path = new.path AND kind = new.kind)
+               AND event <> 'removed'
+               AND modified_at_ms IS new.modified_at_ms AND size IS new.size
+           ) BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (new.path, new.kind, 'changed', new.modified_at_ms, new.size, {now});
+         END;
+         CREATE TRIGGER IF NOT EXISTS record_history_delete AFTER DELETE ON records
+         WHEN NOT EXISTS (SELECT 1 FROM records WHERE path = old.path AND kind = old.kind)
+         BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (old.path, old.kind, 'removed', old.modified_at_ms, old.size, {now});
+         END;
+         UPDATE metadata SET value = 5 WHERE key = 'schema_version';
+         COMMIT;"
+    ));
     if let Err(error) = result {
         let _ = connection.execute_batch("ROLLBACK;");
         return Err(error.into());
@@ -2489,6 +2625,80 @@ mod tests {
             changed_paths: Vec::new(),
             settings_fingerprint: None,
         }
+    }
+
+    #[test]
+    fn history_keeps_every_record_that_entered_changed_or_left_the_index() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("root");
+        create_dir_all(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        let kept = root.join("kept.txt");
+        let gone = root.join("gone.txt");
+        write(&kept, "one").unwrap();
+        let mut db = database(&temp);
+        let mut config = configuration(&root, vec![IndexKind::File]);
+        db.index(&config).unwrap();
+        write(&gone, "short-lived").unwrap();
+        config.changed_paths = vec![gone.clone()];
+        db.index(&config).unwrap();
+        config.changed_paths = Vec::new();
+        write(&kept, "one, then longer").unwrap();
+        db.index(&config).unwrap();
+        // An unchanged rescan and a second source over the same files add nothing.
+        db.index(&config).unwrap();
+        let mut both = config.clone();
+        both.sources.push(IndexSource {
+            id: "other".into(),
+            ..config.sources[0].clone()
+        });
+        db.index(&both).unwrap();
+        fs::remove_file(&gone).unwrap();
+        db.index(&both).unwrap();
+
+        let events = |path: Option<&Path>| {
+            db.history(None, 100, path.map(|p| path_text(p).unwrap()).as_deref())
+                .unwrap()
+                .entries
+                .into_iter()
+                .map(|entry| (entry.path, entry.event, entry.size))
+                .collect::<Vec<_>>()
+        };
+        let text = |path: &Path| path_text(path).unwrap().to_owned();
+        assert_eq!(
+            events(None),
+            vec![
+                (text(&kept), "added".into(), Some(3)),
+                (text(&gone), "added".into(), Some(11)),
+                (text(&kept), "changed".into(), Some(16)),
+                (text(&gone), "removed".into(), Some(11)),
+            ]
+        );
+        assert_eq!(events(Some(&gone)).len(), 2);
+        // The search row is gone; its history is not.
+        assert!(db.lookup(&text(&gone), IndexKind::File).unwrap().is_none());
+
+        let first = db.history(None, 1, None).unwrap();
+        assert_eq!(first.entries.len(), 1);
+        let response = db
+            .handle_request(IndexerRequest {
+                id: "history".into(),
+                operation: IndexerOperation::History {
+                    after: first.next,
+                    limit: 10,
+                    path: None,
+                },
+            })
+            .unwrap();
+        assert_eq!(response.result["entries"].as_array().unwrap().len(), 3);
+        assert_eq!(response.result["entries"][0]["event"], "added");
+        assert!(
+            response.result["entries"][0]["indexedAtMs"]
+                .as_i64()
+                .unwrap()
+                > 0
+        );
+        assert!(response.result["next"].is_null());
     }
 
     #[test]
