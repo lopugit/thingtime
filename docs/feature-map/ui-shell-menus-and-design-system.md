@@ -1,5 +1,16 @@
 # UI shell, menus and design system
 
+## Shared top navigation
+
+`Nav/Nav.tsx` renders the default native toolbar on web and app installs. Back and Forward
+use router history, Refresh reloads the current document, and Search opens
+Commander. The account, notifications and editor controls follow the same
+signed-in and route rules on every platform. Compact widths adjust spacing and
+account text. Electron's `GlobalStyles.tsx` titlebar styles reserve space for the
+window controls and keep the shared toolbar clickable. On phones, the page menu
+provides Home. The optional Halo, Command and Orbit Builder navs already expose
+Refresh through the registered `page.reload` shell command.
+
 ## Contextual AI waterfall selection
 
 `AI/AiWaterfallSelector.tsx` matches its opening configuration to the saved
