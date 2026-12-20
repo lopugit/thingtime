@@ -369,21 +369,41 @@ owns `thingtime.com` and the Pro production aliases. Keep the gateways'
 origin, ownership checks and relay credentials scoped to their respective
 Vercel accounts, even when they use the same database.
 
-The live Hobby alias currently uses the preview authority. To switch it, first
-provision the Hobby project with an approved production MongoDB connection
-and vault-unlock bootstrap, a separate relay secret and its own canonical
-gateway origin. Keep provider credentials and application settings in the
-Thingtime vault. Only settings required to reach and unlock that vault and
-establish gateway identity belong in the deployment bootstrap. Keep
-scheduled jobs with Pro. Publish through an independent Hobby workflow that
-checks the expected account, project and alias before assigning it.
+The existing Hobby deployment uses the preview authority until the owner
+prepares the Hobby production bootstrap and runs **Publish independent
+Hobby gateway** from `main`. Set the following in the Hobby project’s
+production environment through the approved credential workflow:
 
-The current production pilot lane relays to `thingtime.com` and requires
-enrollment on the Pro gateway. That path is for the existing relay model.
-Do not enroll Hobby there. The owner-mode Hobby publisher must verify its
-own gateway descriptor and compare MongoDB host and replica set with Pro
-before accepting the alias. Keep the working preview-data deployment until
-that publisher and its bootstrap are ready.
+- `MONGODB_CONNECTION_STRING` for the production database, with `MONGO_PASS`
+  only if the URI uses the password placeholder.
+- `THINGTIME_ADMIN_VAULT_KEY` compatible with the vault records in that
+  database, plus the required application authentication bootstrap.
+- `THINGTIME_DATA_ENV=production`, `THINGTIME_GATEWAY_ENVIRONMENT=production`
+  and `THINGTIME_MONGODB_CONNECTION_MODE=proxy`.
+- `THINGTIME_GATEWAY_ORIGIN` and `THINGTIME_DATA_AUTHORITY_ORIGIN` set to the
+  exact Hobby alias origin. Set `THINGTIME_FEDERATION_ID=hobby-production`
+  to keep peer discovery scoped to Hobby. Set a separate
+  `THINGTIME_GATEWAY_SECRET` for this gateway.
+
+Keep provider credentials and application settings in the Thingtime vault.
+Confirm the Hobby project has only its base test domain and Git auto-build
+is disabled. Disable the old parallel Hobby publisher profile and let any
+running instance finish before enabling the independent publisher. Preserve
+the current Hobby deployment as the rollback target and keep Pro's gateway,
+profile and domains in place. In GitHub, restrict
+`vercel-deployment-vercel-hobby` to `main`, verify its project-scoped token,
+then set the repository variable `THINGTIME_HOBBY_GATEWAY_ENABLED=true`.
+
+The independent workflow uploads a cron-free candidate with automatic
+domain assignment disabled. It checks the account, project, source revision
+and alias, then verifies that Hobby owns its gateway and uses the same
+MongoDB host, database and replica set as Pro. If acceptance fails, it
+restores the prior Hobby deployment when the alias still points to its
+candidate. It reads Pro health for comparison. The publish credential is
+used only for Hobby Vercel operations.
+
+The older production pilot lane relays to `thingtime.com` and requires
+enrollment there. Leave Hobby out of that lane.
 
 The controller also supports explicit lanes for separately enrolled projects.
 `production` relays to the production API, while `development` and PR
