@@ -6778,6 +6778,9 @@ halves.
       for a change). This Thing's history lists only that file; Reveal in Finder selects it in Finder; Open in Commander
       opens Commander searching for its path. Add a note and a version name, reload: both remain, and
       `device-things.json` in the app profile holds them; nothing reaches the account. No horizontal scroll at 375 px.
+      Compare: on a file's oldest version press Compare from this version, then select its newest; the panel lists
+      Size, Modified and Indexed as Then / Selected. Comparing a removal with a later version shows State Removed → On
+      this device; a different file or an account Thing says "Choose two versions of the same Thing."
       Automated: `node --import tsx --test app/timeline/sources.test.ts` in `remix`, `node --test
       test/timeline-sources.test.cjs` in `electron`, `swift test --filter CommanderSearchLinkTests` in
       `Commander/hosts/macos`.
