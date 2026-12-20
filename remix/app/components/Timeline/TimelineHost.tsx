@@ -140,6 +140,8 @@ function TimelinePanel({
 			card={deviceCard}
 			source={external.sourceOf(selected)}
 			thing={external.thing(selected.thingId)}
+			storage={external.storage(selected.thingId)}
+			ownerId={session.connection?.scope.ownerId ?? null}
 			onThisThing={(id) => changeFilters({ ...filters, thingId: id, related: false, day: '' })}
 			onChanged={async () => {
 				const source = external.sourceOf(selected);

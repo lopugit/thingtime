@@ -1,12 +1,12 @@
 import React from 'react';
 import type { HistoryCard } from '../../timeline/browserModel';
 import type { TimelineEvent } from '../../timeline/contract';
-import { deviceEventCard, mergeHistoryCards, type DeviceNote, type DeviceThing, type TimelineSource } from '../../timeline/sources';
+import { deviceEventCard, mergeHistoryCards, type DeviceNote, type DeviceThing, type DeviceThingStorage, type TimelineSource } from '../../timeline/sources';
 
 // Processing page size only: Load older reads further back.
 const PAGE = 50;
-type Loaded = { events: TimelineEvent[]; things: Record<string, DeviceThing>; notes: Record<string, DeviceNote[]>; names: Record<string, string>; next: number | null };
-const EMPTY: Loaded = { events: [], things: {}, notes: {}, names: {}, next: null };
+type Loaded = { events: TimelineEvent[]; things: Record<string, DeviceThing>; notes: Record<string, DeviceNote[]>; names: Record<string, string>; saved: Record<string, DeviceThingStorage>; next: number | null };
+const EMPTY: Loaded = { events: [], things: {}, notes: {}, names: {}, saved: {}, next: null };
 
 /** Reads each Timeline source newest first and merges them into one list of
  * History cards. `thingId` narrows every source to that device Thing. Nothing
@@ -43,6 +43,7 @@ export function useTimelineSources(sources: readonly TimelineSource[], enabled: 
 										things: { ...kept.things, ...Object.fromEntries(page.things.map((thing) => [thing.id, thing])) },
 										notes: { ...kept.notes, ...page.notes },
 										names: { ...kept.names, ...page.names },
+										saved: { ...kept.saved, ...page.saved },
 										next: page.next
 									}
 								};
@@ -68,7 +69,7 @@ export function useTimelineSources(sources: readonly TimelineSource[], enabled: 
 		}
 	}, [enabled, reading, read]);
 
-	/** Re-reads one Thing's notes and names after they change. */
+	/** Re-reads one Thing's notes, names and storage after they change. */
 	const reloadThing = React.useCallback(async (source: TimelineSource, id: string) => {
 		const page = await source.read(null, PAGE, id);
 		if ('unavailable' in page) return;
@@ -77,7 +78,9 @@ export function useTimelineSources(sources: readonly TimelineSource[], enabled: 
 		setLoaded((shown) => {
 			const kept = shown[source.id];
 			if (!kept) return shown;
-			return { ...shown, [source.id]: { ...kept, notes: { ...without(kept.notes), ...page.notes }, names: { ...without(kept.names), ...page.names } } };
+			const saved = { ...kept.saved };
+			delete saved[id];
+			return { ...shown, [source.id]: { ...kept, notes: { ...without(kept.notes), ...page.notes }, names: { ...without(kept.names), ...page.names }, saved: { ...saved, ...page.saved } } };
 		});
 	}, []);
 
@@ -97,6 +100,7 @@ export function useTimelineSources(sources: readonly TimelineSource[], enabled: 
 		refresh: () => (enabled && reading.length ? read(false) : Promise.resolve()),
 		sourceOf: (event: Pick<TimelineEvent, 'store'>) => sources.find((source) => source.store === event.store),
 		thing: (id: string) => Object.values(loaded).find((source) => source.things[id])?.things[id],
+		storage: (id: string) => Object.values(loaded).find((source) => source.saved[id])?.saved[id],
 		reloadThing
 	};
 }

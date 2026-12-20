@@ -6784,6 +6784,19 @@ halves.
       Automated: `node --import tsx --test app/timeline/sources.test.ts` in `remix`, `node --test
       test/timeline-sources.test.cjs` in `electron`, `swift test --filter CommanderSearchLinkTests` in
       `Commander/hosts/macos`.
+- [ ] Device Things saved to the account (21 December 2026): in the Thingtime Mac app, paired with the signed-in
+      account, open History, select a Commander folder's change and press Sync this folder. The Storage row must say
+      "Saved to your account with everything inside it", and /things must show the folder with its subfolders and
+      files nested (files as Things of type file, "contents on this device"). Change a file inside it: within five
+      minutes History shows one "Changed on this Mac" card marked "Synced to your account", never a second
+      "Edited Thing" card for the same change. Press Keep on this device: the account copy's storage choice becomes
+      Keep on this device, and a later file change stays "Kept on this device · not synced" while the account copy
+      and its history stay. Sync with cloud resumes. Rename the account Thing, change the file again: the name stays.
+      A file saved alone goes to the account root. On another device or the web the account copies show by file name.
+      No horizontal scroll at 375 px. Automated: `npm --prefix remix run test:thing-storage:integration`, `node
+      --import tsx --test app/api/utils/devices/deviceThings.test.ts app/timeline/sources.test.ts` in `remix`,
+      `node --test test/timeline-sources.test.cjs` in `electron`, `swift test --filter WireCodecTests` in
+      `macos/ThingtimeNode`, `cargo test -p commander-indexer --lib history_under_a_folder`.
 - [ ] Commander ignore presets and history (20 December 2026): in Commander → Search → Custom ignore list, tick and
       untick macOS, Windows and Linux system files; each adds or removes only its own rules and other rules stay. After
       upgrading, an untouched default list must show macOS system files ticked once; unticking it must survive a restart.
