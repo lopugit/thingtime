@@ -75,6 +75,12 @@
       indexed root. `sqlite3 -readonly <index> "select event, size, indexed_at_ms from record_history where path = '<file>'"`
       must list `added`, `changed` and `removed` in order while the file has left search. A rescan with nothing changed
       adds no rows.
+- [ ] Resumable full scans (20 December 2026): with the installed app and its normal full-scan timeout, start Index
+      Everything and watch `~/Library/Application Support/Commander/filesystem-index.sqlite3.scan/`: after a timeout its
+      `stage` row count must keep growing across attempts (`sqlite3 -readonly <scan db> "select count(*) from stage"`)
+      and the folder must disappear once a scan completes. While the scan runs, create a disposable file under an indexed
+      root: it must be searchable within seconds. Delete it before the scan finishes and confirm the finished scan does
+      not bring it back.
 - [ ] Live updates without polling (regression, 12 December 2026): with the installed app, confirm Search Settings →
       Live updates reads "Following the macOS change journal". Quit Commander, create a disposable file under an
       indexed root, relaunch, and confirm it is searchable within seconds with no full scan pending and no full-scan
