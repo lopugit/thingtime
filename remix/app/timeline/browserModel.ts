@@ -24,8 +24,9 @@ export type HistoryFilters = {
 	compact: boolean;
 	realTime: boolean;
 	messages: boolean;
-	/** Show read-only histories from this device, such as files on this Mac. */
-	device: boolean;
+	/** Timeline sources switched off, by source id (`hide=a,b`). Each source,
+	 * such as files on this Mac, has its own switch and starts on. */
+	hidden: string[];
 };
 const choice = (value: string | null, values: readonly string[]) => (value && values.includes(value) ? value : '');
 export function readHistoryFilters(params: URLSearchParams, initialThing = ''): HistoryFilters {
@@ -48,7 +49,7 @@ export function readHistoryFilters(params: URLSearchParams, initialThing = ''): 
 		compact: params.get('density') === 'compact',
 		realTime: params.get('spacing') === 'time',
 		messages: params.get('messages') !== 'off',
-		device: params.get('device') !== 'off'
+		hidden: (params.get('hide') ?? '').split(',').filter((id) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(id))
 	};
 }
 export function writeHistoryFilters(params: URLSearchParams, state: HistoryFilters) {
@@ -66,7 +67,7 @@ export function writeHistoryFilters(params: URLSearchParams, state: HistoryFilte
 		density: state.compact ? 'compact' : '',
 		spacing: state.realTime ? 'time' : '',
 		messages: state.messages ? '' : 'off',
-		device: state.device ? '' : 'off'
+		hide: state.hidden.join(',')
 	})) {
 		if (value) result.set(key, value);
 		else result.delete(key);

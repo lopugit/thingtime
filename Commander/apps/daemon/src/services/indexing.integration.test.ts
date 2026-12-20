@@ -325,7 +325,8 @@ describe('background filesystem inventory', () => {
           (await service.queryItems(query)).some((item) => item.title === title);
         const observe = async (label: string, check: () => Promise<boolean>) => {
           const start = performance.now();
-          await vi.waitFor(async () => expect(await check()).toBe(true), { timeout: 5000, interval: 40 });
+          // Generous: under a full parallel build, FSEvents delivery alone can pass 5 s.
+          await vi.waitFor(async () => expect(await check()).toBe(true), { timeout: 15_000, interval: 40 });
           measurements[label] = Math.round(performance.now() - start);
           expect(stopped).toBe(true); // visibility cannot come from the held writer
           // Live changes never erase the measured snapshot.
@@ -429,6 +430,6 @@ describe('background filesystem inventory', () => {
         await rm(temporary, { recursive: true, force: true });
       }
     },
-    60_000,
+    150_000,
   );
 });

@@ -1,0 +1,153 @@
+import React from 'react';
+import { Box, Flex, Input, Text, Textarea } from '@chakra-ui/react';
+import { QuietButton, QuietCopy, QuietRow } from '../Quiet';
+import type { HistoryCard } from '../../timeline/browserModel';
+import type { TimelineEvent } from '../../timeline/contract';
+import { sizeLabel, type DeviceThing, type TimelineSource } from '../../timeline/sources';
+import { HistoryMessages } from './TimelineMessages';
+import { VersionNameBadge } from './TimelineEventBrowser';
+
+type State = { path?: string; kind?: string; size?: number | null; modifiedAt?: string | null; indexedAt?: string | null };
+const stateOf = (snapshot: TimelineEvent['before']) => (snapshot?.value ?? null) as State | null;
+const when = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : '—');
+const bytes = (value: number | null | undefined) => (typeof value === 'number' ? sizeLabel(value) : '—');
+
+/**
+ * One event about a device-stored Thing, such as a file Commander saw on this
+ * Mac. The source owns path, size and times (read-only); notes and names are
+ * the Thing's own properties and stay on this device with it.
+ */
+export function DeviceThingDetail({
+	event,
+	card,
+	source,
+	thing,
+	onThisThing,
+	onChanged
+}: {
+	event: TimelineEvent;
+	card: HistoryCard | null;
+	source: TimelineSource | undefined;
+	thing: DeviceThing | undefined;
+	onThisThing: (thingId: string) => void;
+	onChanged: () => Promise<void>;
+}) {
+	const before = stateOf(event.before);
+	const after = stateOf(event.after);
+	const now = after ?? before;
+	const [note, setNote] = React.useState('');
+	const [name, setName] = React.useState(card?.name ?? '');
+	const [busy, setBusy] = React.useState(false);
+	const [error, setError] = React.useState('');
+	React.useEffect(() => setName(card?.name ?? ''), [card?.name]);
+
+	const run = async (action: () => Promise<void>, refresh = true) => {
+		setBusy(true);
+		setError('');
+		try {
+			await action();
+			if (refresh) await onChanged();
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : 'That did not work. Try again.');
+		} finally {
+			setBusy(false);
+		}
+	};
+	const changed = (key: 'size' | 'modifiedAt') => event.operation === 'update' && before && after && key in before && before[key] !== after[key];
+
+	return (
+		<Box flex="1" minW={0} borderRadius="xl" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" p={4}>
+			<Flex align="center" gap={2} wrap="wrap">
+				<Text as="h2" fontWeight="700" fontSize="lg" minW={0} overflowWrap="anywhere">
+					{event.label}
+				</Text>
+				{card?.name ? <VersionNameBadge name={card.name} /> : null}
+			</Flex>
+			<Text fontSize="sm" color="var(--tt-muted)" mt={1}>
+				{source?.label ?? 'This device'} · kept on this device, not synced · {when(event.occurredAt)}
+			</Text>
+			<Box mt={3}>
+				<QuietRow first>
+					<QuietCopy title="Path" hint={<span style={{ overflowWrap: 'anywhere' }}>{thing?.path ?? now?.path ?? '—'}</span>} />
+				</QuietRow>
+				<QuietRow>
+					<QuietCopy title="Type" hint={thing?.type ?? now?.kind ?? 'file'} />
+				</QuietRow>
+				{now?.kind === 'file' ? (
+					<QuietRow>
+						<QuietCopy title="Size" hint={changed('size') ? `${bytes(before?.size)} → ${bytes(after?.size)}` : bytes(now?.size)} />
+					</QuietRow>
+				) : null}
+				<QuietRow>
+					<QuietCopy title="Modified" hint={changed('modifiedAt') ? `${when(before?.modifiedAt)} → ${when(after?.modifiedAt)}` : when(now?.modifiedAt)} />
+				</QuietRow>
+			</Box>
+			<Flex gap={2} wrap="wrap" mt={3}>
+				<QuietButton weight="buttonQuiet" onClick={() => onThisThing(event.thingId)}>
+					This Thing's history
+				</QuietButton>
+				{source ? (
+					<>
+						<QuietButton weight="buttonQuiet" disabled={busy || event.operation === 'delete'} onClick={() => void run(() => source.reveal(event.thingId), false)}>
+							Reveal in Finder
+						</QuietButton>
+						<QuietButton weight="buttonQuiet" disabled={busy} onClick={() => void run(() => source.openInApp(event.thingId), false)}>
+							Open in Commander
+						</QuietButton>
+					</>
+				) : null}
+			</Flex>
+			{source ? (
+				<Box mt={4}>
+					<Text fontSize="sm" fontWeight="600" mb={1}>
+						Version name
+					</Text>
+					<Flex gap={2}>
+						<Input size="sm" value={name} placeholder="Name this version" aria-label="Version name" onChange={(change) => setName(change.target.value)} />
+						<QuietButton weight="buttonQuiet" disabled={busy || !name.trim() || name.trim() === card?.name} onClick={() => void run(() => source.name(event.thingId, event.id, name))}>
+							Save
+						</QuietButton>
+						{card?.name ? (
+							<QuietButton weight="buttonPlain" disabled={busy} onClick={() => void run(() => source.name(event.thingId, event.id, null))}>
+								Clear
+							</QuietButton>
+						) : null}
+					</Flex>
+					<Text fontSize="sm" fontWeight="600" mt={4} mb={1}>
+						Notes
+					</Text>
+					{card ? (
+						<HistoryMessages
+							card={card}
+							actions={(view) => (
+								<QuietButton weight="buttonPlain" disabled={busy} onClick={() => void run(() => source.removeNote(event.thingId, event.id, view.note.id))}>
+									Remove
+								</QuietButton>
+							)}
+						/>
+					) : null}
+					<Textarea size="sm" mt={2} value={note} placeholder="Add a note to this version" aria-label="Note" onChange={(change) => setNote(change.target.value)} />
+					<Flex mt={2} justify="flex-end">
+						<QuietButton
+							weight="buttonPrimary"
+							disabled={busy || !note.trim()}
+							onClick={() =>
+								void run(async () => {
+									await source.note(event.thingId, event.id, note);
+									setNote('');
+								})
+							}
+						>
+							Add note
+						</QuietButton>
+					</Flex>
+				</Box>
+			) : null}
+			{error ? (
+				<Text role="alert" fontSize="sm" color="var(--tt-danger, #b42318)" mt={2}>
+					{error}
+				</Text>
+			) : null}
+		</Box>
+	);
+}

@@ -347,6 +347,9 @@ export type DesktopFileHistoryEntry = {
 	indexedAtMs: number;
 };
 
+export type DesktopTimelineSourcesRequest = { version: '1.0.0'; action: string; source?: string; [key: string]: unknown };
+/** Each action's reply; the renderer checks the fields it reads (desktopTimelineSources.ts). */
+export type DesktopTimelineSourcesResponse = { version: '1.0.0'; [key: string]: unknown };
 export type DesktopFileHistoryRequest = { version: '1.0.0'; before?: number; limit?: number; path?: string; includeIgnored?: boolean };
 
 export type DesktopFileHistoryPage =
@@ -356,6 +359,10 @@ export type DesktopFileHistoryPage =
 export type ThingtimeDesktopBridge = {
 	fileHistoryVersion?: string;
 	fileHistoryRequest?: (request: DesktopFileHistoryRequest) => Promise<DesktopFileHistoryPage>;
+	/** Local Timeline sources (electron/lib/timeline-sources.cjs): a registry of
+	 * read-only histories on this device, as events about device-stored Things. */
+	timelineSourcesVersion?: '1.0.0';
+	timelineSourcesRequest?: (request: DesktopTimelineSourcesRequest) => Promise<DesktopTimelineSourcesResponse>;
 	attachmentUploadVersion?: string;
 	attachmentUploadRequest?: (request: DesktopAttachmentUploadRequest) => Promise<void>;
 	activityVersion?: string;
