@@ -1,5 +1,7 @@
 import { readActionOutcome, actionOutcomeDescription } from '../../timeline/actionOutcome';
-import { MacFileHistory } from './MacFileHistory';
+import { MacFileHistory, macFileTimelineSource } from './MacFileHistory';
+import { useTimelineSources } from './useTimelineSources';
+import type { TimelineSource } from '../../timeline/sources';
 import { TimelineEventBrowser, VersionNameBadge } from './TimelineEventBrowser';
 import { TimelineVersionNameEditor } from './TimelineVersionNameEditor';
 import { HistoryChangeBox, TimelineCompareNow, useTimelineCompareNow } from './TimelineCompareNow';
@@ -46,7 +48,20 @@ const preview = (snapshot: TimelineSnapshot | null) => {
 };
 const sourceLabel = (event: TimelineEvent) => ({ client: 'Editor', api: 'API', ai: 'Lopu', action: 'Action', system: 'Thingtime' }[event.source]);
 
-function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: string | null; folderId?: string; urlState?: boolean }) {
+const NO_SOURCES: readonly TimelineSource[] = [];
+
+function TimelinePanel({
+	thingId,
+	folderId,
+	urlState = false,
+	sources = NO_SOURCES
+}: {
+	thingId: string | null;
+	folderId?: string;
+	urlState?: boolean;
+	/** Read-only histories shown alongside the account Timeline. */
+	sources?: readonly TimelineSource[];
+}) {
 	const [params, setParams] = useSearchParams();
 	const [filters, setFilters] = React.useState(() => readHistoryFilters(urlState ? params : new URLSearchParams(), thingId ?? ''));
 	React.useEffect(() => {
@@ -58,6 +73,8 @@ function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: strin
 		if (urlState) setParams(writeHistoryFilters(params, next), { replace: true, preventScrollReset: true });
 	};
 	const timeline = useThingTimeline(filters.thingId || null, true, filters.related);
+	// Source entries are not Things, so they join only the Everything scope.
+	const external = useTimelineSources(sources, filters.device && !filters.thingId);
 	const session = useTimelineSession();
 	const dataPlane = useDataPlane();
 	const api = useApi();
@@ -379,7 +396,7 @@ function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: strin
 						: 'Opening history…'}
 				</Text>
 
-				<Button size="sm" variant="outline" onClick={() => void timeline.refresh()}>
+				<Button size="sm" variant="outline" onClick={() => void Promise.all([timeline.refresh(), external.refresh()])}>
 					Refresh
 				</Button>
 				{!urlState ? (
@@ -416,6 +433,8 @@ function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: strin
 				<Box flex={selected ? '0 0 48%' : '1'} minW={0}>
 					<TimelineEventBrowser
 						rows={timeline.rows}
+						external={external.cards}
+						sourceCount={sources.length}
 						notes={timeline.notes}
 						names={timeline.names}
 						filters={filters}
@@ -423,8 +442,10 @@ function TimelinePanel({ thingId, folderId, urlState = false }: { thingId: strin
 						selected={selected}
 						onSelect={setSelected}
 						initialThingId={thingId}
-						older={timeline.older}
-						hasOlder={timeline.nextBefore !== null}
+						older={async () => {
+							await Promise.all([timeline.nextBefore !== null ? timeline.older() : null, external.older()]);
+						}}
+						hasOlder={timeline.nextBefore !== null || external.hasOlder}
 						ready={timeline.ready}
 					/>
 				</Box>
@@ -515,6 +536,7 @@ export function TimelineLibrary({ folderId, storage = 'selected' }: { folderId: 
 
 export function HistoryPage() {
 	const [params, setParams] = useSearchParams();
+	const sources = React.useMemo(() => [macFileTimelineSource()].filter((source): source is TimelineSource => source !== null), []);
 	const user = useCurrentUser();
 	const selected = useSelectedTimelineSession();
 	const storage: TimelineStorage = params.get('storage') === 'selected' ? 'selected' : 'home';
@@ -542,7 +564,7 @@ export function HistoryPage() {
 				</Flex>
 			) : null}
 			<TimelineStorageProvider storage={storage}>
-				<TimelinePanel key={`${user?.id}:${storage}`} thingId={null} urlState />
+				<TimelinePanel key={`${user?.id}:${storage}`} thingId={null} urlState sources={sources} />
 			</TimelineStorageProvider>
 			<MacFileHistory />
 		</PageShell>

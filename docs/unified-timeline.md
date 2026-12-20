@@ -1117,3 +1117,23 @@ ignore list, with multi-select macOS, Windows and Linux system-file presets).
 Commander records the rules each root is indexed with, and history reads skip
 paths those rules ignore. **Include files Commander's ignore rules skip**
 shows them again; no history row is deleted when a rule is added.
+
+### Timeline sources
+
+History can show read-only histories that live outside the account Timeline
+beside its own changes. A source (`remix/app/timeline/sources.ts`) has an id, a
+label and a `read(before, limit)` function that returns entries newest first
+with a time, an operation (create, update or delete), a label, a title, a kind
+and display fields. `useTimelineSources` reads every source and merges its
+entries into the List, Cards, Line and Frames looks by time; **Load older
+changes** reads older pages from the sources as well. Commander's file history
+is the first source (`macFileTimelineSource` in `MacFileHistory.tsx`).
+
+Source entries are cards only. They are never written to the Timeline, synced,
+counted as pending, or opened as versions: clicking one does nothing, and the
+arrow, Home and End keys step over them. They appear only in the **Everything**
+scope, because they are not Things. **This device** in the toolbar hides or
+shows them (`device=off` in the URL), and **Source → This device** shows only
+them. Other filters (kind, change, day, search) apply to them as to account
+changes; **Saved** filters only account changes. To add a source, return a
+`TimelineSource` and pass it to `TimelinePanel` from the History page.

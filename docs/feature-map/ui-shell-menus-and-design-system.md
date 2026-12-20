@@ -899,7 +899,10 @@ On the Mac app, `/history` also renders `MacFileHistory` ("Files on this Mac"):
 Commander's on-device file record history, read newest first through the
 `thingtime-desktop:file-history` bridge (`electron/lib/commander-file-history.cjs`,
 which runs Commander's indexer with `serve --reader`). Nothing is uploaded;
-row text comes from `macFileHistoryText.ts`.
+row text comes from `macFileHistoryText.ts`. The same history is the first
+Timeline source (`remix/app/timeline/sources.ts`, `useTimelineSources.ts`):
+its entries are merged read-only into the List, Cards, Line and Frames looks,
+with a **This device** toggle and a **Source → This device** filter.
 
 The compact Commander trigger opens shortcuts, recents, remote search and
 commands in one surface. Builder page/component menus share `BuilderThingMenu`;
