@@ -119,8 +119,8 @@ export const GlobalStyles = () => {
 					marginBottom: '0 !important',
 					paddingTop: '0 !important',
 					paddingBottom: '0 !important',
-					paddingLeft: '0 !important',
-					paddingRight: '0 !important'
+					paddingLeft: 'var(--thingtime-electron-titlebar-nav-start, 132px) !important',
+					paddingRight: '12px !important'
 				},
 				'html.thingtime-electron-desktop .drawerTrigger': {
 					// Above both the fixed titlebar and the drawer's temporary
@@ -132,40 +132,7 @@ export const GlobalStyles = () => {
 					height: '36px !important'
 				},
 				'html.thingtime-electron-desktop .thingtimeTopNav .nav-left-section': {
-					position: 'fixed',
-					top: 'calc(var(--thingtime-safe-area-top, 0px) + 8px)',
-					left: 'var(--thingtime-electron-titlebar-nav-start, 132px)',
-					height: '36px',
-					alignItems: 'center',
-					columnGap: '8px',
-					paddingLeft: '0 !important',
-					zIndex: 10060
-				},
-				'html.thingtime-electron-desktop .thingtimeTopNav .electron-titlebar-navigation-button, html.thingtime-electron-desktop .thingtimeTopNav .electron-titlebar-home-button, html.thingtime-electron-desktop .thingtimeTopNav .electron-titlebar-search-button':
-					{
-						width: '36px',
-						height: '36px',
-						borderRadius: '8px'
-					},
-				'html.thingtime-electron-desktop .thingtimeTopNav .electron-titlebar-navigation-button, html.thingtime-electron-desktop .thingtimeTopNav .electron-titlebar-account-button':
-					{
-						display: 'flex !important'
-					},
-				'html.thingtime-electron-desktop .thingtimeTopNav .electron-titlebar-account-button': {
-					height: '36px',
-					paddingLeft: '8px',
-					paddingRight: '8px',
-					borderRadius: '8px'
-				},
-				'html.thingtime-electron-desktop .thingtimeTopNav .nav-right-account-button': {
-					display: 'none !important'
-				},
-				'html.thingtime-electron-desktop .thingtimeTopNav .electron-titlebar-home-button > a': {
-					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					width: '100%',
-					height: '100%'
+					paddingLeft: '0 !important'
 				},
 				'html.thingtime-electron-desktop .thingtimeTopNav a, html.thingtime-electron-desktop .thingtimeTopNav button, html.thingtime-electron-desktop .thingtimeTopNav input, html.thingtime-electron-desktop .thingtimeTopNav textarea, html.thingtime-electron-desktop .thingtimeTopNav select, html.thingtime-electron-desktop .thingtimeTopNav [role="button"], html.thingtime-electron-desktop .thingtimeTopNav [contenteditable="true"], html.thingtime-electron-desktop .drawerTrigger':
 					{
