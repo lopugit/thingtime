@@ -1461,17 +1461,8 @@ fn seal(
     if stamp(&open_root(root_path)?.metadata()?) != current.root_stamp {
         return Err(failure("source_changed"));
     }
-    check_seal_events(
-        db,
-        current,
-        &changes,
-        &root,
-        &policy,
-        governor,
-        cancelled,
-        failure_path,
-    )?;
-    std::thread::sleep(Duration::from_millis(100));
+    // Wait until every change made before this point has been reported.
+    changes.write_barrier()?;
     check_seal_events(
         db,
         current,
