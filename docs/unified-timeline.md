@@ -1094,3 +1094,20 @@ previews), so it stays available against a 1.17.0 server.
 Run `test:timeline`, `test:api-capabilities` and the opt-in
 `test:timeline:versions` (`scripts/timeline-versions.integration.mts`) on the
 guarded `timeline-rs` replica.
+
+## Files on this Mac — 2026-12-20
+
+The History page in the Thingtime Mac app has a collapsed **Files on this Mac**
+section. It lists every file, folder and application Commander saw added,
+changed or removed, newest first, with the time Commander indexed each change.
+Commander keeps this record in its own index (`record_history`, never pruned)
+and stores only path, kind, size and modified time, never file contents.
+
+The desktop app reads it through the `thingtime-desktop:file-history` bridge
+(version 1.0.0, main window only), which runs Commander's indexer with
+`serve --reader` and asks for pages with `before`. Nothing is uploaded and no
+`timeline-event` Things are created: these are not versions of Things, and
+uploading every path on the Mac is not a default this page should make. The
+section is absent in a browser, and says so when Commander is missing, has not
+indexed yet, or is too old to page newest first. A later opt-in could sync
+chosen roots to the account as their own relational Things.

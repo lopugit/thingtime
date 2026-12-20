@@ -76,6 +76,8 @@ const { incomingShareId, PendingShareStore, NativeShareProcess, IncomingShareSes
 const { SyncWindowLease } = require('./lib/sync-window.cjs');
 const { DesktopFileExport } = require('./lib/file-export.cjs');
 const { DesktopSpeechRecognition, requireSpeechSender } = require('./lib/speech-recognition.cjs');
+const { CommanderFileHistory } = require('./lib/commander-file-history.cjs');
+const commanderFileHistory = new CommanderFileHistory();
 const { createDesktopAgentBrowsers } = require('./lib/agent-browsers/desktop.cjs');
 let agentBrowsersPromise;
 const agentBrowsers = () => {
@@ -2436,6 +2438,11 @@ ipcMain.handle('thingtime-desktop:activity', (event, request) => {
  requireSpeechSender(event, mainWindow, appOrigin);
  requireRendererMatchesConfiguredNode(event);
  return desktopActivities.request(request);
+});
+ipcMain.handle('thingtime-desktop:file-history', (event, request) => {
+ requireSpeechSender(event, mainWindow, appOrigin);
+ requireRendererMatchesConfiguredNode(event);
+ return commanderFileHistory.request(request);
 });
 ipcMain.handle('thingtime-desktop:node-control', (event, request) => nodeControlService(event, request));
 ipcMain.handle('thingtime-desktop:node-location', (event, request) => nodeLocationRequest(event, request));
