@@ -10,6 +10,8 @@ if (process.argv?.includes('--thingtime-native-password-approval')) {
 	activityRequest: (request) => ipcRenderer.invoke('thingtime-desktop:activity', request),
 	fileHistoryVersion: process.platform === 'darwin' ? '1.0.0' : undefined,
 	fileHistoryRequest: (request) => ipcRenderer.invoke('thingtime-desktop:file-history', request),
+	timelineSourcesVersion: process.platform === 'darwin' ? '1.0.0' : undefined,
+	timelineSourcesRequest: (request) => ipcRenderer.invoke('thingtime-desktop:timeline-sources', request),
 	passwordsVersion: process.platform === 'darwin' ? '1.2.0' : ['linux', 'win32'].includes(process.platform) ? '1.3.0' : undefined,
 	passwordsMode: process.platform === 'darwin' ? 'system' : ['linux', 'win32'].includes(process.platform) ? 'scopedDesktop' : undefined,
 	passwordProvider: (request) => ipcRenderer.invoke('thingtime-desktop:password-provider', request),

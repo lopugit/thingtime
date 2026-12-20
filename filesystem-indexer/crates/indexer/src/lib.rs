@@ -316,6 +316,19 @@ pub struct HistoryEntry {
     pub modified_at_ms: Option<i64>,
     pub size: Option<i64>,
     pub indexed_at_ms: i64,
+    /// The record's state at its previous entry, for showing what changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<HistoryPrevious>,
+}
+
+/// A record's state at an earlier history entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPrevious {
+    pub id: i64,
+    pub modified_at_ms: Option<i64>,
+    pub size: Option<i64>,
+    pub indexed_at_ms: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -871,13 +884,21 @@ impl IndexDatabase {
             self.ignore_policies()?
         };
         let mut statement = self.connection.prepare(if newest_first {
-            "SELECT id, path, kind, event, modified_at_ms, size, indexed_at_ms
-             FROM record_history WHERE id < ?1 AND (?2 IS NULL OR path = ?2)
-             ORDER BY id DESC LIMIT ?3"
+            "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
+                    p.id, p.modified_at_ms, p.size, p.indexed_at_ms
+             FROM record_history h LEFT JOIN record_history p ON p.id = (
+               SELECT id FROM record_history
+               WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
+             WHERE h.id < ?1 AND (?2 IS NULL OR h.path = ?2)
+             ORDER BY h.id DESC LIMIT ?3"
         } else {
-            "SELECT id, path, kind, event, modified_at_ms, size, indexed_at_ms
-             FROM record_history WHERE id > ?1 AND (?2 IS NULL OR path = ?2)
-             ORDER BY id LIMIT ?3"
+            "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
+                    p.id, p.modified_at_ms, p.size, p.indexed_at_ms
+             FROM record_history h LEFT JOIN record_history p ON p.id = (
+               SELECT id FROM record_history
+               WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
+             WHERE h.id > ?1 AND (?2 IS NULL OR h.path = ?2)
+             ORDER BY h.id LIMIT ?3"
         })?;
         let mut scanned = 0;
         loop {
@@ -2825,6 +2846,15 @@ fn history_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryEntry> {
         modified_at_ms: row.get(4)?,
         size: row.get(5)?,
         indexed_at_ms: row.get(6)?,
+        previous: match row.get::<_, Option<i64>>(7)? {
+            Some(id) => Some(HistoryPrevious {
+                id,
+                modified_at_ms: row.get(8)?,
+                size: row.get(9)?,
+                indexed_at_ms: row.get(10)?,
+            }),
+            None => None,
+        },
     })
 }
 
@@ -3346,6 +3376,15 @@ mod tests {
             ]
         );
         assert_eq!(events(Some(&gone)).len(), 2);
+        // Each entry carries the record's state at its previous entry.
+        let previous = db
+            .history(None, 100, None)
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|entry| entry.previous.map(|previous| previous.size))
+            .collect::<Vec<_>>();
+        assert_eq!(previous, vec![None, None, Some(Some(3)), Some(Some(11))]);
         // The search row is gone; its history is not.
         assert!(db.lookup(&text(&gone), IndexKind::File).unwrap().is_none());
 

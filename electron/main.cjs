@@ -78,6 +78,8 @@ const { DesktopFileExport } = require('./lib/file-export.cjs');
 const { DesktopSpeechRecognition, requireSpeechSender } = require('./lib/speech-recognition.cjs');
 const { CommanderFileHistory } = require('./lib/commander-file-history.cjs');
 const commanderFileHistory = new CommanderFileHistory();
+const { TimelineSources } = require('./lib/timeline-sources.cjs');
+let timelineSources = null;
 const { createDesktopAgentBrowsers } = require('./lib/agent-browsers/desktop.cjs');
 let agentBrowsersPromise;
 const agentBrowsers = () => {
@@ -2443,6 +2445,17 @@ ipcMain.handle('thingtime-desktop:file-history', (event, request) => {
  requireSpeechSender(event, mainWindow, appOrigin);
  requireRendererMatchesConfiguredNode(event);
  return commanderFileHistory.request(request);
+});
+ipcMain.handle('thingtime-desktop:timeline-sources', (event, request) => {
+ requireSpeechSender(event, mainWindow, appOrigin);
+ requireRendererMatchesConfiguredNode(event);
+ timelineSources ??= new TimelineSources({
+  files: commanderFileHistory,
+  userData: app.getPath('userData'),
+  reveal: (filePath) => shell.showItemInFolder(filePath),
+  openExternal: (url) => shell.openExternal(url)
+ });
+ return timelineSources.request(request);
 });
 ipcMain.handle('thingtime-desktop:node-control', (event, request) => nodeControlService(event, request));
 ipcMain.handle('thingtime-desktop:node-location', (event, request) => nodeLocationRequest(event, request));

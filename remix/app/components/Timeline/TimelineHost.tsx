@@ -1,7 +1,9 @@
 import { readActionOutcome, actionOutcomeDescription } from '../../timeline/actionOutcome';
-import { MacFileHistory, macFileTimelineSource } from './MacFileHistory';
+import { MacFileHistory } from './MacFileHistory';
 import { useTimelineSources } from './useTimelineSources';
-import type { TimelineSource } from '../../timeline/sources';
+import { useDesktopTimelineSources } from './desktopTimelineSources';
+import { DeviceThingDetail } from './DeviceThingDetail';
+import { isDeviceEvent, isDeviceThingId, type TimelineSource } from '../../timeline/sources';
 import { TimelineEventBrowser, VersionNameBadge } from './TimelineEventBrowser';
 import { TimelineVersionNameEditor } from './TimelineVersionNameEditor';
 import { HistoryChangeBox, TimelineCompareNow, useTimelineCompareNow } from './TimelineCompareNow';
@@ -59,7 +61,7 @@ function TimelinePanel({
 	thingId: string | null;
 	folderId?: string;
 	urlState?: boolean;
-	/** Read-only histories shown alongside the account Timeline. */
+	/** Timeline sources on this device, merged into the account Timeline. */
 	sources?: readonly TimelineSource[];
 }) {
 	const [params, setParams] = useSearchParams();
@@ -72,9 +74,12 @@ function TimelinePanel({
 		setFilters(next);
 		if (urlState) setParams(writeHistoryFilters(params, next), { replace: true, preventScrollReset: true });
 	};
-	const timeline = useThingTimeline(filters.thingId || null, true, filters.related);
-	// Source entries are not Things, so they join only the Everything scope.
-	const external = useTimelineSources(sources, filters.device && !filters.thingId);
+	// A device-stored Thing's history comes only from its device's source.
+	const deviceScope = isDeviceThingId(filters.thingId);
+	const timeline = useThingTimeline(filters.thingId || null, !deviceScope, filters.related);
+	const hidden = filters.hidden.join(',');
+	const shown = React.useMemo(() => (deviceScope ? sources : sources.filter((source) => !hidden.split(',').includes(source.id))), [sources, hidden, deviceScope]);
+	const external = useTimelineSources(shown, !filters.thingId || deviceScope, deviceScope ? filters.thingId : null);
 	const session = useTimelineSession();
 	const dataPlane = useDataPlane();
 	const api = useApi();
@@ -127,7 +132,21 @@ function TimelinePanel({
 	);
 
 	const pending = timeline.rows.filter((row) => row.status === 'pending').length;
-	const detail = selected ? (
+	const deviceCard = selected && isDeviceEvent(selected) ? external.cards.find((card) => card.row.event.id === selected.id) ?? null : null;
+	const detail = selected && isDeviceEvent(selected) ? (
+		<DeviceThingDetail
+			key={detailKey}
+			event={selected}
+			card={deviceCard}
+			source={external.sourceOf(selected)}
+			thing={external.thing(selected.thingId)}
+			onThisThing={(id) => changeFilters({ ...filters, thingId: id, related: false, day: '' })}
+			onChanged={async () => {
+				const source = external.sourceOf(selected);
+				if (source) await external.reloadThing(source, selected.thingId);
+			}}
+		/>
+	) : selected ? (
 		<Box flex="1" minW={0} borderRadius="xl" boxShadow="var(--tt-shadow-card, 0 0 0 1px rgba(0, 0, 0, 0.06))" p={4}>
 			<Flex justify="space-between" align="center" gap={2} mb={3} flexWrap="wrap">
 				<Heading size="sm" minW={0} overflowWrap="anywhere">
@@ -387,7 +406,9 @@ function TimelinePanel({
 		<Flex direction="column" gap={4} minW={0}>
 			<Flex gap={2} wrap="wrap" align="center">
 				<Text flex="1" fontSize="sm" color="var(--tt-muted)">
-					{pending
+					{deviceScope
+						? 'This Thing is kept on this device · not synced'
+						: pending
 						? `${pending} ${pending === 1 ? 'change' : 'changes'} waiting to sync`
 						: timeline.error
 						? 'Could not refresh history'
@@ -428,13 +449,13 @@ function TimelinePanel({
 						: ''}
 				</Text>
 			) : null}
-			{filters.thingId ? <TimelineBranches key={timeline.identity} thingId={filters.thingId} selected={selected} onSelect={setSelected} /> : null}
+			{filters.thingId && !deviceScope ? <TimelineBranches key={timeline.identity} thingId={filters.thingId} selected={selected} onSelect={setSelected} /> : null}
 			<Flex direction={{ base: 'column', lg: selected ? 'row' : 'column' }} gap={4} minW={0} align="stretch">
 				<Box flex={selected ? '0 0 48%' : '1'} minW={0}>
 					<TimelineEventBrowser
 						rows={timeline.rows}
 						external={external.cards}
-						sourceCount={sources.length}
+						sources={sources}
 						notes={timeline.notes}
 						names={timeline.names}
 						filters={filters}
@@ -446,7 +467,7 @@ function TimelinePanel({
 							await Promise.all([timeline.nextBefore !== null ? timeline.older() : null, external.older()]);
 						}}
 						hasOlder={timeline.nextBefore !== null || external.hasOlder}
-						ready={timeline.ready}
+						ready={deviceScope || timeline.ready}
 					/>
 				</Box>
 				<HistoryDetails activity={selected?.mode === 'effect'} onClose={() => setSelected(null)}>
@@ -536,7 +557,7 @@ export function TimelineLibrary({ folderId, storage = 'selected' }: { folderId: 
 
 export function HistoryPage() {
 	const [params, setParams] = useSearchParams();
-	const sources = React.useMemo(() => [macFileTimelineSource()].filter((source): source is TimelineSource => source !== null), []);
+	const sources = useDesktopTimelineSources();
 	const user = useCurrentUser();
 	const selected = useSelectedTimelineSession();
 	const storage: TimelineStorage = params.get('storage') === 'selected' ? 'selected' : 'home';
