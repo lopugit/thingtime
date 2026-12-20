@@ -336,7 +336,26 @@ export type DesktopAttachmentUploadRequest = { version: '1.0.0'; requestId: stri
 	| { action: 'finish' | 'cancel' }
 );
 
+/** One record of Commander's on-device file history: metadata only, never contents. */
+export type DesktopFileHistoryEntry = {
+	id: number;
+	path: string;
+	kind: 'application' | 'file' | 'directory';
+	event: 'added' | 'changed' | 'removed';
+	modifiedAtMs: number | null;
+	size: number | null;
+	indexedAtMs: number;
+};
+
+export type DesktopFileHistoryRequest = { version: '1.0.0'; before?: number; limit?: number; path?: string };
+
+export type DesktopFileHistoryPage =
+	| { version: '1.0.0'; available: true; entries: DesktopFileHistoryEntry[]; next: number | null }
+	| { version: '1.0.0'; available: false; reason: 'commander-missing' | 'not-indexed' | 'commander-outdated' };
+
 export type ThingtimeDesktopBridge = {
+	fileHistoryVersion?: string;
+	fileHistoryRequest?: (request: DesktopFileHistoryRequest) => Promise<DesktopFileHistoryPage>;
 	attachmentUploadVersion?: string;
 	attachmentUploadRequest?: (request: DesktopAttachmentUploadRequest) => Promise<void>;
 	activityVersion?: string;

@@ -895,6 +895,11 @@ refused push stays visible on that branch; it does not turn healthy History read
 into an error. Unknown outcomes retain the original request identity.
 Draft recovery uses the account-scoped `TimelineProvider` queue independently
 of an open modal. See [contract and acceptance](../unified-timeline.md).
+On the Mac app, `/history` also renders `MacFileHistory` ("Files on this Mac"):
+Commander's on-device file record history, read newest first through the
+`thingtime-desktop:file-history` bridge (`electron/lib/commander-file-history.cjs`,
+which runs Commander's indexer with `serve --reader`). Nothing is uploaded;
+row text comes from `macFileHistoryText.ts`.
 
 The compact Commander trigger opens shortcuts, recents, remote search and
 commands in one surface. Builder page/component menus share `BuilderThingMenu`;
