@@ -2977,7 +2977,7 @@ const sessionSchema: ThingtimeSchema = {
       type: 'date',
       required: false,
       description:
-        'Expiry (null = non-expiring service token). Revoking a non-expiring session stamps a reap date here so the TTL index can clear the dead row; an existing expiry is never overwritten.'
+        'Expiry. Null means the session does not expire on its own (personal access tokens, older service accounts, some bridges). New service-account tokens carry a date. Revoking a null-expiry session stamps a reap date here so the TTL index can clear the dead row; an existing expiry is never overwritten.'
     },
     { name: 'revokedAt', type: 'date', required: false, description: 'Set when revoked — token stops working immediately.' },
     { name: 'meta', type: 'record', required: false, description: 'Session metadata.' },

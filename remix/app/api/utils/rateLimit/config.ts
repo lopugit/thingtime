@@ -420,10 +420,14 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // — up to 2,000 keys per call; enforced fail-closed at the route
   'admin.marketingPublications': { limit: 60, windowMs: 60_000, enabled: true },
   // service-account provisioning is public self-service but each call mints a
-  // permanent bearer token + a 5 GiB-allowance account and sends a verification
+  // 90-day bearer token + a 5 GiB-allowance account and sends a verification
   // email — bound it tightly per IP (a legit integrator provisions a handful,
   // ever). Enforced fail-closed at the route like mongodb.populate.
   'auth.serviceAccount': { limit: 10, windowMs: 15 * 60_000, enabled: true },
+  // password-confirmed rotation of that token. Same public posture as a login
+  // guess: fail closed, and tight enough that a stolen bearer cannot sit here
+  // guessing the password. The bearer itself cannot extend its own lifetime.
+  'auth.serviceAccountRotate': { limit: 10, windowMs: 15 * 60_000, enabled: true },
   // Public diagnostic packets used by Commander Activity. A speed run makes
   // exactly five requests in each direction (one for each fixed packet size),
   // so this admits one complete measurement every 15 minutes per client IP and

@@ -8,9 +8,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - **Codex (AI)** — change made by the Codex AI assistant.
 - **Claude (AI)** — change made by the Claude AI assistant.
+- **Grok (AI)** — change made by the Grok AI assistant.
 - **Lopu** — change made manually by the developer.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
+
+- 2026-12-21: **New service-account tokens expire after 90 days.**
+  `POST /api/v1/auth/service-account` now returns `expiresAt` and a JWT `exp`.
+  `POST /api/v1/auth/service-account/rotate` starts a new 90-day token only
+  after the account password checks out, and revokes the bearer you send with
+  it. A leaked token cannot extend itself. Tokens already minted with
+  `expiresAt: null` keep working until revoked. The 5 GiB self-service
+  allowance is unchanged. **Grok (AI)**
 
 - 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
   from `~/Applications/Thingtime.app`, it checks GitHub about a minute after

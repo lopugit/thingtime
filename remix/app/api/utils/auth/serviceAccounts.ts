@@ -2,11 +2,16 @@ import { randomUUID } from 'node:crypto';
 
 import { createEmailVerification } from './emailVerifications';
 import { sendVerificationEmail } from './email';
-import { signJwt } from './jwt';
+import { characterIdentity } from './characterCore';
+import { serviceAccountAuthenticationAllowed } from './getCurrentUser';
+import { signJwt, verifyJwt } from './jwt';
+import { verifyPassword } from './passwords';
 import { createUserAccount } from './registerUser';
-import { createSession } from './sessions';
+import { createSession, getLiveSession, revokeSession } from './sessions';
+import { serviceAccountExpiresAt, serviceAccountExpiresIn } from './serviceAccountLifetime';
 import type { CreateUserAccountResult } from './registerUser';
 import type { PublicUser } from './users';
+import { findUserByUsername } from './users';
 
 export const DEFAULT_SERVICE_STORAGE_ALLOWANCE_BYTES = 5 * 1024 * 1024 * 1024;
 export const SERVICE_EMAIL_VERIFICATION_GRACE_MS = 1000 * 60 * 60 * 24 * 7;
@@ -28,7 +33,7 @@ export type ProvisionServiceAccountResult =
       user: PublicUser;
       accessToken: string;
       tokenType: 'Bearer';
-      expiresAt: null;
+      expiresAt: string;
       verificationRequiredBy: string;
       verificationLink: string;
       storageAllowanceBytes: number;
@@ -45,6 +50,24 @@ const slugifyUsername = (value: string) =>
 
 const generatedServicePassword = () => `${randomUUID()}-${randomUUID()}`;
 
+const issueServiceCredential = async (userId: string, serviceName: string) => {
+  const expiresAt = serviceAccountExpiresAt();
+  const session = await createSession(userId, {
+    expiresAt,
+    purpose: 'service',
+    meta: {
+      serviceName,
+      tokenExpiry: '90d'
+    }
+  });
+  const accessToken = await signJwt({
+    sub: userId,
+    jti: session.jti,
+    expiresIn: serviceAccountExpiresIn(expiresAt)
+  });
+  return { accessToken, expiresAt: expiresAt.toISOString(), sessionJti: session.jti };
+};
+
 export const provisionServiceAccount = async (input: ProvisionServiceAccountInput): Promise<ProvisionServiceAccountResult> => {
   const username = slugifyUsername(input.username || input.serviceName || '');
   if (!username) return { ok: false, status: 400, error: 'username or serviceName is required' };
@@ -57,7 +80,7 @@ export const provisionServiceAccount = async (input: ProvisionServiceAccountInpu
     accountKind: 'service',
     serviceName,
     provisionedVia: 'api',
-    tokenExpiry: 'none',
+    tokenExpiry: '90d',
     emailVerificationGraceDays: 7
   };
 
@@ -75,15 +98,7 @@ export const provisionServiceAccount = async (input: ProvisionServiceAccountInpu
 
   if (created.ok === false) return created;
 
-  const session = await createSession(String(created.user._id), {
-    expiresAt: null,
-    purpose: 'service',
-    meta: {
-      serviceName,
-      tokenExpiry: 'none'
-    }
-  });
-  const accessToken = await signJwt({ sub: String(created.user._id), jti: session.jti, expiresIn: null });
+  const credential = await issueServiceCredential(String(created.user._id), serviceName);
   const origin = input.origin || process.env.APP_URL || 'http://localhost:9999';
   const verification = await createEmailVerification({
     userId: String(created.user._id),
@@ -98,12 +113,83 @@ export const provisionServiceAccount = async (input: ProvisionServiceAccountInpu
   return {
     ok: true,
     user: created.publicUser,
-    accessToken,
+    accessToken: credential.accessToken,
     tokenType: 'Bearer',
-    expiresAt: null,
+    expiresAt: credential.expiresAt,
     verificationRequiredBy: verificationRequiredBy.toISOString(),
     verificationLink,
     storageAllowanceBytes: DEFAULT_SERVICE_STORAGE_ALLOWANCE_BYTES,
-    sessionJti: session.jti
+    sessionJti: credential.sessionJti
+  };
+};
+
+export type RotateServiceAccountInput = {
+  username?: string;
+  password?: string;
+  /** Optional bearer to retire after the password check succeeds. */
+  bearerToken?: string | null;
+};
+
+export type RotateServiceAccountResult =
+  | { ok: false; status: number; error: string }
+  | {
+      ok: true;
+      accessToken: string;
+      tokenType: 'Bearer';
+      expiresAt: string;
+      sessionJti: string;
+    };
+
+const invalidCredentials = (): RotateServiceAccountResult => ({
+  ok: false,
+  status: 401,
+  error: 'Invalid username or password'
+});
+
+// Password-confirmed rotation. A bearer alone cannot mint a longer life: the
+// account password is not inside the token, so a leak dies when `expiresAt`
+// passes. Tokens minted before the lifetime bound (expiresAt null) can move
+// onto it the same way, when the caller still has the password they set.
+export const rotateServiceAccount = async (input: RotateServiceAccountInput): Promise<RotateServiceAccountResult> => {
+  const username = typeof input.username === 'string' ? input.username.trim() : '';
+  const password = typeof input.password === 'string' ? input.password : '';
+  if (!username || !password) return { ok: false, status: 400, error: 'username and password are required' };
+
+  const user = await findUserByUsername(username.toLowerCase());
+  if (!user || user.accountKind !== 'service' || characterIdentity(user)) return invalidCredentials();
+
+  if (typeof user.passwordHash !== 'string' || !user.passwordHash) return invalidCredentials();
+  let match = false;
+  try {
+    match = await verifyPassword(password, user.passwordHash);
+  } catch {
+    return invalidCredentials();
+  }
+  if (!match) return invalidCredentials();
+
+  if (!serviceAccountAuthenticationAllowed(user)) {
+    return { ok: false, status: 403, error: 'Verify the service account email before rotating its token' };
+  }
+
+  const serviceName = typeof user.meta?.serviceName === 'string' && user.meta.serviceName.trim() ? user.meta.serviceName.trim() : user.username;
+  const credential = await issueServiceCredential(String(user._id), serviceName);
+
+  const bearer = typeof input.bearerToken === 'string' ? input.bearerToken.trim() : '';
+  if (bearer) {
+    const claims = await verifyJwt(bearer);
+    if (claims && claims.sub === String(user._id)) {
+      const session = await getLiveSession(claims.jti);
+      if (session && session.purpose === 'service' && String(session.userId) === String(user._id) && session.jti !== credential.sessionJti) {
+        await revokeSession(session.jti);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    accessToken: credential.accessToken,
+    tokenType: 'Bearer',
+    expiresAt: credential.expiresAt,
+    sessionJti: credential.sessionJti
   };
 };
