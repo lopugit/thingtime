@@ -175,6 +175,9 @@ const dedupeById = (things: ThingsThing[]): ThingsThing[] => {
 };
 
 export type ThingsLocationPicker = { onLocationChange: (folderId: string | null, name: string) => void };
+const builderItemKinds = new Set<string>(BUILDER_KIND_FILTERS.map(({ id }) => id).filter(id => id !== 'all' && id !== 'apps'));
+const isBuilderItem = (thing: ThingsThing) => isBuilderApp(thing) || builderItemKinds.has(primaryKindOf(thing));
+
 type ThingsPageProps = { builderMode?: boolean; locationPicker?: ThingsLocationPicker };
 
 export const ThingsPage = ({ builderMode = false, locationPicker }: ThingsPageProps) => {
@@ -315,7 +318,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   const locationState = readThingsLocation(searchParams, cached);
   const { q: urlQ, view: selectedView, display: displayMode, sort, group: groupBy } = locationState;
   const view = archiveOnly && selectedView === 'columns' ? 'list' : selectedView;
-  const kindFilter = builderMode && !searchParams.has('kind') ? (folderId ? 'all' : 'apps') : locationState.kind;
+  const kindFilter = locationState.kind;
   // Router navigation may transition asynchronously; the input itself must
   // update synchronously so fast typing/paste cannot lose characters.
   const [q, setQueryDraft] = useState(urlQ);
@@ -337,10 +340,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   useEffect(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).toString() !== searchParams.toString()) return;
     const state = readThingsLocation(searchParams, cached);
-    if (builderMode && !searchParams.has('kind')) state.kind = folderId ? 'all' : 'apps';
     const next = writeThingsLocation(searchParams, state);
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true, preventScrollReset: true });
-  }, [searchParams, setSearchParams, cached, builderMode, folderId]);
+  }, [searchParams, setSearchParams, cached]);
   const setQ = useCallback((value: string) => { setQueryDraft(value); updateLocation({ q: value }, true); }, [updateLocation]);
   const setView = useCallback((value: ThingsView) => updateLocation({ view: value }), [updateLocation]);
   const setDisplayMode = useCallback((value: ThingsDisplayMode) => updateLocation({ display: value }), [updateLocation]);
@@ -522,7 +524,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     if (!user) return;
     fetchFolder(folderId);
     if (currentKey !== 'root') ensureLoaded(null);
-  }, [user?.id, folderId, archiveReady, archivePending]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, folderId, archiveReady, archivePending, fetchFolder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // deep-linked folder (?folder=) whose ancestry we haven't met yet — resolve
   // folder names upward so breadcrumbs/columns stay honest, cycle-safe
@@ -700,16 +702,17 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 
   // ------------------------------------------------------------------ derived
 
+  const allBuilderKinds = builderMode && !folderId && kindFilter === 'all';
   const itemsFor = useCallback(
     (targetFolderId: string | null): ThingsThing[] | undefined => {
       const page = folderPages[folderKeyOf(targetFolderId)];
       if (!page || (archiveOnly && !archiveReady)) return undefined;
       return sortThings(
-        page.filter((thing) => (archiveOnly || !HIDDEN_KINDS.has(primaryKindOf(thing))) && (archiveOnly ? thing.libraryArchived === true : (!archiveReady || !thing.libraryArchived) && (builderMode || targetFolderId !== null || isTopLevelLibraryThing(thing)))),
+        page.filter((thing) => (!allBuilderKinds || targetFolderId !== null || isBuilderItem(thing)) && (archiveOnly || !HIDDEN_KINDS.has(primaryKindOf(thing))) && (archiveOnly ? thing.libraryArchived === true : (!archiveReady || !thing.libraryArchived) && (builderMode || targetFolderId !== null || isTopLevelLibraryThing(thing)))),
         sort
       );
     },
-    [folderPages, sort, builderMode, archiveOnly, archiveReady]
+    [folderPages, sort, builderMode, archiveOnly, archiveReady, allBuilderKinds]
   );
 
   const browseItems = useMemo(() => {
@@ -745,13 +748,13 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 
   const unpinnedDisplayItems = useMemo(() => {
     const rows = searchMode
-      ? (searchResults || []).filter(thing => archiveOnly ? thing.libraryArchived === true : !archiveReady || !thing.libraryArchived)
+      ? (searchResults || []).filter(thing => !allBuilderKinds || isBuilderItem(thing)).filter(thing => archiveOnly ? thing.libraryArchived === true : !archiveReady || !thing.libraryArchived)
       : browseItems;
     if (searchMode || folderId || locationPicker || !allVisibleDevices.length) return rows;
     const represented = new Map(allVisibleDevices.map(device => [device.deviceId, device.summary?.rootFolderId]));
     return rows.filter(thing => !(isFolder(thing) && thing.author?.id === user?.id &&
       thing.crystal?.metadata?.deviceFolderRole === 'root' && represented.get(thing.crystal?.metadata?.deviceId) === thing.id));
-  }, [archiveOnly, archiveReady, browseItems, folderId, locationPicker, searchMode, searchResults, user?.id, allVisibleDevices]);
+  }, [allBuilderKinds, archiveOnly, archiveReady, browseItems, folderId, locationPicker, searchMode, searchResults, user?.id, allVisibleDevices]);
 
   const breadcrumbs = useMemo(() => {
     const trail: { id: string; name: string; icon?: string }[] = [];
@@ -827,7 +830,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     return () => { operation.abort(); };
   }, [allPinIdsKey, pinIdentity, pins.enabled, user?.id, dataPlane, deviceIdsKey, folderPages, hydrationRetry]);
   const pinCandidates = dedupeById([...unpinnedDisplayItems, ...Object.values(folderPages).flat(), ...Object.values(hydrated)]).filter(thing =>
-    currentPins.ids.includes(thing.id) && (kindFilter === 'all' || (kindFilter === 'apps' ? isBuilderApp(thing) : primaryKindOf(thing) === kindFilter)) &&
+    currentPins.ids.includes(thing.id) && (!allBuilderKinds || isBuilderItem(thing)) && (kindFilter === 'all' || (kindFilter === 'apps' ? isBuilderApp(thing) : primaryKindOf(thing) === kindFilter)) &&
     (!q.trim() || unpinnedDisplayItems.some(row => row.id === thing.id) || [thingDisplayName(thing), ...thing.tags].join(' ').toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())) &&
     (archiveOnly ? thing.libraryArchived === true : !thing.libraryArchived));
   const displayItems = unpinnedDisplayItems.filter(thing => !currentPins.ids.includes(thing.id));
@@ -947,7 +950,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           const next = new URLSearchParams(prev);
           if (targetFolderId) next.set('folder', targetFolderId);
           else next.delete('folder');
-          if (builderMode) next.set('kind', targetFolderId ? 'all' : 'apps');
+          if (builderMode) next.set('kind', 'all');
           next.delete('q');
           next.delete('preview');
           next.delete('libraryArchive');
@@ -2115,7 +2118,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       onReorderingChange={value => setReorderingPinPath(value ? pinPathKey(path) : null)} schemaRenderFor={schemaRenderFor}
       leading={target === folderId && !compact && addCardInPins ? addCard : null} />;
   };
-	const searchResultCount = (searchResults || []).length + allVisibleDevices.length;
+	const searchResultCount = (allBuilderKinds ? unpinnedDisplayItems.length : (searchResults || []).length) + allVisibleDevices.length;
   const deviceContextMenu = (
     <>
       <DeleteConfirmDialog
@@ -2325,7 +2328,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
               type="button"
               {...crumbDropProps(null)}
             >
-              {builderMode ? 'All apps' : '🏠 All things'}
+              {builderMode ? 'Builder' : '🏠 All things'}
             </Box>
             {breadcrumbs.map((crumb, index) => (
               <React.Fragment key={crumb.id}>
@@ -2346,7 +2349,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   );
   const showFolderTree = !archiveOnly && !isMobile && !searchMode && view !== 'columns' && (!builderMode || kindFilter === 'apps' || !!folderId);
   const folderTree = (
-							<FolderTree handlers={itemHandlers} currentFolderId={folderId} dnd={treeDnd} ensureLoaded={ensureLoaded} itemsFor={itemsFor} onPick={navigateToFolder} onNewFolder={builderMode ? undefined : openNewFolder} rootLabel={builderMode ? 'All apps' : undefined} />
+							<FolderTree handlers={itemHandlers} currentFolderId={folderId} dnd={treeDnd} ensureLoaded={ensureLoaded} itemsFor={itemsFor} onPick={navigateToFolder} onNewFolder={builderMode ? undefined : openNewFolder} rootLabel={builderMode ? 'Builder' : undefined} />
   );
   const thingsContent = (
     <>
@@ -2637,9 +2640,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             {groupMenu}
           </ToolbarGroup>
           <ToolbarGroup label="kind" wrap>
-            {(builderMode ? BUILDER_KIND_FILTERS.filter(entry => folderId ? entry.id !== 'apps' : entry.id !== 'all') : THINGS_KIND_FILTERS).map((entry) => (
-              <Button key={entry.id} {...pillProps(kindFilter === entry.id)} onClick={() => setKindFilter(entry.id)}>
-                {entry.icon} {builderMode && folderId && entry.id !== 'all' ? entry.label.replace(/^All /, '') : entry.label}
+            {(builderMode ? BUILDER_KIND_FILTERS.filter(entry => !folderId || entry.id !== 'apps') : THINGS_KIND_FILTERS).map((entry) => (
+              <Button key={entry.id} aria-pressed={kindFilter === entry.id} {...pillProps(kindFilter === entry.id)} onClick={() => setKindFilter(entry.id)}>
+                {entry.icon} {entry.label}
               </Button>
             ))}
           </ToolbarGroup>
