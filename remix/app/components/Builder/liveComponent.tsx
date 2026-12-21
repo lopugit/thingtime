@@ -1,3 +1,4 @@
+import { pressPatch } from './frameTiming';
 import { activityInterval, clearActivityInterval } from '~/activity/activityManager';
 import { ComponentDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
@@ -421,6 +422,7 @@ export const pickQuery = (query: unknown, keys: Set<string>): unknown => {
 // <fieldset>, else from this whole element.
 export const LiveTemplate = ({
 	localFooter,
+	localPanel,
 	render,
 	scope,
 	argumentKey,
@@ -433,7 +435,8 @@ export const LiveTemplate = ({
 	children
 }: {
 	render: unknown;
-	localFooter?: (values: Record<string, unknown>) => React.ReactNode;
+	localPanel?: string;
+	localFooter?: (values: Record<string, unknown>, close: () => void) => React.ReactNode;
 	resolved?: boolean;
 	scope: Record<string, unknown>;
 	argumentKey?: string;
@@ -496,7 +499,27 @@ export const LiveTemplate = ({
 		onResult: (outcome) => setLocal((previous) => ({ ...(previous.identity === identity ? previous : { identity, values: {} }), outcome }))
 	});
 	const pendingAction = pending.identity === identity ? pending.action : null;
+	const pressed = React.useRef<Element | null>(null);
+	const onPress = (event: React.PointerEvent<HTMLElement>) => {
+		pressed.current = null;
+		if (!event.isPrimary || event.button !== 0 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+		const control = (event.target as Element).closest('button[type="button"][data-tt-action="$ui"]');
+		if (!control || !ownsAuthoredControl(event.currentTarget, control) || control.matches(':disabled,[aria-disabled="true"]')) return;
+		const input = pressPatch(control.getAttribute('data-tt-action-inputs'));
+		if (!input) return;
+		pressed.current = control;
+		event.preventDefault();
+		event.stopPropagation();
+		onLocal(input, control);
+	};
+	const panelOpen = !!localPanel && interactive && active.values[localPanel] === true;
 	const onComponentAction = interactive ? (event: React.MouseEvent) => {
+		if (event.type === 'click' && event.detail && pressed.current?.contains(event.target as Node)) {
+			pressed.current = null;
+			event.preventDefault();
+			event.stopPropagation();
+			return;
+		}
 		if (!(event.target as Element).closest?.('[data-tt-native-upload], [data-tt-discussion]')) onTtAction(event);
 	} : undefined;
 	const { page: inheritedPage, ...inheritedScope } = scope;
@@ -527,6 +550,8 @@ export const LiveTemplate = ({
 				<ComponentDataScope.Provider value={liveScope}>
 					<ComponentUploadEnabled.Provider value={interactive && !runtime.sharedRun}>
 						<Box
+							display={panelOpen ? 'none' : undefined}
+							onPointerDownCapture={interactive ? onPress : undefined}
 							onClickCapture={onComponentAction}
 							onMouseDownCapture={onComponentAction}
 							onContextMenuCapture={onComponentAction}
@@ -572,7 +597,7 @@ export const LiveTemplate = ({
 			</ComponentCarousels.Provider>
 			</ComponentDragBoundary>
 		</NativeControlsEnabled.Provider>
-		{interactive && localFooter?.(active.values)}
+		{interactive && localFooter?.(active.values, () => { if (localPanel) onLocal({ op: 'set', key: localPanel, value: false }); })}
 		</ContentExecutionBoundary>
 	);
 };
