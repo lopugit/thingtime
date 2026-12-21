@@ -9,26 +9,32 @@ import { calendarDay, standings, validResult, type DailyMetric, type Standing } 
 type Submission = { id: string; value: number; publish: boolean; day: string };
 type Props = {
   app: string; metric: DailyMetric; value: unknown; finished: boolean;
+  open: boolean; light: boolean; close: () => void;
   gesture: React.MutableRefObject<boolean>;
   display: (rows: Standing[]) => void;
 };
 
 // These controls are outside authored markup. An effect cannot grant permission,
 // pick a destination, supply an author, or make a public entry.
-export function Participation({ app, metric, value, finished, gesture, display }: Props) {
+export function Participation({ app, metric, value, finished, gesture, display, open, light, close }: Props) {
   const api = useApi();
   const things = React.useRef(api.v1.things);
   things.current = api.v1.things;
   const actor = useCurrentUser()?.id;
   const plane = useDataPlane();
-  const [best, setBest] = React.useState<number>();
+  const [results, setResults] = React.useState<ReturnType<typeof standings>>();
+  const [page, setPage] = React.useState(0);
+  const back = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (open && metric.panelKey) back.current?.focus({ preventScroll: true });
+  }, [open, metric.panelKey]);
   const [automatic, setAutomatic] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [pending, setPending] = React.useState<Submission>();
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState<Submission>();
-  const [published, setPublished] = React.useState(false);
+  const [published, setPublished] = React.useState<Submission>();
   const [revision, refresh] = React.useReducer(n => n + 1, 0);
   const [day, setDay] = React.useState(() => calendarDay(metric.timeZone).format(Date.now()));
   const busy = React.useRef(false);
@@ -69,7 +75,7 @@ export function Participation({ app, metric, value, finished, gesture, display }
         if (cursor) seen.add(cursor);
       } while (cursor);
       const result = standings(records, app, metric, actor, Date.now());
-      setBest(result.best);
+      setResults(result);
       display(result.rows);
     }
     load().catch(() => { if (!signal.aborted) setFailed(true); })
@@ -105,8 +111,8 @@ export function Participation({ app, metric, value, finished, gesture, display }
       }
       setPending(undefined);
       if (round.current === current) {
-        if (publish) setPublished(true);
-        else setSaved(request);
+        if (publish) setPublished(request);
+        else { setSaved(request); setPage(0); }
       }
       refresh();
     } catch { setAutomatic(false); }
@@ -115,7 +121,7 @@ export function Participation({ app, metric, value, finished, gesture, display }
 
   React.useEffect(() => {
     if (!finished) {
-      if (handled.current) { round.current++; setSaved(undefined); setPublished(false); }
+      if (handled.current) { round.current++; setSaved(undefined); setPublished(undefined); }
       handled.current = false;
       return;
     }
@@ -127,22 +133,60 @@ export function Participation({ app, metric, value, finished, gesture, display }
     if (automatic && eligible && !pending) void save({ id: crypto.randomUUID(), value, publish: false, day: completedDay.current });
   }, [finished, value, metric.max, metric.timeZone, gesture, automatic, pending, save]);
   const canSave = finished && validResult(value, metric.max) && saved === undefined;
-  return <Box maxW="460px" mx="auto" py={2} fontSize="sm">
-    <Flex align="center" gap={2} wrap="wrap">
-      {actor && <Text fontWeight="bold">Personal best {best ?? '…'}</Text>}
-      <Button size="xs" onClick={refresh} isDisabled={loading}>{failed ? 'Retry standings' : 'Refresh standings'}</Button>
+  if (!open) return null;
+  const panel = !!metric.panelKey;
+  const accent = light ? '#007861' : '#56ffcf';
+  const surface = light ? '#e4e7fa' : '#242541';
+  const ink = light ? '#18173e' : '#f4f5ff';
+  const history = results?.history ?? [];
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(history.length / 6) - 1));
+  const todayBest = results?.today === day ? results.rows.find(row => row.id === actor)?.value : undefined;
+  const publishedValue = published?.day === day ? published.value : undefined;
+  const entered = Math.max(todayBest ?? -1, publishedValue ?? -1);
+  const time = new Intl.DateTimeFormat('en-AU', { timeZone: metric.timeZone, day: 'numeric', month: 'short', year: 'numeric', hour12: false, hour: '2-digit', minute: '2-digit' });
+  const action = { size: 'sm', bg: surface, color: ink, _hover: { opacity: 0.85 }, _active: { opacity: 0.7 } };
+  const publish = (score: number) => <Button {...action} isDisabled={!!pending}
+    onClick={() => save({ id: crypto.randomUUID(), value: score, publish: true, day })}>Publish {score} publicly</Button>;
+  return <Box maxW="460px" mx="auto" p={panel ? 4 : 2} fontSize="sm" borderRadius="23px"
+    bg={panel ? light ? '#f0f3ff' : '#111229' : undefined} color={panel ? ink : undefined}
+    onKeyDown={event => { if (panel && event.key === 'Escape') { event.stopPropagation(); close(); } }}>
+    {panel && <>
+      <Box h="3px" mb={4} borderRadius="full" bg="linear-gradient(90deg,#55ffd1,#49caff,#ac71ff,#ff4caa,#ffbc42,#97ff56)" />
+      <Flex align="center" justify="space-between" mb={3}>
+        <Text as="h2" fontSize="xl" fontWeight="900">My scores</Text>
+        <Button ref={back} {...action} onClick={close}>Back to game</Button>
+      </Flex>
+    </>}
+    <Flex align="center" gap={2} wrap="wrap" justify="space-between" mb={2}>
+      {actor && <Text fontWeight="bold">Personal best <strong style={{color: panel ? accent : undefined}}>{results?.best ?? '…'}</strong></Text>}
+      <Button {...action} onClick={refresh} isDisabled={loading}>{failed ? 'Retry standings' : 'Refresh standings'}</Button>
       {(loading || saving) && <Spinner size="xs" role="status" aria-label={saving ? 'Saving result' : 'Updating standings'} />}
     </Flex>
     {failed && <Text role="alert">Could not refresh results.</Text>}
     {!actor ? <Text>Sign in to save results and compete.</Text> : <>
-      <Checkbox isChecked={automatic} onChange={event => setAutomatic(event.target.checked)}>Auto-save future results privately this session</Checkbox>
-      <Flex align="center" wrap="wrap" gap={2}>
-        {pending && !saving && <><Text role="alert">Save unconfirmed</Text><Button size="sm" onClick={() => save(pending)}>Retry {pending.publish ? 'public entry' : 'private save'} · {pending.value}</Button></>}
-        {!pending && canSave && <Button size="sm" onClick={() => save({ id: crypto.randomUUID(), value, publish: false, day: completedDay.current })}>Save {value} privately</Button>}
-        {saved !== undefined && <Text role="status">Saved privately · {saved.value}</Text>}
-        {published ? <Text>Entered</Text> : saved && saved.day === day && !pending &&
-          <Button size="sm" onClick={() => save({ id: crypto.randomUUID(), value: saved.value, publish: true, day })}>Publish score and username</Button>}
+      <Checkbox colorScheme="teal" isChecked={automatic} onChange={event => setAutomatic(event.target.checked)}>Auto-save future results privately this session</Checkbox>
+      <Flex gap={2} wrap="wrap" align="center" my={3}>
+        {pending && !saving && <><Text role="alert">Save unconfirmed</Text><Button {...action} onClick={() => save(pending)}>Retry {pending.publish ? 'public entry' : 'private save'} · {pending.value}</Button></>}
+        {!pending && canSave && <Button {...action} bg="#56ffcf" color="#081827" onClick={() => save({ id: crypto.randomUUID(), value, publish: false, day: completedDay.current })}>Save {value} privately</Button>}
+        {saved && <Text role="status">Saved privately · {saved.value}</Text>}
+        {entered >= 0 && <Text>Today’s entry · {entered}</Text>}
+        {saved && saved.day === day && entered < saved.value && publish(saved.value)}
       </Flex>
+      <Text fontSize="xs">Publishing shares your username and score publicly. Your history stays private.</Text>
+      {panel && <Box mt={4}>
+        <Text as="h3" fontSize="md" fontWeight="bold" mb={2}>Score history</Text>
+        {!failed && !loading && results && !history.length && <Text>No saved results yet.</Text>}
+        {history.slice(currentPage * 6, currentPage * 6 + 6).map(row =>
+          <Flex key={row.id} gap={2} align="center" wrap="wrap" bg={surface} borderRadius="12px" mb={2} p={3}>
+            <Text fontWeight="900" fontSize="lg" color={accent}>{row.value}</Text>
+            <Text flex="1" minW="110px" fontSize="xs">{time.format(row.at)}</Text>
+            {row.day === day && entered < row.value && saved?.value !== row.value && publish(row.value)}
+          </Flex>)}
+        {history.length > 6 && <Flex justify="space-between" gap={2}>
+          <Button {...action} isDisabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Newer</Button>
+          <Button {...action} isDisabled={(currentPage + 1) * 6 >= history.length} onClick={() => setPage(currentPage + 1)}>Older</Button>
+        </Flex>}
+      </Box>}
     </>}
   </Box>;
 }

@@ -33,7 +33,9 @@ function EmbeddedApp({ thing, definition }: { thing: ThingsThing; definition: Re
     }}>
       <LiveTemplate render={definition.render} interactive confirm={confirm}
         scope={{ ...argValues, publicResults: rows }}
-        localFooter={metric ? values => <Participation app={thing.id} metric={metric} gesture={gesture}
+        localPanel={metric?.panelKey}
+        localFooter={metric ? (values, close) => <Participation
+          open={!metric.panelKey || values[metric.panelKey] === true} light={!!metric.lightKey && values[metric.lightKey] === true} close={close} app={thing.id} metric={metric} gesture={gesture}
           finished={values[metric.completed] === true} value={values[metric.value]} display={display} /> : undefined} />
     </Box>
     {dialog}
