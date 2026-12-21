@@ -527,7 +527,7 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 ## Builder app browser (2026-10-28)
 
-- [ ] At `/builder`, verify All apps is the default and app folders can be created and edited with name, description, upload-first icon and structured metadata. Reload and compare with exact Thing reads.
+- [ ] At `/builder`, verify All is selected by default and shows apps alongside pages, components, data, actions and schemas. Switch from Apps to Components and back to All without reloading. Verify app folders can be created and edited with name, description, upload-first icon and structured metadata. Reload and compare with exact Thing reads.
 - [ ] Assign a saved Component, Webpage, Action, Schema and data Thing to an app. Confirm each remains independently accessible under its original ACL, and ungrouped items remain in their global type views.
 - [ ] Exercise app/type filters, cursor-backed Load more search results, folder navigation, single and bulk assignment, and page editing at desktop and narrow mobile widths, including opened menus and dialogs and full-page scroll.
 - [ ] Verify `GET /api/v1/things?folder=root&builderApp=true` paginates before ACL projection and rejects anonymous, other-owner and non-root use; protected OAuth `appId` is unchanged.
@@ -17958,7 +17958,7 @@ the isolated real-API/browser command and the metadata-only session boundary.
       on desktop/mobile: the live page opens. Browse and Edit app remain explicit.
 - [ ] Browse into each app; type a query, change every kind/view/display/sort/group
       chip, then Back/Forward/reload. The folder and query persist; no other app's
-      records appear. All apps is the explicit route back to the global catalogue.
+      records appear. The Builder breadcrumb is the explicit route back to the global catalogue.
 - [ ] Remove entry metadata: primary activation browses contents. Missing,
       inaccessible, invalid and cyclic/folder targets show a clear recoverable
       error; access to the app never grants target access. No navigation runs an
