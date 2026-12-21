@@ -420,6 +420,7 @@ export const pickQuery = (query: unknown, keys: Set<string>): unknown => {
 // element: the click wrapper reads named fields from the control's closest
 // <fieldset>, else from this whole element.
 export const LiveTemplate = ({
+	localFooter,
 	render,
 	scope,
 	argumentKey,
@@ -432,6 +433,7 @@ export const LiveTemplate = ({
 	children
 }: {
 	render: unknown;
+	localFooter?: (values: Record<string, unknown>) => React.ReactNode;
 	resolved?: boolean;
 	scope: Record<string, unknown>;
 	argumentKey?: string;
@@ -570,6 +572,7 @@ export const LiveTemplate = ({
 			</ComponentCarousels.Provider>
 			</ComponentDragBoundary>
 		</NativeControlsEnabled.Provider>
+		{interactive && localFooter?.(active.values)}
 		</ContentExecutionBoundary>
 	);
 };
