@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { nextFrameDeadline, pressPatch } from './frameTiming';
 import test from 'node:test';
 import { builderAppAdditionalMetadata, builderAppMetadata, builderAppEntryPointHref, builderAppEntryPointId, builderAppLaunchHref, resolveBuilderAppEntryPoint } from './builderAppNavigation';
 import type { ThingsThing } from '../Things/thingsCore';
@@ -81,7 +82,26 @@ test('daily results isolate private records and select each public author once b
     row('other', 99, 3, 'entry', 'b'), { ...row('private', 99, 0), acl: ['tt:user'] }];
   const board = standings(records, 'a', metric, 'me', midnight + 100);
   assert.equal(board.best, 97);
+  assert.deepEqual(board.history.map(r => r.value), [97]);
+  assert.deepEqual(standings([...records, row('me', 3, 10, 'personal')], 'a', metric, 'me', midnight + 100).history.map(r => r.value), [3, 97]);
+  assert.deepEqual(standings(records, 'a', metric, undefined, midnight).history, []);
+  assert.equal(dailyMetric({ ...metric, panelKey: 'nested.key' }), null);
   assert.deepEqual(board.rows.map(item => [item.id, item.value]), [['other', 15], ['me', 15]]);
   assert.equal(standings(records, 'a', metric, 'other', midnight + 100).best, 98);
   assert.equal(standings(records, 'a', metric, undefined, midnight + 86400000).rows.length, 0);
+});
+
+test('frame deadlines keep cadence and skip stale updates after stalls', () => {
+  assert.equal(nextFrameDeadline(116, 110, 110), 220);
+  assert.equal(nextFrameDeadline(650, 220, 110), 760);
+});
+
+test('press dispatch requires an opted-in local patch', () => {
+  const patch = { op: 'patch', values: { turn: 1 } };
+  const input = { ...patch, onPress: true };
+  assert.deepEqual(pressPatch(JSON.stringify(input)), patch);
+  for (const invalid of [patch, { ...input, scope: 'shared' }, { ...input, op: 'submit' }]) {
+    assert.equal(pressPatch(JSON.stringify(invalid)), null);
+  }
+  assert.equal(pressPatch('{'), null);
 });
