@@ -667,7 +667,12 @@ and the appearance settings.
   - **Parity.** `feedPageComponent.test.ts` checks the rules, commands, slots,
     the keyed list order, the example data and the render policy.
     `PostList.tsx` exports `PostRow`, `SkeletonCard` and
-    `useLoadMoreSentinel` so both layouts share them.
+    `useLoadMoreSentinel` so both layouts share them. The hook lives in
+    `remix/app/hooks/useLoadMoreSentinel.ts`; it loads more only when the
+    sentinel's live position is near the viewport, because the Builder page
+    portals its rows in after the sentinel mounts. `/schemas`, Connections and
+    Builder collection lists use its `sentinelShouldLoadMore` check
+    (`test:hooks`).
 - **Builder settings pages.** In Builder Thingtime (not the desktop app) each
   settings category draws its own page, `settings-<tab>` from
   `schemas/thingtimeApp/settingsPageComponents.ts` (classes `ttsp-`), on both
