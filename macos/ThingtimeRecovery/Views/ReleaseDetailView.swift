@@ -5,8 +5,10 @@ struct ReleaseDetailView: View {
     let component: RecoveryComponent
     let release: RecoveryRelease
     @ObservedObject var store: RecoveryStore
+    private enum AfterDownload { case cache, install, separate }
     @State private var showingUnsignedAcknowledgement = false
-    @State private var installAfterDownload = false
+    @State private var afterDownload = AfterDownload.cache
+    private var installsSeparately: Bool { !store.isMainRelease(release, component: component) }
 
     var body: some View {
         ScrollView {
@@ -25,6 +27,11 @@ struct ReleaseDetailView: View {
                     metadataRow("Archive", release.asset.name)
                 }
                 .font(.callout).textSelection(.enabled)
+                if component == .desktop && installsSeparately {
+                    Label("Not a main release", systemImage: "square.on.square").font(.headline)
+                    Text("Only notarized main releases replace the stable Thingtime app. This build installs as a separate app with its own name, data, ports and helpers, beside the stable app.")
+                        .foregroundStyle(.secondary)
+                }
                 if let reason = release.unavailableReason {
                     Label("Unavailable — damaged release archive", systemImage: "xmark.circle").font(.headline)
                     Text(reason).foregroundStyle(.secondary)
@@ -47,9 +54,9 @@ struct ReleaseDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
-        .alert(installAfterDownload ? "Install unsigned release?" : "Cache unsigned release?", isPresented: $showingUnsignedAcknowledgement) {
-            Button(installAfterDownload ? "Download & install unsigned bundle" : "Cache unsigned bundle", role: .destructive) {
-                download(install: installAfterDownload)
+        .alert(afterDownload == .cache ? "Cache unsigned release?" : "Install unsigned release?", isPresented: $showingUnsignedAcknowledgement) {
+            Button(afterDownload == .cache ? "Cache unsigned bundle" : "Download & install unsigned bundle", role: .destructive) {
+                download(afterDownload)
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -65,28 +72,35 @@ struct ReleaseDetailView: View {
     }
     private var downloadButton: some View {
         Button(release.unavailableReason != nil ? "Unavailable" : (release.isUnsigned ? "Cache unsigned bundle" : "Download and verify")) {
-            installAfterDownload = false
-            if release.isUnsigned { showingUnsignedAcknowledgement = true }
-            else { download(install: false) }
+            start(.cache)
         }
         .buttonStyle(.borderedProminent)
         .disabled(release.unavailableReason != nil || store.isRefreshing || store.isCaching)
     }
     private var installButton: some View {
-        Button("Download & install") {
-            installAfterDownload = true
-            if release.isUnsigned { showingUnsignedAcknowledgement = true }
-            else { download(install: true) }
+        Button(installsSeparately ? "Download & install as separate app" : "Download & install") {
+            start(installsSeparately ? .separate : .install)
         }
         .buttonStyle(.bordered)
         .disabled(release.unavailableReason != nil || store.isRefreshing || store.isCaching)
-        .help("Download and verify this release, then install it. The previous app is preserved for recovery.")
+        .help(installsSeparately
+            ? "Download and verify this release, then install it beside the stable app with its own data. The stable app is not touched."
+            : "Download and verify this release, then install it. The previous app is preserved for recovery.")
     }
 
-    private func download(install: Bool) {
+    private func start(_ next: AfterDownload) {
+        afterDownload = next
+        if release.isUnsigned { showingUnsignedAcknowledgement = true }
+        else { download(next) }
+    }
+
+    private func download(_ next: AfterDownload) {
         Task {
-            if install { await store.downloadAndInstall(release, component: component) }
-            else { await store.cache(release, component: component) }
+            switch next {
+            case .cache: await store.cache(release, component: component)
+            case .install: await store.downloadAndInstall(release, component: component)
+            case .separate: await store.downloadAndInstallSeparately(release)
+            }
         }
     }
     @ViewBuilder private var githubLink: some View {

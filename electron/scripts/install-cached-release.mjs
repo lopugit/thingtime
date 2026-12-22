@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 import { installLocalApp } from './install-local-app.mjs';
+import { installSeparateApp } from './separate-app.mjs';
 
 const appName = 'Thingtime.app';
 const verifyScript = new URL('./verify-signed-app.mjs', import.meta.url).pathname;
@@ -25,7 +26,10 @@ function readPlan(planPath) {
 	} catch {
 		fail('Thingtime update plan is unreadable.');
 	}
-	if (!parsed || parsed.format !== 1 || !['install', 'launch'].includes(parsed.action) || !Number.isSafeInteger(parsed.waitForPid) || parsed.waitForPid <= 1) {
+	if (!parsed || parsed.format !== 1 || !['install', 'install-separate', 'launch'].includes(parsed.action) || !Number.isSafeInteger(parsed.waitForPid) || parsed.waitForPid <= 1) {
+		fail('Thingtime update plan is invalid.');
+	}
+	if (parsed.action === 'install-separate' && (typeof parsed.separateSlug !== 'string' || !/^[a-z0-9][a-z0-9-]{0,47}$/u.test(parsed.separateSlug))) {
 		fail('Thingtime update plan is invalid.');
 	}
 	if (typeof parsed.cacheRoot !== 'string' || typeof parsed.sourceApp !== 'string' || typeof parsed.targetDir !== 'string') fail('Thingtime update plan is invalid.');
@@ -51,6 +55,7 @@ function readPlan(planPath) {
 		expectedTeam: parsed.expectedTeam || null,
 		relaunch: parsed.relaunch !== false,
 		resultPath,
+		separateSlug: parsed.separateSlug,
 		sourceApp,
 		targetDir,
 		testTarget,
@@ -99,6 +104,7 @@ export async function executeCachedReleasePlan(plan, options = {}) {
 	const waitForExitFn = options.waitForExit || waitForExit;
 	const verifyApp = options.verifyApp || verifyCachedReleaseSource;
 	const installApp = options.installApp || installLocalApp;
+	const installSeparate = options.installSeparate || installSeparateApp;
 	const openApp = options.openApp || ((appPath) => spawnSync('/usr/bin/open', ['-n', appPath], { stdio: 'ignore' }));
 	const teamOf = options.readTeam || readTeam;
 
@@ -107,9 +113,13 @@ export async function executeCachedReleasePlan(plan, options = {}) {
 	// closes the gap between the UI-side cache check and the detached handoff.
 	verifyApp(plan.sourceApp);
 	if (plan.expectedTeam && teamOf(plan.sourceApp) !== plan.expectedTeam) fail('The cached Thingtime bundle is signed by a different Developer ID team.');
+	// installLocalApp refuses any bundle that is not a notarized main release.
+	// A separate app updating itself replaces only its own slot.
 	const targetApp = plan.action === 'install'
 		? installApp({ sourceApp: plan.sourceApp, targetDir: plan.targetDir, signatureMode: 'production', ...(plan.testTarget ? inertInstall : {}) }).targetApp
-		: plan.sourceApp;
+		: plan.action === 'install-separate'
+			? installSeparate({ sourceApp: plan.sourceApp, slug: plan.separateSlug, sourceLabel: 'release cache' }).app
+			: plan.sourceApp;
 	if (plan.relaunch === false) return targetApp;
 	const opened = openApp(targetApp);
 	if (opened.error || opened.status !== 0) fail('Thingtime was installed but could not be reopened automatically.');
