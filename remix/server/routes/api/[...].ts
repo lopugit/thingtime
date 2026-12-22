@@ -1,5 +1,3 @@
-import { runWithMongoConnectionFeature } from '../../../app/api/utils/mongodb/connectionTracker';
-import { publishMongoConnectionSnapshots } from '../../../app/api/utils/mongodb/connectionInventory';
 import { agentTestRefusal } from '../../../app/api/utils/agentTesting';
 import { actionDataRoutes } from '../../utils/actionDataRoutes';
 import { defineHandler } from 'nitro/h3';
@@ -470,7 +468,7 @@ export default defineHandler(async (event) => {
     // The installed shell uses the selected account API for browser Actions,
     // just like its ordinary account requests. Preserve the actor/data-plane
     // preconditions for the upstream dispatcher to enforce before any handler.
-    if (event.req.headers.has('X-Thingtime-Expected-Actor') || path === 'v1/passwords' || path === 'v1/mail' || path === 'v1/mail/sync' || path === 'v1/ai/chatgpt-plan') {
+    if (event.req.headers.has('X-Thingtime-Expected-Actor') || path === 'v1/passwords' || path === 'v1/mail' || path === 'v1/mail/sync') {
       // The installed desktop shell deliberately serves its UI on loopback and
       // pins the account API through its endpoint settings. Ordinary websites
       // and incomplete dev deployments must never silently forward vault data.
@@ -483,16 +481,8 @@ export default defineHandler(async (event) => {
         return jsonResponse({ ok: false, error: 'Configure private account services on this deployment.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
       if (event.req.headers.get('Sec-Fetch-Site') === 'cross-site' || (method !== 'GET' && event.req.headers.get('Origin') !== local.origin))
         return jsonResponse({ ok: false, error: 'Use the same Thingtime origin.' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } });
-      if (path === 'v1/ai/chatgpt-plan' && !await selectedRuntimeSupportsPlan(configured, event.req.signal))
-        return jsonResponse({ ok: false, error: 'The selected API does not support portable ChatGPT plan connections. Update that runtime first.' }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
-      if (path === 'v1/ai/chatgpt-plan') {
-        const { desktopChatGPTPlan } = await import('../../utils/desktopChatGPTPlan');
-        const device = await desktopChatGPTPlan(event.req, configured);
-        if (device) return device;
-      }
-      // Nitro's lazy request is not a native Request; preserve its body API
-      // while pinning the selected origin across asynchronous negotiation.
-      return proxyApiRequestToFallback(event.req, { expectedOrigin: configured, stripForwardedOrigin: true });
+      // Nitro's lazy request is not a native Request; preserve its body API.
+      return proxyApiRequestToFallback(event.req, { stripForwardedOrigin: true });
     }
     // Root data uses this same fallback. Forward its public database
     // precondition and selection unchanged for the upstream to enforce.

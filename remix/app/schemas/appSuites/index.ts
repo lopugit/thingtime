@@ -27,13 +27,12 @@ registerAppSuite(snapquestSuite);
 registerAppSuite(branchwoodSuite);
 registerAppSuite(gardenSuite);
 registerAppSuite(webStandardsSuite);
-registerAppSuite(agentTasksSuite);
 registerAppSuite(macMenuBarSuite);
 registerAppSuite(deviceScriptsSuite);
+registerAppSuite(agentTasksSuite);
 registerAppSuite(mediaToolsSuite);
-registerAppSuite(thingtimeSuite);
 
-export const APP_SUITE_LIST: BehaviourSuite[] = [pokeworldSuite, starsalignSuite, dustedSuite, thingmonSuite, snapquestSuite, branchwoodSuite, gardenSuite, webStandardsSuite, agentTasksSuite, mediaToolsSuite, macMenuBarSuite, deviceScriptsSuite, thingtimeSuite];
+export const APP_SUITE_LIST: BehaviourSuite[] = [pokeworldSuite, starsalignSuite, dustedSuite, thingmonSuite, snapquestSuite, branchwoodSuite, gardenSuite, webStandardsSuite, mediaToolsSuite, macMenuBarSuite, deviceScriptsSuite, agentTasksSuite];
 
 export const ALL_SUITES: BehaviourSuite[] = [...BEHAVIOUR_SUITES, ...APP_SUITE_LIST];
 
