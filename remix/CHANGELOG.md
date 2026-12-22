@@ -327,6 +327,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: **Builder Thingtime: schema cards are editable row
+  templates.** On the Builder schemas page each card's title, origin and
+  use badges, author and time, description, inherited schemas, field chips
+  with "+N more", the on-create and thingtime-adds rows, Create a thing,
+  Search things and Docs are now their own blocks; the sample render, the
+  reactions with their emoji picker, Add to library and Fork stay native.
+  Each card's open field list and picker now live in the page, so
+  switching between native and Builder keeps them. Pages saved before keep
+  their whole native cards.
+  [PR #PRNUM notes](../PRs/PRNUM-claude-builder-schemas-card-rows--PRSLUG.md).
+  **Claude (AI)**
 - 2026-12-19: **The schemas page is a Builder page in Builder Thingtime.**
   `/schemas` draws the viewer's `thingtime-schemas` page around the native
   query box, Schema builder and schema cards; the title, intro, Reference

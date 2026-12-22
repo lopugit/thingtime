@@ -13,11 +13,21 @@
 //     page is loading, the count line, which parts have something to show);
 //   • each control sends a shell command (`$ui` op `command`);
 //   • the native parts are slots (`data-user-shell-slot`): the query box, the
-//     Schema builder and the infinite-scroll marker. Each schema card repeats
-//     one slot keyed by `data-user-shell-key` and draws the native card, with
-//     its live sample render, reactions, library, fork and create controls.
-// The feed, grid and columns containers are blocks, so a person can change the
-// gaps, the grid's column width or the column count.
+//     Schema builder and the infinite-scroll marker;
+//   • each schema card is a row template: `ttEach` over `shell.schemasPage.cards`
+//     (Schemas/schemaCardFields.ts) draws the title link, the origin, uses and
+//     forked badges, the author and time, the description, the inherits,
+//     fields ("+N more", `schemas.fields`), on create and thingtime adds chips,
+//     Create a thing (`schemas.create-thing`), Search things
+//     (`schemas.search-things`) and Docs as their own blocks. Clicking the
+//     card's top part opens the schema's page (`schemas.open`), as native
+//     does. The live parts stay native in slots keyed by `data-user-shell-key`:
+//     the sample render (`schemas-card-sample`), the reactions with their
+//     emoji picker (`schemas-card-reactions`), Add to library
+//     (`schemas-card-library`) and Fork (`schemas-card-fork`). Pages saved
+//     before the template keep their whole-card `schemas-card` slot.
+// The card list is one block that lays itself out by the chosen view
+// (`data-user-view`): a feed column, a grid or newspaper columns.
 //
 // The sizes and colours match the native page (Schemas/SchemasBrowsePage.tsx
 // and Chakra's Button) so switching the interface moves nothing.
@@ -36,14 +46,16 @@ const act = (node: Record<string, unknown>, name: string, inputs: Record<string,
  */
 const slot = (part: string, name: string, label: string): Node => when(`shell.schemasPage.has.${part}`, el('div', { className: 'ttsc-part', 'data-user-shell-slot': name }, [el('p', { className: 'ttsc-placeholder' }, [label])]));
 
-/** One native schema card, keyed by its schema; `className` wraps it in a cell. */
-const card = (className = 'ttsc-part'): Node => el('div', { className, 'data-user-shell-slot': 'schemas-card', 'data-user-shell-key': '{item.id}' }, [el('p', { className: 'ttsc-placeholder' }, ['🧬 A schema'])]);
-const cards = (node: Node): Node => ({ ttEach: { arg: 'shell.schemasPage.cards', keyField: 'id', node } });
+/** One of a card's live parts, keyed by the card; its label shows in the Builder. */
+const cardSlot = (name: string, label: string): Node =>
+	el('div', { className: 'ttsc-part', 'data-user-shell-slot': name, 'data-user-shell-key': '{item.id}' }, [el('p', { className: 'ttsc-placeholder' }, [label])]);
 
 const INK = 'var(--tt-ink, #16161a)';
+const TEXT = 'var(--tt-text, #33333c)';
 const MUTED = 'var(--tt-muted, #9a9aa6)';
 const FAINT = 'var(--tt-faint, #b6b6c0)';
 const CARD = 'var(--tt-card, #ffffff)';
+const SURFACE = 'var(--tt-surface, #fafafb)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const MONO = 'var(--tt-font-mono, monospace)';
@@ -62,10 +74,27 @@ const XL = 1280;
 const svg = (shapes: Node[], size: number, className = 'ttsc-icon', stroke = 'currentColor'): Node =>
 	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className }, shapes);
 const rect = (x: number, y: number, size: number, rx: number): Node => el('rect', { width: size, height: size, x, y, rx });
+const SEARCH_SHAPES = (): Node[] => [path('m21 21-4.34-4.34'), el('circle', { cx: 11, cy: 11, r: 8 })];
+const BOOK_SHAPES = (): Node[] => [path('M12 7v14'), path('M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z')];
 const ICONS = {
 	// Native strokes the query icon muted and leaves its colour alone.
-	search: () => svg([path('m21 21-4.34-4.34'), el('circle', { cx: 11, cy: 11, r: 8 })], 18, 'ttsc-icon', MUTED),
-	book: () => svg([path('M12 7v14'), path('M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z')], 13, 'ttsc-icon ttsc-docs-icon'),
+	search: () => svg(SEARCH_SHAPES(), 18, 'ttsc-icon', MUTED),
+	book: () => svg(BOOK_SHAPES(), 13, 'ttsc-icon ttsc-docs-icon'),
+	// A card's Search things and Docs.
+	searchSmall: () => svg(SEARCH_SHAPES(), 14),
+	bookSmall: () => svg(BOOK_SHAPES(), 14),
+	sparkles: () =>
+		svg(
+			[
+				path(
+					'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z'
+				),
+				path('M20 2v4'),
+				path('M22 4h-4'),
+				el('circle', { cx: 4, cy: 20, r: 2 })
+			],
+			14
+		),
 	feed: () => svg([rect(3, 3, 18, 2), path('M21 9H3'), path('M21 15H3')], 13),
 	grid: () => svg([rect(3, 3, 7, 1), rect(14, 3, 7, 1), rect(14, 14, 7, 1), rect(3, 14, 7, 1)], 13),
 	columns: () => svg([rect(3, 3, 18, 2), path('M9 3v18'), path('M15 3v18')], 13),
@@ -116,6 +145,11 @@ const RULES: Rule[] = [
 	{ selector: '.ttsc-ghost', declarations: { background: 'transparent' } },
 	{ selector: '.ttsc-ghost:hover', declarations: { background: WASH } },
 	{ selector: '.ttsc-ghost:active', declarations: { background: WASH_HOVER } },
+	// a card's ghost Docs: text-coloured.
+	{ selector: '.ttsc-plain', declarations: { color: TEXT } },
+	// link (a card's "+N more"): bare muted text, underlined on hover.
+	{ selector: '.ttsc-link', declarations: { height: 'auto', 'min-width': '0', padding: '0', background: 'transparent', color: MUTED, 'font-size': '11px', 'line-height': 'normal', 'vertical-align': 'baseline' } },
+	{ selector: '.ttsc-link:hover', declarations: { 'text-decoration': 'underline' } },
 	// Chakra's isLoading: the label keeps its width, hidden under a spinner.
 	{ selector: '.ttsc-busy', declarations: { display: 'inline-grid', 'place-items': 'center' } },
 	{ selector: '.ttsc-busy-label, .ttsc-busy-spinner', declarations: { 'grid-area': '1 / 1' } },
@@ -136,12 +170,38 @@ const RULES: Rule[] = [
 
 	// The count line, the cards and the empty card.
 	{ selector: '.ttsc-count', declarations: { margin: '0', color: FAINT, 'font-size': '12px', 'line-height': '1.5' } },
-	{ selector: '.ttsc-feed', declarations: { display: 'flex', 'flex-direction': 'column', 'row-gap': '12px', 'column-gap': '12px' } },
-	{ selector: '.ttsc-grid', declarations: { display: 'grid', 'grid-template-columns': 'repeat(auto-fill, minmax(310px, 1fr))', 'row-gap': '12px', 'column-gap': '12px' } },
-	{ selector: '.ttsc-columns', declarations: { 'column-count': '1', 'column-gap': '12px' } },
-	{ selector: '.ttsc-columns', minWidth: MD, declarations: { 'column-count': '2' } },
-	{ selector: '.ttsc-columns', minWidth: XL, declarations: { 'column-count': '3' } },
-	{ selector: '.ttsc-cell', declarations: { 'margin-bottom': '12px', 'break-inside': 'avoid' } },
+	// The card list by view: a feed column, a grid, or newspaper columns.
+	{ selector: '.ttsc-cards', declarations: { display: 'flex', 'flex-direction': 'column', 'row-gap': '12px', 'column-gap': '12px' } },
+	{ selector: '.ttsc-cards[data-user-view="grid"]', declarations: { display: 'grid', 'grid-template-columns': 'repeat(auto-fill, minmax(310px, 1fr))' } },
+	{ selector: '.ttsc-cards[data-user-view="columns"]', declarations: { display: 'block', 'column-count': '1', 'column-gap': '12px' } },
+	{ selector: '.ttsc-cards[data-user-view="columns"]', minWidth: MD, declarations: { 'column-count': '2' } },
+	{ selector: '.ttsc-cards[data-user-view="columns"]', minWidth: XL, declarations: { 'column-count': '3' } },
+	{ selector: '.ttsc-cards[data-user-view="columns"] .ttsc-card', declarations: { 'margin-bottom': '12px' } },
+
+	// One schema card (SchemasBrowsePage.tsx SchemaCard): a column of rows that
+	// never splits across newspaper columns. Its top part opens the schema's page.
+	{ selector: '.ttsc-card', declarations: { display: 'flex', 'flex-direction': 'column', 'row-gap': '12px', 'column-gap': '12px', padding: '16px', 'border-radius': 'var(--tt-radius-lg, 16px)', background: CARD, 'box-shadow': 'var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))', 'break-inside': 'avoid' } },
+	{ selector: '.ttsc-region', declarations: { display: 'flex', 'flex-direction': 'column', 'row-gap': '12px', 'column-gap': '12px', cursor: 'pointer' } },
+	{ selector: '.ttsc-card-head', declarations: { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap', 'column-gap': '8px', 'row-gap': '8px' } },
+	{ selector: '.ttsc-card-title', declarations: { margin: '0', color: INK, 'font-size': '16px', 'font-weight': '700', 'line-height': '1.5', 'text-decoration': 'none' } },
+	{ selector: '.ttsc-card-title:hover, .ttsc-region:hover .ttsc-card-title', declarations: { 'text-decoration': 'underline' } },
+	// Chakra Badge (Providers/Chakra/Components/quiet.ts): the origin and
+	// inherited schemas on a wash, the rest faint.
+	{ selector: '.ttsc-badge', declarations: { display: 'inline-block', margin: '0', padding: '0 8px', 'border-radius': 'var(--tt-radius-pill, 999px)', background: 'transparent', color: FAINT, 'font-size': '10px', 'font-weight': '700', 'line-height': '1.5', 'white-space': 'nowrap', 'vertical-align': 'middle' } },
+	{ selector: '.ttsc-badge-origin', declarations: { 'border-radius': '9999px', background: SURFACE, color: 'var(--tt-text, #5a5a66)' } },
+	{ selector: '.ttsc-badge-platform', declarations: { background: WASH } },
+	{ selector: '.ttsc-badge-inherit', declarations: { 'border-radius': '9999px', background: SURFACE, color: TEXT } },
+	{ selector: '.ttsc-byline', declarations: { margin: '0', color: FAINT, 'font-size': '11px', 'line-height': '1.5' } },
+	{ selector: '.ttsc-description', declarations: { margin: '0', color: TEXT, 'font-size': '14px', 'line-height': '1.55' } },
+	{ selector: '.ttsc-card-row', declarations: { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap', 'column-gap': '6px', 'row-gap': '6px' } },
+	{ selector: '.ttsc-card-actions', declarations: { display: 'flex', 'flex-wrap': 'wrap', 'column-gap': '8px', 'row-gap': '8px' } },
+	{ selector: '.ttsc-card-actions .ttsc-button', declarations: { 'white-space': 'nowrap' } },
+	// A field or shape chip: mono name on the wash; system fields and optional shape parts are dimmed.
+	{ selector: '.ttsc-chip', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '6px', 'row-gap': '6px', padding: '2px 8px', 'border-radius': 'var(--tt-radius-xs, 6px)', background: WASH } },
+	{ selector: '.ttsc-chip-system', declarations: { opacity: '0.7' } },
+	{ selector: '.ttsc-chip-dim', declarations: { opacity: '0.66' } },
+	{ selector: '.ttsc-chip-name', declarations: { margin: '0', color: INK, 'font-family': MONO, 'font-size': '11px', 'line-height': '1.5' } },
+	{ selector: '.ttsc-chip-type', declarations: { margin: '0', color: MUTED, 'font-size': '10px', 'line-height': '1.5' } },
 	{ selector: '.ttsc-empty', declarations: { padding: '40px', border: '1px dashed var(--tt-border, #ececef)', 'border-radius': 'var(--tt-radius-lg, 16px)', color: MUTED, 'text-align': 'center' } },
 	{ selector: '.ttsc-more', declarations: { 'align-self': 'center' } },
 
@@ -202,10 +262,93 @@ const controls = (): Node =>
 		button('ttsc-sm ttsc-pink', [iconStart(ICONS.plus()), 'Create a Schema'], 'schemas.create', {}, { 'aria-expanded': pressed('shell.schemasPage.creating') })
 	]);
 
+/** A shape chip: mono text on the wash; `dim` for the optional parts and the stamped fields. */
+const shape = (text: Node[], dim = false): Node => el('div', { className: dim ? 'ttsc-chip ttsc-chip-dim' : 'ttsc-chip' }, [el('p', { className: 'ttsc-chip-name' }, text)]);
+
+// One schema card, each field its own block (see schemaCardFields). Inside the
+// inherits, fields and adds lists `item` is the schema, field or stamped field.
+const card = (): Node =>
+	el('div', { className: 'ttsc-card' }, [
+		act(
+			el('div', { className: 'ttsc-region' }, [
+				el('div', { className: 'ttsc-card-head' }, [
+					act(el('a', { href: '{item.href}', className: 'ttsc-card-title' }, ['{item.title}']), 'schemas.open', { id: '{item.id}' }),
+					el('span', { className: { ttIf: { arg: 'item.platform', then: 'ttsc-badge ttsc-badge-origin ttsc-badge-platform', else: 'ttsc-badge ttsc-badge-origin' } } }, ['{item.origin}']),
+					when('item.uses', el('span', { className: 'ttsc-badge' }, ['{item.uses}', ' thing', { ttIf: { arg: 'item.uses', equals: 1, then: '', else: 's' } }, ' use this'])),
+					when('item.forked', el('span', { className: 'ttsc-badge' }, ['forked'])),
+					el('div', { className: 'ttsc-spacer' }),
+					when('item.author', el('p', { className: 'ttsc-byline' }, ['{item.author}', when('item.authorDetail', ' · {item.authorDetail}'), ' · ', '{item.time}']))
+				]),
+				when('item.description', el('p', { className: 'ttsc-description' }, ['{item.description}'])),
+				when(
+					'item.inherits',
+					el('div', { className: 'ttsc-card-row' }, [
+						label('inherits'),
+						{ ttEach: { arg: 'item.inherits', keyField: 'id', node: el('span', { className: 'ttsc-badge ttsc-badge-inherit', title: '{item.summary}' }, ['{item.title}']) } }
+					])
+				),
+				when(
+					'item.fields',
+					el('div', { className: 'ttsc-card-row' }, [
+						label('fields'),
+						{
+							ttEach: {
+								arg: 'item.fields',
+								keyField: 'path',
+								node: el('div', { className: { ttIf: { arg: 'item.system', then: 'ttsc-chip ttsc-chip-system', else: 'ttsc-chip' } }, title: '{item.description}' }, [
+									el('p', { className: 'ttsc-chip-name' }, ['{item.path}']),
+									el('p', { className: 'ttsc-chip-type' }, ['{item.type}', when('item.required', ' *'), when('item.system', ' ⚙')])
+								])
+							}
+						},
+						when('item.fieldsMore.visible', button('ttsc-link', ['{item.fieldsMore.label}'], 'schemas.fields', { id: '{item.id}' }))
+					])
+				)
+			]),
+			'schemas.open',
+			{ id: '{item.id}' }
+		),
+		when(
+			'item.creatable',
+			el('div', { className: 'ttsc-card-row' }, [
+				label('on create'),
+				when(
+					'item.create.via',
+					shape(['via ', '{item.create.via}']),
+					[
+						shape(['thingtime: [', '{item.create.thingtime}', ']']),
+						when('item.create.target', shape(['targetId *'])),
+						shape(['crystal: ', '{ ', '{item.create.crystal}', ' }']),
+						shape(['acl?'], true),
+						shape(['tags?'], true),
+						shape(['extended?'], true)
+					]
+				)
+			])
+		),
+		when(
+			'item.creatable',
+			el('div', { className: 'ttsc-card-row' }, [
+				el('p', { className: 'ttsc-label', title: 'System props stamped by Thingtime — from the root Thing schema every thing inherits' }, ['thingtime adds']),
+				{ ttEach: { arg: 'item.adds', keyField: 'name', node: shape(['{item.name}', ': ', '{item.type}'], true) } }
+			])
+		),
+		cardSlot('schemas-card-sample', '🖼 Sample render'),
+		when('item.community', cardSlot('schemas-card-reactions', 'Reactions and + react')),
+		el('div', { className: 'ttsc-card-actions' }, [
+			when('item.community', cardSlot('schemas-card-library', 'Add to library')),
+			when('item.creatable', button('ttsc-quiet', [iconStart(ICONS.sparkles()), 'Create a thing'], 'schemas.create-thing', { id: '{item.id}' })),
+			when('item.searchable', button('ttsc-quiet', [iconStart(ICONS.searchSmall()), 'Search things'], 'schemas.search-things', { id: '{item.id}' })),
+			when('item.creatable', cardSlot('schemas-card-fork', 'Fork')),
+			when('item.docsHref', el('a', { href: '{item.docsHref}', className: 'ttsc-button ttsc-ghost ttsc-plain' }, [iconStart(ICONS.bookSmall()), 'Docs']))
+		])
+	]);
+
 export const thingtimeSchemasPageComponent: ShellComponentDef = {
 	key: THINGTIME_SCHEMAS_PAGE_KEY,
 	name: 'Schemas page',
-	description: 'The Thingtime schemas page: the title, the query field, the view, sort and show pills, Create a Schema, the count, the feed, grid and columns layouts, the empty card and Load more, with the query box, the Schema builder and each schema card in place.',
+	description:
+		'The Thingtime schemas page: the title, the query field, the view, sort and show pills, Create a Schema, the count, the card list in its feed, grid or columns layout, the empty card and Load more, with the query box and the Schema builder in place and each schema card drawn block by block around its sample render, reactions, Add to library and Fork.',
 	args: [],
 	render: el('tt-style', { rules: RULES }, [
 		el('div', { className: 'ttsc-shell' }, [
@@ -215,9 +358,7 @@ export const thingtimeSchemasPageComponent: ShellComponentDef = {
 				controls(),
 				slot('builder', 'schemas-builder', 'The Schema builder'),
 				el('p', { className: 'ttsc-count' }, ['{shell.schemasPage.count}']),
-				when('shell.schemasPage.view.feed', el('div', { className: 'ttsc-feed' }, [cards(card())])),
-				when('shell.schemasPage.view.grid', el('div', { className: 'ttsc-grid' }, [cards(card())])),
-				when('shell.schemasPage.view.columns', el('div', { className: 'ttsc-columns' }, [cards(card('ttsc-cell'))])),
+				el('div', { className: 'ttsc-cards', 'data-user-view': '{shell.schemasPage.view.name}' }, [{ ttEach: { arg: 'shell.schemasPage.cards', keyField: 'id', node: card() } }]),
 				when('shell.schemasPage.empty.visible', el('div', { className: 'ttsc-empty' }, ['{shell.schemasPage.empty.text}'])),
 				slot('sentinel', 'schemas-sentinel', 'Loads more as you scroll'),
 				when('shell.schemasPage.more.visible', busyButton('ttsc-sm ttsc-quiet ttsc-more', 'Load more', 'schemas.more', 'shell.schemasPage.loading'))

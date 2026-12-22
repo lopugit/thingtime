@@ -847,10 +847,11 @@ and the appearance settings.
     render policy.
 - **Builder schemas page.** In Builder Thingtime (not the desktop app)
   `/schemas` draws `schemas/thingtimeApp/schemasPageComponent.ts` (classes
-  `ttsc-`) around the native query box, Schema builder and schema cards.
-  `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query box, the
-  Schema builder, the infinite-scroll marker and each card once, draws the
-  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  `ttsc-`) around the native query box, Schema builder and each card's live
+  parts. `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query
+  box, the Schema builder, the infinite-scroll marker and each card's live
+  parts once, draws the native layout in native mode, and in Builder mode
+  loads `ShellPageHost`
   (`page="schemas"`) lazily with the native layout as the Suspense fallback.
   The create-a-Thing dialog (`SchemaThingForm`) mounts once outside both
   layouts. `/schemas/:key`, `/docs/schemas` and the Schema builder itself
@@ -859,29 +860,58 @@ and the appearance settings.
     (the Show pills), `busy` (Search's spinner), `loading` (Load more's
     spinner), `view` (`name`, `feed`, `grid`, `columns`), `sort` (`newest`,
     `popular`, `oldest`), `show` (`all`, `mine`, `library`), `creating`,
-    `count` (the count line), `cards` (ids), `empty` (`visible`, `text`),
-    `more` (`visible`) and `has.<part>`. The column reads
-    `data-user-view="{shell.schemasPage.view.name}"`, so the feed is 760px
-    wide and the grid and columns 1180px. The editor shows
-    `EXAMPLE_SHELL_SCHEMAS_PAGE`.
+    `count` (the count line), `cards` (`ShellSchemasCard`, below), `empty`
+    (`visible`, `text`), `more` (`visible`) and `has.<part>`. The column
+    and the card list read `data-user-view="{shell.schemasPage.view.name}"`,
+    so the feed is 760px wide and the grid and columns 1180px, and the one
+    card list lays itself out as a column, a grid or newspaper columns. The
+    editor shows `EXAMPLE_SHELL_SCHEMAS_PAGE` (a community fork with every
+    row, and a platform schema made through its own route, with Docs).
+  - **Card rows.** Each card is a row template (`ttEach` over
+    `shell.schemasPage.cards`, keyed by `id`). `Schemas/schemaCardFields.ts`
+    turns a card source and its own state into the fields both the native
+    card and the template draw: `id`, `title`, `href`, `origin`,
+    `platform`, `uses`, `forked`, `author`, `authorDetail`, `time`,
+    `description`, `inherits[]`, `fields[]` (the first 8 until opened),
+    `fieldsMore`, `creatable`, `create` (`via`, `thingtime`, `target`,
+    `crystal`), `adds[]`, `community`, `searchable` and `docsHref`. A card's
+    own state (`SchemaCardUi`: the opened field list and the emoji picker)
+    lives in the page per card key, so switching the interface keeps it;
+    untouched cards share `INITIAL_SCHEMA_CARD_UI`. Card sources are made
+    once per entry, and the live parts are memoized, so a change in one
+    card does not re-render the others.
   - **Commands.** `schemas.submit`, `schemas.view {view}`, `schemas.sort
     {sort}`, `schemas.show {show}` (ignored signed out), `schemas.create`
     (open or close the Schema builder), `schemas.docs` (the Reference docs
-    link, a client-side navigation) and `schemas.more` (Load more).
+    link, a client-side navigation) and `schemas.more` (Load more). On a
+    card, each `{id}` checked against the cards on the page
+    (`commandCard`): `schemas.open` (the title link and the card's top
+    part, like native's linked region), `schemas.fields` ("+N more" and
+    "show less"), `schemas.create-thing` (not the root Thing schema) and
+    `schemas.search-things` (only a schema with fields). Docs is a plain
+    link.
   - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
     searches), `schemas-builder` (while open), `schemas-sentinel` (the
     infinite-scroll marker; the page observes whichever layout's marker is
-    mounted) and `schemas-card`, one keyed slot per schema in each of the
-    feed, grid and columns containers. The title, intro, Reference docs, the
-    query frame, Search, the view/sort/show labels and pills, Create a
-    Schema, the count line, the three containers, the empty card and Load
+    mounted), and per card, keyed by `data-user-shell-key`:
+    `schemas-card-sample` (the live sample render),
+    `schemas-card-reactions` (the pills and "+ react" with its emoji
+    picker, community schemas), `schemas-card-library` (Add to library)
+    and `schemas-card-fork` (Fork, into the Schema builder). The whole-card
+    `schemas-card` slot is in `LEGACY_ROW_SLOT_NAMES`, filled only for
+    Builder pages saved before the row template. The title, intro,
+    Reference docs, the query frame, Search, the view/sort/show labels and
+    pills, Create a Schema, the count line, the card list, every card
+    field, Create a thing, Search things, Docs, the empty card and Load
     more are editable blocks.
   - **Colours.** Search and Create a Schema use Chakra's fixed pink, like
     native `colorScheme="pink"`; a `shortcut:` note names `--tt-accent`.
   - **Parity.** `schemasPageComponent.test.ts` checks the rules, commands and
-    their inputs, the pressed, expanded and busy states, the view width,
-    slots and the card keys, example data, editable text, block expansion
-    and the render policy.
+    their inputs (each card command names its card), the pressed, expanded
+    and busy states, the view width, slots and the card keys, the card
+    template's fields and keyed lists, example data, editable text, block
+    expansion and the render policy; `schemaCardFields.test.ts` checks the
+    card fields for community, platform and root schemas.
 - **Builder Components page.** In Builder Thingtime (not the desktop app)
   `/components` draws `schemas/thingtimeApp/componentsPageComponent.ts`
   (classes `ttco-`) around the native query box and cards.

@@ -21,20 +21,17 @@ import { SchemaTemplateRender } from '~/components/Things/ThingsViews';
 import { EmojiPicker } from '~/components/Emoji/EmojiPicker';
 import { useOutsideTapClose } from '~/hooks/useOutsideTapClose';
 import { useRecentReactions } from '~/components/Emoji/useRecentReactions';
-import { timeAgo } from '~/components/Feed/feedTypes';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
 import { useNavVariant } from '~/components/Nav/useNavVariant';
 import { useElectronDesktop } from '~/components/Shell/ShellProvider';
-import type { ShellSchemasPageScope } from '~/components/Shell/shellScope';
+import type { ShellSchemasCard, ShellSchemasPageScope } from '~/components/Shell/shellScope';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
-import { getThingtimeSchema, thingtimeSchemas } from '~/schemas/registry';
-import type { SchemaThingField } from '~/schemas/registry';
-import { describeSchemaField, flattenSchemaFieldsForDisplay, generateSampleFromFields } from '~/schemas/tools';
+import { thingtimeSchemas } from '~/schemas/registry';
+import { generateSampleFromFields } from '~/schemas/tools';
 import { isElectronDesktop } from '~/utils/electronBridge';
-import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 
 import { LOAD_MORE_MARGIN_PX, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { SchemaBuilder, type BuilderPrefill } from './SchemaBuilder';
@@ -59,6 +56,7 @@ import {
   type SchemasSortMode as SortMode,
   type SchemasViewMode as ViewMode
 } from './schemaBrowseTypes';
+import { INITIAL_SCHEMA_CARD_UI, commandCard, schemaCardFields, systemThingFields, type SchemaCardUi } from './schemaCardFields';
 
 // The per-user cache line (key rule + snapshot shape) lives in
 // schemaBrowseTypes so the schema's own page can paint from the same
@@ -92,12 +90,9 @@ export const monoLabel = {
   textTransform: 'uppercase' as const
 };
 
-// the root Thing schema's system-stamped fields (shareId, ownerId, createdAt…)
-// — every card shows these under "thingtime adds", sourced from one place
-export const systemThingFields = () =>
-  ((getThingtimeSchema('thing')?.fields || []) as unknown as SchemaThingField[]).filter(
-    (field) => (field as { system?: boolean }).system
-  );
+// The root Thing schema's system-stamped fields, defined with the card's
+// fields (schemaCardFields.ts); the schema's own page reads them from here.
+export { systemThingFields };
 
 export const ShapeChip = ({ children, dim }: { children: React.ReactNode; dim?: boolean }) => (
   <Flex
@@ -151,7 +146,8 @@ const SamplePreview = ({ source }: { source: SchemaCardSource }) => {
   );
 };
 
-export const SampleRender = ({ source }: { source: SchemaCardSource }) => {
+// Memoized: the Builder template draws it in a keyed slot per card.
+export const SampleRender = React.memo(({ source }: { source: SchemaCardSource }) => {
   const sample = React.useMemo(() => generateSampleFromFields(source.fields), [source.fields]);
   const thing = React.useMemo(() => ({ kind: kindOf(source.name), ...sample }), [source.name, sample]);
   return (
@@ -172,61 +168,163 @@ export const SampleRender = ({ source }: { source: SchemaCardSource }) => {
       )}
     </Box>
   );
-};
+});
+SampleRender.displayName = 'SampleRender';
 
 // ---------------------------------------------------------------------------
 // One schema card, shared by every view mode.
+//
+// Its own state (the opened field list, the emoji picker) lives in the page,
+// per card key (schemaCardFields.ts SchemaCardUi), so the native card and
+// Builder Thingtime's row template with its native parts share it, and
+// switching the interface keeps it.
 
-type SchemaCardProps = {
-  source: SchemaCardSource;
-  onReact: (source: SchemaCardSource, token: string) => void;
-  onSave: (source: SchemaCardSource) => void;
-  onFork: (source: SchemaCardSource) => void;
-  onCreateThing: (source: SchemaCardSource) => void;
-  onSearchThings: (source: SchemaCardSource) => void;
+export type SchemaCardActions = {
+  patch: (source: SchemaCardSource, patch: Partial<SchemaCardUi> | ((ui: SchemaCardUi) => Partial<SchemaCardUi>)) => void;
+  react: (source: SchemaCardSource, token: string) => void;
+  save: (source: SchemaCardSource) => void;
+  fork: (source: SchemaCardSource) => void;
+  createThing: (source: SchemaCardSource) => void;
+  searchThings: (source: SchemaCardSource) => void;
 };
-
-const COLLAPSED_FIELD_CHIPS = 8;
 
 // A click that lands on a real control inside the card's linked region (the
 // title <Link>, the "+N more" button) is that control's — the region only
 // opens the page for clicks on the surrounding text and chips.
 const landsOnControl = (event: React.MouseEvent): boolean => !!(event.target as HTMLElement | null)?.closest?.('a, button');
 
-const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing, onSearchThings }: SchemaCardProps) => {
-  const navigate = useNavigate();
+// the card's buttons keep working in place: a click on one never reaches the
+// card's link region
+const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+
+// The card's live parts are memoized: the Builder template draws them one
+// slot each, so a reaction or an open picker in one card must not re-render
+// every other card's parts.
+
+// The reaction pills and "+ react" with its emoji picker (community schemas).
+const SchemaCardReactions = React.memo(({ source, pickerOpen, actions }: { source: SchemaCardSource; pickerOpen: boolean; actions: SchemaCardActions }) => {
+  const { recent } = useRecentReactions();
+  const { patch } = actions;
+  // outside-tap close (NOT closeOnBlur): dismissing the mobile keyboard blurs
+  // the emoji search field and must not close the picker
+  const pickerContentRef = useOutsideTapClose<HTMLElement>(pickerOpen, () => patch(source, { pickerOpen: false }));
   const entry = source.entry;
-  const registry = source.registry;
-  const isRoot = registry?.kind === 'root';
+  if (!entry) return null;
+  const reactionEntries = Object.entries(entry.reactionCounts || {}).filter(([, count]) => count > 0);
+  return (
+    <Flex align="center" gap={1.5} wrap="wrap">
+      {reactionEntries.map(([token, count]) => {
+        const mine = entry.viewerReactions.includes(token);
+        return (
+          <Button
+            background={mine ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
+            borderRadius="full"
+            height="26px"
+            key={token}
+            minWidth={0}
+            onClick={(event) => {
+              stop(event);
+              actions.react(source, token);
+            }}
+            paddingX={2}
+            size="xs"
+            variant="unstyled"
+          >
+            <Flex align="center" gap={1}>
+              <Text fontSize="13px">{token}</Text>
+              <Text color="var(--tt-muted, #9a9aa6)" fontSize="11px">
+                {count}
+              </Text>
+            </Flex>
+          </Button>
+        );
+      })}
+      <Popover isLazy isOpen={pickerOpen} onClose={() => patch(source, { pickerOpen: false })} placement="top-start" closeOnBlur={false}>
+        <PopoverTrigger>
+          <Button
+            background="var(--tt-surface-alt, #f5f5f7)"
+            borderRadius="full"
+            color="var(--tt-text, #5a5a66)"
+            height="26px"
+            onClick={(event) => {
+              stop(event);
+              patch(source, (ui) => ({ pickerOpen: !ui.pickerOpen }));
+            }}
+            paddingX={2}
+            size="xs"
+            variant="unstyled"
+          >
+            <Flex align="center" gap={1}>
+              <Plus size={12} /> react
+            </Flex>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent ref={pickerContentRef as any} border="0" boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))" width="320px">
+          <PopoverBody padding={2}>
+            <EmojiPicker
+              activeTokens={entry.viewerReactions}
+              autoFocus
+              onPick={(token) => {
+                patch(source, { pickerOpen: false });
+                actions.react(source, token);
+              }}
+              recent={recent}
+            />
+          </PopoverBody>
+        </PopoverContent>
+      </Popover>
+    </Flex>
+  );
+});
+SchemaCardReactions.displayName = 'SchemaCardReactions';
+
+// Add to library, or In my library (community schemas).
+const SchemaCardLibrary = React.memo(({ source, actions }: { source: SchemaCardSource; actions: SchemaCardActions }) =>
+  source.entry ? (
+    <Button
+      leftIcon={<Library size={14} />}
+      onClick={(event) => {
+        stop(event);
+        actions.save(source);
+      }}
+      size="xs"
+      variant={source.entry.saved ? 'solid' : 'outline'}
+    >
+      {source.entry.saved ? 'In my library' : 'Add to library'}
+    </Button>
+  ) : null
+);
+SchemaCardLibrary.displayName = 'SchemaCardLibrary';
+
+// Fork: a copy in the Schema builder.
+const SchemaCardFork = React.memo(({ source, actions }: { source: SchemaCardSource; actions: SchemaCardActions }) => (
+  <Button
+    leftIcon={<GitFork size={14} />}
+    onClick={(event) => {
+      stop(event);
+      actions.fork(source);
+    }}
+    size="xs"
+    variant="outline"
+  >
+    Fork
+  </Button>
+));
+SchemaCardFork.displayName = 'SchemaCardFork';
+
+type SchemaCardProps = { source: SchemaCardSource; ui: SchemaCardUi; actions: SchemaCardActions };
+
+const SchemaCard = React.memo(({ source, ui, actions }: SchemaCardProps) => {
+  const navigate = useNavigate();
+  // The Builder page's row template draws these same fields.
+  const card = schemaCardFields(source, ui);
   // the card is a LINK to the schema's own page, never an armed control —
   // its header/description/field-tree region opens /schemas/<key>; the
   // buttons below stop propagation so they stay themselves
-  const detailPath = schemaDetailPath(source);
   const openDetail = (event: React.MouseEvent) => {
     if (landsOnControl(event)) return;
-    navigate(detailPath);
+    navigate(card.href);
   };
-  const stop = (event: React.MouseEvent) => event.stopPropagation();
-  const flat = React.useMemo(() => flattenSchemaFieldsForDisplay(source.fields), [source.fields]);
-  const [showAllFields, setShowAllFields] = React.useState(false);
-  const { recent } = useRecentReactions();
-  const [pickerOpen, setPickerOpen] = React.useState(false);
-  // outside-tap close (NOT closeOnBlur): dismissing the mobile keyboard blurs
-  // the emoji search field and must not close the picker
-  const pickerContentRef = useOutsideTapClose<HTMLElement>(pickerOpen, () => setPickerOpen(false));
-
-  // the thingtime ids a thing of this kind actually carries — community
-  // schemas describe data crystals, share rides ["post","share"], etc.
-  const appliedIds = isRoot ? [] : registry ? registry.appliedThingtime || [registry.id] : ['data'];
-  const inherits = isRoot ? [] : ['thing', ...appliedIds.filter((id) => id !== registry?.id)];
-  const crystalFieldNames = React.useMemo(() => {
-    if (!registry) return ['schema', ...source.fields.map((field) => field.name)];
-    return appliedIds.flatMap((id) => (getThingtimeSchema(id)?.fields || []).map((field) => field.name));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [registry, source.fields]);
-  const systemFields = React.useMemo(systemThingFields, []);
-
-  const reactionEntries = Object.entries(entry?.reactionCounts || {}).filter(([, count]) => count > 0);
 
   return (
     <Flex
@@ -253,50 +351,50 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
           data-schema-title
           fontSize="md"
           fontWeight={700}
-          to={detailPath}
+          to={card.href}
           _hover={{ textDecoration: 'underline' }}
         >
-          {source.name}
+          {card.title}
         </Text>
         <Badge
-          background={source.origin === 'builtin' ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)'}
+          background={card.platform ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-surface, #fafafb)'}
           borderRadius="full"
           color="var(--tt-text, #5a5a66)"
           fontSize="10px"
           paddingX={2}
           textTransform="none"
         >
-          {source.origin === 'builtin' ? '🏛 Platform' : '🌱 Community'}
+          {card.origin}
         </Badge>
-        {entry && entry.usageCount > 0 && (
+        {card.uses > 0 && (
           <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
-            {entry.usageCount} thing{entry.usageCount === 1 ? '' : 's'} use this
+            {card.uses} thing{card.uses === 1 ? '' : 's'} use this
           </Badge>
         )}
-        {source.forkOf && (
+        {card.forked && (
           <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
             forked
           </Badge>
         )}
         <Box flex={1} />
-        {entry && (
+        {card.author && (
           <Text color="var(--tt-faint, #b6b6c0)" fontSize="11px">
-            {entry.author ? getUserDisplayName(entry.author) : 'anon'}
-            {entry.author?.temporary ? ` · ${getUserIdentityDetail(entry.author)}` : ''} · {timeAgo(entry.createdAt)}
+            {card.author}
+            {card.authorDetail ? ` · ${card.authorDetail}` : ''} · {card.time}
           </Text>
         )}
       </Flex>
 
-      {source.description && (
+      {card.description && (
         <Text color="var(--tt-text, #33333c)" fontSize="sm" lineHeight="1.55">
-          {source.description}
+          {card.description}
         </Text>
       )}
 
-      {inherits.length > 0 && (
+      {card.inherits.length > 0 && (
         <Flex align="center" gap={1.5} wrap="wrap">
           <Text {...monoLabel}>inherits</Text>
-          {inherits.map((id) => (
+          {card.inherits.map(({ id, title, summary }) => (
             <Badge
               background="var(--tt-surface, #fafafb)"
               borderRadius="full"
@@ -305,43 +403,40 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
               key={id}
               paddingX={2}
               textTransform="none"
-              title={getThingtimeSchema(id)?.summary}
+              title={summary || undefined}
             >
-              {getThingtimeSchema(id)?.title || id}
+              {title}
             </Badge>
           ))}
         </Flex>
       )}
 
-      {flat.length > 0 && (
+      {card.fields.length > 0 && (
         <Flex align="center" gap={1.5} wrap="wrap">
           <Text {...monoLabel}>fields</Text>
-          {(showAllFields ? flat : flat.slice(0, COLLAPSED_FIELD_CHIPS)).map((field) => {
-            const system = Boolean((field.field as { system?: boolean }).system);
-            return (
-              <Flex
-                align="center"
-                background="var(--tt-surface-alt, #f5f5f7)"
-                borderRadius="var(--tt-radius-xs, 6px)"
-                gap={1.5}
-                key={field.path}
-                opacity={system ? 0.7 : 1}
-                paddingX={2}
-                paddingY={0.5}
-                title={field.field.description}
-              >
-                <Text color="var(--tt-ink, #16161a)" fontFamily="var(--tt-font-mono, monospace)" fontSize="11px">
-                  {field.path}
-                </Text>
-                <Text color="var(--tt-muted, #9a9aa6)" fontSize="10px">
-                  {describeSchemaField(field.field)}
-                  {field.field.required ? ' *' : ''}
-                  {system ? ' ⚙' : ''}
-                </Text>
-              </Flex>
-            );
-          })}
-          {flat.length > COLLAPSED_FIELD_CHIPS && (
+          {card.fields.map((field) => (
+            <Flex
+              align="center"
+              background="var(--tt-surface-alt, #f5f5f7)"
+              borderRadius="var(--tt-radius-xs, 6px)"
+              gap={1.5}
+              key={field.path}
+              opacity={field.system ? 0.7 : 1}
+              paddingX={2}
+              paddingY={0.5}
+              title={field.description || undefined}
+            >
+              <Text color="var(--tt-ink, #16161a)" fontFamily="var(--tt-font-mono, monospace)" fontSize="11px">
+                {field.path}
+              </Text>
+              <Text color="var(--tt-muted, #9a9aa6)" fontSize="10px">
+                {field.type}
+                {field.required ? ' *' : ''}
+                {field.system ? ' ⚙' : ''}
+              </Text>
+            </Flex>
+          ))}
+          {card.fieldsMore.visible && (
             <Button
               color="var(--tt-muted, #9a9aa6)"
               fontSize="11px"
@@ -349,31 +444,31 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
               minWidth={0}
               onClick={(event) => {
                 stop(event);
-                setShowAllFields((open) => !open);
+                actions.patch(source, (current) => ({ fieldsOpen: !current.fieldsOpen }));
               }}
               padding={0}
               size="xs"
               variant="link"
             >
-              {showAllFields ? 'show less' : `+${flat.length - COLLAPSED_FIELD_CHIPS} more`}
+              {card.fieldsMore.label}
             </Button>
           )}
         </Flex>
       )}
       </Flex>
 
-      {!isRoot && (
+      {card.creatable && (
         <Flex align="center" gap={1.5} wrap="wrap">
           <Text {...monoLabel}>on create</Text>
-          {registry?.createdVia ? (
-            <ShapeChip>via {registry.createdVia}</ShapeChip>
+          {card.create.via ? (
+            <ShapeChip>via {card.create.via}</ShapeChip>
           ) : (
             <>
-              <ShapeChip>thingtime: [{appliedIds.map((id) => `"${id}"`).join(', ')}]</ShapeChip>
-              {registry?.requiresTarget && <ShapeChip>targetId *</ShapeChip>}
+              <ShapeChip>thingtime: [{card.create.thingtime}]</ShapeChip>
+              {card.create.target && <ShapeChip>targetId *</ShapeChip>}
               <ShapeChip>
                 crystal: {'{ '}
-                {crystalFieldNames.length ? crystalFieldNames.join(', ') : '…'}
+                {card.create.crystal}
                 {' }'}
               </ShapeChip>
               <ShapeChip dim>acl?</ShapeChip>
@@ -384,14 +479,14 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
         </Flex>
       )}
 
-      {!isRoot && (
+      {card.creatable && (
         <Flex align="center" gap={1.5} wrap="wrap">
           <Text {...monoLabel} title="System props stamped by Thingtime — from the root Thing schema every thing inherits">
             thingtime adds
           </Text>
-          {systemFields.map((field) => (
-            <ShapeChip dim key={field.name}>
-              {field.name}: {describeSchemaField(field)}
+          {card.adds.map(({ name, type }) => (
+            <ShapeChip dim key={name}>
+              {name}: {type}
             </ShapeChip>
           ))}
         </Flex>
@@ -399,91 +494,16 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
 
       <SampleRender source={source} />
 
-      {entry && (
-        <Flex align="center" gap={1.5} wrap="wrap">
-          {reactionEntries.map(([token, count]) => {
-            const mine = entry.viewerReactions.includes(token);
-            return (
-              <Button
-                background={mine ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
-                borderRadius="full"
-                height="26px"
-                key={token}
-                minWidth={0}
-                onClick={(event) => {
-                  stop(event);
-                  onReact(source, token);
-                }}
-                paddingX={2}
-                size="xs"
-                variant="unstyled"
-              >
-                <Flex align="center" gap={1}>
-                  <Text fontSize="13px">{token}</Text>
-                  <Text color="var(--tt-muted, #9a9aa6)" fontSize="11px">
-                    {count}
-                  </Text>
-                </Flex>
-              </Button>
-            );
-          })}
-          <Popover isLazy isOpen={pickerOpen} onClose={() => setPickerOpen(false)} placement="top-start" closeOnBlur={false}>
-            <PopoverTrigger>
-              <Button
-                background="var(--tt-surface-alt, #f5f5f7)"
-                borderRadius="full"
-                color="var(--tt-text, #5a5a66)"
-                height="26px"
-                onClick={(event) => {
-                  stop(event);
-                  setPickerOpen((open) => !open);
-                }}
-                paddingX={2}
-                size="xs"
-                variant="unstyled"
-              >
-                <Flex align="center" gap={1}>
-                  <Plus size={12} /> react
-                </Flex>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent ref={pickerContentRef as any} border="0" boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))" width="320px">
-              <PopoverBody padding={2}>
-                <EmojiPicker
-                  activeTokens={entry.viewerReactions}
-                  autoFocus
-                  onPick={(token) => {
-                    setPickerOpen(false);
-                    onReact(source, token);
-                  }}
-                  recent={recent}
-                />
-              </PopoverBody>
-            </PopoverContent>
-          </Popover>
-        </Flex>
-      )}
+      {card.community && <SchemaCardReactions actions={actions} pickerOpen={ui.pickerOpen} source={source} />}
 
       <Flex gap={2} wrap="wrap">
-        {entry && (
-          <Button
-            leftIcon={<Library size={14} />}
-            onClick={(event) => {
-              stop(event);
-              onSave(source);
-            }}
-            size="xs"
-            variant={entry.saved ? 'solid' : 'outline'}
-          >
-            {entry.saved ? 'In my library' : 'Add to library'}
-          </Button>
-        )}
-        {!isRoot && (
+        {card.community && <SchemaCardLibrary actions={actions} source={source} />}
+        {card.creatable && (
           <Button
             leftIcon={<Sparkles size={14} />}
             onClick={(event) => {
               stop(event);
-              onCreateThing(source);
+              actions.createThing(source);
             }}
             size="xs"
             variant="outline"
@@ -491,12 +511,12 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
             Create a thing
           </Button>
         )}
-        {searchableSchemaSource(source) && (
+        {card.searchable && (
           <Button
             leftIcon={<Search size={14} />}
             onClick={(event) => {
               stop(event);
-              onSearchThings(source);
+              actions.searchThings(source);
             }}
             size="xs"
             variant="outline"
@@ -504,28 +524,9 @@ const SchemaCard = React.memo(({ source, onReact, onSave, onFork, onCreateThing,
             Search things
           </Button>
         )}
-        {!isRoot && (
-          <Button
-            leftIcon={<GitFork size={14} />}
-            onClick={(event) => {
-              stop(event);
-              onFork(source);
-            }}
-            size="xs"
-            variant="outline"
-          >
-            Fork
-          </Button>
-        )}
-        {source.origin === 'builtin' && (
-          <Button
-            as="a"
-            href={`/docs/schemas#schema-${source.id}`}
-            leftIcon={<BookOpen size={14} />}
-            onClick={stop}
-            size="xs"
-            variant="ghost"
-          >
+        {card.creatable && <SchemaCardFork actions={actions} source={source} />}
+        {card.docsHref && (
+          <Button as="a" href={card.docsHref} leftIcon={<BookOpen size={14} />} onClick={stop} size="xs" variant="ghost">
             Docs
           </Button>
         )}
@@ -659,28 +660,55 @@ export const SchemasBrowsePage = () => {
   };
 
   // builtin registry schemas (platform) — the root Thing schema leads (every
-  // thing inherits it), then the crystal schemas; filtered client-side by q
+  // thing inherits it), then the crystal schemas; filtered client-side by q.
+  // Made once, so a card keeps the same source and its memoized parts skip
+  // re-rendering when another card changes.
+  const allBuiltinSources = React.useMemo(() => thingtimeSchemas.map(registryToCardSource), []);
   const builtinSources = React.useMemo(() => {
     if (scope !== 'all') return [];
     const needle = q.trim().toLowerCase();
-    return thingtimeSchemas
-      .map(registryToCardSource)
-      .filter((source) => !needle || source.name.toLowerCase().includes(needle) || source.description.toLowerCase().includes(needle));
-  }, [scope, q]);
+    return allBuiltinSources.filter((source) => !needle || source.name.toLowerCase().includes(needle) || source.description.toLowerCase().includes(needle));
+  }, [allBuiltinSources, scope, q]);
 
   // the seed-builtin-schemas migration mirrors builtin crystal schemas into
   // things (shareId schema-<id>, system-owned → author null); the registry
   // column already shows those, so the mirrors are dropped from community via
-  // the rule shared with /search (isSeededBuiltinMirror in schemaBrowseTypes)
-  const communitySources = React.useMemo(
-    () =>
-      entries
-        .filter((entry) => !isSeededBuiltinMirror(entry.id, entry.author))
-        .map(entryToCardSource)
-        .filter(Boolean) as SchemaCardSource[],
-    [entries]
-  );
+  // the rule shared with /search (isSeededBuiltinMirror in schemaBrowseTypes).
+  // One source per entry object: an entry nobody changed keeps its source.
+  const communitySourceCache = React.useRef(new WeakMap<BrowseSchemaEntry, SchemaCardSource | null>());
+  const communitySources = React.useMemo(() => {
+    const cache = communitySourceCache.current;
+    const sourceFor = (entry: BrowseSchemaEntry) => {
+      if (!cache.has(entry)) cache.set(entry, entryToCardSource(entry));
+      return cache.get(entry) ?? null;
+    };
+    return entries.filter((entry) => !isSeededBuiltinMirror(entry.id, entry.author)).map(sourceFor).filter(Boolean) as SchemaCardSource[];
+  }, [entries]);
   const sources = React.useMemo(() => [...builtinSources, ...communitySources], [builtinSources, communitySources]);
+  const sourceByKey = React.useMemo(() => new Map(sources.map((source) => [source.key, source])), [sources]);
+
+  // ---- each card's own state -----------------------------------------------
+
+  // Only touched cards have an entry; the rest share INITIAL_SCHEMA_CARD_UI.
+  const [cardUi, setCardUi] = React.useState<Record<string, SchemaCardUi>>({});
+  const uiFor = (source: SchemaCardSource): SchemaCardUi => cardUi[source.key] ?? INITIAL_SCHEMA_CARD_UI;
+  const patchCard = React.useCallback<SchemaCardActions['patch']>((source, patch) => {
+    setCardUi((prev) => {
+      const base = prev[source.key] ?? INITIAL_SCHEMA_CARD_UI;
+      return { ...prev, [source.key]: { ...base, ...(typeof patch === 'function' ? patch(base) : patch) } };
+    });
+  }, []);
+  // The Builder template's fields for a card, the same object while its source
+  // and state are: the template reuses an unchanged row only for the same item.
+  const cardFieldsCache = React.useRef(new WeakMap<SchemaCardSource, { ui: SchemaCardUi; card: ShellSchemasCard }>());
+  const cardFieldsFor = (source: SchemaCardSource): ShellSchemasCard => {
+    const ui = uiFor(source);
+    const cached = cardFieldsCache.current.get(source);
+    if (cached?.ui === ui) return cached.card;
+    const card = schemaCardFields(source, ui);
+    cardFieldsCache.current.set(source, { ui, card });
+    return card;
+  };
 
   // ---- actions ------------------------------------------------------------
 
@@ -787,6 +815,11 @@ export const SchemasBrowsePage = () => {
     [navigate]
   );
 
+  const cardActions = React.useMemo<SchemaCardActions>(
+    () => ({ patch: patchCard, react: handleReact, save: handleSave, fork: handleFork, createThing: handleCreateThing, searchThings: handleSearchThings }),
+    [patchCard, handleReact, handleSave, handleFork, handleCreateThing, handleSearchThings]
+  );
+
   const handleCreated = React.useCallback((thing: any) => {
     const entry: BrowseSchemaEntry = {
       ...thing,
@@ -834,17 +867,7 @@ export const SchemasBrowsePage = () => {
     runBrowse();
   };
 
-  const cardFor = (source: SchemaCardSource) => (
-    <SchemaCard
-      key={source.key}
-      onCreateThing={handleCreateThing}
-      onFork={handleFork}
-      onReact={handleReact}
-      onSave={handleSave}
-      onSearchThings={handleSearchThings}
-      source={source}
-    />
-  );
+  const cardFor = (source: SchemaCardSource) => <SchemaCard actions={cardActions} key={source.key} source={source} ui={uiFor(source)} />;
 
   const communityCount = total !== null ? `${total}${totalCapped ? '+' : ''}` : entries.length ? String(entries.length) : '…';
   const countText =
@@ -1047,7 +1070,7 @@ export const SchemasBrowsePage = () => {
     show: { all: scope === 'all', mine: scope === 'mine', library: scope === 'library' },
     creating: builderOpen,
     count: countText,
-    cards: sources.map(({ key }) => ({ id: key })),
+    cards: sources.map(cardFieldsFor),
     empty: { visible: showEmpty, text: emptyText },
     more: { visible: !!nextCursor },
     has: { query: true, builder: builderOpen, sentinel: true }
@@ -1072,8 +1095,26 @@ export const SchemasBrowsePage = () => {
             'schemas-sentinel': sentinelMarker
           }}
           keyedParts={{
+            // The row template's live parts, each for one card.
+            'schemas-card-sample': (key) => {
+              const source = sourceByKey.get(key);
+              return source ? <SampleRender source={source} /> : null;
+            },
+            'schemas-card-reactions': (key) => {
+              const source = sourceByKey.get(key);
+              return source ? <SchemaCardReactions actions={cardActions} pickerOpen={uiFor(source).pickerOpen} source={source} /> : null;
+            },
+            'schemas-card-library': (key) => {
+              const source = sourceByKey.get(key);
+              return source ? <SchemaCardLibrary actions={cardActions} source={source} /> : null;
+            },
+            'schemas-card-fork': (key) => {
+              const source = sourceByKey.get(key);
+              return source ? <SchemaCardFork actions={cardActions} source={source} /> : null;
+            },
+            // A whole native card: only Builder pages saved before the row template use it.
             'schemas-card': (key) => {
-              const source = sources.find((entry) => entry.key === key);
+              const source = sourceByKey.get(key);
               return source ? cardFor(source) : null;
             }
           }}
@@ -1090,7 +1131,24 @@ export const SchemasBrowsePage = () => {
             },
             'schemas.create': toggleBuilder,
             'schemas.docs': () => navigate('/docs/schemas'),
-            'schemas.more': () => loadMoreRef.current()
+            'schemas.more': () => loadMoreRef.current(),
+            // A card's own blocks, for a card on the page.
+            'schemas.open': ({ input }) => {
+              const source = commandCard(sources, input);
+              if (source) navigate(schemaDetailPath(source));
+            },
+            'schemas.fields': ({ input }) => {
+              const source = commandCard(sources, input);
+              if (source) patchCard(source, (ui) => ({ fieldsOpen: !ui.fieldsOpen }));
+            },
+            'schemas.create-thing': ({ input }) => {
+              const source = commandCard(sources, input);
+              if (source && source.registry?.kind !== 'root') handleCreateThing(source);
+            },
+            'schemas.search-things': ({ input }) => {
+              const source = commandCard(sources, input);
+              if (source && searchableSchemaSource(source)) handleSearchThings(source);
+            }
           }}
         />
       </React.Suspense>

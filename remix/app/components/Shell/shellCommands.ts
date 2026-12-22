@@ -100,7 +100,8 @@ export const SHELL_COMMANDS = [
 	'search.view',
 	'search.more',
 	// The schemas browse page: search, the view, sort and show pills, open
-	// the Schema builder, the reference docs and Load more.
+	// the Schema builder, the reference docs and Load more; on a card (`id`),
+	// open its page, show every field, create a thing and search things.
 	'schemas.submit',
 	'schemas.view',
 	'schemas.sort',
@@ -108,6 +109,10 @@ export const SHELL_COMMANDS = [
 	'schemas.create',
 	'schemas.docs',
 	'schemas.more',
+	'schemas.open',
+	'schemas.fields',
+	'schemas.create-thing',
+	'schemas.search-things',
 	// The Components library: search, the Schemas button, the library, view,
 	// sort and show pills, and Load more.
 	'components.submit',
